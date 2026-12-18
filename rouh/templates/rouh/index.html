@@ -4981,6 +4981,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           <button id="lv-inviteOpen" class="ctl lv-go" type="button" aria-haspopup="dialog" aria-controls="lv-sheet">Invite</button>
         </div>
         <a id="liveBack" class="ctl small" href="/live" hidden>Back to Live</a>
+        {# Add to Active for the live space open here, as for a chat, a run or a task (18 December 2026; `controlslots.js`, runActiveSay). #}
+        <button id="liveActive" class="ctl small cr-active-btn run-active-btn" type="button" hidden
+                aria-haspopup="dialog" aria-label="Add to Active" title="Add to Active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
         <button id="liveClose" class="layer-x" type="button"
                 title="Close (Esc)" aria-label="Close Live">&times;</button>
       </div>

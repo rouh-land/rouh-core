@@ -78,7 +78,10 @@ import { sidebarDone } from 'app/controls.js';
 /** A notice as this page holds it: the server's, which may carry a Reload (`ranHere`), or the
  *  page's own (a negative id), which may carry something to do (`run`, labelled `link_label`)
  *  and a severity (`tone`, from `notify`).
- *  @typedef {import('./protocol').Notice & { reload?: boolean, tone?: Tone, run?: () => void }} Notice */
+ *  and a severity (`tone`, from `notify`); and, beside it, a second thing to do (`also`, such as Say no
+ *  beside an invite's Join, since 18 December 2026).
+ *  @typedef {import('./protocol').Notice & { reload?: boolean, tone?: Tone, run?: () => void,
+ *    also?: { label: string, run: () => void } }} Notice */
 
 /** @typedef {'error' | 'warning' | 'success' | 'info'} Tone */
 
@@ -490,6 +493,7 @@ function cardFor(n, where) {
     doIt.type = 'button';
     doIt.addEventListener('click', function (e) { e.stopPropagation(); follow(n); });
     meta.appendChild(doIt);
+    if (n.also) meta.appendChild(alsoButton(n, 'nt-btn nt-reload'));
   }
   var many = places(n);
   if (many.length && !opened) {
@@ -616,6 +620,7 @@ function opening(n) {
       go.addEventListener('click', function (e) { e.stopPropagation(); follow(n); });
     }
     row.appendChild(go);
+    if (n.run && n.also) row.appendChild(alsoButton(n, 'nt-btn'));
   }
   // Apart from a row of places, at its far end, so it is not read as one more of them.
   var x = el('button', 'nt-btn' + (many.length ? ' nt-btn-end' : ''), 'Dismiss');
@@ -1064,10 +1069,26 @@ function orbDotPlace() {
 /** The page's own notices are numbered down from here. */
 var SAID = { next: -1, keep: 30 };
 
+/** The page's own notice's second thing to do (`also`), beside its first: done, the notice is read.
+ *  @param {Notice} n @param {string} cls */
+function alsoButton(n, cls) {
+  var b = el('button', cls, n.also ? n.also.label : '');
+  b.type = 'button';
+  b.dataset.help = 's6-notice-also';
+  b.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var also = n.also;
+    unsay(n.id);
+    if (also) also.run();
+  });
+  return b;
+}
+
 /**
  * @param {string} words
  * @param {{ tone?: Tone, kind?: string, body?: string, lasting?: boolean, for?: number, now?: boolean,
  *           action?: { label: string, run: () => void } | null,
+ *           also?: { label: string, run: () => void } | null,
  *           link?: { label: string, url: string } | null, details?: string }} [how]
  * @returns {{ id: number, remove: () => void }}
  */
@@ -1113,6 +1134,7 @@ function notify(words, how) {
     at: Date.now() / 1000, phoned_at: null, tone: tone
   };
   if (how.action) n.run = how.action.run;
+  if (how.action && how.also) n.also = { label: String(how.also.label || ''), run: how.also.run };
   // Everything under its overview, shown once the card is opened (a slow screen's call and timings).
   if (how.details) n.details = String(how.details);
   NT.local.unshift(n);

@@ -134,6 +134,24 @@ section.box > header { display: flex; gap: 8px; align-items: baseline; justify-c
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .layout .work-col, .layout .rouh-box, .layout .side-col { grid-column: 1; grid-row: auto; }
 }
+/* The work is the main stage, the page's whole width; everything else is folded under More beneath it
+   (18 December 2026). A meeting time being agreed is drawn on the stage, in #meetingSlot. */
+.stage { display: grid; gap: 16px; }
+.stage > div:empty { display: none; }
+.more-body { display: grid; gap: 16px; }
+/* The Menu button, at the top beside who is here: everything that is not the work opens from it. */
+.menu-open { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 14px; }
+.menu-open[aria-expanded="true"] { border-color: var(--accent); }
+.drawer.menu { gap: 16px; }
+/* Room under its last row, so Leave scrolls clear of the orb that floats at the bottom left of a phone. */
+@media (max-width: 520px) { .drawer.menu { padding-bottom: 180px; } }
+.more-part.about { border-top: 0; padding-top: 0; }
+.more-part { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; min-width: 0; }
+.more-part > h2, .more-part h3 { font-size: 15px; }
+.more-part > header { margin: 0; }
+#meetingBox.box { display: grid; gap: 8px; }
+.invite-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); margin-bottom: 14px; }
+.invite-said { font-size: 17px; overflow-wrap: anywhere; }
 .part { position: relative; border-radius: 8px; transition: box-shadow .2s; }
 .part.marked { box-shadow: 0 0 0 2px var(--mc, var(--partner)); }
 .marks { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -213,7 +231,10 @@ section.box > header { display: flex; gap: 8px; align-items: baseline; justify-c
   .bar { padding: 8px 16px; }
   h1 { font-size: 21px; }
   .step { grid-template-columns: 44px minmax(0, 1fr); }
-  .step .tools { grid-column: 1 / -1; justify-content: flex-start; opacity: 1 !important; }
+  /* On a phone an item's Claim, Comment and Remove show only on the item being touched, so a long list
+     reads as a list (18 December 2026, Petar: "There are millions of things there"). */
+  .step .tools { grid-column: 1 / -1; justify-content: flex-start; opacity: 1 !important; display: none; padding-bottom: 4px; }
+  .step:focus-within .tools { display: flex; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -281,9 +302,11 @@ label.switch:hover input { border-color: var(--dim); }
 :root.in-rouh .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
 :root.in-rouh input[type="text"], :root.in-rouh input[type="url"], :root.in-rouh select, :root.in-rouh textarea { border-radius: 9px; background: #0e1116; }
 :root.in-rouh .bar { padding: 6px 16px; min-height: 0; background: var(--ground); backdrop-filter: none; }
-:root.in-rouh .bar:not(:has(.who > *)):not(:has(.at-work:not([hidden]))) { display: none; }
+:root.in-rouh .bar:not(:has(.who > *)):not(:has(.at-work:not([hidden]))):not(:has(.menu-open:not([hidden]))) { display: none; }
+:root.in-rouh .lead { margin-bottom: 0; }
+:root.in-rouh .lead:not(:has(#loading:not([hidden]))) { display: none; }
 :root.in-rouh .page { padding-top: 12px; }
-:root.in-rouh section.box { border-radius: 14px; }
+:root.in-rouh section.box, :root.in-rouh .invite-card { border-radius: 14px; }
 /* Live's head already says the space's name; the page keeps its kind and its live line under it. */
 :root.in-rouh .lead h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

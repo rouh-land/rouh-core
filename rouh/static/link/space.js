@@ -117,6 +117,10 @@
       setTimeout(poll, 3000);
     });
   }
+  function refresh() {   // drawn again at once, after a press that changed what this page is (Join)
+    API.get(base + '?since=-1&wait=0&part=' + encodeURIComponent(myPart) + '&follow=' + encodeURIComponent(following))
+      .then(function (st) { S = st; version = Math.max(version, st.version); draw(); }).catch(function () {});
+  }
   function nudge() {   // presence moved: tell at once, without waiting for the long poll
     API.get(base + '?since=' + 1e9 + '&wait=0&part=' + encodeURIComponent(myPart) + '&follow=' + encodeURIComponent(following))
       .catch(function () {});
@@ -144,12 +148,22 @@
     return out;
   }
 
+  // The others here, one avatar each: their person when they are here, else their Rouh. You are not
+  // shown to yourself, and nobody is shown before you join (18 December 2026: two "CH" side by side were
+  // Maria and her own Rouh, on a space she had not joined yet).
   function drawWho() {
     var box = clear($('who'));
     var by = presenceByActor();
-    hereNow().forEach(function (a) {
-      var here = by[a];
+    if (!S.space.joined) return;
+    var seenLabel = {};
+    hereNow().filter(function (a) { return labelOf(a) !== S.me.label; })
+      .sort(function (x, y) { return (isRouh(x) ? 1 : 0) - (isRouh(y) ? 1 : 0); })
+      .filter(function (a) { var l = labelOf(a); if (seenLabel[l]) return false; seenLabel[l] = true; return true; })
+      .forEach(function (a) {
       var label = labelOf(a);
+      var here = by[a];
+      var theirRouh = by['rouh:' + label];
+      if (!isRouh(a) && theirRouh && theirRouh.busy) here = { busy: true, doing: theirRouh.doing };
       var b = el('button', {
         class: 'av c-' + slot(label) + (isRouh(a) ? ' rouh' : '') + (here && here.busy ? ' busy' : ''),
         'aria-label': (following === a ? 'Stop following ' : 'Follow ') + actorWords(a) + (here && here.doing ? ': ' + here.doing : ''),
@@ -169,7 +183,7 @@
       if (isRouh(a)) { rouhs++; if (by[a] && by[a].busy) working.push(a); } else people++;
     });
     if (S.space.state === 'ended') return 'This space has ended. You can still read it.';
-    if (!S.space.joined) return memberName(S.space.holder).split(' ·')[0] + ' asks you into this space.';
+    if (!S.space.joined) return '';
     var line = 'Live: ' + people + (people === 1 ? ' person' : ' people') + ' and ' + rouhs + (rouhs === 1 ? ' Rouh' : ' Rouhs') + ' here.';
     working.forEach(function (a) {
       var p = by[a];
@@ -431,6 +445,17 @@
     }).catch(function () { b.busy = false; });
   }
 
+  // Finding a meeting time waits folded under More until it is about something: a time asked for and
+  // being said yes to, one just agreed, no time found, or a space that is itself a calendar proposal. Then
+  // it is on the main stage, under the work (18 December 2026, Petar: "What is a meeting?").
+  var meetingHome = null;
+  function placeMeeting(onStage) {
+    var box = $('meetingBox');
+    if (!meetingHome) meetingHome = { parent: box.parentNode, next: box.nextSibling };
+    if (onStage) { if (box.parentNode !== $('meetingSlot')) $('meetingSlot').appendChild(box); }
+    else if (box.parentNode !== meetingHome.parent) meetingHome.parent.insertBefore(box, meetingHome.next);
+    box.classList.toggle('box', onStage);
+  }
   function drawMeeting() {
     var box = clear($('meeting'));
     var props = (S.doc.proposals || []).filter(function (p) { return p.kind === 'meeting'; });
@@ -438,6 +463,8 @@
     $('findTime').hidden = !!open.length || !S.space.joined || S.space.state !== 'live';
     var lastSeq = props.length ? props[props.length - 1].seq : -1;
     var none = (S.doc.activity || []).filter(function (a) { return /^No time when everyone is free/.test(a.words) && a.seq > lastSeq; }).pop();
+    var recent = props.length && props[props.length - 1].state !== 'open' && (S.seq - props[props.length - 1].seq) < 40;
+    placeMeeting(S.space.kind === 'calendar' || !!open.length || !!none || !!recent);
     if (none) {
       box.appendChild(el('p', { class: 'state-mark warn' }, [svgClock(), 'No time when you are all free in the next 7 days, in working hours. Try a shorter meeting.']));
       return;
@@ -581,8 +608,20 @@
   function drawBanners() {
     var b = clear($('state'));
     if (!S.space.joined) {
-      b.appendChild(el('div', { class: 'banner info' }, [el('p', { text: memberName(S.space.holder) + ' asks you into “' + (S.doc.fields.title || 'this space') + '”. Join to see it live and work in it.' }),
-        el('button', { class: 'primary', text: 'Join', onclick: function () { act('join').then(function () { toast('Joined.'); }).catch(fail); } })]));
+      // One decision, in one place: Join and Say no side by side, under the space's own name.
+      var who = memberName(S.space.holder).split(' ·')[0];
+      var join = el('button', { class: 'primary', type: 'button', text: 'Join', onclick: function () {
+        join.disabled = true; join.textContent = 'Joining…';
+        act('join').then(function () { toast('Joined. You are in it now.'); refresh(); })
+          .catch(function (e) { join.disabled = false; join.textContent = 'Join'; toast('Could not join: ' + (e && e.message ? e.message : 'that did not work.')); });
+      } });
+      var no = el('button', { class: 'quiet', type: 'button', text: 'Say no', onclick: function () {
+        act('leave').then(function () { if (window.linkHome) window.linkHome(); else location.href = '/live'; }).catch(fail);
+      } });
+      b.appendChild(el('div', { class: 'invite-card' }, [
+        el('p', { class: 'invite-said' }, [who + ' asks you into “', el('strong', { text: spaceTitle() }), '”.']),
+        el('p', { class: 'small dim', text: 'Join to see it live and tick, add and change things with them.' }),
+        el('div', { class: 'row' }, [join, no])]));
     } else if (S.holder_off && S.space.standin_active) {
       b.appendChild(el('div', { class: 'banner info' }, [el('p', { text: (S.space.standin_active === S.me.label ? 'Your Rouh' : memberName(S.space.standin_active).split(' ·')[0] + '’s Rouh') + ' holds the room while ' + memberName(S.space.holder).split(' ·')[0] + '’s Rouh is off. Everything goes back to it when it returns.' })]));
     } else if (S.holder_off) {
@@ -625,10 +664,12 @@
   function draw() {
     if (!S) return;
     drawAtWork();
-    document.title = (S.doc.fields.title || 'Live space') + ' · live';
-    $('title').textContent = S.doc.fields.title || 'A live space';
-    $('kind').textContent = S.space.kind_word + (S.space.mine ? ', held by your Rouh' : ', held by ' + memberName(S.space.holder) + '’s Rouh');
+    document.title = spaceTitle() + ' · live';
+    $('title').textContent = spaceTitle();
+    $('kind').textContent = S.space.kind_word + (S.space.mine ? ', held by your Rouh' : ', held by ' + memberName(S.space.holder).split(' ·')[0] + '’s Rouh');
     $('liveLine').textContent = liveLine();
+    $('loading').hidden = true;
+    $('menuOpen').hidden = !S.space.joined;
     drawWho();
     drawBanners();
     drawIntent();
@@ -641,6 +682,9 @@
     $('work').hidden = !S.space.joined;
     if (!cur && S.space.joined) startCursors();
   }
+
+  // Its name: the room's own once joined, else the one the invite carried; never "this space".
+  function spaceTitle() { return (S.doc.fields && S.doc.fields.title) || S.space.title || 'A live space'; }
 
   function showGone() {
     clear($('main')).appendChild(el('div', { class: 'empty' }, [el('h2', { text: 'This space is not here' }),
@@ -998,7 +1042,9 @@
       var to = +$('histRange').value;
       send([op('restore', { to: to })]).then(function () { toast('Brought back the version from change ' + to + '. Comments and decisions stay.'); });
     });
-    $('logOpen').addEventListener('click', openLog);
+    $('logOpen').addEventListener('click', function () { closeMenu(true); openLog(); });
+    $('menuOpen').addEventListener('click', openMenu);
+    $('menuClose').addEventListener('click', function () { closeMenu(); });
     $('inviteBox').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var label = $('inviteWho').value; if (!label) return;
@@ -1007,7 +1053,10 @@
     $('leave').addEventListener('click', function () {
       act('leave').then(function () { if (window.linkHome) window.linkHome(); else location.href = '/live'; }).catch(fail);
     });
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeLog(); });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      if (!$('logDrawer').hidden) closeLog(); else closeMenu();
+    });
     loadPeers();
   }
 
@@ -1052,11 +1101,26 @@
       $('logClose').focus();
     }).catch(fail);
   }
-  function closeLog() { $('logDrawer').hidden = true; $('scrim').hidden = true; }
+  function closeLog() { $('logDrawer').hidden = true; $('scrim').hidden = $('menu').hidden; }
+
+  // The menu: everything that is not the work itself (who is here, your Rouh, a meeting time, history,
+  // the log, Leave), in one drawer over the page.
+  function openMenu() {
+    $('menu').hidden = false; $('scrim').hidden = false;
+    $('menuOpen').setAttribute('aria-expanded', 'true');
+    $('menuClose').focus();
+  }
+  function closeMenu(keepScrim) {
+    if ($('menu').hidden) return;
+    $('menu').hidden = true;
+    if (!keepScrim) $('scrim').hidden = true;
+    $('menuOpen').setAttribute('aria-expanded', 'false');
+    if (!keepScrim) $('menuOpen').focus();
+  }
 
   document.addEventListener('DOMContentLoaded', function () {
     $('logClose').addEventListener('click', closeLog);
-    $('scrim').addEventListener('click', closeLog);
+    $('scrim').addEventListener('click', function () { closeLog(); closeMenu(); });
     $('themeSwitch').addEventListener('click', function () {
       var root = document.documentElement;
       var dark = root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches;

@@ -192,7 +192,7 @@ export interface ServerMessages {
   link_partner_working: { on: boolean; who: string[]; };
   /** Rouh Link: a quiet line about a connection or a space (asked to connect, asked into a space). */
   /** `open`, since step 202-10: the place in Rouh the line is about (a watch list another Rouh shared), else Live. */
-  link_notice: { said: string; open?: string; };
+  link_notice: { said: string; open?: string; space?: string; };
 }
 
 /** Every message the page sends, by type, with its fields (PROTOCOL.md, "Client to server"). */

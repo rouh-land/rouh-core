@@ -277,20 +277,39 @@
       first = false;
     });
     invited.forEach(function (s) {
-      var open = inRouh(el('a', { class: 'ctl' + (first ? ' lv-go' : ''), href: spaceHref(s.space_id), text: 'Open' }));
+      // The invite is one decision in one place: Join and Say no side by side, and Join takes the person
+      // straight into the space, working (18 December 2026, Petar: "there is NO but there is no Join").
+      var join = btn('Join', 'lv-join' + (first ? ' lv-go' : ''), function () { joinSpace(s.space_id, join); });
       box.appendChild(el('div', { class: 'lv-item' }, [
         el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(holderName(s.holder)) }),
         el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: 'You are asked into ' + (/^live /i.test(s.kind_word) ? 'a ' : 'a live ') + s.kind_word.toLowerCase() + ': “' + s.title + '”.' }),
           el('span', { class: 'lv-sub', text: 'Held by ' + holderName(s.holder) + '’s Rouh' })]),
-        el('div', { class: 'lv-acts' }, [open,
+        el('div', { class: 'lv-acts' }, [join,
           // Not going in is one press too (round 1: "I can't say no without going in first").
-          btn('Say no', 'lv-quiet', function () {
+          btn('Say no', 'lv-quiet lv-no-space', function () {
             API.post('/api/link/spaces/' + encodeURIComponent(s.space_id) + '/act', { act: 'leave' })
               .then(function () { toast('Said no to “' + s.title + '”. ' + holderName(s.holder) + '’s Rouh is told.'); return load(); }).catch(fail);
           })])
       ]));
       first = false;
     });
+  }
+
+  // Join a space this Rouh was asked into, then open it. `button`, when given, says it is joining meanwhile
+  // and comes back if the join fails, with the reason (the holder's Rouh off, say).
+  var joining = {};
+  function joinSpace(sid, button) {
+    if (joining[sid]) return joining[sid];
+    if (button) { button.disabled = true; button.textContent = 'Joining…'; }
+    joining[sid] = API.post('/api/link/spaces/' + encodeURIComponent(sid) + '/act', { act: 'join' })
+      .then(function () { delete joining[sid]; go(spaceHref(sid)); load(true); })
+      .catch(function (e) {
+        delete joining[sid];
+        if (button) { button.disabled = false; button.textContent = 'Join'; }
+        toast('Could not join: ' + (e && e.message ? e.message : 'that did not work.'));
+        throw e;
+      });
+    return joining[sid];
   }
 
   function holderName(label) {
@@ -961,6 +980,13 @@
       if ($('headActs')) $('headActs').hidden = true;
       clearInterval(L.timer);
       if (logOpen()) closeLog();
+    },
+    /* Join a space this Rouh was asked into and open it (the notice's Join, app/runs.js). */
+    join: function (sid) { return joinSpace(String(sid || '')); },
+    /* Say no to a space this Rouh was asked into (the notice's Say no). */
+    sayNo: function (sid) {
+      return API.post('/api/link/spaces/' + encodeURIComponent(String(sid || '')) + '/act', { act: 'leave' })
+        .then(function () { if (L.open) load(); });
     },
     /* Escape closes the log first, when it is open; the host asks before closing the layer. */
     closing: function () { if (logOpen()) { closeLog(); return false; } return true; }

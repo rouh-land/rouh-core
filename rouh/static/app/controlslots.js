@@ -223,6 +223,12 @@ function itemNow(item) {
     if (!out.title) out.title = 'A task';
     return out;
   }
+  if (item.kind === 'space') {
+    // A live space (18 December 2026): its page in Live, by its id; its title as it was put in.
+    out.address = '/link/space/' + encodeURIComponent(item.ref);
+    if (!out.title) out.title = 'A live space';
+    return out;
+  }
   if (item.kind === 'chat') {
     var chat = CHATS ? chatById(item.ref) : null;
     if (chat) out.title = threadName(chat) || out.title;
@@ -328,6 +334,8 @@ function openHere() {
   if (m) return { kind: 'run', ref: decodeURIComponent(m[1]) };
   m = /^\/chat\/([^/?#]+)/.exec(path);
   if (m) return { kind: 'chat', ref: decodeURIComponent(m[1]) };
+  m = /^\/(?:link|live)\/space\/([^/?#]+)/.exec(path);
+  if (m) return { kind: 'space', ref: decodeURIComponent(m[1]) };
   // A task's or a subtask's own page, by its folder; the deepest folder is the step.
   m = /^\/task\/(.+?)\/?$/.exec(path);
   if (m) {
@@ -512,6 +520,7 @@ function itemFace(it, now) {
     return leadingEmoji(String(/** @type {any} */ (it).icon || '')) || leadingEmoji(now.title) || '📋';
   }
   if (it.kind === 'run') return '⚙️';
+  if (it.kind === 'space') return leadingEmoji(now.title) || '🤝';
   return leadingEmoji(now.title) || '💬';
 }
 
@@ -585,13 +594,15 @@ function activeSay() {
    take me to the code run. Sometimes some of the features don't have respective chats or tasks." The
    same box and the same words as the chat's bolt, for the run the head was painted for. */
 var RUN_SAID = /** @type {Record<string, string>} */ ({});
-var RUN_HEADS = ['oneActive', 'jobActive'];
+// And on a live space's head (`#liveActive`, 18 December 2026), for the space open there (`data-space`).
+var RUN_HEADS = ['oneActive', 'jobActive', 'liveActive'];
 function runActiveSay() {
   RUN_HEADS.forEach(function (bid) {
     var b = $(bid);
     if (!b) return;
-    var id = b.dataset.run || '';
-    var holder = id ? slotHolding('run', id) : null;
+    var kind = b.dataset.space ? 'space' : 'run';
+    var id = b.dataset.space || b.dataset.run || '';
+    var holder = id ? slotHolding(kind, id) : null;
     var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
     if (key === RUN_SAID[bid]) return;
     RUN_SAID[bid] = key;
@@ -607,7 +618,8 @@ window.addEventListener('rouh:room-say', function () { try { runActiveSay(); } c
 RUN_HEADS.forEach(function (bid) {
   var b = $(bid);
   if (b) b.addEventListener('click', function () {
-    if (b.dataset.run) putOpen({ kind: 'run', ref: b.dataset.run, title: b.dataset.title || '' });
+    if (b.dataset.space) putOpen({ kind: 'space', ref: b.dataset.space, title: b.dataset.title || '' });
+    else if (b.dataset.run) putOpen({ kind: 'run', ref: b.dataset.run, title: b.dataset.title || '' });
   });
 });
 
@@ -1007,6 +1019,10 @@ function onScreen() {
     var rec = taskRecs[here.ref];
     return { kind: 'run', ref: here.ref, title: rec ? (rec.title || '') : '' };
   }
+  if (here.kind === 'space') {
+    var head = $('liveTitle');
+    return { kind: 'space', ref: here.ref, title: head ? (head.textContent || '').trim() : '' };
+  }
   if (here.kind === 'task') {
     var row = here.ref ? taskRow(here.ref) : taskAtFolder(here.folder);
     return { kind: 'task', ref: here.ref, folder: here.folder, title: row ? taskTitle(row) : '' };
@@ -1103,7 +1119,7 @@ function putOpen(what) {
   }
   PUT.what = what;
   PUT.back = /** @type {HTMLElement|null} */ (document.activeElement);
-  var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : 'This run');
+  var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : what.kind === 'space' ? 'This live space' : 'This run');
   var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
   // Already in a slot: that slot first, to open, change or take out; another slot below moves it.
   PUT.held = holder ? holder.id : 0;
@@ -1144,7 +1160,7 @@ function putOpen(what) {
     + (holder.word || slotNow(holder).title) + '.' : '';
   $('crPutNote').hidden = !holder;
   // An emoji suggested up front: its own, else one for what it is.
-  emojiSet('crPutEmoji', leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : what.kind === 'task' ? taskEmoji(what) : '💬'));
+  emojiSet('crPutEmoji', leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : what.kind === 'task' ? taskEmoji(what) : what.kind === 'space' ? '🤝' : '💬'));
   var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
   word.value = '';
   // A task's number, "232-01", is the word it is said by; else the start of its name. Left empty,

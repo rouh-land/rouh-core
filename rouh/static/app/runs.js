@@ -20210,7 +20210,16 @@ function liveOpen(space, accept) {
   LIVE.space = want;
   var hub = $('liveHub'), frame = /** @type {HTMLIFrameElement|null} */ ($('liveFrame')), back = $('liveBack');
   if (hub) hub.hidden = !!want;
-  if (back) back.hidden = !want;
+  // The head's own way back to Live is enough; a second "Back to Live" beside it said the same (18 December 2026).
+  if (back) back.hidden = true;
+  // Add to Active for the space open here, as on a run's head (`controlslots.js`, runActiveSay).
+  var act = $('liveActive');
+  if (act) {
+    act.hidden = !want;
+    if (want) act.dataset.space = want; else delete act.dataset.space;
+    act.dataset.title = want ? LIVE.title : '';
+    window.dispatchEvent(new CustomEvent('rouh:room-say'));
+  }
   if (frame) {
     frame.hidden = !want;
     var src = want ? '/link/space/' + encodeURIComponent(want) + '?in=rouh' : '';
@@ -20261,6 +20270,8 @@ window.RouhLiveHost = {
   },
   titled: function (title) {
     LIVE.title = String(title || '');
+    var act = $('liveActive');
+    if (act && LIVE.space) act.dataset.title = LIVE.title;
     liveHead();
     if (LIVE.open) addrTouch();
   },
@@ -20277,9 +20288,26 @@ window.addEventListener('rouh:link-notice', function (e) {
   if (LIVE.open && !LIVE.space && window.RouhLive) window.RouhLive.shown('');
   // Step 202-10: a line about a watch list another Rouh shared names its own place (`/watch/a<id>`).
   var place = typeof m.open === 'string' && /^\/watch(\/a\d+)?$/.test(m.open) ? m.open : '';
+  // An invite into a live space is answered on the notice itself: Join joins it and opens it, one press
+  // (18 December 2026), and Say no beside it turns it down, as on Live.
+  var space = typeof m.space === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(m.space) ? m.space : '';
   notify(said, { tone: 'info', kind: 'reminder',
-                 action: place ? { label: 'Open Watch list', run: function () { goToAddress(place); } }
-                   : { label: 'Open Live', run: function () { liveOpen(''); } }, for: 15000 });
+                 action: space ? { label: 'Join', run: function () {
+                   if (window.RouhLive && window.RouhLive.join) {
+                     window.RouhLive.join(space).catch(function (err) {
+                       notify('Could not join: ' + (err && err.message ? err.message : 'that did not work.'), { tone: 'error', now: true });
+                       liveOpen('');
+                     });
+                   } else liveOpen(space);
+                 } }
+                   : place ? { label: 'Open Watch list', run: function () { goToAddress(place); } }
+                   : { label: 'Open Live', run: function () { liveOpen(''); } },
+                 also: space ? { label: 'Say no', run: function () {
+                   var no = window.RouhLive && window.RouhLive.sayNo ? window.RouhLive.sayNo(space) : Promise.reject(new Error('Live is not loaded.'));
+                   no.then(function () { notify('Said no. Their Rouh is told.', { tone: 'info', now: true }); })
+                     .catch(function (err) { notify('Could not say no: ' + (err && err.message ? err.message : 'that did not work.'), { tone: 'error', now: true }); });
+                 } } : null,
+                 for: 15000 });
 });
 
 (function () {

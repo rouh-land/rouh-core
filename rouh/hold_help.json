@@ -2287,16 +2287,17 @@
   "s2-run-active": {
    "at": [
     "#oneActive",
-    "#jobActive"
+    "#jobActive",
+    "#liveActive"
    ],
    "name": "Add to Active",
-   "say": "Puts this run or job into Active, the short list of work you are keeping going right now at the top of the menu, so you can open this run or job again from there even when it belongs to no chat or task. Once it is in, it says In Active and opens a box to open, change, move or take it out.",
+   "say": "Puts this run, job or live space into Active, the short list of work you are keeping going right now at the top of the menu, so you can open it again from there even when it belongs to no chat or task. Once it is in, it says In Active and opens a box to open, change, move or take it out.",
    "guide": [
     "running#A run's card and page"
    ],
-   "line": "Keep this run in your Active list",
+   "line": "Keep this in your Active list",
    "area": "runs",
-   "where": "in the run's head, the lightning bolt",
+   "where": "in the head of a run, a job or a live space, the lightning bolt",
    "own_name": true,
    "first": {
     "say": "Puts this run into Active, the list at the top of the menu, so you can find and open it again later. Once it is in, it says In Active.",
@@ -27774,6 +27775,21 @@
     "line": "Draw more texts of this group"
    }
   },
+  "s6-notice-also": {
+   "name": "The notification's second action",
+   "say": "The other answer this notification offers, beside its main button: on an invite into a live list, Say no turns the invite down and tells the Rouh that asked, without opening anything.",
+   "guide": [
+    "notifications#The bell and its list"
+   ],
+   "line": "Give the notification's other answer",
+   "area": "top",
+   "where": "beside the main button on a notification",
+   "own_name": true,
+   "first": {
+    "say": "The other answer this notification offers, beside its main button: on an invite into a live list, Say no turns the invite down and tells the Rouh that asked, without opening anything.",
+    "line": "Give the notification's other answer"
+   }
+  },
   "s6-notice-dismiss-word": {
    "name": "Dismiss",
    "say": "Takes this notice off your list now. It is kept under Dismissed in Notifications for thirty days, so you can still find it there later if you need it.",
@@ -28427,6 +28443,91 @@
    "guide": [
     "chat-phone"
    ]
+  } ,
+  "s4-live-invite-join": {
+   "at": [
+    "#lv-needs button.lv-join"
+   ],
+   "name": "Join",
+   "say": "Says yes to the live space you were asked into and opens it at once, so you can tick, add and change things with them straight away.",
+   "guide": [
+    "live#Live spaces"
+   ],
+   "line": "Join this live space and open it",
+   "area": "live",
+   "where": "on an invite into a live space, under Needs you",
+   "first": {
+    "say": "Says yes to the live space you were asked into and opens it at once, so you can tick, add and change things with them straight away.",
+    "line": "Join this live space and open it"
+   }
+  },
+  "s4-live-invite-no": {
+   "at": [
+    "#lv-needs button.lv-no-space"
+   ],
+   "name": "Say no",
+   "say": "Turns down the invite into this live space without opening it. The Rouh that asked is told, and the invite leaves Needs you.",
+   "guide": [
+    "live#Live spaces"
+   ],
+   "line": "Turn this invite down",
+   "area": "live",
+   "where": "on an invite into a live space, under Needs you",
+   "first": {
+    "say": "Turns down the invite into this live space without opening it. The Rouh that asked is told, and the invite leaves Needs you.",
+    "line": "Turn this invite down"
+   }
+  },
+  "s4-live-peer-change": {
+   "at": [
+    "#lv-peers button[aria-label^=\"Change what\"]"
+   ],
+   "name": "Change",
+   "say": "Opens what this connected Rouh may do for you, such as watch, comment, edit or propose, and in which silos, so you can give it more or take some away.",
+   "guide": [
+    "live#Live spaces"
+   ],
+   "line": "Change what this Rouh may do",
+   "area": "live",
+   "where": "on a connected Rouh, under Your connections",
+   "first": {
+    "say": "Opens what this connected Rouh may do for you, such as watch, comment, edit or propose, and in which silos, so you can give it more or take some away.",
+    "line": "Change what this Rouh may do"
+   }
+  },
+  "s4-live-peer-cut": {
+   "at": [
+    "#lv-peers button.lv-cut"
+   ],
+   "name": "Cut",
+   "say": "Ends the connection with this Rouh: it can no longer reach yours, and it leaves the live spaces it was in. It may ask to connect again later.",
+   "guide": [
+    "live#Live spaces"
+   ],
+   "line": "Stop working with that Rouh; it can ask to connect again",
+   "area": "live",
+   "where": "on a connected Rouh, under Your connections",
+   "first": {
+    "say": "Ends the connection with this Rouh: it can no longer reach yours, and it leaves the live spaces it was in. It may ask to connect again later.",
+    "line": "Stop working with that Rouh; it can ask to connect again"
+   }
+  },
+  "s4-live-peer-more": {
+   "at": [
+    "#lv-peers summary.lv-quiet"
+   ],
+   "name": "More",
+   "say": "Opens the rarer things for this connection, such as blocking it for good or the grants it holds.",
+   "guide": [
+    "live#Live spaces"
+   ],
+   "line": "More for this connection",
+   "area": "live",
+   "where": "on a connected Rouh, under Your connections",
+   "first": {
+    "say": "Opens the rarer things for this connection, such as blocking it for good or the grants it holds.",
+    "line": "More for this connection"
+   }
   }
  },
  "aside": {

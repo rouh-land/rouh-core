@@ -3620,6 +3620,7 @@
     "designs/live-invites/**",
     "designs/live-access/**",
     "designs/live-hub/**",
+    "designs/live-space/**",
     "rouh/link/invite_mail.py",
     "rouh/link/doc.py",
     "rouh/link/htmldoc.py",

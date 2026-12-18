@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live space - list first</title>
+<style>
+:root {
+  --ground: #0a0c10; --panel: #12161c; --raised: #171c24; --line: #232a34; --ink: #e7ecf3; --dim: #8d9aac;
+  --accent: #5ec2ff; --accent-ink: #04121c; --partner: #ffb547; --focus: #5ec2ff; --good: #57d9a3; --bad: #ff7a70;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root { --ground: #f5f7f7; --panel: #ffffff; --raised: #eef2f3; --line: #d5dde0; --ink: #12191c; --dim: #4c5a60;
+    --accent: #0b6fa8; --accent-ink: #ffffff; --partner: #8a4b00; --focus: #0b6fa8; --good: #1c7a43; --bad: #b3243b; color-scheme: light; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 var(--sans); }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 17px; } h3 { font-size: 15px; }
+.dim { color: var(--dim); } .small { font-size: 13px; }
+button, input { font: inherit; color: inherit; }
+button { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--raised); cursor: pointer; }
+button:hover { border-color: var(--dim); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.quiet { background: transparent; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+input[type="text"] { min-height: 44px; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--ground); width: 100%; }
+.proto { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.proto span { align-self: center; color: var(--dim); font-size: 13px; }
+.proto button[aria-pressed="true"] { border-color: var(--accent); }
+.view { max-width: 760px; margin: 0 auto; padding: 16px 16px 80px; display: grid; gap: 16px; }
+.view[hidden] { display: none; }
+.headbar { display: flex; gap: 12px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 10px 16px; }
+.headbar h1 { font-size: 17px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+.invite { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; }
+.av { flex: none; padding: 0; min-height: 0; width: 36px; height: 36px; display: inline-grid; place-items: center; border: 2px solid var(--dim); border-radius: 9px; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--partner) 18%, var(--panel)); }
+.av.person { border-radius: 50%; }
+.acts { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; }
+.kind { color: var(--dim); font-size: 13px; }
+.live { font-size: 15px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.step { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.step input[type="checkbox"] { width: 22px; height: 22px; margin: 11px; accent-color: var(--accent); }
+.step .itext { border: 0; background: transparent; color: inherit; font: inherit; min-height: 44px; padding: 10px 6px; border-radius: 8px; width: 100%; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
+.step .itext:focus { box-shadow: 0 0 0 2px var(--accent); outline: none; }
+.step.done .itext { color: var(--dim); text-decoration: line-through; }
+.add { display: flex; gap: 8px; margin-top: 10px; }
+details.more { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+details.more > summary { min-height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-weight: 600; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(45deg); }
+details.more[open] > summary::after { transform: rotate(-135deg); }
+.more-body { padding: 0 16px 16px; display: grid; gap: 18px; }
+.more-body section { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.notice { position: fixed; right: 16px; bottom: 16px; left: 16px; max-width: 380px; margin-left: auto; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.notice[hidden] { display: none; }
+.who { display: flex; gap: 6px; }
+.tools { display: none; gap: 6px; flex-wrap: wrap; grid-column: 1 / -1; padding: 0 0 6px 44px; }
+.step:focus-within .tools { display: flex; }
+.tools button { min-height: 36px; font-size: 13px; padding: 0 12px; }
+.strip { position: sticky; top: 0; z-index: 3; background: var(--ground); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border: 1px solid var(--partner); border-radius: 14px; padding: 4px 6px 4px 14px; font-size: 13px; }
+.sq { width: 10px; height: 10px; border-radius: 3px; background: var(--partner); }
+.stop { border-color: var(--bad); color: var(--bad); background: transparent; font-weight: 600; }
+.opt { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 6px 12px; }
+.member { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.sw { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+select { min-height: 44px; border-radius: 9px; border: 1px solid var(--line); background: var(--ground); color: var(--ink); padding: 0 10px; }
+input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }
+.leave { color: var(--dim); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<nav class="proto" aria-label="Prototype states">
+  <span>Show:</span>
+  <button type="button" data-v="live" aria-pressed="true">Live, an invite</button>
+  <button type="button" data-v="notice" aria-pressed="false">The notice</button>
+  <button type="button" data-v="asked" aria-pressed="false">Space, not joined</button>
+  <button type="button" data-v="space" aria-pressed="false">Space, joined</button>
+  <button type="button" data-v="empty" aria-pressed="false">Empty</button>
+  <button type="button" data-v="busy" aria-pressed="false">A Rouh at work</button>
+  <button type="button" data-v="meet" aria-pressed="false">Meeting asked</button>
+  <button type="button" data-v="ended" aria-pressed="false">Ended</button>
+  <button type="button" data-v="fail" aria-pressed="false">Join fails</button>
+</nav>
+
+<div class="view" id="v-live">
+  <h2 id="needsHead">1 thing needs you</h2>
+  <div class="card">
+    <div class="invite">
+      <span class="av" aria-hidden="true">BR</span>
+      <div><p><strong>You are asked into a live list: “<span data-title></span>”.</strong></p>
+        <p class="small dim"><span data-holder></span> asked, from <span data-holder></span>’s Rouh</p></div>
+      <div class="acts"><button class="primary" type="button" data-join>Join</button><button class="quiet" type="button" data-no>Say no</button></div>
+    </div>
+  </div>
+  <p class="small dim" id="saidNo" hidden>Said no. Their Rouh is told.</p>
+</div>
+
+<div class="view" id="v-notice" hidden>
+  <p class="dim">Anywhere in Rouh, a notice comes up:</p>
+  <div class="notice" id="notice">
+    <p><strong><span data-holder></span> asks you into “<span data-title></span>”.</strong></p>
+    <div class="row"><button class="primary" type="button" data-join>Join</button><button class="quiet" type="button" data-no>Say no</button></div>
+  </div>
+</div>
+
+<div id="v-asked" hidden>
+  <div class="headbar"><button class="quiet" type="button">Live</button><h1 data-title></h1><span></span></div>
+  <div class="view">
+    <p class="kind">List, held by <span data-holder></span>’s Rouh</p>
+    <div class="card">
+      <p><strong><span data-holder></span> asks you into “<span data-title></span>”.</strong></p>
+      <p class="small dim">Join to see it live and tick, add and change things with them.</p>
+      <div class="row"><button class="primary" type="button" data-join id="askedJoin">Join</button><button class="quiet" type="button" data-no>Say no</button></div>
+      <p class="small" id="failSaid" role="status" hidden><strong>Could not join:</strong> Ben’s Rouh is off just now. Try again when it is back.</p>
+    </div>
+  </div>
+</div>
+
+<div id="v-space" hidden>
+  <div class="headbar"><button class="quiet" type="button">Live</button><h1 data-title></h1>
+    <div class="who" aria-label="Who is here"><button class="av person" type="button" aria-label="Follow Ben" title="Ben is here: press to follow">BR</button></div></div>
+  <div class="view">
+    <div><p class="kind">List, held by <span data-holder></span>’s Rouh</p><p class="live" id="liveLine"></p></div>
+    <div class="strip" id="atWork" hidden><span class="sq" aria-hidden="true"></span><span>Ben’s Rouh is at work: adding the spice stalls</span><button type="button" class="quiet">Skip to the end</button></div>
+    <div class="card" id="intent" hidden><p><strong>Your Rouh</strong> is working on: sort the list by stall, 2 of 5 steps.</p><div class="row"><button type="button">Skip to the end</button><button type="button" class="stop">Stop</button></div></div>
+    <div class="card" id="endedNote" hidden><p>This space has ended. What is here stays to read.</p></div>
+    <section class="card" aria-labelledby="itemsH">
+      <h2 id="itemsH">Items</h2>
+      <ul class="steps" id="items"></ul>
+      <p class="small dim" id="emptyNote" hidden>Nothing here yet. Add one, or ask your Rouh to.</p>
+      <form class="add" id="addForm"><label class="small dim" for="newItem" hidden>New item</label><input id="newItem" type="text" placeholder="Add to items"><button type="submit">Add</button></form>
+    </section>
+    <section class="card" id="meetCard" hidden aria-labelledby="meetH">
+      <div class="row"><h2 id="meetH" style="flex:1">Find a time to meet</h2><span class="small"><strong>1 of 2</strong> said yes</span></div>
+      <p class="small dim">Each of you says yes on your own screen. When you both say yes to the same time, each Rouh puts it in its own calendar.</p>
+      <div class="opt"><span>Saturday 10:00, 30 minutes</span><button type="button">Yes, this time</button></div>
+      <div class="opt"><span>Saturday 16:30, 30 minutes</span><button type="button">Yes, this time</button></div>
+    </section>
+    <details class="more">
+      <summary>More: your Rouh, people, meeting, history</summary>
+      <div class="more-body">
+        <section><h3>Your Rouh</h3><label class="small dim" for="ask">What should your Rouh do here?</label><input id="ask" type="text" placeholder="Add what we still need from the market"><div><button type="button">Ask your Rouh</button></div></section>
+        <section><h3>Find a time to meet</h3><p class="small dim">Your Rouhs compare calendars, only free or busy, and suggest times you are all free.</p><div><button type="button">Find a time</button></div></section>
+        <section><h3>People here</h3>
+          <label class="sw"><input type="checkbox" role="switch" checked> Show my cursor to others</label>
+          <div class="member"><span class="av person" aria-hidden="true">YO</span><span>You<br><span class="small dim">owner</span></span><span></span></div>
+          <div class="member"><span class="av" aria-hidden="true">YR</span><span>Your Rouh<br><span class="small dim">Rouh, owner</span></span><button type="button" class="quiet">Undo its edits</button></div>
+          <div class="member"><span class="av person" aria-hidden="true">BR</span><span>Ben<br><span class="small dim">editor</span></span><span></span></div>
+          <div class="member"><span class="av" aria-hidden="true">BR</span><span>Ben’s Rouh<br><span class="small dim">Rouh, editor</span></span><button type="button" class="quiet">Undo its edits</button></div>
+          <label class="small dim" for="askIn">Ask a Rouh in</label><input id="askIn" type="text" placeholder="Email, name or address"><div><button type="button">Ask in</button></div>
+          <label class="small dim" for="standin">Holds the room while your Rouh is off</label><select id="standin"><option>No stand-in</option><option>Ben’s Rouh</option></select>
+          <p class="small" id="peopleLine"></p></section>
+        <section><h3>History</h3><label class="small dim" for="hist">Slide back through every change</label><input id="hist" type="range" min="0" max="12" value="12"><div><button type="button" disabled>Bring back this version</button></div></section>
+        <section><h3>The log</h3><p class="small dim">Every change and message here, signed, in plain words.</p><div class="row"><button type="button">Read the log</button></div></section>
+        <section><div><button class="quiet leave" type="button">Leave this space</button></div></section>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+var DATA = {
+  title: 'Saturday market run',
+  holder: 'Ben Rivera',
+  people: 2, rouhs: 2,
+  items: [
+    { t: 'Saffron, small tin', done: true }, { t: 'Two tagines for the flat', done: false },
+    { t: 'Argan oil, cooking, 250 ml', done: false }, { t: 'Mint tea glasses, set of six', done: false },
+    { t: 'Spice mix for the neighbours', done: true }, { t: 'Leather slippers, size 38, the soft yellow ones from the stall by the fountain, not the stiff ones', done: false }
+  ]
+};
+function $(s) { return document.querySelector(s); }
+document.querySelectorAll('[data-title]').forEach(function (n) { n.textContent = DATA.title; });
+document.querySelectorAll('[data-holder]').forEach(function (n) { n.textContent = DATA.holder.split(' ')[0]; });
+function drawItems() {
+  var ul = $('#items'); ul.textContent = '';
+  DATA.items.forEach(function (it, i) {
+    var li = document.createElement('li'); li.className = 'step' + (it.done ? ' done' : '');
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.done; cb.id = 'it' + i;
+    cb.addEventListener('change', function () { it.done = cb.checked; drawItems(); });
+    cb.setAttribute('aria-label', 'Bought: ' + it.t); cb.disabled = ENDED;
+    var lab = document.createElement('textarea'); lab.rows = 1; lab.className = 'itext'; lab.value = it.t; lab.setAttribute('aria-label', 'Item'); lab.readOnly = ENDED; lab.addEventListener('change', function () { it.t = lab.value; });
+    var tools = document.createElement('div'); tools.className = 'tools';
+    ['Claim', 'Comment', 'Remove'].forEach(function (w) { var b = document.createElement('button'); b.type = 'button'; b.textContent = w;
+      if (w === 'Remove') b.addEventListener('click', function () { DATA.items.splice(i, 1); drawItems(); }); tools.appendChild(b); });
+    li.appendChild(cb); li.appendChild(lab); if (!ENDED) li.appendChild(tools); ul.appendChild(li);
+  });
+  var left = DATA.items.filter(function (x) { return !x.done; }).length;
+  $('#liveLine').textContent = ENDED ? 'Ended. ' + left + ' of ' + DATA.items.length + ' were left.' : 'Live: ' + DATA.people + ' people and ' + DATA.rouhs + ' Rouhs here. ' + left + ' of ' + DATA.items.length + ' left.';
+  $('#emptyNote').hidden = DATA.items.length > 0;
+  $('#peopleLine').textContent = 'You, ' + DATA.holder.split(' ')[0] + ', and your two Rouhs.';
+}
+drawItems();
+$('#addForm').addEventListener('submit', function (e) { e.preventDefault(); var v = $('#newItem').value.trim(); if (!v) return; DATA.items.push({ t: v, done: false }); $('#newItem').value = ''; drawItems(); });
+var FULL = DATA.items.slice(); var ENDED = false;
+function show(v) {
+  var base = { empty: 'space', busy: 'space', meet: 'space', ended: 'space', fail: 'asked' }[v] || v;
+  ['live', 'notice', 'asked', 'space'].forEach(function (k) { $('#v-' + k).hidden = k !== base; });
+  DATA.items = v === 'empty' ? [] : (DATA.items.length ? DATA.items : FULL.slice());
+  $('#atWork').hidden = v !== 'busy'; $('#intent').hidden = v !== 'busy'; $('#meetCard').hidden = v !== 'meet';
+  ENDED = v === 'ended';
+  $('#endedNote').hidden = v !== 'ended'; $('#addForm').hidden = v === 'ended'; $('#failSaid').hidden = v !== 'fail';
+  drawItems();
+  document.querySelectorAll('.proto button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false'); });
+}
+document.querySelectorAll('.proto button').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.v); }); });
+document.querySelectorAll('[data-join]').forEach(function (b) { b.addEventListener('click', function () { if (!$('#failSaid').hidden) return; show('space'); }); });
+document.querySelectorAll('[data-no]').forEach(function (b) { b.addEventListener('click', function () { show('live'); $('#v-live .card').hidden = true; $('#saidNo').hidden = false; $('#needsHead').textContent = 'Nothing needs you'; }); });
+</script>
+</body>
+</html>

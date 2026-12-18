@@ -786,7 +786,10 @@ def _space_invite(ctx, form) -> dict:
                                                    state="invited" if row.state != "live" else row.state, updated_at=now)
     log.write(ctx.org, "invited", f"{ctx.peer.name} asked this Rouh into {kinds.a_live(form['kind'])}: "
               f"“{str(form['title'])[:80]}”.", peer=ctx.peer.label, space=form["space_id"])
-    push_owner(ctx.org, {"type": "link_notice", "said": f"{ctx.peer.name} asks you into “{str(form['title'])[:60]}”."})
+    # The notice carries the space, so the page offers Join on it: one press joins and opens it (18 December 2026,
+    # Petar: "a popup that looks like a decision, there is NO but there is no Join").
+    push_owner(ctx.org, {"type": "link_notice", "said": f"{ctx.peer.name.split(' ·')[0]} asks you into “{str(form['title'])[:60]}”.",
+                         "space": form["space_id"]})
     return {}
 
 
@@ -1040,6 +1043,7 @@ async def page_state(org: str, sid: str, *, since: int = -1, wait: float = 0.0, 
                 "keep_asks": list(meta.get("keep_asks") or [])[-20:] if row.mine else []}
     return {
         "space": {"space_id": sid, "kind": row.kind, "kind_word": kinds.word(row.kind), "names": kinds.of(row.kind)["names"],
+                  "title": row.title or "",
                   "texts": kinds.of(row.kind)["texts"], "lists": kinds.of(row.kind)["lists"],
                   "mine": row.mine, "holder": row.holder_label, "state": row.state, "silo": row.silo,
                   "joined": row.mine or bool((row.meta or {}).get("joined")), "source": row.source,

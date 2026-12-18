@@ -33,7 +33,9 @@ COLOURS = ("blue", "sky", "cyan", "teal", "indigo", "violet", "magenta", "rose",
 #: A task or a subtask (a step) since 13 December 2026: the owner, "The subtasks have no way to be
 #: added to the control room. And they need to be added. Just like chats." Its ref is the task's
 #: id, which stays the same when it moves and its folder and number change.
-KINDS = ("chat", "run", "task")
+#: A live space (`rouh/link/spaces.py`) since 18 December 2026: Petar, "Live spaces should be like any
+#: other content ... I should be able to add it to Active." Its ref is the space's id.
+KINDS = ("chat", "run", "task", "space")
 HOWS = ("done", "dropped")
 #: The group's name, at most: 12 until 13 December 2026, when the owner asked for 50, so the name
 #: the Add box suggests is never cut short.
@@ -166,6 +168,15 @@ def _next_position(who) -> int:
     return (last + 1) if last is not None else 0
 
 
+def _space_of(who, ref: str) -> str:
+    """The title of this organisation's live space `ref`, or None when it has none by that id."""
+    from .models import LinkSpace
+
+    org_id, _ = _whose(who)
+    row = LinkSpace.objects.filter(org_id=org_id, space_id=ref).values_list("title", flat=True).first()
+    return None if row is None else " ".join(str(row or "").split())[:200]
+
+
 def _title_of(kind: str, ref: str) -> str:
     """A chat's or a task's own title, kept with the item so History can name it when the page's
     lists are not loaded. '' when it cannot be read; the page then names it by what it is."""
@@ -203,7 +214,7 @@ def _task_of(ref: str, folder: str) -> str:
 
 def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: str = "",
         word: str = "", slot_id=None, folder: str = "") -> dict:
-    """Put a chat, run or task in the room: in a new slot, or added to `slot_id`. {ok, did|why, slot}."""
+    """Put a chat, run, task or live space in the room: in a new slot, or added to `slot_id`. {ok, did|why, slot}."""
     ControlSlot, ControlItem = _models()
     org_id, user_id = _whose(who)
     kind = str(kind or "")
@@ -214,7 +225,12 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
         if not ref:
             return {"ok": False, "why": "Rouh cannot find that task."}
     if kind not in KINDS or not ref:
-        return {"ok": False, "why": "Say which chat, run or task to add to Active."}
+        return {"ok": False, "why": "Say which chat, run, task or live space to add to Active."}
+    if kind == "space":
+        space_title = _space_of(who, ref)
+        if space_title is None:
+            return {"ok": False, "why": "Rouh cannot find that live space."}
+        title = " ".join(str(title or "").split())[:200] or space_title
     title = " ".join(str(title or "").split())[:200] or _title_of(kind, ref)
     now = time.time()
     if slot_id not in (None, ""):

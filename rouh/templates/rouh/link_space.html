@@ -16,84 +16,98 @@
   <div class="spacer"></div>
   <span id="atWork" class="at-work" role="status" hidden></span>
   <div id="who" class="who" aria-label="Who is here"></div>
+  <button id="menuOpen" class="menu-open" type="button" hidden aria-haspopup="dialog" aria-controls="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
   <button id="themeSwitch" class="quiet" type="button" hidden>Theme</button>
 </header>
 <main class="page" id="main">
+  <!-- The list is the main stage (18 December 2026, Petar: "The main content is just a small part of it, but in
+       reality should have been the main stage"): the work itself, full width, and everything else behind the Menu
+       button at the top. -->
   <div class="lead">
-    <p class="dim small" id="kind">Live space</p>
     <h1 id="title">Loading…</h1>
-    <p class="live-line" id="liveLine" aria-live="polite">Connecting to your Rouh…</p>
+    <p class="dim small" id="loading" aria-live="polite">Connecting to your Rouh…</p>
   </div>
   <div id="state"></div>
   <div id="intent" hidden></div>
-  <div class="layout" id="work">
-      <section class="box rouh-box" id="rouhBox">
-        <header><h2>Your Rouh</h2></header>
-        <form id="rouhAsk" class="say-form">
-          <label for="rouhWords">What should your Rouh do here?</label>
-          <textarea id="rouhWords" rows="2" maxlength="1000" placeholder="Add the steps we agreed on"></textarea>
-          <button id="rouhGo" class="primary" type="submit">Ask your Rouh</button>
-        </form>
-        <div id="rouhBusy" class="stack" hidden>
-          <p id="rouhProgress" aria-live="polite"></p>
-          <div class="row"><button id="skip" type="button">Skip to the end</button><button id="stopRouh" class="danger" type="button">Stop</button></div>
-        </div>
-        <h3 style="margin-top:14px">Live steps</h3>
-        <ul class="feed" id="feed" aria-live="polite"></ul>
-      </section>
-    <div class="stack work-col">
-      <div id="lists" class="stack"></div>
-      <section class="box" id="meetingBox">
-        <header><h2>Meeting</h2>
+  <div class="stage" id="work">
+    <div id="lists" class="stack"></div>
+    <div id="texts" class="stack"></div>
+    <div id="meetingSlot"></div>
+  </div>
+</main>
+<!-- Everything but the work, behind one menu (18 December 2026, Petar: "Pretty much everything else is options
+     that should be behind a menu or settings. Logs, history, who is part of this, invites."). -->
+<aside id="menu" class="drawer menu" hidden role="dialog" aria-modal="true" aria-labelledby="menuH">
+      <div class="row"><h2 class="grow" id="menuH">This live space</h2><button id="menuClose" type="button">Close</button></div>
+      <div class="more-body">
+        <section class="more-part about">
+          <p class="small dim" id="kind">Live space</p>
+          <p id="liveLine" aria-live="polite"></p>
+        </section>
+        <section class="more-part rouh-box" id="rouhBox">
+          <h2>Your Rouh</h2>
+          <form id="rouhAsk" class="say-form">
+            <label for="rouhWords">What should your Rouh do here?</label>
+            <textarea id="rouhWords" rows="2" maxlength="1000" placeholder="Add what we still need"></textarea>
+            <div><button id="rouhGo" type="submit">Ask your Rouh</button></div>
+          </form>
+          <div id="rouhBusy" class="stack" hidden>
+            <p id="rouhProgress" aria-live="polite"></p>
+            <div class="row"><button id="skip" type="button">Skip to the end</button><button id="stopRouh" class="danger" type="button">Stop</button></div>
+          </div>
+          <h3>What the Rouhs did here</h3>
+          <ul class="feed" id="feed" aria-live="polite"></ul>
+        </section>
+        <section class="more-part" id="meetingBox">
+          <h2>Find a time to meet</h2>
+          <p class="small dim">Your Rouhs look at everyone’s calendar, only free or busy, and suggest times you are all free. Each of you says yes to one, and it goes in your calendars.</p>
           <div class="row">
             <label class="hidden" for="minutes">How long</label>
             <select id="minutes" style="width:auto"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1½ hours</option></select>
-            <button id="findTime" type="button">Find a meeting time</button>
+            <button id="findTime" type="button">Find a time</button>
           </div>
-        </header>
-        <div id="meeting" class="proposal"></div>
-      </section>
-      <div id="texts" class="stack"></div>
-    </div>
-    <aside class="stack side-col">
-      <section class="box">
-        <header><h2>Here</h2></header>
-        <div class="cursor-share">
-          <label class="switch" for="cursorShare"><input id="cursorShare" type="checkbox" role="switch" checked><span>Show my cursor to others</span></label>
-          <p class="small dim">Cursors are live only. They are never stored.</p>
-        </div>
-        <div id="members" class="stack"></div>
-        <div id="standinBox" class="stack" style="margin-top:12px"></div>
-        <form id="inviteBox" class="stack" hidden style="margin-top:12px">
-          <label for="inviteFind">Ask a Rouh in</label>
-          <div class="fd-box"><input id="inviteFind" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="inviteDrop" placeholder="Email, name or address">
-            <div id="inviteDrop" class="fd-drop" role="listbox" aria-label="The Rouh that matches" hidden></div></div>
-          <div id="invitePicked" class="fd-picked" hidden></div>
-          <p class="fd-said" id="inviteSaid">A connected Rouh's name, its address, or its person's email.</p>
-          <input id="inviteWho" type="hidden" value="">
-          <label for="inviteRole">As</label>
-          <select id="inviteRole"><option value="editor">Editor</option><option value="commenter">Commenter</option><option value="viewer">Viewer</option></select>
-          <button type="submit" id="inviteGo" disabled>Ask in</button>
-        </form>
-      </section>
-      <section class="box history">
-        <header><h2>History</h2><button id="histToggle" type="button" aria-expanded="false" aria-controls="hist">Show</button></header>
-        <div id="hist" class="stack" hidden>
-          <label for="histRange">Slide back through every change</label>
-          <input id="histRange" type="range" min="0" max="0" step="1" value="0">
-          <p id="histSaid" class="small dim"></p>
-          <div id="preview" class="preview"></div>
-          <button id="restore" type="button" disabled>Bring back this version</button>
-        </div>
-      </section>
-      <section class="box">
-        <header><h2>The log</h2></header>
-        <p class="small dim">Every change and message here, signed, in plain words.</p>
-        <div class="row" style="margin-top:8px"><button id="logOpen" type="button">Read the log</button><button id="leave" class="quiet" type="button">Leave</button></div>
-      </section>
-    </aside>
-  </div>
-</main>
+          <div id="meeting" class="proposal"></div>
+        </section>
+        <section class="more-part">
+          <h2>People here</h2>
+          <div class="cursor-share">
+            <label class="switch" for="cursorShare"><input id="cursorShare" type="checkbox" role="switch" checked><span>Show my cursor to others</span></label>
+            <p class="small dim">Cursors are live only. They are never stored.</p>
+          </div>
+          <div id="members" class="stack"></div>
+          <div id="standinBox" class="stack" style="margin-top:12px"></div>
+          <form id="inviteBox" class="stack" hidden style="margin-top:12px">
+            <label for="inviteFind">Ask a Rouh in</label>
+            <div class="fd-box"><input id="inviteFind" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="inviteDrop" placeholder="Email, name or address">
+              <div id="inviteDrop" class="fd-drop" role="listbox" aria-label="The Rouh that matches" hidden></div></div>
+            <div id="invitePicked" class="fd-picked" hidden></div>
+            <p class="fd-said" id="inviteSaid">A connected Rouh's name, its address, or its person's email.</p>
+            <input id="inviteWho" type="hidden" value="">
+            <label for="inviteRole">As</label>
+            <select id="inviteRole"><option value="editor">Editor</option><option value="commenter">Commenter</option><option value="viewer">Viewer</option></select>
+            <button type="submit" id="inviteGo" disabled>Ask in</button>
+          </form>
+        </section>
+        <section class="more-part history">
+          <header class="row"><h2 class="grow">History</h2><button id="histToggle" type="button" aria-expanded="false" aria-controls="hist">Show</button></header>
+          <div id="hist" class="stack" hidden>
+            <label for="histRange">Slide back through every change</label>
+            <input id="histRange" type="range" min="0" max="0" step="1" value="0">
+            <p id="histSaid" class="small dim"></p>
+            <div id="preview" class="preview"></div>
+            <button id="restore" type="button" disabled>Bring back this version</button>
+          </div>
+        </section>
+        <section class="more-part">
+          <h2>The log</h2>
+          <p class="small dim">Every change and message here, signed, in plain words.</p>
+          <div class="row" style="margin-top:8px"><button id="logOpen" type="button">Read the log</button></div>
+        </section>
+        <section class="more-part">
+          <div><button id="leave" class="quiet" type="button">Leave this space</button></div>
+        </section>
+      </div>
+</aside>
 <div id="scrim" class="scrim" hidden></div>
 <aside id="logDrawer" class="drawer" hidden aria-label="The log">
   <div class="row"><h2 class="grow">The log</h2><button id="logClose" type="button">Close</button></div>
