@@ -623,11 +623,15 @@ class Views:
             run["step"] = b["step"]
         if run["state"] in ("starting", "idle"):
             run["state"] = "working"
+        # Calls still open: a run inside one (a sub-agent, a long command) is given longer before
+        # its silence is looked at (`Runs.unstick`).
+        run["open_tools"] = int(run.get("open_tools") or 0) + 1
         run["last_at"] = e["at"]
 
     def _on_tool_closed(self, e, b) -> None:
         run = self._run(e)
         if run and run["state"] not in ENDED:
+            run["open_tools"] = max(0, int(run.get("open_tools") or 0) - 1)
             self._moved_on(run)
             # A call finishing is the run moving, so a long command's end
             # counts as much as its start (``Scheduler.close_overdue``).
@@ -686,6 +690,8 @@ class Views:
         # A turn ended well, so a conversation carried over to the key was taken.
         run["billing_resuming"] = False
         run["turns"] = int(run.get("turns") or 0) + 1
+        if not b.get("paused"):
+            run["open_tools"] = 0
         if b.get("message"):
             run["last_message"] = str(b["message"])
         if b.get("paused"):
@@ -883,7 +889,7 @@ class Views:
     def _on_work_landed(self, e, b) -> None:
         run = self._run(e)
         if run:
-            run.update(landed=b.get("sha"), land_reason=None,
+            run.update(landed=b.get("sha"), land_reason=None, handed_back_at=None, climbed=False,
                        # The run's own commit the landing took (`asuser._with_head`):
                        # what is left is what it committed after this.
                        landed_head=b.get("landed_head") or run.get("landed_head"),
@@ -923,8 +929,41 @@ class Views:
             run["conflict"] = b.get("conflict")
             run["conflict_question"] = b.get("question")
             run["conflict_needs_person"] = bool(b.get("needs_person"))
+            # A collision handed back to the run that wrote it: when, so that a run that then shows
+            # nothing is taken up the ladder by the program itself (`Runs.unstick`).
+            run["handed_back_at"] = (e["at"] if b.get("sent_back") and "collides" in str(b.get("reason") or "")
+                                     else None)
         # Sent back to fix a clash, it carries on working in the same turn.
         self._saved(e, carry_on=bool(b.get("sent_back")))
+
+    def _on_run_silent(self, e, b) -> None:
+        """A run read as working that showed nothing for long, or did not take what it was handed:
+        it is at its prompt, whatever it was shown as (`Runs.unstick`)."""
+        run = self._run(e)
+        if run and run["state"] == "working" and not run.get("question"):
+            run["state"] = "idle"
+            run["doing"] = ""
+            run["open_tools"] = 0
+            run["last_at"] = e["at"]
+
+    def _on_work_climbed(self, e, b) -> None:
+        """The program took a clash up the ladder itself (`Runs._climb`): once, and never handed back."""
+        run = self._run(e)
+        if run:
+            run["climbed"] = True
+            run["handed_back_at"] = None
+            if run["state"] == "working" and not run.get("question"):
+                run["state"] = "idle"
+                run["doing"] = ""
+            run["last_at"] = e["at"]
+
+    def _on_work_redone(self, e, b) -> None:
+        """A fresh run writes this one's change again (`Runs._redo`); this one's commits never land."""
+        run = self._run(e)
+        if run:
+            run["redone_as"] = b.get("as")
+            run["handed_back_at"] = None
+            run["last_at"] = e["at"]
 
     def _on_program_started(self, e, b) -> None:
         # Every connection died with the program that had them, so nobody is

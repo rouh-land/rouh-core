@@ -340,6 +340,7 @@
     ".github/workflows/**",
     "rouh/conflicts.py",
     "rouh/merge_pass.py",
+    "rouh/design_carry.py",
     "rouh/numbering.py",
     "rouh/saving.py",
     "rouh/self_update.py",

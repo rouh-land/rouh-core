@@ -747,6 +747,18 @@ move_to() {
 # used to run them), and land.sh's own when the repository is not Rouh's code (the workspace).
 # The first that fails stops the landing with its sentence and its flag (types=false, design=false,
 # duplicate=true ...); nothing is pushed and nothing is thrown away: the work stays on its branch.
+# The design record travels with the work (rouh/design_carry.py): kept beside the repository's own
+# git folder for each of the work's commits, and put back in a checkout landing those commits with no
+# record of its own - a redo, a re-land of a kept branch, a fresh worktree - so the design check never
+# refuses work for a record it had (run bd48db66, 18 December 2026). $1 is where the module is.
+carry_design() {
+  local where="${1:-$SELF_DIR}" said
+  [ -n "$PY" ] && [ -f "$where/rouh/design_carry.py" ] || return 0
+  said=$(cd "$where" && PYTHONPATH="$where" "$PY" -m rouh.design_carry --repo "$REPO" --range "$TARGET_REF..HEAD" 2>/dev/null)
+  [ -n "$said" ] && say "$said"
+  return 0
+}
+
 build_checks() {
   local home copy out rc said flag why
   [ -n "$PY" ] || return 0
@@ -766,6 +778,7 @@ build_checks() {
   # buildchecks that knows it.
   local repair=()
   grep -q -- '"--repair"' "$home/rouh/buildchecks.py" 2>/dev/null && repair=(--repair)
+  carry_design "$home"
   out=$(cd "$home" && ROUH_DESIGN_GUARD="$(setting ROUH_DESIGN_GUARD 1)" "$PY" -m rouh.buildchecks run \
     --repo "$REPO" --before "$TARGET_REF" --after HEAD --record "$REPO/.design/record.json" \
     --home "$home" "${repair[@]}" 2>"$copy/.said"); rc="$?"
@@ -1638,6 +1651,7 @@ if gq merge-base --is-ancestor "$TARGET_REF" HEAD >/dev/null 2>&1; then
   fetch_target || fail "could not reach $REMOTE, so nothing was landed"
 fi
 
+carry_design
 ATTEMPT=$(( $(gq for-each-ref --format='%(refname)' "refs/heads/land/pre/$RUN/" | wc -l | tr -d ' ') + 1 ))
 say "attempt $ATTEMPT, replaying $COMMITS commit(s) onto $TARGET_REF"
 
@@ -2025,7 +2039,14 @@ with open(os.environ["L_PARTS"], "w", encoding="utf-8") as fh:
 PYEOF
 
   WROTE=$(conflicts write <"$PARTS")
-  if [ -z "$WROTE" ]; then
+  if [ -z "$WROTE" ] && [ "$STATE" = "merged" ]; then
+    # Merged by Rouh, and nowhere to keep a record of it (fitting in the containers keeps none).
+    # The record is bookkeeping and the merge is the work: it goes on to the checks and the push.
+    # Until 18 December 2026 this fell through to the handback below, so in the containers every
+    # merge Rouh's pass finished was thrown away and reported as "back with the worker", and run
+    # bd48db66's finished work sat off main for six hours with its clash already merged.
+    say "Rouh merged it; there is no record to keep here, and none is needed to land it"
+  elif [ -z "$WROTE" ]; then
     # No record (fitting in the containers keeps none, or Rouh's Python would not
     # answer): that is a missing piece of bookkeeping, never a question for the
     # person. The collision goes back to the worker that wrote the code, as any
@@ -2047,6 +2068,8 @@ PYEOF
       "files=lines@$CONF_FILE" "merge_failed=$MERGE_WHY" \
       "reason=it collides with $TARGET, so it is back with the worker that wrote it${MERGE_WHY:+, because Rouh could not merge it itself: $MERGE_WHY}. Its work is kept on $PRE"
   fi
+  QUESTION=""
+  if [ -n "$WROTE" ]; then
   QUESTION=$(WROTE_JSON="$WROTE" "$PY" -c 'import json,os;print(json.loads(os.environ["WROTE_JSON"]).get("question") or "")')
   RID=$(WROTE_JSON="$WROTE" "$PY" -c 'import json,os;print(json.loads(os.environ["WROTE_JSON"]).get("id") or "")')
   HB=$(tmpfile handback.txt)
@@ -2068,6 +2091,7 @@ except Exception: print("")')
       "question=$QUESTION" "attempt=$ATTEMPT" "handback=@$HB" \
       "files=lines@$CONF_FILE" "merge_failed=$MERGE_WHY" \
       "reason=it collides with $TARGET, so it is back with the worker that wrote it${MERGE_WHY:+, because Rouh could not merge it itself: $MERGE_WHY}. Its work is kept on $PRE"
+  fi
   fi
   say "merged by Rouh; it goes on to the checks and the push like any other work"
 fi

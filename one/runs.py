@@ -598,6 +598,13 @@ class Runs(_RunInteraction):
         self.stranded_tries: dict[str, tuple[int, float]] = {}
         # The head of each code checkout beside a run already landed, so it is not asked twice.
         self.beside_done: dict[str, str] = {}
+        #: What each run's last landing answered, for the program's own climb up the ladder
+        #: (``_climb``), which has to know whether it landed.
+        self.last_land: dict[str, dict[str, Any]] = {}
+        #: Runs the program is taking up the ladder itself right now (``_climb``, ``_wake_silent``).
+        self.unsticking: set[str] = set()
+        #: When ``unstick`` last looked.
+        self._unstuck_at = 0.0
         #: Runs already asked once to finish what they left uncommitted, so a
         #: run that means it when it says the tests will not pass is asked once
         #: and then believed.
@@ -1552,7 +1559,17 @@ class Runs(_RunInteraction):
                            and run.get("cwd"))})
         run = self.views.runs.get(run_id) or run
         if run.get("state") == "saving":
-            await self._end_turn(run, driving=False, at_turn_end=False)
+            follow = await self._end_turn(run, driving=False, at_turn_end=False)
+            # What the landing gave back for the run - a clash to reconcile, work it left
+            # uncommitted - and anything queued for it while it was paused, typed at its prompt now.
+            # Until 18 December 2026 that answer was thrown away here: the clash was written down as
+            # sent back, the run was shown working on it, and nothing was ever typed, so run bd48db66
+            # sat at its prompt for five hours with its finished work off main and every message to
+            # it queued for a turn that never came.
+            if self.pending.get(run_id):
+                follow = "\n\n".join([*([follow] if follow else []), *self.pending.pop(run_id)])
+            if follow:
+                self._spawn(self._hand_to_prompt(run_id, follow, why="its paused turn was called over"))
         self.p.scheduler.wake()
 
     # -- a landing cut off before it answered ------------------------------------------------
@@ -1658,7 +1675,7 @@ class Runs(_RunInteraction):
 
     async def _land(self, run: dict[str, Any], *, driving: bool,
                     at_turn_end: bool = False, commits_only: bool = False,
-                    merge: bool = False, tell: bool = True) -> str | None:
+                    merge: bool = False, tell: bool = True, climbing: bool = False) -> str | None:
         """Put the run's commits on main. A follow-up for Claude if it must fix a clash.
 
         ``at_turn_end`` is the Stop hook rather than the run's exit, and is the
@@ -1666,6 +1683,15 @@ class Runs(_RunInteraction):
         with work still in flight never gets here: it is a pause (`_turn_ended`).
         """
         run_id = run["id"]
+        if run.get("redone_as"):
+            # Its change is being written again by a fresh run (``_redo``): landing the old commits
+            # now would put the same change on main twice. Said, never tried.
+            why = f"it is being written again, on top of what is on main now, by run {run['redone_as']}"
+            self.last_land[run_id] = {"landed": False, "reason": why}
+            self.list.append("work.not-landed", run=run_id, body={
+                "reason": why, "files": run.get("files") or [], "sent_back": False,
+                "redone_as": run["redone_as"]})
+            return None
         try:
             result = await self.docs.land(run["cwd"], run_id=run_id, space=run["space"],
                                           target=run.get("target"), flow=run.get("flow"),
@@ -1675,6 +1701,7 @@ class Runs(_RunInteraction):
                                           commits_only=commits_only, merge=merge)
         except Exception as exc:
             result = {"landed": False, "reason": f"{type(exc).__name__}: {exc}"}
+        self.last_land[run_id] = result
         if self.landing_cut_off(result):
             # The landing stopped before it said anything: most often the restart its own deploy
             # set off ended it after the push. What became of the work is looked up, not guessed.
@@ -1788,6 +1815,9 @@ class Runs(_RunInteraction):
         technical = self.technical(result)
         self.list.append("work.not-landed", run=run_id, body={
             "reason": reason, "files": files, "sent_back": False,
+            # The program is taking it up the ladder itself (``_climb``): what it does next is the
+            # news, not this step of it, so Rouh reports nothing for it.
+            **({"climbing": True} if climbing else {}),
             # Not the work's own failure and not the person's to answer: the program lands it again
             # by itself, and Rouh reports it without "Needs you" (`one_jobs.OneLander.report`).
             **({"technical": True} if technical else {}),
@@ -1983,9 +2013,15 @@ class Runs(_RunInteraction):
                 # ended before it lands what it left the first time it is looked at.
                 if now >= after:
                     await self._land_beside(run)
+            # Its own checkout, kept with commits not on main, after a landing that collided: no run
+            # is left to hand the clash to, so the program merges it itself, or has it written again.
+            cwd = run.get("cwd") or ""
+            if (run.get("checkout") == "kept" and cwd and os.path.isdir(cwd) and self.collided(run)
+                    and not run.get("climbed") and not run.get("redone_as")):
+                await self._climb(run["id"], "it ended with its work colliding with main")
+                continue
             # Its own checkout, kept with commits not on main, after a landing that failed for a
             # technical reason (`technical`): landed again the same way its turn's end lands it.
-            cwd = run.get("cwd") or ""
             if (run.get("checkout") == "kept" and cwd and os.path.isdir(cwd) and run.get("land_reason")
                     and run.get("repo") and self.s.space(run["space"]).repo
                     and self.technical({"reason": run.get("land_reason"),
@@ -1996,6 +2032,222 @@ class Runs(_RunInteraction):
                     continue
                 self.stranded_tries[cwd] = (tries + 1, now + self._stranded_wait(tries + 1))
                 await self._land(run, driving=False)
+
+    # -- finished work that sits: the program climbs the ladder itself -----------------------
+    #
+    # Petar, 18 December 2026, about run bd48db66, whose finished Back and Forward buttons sat off
+    # main for six hours: "You go back and find out why it got stuck and solve it so it doesn't get
+    # stuck again." Its paused turn was called over, its landing collided, the clash was written down
+    # as handed back and was never typed (``end_stale_pause`` dropped it), so the run read as working
+    # with nothing to wake it, a message to it was queued for a turn that never came, and no rung
+    # above "hand it back" ever fired. Rung four only works if the worker acts on it; when it does
+    # not, nothing may wait on it, on the person or on the chat. So:
+    #
+    # - a collision handed back to a run that then shows nothing for ``HANDBACK_QUIET`` is taken up
+    #   the ladder by the program itself: Rouh's merge pass (``_climb``, land.sh --merge), and if
+    #   that cannot land it, a fresh run writes the change again on top of main (``_redo``);
+    # - a run said to be working that has shown nothing for ``SILENT_WORKING`` (sooner with a
+    #   message waiting for it) is treated as a turn whose end was never heard (``_wake_silent``):
+    #   its work is landed and whatever is waiting for it is typed at its prompt;
+    # - an ended run whose work collided is climbed the same way (``land_stranded``).
+
+    #: How long a run handed back a collision may show nothing before the program merges it itself.
+    HANDBACK_QUIET = 10 * 60.0
+    #: How long a run said to be working may show nothing at all before it is looked at.
+    SILENT_WORKING = 30 * 60.0
+    #: The same, when a message is waiting for it.
+    SILENT_WITH_MESSAGE = 5 * 60.0
+    #: The same, while one of its tool calls is still open (a sub-agent or a long command).
+    SILENT_IN_TOOL = 3 * 3600.0
+    #: How often ``unstick`` looks.
+    UNSTICK_EVERY = 60.0
+
+    @staticmethod
+    def collided(run: dict[str, Any]) -> bool:
+        """Whether a run's work is off main because it collides, with nobody else's move to make."""
+        return "collides" in str(run.get("land_reason") or "") and not run.get("conflict_needs_person")
+
+    async def unstick(self) -> None:
+        """Every run that reads as working, or sits idle with a clash, and has shown nothing for too
+        long: taken up the ladder, or woken. The scheduler calls this; it looks once a minute."""
+        now = time.time()
+        if now - self._unstuck_at < self.UNSTICK_EVERY:
+            return
+        self._unstuck_at = now
+        from .listfile import epoch
+
+        for run in list(self.views.runs.values()):
+            run_id = run["id"]
+            if (run["kind"] != "agent" or run["state"] not in ("working", "idle") or run.get("interactive")
+                    or run.get("waiting_on") or run.get("question") or run.get("api_error")
+                    or run_id in self.stopping or run_id in self.takeovers or run_id in self._typing
+                    or run_id in self.unsticking or self.launching(run_id) or run_id in self.switching
+                    or run.get("redone_as")):
+                continue
+            try:
+                silent = now - float(epoch(run["last_at"]))
+            except Exception:  # noqa: BLE001 - a run with no time on it is not judged
+                continue
+            clash = bool(run.get("handed_back_at")) or (run["state"] == "idle" and self.collided(run))
+            if clash and not run.get("climbed"):
+                if silent >= self.HANDBACK_QUIET:
+                    log.info("run %s has shown nothing for %s since its clash; merging it itself",
+                             run_id, hours(silent))
+                    self._spawn(self._climb(run_id, (
+                        f"its work collided with main and it showed nothing for {int(silent // 60)} "
+                        "minutes after being handed the clash")))
+                continue
+            if run["state"] != "working":
+                continue
+            limit = (self.SILENT_IN_TOOL if int(run.get("open_tools") or 0) > 0
+                     else self.SILENT_WITH_MESSAGE if self.pending.get(run_id) else self.SILENT_WORKING)
+            if silent >= limit:
+                log.info("run %s reads as working and has shown nothing for %s; waking it",
+                         run_id, hours(silent))
+                self._spawn(self._wake_silent(run_id, silent))
+
+    async def _hand_to_prompt(self, run_id: str, text: str, *, why: str, written: bool = False) -> None:
+        """Type what the program has for a run at its prompt. If it is not taken, a clash goes up the
+        ladder at once rather than waiting on a run that cannot hear it."""
+        run = self.views.runs.get(run_id)
+        if run is None or run["state"] in ENDED:
+            return
+        terminal = self.p.terminals.get(run_id)
+        failed = ("it has no terminal" if terminal is None else
+                  await self._type_message(run_id, terminal, text, by="program", via=why, sent=not written))
+        if not failed:
+            return
+        run = self.views.runs.get(run_id) or run
+        self.list.append("run.silent", run=run_id, body={"why": f"what it was handed was not taken: {failed}"[:400]})
+        if run.get("handed_back_at") or self.collided(run):
+            await self._climb(run_id, f"it could not be handed its clash: {failed}")
+
+    async def _wake_silent(self, run_id: str, silent: float) -> None:
+        """A run said to be working that has shown nothing for long: its turn's end was never heard.
+
+        Ended here the way a lost Stop hook is (``idle_prompt`` above): its work is landed, and what
+        the landing gives back and what was queued for it are typed at its prompt."""
+        run = self.views.runs.get(run_id)
+        if run is None or run["state"] != "working" or run_id in self.unsticking:
+            return
+        self.unsticking.add(run_id)
+        try:
+            self.list.append("run.silent", run=run_id, body={
+                "why": f"it read as working and showed nothing for {int(silent // 60)} minutes",
+                "waiting": len(self.pending.get(run_id) or [])})
+            run = self.views.runs.get(run_id) or run
+            cut = await self._cut_off(run)
+            if cut is not None:
+                await self.api_error(run, {"error": cut["error"], "last_assistant_message": cut["message"]})
+                return
+            follow = await self._turn_ended(run, {"last_assistant_message": "", "stop_hook_active": False})
+            text = str((follow or {}).get("reason") or "")
+            if text:
+                # ``_turn_ended`` wrote down what it folded in as sent already.
+                await self._hand_to_prompt(run_id, text, why="after a silence", written=True)
+        finally:
+            self.unsticking.discard(run_id)
+
+    async def _climb(self, run_id: str, why: str) -> None:
+        """Rung six without anybody: Rouh's merge pass lands the clash, and if it cannot, rung five.
+
+        Once for each run. The run is never handed the clash again; whatever it does later is
+        landed the ordinary way (already on main by patch, or a new turn's own work)."""
+        run = self.views.runs.get(run_id)
+        if run is None or run_id in self.unsticking or run.get("climbed") or run.get("redone_as"):
+            return
+        self.unsticking.add(run_id)
+        try:
+            alive = run["state"] not in ENDED
+            self.list.append("work.climbed", run=run_id, body={"why": why[:400], "rung": "merge"})
+            self.fix_tries[run_id] = max(self.fix_tries.get(run_id, 0), 1)
+            run = self.views.runs.get(run_id) or run
+            cwd = run.get("cwd") or ""
+            if not (cwd and os.path.isdir(cwd) and run.get("repo") and self.s.space(run["space"]).repo):
+                await self._redo(run_id, "its checkout is gone, so its clash cannot be merged")
+                return
+            await self._land(run, driving=False, merge=True, tell=False, climbing=True)
+            got = self.last_land.get(run_id) or {}
+            if got.get("landed") or str(got.get("reason") or "") == "nothing new to land":
+                if alive and self.pending.get(run_id):
+                    await self._hand_to_prompt(run_id, "\n\n".join(self.pending.pop(run_id)),
+                                               why="after its clash was merged")
+                return
+            if got.get("needs_person"):
+                # The one clash Rouh never settles: it would drop the person's own words. Their
+                # conflict card carries it; nothing here adds a second question.
+                return
+            if self.technical(got) or self.check_refused(got):
+                # Not the clash any more: a technical failure is landed again by itself
+                # (``land_stranded``), and a check the merged work fails is the run's to fix.
+                if self.check_refused(got) and alive:
+                    await self._hand_to_prompt(run_id, agents.fix_the_checks(
+                        str(got.get("reason") or ""), target=run.get("target")), why="after its clash was merged")
+                return
+            await self._redo(run_id, "Rouh's merge pass could not land it: "
+                             + str(got.get("merge_failed") or got.get("reason") or "it did not say why"))
+        finally:
+            self.unsticking.discard(run_id)
+
+    async def _redo(self, run_id: str, why: str) -> None:
+        """Rung five: a fresh run writes the change again on top of what is on main now.
+
+        Started by the program itself, in the same space and from the same request, with the old
+        commits' words and diff (``rouh/conflicts.py``, ``redo_brief``). The old run is stopped and
+        its commits are never landed after this (``_land``): the same change twice is worse than
+        once. Its commits stay on their kept branch either way."""
+        run = self.views.runs.get(run_id)
+        if run is None or run.get("redone_as"):
+            return
+        from rouh import conflicts
+
+        facts = await asyncio.to_thread(self._redo_facts, run)
+        brief = conflicts.redo_brief(facts, brief=str(run.get("brief") or ""))
+        opts: dict[str, Any] = {
+            "brief": brief, "title": f"Again: {run.get('title') or 'a change'}"[:120], "kind": "agent",
+            "space": run["space"], "model": run.get("model"), "effort": run.get("effort"),
+            "engine": run.get("engine") or agents.DEFAULT_ENGINE, "task": run.get("task"),
+            "interactive": False, "expects": []}
+        fresh = self.request(opts, by=run.get("by") or "program", surface=str(run.get("surface") or ""))
+        self.list.append("work.redone", run=run_id, body={"as": fresh, "why": why[:400]})
+        log.info("run %s: %s; run %s writes the change again", run_id, why[:200], fresh)
+        run = self.views.runs.get(run_id) or run
+        if run["state"] not in ENDED:
+            with contextlib.suppress(RunError):
+                await self.stop(run_id, by="program", how="stopped", source="the program's landing ladder",
+                                why=f"its change is being written again by run {fresh}")
+
+    def _redo_facts(self, run: dict[str, Any]) -> dict[str, Any]:
+        """What ``conflicts.redo_brief`` reads, from the run's own checkout: its kept branch, its
+        commits' words, its diff and what reached main meanwhile. Whatever cannot be read is left out."""
+        import subprocess
+
+        cwd = run.get("cwd") or ""
+        target = run.get("target") or "main"
+        base = str(run.get("base_sha") or "")
+
+        def git(*args: str) -> str:
+            if not cwd or not os.path.isdir(cwd):
+                return ""
+            try:
+                got = subprocess.run(["git", "-c", "safe.directory=*", *args], cwd=cwd,
+                                     capture_output=True, text=True, timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                return ""
+            return got.stdout if got.returncode == 0 else ""
+
+        kept = [ref for ref in git("for-each-ref", "--format=%(refname:short)",
+                                   f"refs/heads/land/pre/{run['id']}/").split() if ref]
+        kept.sort(key=lambda r: int(r.rsplit("/", 1)[-1]) if r.rsplit("/", 1)[-1].isdigit() else 0)
+        head = kept[-1] if kept else (git("rev-parse", "HEAD").strip() or "")
+        git("fetch", "-q", "origin", target)
+        theirs = f"origin/{target}"
+        return {"target": target, "base": base, "pre_branch": kept[-1] if kept else head,
+                "mine": {"messages": [m for m in git("log", "--format=%s", f"{base}..{head}").splitlines() if m]
+                         if base and head else [],
+                         "diff": git("diff", f"{base}..{head}") if base and head else ""},
+                "theirs": {"messages": [m for m in git("log", "--format=%s", f"{base}..{theirs}").splitlines()
+                                        if m][:30] if base else []}}
 
     async def what_is_left(self, run: dict[str, Any]) -> dict[str, Any]:
         """What this run's checkout still holds that has not reached its branch.
@@ -2839,13 +3091,19 @@ class Runs(_RunInteraction):
             **({"forced": forced} if forced else {}), **({"why": why} if why else {}),
             # Its commits were tried at its end and would not land: what the landing said.
             **({"land_reason": land_why[:400]} if land_why else {}),
+            # Its change is being written again by a fresh run (``_redo``), which is what is said.
+            **({"redone_as": run["redone_as"]} if run.get("redone_as") else {}),
             # Not a turn to report: the run is carried on to fix what a check refused, or the
             # landing mends the refusal by itself on its next try (Rouh reports neither as over).
             **({"sent_back": True} if run_id in self.carried_to_fix
                or (land_why and self.repairable({"reason": land_why})) else {})})
         if left and leaves.get("unsaved") and land_why:
             left = f"{left}: landing them was tried as it ended and failed, because {land_why[:300]}"
-        if state == "reaped" and left:
+        if run.get("redone_as"):
+            # Not lost and not the person's: a fresh run writes the change again, and Rouh says so
+            # once, from the entry that started it (``work.redone``).
+            pass
+        elif state == "reaped" and left:
             # Cleaned up on the clock with its work not on main: that work is
             # in its checkout, which is kept, and somebody has to know.
             self.p.tell(run_id, f"{run['title']} was stopped after "

@@ -52,7 +52,7 @@ import logging
 import re
 from typing import Awaitable, Callable
 
-from . import browser_handoff, conflicts, modeldefaults, outbox, rules, run_report, runs, task_origin
+from . import browser_handoff, outbox, run_report, runs, task_origin
 from .assistant_job import (Lander, WorkspaceCopy, answer_from, fingerprint,
                             pick_page, saved_files, summary_from)
 from .memory import answering_in
@@ -82,7 +82,7 @@ NOT_DEPLOYED = "nothing here could deploy it, so it is on main and not live yet"
 API_ERROR = "api-error"
 
 DONE_KINDS = ("work.landed", "work.nothing-new", "work.not-landed", "agent.stopped",
-              "agent.pause-ended", "run.ended")
+              "agent.pause-ended", "run.ended", "work.redone")
 
 
 def _files_said(body) -> str:
@@ -385,6 +385,19 @@ class OneLander(Lander):
     async def report(self, entry: dict) -> dict | None:
         run_id, kind = str(entry.get("run")), entry.get("kind")
         body = entry.get("body") or {}
+        if kind == "work.redone":
+            # Rung five, taken by the program itself (one/runs.py, ``_redo``): said once, in the
+            # conversation the run came from, and the fresh run reports there too.
+            return await self._redone(run_id, body)
+        if (body.get("climbing") or body.get("redone_as")
+                or (kind == "work.not-landed" and "collides" in str(body.get("reason") or "")
+                    and not body.get("needs_person"))):
+            # A clash the program is taking up the ladder itself (one/runs.py, ``unstick``,
+            # ``_climb``): Rouh's merge pass lands it, or a fresh run writes it again. What comes of
+            # that is the news - a landing, a redo, or the one question that is the person's -
+            # never this step of it. Until 18 December 2026 a clash here was a "Needs you" card or a
+            # redo of Rouh's own, which needed a record the containers never write.
+            return None
         if body.get("sent_back") or body.get("carried_on"):
             # The program handed the turn straight back - to fix a clash, to
             # commit what it left, or to wait for a command it started - or
@@ -577,8 +590,6 @@ class OneLander(Lander):
                               question=body.get("question"))
                 log.warning("run %s needs the person to decide its conflict: %s",
                             run_id, body.get("question") or result.get("reason"))
-            elif await self._redo(run_id, title, run, body, result):
-                pass
             elif (body.get("technical") or body.get("cut_off")
                   or _CUT_OFF.search(str(body.get("reason") or ""))):
                 # Not the work's own failure and nothing for the person to answer: the program
@@ -608,80 +619,41 @@ class OneLander(Lander):
 
     # --- rung five: the run is gone, so redo rather than untangle ---------------
 
-    async def _redo(self, run_id, title, run, body, result) -> bool:
-        """Start a fresh run from the current main to write the change again.
+    async def _redone(self, run_id: str, body: dict) -> dict | None:
+        """The program started a fresh run to write a change again (one/runs.py, ``_redo``).
 
-        Rung five of the ladder on card 488. The run that wrote the code is not
-        there to reconcile anything, and untangling a stale patch by hand is the
-        slower, worse half of the choice: on 20 September 2026 the
-        thread-ownership fix was untangled twice and got nowhere, and writing it
-        again on top of what was there took one pass. So a fresh run is started
-        in the same space with the old commit message, the old diff and what
-        landed in the meantime, and told to reimplement.
-
-        False when there is nothing to start from, when this work has already
-        been redone once, or when the run that raised it is still going, because
-        then rung four is the right one and the program has already taken it.
+        Rung five of the ladder on card 488: the run that wrote the code could not reconcile its
+        clash and Rouh's merge pass could not land it, so the change is written again on top of what
+        is on main now, which on 20 September 2026 took one pass where untangling took two and got
+        nowhere. The fresh run is the same request, so it reports in the conversation the old one
+        came from, and is made by whoever made the old one.
         """
-        record_id = body.get("conflict")
-        if not record_id or run.get("state") not in ("idle", "done", "failed", "lost",
-                                                     "unfinished", "refused"):
-            return False
-        if run_id in self._redone:
-            log.info("run %s has already been redone once; the person decides this one", run_id)
-            return False
-        record = next((r for r in conflicts.read_all() if str(r.get("id")) == str(record_id)),
-                      None)
-        if record is None or record.get("redone_as"):
-            return False
-        first = str(run.get("brief") or "")
-        brief = conflicts.redo_brief(record, brief=first)
-        if rules.unruled(first) != first:
-            # It was the person's own work, so it is written again under their
-            # rules as they are now (`rules.with_rules`), not the copy it had.
-            brief = await asyncio.to_thread(rules.with_rules, brief, chat_id=runs.chat_of(run_id))
-        # A Claude Code run is redone on the code runs' tier, at its model's
-        # level, the way every run Rouh starts is (`starting._ask_the_program`).
-        told = {}
-        if (run.get("engine") or "claude") == "claude":
-            work = await asyncio.to_thread(modeldefaults.use_pair, "code_runs")
-            told = {"model": work.model, "effort": work.effort}
+        fresh = str(body.get("as") or "")
+        if not fresh or run_id in self._redone:
+            return None
+        self._redone.add(run_id)
         try:
-            got = await self.one.ask("start", brief=brief, title=f"Again: {title}"[:120],
-                                     space=run.get("space") or "assistant", **told)
-        except Exception:
-            log.exception("could not start a fresh run to redo %s", run_id)
-            return False
-        fresh = str((got or {}).get("run") or "")
-        if not fresh:
-            return False
-        # The fresh run is the same request as the one it is rewriting, so it
-        # came from the same conversation and reports there too. Its row is
-        # written here rather than waited for: a reference needs a run to hang
-        # off, and the program's own feed writes the same fields a moment later
-        # from the same facts (`runs.one_run`).
+            run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
+        except Exception:  # noqa: BLE001 - said with what is known
+            run = {}
+        title = (run.get("title") or "the job").strip()
         started_in = runs.chat_of(run_id)
         if started_in:
-            runs.record(fresh, title=f"Again: {title}"[:120], brief=runs.request_of(brief)[:4000],
-                        policy=runs.ONE_POLICY,
-                        workspace=str(run.get("space") or "assistant"),
-                        state="running", phase="starting", first=True)
+            runs.record(fresh, title=f"Again: {title}"[:120],
+                        brief=runs.request_of(str(run.get("brief") or ""))[:4000], policy=runs.ONE_POLICY,
+                        workspace=str(run.get("space") or "assistant"), state="running", phase="starting",
+                        first=True)
             runs.came_from(fresh, started_in)
-        # Made by whoever made the first (`rouh/task_origin.py`).
         with contextlib.suppress(Exception):
             task_origin.same_maker(run_id, fresh)
-        self._redone.add(run_id)
-        with contextlib.suppress(Exception):
-            conflicts.set_state(record, conflicts.HANDBACK, redone_as=fresh)
-        result.update(kind="redone", redo=fresh)
-        log.info("run %s cannot fix its own clash, so %s is writing it again", run_id, fresh)
-        await self._say(
-            f'[A job finished and its work would not go onto main: "{title}". Something '
-            "landed there while it ran and the two collide, and the job itself has stopped, "
-            "so a fresh one has been started to write the change again on top of what is "
-            "there now. Nothing is lost. Tell the person that in one short sentence. Do not "
-            "start anything.]")
-        return True
+        log.info("run %s could not land its clash, so %s is writing it again", run_id, fresh)
+        with answering_in(runs.reports_to(run_id)):
+            await self._say(
+                f'[A job finished and its work would not go onto main: "{title}". Something '
+                "landed there while it ran and the two collide, it could not be merged, so a fresh "
+                "job has been started to write the change again on top of what is there now. "
+                "Nothing is lost. Tell the person that in one short sentence. Do not start anything.]")
+        return {"id": run_id, "kind": "redone", "redo": fresh}
 
     # --- a turn that saved nothing ----------------------------------------------
 
@@ -922,7 +894,6 @@ class OneLander(Lander):
         where = ("Some of its work is on main" + (f"; {left}." if left else ".") if saved
                  else (f"None of its work reached main: {left}." if left
                        else "None of its work reached main."))
-        cwd = str(run.get("cwd") or "")
         blocks = [{"block": "text", "text": f"It was stopped because {why}."},
                   {"block": "text", "text": where}]
         card_id = await self._card(f"Failed: {title}", blocks,

@@ -1928,6 +1928,44 @@ layers, and the gate itself is not weakened:
    with `buildchecks.REPAIRABLE`, which makes the refusal technical: nobody is
    told, and `land_stranded` lands it again on its back-off.
 
+#### A collision nobody acts on is never left waiting
+
+Petar, 18 December 2026, about run bd48db66, whose finished Back and Forward
+buttons sat off main for six hours until a chat landed them by hand: "You go
+back and find out why it got stuck and solve it so it doesn't get stuck again."
+Four things went wrong in a row, and each is closed:
+
+1. **The clash was never handed to the run.** Its turn had paused on its own
+   background commands; when the pause was called over (`end_stale_pause`),
+   the landing collided and its handback was thrown away, though the list said
+   it was sent back. The run read as working, with nothing to wake it. Now what
+   the landing gives back, and anything queued meanwhile, is typed at its
+   prompt (`_hand_to_prompt`); a run that does not take it is climbed at once.
+2. **Nothing climbed when the run did not act.** `Runs.unstick`, on the
+   scheduler's loop once a minute: a run handed a clash that shows nothing for
+   `HANDBACK_QUIET` (10 minutes), or sits idle with its work colliding, is
+   taken up the ladder by the program itself (`_climb`): Rouh's merge pass
+   (`land.sh --merge`), and if that cannot land it, a fresh run writes the
+   change again on top of main (`_redo`, rung five, which Rouh then reports).
+   An ended run whose work collided is climbed the same way (`land_stranded`).
+   The program owns rungs five and six; Rouh reports what came of them.
+3. **A run shown working that showed nothing was never looked at.** After
+   `SILENT_WORKING` (30 minutes; 5 with a message waiting for it, 3 hours while
+   a tool call is open) its turn is ended as a lost Stop is (`_wake_silent`):
+   its work is landed and what is waiting for it is typed at its prompt, so a
+   message to a run idle at its prompt is delivered rather than queued for a
+   turn that never comes.
+4. **In the containers Rouh's merge pass was thrown away.** Fitting keeps no
+   conflict record, and `land.sh` treated a missing record as "hand it back"
+   even after its merge pass had merged the clash. A merge with no record now
+   goes on to the checks and the push.
+
+Two smaller ones: the design record travels with the work
+(`rouh/design_carry.py`: kept in the repository's git folder for each commit,
+keyed by author, date and message, and put back in a checkout landing those
+commits without one), and `job_status` says plainly when a run's final report
+says "landing" and nothing landed after it (`report_mismatch`).
+
 ## The one program
 
 `one/` is a separate program, from task 30's step 07, running beside Rouh on

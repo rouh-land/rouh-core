@@ -364,6 +364,9 @@ class Scheduler:
                 await self.close_overdue()
                 await self.costcap.check()
                 await self.end_stale_pauses()
+                # A clash nobody is acting on, or a run that reads as working and shows nothing:
+                # climbed or woken by the program itself, never left for a person (`Runs.unstick`).
+                await self.p.runs.unstick()
                 await self.p.runs.carry_on_api_errors()
                 if time.monotonic() - tidied > self.TIDY_EVERY or not tidied:
                     tidied = time.monotonic()

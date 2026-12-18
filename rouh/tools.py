@@ -17700,7 +17700,9 @@ class ToolRegistry:
                 facts["landing_notes"].append(f"Not saved to main: {run['land_reason']}")
             if run.get("left"):
                 facts["landing_notes"].append(f"Left behind: {run['left']}")
-            facts["mismatch"] = job_status.one_mismatch(entries, run, [t for t, _ in landed])
+            facts["mismatch"] = " ".join(m for m in (
+                job_status.one_mismatch(entries, run, [t for t, _ in landed]),
+                job_status.report_mismatch(entries, run)) if m)
         elif self.crew is not None and self.crew.get(job_id) is not None:
             mate = self.crew.get(job_id)
             meta = dict(getattr(mate, "meta", None) or {})

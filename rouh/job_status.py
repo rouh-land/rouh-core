@@ -248,6 +248,35 @@ def one_mismatch(entries: list[Mapping[str, Any]], run: Mapping[str, Any],
     return ""
 
 
+#: A final report that says its work is on its way to main, or there already.
+_SAYS_LANDING = re.compile(r"\b(landing|landed|is live|went live|goes live|on main|deployed)\b", re.I)
+
+
+def report_mismatch(entries: list[Mapping[str, Any]], run: Mapping[str, Any]) -> str:
+    """A run of the one program whose final report says its work is landing when it did not land.
+
+    A run is told to say "it is landing" as its turn ends, because the program lands it after. When
+    that landing fails, the report is still the run's last word, and on 18 December 2026 run
+    bd48db66's "the work is committed and landing" was read back for five hours while its work sat
+    off main with its clash unmerged. So the report is set beside what the landing really said.
+    """
+    said = [i for i, e in enumerate(entries)
+            if e.get("kind") == "agent.stopped" and (e.get("body") or {}).get("message")]
+    report = str(run.get("last_message") or "")
+    if not report or not _SAYS_LANDING.search(report):
+        return ""
+    after = entries[said[-1] + 1:] if said else entries
+    outcomes = [e for e in after if e.get("kind") in ("work.landed", "work.not-landed")]
+    last = outcomes[-1] if outcomes else None
+    if last is not None and last.get("kind") == "work.landed":
+        return ""
+    if last is None and (run.get("landed") or not run.get("land_reason")):
+        return ""
+    why = str(((last or {}).get("body") or {}).get("reason") or run.get("land_reason") or "it did not say why")
+    return ("Its final report says its work is landing, but nothing of it landed after that report: "
+            f"{' '.join(why.split())[:240]}. Believe the landing, not the report.")
+
+
 def crew_mismatch(meta: Mapping[str, Any], status: str) -> str:
     """A worker Rouh reported as died or failed that is done after all."""
     reported = str((meta or {}).get("reported") or "")

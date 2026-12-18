@@ -277,6 +277,7 @@ def land_code(a, path: str, tries: int = 3) -> int:
     if not target:
         return say(state="handback", reason=why, handback=why[0].upper() + why[1:] + ".")
     git("fetch", "-q", CODE, target, cwd=path)
+    carry_design(path, f"{target}..HEAD")
     carried = carry_across(path, target)
     if carried and carried.get("state") == "nothing":
         return say(state="nothing", reason=carried["reason"])
@@ -300,6 +301,7 @@ def land_code(a, path: str, tries: int = 3) -> int:
     # the design check, and land.sh's fit ran none (ROUH_LAND_FIT_ONLY). The core runs the checks that
     # read only git again for every proposal (rouh/codechanges.py) and the protected core the ones that
     # run code (rouh/selfcheck/own.py), so this is the early answer, not the only one.
+    carry_design(path, f"{target}..HEAD")
     refused, flag = build_checks(path, target)
     if refused:
         key, _, value = (flag or "checks=false").partition("=")
@@ -352,6 +354,23 @@ def landed_itself(a, path: str, head: str) -> int | None:
     return say(state="landed", landed=True, already=True, pushed_itself=True, sha=head, files=files[:200], deployed=True,
                deploy="live", deploy_reason="live: its commits are already in the code that runs",
                reason="already in the code that runs: this run handed it to the protected core itself")
+
+
+def carry_design(path: str, span: str) -> None:
+    """The design record travels with the work (rouh/design_carry.py, the change's own copy): kept for
+    its commits, or put back in a checkout landing them with none of its own - a redo, a re-land of a
+    kept branch - so the design check never refuses work for a record it had (run bd48db66)."""
+    if not (Path(path) / "rouh" / "design_carry.py").is_file():
+        return
+    try:
+        got = subprocess.run([sys.executable, "-m", "rouh.design_carry", "--repo", path, "--range", span],
+                             cwd=path, env=dict(os.environ, PYTHONPATH=path), capture_output=True, text=True,
+                             timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return
+    said = got.stdout.strip().splitlines()
+    if said:
+        print("rouh-land: " + said[-1], file=sys.stderr, flush=True)
 
 
 def design_record(path: str) -> dict | None:
