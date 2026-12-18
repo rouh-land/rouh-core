@@ -1384,6 +1384,17 @@ def _pagestate_hooks() -> None:
 _pagestate_hooks()
 
 
+def _pagework_hooks() -> None:
+    """What Ask Rouh to do it now on a page borrows from here to start its job (`rouh/pagework.py`)."""
+    from . import pagework, starting
+
+    pagework.hooks.start = lambda **fields: starting.start(
+        cfg=config, crew=crew, one=one, emit=Hub.broadcast, **fields)
+
+
+_pagework_hooks()
+
+
 def _name_checks_hooks() -> None:
     """What a page's Check trademark borrows from here to start its screening run (`rouh/name_checks.py`)."""
     from . import name_checks, starting

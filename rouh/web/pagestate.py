@@ -50,6 +50,13 @@ async def for_owner(request: HttpRequest):
     page = await asyncio.to_thread(askai.resolve, config.assistant_repo, rel)
     asks = await asyncio.to_thread(pagestate.saves_beside, page)
     before = (await asyncio.to_thread(pagestate.read, me.org_id, me.user_id, rel))["settings"] if asks else {}
+    if isinstance(body.get("key"), str) and body.get("value") is not None:
+        # Rouh's own marks on the comments a job was handed (`rouh/pagework.py`), put back on
+        # whatever copy the page saves, so an older tab cannot wipe "Rouh did it".
+        from rouh import pagework
+
+        body = dict(body, value=await asyncio.to_thread(
+            pagework.remark, me.user_id, me.org_id, rel, body["key"], body["value"]))
     try:
         saved = await asyncio.to_thread(pagestate.write, me.org_id, me.user_id, rel, body)
     except pagestate.Refused as exc:
@@ -67,4 +74,30 @@ async def for_owner(request: HttpRequest):
     return answer(saved, headers=NO_STORE)
 
 
-__all__ = ["for_owner"]
+async def work(request: HttpRequest):
+    """Ask Rouh to do it now, on a page that saves its choices: a job on its own waiting comments.
+
+    ``POST /api/page-state/work?doc=<page>`` with ``{"key", "item"}``, carried by Rouh's own page
+    (``workRelay`` in cards.js), which says which page it is. Only the owner; only the comments
+    saved for them on that page (`rouh/pagework.py`)."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    me = await sync_to_async(who)(request)
+    if me is None:
+        return refuse("Sign in to Rouh first.", 401)
+    body = body_of(request)
+    doc = str(request.GET.get("doc") or "")
+    try:
+        rel = await asyncio.to_thread(_page, doc)
+    except askai.Unavailable as exc:
+        return refuse(str(exc), 404)
+    from rouh import pagework
+
+    try:
+        got = await pagework.start(me, rel, body.get("key"), str(body.get("item") or ""))
+    except pagework.Refused as exc:
+        return refuse(str(exc), exc.status)
+    return answer(got, headers=NO_STORE)
+
+
+__all__ = ["for_owner", "work"]

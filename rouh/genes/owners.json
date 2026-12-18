@@ -173,6 +173,7 @@
     "rouh/pages.py",
     "rouh/picturelinks.py",
     "rouh/pagestate.py",
+    "rouh/pagework.py",
     "rouh/web/pagestate.py",
     "rouh/name_checks.py",
     "rouh/web/name_checks.py",

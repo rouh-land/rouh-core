@@ -4070,6 +4070,61 @@ function stateRelay(frame, m) {
   }).catch(function () {});
 }
 
+/* ---------- Ask Rouh to do it now, on a page's own comments ----------
+
+   A page that saves its choices beside it (`rouh-saves-choices`) keeps the
+   person's comments on its work in one of its keys. Its Ask Rouh to do it now
+   button hands up only which key and which item, never words:
+
+     page -> {type: 'rouh-page-work', id, key, item}       (item: a number, or 'all')
+     page <- {type: 'rouh-page-work', id, ok, said, value, error}
+
+   The server checks that the person is the owner and reads the waiting
+   comments from what it saved for them on that page, and starts the job
+   (`rouh/pagework.py`). Which page it is, is read off the frame this page
+   loaded, as for its settings above, so a page can only ever start work on
+   its own saved comments. `value` is the key's value afterwards, with the
+   comments marked as handed to Rouh. */
+
+var WORK_ROUTE = '/api/page-state/work';
+
+/** @param {any} frame @param {any} m */
+function workRelay(frame, m) {
+  var at = frame.rouhAt || '';
+  /** @param {any} said */
+  function say(said) {
+    said.type = 'rouh-page-work';
+    said.id = m.id;
+    try { frame.contentWindow.postMessage(said, '*'); } catch (err) {}
+  }
+  if (at.indexOf(WORKSPACE_ROUTE) !== 0 || typeof m.key !== 'string' || !m.key || m.key.length > 200) {
+    say({ ok: false, error: 'Rouh will not start work from here.' });
+    return;
+  }
+  var doc;
+  try { doc = decodeURIComponent(at.slice(WORKSPACE_ROUTE.length).split('?')[0]); }
+  catch (err) { say({ ok: false, error: 'Rouh will not start work from here.' }); return; }
+  if (doc.indexOf('_task/') === 0) { say({ ok: false, error: 'Rouh will not start work from here.' }); return; }
+  var item = m.item === undefined || m.item === null ? '' : String(m.item).slice(0, 40);
+  /** @type {Promise<unknown>} */
+  var before = frame.rouhState || Promise.resolve();
+  // After any save the page sent before it, so the comment just written is among those read.
+  frame.rouhState = before.then(function () {
+    return fetch(WORK_ROUTE + '?doc=' + encodeURIComponent(doc), {
+      credentials: 'same-origin', method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: m.key, item: item })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (/** @type {any} */ got) {
+        if (frame.rouhAt !== at) return;
+        if (!r.ok) { say({ ok: false, error: String(got && got.error || 'Rouh could not start it.') }); return; }
+        say({ ok: true, said: String(got.said || ''), value: got.value === undefined ? null : got.value,
+              run: String(got.run || ''), count: Number(got.count || 0) });
+      });
+    });
+  }).catch(function () { say({ ok: false, error: 'Rouh could not be reached. Is it still running?' }); });
+}
+
 /** A task page's own setting, kept in this browser's storage under the task's folder.
  * @param {any} frame @param {string} at @param {string} doc @param {any} m */
 function taskPageState(frame, at, doc, m) {
@@ -5517,7 +5572,8 @@ window.addEventListener('message', function (e) {
              && m.type !== 'rouh-page-view' && m.type !== 'rouh-askai'
              && m.type !== 'rouh-page-task' && m.type !== 'rouh-page-feedback'
              && m.type !== 'rouh-page-decision' && m.type !== 'rouh-page-height'
-             && m.type !== 'rouh-page-state' && m.type !== 'rouh-page-folder')) return;
+             && m.type !== 'rouh-page-state' && m.type !== 'rouh-page-folder'
+             && m.type !== 'rouh-page-work')) return;
   var frame = frameOf(e.source);
   if (!frame) return;
   if (m.type === 'rouh-page-height') {
@@ -5538,6 +5594,10 @@ window.addEventListener('message', function (e) {
   }
   if (m.type === 'rouh-page-state') {
     stateRelay(frame, m);
+    return;
+  }
+  if (m.type === 'rouh-page-work') {
+    workRelay(frame, m);
     return;
   }
   // The task browser saying which list it is showing, or asking which one

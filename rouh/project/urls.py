@@ -340,6 +340,8 @@ urlpatterns = [
     path("api/definitions", definitions.for_owner),
     # A page's own settings, the person's choices on it (`rouh/web/pagestate.py`).
     path("api/page-state", pagestate_web.for_owner),
+    # Ask Rouh to do it now: a job on the page's own waiting comments (`rouh/pagework.py`).
+    path("api/page-state/work", pagestate_web.work),
     # A list a page shares among everybody who may change it (`rouh/sharedlist.py`).
     path("api/page-list", sharedlist_web.for_owner),
     # Every page's checked sources, and his word that one holds (`rouh/web/sources.py`).

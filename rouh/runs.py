@@ -685,6 +685,12 @@ def crew_run(mate: Any) -> None:
     record(str(mate.get("id") or ""), **fields)
     kind_if_unknown(str(mate.get("id") or ""),
                     kind_of(policy=fields["policy"], workspace=fields["workspace"]))
+    if handoff is None:
+        # Comments a page handed it, marked Rouh did it or waiting again (`rouh/pagework.py`).
+        from . import pagework
+
+        pagework.run_changed(str(mate.get("id") or ""), landed=status == "done",
+                             failed=status in ("lost", "failed", "killed"))
     if status in ("done", "lost") and handoff is None:
         # What it decided, what failed and what fixed it, kept in memory (`synapse/jobmemory.py`, 217-02).
         from .synapse import jobmemory
@@ -764,6 +770,12 @@ def one_run(run: Mapping[str, Any]) -> None:
     # its start already said (a delegate_task works in the person's space and is
     # still a mutation).
     kind_if_unknown(run_id, kind_of(space=str(run.get("space") or "")))
+    # Comments a page handed it: Rouh did it once its work has landed, waiting again if it failed
+    # (`rouh/pagework.py`).
+    from . import pagework
+
+    pagework.run_changed(run_id, landed=row_state == "done" and handoff is None and bool(run.get("succeeded_at")),
+                         failed=row_state == "failed")
     # And how it ended, for which model succeeds (`rouh/modeloutcomes.py`).
     from . import modeloutcomes
 
