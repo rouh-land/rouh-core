@@ -41,26 +41,41 @@ html.chats-list #chatCol #modeAskCard,
 html.chats-list #chatCol .calm-myq { display: none !important; }
 
 html.chats-list #chatCol .chome-h {
-  display: block; flex: 1 1 auto; min-width: 0; margin: 0; padding-left: 0;
+  display: flex; align-items: center; flex: 0 1 auto; min-width: 0; margin: 0 auto 0 0;
+  height: var(--top-chip); padding: 0 14px; box-sizing: border-box; border-radius: 999px;
   font-size: 19px; font-weight: 650; letter-spacing: -0.01em; color: var(--text);
 }
 html.chats-list #chatCol .chome-find { display: grid; }
 /* Incognito is on Chats as it was on General's head. */
 html.chats-list #chatCol #incogBtn { display: grid; }
 
-/* Normal flow also ignores the phone fork header’s more-specific right inset.
-   The header is outside the scrolling list, so no cover, blur or negative layer is needed. */
+/* Like a regular chat, the list scrolls behind the floating head. The room at rest is inside
+   the scroller, not an empty band above it. Only the title and individual controls have glass:
+   no full-width blur, cover, mask or negative layer. The scoped inset overrides a fork's phone inset. */
 html.chats-list #chatCol .panel-transcript { overflow: hidden !important; }
 html.chats-list #chatCol .crumb {
-  position: static; inset: auto; z-index: auto; background: transparent;
+  position: absolute; inset: 0 0 auto !important; z-index: 8; background: transparent;
   padding: var(--top-air) 14px; min-height: var(--top-chip); box-sizing: content-box;
+  pointer-events: none;
 }
 html.chats-list #chatCol .crumb::before { content: none; }
-html.chats-list #chatCol .crumb-acts { position: static; margin-left: auto; }
-html.chats-list #chatHeadLift { background: transparent; border: 0; }
+html.chats-list #chatCol .chome-h,
+html.chats-list #chatCol .crumb-act {
+  background: color-mix(in srgb, var(--panel-2) 86%, transparent);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+html.chats-list #chatCol .crumb-acts { position: static; margin-left: auto; pointer-events: auto; }
+html.chats-list #chatHeadLift:not([hidden]) { display: contents; }
+html.chats-list #chatCol #chatSetup:not([hidden]) {
+  margin-top: calc(var(--top-air) * 2 + var(--top-chip) + 12px);
+}
 html.chats-list #chatCol #chomeList {
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto;
-  overscroll-behavior: contain; padding: 14px 14px 96px;
+  overscroll-behavior: contain;
+  padding: calc(var(--top-air) * 2 + var(--top-chip) + 14px) 14px 96px;
+  scroll-padding-top: calc(var(--top-air) * 2 + var(--top-chip) + 14px);
 }
 html.chats-list #chatCol #chomeList > .chm-group:first-child { margin-top: auto; }
 /* Every chat is one card, all alike (Petar, 17 December 2026: "Every line is different size, look, etc.

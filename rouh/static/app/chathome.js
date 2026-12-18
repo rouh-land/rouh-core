@@ -300,7 +300,7 @@ function chRow(c, depth, subs, up, open) {
   return card;
 }
 
-/** Only the list scrolls. Its transparent header has its own room above it. */
+/** Only the list scrolls, behind its floating transparent header. */
 function chScroller() {
   var list = $('chomeList');
   return list;
