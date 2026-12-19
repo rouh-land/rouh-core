@@ -1185,7 +1185,7 @@ var NAV_SHOWN = 15;
    items"). The tab's own storage holds its trail while the tab lives; this device's storage holds the
    last `NAV_STORE` screens of each tab as well, under the tab's own name (`NAV_TAB`), so two tabs never
    write over each other's. A page that starts with no history of its own (a phone's app opened again, a
-   reload that began the page afresh) takes back its own tab's trail, or the one a tab now closed left,
+   reload that began the page afresh) takes back its own tab's trail, or the newest one on this device,
    and the browser's history is written again from it, so Back, the phone's swipe and the held list all
    reach those screens as before. One device's only: nothing of it goes anywhere else. */
 var NAV_STORE = 20;
@@ -1255,20 +1255,29 @@ function navLoad() {
     return { cur: st.rn, top: st.rn, list: {} };
   }
   // A page with no history of its own. Opened from a link in another of Rouh's pages it starts its own,
-  // as any new tab does; otherwise it takes back this tab's trail, or the newest one a closed tab left.
+  // as any new tab does; otherwise it takes back this tab's trail, or the newest one on this device.
+  // The newest, whether or not its tab still looks open: a phone's app swiped away never says it closed,
+  // so the trail it left looks open for a while, and an app opened again at once found nothing (Petar,
+  // 19 December 2026: "I just closed the app and reopened it. Lost the history"). One still open is copied,
+  // never shared, so two tabs open at once each go on with their own; one that said it closed is taken over.
   var linked = false;
-  try { linked = !!document.referrer && new URL(document.referrer).origin === location.origin && !(tabs[tab]); } catch (err) {}
+  try {
+    var ref = document.referrer ? new URL(document.referrer) : null;
+    linked = !!ref && ref.origin === location.origin && !(tabs[tab]) &&
+      !/^\/(login|logout|accounts)(\/|$)/.test(ref.pathname);
+  } catch (err) {}
   var back = mine && !other ? mine : tabs[tab] && !other ? tabs[tab].trail : null;
   if (!back && !linked) {
     var keys = Object.keys(tabs), bestAt = 0, bestKey = '';
     for (var k = 0; k < keys.length; k++) {
       var t = tabs[keys[k]];
       if (!t || !t.trail || now - t.at > NAV_STORE_DAYS * 86400000) continue;
-      if (!t.shut && now - t.live < NAV_ALIVE_MS) continue;
       if (t.at > bestAt) { bestAt = t.at; back = t.trail; bestKey = keys[k]; }
     }
-    // Taken over by this tab, under its own name: the next new tab does not get it a second time.
-    if (bestKey) {
+    // Taken over by this tab, under its own name, when the tab it came from is gone: the next new tab
+    // does not get it a second time.
+    var was = bestKey ? tabs[bestKey] : null;
+    if (was && (was.shut || now - was.live >= NAV_ALIVE_MS)) {
       delete tabs[bestKey];
       try { localStorage.setItem(NAV_STORE_KEY, JSON.stringify({ v: 1, tabs: tabs })); } catch (err) {}
     }
@@ -1328,7 +1337,7 @@ function navStore() {
   } catch (err) {}
 }
 // Said once a minute while the tab is open, and once more as it closes, so another page can tell a tab
-// still open (whose trail it must not take) from one closed (whose trail it may).
+// still open (whose trail it copies) from one closed (whose trail it takes over).
 window.setInterval(function () { if (!document.hidden) navStore(); }, 30000);
 window.addEventListener('pagehide', function () { NAV_GONE = true; navStore(); });
 window.addEventListener('pageshow', function (e) { if (e.persisted) { NAV_GONE = false; navStore(); } });
