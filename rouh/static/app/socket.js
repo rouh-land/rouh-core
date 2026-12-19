@@ -1129,7 +1129,7 @@ function handleMessage(m) {
     case 'assistant_done':
       noteTurnSign(m.turn_id);
       if (S.stopped) break;
-      onDone(m.text, m.usage, m.turn_id, m.spent);
+      onDone(m.text, m.usage, m.turn_id, m.spent, m.failed || null);
       setBusy(false);
       // Every word of the answer is here, so the only thing that can still
       // be coming is the sound of it. If none starts, the watchdog above
@@ -1353,7 +1353,9 @@ function handleMessage(m) {
       else notify(m.message || 'Something failed.', { tone: 'error', lasting: !!m.fatal || !!m.lasting,
         action: m.costs ? { label: 'Open What the models cost',
           run: function () { window.dispatchEvent(new Event('rouh:costs')); } } : null,
-        link: !m.costs && m.link && m.link.url ? m.link : null });
+        link: !m.costs && m.link && m.link.url ? m.link : null,
+        // What failed, for whoever helps: folded under Details (`rouh/error_details.py`).
+        tech: m.details || null });
       setBusy(false);
       if (m.fatal) setMic(true);
       break;

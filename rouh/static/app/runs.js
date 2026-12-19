@@ -543,6 +543,15 @@ function oneStateWords(run) {
   if (run.state === 'reaped') {
     return word + ' - stopped at the time limit' + (run.left ? ', and ' + run.left : '');
   }
+  // Failed and Died say why beside the word, as Unfinished does (item 15 of task 197-09): the program's
+  // own reason when it gave one, else the exit code, which is what whoever helps asks for first.
+  if (run.state === 'failed' || run.state === 'lost') {
+    var why = String(run.ended_why || '').replace(/\s+/g, ' ').trim();
+    if (!why && (run.exit_code !== null && run.exit_code !== undefined || run.signal)) {
+      why = 'it stopped with an error (' + (run.signal ? 'signal ' + run.signal : 'exit code ' + run.exit_code) + ')';
+    }
+    if (why) return word + ' - ' + (why.length > 180 ? why.slice(0, 179) + '\u2026' : why);
+  }
   if (run.state !== 'queued' || !run.queued_because) return word;
   return word + ' - ' + run.queued_because;
 }

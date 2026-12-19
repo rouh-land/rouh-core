@@ -11142,6 +11142,22 @@
     "say": "Takes you back to the screen you were on just before this one, if it was within the last half hour, the way a browser's back button would."
    }
   },
+  "err-tech-details": {
+   "name": "Details",
+   "say": "Opens what failed in its own technical words: the service, where in Rouh, the error type and code, when, and a reference number that points to the same moment in Rouh's log. Whoever helps you with Rouh can find the problem from it; you do not need to read it.",
+   "guide": [
+    "layout",
+    "hold-help"
+   ],
+   "area": "top",
+   "at": [
+    ".err-tech-sum"
+   ],
+   "where": "under an error notice or an answer that failed",
+   "first": {
+    "say": "Opens what failed in its own technical words, with a reference number that points to the same moment in Rouh's log, for whoever helps you with Rouh."
+   }
+  },
   "b1-clear-copy": {
    "name": "Copy for help",
    "say": "Copies a description of this error, with the screen, the time, Rouh's version and your browser, so you can paste it into a message to whoever helps you with Rouh.",
@@ -11151,9 +11167,10 @@
    ],
    "area": "top",
    "at": [
-    ".nt-card .clear-copy"
+    ".nt-card .clear-copy",
+    ".err-tech-copy"
    ],
-   "where": "on an error notice",
+   "where": "on an error notice, and under an answer that failed",
    "first": {
     "say": "Copies a description of this error, with the screen, the time, Rouh's version and your browser, so you can paste it into a message to whoever helps you with Rouh."
    }

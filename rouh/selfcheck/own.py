@@ -311,10 +311,14 @@ def undo_points_are_quiet() -> None:
         again = tell({"ok": True, "commit": "b" * 40, "point": {"n": 41}, "said": "It is already in the code that runs."})
         expect(not again, f"a change already running was told: {again}")
         refused = tell({"ok": False, "commit": "c" * 40, "refused": "the checks failed: rouh.selfcheck own"})
+        # Plain words first, saying it was not put in; the core's own words under them, for whoever helps
+        # (item 15 of task 197-09).
         expect(len(refused) == 1 and refused[0]["title"] == "A change of Rouh's code did not go live"
-               and "checks failed" in refused[0]["body"], f"a refused change was not told: {refused}")
+               and "nothing changed" in refused[0]["body"] and "checks failed" in refused[0]["details"],
+               f"a refused change was not told: {refused}")
         broke = tell({"ok": False, "commit": "d" * 40, "error": "the protected core did not answer"})
-        expect(len(broke) == 1 and "did not answer" in broke[0]["body"], f"a change that broke was not told: {broke}")
+        expect(len(broke) == 1 and "did not answer" in broke[0]["body"] and "nothing changed" in broke[0]["body"]
+               and "did not answer" in broke[0]["details"], f"a change that broke was not told: {broke}")
         waits = tell({"ok": False, "commit": "e" * 40, "refused": "Waiting for a Rouh update to core 1.1"})
         expect(len(waits) == 1 and "waits for a Rouh update" in waits[0]["title"],
                f"a change waiting for an update was not told: {waits}")

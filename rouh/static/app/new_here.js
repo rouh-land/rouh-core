@@ -29,7 +29,7 @@ import { $, el, holdHelpLive } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
 import { addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE, findShow } from 'app/search.js';
-import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
+import { notify, ON_ERROR, ON_HOLD, ON_WORDS, plainError } from 'app/notices.js';
 import { CANVAS, canvasLoad, threadName, WS } from 'app/runs.js';
 import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
@@ -2982,49 +2982,22 @@ function fondUsed(name, event, detail) {
 
 /* plain_errors */
 
-/** Words of a machine, and what they mean in plain words: what happened, then what to do. The first that fits wins. */
-var PLAIN = [
-  { test: /Failed to fetch|NetworkError|Load failed|ERR_(INTERNET|NETWORK|CONNECTION)|net::|ECONNREFUSED|ENOTFOUND|connection (was )?(refused|reset|lost|closed)/i,
-    title: 'Rouh could not be reached.', body: 'Check that this device is online, then try again.' },
-  { test: /\b(401)\b|unauthori[sz]ed|not signed in|session (has )?expired/i,
-    title: 'You are signed out.', body: 'Sign in again, then try once more. Nothing you had typed is lost.' },
-  { test: /\b(403)\b|forbidden|permission denied/i,
-    title: 'That is not open to your account.', body: 'Whoever looks after this Rouh can open it for you.' },
-  { test: /\b(404)\b|not found/i,
-    title: 'That is no longer there.', body: 'It may have been moved or deleted. Reload the page to see what is there now.' },
-  { test: /\b(429)\b|rate.?limit|too many requests|overloaded/i,
-    title: 'Too much was asked at once.', body: 'Wait a minute, then try again.' },
-  { test: /\b(408|504)\b|timed? ?out|ETIMEDOUT|took too long|deadline exceeded/i,
-    title: 'It took too long and was stopped.', body: 'Try again in a moment.' },
-  { test: /\b(500|502|503)\b|internal server error|bad gateway|service unavailable|server error/i,
-    title: 'Rouh\'s server had a problem just now.', body: 'Try again in a minute. If it keeps happening, tell whoever looks after this Rouh.' },
-  { test: /\b(TypeError|ReferenceError|SyntaxError|RangeError)\b|is not a function|cannot read propert|undefined is not|null is not|Unexpected token|JSON\.parse|\[object Object\]/i,
-    title: 'Something on this screen went wrong.', body: 'Reload the page and try again. If it happens again, tell whoever looks after this Rouh.' }
-];
-
-/** Whether words are a machine's: a code, an exception's name, a trace. @param {string} s */
-function machineWords(s) {
-  return /\b(HTTP|[1-5]\d\d|TypeError|ReferenceError|SyntaxError|RangeError|Exception|Traceback|ECONN\w+|ETIMEDOUT|ENOTFOUND|net::\w+|errno)\b|Failed to fetch|NetworkError|Load failed|Unexpected token|is not a function|cannot read propert|\[object Object\]|Internal Server Error|Bad Gateway|Service Unavailable|Too Many Requests|Forbidden|Unauthori[sz]ed/i.test(s);
-}
+/* Since 19 December 2026 the page says every error plainly itself, on every Rouh (`plainError` in
+   app/notices.js, item 15 of task 197-09); this gene only hears each one it says, once in a while. */
 
 var PLAINLY = { told: 0 };
 
 if (fondOn('plain_errors')) {
   ON_WORDS.plain = function (title, body) {
-    var all = title + ' ' + body;
-    if (!machineWords(all)) return null;
-    for (var i = 0; i < PLAIN.length; i++) {
-      var p = PLAIN[i];
-      if (!p.test.test(all)) continue;
-      var now = Date.now();
-      // Said once in a while, not for every error.
-      if (now - PLAINLY.told > 10 * 60 * 1000) {
-        PLAINLY.told = now;
-        fondUsed('plain_errors', 'said', p.title + ' from: ' + all.slice(0, 80));
-      }
-      return { title: p.title, body: p.body, details: 'What it said exactly: ' + (body ? title + ' ' + body : title) };
+    var p = plainError(title, body);
+    if (!p) return null;
+    var now = Date.now();
+    // Said once in a while, not for every error.
+    if (now - PLAINLY.told > 10 * 60 * 1000) {
+      PLAINLY.told = now;
+      fondUsed('plain_errors', 'said', p.title + ' from: ' + (title + ' ' + body).slice(0, 80));
     }
-    return null;
+    return p;
   };
 }
 
@@ -5301,11 +5274,17 @@ function clearErrorText(card) {
   return lines.join('\n');
 }
 
+// Every error notice has Copy for help itself since 19 December 2026, under its Details (`errorFold` in
+// app/notices.js, item 15 of task 197-09); this gene hears each copy.
+if (clearOn('copy_error')) {
+  ON_ERROR.copied = function (title) { clearUsed('copy_error', 'copied', String(title || '').slice(0, 80)); };
+}
+
 function clearErrors() {
   if (!clearOn('copy_error')) return;
   Array.prototype.forEach.call(document.querySelectorAll('.nt-card[data-tone="error"]'), function (/** @type {HTMLElement} */ card) {
     var main = card.querySelector('.nt-main');
-    if (!main || main.querySelector('.clear-copy')) return;
+    if (!main || main.querySelector('.clear-copy, .err-tech')) return;
     var b = el('button', 'clear-copy');
     b.type = 'button';
     b.appendChild(gentleIcon('M9 9h10v10H9z|M5 15V5h10'));

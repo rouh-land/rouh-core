@@ -35,7 +35,7 @@ from . import (attachments, chatkinds, citing, clock, context_editing, costs, de
                fetchfallback, heartbeat, keeping, key_trouble, llmlog, location, modelstandard, promptcache, replymode,
                retrying, rouhlinks, senders, servercalls, spending_limit, telegram_chat, toolresults, toolsearch, turnmarks, turntrace, untrusted,
                worklabel)
-from . import eastereggs
+from . import eastereggs, error_details
 from . import memory as memory_mod
 from .config import (ANTHROPIC, GOOGLE, OPEN_PROVIDERS, PROVIDER_NAMES, XAI, effort_for, is_openai, luna_ready, model_name,
                      provider_of, takes_system_messages, thinking_for)
@@ -1532,9 +1532,10 @@ class Brain:
             task_decisions.turn_ended(session_id)
 
     async def _fixed(self, session_id: str, question: Question, fixed: tuple[str, str], emit,
-                     on_sentence) -> str:
+                     on_sentence, failed: dict | None = None) -> str:
         """A turn answered with fixed words (`eastereggs.answer`): written down as any answer is,
-        shown and spoken, at no cost."""
+        shown and spoken, at no cost. `failed` is the details of a failure whose plain words these
+        are (`rouh/error_details.py`): the page folds them under the answer, for whoever helps."""
         written, spoken = fixed
         question.write()
         self.memory.add_message(session_id, "assistant", [{"type": "text", "text": written}],
@@ -1546,7 +1547,13 @@ class Brain:
                  "calls": [], "model": ""}
         spent = costs.summarise(usage, "")
         spent.update(cost=0.0, priced=True, money=costs.money(0.0))
-        await emit({"type": "assistant_done", "text": written, "usage": usage, "spent": spent})
+        done = {"type": "assistant_done", "text": written, "usage": usage, "spent": spent}
+        if failed:
+            done["failed"] = failed
+            trace = turntrace.current()
+            if trace is not None:
+                trace.failed = failed
+        await emit(done)
         return written
 
     async def _turn(
@@ -2236,8 +2243,10 @@ class Brain:
                         # Nothing said yet: the plain sentence is Rouh's answer, under the question and kept
                         # with it, rather than a notice gone in nine seconds that left the question with no
                         # answer at all (task 232, R3: an overloaded model looked like minutes of silence).
-                        return await self._fixed(session_id, question, (_friendly(exc),) * 2, emit, on_sentence)
+                        return await self._fixed(session_id, question, (_friendly(exc),) * 2, emit, on_sentence,
+                                                 failed=error_details.of(exc, service="Anthropic", where=f"chat answer, {asked}"))
                     await emit({"type": "error", "message": _friendly(exc),
+                                "details": error_details.of(exc, service="Anthropic", where=f"chat answer, {asked}"),
                                 "fatal": False,
                                 "lasting": retrying.capped(exc) is not False
                                 or spending_limit.words_of(exc) is not None or fix is not None,

@@ -393,3 +393,45 @@
   .nt-card.arrive, .notices.listing[data-mode="list"] .nt-panel { animation: none; }
   .nt-face, .nt-panel, .nt-chev { transition: none; }
 }
+
+/* What went wrong, for whoever helps (item 15 of task 197-09): under an error's plain words, folded
+   under Details, its technical lines and Copy for help. The same fold is under a failed answer in the
+   chat (`errorFold` in app/notices.js). Closed, it is one quiet line. */
+.err-tech { margin-top: 6px; font-size: 12px; color: var(--dim); display: flex; flex-wrap: wrap;
+  align-items: center; gap: 4px 12px; }
+.err-tech-fold { flex: 0 1 auto; min-width: 0; }
+.err-tech-fold[open] { flex-basis: 100%; order: 2; }
+.err-tech-sum {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 28px; padding: 0 2px;
+  cursor: pointer; list-style: none; border-radius: 4px;
+  color: var(--dim); font-weight: 600;
+}
+.err-tech-sum::-webkit-details-marker { display: none; }
+.err-tech-sum::before {
+  content: ""; width: 6px; height: 6px; margin-right: 2px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform 150ms ease;
+}
+.err-tech-fold[open] > .err-tech-sum::before { transform: rotate(45deg); }
+.err-tech-sum:hover { color: var(--text); }
+.err-tech-sum:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.err-tech-lines {
+  margin: 4px 0 8px; padding: 8px 10px; max-height: 220px; overflow: auto;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-s);
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.err-tech-copy {
+  appearance: none; cursor: pointer; box-sizing: border-box;
+  display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius-s);
+  font: inherit; font-size: 12.5px; font-weight: 600;
+}
+.err-tech-copy:hover { border-color: var(--dimmer); }
+.err-tech-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .err-tech-sum, .err-tech-copy { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .err-tech-sum::before { transition: none; } }
+/* Under a failed answer in the chat, it lines up with the answer's words. */
+.turn .err-tech { margin-top: 8px; }

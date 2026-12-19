@@ -81,7 +81,7 @@ import { sidebarDone } from 'app/controls.js';
  *  and a severity (`tone`, from `notify`); and, beside it, a second thing to do (`also`, such as Say no
  *  beside an invite's Join, since 18 December 2026).
  *  @typedef {import('./protocol').Notice & { reload?: boolean, tone?: Tone, run?: () => void,
- *    also?: { label: string, run: () => void } }} Notice */
+ *    also?: { label: string, run: () => void }, tech?: string }} Notice */
 
 /** @typedef {'error' | 'warning' | 'success' | 'info'} Tone */
 
@@ -517,6 +517,8 @@ function cardFor(n, where) {
     meta.appendChild(el('span', 'nt-phone due', 'Goes to your phone if left'));
   }
   if (meta.childNodes.length) main.appendChild(meta);
+  // What went wrong, for whoever helps: folded under Details, with Copy for help (item 15 of 197-09).
+  if (n.tone === 'error') main.appendChild(errorFold(n.title, n.body, n.tech || '', 'nt:' + n.id));
   if (opened) main.appendChild(opening(n));
   face.appendChild(main);
   card.appendChild(face);
@@ -900,7 +902,7 @@ function swipeable(card, n, where) {
   /** @type {{x: number, y: number, t: number, id: number, axis: string, dx: number, dy: number} | null} */
   var drag = null;
   card.addEventListener('pointerdown', function (e) {
-    if (e.button || (e.target instanceof Element && e.target.closest('button, a, .nt-open'))) return;
+    if (e.button || (e.target instanceof Element && e.target.closest('button, a, .nt-open, .err-tech'))) return;
     // In the column a mouse dragged across the words is choosing them to copy.
     if (where === 'list' && e.pointerType === 'mouse' && e.target instanceof Element &&
         e.target.closest('.nt-title, .nt-body')) return;
@@ -1089,7 +1091,8 @@ function alsoButton(n, cls) {
  * @param {{ tone?: Tone, kind?: string, body?: string, lasting?: boolean, for?: number, now?: boolean,
  *           action?: { label: string, run: () => void } | null,
  *           also?: { label: string, run: () => void } | null,
- *           link?: { label: string, url: string } | null, details?: string }} [how]
+ *           link?: { label: string, url: string } | null, details?: string,
+ *           tech?: string | Record<string, any> | null }} [how]
  * @returns {{ id: number, remove: () => void }}
  */
 function notify(words, how) {
@@ -1108,13 +1111,20 @@ function notify(words, how) {
     var offer = ON_ERROR.offer(title, String(how.body || ''));
     if (offer) how = Object.assign({}, how, { action: offer, for: how.for || 12000 });
   }
-  // An error in a machine's words said in plain ones, its exact words kept under it (`rouh/first_fond.py`, plain_errors).
-  if (tone === 'error' && ON_WORDS.plain) {
-    var plain = ON_WORDS.plain(title, String(how.body || ''));
+  // An error in a machine's words said in plain ones, and its exact words kept under Details, for whoever
+  // helps, with what the server said of it and the request that failed (item 15 of 197-09; the gene
+  // `plain_errors`, `rouh/first_fond.py`, still hears each one it says).
+  var tech = '';
+  if (tone === 'error') {
+    var raw = title + (how.body ? ' ' + String(how.body) : '');
+    var plain = (ON_WORDS.plain || plainError)(title, String(how.body || ''));
     if (plain) {
-      how = Object.assign({}, how, { body: plain.body, details: (how.details ? how.details + '\n' : '') + plain.details });
+      how = Object.assign({}, how, { body: plain.body });
       title = plain.title;
     }
+    tech = techLines(how.tech);
+    if (!tech && plain) tech = 'What it said: ' + raw.replace(/\s+/g, ' ').slice(0, 600);
+    tech = [tech, recentFailure()].filter(Boolean).join('\n');
   }
   var body = how.body || '';
   // A notice is a title over its words, so more than a sentence is the first one over the
@@ -1137,6 +1147,7 @@ function notify(words, how) {
   if (how.action && how.also) n.also = { label: String(how.also.label || ''), run: how.also.run };
   // Everything under its overview, shown once the card is opened (a slow screen's call and timings).
   if (how.details) n.details = String(how.details);
+  if (tech) n.tech = tech;
   NT.local.unshift(n);
   // Told of every notice the page says itself, such as for a run's brief (`rouh/build_brisk.py`, brief_notices).
   if (ON_SAID.hear) { try { ON_SAID.hear(title, body, tone); } catch (err) { /* never in the notice's way */ } }
@@ -1382,9 +1393,206 @@ window.RouhNoticesKit = {
   go: function (href, n) { return go(href, n); }
 };
 
-/** What an error with nothing to press is offered, set by another module (app/build_faster.js).
- *  @type {{offer: ((title: string, body: string) => ({label: string, run: () => void} | null)) | null}} */
-var ON_ERROR = { offer: null };
+/* ---------- What went wrong, in two layers (item 15 of task 197-09, 19 December 2026) ----------
+   Petar: "Make errors human readable - so they work both for non-technical users but also give useful
+   information to technical people." Every error notice says what happened and what to do in plain words
+   first. Under it, folded under Details, are what a technical person needs: the service, the error's
+   type, status and code, its exact words, the request that failed, the screen, the time and Rouh's
+   version, and Copy for help, which copies all of it. The server sends its half as `details`
+   (`rouh/error_details.py`). Until today the plain words (`plain_errors`) and Copy for help
+   (`copy_error`) were genes on trial, so only the Creator Rouh had them. */
+
+/** Words of a machine, and what they mean in plain words: what happened, then what to do. The first that fits wins. */
+var PLAIN_ERRORS = [
+  { test: /Failed to fetch|NetworkError|Load failed|ERR_(INTERNET|NETWORK|CONNECTION)|net::|ECONNREFUSED|ENOTFOUND|connection (was )?(refused|reset|lost|closed)/i,
+    title: 'Rouh could not be reached.', body: 'Check that this device is online, then try again. Nothing you typed is lost.' },
+  { test: /\b(401)\b|unauthori[sz]ed|not signed in|session (has )?expired/i,
+    title: 'You are signed out.', body: 'Sign in again, then try once more. Nothing you had typed is lost.' },
+  { test: /\b(403)\b|forbidden|permission denied/i,
+    title: 'That is not open to your account.', body: 'Whoever looks after this Rouh can open it for you.' },
+  { test: /\b(404)\b|not found/i,
+    title: 'That is no longer there.', body: 'It may have been moved or deleted. Reload the page to see what is there now.' },
+  { test: /\b(429)\b|rate.?limit|too many requests|overloaded/i,
+    title: 'Too much was asked at once.', body: 'Wait a minute, then try again.' },
+  { test: /\b(408|504)\b|timed? ?out|ETIMEDOUT|took too long|deadline exceeded/i,
+    title: 'It took too long and was stopped.', body: 'Try again in a moment.' },
+  { test: /\b(500|502|503)\b|internal server error|bad gateway|service unavailable|server error/i,
+    title: 'Rouh\'s server had a problem just now.', body: 'It was not done. Try again in a minute; if it keeps happening, open Details and press Copy for help.' },
+  { test: /\b(TypeError|ReferenceError|SyntaxError|RangeError)\b|is not a function|cannot read propert|undefined is not|null is not|Unexpected token|JSON\.parse|\[object Object\]/i,
+    title: 'Something on this screen went wrong.', body: 'Reload the page and try again. If it happens again, open Details and press Copy for help.' }
+];
+
+/** Whether words are a machine's: a code, an exception's name, a trace. @param {string} s */
+function machineWords(s) {
+  // A number is a status only beside a word that says so, or alone in brackets: "500 MB" is not one.
+  if (/\b(HTTP|status|error|code)\s*:?\s*[1-5]\d\d\b|\(\s*[1-5]\d\d\s*\)|^\s*[1-5]\d\d\b/i.test(s)) return true;
+  return /\b(HTTP|TypeError|ReferenceError|SyntaxError|RangeError|Exception|Traceback|ECONN\w+|ETIMEDOUT|ENOTFOUND|net::\w+|errno)\b|Failed to fetch|NetworkError|Load failed|Unexpected token|is not a function|cannot read propert|\[object Object\]|Internal Server Error|Bad Gateway|Service Unavailable|Too Many Requests|Forbidden|Unauthori[sz]ed/i.test(s);
+}
+
+/** An error in a machine's words, said in plain ones, or null when its words are already plain.
+ *  @param {string} title @param {string} body
+ *  @returns {{ title: string, body: string, details: string } | null} */
+function plainError(title, body) {
+  var all = title + ' ' + body;
+  if (!machineWords(all)) return null;
+  for (var i = 0; i < PLAIN_ERRORS.length; i++) {
+    var p = PLAIN_ERRORS[i];
+    if (p.test.test(all)) return { title: p.title, body: p.body, details: 'What it said: ' + all.replace(/\s+/g, ' ').slice(0, 600) };
+  }
+  return { title: 'Something went wrong, so that was not done.',
+    body: 'Try again; if it happens again, open Details and press Copy for help.',
+    details: 'What it said: ' + all.replace(/\s+/g, ' ').slice(0, 600) };
+}
+
+/** The details' fields, by the name each is shown with, in the order shown (`error_details.LABELS`). */
+var TECH_LABELS = [['service', 'Service'], ['where', 'Where in Rouh'], ['error', 'Error type'], ['status', 'Status'],
+  ['code', 'Code'], ['said', 'What it said'], ['request_id', 'Request id'], ['at', 'When'],
+  ['ref', 'Reference in Rouh\'s log']];
+
+/** The server's details (`rouh/error_details.py`) as "Label: value" lines; words pass as they are.
+ *  @param {any} tech @returns {string} */
+function techLines(tech) {
+  if (!tech) return '';
+  if (typeof tech === 'string') return tech;
+  if (typeof tech !== 'object') return '';
+  return TECH_LABELS.filter(function (l) { return tech[l[0]] !== undefined && tech[l[0]] !== null && tech[l[0]] !== ''; })
+    .map(function (l) { return l[1] + ': ' + String(tech[l[0]]); }).join('\n');
+}
+
+/** What a request the network failed says, wherever a screen shows it (`watchRequests`). */
+var NETWORK_PLAIN = 'Rouh could not be reached. Check that this device is online, then try again.';
+
+/** The last request of this page's that failed: what a notice said within seconds of it is about it.
+ *  @type {{ at: number, line: string, tech: string }} */
+var FAILED = { at: 0, line: '', tech: '' };
+
+/** @param {string} method @param {string} url @returns {string} */
+function requestLine(method, url) {
+  var path = url;
+  try { var u = new URL(url, location.href); path = u.origin === location.origin ? u.pathname : u.origin + u.pathname; } catch (err) {}
+  return String(method || 'GET').toUpperCase() + ' ' + path;
+}
+
+(function watchRequests() {
+  var real = window.fetch;
+  if (typeof real !== 'function' || /** @type {any} */ (real).rouhWatched) return;
+  /** @param {RequestInfo | URL} input @param {RequestInit} [init] */
+  var watched = function (input, init) {
+    var method = (init && init.method) || (input instanceof Request ? input.method : 'GET');
+    var url = input instanceof Request ? input.url : String(input);
+    return real.call(window, input, init).then(function (r) {
+      if (r.status >= 400) {
+        var at = Date.now();
+        FAILED = { at: at, line: 'Request: ' + requestLine(method, url) + ' answered ' + r.status, tech: '' };
+        if (/json/.test(r.headers.get('content-type') || '')) {
+          r.clone().json().then(function (j) {
+            if (FAILED.at !== at || !j || typeof j !== 'object') return;
+            FAILED.tech = techLines(j.details) || (j.error ? 'Its answer: ' + String(j.error).slice(0, 300) : '');
+          }, function () {});
+        }
+      }
+      return r;
+    }, function (err) {
+      var said = String((err && err.message) || err).slice(0, 120);
+      FAILED = { at: Date.now(), line: 'Request: ' + requestLine(method, url) + ' did not reach Rouh (' + said + ')', tech: '' };
+      // A request the network failed comes back in the browser's words ("Failed to fetch", "Load failed"),
+      // which every screen that shows err.message showed as they were: it is said plainly here, once, for
+      // all of them. Still a TypeError, with the browser's own words as its cause; a stop on purpose
+      // (AbortError) passes as it is.
+      if (err instanceof TypeError) {
+        var plainly = new TypeError(NETWORK_PLAIN, { cause: err });
+        throw plainly;
+      }
+      throw err;
+    });
+  };
+  /** @type {any} */ (watched).rouhWatched = true;
+  window.fetch = /** @type {typeof window.fetch} */ (watched);
+}());
+
+/** The failed request a notice said now is about, as lines, or "". */
+function recentFailure() {
+  if (!FAILED.at || Date.now() - FAILED.at > 8000) return '';
+  return [FAILED.line, FAILED.tech].filter(Boolean).join('\n');
+}
+
+/** Everything about one error, ready to paste into a message to whoever helps.
+ *  @param {string} title @param {string} body @param {string} tech */
+function helpText(title, body, tech) {
+  var rev = (($('verRev') || {}).textContent || '').trim();
+  var lines = ['What went wrong in Rouh: ' + title];
+  if (body) lines.push(body);
+  if (tech) lines.push('', tech, '');
+  lines.push('Address in Rouh: ' + location.origin + location.pathname + location.search);
+  lines.push('Copied: ' + new Date().toLocaleString());
+  if (rev) lines.push('Rouh version: ' + rev);
+  lines.push('Browser: ' + String(navigator.userAgent || '').slice(0, 160));
+  return lines.join('\n');
+}
+
+/** Words onto the clipboard, the old way where the new one is refused. @param {string} text */
+function copyWords(text) {
+  /** @param {string} t */
+  function old(t) {
+    var area = document.createElement('textarea');
+    area.value = t;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed'; area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    area.remove();
+    return ok;
+  }
+  try {
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return old(text); });
+  } catch (err) { return Promise.resolve(old(text)); }
+}
+
+/** Which folds are open, by key, so a redraw of the notices keeps them as they were. @type {Record<string, boolean>} */
+var FOLD_OPEN = {};
+
+/** The Details fold of one error: its technical lines and Copy for help. Closed until pressed.
+ *  @param {string} title @param {string} body @param {string} tech @param {string} key */
+function errorFold(title, body, tech, key) {
+  // Copy for help stays in sight beside the fold, so a person who never opens Details can still pass it on
+  // (trial 1964, Hades: "There's no visible way to copy the error for someone else").
+  var box = el('div', 'err-tech');
+  var fold = /** @type {HTMLDetailsElement} */ (el('details', 'err-tech-fold'));
+  if (FOLD_OPEN[key]) fold.open = true;
+  fold.addEventListener('toggle', function () { FOLD_OPEN[key] = fold.open; });
+  var sum = el('summary', 'err-tech-sum', 'Details');
+  sum.title = 'For whoever helps you: what failed, in its own words, and where';
+  fold.appendChild(sum);
+  var shown = [tech, 'Address in Rouh: ' + location.pathname + location.search].filter(Boolean).join('\n');
+  fold.appendChild(el('pre', 'err-tech-lines', shown));
+  var b = el('button', 'err-tech-copy');
+  b.type = 'button';
+  var said = el('span', '', 'Copy for help');
+  b.appendChild(said);
+  b.title = 'Copy what went wrong, to paste into a message to whoever helps you with Rouh';
+  b.addEventListener('click', function (e) {
+    e.stopPropagation();
+    copyWords(helpText(title, body, tech)).then(function (ok) {
+      said.textContent = ok ? 'Copied: paste it into a message' : 'Not copied: select the lines above instead';
+      if (ok && ON_ERROR.copied) { try { ON_ERROR.copied(title); } catch (err) { /* never in the way */ } }
+      window.setTimeout(function () { said.textContent = 'Copy for help'; }, 4000);
+    });
+  });
+  box.appendChild(b);
+  box.appendChild(fold);
+  // A press inside it is the fold's: not the card's opening, nor the start of a swipe.
+  box.addEventListener('click', function (e) { e.stopPropagation(); });
+  box.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  return box;
+}
+
+/** What an error with nothing to press is offered, set by another module (app/build_faster.js), and who is
+ *  told when an error's Copy for help copied (app/new_here.js, copy_error).
+ *  @type {{offer: ((title: string, body: string) => ({label: string, run: () => void} | null)) | null,
+ *          copied: ((title: string) => void) | null}} */
+var ON_ERROR = { offer: null, copied: null };
 
 /** Told of each notice the page says itself (`rouh/build_brisk.py`). @type {{hear: ((title: string, body: string, tone: string) => void) | null}} */
 var ON_SAID = { hear: null };
@@ -1399,4 +1607,4 @@ var ON_HOLD = { hold: null };
  *  @type {{plain: ((title: string, body: string) => ({ title: string, body: string, details: string } | null)) | null}} */
 var ON_WORDS = { plain: null };
 
-export { notify, noteBuild, noticesHeard, ON_ERROR, ON_HOLD, ON_SAID, ON_WORDS };
+export { errorFold, notify, noteBuild, noticesHeard, ON_ERROR, ON_HOLD, ON_SAID, ON_WORDS, plainError, techLines };

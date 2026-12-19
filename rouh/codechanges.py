@@ -232,16 +232,44 @@ def _left_by_an_earlier_start(result: Path) -> bool:
 def quiet(got: dict) -> tuple[str, str] | None:
     """What the person is told about one proposal's answer, as (title, body), or None for a
     change that passed its checks and is live: that one is only an undo point on Changes."""
+    said = told(got)
+    return None if said is None else (said[0], said[1])
+
+
+#: What every change that did not go live says first: the protected core never moves the code that runs
+#: to a change it refused (`guard/rouh_guard/changes.py`, `propose`), so nothing of it is in use.
+NOT_PUT_IN = "It was not put in, so nothing changed: Rouh runs as it did before. The work is kept."
+
+
+def told(got: dict) -> tuple[str, str, str] | None:
+    """What the person is told about one proposal's answer, in the two layers of `rouh/error_details.py`
+    (item 15 of task 197-09): (title, plain words, details for whoever helps), or None for a change that
+    passed its checks and is live. The plain words always say that the change was not put in and that
+    Rouh runs as before; the protected core's own words, which are a commit and git's, are the details."""
     if got.get("ok") or got.get("moved_on"):
         # A change made on older code is fitted again and handed over by its own landing.
         return None
     refused = str(got.get("refused") or "")
+    error = str(got.get("error") or "")
+    commit = str(got.get("commit") or "")[:12]
+    raw = "\n".join(x for x in (f"Commit: {commit}" if commit else "", f"What the protected core said: {refused}"
+                                if refused else "", f"Error: {error}" if error else "") if x)
     if refused.startswith("Waiting for a Rouh update"):
-        return "A change of Rouh's code waits for a Rouh update", refused[:900]
+        return ("A change of Rouh's code waits for a Rouh update",
+                "It needs a newer protected core, the part of Rouh that checks every change, than this Rouh has. "
+                "It is kept, and goes in by itself after the next Rouh update. Nothing changed meanwhile.", raw[:900])
     failed = _failed_checks(refused, str(got.get("why") or ""))
     if failed:
-        return "A change Rouh made to itself did not pass its tests", failed[:900]
-    return "A change of Rouh's code did not go live", (refused or str(got.get("error") or ""))[:900]
+        # Which checks failed are the details' (the core's own words are there whole).
+        return ("A change Rouh made to itself did not pass its tests",
+                failed.split(" What failed: ", 1)[0] + " Open this notice to see which tests failed.", raw[:900])
+    if error and not refused:
+        return ("A change of Rouh's code did not go live",
+                "The protected core, the part of Rouh that checks every change, did not answer. " + NOT_PUT_IN
+                + " Rouh tries it again later.", raw[:900])
+    return ("A change of Rouh's code did not go live",
+            "The protected core, the part of Rouh that checks every change, refused it. " + NOT_PUT_IN
+            + " Open Changes to see it.", raw[:900])
 
 
 #: The protected core's own words for a change whose checks failed (`guard/rouh_guard/changes.py`):
@@ -334,12 +362,13 @@ class Watch:
         putting the code back (`_notice`)."""
         from . import notices
 
-        said = quiet(got)
+        said = told(got)
         if said is None:
             return
-        title, body = said
+        title, body, raw = said
         await notices.notify(title=title, body=body, link=ROUTE, link_label="Changes", kind="rouh",
-                             key=f"codechange-{str(got.get('commit') or '')[:12]}")
+                             key=f"codechange-{str(got.get('commit') or '')[:12]}",
+                             details=f"**Details**, for whoever helps:\n\n```\n{raw}\n```" if raw else "")
 
     async def _notice(self) -> None:
         """What the doctor did, said once."""

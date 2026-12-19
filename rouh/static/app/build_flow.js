@@ -43,7 +43,7 @@ var FRAMED = (function () { try { return window.self !== window.top; } catch (er
 var BROKE = { said: /** @type {string[]} */ ([]), expect: false };
 
 /** Not Rouh's own, or nothing to fix: an extension's script, another site's, the browser's own noise. */
-var NOISE = /ResizeObserver loop|Script error\.?$|^Load failed$|NetworkError|Failed to fetch|AbortError|The operation was aborted|play\(\) (request|failed)|NotAllowedError/i;
+var NOISE = /ResizeObserver loop|Script error\.?$|^Load failed$|NetworkError|Failed to fetch|Rouh could not be reached\. Check that this device is online|AbortError|The operation was aborted|play\(\) (request|failed)|NotAllowedError/i;
 
 /** The brief Fix it writes. @param {string} what @param {string} where @param {string} stack */
 function brokeBrief(what, where, stack) {

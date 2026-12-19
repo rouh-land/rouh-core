@@ -7,7 +7,7 @@ import { clipWords, setState } from 'app/orb.js';
 import { shared } from 'app/shared.js';
 import { $, browserTakes, el, linkTo, now, scrollerUnsettled } from 'app/helpers.js';
 import { cfg } from 'app/settings.js';
-import { notify } from 'app/notices.js';
+import { errorFold, notify, techLines } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
 import { ADDR } from 'app/address.js';
 import { PB, readAloud, stopPlayback } from 'app/playback.js';
@@ -1643,6 +1643,13 @@ function drawStored(e, before, last) {
     }
   }
   if (!mine && e.route) routeDraw(turn.turn, e.route);
+  // An answer that is the plain words of a failure keeps its details under it, read back too
+  // (item 15 of task 197-09, `rouh/error_details.py`).
+  var failed = !mine && e.route && e.route.trace && e.route.trace.failed;
+  if (failed && !turn.turn.querySelector(':scope > .err-tech')) {
+    turn.turn.appendChild(errorFold(String(e.text || '').trim().split('\n')[0].slice(0, 200), '', techLines(failed),
+      'turn:' + String(e.id || '')));
+  }
   if (!mine) lineFor(turn.turn);
   fitActs(turn.turn);
   return turn;
@@ -2294,7 +2301,9 @@ function closeAssistant() {
   T.assistant = null;
 }
 
-function onDone(text, usage, turnId, spent) {
+/** @param {any} text @param {any} usage @param {any} turnId @param {any} spent
+ *  @param {Record<string, any> | null} [failed] the details of a failure whose plain words are this answer */
+function onDone(text, usage, turnId, spent, failed) {
   var words = typeof text === 'string' ? text : '';
   var written = T.assistant ? (T.assistant.text || '') : '';
   // An answer the person's message was read in the middle of is two bubbles,
@@ -2330,6 +2339,10 @@ function onDone(text, usage, turnId, spent) {
   // line under the answer is gone; what its hover said, request by request, is on the main model's
   // rows of the opened timeline, and the old results trimmed are kept here for its last row.
   if (spent && spent.trimmed) a.turn.__trimmed = spent.trimmed;
+  // An answer that is the plain words of a failure has its details folded under it, for whoever
+  // helps, with Copy for help (item 15 of task 197-09, `rouh/error_details.py`).
+  if (failed) a.turn.appendChild(errorFold(words.trim().split('\n')[0].slice(0, 200), '', techLines(failed),
+    'turn:' + String(turnId || '')));
   fitActs(a.turn);
   closeAssistant();
   T.typed = null;

@@ -7,7 +7,7 @@ import { boxSent, growInput, input, micSays, narrow, sendTyped, setMic } from 'a
 import { shared } from 'app/shared.js';
 import { $, el, now, safeParse } from 'app/helpers.js';
 import { cfg } from 'app/settings.js';
-import { notify } from 'app/notices.js';
+import { errorFold, notify, techLines } from 'app/notices.js';
 import { connect, S, send } from 'app/socket.js';
 import { A } from 'app/voice.js';
 import { holdAudioSession, makeSpeaker, pbFlush, silentTick, speakerReady, SPK } from 'app/playback.js';
@@ -1185,7 +1185,8 @@ function picTile(rec, it, i) {
   return tile;
 }
 
-function picFailed(rec, said) {
+/** @param {any} rec @param {string} [said] @param {any} [details] what failed, for whoever helps (`rouh/error_details.py`) */
+function picFailed(rec, said, details) {
   rec.grid.innerHTML = '';
   rec.tiles = [];
   rec.grid.className = 'pics-grid is-failed';
@@ -1194,6 +1195,7 @@ function picFailed(rec, said) {
   box.appendChild(el('span', 'pics-failed-mark', '!'));
   box.appendChild(el('span', 'pics-failed-said', said || 'The picture could not be made.'));
   rec.grid.appendChild(box);
+  if (details) rec.grid.appendChild(errorFold(said || 'The picture could not be made.', '', techLines(details), 'pic:' + String(rec.id || '')));
   picLine(rec, 'failed');
 }
 
@@ -1261,7 +1263,7 @@ function onPictures(m) {
   } else if (m.state === 'done') {
     picDone(rec, m.pictures || [], m.cost, m.missing);
   } else if (m.state === 'failed') {
-    picFailed(rec, m.said);
+    picFailed(rec, m.said, m.details);
   }
   scrollDown();
 }

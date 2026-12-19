@@ -70,7 +70,7 @@ var SEEN = [];
 var OPENED = Date.now();
 
 /** Not Rouh's own, or nothing to fix (the same as `page_broke`'s, in app/build_flow.js). */
-var NOISE = /ResizeObserver loop|Script error\.?$|^Load failed$|NetworkError|Failed to fetch|AbortError|The operation was aborted|play\(\) (request|failed)|NotAllowedError/i;
+var NOISE = /ResizeObserver loop|Script error\.?$|^Load failed$|NetworkError|Failed to fetch|Rouh could not be reached\. Check that this device is online|AbortError|The operation was aborted|play\(\) (request|failed)|NotAllowedError/i;
 
 /** The screen, as a run is told it. */
 function screenNow() { return location.pathname + location.search; }

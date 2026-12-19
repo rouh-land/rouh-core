@@ -113,6 +113,9 @@ class Trace:
         #: or replaced, and what went wrong.
         self.outcome = ""
         self.error = ""
+        #: The details of a failure whose plain words are the answer (`rouh/error_details.py`): kept with
+        #: the turn's record, so the chat draws them under that answer when it is read back too.
+        self.failed: dict | None = None
         #: When the answer's first token came (any request's), its first word reached the
         #: screen, and its first word was spoken, in ms from the message reaching the server.
         self.first_token_ms: int | None = None
@@ -465,6 +468,7 @@ class Trace:
                 "spoken_ms": self.spoken_ms, "last_word_ms": self.last_word_ms,
                 "cost": round(sum(costs), 6) if costs else None,
                 **({"route": self.route} if self.route else {}),
+                **({"failed": dict(self.failed)} if self.failed else {}),
                 **({"process": dict(self.process)} if self.process else {})}
 
     def kept(self) -> dict:

@@ -46,7 +46,7 @@ import logging
 import time
 from types import SimpleNamespace
 
-from . import (attachments, chatkinds, context_editing, costs, key_trouble, llm, llmlog, modelstandard, replymode, spending_limit,
+from . import (attachments, chatkinds, context_editing, costs, error_details, key_trouble, llm, llmlog, modelstandard, replymode, spending_limit,
                retrying, toolsearch, turnmarks)
 from .brain import (_first_of, _is_stopped, _let_it_finish, _quiet_guard, _said_timing, _split_sentences,
                     _Stopped, _timed, _without_marks)
@@ -376,6 +376,8 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
                 log.exception("the call to %s failed", model)
                 fix = None if spending_limit.words_of(exc) is not None else key_trouble.button(exc, provider_of(model))
                 await emit({"type": "error", "message": friendly(exc, model), "fatal": False,
+                            "details": error_details.of(exc, service=PROVIDER_NAMES.get(provider_of(model), ""),
+                                                        where=f"chat answer, {model}"),
                             "lasting": spending_limit.words_of(exc) is not None or fix is not None,
                             "costs": spending_limit.words_of(exc) is not None, "link": fix})
                 return "".join(now.full_text)

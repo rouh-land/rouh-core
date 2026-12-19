@@ -5027,8 +5027,11 @@ class Turn:
                 # Plain words, never the exception's own (task 232, R3); the log above keeps those.
                 from . import plain_failure
 
+                from . import error_details
+
                 await self.emit({"type": "error", "fatal": False,
-                                 "message": plain_failure.words(str(exc)[:600], who="Rouh")})
+                                 "message": plain_failure.words(str(exc)[:600], who="Rouh"),
+                                 "details": error_details.of(exc, service="Rouh", where="chat answer")})
         finally:
             # A turn that ended before the brain took the router's decision over.
             if asyncio.isfuture(model) and not model.done():
@@ -5456,8 +5459,12 @@ class Turn:
                 except SpeechError as exc:
                     log.warning("speech: %s", exc)
                     fix = exc.button()
+                    from . import error_details
+
                     await self.emit({"type": "error", "message": exc.said("speak"), "fatal": False,
-                                     "lasting": fix is not None, "link": fix})
+                                     "lasting": fix is not None, "link": fix,
+                                     "details": error_details.of(exc, service="the voice service",
+                                                                 where="speaking the answer")})
                     break
         except asyncio.CancelledError:
             raise
@@ -5898,8 +5905,13 @@ class Pictures:
             return
         except Exception as exc:                   # noqa: BLE001 - said, never left drawing
             log.exception("a picture could not be asked for")
+            from . import error_details
+
             await send({"type": "pictures", "set": set_id, "state": "failed",
-                        "said": f"That picture could not be asked for: {exc}"})
+                        "said": "That picture could not be asked for. "
+                                + error_details.plain_words(exc, who="The picture service"),
+                        "details": error_details.of(exc, service="the picture service",
+                                                    where="asking for a picture")})
             return
         # The ask, on every other screen of the chat, as the person's own words:
         # the tab that pressed has drawn it already.
@@ -7119,8 +7131,13 @@ class Session:
                     got = await one.ask("archive", run=job_id, on=on)
                 except Exception as exc:
                     log.warning("the one program would not archive %s: %s", job_id, exc)
-                    await self.emit({"type": "error", "message": f"Could not archive it: {exc}",
-                                     "fatal": False})
+                    from . import error_details
+
+                    await self.emit({"type": "error", "fatal": False,
+                                     "message": "That run could not be put away, so it stays in the list. "
+                                                "Try again in a moment.",
+                                     "details": error_details.of(exc, service="the one program",
+                                                                 where="putting a run away")})
                     # The page moved the card on the press; this puts it back.
                     await self.emit({"type": "tasks", "tasks": await task_list()})
                 else:
@@ -7135,8 +7152,12 @@ class Session:
                     await _drop_unknown_task(job_id)
                 except Exception as exc:
                     log.warning("could not archive %s: %s", job_id, exc)
-                    await self.emit({"type": "error", "message": f"Could not archive it: {exc}",
-                                     "fatal": False})
+                    from . import error_details
+
+                    await self.emit({"type": "error", "fatal": False,
+                                     "message": "That job could not be put away, so it stays in the list. "
+                                                "Try again in a moment.",
+                                     "details": error_details.of(exc, service="Rouh", where="putting a job away")})
                 else:
                     told = {"type": "task", "id": job_id, "archived": on}
                     # A card keeps the line it was last given, because the task

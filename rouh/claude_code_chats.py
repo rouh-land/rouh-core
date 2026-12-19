@@ -105,7 +105,7 @@ import re
 import threading
 import time
 
-from . import plain_failure
+from . import error_details, plain_failure
 
 log = logging.getLogger("rouh.claude_code_chats")
 
@@ -1125,7 +1125,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                         "the message box).")
             else:
                 await emit({"type": "error", "fatal": False, "lasting": True,
-                            "message": could_not_answer(words)})
+                            "message": could_not_answer(words),
+                            "details": error_details.of_text(words, service="Claude Code", where="chat answer, Claude Code")})
                 text = "".join(said).strip()
                 if text:
                     brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],

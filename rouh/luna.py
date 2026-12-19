@@ -90,7 +90,7 @@ import re
 import time
 from types import SimpleNamespace
 
-from . import (toolresults, attachments, chatkinds, citing, context_editing, costs, key_trouble, llmlog, modelstandard, replymode, retrying, spending_limit,
+from . import (toolresults, attachments, chatkinds, citing, context_editing, costs, error_details, key_trouble, llmlog, modelstandard, replymode, retrying, spending_limit,
                toolsearch, turnmarks, worklabel)
 from .brain import (_first_of, _is_stopped, _let_it_finish, _said_timing, _shallow, _shows_files, _stub_seen,
                     _split_sentences, _Stopped, _timed, _without_marks)
@@ -1123,8 +1123,10 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
                 fix = None if spending_limit.words_of(exc) is not None else key_trouble.button(exc, OPENAI)
                 if fix is None and spending_limit.words_of(exc) is None and not "".join(now.full_text).strip():
                     # Nothing said yet: the plain sentence is the answer, kept under the question (task 232, R3).
-                    return await brain._fixed(session_id, question, (friendly(exc),) * 2, emit, on_sentence)
+                    return await brain._fixed(session_id, question, (friendly(exc),) * 2, emit, on_sentence,
+                                              failed=error_details.of(exc, service="OpenAI", where=f"chat answer, {model}"))
                 await emit({"type": "error", "message": friendly(exc), "fatal": False,
+                            "details": error_details.of(exc, service="OpenAI", where=f"chat answer, {model}"),
                             "lasting": spending_limit.words_of(exc) is not None or fix is not None,
                             "costs": spending_limit.words_of(exc) is not None, "link": fix})
                 return "".join(now.full_text)

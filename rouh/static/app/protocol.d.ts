@@ -44,7 +44,8 @@ export interface ServerMessages {
   turn_end: { turn_id: any; chat: any; /** As on `state`. */ last_id?: number; };
   stt: { text: any; final: any; turn_id?: any; };
   assistant_delta: { text: any; turn_id: any; chat: any; };
-  assistant_done: { text: any; usage: any; spent: any; turn_id: any; chat: any; };
+  assistant_done: { text: any; usage: any; spent: any; turn_id: any; chat: any;
+    /** The answer is the plain words of a failure: its details, for whoever helps (`rouh/error_details.py`). */ failed?: ErrorDetails | null; };
   /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
   claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
   transcript_add: { role: any; text: any; attachments?: any; ts: any; chat: any; id?: number; notice?: boolean;
@@ -71,7 +72,7 @@ export interface ServerMessages {
   /** `results` is the pages a web call read, or `[{run}]` for a call that started a run (`app/build_wait.js`). */
   tool_end: { id: any; name: any; ok: any; summary: any; results?: any; output?: any; orb_only?: boolean; };
   ui: { spec: any; in_place?: any; };
-  pictures: { set: any; state: any; rid?: any; count?: any; shape?: any; caption?: any; prompt?: any; pictures?: any; missing?: any; cost?: any; said?: any; turn_id?: any; };
+  pictures: { set: any; state: any; rid?: any; count?: any; shape?: any; caption?: any; prompt?: any; pictures?: any; missing?: any; cost?: any; said?: any; turn_id?: any; details?: ErrorDetails | null; };
   picture_partial: { set: any; slot: any; src: any; };
   clip: { clip: string; state: 'working' | 'done' | 'failed'; stage?: string; position?: number | null; caption?: string; shape?: string; seconds?: number; prompt?: string; cost?: number | null; file?: any; said?: string; retry?: boolean; turn_id?: any; };
   card_filed: { spec: any; };
@@ -131,7 +132,8 @@ export interface ServerMessages {
   fork_refused: { text: any; why: any; root?: any; };
   stopped: { text?: any; turns?: any; chat: any; };
   error: { message: any; fatal: any; lasting?: any; /** Refused at the spending limit (`rouh/spending_limit.py`): the card offers What the models cost. */ costs?: boolean; chat_setup?: ChatSetup | null;
-    /** No credit left or a key turned away (`rouh/key_trouble.py`): the one button that fixes it, a url of Rouh's own ("/...") or the company's billing page. */ link?: { label: string; url: string } | null; };
+    /** No credit left or a key turned away (`rouh/key_trouble.py`): the one button that fixes it, a url of Rouh's own ("/...") or the company's billing page. */ link?: { label: string; url: string } | null;
+    /** What failed, for whoever helps: shown folded under Details with Copy for help (`rouh/error_details.py`). */ details?: ErrorDetails | null; };
   canvas: { mode: any; task?: any; step?: any; page?: any; stay?: any; chat?: any; };
   objects: { tasks: any[]; projects: any[]; workspaces: any[]; policies: any[]; /** Which kinds can own which (`owning.OWNERS_FOR`). */ owners_for?: Record<string, string[]>; };
   attached: { ok: any; kind: any; id: any; owner?: any; why?: any; };
@@ -442,6 +444,8 @@ export interface TurnTrace {
   model: string; model_name: string; tier: string; now: string; note: boolean; root: number | null;
   /** How the turn ended, once it has, and what went wrong; its first token, first written and first spoken word; what its lanes cost in all. */
   outcome?: '' | 'finished' | 'stopped' | 'failed' | 'unfinished' | 'replaced'; error?: string;
+  /** The details of a failure whose plain words are the answer (`rouh/error_details.py`). */
+  failed?: ErrorDetails;
   first_token_ms?: number | null; first_word_ms?: number | null; spoken_ms?: number | null; cost?: number | null;
   /** When the answer's last word reached the screen. */
   last_word_ms?: number | null;
@@ -489,3 +493,7 @@ export interface ClaudeCodeLine {
   /** What the session has cost at list prices; the plan pays. */ usd?: number; answers?: number;
   commands?: { name: string; arg: string; says: string; }[];
 }
+
+/** What failed, for whoever helps (`rouh/error_details.py`, item 15 of task 197-09): every field may be missing. */
+export interface ErrorDetails { service?: string; where?: string; error?: string; status?: number; code?: string;
+  said?: string; request_id?: string; at?: string; ref?: string; }

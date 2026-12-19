@@ -676,7 +676,10 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
                 return note
             from .claude_code_chats import could_not_answer
 
-            await emit({"type": "error", "fatal": False, "lasting": True, "message": could_not_answer(words)})
+            from . import error_details
+
+            await emit({"type": "error", "fatal": False, "lasting": True, "message": could_not_answer(words),
+                        "details": error_details.of_text(words, service="Claude Code", where="Free Chat answer")})
             text = "".join(said).strip()
             if text:
                 brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],

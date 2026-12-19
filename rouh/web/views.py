@@ -2978,7 +2978,7 @@ def not_found(request: HttpRequest, exception=None):
     made into an idea they may put in the Incubator with one press (`rouh/templates/rouh/missing.html`).
     Still a 404, and nothing about Rouh is said to anybody who is not signed in."""
     if request.path.startswith("/api/"):
-        return refuse("not found", 404)
+        return refuse("Nothing answers at this address in Rouh.", 404)
     plain = HttpResponse("Not found.", status=404, content_type="text/plain; charset=utf-8")
     if request.method not in ("GET", "HEAD") or "text/html" not in request.META.get("HTTP_ACCEPT", ""):
         return plain
@@ -3007,9 +3007,70 @@ def _free_chat() -> bool:
 
 
 def server_error(request: HttpRequest):
-    """A 500 that gives nothing of the machine away. The log has the rest."""
+    """A 500 that gives nothing of the machine away, in the two layers of `rouh/error_details.py`:
+    plain words and what to do, then a reference that is also written in Rouh's log beside the
+    whole failure, so whoever helps finds it in one search (item 15 of task 197-09)."""
+    import secrets
+    import sys
+    from datetime import datetime, timezone
+    from html import escape
+
+    ref = secrets.token_hex(4)
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    kind = sys.exc_info()[0]
+    log.error("server error ref %s on %s %s", ref, request.method, request.path[:300], exc_info=sys.exc_info())
+    details = {"service": "Rouh's server", "where": f"{request.method} {request.path[:200]}",
+               "error": kind.__name__ if kind else "", "at": at, "ref": ref}
     if request.path.startswith("/api/"):
-        return refuse("Something went wrong on the server. Its log says what.", 500)
-    return HttpResponse("Something went wrong on the server.", status=500,
-                        content_type="text/plain; charset=utf-8")
+        return refuse("Something went wrong on Rouh's side, so that was not done. Try again; if it happens again, "
+                      f"give whoever helps you the reference {ref}.", 500, details=details)
+    if "text/html" not in request.META.get("HTTP_ACCEPT", ""):
+        return HttpResponse(f"Something went wrong on Rouh's side, so this page could not be shown. "
+                            f"Reload to try again. Reference: {ref} ({at}).", status=500,
+                            content_type="text/plain; charset=utf-8")
+    page = _SERVER_ERROR_PAGE.replace("{ref}", escape(ref)).replace("{at}", escape(at)).replace(
+        "{where}", escape(details["where"]))
+    return HttpResponse(page, status=500, content_type="text/html; charset=utf-8")
+
+
+#: The page of a 500 (`server_error`): self-contained, because when the server is failing its templates and
+#: static files may be what failed. Both themes; no request goes anywhere.
+_SERVER_ERROR_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Something went wrong - Rouh</title>
+<style>
+:root { color-scheme: dark; --bg: #0a0c10; --panel: #12161c; --line: #232a34; --text: #e7ecf3; --dim: #a3afbf;
+  --accent: #5ec2ff; --accent-ink: #04121c; --focus: #ffd76a;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #f5f6f8; --panel: #ffffff; --line: #d9dee5;
+  --text: #12161c; --dim: #4b5563; --accent: #0b6fae; --accent-ink: #ffffff; --focus: #9a6a00; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+  font: 16px/1.5 var(--sans); }
+main { width: min(520px, 100%); padding: 32px 20px; display: grid; gap: 18px; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 650; }
+p { margin: 0; color: var(--dim); }
+.go { justify-self: start; display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px;
+  border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--dim); }
+pre { margin: 0 0 12px; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+</style></head>
+<body><main>
+<h1>Something went wrong on Rouh's side.</h1>
+<p>This page could not be shown. Nothing you saved is lost. Reload to try again; if it happens again, give whoever
+helps you the reference below.</p>
+<a class="go" href="">Reload</a>
+<details><summary>Details</summary>
+<pre>Service: Rouh's server
+Where in Rouh: {where}
+Status: 500
+When: {at}
+Reference in Rouh's log: {ref}</pre></details>
+</main></body></html>
+"""
 

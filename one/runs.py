@@ -3128,8 +3128,13 @@ class Runs(_RunInteraction):
         elif died_badly and why:
             self.p.tell(run_id, f"{run['title']} {why}.", reason="failed")
         elif died_badly:
-            self.p.tell(run_id, f"{run['title']} stopped with an error "
-                                f"({'signal ' + str(sig) if sig is not None else 'exit ' + str(code)}).",
+            # Plain words first, what it left and what to do; the code last, for whoever helps
+            # (item 15 of task 197-09).
+            self.p.tell(run_id, f"{run['title']} stopped with an error before it finished. "
+                                + (f"Its work is not lost: {left}. " if left else "")
+                                + "Open the run to see its last words, or start it again. ("
+                                + (f"signal {sig}" if sig is not None else f"exit code {code}")
+                                + ", for whoever helps.)",
                         reason="failed")
         self._spawn(self._tidy(run_id))
         self.p.scheduler.wake()

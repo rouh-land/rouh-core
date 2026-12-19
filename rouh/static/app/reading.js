@@ -1386,7 +1386,7 @@ function send(chat, wanted) {
       if (READ.chat !== chat) return;
       // Back to what the server last said, with a quiet line where the press was.
       var why = String(err && err.message || '');
-      READ.oops = 'Not saved, so it is back as it was' + (why && why !== 'Failed to fetch' ? ': ' + why : '. Rouh is not connected.');
+      READ.oops = 'Not saved, so it is back as it was' + (why && why !== 'Failed to fetch' && !/^Rouh could not be reached/.test(why) ? ': ' + why : '. Rouh is not connected.');
       if (why && why.slice(-1) !== '.' && READ.oops.slice(-1) !== '.') READ.oops += '.';
       paint(READ.confirmed);
       if (!(pop && !pop.hidden) && !(full && !full.hidden)) notify(READ.oops, { tone: 'error' });

@@ -23,6 +23,19 @@ def answer(data, status: int = 200, headers: dict | None = None) -> HttpResponse
     answer (the Ask AI threads are one), and a name with an accent in it should
     reach the page as that name.
     """
+    if isinstance(data, dict) and "details" not in data and (status >= 400 or data.get("ok") is False):
+        # What a refusal says is always plain words: `error`, and on an answer that says it did not work
+        # (`ok` false) `why` and `said` too. One in a machine's words (an exception's own, a service's
+        # JSON) is said plainly, and its exact words go beside it as `details`, for whoever helps
+        # (`rouh/error_details.py`, item 15 of task 197-09).
+        for key in ("error", "why", "said"):
+            if isinstance(data.get(key), str) and data[key]:
+                from .. import error_details
+
+                said, details = error_details.plain_refusal(data[key], where=f"answering a request ({status})")
+                if details:
+                    data = {**data, key: said, "details": details}
+                    break
     body = json.dumps(data, ensure_ascii=False, default=str, separators=(",", ":"))
     response = HttpResponse(body, status=status, content_type="application/json")
     for name, value in (headers or {}).items():
@@ -31,7 +44,9 @@ def answer(data, status: int = 200, headers: dict | None = None) -> HttpResponse
 
 
 def refuse(message: str, status: int, **more) -> HttpResponse:
-    """The error shape the page reads: ``{"error": "..."}`` and a status."""
+    """The error shape the page reads: ``{"error": "..."}`` and a status.
+
+    `error` is always plain words: `answer` sees to it."""
     return answer({"error": message, **more}, status=status)
 
 

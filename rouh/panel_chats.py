@@ -501,11 +501,14 @@ async def on_say(rec: dict, frame: dict) -> None:
     content = plain_for_old_panel(content, rec)
     try:
         await ask_in(rec, chat, words, content)
-    except Exception:  # noqa: BLE001 - said on the panel, never silent
+    except Exception as exc:  # noqa: BLE001 - said on the panel, never silent
         log.exception("a side-panel message could not be answered in chat %s", chat)
+        from . import error_details
+
         await _send(rec, {"type": "chat_live", "chat": chat, "m": {
             "type": "error", "chat": chat, "fatal": False, "at": time.time(),
-            "message": "Something went wrong on Rouh's side while answering that. Ask again, here or in Rouh."}})
+            "message": "Something went wrong on Rouh's side while answering that. Ask again, here or in Rouh.",
+            "details": error_details.of(exc, service="Rouh", where="side panel answer")}})
 
 
 async def on_tab_pairs(rec: dict, frame: dict) -> None:
