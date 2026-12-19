@@ -1255,12 +1255,12 @@ function putGo(into) {
                      : $('crPutGo');
   var again = going($('crPutForm'), pressed, into ? '' : 'Adding\u2026');
   $('crPutError').textContent = '';
-  post(body).then(function (j) {
+  post(body).then(function () {
     again();
     putClose();
-    // Said where Active is, with the way there: a run's page left the tester asking "where do I go
-    // tomorrow to find this job?" (trial 1636).
-    toast((j.did || 'Added to Active.') + ' Active is at the top of the menu.', showActive, 'Show Active');
+    // No toast after it: the one that said "Added to Active ... Show Active" sat over the message box
+    // and the phone's keyboard, and the owner asked for it gone (19 December 2026, "Remove this
+    // popup."). What was put in already says so where it was pressed: its button turns to In Active.
   }).catch(function (err) { again(); $('crPutError').textContent = err.message; });
 }
 
