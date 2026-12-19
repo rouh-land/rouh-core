@@ -1158,6 +1158,160 @@
    "makes": [
     "A change to Rouh itself, tested before it goes live"
    ]
+  },
+  {
+   "id": "overnight-job",
+   "group": "delegate",
+   "offer": "Give me the job before bed. I'll work on it overnight and report at breakfast.",
+   "line": "The research, the comparison, the thing you keep putting off. Anything I'm unsure about waits for you.",
+   "say": "Work on this overnight and give me the result in the morning. Ask me before anything that sends, pays or deletes: ",
+   "glyph": "moon",
+   "needs": [],
+   "lesson": "job",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "The work done by morning, waiting for you in the chat"
+   ]
+  },
+  {
+   "id": "class-action",
+   "group": "money",
+   "offer": "Owed money from a class action? I'll find the settlements that match what you bought.",
+   "line": "I match open settlements to your purchases and fill in each claim. You check it and send it.",
+   "say": "Find open class-action settlements that match things I've bought, from my receipts and order emails, and prepare each claim for me to check.",
+   "glyph": "scale",
+   "needs": [
+    "google"
+   ],
+   "lesson": "research",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "A list of settlements you may be owed",
+    "Each claim filled in for you to check and send"
+   ]
+  },
+  {
+   "id": "official-form",
+   "group": "day",
+   "offer": "Need a government or tax form? I'll find the right one and fill in what I can.",
+   "line": "Finding the actual form is half the problem. You get it back complete apart from the questions only you can answer, each one flagged.",
+   "say": "Find the official form I need for this, and fill in everything you already know about me, flagging what only I can answer: ",
+   "glyph": "doc",
+   "needs": [],
+   "lesson": "research",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "The right form, filled in as far as Rouh can",
+    "The questions only you can answer, flagged"
+   ]
+  },
+  {
+   "id": "holiday-gifts",
+   "group": "shopping",
+   "offer": "Shopping for the holidays? I'll keep a gift list for everyone, with ideas for each.",
+   "line": "Everyone you're buying for, ideas for each person, and what you've already bought, in one task.",
+   "say": "Start a holiday gift list for me. Ask who I'm buying for, then suggest ideas for each person and keep track of what I've bought.",
+   "glyph": "gift",
+   "needs": [],
+   "lesson": "task",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "A task with everyone you're buying for and ideas for each"
+   ]
+  },
+  {
+   "id": "whats-near",
+   "group": "travel",
+   "offer": "Wake up to what's opening and happening near you.",
+   "line": "New places, free things to do, closures and weather warnings, each with its source.",
+   "say": "Every morning, tell me what's new and happening near me: openings, free things to do, road closures and weather warnings, each with a link to its source. Ask me where I live first.",
+   "glyph": "pin",
+   "needs": [],
+   "lesson": "repeat",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "A short list every morning, each with its source"
+   ]
+  },
+  {
+   "id": "car-recalls",
+   "group": "home",
+   "offer": "I can check your car for open recalls and what's still under warranty.",
+   "line": "Just the make, model and year. I'll also check whether a repair you've been quoted should be free.",
+   "say": "Check my car for open recalls and tell me what is still under warranty. Here are its make, model and year: ",
+   "glyph": "car",
+   "needs": [],
+   "lesson": "research",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "Open recalls and warranty, with where each was checked"
+   ]
+  },
+  {
+   "id": "explainer",
+   "group": "make",
+   "offer": "Curious how something works? I'll build you an interactive explainer.",
+   "line": "Name a topic, like how rockets reach orbit or how compound interest grows, and get a page that walks you through it step by step.",
+   "say": "Build me an interactive explainer page, step by step, with a control or two to try it myself, about: ",
+   "glyph": "bulb",
+   "needs": [],
+   "lesson": "research",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "An interactive page in a task that you can keep and share"
+   ]
+  },
+  {
+   "id": "crossword",
+   "group": "make",
+   "offer": "Love crosswords? I'll make you a fresh one every day, on what you like.",
+   "line": "Real clues that make you think, ready with your coffee, as a little app you can fill in.",
+   "say": "Make me a small crossword app with a fresh puzzle every morning, themed around my interests. Ask me what they are first.",
+   "glyph": "puzzle",
+   "needs": [],
+   "lesson": "apps",
+   "gene": "apps",
+   "origin": "muse",
+   "makes": [
+    "A crossword app of your own, with a new puzzle every day"
+   ]
+  },
+  {
+   "id": "selfie-game",
+   "group": "make",
+   "offer": "Send me a selfie. I'll make a mini game that stars you.",
+   "line": "Pick a classic like whack-a-mole or a runner. It's ready in minutes and easy to share.",
+   "say": "Make me a small game that stars me, from the selfie I'm attaching. Ask me which classic game to base it on.",
+   "glyph": "spark",
+   "needs": [],
+   "lesson": "apps",
+   "gene": "apps",
+   "origin": "muse",
+   "makes": [
+    "A small game of your own, online, that you can share"
+   ]
+  },
+  {
+   "id": "year-video",
+   "group": "make",
+   "offer": "Let me make a short video of our year together.",
+   "line": "What we did this year, turned into a short clip that's ready to share.",
+   "say": "Make a short video about this year, from what we've done together and what you remember. Tell me the moments you'll use before you make it.",
+   "glyph": "video",
+   "needs": [],
+   "lesson": "make-video",
+   "gene": null,
+   "origin": "muse",
+   "makes": [
+    "A short video file in the chat"
+   ]
   }
  ]
 }
