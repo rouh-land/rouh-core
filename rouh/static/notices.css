@@ -39,7 +39,15 @@
   /* Keep the shared top-control row reachable while a notice waits to be read.
      These are the same dimensions the canvas button uses, at every width.
      The opened list remains modal, with its scrim covering the page. */
-  margin-top: calc(env(safe-area-inset-top, 0px) + var(--top-air) * 2 + var(--top-chip));
+  margin-top: calc(env(safe-area-inset-top, 0px) + var(--top-air) * 2 + var(--top-chip) + 6px);
+}
+/* It floats over the screen, never pushing it down (Petar, 19 December 2026: "The notifications are
+   pushing the content down, notifications should be on top"), and starts just under the screens'
+   head, never over its breadcrumb: on a computer that head is a little taller than the row of chips. */
+@media (min-width: 641px) {
+  .notices[data-mode="stack"] .nt-panel {
+    margin-top: calc(env(safe-area-inset-top, 0px) + var(--top-air) * 2 + var(--top-chip) + 18px);
+  }
 }
 
 /* ---------- the column ---------- */
@@ -138,6 +146,9 @@
 }
 .notices[data-mode="stack"] .nt-face { cursor: pointer; }
 .notices[data-mode="stack"] .nt-face { box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.5); }
+/* Floating over the screen's own words, the dropped card is solid, so a heading under it never
+   shows through its words (trial 1965). */
+.notices[data-mode="stack"] .nt-face { background: var(--panel-2); }
 .nt-card.dragging .nt-face { transition: none; }
 
 /* The strip down the card's left, from its top edge to its bottom one, with the icon at the

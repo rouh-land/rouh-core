@@ -7206,25 +7206,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n73-clear-top": {
-   "name": "Notices never sit over a screen's first lines",
-   "what": "While notices show at the top of the window over a screen, the screen moves down under them, so its first lines and buttons stay in sight and can be pressed.",
-   "switch": "clear_top",
-   "signals": {
-    "events": {
-     "pressed_clear": "You pressed something at the top of a screen while notices were showing above it"
-    }
-   },
-   "files": [
-    "rouh/first_light.py",
-    "rouh/web/first_light.py",
-    "rouh/static/app/new_here.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n73-jobs-how": {
    "name": "How Rouh's own jobs went last time, at the top of the Schedule",
    "what": "The Schedule opens with one line: all of Rouh's own scheduled jobs worked the last time they ran, or which did not and why.",

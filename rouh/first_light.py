@@ -1,4 +1,4 @@
-"""Eight genes that make Rouh lighter to use in somebody's first hours (night 73 of the ledger, 15 December 2026).
+"""Seven genes (eight until 19 December 2026) that make Rouh lighter to use in somebody's first hours (night 73 of the ledger, 15 December 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance: "build features that make
 someone's first 1 hour more oriented and also features that make someone's first 10h easier,
@@ -9,9 +9,9 @@ of these draws a new button on a screen: each works through what is already ther
 - **The circle and the cost step aside while you scroll a screen** (`float_aside`, invisible). While
   a screen beside the chat is being scrolled, the floating menu circle and the cost chip fade away,
   and come back a moment after the scrolling stops, so they never sit over the lines being read.
-- **Notices never sit over a screen's first lines** (`clear_top`, invisible). While the notice stack
-  shows at the top of the window over a screen, the screen gets room at its top as tall as the
-  stack, so its first lines and buttons are below it rather than under it.
+- Taken out: **Notices never sit over a screen's first lines** (`clear_top`), moved a screen down under
+  the notice stack; it was taken out on 19 December 2026, ‹owner›: "The notifications are pushing the
+  content down, notifications should be on top." The stack floats over the screen again.
 - **How Rouh's own jobs went last time, at the top of the Schedule** (`jobs_how`, shows up by
   itself). The Schedule (Clockwork) opens with one line: all of Rouh's own scheduled jobs worked
   last time, or which did not and why, read from the same check the morning notice uses
@@ -43,7 +43,6 @@ from urllib.parse import quote
 #: Each gene's switch, its title, and the events the page reports.
 GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "float_aside": ("The circle and the cost step aside while you scroll a screen", ("read_clear",)),
-    "clear_top": ("Notices never sit over a screen's first lines", ("pressed_clear",)),
     "jobs_how": ("How Rouh's own jobs went last time, at the top of the Schedule", ("seen",)),
     "guide_why": ("The Guide's search shows the words a tip was found by", ("opened",)),
     "title_top": ("Press a screen's title to go back to its top", ("top",)),
@@ -74,7 +73,7 @@ def on(who, name: str) -> bool:
 
 
 def on_for(who) -> list[str]:
-    """The switches of the eight that are on for this person's organisation, for the page."""
+    """The switches of the seven that are on for this person's organisation, for the page."""
     if who is None:
         return []
     return [name for name in GENES if on(who, name)]
@@ -87,7 +86,7 @@ def for_page(who) -> dict:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the eight used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the seven used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution
 
@@ -97,8 +96,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
     # Each written out, switch and event, so the signals check finds every one where it happens.
     if switch == "float_aside":
         evolution.used("float_aside", "read_clear", who=who, detail=detail)
-    elif switch == "clear_top":
-        evolution.used("clear_top", "pressed_clear", who=who, detail=detail)
     elif switch == "jobs_how":
         evolution.used("jobs_how", "seen", who=who, detail=detail)
     elif switch == "guide_why":
