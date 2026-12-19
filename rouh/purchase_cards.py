@@ -1,8 +1,8 @@
 """A card for each purchase: a new virtual card, capped at that one order, in place of the vault's.
 
-Petar, 7 December 2026, in task 222 (how Meta's Muse buys past captchas), choosing its
+Petar, 7 December 2026, in task 222 (how another assistant buys past captchas), choosing its
 recommendation 4 with "do 1": pay each of Rouh's purchases with a single-use virtual card capped
-at that order's amount, the way Muse pays with a single-use Stripe Link card, so that if anything
+at that order's amount, the way a single-use Stripe Link card is used, so that if anything
 goes wrong - a shop that charges twice, a page that keeps the card, a mistake of Rouh's - the
 damage stops at that one order.
 

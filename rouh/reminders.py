@@ -3,7 +3,7 @@
 Petar, 26 September 2026, answering task 60 again: "1 is not very valuable.
 maybe I have to see how it works. Fine - please implement 1 and 4. think
 carefully about the interface that should be visible and easy and friendly".
-Idea 1 of the Meta Muse research was a clock, because until this Rouh could
+Idea 1 of task 60's research was a clock, because until this Rouh could
 not be asked to do anything at a time: "remind me on Friday at nine" had
 nowhere to go.
 
@@ -19,7 +19,7 @@ Two kinds of thing are done at a time, and they are one row each:
 - **do** - do this piece of work then, with Rouh's own tools, and say what was
   found: "every Monday at nine, look through my inbox for anything still
   waiting on me". When there is nothing new it says nothing (`NOTHING_NEW`),
-  which is Muse's answer to task 47's open question of when to speak unasked.
+  which answers task 47's open question of when to speak unasked.
 
 A step of a goal that Rouh is to do at a time is a job of the second kind, in
 the goal's own chat (`timekeeper.schedule_step`). Goals had check-ins of their

@@ -126,7 +126,7 @@
    "needs": [],
    "lesson": "what-is-rouh",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "The Guide, with your path through Rouh"
    ]
@@ -141,7 +141,7 @@
    "needs": [],
    "lesson": "synapse",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "What your old assistant knew, kept in Rouh's memory, only what you choose"
    ]
@@ -203,7 +203,7 @@
    ],
    "lesson": "calendar",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A plan for today in the chat",
     "Replies you owe, flagged"
@@ -221,7 +221,7 @@
    ],
    "lesson": "inbox",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "The mail worth answering, most important first"
    ]
@@ -300,7 +300,7 @@
    "needs": [],
    "lesson": "chat-files",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "What the document asks of you, in plain words",
     "Its dates in your calendar, with your yes"
@@ -335,7 +335,7 @@
    ],
    "lesson": "inbox",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A list of your subscriptions and what each costs a year",
     "Cancellations, each only with your yes"
@@ -370,7 +370,7 @@
    ],
    "lesson": "inbox",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -385,7 +385,7 @@
    "needs": [],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A research page in a task, with its sources and a recommendation"
    ]
@@ -400,7 +400,7 @@
    "needs": [],
    "lesson": "goal",
    "gene": "goals",
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A goal with a plan and check-ins, on the Goals page"
    ]
@@ -415,7 +415,7 @@
    "needs": [],
    "lesson": "rule",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -445,7 +445,7 @@
    "needs": [],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A research page in a task, with its sources and a recommendation"
    ]
@@ -460,7 +460,7 @@
    "needs": [],
    "lesson": "shop",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -490,7 +490,7 @@
    "needs": [],
    "lesson": "repeat",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A job that looks at new listings every day"
    ]
@@ -507,7 +507,7 @@
    ],
    "lesson": "inbox",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "The return steps and deadline",
     "A reminder until the refund arrives"
@@ -540,7 +540,7 @@
    "needs": [],
    "lesson": "chat-files",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -555,7 +555,7 @@
    "needs": [],
    "lesson": "goal",
    "gene": "goals",
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A goal with a plan and check-ins, on the Goals page"
    ]
@@ -570,7 +570,7 @@
    "needs": [],
    "lesson": "chat-files",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -585,7 +585,7 @@
    "needs": [],
    "lesson": "reminder",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A reminder, said in the chat and sent to your phone"
    ]
@@ -602,7 +602,7 @@
    ],
    "lesson": "calendar",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "Times in your calendar, added only when you say yes"
    ]
@@ -634,7 +634,7 @@
    ],
    "lesson": "calendar",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "Times in your calendar, added only when you say yes"
    ]
@@ -666,7 +666,7 @@
    "needs": [],
    "lesson": "reminder",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A reminder, said in the chat and sent to your phone"
    ]
@@ -681,7 +681,7 @@
    "needs": [],
    "lesson": "apps",
    "gene": "apps",
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A trivia game as an app you can play on a TV"
    ]
@@ -696,7 +696,7 @@
    "needs": [],
    "lesson": "task",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A task with its plan, kept with its files"
    ]
@@ -726,7 +726,7 @@
    "needs": [],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A research page in a task, with its sources and a recommendation"
    ]
@@ -743,7 +743,7 @@
    ],
    "lesson": "repeat",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A watch on your flight that speaks up only if plans change"
    ]
@@ -758,7 +758,7 @@
    "needs": [],
    "lesson": "repeat",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A job that checks the fare every day"
    ]
@@ -775,7 +775,7 @@
    ],
    "lesson": "reply",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -790,7 +790,7 @@
    "needs": [],
    "lesson": "lookup",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -805,7 +805,7 @@
    "needs": [],
    "lesson": "repeat",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A job that checks for new shows every week"
    ]
@@ -820,7 +820,7 @@
    "needs": [],
    "lesson": "lookup",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -835,7 +835,7 @@
    "needs": [],
    "lesson": "reminder",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A reminder, said in the chat and sent to your phone"
    ]
@@ -899,7 +899,7 @@
    "needs": [],
    "lesson": "chat-files",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -914,7 +914,7 @@
    "needs": [],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A research page in a task, with its sources and a recommendation"
    ]
@@ -929,7 +929,7 @@
    "needs": [],
    "lesson": "task",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A task with its plan, kept with its files"
    ]
@@ -944,7 +944,7 @@
    "needs": [],
    "lesson": "lookup",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An answer in the chat, which you can take further"
    ]
@@ -1004,7 +1004,7 @@
    "needs": [],
    "lesson": "apps",
    "gene": "apps",
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An app of your own, online, that you can change by asking"
    ]
@@ -1019,7 +1019,7 @@
    "needs": [],
    "lesson": "running",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A page in a task that stays current"
    ]
@@ -1064,7 +1064,7 @@
    "needs": [],
    "lesson": "repeat",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A quiz every morning, with your score kept"
    ]
@@ -1169,7 +1169,7 @@
    "needs": [],
    "lesson": "job",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "The work done by morning, waiting for you in the chat"
    ]
@@ -1186,7 +1186,7 @@
    ],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A list of settlements you may be owed",
     "Each claim filled in for you to check and send"
@@ -1202,7 +1202,7 @@
    "needs": [],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "The right form, filled in as far as Rouh can",
     "Questions that need your own answer, each marked"
@@ -1218,7 +1218,7 @@
    "needs": [],
    "lesson": "task",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A task with everyone you're buying for and ideas for each"
    ]
@@ -1233,7 +1233,7 @@
    "needs": [],
    "lesson": "repeat",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A short list every morning, each with its source"
    ]
@@ -1248,7 +1248,7 @@
    "needs": [],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "Open recalls and warranty, with where each was checked"
    ]
@@ -1263,7 +1263,7 @@
    "needs": [],
    "lesson": "research",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "An interactive page in a task that you can keep and share"
    ]
@@ -1278,7 +1278,7 @@
    "needs": [],
    "lesson": "apps",
    "gene": "apps",
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A crossword app of your own, with a new puzzle every day"
    ]
@@ -1293,7 +1293,7 @@
    "needs": [],
    "lesson": "apps",
    "gene": "apps",
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A small game of your own, online, that you can share"
    ]
@@ -1308,7 +1308,7 @@
    "needs": [],
    "lesson": "make-video",
    "gene": null,
-   "origin": "muse",
+   "origin": "catalogue",
    "makes": [
     "A short video file in the chat"
    ]

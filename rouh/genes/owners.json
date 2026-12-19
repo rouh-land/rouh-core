@@ -8129,7 +8129,7 @@
   },
   "ideas": {
    "name": "Ideas",
-   "what": "A page of things Rouh can do for the person, from Meta Muse's Ideas tab and Rouh's own: each idea shows what you get, what Rouh needs and its state, and starts in a chat with one press; Not for me hides it.",
+   "what": "A page of things Rouh can do for the person, each in Rouh's own words: each idea shows what you get, what Rouh needs and its state, and starts in a chat with one press; Not for me hides it.",
    "files": [
     "rouh/ideas.py",
     "rouh/ideas.json",

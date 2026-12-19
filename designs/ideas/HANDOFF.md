@@ -1,6 +1,6 @@
 # Handoff: Ideas
 
-The design for the Ideas page (19 December 2026, task 239), made before the code from `journeys.md`, after Meta Muse's Ideas tab. One direction, A ("rows"), built by `build.py` from the page's own `rouh/static/ideaspage.js` and `ideaspage.css` and the list `rouh/ideas.json`, with a stand-in for `/api/ideas` and made-up connection states.
+The design for the Ideas page (19 December 2026, task 239), made before the code from `journeys.md`. One direction, A ("rows"), built by `build.py` from the page's own `rouh/static/ideaspage.js` and `ideaspage.css` and the list `rouh/ideas.json`, with a stand-in for `/api/ideas` and made-up connection states.
 
 ## Journeys and targets
 

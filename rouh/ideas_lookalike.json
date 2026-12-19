@@ -1,5 +1,5 @@
 {
-"about": "Word fingerprints (the first 8 hex of each normalised word's SHA-256) of the lines on other assistants' idea pages, so `python -m rouh.ideas` can refuse a line of ours that copies one. Never their text.",
+"about": "Word fingerprints (the first 8 hex of each normalised word's SHA-256) of the lines on other assistants' idea pages, so `python -m rouh.ideas` can refuse a line of ours that copies one. Never their text. `names` holds the fingerprints of other assistants' names, which the ideas must never carry.",
 "lines": [
 "021181d1 68bca10e 70f4f3d5 a1453f38 9e24caab b737ca7e 5d1faae7 1b16b1df",
 "02d5d052 d7dde817 ad9a67fe ecae4f93 959a45d4 04a92cab c57b7501 d65c3e89 62c66a7a 043a7187 977a5d6f 09ebcfd5 161f0e5e a0017acf 1143da2b 161f0e5e 4b809a04 1b16b1df c57b7501 ad9a67fe 9bf753be 0296c43c a1453f38 b9f58376 dbd3a49d 68bca10e 615f3523 dbd3a49d 764c4c7b aa11b3a5",
@@ -482,5 +482,10 @@
 "fa8847b0 ca978112 3be7a505 7f7f85b1 55c64d0f 92719fe0",
 "ff7c3633 663ea1bf d90ee9cc b4dc66dd ca978112 dfd76b3e e6640de8 663ea1bf 8ce33c6c 75a288c0 ea325d76 f6fc84c9 3eeb7e96 80cfa3e7 b1d6b91b b9776d7d 824d80d7",
 "ff7c3633 663ea1bf d90ee9cc b4dc66dd ca978112 dfd76b3e e6640de8 663ea1bf 8ce33c6c 75a288c0 ea325d76 f6fc84c9 3eeb7e96 80cfa3e7 b1d6b91b b9776d7d 824d80d7 3eaf8821 2998b323 37a64828 6201111b 92719fe0 200651a8 bb0347a4 74e21680"
+],
+"names": [
+"1a30085d",
+"4016c3db",
+"cb66a249"
 ]
 }

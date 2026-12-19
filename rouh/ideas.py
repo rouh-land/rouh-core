@@ -1,9 +1,8 @@
 """Ideas, at /ideas: things Rouh can do for the person, each one press from a chat that does it.
 
 The owner, 19 December 2026 (task 239): "Make the same feature in Rouh. Obviously, Rouh can do a lot
-more, so we will be adding to this feature list, or ideas list." The feature it is modelled on is the
-Ideas tab of Meta's Muse: a list of first-person offers ("I can find and cancel those random
-subscriptions ...") grouped by part of life, each opening a sheet with one button that starts it.
+more, so we will be adding to this feature list, or ideas list." It is a list of first-person offers
+grouped by part of life, each opening a sheet with one button that starts it.
 
 - **The words are a data file**, `rouh/ideas.json`, so ideas are added without touching code: its
   groups in order, and every idea's offer (Rouh speaking, one line), its second line (how, and what it
@@ -17,7 +16,9 @@ subscriptions ...") grouped by part of life, each opening a sheet with one butto
   copy-pasting the text itself". Every offer, line, say and "makes" is checked against the lines of other
   assistants' idea pages (`LOOKALIKE`), kept as word fingerprints so their text is never in this repository:
   `problems` refuses a line within `TOO_CLOSE` of one (difflib's ratio over the words, normalised, whole line
-  and sentence by sentence) or one that shares `RUN` words in a row with one.
+  and sentence by sentence) or one that shares `RUN` words in a row with one. The owner asked the same day
+  that no other assistant be named in what ships, so a data file holding one of the names fingerprinted
+  under `names` there is refused too (whole words, so longer words that start the same are fine).
 - **"Not for me"** is kept per person, in `user_settings` under `NAME`, as {idea id: when}; both ids are
   in every query (AGENTS.md, "Whose data is it"). An id the data file no longer has is dropped on read.
 
@@ -51,7 +52,7 @@ NEED_LESSONS = {"google": "google", "apple_contacts": "contacts", "slack": "slac
                 "dreame": "vacuum", "telegram": "telegram", "cloudflare": "cloudflare", "mcp": "mcp",
                 "payments": "payments", "meetings": "meetings"}
 
-#: Word fingerprints of other assistants' idea pages (Meta's Muse, task 239), never their text.
+#: Word fingerprints of other assistants' idea pages (task 239), never their text.
 LOOKALIKE = os.path.join(os.path.dirname(__file__), "ideas_lookalike.json")
 #: How alike a line may be to one of theirs, as difflib's ratio over normalised words.
 TOO_CLOSE = 0.6
@@ -77,13 +78,18 @@ def fingerprint(text: str) -> list[str]:
     return [hashlib.sha256(w.encode()).hexdigest()[:8] for w in _words(text)]
 
 
-def lookalike() -> list[list[str]]:
-    """The fingerprinted lines to keep away from, each line whole and each of its sentences."""
+def _lookalike_file() -> dict:
     try:
         with open(LOOKALIKE, encoding="utf-8") as fh:
-            return [str(x).split() for x in json.load(fh).get("lines", [])]
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
-        return []
+        return {}
+
+
+def lookalike() -> list[list[str]]:
+    """The fingerprinted lines to keep away from, each line whole and each of its sentences."""
+    return [str(x).split() for x in _lookalike_file().get("lines", [])]
 
 
 def learn(texts: list[str]) -> int:
@@ -180,6 +186,11 @@ def problems(data: dict | None = None) -> list[str]:
     except Exception:  # noqa: BLE001
         known_genes = None
     theirs = lookalike()
+    names = set(_lookalike_file().get("names", []))
+    named = sorted({w for w in _words(json.dumps(data, ensure_ascii=False)) if fingerprint(w)[0] in names})
+    if named:
+        out.append(f"the ideas name another assistant ({', '.join(named)}): what ships is Rouh's alone, "
+                   "with no other product named")
     for i in data.get("ideas", []):
         iid = str(i.get("id") or "")
         if not iid or not iid.replace("-", "").isalnum() or iid != iid.lower():

@@ -1,7 +1,7 @@
 """Reminders, repeating jobs and check-ins, and goals with what was done toward them.
 
 Petar, 26 September 2026, answering task 60 again: "Fine - please implement 1
-and 4" - idea 1 of the Meta Muse research, a clock (`rouh/reminders.py`), and
+and 4" - idea 1 of task 60's research, a clock (`rouh/reminders.py`), and
 idea 4, goals with a plan, a tracker and check-ins (`rouh/goals.py`). Three
 empty tables, keyed by person and organisation; nothing is moved into them, so
 a Rouh rolled back past this loses nothing it had before.

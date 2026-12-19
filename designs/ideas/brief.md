@@ -1,8 +1,8 @@
 # Brief: Ideas
 
-## The request, word for word
+## The request
 
-The owner, 19 December 2026: "I want you to do research on a feature that Muse has, called Ideas. It is a page where a bunch of things are listed that Muse can do. I want you to: 1. Extract all the ideas you can find: a full list of what they have there, including the way it's set up, the layout, the categories, the design, and the images. I want you to get the whole thing. 2. Analyze it: what's good and what's bad about it. 3. Make the same feature in Rouh. Obviously, Rouh can do a lot more, so we will be adding to this feature list, or ideas list."
+The owner, 19 December 2026, asked for a list of ideas: a page listing the things Rouh can do, each one ready to start. In their words: "Make the same feature in Rouh. Obviously, Rouh can do a lot more, so we will be adding to this feature list, or ideas list."
 
 Added by Rouh when the job was set up: each idea opens in a chat ready to go; reuse what exists (the Guide's tips, the genes) rather than making a third list; the Incubator is a different thing (ideas for new genes); it matters for the launch as a way for new people to find out what Rouh can do.
 
@@ -23,8 +23,8 @@ See journeys.md.
 
 ## Freedom
 
-Design it around picking something and starting it, not around the shape of Muse's page.
-Muse's page is the inspiration for the structure and behaviour only; nothing of Muse's branding, art or words is used.
+Design it around picking something and starting it, not around the shape of any other app's page.
+No other product's branding, art or words are used.
 
 ## Must keep
 
@@ -44,5 +44,5 @@ Each idea has a small drawn glyph (inline stroke SVG in Rouh's line style), neve
 ## Inputs (data, not structure)
 
 - Rouh's Guide: 13 stages, 160 tips, each with an id.
-- The Muse research, step 239-01 in the owner's workspace: what Muse lists and how its page behaves.
+- The research in step 239-01 of the owner's workspace.
 - Real counts: about 70 ideas in 9 groups at the start; the longest offer is about 90 characters, the longest second line about 160.
