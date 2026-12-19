@@ -3943,8 +3943,6 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .pt-chev { min-width: 26px; padding: 0 4px; margin-left: -2px; }
 .pt-chev svg { width: 14px; height: 14px; }
 .pt-chev[aria-expanded="true"] { color: var(--text); background: var(--panel-2); }
-.pt-ask { color: var(--accent); }
-.pt-ask:hover { color: var(--accent); }
 .pt-sep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 @media (min-width: 900px) {
   .app:not(.no-chat) .page-tools { padding-left: calc(8px + var(--canvas-corner)); }

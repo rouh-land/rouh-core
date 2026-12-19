@@ -7215,7 +7215,11 @@ function askMarks() {
    one is - shown or not, on or not, a count, the highlighter's colour - and a
    press here is handed back as a press of the same button there. What it says
    is keys, states and numbers only. The icons and every word drawn here are
-   this page's own, so nothing a page says can put markup on Rouh's screen. */
+   this page's own, so nothing a page says can put markup on Rouh's screen.
+
+   No sparkle in the row: Petar, the same day, "remove the purple star, it is
+   no longer needed as the switch to chat is at the bottom". The page's chat
+   is the Chat side of the switch at the bottom of the screen. */
 
 /** @type {{frame: HTMLIFrameElement | null, items: Array<Object<string, any>>}} */
 var PAGE_TOOLS = { frame: null, items: [] };
@@ -7237,9 +7241,7 @@ var PAGE_TOOL_KINDS = {
   hist: { icon: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/>',
           words: 'History of this page' },
   edit: { icon: '<path d="M4 20h4.2L19.4 8.8a2.1 2.1 0 0 0 0-3l-1.2-1.2a2.1 2.1 0 0 0-3 0L4 15.8z"/><path d="M13.5 6.5l4 4"/>',
-          words: 'Edit' },
-  ask: { icon: '<path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z"/><path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
-         words: 'Ask AI', fill: true }
+          words: 'Edit' }
 };
 
 /** @param {HTMLIFrameElement} frame @param {any} items */

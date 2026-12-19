@@ -412,9 +412,11 @@ if (window.ResizeObserver) new ResizeObserver(dockKeep).observe(cm);
 var UPPER = null;
 try { UPPER = (window.ASKAI_HOSTED && window.parent !== window) ? window.parent : null; } catch (e) { UPPER = null; }
 var docked = false, pressX = null, dockSaid = 0;
-var DOCK_KEYS = ["cmt", "chev", "mark", "listen", "print", "opts", "hist", "edit", "ask"];
+/* No sparkle: in Rouh the page's chat is the Chat side of the switch at the
+   bottom of the screen (Petar, 19 December 2026). */
+var DOCK_KEYS = ["cmt", "chev", "mark", "listen", "print", "opts", "hist", "edit"];
 function dockButton(k) {
-  return { cmt: cmtBtn, chev: chevBtn, ask: askBtn }[k] || $(k + "Btn");
+  return { cmt: cmtBtn, chev: chevBtn }[k] || $(k + "Btn");
 }
 function dockState() {
   return DOCK_KEYS.map(function (k) {

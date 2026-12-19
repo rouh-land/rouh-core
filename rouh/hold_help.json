@@ -28584,7 +28584,7 @@
     "#pageTools .pt-btn"
    ],
    "name": "The page's tools",
-   "say": "One of this page's own tools, docked under its path. The speech bubble starts a comment (press, then tap the part of the page), with how many are open beside it; the arrow next to it shows resolved comments, hides them or lists them all. Then the highlighter, read the page aloud, print, the page's options, its history, edit (tap any text to type over it) and the sparkle, which opens Ask AI about this page.",
+   "say": "One of this page's own tools, docked under its path. The speech bubble starts a comment (press, then tap the part of the page), with how many are open beside it; the arrow next to it shows resolved comments, hides them or lists them all. Then the highlighter, read the page aloud, print, the page's options, its history and edit (tap any text to type over it). To ask about the page, switch to Chat at the bottom.",
    "guide": [
     "canvas#Ask AI on a page"
    ],
