@@ -422,6 +422,20 @@ def help_entries(c: Ctx) -> str:
                        "{last}. The first: {first}. Add its entry, and its Guide links, to rouh/hold_help.json.", flag="help=false")
 
 
+#: What the Ideas page's own check reads: its words, the fingerprints of other assistants' lines, and the check.
+IDEAS_PATHS = ("rouh/ideas.json", "rouh/ideas_lookalike.json", "rouh/ideas.py")
+
+
+def ideas_words(c: Ctx) -> str:
+    """The Ideas page's words are whole and our own (`python -m rouh.ideas`): the owner, 19 December 2026,
+    "I wouldn't want to be called on for copy-pasting the text itself"."""
+    return _python(c, need="rouh/ideas.py", paths=IDEAS_PATHS, specs=NO_PAGE, module="rouh.ideas",
+                   doing="checking the Ideas page's words are our own", ok="the ideas",
+                   bad="Nothing was pushed: rouh/ideas.json did not pass its check (python -m rouh.ideas): "
+                       "{last}. The first: {first}", flag="ideas=false",
+                   first_line=lambda said: next((ln for ln in said.splitlines() if ln.strip()), ""))
+
+
 @dataclass(frozen=True)
 class Check:
     key: str
@@ -445,6 +459,7 @@ CHECKS = (
     Check("signals", "code", "how each gene says it was used", signals),
     Check("background", "code", "what the page reads behind the screen", background),
     Check("help", "code", "every control has a hold-for-help entry", help_entries),
+    Check("ideas", "code", "the Ideas page's words are our own", ideas_words),
 )
 KINDS = ("diff", "code")
 

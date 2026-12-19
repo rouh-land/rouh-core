@@ -13,6 +13,11 @@ subscriptions ...") grouped by part of life, each opening a sheet with one butto
   (`handholding.status`): Connected, Needs attention, Not connected, or Status unknown, never a false
   Not connected. An idea whose gene is not on in this organisation is not offered at all
   (`genes.here`).
+- **The words are Rouh's own.** The owner, 19 December 2026: "I wouldn't want to be called on for
+  copy-pasting the text itself". Every offer, line, say and "makes" is checked against the lines of other
+  assistants' idea pages (`LOOKALIKE`), kept as word fingerprints so their text is never in this repository:
+  `problems` refuses a line within `TOO_CLOSE` of one (difflib's ratio over the words, normalised, whole line
+  and sentence by sentence) or one that shares `RUN` words in a row with one.
 - **"Not for me"** is kept per person, in `user_settings` under `NAME`, as {idea id: when}; both ids are
   in every query (AGENTS.md, "Whose data is it"). An id the data file no longer has is dropped on read.
 
@@ -20,9 +25,12 @@ Nothing here asks a model: an idea is started in an ordinary chat, by the page (
 """
 from __future__ import annotations
 
+import difflib
+import hashlib
 import json
 import logging
 import os
+import re
 import time
 
 log = logging.getLogger("rouh.ideas")
@@ -43,7 +51,83 @@ NEED_LESSONS = {"google": "google", "apple_contacts": "contacts", "slack": "slac
                 "dreame": "vacuum", "telegram": "telegram", "cloudflare": "cloudflare", "mcp": "mcp",
                 "payments": "payments", "meetings": "meetings"}
 
+#: Word fingerprints of other assistants' idea pages (Meta's Muse, task 239), never their text.
+LOOKALIKE = os.path.join(os.path.dirname(__file__), "ideas_lookalike.json")
+#: How alike a line may be to one of theirs, as difflib's ratio over normalised words.
+TOO_CLOSE = 0.6
+#: How many words in a row a line may never share with one of theirs.
+RUN = 6
+#: The fewest words a sentence needs to be compared on its own (shorter ones are too alike by chance).
+SENTENCE = 5
+
 _HELD: dict = {}
+
+
+def _words(text: str) -> list[str]:
+    """Lower case words, with curly quotes made straight and every other mark dropped."""
+    return re.sub(r"[^a-z0-9' ]+", " ", str(text).lower().replace("\u2019", "'")).split()
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.!?;:])\s+", str(text)) if len(_words(s)) >= SENTENCE]
+
+
+def fingerprint(text: str) -> list[str]:
+    """A line as one short hash per word: enough to measure likeness, never enough to print it."""
+    return [hashlib.sha256(w.encode()).hexdigest()[:8] for w in _words(text)]
+
+
+def lookalike() -> list[list[str]]:
+    """The fingerprinted lines to keep away from, each line whole and each of its sentences."""
+    try:
+        with open(LOOKALIKE, encoding="utf-8") as fh:
+            return [str(x).split() for x in json.load(fh).get("lines", [])]
+    except (OSError, ValueError):
+        return []
+
+
+def learn(texts: list[str]) -> int:
+    """Add other assistants' lines to `LOOKALIKE`, as fingerprints, whole and sentence by sentence."""
+    try:
+        with open(LOOKALIKE, encoding="utf-8") as fh:
+            held = json.load(fh)
+    except (OSError, ValueError):
+        held = {}
+    lines = set(held.get("lines", []))
+    before = len(lines)
+    for t in texts:
+        for part in [t] + _sentences(t):
+            if len(_words(part)) >= 2:
+                lines.add(" ".join(fingerprint(part)))
+    held["about"] = held.get("about") or (
+        "Word fingerprints (the first 8 hex of each normalised word's SHA-256) of the lines on other assistants' "
+        "idea pages, so `python -m rouh.ideas` can refuse a line of ours that copies one. Never their text.")
+    held["lines"] = sorted(lines)
+    with open(LOOKALIKE, "w", encoding="utf-8") as fh:
+        json.dump(held, fh, indent=0)
+        fh.write("\n")
+    return len(lines) - before
+
+
+def copied(text: str, theirs: list[list[str]] | None = None) -> str:
+    """Why a line of ours reads like one of theirs, or "" when it does not."""
+    theirs = lookalike() if theirs is None else theirs
+    if not theirs:
+        return ""
+    runs = {tuple(t[k:k + RUN]) for t in theirs for k in range(len(t) - RUN + 1)}
+    ours = [fingerprint(text)] + [fingerprint(s) for s in _sentences(text)]
+    whole = ours[0]
+    for k in range(len(whole) - RUN + 1):
+        if tuple(whole[k:k + RUN]) in runs:
+            return f"it shares {RUN} words in a row with another assistant's idea"
+    for mine in ours:
+        if len(mine) < 3:
+            continue
+        for t in theirs:
+            sm = difflib.SequenceMatcher(None, mine, t, autojunk=False)
+            if sm.real_quick_ratio() >= TOO_CLOSE and sm.quick_ratio() >= TOO_CLOSE and sm.ratio() >= TOO_CLOSE:
+                return f"it reads too like another assistant's idea ({sm.ratio():.2f}, the most is {TOO_CLOSE})"
+    return ""
 
 
 def content() -> dict:
@@ -95,6 +179,7 @@ def problems(data: dict | None = None) -> list[str]:
         known_genes = set(genes.BY_ID)
     except Exception:  # noqa: BLE001
         known_genes = None
+    theirs = lookalike()
     for i in data.get("ideas", []):
         iid = str(i.get("id") or "")
         if not iid or not iid.replace("-", "").isalnum() or iid != iid.lower():
@@ -113,6 +198,13 @@ def problems(data: dict | None = None) -> list[str]:
                 out.append(f"{iid}: its {key} is longer than {most} characters")
             if "—" in text:
                 out.append(f"{iid}: its {key} has an em dash; use a plain dash")
+            why = copied(text, theirs)
+            if why:
+                out.append(f"{iid}: its {key} is not our own words: {why}")
+        for made in i.get("makes") or []:
+            why = copied(made, theirs)
+            if why:
+                out.append(f"{iid}: what it makes ({made!r}) is not our own words: {why}")
         for need in i.get("needs", []):
             if need not in NEEDS:
                 out.append(f"{iid}: it needs {need!r}, which is not a connection the page can read")
@@ -223,8 +315,18 @@ def page(who) -> dict:
 
 
 if __name__ == "__main__":  # pragma: no cover - the data file's check, run by hand
+    import sys
+
+    if sys.argv[1:2] == ["--learn"]:
+        # python -m rouh.ideas --learn theirs.json ...: each file a JSON list of another assistant's lines
+        texts = []
+        for path in sys.argv[2:]:
+            with open(path, encoding="utf-8") as fh:
+                texts += [str(t) for t in json.load(fh) if str(t).strip()]
+        print(f"{learn(texts)} new fingerprints, from {len(texts)} lines")
     found = problems()
     for p in found:
         print(p)
-    print(f"{len(ideas())} ideas, {len(content().get('groups', []))} groups, {len(found)} problems")
+    print(f"{len(ideas())} ideas, {len(content().get('groups', []))} groups, checked against "
+          f"{len(lookalike())} lines of other assistants, {len(found)} problems")
     raise SystemExit(1 if found else 0)

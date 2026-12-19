@@ -8133,6 +8133,7 @@
    "files": [
     "rouh/ideas.py",
     "rouh/ideas.json",
+    "rouh/ideas_lookalike.json",
     "rouh/web/ideas.py",
     "rouh/static/ideaspage.*",
     "designs/ideas/**",
