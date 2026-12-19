@@ -1065,6 +1065,11 @@ function navFaces() {
     if (addrOnCanvas() && (narrow() || canvasShown())) place = facePlace();
   } catch (err) { place = null; }
   if (addrListShowing()) {
+    // On a phone the list is the chat side's, so while the other side is being looked at the step is what
+    // is open there. Named Chats, every page opened over the list was called the same and Back passed over
+    // them all as one screen settling (Petar, 19 December 2026: "hosting an html page of a task does not
+    // add to the history stack").
+    if (narrow() && place && navPaneNow() === 'canvas') return { main: place, other: null };
     return { main: { e: FACE_ICON.chat, n: 'Chats', w: '', st: '', cc: '' }, other: narrow() ? null : place };
   }
   var talk = chat ? faceChat(chat) : null;
@@ -1173,22 +1178,165 @@ var NAV_KEY = 'rouh.navTrail';
 var NAV_KEEP = 60;
 var NAV_SHOWN = 15;
 /** @typedef {{p: string, n: string, at: number, s: Record<string, number>, pane?: string, e?: string, w?: string, st?: string, cc?: string, o?: string}} NavEntry */
-/** @type {{cur: number, top: number, list: Record<string, NavEntry>}} */
+/** @typedef {{cur: number, top: number, list: Record<string, NavEntry>}} NavTrail */
+
+/* Kept past a reload, and past the app being closed (Petar, 19 December 2026: "Every time I refresh or
+   reload the page, it loses the history. Should be more persistent. At least local storage for like 20
+   items"). The tab's own storage holds its trail while the tab lives; this device's storage holds the
+   last `NAV_STORE` screens of each tab as well, under the tab's own name (`NAV_TAB`), so two tabs never
+   write over each other's. A page that starts with no history of its own (a phone's app opened again, a
+   reload that began the page afresh) takes back its own tab's trail, or the one a tab now closed left,
+   and the browser's history is written again from it, so Back, the phone's swipe and the held list all
+   reach those screens as before. One device's only: nothing of it goes anywhere else. */
+var NAV_STORE = 20;
+var NAV_STORE_KEY = 'rouh.navTrails';
+var NAV_TAB_KEY = 'rouh.navTab';
+/** How long a trail is worth taking back, and how long a tab that says nothing is still taken to be open. */
+var NAV_STORE_DAYS = 7;
+var NAV_ALIVE_MS = 90000;
+/** @type {string} */
+var NAV_TAB = '';
+/** The page was loaded again onto an entry of this tab's (a reload): its side and places are put back. */
+var NAV_BACK_AGAIN = false;
+/** @type {NavTrail} */
 var NAV = navLoad();
 
-function navLoad() {
-  var st = history.state;
-  // A new tab, or a page opened from a link or a bookmark: its own history starts here.
-  if (!st || typeof st.rn !== 'number') return { cur: 0, top: 0, list: {} };
+/** @returns {Record<string, {at: number, live: number, shut: boolean, trail: NavTrail}>} */
+function navStored() {
   try {
-    var got = JSON.parse(sessionStorage.getItem(NAV_KEY) || 'null');
-    if (got && got.list && typeof got.top === 'number') { got.cur = st.rn; return got; }
-  } catch (err) {}
-  return { cur: st.rn, top: st.rn, list: {} };
+    var got = JSON.parse(localStorage.getItem(NAV_STORE_KEY) || 'null');
+    return got && typeof got === 'object' && got.tabs && typeof got.tabs === 'object' ? got.tabs : {};
+  } catch (err) { return {}; }
 }
+
+/** The last `NAV_STORE` screens up to the one on the screen, and what is ahead of it, renumbered from 0.
+    @param {NavTrail} t @param {boolean} ahead */
+function navTrim(t, ahead) {
+  /** @type {NavTrail} */
+  var out = { cur: 0, top: 0, list: {} };
+  var from = Math.max(0, t.cur - NAV_STORE + 1), to = ahead ? Math.min(t.top, t.cur + NAV_STORE) : t.cur, n = 0;
+  for (var i = from; i <= to; i++) {
+    var e = t.list[i];
+    if (!e || typeof e.p !== 'string') continue;
+    out.list[n] = e;
+    if (i <= t.cur) out.cur = n;
+    out.top = n;
+    n++;
+  }
+  return out;
+}
+
+/** Whether an address taken back still names a screen of Rouh's: a path of this origin it can read. @param {string} p */
+function navResolves(p) {
+  if (typeof p !== 'string' || p.charAt(0) !== '/' || p.charAt(1) === '/') return false;
+  var path = p.split('?')[0].split('#')[0], q = p.indexOf('?') >= 0 ? p.slice(p.indexOf('?')).split('#')[0] : '';
+  if (/^\/(login|logout|accounts|api|a|static|workspace|internal|m)\//.test(path + '/')) return false;
+  if (path === '/') return true;
+  try { return !!addrRead(path, q); } catch (err) { return true; }
+}
+
+function navLoad() {
+  var st = history.state, tab = '', mine = null;
+  try { tab = sessionStorage.getItem(NAV_TAB_KEY) || ''; } catch (err) {}
+  try { mine = JSON.parse(sessionStorage.getItem(NAV_KEY) || 'null'); } catch (err) {}
+  if (!(mine && mine.list && typeof mine.top === 'number')) mine = null;
+  var tabs = navStored(), now = Date.now();
+  // The tab's name came with a copy of another tab that is still open (a duplicated tab): its own from here.
+  var fresh = !st || typeof st.rn !== 'number';
+  var other = tab && tabs[tab] && !tabs[tab].shut && now - tabs[tab].live < NAV_ALIVE_MS;
+  if (!tab || (fresh && other)) tab = 't' + now.toString(36) + Math.random().toString(36).slice(2, 7);
+  NAV_TAB = tab;
+  try { sessionStorage.setItem(NAV_TAB_KEY, tab); } catch (err) {}
+  if (!fresh) {
+    NAV_BACK_AGAIN = true;
+    if (mine) { mine.cur = st.rn; return mine; }
+    var kept = tabs[tab] && tabs[tab].trail;
+    if (kept && kept.list && kept.list[st.rn]) return { cur: st.rn, top: Math.max(st.rn, kept.top), list: kept.list };
+    return { cur: st.rn, top: st.rn, list: {} };
+  }
+  // A page with no history of its own. Opened from a link in another of Rouh's pages it starts its own,
+  // as any new tab does; otherwise it takes back this tab's trail, or the newest one a closed tab left.
+  var linked = false;
+  try { linked = !!document.referrer && new URL(document.referrer).origin === location.origin && !(tabs[tab]); } catch (err) {}
+  var back = mine && !other ? mine : tabs[tab] && !other ? tabs[tab].trail : null;
+  if (!back && !linked) {
+    var keys = Object.keys(tabs), bestAt = 0, bestKey = '';
+    for (var k = 0; k < keys.length; k++) {
+      var t = tabs[keys[k]];
+      if (!t || !t.trail || now - t.at > NAV_STORE_DAYS * 86400000) continue;
+      if (!t.shut && now - t.live < NAV_ALIVE_MS) continue;
+      if (t.at > bestAt) { bestAt = t.at; back = t.trail; bestKey = keys[k]; }
+    }
+    // Taken over by this tab, under its own name: the next new tab does not get it a second time.
+    if (bestKey) {
+      delete tabs[bestKey];
+      try { localStorage.setItem(NAV_STORE_KEY, JSON.stringify({ v: 1, tabs: tabs })); } catch (err) {}
+    }
+  }
+  return navRebuild(back);
+}
+
+/** The browser's history written again from a trail taken back: each of its screens an entry, and the
+    address the page was opened at the last of them (the same entry when it is the one it was last on).
+    @param {NavTrail | null} back */
+function navRebuild(back) {
+  var here = location.pathname + (location.search || '');
+  var hash = location.hash || '';
+  /** @type {NavEntry[]} */
+  var steps = [];
+  if (back && back.list) {
+    var t = navTrim(back, false);
+    for (var i = 0; i <= t.cur; i++) if (t.list[i] && navResolves(t.list[i].p)) steps.push(t.list[i]);
+  }
+  // Two screens in a row with the same address are one.
+  steps = steps.filter(function (e, i) { return !i || steps[i - 1].p !== e.p; });
+  if (steps.length && steps[steps.length - 1].p === here) steps.pop();
+  if (!steps.length) return { cur: 0, top: 0, list: {} };
+  /** @type {NavTrail} */
+  var out = { cur: 0, top: 0, list: {} };
+  try {
+    steps.forEach(function (e, i) {
+      out.list[i] = e;
+      if (i === 0) history.replaceState({ rn: 0 }, '', e.p);
+      else history.pushState({ rn: i }, '', e.p);
+    });
+    var n = steps.length;
+    out.list[n] = { p: here, n: '', at: Date.now(), s: {} };
+    history.pushState({ rn: n }, '', here + hash);
+    out.cur = n;
+    out.top = n;
+  } catch (err) {
+    try { history.replaceState({ rn: 0 }, '', here + hash); } catch (e2) {}
+    return { cur: 0, top: 0, list: {} };
+  }
+  try { sessionStorage.setItem(NAV_KEY, JSON.stringify(out)); } catch (err) {}
+  return out;
+}
+
+/** Set as the page goes away, and cleared only if it comes back: a page being left says it is hidden after
+    it says it is gone, and that must not make it open again. */
+var NAV_GONE = false;
+/** This tab's trail on this device, and whether the tab is still open. */
+function navStore() {
+  try {
+    var tabs = navStored(), now = Date.now();
+    tabs[NAV_TAB] = { at: now, live: now, shut: NAV_GONE, trail: navTrim(NAV, true) };
+    // A few tabs' worth, newest first.
+    var keys = Object.keys(tabs).sort(function (a, b) { return (tabs[b].at || 0) - (tabs[a].at || 0); });
+    keys.slice(6).forEach(function (k) { delete tabs[k]; });
+    localStorage.setItem(NAV_STORE_KEY, JSON.stringify({ v: 1, tabs: tabs }));
+  } catch (err) {}
+}
+// Said once a minute while the tab is open, and once more as it closes, so another page can tell a tab
+// still open (whose trail it must not take) from one closed (whose trail it may).
+window.setInterval(function () { if (!document.hidden) navStore(); }, 30000);
+window.addEventListener('pagehide', function () { NAV_GONE = true; navStore(); });
+window.addEventListener('pageshow', function (e) { if (e.persisted) { NAV_GONE = false; navStore(); } });
+document.addEventListener('visibilitychange', function () { if (!NAV_GONE) navStore(); });
 
 function navSave() {
   try { sessionStorage.setItem(NAV_KEY, JSON.stringify(NAV)); } catch (err) {}
+  navStore();
 }
 var navSaveTimer = 0;
 function navSaveSoon() {
@@ -1489,6 +1637,23 @@ function navRestore(spots, side) {
 var ADDR_SHOWN;
 /** @param {(want: string, canvas: string, name: string) => void} fn */
 function addrWhenShown(fn) { (ADDR_SHOWN || (ADDR_SHOWN = [])).push(fn); }
+
+/* A reload of a screen this tab was already on: once the page has settled on it, the side a phone was
+   looking at and the places it was read to come back, as Back brings them back, rather than the side the
+   address alone would give (Chats over a page on a phone is the chat side). */
+(function () {
+  var st = history.state;
+  var e = st && typeof st.rn === 'number' && NAV_BACK_AGAIN ? NAV.list[st.rn] : null;
+  if (!e || (!e.pane && !Object.keys(e.s || {}).length)) return;
+  var side = e.pane || '', spots = e.s || {}, done = false;
+  NAV_TRAVEL = { at: Date.now(), input: NAV_INPUT };
+  addrWhenShown(function () {
+    if (done) return;
+    done = true;
+    NAV_TRAVEL = { at: Date.now(), input: NAV_INPUT };
+    navRestore(spots, side);
+  });
+}());
 
 /* Going to what an address names. The server turns the path into the same
    open instruction a result row carries, so this is one message and no

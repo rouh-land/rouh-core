@@ -598,6 +598,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
     <button id="navBack" class="nav-btn nav-back" type="button" aria-label="Back" title="Back (Alt+Left). Hold for the screens before" aria-disabled="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button id="navFwd" class="nav-btn nav-fwd" type="button" aria-label="Forward" title="Forward (Alt+Right)" aria-disabled="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M18 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
   </div>
+  {% comment %} Under the list while it is open: a tap anywhere else, a page's frame included, closes it and does nothing more. {% endcomment %}
+  <div id="navListShade" class="nav-list-shade" hidden></div>
   <div id="navList" class="nav-list" role="dialog" aria-modal="false" aria-labelledby="navListHead" hidden>
     <p id="navListHead" class="nav-list-head">Screens before</p>
     <ol id="navListRows" class="nav-list-rows"></ol>

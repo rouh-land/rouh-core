@@ -171,6 +171,8 @@ function navListOpen(way, from) {
     rows.appendChild(li);
   });
   box.hidden = false;
+  var shade = $('navListShade');
+  if (shade) shade.hidden = false;
   NAVL.open = true;
   NAVL.way = way;
   NAVL.from = from;
@@ -250,6 +252,8 @@ function navListClose(refocus) {
   var box = $('navList');
   if (!box || !NAVL.open) return;
   box.hidden = true;
+  var shade = $('navListShade');
+  if (shade) shade.hidden = true;
   NAVL.open = false;
   if (refocus && NAVL.from) NAVL.from.focus({ preventScroll: true });
 }
@@ -375,6 +379,14 @@ function navEdgeSwipes() {
     // Alt+Left and Alt+Right are the history's own (app/address.js, `navKey`).
     if (NAVL.open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); navListClose(true); }
   }, true);
+  // A tap away from the open list closes it and goes nowhere (Petar, 19 December 2026: "when I tap away in
+  // case I decide not to go back it doesn't close"). The shade under the list takes the tap, so a page in
+  // its frame, which this document hears nothing from, cannot keep it, and what is under it is not pressed.
+  var shade = $('navListShade');
+  if (shade) {
+    shade.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); navListClose(false); });
+    shade.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); navListClose(false); });
+  }
   document.addEventListener('pointerdown', function (e) {
     if (!NAVL.open) return;
     var t = e.target instanceof Element ? e.target : null;

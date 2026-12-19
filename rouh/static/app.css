@@ -14850,6 +14850,9 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
 }
 .nav-list[hidden] { display: none; }
+/* A tap outside the open list lands here, over the page and its frames alike, and only closes the list. */
+.nav-list-shade { position: fixed; inset: 0; z-index: 999; background: transparent; touch-action: none; }
+.nav-list-shade[hidden] { display: none; }
 .nav-list-head { margin: 4px 10px 6px; font-size: 12px; font-weight: 600; color: var(--dim); }
 .nav-list-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .nav-list-rows > li { min-width: 0; }
