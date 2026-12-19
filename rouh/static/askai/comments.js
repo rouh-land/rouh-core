@@ -399,6 +399,83 @@ function dockKeep() { if (dragged) dockAt(dragged.x, dragged.y); }
 window.addEventListener("resize", dockKeep);
 if (window.ResizeObserver) new ResizeObserver(dockKeep).observe(cm);
 
+/* Docked under the title, in Rouh. Petar, 19 December 2026, on a step's page
+   on his phone: "Can we make that floating bar into a docked navigation under
+   the title?" Where Rouh hosts the page (its own content, ASKAI_HOSTED), the
+   control is not drawn over the page at all: Rouh draws it as a fixed row
+   under its breadcrumb (`pageTools` in Rouh's app/runs.js), from what this
+   says each button is - shown, on, how many - and every press there comes
+   back here as a press of the same button. Nothing in either direction is
+   markup or an address: a key, a state and a number, so a page cannot put
+   anything of its own into Rouh's screen. Anywhere else (a reader's page, a
+   page opened by itself) the floating control stays as it was. */
+var UPPER = null;
+try { UPPER = (window.ASKAI_HOSTED && window.parent !== window) ? window.parent : null; } catch (e) { UPPER = null; }
+var docked = false, pressX = null, dockSaid = 0;
+var DOCK_KEYS = ["cmt", "chev", "mark", "listen", "print", "opts", "hist", "edit", "ask"];
+function dockButton(k) {
+  return { cmt: cmtBtn, chev: chevBtn, ask: askBtn }[k] || $(k + "Btn");
+}
+function dockState() {
+  return DOCK_KEYS.map(function (k) {
+    var b = dockButton(k);
+    if (!b) return { k: k, hidden: true };
+    var tint = "";
+    if (k === "mark") {
+      var line = b.querySelector("path[stroke]");
+      tint = line ? String(line.getAttribute("stroke") || "") : "";
+    }
+    var n = k === "cmt" ? $("count").textContent
+      : k === "opts" ? ((b.querySelector(".askai-fbn") || {}).textContent || "") : "";
+    return {
+      k: k, hidden: !!b.hidden,
+      on: b.classList.contains("on") || b.getAttribute("aria-pressed") === "true",
+      open: b.getAttribute("aria-expanded") === "true",
+      label: b.getAttribute("aria-label") || b.title || "", title: b.title || "",
+      n: String(n || ""), tint: /^#[0-9a-f]{3,8}$/i.test(tint) ? tint : ""
+    };
+  });
+}
+function dockTell() {
+  if (!UPPER || dockSaid) return;
+  dockSaid = setTimeout(function () {
+    dockSaid = 0;
+    try { UPPER.postMessage({ type: "rouh-askai", what: "dock", items: dockState() }, "*"); } catch (e) {}
+  }, 30);
+}
+function setDocked(on) {
+  docked = !!on;
+  cm.classList.toggle("up", docked);
+  if (docked) {
+    dockHome();
+    document.documentElement.style.setProperty("--askai-dock-w", "0px");
+  } else {
+    dockWidth();
+  }
+}
+if (UPPER) {
+  /* Out of sight until Rouh says it has drawn the row, so the floating one
+     never shows for a moment first; and back if Rouh never answers. */
+  cm.classList.add("up");
+  setTimeout(function () { if (!docked) setDocked(false); }, 2500);
+  new MutationObserver(dockTell).observe($("dock"), { attributes: true, childList: true,
+                                                      subtree: true, characterData: true });
+  window.addEventListener("message", function (e) {
+    if (e.source !== UPPER) return;
+    var m = e.data;
+    if (!m || m.type !== "rouh-askai-do") return;
+    if (m.what === "dock-here") { if (!docked) setDocked(true); return; }
+    if (m.what === "dock-press") {
+      var b = DOCK_KEYS.indexOf(m.k) >= 0 ? dockButton(m.k) : null;
+      if (!b || b.hidden) return;
+      pressX = isFinite(Number(m.x)) ? Number(m.x) : null;
+      b.click();
+      pressX = null;
+    }
+  }, false);
+  dockTell();
+}
+
 /* ------------------------------------------------------------------ the server */
 
 function api(method, body) {
@@ -1671,6 +1748,9 @@ chevBtn.addEventListener("click", function (e) {
   menu.hidden = false;
   chevBtn.setAttribute("aria-expanded", "true");
   var r = $("dock").getBoundingClientRect(), W = cm.clientWidth || window.innerWidth;
+  /* Docked in Rouh, the chevron is in the row just above the page, so the
+     menu hangs from the top of the page under where it was pressed. */
+  if (docked) r = { bottom: 0, right: (pressX == null ? W - 8 : pressX + menu.offsetWidth / 2) };
   menu.style.top = Math.round(r.bottom + 6) + "px";
   menu.style.left = Math.round(clamp(r.right - menu.offsetWidth, 8, W - menu.offsetWidth - 8)) + "px";
   (CFG.ai_pass ? $("miAi") : $("miResolved")).focus();

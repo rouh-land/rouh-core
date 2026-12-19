@@ -7201,6 +7201,132 @@ function askMarks() {
    Only the canvas's own frame, the same rule the filing relay keeps: a page
    framed inside a card is served with its own drawer and never sends any of
    this, and one that did would be ignored rather than answered. */
+/* ---------- the page's tools, docked under the title ----------
+
+   Petar, 19 December 2026, on a step's page on his phone: "Can we make that
+   floating bar into a docked navigation under the title?" The page's own
+   control - comments and their menu, the highlighter, read aloud, print,
+   history, edit and the sparkle - used to float over the top of the page,
+   over its own heading and menu, and could only be dragged out of the way.
+   Now it is a row of its own, fixed under the breadcrumb, and the page under
+   it starts below it.
+
+   The buttons still belong to the page (askai/comments.js): it says what each
+   one is - shown or not, on or not, a count, the highlighter's colour - and a
+   press here is handed back as a press of the same button there. What it says
+   is keys, states and numbers only. The icons and every word drawn here are
+   this page's own, so nothing a page says can put markup on Rouh's screen. */
+
+/** @type {{frame: HTMLIFrameElement | null, items: Array<Object<string, any>>}} */
+var PAGE_TOOLS = { frame: null, items: [] };
+
+//: Each of the page's buttons, in the order the row shows them: its icon,
+//: and the words it has when the page says none.
+var PAGE_TOOL_KINDS = {
+  cmt: { icon: '<path d="M4 18.5V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H8.5z"/>',
+         words: 'Comment' },
+  chev: { icon: '<path d="M7 10l5 5 5-5"/>', words: 'Comment options' },
+  mark: { icon: '<path d="M14.6 4.2l5.2 5.2-7.7 7.7H7v-5.2z"/><path d="M7 11.9l5.1 5.2"/><path d="M7 17.1L5 19.2h4.2"/>',
+          words: 'Highlighter' },
+  listen: { icon: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+            words: 'Read this page aloud' },
+  print: { icon: '<path d="M7 9V3.5h10V9"/><path d="M7 17.5H5a1.5 1.5 0 0 1-1.5-1.5v-5.5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5h-2"/><path d="M7 14h10v6.5H7z"/>',
+           words: 'Print' },
+  opts: { icon: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
+          words: 'Options on this page' },
+  hist: { icon: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/>',
+          words: 'History of this page' },
+  edit: { icon: '<path d="M4 20h4.2L19.4 8.8a2.1 2.1 0 0 0 0-3l-1.2-1.2a2.1 2.1 0 0 0-3 0L4 15.8z"/><path d="M13.5 6.5l4 4"/>',
+          words: 'Edit' },
+  ask: { icon: '<path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z"/><path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+         words: 'Ask AI', fill: true }
+};
+
+/** @param {HTMLIFrameElement} frame @param {any} items */
+function pageToolsFrom(frame, items) {
+  if (!Array.isArray(items)) return;
+  PAGE_TOOLS.frame = frame;
+  PAGE_TOOLS.items = items.filter(function (it) {
+    return it && typeof it.k === 'string' && Object.prototype.hasOwnProperty.call(PAGE_TOOL_KINDS, it.k);
+  }).slice(0, 12);
+  try { frame.contentWindow.postMessage({ type: 'rouh-askai-do', what: 'dock-here' }, '*'); } catch (err) {}
+  pageToolsDraw();
+}
+
+/** Drawn again from what the page last said, or put away when the page that
+ *  said it is no longer the one in the canvas. */
+function pageToolsDraw() {
+  var row = $('pageTools');
+  if (!row) return;
+  var frame = tasksFrame();
+  var live = !!frame && PAGE_TOOLS.frame === frame && tasksViewing();
+  var shown = live ? PAGE_TOOLS.items.filter(function (it) { return !it.hidden; }) : [];
+  row.hidden = !shown.length;
+  var canvas = row.closest('.canvas');
+  if (canvas) canvas.classList.toggle('has-page-tools', !row.hidden);
+  if (!shown.length) { row.textContent = ''; return; }
+  // The buttons are kept and only changed, so a press in progress and the
+  // keyboard's place in the row survive the page saying something new.
+  var have = {};
+  Array.prototype.forEach.call(row.querySelectorAll('button[data-k]'), function (b) {
+    have[b.getAttribute('data-k') || ''] = b;
+  });
+  var keep = {};
+  var prev = null;
+  var group = shown.filter(function (it) { return it.k === 'opts' || it.k === 'hist' || it.k === 'edit'; })[0];
+  var sep = row.querySelector('.pt-sep') || el('span', 'pt-sep');
+  sep.setAttribute('aria-hidden', 'true');
+  if (!group) sep.remove();
+  shown.forEach(function (it) {
+    var kind = PAGE_TOOL_KINDS[it.k];
+    var b = have[it.k];
+    if (!b) {
+      b = el('button', 'pt-btn pt-' + it.k);
+      b.type = 'button';
+      b.setAttribute('data-k', it.k);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" class="' + (kind.fill ? 'pt-fill' : 'pt-line') +
+        '">' + kind.icon + (it.k === 'mark' ? '<path class="pt-tint" d="M3.5 21.6h17"/>' : '') + '</svg>' +
+        (it.k === 'cmt' || it.k === 'opts' ? '<span class="pt-n"></span>' : '');
+      b.addEventListener('click', function () { pageToolPress(b); });
+    }
+    keep[it.k] = true;
+    var words = String(it.label || kind.words).slice(0, 120);
+    b.setAttribute('aria-label', words);
+    b.title = String(it.title || words).slice(0, 160);
+    b.classList.toggle('on', !!it.on);
+    if (it.k === 'chev') {
+      b.setAttribute('aria-haspopup', 'menu');
+      b.setAttribute('aria-expanded', it.open ? 'true' : 'false');
+    } else {
+      b.setAttribute('aria-pressed', it.on ? 'true' : 'false');
+    }
+    var n = b.querySelector('.pt-n');
+    if (n) n.textContent = /^\d{1,4}$/.test(String(it.n || '')) ? String(it.n) : '';
+    var tint = b.querySelector('.pt-tint');
+    if (tint) tint.setAttribute('stroke', /^#[0-9a-f]{3,8}$/i.test(String(it.tint || '')) ? it.tint : 'currentColor');
+    // In the page's order, with the one separator before the first of
+    // Options, History and Edit, where the floating control had it.
+    if (it === group) {
+      row.insertBefore(sep, prev ? prev.nextSibling : row.firstChild);
+      prev = sep;
+    }
+    row.insertBefore(b, prev ? prev.nextSibling : row.firstChild);
+    prev = b;
+  });
+  Object.keys(have).forEach(function (k) { if (!keep[k]) have[k].remove(); });
+}
+
+/** @param {HTMLElement} b */
+function pageToolPress(b) {
+  var frame = tasksFrame();
+  if (!frame || PAGE_TOOLS.frame !== frame) return;
+  var fr = frame.getBoundingClientRect(), br = b.getBoundingClientRect();
+  try {
+    frame.contentWindow.postMessage({ type: 'rouh-askai-do', what: 'dock-press',
+      k: b.getAttribute('data-k'), x: Math.round(br.left + br.width / 2 - fr.left) }, '*');
+  } catch (err) {}
+}
+
 function askFromPage(frame, m) {
   if (frame !== tasksFrame()) return;
   var what = String(m.what || '');
@@ -7221,6 +7347,8 @@ function askFromPage(frame, m) {
     askReload();
     return;
   }
+  // The page's own tools, for the row under the breadcrumb (`pageTools`).
+  if (what === 'dock') { pageToolsFrom(frame, m.items); return; }
   if (!askDoc()) return;
   // The sparkle in the corner of the page, or a passage selected and Ask
   // pressed over it.
@@ -8117,6 +8245,7 @@ function drawCrumb() {
      sidebar is that way in now, and a strip across the canvas that says one
      word is not worth the line it draws. */
   if (strip) strip.hidden = !tasksViewing();
+  pageToolsDraw();
   // Share belongs to the page that is loaded, not to the row, so it is
   // settled on the way past whether or not there is a breadcrumb to draw.
   shareTouch();

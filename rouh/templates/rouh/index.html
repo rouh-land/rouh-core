@@ -2578,6 +2578,14 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
          the canvas bar above, not anything in here. {% endcomment %}
     <article id="tasksView" class="canvas-layer tasks-view" hidden tabindex="-1"
              aria-label="Tasks">
+      {% comment %} The page's own tools - comments, highlighter, read aloud, print,
+           history, edit and Ask AI - docked as a row under the breadcrumb
+           rather than floating over the page. Petar, 19 December 2026: "Can
+           we make that floating bar into a docked navigation under the
+           title?" Drawn from what the page says its buttons are, and every
+           press is handed back to the page (`pageTools` in app/runs.js,
+           "docked under the title" in askai/comments.js). {% endcomment %}
+      <div id="pageTools" class="page-tools" role="toolbar" aria-label="This page's tools" hidden></div>
       <div id="tasksBody" class="tasks-body"></div>
     </article>
 

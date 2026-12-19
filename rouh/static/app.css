@@ -3509,7 +3509,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
   flex: 0 0 auto; min-width: 0;
   display: inline-flex; align-items: stretch;
   background: var(--panel-2); border: 1px solid var(--line);
-  border-radius: 8px; overflow: hidden;
+  border-radius: 999px; overflow: hidden;
 }
 .tcrumb-chip.home { flex: 0 0 auto; }
 .tcrumb-chip:hover { border-color: var(--dim); }
@@ -3525,7 +3525,13 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .tcrumb-go:focus-visible, .tcrumb-more:focus-visible {
   outline: 2px solid var(--accent); outline-offset: -2px;
 }
-.tcrumb-more { flex: 0 0 auto; padding: 4px 5px; border-left: 1px solid var(--line); color: var(--dim); }
+.tcrumb-more { flex: 0 0 auto; padding: 4px 8px 4px 6px; border-left: 1px solid var(--line); color: var(--dim); }
+/* Round, like every other control at the top of Rouh: the words start and
+   the chevron ends clear of the pill's curve. Petar, 19 December 2026: "can
+   the buttons above be with the right circular design like everything
+   else?" */
+.tcrumb-go { padding-left: 11px; }
+.tcrumb-chip:not(:has(.tcrumb-more)) .tcrumb-go { padding-right: 11px; }
 .tcrumb-more[aria-expanded="true"] { color: var(--text); background: var(--panel); }
 .tcrumb-go svg { flex: 0 0 auto; }
 /* The number is an address rather than a word, so it is set in the mono face
@@ -3581,7 +3587,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .tcrumb-share {
   appearance: none; cursor: pointer; flex: 0 0 auto;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 26px; padding: 0; border-radius: 8px;
+  width: 28px; height: 28px; padding: 0; border-radius: 50%;
   background: var(--panel-2); border: 1px solid var(--line);
   color: var(--text); font: inherit; font-size: 12px;
 }
@@ -3600,7 +3606,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .tcrumb-changed {
   appearance: none; cursor: pointer; flex: 0 0 auto; margin-left: auto;
   display: inline-flex; align-items: center; gap: 6px;
-  height: 26px; padding: 0 10px; border-radius: 8px;
+  height: 28px; padding: 0 12px; border-radius: 999px;
   background: var(--panel-2); border: 1px solid var(--accent);
   color: var(--text); font: inherit; font-size: 12px; white-space: nowrap;
 }
@@ -3902,6 +3908,63 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .tasks-body { flex: 1 1 0; min-height: 0; display: flex; }
 .tasks-body iframe {
   flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: var(--void); min-height: 0;
+}
+/* The page's own tools, docked under the breadcrumb (`pageToolsDraw` in
+   app/runs.js). Petar, 19 December 2026: "Can we make that floating bar into
+   a docked navigation under the title?" A row of its own above the page, so
+   nothing of the page is under it: the page starts below it. Round buttons
+   with no frame of their own, the way the controls at the top are round,
+   one hairline under the row as under the breadcrumb, and the row scrolls
+   sideways rather than squeezing a button when a page has more than fits. */
+.page-tools {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 2px;
+  padding: 3px 8px; min-height: 40px; box-sizing: border-box;
+  border-bottom: 1px solid var(--line-soft); background: var(--void);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.page-tools::-webkit-scrollbar { display: none; }
+.page-tools[hidden] { display: none; }
+.pt-btn {
+  appearance: none; cursor: pointer; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 34px; height: 34px; padding: 0 8px; border-radius: 999px;
+  background: transparent; border: 1px solid transparent;
+  color: var(--dim); font: inherit; font-size: 12px; font-weight: 600;
+}
+.pt-btn:hover { color: var(--text); background: var(--panel-2); }
+.pt-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pt-btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.pt-btn .pt-line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pt-btn .pt-fill { fill: currentColor; }
+.pt-btn .pt-tint { stroke-width: 2.6; }
+.pt-n:empty { display: none; }
+.pt-btn.on { color: var(--text); background: var(--panel-2); border-color: var(--line); }
+.pt-cmt.on, .pt-edit.on, .pt-listen.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.pt-chev { min-width: 26px; padding: 0 4px; margin-left: -2px; }
+.pt-chev svg { width: 14px; height: 14px; }
+.pt-chev[aria-expanded="true"] { color: var(--text); background: var(--panel-2); }
+.pt-ask { color: var(--accent); }
+.pt-ask:hover { color: var(--accent); }
+.pt-sep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
+@media (min-width: 900px) {
+  .app:not(.no-chat) .page-tools { padding-left: calc(8px + var(--canvas-corner)); }
+}
+@media (max-width: 640px) {
+  /* A thumb's size, and the row starts where the breadcrumb above it does. */
+  .page-tools {
+    padding: 2px var(--sb-pad) 2px calc(var(--sb-pad) + env(safe-area-inset-left, 0px));
+    min-height: 48px; gap: 0;
+  }
+  .pt-btn { min-width: 42px; height: 44px; padding: 0 9px; }
+  .pt-chev { min-width: 28px; padding: 0 4px; }
+  .pt-btn svg { width: 20px; height: 20px; }
+  .pt-chev svg { width: 15px; height: 15px; }
+  /* And the breadcrumb's pills are the size of every other round control at
+     the top of a phone. */
+  .tcrumb-chip { height: var(--top-chip); }
+  .tcrumb-go, .tcrumb-more { font-size: 13px; }
+  .tcrumb-share { width: var(--top-chip); height: var(--top-chip); }
+  .tcrumb-changed { height: var(--top-chip); }
 }
 /* A file being read runs down the page: the frame is as tall as the file
    (`tasksFlow` in app.js) and this is what scrolls, as every column of

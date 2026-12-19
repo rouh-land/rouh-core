@@ -26,6 +26,10 @@
   pointer-events:auto; background:var(--s); border:1px solid var(--bs); border-radius:10px;
   box-shadow:0 4px 14px rgba(0,0,0,.28); overflow:hidden;
 }
+/* Docked in Rouh (comments.js, "docked under the title"): Rouh draws the
+   control as a row under its breadcrumb, so none is drawn over the page. */
+.cm.up .dock{ display:none !important }
+.cm.up .passbar{ top:8px; right:14px; left:auto }
 .dock button{ background:none; border:0; padding:0; display:grid; place-items:center;
   color:var(--m); transition:background .12s, color .12s }
 .dock button:hover{ background:var(--p2); color:var(--t) }
