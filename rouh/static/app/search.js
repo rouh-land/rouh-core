@@ -438,8 +438,10 @@ function findRecent() {
 
 /* Rows of screens added to the list before anything is typed, and opening one: set by another
    module (app/new_here.js, recent_places, `rouh/first_bright.py`).
-   @type {{rows: ((chats: any[]) => any[]) | null, go: ((row: any) => void) | null}} */
-var FIND_MORE = { rows: null, go: null };
+   And `everyday`, told a screen found by an everyday word was opened (`rouh/first_plain.py`, search_everyday).
+   @type {{rows: ((chats: any[]) => any[]) | null, go: ((row: any) => void) | null,
+     everyday: ((id: string, word: string) => void) | null}} */
+var FIND_MORE = { rows: null, go: null, everyday: null };
 
 /* The number a task's folder says it is, the way `searching.number_of_folder`
    reads it: 85 out of `rouh/assistant/85.rouh-memory`, 62-16 out of
@@ -777,6 +779,7 @@ function findGo(row) {
   if (how === 'gene') {
     if (row.open.near) newcomerUsed('search_typos', row.open.id);
     if (row.open.plain) firstStepUsed('search_words', row.open.id);
+    if (row.open.everyday && FIND_MORE.everyday) FIND_MORE.everyday(row.open.id, String(row.open.everyday));
     geneGo(row.open.id);
     return;
   }

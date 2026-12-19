@@ -7978,6 +7978,172 @@
     "rouh/static/app/new_here.js",
     "rouh/static/app.css"
    ]
+  },
+  "n78-search-everyday": {
+   "name": "Search finds a screen by its everyday words",
+   "what": "The full Search also finds a screen by the words people use for it, such as alarm for Schedule or api key for Models, when nothing is named by its own words, and its hint says it finds screens too.",
+   "switch": "search_everyday",
+   "signals": {
+    "events": {
+     "opened": "You searched an everyday word, such as alarm, and opened the screen it found"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json",
+    "rouh/searching.py",
+    "rouh/static/app/search.js"
+   ]
+  },
+  "n78-guide-everyday": {
+   "name": "The Guide's search finds a screen by its everyday words",
+   "what": "The Guide's search puts a screen first by the everyday words people use for it too, such as alarm for Schedule or key for Models.",
+   "switch": "guide_everyday",
+   "signals": {
+    "events": {
+     "opened": "You searched the Guide for an everyday word and opened the screen it named"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json",
+    "rouh/first_sure.py",
+    "rouh/static/handholdingpage.js"
+   ]
+  },
+  "n78-page-wait": {
+   "name": "A page slow to load says how long, with Try again",
+   "what": "Where a page is loading, the bare Loading line counts the seconds after a few, and after twelve says it is taking longer than usual, with Try again.",
+   "switch": "page_wait",
+   "signals": {
+    "events": {
+     "retried": "You pressed Try again on a page that was slow to load"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n78-key-seen": {
+   "name": "A refused key says what you pasted",
+   "what": "Under a key the Models page refused, one line says how many characters were pasted and how it starts and ends, and how long a whole key is; a key its company does not know adds that a new key can take a minute.",
+   "switch": "key_seen",
+   "signals": {
+    "events": {
+     "shown": "A key you pasted was refused, and it said what you had pasted"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json",
+    "rouh/static/app/runs.js"
+   ]
+  },
+  "n78-key-what": {
+   "name": "What is a key? answered on the setup card",
+   "what": "On Chat is not set up yet, the line about the cost of a key ends with What is a key?, which says in one line what a key is and where it comes from.",
+   "switch": "key_what",
+   "signals": {
+    "events": {
+     "opened": "You pressed What is a key? on the setup card"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n78-key-show": {
+   "name": "Show the key you pasted",
+   "what": "A key box on the Models page has Show, which shows the key pasted in it, and Hide.",
+   "switch": "key_show",
+   "signals": {
+    "events": {
+     "shown": "You pressed Show to see the key you pasted"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json",
+    "rouh/static/app/runs.js"
+   ]
+  },
+  "n78-chats-type": {
+   "name": "Typing on the Chats list searches",
+   "what": "On a chat of the Chats list, a letter typed opens Search with it, so a chat is found by typing its name.",
+   "switch": "chats_type",
+   "signals": {
+    "events": {
+     "typed": "You typed on the Chats list and Search opened with your letters"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n78-my-jumps": {
+   "name": "Alt and the arrows jump between your own messages",
+   "what": "Alt+Up and Alt+Down, outside a box being typed in, move the chat to your previous or next message.",
+   "switch": "my_jumps",
+   "signals": {
+    "events": {
+     "jumped": "You pressed Alt and an arrow and the chat moved to one of your own messages"
+    }
+   },
+   "files": [
+    "rouh/first_plain.py",
+    "rouh/web/first_plain.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
   }
  }
 }

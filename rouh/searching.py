@@ -255,7 +255,7 @@ def gene_lines(query: str, switch_on, shared=()) -> list[dict]:
     navigation would (`geneGo` in app/navgroups.js), and a gene with an address
     of its own can open in a tab of its own too."""
     asked = re.findall(r"[a-z0-9]+", str(query or "").lower())
-    near = plain = False
+    near = plain = everyday = False
     try:
         found = genes.find(asked, switch_on, extra=shared)
         # Nothing by its exact words: a page a letter or two from them, while its switch is on
@@ -272,6 +272,13 @@ def gene_lines(query: str, switch_on, shared=()) -> list[dict]:
 
             found = first_steps.plain_find(asked, switch_on, extra=shared)
             plain = bool(found)
+        # Nothing still: a screen by the everyday words people use for it ("alarm" for Schedule, "api key"
+        # for Models), while its switch is on (`rouh/first_plain.py`, search_everyday).
+        if not found and switch_on("search_everyday"):
+            from . import first_plain
+
+            found = first_plain.everyday_find(asked, switch_on)
+            everyday = bool(found)
     except Exception:
         log.exception("the genes could not be searched for %r", query)
         return []
@@ -285,9 +292,11 @@ def gene_lines(query: str, switch_on, shared=()) -> list[dict]:
         out.append({
             # Both its names where the navigation shows a plain one: "Memory (Synapse)".
             "type": "gene", "id": m["id"], "title": genes.page_title(m), "label": "",
-            "snippet": f"{group} - {what}" if what != m["name"] else group,
+            "snippet": (f"Found by \u201c{first_plain.everyday_word(m['id'], ' '.join(asked))}\u201d - " if everyday else "")
+                       + (f"{group} - {what}" if what != m["name"] else group),
             "at": 0, "open": {"how": "gene", "id": m["id"], **({"near": True} if near else {}),
-                              **({"plain": True} if plain else {})},
+                              **({"plain": True} if plain else {}),
+                              **({"everyday": first_plain.everyday_word(m["id"], " ".join(asked))} if everyday else {})},
             "url": m["route"] or "", "actions": ["open", "tab"] if m["route"] else ["open"],
             **({"near": True} if near else {}),
             # Only the words that mattered are lit (`first_steps.what_matters`), not "my" in Anatomy.

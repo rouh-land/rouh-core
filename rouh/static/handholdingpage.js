@@ -610,14 +610,20 @@
   function screenFor(q) {
     var w = String(q || '').toLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim();
     if (w.length < 3) { return null; }
-    var best = null, rank = 9;
+    var best = null, rank = 9, by = '';
     SURE.screens.forEach(function (sc) {
       (sc.words || []).forEach(function (word, i) {
         var r = word === w ? (i === 0 ? 0 : 1) : (word.length >= 5 && (' ' + w + ' ').indexOf(' ' + word + ' ') >= 0 ? 2 : 9);
-        if (r < rank) { rank = r; best = sc; }
+        if (r < rank) { rank = r; best = sc; by = ''; }
+      });
+      // Its everyday words too, alarm for Schedule, after its own (`rouh/first_plain.py`, guide_everyday):
+      // the same whole-word rule, or the start of one of them, of four letters or more.
+      (sc.everyday || []).forEach(function (word) {
+        var r = word === w ? 3 : (word.length >= 4 && (' ' + w + ' ').indexOf(' ' + word + ' ') >= 0) || (w.length >= 4 && word.indexOf(w) === 0) ? 4 : 9;
+        if (r < rank) { rank = r; best = sc; by = word; }
       });
     });
-    return best;
+    return best ? Object.assign({}, best, { by: by }) : null;
   }
   /* The Guide's topics, for Contents on a tip (`rouh/first_sure.py`, contents_topics): each topic's
      number, name, how many of its tips are done, and where it opens, at its first tip not done yet. */
@@ -1103,7 +1109,16 @@
         var sp = k(el('p', 'hh-screen'), 'screen-first');
         sp.appendChild(el('span', 'hh-screen-said', 'The screen for “' + q + '” is '));
         var sa = link(screen.route, screen.name, 'hh-link hh-screen-go');
-        sa.addEventListener('click', function () { sused('guide_screen_first', 'opened', q.slice(0, 60) + ' > ' + screen.name); });
+        sa.addEventListener('click', function () {
+          sused('guide_screen_first', 'opened', q.slice(0, 60) + ' > ' + screen.name);
+          // Found by one of its everyday words (guide_everyday, `rouh/first_plain.py`).
+          if (screen.by) {
+            fetch('/api/first-plain', { method: 'POST', keepalive: true, credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ switch: 'guide_everyday', event: 'opened', detail: (q.slice(0, 60) + ' > ' + screen.name).slice(0, 120) }) })
+              .catch(function () {});
+          }
+        });
         sp.appendChild(sa);
         sp.appendChild(el('span', 'hh-screen-said', screen.where ? ', in the menu under ' + screen.where + '.' : '.'));
         sec.appendChild(sp);

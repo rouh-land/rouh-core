@@ -78,9 +78,10 @@ def screens(who=None) -> list[dict]:
     for this person, by its name, its route, the group it is under and the words a person types for
     it (its manifest's name and aliases, the same words Find a screen knows). Read from the gene
     manifests, so a screen taken out or switched off is never offered."""
-    from . import genes, switches
+    from . import first_plain, genes, switches
 
     org = _org(who)
+    plain_on = switches.on("guide_everyday", org)
     groups = dict(genes.GROUPS)
     out = []
     for m in genes.GENES:
@@ -94,7 +95,10 @@ def screens(who=None) -> list[dict]:
             continue
         words = {_plain(name), _plain(own)} | {_plain(w) for w in (m.get("aliases") or [])}
         words.discard("")
-        out.append({"id": m["id"], "name": name, "route": route,
+        # And the everyday words people use for it, alarm for Schedule, while that gene is on
+        # (`rouh/first_plain.py`, guide_everyday): kept apart, so the page knows a word found it.
+        everyday = sorted(set(first_plain.everyday_words(m["id"])) - words) if plain_on else []
+        out.append({"id": m["id"], "name": name, "route": route, **({"everyday": everyday} if everyday else {}),
                     "where": groups.get(genes.MOVED_GROUPS.get(str(m.get("group")), str(m.get("group"))), ""),
                     "words": sorted(words)})
     return out

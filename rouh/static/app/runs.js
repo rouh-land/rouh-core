@@ -7,7 +7,7 @@ import { subscriptionsLoad } from "app/subscriptions.js";
 import { ago, byStart, JOBVIEW, jobViewing, markSeen, railPaint, renderTasks, runsShowing,
   SHOW_ARCHIVED, since, taskCard, taskRecs } from 'app/tasks.js';
 import { shared } from 'app/shared.js';
-import { newHereOn, newHereUsed } from 'app/new_here.js';
+import { newHereOn, newHereUsed, plainKeyBox, plainKeyRefused } from 'app/new_here.js';
 import { $, browserTakes, el, esc, linkTo, safeParse, siloChip, expectedWords } from 'app/helpers.js';
 import { anatomyGroups, anatomyMoved, navNowCount } from 'app/navgroups.js';
 import { drop, load, store } from 'app/settings.js';
@@ -11161,6 +11161,8 @@ function providersDraw(d, locked, into, list) {
         var drop = /** @type {HTMLButtonElement} */ (el('button', 'ctl small prov-remove', 'Remove'));
         drop.type = 'button';
         form.appendChild(input);
+        // Show and Hide beside the box (`rouh/first_plain.py`, key_show).
+        plainKeyBox(form, input, p.id);
         form.appendChild(save);
         form.appendChild(drop);
         form.addEventListener('submit', function (e) {
@@ -11404,6 +11406,8 @@ function keyKeptRefused(form, input, name) {
       row.insertBefore(said, form.nextSibling);
     }
     said.textContent = why;
+    // And what was pasted: how long, how it starts and ends (`rouh/first_plain.py`, key_seen).
+    plainKeyRefused(said, input, name, why);
     input.setAttribute('aria-invalid', 'true');
     input.setAttribute('aria-describedby', said.id);
     form.setAttribute('data-refused', '1');

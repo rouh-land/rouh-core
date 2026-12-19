@@ -28,9 +28,9 @@ import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, sendTyped, se
 import { $, el, holdHelpLive } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
 import { addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
-import { FIND_MORE } from 'app/search.js';
+import { FIND_MORE, findShow } from 'app/search.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
-import { threadName, WS } from 'app/runs.js';
+import { CANVAS, canvasLoad, threadName, WS } from 'app/runs.js';
 import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 import { shared } from 'app/shared.js';
@@ -2785,7 +2785,7 @@ if (warmOn('chat_find')) {
   }());
 }
 
-export { newHereOn, newHereUsed, doorOn };
+export { newHereOn, newHereUsed, doorOn, plainKeyBox, plainKeyRefused };
 
 /* ---------- night 65: rouh/first_easy.py ---------- */
 
@@ -6894,5 +6894,273 @@ if (READY.on.length) {
     readyCostSeen();
     new MutationObserver(function () { try { readyCostSeen(); } catch (err) {} })
       .observe(readyCost, { childList: true, characterData: true, subtree: true });
+  }
+}
+
+
+/* ---------- Night 78: plain going in the first hours (`rouh/first_plain.py`) ----------
+
+   Told which are on in `#rouhFirstPlain`; each use is told to the server (`POST /api/first-plain`).
+   - search_everyday: Search's hint says it finds screens too; a screen found by an everyday word is
+     counted when it is opened (the finding is the server's, `searching.gene_lines`).
+   - page_wait: the "Loading…" where a page will be counts the seconds, then offers Try again.
+   - key_seen: under a key the Models page refused, what was pasted (`plainKeyRefused`, from app/runs.js).
+   - key_what: "What is a key?" under the setup card's line about cost, answered in one line.
+   - key_show: Show and Hide beside a key box on the Models page (`plainKeyBox`, from app/runs.js).
+   - chats_type: a letter typed on a chat of the Chats list opens Search with it.
+   - my_jumps: Alt+Up and Alt+Down move the chat to your previous and next message.
+   (guide_everyday is the Guide's own, in handholdingpage.js.) */
+
+/** @type {{on: string[]}} */
+var PLAINX = (function () {
+  try {
+    var node = document.getElementById('rouhFirstPlain');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function plainOn(name) { return !!PLAINX && PLAINX.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function plainUsed(name, event, detail) {
+  gentleFetch('/api/first-plain', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* search_everyday */
+
+if (plainOn('search_everyday')) {
+  var plainFindBox = /** @type {HTMLInputElement | null} */ ($('findInput'));
+  // The hint says a screen can be found too (problem 24411), short enough for a phone's width.
+  if (plainFindBox) plainFindBox.placeholder = 'Search chats, tasks, files, or a screen';
+  // Once every module has run: app/search.js is evaluated after this one.
+  window.setTimeout(function () {
+    try { FIND_MORE.everyday = function (id, word) { plainUsed('search_everyday', 'opened', word + ' -> ' + id); }; } catch (err) { /* no Search here */ }
+  }, 0);
+}
+
+/* page_wait */
+
+var PLAIN_WAIT = { line: /** @type {HTMLElement | null} */ (null), since: 0, timer: 0 };
+
+function plainWaitStop() {
+  window.clearInterval(PLAIN_WAIT.timer);
+  PLAIN_WAIT.timer = 0;
+  PLAIN_WAIT.line = null;
+  var mine = document.querySelector('#tasksBody > .plain-wait');
+  if (mine) mine.remove();
+}
+
+function plainWaitTick() {
+  var body = $('tasksBody');
+  var line = body ? /** @type {HTMLElement | null} */ (body.querySelector(':scope > .tasks-wait')) : null;
+  if (!body || !line || !body.classList.contains('loading')) { plainWaitStop(); return; }
+  if (line !== PLAIN_WAIT.line) {
+    // A new page asked for: its own count, from now.
+    var old = body.querySelector(':scope > .plain-wait');
+    if (old) old.remove();
+    PLAIN_WAIT.line = line;
+    PLAIN_WAIT.since = Date.now();
+  }
+  var secs = Math.floor((Date.now() - PLAIN_WAIT.since) / 1000);
+  if (secs < 4) return;
+  var mine = /** @type {HTMLElement | null} */ (body.querySelector(':scope > .plain-wait'));
+  if (!mine) {
+    mine = el('div', 'plain-wait');
+    var said = el('p', 'plain-wait-said');
+    said.setAttribute('role', 'status');
+    mine.appendChild(said);
+    body.appendChild(mine);
+  }
+  var long = secs >= 12;
+  var words = long ? 'Still loading after ' + secs + ' seconds, longer than usual.' : 'Still loading, ' + secs + ' seconds so far.';
+  var saidEl = /** @type {HTMLElement} */ (mine.querySelector('.plain-wait-said'));
+  if (saidEl.textContent !== words) saidEl.textContent = words;
+  if (long && !mine.querySelector('.plain-wait-again')) {
+    var again = el('button', 'ctl small plain-wait-again', 'Try again');
+    again.type = 'button';
+    again.addEventListener('click', function () {
+      var at = CANVAS.at;
+      plainUsed('page_wait', 'retried', String(at || '').slice(-80) + ' after ' + Math.floor((Date.now() - PLAIN_WAIT.since) / 1000) + ' s');
+      plainWaitStop();
+      if (at) canvasLoad(at);
+    });
+    mine.appendChild(again);
+  }
+}
+
+function plainWaitWatch() {
+  var body = $('tasksBody');
+  if (!body || !plainOn('page_wait') || !window.MutationObserver) return;
+  new MutationObserver(function () {
+    if (body.classList.contains('loading') && body.querySelector(':scope > .tasks-wait')) {
+      if (!PLAIN_WAIT.timer) { PLAIN_WAIT.timer = window.setInterval(plainWaitTick, 1000); }
+      plainWaitTick();
+    } else if (PLAIN_WAIT.timer) plainWaitStop();
+  }).observe(body, { attributes: true, attributeFilter: ['class'], childList: true });
+}
+plainWaitWatch();
+
+/* key_seen */
+
+/** How long a whole key of each company usually is, by its name as the Models page says it. */
+var PLAIN_KEY_LONG = /** @type {Record<string, string>} */ ({ openai: 'about 160', anthropic: 'about 108', google: '39' });
+
+/** Under a key the Models page refused: how many characters were pasted, and how it starts and ends,
+    worked out here from the box (the key never leaves it for this); and, for a key its company does not
+    know, that a new one can take a minute. @param {HTMLElement} said @param {HTMLInputElement} input
+    @param {string} name @param {string} why */
+function plainKeyRefused(said, input, name, why) {
+  var row = said.parentNode;
+  var old = row ? row.querySelector('.plain-key-seen') : null;
+  if (old) old.remove();
+  if (!plainOn('key_seen')) return;
+  var key = String(input.value || '').trim();
+  if (!key) return;
+  var n = key.length;
+  var ends = n >= 16 ? key.slice(0, 4) + '…' + key.slice(-4) : key.slice(0, Math.min(4, Math.max(1, n - 4))) + '…';
+  var words = 'You pasted ' + n + (n === 1 ? ' character' : ' characters') + ', ' + ends + '.';
+  var whole = PLAIN_KEY_LONG[String(name || '').toLowerCase()];
+  if (/only part of a key/i.test(why) && whole) words += ' A whole ' + name + ' key is ' + whole + ' characters long.';
+  else if (/know this key/i.test(why)) words += ' A key made in the last minute can take a minute to start working: wait a moment, then press Save again.';
+  var line = el('p', 'plain-key-seen', words);
+  said.after(line);
+  plainUsed('key_seen', 'shown', name + ': ' + n + ' characters');
+}
+
+/* key_show */
+
+/** Show and Hide beside a key box. @param {HTMLElement} form @param {HTMLInputElement} input @param {string} id */
+function plainKeyBox(form, input, id) {
+  if (!plainOn('key_show') || form.querySelector('.plain-key-show')) return;
+  var b = el('button', 'plain-key-show', 'Show');
+  b.type = 'button';
+  b.setAttribute('aria-pressed', 'false');
+  b.setAttribute('aria-label', 'Show the key in the box');
+  var hide = function () {
+    input.type = 'password';
+    b.textContent = 'Show';
+    b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', 'Show the key in the box');
+  };
+  b.addEventListener('click', function () {
+    if (input.type === 'password') {
+      input.type = 'text';
+      b.textContent = 'Hide';
+      b.setAttribute('aria-pressed', 'true');
+      b.setAttribute('aria-label', 'Hide the key in the box');
+      if (input.value) plainUsed('key_show', 'shown', id + ', ' + input.value.trim().length + ' characters');
+    } else hide();
+    input.focus();
+  });
+  // A key sent to be saved goes back to dots, whatever the answer.
+  form.addEventListener('submit', hide);
+  input.after(b);
+}
+
+/* key_what */
+
+function plainKeyWhat() {
+  var cost = $('chatSetupCost');
+  if (!cost || !plainOn('key_what') || $('plainKeyWhat')) return;
+  // Inside the line about cost, at its end, so the answer sits under the word it explains, whatever the
+  // card adds after that line.
+  var b = el('button', 'plain-key-what-btn', 'What is a key?');
+  b.type = 'button';
+  b.id = 'plainKeyWhat';
+  b.setAttribute('aria-expanded', 'false');
+  var said = el('span', 'plain-key-what-said',
+    'A key (often called an API key) is a long code you make in your account on an AI company\'s website, such as OpenAI, Anthropic or Google. '
+    + 'Rouh sends it with each question, so that company answers for you and charges your account a little for each answer.');
+  said.id = 'plainKeyWhatSaid';
+  said.hidden = true;
+  b.setAttribute('aria-controls', said.id);
+  b.addEventListener('click', function () {
+    var open = said.hidden;
+    said.hidden = !open;
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) plainUsed('key_what', 'opened', 'Chat is not set up yet');
+  });
+  cost.append(' ', b, said);
+}
+
+/* chats_type */
+
+document.addEventListener('keydown', function (e) {
+  if (!plainOn('chats_type') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  if (e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return;
+  var at = document.activeElement;
+  if (!(at instanceof HTMLElement) || !at.closest('#chomeList .chm-card')) return;
+  e.preventDefault();
+  findShow(true);
+  var box = /** @type {HTMLInputElement | null} */ ($('findInput'));
+  if (!box) return;
+  box.value = e.key;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  plainUsed('chats_type', 'typed', 'from the Chats list');
+}, true);
+
+/* my_jumps */
+
+var PLAIN_JUMP_TOLD = 0;
+
+/** The element the chat scrolls in. @param {HTMLElement} t */
+function plainScroller(t) {
+  for (var n = /** @type {HTMLElement | null} */ (t); n && n !== document.body; n = n.parentElement) {
+    var o = getComputedStyle(n).overflowY;
+    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+  }
+  return null;
+}
+
+document.addEventListener('keydown', function (e) {
+  if (!plainOn('my_jumps') || e.defaultPrevented || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  // In a box with words in it, Alt and an arrow are the box's own (Option+Up moves to its start on a Mac).
+  var at = document.activeElement;
+  if (at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement) { if (at.value) return; }
+  else if (at instanceof HTMLElement && at.isContentEditable) return;
+  var t = $('transcript');
+  if (!t || !t.getClientRects().length) return;
+  var mine = /** @type {HTMLElement[]} */ (Array.prototype.filter.call(t.querySelectorAll('.turn.user'),
+    function (/** @type {HTMLElement} */ n) { return n.getClientRects().length > 0; }));
+  if (!mine.length) return;
+  var box = plainScroller(t);
+  var top = box ? box.getBoundingClientRect().top : 0;
+  var up = e.key === 'ArrowUp';
+  var go = null;
+  if (up) {
+    for (var i = mine.length - 1; i >= 0; i--) if (mine[i].getBoundingClientRect().top < top - 6) { go = mine[i]; break; }
+  } else {
+    for (var j = 0; j < mine.length; j++) if (mine[j].getBoundingClientRect().top > top + 14) { go = mine[j]; break; }
+  }
+  e.preventDefault();
+  if (!go) return;
+  // At once: the chat's own keeping to its end cancels a smooth scroll half way. The flash shows where it went.
+  // Going up is the reader leaving the end, as a scroll up by hand is: the chat stops following it.
+  if (up) shared.stick = false;
+  if (box) box.scrollTop = box.scrollTop + go.getBoundingClientRect().top - top - 8;
+  else go.scrollIntoView({ block: 'start' });
+  go.classList.remove('plain-jumped');
+  void go.offsetWidth;
+  go.classList.add('plain-jumped');
+  window.setTimeout(function () { if (go) go.classList.remove('plain-jumped'); }, 1400);
+  if (Date.now() - PLAIN_JUMP_TOLD > 60000) {
+    PLAIN_JUMP_TOLD = Date.now();
+    plainUsed('my_jumps', 'jumped', up ? 'up' : 'down');
+  }
+}, true);
+
+/* What the page does for them, as it changes. */
+
+if (plainOn('key_what')) {
+  plainKeyWhat();
+  var plainSetupBox = $('chatSetup');
+  if (plainSetupBox && window.MutationObserver) {
+    new MutationObserver(function () { try { plainKeyWhat(); } catch (err) {} })
+      .observe(plainSetupBox, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
   }
 }

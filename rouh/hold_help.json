@@ -1033,10 +1033,14 @@
    "own_name": true
   },
   "c1-chats-badge": {
-   "at": [".chm-badge"],
+   "at": [
+    ".chm-badge"
+   ],
    "name": "Chat status",
    "say": "The amber exclamation mark means a task, question or decision needs you. The purple clock means Rouh is working; its label includes the running time. The smaller green check means a job finished in the last day. A pending question takes priority over a finished job.",
-   "guide": ["chat-threads"],
+   "guide": [
+    "chat-threads"
+   ],
    "area": "chat",
    "where": "over a chat card’s top-right corner",
    "own_name": true
@@ -28443,7 +28447,7 @@
    "guide": [
     "chat-phone"
    ]
-  } ,
+  },
   "s4-live-invite-join": {
    "at": [
     "#lv-needs button.lv-join"
@@ -28527,6 +28531,52 @@
    "first": {
     "say": "Opens the rarer things for this connection, such as blocking it for good or the grants it holds.",
     "line": "More for this connection"
+   }
+  },
+  "n78-key-show": {
+   "at": [
+    "#modelProviders .plain-key-show",
+    "#mediaProviders .plain-key-show"
+   ],
+   "name": "Show",
+   "say": "Shows the key in this box as letters instead of dots, so you can check you pasted the whole of it before you press Save; press Hide to put the dots back. The key is never shown again once it is saved.",
+   "guide": [
+    "models"
+   ],
+   "area": "settings",
+   "where": "beside a provider's key box under Providers on the Models page",
+   "first": {
+    "say": "Shows the key you pasted as letters, so you can check it is whole. Press Hide to cover it again."
+   }
+  },
+  "n78-key-what": {
+   "at": [
+    "#plainKeyWhat"
+   ],
+   "name": "What is a key?",
+   "say": "Says in one line what the key this card talks about is: a long code you make in your account on an AI company's website, which Rouh sends with each question so that company answers and charges you a little for each answer. Press again to fold it.",
+   "guide": [
+    "chat-setup"
+   ],
+   "area": "chat",
+   "where": "at the end of the line about cost on the card above your chats while chat is not set up",
+   "first": {
+    "say": "Says what a key is and where it comes from, in one line."
+   }
+  },
+  "n78-page-wait-again": {
+   "at": [
+    "#tasksBody .plain-wait-again"
+   ],
+   "name": "Try again",
+   "say": "Asks for this page again from the start, when it has been loading for more than twelve seconds. Nothing on the page is lost: it is only read again.",
+   "guide": [
+    "canvas"
+   ],
+   "area": "canvas",
+   "where": "under Loading where a page is slow to open",
+   "first": {
+    "say": "Asks for this slow page again from the start."
    }
   }
  },

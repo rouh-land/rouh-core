@@ -15099,3 +15099,27 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 .ready-ask-words { flex: 1 1 100%; margin: 2px 0 4px; padding: 8px 12px; border: 1px solid var(--line, rgba(127,127,127,.3));
   border-radius: 8px; font-size: 13px; line-height: 1.45; color: inherit; overflow-wrap: anywhere; user-select: text; }
 .ready-ask-said { flex: 1 1 100%; }
+
+/* ---------- Night 78: plain going in the first hours (`rouh/first_plain.py`, app/new_here.js) ---------- */
+/* page_wait: under "Loading…", how long it has been, then Try again. */
+.tasks-body .plain-wait { position: absolute; left: 0; right: 0; top: 52px; display: flex; flex-direction: column;
+  align-items: center; gap: 10px; padding: 0 16px; text-align: center; }
+.tasks-body:not(.loading) .plain-wait { display: none; }
+.plain-wait-said { margin: 0; font-size: 13px; color: var(--dim); max-width: 46ch; }
+.plain-wait-again { min-height: 44px; }
+/* key_seen: under a refused key, what was pasted. */
+.plain-key-seen { margin: 2px 0 6px; font-size: 13px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+/* key_show: Show and Hide beside a key box. */
+.plain-key-show { min-height: 44px; min-width: 52px; padding: 0 8px; background: none; border: 0; color: var(--accent);
+  font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; flex: 0 0 auto; }
+.plain-key-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.plain-key-show:disabled { opacity: .5; cursor: default; }
+/* key_what: "What is a key?" at the end of the setup card's line about cost, and its answer under it. */
+.plain-key-what-btn { min-height: 44px; margin: -12px 0; padding: 0 2px; background: none; border: 0; color: var(--accent);
+  font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.plain-key-what-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.plain-key-what-said { display: block; margin-top: 6px; color: var(--text); }
+.plain-key-what-said[hidden] { display: none; }
+/* my_jumps: the message jumped to says so for a moment. */
+.turn.user.plain-jumped { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 10px; transition: outline-color 1.2s ease; }
+@media (prefers-reduced-motion: reduce) { .turn.user.plain-jumped { transition: none; } }
