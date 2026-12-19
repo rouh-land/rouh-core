@@ -1,6 +1,6 @@
 /* Ideas (`rouh/ideas.py`, `rouh/web/ideas.py`): things Rouh can do for the person, at /ideas.
 
-   The owner, 19 December 2026 (task 239), after Meta Muse's Ideas tab: "Make the same feature in Rouh.
+   The owner, 19 December 2026 (task 239): "Make the same feature in Rouh.
    Obviously, Rouh can do a lot more, so we will be adding to this feature list, or ideas list."
 
    It draws everything under the layer's heading in `#ideasBody`: one sentence with the counts, Find and the

@@ -20194,7 +20194,7 @@ window.RouhMusicHost = { close: musicClose };
 /* ------------------------------------------------------------------ ideas
 
    Things Rouh can do for the person, at `/ideas`, and one idea's sheet at `/ideas/<id>`, drawn by
-   `ideaspage.js` (`rouh/ideas.py`). Petar, 19 December 2026 (task 239), after Meta Muse's Ideas tab: "Make
+   `ideaspage.js` (`rouh/ideas.py`). Petar, 19 December 2026 (task 239): "Make
    the same feature in Rouh." This is the layer's side: opening and closing it, its link in the navigation
    (`nav-ideas`, from its gene), and what the page is handed to start a chat or open a tip of the Guide. */
 
