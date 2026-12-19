@@ -84,7 +84,9 @@ PLAIN_NAMES: dict[str, str] = {
     "runs": "Runs",
     "mutations": "Changes",
     "gene-pool": "Shared abilities",
-    "incubator": "Ideas",
+    # "Feature ideas" since 19 December 2026, when Ideas became the page of things Rouh can do for the
+    # person (the `ideas` gene, task 239), so the menu does not have two rows called Ideas.
+    "incubator": "Feature ideas",
     "clockwork": "Schedule",
     "heartbeat": "Background checks",
     "box": "Secrets",
@@ -729,7 +731,7 @@ EVERY_ROUH: dict[str, str] = {
     "birthday": "Your Rouh: its connection to rouh.land",
     "mutations": "Changes: where every switch, these included, is turned",
     "gene-pool": "Shared abilities: every Rouh joins it at birth",
-    "incubator": "Ideas: what its own nightly run builds from",
+    "incubator": "Feature ideas: what its own nightly run builds from",
     "nightly-run": "the nightly run, on for every install (`rouh/lean.py`)",
     "evolution-parameters": "Nightly build settings: how much its own nightly run builds",
     "built-for-you": "what its own nightly run built for it",

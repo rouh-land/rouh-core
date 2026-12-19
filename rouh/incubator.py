@@ -657,7 +657,7 @@ async def go(who, ident, *, by: str = "you", author: str = "") -> dict:
     if row.status == "merged":
         raise Refused(f"{code(row.number)} is merged into another idea: set that one to Go.")
     if nightly_feature.hooks.start is None:
-        raise Refused("Rouh's runs are not ready yet, so nothing can be built from the Incubator (Ideas). Try again in a minute.")
+        raise Refused("Rouh's runs are not ready yet, so nothing can be built from the Incubator (Feature ideas). Try again in a minute.")
     try:
         got = await nightly_feature.hooks.start(brief=brief_of(row), title=f"{code(row.number)}: {row.title}"[:120],
                                                 preset="improve_myself", org_id=str(who.org_id))
@@ -804,7 +804,7 @@ def put_prefs(who, value: dict) -> dict:
 
 # --- its own chat ------------------------------------------------------------------------------------
 
-CHAT_TITLE = "\N{EGG} Incubator (Ideas)"
+CHAT_TITLE = "\N{EGG} Incubator (Feature ideas)"
 #: What its chats were called before the plain name was added after it (task 232, 13 December 2026).
 OLD_CHAT_TITLE = "\N{EGG} Incubator"
 

@@ -16,7 +16,7 @@ import { S, send } from 'app/socket.js';
 import { clockOfMs, orbExpand, orbPlace, orbWanted, ORBX } from 'app/orb.js';
 import { scrollDown } from 'app/transcript.js';
 import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, FILING,
-  footnotes, frameLoad, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, renderBlock,
+  footnotes, frameLoad, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, newChatSaying, renderBlock,
   renderMarkdown, showLayer, sourcesLast, standingDown, svgEl, taskPageFolder, WORKSPACE_ROUTE } from 'app/cards.js';
 import { chatById, chatMenuShow, CHATS, FORKS, isSendKey, keysPlaceholder, openChat, sendKeys, showCrumb, withSendKeys } from 'app/chats.js';
 import { detachAsk } from 'app/search.js';
@@ -20191,6 +20191,76 @@ function musicMark() {
 // What `musicpage.js` is handed: closing the layer.
 window.RouhMusicHost = { close: musicClose };
 
+/* ------------------------------------------------------------------ ideas
+
+   Things Rouh can do for the person, at `/ideas`, and one idea's sheet at `/ideas/<id>`, drawn by
+   `ideaspage.js` (`rouh/ideas.py`). Petar, 19 December 2026 (task 239), after Meta Muse's Ideas tab: "Make
+   the same feature in Rouh." This is the layer's side: opening and closing it, its link in the navigation
+   (`nav-ideas`, from its gene), and what the page is handed to start a chat or open a tip of the Guide. */
+
+var IDEAS = { open: false, id: '' };
+
+function ideasViewing() { return IDEAS.open; }
+
+/** @param {string} [id] an idea whose sheet opens with the page */
+function ideasOpen(id) {
+  if (ORBX.open) orbExpand(false);
+  sidebarDone();
+  IDEAS.id = id || '';
+  if (IDEAS.open) {
+    showLayer('ideasView');
+    if (id && window.RouhIdeas) window.RouhIdeas.open(id);
+    return;
+  }
+  IDEAS.open = true;
+  showLayer('ideasView');
+  ideasMark();
+  if (window.RouhIdeas) window.RouhIdeas.shown(id || '');
+  if (!narrow()) $('ideasView').focus({ preventScroll: true });
+}
+
+function ideasClose() {
+  if (!IDEAS.open) return;
+  IDEAS.open = false;
+  IDEAS.id = '';
+  if (window.RouhIdeas) window.RouhIdeas.hidden();
+  showLayer(null);
+  ideasMark();
+}
+
+function ideasMark() {
+  var b = $('nav-ideas');
+  if (!b) return;
+  b.classList.toggle('on', IDEAS.open);
+  if (IDEAS.open) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+}
+
+/** The address of what the page shows: the list, or one idea's sheet. */
+function ideasAddress() { return '/ideas' + (IDEAS.id ? '/' + IDEAS.id : ''); }
+
+// What `ideaspage.js` is handed.
+window.RouhIdeasHost = {
+  close: ideasClose,
+  /** Start a new chat with an idea's words: sent, or with `send` false put in its box to change first.
+      On a phone the chat comes forward. False when Rouh is not connected.
+      @param {string} say @param {boolean} sendNow @returns {boolean} */
+  start: function (say, sendNow) {
+    var went = newChatSaying(say, !sendNow);
+    if (went && narrow()) setPane('chat');
+    return went;
+  },
+  /** Whether a chat could start now. */
+  connected: function () { return !!(S.ws && S.ws.readyState === 1); },
+  /** A tip of the Guide; the browser's Back comes back to Ideas. @param {string} id */
+  lesson: function (id) { goToAddress('/guide/lesson/' + encodeURIComponent(id)); },
+  /** The sheet open or shut: the address bar follows. @param {string} id */
+  address: function (id) { IDEAS.id = id || ''; addrTouch(); }
+};
+(function () {
+  var x = $('ideasClose');
+  if (x) x.addEventListener('click', function () { ideasClose(); });
+})();
+
 /* ------------------------------------------------------------------ mail approvals
 
    Every email and message Rouh stopped on for the person's decision, in its
@@ -21045,7 +21115,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,
-  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
+  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
   APPROVALS, approvalsClose, approvalsOpen, approvalsViewing,
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,

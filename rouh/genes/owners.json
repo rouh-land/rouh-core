@@ -8126,6 +8126,18 @@
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
+  },
+  "ideas": {
+   "name": "Ideas",
+   "what": "A page of things Rouh can do for the person, from Meta Muse's Ideas tab and Rouh's own: each idea shows what you get, what Rouh needs and its state, and starts in a chat with one press; Not for me hides it.",
+   "files": [
+    "rouh/ideas.py",
+    "rouh/ideas.json",
+    "rouh/web/ideas.py",
+    "rouh/static/ideaspage.*",
+    "designs/ideas/**",
+    "rouh/genes/manifests/ideas.json"
+   ]
   }
  }
 }

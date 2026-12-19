@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideas - prototype</title>
+<style>
+:root { color-scheme: dark; --bg:#0a0c10; --panel:#12161c; --line:#232a34; --line-soft:#1b2129; --text:#e7ecf3; --dim:#8d9aac;
+  --dimmer:#6f7b8b; --accent:#5ec2ff; --accent-ink:#04121c; --accent-soft:rgba(94,194,255,.14); --good:#57d9a3; --warn:#f2b45e;
+  --focus:#ffd76a; --shadow:0 1px 2px rgba(0,0,0,.5),0 12px 30px rgba(0,0,0,.35); --radius:14px; --radius-s:9px;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg:#f4f6f9; --panel:#ffffff; --line:#d5dbe3; --line-soft:#e4e8ee;
+  --text:#111821; --dim:#4f5b6b; --dimmer:#5f6b7a; --accent:#0b6aa8; --accent-ink:#ffffff; --accent-soft:rgba(11,106,168,.10);
+  --good:#137a4f; --warn:#8a5600; --focus:#b07800; --shadow:0 1px 2px rgba(0,0,0,.08),0 12px 30px rgba(0,0,0,.12); }
+  .ide-view { --ide-row-hover: rgba(0,0,0,.045); } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+.layer { display: flex; flex-direction: column; min-height: 100vh; max-width: 980px; margin: 0 auto; padding: 0 20px; }
+.run-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; }
+.run-head h1 { margin: 0; font-size: 18px; }
+.layer-x { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  font-size: 22px; cursor: pointer; }
+.layer-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chatlog { position: fixed; left: 16px; bottom: 16px; max-width: min(420px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--accent); font-size: 13.5px; z-index: 9; }
+@media (max-width: 640px) { .layer { padding: 0 16px; } }
+/* Ideas (`ideaspage.js`, `rouh/ideas.py`): things Rouh can do for the person, at /ideas.
+   Every style of the page is here, under the prefix `ide-`. Colours come from Rouh's tokens (app.css). */
+
+.ide-view { --ide-tile: color-mix(in srgb, var(--accent) 12%, transparent); --ide-row-hover: rgba(255, 255, 255, 0.045);
+  --ide-max: 880px; }
+.ide-view:focus { outline: none; }
+.ide-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+.ide-body { flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 64px; }
+.ide-page { display: grid; gap: 22px; max-width: var(--ide-max); }
+.ide-view [hidden] { display: none !important; }
+.ide-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.ide-ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- the head: one sentence, then find and the groups ---- */
+.ide-lede { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 650; color: var(--text); text-wrap: balance; }
+.ide-lede span { color: var(--dim); font-weight: 500; }
+.ide-sub { margin: 6px 0 0; font-size: 14px; color: var(--dim); }
+.ide-tools { display: grid; gap: 12px; }
+.ide-find { position: relative; display: flex; align-items: center; }
+.ide-find .ide-ico { position: absolute; left: 14px; color: var(--dim); pointer-events: none; }
+.ide-find input { width: 100%; min-height: 44px; padding: 0 44px 0 42px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 15px; }
+.ide-find input::placeholder { color: var(--dim); }
+.ide-find input::-webkit-search-cancel-button { display: none; }
+.ide-find input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ide-clear { position: absolute; right: 2px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent;
+  color: var(--dim); cursor: pointer; display: grid; place-items: center; }
+.ide-clear:hover { color: var(--text); }
+.ide-clear:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ide-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ide-chip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
+  color: var(--dim); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  transition: border-color .15s, color .15s, background-color .15s; }
+.ide-chip b { font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
+.ide-chip:hover { border-color: var(--dim); color: var(--text); }
+.ide-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.ide-chip[aria-pressed="true"] b { color: var(--accent); }
+.ide-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (pointer: coarse) { .ide-chip { min-height: 44px; } }
+
+/* ---- a group, and its ideas ---- */
+.ide-group { display: grid; gap: 2px; }
+.ide-group h2 { margin: 6px 0 0; font-size: 17px; font-weight: 650; color: var(--text); }
+.ide-group > p { margin: 2px 0 8px; font-size: 13px; color: var(--dim); }
+.ide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ide-row { position: relative; display: flex; align-items: stretch; border-radius: var(--radius-s);
+  transition: background-color .15s; }
+.ide-row:hover, .ide-row:focus-within { background: var(--ide-row-hover); }
+.ide-open { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px;
+  align-items: start; padding: 12px 6px 12px 10px; border: 0; background: transparent; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; border-radius: var(--radius-s); }
+.ide-open:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ide-tile { width: 44px; height: 44px; border-radius: 12px; background: var(--ide-tile); color: var(--accent);
+  display: grid; place-items: center; }
+.ide-tile .ide-ico { width: 24px; height: 24px; }
+.ide-words { display: grid; gap: 3px; min-width: 0; }
+.ide-offer { font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ide-line { font-size: 13.5px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+.ide-need { justify-self: start; margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+  color: var(--warn); }
+.ide-need::before { content: ""; width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: 2px; transform: rotate(45deg); }
+.ide-need.unknown { color: var(--dim); }
+.ide-need.unknown::before { border-radius: 50%; transform: none; }
+.ide-more { flex: none; align-self: center; width: 44px; height: 44px; margin-right: 4px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--dim); cursor: pointer; display: grid; place-items: center; }
+.ide-more:hover { color: var(--text); background: var(--ide-row-hover); }
+.ide-more:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* ---- the "..." menu of a row ---- */
+.ide-menu { position: absolute; right: 8px; top: calc(50% + 22px); z-index: 3; min-width: 200px; padding: 6px;
+  border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow);
+  display: grid; gap: 2px; }
+.ide-menu button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--text);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.ide-menu button:hover, .ide-menu button:focus-visible { background: var(--ide-row-hover); outline: none; }
+.ide-menu button:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+
+/* ---- empty and wrong states ---- */
+.ide-empty { padding: 28px 20px; border: 1px dashed var(--line); border-radius: var(--radius); display: grid; gap: 12px;
+  justify-items: start; color: var(--dim); font-size: 14px; }
+.ide-empty strong { color: var(--text); font-size: 16px; }
+
+/* ---- the foot ---- */
+.ide-foot { display: grid; gap: 10px; justify-items: start; padding-top: 8px; border-top: 1px solid var(--line-soft);
+  color: var(--dim); font-size: 13px; }
+.ide-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px;
+  padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: border-color .15s, background-color .15s, transform .15s; }
+.ide-btn:hover { border-color: var(--dim); }
+.ide-btn:active { transform: scale(0.97); }
+.ide-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ide-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.ide-btn.primary:hover { filter: brightness(1.08); }
+.ide-btn.quiet { border-color: transparent; background: transparent; color: var(--dim); }
+.ide-btn.quiet:hover { color: var(--text); background: var(--ide-row-hover); }
+.ide-btn:disabled { color: var(--dimmer); border-color: var(--line-soft); background: var(--panel); cursor: default; transform: none; filter: none; }
+
+/* ---- the sheet of one idea ---- */
+.ide-sheet { width: min(600px, calc(100vw - 32px)); max-height: min(86vh, 760px); padding: 0; border: 1px solid var(--line);
+  border-radius: 18px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); overflow: hidden; }
+.ide-sheet::backdrop { background: rgba(0, 0, 0, 0.55); }
+.ide-sheet[open] { display: flex; flex-direction: column; }
+.ide-sheet:focus { outline: none; }
+.ide-not-ready { margin: 8px 0 0; font-size: 13.5px; color: var(--dim); }
+.ide-sheet-scroll { overflow: auto; padding: 22px 22px 8px; display: grid; gap: 18px; }
+.ide-sheet-head { display: grid; grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 14px; align-items: start; }
+.ide-sheet-head .ide-tile { width: 52px; height: 52px; border-radius: 14px; }
+.ide-sheet-head .ide-tile .ide-ico { width: 28px; height: 28px; }
+.ide-sheet h3 { margin: 2px 0 0; font-size: 19px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+.ide-sheet-line { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--dim); }
+.ide-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--dim); cursor: pointer;
+  display: grid; place-items: center; }
+.ide-x:hover { color: var(--text); background: var(--ide-row-hover); }
+.ide-x:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ide-part h4 { margin: 0 0 8px; font-size: 13px; font-weight: 650; color: var(--dim); }
+.ide-gets, .ide-needs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ide-gets li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.45; }
+.ide-gets .ide-ico { width: 18px; height: 18px; margin-top: 1px; color: var(--good); }
+.ide-needs li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line-soft); font-size: 14px; }
+.ide-needs li > span:first-child { flex: 1 1 auto; }
+.ide-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.ide-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+.ide-state.live { color: var(--good); }
+.ide-state.live::before { background: currentColor; }
+.ide-state.off, .ide-state.attention { color: var(--warn); }
+.ide-state.off::before, .ide-state.attention::before { border: 1.5px solid currentColor; border-radius: 2px; transform: rotate(45deg); width: 6px; height: 6px; }
+.ide-state.unknown { color: var(--dim); }
+.ide-state.unknown::before { border: 1.5px dashed currentColor; }
+.ide-say { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-soft);
+  font-size: 14px; line-height: 1.5; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ide-say-note { margin: 6px 0 0; font-size: 12.5px; color: var(--dim); }
+.ide-sheet-acts { padding: 14px 22px 18px; border-top: 1px solid var(--line-soft); display: grid; gap: 10px; }
+.ide-sheet-main { display: flex; flex-wrap: wrap; gap: 10px; }
+.ide-sheet-main .ide-btn.primary { flex: 1 1 200px; }
+.ide-sheet-side { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -10px; }
+.ide-warn { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--text); font-size: 13.5px; }
+
+/* ---- the hidden ones ---- */
+.ide-hidden-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ide-hidden-list li { display: flex; align-items: center; gap: 12px; padding: 6px 0 6px 2px; font-size: 14px; }
+.ide-hidden-list li span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- the toast ---- */
+.ide-toast { position: sticky; bottom: 14px; margin: 16px auto 0; width: fit-content; max-width: 100%; min-width: 0; z-index: 4;
+  display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); box-shadow: var(--shadow); font-size: 14px; color: var(--text); }
+.ide-toast > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ide-toast .ide-btn { min-height: 40px; flex: none; }
+
+@media (max-width: 640px) {
+  .ide-lede { font-size: 19px; }
+  .ide-open { column-gap: 12px; padding: 12px 4px 12px 6px; grid-template-columns: 40px minmax(0, 1fr); }
+  .ide-tile { width: 40px; height: 40px; }
+  .ide-sheet { width: 100vw; max-width: 100vw; max-height: 92vh; margin: auto 0 0; border-radius: 18px 18px 0 0;
+    border-bottom: 0; }
+  .ide-sheet-scroll { padding: 18px 16px 8px; }
+  .ide-sheet-acts { padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .ide-sheet-head { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .ide-sheet-head .ide-tile { width: 44px; height: 44px; }
+  /* One row of groups that scrolls on its own, to the screen's edge, so the next one shows cut off. */
+  .ide-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; margin-right: -16px; padding-right: 16px; }
+  .ide-chips::-webkit-scrollbar { display: none; }
+  .ide-chip { padding: 0 10px; }
+  .ide-chips li { flex: none; }
+  .ide-sheet-main .ide-btn { flex: 1 1 100%; }
+  .ide-sheet-side { margin-left: -6px; gap: 0; }
+  .ide-sheet-side .ide-btn { padding: 0 10px; font-size: 13.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ide-row, .ide-chip, .ide-btn { transition: none; }
+}
+.ide-needs li .ide-btn.quiet { margin-left: auto; padding: 0 10px; color: var(--accent); }
+
+</style></head>
+<body>
+<article id="ideasView" class="layer ide-view" aria-label="Ideas">
+  <div class="run-head"><h1>Ideas</h1><button class="layer-x" type="button" aria-label="Close and go back to the canvas">&times;</button></div>
+  <div class="ide-wrap"><div id="ideasBody" class="ide-body"></div></div>
+</article>
+<div id="chatlog" class="chatlog" role="status" hidden></div>
+<script>
+var DATA = {"title": "Ideas", "intro": "Press one to see what you will get, then start it in a chat. Nothing is sent or paid without your yes.", "more": "Rouh's makers add ideas as Rouh learns new things. Ask Rouh in a chat for ideas made for you.", "groups": [{"id": "start", "name": "Start here", "about": "The first things worth doing in a new Rouh."}, {"id": "day", "name": "Your day", "about": "Mail, calendar and the small things that eat a day."}, {"id": "money", "name": "Money", "about": "Bills, subscriptions, savings and money owed to you."}, {"id": "shopping", "name": "Shopping", "about": "Finding the right thing at the right price, and sending it back."}, {"id": "health", "name": "Health and fitness", "about": "Training, food, habits and appointments."}, {"id": "people", "name": "People", "about": "The people in your life, and the pets."}, {"id": "travel", "name": "Travel and going out", "about": "Trips, flights, tickets and places to go."}, {"id": "home", "name": "Home", "about": "The house, its devices and its chores."}, {"id": "make", "name": "Make and build", "about": "Pictures, videos, apps, pages and research."}, {"id": "delegate", "name": "Hand Rouh the long stuff", "about": "Work that takes days, done while you live your life."}], "glyphs": {"compass": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"m15.5 8.5-2 5-5 2 2-5z\"/>", "import": "<path d=\"M12 4v10\"/><path d=\"m8 10 4 4 4-4\"/><path d=\"M5 15v3.5h14V15\"/>", "link": "<path d=\"M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1\"/><path d=\"M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1\"/>", "phone": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M11 18h2\"/>", "mail": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12\" rx=\"1.5\"/><path d=\"m4 7 8 6 8-6\"/>", "tray": "<path d=\"M4 13h4.5l1 2.5h5l1-2.5H20\"/><path d=\"M6 6h12l2 7v5H4v-5z\"/>", "calendar": "<rect x=\"4\" y=\"5.5\" width=\"16\" height=\"14\" rx=\"1.5\"/><path d=\"M4 10h16M8.5 3.5v4M15.5 3.5v4\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"3.8\"/><path d=\"M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4\"/>", "bell": "<path d=\"M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5h-14z\"/><path d=\"M10 20.5h4\"/>", "repeat": "<path d=\"M5 11V9a2 2 0 0 1 2-2h11\"/><path d=\"M15.5 4.5 18 7l-2.5 2.5M19 13v2a2 2 0 0 1-2 2H6\"/><path d=\"M8.5 19.5 6 17l2.5-2.5\"/>", "reply": "<path d=\"M10 7 5 12l5 5\"/><path d=\"M5 12h9a5 5 0 0 1 5 5v1\"/>", "people": "<circle cx=\"9\" cy=\"8.5\" r=\"3\"/><path d=\"M3.5 19a5.5 5.5 0 0 1 11 0\"/><circle cx=\"16.5\" cy=\"9.5\" r=\"2.5\"/><path d=\"M15 14.2a4.6 4.6 0 0 1 5.5 4.8\"/>", "scissors": "<circle cx=\"6.5\" cy=\"7\" r=\"2.5\"/><circle cx=\"6.5\" cy=\"17\" r=\"2.5\"/><path d=\"M8.6 8.4 19 17M8.6 15.6 19 7\"/>", "doc": "<path d=\"M7 3.5h7l4 4V20.5H7z\"/><path d=\"M14 3.5v4h4M9.5 12h6M9.5 15.5h6\"/>", "receipt": "<path d=\"M6.5 3.5h11v17l-2-1.5-1.8 1.5-1.7-1.5-1.8 1.5-1.7-1.5-2 1.5z\"/><path d=\"M9.5 8h5M9.5 11.5h5M9.5 15h3\"/>", "tag": "<path d=\"M3.5 12.5V4.5h8l9 9-8 8z\"/><circle cx=\"8\" cy=\"9\" r=\"1.4\"/>", "coins": "<ellipse cx=\"10\" cy=\"7\" rx=\"6\" ry=\"2.5\"/><path d=\"M4 7v4c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V7\"/><path d=\"M8 15.8c.6.1 1.3.2 2 .2 3.3 0 6-1.1 6-2.5\"/><path d=\"M14 13.6c.6-.1 1.3-.1 2-.1 3.3 0 5 1.1 5 2.5v2c0 1.4-2.7 2.5-6 2.5s-6-1.1-6-2.5v-1\"/>", "target": "<circle cx=\"12\" cy=\"12\" r=\"8.2\"/><circle cx=\"12\" cy=\"12\" r=\"4.4\"/><circle cx=\"12\" cy=\"12\" r=\"0.9\"/>", "chart": "<path d=\"M4 4v16h16\"/><path d=\"m7.5 14 3.5-4 3 2.5 4.5-6\"/>", "cart": "<path d=\"M3.5 4.5h2l2.2 10.5h10l2-7.5H6.6\"/><circle cx=\"9.5\" cy=\"19\" r=\"1.4\"/><circle cx=\"16.5\" cy=\"19\" r=\"1.4\"/>", "scale": "<path d=\"M12 4v16M7 20h10M5 7.5h14\"/><path d=\"m5 7.5-2.5 6a3 3 0 0 0 5 0zM19 7.5l-2.5 6a3 3 0 0 0 5 0z\"/>", "eye": "<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "box": "<path d=\"m12 3 8 4v10l-8 4-8-4V7z\"/><path d=\"m4 7 8 4 8-4M12 11v10\"/>", "return": "<path d=\"m12 3 8 4v10l-8 4-8-4V7z\"/><path d=\"M9.5 12.5 7.5 10.5l2-2\"/><path d=\"M7.5 10.5h5a2.5 2.5 0 0 1 0 5H11\"/>", "dumbbell": "<path d=\"M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10\"/>", "plate": "<circle cx=\"12\" cy=\"13\" r=\"7\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/><path d=\"M5 3.5v4.5M19 3.5v4.5\"/>", "pulse": "<path d=\"M3 12h4l2-5 3.5 10 2.5-7 1.5 2H21\"/>", "chain": "<path d=\"M9.5 14.5 8 16a3 3 0 0 1-4.2-4.2l2.6-2.6a3 3 0 0 1 4.2 0\"/><path d=\"M14.5 9.5 16 8a3 3 0 0 1 4.2 4.2l-2.6 2.6a3 3 0 0 1-4.2 0\"/><path d=\"m10 3.5.5 2M14 20.5l-.5-2M3.5 14l2-.5M20.5 10l-2 .5\"/>", "moon": "<path d=\"M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z\"/>", "chat": "<path d=\"M4 5.5h16v10H10l-4.5 4v-4H4z\"/>", "gift": "<rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1\"/><path d=\"M3 9h18M12 9v11\"/><path d=\"M12 9c-2.5 0-4.5-1-4.5-2.8S9.8 3.8 12 9c2.2-5.2 4.5-4.6 4.5-2.8S14.5 9 12 9z\"/>", "paw": "<circle cx=\"7\" cy=\"10\" r=\"1.6\"/><circle cx=\"10\" cy=\"6.5\" r=\"1.6\"/><circle cx=\"14\" cy=\"6.5\" r=\"1.6\"/><circle cx=\"17\" cy=\"10\" r=\"1.6\"/><path d=\"M12 11.5c-2.8 0-5 3.8-5 5.8 0 1.6 1.4 2.2 2.8 2.2.9 0 1.4-.4 2.2-.4s1.3.4 2.2.4c1.4 0 2.8-.6 2.8-2.2 0-2-2.2-5.8-5-5.8z\"/>", "puzzle": "<path d=\"M5 8h3.5a2 2 0 1 1 4 0H16v3.5a2 2 0 1 1 0 4V19H5z\"/>", "plane": "<path d=\"M10.5 13.5 3 11l1.5-1.5 8 1L17 6a2 2 0 0 1 3 3l-4.5 4.5 1 8L15 23l-2.5-7.5\"/>", "map": "<path d=\"M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2z\"/><path d=\"M9 4.5v13M15 6.5v13\"/>", "ticket": "<path d=\"M4 7.5h16v3a1.5 1.5 0 0 0 0 3v3H4v-3a1.5 1.5 0 0 0 0-3z\"/><path d=\"M14 7.5v9\" stroke-dasharray=\"1.5 2\"/>", "bed": "<path d=\"M3.5 18V6M3.5 14h17v4M20.5 14v-2.5a2.5 2.5 0 0 0-2.5-2.5h-7v5\"/><circle cx=\"7.5\" cy=\"11\" r=\"1.8\"/>", "id": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12\" rx=\"1.5\"/><circle cx=\"9\" cy=\"12\" r=\"2.2\"/><path d=\"M13.5 10.5h4M13.5 13.5h3\"/>", "pin": "<path d=\"M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.3\"/>", "flag": "<path d=\"M6 21V4\"/><path d=\"M6 4.5h11l-2 4 2 4H6\"/>", "wrench": "<path d=\"M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5\"/><path d=\"M14.5 6.5 17 4l3 3-2.5 2.5\"/>", "house": "<path d=\"M4 11 12 4.5l8 6.5\"/><path d=\"M6 9.5V19.5h12V9.5\"/><path d=\"M10 19.5v-5h4v5\"/>", "bulb": "<path d=\"M9 17.5h6M10 20.5h4\"/><path d=\"M12 3.5a5.5 5.5 0 0 0-3.2 10c.5.4.7.9.7 1.5v1h5v-1c0-.6.2-1.1.7-1.5A5.5 5.5 0 0 0 12 3.5z\"/>", "vacuum": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/><path d=\"M8 6.8 9.5 9\"/>", "film": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"14\" rx=\"1.5\"/><path d=\"M8 5v14M16 5v14M4 9.5h4M4 14.5h4M16 9.5h4M16 14.5h4\"/>", "note": "<path d=\"M9 18V6l10-2v12\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"16.5\" cy=\"16\" r=\"2.5\"/>", "video": "<rect x=\"3.5\" y=\"6.5\" width=\"12\" height=\"11\" rx=\"1.5\"/><path d=\"m15.5 10.5 5-3v9l-5-3\"/>", "picture": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"1.5\"/><circle cx=\"9\" cy=\"10\" r=\"1.8\"/><path d=\"m4 17 5-4.5 3.5 3 3-2.5 4.5 4\"/>", "grid": "<rect x=\"4\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1\"/><rect x=\"13.5\" y=\"4\" width=\"6.5\" height=\"6.5\" rx=\"1\"/><rect x=\"4\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1\"/><rect x=\"13.5\" y=\"13.5\" width=\"6.5\" height=\"6.5\" rx=\"1\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6\"/><path d=\"m20 20-4.5-4.5\"/>", "quest": "<path d=\"M5 20V5.5\"/><path d=\"M5 5.5c3-2 6 2 9 0s4 0 5 0v8c-1 0-2-2-5 0s-6-2-9 0\"/><path d=\"M14 17.5l2 2 3.5-4\"/>", "run": "<path d=\"M5 5h14v14H5z\"/><path d=\"m8.5 10 2.5 2-2.5 2M12.5 14.5h3\"/>", "rule": "<path d=\"M6 3.5h9l3 3v14H6z\"/><path d=\"M9 10h6M9 13.5h6M9 17h3.5\"/>", "lock": "<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"1.5\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>", "dashboard": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"1.5\"/><path d=\"M3.5 9h17M10 9v10.5\"/>", "car": "<path d=\"M5 16.5V12l2-5h10l2 5v4.5\"/><path d=\"M4 12h16v4.5H4z\"/><circle cx=\"8\" cy=\"16.5\" r=\"1.6\"/><circle cx=\"16\" cy=\"16.5\" r=\"1.6\"/>", "spark": "<path d=\"M12 3.5 13.8 10.2 20.5 12l-6.7 1.8L12 20.5l-1.8-6.7L3.5 12l6.7-1.8z\"/>"}, "ideas": [{"id": "rouh-tour", "group": "start", "offer": "New here? Let me show you around, one small step at a time.", "line": "The Guide walks you through Rouh in short tips, and ticks most of them by itself when it sees you do them.", "say": "I'm new to Rouh. Show me around: what are the five things I should try first, and how?", "glyph": "compass", "needs": [], "lesson": "what-is-rouh", "gene": null, "origin": "muse", "makes": ["The Guide, with your path through Rouh"], "ready": true}, {"id": "bring-memory", "group": "start", "offer": "Used another assistant? Bring what it knows about you, and I'll carry on from there.", "line": "Ask your old assistant for everything it remembers about you, paste the answer here, and choose what I keep.", "say": "I used another AI assistant before. Give me a prompt to paste into it so it writes down everything it knows about me, and then help me bring the answer into your memory.", "glyph": "import", "needs": [], "lesson": "synapse", "gene": null, "origin": "muse", "makes": ["What your old assistant knew, kept in Rouh's memory, only what you choose"], "ready": true}, {"id": "connect-google", "group": "start", "offer": "Connect your Google account and I can read your mail and calendar for you.", "line": "Gmail, Calendar and Drive in one go. Nothing is sent or deleted without your yes.", "say": "Help me connect my Google account, and tell me what you will and will not do with it.", "glyph": "link", "needs": [], "lesson": "google", "gene": null, "origin": "rouh", "makes": ["Google connected: Gmail, Calendar and Drive"], "ready": true}, {"id": "reach-from-phone", "group": "start", "offer": "Talk to me from your phone, wherever you are.", "line": "Rouh Mobile, Telegram, iMessage, WhatsApp or Signal: pick the one you already use.", "say": "How can I reach you from my phone? Set up the easiest way for me.", "glyph": "phone", "needs": [], "lesson": "phone", "gene": null, "origin": "rouh", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "your-rules", "group": "start", "offer": "Tell me how you like things done, once, and I'll keep to it.", "line": "A rule is a sentence: how you sign mail, which calendar is for family, what never to do without asking.", "say": "I want to give you some rules about how I like things done. Ask me a few questions and turn my answers into rules.", "glyph": "rule", "needs": [], "lesson": "rule", "gene": null, "origin": "rouh", "makes": ["Rules on the Rules page, which you can change at any time"], "ready": true}, {"id": "plan-my-day", "group": "day", "offer": "I can turn your inbox and calendar into a plan for the day.", "line": "I read your mail, calendar and open tasks, lay out the day, and flag what needs a reply or a promise you made.", "say": "Plan my day: read my inbox, my calendar and my open tasks, lay out today, and flag anything that needs a reply or something I promised.", "glyph": "calendar", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "calendar", "gene": null, "origin": "muse", "makes": ["A plan for today in the chat", "Replies you owe, flagged"], "ready": false}, {"id": "inbox-triage", "group": "day", "offer": "Let me cut your inbox down to only what needs you.", "line": "Newsletters and alerts out of the way, and a short, ranked list of the mail you really have to answer.", "say": "Go through my inbox and give me a short, ranked list of only the emails that really need me. Leave out newsletters and routine alerts.", "glyph": "tray", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "inbox", "gene": null, "origin": "muse", "makes": ["A short, ranked list of mail that needs you"], "ready": false}, {"id": "morning-brief", "group": "day", "offer": "Every morning, one page: your day, your mail and what's waiting on you.", "line": "The weather, your meetings, what came in overnight and what you owe people, ready when you wake up.", "say": "Set up my morning brief, and tell me what it will show me each day.", "glyph": "sun", "needs": [], "lesson": "brief", "gene": "brief", "origin": "rouh", "makes": ["A page every morning, the Morning brief"], "ready": true}, {"id": "remind-me", "group": "day", "offer": "Tell me what to remember, and when. I'll say it at the right moment.", "line": "Once or on repeat, said in the chat and sent to your phone.", "say": "Remind me tomorrow at nine to ", "glyph": "bell", "needs": [], "lesson": "reminder", "gene": null, "origin": "rouh", "makes": ["A reminder, said in the chat and sent to your phone"], "ready": true}, {"id": "weekly-look-ahead", "group": "day", "offer": "Every Monday, I'll tell you what your week holds.", "line": "Meetings, deadlines and the people you're seeing, before the week starts moving.", "say": "Every Monday at eight, tell me what is on my calendar this week and what deadlines are coming.", "glyph": "repeat", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "repeat", "gene": null, "origin": "rouh", "makes": ["A job every Monday morning that tells you your week"], "ready": false}, {"id": "unanswered", "group": "day", "offer": "Who's still waiting on an answer from you? I'll find them.", "line": "I look through the mail you haven't answered and the things you said you'd do, oldest first.", "say": "Who have I not answered this week? And what did I promise someone and not do yet?", "glyph": "reply", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "reply", "gene": null, "origin": "rouh", "makes": ["An answer in the chat, which you can take further"], "ready": false}, {"id": "document-photo", "group": "day", "offer": "Snap a letter, a bill or a form. I'll read it, file it, and find it again later.", "line": "I say what it asks of you and by when, put the date in your calendar, and keep the file where you'll find it. Anything that costs money waits for your yes.", "say": "I'm sending you a photo of a document. Read it, tell me what it asks of me and by when, put any date in my calendar, and keep it where I can find it later.", "glyph": "doc", "needs": [], "lesson": "chat-files", "gene": null, "origin": "muse", "makes": ["What the document asks of you, in plain words", "Its dates in your calendar, with your yes"], "ready": true}, {"id": "meeting-time", "group": "day", "offer": "Need to meet someone? I'll find a time that really works.", "line": "I look at your calendar, offer real free times, and write the invitation for you to send.", "say": "Find a time next week for an hour with ", "glyph": "calendar", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "calendar", "gene": null, "origin": "rouh", "makes": ["Times in your calendar, added only when you say yes"], "ready": false}, {"id": "cancel-subscriptions", "group": "money", "offer": "I can find the subscriptions you forgot about, and help you cancel them.", "line": "I go through your billing emails for every subscription and free trial, show what each costs a year, and cancel the ones you pick.", "say": "Go through my email for every subscription and free trial I'm paying for, with what each costs a year, and help me cancel the ones I don't want.", "glyph": "scissors", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "inbox", "gene": null, "origin": "muse", "makes": ["A list of your subscriptions and what each costs a year", "Cancellations, each only with your yes"], "ready": false}, {"id": "receipts", "group": "money", "offer": "Every receipt and invoice in your mail, sorted by month.", "line": "Ready for your accountant in one download, with the totals added up.", "say": "Find every receipt and invoice in my mail from last month and add them up.", "glyph": "receipt", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "inbox", "gene": "receipts", "origin": "rouh", "makes": ["Every receipt by month on the Receipts page"], "ready": false}, {"id": "price-drop", "group": "money", "offer": "Bought something and the price dropped? I'll check if you can get money back.", "line": "I keep an eye on what you bought recently, and when a price falls inside the shop's window I tell you how to claim the difference.", "say": "Look at what I bought online in the last month and check whether any of the prices have dropped since, and whether I can claim the difference.", "glyph": "tag", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "inbox", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": false}, {"id": "unclaimed-money", "group": "money", "offer": "Money that's already yours? I'll look for it.", "line": "Unclaimed deposits, refunds and old accounts held in public registers, searched under your name, with how to claim each.", "say": "Search the public unclaimed money registers for anything under my name, in the places I've lived, and tell me how to claim what you find.", "glyph": "coins", "needs": [], "lesson": "research", "gene": null, "origin": "muse", "makes": ["A research page in a task, with its sources and a recommendation"], "ready": true}, {"id": "savings-goal", "group": "money", "offer": "Set a savings goal. I'll keep you on track and say what to cut.", "line": "A goal with a plan and a check-in, and a nudge when you drift off pace.", "say": "My goal is to save ", "glyph": "target", "needs": [], "lesson": "goal", "gene": "goals", "origin": "muse", "makes": ["A goal with a plan and check-ins, on the Goals page"], "ready": true}, {"id": "best-card", "group": "money", "offer": "Which card should you pay with? I'll tell you, and why.", "line": "Tell me your cards and their rewards once, and ask me just before you buy.", "say": "Here are the cards I have and their rewards. Remember them, and from now on, when I ask which card to use for a purchase, tell me which and why.", "glyph": "coins", "needs": [], "lesson": "rule", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "cheaper-bills", "group": "money", "offer": "Paying too much for your phone, internet or insurance? I'll find a better deal.", "line": "A quest: I compare what you pay with what's on offer, and come back with the best switch and how to make it.", "say": "Start a quest to find me a cheaper phone and internet plan. Ask me what I pay now first.", "glyph": "chart", "needs": [], "lesson": "quest", "gene": "quests", "origin": "rouh", "makes": ["A quest that Rouh works on every day and reports back on"], "ready": true}, {"id": "compare-options", "group": "shopping", "offer": "Tell me what you're buying. I'll lay every option side by side.", "line": "Specs, real prices and what owners say, in one table, so the choice is obvious.", "say": "I'm choosing between a few options for ", "glyph": "scale", "needs": [], "lesson": "research", "gene": null, "origin": "muse", "makes": ["A research page in a task, with its sources and a recommendation"], "ready": true}, {"id": "best-version", "group": "shopping", "offer": "Tell me the thing. I'll find the best version at the best price.", "line": "I read owners' reviews, not the adverts, compare sellers on the delivered price, and give you one pick with the reasons.", "say": "Find me the best ", "glyph": "cart", "needs": [], "lesson": "shop", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "watch-price", "group": "shopping", "offer": "Want it cheaper? I'll watch it and tell you when the price drops.", "line": "I check every day, and tell you as soon as it falls under your price.", "say": "Watch the price of this for me every day and tell me when it falls under my price: ", "glyph": "eye", "needs": [], "lesson": "repeat", "gene": null, "origin": "rouh", "makes": ["A job that checks the price every day"], "ready": true}, {"id": "second-hand", "group": "shopping", "offer": "Looking for something second-hand? I'll keep watch on the listings.", "line": "Tell me what you want and your top price; I look every day and show you the good ones with a message ready for the seller.", "say": "Every day, look at the second-hand listings near me for ", "glyph": "search", "needs": [], "lesson": "repeat", "gene": null, "origin": "muse", "makes": ["A job that looks at new listings every day"], "ready": true}, {"id": "make-return", "group": "shopping", "offer": "Sending something back? I'll set up the return and chase the refund.", "line": "I find the order in your mail, the deadline and the return steps, and keep after the refund until it's paid.", "say": "I need to return something I bought. Find the order in my email, tell me the return deadline and steps, and remind me until the refund arrives.", "glyph": "return", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "inbox", "gene": null, "origin": "muse", "makes": ["The return steps and deadline", "A reminder until the refund arrives"], "ready": false}, {"id": "parcels", "group": "shopping", "offer": "Where are your parcels? I'll keep track of them for you.", "line": "Every delivery from your mail in one list, with when it should arrive.", "say": "Find the parcels I'm waiting for in my email and tell me when each one should arrive.", "glyph": "box", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "inbox", "gene": "shipping", "origin": "rouh", "makes": ["An answer in the chat, which you can take further"], "ready": false}, {"id": "workout-from-gear", "group": "health", "offer": "Show me the gear you've got. I'll build your workout around it.", "line": "A photo of what you have, how long you've got and your goal: a session for today, or a plan for the week.", "say": "I'm sending you a photo of the exercise gear I have. Build me a workout around it. I have this much time: ", "glyph": "dumbbell", "needs": [], "lesson": "chat-files", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "first-month", "group": "health", "offer": "Let me set up your first month of training, and check in until it sticks.", "line": "A simple plan, a goal to measure it by, and a check-in each evening.", "say": "Set me a fitness goal and a simple plan for the first month, and check in with me each evening.", "glyph": "target", "needs": [], "lesson": "goal", "gene": "goals", "origin": "muse", "makes": ["A goal with a plan and check-ins, on the Goals page"], "ready": true}, {"id": "meal-photo", "group": "health", "offer": "Snap your meal. I'll keep a running count of what you've eaten.", "line": "A photo or a sentence: I estimate it, log it and keep today's total. If a photo is unclear, I ask.", "say": "I'm sending you a photo of my meal. Estimate the calories and protein, and keep a running total for today.", "glyph": "plate", "needs": [], "lesson": "chat-files", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "break-habit", "group": "health", "offer": "Name a habit you want to break. I'll nudge you before the moment comes.", "line": "We work out what sets it off, and I remind you just before, not after.", "say": "I want to break a habit: ", "glyph": "chain", "needs": [], "lesson": "reminder", "gene": null, "origin": "muse", "makes": ["A reminder, said in the chat and sent to your phone"], "ready": true}, {"id": "follow-ups", "group": "health", "offer": "The doctor's follow-ups you keep putting off? I'll get them in the calendar.", "line": "Send me what the doctor gave you; I say what's due and when, and put it in your calendar with reminders.", "say": "I'm sending you my doctor's notes. Tell me what follow-ups are due and when, and put them in my calendar with reminders.", "glyph": "pulse", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "calendar", "gene": null, "origin": "muse", "makes": ["Times in your calendar, added only when you say yes"], "ready": false}, {"id": "sleep-routine", "group": "health", "offer": "Want to wake up rested? I'll build you a wind-down routine.", "line": "A bedtime plan, reminders to start winding down, and a check each morning on how you slept.", "say": "Help me sleep better. Build me a wind-down routine with reminders, and ask me each morning how I slept.", "glyph": "moon", "needs": [], "lesson": "goal", "gene": null, "origin": "rouh", "makes": ["A goal with a plan and check-ins, on the Goals page"], "ready": true}, {"id": "reconnect", "group": "people", "offer": "Losing touch with someone? I'll find a time and write the invitation.", "line": "Name the people you keep meaning to see; I find evenings that are really free and draft a message to each.", "say": "There are people I keep meaning to see: ", "glyph": "people", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "calendar", "gene": null, "origin": "muse", "makes": ["Times in your calendar, added only when you say yes"], "ready": false}, {"id": "birthdays", "group": "people", "offer": "Never miss a birthday. I'll remind you, with a gift idea.", "line": "A week before, with what they like if I know it.", "say": "Remind me a week before each birthday in my contacts, with a gift idea for each person.", "glyph": "gift", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "contacts", "gene": null, "origin": "rouh", "makes": ["A reminder a week before each birthday"], "ready": false}, {"id": "pet-care", "group": "people", "offer": "Tell me about your pet. I'll keep their vaccines and food on schedule.", "line": "Shots, medicines and food, each with a reminder before it runs out.", "say": "Let me tell you about my pet, and then keep their vaccines, medicines and food on a schedule with reminders: ", "glyph": "paw", "needs": [], "lesson": "reminder", "gene": null, "origin": "muse", "makes": ["A reminder, said in the chat and sent to your phone"], "ready": true}, {"id": "trivia-night", "group": "people", "offer": "Get everyone together. I'll make you a trivia night.", "line": "Questions for every age, from general knowledge to your own family's in-jokes, playable on a screen with a scoreboard.", "say": "Make us a family trivia night as an app we can play on the TV, with a scoreboard. These are the players: ", "glyph": "puzzle", "needs": [], "lesson": "apps", "gene": "apps", "origin": "muse", "makes": ["A trivia game as an app you can play on a TV"], "ready": true}, {"id": "plan-occasion", "group": "people", "offer": "Name the occasion. I'll plan it and keep track of who's coming.", "line": "A plan, a guest list, an invitation and replies, with what to buy and when.", "say": "Help me plan an occasion: ", "glyph": "gift", "needs": [], "lesson": "task", "gene": null, "origin": "muse", "makes": ["A task with its plan, kept with its files"], "ready": true}, {"id": "answer-for-me", "group": "people", "offer": "Let people you trust ask me things while you're busy.", "line": "A trusted contact can mail or message me; I answer what I can and tell you the rest.", "say": "I want to let someone I trust ask you things for me. How does that work?", "glyph": "chat", "needs": [], "lesson": "trusted", "gene": null, "origin": "rouh", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "plan-trip", "group": "travel", "offer": "Tell me where and when. I'll plan the trip and keep it up to date.", "line": "Day by day, with what to book, a packing list, and changes as plans move.", "say": "Plan a trip for me: ", "glyph": "map", "needs": [], "lesson": "research", "gene": null, "origin": "muse", "makes": ["A research page in a task, with its sources and a recommendation"], "ready": true}, {"id": "track-flight", "group": "travel", "offer": "Flying soon? I'll watch your flight and tell you if anything changes.", "line": "From the confirmation in your mail: delays, gate changes and cancellations, while there's still time to act.", "say": "Find my next flight in my email and watch it: tell me about any delay, gate change or cancellation.", "glyph": "plane", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "repeat", "gene": null, "origin": "muse", "makes": ["A job that watches your flight and tells you only when something changes"], "ready": false}, {"id": "fare-watch", "group": "travel", "offer": "Waiting for a cheaper fare? I'll check every day.", "line": "Your route, dates and top price; I tell you the day it falls under it.", "say": "Check the fare every day for this route and tell me when it falls under my price: ", "glyph": "tag", "needs": [], "lesson": "repeat", "gene": null, "origin": "muse", "makes": ["A job that checks the fare every day"], "ready": true}, {"id": "hotel-requests", "group": "travel", "offer": "Need a cot, a late check-out or a quiet room? I'll ask the hotel ahead.", "line": "I write to them, follow up if they go quiet, and tell you what they confirmed.", "say": "Write to my hotel ahead of my stay to ask for this, and tell me what they confirm: ", "glyph": "bed", "needs": [{"key": "google", "name": "Google", "kind": "off", "words": "Not connected", "lesson": "google"}], "lesson": "reply", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": false}, {"id": "weekend-plans", "group": "travel", "offer": "Free this weekend? I'll find what's on.", "line": "Shows, events and places nearby, checked against your calendar and the forecast.", "say": "I'm free this weekend. What's on near me that I'd like? Check it against my calendar and the weather.", "glyph": "ticket", "needs": [], "lesson": "lookup", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "artist-tickets", "group": "travel", "offer": "Tell me your favourite artists. I'll tell you the moment they announce a show.", "line": "Near you or anywhere you'd travel, checked every week.", "say": "Every week, check whether any of these artists has announced a show near me: ", "glyph": "note", "needs": [], "lesson": "repeat", "gene": null, "origin": "muse", "makes": ["A job that checks for new shows every week"], "ready": true}, {"id": "find-a-place", "group": "travel", "offer": "Tell me the mood. I'll find the place.", "line": "A quiet cafe with good wifi, a day trip, a restaurant you haven't tried: checked, open, and on your calendar.", "say": "Find me a place: ", "glyph": "pin", "needs": [], "lesson": "lookup", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "document-renewal", "group": "travel", "offer": "When does your passport run out? I'll remind you in good time.", "line": "Passport, ID and licence, with the lead time and the papers each renewal needs.", "say": "My passport expires on this date: . Remind me in good time to renew it, and tell me what I'll need.", "glyph": "id", "needs": [], "lesson": "reminder", "gene": null, "origin": "muse", "makes": ["A reminder, said in the chat and sent to your phone"], "ready": true}, {"id": "lights", "group": "home", "offer": "Dim the lights from where you're sitting.", "line": "Your Philips Hue lights by name, room or mood, by voice or in a sentence.", "say": "Set the living room lights to a warm, low light.", "glyph": "bulb", "needs": [{"key": "hue", "name": "Philips Hue", "kind": "live", "words": "Connected", "lesson": "lights"}], "lesson": "lights", "gene": "hue", "origin": "rouh", "makes": ["The lights changed now"], "ready": true}, {"id": "vacuum", "group": "home", "offer": "Have the robot clean the kitchen while you're out.", "line": "Start, stop and send it home, or clean on a schedule.", "say": "Clean the kitchen with the robot vacuum.", "glyph": "vacuum", "needs": [{"key": "dreame", "name": "the robot vacuum", "kind": "unknown", "words": "Status unknown", "lesson": "vacuum"}], "lesson": "vacuum", "gene": "dreame", "origin": "rouh", "makes": ["The robot cleaning now"], "ready": false}, {"id": "music", "group": "home", "offer": "Play something to fit the moment.", "line": "Your Spotify, on any speaker you have.", "say": "Play something calm.", "glyph": "note", "needs": [], "lesson": "music", "gene": "music", "origin": "rouh", "makes": ["Music playing now"], "ready": true}, {"id": "broken-thing", "group": "home", "offer": "Snap what's broken. I'll find the part and how to fix it.", "line": "The exact part for your model, where to buy it, and the steps, including the one the manual leaves out.", "say": "I'm sending you a photo of something broken. Find the part I need for this model and walk me through the repair.", "glyph": "wrench", "needs": [], "lesson": "chat-files", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "home-quotes", "group": "home", "offer": "A job on the house? I'll write it up and gather the quotes.", "line": "One clear description of the job for every tradesperson, and their answers side by side.", "say": "I need work done on my home: . Write it up as a clear job description and help me get and compare quotes.", "glyph": "house", "needs": [], "lesson": "research", "gene": null, "origin": "muse", "makes": ["A research page in a task, with its sources and a recommendation"], "ready": true}, {"id": "moving", "group": "home", "offer": "Moving? I'll keep the whole move on a timeline.", "line": "Quotes from movers, the address changes to make, and a dated checklist so nothing slips.", "say": "I'm moving house on this date: . Make me a moving plan with a dated checklist, the address changes I'll need, and how to get mover quotes.", "glyph": "box", "needs": [], "lesson": "task", "gene": null, "origin": "muse", "makes": ["A task with its plan, kept with its files"], "ready": true}, {"id": "report-problem", "group": "home", "offer": "A pothole or a broken streetlight? I'll find out who fixes it and write the report.", "line": "Who is responsible, where to report it, and the words to use, with your photo.", "say": "There's a problem on my street: . Find out who is responsible, and write the report for me to send.", "glyph": "flag", "needs": [], "lesson": "lookup", "gene": null, "origin": "muse", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "watch-tonight", "group": "home", "offer": "What should we watch tonight? I'll pick from your list.", "line": "Your watch list, the next episode first, within the time you have.", "say": "What should we watch tonight in under two hours?", "glyph": "film", "needs": [], "lesson": "watch-list", "gene": "watch-list", "origin": "rouh", "makes": ["A pick from your watch list"], "ready": true}, {"id": "research", "group": "make", "offer": "Ask me to research anything. You'll get a page with the answer and its sources.", "line": "Compared, weighed and ending with what I'd pick, kept in a task you can come back to.", "say": "Research this for me and end with your recommendation: ", "glyph": "search", "needs": [], "lesson": "research", "gene": null, "origin": "rouh", "makes": ["A research page in a task, with its sources and a recommendation"], "ready": true}, {"id": "build-app", "group": "make", "offer": "Describe an app. I'll build it and keep it running for you.", "line": "A sign-up sheet, a tracker, a wedding site: built, put online and changed when you ask.", "say": "Build me an app: ", "glyph": "grid", "needs": [], "lesson": "apps", "gene": "apps", "origin": "rouh", "makes": ["An app of your own, online, that you can change by asking"], "ready": true}, {"id": "rebuild-site", "group": "make", "offer": "Paste a website you love. I'll build you your own version.", "line": "I study how it works, then change it with you until it's yours.", "say": "Here's a website I love: . Build me my own version of it, and then let's change it together.", "glyph": "globe", "needs": [], "lesson": "apps", "gene": "apps", "origin": "muse", "makes": ["An app of your own, online, that you can change by asking"], "ready": true}, {"id": "my-dashboard", "group": "make", "offer": "One page with everything I'm doing for you.", "line": "What needs you on top, what's running, what's done: a page that's always current.", "say": "Build me one page that shows everything you're doing for me: what needs me first, what's running, and what's done.", "glyph": "dashboard", "needs": [], "lesson": "running", "gene": null, "origin": "muse", "makes": ["A page in a task that stays current"], "ready": true}, {"id": "make-picture", "group": "make", "offer": "Describe a picture. I'll draw it, or change one of yours.", "line": "Make one from words, or send a photo and say what to change.", "say": "Draw ", "glyph": "picture", "needs": [], "lesson": "chat-pictures", "gene": null, "origin": "rouh", "makes": ["A picture in the chat, which you can keep changing"], "ready": true}, {"id": "make-video", "group": "make", "offer": "Send me clips and a song. I'll put the video together.", "line": "Cut, joined and set to music, with a title if you want one.", "say": "Make one video of the clips I'm sending, with this song: ", "glyph": "video", "needs": [], "lesson": "make-video", "gene": null, "origin": "rouh", "makes": ["A video file in the chat"], "ready": true}, {"id": "daily-quiz", "group": "make", "offer": "A fresh quiz for you every day, on anything you like.", "line": "A few questions each morning, and your score kept from day to day.", "say": "Every morning, give me a short quiz on a subject I like, and keep my score from day to day. The subject: ", "glyph": "puzzle", "needs": [], "lesson": "repeat", "gene": null, "origin": "muse", "makes": ["A quiz every morning, with your score kept"], "ready": true}, {"id": "start-quest", "group": "delegate", "offer": "Give me something that takes weeks. I'll keep at it and report back.", "line": "A quest: I work on it every day, tell you what I found, and ask only when I need you.", "say": "Start a quest: ", "glyph": "quest", "needs": [], "lesson": "quest", "gene": "quests", "origin": "rouh", "makes": ["A quest that Rouh works on every day and reports back on"], "ready": true}, {"id": "set-goal", "group": "delegate", "offer": "Tell me a goal. I'll make the plan and check in with you.", "line": "A target, a plan, a tracker, and a check-in at the time you choose.", "say": "My goal is ", "glyph": "target", "needs": [], "lesson": "goal", "gene": "goals", "origin": "rouh", "makes": ["A goal with a plan and check-ins, on the Goals page"], "ready": true}, {"id": "hand-job", "group": "delegate", "offer": "Hand me a real piece of work and get on with your day.", "line": "A plan, a document, a comparison: I work on it on my own computer and tell you when it's done.", "say": "Here is a piece of work for you: ", "glyph": "run", "needs": [], "lesson": "job", "gene": null, "origin": "rouh", "makes": ["A piece of work in a task, done while you get on with your day"], "ready": true}, {"id": "use-website", "group": "delegate", "offer": "I can use a website for you while you watch.", "line": "I fill in, search and compare in my own browser, and hand it to you for anything that needs a login or a payment.", "say": "Use this website for me and stop before anything final: ", "glyph": "globe", "needs": [], "lesson": "browser", "gene": "browser", "origin": "rouh", "makes": ["An answer in the chat, which you can take further"], "ready": true}, {"id": "keep-secret", "group": "delegate", "offer": "Keep a password or a card number where I can use it but never see it.", "line": "A box: Rouh fills it in for you without the AI ever reading it.", "say": "How do I keep a secret in a box so you can use it without seeing it?", "glyph": "lock", "needs": [], "lesson": "box", "gene": null, "origin": "rouh", "makes": ["A box only Rouh's tools can open"], "ready": true}, {"id": "change-rouh", "group": "delegate", "offer": "Missing something? Ask me to grow it, in one sentence.", "line": "I can change my own code: a new page, a new ability, a fix, tested before it goes live.", "say": "I wish you could ", "glyph": "spark", "needs": [], "lesson": "gene-therapy", "gene": null, "origin": "rouh", "makes": ["A change to Rouh itself, tested before it goes live"], "ready": true}], "hidden": {"daily-quiz": 1}};
+var realFetch = window.fetch;
+window.fetch = function (path, opts) {
+  var json = path === '/api/ideas' ? DATA : (function () { var b = JSON.parse(opts.body); if (b.hidden) DATA.hidden[b.idea] = 1; else delete DATA.hidden[b.idea]; return { hidden: DATA.hidden }; })();
+  return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(JSON.stringify(json))); } });
+};
+window.RouhIdeasHost = {
+  start: function (say, send) { var c = document.getElementById('chatlog'); c.hidden = false;
+    c.textContent = (send ? 'A new chat opened and sent: ' : 'A new chat opened with this in its box: ') + say; return true; },
+  lesson: function (id) { var c = document.getElementById('chatlog'); c.hidden = false; c.textContent = 'The Guide opened its tip: ' + id; },
+  connected: function () { return !/offline/.test(location.hash); },
+  address: function () {}
+};
+</script>
+<script>/* Ideas (`rouh/ideas.py`, `rouh/web/ideas.py`): things Rouh can do for the person, at /ideas.
+
+   The owner, 19 December 2026 (task 239), after Meta Muse's Ideas tab: "Make the same feature in Rouh.
+   Obviously, Rouh can do a lot more, so we will be adding to this feature list, or ideas list."
+
+   It draws everything under the layer's heading in `#ideasBody`: one sentence with the counts, Find and the
+   groups as chips, then each group's ideas as rows (glyph, the offer, its second line, and what it needs when it
+   is not ready), then Hidden and where the ideas come from. A row opens the idea's sheet: what you will get,
+   what Rouh needs and its state, the exact words, and Start in a chat (sent), Change the words first (put in the
+   box of a new chat), More like this, Learn how in the Guide and Not for me. `/ideas/<id>` opens with that
+   sheet open.
+
+   It reads `GET /api/ideas` when it is shown, and writes only `POST /api/ideas/hidden`. Starting a chat is the
+   page's own (`window.RouhIdeasHost.start`), through the composer like anything typed. Styles are all in
+   ideaspage.css (`ide-`). */
+(function () {
+  'use strict';
+
+  var API = '/api/ideas';
+  var S = { shown: false, data: null, error: '', loading: false, group: 'all', q: '', menu: '', sheet: '', want: '',
+    toast: null, toastTimer: 0, hiddenOpen: false, focusAfter: '', after: '' };
+
+  var UI = {
+    search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    dots: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-2.8 3.4M6.6 7.6A16.6 16.6 0 0 0 2.5 12s3.5 6 9.5 6a9 9 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    spark: '<path d="M12 3.5 13.8 10.2 20.5 12l-6.7 1.8L12 20.5l-1.8-6.7L3.5 12l6.7-1.8z"/>',
+    book: '<path d="M4.5 5.5A2 2 0 0 1 6.5 3.5h12v15h-12a2 2 0 0 0-2 2z"/><path d="M4.5 20.5v-15M18.5 18.5v2h-12"/>',
+    pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    chat: '<path d="M4 5.5h16v10H10l-4.5 4v-4H4z"/>'
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function svg(body, label) {
+    return '<svg class="ide-ico" viewBox="0 0 24 24" ' + (label ? 'role="img" aria-label="' + esc(label) + '"' : 'aria-hidden="true"') +
+      '>' + (body || '') + '</svg>';
+  }
+  function glyph(name) { return svg(((S.data && S.data.glyphs) || {})[name] || UI.spark); }
+  function $(id) { return document.getElementById(id); }
+  function body() { return $('ideasBody'); }
+  function host() { return window.RouhIdeasHost || {}; }
+
+  function call(method, path, payload) {
+    var opts = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json' } };
+    if (payload !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(payload);
+    }
+    return fetch(path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) {
+          var why = j.error || (r.status === 401 || r.status === 403 ? 'Your sign-in has run out. Reload Rouh and sign in again.'
+            : 'Rouh answered with an error (' + r.status + ').');
+          throw new Error(why);
+        }
+        return j;
+      });
+    });
+  }
+
+  function load() {
+    S.loading = true;
+    S.error = '';
+    draw();
+    return call('GET', API).then(function (j) {
+      S.data = j;
+      S.loading = false;
+      draw();
+      if (S.want) { var w = S.want; S.want = ''; openSheet(w, true); }
+    }).catch(function (e) {
+      S.loading = false;
+      S.error = e && e.message ? e.message : 'Rouh could not be reached.';
+      draw();
+    });
+  }
+
+  /* ---- what is on offer ---- */
+  function all() { return (S.data && S.data.ideas) || []; }
+  function hiddenMap() { return (S.data && S.data.hidden) || {}; }
+  function visible() { var h = hiddenMap(); return all().filter(function (i) { return !h[i.id]; }); }
+  function byId(id) { for (var i = 0, a = all(); i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function words(i) { return (i.offer + ' ' + i.line + ' ' + i.say + ' ' + (i.makes || []).join(' ')).toLowerCase(); }
+  function matches(i) {
+    var q = S.q.trim().toLowerCase();
+    if (!q) return true;
+    var w = words(i);
+    return q.split(/\s+/).every(function (t) { return w.indexOf(t) >= 0; });
+  }
+  function needLabel(i) {
+    var not = (i.needs || []).filter(function (n) { return n.kind !== 'live'; });
+    if (!not.length) return null;
+    var n = not[0];
+    if (n.kind === 'unknown') return { cls: 'unknown', text: n.name.charAt(0).toUpperCase() + n.name.slice(1) + ': status unknown' };
+    return { cls: '', text: (n.kind === 'attention' ? 'Check ' : 'Needs ') + n.name };
+  }
+
+  /* ---- drawing ---- */
+  function draw() {
+    var b = body();
+    if (!b) return;
+    if (!S.data) {
+      if (S.error) {
+        b.innerHTML = '<div class="ide-page"><div class="ide-empty" role="alert"><strong>The ideas could not be read.</strong>' +
+          '<span>' + esc(S.error) + '</span><button type="button" class="ide-btn" data-act="reload">Try again</button></div></div>';
+      } else {
+        b.innerHTML = '<div class="ide-page"><p class="ide-sub" aria-busy="true">Reading the ideas...</p></div>';
+      }
+      return;
+    }
+    var vis = visible();
+    var ready = vis.filter(function (i) { return i.ready; }).length;
+    var shown = vis.filter(matches);
+    var groups = S.data.groups || [];
+    var counts = {};
+    shown.forEach(function (i) { counts[i.group] = (counts[i.group] || 0) + 1; });
+    if (S.group !== 'all' && !counts[S.group]) S.group = 'all';
+
+    var h = '<div class="ide-page">';
+    h += '<header><p class="ide-lede">' + vis.length + ' things Rouh can do for you. <span>' +
+      (ready === vis.length ? 'All of them are ready to start now.' : ready + ' are ready to start now.') + '</span></p>' +
+      '<p class="ide-sub">' + esc(S.data.intro || 'Press one to start it in a chat.') + '</p></header>';
+    h += '<div class="ide-tools"><div class="ide-find" role="search">' + svg(UI.search) +
+      '<label class="ide-hide" for="ideFind">Find an idea</label>' +
+      '<input id="ideFind" type="search" autocomplete="off" placeholder="Find an idea: flights, inbox, money..." value="' + esc(S.q) + '">' +
+      (S.q ? '<button type="button" class="ide-clear" data-act="clear" aria-label="Clear the search">' + svg(UI.x) + '</button>' : '') +
+      '</div>';
+    h += '<ul class="ide-chips" aria-label="Groups">';
+    h += '<li><button type="button" class="ide-chip" data-group="all" aria-pressed="' + (S.group === 'all') + '">All <b>' + shown.length + '</b></button></li>';
+    groups.forEach(function (g) {
+      if (!counts[g.id]) return;
+      h += '<li><button type="button" class="ide-chip" data-group="' + esc(g.id) + '" aria-pressed="' + (S.group === g.id) + '">' +
+        esc(g.name) + ' <b>' + counts[g.id] + '</b></button></li>';
+    });
+    h += '</ul></div>';
+
+    if (!shown.length) {
+      h += '<div class="ide-empty" role="status"><strong>' + (S.q ? 'No idea mentions "' + esc(S.q.trim()) + '".' : 'Every idea is hidden.') +
+        '</strong><span>' + (S.q ? 'Try another word, or just ask Rouh in a chat.' : 'Bring some back from Hidden below.') + '</span>' +
+        (S.q ? '<button type="button" class="ide-btn" data-act="clear">Clear the search</button>' : '') + '</div>';
+    }
+    groups.forEach(function (g) {
+      if (S.group !== 'all' && S.group !== g.id) return;
+      var list = shown.filter(function (i) { return i.group === g.id; });
+      if (!list.length) return;
+      h += '<section class="ide-group" aria-labelledby="ideG-' + esc(g.id) + '"><h2 id="ideG-' + esc(g.id) + '">' + esc(g.name) + '</h2>' +
+        (g.about ? '<p>' + esc(g.about) + '</p>' : '') + '<ul class="ide-list">';
+      list.forEach(function (i) { h += row(i); });
+      h += '</ul></section>';
+    });
+
+    var hid = all().filter(function (i) { return hiddenMap()[i.id]; });
+    h += '<footer class="ide-foot">';
+    if (hid.length) {
+      h += '<button type="button" class="ide-btn" data-act="hidden" aria-expanded="' + S.hiddenOpen + '">' + svg(UI.eyeoff) +
+        'Hidden (' + hid.length + ')</button>';
+      if (S.hiddenOpen) {
+        h += '<ul class="ide-hidden-list" aria-label="Hidden ideas">';
+        hid.forEach(function (i) {
+          h += '<li><span>' + esc(i.offer) + '</span><button type="button" class="ide-btn quiet" data-show="' + esc(i.id) + '">Show again</button></li>';
+        });
+        h += '</ul>';
+      }
+    }
+    h += '<span>' + esc(S.data.more || '') + '</span></footer>';
+    if (S.toast) {
+      h += '<div class="ide-toast" role="status"><span>' + esc(S.toast.text) + '</span>' +
+        (S.toast.undo ? '<button type="button" class="ide-btn" data-act="undo">Undo</button>' : '') + '</div>';
+    }
+    h += '</div>';
+
+    var a = document.activeElement;
+    var keep = a && a.id === 'ideFind';
+    var caret = keep ? a.selectionStart : 0;
+    var inside = a && b.contains(a) && a !== b;
+    var near = S.focusAfter || (inside && a.dataset ? (a.dataset.open || a.dataset.menu || a.dataset.group || a.dataset.act || '') : '');
+    S.focusAfter = '';
+    b.innerHTML = h;
+    if (keep) { var f = $('ideFind'); f.focus(); try { f.setSelectionRange(caret, caret); } catch (e) {} return; }
+    if (inside || near) refocus(b, near);
+  }
+
+  /* Focus back where it was after the list is drawn again; an idea just hidden hands it to the Undo, and
+     the Undo gone hands it to the row that took its place. */
+  function refocus(b, near) {
+    var t = (near && (b.querySelector('[data-act="' + near + '"]') || b.querySelector('[data-open="' + near + '"]') ||
+      b.querySelector('[data-group="' + near + '"]'))) || b.querySelector('[data-act="undo"]') || b.querySelector('.ide-open');
+    if (t) t.focus({ preventScroll: true });
+  }
+
+  function row(i) {
+    var need = needLabel(i);
+    var h = '<li class="ide-row" data-id="' + esc(i.id) + '">';
+    h += '<button type="button" class="ide-open" data-open="' + esc(i.id) + '" aria-haspopup="dialog">' +
+      '<span class="ide-tile">' + glyph(i.glyph) + '</span><span class="ide-words">' +
+      '<span class="ide-offer">' + esc(i.offer) + '</span><span class="ide-line">' + esc(i.line) + '</span>' +
+      (need ? '<span class="ide-need ' + need.cls + '">' + esc(need.text) + '</span>' : '') + '</span></button>';
+    h += '<button type="button" class="ide-more" data-menu="' + esc(i.id) + '" aria-haspopup="menu" aria-expanded="' + (S.menu === i.id) +
+      '" aria-label="More for: ' + esc(i.offer) + '">' + svg(UI.dots) + '</button>';
+    if (S.menu === i.id) {
+      h += '<div class="ide-menu" role="menu">' +
+        '<button type="button" role="menuitem" data-open="' + esc(i.id) + '">' + svg(UI.chat) + 'Open</button>' +
+        '<button type="button" role="menuitem" data-like="' + esc(i.id) + '">' + svg(UI.spark) + 'More like this</button>' +
+        '<button type="button" role="menuitem" data-hide="' + esc(i.id) + '">' + svg(UI.eyeoff) + 'Not for me</button></div>';
+    }
+    return h + '</li>';
+  }
+
+  /* ---- the sheet ---- */
+  function sheetEl() {
+    var d = $('ideasSheet');
+    if (d) return d;
+    d = document.createElement('dialog');
+    d.id = 'ideasSheet';
+    d.className = 'ide-sheet';
+    d.setAttribute('aria-labelledby', 'ideSheetTitle');
+    d.addEventListener('click', function (e) {
+      if (e.target === d) { d.close(); return; }
+      act(e);
+    });
+    d.addEventListener('close', function () {
+      var was = S.sheet;
+      S.sheet = '';
+      if (host().address) host().address('');
+      var back = was && document.querySelector('.ide-open[data-open="' + was + '"]');
+      if (back) back.focus();
+    });
+    (($('ideasView')) || document.body).appendChild(d);
+    return d;
+  }
+
+  function openSheet(id, fromAddress) {
+    var i = byId(id);
+    if (!i) {
+      if (fromAddress) flash('That idea is no longer on the list.');
+      return;
+    }
+    S.menu = '';
+    S.sheet = id;
+    var d = sheetEl();
+    var connected = host().connected ? host().connected() : true;
+    var h = '<div class="ide-sheet-scroll"><div class="ide-sheet-head"><span class="ide-tile">' + glyph(i.glyph) + '</span><div>' +
+      '<h3 id="ideSheetTitle">' + esc(i.offer) + '</h3><p class="ide-sheet-line">' + esc(i.line) + '</p></div>' +
+      '<button type="button" class="ide-x" data-act="close" aria-label="Close">' + svg(UI.x) + '</button></div>';
+    if (i.makes && i.makes.length) {
+      h += '<div class="ide-part"><h4>What you\'ll get</h4><ul class="ide-gets">';
+      i.makes.forEach(function (m) { h += '<li>' + svg(UI.check) + '<span>' + esc(m) + '</span></li>'; });
+      h += '</ul></div>';
+    }
+    if (i.needs && i.needs.length) {
+      h += '<div class="ide-part"><h4>What Rouh needs</h4><ul class="ide-needs">';
+      i.needs.forEach(function (n) {
+        var cap = n.name.charAt(0).toUpperCase() + n.name.slice(1);
+        h += '<li><span>' + esc(cap) + '</span><span class="ide-state ' + esc(n.kind) + '">' + esc(n.words || n.kind) + '</span>' +
+          (n.kind !== 'live' && n.kind !== 'unknown' && n.lesson ? '<button type="button" class="ide-btn quiet" data-lesson="' + esc(n.lesson) + '">How to connect</button>' : '') +
+          '</li>';
+      });
+      h += '</ul>';
+      if (!i.ready) h += '<p class="ide-not-ready">You can still start it: Rouh will say in the chat what it needs first.</p>';
+      h += '</div>';
+    }
+    h += '<div class="ide-part"><h4>What Rouh will be asked</h4><p class="ide-say">' + esc(i.say) + '</p>' +
+      '<p class="ide-say-note">' + (/[\s:]$/.test(i.say) ? 'Finish the sentence with your own details.' : 'You can change the words before it is sent.') + '</p></div>';
+    h += '</div><div class="ide-sheet-acts">';
+    if (!connected) h += '<p class="ide-warn" role="alert">Rouh is not connected right now, so no chat can start. ' +
+      '<button type="button" class="ide-btn" data-copy="' + esc(i.id) + '">Copy the words</button></p>';
+    var unfinished = /[\s:]$/.test(i.say);
+    h += '<div class="ide-sheet-main">' +
+      (unfinished
+        ? '<button type="button" class="ide-btn primary" data-start="' + esc(i.id) + '" data-send="0"' + (connected ? '' : ' disabled') + '>' + svg(UI.pencil) + 'Start in a chat</button>'
+        : '<button type="button" class="ide-btn primary" data-start="' + esc(i.id) + '" data-send="1"' + (connected ? '' : ' disabled') + '>' + svg(UI.chat) + 'Start in a chat</button>' +
+          '<button type="button" class="ide-btn" data-start="' + esc(i.id) + '" data-send="0"' + (connected ? '' : ' disabled') + '>' + svg(UI.pencil) + 'Change the words first</button>') +
+      '</div><div class="ide-sheet-side">' +
+      '<button type="button" class="ide-btn quiet" data-like="' + esc(i.id) + '"' + (connected ? '' : ' disabled') + '>' + svg(UI.spark) + 'More like this</button>' +
+      (i.lesson ? '<button type="button" class="ide-btn quiet" data-lesson="' + esc(i.lesson) + '" aria-label="Learn how in the Guide">' + svg(UI.book) + 'Learn how</button>' : '') +
+      '<button type="button" class="ide-btn quiet" data-hide="' + esc(i.id) + '">' + svg(UI.eyeoff) + 'Not for me</button></div></div>';
+    d.innerHTML = h;
+    if (!d.open) d.showModal();
+    if (host().address) host().address(id);
+    // The sheet itself takes focus, so Tab goes on to its buttons without a ring drawn on one at once.
+    d.tabIndex = -1;
+    d.focus();
+  }
+
+  function closeSheet() { var d = $('ideasSheet'); if (d && d.open) d.close(); }
+
+  /* ---- doing ---- */
+  function flash(text, undo) {
+    clearTimeout(S.toastTimer);
+    S.toast = { text: text, undo: undo || null };
+    draw();
+    S.toastTimer = setTimeout(function () {
+      var had = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.act === 'undo';
+      S.toast = null;
+      if (had) S.focusAfter = S.after || '';
+      draw();
+    }, undo ? 8000 : 4000);
+  }
+
+  function setHidden(id, gone, quiet) {
+    var held = hiddenMap();
+    if (gone) held[id] = Date.now() / 1000; else delete held[id];
+    S.data.hidden = held;
+    S.menu = '';
+    var i = byId(id);
+    if (gone) {
+      var li = document.querySelector('.ide-row[data-id="' + id + '"]');
+      var next = li && (li.nextElementSibling || li.previousElementSibling);
+      S.after = next ? next.getAttribute('data-id') : '';
+      S.focusAfter = 'undo';
+    } else if (quiet) { S.focusAfter = id; }
+    if (!quiet) flash(gone ? 'Hidden: ' + (i ? i.offer : 'that idea') : 'Back on the list.', gone ? function () { setHidden(id, false, true); } : null);
+    else draw();
+    return call('POST', API + '/hidden', { idea: id, hidden: gone }).then(function (j) {
+      if (j && j.hidden) { S.data.hidden = j.hidden; draw(); }
+    }).catch(function (e) {
+      if (gone) delete S.data.hidden[id]; else S.data.hidden[id] = 1;
+      flash(e && e.message ? e.message : 'That could not be saved.');
+    });
+  }
+
+  function start(id, send) {
+    var i = byId(id);
+    if (!i || !host().start) return;
+    if (host().start(i.say, !!send)) {
+      closeSheet();
+    } else {
+      flash('Rouh is not connected right now, so no chat could start.');
+    }
+  }
+
+  function moreLike(id) {
+    var i = byId(id);
+    if (!i || !host().start) return;
+    var g = ((S.data.groups || []).filter(function (x) { return x.id === i.group; })[0] || {}).name || '';
+    var say = 'On your Ideas page I liked this one: "' + i.offer + '". Suggest five more things like it' +
+      (g ? ' (' + g.toLowerCase() + ')' : '') + ' that you could do for me, from what you know about me. One line each, then ask which one to start.';
+    if (host().start(say, true)) closeSheet(); else flash('Rouh is not connected right now, so no chat could start.');
+  }
+
+  function copyWords(id, btn) {
+    var i = byId(id);
+    if (!i || !navigator.clipboard) return;
+    navigator.clipboard.writeText(i.say).then(function () { btn.textContent = 'Copied'; }, function () { btn.textContent = 'Could not copy'; });
+  }
+
+  function act(e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    var d = t.dataset;
+    if (d.open) { openSheet(d.open); return; }
+    if (d.menu) { S.menu = S.menu === d.menu ? '' : d.menu; draw(); var m = document.querySelector('.ide-menu button'); if (S.menu && m) m.focus(); return; }
+    if (d.group) { S.group = d.group; S.menu = ''; draw(); return; }
+    if (d.hide) { closeSheet(); setHidden(d.hide, true); return; }
+    if (d.show) { setHidden(d.show, false); return; }
+    if (d.start) { start(d.start, d.send === '1'); return; }
+    if (d.like) { moreLike(d.like); return; }
+    if (d.copy) { copyWords(d.copy, t); return; }
+    if (d.lesson) { closeSheet(); if (host().lesson) host().lesson(d.lesson); return; }
+    if (d.act === 'close') { closeSheet(); return; }
+    if (d.act === 'clear') { S.q = ''; draw(); var f = $('ideFind'); if (f) f.focus(); return; }
+    if (d.act === 'hidden') { S.hiddenOpen = !S.hiddenOpen; draw(); return; }
+    if (d.act === 'reload') { load(); return; }
+    if (d.act === 'undo') { var u = S.toast && S.toast.undo; S.toast = null; if (u) u(); else draw(); return; }
+  }
+
+  function wire() {
+    var b = body();
+    if (!b || b.dataset.wired) return;
+    b.dataset.wired = '1';
+    b.addEventListener('click', act);
+    b.addEventListener('input', function (e) {
+      if (e.target.id !== 'ideFind') return;
+      S.q = e.target.value;
+      draw();
+    });
+    b.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && S.menu) {
+        var was = S.menu;
+        S.menu = '';
+        draw();
+        var back = document.querySelector('.ide-more[data-menu="' + was + '"]');
+        if (back) back.focus();
+        e.stopPropagation();
+      }
+    });
+    document.addEventListener('click', function (e) {
+      if (S.menu && !e.target.closest('.ide-menu') && !e.target.closest('.ide-more')) { S.menu = ''; draw(); }
+    });
+  }
+
+  window.RouhIdeas = {
+    /** The layer is on the screen: read the ideas again, so a connection made meanwhile shows. */
+    shown: function (id) {
+      S.shown = true;
+      wire();
+      if (id) S.want = id;
+      load();
+    },
+    hidden: function () { S.shown = false; S.menu = ''; closeSheet(); },
+    /** `/ideas/<id>` while the page is already open. */
+    open: function (id) { if (S.data) openSheet(id, true); else S.want = id; },
+    /** The idea whose sheet is open, for the address bar. */
+    current: function () { return S.sheet; }
+  };
+})();
+</script>
+<script>window.RouhIdeas.shown((location.hash.match(/idea=([a-z0-9-]+)/) || [])[1]);</script>
+</body></html>

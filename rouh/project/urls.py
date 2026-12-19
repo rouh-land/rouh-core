@@ -47,6 +47,7 @@ from rouh.web import hue as hue_web
 from rouh.web import teams as teams_web
 from rouh.web import calls as calls_web
 from rouh.web import music as music_web
+from rouh.web import ideas as ideas_web
 from rouh.web import shop as shop_web
 from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
@@ -1105,6 +1106,9 @@ urlpatterns = [
     path("api/settings/rouh-address/message", rouhmail_web.message),
     path("api/settings/rouh-address/reply", rouhmail_web.reply),
     path("api/rouhmail/wake", rouhmail_web.wake),
+    # Ideas: things Rouh can do for the person, and the ones they hid (`rouh/web/ideas.py`).
+    path("api/ideas", ideas_web.page),
+    path("api/ideas/hidden", ideas_web.hidden),
     path("api/music", music_web.music),
     path("api/music/queue", music_web.queue),
     path("api/music/search", music_web.search),
@@ -1268,6 +1272,9 @@ urlpatterns = [
     re_path(r"^" + addressing.APPS.lstrip("/") + r"/(?P<rest>[a-z0-9-]{1,40})$", views.index),
     path(addressing.HOME.lstrip("/"), views.index),
     path(addressing.MUSIC.lstrip("/"), views.index),
+    # Ideas, and the page with one idea's sheet open (`rouh/web/ideas.py`).
+    path(addressing.IDEAS.lstrip("/"), views.index),
+    re_path(r"^" + addressing.IDEAS.lstrip("/") + r"/(?P<idea>[a-z0-9-]{1,60})$", ideas_web.address),
     path(addressing.AGENT_INSTRUCTIONS.lstrip("/"), views.index),
     # The Rules page, and one of its groups or its What Rouh was told (`addressing.RULES`).
     path(addressing.RULES.lstrip("/"), views.index),

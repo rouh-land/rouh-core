@@ -45,6 +45,7 @@ interface Window {
   RouhAppsHost: Record<string, any>;
   RouhHomeHost: Record<string, any>;
   RouhMusicHost: Record<string, any>;
+  RouhIdeasHost: Record<string, any>;
   RouhInstrHost: Record<string, any>;
   RouhApprovalsHost: Record<string, any>;
   RouhSourcesHost: Record<string, any>;
@@ -134,6 +135,8 @@ interface Window {
   RouhHome?: any;
   /** The Music page (musicpage.js). */
   RouhMusic?: any;
+  /** The Ideas page (ideaspage.js). */
+  RouhIdeas?: any;
   RouhHomeSections?: any[];
   RouhInstr?: any;
   /** The Mail approvals page, under Now (approvalspage.js). */

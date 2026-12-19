@@ -1,0 +1,38 @@
+{
+  "id": "ideas",
+  "name": "Ideas",
+  "title": "Ideas: things Rouh can do for you, each one press from a chat that does it",
+  "aliases": [
+    "ideas",
+    "things to try",
+    "what can Rouh do",
+    "what can you do",
+    "suggestions",
+    "inspiration",
+    "try this"
+  ],
+  "group": "now",
+  "route": "/ideas",
+  "icon": "<path d=\"M9 18h6M10 21h4\"/><path d=\"M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "origin": "requested",
+  "nav": {
+    "place": "list",
+    "order": 40,
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "reads which of the person's connections are live, only to say what an idea needs",
+      "keeps the ideas the person hid with Not for me, for them alone",
+      "starts a new chat with an idea's words only when the person presses Start in a chat"
+    ],
+    "accounts": [],
+    "tables": [
+      "user_settings"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/ideas.py, rouh/ideas.json, rouh/web/ideas.py and its routes in rouh/project/urls.py, addressing.IDEAS, ideaspage.js/.css and their lines and article in rouh/templates/rouh/index.html, the ideas layer in app/runs.js and its places in app/address.js, app/cards.js and app/globals.d.ts, designs/ideas/, and this manifest. Delete the user_settings rows named ideas_hidden."
+  }
+}

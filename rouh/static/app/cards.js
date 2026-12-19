@@ -16,7 +16,7 @@ import { S, send } from 'app/socket.js';
 import { ORBX } from 'app/orb.js';
 import { jobClose, jobViewing, webClose, webViewing } from 'app/tasks.js';
 import { ASK, askDelete, askFromPage, briefClose, briefViewing, BROWSE_ROOT, browseGo,
-  workClose, workViewing, decisionsClose, decisionsViewing, actionsClose, actionsViewing, handholdingClose, handholdingViewing, receiptsClose, receiptsViewing, appsClose, appsViewing, homeClose, homeViewing, musicClose, musicViewing,
+  workClose, workViewing, decisionsClose, decisionsViewing, actionsClose, actionsViewing, handholdingClose, handholdingViewing, receiptsClose, receiptsViewing, appsClose, appsViewing, homeClose, homeViewing, musicClose, musicViewing, ideasClose, ideasViewing,
   approvalsClose, approvalsViewing,
   sourcesClose, sourcesViewing, liveClose, liveViewing, evolutionClose, evolutionViewing,
   thoughtsClose, thoughtsViewing,
@@ -4253,6 +4253,7 @@ function projectChat(frame, m) {
     return;
   }
   PENDING_SAY = typeof m.said === 'string' ? m.said.slice(0, 20000).trim() : '';
+  PENDING_HOLD = false;
   chatIsWanted();
   if (!send({ type: 'new_chat', folder: m.project })) {
     PENDING_SAY = '';
@@ -4320,6 +4321,7 @@ function taskChat(frame, m) {
   if (m.fresh && typeof m.say === 'string' && m.say.trim()) {
     var fresh = CANVAS.step || task;
     PENDING_SAY = m.say.trim().slice(0, 20000);
+    PENDING_HOLD = false;
     shared.TASK_CHAT_ASKED = fresh;
     if (!send({ type: 'new_chat', task: fresh })) {
       PENDING_SAY = '';
@@ -5338,21 +5340,34 @@ function taskAnswerSettled() {
 function projectSaidIt() {
   if (!PENDING_SAY) return;
   var words = PENDING_SAY;
+  var hold = PENDING_HOLD;
   PENDING_SAY = '';
+  PENDING_HOLD = false;
   if (!input) return;
   input.value = words;
   growInput();
-  sendTyped();
+  if (!hold) { sendTyped(); return; }
+  // Put in the box and left there, for the person to change and send (Ideas' "Change the words first").
+  input.focus();
+  try { input.setSelectionRange(words.length, words.length); } catch (err) {}
 }
+
+/* Whether the words waiting for the new chat are left in its box rather than sent (`newChatSaying`'s
+   `hold`). */
+var PENDING_HOLD = false;
 
 /* The box at the foot of Chats, "New chat…" (app/chathome.js): a new chat, never one carried on, with
    the words sent in it once it is open, through the composer, exactly as the project page's box does.
    False when Rouh is not connected, and the words stay where they were typed. */
-/** @param {string} words */
-function newChatSaying(words) {
-  PENDING_SAY = String(words || '').slice(0, 20000).trim();
+/* With `hold` (the Ideas page's "Change the words first", `ideaspage.js`), the words are put in the new
+   chat's box and not sent; a sentence left open for the person's own details keeps its last space. */
+/** @param {string} words @param {boolean} [hold] */
+function newChatSaying(words, hold) {
+  var said = String(words || '').slice(0, 20000);
+  PENDING_SAY = hold ? said.replace(/^\s+/, '') : said.trim();
+  PENDING_HOLD = !!hold;
   chatIsWanted();
-  if (!send({ type: 'new_chat' })) { PENDING_SAY = ''; return false; }
+  if (!send({ type: 'new_chat' })) { PENDING_SAY = ''; PENDING_HOLD = false; return false; }
   return true;
 }
 
@@ -7289,7 +7304,7 @@ function clockOf(unixSeconds) {
 var LAYERS = ['runView', 'jobView', 'webView', 'tasksView', 'settingsView', 'memoryView',
               'remindersView', 'goalsView',
               'cardView', 'drawnView', 'sharesView',
-              'controlView', 'briefView', 'workView', 'decisionsView', 'actionsView', 'handholdingView', 'receiptsView', 'appsView', 'homeView', 'musicView', 'approvalsView', 'sourcesView', 'liveView', 'evolutionView', 'thoughtsView', 'notificationsView', 'boxView', 'watchView', 'runsView',
+              'controlView', 'briefView', 'workView', 'decisionsView', 'actionsView', 'handholdingView', 'receiptsView', 'appsView', 'homeView', 'musicView', 'ideasView', 'approvalsView', 'sourcesView', 'liveView', 'evolutionView', 'thoughtsView', 'notificationsView', 'boxView', 'watchView', 'runsView',
               'synapseView', 'offlineView'];
 var LAYER_CLOSE = { runView: function () { oneClose(); },
                     jobView: function () { jobClose(); },
@@ -7312,6 +7327,7 @@ var LAYER_CLOSE = { runView: function () { oneClose(); },
                     appsView: function () { appsClose(); },
                     homeView: function () { homeClose(); },
                     musicView: function () { musicClose(); },
+                    ideasView: function () { ideasClose(); },
                     approvalsView: function () { approvalsClose(); },
                     sourcesView: function () { sourcesClose(); },
                     liveView: function () { liveClose(); },
@@ -7368,6 +7384,7 @@ var LAYER_ON = { runView: function () { return oneViewing(); },
                  appsView: function () { return appsViewing(); },
                  homeView: function () { return homeViewing(); },
                  musicView: function () { return musicViewing(); },
+                 ideasView: function () { return ideasViewing(); },
                  approvalsView: function () { return approvalsViewing(); },
                  sourcesView: function () { return sourcesViewing(); },
                  liveView: function () { return liveViewing(); },

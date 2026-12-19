@@ -56,7 +56,7 @@
     var root = S.root;
     if (!root || !root.isConnected) { return; }
     root.textContent = '';
-    root.appendChild(el('p', 'evo-lede', 'Each night Rouh researches, picks and builds the genes Tuning (Nightly build settings) asks for, from the ideas in the Incubator (Ideas), and puts each on trial in Mutations (Changes).'));
+    root.appendChild(el('p', 'evo-lede', 'Each night Rouh researches, picks and builds the genes Tuning (Nightly build settings) asks for, from the ideas in the Incubator (Feature ideas), and puts each on trial in Mutations (Changes).'));
     if (S.error) { root.appendChild(el('p', 'evo-error', S.error)); }
     if (S.said) { root.appendChild(el('p', 'evo-said', S.said)); }
     var d = S.data;
@@ -104,7 +104,7 @@
     ul.appendChild(el('li', '', 'Changes Rouh’s own code: each gene it builds is landed and live, on trial in Mutations (Changes), where you keep or reject it.'));
     ul.appendChild(el('li', '', 'Signs up for at most ' + d.caps.services + ' services a night, with Rouh’s own address.'));
     ul.appendChild(el('li', '', 'May sign up and pay only in the first ' + d.caps.hours + ' hours after it starts.'));
-    ul.appendChild(el('li', '', 'Picks its ideas from the Incubator (Ideas) only, and writes the ideas its research finds there, marked as from the nightly run.'));
+    ul.appendChild(el('li', '', 'Picks its ideas from the Incubator (Feature ideas) only, and writes the ideas its research finds there, marked as from the nightly run.'));
     if (d.ideas.rule) {
       ul.appendChild(el('li', '', d.ideas.rule + ' ' + (d.ideas.pickable === 1 ? '1 idea can be picked now.' : d.ideas.pickable + ' ideas can be picked now.')));
     }

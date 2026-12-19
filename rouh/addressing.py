@@ -284,6 +284,9 @@ HOME = "/home"
 #: Music (`rouh/spotify.py`, `musicpage.js`): the owner's Spotify - what plays and where, its controls, search,
 #: the queue, playlists and speakers. Since 30 November 2026.
 MUSIC = "/music"
+#: Ideas (`rouh/ideas.py`, `ideaspage.js`): things Rouh can do for the person, each one press from a chat
+#: that does it. Since 19 December 2026 (task 239).
+IDEAS = "/ideas"
 #: Agent instructions (`rouh/agent_instructions.py`): what every agent Rouh starts is told before
 #: anything else, kept in the database and edited here. Since 15 October 2026, when they replaced
 #: `workspace/AGENTS.md` and `workspace/AGENTS_ASSISTANT.md`.

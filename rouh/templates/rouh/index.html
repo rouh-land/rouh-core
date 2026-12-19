@@ -236,6 +236,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "appspage.css" %}">
 <link rel="stylesheet" href="{% asset "homepage.css" %}">
 <link rel="stylesheet" href="{% asset "musicpage.css" %}">
+<link rel="stylesheet" href="{% asset "ideaspage.css" %}">
 <link rel="stylesheet" href="{% asset "homevacuum.css" %}">
 <link rel="stylesheet" href="{% asset "approvalspage.css" %}">
 <link rel="stylesheet" href="{% asset "sourcespage.css" %}">
@@ -4935,6 +4936,23 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </div>
     </article>
 
+    {% comment %} Ideas (`ideaspage.js`, `rouh/web/ideas.py`): things Rouh can do for the person, at `/ideas`, and
+         one idea's sheet at `/ideas/<id>`. ideaspage.js draws everything under the heading; its styles are all
+         in ideaspage.css. {% endcomment %}
+    <article id="ideasView" class="canvas-layer settings-view clock-view ide-view" hidden
+             tabindex="-1" aria-label="Ideas">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3>Ideas</h3>
+        </div>
+        <button id="ideasClose" class="layer-x" type="button"
+                title="Close (Esc)" aria-label="Close and go back to the canvas">&times;</button>
+      </div>
+      <div class="ide-wrap">
+        <div id="ideasBody" class="ide-body" aria-busy="false"></div>
+      </div>
+    </article>
+
     {% comment %} Approvals (`rouh/mail_cases.py`, `approvalspage.js`): every email
          and message Rouh stopped on for the person's decision, in its group's
          queue, and the latest after them, at `/mail/approvals`, under Now, and
@@ -6611,6 +6629,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "appspage.js" %}"></script>
 <script defer src="{% asset "homepage.js" %}"></script>
 <script defer src="{% asset "musicpage.js" %}"></script>
+<script defer src="{% asset "ideaspage.js" %}"></script>
 <script defer src="{% asset "homevacuum.js" %}"></script>
 <script defer src="{% asset "approvalspage.js" %}"></script>
 <script defer src="{% asset "sourcespage.js" %}"></script>

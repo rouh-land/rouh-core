@@ -266,7 +266,7 @@
     if (title) {
       // A page the menu calls by a plain name says both (`genes.PLAIN_NAMES`, Petar, 13 December 2026).
       title.textContent = R.page === 'parameters' ? 'Nightly build settings (Tuning)'
-        : R.page === 'incubator' ? 'Ideas (Incubator)' : R.page === 'nightly' ? 'Nightly run' : R.page === 'trials' ? 'Testing'
+        : R.page === 'incubator' ? 'Feature ideas (Incubator)' : R.page === 'nightly' ? 'Nightly run' : R.page === 'trials' ? 'Testing'
         : R.page === 'built' ? 'Built for you'
         : R.page === 'pool' ? 'Shared abilities (' + poolName() + ')'
         : /^log/.test(R.sub) ? 'Gene log' : 'Changes (Mutations)';
@@ -465,7 +465,7 @@
     lab.htmlFor = 'evoGuide';
     leg.appendChild(lab);
     box.appendChild(leg);
-    var hint = el('p', 'evo-hint', 'Tells the AI what kinds of features to pick from the Incubator (Ideas) or invent for development. ' +
+    var hint = el('p', 'evo-hint', 'Tells the AI what kinds of features to pick from the Incubator (Feature ideas) or invent for development. ' +
       'It ranks above the usual scoring when ideas are scored, when the nightly run picks and invents, when Rouh offers a gene, ' +
       'and when the Gene Pool (Shared abilities) picks genes for you. Leave it empty for no guidance.');
     hint.id = 'evoGuideHint';
@@ -475,7 +475,7 @@
     ta.rows = 4;
     ta.maxLength = j.guide_most || 4000;
     ta.setAttribute('aria-describedby', 'evoGuideHint');
-    ta.placeholder = 'No guidance: the AI picks by the Incubator (Ideas)’s score alone.';
+    ta.placeholder = 'No guidance: the AI picks by the Incubator (Feature ideas)’s score alone.';
     ta.value = j.guide.text || '';
     box.appendChild(ta);
     var said = el('p', 'evo-said');
@@ -516,7 +516,7 @@
         ta.value = got.guide.text || '';
         var n = got.rescored;
         said.textContent = (got.guide.text ? 'Saved.' : 'Saved: no guidance now.') +
-          (n ? ' Rouh is scoring the Incubator (Ideas)’s ' + n + (n === 1 ? ' idea' : ' ideas') + (got.guide.text ? ' again with it.' : ' again without it.') : '');
+          (n ? ' Rouh is scoring the Incubator (Feature ideas)’s ' + n + (n === 1 ? ' idea' : ' ideas') + (got.guide.text ? ' again with it.' : ' again without it.') : '');
         said.hidden = false;
         refresh();
       }, function (err) {
@@ -1769,7 +1769,7 @@
     // rather than showing no answers at all.
     if (!acts.firstChild && (c.state === 'removed' || c.state === 'removing')) {
       wrap.appendChild(el('p', 'evo-hint', c.state === 'removed'
-        ? 'Its code was taken out of Rouh, so it cannot be turned on again. To have something like it, ask for it in a chat or the Incubator (Ideas).'
+        ? 'Its code was taken out of Rouh, so it cannot be turned on again. To have something like it, ask for it in a chat or the Incubator (Feature ideas).'
         : 'Nothing can be done with it until its code is out of Rouh.'));
       return wrap;
     }

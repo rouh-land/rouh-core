@@ -171,7 +171,7 @@
    "lesson": "evolution"
   },
   "page-incubator": {
-   "name": "Incubator (Ideas)",
+   "name": "Incubator (Feature ideas)",
    "heading": "Incubator",
    "say": "Ideas for new abilities, yours and Rouh's, each scored, waiting until one is worth building.",
    "lesson": "incubator"
@@ -4932,22 +4932,22 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/incubator.webp",
-      "alt": "The Incubator (Ideas): ideas for genes, scored, until one hatches.",
+      "alt": "The Incubator (Feature ideas): ideas for genes, scored, until one hatches.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Ideas for new genes wait in the Incubator (Ideas), scored, until one is built."
+      "Ideas for new genes wait in the Incubator (Feature ideas), scored, until one is built."
      ],
      "how": [
       "Say the idea, and that it is for the incubator.",
-      "Open the Incubator (Ideas), in the menu under Evolution, to see every idea and its score."
+      "Open the Incubator (Feature ideas), in the menu under Evolution, to see every idea and its score."
      ],
      "says": [
       "Add an idea to the incubator: a weekly summary of what I spent."
      ],
      "open": {
-      "label": "Incubator (Ideas)",
+      "label": "Incubator (Feature ideas)",
       "href": "/evolution/incubator"
      },
      "talk": true,

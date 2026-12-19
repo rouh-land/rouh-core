@@ -554,7 +554,7 @@
     if (S.loading) {
       var sk = el('div', 'inc-skeleton');
       sk.setAttribute('aria-busy', 'true');
-      sk.appendChild(el('p', 'evo-loading', 'Reading the Incubator (Ideas)…'));
+      sk.appendChild(el('p', 'evo-loading', 'Reading the Incubator (Feature ideas)…'));
       for (var i = 0; i < 8; i++) { sk.appendChild(el('div', 'inc-skel-row')); }
       root.appendChild(sk);
       return;
@@ -586,7 +586,7 @@
     if (!all.length) {
       var e = el('div', 'inc-empty');
       e.appendChild(el('b', '', 'No ideas yet.'));
-      e.appendChild(el('p', '', 'An idea added here, or in the Incubator (Ideas)’s chat, waits in this list until it is built as a gene or a mutation.'));
+      e.appendChild(el('p', '', 'An idea added here, or in the Incubator (Feature ideas)’s chat, waits in this list until it is built as a gene or a mutation.'));
       var add = button('ctl', 'Add an idea');
       add.dataset.help = 'c-inc-add';
       add.addEventListener('click', newIdea);
@@ -610,7 +610,7 @@
     if (!S.sel || !rows.some(function (v) { return v.number === S.sel; })) { S.sel = rows[0].number; }
     var list = el('div', 'inc-list');
     list.setAttribute('role', 'list');
-    list.setAttribute('aria-label', 'Ideas');
+    list.setAttribute('aria-label', 'Feature ideas');
     grouped(rows).forEach(function (g) {
       if (g.name) {
         var h = el('h3', 'inc-group');
@@ -639,7 +639,7 @@
     var add = button('ctl inc-add', 'Add an idea');
     add.addEventListener('click', newIdea);
     acts.appendChild(add);
-    var talk = button('ctl', 'Chat about the list', 'Open the Incubator (Ideas)’s own chat beside the list');
+    var talk = button('ctl', 'Chat about the list', 'Open the Incubator (Feature ideas)’s own chat beside the list');
     talk.dataset.help = 'c-inc-chat-list';
     talk.addEventListener('click', function () { openChat(''); });
     acts.appendChild(talk);

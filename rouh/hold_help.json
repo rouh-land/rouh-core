@@ -181,12 +181,12 @@
    "where": "in the menu's list of pages"
   },
   "nav:incubator": {
-   "name": "Ideas",
+   "name": "Feature ideas",
    "say": "Opens a scored list of ideas for new abilities (genes) and changes, yours and Rouh's, in their original words. Take one to have a run build it, or park, drop, merge or star ideas until one is worth building.",
    "guide": [
     "incubator"
    ],
-   "heading": "Ideas (Incubator)",
+   "heading": "Feature ideas (Incubator)",
    "first": {
     "say": "Ideas for new abilities (genes) and changes, yours and Rouh's, kept in the words they were written in and scored, until one is worth building."
    },
@@ -5612,7 +5612,8 @@
    "first": {
     "say": "Asks for two new pictures in the same spirit as this one. They appear in the chat."
    },
-   "area": "pictures"
+   "area": "pictures",
+   "where": "in the picture viewer, under a picture Rouh made"
   },
   "s5-lightbox-next": {
    "at": [
@@ -22053,7 +22054,7 @@
   },
   "c-evo-guide-save": {
    "name": "Save guidance",
-   "say": "Keeps your guiding prompt, which tells the AI what kinds of features to pick from the Incubator (Ideas) or invent. Rouh then scores the ideas again with it.",
+   "say": "Keeps your guiding prompt, which tells the AI what kinds of features to pick from the Incubator (Feature ideas) or invent. Rouh then scores the ideas again with it.",
    "guide": [
     "evolution#Nightly build settings"
    ],
@@ -22061,7 +22062,7 @@
    "area": "pages",
    "where": "under the Guiding prompt on Tuning",
    "first": {
-    "say": "Keeps your guiding prompt, which tells the AI what kinds of features to pick from the Incubator (Ideas) or invent. Rouh then scores the ideas again with it.",
+    "say": "Keeps your guiding prompt, which tells the AI what kinds of features to pick from the Incubator (Feature ideas) or invent. Rouh then scores the ideas again with it.",
     "line": "Keep the guiding prompt"
    }
   },
@@ -22144,7 +22145,7 @@
     "#evolutionBody .nr-part > button.ctl"
    ],
    "name": "Start a night now",
-   "say": "After asking you, starts tonight's nightly run at once instead of at its time: it researches, picks and builds genes from the Incubator (Ideas), within its caps on money and sign-ups.",
+   "say": "After asking you, starts tonight's nightly run at once instead of at its time: it researches, picks and builds genes from the Incubator (Feature ideas), within its caps on money and sign-ups.",
    "guide": [
     "evolution#The nightly run"
    ],
@@ -22152,7 +22153,7 @@
    "area": "pages",
    "where": "under When it runs on the Nightly run page",
    "first": {
-    "say": "After asking you, starts tonight's nightly run at once instead of at its time: it researches, picks and builds genes from the Incubator (Ideas), within its caps on money and sign-ups.",
+    "say": "After asking you, starts tonight's nightly run at once instead of at its time: it researches, picks and builds genes from the Incubator (Feature ideas), within its caps on money and sign-ups.",
     "line": "Run tonight's building right away"
    }
   },
@@ -28608,6 +28609,256 @@
    "area": "canvas",
    "where": "in the row under a page's path at the top of the canvas",
    "own_name": true
+  },
+  "nav:ideas": {
+   "name": "Ideas",
+   "say": "Opens a list of things Rouh can do for you, grouped by part of life, such as your day, money, travel and home. Each one shows what you will get and what Rouh needs, and starts in a new chat with one press.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "first": {
+    "say": "Things Rouh can do for you, each one press from a chat that does it. A good place to start when you are not sure what to ask."
+   },
+   "area": "menu",
+   "where": "in the menu's list of pages, under Now"
+  },
+  "s4-ideas-close": {
+   "at": [
+    "#ideasClose"
+   ],
+   "name": "Close Ideas",
+   "say": "Hides the list of things Rouh can do and takes you back to the canvas, the wide panel where pages appear. Escape does the same. Nothing you hid or started is undone.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Hide the ideas and go back",
+   "area": "pages",
+   "where": "at the top of the Ideas page"
+  },
+  "c-id-row": {
+   "at": [
+    "#ideasBody .ide-open"
+   ],
+   "name": "An idea",
+   "say": "Opens this idea in a sheet: what you will get, what Rouh needs and whether it is connected, and the exact words Rouh will be asked. Nothing starts until you press Start in a chat there.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See what it does before starting it",
+   "area": "pages",
+   "where": "on the Ideas page",
+   "own_name": true
+  },
+  "c-id-more": {
+   "at": [
+    "#ideasBody .ide-more"
+   ],
+   "name": "More for this idea",
+   "say": "Opens a short menu for this idea: open it, ask Rouh for more ideas like it in a new chat, or Not for me, which hides it from your list with an Undo.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open, more like it, or hide it",
+   "area": "pages",
+   "where": "on the Ideas page"
+  },
+  "c-id-menu": {
+   "at": [
+    "#ideasBody .ide-menu button"
+   ],
+   "name": "Idea menu choice",
+   "say": "Does what it says for this one idea: Open shows its sheet, More like this asks Rouh in a new chat for five similar things it could do, Not for me hides it from your list.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open it, find similar ones, or hide it",
+   "area": "pages",
+   "where": "on the Ideas page",
+   "own_name": true
+  },
+  "c-id-chip": {
+   "at": [
+    "#ideasBody .ide-chip"
+   ],
+   "name": "Group of ideas",
+   "say": "Shows only the ideas of this part of life, such as Money or Travel, or All of them. The number says how many ideas it holds now, after your search and what you hid.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Show only one group",
+   "area": "pages",
+   "where": "on the Ideas page",
+   "own_name": true
+  },
+  "c-id-find": {
+   "at": [
+    "#ideFind"
+   ],
+   "name": "Find an idea",
+   "say": "Type a word, such as flight, inbox or money, and the list keeps only the ideas whose words mention it, as you type. The group buttons count what is left.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Narrow the list by a word",
+   "area": "pages",
+   "where": "on the Ideas page"
+  },
+  "c-id-clear": {
+   "at": [
+    "#ideasBody .ide-clear",
+    "#ideasBody .ide-empty .ide-btn[data-act=\"clear\"]"
+   ],
+   "name": "Clear the search",
+   "say": "Empties the search box so every idea in the chosen group shows again, with its count.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Show every idea again",
+   "area": "pages",
+   "where": "on the Ideas page"
+  },
+  "c-id-hidden": {
+   "at": [
+    "#ideasBody .ide-btn[data-act=\"hidden\"]"
+   ],
+   "name": "Hidden ideas",
+   "say": "Opens the list of ideas you marked Not for me, with Show again beside each to put it back on your list. The number is how many you hid.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See and bring back what you hid",
+   "area": "pages",
+   "where": "on the Ideas page"
+  },
+  "c-id-show": {
+   "at": [
+    "#ideasBody .ide-btn[data-show]"
+   ],
+   "name": "Show again",
+   "say": "Puts this hidden idea back on your Ideas list, in its own group, for you alone. You can hide it again from its menu.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Put it back on your list",
+   "area": "pages",
+   "where": "on the Ideas page"
+  },
+  "c-id-undo": {
+   "at": [
+    "#ideasBody .ide-btn[data-act=\"undo\"]"
+   ],
+   "name": "Undo",
+   "say": "Brings back the idea you just hid with Not for me, as if you never pressed it. It is offered for a few seconds after hiding.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Bring the hidden idea back",
+   "area": "pages",
+   "where": "on the Ideas page"
+  },
+  "c-id-reload": {
+   "at": [
+    "#ideasBody .ide-btn[data-act=\"reload\"]"
+   ],
+   "name": "Try again",
+   "say": "Asks Rouh for the list of ideas once more, after it could not be read, for example while Rouh was restarting.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Read the ideas again",
+   "area": "pages",
+   "where": "on the Ideas page"
+  },
+  "c-id-start": {
+   "at": [
+    "#ideasSheet .ide-btn[data-send=\"1\"]"
+   ],
+   "name": "Start in a chat",
+   "say": "Opens a new chat and sends it the words shown under What Rouh will be asked, so Rouh starts this right away. Anything that sends, pays or deletes still waits for your yes.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Send the words in a new chat",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page"
+  },
+  "c-id-change": {
+   "at": [
+    "#ideasSheet .ide-btn[data-send=\"0\"]"
+   ],
+   "name": "Change the words first",
+   "say": "Opens a new chat with the words put in its message box but not sent, so you can add your own details, change them, then press send yourself.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Edit the words before sending",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page"
+  },
+  "c-id-like": {
+   "at": [
+    "#ideasSheet .ide-btn[data-like]"
+   ],
+   "name": "More like this",
+   "say": "Opens a new chat asking Rouh for five more things like this idea that it could do for you, from what it knows about you, then which one to start.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Ask Rouh for similar ideas",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page"
+  },
+  "c-id-lesson": {
+   "at": [
+    "#ideasSheet .ide-btn[data-lesson]"
+   ],
+   "name": "Learn how",
+   "say": "Opens the tip in the Guide that explains this, or how to connect what the idea needs, such as Google; the browser's Back returns here.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open the tip in the Guide",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page"
+  },
+  "c-id-hide": {
+   "at": [
+    "#ideasSheet .ide-btn[data-hide]"
+   ],
+   "name": "Not for me",
+   "say": "Hides this idea from your Ideas list, for you alone, with an Undo for a few seconds. Bring it back later from Hidden at the foot of the list.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Hide this idea from your list",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page"
+  },
+  "c-id-copy": {
+   "at": [
+    "#ideasSheet .ide-btn[data-copy]"
+   ],
+   "name": "Copy the words",
+   "say": "Copies the words Rouh would be asked, so you can paste them into a chat once Rouh is connected again. Shown only while no chat can start.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Copy them for later",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page"
+  },
+  "c-id-x": {
+   "at": [
+    "#ideasSheet .ide-x"
+   ],
+   "name": "Close the idea",
+   "say": "Closes this idea's sheet and goes back to the list of ideas, where you were. Escape or a press outside the sheet does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Back to the list",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page"
   }
  },
  "aside": {
