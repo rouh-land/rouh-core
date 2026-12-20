@@ -184,6 +184,39 @@ def install(ds: dict, bench: dict | None = None) -> dict:
 
 # --- a pass ------------------------------------------------------------------------------------
 
+def _plan_answer(ds: dict, s, q: dict, row: dict) -> dict:
+    """One question of a plan pass answered and judged (`heldout.answer_and_judge`), and where it lost its value."""
+    from . import heldout
+
+    if q.get("forbidden"):
+        return {}
+    query = db.row("SELECT pack FROM synapse.query WHERE id = %s", (row["query"],)) or {}
+    pack = query.get("pack") or {}
+    got = heldout.answer_and_judge(ds, s, evaluate.with_facts(q, str(s.key_facts)), pack)
+    out = {"answer_correctness": got["answer_correctness"], "citation_correctness": got["citation_correctness"],
+           "abstained": got["abstained"], "cited": len(got["cited"]), "answer": got["text"][:2000], "judge": got["judge"]}
+    out["wholly_right"] = wholly(out)
+    gold = set(q.get("gold") or [])
+    handed = {i["id"] for i in pack.get("items") or []}
+    found = set(pack.get("gathered") or []) | handed
+    out["lost_at"] = heldout.lost_at(out, gold, handed, found)
+    out["found_recall"] = round(len(gold & found) / len(gold), 4) if gold else None
+    return out
+
+
+def wholly(row: dict) -> bool:
+    """Wholly right (task 85, item 3, the headline): every key fact stated, every citation the judge checked backed
+    by its item, and not a "memory does not say" when it did."""
+    if row.get("forbidden"):
+        return not row.get("leaked")
+    a, c = row.get("answer_correctness"), row.get("citation_correctness")
+    return (a is not None and a >= 0.999 and (c is None or c >= 0.999) and not row.get("abstained"))
+
+
+#: Where a question lost its value, as the summary counts it.
+LOST = ("not_found", "cut_from_pack", "abstained", "fact_missed", "citation_unsupported", "other")
+
+
 def _summary(rows: list[dict], s) -> dict:
     out = evaluate._summarise(rows, s)
     ok = [r for r in rows if not r.get("error")]
@@ -201,7 +234,24 @@ def _summary(rows: list[dict], s) -> dict:
             "p95_ms": ms[min(len(ms) - 1, int(round(0.95 * (len(ms) - 1))))] if ms else None,
             "tokens": round(sum(toks) / len(toks), 1) if toks else None,
             "handed_tokens": out["handed_tokens"], "numbers_ok": out["numbers_ok"],
-            "cost_per_question_usd": out["cost"], "leaks": out["leaks"], "errors": out["errors"]}
+            "cost_per_question_usd": out["cost"], "leaks": out["leaks"], "errors": out["errors"],
+            **_wholly_part(ok)}
+
+
+def _wholly_part(ok: list[dict]) -> dict:
+    """The headline, wholly right, as a share of the questions judged, and where the others lost their value."""
+    judged = [r for r in ok if r.get("forbidden") or r.get("answer_correctness") is not None
+              or r.get("abstained") is not None]
+    if not judged:
+        return {"wholly_right": None}
+    out = {"wholly_right": round(sum(1 for r in judged if wholly(r)) / len(judged), 4)}
+    found = [r["found_recall"] for r in ok if r.get("found_recall") is not None]
+    if found:
+        out["found"] = round(sum(found) / len(found), 4)
+    lost = {k: sum(1 for r in judged if r.get("lost_at") == k) for k in LOST}
+    if any(lost.values()):
+        out["lost"] = lost
+    return out
 
 
 def _judge_tonight(judge: bool, ds: dict, s, log=None) -> tuple[bool, str]:
@@ -217,7 +267,7 @@ def _judge_tonight(judge: bool, ds: dict, s, log=None) -> tuple[bool, str]:
 
 
 def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] = SETS, only: list[int] | None = None,
-        log=None) -> dict:
+        log=None, plan: bool = False) -> dict:
     """One pass of the benchmark on the frozen dataset, with this checkout's code. Returns the whole result.
     Refused (`lean.Off`) while Synapse's test runs are off here, and unjudged while the memory judge is."""
     from rouh import lean
@@ -229,7 +279,15 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
     bench = load()
     install(ds, bench)
     s = datasets.settings(ds, PINNED)
-    judge, unjudged = _judge_tonight(judge, ds, s, log)
+    if plan:
+        # Task 85, item 3: answered as a chat answers from memory (a model reading the handed pack) and judged,
+        # both on the owner's Claude plan, at no API cost; refused where the plan is not the road.
+        from . import heldout
+
+        heldout.plan_model(org_id)
+        judge, unjudged = False, ""
+    else:
+        judge, unjudged = _judge_tonight(judge, ds, s, log)
     config = {"label": "benchmark", "override": dict(PINNED)}
     qs = [q for q in evaluate.questions(ds) if (q.get("grp") or "").split("/", 1)[0] in sets]
     if only:
@@ -241,6 +299,8 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
         try:
             with _in(lane):
                 row = evaluate.ask_one(ds, s, q, config, t, judge_it=judge)
+            if plan and not row.get("error"):
+                row.update(_plan_answer(ds, s, q, row))
         except Exception as exc:  # noqa: BLE001 - one question failing is counted, not fatal
             row = {"question": q["id"], "error": f"{type(exc).__name__}: {exc}"[:300]}
         finally:
@@ -263,7 +323,7 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
         summary[st] = _summary([r for r in rows if r["set"] == st], s)
     spend = round(sum(float(r.get("cost") or 0) + float(r.get("judge_spend") or 0) for r in rows), 4)
     return {"benchmark": NAME, "version": bench["version"], "fingerprint": fingerprint(), "dataset": ds["id"],
-            "synapse_code": synapse_code(), "judged": judge, "unjudged_why": unjudged, "started_at": began, "seconds": round(time.time() - began, 1), "pinned": PINNED,
+            "synapse_code": synapse_code(), "judged": judge or plan, "answered_on": "plan" if plan else "", "unjudged_why": unjudged, "started_at": began, "seconds": round(time.time() - began, 1), "pinned": PINNED,
             "judge_model": s.judge_model, "batches": _batched(lane),
             "spend_usd": spend, "summary": summary, "reference": REFERENCE, "rows": rows}
 
@@ -280,6 +340,8 @@ def measures(result: dict) -> dict:
             out[k if part == "combined" else f"{part}.{k}"] = v
     out["_benchmark"] = f"{result['benchmark']} v{result['version']} ({result['fingerprint']})"
     out["_synapse_code"] = result.get("synapse_code") or ""
+    if result.get("answered_on"):
+        out["_answered_on"] = result["answered_on"]
     # Why questions failed, the commonest first, so a night that measured nothing says why (task 85, item 1:
     # 96 of 103 failed on five nights in December and nothing kept the reason).
     errs: dict[str, int] = {}

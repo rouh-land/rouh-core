@@ -438,7 +438,8 @@ FIT_SPARE = 4
 BARE_CHARS = 300
 
 
-def _fitted(gathered: list[dict], facts: dict, fit: int, line_of, levels: tuple = (1,)) -> tuple[set, dict]:
+def _fitted(gathered: list[dict], facts: dict, fit: int, line_of, levels: tuple = (1,),
+            whole_top: int = 0) -> tuple[set, dict]:
     """Which items go in, and how much of each (`line_of(g, level)`, 0 the least), so the pack stays within
     `fit` handed tokens. First every item at level 0, best-scored first, while they fit; then, for each of
     `levels` in turn, best first, each item still at 0 raised to it while that fits. On the benchmark this
@@ -448,7 +449,21 @@ def _fitted(gathered: list[dict], facts: dict, fit: int, line_of, levels: tuple 
     and, for each, the level it got."""
     ranked = [g for g in sorted(gathered, key=lambda g: -g["score"]) if g["id"] in facts]
     keep, used, heads, cost_at, level = [], 0, set(), {}, {}
+    # The best `whole_top` items whole first (`handed_whole_top`, task 85, item 3), each while it fits.
+    top = levels[0] if levels else 0
+    for g in ranked[:whole_top] if top else []:
+        head = tx.handed("FOUND THROUGH: " + str(g["branch"])[:60])
+        cost_at[g["id"]] = tx.handed(line_of(g, 0))
+        cost = tx.handed(line_of(g, top)) + FIT_SPARE + head
+        if keep and used + cost > fit:
+            continue
+        keep.append(g)
+        used += cost
+        heads.add(g["branch"])
+        level[g["id"]] = top
     for g in ranked:
+        if g["id"] in level:
+            continue
         head = 0 if g["branch"] in heads else tx.handed("FOUND THROUGH: " + str(g["branch"])[:60])
         cost_at[g["id"]] = tx.handed(line_of(g, 0))
         cost = cost_at[g["id"]] + FIT_SPARE + head
@@ -618,7 +633,8 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
         def sized(g, at):
             # Without first claims, level 0 is an item with all its claims, as until attempt 40.
             return line_of(99, g, {}, at if first_claims or at else 1)
-        keep, level = _fitted(gathered, facts, int(fit), sized, levels=(2, 1) if first_claims else (2,))
+        keep, level = _fitted(gathered, facts, int(fit), sized, levels=(2, 1) if first_claims else (2,),
+                              whole_top=int(getattr(s, "handed_whole_top", 0) or 0))
         if not first_claims:
             level = {k: v or 1 for k, v in level.items()}
         gathered = [g for g in gathered if g["id"] in keep]
@@ -957,6 +973,10 @@ def run(ds: dict, question: str, *, asker: str | None = None, context_item_id: s
                               qmodel=qmodel, asker=asker, fit=fit, as_of=as_of, history=history)
             st.data.update({"items": len(pack["items"]), "tokens": pack["tokens"], "handed": pack["handed"],
                             "fit": fit or None, "text": pack["text"], "left_out": left_out})
+            if fit:
+                # What the walk gathered before the pack was fitted, so a measure can tell an item never found
+                # from one found and cut (task 85, item 3).
+                pack["gathered"] = [g["id"] for g in gathered]
         ms_pack = int((time.time() - pack_began) * 1000)
         in_pack = [it["id"] for it in pack["items"]] if fit else [g["id"] for g in gathered]
         rules_text, numbered = _rules_step(ds, asker, ctx, in_pack, s, trace, start=len(pack["items"]) + 1)

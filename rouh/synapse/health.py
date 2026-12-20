@@ -168,8 +168,12 @@ def bench(who, now: float | None = None) -> list[dict]:
                           said=f"attempt {newest['number']}: recall {_pct(b.get('recall'))}, answers {_pct(b.get('answer'))}"))
     # Drift: the newest good measure against the median of the week of good ones before it.
     good = [r for r in rows if r["outcome"] in ("baseline", "kept", "discarded") and not measured_badly(r.get("before") or {})]
+    # Like with like: a night answered on the plan (task 85, item 3) is compared only with such nights.
+    if good:
+        how = (good[0].get("before") or {}).get("_answered_on") or ""
+        good = [r for r in good if ((r.get("before") or {}).get("_answered_on") or "") == how]
     drift = []
-    for key, name in (("recall", "recall"), ("answer", "answers")):
+    for key, name in (("wholly_right", "questions wholly right"), ("recall", "recall"), ("answer", "answers")):
         series = [(r["number"], float((r.get("before") or {})[key])) for r in good
                   if (r.get("before") or {}).get(key) is not None]
         if len(series) < 3:

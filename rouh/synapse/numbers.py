@@ -445,6 +445,15 @@ NUMBERS: tuple[Number, ...] = (
            "and names the X-ray lines leave out); then the rest with all their claims, while room is left. 0 "
            "gives every item all its claims from the start, as until 25 October 2026 (attempt 40), when about "
            "23 of the walk's 28 items fitted and 19 gold items of the benchmark were among those left out."),
+    N("handed_whole_top", "Traversal", "Best items handed whole before the rest are fitted", 4, "D46", "int", 0, 20,
+      1, "Questions wholly right against recall of the gold in what is handed", starting=False,
+      note="When the pack is fitted to handed_tokens, this many of the best-scored items go in first whole, with "
+           "all their claims and their own words, and only then does every other item go in with its first claims "
+           "while room is left. Task 85, item 3 (20 December 2026): with 0, about 45 items each came with three "
+           "claims, and 54 of the 67 key facts the answers missed were in the pack's words but not in the claims "
+           "an item was shown with. Measured on the 103 questions, answered from the handed pack and judged on the "
+           "Claude plan: questions wholly right 57.3% at 0, 66.0% at 2, 66.0% at 3, 69.9% at 4 (68.9% at 4 with "
+           "10,000 handed tokens); 4 whole with claims only and no words, 49.5%."),
     N("understand_for_models", "Traversal", "Rewrite the question for a model calling synapse_query", False,
       "D50", "bool", starting=False, moves="Recall of the gold with and without it",
       note="The understand step (D50, step 1) writes the search query with the answer model. It runs with "

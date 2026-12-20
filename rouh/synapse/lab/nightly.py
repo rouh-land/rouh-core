@@ -230,15 +230,26 @@ def _measure(org: str, user: str, attempt: dict) -> dict:
     from .. import evalbench
 
     code = evalbench.synapse_code()
-    judged = _judge_frozen(org, user, code)
-    frozen = evalbench.run(org, user, judge=judged)
+    from .. import heldout
+
+    try:
+        # Answered as a chat answers (a model reading the handed pack) and judged, both on the owner's Claude
+        # plan: realistic, and at no API cost, every night (task 85, item 3). Elsewhere, as before.
+        heldout.plan_model(org)
+        plan = True
+    except heldout.Refused:
+        plan = False
+    judged = plan or _judge_frozen(org, user, code)
+    frozen = evalbench.run(org, user, judge=judged, plan=plan)
     # Asked to be judged, but the judge could not answer tonight: run unjudged, with no answers paid for
     # (`evalbench._judge_tonight`, task 182), and said so.
     skipped = judged and not frozen.get("judged")
     judged = bool(frozen.get("judged"))
     before = evalbench.measures(frozen)
     spend = float(frozen.get("spend_usd") or 0)
-    lines = [f"Frozen set ({'judged' if judged else 'not judged'}): recall {_pct(before.get('recall'))}"
+    lines = [f"Frozen set ({'answered and judged on the Claude plan' if plan else 'judged' if judged else 'not judged'}): "
+             + (f"wholly right {_pct(before.get('wholly_right'))}, " if before.get("wholly_right") is not None else "")
+             + f"recall {_pct(before.get('recall'))}"
              + (f", answers {_pct(before.get('answer'))}, citations {_pct(before.get('citation'))}" if judged else "")
              + f", {before.get('leaks') or 0} leaks, pack p95 {before.get('p95_ms')} ms."]
     if skipped:

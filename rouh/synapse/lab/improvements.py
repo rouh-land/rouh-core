@@ -50,6 +50,9 @@ STALE_HOURS = 10
 #: The benchmark's measures (`evalbench.py`): label, unit, and which way is better. Each set's are the same,
 #: as `inbox.recall` and `master.recall`; the bare key is both sets together.
 MEASURES = {
+    # The headline since 20 December 2026 (task 85, item 3): retrieval was 94 to 97% while answers were 82 to 86%.
+    "wholly_right": ("Wholly right: every key fact, every citation backed", "share", "higher"),
+    "found": ("Found by the search: gold items gathered, before the pack is fitted", "share", "higher"),
     "recall": ("Recall: gold items in the pack", "share", "higher"),
     "answer": ("Answer correctness: key facts the answer states", "share", "higher"),
     "citation": ("Citations that support what they are cited for", "share", "higher"),
@@ -66,9 +69,10 @@ MEASURES = {
 SET_NAMES = {"inbox": "Inbox set", "master": "Master set", "current": "Current, time and as-of set (live Master)"}
 
 #: The measures the morning paragraph names, in this order, when they moved.
-HEADLINE = ("recall", "answer", "citation", "p95_ms", "cost_per_question_usd", "tokens", "leaks")
+HEADLINE = ("wholly_right", "recall", "answer", "citation", "p95_ms", "cost_per_question_usd", "tokens", "leaks")
 #: The same, as the morning paragraph says them.
-PLAIN = {"recall": "the share of the right memory found", "answer": "the share of key facts in the answers",
+PLAIN = {"wholly_right": "the share of questions answered wholly right", "found": "the share of the right memory the search found",
+         "recall": "the share of the right memory handed over", "answer": "the share of key facts in the answers",
          "citation": "citations that hold up", "p95_ms": "the slowest lookups", "cost_per_question_usd": "the cost per question",
          "tokens": "the tokens added to each turn", "leaks": "permission leaks"}
 
