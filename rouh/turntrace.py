@@ -488,9 +488,15 @@ class Trace:
                 company = lane.get("company") or "The company behind it"
                 return (f"No word from {who} for {lane['quiet_s']} s: {company} may be busy. "
                         "Still trying")
-            return {WAITING: f"Waiting for {who}'s first word", THINKING: f"{who} is thinking",
-                    WRITING: f"{who} is writing", CALLING: f"{who} is deciding what to do next"}.get(
-                lane.get("phase") or WAITING, f"{who} is answering")
+            phase = lane.get("phase") or WAITING
+            # The plan it has just written, the moment it starts calling the step's tools, rather than
+            # only once the first of them runs.
+            if phase == CALLING and self._step_words.strip():
+                return plan_of(self._step_words) or "Deciding what to do next"
+            # What it is doing in plain words, not the model's name (a tester, 20 December 2026: "It just
+            # tells me it's waiting for some 'Opus 5.5' to speak. That gives me nothing about my task.").
+            return {WAITING: "Thinking", THINKING: "Thinking", WRITING: "Writing the answer",
+                    CALLING: "Deciding what to do next"}.get(phase, "Working on the answer")
         step = [lane for lane in running if lane["kind"] == "step"]
         if step:
             return step[-1]["name"]
