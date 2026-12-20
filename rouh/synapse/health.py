@@ -289,6 +289,28 @@ def failed_count(ds: dict) -> int:
                         "deleted_at IS NULL", (ds["id"],)) or 0)
 
 
+#: Memory's metered cost a day that is a failure (a jump back to paid calls), and the gate (task 85, item 4).
+COST_ALARM_USD = 3.0
+COST_GATE_USD = 0.50
+
+
+def cost(now: float | None = None) -> dict:
+    """Memory's model calls in the last 24 hours: metered dollars, calls on the owner's Claude plan, and local."""
+    from . import db
+
+    now = now or time.time()
+    r = db.row("SELECT coalesce(sum(cost_usd), 0) AS usd, count(*) FILTER (WHERE endpoint = 'claude_code') AS plan, "
+               "count(*) FILTER (WHERE provider = 'local') AS local, count(*) AS calls FROM llm_requests "
+               "WHERE purpose LIKE 'synapse%%' AND started_at > %s", (now - 86400,)) or {}
+    usd = float(r.get("usd") or 0)
+    entry = _entry("memory.cost", "Memory's model cost", usd <= COST_ALARM_USD,
+                   f"${usd:.2f} metered in the last day, over the ${COST_ALARM_USD:.2f} that means paid calls came back"
+                   if usd > COST_ALARM_USD else "",
+                   said=f"${usd:.2f} metered in a day (gate ${COST_GATE_USD:.2f}); {r.get('plan') or 0} calls on the "
+                        f"Claude plan, {r.get('local') or 0} on this machine, {r.get('calls') or 0} in all")
+    return entry
+
+
 # --- every check together ----------------------------------------------------------------------------------
 
 def checks(who, now: float | None = None) -> list[dict]:
@@ -302,7 +324,8 @@ def checks(who, now: float | None = None) -> list[dict]:
     out: list[dict] = []
     for name, part in (("ingestion", lambda: ingestion(ds, now)),
                        ("queue", lambda: items_and_queue(ds, failed_a_day_ago(now))),
-                       ("measurement", lambda: bench(who, now) if memory_lab.allowed(str(who.org_id)) else [])):
+                       ("measurement", lambda: bench(who, now) if memory_lab.allowed(str(who.org_id)) else []),
+                       ("cost", lambda: [cost(now)])):
         try:
             out += part()
         except Exception as exc:  # noqa: BLE001 - a check that cannot be read is said, not hidden

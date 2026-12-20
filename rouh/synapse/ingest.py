@@ -1584,6 +1584,10 @@ def model_part(ds: dict, item_id: str, trace_id: str | None, *, editing: dict | 
         trace.finish("done", **summary)
         return {"ok": True, **summary}
     except Exception as exc:
+        if isinstance(exc, ai.PlanBusy):
+            # The plan cannot answer now: the item waits, its job is tried again later (`worker._finish`).
+            trace.finish("failed", error=f"waiting for the Claude plan: {exc}")
+            raise
         log.exception("Synapse could not finish storing %s", item_id)
         db.run("UPDATE synapse.item SET status = 'failed' WHERE id = %s", (item_id,))
         trace.finish("failed", error=f"{type(exc).__name__}: {exc}")

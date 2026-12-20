@@ -648,6 +648,11 @@ def _said(trace, purpose: str, owner: dict | None) -> dict:
             "source": here.get("source") or feeds.of_purpose(purpose) or "", "source_key": here.get("source_key") or ""}
 
 
+class PlanBusy(RuntimeError):
+    """Claude Code on the plan cannot answer now (its limit, no sign-in, the one program away): work that asked
+    waits and is tried again later, never failed and never sent to the per-use API (task 85, item 4)."""
+
+
 async def _generate_plan(model: str, instructions: str, text: str, schema: dict, effort: str, use: str,
                          said: dict, timeout: float) -> tuple[dict, dict, str]:
     """The same structured answer, asked of Claude Code on the subscription (`llm.ask_claude_code`): Claude
@@ -658,8 +663,11 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
 
     system = (instructions + "\n\nAnswer with one JSON object and nothing else, no code fence, held to this "
               "JSON schema:\n" + json.dumps(schema, ensure_ascii=False))
-    got = await llm.ask_claude_code(model, effort or "", system=system, messages=text, timeout=timeout, use=use,
-                                    subject=said.get("subject") or "", said=said)
+    try:
+        got = await llm.ask_claude_code(model, effort or "", system=system, messages=text, timeout=timeout, use=use,
+                                        subject=said.get("subject") or "", said=said)
+    except llm.Cannot as exc:
+        raise PlanBusy(str(exc)) from exc
     if llm.refused(got):
         raise RuntimeError(f"{model} declined to answer on Claude Code")
     parsed = _json_in(got.text)
@@ -670,6 +678,31 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
              "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
              "plan": "claude_code", "list_usd": float(u.get("list_usd") or 0)}
     return parsed, usage, got.model or model
+
+
+#: Memory's questions to the owner's Claude plan in a day, at most, unless the dataset's own number says otherwise
+#: (`plan_calls_per_day`): past it, memory's work waits for the next day, so it never crowds out the owner's own
+#: use of the plan (task 85, item 4). The judge and the held-out test are not counted against it.
+PLAN_CALLS_PER_DAY = 1500
+_plan_count: dict = {"at": 0.0, "n": 0}
+
+
+def _plan_room(use: str, ceiling: int) -> None:
+    """Raise `PlanBusy` when memory has asked the plan `ceiling` times in the last 24 hours."""
+    if use in ("synapse_judge", "synapse_heldout") or ceiling <= 0:
+        return
+    now = time.time()
+    if now - _plan_count["at"] > 300:
+        from . import db as _db
+
+        _plan_count["n"] = int(_db.value(
+            "SELECT count(*) FROM llm_requests WHERE endpoint = 'claude_code' AND purpose LIKE 'synapse%%' "
+            "AND purpose NOT IN ('synapse_judge', 'synapse_heldout') AND started_at > %s", (now - 86400,)) or 0)
+        _plan_count["at"] = now
+    if _plan_count["n"] >= ceiling:
+        raise PlanBusy(f"memory has asked the Claude plan {_plan_count['n']} times in a day, its ceiling of "
+                       f"{ceiling}; its work waits so the owner's own use of the plan is not crowded out")
+    _plan_count["n"] += 1
 
 
 def backend_of(model: str) -> str:
@@ -709,9 +742,16 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
             return got
     timeout = GENERATE_LIMIT if timeout is None else timeout
     began = time.time()
+    if not use:
+        # The Models page's use for this purpose, so a use marked to run on the owner's plan does wherever it is
+        # asked from (task 85, item 4).
+        from .. import modeldefaults
+
+        use = modeldefaults.use_of(f"synapse_{purpose}")
     plan = bool(use) and on_plan(use, (owner or {}).get("org_id"), model)
     try:
         if plan:
+            _plan_room(use, PLAN_CALLS_PER_DAY)
             parsed, usage, served = run(_generate_plan(model, instructions, text, schema, effort, use,
                                                        _said(trace, purpose, owner), timeout), timeout + 30)
         else:

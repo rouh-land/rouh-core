@@ -685,7 +685,7 @@ USES: tuple[Use, ...] = (
         "Writes Synapse's X-rays, finds links and layers, and names the areas of its map.",
         purposes=("synapse_xray", "synapse_tier", "synapse_map_areas",
                   "synapse_layer_thread", "synapse_layer_topic", "synapse_layer_person",
-                  "synapse_explain", "synapse_test_data")),
+                  "synapse_explain", "synapse_test_data"), claude_code_on_own=True),
     # Task 217, step 217-02: the sections of a long file were the largest single cost of Synapse ($54 in 30
     # days), so they are a use of their own, to move to a cheaper model once a test shows they read as well.
     Use("synapse_sections", "Synapse", "Synapse's long-file sections",
@@ -694,14 +694,14 @@ USES: tuple[Use, ...] = (
         # Measured 4 December 2026 on 15 sections of real files (task 217, step 217-02): Luna at its usual
         # high level kept 1.2 claims a section for $0.0021 and 26 s; at low, 11.5 claims, every quote found
         # in the file, for $0.0012 and 11 s. Minimal and GPT-4.1 nano answered none.
-        effort="low", purposes=("synapse_xray_section",)),
+        effort="low", purposes=("synapse_xray_section",), claude_code_on_own=True),
     Use("synapse_vision", "Synapse", "Synapse's eyes",
         "Reads a picture Synapse keeps (a photo, a screenshot, a scan) into words: what it shows and the text in "
         "it, so it is found and read like any other item.",
         purposes=("synapse_picture",), can_be_off=True, off_said="Pictures filed by name only"),
     Use("synapse_answer", "Synapse", "Synapse's answers",
         "Picks what Synapse recalls for a question and answers it from that.",
-        purposes=("synapse_understand", "synapse_answer")),
+        purposes=("synapse_understand", "synapse_answer"), claude_code_on_own=True),
     Use("synapse_decision", "Synapse", "Synapse's decision backend",
         "Synapse's experimental way of deciding by a model's log probabilities.",
         only=OPENAI, needs="It reads log probabilities, which only OpenAI's GPT-4.1 models give.",
@@ -732,7 +732,7 @@ USES: tuple[Use, ...] = (
         purposes=("synapse_heldout",), claude_code_on_own=True),
     Use("synapse_dream", "Synapse", "Dreaming",
         "Proposes what Synapse should change about itself from what it saw, for the gate to test.",
-        purposes=("synapse_dream",)),
+        purposes=("synapse_dream",), claude_code_on_own=True),
     # Petar, the evening of 18 October 2026: double calls are part of Auto.
     Use("double_judge", "Auto", "Judging double calls",
         "With blind comparisons on, a small share of answers nobody is there to judge, that "

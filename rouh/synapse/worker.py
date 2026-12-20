@@ -310,6 +310,19 @@ def _finish(job: dict) -> None:
         run_job(job)
         db.run("UPDATE synapse.job SET done_at = now(), locked_by = NULL, error = '' WHERE id = %s", (job["id"],))
     except Exception as exc:  # noqa: BLE001
+        from . import ai
+
+        if isinstance(exc, ai.PlanBusy):
+            # The owner's Claude plan cannot answer now (task 85, item 4): the job waits 20 minutes and keeps its
+            # tries, so a plan at its limit never fails an item and never sends it to the paid API.
+            log.info("Synapse job %s (%s) waits for the Claude plan: %s", job["id"], job["kind"], exc)
+            try:
+                db.run("UPDATE synapse.job SET tries = greatest(0, tries - 1), locked_by = NULL, error = %s, "
+                       "not_before = now() + interval '20 minutes' WHERE id = %s",
+                       (f"waiting for the Claude plan: {exc}"[:2000], job["id"]))
+            except Exception:  # noqa: BLE001
+                pass
+            return
         log.exception("Synapse job %s (%s) failed", job["id"], job["kind"])
         try:
             tries = int(job.get("tries") or 0)
