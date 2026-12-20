@@ -110,6 +110,16 @@ def print_mode(args):
     else:
         said = "I read: " + words[:200]
     model = arg_value(args, "--model") or "claude-opus-5-5"
+    for cue, why in (("LIMIT", "Claude AI usage limit reached|1796410800"),
+                     ("SIGNEDOUT", "Invalid API key · Please run /login")):
+        if cue in words or cue in system:
+            # The plan at its limit, or the sign-in gone, as Claude Code says it in print mode: an error result
+            # (`codex_plan` then asks Codex on the owner's ChatGPT plan, task 182).
+            print(json.dumps({"type": "assistant", "message": {"id": "msg_plan", "model": "<synthetic>", "content": [
+                {"type": "text", "text": why}]}}))
+            print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": why,
+                              "total_cost_usd": 0, "duration_ms": 5, "modelUsage": {}}))
+            sys.exit(0)
     if stop == "refusal":
         # As Claude Code 2.1.316 says a refusal (2 December 2026, task 212): the words the model wrote before its
         # safeguards stopped it, asked once more, then why, and an error as the result.

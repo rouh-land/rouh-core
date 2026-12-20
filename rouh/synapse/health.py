@@ -315,7 +315,7 @@ def cost(now: float | None = None) -> dict:
     from . import db
 
     now = now or time.time()
-    r = db.row("SELECT coalesce(sum(cost_usd), 0) AS usd, count(*) FILTER (WHERE endpoint = 'claude_code') AS plan, "
+    r = db.row("SELECT coalesce(sum(cost_usd), 0) AS usd, count(*) FILTER (WHERE endpoint IN ('claude_code', 'codex')) AS plan, "
                "count(*) FILTER (WHERE provider = 'local') AS local, count(*) AS calls FROM llm_requests "
                "WHERE purpose LIKE 'synapse%%' AND started_at > %s", (now - 86400,)) or {}
     days = [float(d["usd"] or 0) for d in db.rows(
@@ -326,7 +326,7 @@ def cost(now: float | None = None) -> dict:
     jump = week is not None and usd > max(1.0, 2 * week)
     said = (f"${usd:.2f} metered in a day (gate ${COST_GATE_USD:.2f}"
             + (f"; the week before, ${week:.2f} a day" if week is not None else "") + f"); {r.get('plan') or 0} calls on "
-            f"the Claude plan, {r.get('local') or 0} on this machine, {r.get('calls') or 0} in all")
+            f"the Claude or ChatGPT plan, {r.get('local') or 0} on this machine, {r.get('calls') or 0} in all")
     return _entry("memory.cost", "Memory's model cost", False if jump else (True if usd <= COST_GATE_USD else None),
                   f"${usd:.2f} metered in the last day, over twice the week's ${week:.2f} a day" if jump else "", said=said)
 

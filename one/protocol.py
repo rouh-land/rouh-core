@@ -57,7 +57,7 @@ QUEUE_LIMIT = 20_000
 #: the connection's next message is not held up behind them. A browser's
 #: messages arrive one after another, and the first read of a long transcript
 #: would otherwise hold up the keys typed into a run's terminal on the same page.
-IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "disk_cleanup", "proof", "claude_ask", "claude_chat", "claude_account", "claude_live", "boxed_job"})
+IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "disk_cleanup", "proof", "claude_ask", "codex_ask", "claude_chat", "claude_account", "claude_live", "boxed_job"})
 
 CONSOLE = {"id": "console", "name": "the server's own terminal", "surface": "terminal"}
 
@@ -617,6 +617,20 @@ class Client:
         return await claude_ask.ask(system=str(m.get("system") or ""), messages=m.get("messages"),
                                     model=str(m.get("model") or ""), effort=str(m.get("effort") or ""),
                                     timeout=float(m.get("timeout") or 300), claude=self.p.settings.claude)
+
+    async def _do_codex_ask(self, m):
+        """One question asked of Codex on the worker's own ChatGPT plan sign-in, on the owner's own Rouh when
+        its Claude plan cannot answer one of the uses moved onto it (one/codex_ask.py, rouh/codex_plan.py,
+        Petar, 20 December 2026, task 182). Never on an API key.
+
+        ``system``, ``messages`` (Anthropic's shape, pictures and all), ``model``, ``effort`` and
+        ``timeout``; answers ``text``, ``model``, ``usage`` and ``ms``.
+        """
+        from . import codex_ask
+
+        return await codex_ask.ask(system=str(m.get("system") or ""), messages=m.get("messages"),
+                                   model=str(m.get("model") or ""), effort=str(m.get("effort") or ""),
+                                   timeout=float(m.get("timeout") or 300), codex=self.p.settings.codex)
 
     async def _do_boxed_job(self, m):
         """A guest's big change to a page, by Claude Code in a box the kernel holds shut, on a scratch copy

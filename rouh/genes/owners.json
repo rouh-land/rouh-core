@@ -578,6 +578,7 @@
    "files": [
     "rouh/modeldefaults.py",
     "rouh/claude_plan.py",
+    "rouh/codex_plan.py",
     "rouh/modeloutcomes.py",
     "rouh/modelvotes.py",
     "rouh/providerkeys.py",

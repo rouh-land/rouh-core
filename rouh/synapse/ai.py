@@ -676,7 +676,7 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
     u = got.usage or {}
     usage = {"input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
              "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
-             "plan": "claude_code", "list_usd": float(u.get("list_usd") or 0)}
+             "plan": u.get("plan") or "claude_code", "list_usd": float(u.get("list_usd") or 0)}
     return parsed, usage, got.model or model
 
 
@@ -696,7 +696,7 @@ def _plan_room(use: str, ceiling: int) -> None:
         from . import db as _db
 
         _plan_count["n"] = int(_db.value(
-            "SELECT count(*) FROM llm_requests WHERE endpoint = 'claude_code' AND purpose LIKE 'synapse%%' "
+            "SELECT count(*) FROM llm_requests WHERE endpoint IN ('claude_code', 'codex') AND purpose LIKE 'synapse%%' "
             "AND purpose NOT IN ('synapse_judge', 'synapse_heldout') AND started_at > %s", (now - 86400,)) or 0)
         _plan_count["at"] = now
     if _plan_count["n"] >= ceiling:
@@ -765,7 +765,8 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
         raise
     ms, cost = int((time.time() - began) * 1000), 0.0 if plan else price(usage, model)
     if trace is not None:
-        trace.call(kind="generate", purpose=purpose, backend=PLAN_BACKEND if plan else backend_of(model), model=model,
+        trace.call(kind="generate", purpose=purpose,
+                   backend=(usage.get("plan") or PLAN_BACKEND) if plan else backend_of(model), model=model,
                    version=served,
                    ms=ms, tokens_in=usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0),
                    tokens_out=usage.get("output_tokens", 0), cost=cost, items=items)

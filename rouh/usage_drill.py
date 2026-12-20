@@ -29,7 +29,9 @@ Every row of `llm_requests` was paid per use, at list price: it was sent with on
 own API keys. The exception, since 20 December 2026, is a question asked of Claude Code on the
 subscription by the LLM service (`llmlog.plan_call`: Trials, and the Incubator, the morning brief
 and memory's judge on the owner's own Rouh): its row costs $0, its endpoint is `claude_code`, and
-the split by route names it "On your Claude plan". The Claude Code and Codex runs of the one program are on the subscriptions, and
+the split by route names it "On your Claude plan". When that plan could not answer, on the owner's own Rouh
+the question is asked of Codex on the ChatGPT plan instead (`codex_plan`): endpoint `codex`, also $0, named
+"On your ChatGPT plan, through Codex". The Claude Code and Codex runs of the one program are on the subscriptions, and
 their tokens are not in this log at all; what Rouh knows of them is that they ran (`run`). So
 the top levels count them beside the money, as runs, and never as dollars. A Codex run billed
 to the OpenAI key is counted apart, because its cost is per use and is not in this log either.
@@ -62,13 +64,16 @@ DIMS = {"provider": "Company", "model": "Model", "purpose": "Use", "day": "Day",
         "route": "Route"}
 
 #: The route of a call, for the split by route: a boxed job's route is kept in `source`.
-ROUTE_SQL = r"""(CASE WHEN endpoint = 'claude_code' THEN 'plan' WHEN purpose = 'guest_job' THEN source
+ROUTE_SQL = r"""(CASE WHEN endpoint = 'claude_code' THEN 'plan' WHEN endpoint = 'codex' THEN 'codex_plan' WHEN purpose = 'guest_job' THEN source
   WHEN purpose = 'askai' THEN 'quick' ELSE '~other' END)"""
 ROUTE_NAMES = {"quick": "Quick changes and answers (paid API)", "api": "Larger requests on the paid API",
                "guest_subscription": "Larger requests on their own Claude subscription (not billed to you)",
                "owner_approved": "Larger requests you approved, on your subscription (not billed per use)",
                # A question asked of Claude Code on the subscription (`llmlog.plan_call`, 20 December 2026).
                "plan": "On your Claude plan, through Claude Code ($0 per use)",
+               # The same question asked of Codex on the ChatGPT plan when the Claude plan could not answer
+               # (`codex_plan`, task 182, 20 December 2026): on the owner's own Rouh only.
+               "codex_plan": "On your ChatGPT plan, through Codex ($0 per use)",
                "~other": "Everything else, paid per use"}
 
 #: Which source fed a memory call (Petar, 23 November 2026, task 182, step 182-15: "can we split it by source

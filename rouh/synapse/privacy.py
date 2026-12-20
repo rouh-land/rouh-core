@@ -161,6 +161,8 @@ def outbound(days: int = 30) -> list[dict]:
         where = PROVIDERS.get(str(r["provider"]), str(r["provider"]))
         if r["endpoint"] == "claude_code":
             where = "Anthropic (United States), through Claude Code on the owner's plan"
+        elif r["endpoint"] == "codex":
+            where = "OpenAI (United States), through Codex on the owner's ChatGPT plan"
         out.append({"to": where, "provider": r["provider"], "purpose": r["purpose"], "calls": int(r["calls"]),
                     "usd": round(float(r["usd"]), 4), "tokens_sent": int(r["tokens"]),
                     "words_leave": r["provider"] != "local"})

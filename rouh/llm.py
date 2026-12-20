@@ -496,13 +496,18 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
     Since 20 December 2026 each call is still written into the cost log, at $0, with `plan`
     "claude_code" and its list price in its usage (`llmlog.plan_call`), so the stats screen shows
     what moved onto the subscription and whether it answered; nothing of it is a paid request.
-    `said` is who and what it was for (purpose, subject, org_id, user_id, session_id)."""
+    `said` is who and what it was for (purpose, subject, org_id, user_id, session_id).
+
+    Since 20 December 2026 (task 182), when Claude Code says the plan's limit was reached or it is not signed in,
+    a use moved onto the subscription is asked once of Codex on the owner's ChatGPT plan instead, on the owner's
+    own Rouh only (`codex_plan`): the answer then says `usage["plan"]` "codex" and its model is OpenAI's."""
     from .config import effort_for
     from .one_client import OneClient, OneRefused, OneUnavailable
 
     wait = float(timeout or 300)
     level = effort_for(model, effort if effort not in ("", "none") else "low")
     about = {"purpose": use, **(said or {})}
+    said_by = dict(said or {})
     began = time.time()
     try:
         said = await OneClient(timeout=wait + 30).ask(
@@ -512,6 +517,13 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         raise Cannot(f"it asks Claude Code through the one program, and {str(exc)[:1].lower()}{str(exc)[1:]}")
     except OneRefused as exc:
         await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, error=str(exc))
+        from . import codex_plan
+
+        if codex_plan.plan_out(str(exc)) and await asyncio.to_thread(codex_plan.allowed, use, about.get("org_id")):
+            # The Claude plan is at its limit, or Claude Code is not signed in: on the owner's own Rouh the same
+            # question goes once to Codex on the ChatGPT plan, never to the per-use API (`codex_plan`, task 182).
+            return await codex_plan.ask(model, system=system, messages=messages, timeout=timeout, use=use,
+                                        subject=subject, said=said_by, why=str(exc))
         raise Cannot(str(exc))
     usage = dict(said.get("usage") or {})
     usage.update(plan="claude_code", list_usd=float(said.get("list_usd") or 0))

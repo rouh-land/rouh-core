@@ -1592,6 +1592,11 @@ ON_OWN_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Co
 ON_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Code on your own Claude plan, at $0 "
                 "per use; if the plan cannot answer, it waits rather than paying.")
 
+#: What either of the two says on a Rouh where Codex on the owner's ChatGPT plan answers when the Claude plan
+#: cannot (`codex_plan`, task 182, 20 December 2026), in place of "it waits rather than paying".
+CODEX_FALLBACK_SAID = ("if the plan cannot answer, Codex on your ChatGPT plan is asked instead, also $0 per use; "
+                       "if neither can, it waits rather than paying.")
+
 #: What the Models page says beside the same use on a Rouh whose Claude Code is not signed in on a plan.
 FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Connections and this runs on your "
                        "own Claude plan instead of the per-use API.")
@@ -1687,10 +1692,10 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
     """What the Models page says beside a use about the Claude plan: that it runs there, that it would be
     free with a Claude sign-in, or, for a use with nothing to do with it, its own fallback."""
     if use.claude_code_on_own and on_claude_code(use.id, now.org, model):
-        return ON_OWN_PLAN_SAID
+        return _with_codex(use, now, ON_OWN_PLAN_SAID)
     if use.claude_code_on_plan:
         if on_claude_code(use.id, now.org, model):
-            return ON_PLAN_SAID
+            return _with_codex(use, now, ON_PLAN_SAID)
         try:
             from . import claude_plan
 
@@ -1700,6 +1705,19 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
         if known is False:
             return FREE_WITH_PLAN_SAID
     return "" if company(model) in OPEN_PROVIDERS else use.fallback
+
+
+def _with_codex(use: Use, now: "Now", said: str) -> str:
+    """A plan sentence, saying Codex answers when the plan cannot, where it does (`codex_plan.allowed`)."""
+    try:
+        from . import codex_plan
+
+        if not codex_plan.allowed(use.id, now.org):
+            return said
+    except Exception:  # noqa: BLE001 - said as before
+        return said
+    cut = said.find("if the plan cannot answer")
+    return said[:cut] + CODEX_FALLBACK_SAID if cut >= 0 else said
 
 
 def next_claude_model(first: str) -> str:

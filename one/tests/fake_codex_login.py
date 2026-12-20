@@ -98,6 +98,23 @@ def main(args):
         if not os.path.exists(auth()):
             print("ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication", file=sys.stderr)
             return 1
+        if "--json" in args:
+            # One question, as `one/codex_ask.py` asks it: the question on standard input, answered "Codex read:
+            # ..." with the model asked; "$CODEX_HOME/fake-limit" makes the ChatGPT plan be at its limit.
+            words = sys.stdin.read()
+            model = args[args.index("-m") + 1] if "-m" in args else "codex-default"
+            print(json.dumps({"type": "thread.started", "thread_id": "fake-thread"}))
+            print(json.dumps({"type": "turn.started"}))
+            if os.path.exists(os.path.join(home(), "fake-limit")):
+                why = "You've hit your usage limit. Upgrade to Pro or try again later."
+                print(json.dumps({"type": "error", "message": why}))
+                print(json.dumps({"type": "turn.failed", "error": {"message": why}}))
+                return 1
+            print(json.dumps({"type": "item.completed", "item": {"id": "item_0", "type": "agent_message",
+                                                                 "text": f"Codex read ({model}): " + words.strip()[:200]}}))
+            print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 120, "cached_input_tokens": 0,
+                                                                  "output_tokens": 12, "reasoning_output_tokens": 0}}))
+            return 0
         print("codex", file=sys.stderr)
         print("Codex works")
         return 0

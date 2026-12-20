@@ -129,6 +129,9 @@ ALLOWED: dict[str, frozenset[str]] = {
     # "claude_ask" is one question asked of Claude Code on the worker's own Claude sign-in, for a
     # use the Models page runs on Claude Code (one/claude_ask.py, Trials, 1 December 2026): only
     # Rouh's own connection may, because it spends the person's subscription.
+    # "codex_ask" is the same question asked of Codex on the worker's own ChatGPT plan sign-in, on the
+    # owner's own Rouh when its Claude plan cannot answer (one/codex_ask.py, task 182, 20 December 2026):
+    # only Rouh's own connection may, because it spends the person's plan; never on an API key.
     # "claude_chat" is one turn of a free chat on a Claude Code session of its own
     # (one/claude_chat.py, Free Chat, 3 December 2026): only Rouh's own connection may, for the same
     # reason, and because the session may work in the workspace.
@@ -145,7 +148,7 @@ ALLOWED: dict[str, frozenset[str]] = {
     # in that guest's own Claude Code folder, which only they signed in.
     "voice": frozenset({
         "hello", "ping", "runs", "run", "tree", "tail", "questions", "start", "stop", "say",
-        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "claude_chat", "claude_account", "claude_live",
+        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "codex_ask", "claude_chat", "claude_account", "claude_live",
         "boxed_job", "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "disk_cleanup", "run_doors", "run_token_check", "door_attempts", "proof",
     }),
     "phone": frozenset({"hello", "ping", "answer"}),

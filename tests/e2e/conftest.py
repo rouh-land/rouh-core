@@ -852,6 +852,9 @@ def one_app(tmp_path_factory) -> App:
         # Rouh's page signs this program's Claude Code in (`one/claude_signin.py`), on the stand-in in a folder
         # of this world's (`one/tests/dev_server.py`): for a Rouh whose uses run on its own Claude plan.
         env["ONE_CLAUDE_SIGNIN"] = "1"
+        # And Codex's folder is this world's too, so its stand-in's sign-in (and a plan at its limit,
+        # `fake-limit`) never touches the worker's real ~/.codex (task 182, the Codex fallback).
+        env["CODEX_HOME"] = str(folder / "codex-home")
     app = start(
         "one",
         [sys.executable, "-m", "one.tests.dev_server", str(world), str(port)],
