@@ -37,6 +37,7 @@ import logging
 import threading
 import time
 
+from . import worklabel
 from .config import model_name
 
 log = logging.getLogger("rouh.turntrace")
@@ -255,11 +256,15 @@ class Trace:
         elif kind == "tool_start" and not message.get("orb_only"):
             key = "tool-" + str(message.get("id") or message.get("name") or "")
             self.start("tool", str(message.get("name") or "tool"), key=key,
-                       what=str(message.get("what") or "")[:200], input=_short(message.get("input"), 600))
+                       what=str(message.get("what") or "")[:200], input=_short(message.get("input"), 600),
+                       plain=str(message.get("plain") or "")[:80] or worklabel.plain_doing(message.get("name")))
         elif kind == "tool_update" and not message.get("orb_only"):
             key = "tool-" + str(message.get("id") or message.get("name") or "")
             if message.get("input") is not None:
                 self.update(key, input=_short(message.get("input"), 600))
+            if message.get("name"):
+                # A call of Luna's that turned out to read a page says so from here on (PROTOCOL.md).
+                self.update(key, plain=worklabel.plain_doing(message.get("name")))
         elif kind == "tool_end" and not message.get("orb_only"):
             key = "tool-" + str(message.get("id") or message.get("name") or "")
             # What it said back, in short, with whether it worked.
@@ -421,8 +426,10 @@ class Trace:
         running = [lane for lane in lanes if lane["state"] == RUNNING]
         tool = [lane for lane in running if lane["kind"] == "tool"]
         if tool:
+            # In plain words, never the tool's name or the command it ran (Petar, 20 December 2026:
+            # what Rouh is doing right now, as another assistant says "Updating settings").
             lane = tool[-1]
-            return lane.get("what") or ("Running " + lane["name"])
+            return lane.get("plain") or worklabel.plain_doing(lane.get("name"))
         model = [lane for lane in running if lane["kind"] == "model"]
         if model:
             lane = model[-1]
@@ -432,7 +439,7 @@ class Trace:
                 return (f"No word from {who} for {lane['quiet_s']} s: {company} may be busy. "
                         "Still trying")
             return {WAITING: f"Waiting for {who}'s first word", THINKING: f"{who} is thinking",
-                    WRITING: f"{who} is writing", CALLING: f"{who} is choosing a tool"}.get(
+                    WRITING: f"{who} is writing", CALLING: f"{who} is deciding what to do next"}.get(
                 lane.get("phase") or WAITING, f"{who} is answering")
         step = [lane for lane in running if lane["kind"] == "step"]
         if step:

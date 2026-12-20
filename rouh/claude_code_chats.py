@@ -939,7 +939,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                             resuming=bool(m.get("resuming")))
             what = "Resuming the Claude Code session" if m.get("resuming") else "Starting a Claude Code session"
             await emit({"type": "tool_start", "id": starting["id"], "name": "Claude Code", "input": "",
-                        "what": what, "detail": str(m.get("session") or "")[:8], "where": "claude_code"})
+                        "what": what, "plain": "Getting ready", "detail": str(m.get("session") or "")[:8],
+                        "where": "claude_code"})
         elif k == "sent":
             state["sent"] = True
         elif k == "text":
@@ -998,13 +999,15 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             await end_starting()
             state["compacting"] = f"cc-compact-{int(time.time() * 1000)}"
             await emit({"type": "tool_start", "id": state["compacting"], "name": "Claude Code", "input": "",
-                        "what": "Shortening the conversation", "detail": "", "where": "claude_code"})
+                        "what": "Shortening the conversation", "plain": "Tidying up the conversation", "detail": "",
+                        "where": "claude_code"})
         elif k == "compacted":
             line = compacted_words(m)
             if not state["compacting"]:
                 state["compacting"] = f"cc-compact-{int(time.time() * 1000)}"
                 await emit({"type": "tool_start", "id": state["compacting"], "name": "Claude Code", "input": "",
-                            "what": "Shortening the conversation", "detail": "", "where": "claude_code"})
+                            "what": "Shortening the conversation", "plain": "Tidying up the conversation",
+                            "detail": "", "where": "claude_code"})
             sizes = (f"From {_k(int(m.get('pre') or 0))} to {_k(int(m.get('post') or 0))} tokens"
                      if m.get("pre") and m.get("post") else "Done")
             await emit({"type": "tool_end", "id": state["compacting"], "name": "Claude Code", "ok": True,
@@ -1064,14 +1067,16 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         # new options (`one/claude_live.py`, the stamp), and the chat says so rather than changing in silence.
         line = f"cc-options-{int(time.time() * 1000)}"
         await emit({"type": "tool_start", "id": line, "name": "Chat Options", "input": "",
-                    "what": "Chat Options changed", "detail": "; ".join(changed)[:200], "where": "claude_code"})
+                    "what": "Chat Options changed", "plain": "Updating the chat settings",
+                    "detail": "; ".join(changed)[:200], "where": "claude_code"})
         await emit({"type": "tool_end", "id": line, "name": "Chat Options", "ok": True,
                     "summary": "Carried into the Claude Code session: " + "; ".join(changed),
                     "where": "claude_code"})
     if rewind and record.get("session"):
         line = f"cc-rewind-{int(time.time() * 1000)}"
         await emit({"type": "tool_start", "id": line, "name": "Claude Code", "input": "",
-                    "what": "Starting the session again from before this message", "detail": "", "where": "claude_code"})
+                    "what": "Starting the session again from before this message", "plain": "Getting ready",
+                    "detail": "", "where": "claude_code"})
         await emit({"type": "tool_end", "id": line, "name": "Claude Code", "ok": True,
                     "summary": "The old answer is not in it", "where": "claude_code"})
     if model_note:
@@ -1795,7 +1800,8 @@ async def _btw(brain, session_id: str, question, words: str, emit, who, record: 
     said: list[str] = []
     line = f"cc-btw-{int(time.time() * 1000)}"
     await emit({"type": "tool_start", "id": line, "name": "Claude Code", "input": "",
-                "what": "A side question", "detail": "on a copy of the session", "where": "claude_code"})
+                "what": "A side question", "plain": "Answering a side question", "detail": "on a copy of the session",
+                "where": "claude_code"})
     question.write()
 
     async def on_event(m: dict) -> None:

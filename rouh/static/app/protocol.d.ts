@@ -66,7 +66,7 @@ export interface ServerMessages {
   dictation: { on: any; };
   /** What was dictated, written out for the box and never asked (`Session` `into_box`); '' when nothing was heard. */
   dictated: { text: string; };
-  tool_start: { id: any; name: any; input: any; what: any; detail: any; orb_only?: boolean; };
+  tool_start: { id: any; name: any; input: any; what: any; detail: any; plain?: string; orb_only?: boolean; };
   /** What Synapse Master's look-ups did for one of the person's messages: its whole timeline, sent whenever it changes (`rouh/recalling.py`). */
   recall: { timeline: RecallTimeline; msg: number | null; note: boolean; turn_id?: any; chat?: any; };
   /** Every step of the turn now running, sent whenever it changes (`rouh/turntrace.py`): the label in place of the dots, the model decision as soon as it is made, and the timeline in the reply. */

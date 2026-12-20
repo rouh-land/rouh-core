@@ -28,7 +28,7 @@ from typing import Any, Callable, Mapping
 from urllib.parse import urlsplit
 
 __all__ = ["WHAT_MAX", "DETAIL_MAX", "redact", "words", "describe_step", "describe_helper",
-           "given", "describe_doing", "command_input", "command_output"]
+           "given", "describe_doing", "command_input", "command_output", "plain_doing"]
 
 #: The hover line. Short enough to read in a glance next to the pointer.
 WHAT_MAX = 90
@@ -1647,3 +1647,191 @@ def command_output(name: Any, payload: Any) -> str | None:
     if text.strip() == NO_OUTPUT:
         return ""
     return redact(text, _IN_OUTPUT)[:SHOWN_MAX]
+
+
+# ---------------------------------------------------------------------------
+# The live line while Rouh works
+# ---------------------------------------------------------------------------
+
+#: What Rouh is doing, in a few plain words, for the line that stands in place
+#: of the answer while a tool runs (`turntrace.Trace.now_said`, the sign under
+#: "Rouh" in the chat). Petar, 20 December 2026, after seeing another assistant
+#: say "Updating settings" under its name while it worked: a short, plain live
+#: line of what Rouh is doing right now, driven by the call in progress, with
+#: nothing internal in it - no tool name, no id, no command. ``what`` above is
+#: the longer line for the orb's hover and the timeline; this is the glance.
+PLAIN: dict[str, str] = {
+    # The web and pages
+    "web_search": "Searching the web", "WebSearch": "Searching the web",
+    "web_fetch": "Reading a web page", "WebFetch": "Reading a web page",
+    "browser_fetch": "Reading a web page", "browser": "Using the browser",
+    "your_browser": "Using your browser", "read_rouh_link": "Opening a page in Rouh",
+    "youtube_search": "Searching YouTube", "youtube_transcript": "Watching a video",
+    "reddit_search": "Searching Reddit", "linkedin_search": "Searching LinkedIn",
+    "linkedin_profile": "Reading a LinkedIn profile", "eu_trade_mark": "Checking trade marks",
+    "public_holidays": "Checking public holidays", "shop_catalog": "Looking through the shop",
+    "shipping": "Checking a delivery",
+    # Finding its own tools
+    "tool_search_tool_regex": "Getting ready", "tool_search_tool_bm25": "Getting ready",
+    "find_tools": "Getting ready", "tool_search": "Getting ready",
+    # Pictures and video
+    "make_picture": "Drawing a picture", "change_picture": "Changing a picture",
+    "make_video": "Making a video", "make_clip": "Making a video clip",
+    # Commands and code
+    "run_command": "Running a command", "Bash": "Running a command",
+    "BashOutput": "Checking a command", "KillShell": "Stopping a command",
+    "KillBash": "Stopping a command", "code_execution": "Working it out",
+    "bash_code_execution": "Working it out", "text_editor_code_execution": "Working it out",
+    "Read": "Reading a file", "Edit": "Editing a file", "MultiEdit": "Editing a file",
+    "Write": "Writing a file", "NotebookEdit": "Editing a notebook", "Grep": "Searching files",
+    "Glob": "Looking for files", "LS": "Looking through a folder", "Task": "Starting a helper",
+    "Agent": "Starting a helper", "TodoWrite": "Planning the steps",
+    "Claude Code": "Getting ready", "Chat Options": "Updating the chat settings",
+    # The canvas and the screen
+    "show_on_screen": "Putting it on the screen", "show_workspace_page": "Opening a page",
+    "show_canvas": "Opening the canvas", "show_again": "Bringing a card back",
+    "read_card": "Looking through past work", "revise_on_screen": "Updating the card",
+    "what_was_on_screen": "Looking back at the screen", "set_panels": "Changing the layout",
+    "show_inbox": "Opening your inbox", "show_contact": "Opening a contact",
+    "show_the_gaps": "Finding what is missing", "print_page": "Getting a page ready to print",
+    "edit_page": "Editing the page", "read_page_source": "Reading the page",
+    "rename_this_chat": "Naming this chat", "pin": "Pinning it",
+    # Memory and notes
+    "remember": "Remembering that", "forget": "Forgetting that", "keep_fact": "Remembering that",
+    "list_memory": "Looking in memory", "recall_result": "Looking in memory",
+    "synapse_find": "Looking in memory", "synapse_query": "Looking in memory",
+    "synapse_add": "Remembering that", "synapse_edit": "Updating memory",
+    "capture_thought": "Writing that down", "thoughts": "Reading your thoughts",
+    "remember_for_contact": "Remembering that",
+    # Time
+    "schedule": "Setting a reminder", "change_scheduled": "Changing a reminder",
+    "upcoming": "Checking what is coming up", "clockwork_for_contact": "Checking the schedule",
+    "list_calendars": "Checking your calendar", "list_calendar_events": "Checking your calendar",
+    "read_calendar_event": "Checking your calendar", "read_calendar_link": "Checking your calendar",
+    "when_free": "Finding a free time", "meeting_hours": "Checking your meetings",
+    "block_my_time": "Blocking time in your calendar",
+    "create_calendar_event": "Adding it to your calendar",
+    "update_calendar_event": "Updating your calendar", "delete_calendar_event": "Updating your calendar",
+    "restore_calendar_event": "Updating your calendar", "add_shared_calendar": "Adding a calendar",
+    "create_calendar": "Making a calendar", "share_calendar": "Sharing a calendar",
+    # Goals and tasks
+    "set_goal": "Setting the goal", "plan_goal": "Planning the goal", "goal_step": "Updating the goal",
+    "goals": "Checking your goals", "goal_control": "Updating the goal", "quest": "Starting long work",
+    "long_work": "Starting long work", "check_tasks": "Checking your tasks",
+    "make_a_task": "Making a task", "move_task": "Moving a task", "tidy_tasks": "Tidying your tasks",
+    "look_at_task": "Reading a task", "what_task_changed": "Checking what changed",
+    "publish_task": "Sharing a task", "share_with_person": "Sharing a task",
+    "check_task_sharing": "Checking who can see it", "shared_task": "Opening a shared task",
+    "read_granted_tasks": "Reading shared tasks", "share_granted_page": "Sharing a page",
+    "decisions": "Checking your decisions", "actions": "Checking your actions",
+    "to_answer": "Checking what waits on you", "promised_to_you": "Checking what you were promised",
+    "between_us": "Looking at what is between you", "unread_lists": "Checking what is unread",
+    # Jobs
+    "delegate_task": "Starting a job", "assistant_job": "Starting a job", "look_into": "Starting a job",
+    "reply_to_task": "Passing word to a job", "read_task_log": "Checking on a job",
+    "job_status": "Checking on a job", "stop_task": "Stopping a job",
+    "what_is_running": "Checking what is running", "one_start": "Starting a job",
+    "one_say": "Passing word to a job", "one_stop": "Stopping a job", "one_runs": "Checking on jobs",
+    "one_answer": "Answering a job", "one_give": "Handing over to a job",
+    "one_take": "Taking over a job", "answer_conflict": "Settling a clash",
+    "delegate": "Passing it on", "delegate_act": "Passing it on", "trials": "Checking the trials",
+    # Rouh itself
+    "improve_myself": "Planning a change to myself", "deploy_myself": "Updating myself",
+    "update_rouh": "Updating myself", "server_health": "Checking how I am running",
+    "read_rouh_log": "Reading my own log", "connection_status": "Checking the connections",
+    "model_defaults": "Checking the models", "mcp_servers": "Checking the connections",
+    "agent_instructions": "Reading the rules", "skills": "Checking my skills",
+    "import_agent": "Bringing in an assistant", "gene_draft": "Drafting a new feature",
+    "gene_offer": "Offering a new feature", "reject_gene": "Taking a feature out",
+    "read_capability": "Checking what is allowed", "hosted_rouhs": "Checking hosted Rouhs",
+    "apps": "Checking your apps", "cloudflare": "Checking the website settings",
+    "heartbeat": "Checking in", "heartbeat_end": "Checking in", "heartbeat_ask": "Checking in",
+    "heartbeat_brief": "Checking in", "heartbeat_ledger": "Checking in", "heartbeat_next": "Checking in",
+    "heartbeat_thread": "Checking in", "heartbeat_record": "Checking in",
+    "heartbeat_reported": "Checking in", "new_box": "Setting up a new space",
+    "open_box": "Opening a space", "watch_list": "Checking the watch list",
+    "what_is_this": "Working out what this is", "read_workspace": "Reading your files",
+    "open_files": "Opening files", "take_off_files": "Taking files off",
+    # Mail and messages
+    "read_recent_mail": "Reading your inbox", "read_mail": "Reading an email",
+    "read_mail_attachment": "Opening an attachment", "mail_find": "Searching your mail",
+    "mail_file": "Opening an attachment", "modify_mail": "Tidying your inbox",
+    "mail_alerts": "Checking mail alerts", "rouh_mail": "Checking my inbox",
+    "handle_email_again": "Looking at an email again", "send_mail": "Writing an email",
+    "draft_mail": "Drafting an email", "forward_mail": "Forwarding an email",
+    "forward_thread": "Forwarding an email", "worker_outbox": "Checking the outbox",
+    "notify_owner": "Writing to you", "notify_petar": "Writing to you",
+    "send_telegram": "Sending a message", "send_imessage": "Sending a message",
+    "reply_times": "Checking reply times", "request_from_rouh": "Asking for help",
+    "request_status": "Checking on a request",
+    "slack_channels": "Checking Slack", "slack_join": "Joining a Slack channel",
+    "slack_link": "Opening a Slack link", "slack_read": "Reading Slack",
+    "slack_search": "Searching Slack", "slack_send": "Writing in Slack",
+    "teams_list": "Checking Teams", "teams_open_link": "Opening a Teams link",
+    "teams_read": "Reading Teams", "teams_search": "Searching Teams", "teams_send": "Writing in Teams",
+    # People
+    "search_contacts": "Looking up a contact", "save_contact": "Saving a contact",
+    "delete_contact": "Removing a contact", "contact_card": "Reading a contact",
+    "contact_changes": "Checking contact changes", "contact_relationships": "Checking who knows whom",
+    "update_contact_profile": "Updating a contact", "link_person": "Linking a contact",
+    "same_contact": "Checking for a duplicate contact", "no_company": "Checking contacts",
+    "save_pet": "Saving a pet", "meeting_people": "Checking who you met",
+    "meeting_read": "Reading a meeting", "meeting_search": "Searching your meetings",
+    # Drive and documents
+    "search_drive": "Searching your Drive", "list_drive_folder": "Looking in your Drive",
+    "list_shared_drives": "Looking in your Drive", "create_shared_drive": "Making a shared drive",
+    "add_shared_drive_members": "Sharing a drive", "write_drive_file": "Saving to your Drive",
+    "upload_drive_file": "Saving to your Drive", "create_drive_folder": "Making a folder",
+    "manage_drive_file": "Updating a file", "copy_drive_file": "Copying a file",
+    "share_drive_file": "Sharing a file", "list_drive_permissions": "Checking who can see it",
+    "read_doc": "Reading a document", "doc_changes": "Checking what changed",
+    "create_doc": "Writing a document", "edit_doc": "Editing a document",
+    "edit_sheet": "Editing a spreadsheet", "edit_slides": "Editing slides",
+    "find_slides": "Looking for slides", "comment_on_doc": "Commenting on a document",
+    "reply_to_doc_comment": "Answering a comment", "answer_comments": "Answering comments",
+    "page_comments": "Reading comments", "comments_by": "Reading comments",
+    # Money
+    "payments": "Checking payments", "stripe": "Checking payments",
+    # Home and devices
+    "hue": "Changing the lights", "music": "Playing music", "vacuum": "Talking to the vacuum",
+    "robot_volume": "Changing the volume", "robot_bluetooth": "Connecting a speaker",
+    "projector": "Using the projector", "phone": "Making a call", "mac": "Using your Mac",
+    "ask_for_location": "Asking where you are",
+    # Ideas
+    "incubator_add": "Adding an idea", "incubator_edit": "Updating an idea",
+    "incubator_link": "Linking ideas", "incubator_list": "Looking through ideas",
+    "incubator_merge": "Joining ideas", "incubator_read": "Reading an idea",
+    "incubator_score": "Scoring an idea", "incubator_status": "Updating an idea",
+}
+
+#: For a tool not in the table, a word in its name says what it is about.
+_PLAIN_TOPICS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(p, re.I), said) for p, said in (
+        (r"gmail|mail|inbox|thread", "Checking your mail"),
+        (r"calendar|event|meeting", "Checking your calendar"),
+        (r"drive|doc|sheet|slide|file", "Looking at your files"),
+        (r"contact|person|people", "Looking up a contact"),
+        (r"slack|teams|message|chat", "Checking messages"),
+        (r"search|find|query|look", "Looking it up"),
+        (r"task|job|run", "Checking your work"),
+        (r"web|fetch|page|url", "Reading a web page"),
+    ))
+
+#: When nothing says what a call is about.
+PLAIN_DEFAULT = "Working on it"
+
+
+def plain_doing(name: Any) -> str:
+    """What a tool call is doing, in a few plain words, never its name."""
+    name = str(name or "")
+    if name.startswith(_GATEWAY):
+        name = name[len(_GATEWAY):]
+    if name in PLAIN:
+        return PLAIN[name]
+    tool = name.split("__")[-1] if name.startswith("mcp__") else name
+    if tool in PLAIN:
+        return PLAIN[tool]
+    for pattern, said in _PLAIN_TOPICS:
+        if pattern.search(name):
+            return said
+    return PLAIN_DEFAULT
