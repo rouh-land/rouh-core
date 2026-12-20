@@ -18,3 +18,9 @@ Built into the real page after round 2. Found while proving it in the browser an
 ## Small change (20 December 2026, later)
 
 Petar's four points after seeing it live: no spinner; the ⋯ about 20 px from the icon (now 8 px clear, dots 20 px from the tile, a 24 x 36 px target, bar 88 px); Help's resting line no longer comes over the tile's name card (tiles carry `data-own-tip`, which app/hold_help.js leaves alone; ? then click still explains them); the open slot as a tab joined to the page instead of the ringed tile in a rounded box. Small tier, no critic loop. Subtraction round: 12 found, none removed (11 outside this change, kept as he asked; the 12th says something the tab does not).
+
+Trial round 1 (trial 2058, desktop): failed, though the tester reached the name and Rename in 3 steps. The one problem about this change, "the selected job is marked only by a faint box", is fixed: the tab's outline and the bar's edge line it breaks through are drawn in the text colour at 24%, so the open slot stands out at a glance and still opens into the page. The rest (names only on hover, the dashes, the menu's and the dialog's words, an unrelated notice) are outside these four points and stay as Petar asked.
+
+Trial round 2 (trial 2060): failed, the tester got there partly. Its two problems about this change were fixed: the open slot's outline is now the text colour at 50%, clearly heavier than any panel border, while the bar's long edge line stays at 20%; the ⋯ rests at 75% instead of 50%, so it is seen before it is looked for.
+
+Trial round 3 (trial 2061): failed, landed by the rule. Left open on the list: names only on hover (his choice), the dashes' meaning, the menu's and dialog's words, and "the current job is shown by a faint frame only, and its name appears far away", which now asks mainly for the name on the bar.
