@@ -10690,13 +10690,13 @@ a.att-name:hover { text-decoration: underline; }
 
    Petar, 26 October 2026 (fr_341089f4b07a), with a mockup: the chat a fork
    came off and the fork from it are dimmed strips either side of it, each
-   its chevron, its number on the path and its name read sideways, and the
-   head has the count between two arrows in front of the chat's name
-   (`forkStrip`, `forkNavPaint` in app/chats.js). The chat being talked in
+   its chevron, its number on the path and its name read sideways
+   (`forkStrip` in app/chats.js). Since 20 December 2026 the bar on the left
+   holds every chat on the path above, and the head's count is gone. The chat being talked in
    takes whatever the strips leave, so the room kept for them never moves
    the canvas. A phone has the same strips since 5 December 2026, narrower
    (`forkWholeRow` in app/chats.js). */
-.fork-strip, .fork-nav { display: none; }
+.fork-strip { display: none; }
 .col-chat.stripped .chat-self { flex: 1 1 0; }
 .col-chat.stripped .fork-pane.fork-strip {
   appearance: none; font: inherit; cursor: pointer;
@@ -10756,41 +10756,6 @@ a.att-name:hover { text-decoration: underline; }
 /* Under the head the strips have no glyph to be level with, so their chevrons sit near their tops. */
 .col-chat.stripped:has(#chatHeadLift:not([hidden])) .fork-pane.fork-strip { padding-top: 12px; }
 
-@media (min-width: 900px) {
-  .fork-nav:not([hidden]) {
-    display: flex; align-items: stretch; flex: 0 0 auto;
-    height: var(--top-chip); box-sizing: border-box;
-    border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
-  }
-  .fork-nav-step, .fork-nav-count {
-    appearance: none; cursor: pointer; font: inherit;
-    background: transparent; border: 0; padding: 0;
-    display: flex; align-items: center; justify-content: center;
-    color: var(--dim);
-  }
-  .fork-nav-step { width: 28px; }
-  .fork-nav-count {
-    gap: 5px; padding: 0 8px;
-    border-left: 1px solid var(--line); border-right: 1px solid var(--line);
-    color: var(--text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
-  }
-  .fork-nav-count > svg:first-child { color: var(--accent); }
-  .fork-nav-of { color: var(--dim); margin: 0 1px; }
-  .fork-nav-caret { color: var(--dim); }
-  .fork-nav-step:hover:not(:disabled), .fork-nav-count:hover,
-  .fork-nav-count[aria-expanded="true"] { background: var(--panel-2); color: var(--text); }
-  .fork-nav-step:disabled { opacity: 0.35; cursor: default; }
-  .fork-nav-step:focus-visible, .fork-nav-count:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  /* The count says it is a fork, so the fork glyph before the name goes. */
-  .crumb:has(> .fork-nav:not([hidden])) .crumb-fork { display: none; }
-  .crumb:has(> .fork-nav:not([hidden])) { gap: 10px; }
-}
-/* The whole path behind the count: each chat a step in from the one it
-   came off, its number as its strip has it, this one marked. */
-.fork-path { position: fixed; z-index: 60; min-width: 240px; max-width: min(420px, 90vw); }
-.fork-path-item { padding-left: calc(9px + var(--depth, 0) * 14px); }
-.fork-path-item .fork-strip-no { flex: 0 0 auto; }
-.fork-path-item.is-here { background: var(--menu-hover); font-weight: 600; }
 .fork-strip-no {
   font-family: var(--mono); font-size: 10.5px; line-height: 1; font-weight: 600;
   min-width: 18px; box-sizing: border-box; padding: 3px 4px; text-align: center;
@@ -15312,8 +15277,10 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 
 /* Back to Chats, on the bar at the left of a chat (`chatsStrip` in app/chats.js; Petar, 20 December 2026: "it
    should be on the vertical bar like the parent chats"). Alone, it is a strip like a side chat's parent: its
-   chevron, the chats glyph and the word read upwards. Over a side chat's parent strip the two share the one
-   column (`.fork-stack`): Chats at the top, only as tall as it needs, and the parent's strip under it. */
+   chevron, the chats glyph and the word read upwards. Over a side chat's path the strips share the one
+   column (`.fork-stack`): Chats at the top, only as tall as it needs, and a strip for each chat above this
+   one under it, the parent last, sharing the rest (Petar, the same day: "that by itself could replace the
+   dropdown. we can have space for up to 3,4 deep level ... needs to be fairly compact"). */
 .chats-strip .chats-strip-glyph { margin-top: -4px; }
 /* In the blue the old "‹ Chats" link had, so the way back reads as one at a glance (trial 2015: a tester on
    a phone saw nothing that said where back was); a parent's strip stays dim, as a chat beside this one. */
@@ -15323,13 +15290,29 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   flex: 0 0 var(--strip-peek); min-width: 0; min-height: 0;
   display: flex; flex-direction: column; gap: var(--strip-gap);
 }
-.col-chat.stripped .fork-stack > .fork-pane.fork-strip { flex: 1 1 0; width: auto; margin-top: 0; }
-.col-chat.stripped .fork-stack > .fork-pane.chats-strip.is-compact { flex: 0 0 auto; padding-bottom: 14px; }
+.col-chat.stripped .fork-stack > .fork-pane.fork-strip { flex: 1 1 0; width: auto; margin-top: 0; min-height: 64px; }
+.col-chat.stripped .fork-stack > .fork-pane.chats-strip.is-compact { flex: 0 0 auto; min-height: 0; padding-bottom: 14px; }
+/* In a stack every strip keeps its chevron, the sign it leads back up (trial 2051: a tester on a phone could
+   not tell the strips were the way up), a little closer to its number; Chats keeps its chevron and word,
+   without the glyph. */
+.col-chat.stripped .fork-stack > .fork-pane.chats-strip > .chats-strip-glyph { display: none; }
+.col-chat.stripped .fork-stack > .fork-pane.fork-strip { gap: 6px; }
 @media (max-width: 899px) {
   /* The column starts under the head's row, as the strips do there; the orb's room is at the foot of the
      parent's strip, and Chats' strip at the top needs none. */
   .col-chat.stripped .fork-stack { margin-top: calc(var(--top-air) * 2 + var(--top-chip)); }
   .col-chat.stripped .fork-stack > .fork-pane.chats-strip.is-compact { padding-bottom: 14px; }
+}
+/* The orb stands over the foot of the bar, at a desk as on a phone, so its room is under the last strip
+   only, the parent's, which keeps its own share of the bar above that room; the strips above it end where
+   their names do. */
+.col-chat.stripped .fork-stack > .fork-pane.fork-strip:not(:last-child) { padding-bottom: 12px; }
+/* The parent, nearest the chat, is the one most often pressed and most needs its name (trial 2051: "The chat
+   I most need to recognise is the one cut"), so over the orb's room it takes half as much again as each of
+   the others. */
+.col-chat.stripped .fork-stack > .fork-pane.fork-strip:last-child:not(:first-child) {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 190px);
+  flex: 1.5 1 calc(env(safe-area-inset-bottom, 0px) + 190px);
 }
 @media (max-width: 640px) {
   #chatCol.stripped .fork-stack { margin-top: var(--row2-top); }
@@ -15368,3 +15351,21 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 .page-find-btn:disabled { color: var(--dimmer); cursor: default; }
 ::highlight(rouh-find) { background-color: rgba(128, 128, 128, 0.45); color: inherit; }
 ::highlight(rouh-find-now) { background-color: #ffd60a; color: #141100; }
+
+/* A canvas head with the way back to a chat in it (the Guide's "‹ chat name"): in a narrow canvas the pill
+   gives way first, its name cut with an ellipsis, and the title keeps room for a word, rather than being
+   squeezed one letter a line while the close cross runs off the screen. */
+.canvas-layer > .run-head > .clear-back { flex-shrink: 1; min-width: 36px; margin-right: 4px; }
+.canvas-layer > .run-head > .run-heading { min-width: min(6em, 30%); }
+.canvas-layer > .run-head > .clear-back > svg { flex: 0 0 auto; }
+/* A sub-chat's own number on its path, before its icon (`forksPaint` in app/chats.js), boxed as the strips'
+   numbers are. */
+#chatCol .crumb-title[data-depth]::before {
+  content: attr(data-depth); flex: 0 0 auto; align-self: center; display: inline-block;
+  margin-right: 8px; min-width: 18px; box-sizing: border-box; padding: 3px 4px; text-align: center;
+  font-family: var(--mono); font-size: 10.5px; line-height: 1; font-weight: 600;
+  border: 1px solid var(--line); border-radius: 4px; color: var(--dim); vertical-align: middle;
+}
+@media (max-width: 640px) {
+  #chatCol .crumb-title[data-depth]::before { margin-left: 8px; margin-right: 4px; }
+}

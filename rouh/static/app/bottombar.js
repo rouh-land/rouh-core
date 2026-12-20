@@ -328,14 +328,12 @@ function navHead() {
   var canvas = $('canvasPanel');
   if (pane.id === 'chatCol') {
     var lift = $('chatHeadLift');
-    if (lift && !lift.hidden) {
-      // Over the strip back to Chats alone, the two stand in the chat's own row, before its name, as in any
-      // chat; over a side chat's strips they keep a row of their own, so the count's back arrow stays over
-      // the strip on the left (Petar, 17 December 2026).
-      var nav = $('forkNav'), row = /** @type {HTMLElement | null} */ (lift.querySelector(':scope > .crumb'));
-      if (row && (!nav || nav.hidden)) return row;
-      return lift;
-    }
+    // Always in the chat's own row, before its name, in every chat and on Chats: one head on one line
+    // (Petar, 20 December 2026: "back buttons should be on the same line as the other stuff ... those need
+    // to be unified into one thing"). They had a row of their own over a side chat's head, and there they
+    // were left behind the Chats title when Chats opened from a side chat.
+    var row = /** @type {HTMLElement | null} */ (lift && !lift.hidden ? lift.querySelector(':scope > .crumb') : null);
+    if (row) return row;
     return /** @type {HTMLElement | null} */ (document.querySelector('#chatSelf .panel-transcript > .crumb'));
   }
   var bar = $('canvasBar');

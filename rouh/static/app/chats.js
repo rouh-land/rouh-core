@@ -1510,8 +1510,15 @@ function forksPaint() {
   left.hidden = !(home || (forked && at > 0));
   right.hidden = !forked || at === strip.length - 1;
   col.classList.toggle('stripped', on);
-  forkNavPaint(forked ? at : -1);
   headLift(on);
+  // A sub-chat's own number on its path, in its title before its icon, as the strips on the left number the
+  // chats above it: with 1, 2, 3 on the bar and 4 here, the bar reads as the way up (trial 2052: a tester
+  // could not tell what the strips' numbers meant). On a phone the title is the pill, so it is inside it.
+  var title = $('crumbTitle');
+  if (title) {
+    if (forked && at > 0) title.setAttribute('data-depth', String(at + 1));
+    else title.removeAttribute('data-depth');
+  }
   // The cross in the corner of the chat being talked in, when it is a fork.
   // Unlink is on its three dots since 4 November 2026, not a circle here.
   var self = $('chatSelf'), lifted = $('chatHeadLift');
@@ -1526,12 +1533,18 @@ function forksPaint() {
     else self.appendChild(forkX(strip[at]));
   }
   if (!forkWholeRow()) {
-    // The chat it came off and the fork from it are strips either side of
-    // it, and the rest of the path is behind the count (`forkStrip`).
-    // The way back to Chats is the top of the bar on the left (`chatsStrip`).
-    var up = forked && at > 0 ? forkStrip(strip[at - 1], at - 1, 'left') : null;
-    if (home) left.appendChild(up ? forkStack(chatsStrip(true), up) : chatsStrip(false));
-    else if (up) left.appendChild(up);
+    // The bar on the left is the whole path up, one strip a level, and nothing else leads up: Chats at the
+    // top (`chatsStrip`), then every chat this one came from, the main chat first and the parent last, so
+    // the parent stands nearest. Petar, 20 December 2026, of the bar split into Chats and the parent: "I
+    // kind of love that. that by itself could replace the dropdown. we can have space for up to 3,4 deep
+    // level". So the count and its menu of the whole path are gone, and a path deeper than `FORK_UP` keeps
+    // its nearest chats, each numbered from the main chat, so the numbers still say how deep it goes.
+    // The fork from this one is the strip on the right.
+    var ups = [];
+    for (i = forked ? Math.max(0, at - FORK_UP) : at; forked && i < at; i++) ups.push(forkStrip(strip[i], i, 'left'));
+    if (home) ups.unshift(chatsStrip(ups.length > 0));
+    if (ups.length > 1) left.appendChild(forkStack(ups));
+    else if (ups.length) left.appendChild(ups[0]);
     if (forked && at < strip.length - 1) right.appendChild(forkStrip(strip[at + 1], at + 1, 'right'));
   } else if (forked) {
     for (i = 0; i < at; i++) left.appendChild(forkPane(strip[i], i));
@@ -1541,6 +1554,7 @@ function forksPaint() {
   // Chats and a chat never moves the canvas.
   forkRoom(forked ? forkRoomFor(strip.length) : 0);
   stripPlace();
+  stripNamesFit();
   for (i = 0; forked && i < strip.length; i++) if (i !== at) forkPeekAsk(strip[i]);
 }
 
@@ -2055,7 +2069,7 @@ function forkCopy() {
     named[i].setAttribute('data-was', named[i].id);
     named[i].removeAttribute('id');
   }
-  var gone = copy.querySelectorAll('iframe, video, audio, .fork-x, .panel-hide, .fork-nav, .fork-path');
+  var gone = copy.querySelectorAll('iframe, video, audio, .fork-x, .panel-hide');
   for (i = 0; i < gone.length; i++) gone[i].remove();
   var typed = copy.querySelectorAll('textarea');
   for (i = 0; i < typed.length; i++) /** @type {HTMLTextAreaElement} */ (typed[i]).value = '';
@@ -2236,13 +2250,49 @@ function chatsStrip(compact) {
   return b;
 }
 
-/* The bar on the left of a side chat that Chats' strip tops: the two, one over the other, in one column.
-   @param {HTMLElement} top @param {HTMLElement} below */
-function forkStack(top, below) {
+/* The bar on the left of a side chat: Chats' strip and the strip of every chat on the path above, one
+   over the other, in one column. @param {HTMLElement[]} strips */
+function forkStack(strips) {
   var box = el('div', 'fork-stack');
-  box.appendChild(top);
-  box.appendChild(below);
+  for (var i = 0; i < strips.length; i++) box.appendChild(strips[i]);
   return box;
+}
+
+/* How many chats above this one the bar on the left shows: a chat four deep has all three of its own, with
+   Chats over them, and each keeps a few words of its name at a desk and on a phone (Petar, 20 December 2026:
+   "space for up to 3,4 deep level"; with four, the middle strips kept only their emoji). */
+var FORK_UP = 3;
+
+/* A strip's name, read sideways, cut after its last whole word that fits rather than mid-word (Petar,
+   20 December 2026: "cutting long names the right place"), with an ellipsis. When not even the first word
+   after the chat's emoji fits, the style sheet's ellipsis cuts inside it instead: a few letters say more than
+   the emoji alone. Measured again whenever the bar changes size. */
+function stripNamesFit() {
+  var names = document.querySelectorAll('#forkLeft .fork-strip-name, #forkRight .fork-strip-name');
+  for (var i = 0; i < names.length; i++) {
+    var n = /** @type {HTMLElement} */ (names[i]);
+    var full = n.getAttribute('data-full');
+    if (full == null) { full = n.textContent || ''; n.setAttribute('data-full', full); }
+    n.textContent = full;
+    if (!n.clientHeight || n.scrollHeight <= n.clientHeight + 1) continue;
+    var words = full.split(' '), fits = false;
+    for (var k = words.length - 1; k >= 1 && !fits; k--) {
+      var kept = words.slice(0, k).join(' ');
+      if (!/[\p{L}\p{N}]/u.test(kept)) break;
+      n.textContent = kept + '\u2026';
+      fits = n.scrollHeight <= n.clientHeight + 1;
+    }
+    if (!fits) n.textContent = full;
+  }
+}
+if (window.ResizeObserver && $('forkLeft')) {
+  var stripFitLater = 0;
+  var stripFitWatch = new ResizeObserver(function () {
+    window.cancelAnimationFrame(stripFitLater);
+    stripFitLater = window.requestAnimationFrame(stripNamesFit);
+  });
+  stripFitWatch.observe(/** @type {HTMLElement} */ ($('forkLeft')));
+  if ($('forkRight')) stripFitWatch.observe(/** @type {HTMLElement} */ ($('forkRight')));
 }
 
 /* A fork being opened at a desk: its strip on the right at once, saying
@@ -2272,63 +2322,9 @@ function forkStripComing(how) {
   return true;
 }
 
-// The head's count and its two arrows. `at` is this chat's place on the
-// strip, or -1 when there is no strip.
-/** @param {number} at */
-function forkNavPaint(at) {
-  var nav = $('forkNav'), prev = $('forkPrev'), next = $('forkNext');
-  if (!nav || !prev || !next) return;
-  var strip = FORKS.strip, on = at >= 0 && strip.length > 1;
-  nav.hidden = !on;
-  if (!on) { if ($('forkPath')) forkPathShow(false); return; }
-  $('forkNavAt').textContent = String(at + 1);
-  $('forkNavOf').textContent = String(strip.length);
-  var count = $('forkCount');
-  if (count) {
-    var said = 'Chat ' + (at + 1) + ' of ' + strip.length + ' on this path of forks';
-    count.setAttribute('aria-label', said + '. Show the whole path');
-    count.title = said;
-  }
-  var before = at > 0 ? strip[at - 1] : null, after = at < strip.length - 1 ? strip[at + 1] : null;
-  prev.disabled = !before;
-  next.disabled = !after;
-  var back = before ? 'Back to ' + forkName(before.id) : 'This is the main chat';
-  var on2 = after ? 'On to the sub-chat ' + forkName(after.id) : 'No fork from this chat';
-  prev.setAttribute('aria-label', back); prev.title = back;
-  next.setAttribute('aria-label', on2); next.title = on2;
-}
-
-// The whole path, behind the count: every chat on the strip in its order,
-// each one in a step from the one it came off, this one marked.
-function forkPathFill() {
-  var menu = $('forkPath');
-  if (!menu) return false;
-  menu.innerHTML = '';
-  var strip = FORKS.strip;
-  if (strip.length < 2) return false;
-  for (var i = 0; i < strip.length; i++) {
-    var c = strip[i];
-    var item = el('button', 'menu-item fork-path-item');
-    item.type = 'button';
-    item.setAttribute('role', 'menuitem');
-    item.style.setProperty('--depth', String(i));
-    if (c.id === CHATS.active) {
-      item.classList.add('is-here');
-      item.setAttribute('aria-current', 'true');
-    }
-    item.appendChild(el('span', 'fork-strip-no', String(i + 1)));
-    item.appendChild(el('span', 'menu-name', forkName(c.id)));
-    (function (id) {
-      item.addEventListener('click', function () { if (id !== CHATS.active) stripTo(id); });
-    }(c.id));
-    menu.appendChild(item);
-  }
-  return true;
-}
-var forkPathShow = RouhMenu.bind($('forkCount'), $('forkPath'), { open: forkPathFill, align: 'start' });
-if ($('forkPrev')) $('forkPrev').addEventListener('click', function () { forkStep(-1); });
-if ($('forkNext')) $('forkNext').addEventListener('click', function () { forkStep(1); });
-
+// Each chat on the path, one either way: the sideways stroke of a trackpad (below). The head's count
+// and its two arrows that did the same (`forkNavPaint`) are gone since 20 December 2026: the bar on the
+// left is the path.
 /** @param {number} by */
 function forkStep(by) {
   var at = forkAt(CHATS.active), to = at >= 0 ? FORKS.strip[at + by] : null;

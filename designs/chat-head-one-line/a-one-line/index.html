@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat head, one line</title>
+<style>
+:root {
+  --bg: #0b0c0f; --panel: #14161b; --panel-2: #1c1f26; --line: #2a2e37;
+  --text: #e8eaef; --dim: #9aa1ad; --dimmer: #7b8290; --accent: #5cc3ff;
+  --radius: 16px; --top-chip: 32px; --strip-peek: 40px; --strip-gap: 8px; --air: 12px;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #eef0f4; --panel: #ffffff; --panel-2: #f2f4f8; --line: #d5d9e0;
+    --text: #14171c; --dim: #586070; --dimmer: #5f6776; --accent: #0a6fb8;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #eef0f4; --panel: #ffffff; --panel-2: #f2f4f8; --line: #d5d9e0;
+  --text: #14171c; --dim: #586070; --dimmer: #5f6776; --accent: #0a6fb8;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+h1 { font-size: 18px; margin: 0; }
+.lede { margin: 0; color: var(--dim); }
+.states { display: flex; flex-wrap: wrap; gap: 8px; }
+.states button { appearance: none; font: inherit; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
+.states button[aria-pressed="true"] { color: var(--text); background: var(--panel-2); border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The chat column. */
+.col { display: flex; flex-direction: column; gap: var(--strip-gap); height: 640px; }
+.head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: var(--air) 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.ic { appearance: none; border: 0; background: transparent; color: var(--dim); cursor: pointer;
+  width: var(--top-chip); height: var(--top-chip); border-radius: 8px; display: grid; place-items: center; flex: 0 0 auto; }
+.ic:hover { background: var(--panel-2); color: var(--text); }
+.ic[hidden] { display: none; }
+.ic[aria-disabled="true"] { opacity: .4; }
+.pair { display: flex; gap: 2px; flex: 0 0 auto; padding-left: 4px; }
+.title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15px; }
+.title span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.title .chats-h { font-size: 19px; padding: 0 12px; height: var(--top-chip); display: flex; align-items: center;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); }
+.row { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--strip-gap); }
+.bar { flex: 0 0 var(--strip-peek); display: flex; flex-direction: column; gap: var(--strip-gap); min-height: 0; }
+.bar[hidden] { display: none; }
+.strip { appearance: none; font: inherit; cursor: pointer; flex: 1 1 0; min-height: 96px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0 12px; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; color: var(--dimmer); }
+.strip:hover { color: var(--text); background: var(--panel-2); }
+.strip.chats { flex: 0 0 auto; min-height: 0; color: var(--accent); }
+.strip svg { flex: 0 0 auto; display: block; }
+.strip .name { margin-top: 2px; }
+.no { font: 600 10.5px/1 ui-monospace, monospace; padding: 3px 4px; min-width: 18px; text-align: center;
+  border: 1px solid var(--line); border-radius: 4px; color: var(--dim); }
+.name { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; min-height: 0; flex: 0 1 auto; font-size: 13px; font-weight: 600; }
+.bar.right .name { transform: none; }
+.chat { flex: 1 1 auto; min-width: 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.msg { max-width: 75%; padding: 10px 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); }
+.msg.me { align-self: flex-end; }
+.say { margin: 0; color: var(--dim); font-size: 13px; }
+@media (max-width: 640px) {
+  main { padding: 16px 8px; }
+  .col { height: 700px; }
+  .msg { max-width: 92%; }
+  .head { gap: 4px; }
+}
+.note { margin: 0; min-height: 20px; color: var(--dim); font-size: 13px; }
+/* In a stack the strips give their chevron's room to the name: the number says where it goes. */
+.bar.stack .strip:not(.chats) svg { display: none; }
+.bar.stack .strip.chats svg + svg { display: none; }
+.bar.stack .strip { min-height: 72px; padding-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Every chat's head is one line, and the bar on the left is the path up</h1>
+  <p class="lede" id="lede"></p>
+  <div class="states" role="group" aria-label="States" id="states"></div>
+  <section class="col" aria-label="Chat column">
+    <div class="head">
+      <div class="pair">
+        <button class="ic" type="button" aria-label="Back" id="back">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+        </button>
+        <button class="ic" type="button" aria-label="Forward" aria-disabled="true" id="fwd">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M18 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+        </button>
+      </div>
+      <div class="title" id="title"></div>
+      <button class="ic" type="button" aria-label="More for this chat" id="dots">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      </button>
+      <button class="ic x" type="button" aria-label="Close this sub-chat" id="close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <button class="ic" type="button" aria-label="Hide the chat" id="hide">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M15 4v16M11 10l-2 2 2 2"/></svg>
+      </button>
+    </div>
+    <p class="note" id="note" role="status" aria-live="polite"></p>
+    <div class="row">
+      <nav class="bar" id="left" aria-label="The chats this one came from"></nav>
+      <div class="chat" id="chat"></div>
+      <nav class="bar right" id="right" aria-label="The sub-chat made from this one"></nav>
+    </div>
+  </section>
+</main>
+<script>
+var DATA = {
+  chats: [
+    { id: 'a', name: '🎨 Design feedback' },
+    { id: 'b', name: '🔍 Process gaps', of: 'a' },
+    { id: 'c', name: '📱 A rather long sub-chat name about the checkout flow on small phones', of: 'b' },
+    { id: 'd', name: '🧪 Fourth level deep', of: 'c' },
+    { id: 'e', name: '🧭 Navigation fixes' },
+    { id: 't', name: '📋 Task 12 chat', task: true },
+    { id: 'u', name: '✏️ Wording of the offer', of: 't', task: true }
+  ],
+  states: [
+    { key: 'plain', label: 'A chat', on: 'e' },
+    { key: 'two', label: 'Sub-chat, 2 deep', on: 'b' },
+    { key: 'four', label: 'Sub-chat, 4 deep', on: 'd' },
+    { key: 'long', label: 'Long name', on: 'c' },
+    { key: 'task', label: "A task's sub-chat", on: 'u' },
+    { key: 'list', label: 'Chats', on: null }
+  ]
+};
+var MAX_UP = 3;
+function byId(id) { return DATA.chats.find(function (c) { return c.id === id; }); }
+function pathTo(id) { var out = []; for (var c = byId(id); c; c = c.of ? byId(c.of) : null) out.unshift(c); return out; }
+function childOf(id) { return DATA.chats.find(function (c) { return c.of === id; }); }
+function svg(d) { return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>'; }
+function strip(chat, n, side) {
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'strip'; b.title = chat.name;
+  b.setAttribute('aria-label', (n === 1 ? 'Main chat' : 'Sub-chat ' + (n - 1)) + ': ' + chat.name);
+  b.innerHTML = svg(side === 'left' ? 'm14.5 6-6 6 6 6' : 'm9.5 6 6 6-6 6') + '<span class="no">' + n + '</span><span class="name"></span>';
+  b.querySelector('.name').textContent = chat.name;
+  b.addEventListener('click', function () { go(chat.id); tell('Went up to ' + chat.name); });
+  return b;
+}
+function chatsStrip() {
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'strip chats'; b.setAttribute('aria-label', 'Back to Chats, the list of every chat');
+  b.innerHTML = svg('m14.5 6-6 6 6 6') + svg('M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z') + '<span class="name">Chats</span>';
+  b.addEventListener('click', function () { go(null); });
+  return b;
+}
+/* Cut a name that does not fit after its last whole word, never mid-word; a first word that is too long
+   on its own is left to the ellipsis. */
+function fitWords(el) {
+  var full = el.getAttribute('data-full') || el.textContent;
+  el.setAttribute('data-full', full);
+  el.textContent = full;
+  if (el.scrollHeight <= el.clientHeight + 1) return;
+  var words = full.split(' ');
+  for (var n = words.length - 1; n >= 1; n--) {
+    if (!/[\p{L}\p{N}]/u.test(words.slice(0, n).join(' '))) break;
+    el.textContent = words.slice(0, n).join(' ') + '\u2026';
+    if (el.scrollHeight <= el.clientHeight + 1) return;
+  }
+  el.textContent = full;
+}
+function fitAll() { document.querySelectorAll('.strip .name').forEach(fitWords); }
+window.addEventListener('resize', fitAll);
+var HIST = [], AT = -1, NOW = 'd';
+/* A sideways trackpad stroke over the chat: one step along the path, left to the parent, right to the sub-chat. */
+var STROKE = 0, QUIET = 0;
+document.getElementById('chat').addEventListener('wheel', function (e) {
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+  e.preventDefault();
+  var t = Date.now(); if (t < QUIET) return;
+  STROKE += e.deltaX; if (Math.abs(STROKE) < 90) return;
+  var by = STROKE > 0 ? 1 : -1; STROKE = 0; QUIET = t + 400;
+  var me = byId(NOW); if (!me) return;
+  var to = by < 0 ? (me.of ? byId(me.of) : null) : childOf(me.id);
+  if (to) { go(to.id); tell(by < 0 ? 'Stroke: up to the parent, ' + to.name : 'Stroke: on to the sub-chat, ' + to.name); }
+  else tell(by < 0 ? 'This is the main chat' : 'No sub-chat from this chat');
+}, { passive: false });
+function go(id) { HIST = HIST.slice(0, AT + 1); HIST.push(id); AT = HIST.length - 1; show(id); }
+function tell(t) { document.getElementById('note').textContent = t; }
+document.getElementById('back').addEventListener('click', function () {
+  if (AT > 0) { AT--; show(HIST[AT]); tell('Back'); } else tell('Nothing to go back to yet');
+});
+document.getElementById('fwd').addEventListener('click', function () {
+  if (AT < HIST.length - 1) { AT++; show(HIST[AT]); tell('Forward'); } else tell('Nothing ahead: go back first');
+});
+document.getElementById('dots').addEventListener('click', function () { tell('The chat\'s menu opens here: rename, pin, file in a task, share.'); });
+document.getElementById('hide').addEventListener('click', function () { tell('The chat column folds away; the canvas takes the room.'); });
+document.getElementById('close').addEventListener('click', function () { var c = byId(NOW); if (c && c.of) { go(c.of); tell('Sub-chat closed; back in the chat it came from.'); } });
+function show(id) {
+  NOW = id;
+  var f = document.getElementById('fwd');
+  f.setAttribute('aria-disabled', String(AT >= HIST.length - 1));
+  document.getElementById('back').setAttribute('aria-disabled', String(AT <= 0));
+  var left = document.getElementById('left'), right = document.getElementById('right');
+  var title = document.getElementById('title'), chat = document.getElementById('chat');
+  left.innerHTML = ''; right.innerHTML = ''; title.innerHTML = ''; chat.innerHTML = '';
+  document.getElementById('dots').hidden = !id;
+  document.getElementById('hide').hidden = !id;
+  if (!id) {
+    title.innerHTML = '<span class="chats-h">Chats</span>';
+    left.hidden = true; right.hidden = true;
+    document.getElementById('close').hidden = true;
+    chat.innerHTML = '<p class="say">Every chat, newest at the bottom. Back and Forward stand beside the title, never under it.</p>';
+    say(null); mark(id); return;
+  }
+  var path = pathTo(id), me = path[path.length - 1], up = path.slice(0, -1);
+  var from = Math.max(0, up.length - MAX_UP);
+  if (!me.task) left.appendChild(chatsStrip());
+  for (var i = from; i < up.length; i++) left.appendChild(strip(up[i], i + 1, 'left'));
+  left.hidden = !left.children.length;
+  left.classList.toggle('stack', left.children.length > 1);
+  var kid = childOf(id);
+  if (kid) right.appendChild(strip(kid, path.length + 1, 'right'));
+  right.hidden = !kid;
+  document.getElementById('close').hidden = !me.of;
+  if (up.length) {
+    var no = document.createElement('span'); no.className = 'no'; no.textContent = String(path.length);
+    no.title = 'This chat is number ' + path.length + ' on its path';
+    title.appendChild(no);
+  }
+  var t = document.createElement('span'); t.textContent = me.name;
+  title.appendChild(t);
+  var m1 = document.createElement('div'); m1.className = 'msg me'; m1.textContent = 'What should the head look like here?';
+  var m2 = document.createElement('div'); m2.className = 'msg'; m2.textContent = 'One line, the same in every chat. The chats above this one are on the bar at the left.';
+  chat.appendChild(m1); chat.appendChild(m2);
+  say(me, up.length); mark(id); fitAll();
+}
+function say(me, above) {
+  var l = document.getElementById('lede');
+  if (!me) { l.textContent = 'Chats, the list of every chat.'; return; }
+  l.textContent = above ? 'This chat is ' + (above + 1) + ' deep: ' + above + (above === 1 ? ' chat' : ' chats') + ' above it on the left, one press each.' : 'A chat of its own: the bar on the left is the way back to Chats.';
+}
+function mark(id) {
+  var bs = document.querySelectorAll('#states button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(bs[i].dataset.on === String(id)));
+}
+DATA.states.forEach(function (s) {
+  var b = document.createElement('button');
+  b.type = 'button'; b.textContent = s.label; b.dataset.on = String(s.on);
+  b.addEventListener('click', function () { go(s.on); tell(''); });
+  document.getElementById('states').appendChild(b);
+});
+var want = (location.hash || '').slice(1), pick = DATA.states.find(function (s) { return s.key === want; });
+go(pick ? pick.on : 'd');
+</script>
+</body>
+</html>

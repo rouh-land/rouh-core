@@ -1189,39 +1189,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            named. {% endcomment %}
       <div class="crumb">
         <h2 class="sr-only">Transcript</h2>
-        {% comment %} Where this chat stands on its strip of forks, at a desk: back to
-             the chat it came off, the count (its place and how many there
-             are, which opens the whole path), and on to the fork from it.
-             Petar, 26 October 2026 (fr_341089f4b07a), with a mockup of a fork
-             between its parent and its child, each a dimmed strip with its
-             number and name read sideways (`forkNavPaint`, `forkStrip`). {% endcomment %}
-        <div class="fork-nav" id="forkNav" role="group" aria-label="This chat and its sub-chats" hidden>
-          <button id="forkPrev" class="fork-nav-step" type="button">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"
-                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m14.5 6-6 6 6 6"/>
-            </svg>
-          </button>
-          <button id="forkCount" class="fork-nav-count" type="button"
-                  aria-haspopup="true" aria-expanded="false" aria-controls="forkPath">
-            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M7 3v18"/><path d="M7 9c0 5 4 8 11 8"/><path d="m15 20 3-3-3-3"/>
-            </svg>
-            <span id="forkNavAt"></span><span class="fork-nav-of">/</span><span id="forkNavOf"></span>
-            <svg class="fork-nav-caret" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m7 10 5 5 5-5"/>
-            </svg>
-          </button>
-          <button id="forkNext" class="fork-nav-step" type="button">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"
-                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m9.5 6 6 6-6 6"/>
-            </svg>
-          </button>
-        </div>
-        <div id="forkPath" class="menu fork-path" role="menu" aria-label="The whole path of sub-chats" hidden></div>
         {% comment %} Only drawn when this chat is in one. A chat that belongs to
              nothing has nothing to say here and the middle is left empty. {% endcomment %}
         {% comment %} The line the chips stand in. At a desk it is nothing of its own

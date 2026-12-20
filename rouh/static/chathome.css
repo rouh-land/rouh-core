@@ -17,8 +17,6 @@ html.chats-list #chatCol #chatMenu,
 html.chats-list #chatCol #crumbToParent,
 html.chats-list #chatCol #incogClose,
 html.chats-list #chatCol #incogMark,
-html.chats-list #chatCol #forkNav,
-html.chats-list #chatCol #forkPath,
 html.chats-list #chatCol #forkLeft,
 html.chats-list #chatCol #forkRight,
 html.chats-list #chatCol #chatTabs,
@@ -66,6 +64,14 @@ html.chats-list #chatCol .crumb-act {
   pointer-events: auto;
 }
 html.chats-list #chatCol .crumb-acts { position: static; margin-left: auto; pointer-events: auto; }
+/* Back and Forward stand in the same row, before the title, and are pressed like its other controls: the
+   row itself lets presses through to the list under it (Petar, 20 December 2026: "the back arrow is behind
+   the title Chats"). Glass like the title, so the list scrolling under them never reads through. */
+html.chats-list #chatCol .crumb > .nav-pair {
+  pointer-events: auto; height: var(--top-chip); padding: 0 2px; box-sizing: border-box; border-radius: 999px;
+  background: color-mix(in srgb, var(--panel-2) 86%, transparent); border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
 html.chats-list #chatHeadLift:not([hidden]) { display: contents; }
 html.chats-list #chatCol #chatSetup:not([hidden]) {
   margin-top: calc(var(--top-air) * 2 + var(--top-chip) + 12px);

@@ -912,48 +912,6 @@
    },
    "area": "chat"
   },
-  "s1-fork-count": {
-   "at": [
-    "#forkCount"
-   ],
-   "name": "Sub-chat path",
-   "say": "Shows which of the related sub-chats you are in, such as 2 of 3. Press it for a list of the whole path of sub-chats and jump to any one.",
-   "guide": [
-    "chat-fork"
-   ],
-   "first": {
-    "say": "Says where this chat stands among its sub-chats and how many there are. Press it to see the whole path and jump to any of them."
-   },
-   "area": "chat"
-  },
-  "s1-fork-next": {
-   "at": [
-    "#forkNext"
-   ],
-   "name": "On to the sub-chat",
-   "say": "Opens the sub-chat made from this chat, moving forward along the path. The chat you are leaving stays exactly as it was.",
-   "guide": [
-    "chat-fork"
-   ],
-   "first": {
-    "say": "Goes on to the sub-chat made from this chat. A sub-chat branches off a conversation without changing it."
-   },
-   "area": "chat"
-  },
-  "s1-fork-prev": {
-   "at": [
-    "#forkPrev"
-   ],
-   "name": "Back to the parent chat",
-   "say": "Opens the chat this sub-chat branched off, moving back along the path. Both chats keep their own messages.",
-   "guide": [
-    "chat-fork"
-   ],
-   "first": {
-    "say": "Goes back to the chat this sub-chat came off. A sub-chat branches off a conversation without changing it."
-   },
-   "area": "chat"
-  },
   "c1-chats-back": {
    "at": [
     "button.chats-strip"
@@ -14046,7 +14004,7 @@
     "button.fork-strip"
    ],
    "name": "Another chat on this sub-chat path",
-   "say": "A narrow strip for a chat beside this one on the path of sub-chats, with its number and name. Press it to slide that chat in; the current one becomes a strip.",
+   "say": "A narrow strip for a chat on the path of sub-chats, with its number from the main chat (1) and its name. On the left, one strip for each chat this one came from, the parent at the bottom; on the right, the sub-chat made from this one. Press one to go there.",
    "guide": [
     "chat-fork"
    ],
@@ -14055,7 +14013,7 @@
    "where": "at the side of a sub-chat",
    "own_name": true,
    "first": {
-    "say": "A narrow strip for a chat beside this one on the path of sub-chats, with its number and name. Press it to slide that chat in; the current one becomes a strip.",
+    "say": "A narrow strip for a chat on the path of sub-chats, with its number from the main chat (1) and its name. On the left, one strip for each chat this one came from, the parent at the bottom; on the right, the sub-chat made from this one. Press one to go there.",
     "line": "Slide this chat on the path in"
    }
   },
@@ -14074,22 +14032,6 @@
    "first": {
     "say": "Closes this sub-chat and every sub-chat that came off it. Nothing is deleted: each stays marked in the chat it came off and opens again from there.",
     "line": "Close this sub-chat and its sub-chats"
-   }
-  },
-  "b2-fork-path-item": {
-   "at": [
-    "#forkPath .fork-path-item"
-   ],
-   "name": "A chat on the sub-chat path",
-   "say": "One chat on the path from the main chat to this sub-chat, each set in one step from the one it came off; the one you are in is marked. Press another to go to it.",
-   "guide": [
-    "chat-fork"
-   ],
-   "area": "chat",
-   "where": "in the sub-chat path list",
-   "own_name": true,
-   "first": {
-    "say": "One chat on the path from the main chat to this sub-chat, each set in one step from the one it came off; the one you are in is marked. Press another to go to it."
    }
   },
   "b2-chat-ref": {
