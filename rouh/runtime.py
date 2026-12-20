@@ -6259,7 +6259,7 @@ class Session:
         asked = " ".join(self.pending).strip()
         if not asked:
             return
-        # Said aloud while the last answer offered replies: they were passed over (`replies_moved_on`).
+        # Said aloud while an answer offered replies: they stay open, and the model is told (`replies_moved_on`).
         if self.device is None:
             await self.replies_moved_on(asked)
         # Said aloud, which is how a thought kept in this turn says it came (`rouh/thoughts.py`).
@@ -7617,9 +7617,10 @@ class Session:
     # --- the replies an answer offered ------------------------------------
 
     async def replies_moved_on(self, text: str, pick=None) -> None:
-        """The person said something in this chat: close the replies its last answer offered.
+        """The person said something in this chat: mark the replies its answers offered.
 
-        A press of one of them (`pick`) marks it chosen; their own words instead mark the rest passed over.
+        A press of one of them (`pick`) marks it chosen; their own words close nothing and leave every offer
+        pressable for later (‹owner›, 20 December 2026).
         Either way the model is told in one line, written down as a note of Rouh's software just before their
         message, never as their words, and every tab of the chat draws the offer as it now stands
         (`replies_state`). Nothing open, nothing happens (`rouh/suggested_replies.py`)."""

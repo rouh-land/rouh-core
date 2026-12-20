@@ -18,13 +18,16 @@ So an offer is data, never words of the answer:
   sees its answer without it.
 - **What a press does.** The press sends the reply's words as the person's next message (`chosen`), marked
   as chosen from the offer. With ``one`` every button of the offer locks at once, the chosen one filled and
-  ticked and the rest faded; with ``many`` only the pressed one locks and the others stay open until the
-  conversation moves on.
-- **What not pressing says.** A message of the person's own while an offer is open closes it as passed over
-  (`moved_on`), and the model is told in one line, written down as a note of Rouh's software before their
-  message, never as their words: what was offered and that they wrote their own reply instead. A press is
-  told the same way, with what was left unpressed. A newer offer closes the older ones, so only the latest
-  answer's buttons can be pressed; every older offer is drawn closed, never pressable.
+  ticked and the rest faded; with ``many`` only the pressed one locks and the others stay open.
+- **What not pressing says.** ‹owner›, 20 December 2026: "If you offer me buttons, but I write my own message,
+  buttons should stay active for later." So a message of the person's own never closes an offer, and a newer
+  answer's offer never closes an older one: every reply stays pressable until it is pressed (or, with
+  ``one``, until another of its offer is). The first time they write their own words while an offer is open
+  the model is told in one line, written down as a note of Rouh's software before their message, never as
+  their words: what was offered, that they wrote their own reply, and that the replies are still there to
+  press later (`closed_how` "typed" marks that it was told, so it is told once). A press, now or later, is
+  told the same way, with what was left unpressed and, for an older answer's offer, that it was an earlier
+  one.
 - **The log.** Every offer keeps which reply was chosen, which passed over and when (`state` of each
   option, `closed_how`), which `stats` sums up, so the offers can be made better over time.
 """
@@ -149,15 +152,13 @@ def _row(r) -> dict:
 
 
 def record(session_id: str, root: int, message_id: int, offer: dict) -> dict | None:
-    """Keep an offer an answer made, and close every older open one of the chat (`moved_on`)."""
+    """Keep an offer an answer made. Older offers of the chat stay open: they are pressable until pressed."""
     from .models import SuggestedReply
 
     if not offer or not offer.get("options") or not session_id:
         return None
     now = time.time()
     try:
-        for old in SuggestedReply.objects.filter(session_id=session_id, closed_at__isnull=True):
-            _close(old, "newer", now)
         made = SuggestedReply.objects.create(
             session_id=session_id, root=int(root or message_id), message_id=int(message_id),
             mode=offer.get("mode") if offer.get("mode") in MODES else "one",
@@ -204,18 +205,20 @@ def _quoted(options: list[dict], states=None) -> str:
 
 
 def moved_on(session_id: str, pick: dict | None, text: str) -> tuple[str, list[dict]]:
-    """The person said something while offers were open: close them, and say so to the model.
+    """The person said something while offers were open: mark a pressed one, and say so to the model.
 
-    `pick` is `{"offer": id, "option": n}` when they pressed a reply rather than writing their own. Hands back
-    the one line the model is told (a note of Rouh's software, never the person's words; "" when nothing was
-    open), and the offers as they now stand, for every tab of the chat.
+    `pick` is `{"offer": id, "option": n}` when they pressed a reply rather than writing their own. Their own
+    words close nothing: every open offer stays pressable for later (‹owner›, 20 December 2026), and the model
+    is told once per offer that they wrote their own reply instead. Hands back the one line the model is told
+    (a note of Rouh's software, never the person's words; "" when there is nothing new to tell), and the
+    offers whose state changed, for every tab of the chat.
     """
     from django.db import transaction
 
     from .models import SuggestedReply
 
     now = time.time()
-    line = ""
+    lines: list[str] = []
     changed: list[dict] = []
     want = None
     if isinstance(pick, dict):
@@ -227,42 +230,60 @@ def moved_on(session_id: str, pick: dict | None, text: str) -> tuple[str, list[d
         with transaction.atomic():
             rows = list(SuggestedReply.objects.select_for_update()
                         .filter(session_id=session_id, closed_at__isnull=True).order_by("id"))
-            for r in rows:
-                opts = r.options or []
-                if want and want[0] == r.id and 0 <= want[1] < len(opts) and opts[want[1]].get("state") == "open" \
-                        and opts[want[1]].get("text", "").strip() == (text or "").strip():
-                    opts[want[1]]["state"] = "chosen"
-                    opts[want[1]]["at"] = now
-                    left = [o for o in opts if o.get("state") == "open"]
-                    if r.mode == "one" or not left:
-                        _close(r, "chosen", now)
-                    else:
-                        r.save(update_fields=["options"])
-                    others = _quoted(opts, ("unused", "open", "passed"))
-                    line = (f"[Rouh's software, not the person: they pressed one of the replies you offered, "
-                            f'"{opts[want[1]]["text"]}"' + (f"; not pressed: {others}" if others else "")
-                            + ". Their message that follows is that reply.]")
+            newest_id = rows[-1].id if rows else None
+            hit = None
+            if want:
+                for r in rows:
+                    opts = r.options or []
+                    if want[0] == r.id and 0 <= want[1] < len(opts) and opts[want[1]].get("state") == "open" \
+                            and opts[want[1]].get("text", "").strip() == (text or "").strip():
+                        hit = r
+            if hit is not None:
+                opts = hit.options or []
+                opts[want[1]]["state"] = "chosen"
+                opts[want[1]]["at"] = now
+                left = [o for o in opts if o.get("state") == "open"]
+                if hit.mode == "one" or not left:
+                    _close(hit, "chosen", now)
                 else:
-                    offered = _quoted([o for o in opts if o.get("state") == "open"])
-                    _close(r, "passed", now)
+                    hit.save(update_fields=["options"])
+                others = _quoted(opts, ("unused", "open", "passed"))
+                earlier = " under an earlier answer" if hit.id != newest_id else ""
+                lines.append(f"[Rouh's software, not the person: they pressed one of the replies you offered{earlier}, "
+                             f'"{opts[want[1]]["text"]}"' + (f"; not pressed: {others}" if others else "")
+                             + ". Their message that follows is that reply.]")
+                changed.append(_row(hit))
+            else:
+                # Their own words: tell the model about each offer it has not yet been told was passed by, and
+                # leave every button live.
+                for r in rows:
+                    if r.closed_how == "typed":
+                        continue
+                    offered = _quoted([o for o in (r.options or []) if o.get("state") == "open"])
+                    r.closed_how = "typed"
+                    r.save(update_fields=["closed_how"])
                     if offered:
-                        line = (f"[Rouh's software, not the person: you offered the replies {offered}; "
-                                "they wrote their own reply instead, which follows.]")
-                changed.append(_row(r))
+                        lines.append(f"[Rouh's software, not the person: you offered the replies {offered}; they "
+                                     "wrote their own reply instead, which follows. Those replies stay on their "
+                                     "screen and they may still press one later.]")
+                    changed.append(_row(r))
     except Exception:  # noqa: BLE001 - a message is never held up by its offer
-        log.exception("the replies offered in %s could not be closed", session_id)
+        log.exception("the replies offered in %s could not be marked", session_id)
         return "", []
-    return line, changed
+    return (lines[-1] if lines else ""), changed
 
 
 def stats(days: int = 30) -> dict:
-    """How the offers of the last `days` went: offered, chosen, passed over, left when a newer came."""
+    """How the offers of the last `days` went: offered, chosen, passed over, left when a newer came, and how
+    many offers the person first wrote their own reply past (`typed_over`)."""
     from .models import SuggestedReply
 
     since = time.time() - days * 86400
-    out = {"offers": 0, "chosen": 0, "passed": 0, "unused": 0, "by_mode": {}}
+    out = {"offers": 0, "chosen": 0, "passed": 0, "unused": 0, "typed_over": 0, "by_mode": {}}
     for r in SuggestedReply.objects.filter(created_at__gte=since):
         out["offers"] += 1
+        if r.closed_how == "typed":
+            out["typed_over"] += 1
         m = out["by_mode"].setdefault(r.mode, {"offers": 0, "chosen": 0})
         m["offers"] += 1
         for o in r.options or []:

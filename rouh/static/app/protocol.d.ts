@@ -47,7 +47,7 @@ export interface ServerMessages {
   assistant_done: { text: any; usage: any; spent: any; turn_id: any; chat: any;
     /** The answer is the plain words of a failure: its details, for whoever helps (`rouh/error_details.py`). */ failed?: ErrorDetails | null;
     /** The replies the answer offers as buttons under it (`rouh/suggested_replies.py`). */ replies?: SuggestedReplies | null; };
-  /** An offer of suggested replies as it now stands: one pressed, or passed over (`Session.replies_moved_on`). */
+  /** An offer of suggested replies as it now stands: one pressed, or written past and still open (`Session.replies_moved_on`). */
   replies_state: { replies: SuggestedReplies; chat: string; };
   /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
   claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
@@ -500,7 +500,8 @@ export interface ClaudeCodeLine {
 }
 
 /** The replies one answer offers (`rouh/suggested_replies.py`): `one` is either/or, `many` pick several. Each
- *  reply is `open`, `chosen`, `passed` (the person wrote their own) or `unused` (a newer answer offered others). */
+ *  reply is `open`, `chosen`, or, on offers from before 20 December 2026, `passed` or `unused`. `closed_how` is
+ *  `typed` on an offer still open that the person wrote their own reply past, `chosen` once closed by a press. */
 export interface SuggestedReplies { id: number; root: number; mode: 'one' | 'many'; open: boolean; closed_how: string;
   options: { text: string; state: 'open' | 'chosen' | 'passed' | 'unused'; at?: number; }[]; }
 

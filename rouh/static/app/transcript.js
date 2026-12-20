@@ -1581,12 +1581,14 @@ function newTurn(who, cls, before) {
 
    - `one` (either/or): a press sends that reply as the person's message and
      locks every button: the chosen one filled and ticked, the others faded.
-   - `many`: a press sends and locks only that one; the rest stay pressable
-     until the conversation moves on.
-   - Not pressed: their own words instead close it, said under it as
-     "You wrote your own reply", and the server tells the model.
-   - Only the newest answer's offer can be pressed. Read back, every offer is
-     drawn as it was left, closed. */
+   - `many`: a press sends and locks only that one; the rest stay pressable.
+   - Not pressed: Petar, 20 December 2026: "If you offer me buttons, but I
+     write my own message, buttons should stay active for later." Their own
+     words close nothing; the server tells the model once that they wrote
+     their own, and the label says the replies are still there to tap.
+   - A newer answer's offer does not close an older one: a late tap on an
+     earlier answer's reply is sent then, as the next message. Read back and
+     on every device, each offer is drawn as it now stands. */
 
 /** @type {{byId: Record<string, {node: HTMLElement, offer: any}>, chosen: string[]}} */
 var REPLIES = { byId: {}, chosen: [] };
@@ -1600,10 +1602,11 @@ function repliesSaid(offer) {
   var chosen = opts.filter(function (o) { return o.state === 'chosen'; }).length;
   // As many replies as the moment has, one included (Petar, 20 December 2026: "Can be sometimes just one").
   if (opts.length === 1) {
-    if (offer.open) return 'Suggested reply · tap to send';
+    if (offer.open) return offer.closed_how === 'typed' ? 'Suggested reply · still here, tap any time' : 'Suggested reply · tap to send';
     if (chosen) return 'Suggested reply · you chose it';
     return offer.closed_how === 'passed' ? 'Suggested reply · you wrote your own' : 'Suggested reply · closed';
   }
+  if (offer.open && offer.closed_how === 'typed' && !chosen) return 'Suggested replies · still here, tap one any time';
   if (offer.open) return offer.mode === 'many' ? (chosen ? 'Suggested replies · pick another if you like' : 'Suggested replies · tap any to send') : 'Suggested replies · tap one to answer';
   var then = offer.closed_how === 'passed' ? ', then wrote your own' : '';
   if (chosen) return 'Suggested replies · you chose ' + (chosen > 1 ? String(chosen) : 'one') + then;
@@ -1644,22 +1647,13 @@ function repliesPaint(node, offer) {
   });
 }
 
-/** Draw an answer's offer under it. Any other offer still drawn open is closed: only the newest can be pressed.
+/** Draw an answer's offer under it. Other offers stay as they are: each is pressable until pressed.
  *  @param {HTMLElement} turn @param {any} offer */
 function repliesDraw(turn, offer) {
   if (!turn || !offer || !Array.isArray(offer.options) || !offer.options.length) return;
   var key = String(offer.id);
   var had = REPLIES.byId[key];
   if (had && had.node.isConnected && had.node.parentNode === turn) { had.offer = offer; repliesPaint(had.node, offer); return; }
-  if (offer.open) {
-    Object.keys(REPLIES.byId).forEach(function (k) {
-      var o = REPLIES.byId[k];
-      if (k === key || !o.offer.open) return;
-      o.offer = Object.assign({}, o.offer, { open: false, closed_how: 'newer',
-        options: o.offer.options.map(function (x) { return x.state === 'open' ? Object.assign({}, x, { state: 'unused' }) : x; }) });
-      if (o.node.isConnected) repliesPaint(o.node, o.offer);
-    });
-  }
   var node = el('div', 'rp');
   node.setAttribute('role', 'group');
   node.setAttribute('data-offer', key);
@@ -1670,8 +1664,10 @@ function repliesDraw(turn, offer) {
   repliesPaint(node, offer);
   noteUnder(turn, node);
   REPLIES.byId[key] = { node: node, offer: offer };
-  REPLIES.chosen = (offer.options || []).filter(function (o) { return o.state === 'chosen'; })
-    .map(function (o) { return String(o.text || '').trim(); });
+  // Its chosen replies, to mark the person's messages that were them as they are read back; added to, not
+  // replaced, since a reply tapped later under an older answer is read back after newer answers.
+  REPLIES.chosen = REPLIES.chosen.concat((offer.options || []).filter(function (o) { return o.state === 'chosen'; })
+    .map(function (o) { return String(o.text || '').trim(); }));
 }
 
 /** A press: locked at once, as the mode says, and sent as the person's message. Put back if it could not go.
