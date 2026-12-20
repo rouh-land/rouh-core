@@ -510,6 +510,10 @@ class Trace:
             return "Looking in memory"
         if self.state != RUNNING:
             return ""
+        # Between steps: a step's tools are back and the model has not been asked again yet (a tester,
+        # 20 December 2026: "'Getting the answer ready' tells me nothing").
+        if any(lane["kind"] == "tool" for lane in lanes):
+            return "Looking at what came back"
         return "Getting the answer ready" if self.model else "Starting"
 
     def snapshot(self) -> dict:
