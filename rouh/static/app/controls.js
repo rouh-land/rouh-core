@@ -2458,7 +2458,7 @@ function sendTyped(asFork) {
   }
   if (steerId) { drawWaiting(text, drawn, steerId); return; }
   drawTyped(text, drawn);
-  if (pick && pick.text === text && T.typed) markChosenReply(T.typed.turn);
+  if (pick && pick.text === text && T.typed) markChosenReply(T.typed.turn, pick.offer);
 }
 
 /* A suggested reply pressed under an answer (`repliesDraw` in app/transcript.js): its words go as the person's

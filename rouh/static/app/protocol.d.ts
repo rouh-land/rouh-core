@@ -501,7 +501,8 @@ export interface ClaudeCodeLine {
 
 /** The replies one answer offers (`rouh/suggested_replies.py`): `one` is either/or, `many` pick several. Each
  *  reply is `open`, `chosen`, or, on offers from before 20 December 2026, `passed` or `unused`. `closed_how` is
- *  `typed` on an offer still open that the person wrote their own reply past, `chosen` once closed by a press. */
+ *  `typed` on an offer still open that the person wrote their own reply past, `chosen` once closed by a press, `chosen_later`
+ *  when that press came after they had written past it. */
 export interface SuggestedReplies { id: number; root: number; mode: 'one' | 'many'; open: boolean; closed_how: string;
   options: { text: string; state: 'open' | 'chosen' | 'passed' | 'unused'; at?: number; }[]; }
 

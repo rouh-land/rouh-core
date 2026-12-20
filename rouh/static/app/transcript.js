@@ -1590,7 +1590,7 @@ function newTurn(who, cls, before) {
      earlier answer's reply is sent then, as the next message. Read back and
      on every device, each offer is drawn as it now stands. */
 
-/** @type {{byId: Record<string, {node: HTMLElement, offer: any}>, chosen: string[]}} */
+/** @type {{byId: Record<string, {node: HTMLElement, offer: any}>, chosen: {text: string, offer: number}[]}} */
 var REPLIES = { byId: {}, chosen: [] };
 
 var REPLY_TICK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"' +
@@ -1603,12 +1603,13 @@ function repliesSaid(offer) {
   // As many replies as the moment has, one included (Petar, 20 December 2026: "Can be sometimes just one").
   if (opts.length === 1) {
     if (offer.open) return offer.closed_how === 'typed' ? 'Suggested reply · still here, tap any time' : 'Suggested reply · tap to send';
-    if (chosen) return 'Suggested reply · you chose it';
+    if (chosen) return offer.closed_how === 'chosen_later' ? 'Suggested reply · you chose it later' : 'Suggested reply · you chose it';
     return offer.closed_how === 'passed' ? 'Suggested reply · you wrote your own' : 'Suggested reply · closed';
   }
   if (offer.open && offer.closed_how === 'typed' && !chosen) return 'Suggested replies · still here, tap one any time';
   if (offer.open) return offer.mode === 'many' ? (chosen ? 'Suggested replies · pick another if you like' : 'Suggested replies · tap any to send') : 'Suggested replies · tap one to answer';
   var then = offer.closed_how === 'passed' ? ', then wrote your own' : '';
+  if (offer.closed_how === 'chosen_later') then = ' later, after writing your own';
   if (chosen) return 'Suggested replies · you chose ' + (chosen > 1 ? String(chosen) : 'one') + then;
   if (offer.closed_how === 'passed') return 'Suggested replies · you wrote your own reply';
   return 'Suggested replies · closed';
@@ -1667,7 +1668,7 @@ function repliesDraw(turn, offer) {
   // Its chosen replies, to mark the person's messages that were them as they are read back; added to, not
   // replaced, since a reply tapped later under an older answer is read back after newer answers.
   REPLIES.chosen = REPLIES.chosen.concat((offer.options || []).filter(function (o) { return o.state === 'chosen'; })
-    .map(function (o) { return String(o.text || '').trim(); }));
+    .map(function (o) { return { text: String(o.text || '').trim(), offer: Number(offer.id) }; }));
 }
 
 /** A press: locked at once, as the mode says, and sent as the person's message. Put back if it could not go.
@@ -1698,13 +1699,18 @@ function repliesState(offer) {
   if (held.node.isConnected) repliesPaint(held.node, offer);
 }
 
-/** A message of the person's that was a pressed reply says so above its words. @param {HTMLElement} turn */
-function markChosenReply(turn) {
+/** A message of the person's that was a pressed reply says so above its words, and, when the reply was offered
+ *  under an earlier answer than the one just before it (a tap later, after writing their own), says that too.
+ *  @param {HTMLElement} turn @param {number} [offer] */
+function markChosenReply(turn, offer) {
   if (!turn || turn.querySelector(':scope > .rp-from')) return;
   turn.classList.add('from-reply');
   var mark = el('div', 'rp-from');
   mark.innerHTML = REPLY_TICK;
-  mark.appendChild(document.createTextNode('Suggested reply'));
+  var before = /** @type {Element | null} */ (turn.previousElementSibling);
+  while (before && !(before.classList.contains('turn') && before.classList.contains('assistant'))) before = before.previousElementSibling;
+  var earlier = offer != null && !!before && !before.querySelector('.rp[data-offer="' + Number(offer) + '"]');
+  mark.appendChild(document.createTextNode(earlier ? 'Suggested reply · to an earlier answer' : 'Suggested reply'));
   var body = turn.querySelector(':scope > .turn-body');
   turn.insertBefore(mark, body);
 }
@@ -1794,8 +1800,10 @@ function drawStored(e, before, last) {
   fitActs(turn.turn);
   // The replies the answer offered, under it; a message of the person's that was one of them, marked so.
   if (!mine && e.replies) repliesDraw(turn.turn, e.replies);
-  var pressed = mine ? REPLIES.chosen.indexOf(String(e.text || '').trim()) : -1;
-  if (pressed >= 0) { markChosenReply(turn.turn); REPLIES.chosen.splice(pressed, 1); }
+  var said = String(e.text || '').trim();
+  var pressed = -1;
+  if (mine) REPLIES.chosen.some(function (c, k) { if (c.text === said) { pressed = k; return true; } return false; });
+  if (pressed >= 0) { markChosenReply(turn.turn, REPLIES.chosen[pressed].offer); REPLIES.chosen.splice(pressed, 1); }
   return turn;
 }
 

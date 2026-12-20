@@ -244,7 +244,8 @@ def moved_on(session_id: str, pick: dict | None, text: str) -> tuple[str, list[d
                 opts[want[1]]["at"] = now
                 left = [o for o in opts if o.get("state") == "open"]
                 if hit.mode == "one" or not left:
-                    _close(hit, "chosen", now)
+                    # Pressed after they had written their own reply past it: said "later" under it.
+                    _close(hit, "chosen_later" if hit.closed_how == "typed" else "chosen", now)
                 else:
                     hit.save(update_fields=["options"])
                 others = _quoted(opts, ("unused", "open", "passed"))
@@ -282,7 +283,7 @@ def stats(days: int = 30) -> dict:
     out = {"offers": 0, "chosen": 0, "passed": 0, "unused": 0, "typed_over": 0, "by_mode": {}}
     for r in SuggestedReply.objects.filter(created_at__gte=since):
         out["offers"] += 1
-        if r.closed_how == "typed":
+        if r.closed_how in ("typed", "chosen_later"):
             out["typed_over"] += 1
         m = out["by_mode"].setdefault(r.mode, {"offers": 0, "chosen": 0})
         m["offers"] += 1
