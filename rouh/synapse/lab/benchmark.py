@@ -413,13 +413,18 @@ def load_items(db, t: dict, a: int, b: int, people_now: int, nv: int, vera: str 
     """, p)
     q(f"""
     INSERT INTO synapse.item (dataset_id, kind, source, source_key, title, raw, body, said_at, sensitivity, owner,
-                              status, tier, meta)
+                              status, tier, meta, xray)
     SELECT %(ds)s, n.kind, 'bench', 'bench-' || n.g, title, body, body, n.said,
            CASE WHEN r < 0.85 THEN 'normal' WHEN r < 0.9 THEN 'special' ELSE 'unlabelled' END, %(me)s, 'ready', 1,
            jsonb_build_object('from', 'x <' || lower(fn.first) || '.' || n.sender || '@example.org>',
                               'to', (SELECT jsonb_agg('y <' || lower(i.first) || '.' || x || '@example.org>')
                                      FROM unnest(n.rcpt) x JOIN bench_name i ON i.n = 1 + x %% 600),
-                              'thread', %(tag)s || 'thr-' || n.thread)
+                              'thread', %(tag)s || 'thr-' || n.thread),
+           -- A code-made X-ray, so a pack is built of gists and claims as Master's are (task 85, item 7).
+           jsonb_build_object('x', 1, 'gist', left(body, 160), 'claims', (
+               SELECT coalesce(jsonb_agg(jsonb_build_object('k', 'fact', 'c', c, 'q', left(c, 60))), '[]'::jsonb)
+               FROM (SELECT array_to_string((regexp_split_to_array(body, ' '))[k * 18 + 1:(k + 1) * 18], ' ') AS c
+                     FROM generate_series(0, least(5, n.words / 25)) k) cl WHERE length(c) > 20))
     FROM bench_new n JOIN bench_topic t ON t.t = n.topic JOIN bench_name fn ON fn.n = 1 + n.sender %% 600,
          LATERAL (SELECT {TEXT.format(count='4 + (n.g %% 5)')} AS title, {TEXT.format(count='n.words')} AS body,
                          random() AS r) x
@@ -842,7 +847,8 @@ def pct(values: list[float], p: float) -> float | None:
 
 
 def timing(ms: list[float], errors: int = 0) -> dict:
-    return {"p50_ms": pct(ms, 50), "p95_ms": pct(ms, 95), "max_ms": pct(ms, 100), "runs": len(ms), "errors": errors}
+    return {"p50_ms": pct(ms, 50), "p90_ms": pct(ms, 90), "p95_ms": pct(ms, 95), "max_ms": pct(ms, 100), "runs": len(ms),
+            "errors": errors}
 
 
 class Rule:
@@ -869,6 +875,10 @@ def _reset(db, timeout_s):
     from django.db import connection
     connection.close()
     db.run(f"SET statement_timeout = '{int(timeout_s)}s'")
+
+
+#: Whole questions timed at each size (task 85, item 7).
+WHOLE_QUESTIONS = 100
 
 
 def bench_question(rng, vocab, topic_words, firsts) -> tuple[str, int]:
@@ -1055,6 +1065,27 @@ def measure(db, ids: dict, override: dict, *, samples: int, timeout_s: int, voca
                     f["by_link"] += 1 if any(str(x["id"]) == gold[1] and x.get("path")
                                              for x in pack.get("items") or []) else 0
                     f["forbidden_seen"] += len(forbidden & gathered)
+        # Whole questions (task 85, item 7): made-up questions of the kind people ask, each a whole recall as a chat
+        # asks it (search, walk, the pack fitted to what a model is handed), over the mail-heavy corpus. The memory
+        # gather's time is what a chat waits for; nothing is paid (the question's vector is its subject's).
+        qrng = random.Random(size)
+        centroid = {int(r["t"]): _parse(r["c"]) for r in db.rows("SELECT t, c::text AS c FROM bench_topic")}
+        whole_ms, pack_ms, handed = [], [], []
+        with meter.phase(out["cpu"], "whole_questions", WHOLE_QUESTIONS):
+            for _ in range(WHOLE_QUESTIONS):
+                text, topic = bench_question(qrng, vocab, topic_words, firsts)
+                qvecs[text] = centroid.get(topic)
+                began = time.time()
+                got = recall.run(ds, text, asker=who["me"], answer=False, by="bench", engaged=False, override=override,
+                                 handed=True)
+                whole_ms.append((time.time() - began) * 1000)
+                row = db.row("SELECT ms_pack, pack FROM synapse.query WHERE id = %s", (got["query"],)) or {}
+                if row.get("ms_pack") is not None:
+                    pack_ms.append(float(row["ms_pack"]))
+                handed.append(int((row.get("pack") or {}).get("handed") or 0))
+        out["whole_question"] = {"questions": len(whole_ms), "total": timing(whole_ms), "gather": timing(pack_ms),
+                                 "handed_tokens_mean": round(sum(handed) / max(1, len(handed)), 1),
+                                 "cost_per_question_usd": 0.0}
     finally:
         recall.vectors.query, recall.mapping.text_for = real_query, real_map
 
