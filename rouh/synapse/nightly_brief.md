@@ -31,6 +31,7 @@ Never end your turn while something you started is still running.
 - **The scale check:** `manage.py synapse_bench --gate --gate-sizes 100000 --keep ~/synapse-bench/100k --pg-search --json <file>`, run as yourself (not through `with-rouh-env.sh`: PostgreSQL will not run as root) with `.venv-e2e/bin/python`.
   Run `./e2e.sh` once first if `.venv-e2e` is not there. The kept database is reused from night to night.
   ‹owner› said on 4 October 2026 that no million-item dataset is built, so the gate runs at 100,000.
+- **The held-out set is not yours.** Never run `manage.py synapse_heldout`, never read `synapse-heldout/` in the data directory, and never tune toward its numbers: it is the test nobody tunes against (task 85, item 2). A night is judged on the benchmark above only.
 - **Where results go:** every JSON and log you write goes to your scratchpad (or `/tmp`), never into the checkout, so a discarded night leaves the checkout exactly as main was. Experience evidence that is kept is the exception (below).
 - **What came before:** `manage.py synapse_attempt list` and `show` on the rows that matter, especially every discarded one, and the first baseline's row, whose two judged passes give the judged measures' noise.
   Then `rouh/synapse/` itself, the spec `workspace/rouh/assistant/85.rouh-memory/85-01.one-memory-for-rouh-design-spec/85-01.one-memory-for-rouh-design-spec.md`, and task 85's `AGENTS.md` beside it.

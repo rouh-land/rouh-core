@@ -1395,6 +1395,14 @@
         ]
       }
     },
+    "synapse_heldout": {
+      "tier": "smart",
+      "why": "A held-out test is only as good as its questions and answers, and it runs rarely, on the owner's plan.",
+      "order": {
+        "cheaper": ["openai", "anthropic", "google", "xai"],
+        "smart": ["anthropic", "openai", "google", "xai"]
+      }
+    },
     "synapse_judge": {
       "tier": "smart",
       "why": "A benchmark is only as good as its judge, and it runs rarely.",

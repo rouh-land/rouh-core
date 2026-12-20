@@ -401,6 +401,14 @@ async def _synapse_dream(who, trying: bool) -> str:
     return await asyncio.to_thread(dreaming.start_scheduled, who)
 
 
+async def _synapse_heldout(who, trying: bool) -> str:
+    """The weekly held-out test of Synapse on the live Master (`rouh/synapse/heldout.py`, task 85): the sealed
+    set written by this job alone, then answered and judged on the owner's Claude plan."""
+    from .synapse import heldout
+
+    return await asyncio.to_thread(heldout.start_scheduled, who)
+
+
 async def _nightly_refactor(who, trying: bool) -> str:
     """The nightly code refactoring run, at its time on Clockwork (`rouh/nightly_refactor.py`): the
     night's row, then its run, or a wait while the feature run's night is still going or landing."""
@@ -914,6 +922,10 @@ async def _synapse_nightly_ready() -> None:
             from .synapse import dreaming
             if dreaming.ensure(who) is not None:
                 made += 1
+            # The weekly held-out test, the Creator Rouh's alone (task 85, item 2).
+            from .synapse import heldout
+            if heldout.ensure(who) is not None:
+                made += 1
         return made
 
     try:
@@ -988,6 +1000,7 @@ timekeeper = Timekeeper(
     say=lambda chat, text: _say_in_chat(chat, text),
     server_jobs={"synapse_nightly": lambda who, trying: _synapse_nightly(who, trying),
                  "synapse_dream": lambda who, trying: _synapse_dream(who, trying),
+                 "synapse_heldout": lambda who, trying: _synapse_heldout(who, trying),
                  "nightly_feature": lambda who, trying: _nightly_feature(who, trying),
                  "nightly_refactor": lambda who, trying: _nightly_refactor(who, trying),
                  "base_patch": lambda who, trying: _base_patch(who, trying),

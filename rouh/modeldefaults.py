@@ -724,6 +724,12 @@ USES: tuple[Use, ...] = (
     Use("synapse_judge", "Synapse", "Judging Synapse's answers",
         "Scores Synapse's answers and citations in its benchmarks, so a change can be measured.",
         purposes=("synapse_judge",), claude_code_on_own=True),
+    # Task 85, item 2 (Petar, 20 December 2026): a held-out set nobody tunes against, written by its own job
+    # and answered and judged on the owner's own Claude plan only (`synapse/heldout.py` refuses any other road).
+    Use("synapse_heldout", "Synapse", "Synapse's held-out test",
+        "Writes the sealed held-out questions from the owner's own memory and answers them from what Synapse "
+        "finds, so Synapse is measured on questions nobody tuned it for. Only on the owner's Claude plan.",
+        purposes=("synapse_heldout",), claude_code_on_own=True),
     Use("synapse_dream", "Synapse", "Dreaming",
         "Proposes what Synapse should change about itself from what it saw, for the gate to test.",
         purposes=("synapse_dream",)),
