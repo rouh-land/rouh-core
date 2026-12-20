@@ -7998,23 +7998,16 @@ function pageMoved(m) {
       }
     });
   }
-  if (again) { pageAgainHere(); pageMovedSay(); return; }
+  if (again) { pageAgainHere(); return; }
   if (patch) {
     // Changed where it stands, shown for a moment there; a page that cannot take it asks to be
     // sent again (`pageAgain`).
     askToFrameSay({ what: 'patch', patches: [patch], flash: true });
-    pageMovedSay();
   }
 }
 
-// Said quietly, once for a burst of moves: the page did not change behind the reader's back.
-var PAGE_MOVED_SAID = 0;
-function pageMovedSay() {
-  if (Date.now() - PAGE_MOVED_SAID < 8000) return;
-  PAGE_MOVED_SAID = Date.now();
-  notify('This page was just updated with the newest changes.', { tone: 'info', for: 20000,
-    body: 'Rouh shows changes here by itself, so there is no need to reload.' });
-}
+// No notice that it happened. Petar, 20 December 2026: "when it refreshses, it refreshes. I don't
+// need to see popup again ... once I learn that page refreshes, not much more to do/read/see".
 
 // The page loaded again where the reader is now, asked of the page first.
 function pageAgainHere() {
