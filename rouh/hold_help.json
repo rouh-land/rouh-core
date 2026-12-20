@@ -1576,7 +1576,7 @@
     "#reloadBtn"
    ],
    "name": "Reload",
-   "say": "Reloads Rouh's page to get the newest version the server has. Handy in the phone app, which has no reload of its own, or after Rouh was updated; your chats are kept.",
+   "say": "Reloads Rouh's page to get the newest version the server has. Handy in the phone app, which has no reload of its own, or after Rouh was updated; your chats are kept. Cmd+R (Ctrl+R on Windows or Linux) does the same.",
    "guide": [
     "layout"
    ],

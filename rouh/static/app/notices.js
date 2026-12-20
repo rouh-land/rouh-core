@@ -1323,6 +1323,20 @@ document.addEventListener('visibilitychange', function () {
 (function wireReload() {
   var btn = $('reloadBtn');
   if (btn) btn.addEventListener('click', function () { btn.classList.add('spinning'); reloadNow(); });
+  /* Cmd+R, and Ctrl+R off a Mac, do what the button does (Petar, 20 December 2026: "I would have
+     loved it if CMD+R refreshes the app like from the icon in the top of the navigation"): the
+     service worker looks for a newer copy first, and the button spins meanwhile. In Rouh for Mac,
+     which has no Reload in its menu, the key did nothing before. The browser's hard reload
+     (Cmd+Shift+R, Ctrl+Shift+R) and F5 are left to the browser. */
+  window.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.shiftKey || e.altKey || e.repeat) return;
+    if (!(e.key === 'r' || e.key === 'R' || e.code === 'KeyR')) return;
+    var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+    if (mac ? !(e.metaKey && !e.ctrlKey) : !(e.ctrlKey && !e.metaKey)) return;
+    e.preventDefault();
+    if (btn) btn.classList.add('spinning');
+    reloadNow();
+  }, true);
 }());
 
 (function wire() {

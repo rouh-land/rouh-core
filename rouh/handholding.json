@@ -1888,6 +1888,10 @@
        "Show or hide the navigation"
       ],
       [
+       "Ctrl+R",
+       "Reload Rouh as the newest version, like Reload at the top of the navigation"
+      ],
+      [
        "?",
        "The list of keys"
       ],
