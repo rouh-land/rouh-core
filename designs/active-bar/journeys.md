@@ -14,3 +14,16 @@ Written by Rouh from the owner's messages of 20 December 2026, in his order. Mos
 | 8 | The menu without the copy (point 5) | Menu opened on a desk while the bar is there | "Where is everything else?" | The menu without the Active box; History from the clock at the foot of the bar | none | 0 clicks |
 
 Must keep: see brief.md.
+
+## Small change, 20 December 2026 (later that evening)
+
+Petar looked at it live and asked for four things only: "remove the spinner. 4 dashes are good enough to show progress"; "the three dots are too close to the item. hard to nail with mouse ... like 20px maybe"; "there is a second hover tip that covers the first. should be removed"; "the selection box is horrible. it is not centered, too much rounded corners ... maybe something that tells you I am connected physically to this content".
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Which slot is the screen I am on? | seen in under 1 s, at a glance, without hovering | yes: the open slot is a tab in the page's own colour that breaks the bar's edge line and runs into the page |
+| What is that slot called? (point at a tile) | the name card at once, nothing covering it | yes: Help's resting line stays away from the bar's tiles; ? then click still explains a tile |
+| Rename or finish a slot (the ⋯) | 1 press, hit first time with a mouse | yes: the ⋯ is 8 px clear of the tile, its dots 20 px from the icon, a 24 x 36 px target |
+| How far has each thing got? | read from the 4 dashes under the tile | yes: the dashes alone, now centred under the tile; no spinner |
+
+Must keep, untouched: quick switching by a press or Option 1 to 9, the 4 dashes, the name card on hover with no delay, one red number per tile, groups that open.

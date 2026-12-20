@@ -13,6 +13,6 @@
 
 ## SHOULD
 
-- Reduced motion: the spinner and the moving dash stop, the shapes still say working.
+- Reduced motion: the moving dash stops, its shape still says working.
 - Keyboard: Tab reaches each tile, > and ⋯; the hover card shows on focus too.
 - A slot whose things all ended: dashes grey, name in italics on the card.

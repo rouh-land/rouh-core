@@ -768,6 +768,7 @@ function drawColumn() {
         var go = el('button', 'crr-sub-open');
         go.type = 'button';
         go.setAttribute('data-act', 'opensub');
+        go.setAttribute('data-own-tip', '');
         var subFace = el('span', 'crr-sub-face', itemFace(x.it, x.now));
         if (x.now.turn || x.now.stopped) subFace.appendChild(turnDot(x.now.stopped ? 'stopped' : 'your turn'));
         go.appendChild(subFace);
@@ -868,21 +869,15 @@ var CHEV = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" f
 /** As many stage lines as stand under a folded tile; "+N" says the rest. */
 var STRIP_LINES = 3;
 
-/** The marks on a tile's corners: one red number for what needs him, top right, never a red
-    dot beside a count (his point 1); and the green spinner while something in it works, top right,
-    or bottom right under the number when both are true. @param {HTMLElement} tileBtn
-    @param {number} count @param {boolean} working */
-function cornerMarks(tileBtn, count, working) {
+/** The mark on a tile's corner: one red number for what needs him, top right, never a red dot
+    beside a count (his point 1). No spinner: Petar, 20 December 2026, "remove the spinner. 4 dashes
+    are good enough to show progress". @param {HTMLElement} tileBtn @param {number} count */
+function cornerMarks(tileBtn, count) {
   if (count) {
     var b = el('span', 'crr-sbadge', String(count));
     b.setAttribute('data-dot', '');
     b.setAttribute('aria-hidden', 'true');
     tileBtn.appendChild(b);
-  }
-  if (working) {
-    var s = el('span', 'crr-sspin');
-    s.setAttribute('aria-hidden', 'true');
-    tileBtn.appendChild(s);
   }
 }
 
@@ -903,7 +898,6 @@ function drawStrip() {
   ROOM.slots.forEach(function (slot, n) {
     var now = slotNow(slot);
     var several = now.items.length > 1, open1 = several && unfolded(slot.id);
-    var working = now.items.some(function (x) { return x.now.working; });
     var li = el('li', 'crr-sslot');
     li.draggable = true;
     li.setAttribute('data-id', String(slot.id));
@@ -928,8 +922,10 @@ function drawStrip() {
     var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.items.map(function (x) { return lineOf(x.now).said; }).join(', '))
       + (now.count ? ', ' + now.count + ' need you' : '') + (mine ? ', open now' : '') + (n < 9 ? ' (Option ' + (n + 1) + ')' : '');
     b.setAttribute('aria-label', label);
+    // Its own name card comes on a hover, so Help's resting line stays away (app/hold_help.js).
+    b.setAttribute('data-own-tip', '');
     b.appendChild(tile(slot));
-    cornerMarks(b, now.count, working);
+    cornerMarks(b, now.count);
     row.appendChild(b);
     var dots = el('button', 'crr-sdots');
     dots.type = 'button';
@@ -955,6 +951,7 @@ function drawStrip() {
         var go = el('button', 'crr-ssub-open');
         go.type = 'button';
         go.setAttribute('data-act', 'opensub');
+        go.setAttribute('data-own-tip', '');
         var open2 = mine && !!at && at.kind === x.it.kind && at.ref === x.it.ref;
         if (open2) { sub.classList.add('here'); go.setAttribute('aria-current', 'page'); }
         go.setAttribute('aria-label', bareTitle(x.now.title) + ', ' + lineOf(x.now).said + (open2 ? ', open now' : ''));
@@ -964,7 +961,7 @@ function drawStrip() {
           var red = el('span', 'crr-reddot');
           red.setAttribute('data-dot', '');
           face.appendChild(red);
-        } else if (x.now.working) face.appendChild(el('span', 'crr-sspin'));
+        }
         go.appendChild(face);
         go.appendChild(stageLine(x.now));
         sub.appendChild(go);

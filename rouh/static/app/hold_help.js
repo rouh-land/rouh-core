@@ -712,6 +712,9 @@ document.addEventListener('pointerover', function (e) {
   if (!hit || hit.key === 'practice' || hit.key.indexOf('own:') === 0 || !card.hidden || H.timer || EXPLAIN.on) return;
   // The chat box's own buttons have their own tooltips (app/tips.js), and a new button its first-use tip.
   if (hit.el.closest('#composerControls')) return;
+  // Nor does a control that draws its own card on a hover (the Active bar's tiles): two would cover
+  // each other (Petar, 20 December 2026: "there is a second hover tip that covers the first").
+  if (hit.el.closest('[data-own-tip]')) return;
   if (window.RouhFirstTips && window.RouhFirstTips.own(hit.el)) return;
   var on = hit.el;
   HINT.timer = window.setTimeout(function () {

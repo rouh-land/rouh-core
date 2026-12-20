@@ -14,3 +14,7 @@ Built into the real page after round 2. Found while proving it in the browser an
 - Round 1 (trial 2043): failed. Most trips were the test world's stand-in runs ("not on record", chat not set up). Fixed: the > toggles drawn in the text colour and larger.
 - Round 2 (trial 2046): failed. The tester only taps, so it never saw names (hover only, as asked) and never saw the ⋯. Fixed: the ⋯ always faintly shown, full on hover.
 - Round 3 (trial 2050): failed; landed by the rule. Fixed after it: the foot's sign counted slots scrolled above as more; it now counts only those below, and shows ↑ at the end. Left open on the list: names only on hover (his choice), no search over Active.
+
+## Small change (20 December 2026, later)
+
+Petar's four points after seeing it live: no spinner; the ⋯ about 20 px from the icon (now 8 px clear, dots 20 px from the tile, a 24 x 36 px target, bar 88 px); Help's resting line no longer comes over the tile's name card (tiles carry `data-own-tip`, which app/hold_help.js leaves alone; ? then click still explains them); the open slot as a tab joined to the page instead of the ringed tile in a rounded box. Small tier, no critic loop. Subtraction round: 12 found, none removed (11 outside this change, kept as he asked; the 12th says something the tab does not).
