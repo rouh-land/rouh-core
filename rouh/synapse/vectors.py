@@ -224,8 +224,8 @@ def _enqueue(ds_id: str, delay_s: float = 0) -> None:
 def _to_stage(ds_id: str, to: str, limit: int = 64) -> list[dict]:
     return db.rows("SELECT p.id, p.text, p.from_xray, p.item_id, i.title FROM synapse.passage p "
                    "JOIN synapse.item i ON i.dataset_id = p.dataset_id AND i.id = p.item_id "
-                   "WHERE p.dataset_id = %s AND p.vec IS NOT NULL AND (p.vec_next IS NULL OR p.next_model <> %s) "
-                   "ORDER BY p.id LIMIT %s", (ds_id, to, limit))
+                   "WHERE p.dataset_id = %s AND p.vec IS NOT NULL AND p.embed_model <> %s "
+                   "AND (p.vec_next IS NULL OR p.next_model <> %s) ORDER BY p.id LIMIT %s", (ds_id, to, to, limit))
 
 
 def _text_of(r: dict) -> str:
@@ -291,12 +291,13 @@ def verify(ds: dict, to: str) -> dict:
     ds_id = ds["id"]
     c = db.row(
         "SELECT count(*) FILTER (WHERE vec IS NOT NULL) AS live, "
-        " count(*) FILTER (WHERE vec IS NOT NULL AND (vec_next IS NULL OR next_model <> %s)) AS missing, "
+        " count(*) FILTER (WHERE vec IS NOT NULL AND embed_model <> %s "
+        "   AND (vec_next IS NULL OR next_model <> %s)) AS missing, "
         " count(*) FILTER (WHERE vec_next IS NOT NULL AND next_model = %s "
         "   AND vector_dims(vec_next::vector) <> %s) AS wrong_dims, "
         " count(*) FILTER (WHERE vec_next IS NOT NULL AND next_model = %s "
         "   AND l2_norm(vec_next) < 0.01) AS empty "
-        "FROM synapse.passage WHERE dataset_id = %s", (to, to, ai.EMBED_DIMS, to, ds_id)) or {}
+        "FROM synapse.passage WHERE dataset_id = %s", (to, to, to, ai.EMBED_DIMS, to, ds_id)) or {}
     out = {"at": clock.utc_iso(timespec="seconds"), "live": c.get("live", 0), "missing": c.get("missing", 0),
            "wrong_dims": c.get("wrong_dims", 0), "empty": c.get("empty", 0), "dims": ai.EMBED_DIMS,
            "sample": 0, "found_themselves": 0, "top": SELF_TOP}
@@ -318,6 +319,11 @@ def verify(ds: dict, to: str) -> dict:
         # finding itself is a real test of the query side.
         asks = [" ".join(_text_of(r).split()[:40]) for r in sample]
         try:
+            if ai.is_local(to):
+                # A question to the model on this machine is refused while it loads (a person waits on
+                # one); this check waits instead, or a move after a restart fails for nothing.
+                from . import localembed
+                localembed.prepare(wait=True)
             qvecs = ai.embed(asks, model=to, purpose="revector_check", owner=_owner(ds), input_type="query")
         except Exception as exc:  # noqa: BLE001
             problems.append(f"the check's questions could not be embedded: {type(exc).__name__}: {exc}"[:300])
@@ -362,8 +368,9 @@ def switch(ds: dict) -> dict:
         to = move.get("to")
         if move.get("state") != "moving" or not (move.get("verification") or {}).get("ok"):
             return {"switched": False, "why": "the move is not checked"}
+        # A passage stored during the move by the model it moves to (one space, `ai.SPACES`) needs nothing.
         missing = db.value("SELECT count(*) FROM synapse.passage WHERE dataset_id = %s AND vec IS NOT NULL "
-                           "AND (vec_next IS NULL OR next_model <> %s)", (ds["id"], to))
+                           "AND embed_model <> %s AND (vec_next IS NULL OR next_model <> %s)", (ds["id"], to, to))
         if missing:
             return {"switched": False, "why": f"{missing} passages came in since the check"}
         n = db.run("UPDATE synapse.passage SET vec_prev = vec, prev_model = embed_model, vec = vec_next, "

@@ -11,7 +11,9 @@ model so nothing is fetched and no network is used:
   length, in the order asked) and is written down like every model call, provider `local`, at no
   cost;
 - search compares a question with every vector of its space, voyage-4's and voyage-4-nano's, and
-  never with another model's.
+  never with another model's;
+- Tune's move of a dataset to voyage-4-nano finishes even when passages are stored by voyage-4-nano
+  during it, and keeps the old vectors to put back.
 """
 from __future__ import annotations
 
@@ -153,3 +155,52 @@ def one_space() -> None:
                "with no model said, the dataset's whole space was not compared")
     finally:
         db.run("DELETE FROM synapse.dataset WHERE id = %s", (ds,))
+
+
+@check("local_embed", "a move to voyage-4-nano finishes with passages stored during it",
+       "Tune's move of a voyage-4 dataset to voyage-4-nano stages every passage, keeps one stored during the move "
+       "by voyage-4-nano as it is, checks, and switches, keeping the old vectors to put back", needs_db=True)
+def move_to_nano() -> None:
+    from rouh.synapse import db, localembed, vectors
+
+    org, user = str(uuid.uuid4()), str(uuid.uuid4())
+    ds = db.row("INSERT INTO synapse.dataset (org_id, user_id, name, vec_model, owner_name) VALUES "
+                "(%s, %s, 'Self-check: move to nano', 'voyage-4', 'A. Tester') RETURNING *", (org, user))
+    try:
+        def passage(text: str, model: str) -> int:
+            item = db.value("INSERT INTO synapse.item (dataset_id, kind, source, source_key, title, raw, body, "
+                            "said_at, sensitivity, status) VALUES (%s, 'note', 'selfcheck', %s, '', %s, %s, now(), "
+                            "'normal', 'ready') RETURNING id", (ds["id"], uuid.uuid4().hex, text, text))
+            vec = [0.0] * 1024
+            vec[len(text) % 1024] = 1.0
+            return db.value("INSERT INTO synapse.passage (dataset_id, item_id, seq, text, words, vec, embed_model) "
+                            "VALUES (%s, %s, 1, %s, to_tsvector('simple', %s), %s::halfvec, %s) "
+                            "RETURNING id", (ds["id"], item, text, text, db.vec(vec), model))
+        texts = ["The board meeting moved to Thursday at ten in the morning, in the Sofia office.",
+                 "The invoice for the server in November came from the hosting company on the first.",
+                 "Pick up the brochures from the printer before Friday; they are paid for already, in full.",
+                 "Rhys has a football match on Saturday at the school ground, starting at nine o'clock."]
+        old = [passage(t, "voyage-4") for t in texts]
+        with _Keys("k"), localembed.using(_Stand()):
+            started = vectors.start(ds, "voyage-4-nano", by="selfcheck")
+            expect(started.get("ok"), f"the move did not start: {started}")
+            # Stored during the move by the model it moves to: nothing for the move to do with it.
+            during = passage("A note stored while the move was under way, made by the machine's own model.",
+                             "voyage-4-nano")
+            for _ in range(5):
+                if (vectors._move(ds["id"]).get("state")) != "moving":
+                    break
+                vectors.work(ds, seconds=5)
+        move = vectors._move(ds["id"])
+        expect(move.get("state") == "switched", f"the move ended {move.get('state')}: {move.get('error') or move}")
+        rows = {r["id"]: r for r in db.rows("SELECT id, embed_model, prev_model, vec_prev IS NOT NULL AS kept "
+                                             "FROM synapse.passage WHERE dataset_id = %s", (ds["id"],))}
+        expect(all(rows[p]["embed_model"] == "voyage-4-nano" and rows[p]["kept"] and rows[p]["prev_model"] == "voyage-4"
+                   for p in old), "a moved passage is not voyage-4-nano's, or its old vector was not kept")
+        expect(rows[during]["embed_model"] == "voyage-4-nano" and not rows[during]["kept"],
+               "the passage stored during the move was made again or lost")
+        expect(db.value("SELECT vec_model FROM synapse.dataset WHERE id = %s", (ds["id"],)) == "voyage-4-nano",
+               "the dataset does not say its vectors are voyage-4-nano's")
+    finally:
+        db.run("DELETE FROM synapse.job WHERE dataset_id = %s", (ds["id"],))
+        db.run("DELETE FROM synapse.dataset WHERE id = %s", (ds["id"],))
