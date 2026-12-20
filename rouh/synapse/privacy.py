@@ -136,7 +136,7 @@ def forgotten(ds: dict, n: int = 20) -> dict:
     # A file moved or filed again is taken out with its words kept, since they live on under its new key
     # (`ingest.delete(scrub=False)`, its trace says "words_kept"): that is a move, not a forget, and is left out.
     rows = db.rows("SELECT i.id FROM synapse.item i WHERE i.dataset_id = %s AND i.deleted_at IS NOT NULL AND "
-                   "i.status = 'deleted' AND NOT EXISTS (SELECT 1 FROM synapse.trace t JOIN synapse.trace_step s ON "
+                   "i.status = 'deleted' AND i.alias_of IS NULL AND NOT EXISTS (SELECT 1 FROM synapse.trace t JOIN synapse.trace_step s ON "
                    "s.trace_id = t.id WHERE t.item_id = i.id AND t.kind = 'delete' AND s.name = 'words_kept') "
                    "ORDER BY i.deleted_at DESC LIMIT %s", (ds["id"], n))
     out = {str(r["id"]): forget_check(ds, str(r["id"])) for r in rows}

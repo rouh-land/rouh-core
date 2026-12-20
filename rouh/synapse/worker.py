@@ -82,7 +82,8 @@ def release_dead() -> int:
     # wait for ever: closed now as given up, with why, so the queue says it once (task 85, item 1: four from
     # 3 November 2026 were still waiting on 20 December).
     db.run("UPDATE synapse.job SET done_at = now(), error = CASE WHEN error = '' THEN 'gave up: out of tries' "
-           "ELSE 'gave up: ' || error END WHERE done_at IS NULL AND tries >= %s AND locked_by IS NULL", (MAX_TRIES,))
+           "ELSE 'gave up: ' || error END WHERE done_at IS NULL AND tries >= %s AND (locked_by IS NULL OR "
+           "locked_at < now() - interval '20 minutes')", (MAX_TRIES,))
     host = socket.gethostname()
     mine = db.rows("SELECT DISTINCT locked_by FROM synapse.job WHERE done_at IS NULL AND locked_by LIKE %s",
                    (host + ":%",))

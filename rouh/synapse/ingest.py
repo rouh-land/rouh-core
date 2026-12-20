@@ -2910,6 +2910,7 @@ def unfinished_deletes(ds_id: str, older_s: int = 3600) -> list[str]:
     20 December 2026, the oldest from 5 October)."""
     return [str(r["id"]) for r in db.rows(
         "SELECT id FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NOT NULL AND status = 'deleted' AND "
+        "alias_of IS NULL AND "   # a person folded into another keeps its words, so the fold can be undone
         "deleted_at < now() - make_interval(secs => %s) AND (raw <> '' OR body <> '' OR title <> '' OR xray IS NOT NULL) "
         "ORDER BY deleted_at", (ds_id, older_s))]
 
@@ -2922,8 +2923,16 @@ def finish_delete(ds: dict, item_id: str, *, by: str = "worker") -> dict:
                   (ds["id"], item_id))
     if item is None:
         return {"ok": False, "why": "not a forgotten item"}
-    moved = bool(db.value("SELECT 1 FROM synapse.trace t JOIN synapse.trace_step s ON s.trace_id = t.id WHERE "
-                          "t.item_id = %s AND t.kind = 'delete' AND s.name = 'words_kept' LIMIT 1", (item_id,)))
+    first = db.row("SELECT t.id, bool_or(s.name = 'words_kept') AS moved, bool_or(s.name = 'raw') AS scrubbed FROM "
+                   "synapse.trace t LEFT JOIN synapse.trace_step s ON s.trace_id = t.id WHERE t.item_id = %s AND "
+                   "t.kind = 'delete' AND t.title NOT LIKE 'Delete finished%%' GROUP BY t.id, t.started_at "
+                   "ORDER BY t.started_at LIMIT 1", (item_id,))
+    moved = bool(first and first["moved"])
+    # The redaction is done again only for a forget cut off before it finished (its first record never reached the
+    # raw copy). One that got past it, or an item taken out by code with no forget of its own (a clean-up of
+    # Rouh's own rules), only has its words wiped: the redaction is the slow part restarts used to cut off.
+    if not first or first["scrubbed"]:
+        moved = True
     trace = Trace(ds["id"], "delete", f"Delete finished: {item['title']}", by=by, item_id=item_id)
     with trace.step("rest", "The steps after the tombstone, done again (a forget that was cut off)") as st:
         from . import dreaming
