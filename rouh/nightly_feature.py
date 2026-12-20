@@ -1421,6 +1421,19 @@ def switch(who, row, args: dict, role: str) -> str:
     name = switches.clean(args.get("name"))
     by = f"mutation request {row.id}" if role == "mutation" else f"night {row.number}"
     if role == "undo" or args.get("on") is False:
+        if role != "undo":
+            # Petar, 19 December 2026: "nothing should be switched off if I didn't reject it
+            # purposefully." A run turns off only a switch of a gene it builds itself; a gene already
+            # in Rouh is turned off by him (Turn off, Reject, whose undo is the "undo" role) and nobody else.
+            from . import evolution
+
+            mine = {"night": {"night_id": row.id}, "mutation": {"id": getattr(row, "result_gene_id", None)}}.get(role, {})
+            held = (evolution._models().MutationsGene.objects
+                    .filter(org_id=str(who.org_id), user_id=str(who.user_id), switch=name, state__in=evolution.IN_ROUH)
+                    .exclude(**mine) if mine else None)
+            if held is not None and held.exists():
+                return (f"The switch {name} is left on: it belongs to a gene already in Rouh, and only "
+                        "the owner turns one of those off. Build behind a new switch of your own instead.")
         got = switches.set_on(name, False, by=by, org_id=str(who.org_id))
         return f"The switch {got['name']} is off."
     # A gene the night builds is a candidate, off until the owner keeps it in Mutations

@@ -29,15 +29,17 @@
   /* Failed was split on 27 October 2026 (fr_c1aa7f60359d: "If that the category for the things I
      reject only, let's call it so. If those are rejected by some other mechanism should be a
      different category"): Rejected is what he rejected or turned off himself, Not used what its
-     trial failed by itself. */
-  var VIEWS = [['changes', 'Every change'], ['new', 'New'], ['trial', 'On trial'], ['passed', 'Passed'], ['rejected', 'Rejected'], ['unused', 'Not used'],
+     trial failed by itself. Not used went on 19 December 2026 (Petar: "nothing should be switched
+     off if I didn't reject it purposefully"): its genes were brought back on, into Passed, and
+     nothing goes there any more, so its address opens Passed. */
+  var VIEWS = [['changes', 'Every change'], ['new', 'New'], ['trial', 'On trial'], ['passed', 'Passed'], ['rejected', 'Rejected'],
                ['month', 'Month'], ['log', 'Gene log'], ['genome', 'Genome']];
   /* Out of trial was one view of Passed and Failed until 19 October 2026, the month view the week
      view, and the morning deck a page of its own (Petar, fr_650809f11685: "where it says out of
      trial, make it two separate items - pass n fail", "week should be month", "Remove the morning
      deck button and functionality"): their old addresses are sent on, Out of trial to Passed. */
   var OLD_VIEWS = { review: 'trial', rouh: 'trial', off: 'rejected', failed: 'rejected', out: 'passed',
-                    week: 'month', deck: 'new' };
+                    week: 'month', deck: 'new', unused: 'passed' };
   /* The Pool's review list was `pool/yours` until 25 October 2026, when it became Outgoing genes
      (task 141, step 141-15): its addresses open the page it is now. */
   function newSub(page, sub) {
@@ -763,7 +765,7 @@
     if (isExt(view) && view.indexOf('/') > 0 && ext()) { ext().draw(wrap, view, extCtx()); return; }
     /* Where everything stands, first (Petar, 7 November 2026: "Make the journeys first and then pass
        it on for redesign and restructuring"; the journeys are in the commit that made this): one
-       sentence, then the five lists in the order a gene goes through them, each its count and its
+       sentence, then the four lists in the order a gene goes through them, each its count and its
        name, the one open marked, and under them one bar of their shares. Month and the Gene log,
        opened rarely, are links beside Find a gene rather than tabs of their own. */
     wrap.appendChild(standing(muts, view));
@@ -816,8 +818,6 @@
       // The switches no gene has are Rouh's own and shared genes', each on or off: under Passed,
       // where the genes that stay on are.
       otherSwitches(wrap, muts.switches || []);
-    } else if (view === 'unused') {
-      list(muts.views.unused, 'No gene has gone unused in its trial.');
     } else if (view === 'rejected') {
       list(muts.views.rejected, 'You have rejected no gene.');
       // Beside the rejections, every gene he had mutated: a minor reject the nights weigh too
@@ -1077,15 +1077,15 @@
     }, function () {});
   }
 
-  /* The five lists' counts, changed in place, with the bar of their shares and the sentence. */
+  /* The four lists' counts, changed in place, with the bar of their shares and the sentence. */
   function counts(n) {
     var box = document.querySelector('#evolutionBody .evo-stand');
     if (box && R.muts) { box.replaceWith(standing(R.muts, box.dataset.view)); }
   }
 
-  var GENE_LISTS = ['new', 'trial', 'passed', 'rejected', 'unused'];
+  var GENE_LISTS = ['new', 'trial', 'passed', 'rejected'];
 
-  /* What the list view opens with: one sentence of what waits for him, then the five lists as one
+  /* What the list view opens with: one sentence of what waits for him, then the four lists as one
      strip, each its count over its name, and one thin bar of their shares under it. The strip is
      how a list is opened; Cmd-click, Ctrl-click or the middle button opens one in a new tab (B2). */
   function standing(muts, view) {
@@ -1094,12 +1094,27 @@
     box.dataset.view = view;
     var fresh = n['new'] || 0, trial = n.trial || 0, building = (muts.requests || []).length;
     var head = el('p', 'evo-stand-h');
+    /* Petar, 19 December 2026: "nothing should be switched off if I didn't reject it purposefully."
+       The genes its old trials had switched off for not being used are back on: said first when
+       nothing new waits, on every list and on Every change, where Mutations opens, with the way to them. */
+    var back = n.brought_back || 0;
+    var backSaid = (back === 1 ? '1 feature that was switched off for not being used is'
+      : back + ' features that were switched off for not being used are') + ' back on.';
     head.appendChild(words(fresh ? fresh + (fresh === 1 ? ' new gene waits' : ' new genes wait') + ' for your first look.'
-      : 'Nothing new to look at.'));
+      : back ? backSaid : 'Nothing new to look at.'));
     var rest = [trial + ' on trial'];
     if (building) { rest.push(building + (building === 1 ? ' change of yours' : ' changes of yours') + ' being built'); }
     head.appendChild(el('span', 'evo-stand-rest', ' ' + rest.join(', ') + '.'));
     box.appendChild(head);
+    if (back) {
+      var note = el('p', 'evo-stand-back');
+      note.appendChild(words((fresh ? backSaid + ' ' : '') + 'Since 19 December you asked that nothing goes off '
+        + 'unless you turn it off or reject it. '));
+      if (view !== 'passed') {
+        note.appendChild(link('See the ones back on', '/evolution/mutations/passed', 'evo-stand-link'));
+      }
+      box.appendChild(note);
+    }
     var strip = el('nav', 'evo-lists');
     strip.setAttribute('aria-label', 'Lists of genes');
     GENE_LISTS.forEach(function (id) {
@@ -1483,8 +1498,8 @@
 
   function drawGene(wrap) {
     var p = R.gene;
-    // Back to the list it is in: New, On trial, Passed, Rejected or Not used.
-    var group = p && p.card && ['new', 'passed', 'rejected', 'unused'].indexOf(p.card.group) >= 0 ? p.card.group : 'trial';
+    // Back to the list it is in: New, On trial, Passed or Rejected.
+    var group = p && p.card && ['new', 'passed', 'rejected'].indexOf(p.card.group) >= 0 ? p.card.group : 'trial';
     var back = link('← ' + viewName(group), '/evolution/mutations/' + group, 'evo-back');
     wrap.appendChild(back);
     if (!p) { wrap.appendChild(el('p', 'evo-loading', 'Reading the gene…')); return; }

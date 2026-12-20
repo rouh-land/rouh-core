@@ -378,7 +378,9 @@ a.evo-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .evo-stand { display: grid; gap: 8px; min-width: 0; }
 .evo-stand-h { margin: 0; font-size: 16px; font-weight: 650; color: var(--text); }
 .evo-stand-rest { font-weight: 450; color: var(--dim); }
-.evo-lists { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line);
+.evo-stand-back { margin: 0; font-size: 14px; color: var(--dim); }
+.evo-stand-link { display: inline-block; padding: 12px 0; margin: -12px 0; color: var(--accent); font-weight: 600; }
+.evo-lists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line);
   border-radius: 12px; overflow: hidden; background: var(--panel); }
 .evo-list-cell { display: grid; align-content: start; gap: 2px; min-width: 0; min-height: 58px; padding: 9px 12px;
   color: var(--dim); text-decoration: none; border-left: 1px solid var(--line-soft); transition: background .15s ease; }
@@ -394,7 +396,6 @@ a.evo-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .evo-share-trial { background: var(--cat-blue); }
 .evo-share-passed { background: var(--good); }
 .evo-share-rejected { background: var(--bad); }
-.evo-share-unused { background: var(--dimmer); }
 .evo-tools { justify-content: flex-start; gap: 8px 16px; }
 .evo-tools .evo-find { flex: 1 1 220px; min-height: 40px; }
 .evo-more { display: flex; gap: 4px 14px; margin-left: auto; }

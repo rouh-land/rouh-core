@@ -28859,6 +28859,19 @@
    "line": "Back to the list",
    "area": "pages",
    "where": "in an idea's sheet on the Ideas page"
+  },
+  "c-evo-stand-link": {
+   "at": [
+    ".evo-stand-link"
+   ],
+   "name": "See the ones back on",
+   "say": "Opens the Passed list of Mutations (Changes), where every feature that was switched off for not being used is back on, each saying it came back by your rule of 19 December 2026, with its On/Off switch.",
+   "guide": [
+    "evolution"
+   ],
+   "line": "Open the features that are back on",
+   "area": "pages",
+   "where": "over the lists of genes in Mutations (Changes)"
   }
  },
  "aside": {

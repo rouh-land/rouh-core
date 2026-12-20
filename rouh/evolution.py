@@ -62,8 +62,9 @@ ticked when a trial starts; opening its page, pressing its link, Rouh calling it
 taken or a run by itself is not a use). It starts from Parameters' days and uses
 (`trial_defaults`) and he changes it on the gene at once, the running trial included. When it ends: used enough is learned, on for good, with no notice; its moment never
 came (no offer, use or run, `moment_came`) is not judged, and runs once more as long, then stays
-on; its moment came and it was not used is switched off, not deleted, as Not used, with Turn on
-again, and is not a rejection, so the nights learn nothing against it. Not liking a gene is never
+on; its moment came and it was not used was switched off as Not used until 16 December 2026.
+Since then every trial that ends is Passed, and since 19 December 2026 (`bring_back`) the genes
+that went off that way are on again: nothing goes off unless he turns it off or rejects it. Not liking a gene is never
 the trial's to decide: that is Reject, with his reason, at any time. A trial started before 18
 October 2026 runs its rhythm's length with every use counting. The day-2 and day-7 "When is it for?" quiz was taken out on 18
 October 2026 at Petar's word; its `day_question` and `day_answer` events are kept as history.
@@ -130,6 +131,13 @@ NO_MOMENT_SAID = "Passed: its moment never came, so it was kept"
 UNSEEN_SAID = "Passed: Rouh cannot see its use, so it was kept"
 #: A trial that timed out with no word from him is accepted (Petar, 16 December 2026, task 232, W4).
 TIMED_OUT_SAID = "Passed: its trial ended with no word from you, so it was accepted"
+#: A gene its old trial switched off for disuse, brought back on (Petar, 19 December 2026: "I think
+#: nothing should be switched off if I didn't reject it purposefully. The fact that in a week we
+#: didn't use them doesn't mean they won't be used or they are not meaningful"). It was not used: the
+#: verdict says it came back by that rule, never that it was used.
+BROUGHT_BACK_SAID = "Passed: back on by your rule of 19 December, nothing goes off unless you turn it off"
+#: What a switch the old trial turned off said (`settle` before 16 December 2026).
+DISUSE_BY = "Mutations: failed its trial, not used"
 
 #: Where a gene stands. Since 18 October 2026 a gene is on, on trial, the moment it is built
 #: ("Everything that is produced should be ON by default"), and out of trial it has Passed (on)
@@ -2608,6 +2616,53 @@ def put_trial(who, gene_id, sent: dict) -> dict:
     return {"ok": True, "said": "Saved.", "gene": card_of(after, who), "trial": trial_view(after, who)}
 
 
+def bring_back(who, now: float | None = None) -> list[str]:
+    """Every gene its trial failed for disuse (`off_disuse`, Not used), back on as Passed, its switch
+    on again (Petar, 19 December 2026: "nothing should be switched off if I didn't reject it
+    purposefully"). Since 16 December 2026 nothing fails by disuse (`settle`); this brings back the
+    ones that failed before, on every Rouh, and any that comes back from an old copy. A switch a person
+    turned off since is left as they chose, and the gene is then theirs, Turned off. Safe to run any
+    number of times. Returns what it said."""
+    from . import switches
+
+    m = _models()
+    now = now or _now()
+    said: list[str] = []
+    for g in m.MutationsGene.objects.filter(**_whose(who), state="off_disuse"):
+        row = None
+        if g.switch:
+            row = next((r for r in switches.listing(str(who.org_id)) if r["name"] == g.switch), None)
+        theirs = row is not None and not row["on"] and row["changed_by"] and row["changed_by"] != DISUSE_BY
+        if theirs:
+            # Turned off by a person after its trial failed it: their choice, kept, in Rejected.
+            verdict = "Failed: you turned it off"
+            m.MutationsGene.objects.filter(id=g.id).update(
+                state="off", verdict=verdict, updated_at=now,
+                trial={**(g.trial or {}), "outcome": "failed", "by": "you", "said": verdict, "was": g.verdict or ""})
+            record(g, "verdict", detail=f"Not used in its trial, then switched off by {row['changed_by']}; "
+                                        "left off, as chosen.", data={"line": "off_kept"})
+            said.append(f"{g.name}: left off, switched off by {row['changed_by']}.")
+        else:
+            if g.switch:
+                switches.set_on(g.switch, True, by="on again: nothing goes off unless you turn it off",
+                                org_id=str(who.org_id), title=g.name)
+            t = trial_of(g)
+            uses = int((g.trial or {}).get("uses") or 0)
+            m.MutationsGene.objects.filter(id=g.id).update(
+                state="kept", verdict=BROUGHT_BACK_SAID, updated_at=now,
+                trial={**t, **(g.trial or {}), "outcome": "passed", "by": "rule", "said": BROUGHT_BACK_SAID,
+                       "ended_at": (g.trial or {}).get("ended_at") or now, "uses": uses,
+                       "brought_back_at": now, "was": g.verdict or ""})
+            record(g, "turned_on", detail=f"{BROUGHT_BACK_SAID}. It was off as \"{g.verdict or 'Not used'}\"; "
+                                          "it was not used, it came back by that rule.",
+                   data={"line": "brought_back", "was": g.verdict or ""})
+            said.append(f"{g.name}: back on.")
+        _logged(who, _gene(who, g.id))
+    if said:
+        log.info("evolution: %d gene(s) off for disuse brought back for %s", len(said), who.user_id)
+    return said
+
+
 def settle(who, now: float | None = None) -> list[str]:
     """Genes whose trial is over, each given its one result, Passed or Failed, by its use; and
     the mutation requests and removals that finished. Returns what it said."""
@@ -2825,6 +2880,7 @@ def mutations(who) -> dict:
             v["answers"] = answer_lines(g)
         if v["group"] in views:
             views[v["group"]].append(v)
+    back = {g.id for g in genes if g.state == "kept" and (g.trial or {}).get("by") == "rule"}
     # Every change Petar asked for that is not finished with: waiting to start or being built.
     pending = [v for v in (mutation_view(r, who) for r in m.GeneMutation.objects.filter(
         **_whose(who), status__in=("requested", "building")).order_by("id"))]
@@ -2832,7 +2888,9 @@ def mutations(who) -> dict:
             "counts": {"new": len(views["new"]), "trial": len(views["trial"]),
                        "out": len(views["passed"]) + len(views["rejected"]) + len(views["unused"]),
                        "passed": len(views["passed"]), "rejected": len(views["rejected"]),
-                       "unused": len(views["unused"])},
+                       "unused": len(views["unused"]),
+                       # Brought back on by his rule of 19 December 2026 (`bring_back`), said over the lists.
+                       "brought_back": sum(1 for v in views["passed"] if v["id"] in back)},
             "switches": other_switches(who), "unasked": _unasked(who),
             "kinds": [{"id": k, "name": KIND_NAMES[k], "said": KIND_SAID[k]} for k in KINDS]}
 
@@ -3041,7 +3099,7 @@ def tick(who) -> bool:
     """Mutations kept true: nights brought in, trials judged, mutations and removals settled.
     Safe to run as often as anything likes."""
     changed = False
-    for step in (bring_in, settle):
+    for step in (bring_in, bring_back, settle):
         try:
             got = step(who)
             changed = changed or bool(got)

@@ -253,7 +253,7 @@ A gene's page says how it is doing at the top, whichever tab is open: on trial, 
 | `kept` | Passed | on | Passed (`/evolution/mutations/passed`) |
 | `off` | Failed: he turned it off | off | Rejected (`/evolution/mutations/rejected`) |
 | `rejected`, `removing`, `removed` | Failed: he rejected it, with his reason; its code is being or was taken out | off, then gone | Rejected |
-| `off_disuse` | Failed: the data failed it, not used in its trial | off | Not used (`/evolution/mutations/unused`) |
+| `off_disuse` | Failed: the data failed it, not used in its trial. **Replaced (19 December 2026):** nothing is put here any more, and `evolution.bring_back` brings every one back to `kept`, on | (on again) | Not used, gone since 19 December 2026; `/evolution/mutations/unused` opens Passed |
 | `replaced` | A newer version took its place | (the newer one's) | inside the newer version's row |
 | `candidate`, `review_on`, `later`, `mutation`, `booked` | The waiting states of before 18 October 2026; nothing makes them now | | On trial |
 
@@ -269,6 +269,13 @@ The old view addresses `review`, `rouh`, `off` and `failed` open the list that h
 - "Failed: you rejected it: <reason>" (Reject), "Failed: you turned it off" (its switch);
 - "Failed: not used when its moment came N times" (offers, turned-down offers or uses that do not count, and not enough that do), or "Failed: not used in its N days" for a gene that was there to use every day.
 **Trials time out into Passed** (Petar, 16 December 2026, task 232, W4: "people get immediately the features I requested and wait for trials to time out, which should make them automatically accepted", and "I don't have time to approve and disapprove stuff"). Since then a trial that reaches its end is Passed whatever its use (`evolution.settle`): "Passed: used N times" when it was used, else "Passed: its trial ended with no word from you, so it was accepted" (`TIMED_OUT_SAID`), or the two "moment" lines above; nothing is extended and nothing fails by disuse any more. New trials are 14 days unless Parameters says otherwise. Not liking a gene stays Reject, before or after. A self-evolved gene's manifest carries its `trial_since`, so every other Rouh turns it on 14 days later by the same clock (GENES.md, "The rule for anything new"); a gene the owner asked for never has a trial there. **Replaced (16 December 2026, by this paragraph):** "Failed: not used ..." (off, in Not used) and the one extension when its moment did not come.
+
+**Nothing goes off unless he turns it off or rejects it** (Petar, 19 December 2026: "I think nothing should be switched off if I didn't reject it purposefully. The fact that in a week we didn't use them doesn't mean they won't be used or they are not meaningful").
+Every gene its old trial failed for disuse (`off_disuse`, 68 on the Creator Rouh) is brought back on as Passed by `evolution.bring_back`, a step of Mutations' upkeep (`tick`, every quarter of an hour), on every Rouh: its switch on again ("on again: nothing goes off unless you turn it off"), its verdict "Passed: back on by your rule of 19 December, nothing goes off unless you turn it off" (it was not used; the verdict never says it was), its trial's `by` "rule" with what it said before kept as `was`, and a `turned_on` event.
+A switch a person turned off after the trial failed it is left off, and the gene becomes theirs, Turned off, in Rejected.
+The nineteen manifests that held such a gene back from other Rouhs (`held_back`, "its trial failed it, not used") no longer do, so their genes are accepted there too and their switches turned on by themselves (`switches._no_longer_creator_only`); Receipts, which he turned off himself, stays held back.
+A nightly or mutation run may no longer turn off a switch of a gene already in Rouh that it did not build (`nightly_feature.switch`); Reject's undo still does.
+The Not used list is gone from Mutations' strip, which has four lists now, and over it, on every list and on Every change, where Mutations opens, one line says how many came back, why, and See the ones back on, which opens Passed (`counts.brought_back`).
 
 Passed stays on; Failed is switched off, not deleted, and Turn on again or Restart trial brings it back; a rejected gene's code is taken out as well, as below. No result sends a notice or asks anything (N1); a gene's notice is read when its page is opened.
 
