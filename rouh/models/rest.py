@@ -316,6 +316,10 @@ class ModelDefaults(models.Model):
     compare = models.BooleanField(default=False)
     #: At most this many comparisons a person a day.
     compare_per_day = models.IntegerField(default=1)
+    #: Whether this Rouh's plan features may be answered by Codex on the owner's own ChatGPT plan when Claude
+    #: Code cannot answer on the owner's Claude plan (`rouh/codex_plan.py`, task 182): the owner's own consent.
+    #: None until they choose, which reads on once Codex is signed in with ChatGPT.
+    codex_fallback = models.BooleanField(null=True, blank=True, default=None)
     #: Who changed them last, and when.
     changed_by = models.TextField(blank=True, default="")
     changed_at = models.FloatField(null=True, blank=True)

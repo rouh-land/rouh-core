@@ -1166,7 +1166,10 @@ class Now:
             return "Needs a frontier model from the model standard's Smart tier. These changes wait."
         if pair.fallback:
             return use.fallback or f"Its provider has no key here, so {model_name(pair.model)} answers instead."
-        if not pair.model:
+        if not pair.model or pair.model == NONE:
+            if _codex_instead(use, self, pair.model):
+                # Asked of Codex on the owner's ChatGPT plan instead (`codex_plan.instead`): it runs.
+                return ""
             if use.fallback_use and self.choice(use.fallback_use) != OFF and self.pair(use.fallback_use).model:
                 return use.fallback
             asked = sorted({company(m) for m in self.candidates(use, choice)}, key=PROVIDERS.index)
@@ -1597,6 +1600,11 @@ ON_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Code o
 CODEX_FALLBACK_SAID = ("if the plan cannot answer, Codex on your ChatGPT plan is asked instead, also $0 per use; "
                        "if neither can, it waits rather than paying.")
 
+#: What the Models page says beside a plan use on a Rouh with no Claude plan, whose owner's Codex is signed in with
+#: ChatGPT and who has not turned that off (`codex_plan.instead`, task 182).
+ON_CODEX_SAID = ("On this Rouh this is asked through Codex on your own ChatGPT plan, at $0 per use, because Claude "
+                 "Code is not signed in on a Claude plan; if Codex cannot answer, it waits rather than paying.")
+
 #: What the Models page says beside the same use on a Rouh whose Claude Code is not signed in on a plan.
 FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Connections and this runs on your "
                        "own Claude plan instead of the per-use API.")
@@ -1689,8 +1697,11 @@ def on_claude_code(use_id: str, org_id: str | None, model: str, user_id: str = "
 
 
 def _plan_said(use: Use, now: "Now", model: str) -> str:
-    """What the Models page says beside a use about the Claude plan: that it runs there, that it would be
-    free with a Claude sign-in, or, for a use with nothing to do with it, its own fallback."""
+    """What the Models page says beside a use about the Claude plan: that it runs there, that it runs on the
+    ChatGPT plan through Codex instead, that it would be free with a Claude sign-in, or, for a use with nothing
+    to do with it, its own fallback."""
+    if _codex_instead(use, now, model):
+        return ON_CODEX_SAID
     if use.claude_code_on_own and on_claude_code(use.id, now.org, model):
         return _with_codex(use, now, ON_OWN_PLAN_SAID)
     if use.claude_code_on_plan:
@@ -1705,6 +1716,40 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
         if known is False:
             return FREE_WITH_PLAN_SAID
     return "" if company(model) in OPEN_PROVIDERS else use.fallback
+
+
+def _codex_instead(use: Use, now: "Now", model: str) -> bool:
+    """Whether this use goes straight to Codex on the owner's ChatGPT plan here (`codex_plan.instead`)."""
+    try:
+        from . import codex_plan
+
+        return codex_plan.instead(use.id, now.org, model)
+    except Exception:  # noqa: BLE001 - not said
+        return False
+
+
+def _codex_model_name(use: Use, now: "Now", model: str) -> str:
+    """The model Codex answers this use on, by its name, when it goes straight to Codex here; else ""."""
+    if not _codex_instead(use, now, model):
+        return ""
+    try:
+        from . import codex_plan
+
+        return model_name(codex_plan.model_for(model, now.org, use.id)) or "Codex's own model"
+    except Exception:  # noqa: BLE001 - not named
+        return "Codex's own model"
+
+
+def _codex_shown(org: str | None) -> dict:
+    """The switch under Agents' sign-ins: whether this Rouh may ask Codex at all, the owner's choice, and whether
+    Codex is signed in with ChatGPT (None: not known yet)."""
+    try:
+        from . import codex_plan
+
+        may = codex_plan.WHO == "every_owner" or (codex_plan.WHO == "creator" and codex_plan._creator(org))
+        return {"may": may, "on": codex_plan.consent(org), "signed_in": codex_plan.on()}
+    except Exception:  # noqa: BLE001 - not shown
+        return {"may": False, "on": False, "signed_in": None}
 
 
 def _codex_here(org: str | None) -> bool:
@@ -1722,7 +1767,7 @@ def _with_codex(use: Use, now: "Now", said: str) -> str:
     try:
         from . import codex_plan
 
-        if not codex_plan.allowed(use.id, now.org):
+        if not codex_plan.allowed(use.id, now.org) or codex_plan.on() is not True:
             return said
     except Exception:  # noqa: BLE001 - said as before
         return said
@@ -1813,6 +1858,13 @@ def put(org_id: str, which: str, *, model: str | None = None, tier: str | None =
         if on is None:
             raise Refused("Say whether Auto is on or off.")
         put_auto(org_id, bool(on), box, by=by, cfg=cfg)
+    elif low == "codex":
+        # The owner's consent to Codex on their own ChatGPT plan answering the plan features (`codex_plan`).
+        if on is None:
+            raise Refused("Say whether it is on or off.")
+        from . import codex_plan
+
+        codex_plan.put_consent(org_id, bool(on), by=by)
     elif low in ("share", "compare"):
         if on is None and (low == "share" or per_day is None):
             raise Refused("Say whether it is on or off.")
@@ -1973,7 +2025,7 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
            "providers": providerkeys.shown(now.org, cfg),
            "provider_names": dict(PROVIDER_NAMES),
            "share_totals": now.share_totals, "compare": now.compare,
-           "codex_fallback": _codex_here(now.org),
+           "codex_fallback": _codex_here(now.org), "codex": _codex_shown(now.org),
            "compare_per_day": now.compare_per_day,
            "models": {p: [_model_shown(m, doc, now) for m in _offered(p, now)] for p in PROVIDERS},
            "tiers": [], "groups": list(GROUPS), "uses": []}
@@ -2013,7 +2065,9 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
                 "only": use.only, "providers": list(use.providers), "needs": use.needs,
                 # A run on a model of your own server uses no sign-in, so the sign-in is not said.
                 "fallback_said": _plan_said(use, now, pair.model),
-                "on_plan": on_claude_code(use.id, now.org, pair.model) and not use.claude_code,
+                "on_plan": (on_claude_code(use.id, now.org, pair.model) and not use.claude_code)
+                or _codex_instead(use, now, pair.model),
+                "codex_model": _codex_model_name(use, now, pair.model),
                 "blocked": now.blocked(use.id),
                 "off_said": use.off_said, "options": options,
                 "changed": not _same(choice, rec_choice), "locked": use.id in now.locked,

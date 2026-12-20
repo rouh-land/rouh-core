@@ -246,6 +246,11 @@ async def state(request: HttpRequest) -> JsonResponse:
     if not enabled() or not claude_signin._may(request.user):
         raise Http404
     s = await status()
+    if s.get("reached"):
+        # What the plan features follow (`codex_plan.on`, task 182), kept fresh whenever this is read.
+        from rouh import codex_plan
+
+        codex_plan.put(state_of(s) == "signed_in" and s.get("method") == "chatgpt")
     if request.GET.get("seen") == "1" and state_of(s) == "waiting":
         await _settle(_notice_link(s))
     elif state_of(s) == "signed_in":

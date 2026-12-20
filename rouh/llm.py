@@ -420,6 +420,17 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
 
         if pair.model not in modelstandard.tier_pick(required_tier):
             raise Cannot("needs a frontier model")
+    from . import codex_plan
+
+    if pair.model != modeldefaults.OFF and await asyncio.to_thread(
+            codex_plan.instead, use, org, pair.model, str(getattr(who, "user_id", "") or "")):
+        # Claude Code is not on a Claude plan here, and the owner's Codex is signed in with ChatGPT: the question
+        # goes to Codex on the owner's own ChatGPT plan, at $0, never to the per-use API (task 182).
+        return await codex_plan.ask(pair.model, system=system, messages=messages, timeout=timeout, use=use,
+                                    subject=subject, why="Claude Code is not signed in on a Claude plan here",
+                                    said={"purpose": purpose or use, "subject": subject, "org_id": org or "",
+                                          "user_id": str(getattr(who, "user_id", "") or ""),
+                                          "session_id": session_id or ""})
     if not pair.model or pair.model == modeldefaults.OFF:
         raise Cannot(f"{modeldefaults.BY_ID[use].name} is off")
     if pair.model == modeldefaults.NONE:
@@ -479,9 +490,10 @@ async def plan_known(use: str) -> None:
     from . import modeldefaults
 
     if getattr(modeldefaults.BY_ID.get(use), "claude_code_on_plan", False):
-        from . import claude_plan
+        from . import claude_plan, codex_plan
 
         await claude_plan.know()
+        await codex_plan.know()
 
 
 async def ask_claude_code(model: str, effort: str, *, system: str = "", messages, timeout: float | None = None,
@@ -499,8 +511,8 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
     `said` is who and what it was for (purpose, subject, org_id, user_id, session_id).
 
     Since 20 December 2026 (task 182), when Claude Code says the plan's limit was reached or it is not signed in,
-    a use moved onto the subscription is asked once of Codex on the owner's ChatGPT plan instead, on the owner's
-    own Rouh only (`codex_plan`): the answer then says `usage["plan"]` "codex" and its model is OpenAI's."""
+    a use moved onto the subscription is asked once of Codex on the owner's own ChatGPT plan instead, on every Rouh
+    whose owner consents (`codex_plan`): the answer then says `usage["plan"]` "codex" and its model is OpenAI's."""
     from .config import effort_for
     from .one_client import OneClient, OneRefused, OneUnavailable
 
@@ -519,9 +531,10 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, error=str(exc))
         from . import codex_plan
 
-        if codex_plan.plan_out(str(exc)) and await asyncio.to_thread(codex_plan.allowed, use, about.get("org_id")):
-            # The Claude plan is at its limit, or Claude Code is not signed in: on the owner's own Rouh the same
-            # question goes once to Codex on the ChatGPT plan, never to the per-use API (`codex_plan`, task 182).
+        if codex_plan.plan_out(str(exc)) and await asyncio.to_thread(
+                codex_plan.allowed, use, about.get("org_id"), str(about.get("user_id") or "")):
+            # The Claude plan is at its limit, or Claude Code is not signed in: with the owner's consent the same
+            # question goes once to Codex on their own ChatGPT plan, never to the per-use API (`codex_plan`, task 182).
             return await codex_plan.ask(model, system=system, messages=messages, timeout=timeout, use=use,
                                         subject=subject, said=said_by, why=str(exc))
         raise Cannot(str(exc))

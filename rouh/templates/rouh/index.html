@@ -3894,6 +3894,16 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               {% comment %} Task 182, 20 December 2026: Rouh's quick background work runs on these plans too, and on the
                    owner's own Rouh Codex answers when the Claude plan runs out (`rouh/codex_plan.py`). Which plan answered
                    each call is on the cost screen, split by route. {% endcomment %}
+              {% comment %} Petar, 20 December 2026: Codex on every owner's own ChatGPT plan whenever Claude Code cannot
+                   answer on their Claude plan, with the owner's own consent (OpenAI's Sign in with ChatGPT terms,
+                   step 182-40): this switch, on once Codex is signed in until they turn it off. {% endcomment %}
+              <div class="share-row" id="agentsCodexChoice" hidden>
+                <button id="agentsCodexOn" class="gt-switch models-auto" type="button" role="switch"
+                        aria-checked="false" aria-describedby="agentsPlansSaid">
+                  <span class="gt-switch-track" aria-hidden="true"><span class="gt-switch-knob"></span></span>
+                  <span class="gt-switch-label">Use my ChatGPT plan when Claude's can't answer</span>
+                </button>
+              </div>
               <p class="settings-help agents-plans"><span id="agentsPlansSaid">Rouh's quick background work, such as chat titles and scoring ideas, also runs on these plans, at $0 per use.</span>
                 <button type="button" class="ctl small" id="agentsPlansSee">See which plan answered</button></p>
             </section>

@@ -1219,6 +1219,21 @@ async def ask_model(use: str, who, system: str, text: str, *, max_tokens: int = 
     org = str(getattr(who, "org_id", "") or "") or None
     await llm.plan_known(use)
     work = await asyncio.to_thread(modeldefaults.use_pair, use, org, config)
+    from . import codex_plan
+
+    if work.model != modeldefaults.OFF and await asyncio.to_thread(
+            codex_plan.instead, use, org, work.model, str(getattr(who, "user_id", "") or "")):
+        # No Claude plan here, and the owner's Codex is on ChatGPT: Codex on their own plan, at $0 (task 182);
+        # when it cannot answer, nothing, never the per-use API instead.
+        try:
+            got = await codex_plan.ask(work.model, system=system, messages=text, timeout=600, use=use,
+                                       why="Claude Code is not signed in on a Claude plan here",
+                                       said={"purpose": purpose or use, "org_id": org or "",
+                                             "user_id": str(getattr(who, "user_id", "") or "")})
+        except llm.Cannot as exc:
+            log.warning("%s could not be asked on the ChatGPT plan: %s", use, exc)
+            return "", ""
+        return got.text, got.model
     if not work.model or work.model == modeldefaults.OFF:
         return "", ""
     if await asyncio.to_thread(modeldefaults.on_claude_code, use, org, work.model,

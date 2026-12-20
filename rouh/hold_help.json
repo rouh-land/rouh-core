@@ -29018,6 +29018,20 @@
     "say": "Shows which of your plans answered Rouh's background work, Claude or ChatGPT, on the cost screen."
    },
    "area": "settings"
+  },
+  "s3-agents-codex-on": {
+   "at": [
+    "#agentsCodexOn"
+   ],
+   "name": "Use my ChatGPT plan when Claude's can't answer",
+   "say": "Your consent for Rouh's quick background work to go to Codex on your own ChatGPT plan whenever Claude Code can't answer on your Claude plan: not signed in, or at its limit. Only your own sign-in is used, never a guest's question, and never the paid API. Off: Codex is never asked for it.",
+   "guide": [
+    "cost-plans"
+   ],
+   "first": {
+    "say": "Lets your ChatGPT plan, through Codex, answer Rouh's background work when your Claude plan can't, at $0 per use."
+   },
+   "area": "settings"
   }
  },
  "aside": {

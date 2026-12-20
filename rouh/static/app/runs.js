@@ -10915,9 +10915,26 @@ function modelsDraw() {
   // Which plan does the quick background work, and on the owner's own Rouh Codex when the Claude plan runs out
   // (`rouh/codex_plan.py`, task 182).
   var plansSaid = $('agentsPlansSaid');
+  var cx = d.codex || { may: false, on: false, signed_in: null };
   if (plansSaid) plansSaid.textContent = 'Rouh\'s quick background work, such as chat titles and scoring ideas, ' +
-    'also runs on these plans, at $0 per use' + (d.codex_fallback
-      ? ': Claude first, and Codex on your ChatGPT plan when the Claude plan runs out.' : '.');
+    'also runs on these plans, at $0 per use' + (!cx.may ? '.'
+      : !cx.on ? ': on your Claude plan only. With the switch off, Codex is never asked on your ChatGPT plan.'
+      : cx.signed_in === false ? ': Claude first. Sign Codex in with ChatGPT above, and Codex answers on your own ChatGPT plan ' +
+        'whenever Claude Code can\'t, never anyone else\'s plan and never the paid API.'
+      : ': Claude first, and Codex on your own ChatGPT plan whenever Claude Code can\'t answer on your Claude plan. ' +
+        'Only your own sign-in is used, never for guests, and never the paid API.');
+  var cxRow = $('agentsCodexChoice'), cxOn = $('agentsCodexOn');
+  if (cxRow && cxOn) {
+    cxRow.hidden = !cx.may;
+    cxOn.setAttribute('aria-checked', String(!!cx.on));
+    /** @type {HTMLButtonElement} */ (cxOn).disabled = !d.can_change || MODELS.saving;
+    if (!cxOn.dataset.wired) {
+      cxOn.dataset.wired = '1';
+      cxOn.addEventListener('click', function () {
+        modelsSave({ which: 'codex', on: cxOn.getAttribute('aria-checked') !== 'true' });
+      });
+    }
+  }
   var locked = !d.can_change;
   modesDraw(d, locked);
   var box = $('modelsTiers');
@@ -11044,6 +11061,7 @@ function modelUsesDraw(d, locked) {
       return m.name + (m.has_key ? '' : ' (no key)');
     }).join(', then ');
     row.querySelector('.mu-asks').textContent = u.tier === 'off' ? now
+      : u.codex_model ? 'Asks ' + u.codex_model + ' through Codex, on your own ChatGPT plan.'
       : !u.model ? 'No model on its list has a key here' + (listed ? ': ' + listed + '.' : '.')
       : u.routed ? 'In Balanced the router picks Cheaper or Smart for each message; ' +
         choiceName + ' (' + modelsLine(u.model_name, u.effort_name) + ') answers when it is not sure.'
