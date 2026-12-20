@@ -475,6 +475,7 @@ urlpatterns = [
     path("api/trials/problems/<int:number>/say", trials_web.problem_say),
     path("api/trials/problems/<int:number>/verdict", trials_web.problem_verdict),
     path("api/trials/problems/<int:number>/report", trials_web.problem_report),
+    path("api/trials/requests", trials_web.requests_list),
     path("api/trials/requests/<int:number>", trials_web.one_request),
     path("api/trials/jobs/<int:number>", trials_web.one_job),
     path("api/trials/jobs/<int:number>/run", trials_web.run_job),

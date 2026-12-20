@@ -1,8 +1,9 @@
 """Trials' pages in Evolution, at /evolution/testing, and `rouh-trial`'s door (`rouh/trials/`).
 
-    GET  /api/trials                          the jobs (who tried each is not said here), the counts, the testers,
-                                              and the newest tries (`trials`, for a run reading the old shape)
-                                              and `requests`: the jobs, each one request with its words and its journeys
+    GET  /api/trials                          the Dashboard and the header (`reading.dashboard`): the counts, the open
+                                              problems by how bad and the pages with the most, the trends, the week,
+                                              the stuck tries, the first job cards of each kind, the testers
+    GET  /api/trials/requests                 more job cards: ?kind=manual|automatic&offset=&limit=
     GET  /api/trials/requests/<n>             one job whole (its page, /evolution/testing/jobs/<n>): its prompt, whether
                                               it is manual or automatic, its summary, and each journey with its attempts
     GET  /api/trials/jobs/<n>                 one journey (a job until 22 November 2026): its goal, what it covers,
@@ -18,15 +19,18 @@
     POST /api/trials/<n>/names                each step with no name yet named once, by a model call, and kept
     POST /api/trials/new                      {"goal", "page"?, "persona"?, "subject"?}: a try by hand (a review);
                                               with no page it begins at Rouh's first screen
-    GET  /api/trials/problems                 the list: ?status=open|decided|fixed|set_aside|all&source=persona|owner
-                                              &persona=vesela&job=3&screen=/x, open first, the worst first
+    GET  /api/trials/problems                 a page of the list: ?status=open|decided|fixed|set_aside|awaiting|all
+                                              &again=1|0&source=persona|owner&persona=vesela&team=ux&job=3&screen=/x
+                                              &bad=blocked&offset=0&limit=40&pages_offset=0, open first, the worst
+                                              first, with the table of where they are and every count
     GET  /api/trials/problems/<n>             one problem, with every sighting and its discussion
     POST /api/trials/problems/<n>/say         {"text"}: the owner writes in its thread, and Rouh answers there
     POST /api/trials/problems/<n>/verdict     {"verdict", "decision"?, "reason"? (why won't fix), "feedback"?}: won't fix,
                                               decided (fix it like this), sent as feedback, or "" to take it back
     GET  /api/trials/problems/<n>/report      the problem as a report to send as feedback
     GET  /api/trials/testers                  every tester (?archived=1 with the removed ones)
-    GET  /api/trials/testers/<key>            one tester whole: their profile in sections, and their tries
+    GET  /api/trials/testers/<key>            one tester whole: their profile in sections, and their newest tries
+                                              (?tries_from=30: the next of them)
     POST /api/trials/testers/new              a new tester from the form
     POST /api/trials/testers/draft            {"sentence"}: a whole tester written by Rouh, to change before saving
     POST /api/trials/testers/<key>            a tester changed
@@ -78,22 +82,14 @@ def _owner_name(me) -> str:
 
 def _everything(me, g=None) -> dict:
     from rouh import trials
+    from rouh.trials import reading
 
-    g = g or {}
-    # Every try, journey, job, sighting and problem's standing read once for all of it, and the testers in one more
-    # reading (20 December 2026: 42.7 s live, in 264 queries, when each part read them again, and each of the forty
-    # tries read its own; `trials._Read`).
-    pre = trials._Read(me)
-    tp = trials.testers_page(me, personas=True, pre=pre)
-    return {"ok": True, "jobs": trials.jobs(me, tester=g.get("persona", ""), result=g.get("result", ""), team=g.get("team", ""),
-                                            pre=pre),
-            # Forty of the newest tries: enough for the Atlas's latest row, its week of bars and each job's
-            # newest try against its one before (`trialspage.js`, the Page atlas design, 7 November 2026).
-            "trials": trials.listing(me, limit=40, pre=pre), "counts": trials.counts(me, pre=pre),
+    # Every number the Dashboard and the header draw, added up by the database, and short lists only (Petar,
+    # 20 December 2026: "you can't pull 11000 objects at once and all their related data"). Before, this sent every
+    # journey with every attempt (591 and 2,026, 1 MB) and the page then read every problem twice (92 MB) for counts.
+    tp = trials.testers_page(me, personas=True)
+    return {"ok": True, **reading.dashboard(me),
             "personas": tp["personas"],
-            # The jobs above the journeys (Petar, 22 November 2026): each request the person gave, with its words.
-            # Each with its summary and whether the person (manual) or Rouh (automatic) started it.
-            "requests": trials.requests(me, pre=pre),
             "testers": tp["testers"], "paused_all": tp["paused_all"],
             # The teams, each with its testers (Petar, 2 December 2026): the Start dialog ticks a whole team at once.
             "teams": [{"key": t["key"], "name": t["name"], "members": [m["key"] for m in t["members"]]}
@@ -212,6 +208,10 @@ async def new(request: HttpRequest):
     return answer({"ok": True, "trial": got, "said": got.get("said", "")}, headers=NO_STORE)
 
 
+#: How many journeys the Fix list's Journey filter offers, the most lately tried first.
+JOURNEY_MENU = 150
+
+
 @only("GET")
 async def problems(request: HttpRequest):
     from rouh import trials
@@ -219,17 +219,28 @@ async def problems(request: HttpRequest):
     me = await _me(request)
     if me is None:
         return refuse("Sign in first.", 401)
-    g = request.GET
+    from rouh.trials import reading
+
+    g = dict(request.GET.items())
+
+    def read():
+        # A page of the problems the filters ask for, and every count added up by the database (`reading`): the
+        # list read every problem whole, 23 thousand open ones in 42 MB, to show 40 (20 December 2026).
+        tp = trials.testers_page(me, archived=True)
+        M, w = trials._m(), trials._whose(me)
+        # The Journey filter offers the journeys tried most lately, and the one chosen (a job page's link may name
+        # an older one): never every journey there ever was.
+        journeys = list(M.TrialJob.objects.filter(**w).order_by("-updated_at").values_list("number", "name")[:JOURNEY_MENU])
+        chosen = str(g.get("job") or "")
+        if chosen.isdigit() and all(n != int(chosen) for n, _ in journeys):
+            journeys += list(M.TrialJob.objects.filter(**w, number=int(chosen)).values_list("number", "name")[:1])
+        return {"ok": True, **reading.problems_page(me, g), "testers": tp["testers"],
+                "teams": [{"key": t["key"], "name": t["name"]} for t in tp["teams"]],
+                # Each journey's number and name only, for the Journey filter.
+                "jobs": [{"number": n, "name": name} for n, name in journeys],
+                "owner": _owner_name(me), "names": trials.HOW_BAD_NAMES, "verdicts": trials.VERDICTS}
     try:
-        got = await asyncio.to_thread(lambda: {
-            "ok": True, "problems": trials.problems(me, status=g.get("status", ""), source=g.get("source", ""),
-                                                    persona_id=g.get("persona", ""), screen=g.get("screen", ""),
-                                                    job=g.get("job") or None, team=g.get("team", "")),
-            "counts": trials.counts(me), "screens": trials.screens(me), "personas": trials.personas(me),
-            "testers": trials.testers(me, archived=True),
-            "teams": [{"key": t["key"], "name": t["name"]} for t in trials.teams(me)], "jobs": [{"number": j["number"], "name": j["name"]}
-                                                                    for j in trials.jobs(me)],
-            "owner": _owner_name(me), "names": trials.HOW_BAD_NAMES, "verdicts": trials.VERDICTS})
+        got = await asyncio.to_thread(read)
     except trials.Refused as exc:
         return refuse(str(exc), 400)
     return answer(got, headers=NO_STORE)
@@ -272,6 +283,17 @@ async def one_job(request: HttpRequest, number: int):
             me, number, name=b.get("name"), goal=b.get("goal"), covers=b.get("covers"))}))
     return await _do(request, _sync(lambda me, b: {"job": trials.job(me, number), "personas": trials.personas(me),
                                                    "default": trials.default_persona(me)}))
+
+
+@only("GET")
+async def requests_list(request: HttpRequest):
+    """More job cards: ?kind=manual|automatic&offset=12 (`reading.requests_page`)."""
+    from rouh.trials import reading
+
+    def go(me, b):
+        return reading.requests_page(me, kind=str(b.get("kind") or ""), offset=reading._int(b.get("offset"), 0, 10 ** 6),
+                                     limit=reading._int(b.get("limit"), 24, 60) or 24)
+    return await _do(request, _sync(go))
 
 
 @only("GET")
@@ -365,6 +387,10 @@ async def one_tester(request: HttpRequest, key: str):
 
     if request.method == "POST":
         return await _do(request, _sync(lambda me, b: {"tester": trials.edit_tester(me, key, b)}))
+    if request.GET.get("tries_from"):
+        # The next of a tester's tries, a page at a time (`trials.tester_tries`).
+        return await _do(request, _sync(lambda me, b: {"tries": trials.tester_tries(
+            me, key, offset=int(b.get("tries_from") or 0))}))
     return await _do(request, _sync(lambda me, b: {"tester": trials.tester_read(me, key),
                                                    "sections": list(trials.SECTIONS)}))
 
@@ -558,11 +584,19 @@ async def _internal(me, b, action: str, by: str):
     if action == "read":
         return answer({"ok": True, "trial": await asyncio.to_thread(trials.one, me, b.get("trial"))})
     if action == "problems":
-        got = await asyncio.to_thread(lambda: trials.problems(
-            me, status=str(b.get("status") or ""), source=str(b.get("source") or ""),
-            persona_id=str(b.get("persona") or ""), screen=trials.screen_key(b["screen"]) if b.get("screen") else "",
-            job=b.get("job") or None))
-        return answer({"ok": True, "problems": got, "lines": [trials.problem_line(p) for p in got]})
+        # The worst 200 and how many there are: never every problem whole (23 thousand open, live).
+        def read():
+            kw = dict(status=str(b.get("status") or ""), source=str(b.get("source") or ""),
+                      persona_id=str(b.get("persona") or ""),
+                      screen=trials.screen_key(b["screen"]) if b.get("screen") else "", job=b.get("job") or None)
+            got = trials.problems(me, **kw, limit=200, offset=int(b.get("offset") or 0))
+            total = trials.problem_query(me, **{**kw, "screen": kw["screen"] or None}).count()
+            return got, total
+        got, total = await asyncio.to_thread(read)
+        lines = [trials.problem_line(p) for p in got]
+        if total > len(got):
+            lines.append(f"{total} problems in all; the worst {len(got)} are shown.")
+        return answer({"ok": True, "problems": got, "total": total, "lines": lines})
     if action == "problem":
         return answer({"ok": True, "problem": await asyncio.to_thread(trials.problem, me, b.get("problem"))})
     if action == "record":

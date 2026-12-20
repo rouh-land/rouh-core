@@ -472,20 +472,18 @@
   function load() {
     var seq = ++S.seq, w = where(), want;
     S.error = '';
+    S.reading = { sub: S.sub, at: Date.now(), done: false };
     function keep(name) { return function (j) { if (seq === S.seq) { S.data[name] = j; } }; }
     if (w.page === 'jobs') {
-      want = Promise.all([
-        loadShell(),
-        call('/problems?status=open'),
-        loadAll()
-      ]).then(function (got) {
+      // Everything the Dashboard draws is in the one reading: counts and short lists, added up by the server
+      // (Petar, 20 December 2026: "you can't pull 11000 objects at once"). It read every problem twice before, 92 MB.
+      want = loadShell().then(function (got) {
         if (seq !== S.seq) { return; }
-        S.data.jobs = got[0];
-        S.open = got[1];
+        S.data.jobs = got;
+        S.moreJobs = {};
       });
     } else {
       var shellFirst = S.shell ? null : loadShell().catch(function () {});
-      if (w.page === 'problems' || w.page === 'testers') { shellFirst = Promise.all([shellFirst, loadAll()]); }
       if (w.page === 'journey') {
         want = call('/jobs/' + w.n).then(function (j) {
           if (seq !== S.seq) { return; }
@@ -513,44 +511,68 @@
       } else { want = Promise.resolve(); }
       if (shellFirst) { want = Promise.all([want, shellFirst]); }
     }
-    return want.then(function () { if (seq === S.seq) { draw(); } }, function (e) {
+    var reading = S.reading;
+    return want.then(function () { reading.done = true; reading.at = Date.now(); if (seq === S.seq) { draw(); } }, function (e) {
+      reading.done = true; reading.at = 0;
       if (seq !== S.seq) { return; }
       S.error = String((e && e.message) || e);
       draw();
     });
   }
-  /* Every problem, for counts that must agree: seen again apart from waiting, and who found what. */
-  function loadAll() {
-    return call('/problems?status=all').then(function (j) { S.all = j.problems || []; }, function () { S.all = null; });
+  /* The counts that must agree everywhere (seen again apart from waiting, and who found what) are the server's,
+     added up by the database: the page read every problem twice for them (20 December 2026). */
+  function countsNow() {
+    var p = where().page === 'problems' && S.data.problems;
+    return (p && p.counts) || (S.shell && S.shell.counts) || {};
   }
-  function againN() { return (S.all || []).filter(seenAgain).length; }
+  function againN() { return countsNow().again || 0; }
   /* Who found what, adding up to the total: a problem several testers hit is said once, and the owner's own too. */
   function foundLine(testers) {
-    var all = S.all;
-    if (!all || !all.length) { return ''; }
+    var f = (where().page === 'problems' && S.data.problems && S.data.problems.found) || (S.shell && S.shell.found);
+    if (!f || !f.all) { return ''; }
     var names = {};
     (testers || []).forEach(function (t) { names[t.key] = t.first; });
-    var per = {}, both = 0, mine = 0;
-    all.forEach(function (p) {
-      if (p.source === 'owner') { mine += 1; return; }
-      var ks = p.personas || [];
-      if (ks.length > 1) { both += 1; }
-      ks.forEach(function (k) { per[k] = (per[k] || 0) + 1; });
-    });
-    var parts = Object.keys(per).map(function (k) { return (names[k] || upper(k)) + ' found ' + per[k]; });
+    var per = f.per || {};
+    var parts = Object.keys(per).sort(function (a, b) { return per[b] - per[a]; })
+      .map(function (k) { return (names[k] || upper(k)) + ' found ' + per[k]; });
     var extra = [];
-    if (both) { extra.push(both + ' found by more than one tester'); }
-    if (mine) { extra.push(mine + ' by you'); }
-    return parts.join(', ') + (extra.length ? '; ' + extra.join(' and ') : '') + ', ' + all.length + ' in all.';
+    if (f.several) { extra.push(f.several + ' found by more than one tester'); }
+    if (f.mine) { extra.push(f.mine + ' by you'); }
+    return parts.join(', ') + (extra.length ? '; ' + extra.join(' and ') : '') + ', ' + f.all + ' in all.';
   }
-  function loadProblems(seq) {
-    var f = S.probFilter, q = [];
-    q.push('status=' + (f.status === 'again' ? 'decided' : f.status || 'all'));
+  /* One page of the Fix list (`PAGE` rows), with the table of where they are and every count; `more` asks for the
+     next rows, or the next pages of the table, and adds them to what is on the screen. */
+  var PAGE = 40;
+  function problemQuery(extra, limit) {
+    var f = S.probFilter, v = S.probView || {}, q = [];
+    q.push('status=' + (f.status === 'again' || f.status === 'decided' ? 'decided' : f.status || 'all'));
+    if (f.status === 'again') { q.push('again=1'); } else if (f.status === 'decided') { q.push('again=0'); }
     if (f.who === 'owner') { q.push('source=owner'); }
     else if (f.who && f.who.indexOf('team:') === 0) { q.push('team=' + encodeURIComponent(f.who.slice(5))); }
     else if (f.who) { q.push('persona=' + encodeURIComponent(f.who)); }
     if (f.job) { q.push('job=' + encodeURIComponent(f.job)); }
-    return call('/problems?' + q.join('&')).then(function (j) { if (seq === S.seq) { S.data.problems = j; } });
+    if (v.screen != null) { q.push('screen=' + encodeURIComponent(v.screen)); }
+    if (v.bad) { q.push('bad=' + encodeURIComponent(v.bad)); }
+    q.push('limit=' + (limit || PAGE));
+    return '/problems?' + q.concat(extra || []).join('&');
+  }
+  function loadProblems(seq) {
+    return call(problemQuery()).then(function (j) { if (seq === S.seq) { S.data.problems = j; } });
+  }
+  function moreProblems(what) {
+    var d = S.data.problems, seq = S.seq;
+    if (!d || S.busy) { return; }
+    S.busy = 'more';
+    draw();
+    var ask = what === 'pages' ? problemQuery(['pages_offset=' + d.pages.rows.length], 1)
+      : problemQuery(['offset=' + d.problems.length]);
+    call(ask).then(function (j) {
+      S.busy = '';
+      if (seq !== S.seq || S.data.problems !== d) { return; }
+      if (what === 'pages') { d.pages.rows = d.pages.rows.concat(j.pages.rows); d.pages.total = j.pages.total; }
+      else { d.problems = d.problems.concat(j.problems); d.total = j.total; }
+      draw();
+    }, function (e) { S.busy = ''; fail(e); });
   }
 
   /* ---- drawing ---- */
@@ -787,26 +809,12 @@
   function finished(t) { return t.state === 'passed' || t.state === 'failed'; }
   /* A try still going an hour after it began is stuck: a try takes minutes. Rouh has no way to stop one yet. */
   function stuck(t) { return (t.state === 'running' || t.state === 'queued') && (t.started_at || t.created_at) < Date.now() / 1000 - 3600; }
-  function stuckOf(key) { return ((S.shell && S.shell.trials) || []).filter(function (t) { return stuck(t) && (!key || t.persona === key); }); }
+  /* The tries still going an hour after they began, as the server lists them (`reading.dashboard`). */
+  function stuckOf(key) { return ((S.shell && S.shell.stuck) || []).filter(function (t) { return stuck(t) && (!key || t.persona === key); }); }
 
-  function trialOf(sh, n) { return ((sh && sh.trials) || []).filter(function (t) { return t.number === n; })[0] || null; }
-
-  /* Better or worse: each job's newest finished try against its own try before, never two jobs mixed. */
-  function trends(sh) {
-    var per = {};
-    (sh.trials || []).slice().sort(function (a, b) { return a.created_at - b.created_at; }).forEach(function (t) {
-      if (t.job && finished(t)) { (per[t.job] = per[t.job] || []).push(t); }
-    });
-    var out = [];
-    (sh.jobs || []).forEach(function (j) {
-      var l = per[j.number] || [];
-      if (l.length < 2) { out.push({ job: j, dir: 'one', last: l.length ? foundN(l[l.length - 1]) : null }); return; }
-      var a = foundN(l[l.length - 2]), b = foundN(l[l.length - 1]);
-      out.push({ job: j, dir: b > a ? 'worse' : b < a ? 'better' : 'same', prev: a, last: b,
-                 prevTry: l[l.length - 2].number, lastTry: l[l.length - 1].number });
-    });
-    return out;
-  }
+  /* Better or worse: each journey tried lately, its newest finished try against its own try before, never two
+     journeys mixed. Worked out by the server from two tries of each (`reading.trends`). */
+  function trends(sh) { return (sh && sh.trends) || []; }
 
   function stat(title, href) {
     var s = href ? link('', href, 'tr-stat') : el('div', 'tr-stat');
@@ -821,16 +829,14 @@
     // No summary sentence, Needs you, Latest tries or Testers tile here (Petar, 22 November 2026): the tiles, then the
     // jobs with their journeys and attempts, then the pages. The switch for automatic testing is the header's.
     root.appendChild(el('h1', 'tr-sr', 'Testing dashboard'));
-    var open = (S.open && S.open.problems) || [];
     var by = (sh.counts && sh.counts.by) || {};
 
     var tiles = el('div', 'tr-grid4');
-    // Problems, by how bad, the same set the pages below are drawn from.
+    // Problems, by how bad, the same set the pages below are drawn from, counted by the server.
     var t1 = stat('Problems', HOME + '/problems');
     t1.appendChild(el('div', 'tr-big-n', by.open + ' to decide'));
-    var sevN = {};
-    open.forEach(function (p) { sevN[p.how_bad] = (sevN[p.how_bad] || 0) + 1; });
-    if (open.length) {
+    var sevN = sh.open_by_bad || {};
+    if (by.open) {
       var bar = el('div', 'tr-sevbar');
       bar.setAttribute('aria-hidden', 'true');
       BAD_ORDER.forEach(function (b) { if (sevN[b]) { var i = el('i'); i.style.flex = String(sevN[b]); i.style.background = 'var(--s-' + b + ')'; bar.appendChild(i); } });
@@ -877,7 +883,13 @@
 
     // Tested lately: the tries of the last seven days, a bar for each day.
     var week = Date.now() / 1000 - 7 * 86400;
-    var recent = (sh.trials || []).filter(function (t) { return t.created_at >= week; });
+    // The week's test runs, each [when, who], from the server: every one of them, not only the newest forty.
+    var byKey = {};
+    (sh.testers || []).forEach(function (x) { byKey[x.key] = x; });
+    var recent = (sh.week || []).filter(function (x) { return x[0] >= week; }).map(function (x) {
+      var p = byKey[x[1]];
+      return { created_at: x[0], persona_name: p ? p.first : upper(x[1]), team_name: p ? p.team_name : '' };
+    });
     var t3 = stat('Tested lately');
     t3.appendChild(el('div', 'tr-big-n', plural(recent.length, 'test run')));
     var who = {};
@@ -913,65 +925,66 @@
     key.appendChild(el('span', '', 'one mark for each problem to decide'));
     lh.appendChild(key);
     left.appendChild(lh);
-    left.appendChild(pagePhones(open, sh));
+    left.appendChild(pagePhones(sh));
     root.appendChild(left);
   }
 
-  /* One drawn phone for each page of Rouh with a problem to decide, one mark per problem, worst first. */
-  function pagePhones(open, sh) {
-    var groups = {}, order = [];
-    open.forEach(function (p) {
-      var k = p.screen || '';
-      if (!groups[k]) { groups[k] = { key: k, name: p.screen_name || 'Somewhere in Rouh', list: [] }; order.push(k); }
-      groups[k].list.push(p);
-    });
+  /* A drawn phone for each of the pages of Rouh with the most problems to decide, one mark per problem, worst first,
+     up to MARKS of them; the rest of the pages are in the Fix list's table. The server counts them (605 pages and 23
+     thousand problems live, 20 December 2026: one phone and one mark each made the Dashboard 140 thousand elements). */
+  var MARKS = 60;
+  function pagePhones(sh) {
+    var pages = (sh.pages && sh.pages.rows) || [];
     var wrap = el('div', 'tr-tiles');
-    if (!order.length) {
+    if (!pages.length) {
       wrap.appendChild(el('p', 'tr-empty', (sh.counts && sh.counts.trials) ? 'No page has a problem waiting for your decision.'
         : 'Nothing has been tried yet, so no page has a problem.'));
       return wrap;
     }
-    var jobsByPage = {};
-    (sh.jobs || []).forEach(function (j) { if (j.page) { (jobsByPage[j.page] = jobsByPage[j.page] || []).push(j); } });
-    var tr = {};
-    trends(sh).forEach(function (x) { tr[x.job.number] = x; });
-    order.sort(function (a, b) { return groups[b].list.length - groups[a].list.length; });
-    order.forEach(function (k) {
-      var g = groups[k];
+    pages.forEach(function (g) {
+      var k = g.screen || '';
       var tile = link('', HOME + '/problems', 'tr-tile');
       tile.addEventListener('click', function () { S.probFilter = { status: 'open', who: '', job: '' }; S.probView = { screen: k, bad: '', group: false, all: false }; }, true);
-      tile.setAttribute('aria-label', g.name + ' (' + (k || '/') + '): ' + plural(g.list.length, 'problem') + ' to decide. Open them in the Fix list.');
+      var name = g.name || 'Somewhere in Rouh';
+      tile.setAttribute('aria-label', name + ' (' + (k || '/') + '): ' + plural(g.all, 'problem') + ' to decide. Open them in the Fix list.');
       var ph = el('div', 'tr-phone');
-      ph.appendChild(el('div', 'tr-pname', g.name));
+      ph.appendChild(el('div', 'tr-pname', name));
       // The address tells apart pages that share a name, such as the Guide and each of its lessons
       // (Petar, 22 November 2026): no two tiles have the same one.
       var path = el('div', 'tr-ppath', slashBreaks(k || '/'));
       path.title = 'The address of this page in Rouh';
       ph.appendChild(path);
-      var stopped = g.list.filter(function (p) { return p.how_bad === 'blocked'; }).length;
-      ph.appendChild(el('div', 'tr-pnum', g.list.length + ' to decide' + (stopped ? ', ' + stopped + ' stopped the tester' : '')));
-      var dots = el('div', 'tr-dots');
-      g.list.slice().sort(function (a, b) { return BAD_ORDER.indexOf(a.how_bad) - BAD_ORDER.indexOf(b.how_bad); })
-        .forEach(function (p) { dots.appendChild(shape(p.how_bad)); });
+      var stopped = (g.n && g.n.blocked) || 0;
+      ph.appendChild(el('div', 'tr-pnum', g.all + ' to decide' + (stopped ? ', ' + stopped + ' stopped the tester' : '')));
+      var dots = el('div', 'tr-dots'), drawn = 0;
+      BAD_ORDER.forEach(function (b) {
+        for (var i = 0; i < ((g.n && g.n[b]) || 0) && drawn < MARKS; i++, drawn++) { dots.appendChild(shape(b)); }
+      });
+      if (g.all > drawn) { dots.appendChild(el('span', 'tr-dots-more', '+' + (g.all - drawn))); }
       ph.appendChild(dots);
-      var js = jobsByPage[k] || [];
+      var js = g.journeys || [];
       if (js.length) {
         var foot = el('div', 'tr-pfoot');
-        js.slice(0, 2).forEach(function (j) {
-          var x = tr[j.number];
+        js.forEach(function (j) {
+          var x = j.trend;
           var line = el('span', 'tr-trend');
           line.appendChild(icon(!x || x.dir === 'one' ? 'one' : x.dir === 'worse' ? 'up' : x.dir === 'better' ? 'down' : 'flat'));
-          line.appendChild(el('span', '', (js.length > 1 ? j.name.replace(/:\s*$/, '') + ': ' : '') + (!x || x.dir === 'one' ? 'no trend yet'
+          line.appendChild(el('span', '', (g.journeys_n > 1 ? j.name.replace(/:\s*$/, '') + ': ' : '') + (!x || x.dir === 'one' ? 'no trend yet'
             : (x.dir === 'same' ? 'Same' : upper(x.dir)) + ': ' + x.prev + ' → ' + x.last)));
           foot.appendChild(line);
         });
         ph.appendChild(foot);
       }
       tile.appendChild(ph);
-      var lastJob = js.slice().sort(function (a, b) { return (b.last_at || 0) - (a.last_at || 0); })[0];
-      if (lastJob && lastJob.last_at) { tile.appendChild(el('div', 'tr-under', 'Last tried ' + day(lastJob.last_at))); }
+      if (g.last_at) { tile.appendChild(el('div', 'tr-under', 'Last tried ' + day(g.last_at))); }
       wrap.appendChild(tile);
     });
+    var rest = ((sh.pages && sh.pages.total) || 0) - pages.length;
+    if (rest > 0) {
+      var all = link('The other ' + plural(rest, 'page') + ' with problems to decide are in the Fix list', HOME + '/problems', 'tr-a tr-tiles-more');
+      all.addEventListener('click', function () { S.probFilter = { status: 'open', who: '', job: '' }; S.probView = { screen: null, bad: '', group: false, all: false }; }, true);
+      wrap.appendChild(all);
+    }
     return wrap;
   }
 
@@ -1106,25 +1119,27 @@
     return li;
   }
   function drawJobList(root) {
-    var all = ((S.shell && S.shell.requests) || []), want = S.kind || '';
-    var n = { manual: 0, automatic: 0 };
-    all.forEach(function (r) { n[kindOf(r)]++; });
+    // The first cards of each kind come with the Dashboard's reading, and the next ones a page at a time
+    // (`GET /api/trials/requests`); the counts and the totals are the server's, over every job.
+    var more = S.moreJobs || (S.moreJobs = {});
+    var all = ((S.shell && S.shell.requests) || []).concat(more.manual || [], more.automatic || []), want = S.kind || '';
+    var n = (S.shell && S.shell.requests_n) || { manual: 0, automatic: 0 };
     var shown = all.filter(function (r) { return !want || kindOf(r) === want; });
     var sec = section('tr-jobs', '');
     var head = el('div', 'tr-jobs-head');
     var hw = el('div', 'tr-jobs-hw');
     hw.appendChild(el('h2', 'tr-h2', 'Jobs'));
-    var tot = { found: 0, resolved: 0, open: 0, decided: 0 };
-    all.forEach(function (r) { var x = r.summary || {}; tot.found += x.found || 0; tot.resolved += x.resolved || 0; tot.open += x.open || 0; tot.decided += x.decided || 0; });
-    hw.appendChild(el('p', 'tr-lede', !all.length ? 'A job is one request for testing, yours or Rouh’s.'
-      : plural(all.length, 'job') + ': ' + n.manual + ' you started, ' + n.automatic + ' Rouh started. ' +
+    var tot = (S.shell && S.shell.jobs_totals) || { found: 0, resolved: 0, open: 0, decided: 0 };
+    var jobsN = (n.manual || 0) + (n.automatic || 0);
+    hw.appendChild(el('p', 'tr-lede', !jobsN ? 'A job is one request for testing, yours or Rouh’s.'
+      : plural(jobsN, 'job') + ': ' + n.manual + ' you started, ' + n.automatic + ' Rouh started. ' +
         (tot.found ? tot.resolved + ' of the ' + plural(tot.found, 'problem') + ' they found are resolved: fixed or won’t fix.' +
           (tot.open ? ' ' + tot.open + ' still open' + (tot.decided ? ', ' + tot.decided + ' of them chosen to fix.' : '.') : '') : 'No problems found yet.')));
     head.appendChild(hw);
     var seg = el('div', 'tr-seg');
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', 'Show the jobs');
-    [['', 'All', all.length], ['manual', 'Manual', n.manual], ['automatic', 'Automatic', n.automatic]].forEach(function (o) {
+    [['', 'All', jobsN], ['manual', 'Manual', n.manual], ['automatic', 'Automatic', n.automatic]].forEach(function (o) {
       var b = button('tr-seg-b', '');
       if (o[0]) { b.appendChild(icon(KIND[o[0]].icon)); }
       b.appendChild(el('span', '', o[1]));
@@ -1135,17 +1150,34 @@
     });
     head.appendChild(seg);
     sec.appendChild(head);
-    if (!all.length) {
+    if (!jobsN) {
       sec.appendChild(el('p', 'tr-empty', 'Nothing has been tried yet. When you ask for a test, or Rouh changes something you will see, its job shows up here.'));
       root.appendChild(sec);
       return;
     }
     function grid(list) { var ul = el('ul', 'tr-jcards'); list.forEach(function (r) { ul.appendChild(jobCard(r)); }); return ul; }
+    /* The next cards of one kind, added under the ones on the screen. */
+    function moreOf(k, list, into) {
+      var left = (n[k] || 0) - list.length;
+      if (left <= 0) { return; }
+      var b = help(button('tr-btn tr-btn-s tr-jmore', S.busy === 'jobs:' + k ? 'Opening…' : 'Show ' + Math.min(left, 24) + ' more of ' + left), 'c-tr-more-jobs');
+      b.disabled = !!S.busy;
+      b.addEventListener('click', function () {
+        S.busy = 'jobs:' + k;
+        draw();
+        call('/requests?kind=' + k + '&offset=' + list.length + '&limit=24').then(function (j) {
+          S.busy = '';
+          more[k] = (more[k] || []).concat(j.requests || []);
+          draw();
+        }, function (e) { S.busy = ''; fail(e); });
+      });
+      into.appendChild(b);
+    }
     if (want) {
       if (!shown.length) {
         sec.appendChild(el('p', 'tr-empty', want === 'manual' ? 'You have not started a test yet. Test something, at the top, starts one.'
           : 'Rouh has not tested anything by itself yet.'));
-      } else { sec.appendChild(grid(shown)); }
+      } else { sec.appendChild(grid(shown)); moreOf(want, shown, sec); }
     } else {
       ['manual', 'automatic'].forEach(function (k) {
         var list = all.filter(function (r) { return kindOf(r) === k; });
@@ -1154,10 +1186,11 @@
         var gh = el('h3', 'tr-jgroup-h');
         gh.appendChild(icon(KIND[k].icon));
         gh.appendChild(el('span', '', KIND[k].group));
-        gh.appendChild(el('span', 'tr-seg-n', String(list.length)));
+        gh.appendChild(el('span', 'tr-seg-n', String(n[k] || list.length)));
         g.appendChild(gh);
         g.appendChild(el('p', 'tr-cap', KIND[k].note));
         g.appendChild(grid(list));
+        moreOf(k, list, g);
         sec.appendChild(g);
       });
     }
@@ -1288,7 +1321,7 @@
             toast(got.said || 'Test run ' + t.number + ' is deleted.');
             var focusTo = document.getElementById('journey-' + j.number); if (focusTo) { focusTo.focus({ preventScroll: true }); }
             var seq = S.seq;
-            Promise.all([call('/requests/' + d.number), loadAll()]).then(function (got2) {
+            Promise.all([call('/requests/' + d.number)]).then(function (got2) {
               if (seq === S.seq && got2[0] && got2[0].request) { S.data.request = got2[0].request; draw(); }
             }, function () {});
           }));
@@ -2777,18 +2810,18 @@
       if (!S.error) { root.appendChild(el('p', 'tr-loading', 'Opening the problems…')); }
       return;
     }
-    if (f.status === 'again') { d = Object.assign({}, d, { problems: d.problems.filter(seenAgain) }); }
-    else if (f.status === 'decided') { d = Object.assign({}, d, { problems: d.problems.filter(function (p) { return !seenAgain(p); }) }); }
-    var list = d.problems.filter(function (p) {
-      return (v.screen == null || (p.screen || '') === v.screen) && (!v.bad || p.how_bad === v.bad);
-    });
+    // A page of the problems these filters, the page and how bad pressed ask for, filtered and counted by the server
+    // (`reading.problems_page`): `total` is how many there are, the rows are the first ones, worst first.
+    var list = d.problems || [];
+    var total = d.total != null ? d.total : list.length;
     var by = (d.counts && d.counts.by) || {};
-    var worst = d.problems[0];
+    var worst = d.worst || list[0];
     var tab = STATUS_TABS.filter(function (x) { return x[0] === f.status; })[0] || STATUS_TABS[0];
-    root.appendChild(el('h1', 'tr-headline tr-hl-fix', !d.problems.length ? (f.status === 'open' ? 'Nothing is waiting for your decision.' : 'No problems here.')
-      : f.status === 'open' ? plural(d.problems.length, 'problem needs', 'problems need') + ' your decision. The worst is “' + worst.what + '”, seen ' +
+    var narrowed = v.screen != null || v.bad;
+    root.appendChild(el('h1', 'tr-headline tr-hl-fix', !total ? (f.status === 'open' && !narrowed ? 'Nothing is waiting for your decision.' : 'No problems here.')
+      : f.status === 'open' && !narrowed ? plural(total, 'problem needs', 'problems need') + ' your decision. The worst is “' + worst.what + '”, seen ' +
         (worst.count === 1 ? 'once' : worst.count + ' times') + (worst.screen_name ? ' on ' + worst.screen_name : '') + '.'
-      : plural(d.problems.length, 'problem') + ': ' + tab[1].toLowerCase() + '.'));
+      : plural(total, 'problem') + ': ' + tab[1].toLowerCase() + '.'));
     var who = foundLine(d.testers);
     root.appendChild(el('p', 'tr-lede', 'Worst first means how bad it was first (couldn’t continue, then confused, then annoyed, then small), ' +
       'then how often it was seen.' + (who ? ' ' + who : '')));
@@ -2797,14 +2830,14 @@
     // Where they are: each page against how bad, a count in each cell, and pressing one shows only those.
     var mx = el('section', 'tr-mxsec');
     mx.appendChild(el('h2', 'tr-h2', 'Where they are'));
+    // The pages, the most problems first, a page of them at a time, each counted by the server.
     var pages = {}, porder = [];
-    d.problems.forEach(function (p) {
-      var k = p.screen || '';
-      if (!pages[k]) { pages[k] = { name: p.screen_name || 'Somewhere in Rouh', n: {}, all: 0 }; porder.push(k); }
-      pages[k].n[p.how_bad] = (pages[k].n[p.how_bad] || 0) + 1;
-      pages[k].all += 1;
+    ((d.pages && d.pages.rows) || []).forEach(function (r) {
+      var k = r.screen || '';
+      if (pages[k]) { return; }
+      pages[k] = { name: r.name || 'Somewhere in Rouh', n: r.n || {}, all: r.all };
+      porder.push(k);
     });
-    porder.sort(function (a, b) { return pages[b].all - pages[a].all; });
     // Pages that share a name (the Guide and its lessons) are told apart by their address (Petar, 22 November 2026).
     var named = {};
     porder.forEach(function (k) { named[pages[k].name] = (named[pages[k].name] || 0) + 1; });
@@ -2847,6 +2880,13 @@
       m.appendChild(r);
     });
     if (porder.length) { mx.appendChild(m); } else { mx.appendChild(el('p', 'tr-dim', 'No problems in this view.')); }
+    var pagesLeft = ((d.pages && d.pages.total) || 0) - porder.length;
+    if (pagesLeft > 0) {
+      var mp = help(button('tr-btn tr-btn-s tr-mx-more', S.busy === 'more' ? 'Opening…' : 'Show ' + Math.min(pagesLeft, 30) + ' more pages of ' + pagesLeft), 'c-tr-more-pages');
+      mp.disabled = !!S.busy;
+      mp.addEventListener('click', function () { moreProblems('pages'); });
+      mx.appendChild(mp);
+    }
     grid.appendChild(mx);
 
     var right = el('section', 'tr-worst');
@@ -2863,9 +2903,10 @@
     STATUS_TABS.forEach(function (x) {
       var b = button('tr-tab', null);
       b.appendChild(el('span', '', x[1]));
+      var c = d.counts || {};
       var n = x[2] === '*' ? (by.open || 0) + (by.decided || 0) + (by.fixed || 0) + (by.set_aside || 0)
-        : x[0] === 'awaiting' && S.all ? S.all.filter(function (p) { return p.awaiting_choice; }).length
-        : x[0] === 'decided' && S.all ? (by.decided || 0) - againN() : x[0] === 'again' && S.all ? againN() : x[2] ? by[x[2]] : null;
+        : x[0] === 'awaiting' ? c.awaiting || 0
+        : x[0] === 'decided' ? (by.decided || 0) - againN() : x[0] === 'again' ? againN() : x[2] ? by[x[2]] : null;
       if (n != null) { b.appendChild(el('b', '', String(n))); }
       b.setAttribute('aria-pressed', f.status === x[0] ? 'true' : 'false');
       b.addEventListener('click', function () { S.probFilter.status = x[0]; S.probView = { screen: null, bad: '', group: v.group, all: false }; reloadProblems(); });
@@ -2885,8 +2926,9 @@
     right.appendChild(bar);
     if (v.screen != null || v.bad) {
       var on = el('div', 'tr-showing');
-      on.appendChild(el('span', '', 'Showing only: ' + [v.screen != null ? (pages[v.screen] ? pages[v.screen].label : 'that page') : '', v.bad ? BAD_SHORT[v.bad].toLowerCase() : '']
-        .filter(Boolean).join(', ') + ' (' + list.length + ')'));
+      var pgName = v.screen != null ? (pages[v.screen] ? pages[v.screen].label : list[0] ? (list[0].screen_name || 'Somewhere in Rouh') : 'that page') : '';
+      on.appendChild(el('span', '', 'Showing only: ' + [pgName, v.bad ? BAD_SHORT[v.bad].toLowerCase() : '']
+        .filter(Boolean).join(', ') + ' (' + total + ')'));
       var clr = help(button('tr-btn tr-btn-s', 'Show every page'), 'c-tr-show-pages');
       clr.addEventListener('click', function () { setView(null, ''); });
       on.appendChild(clr);
@@ -2895,12 +2937,16 @@
     if (!list.length) {
       right.appendChild(el('p', 'tr-empty', f.status === 'open' ? 'Nothing is waiting to be fixed.' : 'No problems here.'));
     } else if (v.group) {
+      // The rows on the screen grouped by their page; how many the page has in all is the table's count.
       var groups = {}, gorder = [];
-      list.forEach(function (p) { var k = p.screen_name || 'Somewhere in Rouh'; if (!groups[k]) { groups[k] = []; gorder.push(k); } groups[k].push(p); });
+      list.forEach(function (p) { var k = p.screen || ''; if (!groups[k]) { groups[k] = []; gorder.push(k); } groups[k].push(p); });
       gorder.forEach(function (k) {
-        right.appendChild(el('h3', 'tr-h3 tr-group-h', k + ' (' + groups[k].length + ')'));
+        var shownN = groups[k].length, allN = pages[k] ? pages[k].all : null;
+        right.appendChild(el('h3', 'tr-h3 tr-group-h', (groups[k][0].screen_name || 'Somewhere in Rouh') + ' (' +
+          (allN && allN > shownN ? shownN + ' of ' + allN + ' shown' : shownN) + ')'));
         right.appendChild(problemRows(groups[k], d, false));
       });
+      right.appendChild(problemRows([], d, true));
     } else {
       right.appendChild(problemRows(list, d, true));
     }
@@ -2908,11 +2954,13 @@
     root.appendChild(grid);
   }
 
-  function setView(screen, bad) { S.probView.screen = screen; S.probView.bad = bad; S.probView.all = false; draw(); }
-  function reloadProblems() { var seq = ++S.seq; draw(); Promise.all([loadProblems(seq), loadAll()]).then(function () { if (seq === S.seq) { draw(); } }, fail); }
+  /* A page and how bad pressed in the table, or a tab or a filter changed: the server reads that page of them. The
+     rows on the screen stay until it answers. */
+  function setView(screen, bad) { S.probView.screen = screen; S.probView.bad = bad; S.probView.all = false; reloadProblems(); }
+  function reloadProblems() { var seq = ++S.seq; draw(); loadProblems(seq).then(function () { if (seq === S.seq) { draw(); } }, fail); }
 
   function problemRows(list, d, cut) {
-    var show = cut && !S.probView.all ? list.slice(0, 40) : list;
+    var show = list;
     var ul = el('ul', 'tr-plist');
     show.forEach(function (p) {
       var li = el('li', 'tr-prow' + (p.standing === 'fixed' || p.standing === 'set_aside' ? ' tr-closed' : ''));
@@ -2948,11 +2996,13 @@
       }
       ul.appendChild(li);
     });
-    if (show.length < list.length) {
+    var left = cut && d.total != null ? d.total - (d.problems || []).length : 0;
+    if (left > 0) {
       var more = el('li', 'tr-more');
-      more.appendChild(el('span', '', 'and ' + (list.length - show.length) + ' more'));
-      var b = help(button('tr-btn tr-btn-s', 'Show all ' + list.length), 'c-tr-show-all');
-      b.addEventListener('click', function () { S.probView.all = true; draw(); });
+      more.appendChild(el('span', '', 'and ' + left + ' more'));
+      var b = help(button('tr-btn tr-btn-s', S.busy === 'more' ? 'Opening…' : 'Show ' + Math.min(left, PAGE) + ' more'), 'c-tr-show-all');
+      b.disabled = !!S.busy;
+      b.addEventListener('click', function () { moreProblems('rows'); });
       more.appendChild(b);
       ul.appendChild(more);
     }
@@ -4002,6 +4052,22 @@
       ul.appendChild(li);
     });
     hist.appendChild(ul);
+    // The newest test runs come with the tester, and the older ones a page at a time (Hades has 748).
+    var triesLeft = (t.tries_count || 0) - t.tries.length;
+    if (triesLeft > 0 && t.tries.length) {
+      var mt = help(button('tr-btn tr-btn-s tr-hist-more', S.busy === 'tries' ? 'Opening…' : 'Show ' + Math.min(triesLeft, 30) + ' more of ' + triesLeft), 'c-tr-more-tries');
+      mt.disabled = !!S.busy;
+      mt.addEventListener('click', function () {
+        S.busy = 'tries';
+        draw();
+        call('/testers/' + t.key + '?tries_from=' + t.tries.length).then(function (j) {
+          S.busy = '';
+          if (S.data.tester && S.data.tester.tester === t) { t.tries = t.tries.concat(j.tries || []); }
+          draw();
+        }, function (e) { S.busy = ''; fail(e); });
+      });
+      hist.appendChild(mt);
+    }
     topG.appendChild(hist);
     root.appendChild(topG);
   }
@@ -4187,6 +4253,11 @@
       whoListeners();
       wrap.appendChild(S.root);
       draw();
+      // The Evolution layer draws itself again as it opens, and mounts this page each time: the same page's
+      // reading still going, or finished a moment ago, is drawn rather than asked for again (every reading of the
+      // suite went to the server twice, side by side, 20 December 2026).
+      var r = S.reading;
+      if (was === S.sub && r && r.sub === S.sub && (!r.done || Date.now() - r.at < 3000)) { return; }
       load();
     }
   };

@@ -88,6 +88,21 @@ Object.keys(S.entries).forEach(function (key) {
   }
 });
 
+/* Every selector at once (the ones this browser can read), so the nearly every node that matches none of them is
+   told so in one call rather than one for each of 1,428: every link drawn is asked about up to six parents up
+   (`guardLinks`), and the Testing suite's job page spent 666 ms there (20 December 2026). */
+var ANY_SEL = BY_SEL.filter(function (x) {
+  try { document.createDocumentFragment().querySelector(x.sel); return true; } catch (err) { return false; }
+}).map(function (x) { return x.sel; }).join(', ');
+/** The entry the first of the selectors a node matches stands for, or "". @param {Element} n */
+function selKey(n) {
+  if (!ANY_SEL || !n.matches(ANY_SEL)) return '';
+  for (var j = 0; j < BY_SEL.length; j++) {
+    try { if (n.matches(BY_SEL[j].sel)) return BY_SEL[j].key; } catch (err) { /* a selector this browser cannot read */ }
+  }
+  return '';
+}
+
 /** The words a control says of itself. @param {HTMLElement} n */
 function ownName(n) {
   var said = n.getAttribute('aria-label') || n.dataset.tip || n.innerText || n.textContent || n.getAttribute('title') || '';
@@ -115,11 +130,7 @@ function hitOf(t, own) {
       var name = String(h.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
       key = BY_HEAD[name] || BY_HEAD[name.replace(/^.*\(([^()]+)\)$/, '$1')] || BY_HEAD[name.replace(/\s*\(.*\)$/, '')] || '';
     }
-    if (!key) {
-      for (var j = 0; j < BY_SEL.length; j++) {
-        try { if (h.matches(BY_SEL[j].sel)) { key = BY_SEL[j].key; break; } } catch (err) { /* a selector this browser cannot read */ }
-      }
-    }
+    if (!key) key = selKey(h);
     if (key && S.entries[key]) {
       var e = S.entries[key];
       // One entry for many controls of a kind (each model's lock, each term's "what it means"): the card is
@@ -175,11 +186,7 @@ function sentence(t) {
 function partOf(h) {
   for (var n = h.parentElement; n && n !== document.body; n = n.parentElement) {
     var key = (n.id && BY_ID[n.id]) || (n.dataset && n.dataset.help) || '';
-    if (!key) {
-      for (var j = 0; j < BY_SEL.length; j++) {
-        try { if (n.matches(BY_SEL[j].sel)) { key = BY_SEL[j].key; break; } } catch (err) { /* skipped */ }
-      }
-    }
+    if (!key) key = selKey(n);
     if (key && S.entries[key]) return S.entries[key];
   }
   return null;

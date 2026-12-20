@@ -478,8 +478,13 @@ def testers_page(who, *, archived: bool = False, personas: bool = False, pre: "_
                               .annotate(n=Count("id"), going=Count("id", filter=Q(state__in=("queued", "running"))))
                               .values_list("persona", "n", "going")):
             tries[key], running[key] = n, going
-    found = dict(M.TrialSighting.objects.filter(**_whose(who), source="persona").order_by().values("persona")
-                 .annotate(n=Count("problem_id", distinct=True)).values_list("persona", "n"))
+    from .reading import kept, stamp
+
+    # How many different problems each tester found: a sum over every sighting (48 thousand live, 0.1 s), kept until
+    # the data under it changes (`reading.kept`).
+    found = kept(who, "found_per_tester", stamp(who), lambda: dict(
+        M.TrialSighting.objects.filter(**_whose(who), source="persona").order_by().values("persona")
+        .annotate(n=Count("problem_id", distinct=True)).values_list("persona", "n")))
     # As `testers`: the default first, then oldest first.
     shown = sorted(rows if archived else live, key=lambda r: (r.archived_at is not None, r.key != default, r.created_at))
     listed = [{**tester_brief(r, tn), "default": r.key == default, "tries": tries.get(r.key, 0),
@@ -617,11 +622,26 @@ def profile_sections(row) -> list[dict]:
     return [s for s in out if s["text"]]
 
 
+#: How many of a tester's or a journey's tries one reading gives; the page asks for the next ones when wanted.
+TRIES_PAGE = 30
+
+
+def tester_tries(who, pid: str, *, offset: int = 0, limit: int = TRIES_PAGE) -> list[dict]:
+    """A tester's tries, newest first, `limit` of them from `offset`, read together (`_Few`)."""
+    key = _tester(who, pid).key
+    offset, limit = max(0, int(offset or 0)), max(1, min(int(limit or TRIES_PAGE), 100))
+    rows = list(_m().Trial.objects.filter(**_whose(who), persona=key).defer("screens")
+                .order_by("-created_at", "-number")[offset:offset + limit])
+    few = _Few(who, rows)
+    return [trial_dict(t, pre=few) for t in rows]
+
+
 def tester_read(who, pid: str) -> dict:
-    """One tester whole: everything written about them, in sections, with their tries."""
+    """One tester whole: everything written about them, in sections, with their newest tries (`tester_tries`; the
+    rest a page at a time: Hades's 748 tries, the newest 100 of them read one by one, took 1.3 s)."""
     r = _tester(who, pid)
     counts = _tester_counts(who)
-    tries = [trial_dict(t) for t in _m().Trial.objects.filter(**_whose(who), persona=r.key).order_by("-created_at")[:100]]
+    tries = tester_tries(who, r.key)
     return {**tester_brief(r), "default": r.key == default_persona(who), "profile": r.profile,
             "running": counts["running"].get(r.key, 0), "paused_all": paused_all(who) is not None,
             "sections": profile_sections(r), "tries": tries, "tries_count": counts["tries"].get(r.key, 0),
@@ -1201,6 +1221,44 @@ class _Read:
         self.number_of = {t.id: t.number for t in self.tries}
 
 
+class _Few:
+    """What `trial_dict` reads beside a try, for a short list of tries (a tester's, a journey's, the newest), each
+    read once for all of them: the same attributes as `_Read`, for these tries only. Without it each try in a list
+    read its own journey, job, sightings, problems and first try (a tester's 100 tries: 941 queries, 1.3 s)."""
+
+    def __init__(self, who, tries: list):
+        M, w = _m(), _whose(who)
+        ids = [t.id for t in tries]
+        self.testers = _tester_rows_light(who)
+        # bounded: the person's teams, a handful.
+        team_names = {t.key: t.name for t in M.TrialTeam.objects.filter(**w)}
+        self.names, self.teams_of = {}, {}
+        for r in self.testers:
+            self.names[r.key] = (r.name.split() or [r.key])[0]
+            if r.team and r.team in team_names:
+                self.teams_of[r.key] = team_names[r.team]
+        self.journey = {j.id: j for j in M.TrialJob.objects.filter(**w, id__in={t.job_id for t in tries if t.job_id})}
+        rids = {j.request_id for j in self.journey.values() if j.request_id}
+        self.requests = {r.id: r for r in M.TrialRequest.objects.filter(**w, id__in=rids)} if rids else {}
+        self.journey_names: dict = {}
+        if rids:
+            # bounded: the journeys of the jobs on screen.
+            for rid, name in (M.TrialJob.objects.filter(**w, request_id__in=rids).order_by("number")
+                              .values_list("request_id", "name")):
+                self.journey_names.setdefault(rid, []).append(name)
+        # bounded: the sightings of the tries on screen.
+        seen = list(M.TrialSighting.objects.filter(**w, trial_id__in=ids).values_list("trial_id", "problem_id")
+                    .distinct()) if ids else []
+        self.problems = {pid: _Stand(st, v) for pid, st, v in M.TrialProblem.objects.filter(
+            **w, id__in={pid for _, pid in seen}).values_list("id", "status", "verdict")} if seen else {}
+        self.found: dict = {}
+        for tid, pid in seen:
+            if pid in self.problems:
+                self.found.setdefault(tid, set()).add(pid)
+        firsts = {t.first_id for t in tries if t.first_id}
+        self.number_of = dict(M.Trial.objects.filter(**w, id__in=firsts).values_list("id", "number")) if firsts else {}
+
+
 class _Standings(dict):
     """{problem id: where it stands} for the problems a try found: the ones read, and open for every other one."""
 
@@ -1280,8 +1338,11 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: d
         seen = list(_m().TrialSighting.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id).order_by("at"))
         probs = {p.id: p for p in rows}
         notes = _note_counts(who, list(probs))
+        # Which of them wait on the owner's choice, read once for the whole try: asked for each problem, the longest
+        # try's page made 367 queries of it and took 2.4 s (20 December 2026).
+        reviewed = _reviewed_ids(who, list(probs))
         local = local_numbers(who, t)
-        out["found"] = [{**problem_brief(probs[s.problem_id], notes=notes), "local": local.get(s.problem_id),
+        out["found"] = [{**problem_brief(probs[s.problem_id], notes=notes, reviewed=reviewed), "local": local.get(s.problem_id),
                          "step": s.step, "quote": s.quote,
                          "how_bad": s.how_bad, "worst": probs[s.problem_id].how_bad}
                         for s in seen if s.problem_id in probs]
@@ -1317,8 +1378,9 @@ def listing(who, *, persona_id: str = "", since: float | None = None, limit: int
         q = q.filter(created_at__gte=since)
     if job:
         q = q.filter(job_id=_job(who, job).id)
-    names, teams_of = _names(who), _tester_teams(who)
-    return [trial_dict(t, names=names, teams_of=teams_of) for t in q.order_by("-created_at", "-number")[:limit]]
+    rows = list(q.defer("screens").order_by("-created_at", "-number")[:limit])
+    few = _Few(who, rows)
+    return [trial_dict(t, pre=few) for t in rows]
 
 
 def _trial(who, number):
@@ -1664,12 +1726,18 @@ def _request_summaries(who, rows: list, *, attempts: bool = False, pre: _Read | 
         probs = pre.problems
     else:
         journeys = list(M.TrialJob.objects.filter(**_whose(who), request_id__in=list(out)).order_by("number"))
-        tries = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in journeys]).order_by("created_at", "number"))
+        # Only what a summary says of a try: never its screens, ending or words (the Dashboard's job cards spent
+        # 190 ms turning screens nobody showed into Python, 20 December 2026).
+        # bounded: the tries of the journeys of the jobs on screen.
+        tries = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in journeys])
+                     .only(*_Read.TRY_FIELDS, "managed", "started_at", "void_why", "void_by")
+                     .order_by("created_at", "number"))
         seen = list(M.TrialSighting.objects.filter(**_whose(who), trial_id__in=[t.id for t in tries])
                     .values_list("trial_id", "problem_id").distinct())
-        # Only where each stands is read (`standing`), never a problem's long words.
-        probs = {p.id: p for p in M.TrialProblem.objects.filter(**_whose(who), id__in={pid for _, pid in seen})
-                 .only("id", "status", "verdict")}
+        # Only where each stands is read (`standing`), never a problem's long words, and as plain values: thousands
+        # of model objects for two fields each took 200 ms (20 December 2026).
+        probs = {pid: _Stand(st, v) for pid, st, v in M.TrialProblem.objects.filter(
+            **_whose(who), id__in={pid for _, pid in seen}).values_list("id", "status", "verdict")}
     by_j: dict = {}
     for t in tries:
         by_j.setdefault(t.job_id, []).append(t)
@@ -1786,13 +1854,17 @@ def job(who, number) -> dict:
     """One job whole: its goal and what it covers, and its tries, newest first, each with who did it."""
     j = _job(who, number)
     M = _m()
-    trials = list(M.Trial.objects.filter(**_whose(who), job_id=j.id).order_by("-created_at", "-number"))
-    names = _names(who)
+    q = M.Trial.objects.filter(**_whose(who), job_id=j.id)
+    # Its newest tries, read together (`_Few`): a journey of 92 tries read one by one took 1.1 s (20 December 2026).
+    trials = list(q.defer("screens").order_by("-created_at", "-number")[:TRIES_PAGE])
+    latest = q.filter(void_at__isnull=True).order_by("-created_at", "-number").first()
     pids = _job_problems(who, [j.id]).get(j.id, set())
-    probs = list(M.TrialProblem.objects.filter(**_whose(who), id__in=pids))
-    counted = [t for t in trials if not t.void_at]
-    return job_dict(j, tries=[trial_dict(t, names=names) for t in trials], latest=counted[0] if counted else None,
-                    count=len(counted), problems=probs)
+    probs = list(M.TrialProblem.objects.filter(**_whose(who), id__in=pids).only("id", "status", "verdict"))
+    few = _Few(who, trials)
+    out = job_dict(j, tries=[trial_dict(t, pre=few) for t in trials], latest=latest,
+                   count=q.filter(void_at__isnull=True).count(), problems=probs)
+    out["tries_all"] = q.count()
+    return out
 
 
 def edit_job(who, number, *, name=None, goal=None, covers=None, page=None) -> dict:
@@ -2119,15 +2191,20 @@ def journey_index_line(j: dict) -> str:
 def page_of_index(lines: list[str], *, offset: int = 0, most: int = 100) -> tuple[list[str], str]:
     """A page of an index, and the sentence that says which lines it is and how to reach the rest: a long index
     is read page by page, never cut without saying so."""
-    total = len(lines)
     offset = max(0, int(offset or 0))
     most = max(1, int(most or 100))
     page = lines[offset:offset + most]
+    return page, page_said(len(lines), offset=offset, most=most, shown=len(page))
+
+
+def page_said(total: int, *, offset: int = 0, most: int = 100, shown: int = 0) -> str:
+    """The sentence that says which lines a page of an index is, for a page the database cut (`page_of_index`)."""
+    offset, most = max(0, int(offset or 0)), max(1, int(most or 100))
     if total <= most and not offset:
-        return page, ""
-    shown = f"lines {offset + 1}-{offset + len(page)} of {total}" if page else f"nothing from line {offset + 1}: there are {total}"
+        return ""
+    said = f"lines {offset + 1}-{offset + shown} of {total}" if shown else f"nothing from line {offset + 1}: there are {total}"
     nxt = f"; the next page is offset {offset + most}" if offset + most < total else "; this is the last page"
-    return page, f"This page shows {shown}{nxt}, or narrow it with the filters."
+    return f"This page shows {said}{nxt}, or narrow it with the filters."
 
 
 # --- problems ------------------------------------------------------------------------------------
@@ -2146,10 +2223,10 @@ def _reviewed_ids(who, ids) -> set:
     """Of these problems, the ones a review the owner asked for found: those wait on the owner's choice."""
     if not ids:
         return set()
-    trials = set(_m().Trial.objects.filter(**_whose(who), mode="review").values_list("id", flat=True))
-    if not trials:
-        return set()
-    return set(_m().TrialSighting.objects.filter(**_whose(who), problem_id__in=list(ids), trial_id__in=trials)
+    # One query: the reviews are a subquery, never their ids read into Python and sent back (1,244 live).
+    reviews = _m().Trial.objects.filter(**_whose(who), mode="review").values("id")
+    # bounded: the sightings of the problems given.
+    return set(_m().TrialSighting.objects.filter(**_whose(who), problem_id__in=list(ids), trial_id__in=reviews)
                .values_list("problem_id", flat=True))
 
 
@@ -2250,38 +2327,105 @@ def _rank(p) -> tuple:
     return (order.get(standing(p), 9), HOW_BAD.index(p.how_bad) if p.how_bad in HOW_BAD else 9, -p.count, -p.last_at)
 
 
-def problems(who, *, status: str = "", source: str = "", persona_id: str = "", screen: str = "",
-             since: float | None = None, job: int | None = None, trial: int | None = None, team: str = "") -> list[dict]:
-    """The list: open first, then decided, set aside and fixed; within each the worst and the most seen first.
-    `status` is where they stand (open, decided, fixed, set_aside, all; closed is fixed)."""
+#: Where a problem stands, as `standing` says it, for the database to filter and order by.
+_DECIDED = ("decided", "sent")
+
+
+def _standing_q(status: str):
+    from django.db.models import Q
+
+    if status == "fixed":
+        return Q(status="closed")
+    if status == "set_aside":
+        return ~Q(status="closed") & Q(verdict__in=SET_ASIDE)
+    if status == "decided":
+        return ~Q(status="closed") & Q(verdict__in=_DECIDED)
+    return ~Q(status="closed") & ~Q(verdict__in=SET_ASIDE + _DECIDED)
+
+
+def _seen_again():
+    """Decided or sent, and hit again by a later try's sighting: the fix did not hold (the page's `seenAgain`)."""
+    from django.db.models import Exists, OuterRef
+
+    later = _m().TrialSighting.objects.filter(org_id=OuterRef("org_id"), user_id=OuterRef("user_id"),
+                                              problem_id=OuterRef("id"), at__gt=OuterRef("verdict_at"))
+    return Exists(later)
+
+
+def _awaiting_q(who):
+    """Found by a review the owner asked for, and not decided yet: waiting on their choice (`problem_brief`)."""
+    from django.db.models import Exists, OuterRef, Q
+
+    reviews = _m().Trial.objects.filter(**_whose(who), mode="review").values("id")
+    seen = _m().TrialSighting.objects.filter(org_id=OuterRef("org_id"), user_id=OuterRef("user_id"),
+                                             problem_id=OuterRef("id"), trial_id__in=reviews)
+    return Q(status="open") & Q(verdict="") & Exists(seen)
+
+
+def problem_query(who, *, status: str = "", source: str = "", persona_id: str = "", screen: str | None = None,
+                  since: float | None = None, job: int | None = None, trial: int | None = None, team: str = "",
+                  bad: str = "", again: bool | None = None):
+    """The problems a list asks for, as a query the database answers: never every problem read into Python to be
+    filtered there (23 thousand open, live, 20 December 2026). `status` is where they stand (open, decided, fixed,
+    set_aside, awaiting, all; closed is fixed); `again` keeps only the decided ones seen again after (True) or the
+    others (False); `screen` None is every screen, "" the ones on no screen."""
+    from django.db.models import Q
+
     status = "fixed" if status == "closed" else status
-    settle_waves(who)
-    q = _m().TrialProblem.objects.filter(**_whose(who))
+    M = _m()
+    q = M.TrialProblem.objects.filter(**_whose(who))
     if source in ("persona", "owner"):
         q = q.filter(source=source)
-    if screen:
+    if screen is not None:
         q = q.filter(screen=screen)
+    if bad in HOW_BAD:
+        q = q.filter(how_bad=bad)
     if job or trial:
-        ids = (_m().Trial.objects.filter(**_whose(who), job_id=_job(who, job).id).values_list("id", flat=True)
-               if job else [_trial(who, trial).id])
-        q = q.filter(id__in=_m().TrialSighting.objects.filter(**_whose(who), trial_id__in=list(ids))
-                     .values_list("problem_id", flat=True))
-    rows = list(q)
+        tries = (M.Trial.objects.filter(**_whose(who), job_id=_job(who, job).id).values("id")
+                 if job else [_trial(who, trial).id])
+        q = q.filter(id__in=M.TrialSighting.objects.filter(**_whose(who), trial_id__in=tries).values("problem_id"))
     if status in ("open", "decided", "fixed", "set_aside"):
-        rows = [p for p in rows if standing(p) == status]
+        q = q.filter(_standing_q(status))
     elif status == "awaiting":
-        # Found by a review the owner asked for and not decided yet: waiting on their choice.
-        waiting = _reviewed_ids(who, [p.id for p in rows])
-        rows = [p for p in rows if p.id in waiting and p.status == "open" and not p.verdict]
+        q = q.filter(_awaiting_q(who))
+    if again is not None:
+        q = q.filter(_standing_q("decided")).annotate(_again=_seen_again()).filter(_again=bool(again))
     if persona_id:
-        pid = _tester(who, persona_id).key
-        rows = [p for p in rows if pid in (p.personas or [])]
+        q = q.filter(personas__contains=[_tester(who, persona_id).key])
     if team:
-        crew = set(team_keys(who, team))
-        rows = [p for p in rows if crew & set(p.personas or [])]
+        crew = team_keys(who, team)
+        any_of = Q(pk__in=[])
+        for k in crew:
+            any_of |= Q(personas__contains=[k])
+        q = q.filter(any_of)
     if since:
-        rows = [p for p in rows if p.last_at >= since]
-    rows.sort(key=_rank)
+        q = q.filter(last_at__gte=since)
+    return q
+
+
+def _ranked(q):
+    """Open first, then decided, set aside and fixed; within each the worst, then the most seen, then the newest
+    (`_rank`), ordered by the database."""
+    from django.db.models import Case, IntegerField, Value, When
+
+    stand = Case(When(status="closed", then=Value(3)), When(verdict__in=SET_ASIDE, then=Value(2)),
+                 When(verdict__in=_DECIDED, then=Value(1)), default=Value(0), output_field=IntegerField())
+    bad = Case(*[When(how_bad=b, then=Value(i)) for i, b in enumerate(HOW_BAD)], default=Value(9),
+               output_field=IntegerField())
+    return q.annotate(_stand=stand, _bad=bad).order_by("_stand", "_bad", "-count", "-last_at", "-number")
+
+
+def problems(who, *, status: str = "", source: str = "", persona_id: str = "", screen: str = "",
+             since: float | None = None, job: int | None = None, trial: int | None = None, team: str = "",
+             limit: int | None = None, offset: int = 0) -> list[dict]:
+    """The list: open first, then decided, set aside and fixed; within each the worst and the most seen first.
+    `status` is where they stand (open, decided, fixed, set_aside, all; closed is fixed). With `limit`, only that
+    many from `offset`; the page always asks for a page of them (`problems_page`)."""
+    settle_waves(who)
+    q = _ranked(problem_query(who, status=status, source=source, persona_id=persona_id, screen=screen or None,
+                              since=since, job=job, trial=trial, team=team))
+    offset = max(0, int(offset or 0))
+    rows = list(q[offset:offset + int(limit)] if limit else q[offset:] if offset else q)
     return problem_dicts(who, rows)
 
 

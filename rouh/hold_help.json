@@ -19236,18 +19236,63 @@
    }
   },
   "c-tr-show-all": {
-   "name": "Show all",
-   "say": "The Fix list shows the first 40 problems to stay quick. This shows every one of them in the same order, worst first.",
+   "name": "Show more",
+   "say": "The Fix list shows 40 problems at a time so it opens at once. This adds the next 40 under them, in the same order, worst first.",
    "guide": [
     "testing#Problems"
    ],
-   "line": "Show the rest of the problems",
+   "line": "Show the next problems",
    "area": "pages",
    "where": "at the end of the Fix list",
    "own_name": true,
    "first": {
-    "say": "The Fix list shows the first 40 problems to stay quick. This shows every one of them in the same order, worst first.",
-    "line": "Show the rest of the problems"
+    "say": "The Fix list shows 40 problems at a time so it opens at once. This adds the next 40 under them, in the same order, worst first.",
+    "line": "Show the next problems"
+   }
+  },
+  "c-tr-more-pages": {
+   "name": "Show more pages",
+   "say": "The table of where problems are lists the 30 pages of Rouh with the most problems first. This adds the next 30 pages under them.",
+   "guide": [
+    "testing#Problems"
+   ],
+   "line": "Show more pages in the table",
+   "area": "pages",
+   "where": "under the table of where the problems are, in the Fix list",
+   "own_name": true,
+   "first": {
+    "say": "The table of where problems are lists the 30 pages of Rouh with the most problems first. This adds the next 30 pages under them.",
+    "line": "Show more pages in the table"
+   }
+  },
+  "c-tr-more-jobs": {
+   "name": "Show more jobs",
+   "say": "The Dashboard shows the 12 jobs tried most lately of each kind so it opens at once. This adds the next ones of that kind under them.",
+   "guide": [
+    "testing"
+   ],
+   "line": "Show the next jobs",
+   "area": "pages",
+   "where": "under the job cards on the Testing dashboard",
+   "own_name": true,
+   "first": {
+    "say": "The Dashboard shows the 12 jobs tried most lately of each kind so it opens at once. This adds the next ones of that kind under them.",
+    "line": "Show the next jobs"
+   }
+  },
+  "c-tr-more-tries": {
+   "name": "Show more test runs",
+   "say": "A tester's page lists their 30 newest test runs so it opens at once. This adds the 30 before those, newest first.",
+   "guide": [
+    "testing"
+   ],
+   "line": "Show older test runs",
+   "area": "pages",
+   "where": "under a tester's test runs",
+   "own_name": true,
+   "first": {
+    "say": "A tester's page lists their 30 newest test runs so it opens at once. This adds the 30 before those, newest first.",
+    "line": "Show older test runs"
    }
   },
   "c-tr-talk-close": {

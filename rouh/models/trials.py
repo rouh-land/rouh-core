@@ -169,7 +169,11 @@ class TrialProblem(models.Model):
     class Meta:
         db_table = "trial_problems"
         constraints = [models.UniqueConstraint(fields=["org_id", "user_id", "number"], name="trial_problem_number_once")]
-        indexes = [models.Index(fields=["org_id", "user_id", "status"], name="trial_problem_whose_status")]
+        indexes = [models.Index(fields=["org_id", "user_id", "status"], name="trial_problem_whose_status"),
+                   # Every count the testing pages show (where they stand, how bad, which page), read from this
+                   # narrow index rather than the 28 MB of the problems' words (20 December 2026).
+                   models.Index(fields=["org_id", "user_id", "status", "verdict", "how_bad", "screen"],
+                                name="trial_problem_counts")]
 
 
 class TrialSighting(models.Model):
@@ -193,7 +197,10 @@ class TrialSighting(models.Model):
 
     class Meta:
         db_table = "trial_sightings"
-        indexes = [models.Index(fields=["org_id", "user_id", "problem_id"], name="trial_sighting_problem")]
+        indexes = [models.Index(fields=["org_id", "user_id", "problem_id"], name="trial_sighting_problem"),
+                   # A try's own sightings, which its page, its row in every list and every count by try read
+                   # (20 December 2026: without it each such reading scanned all 48 thousand, about 6 ms a try).
+                   models.Index(fields=["org_id", "user_id", "trial_id"], name="trial_sighting_trial")]
 
 
 class TrialTester(models.Model):

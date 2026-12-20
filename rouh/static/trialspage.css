@@ -180,6 +180,11 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-trend .tr-ic { margin-top: 2px; }
 .tr-under { font-size: 13px; color: var(--ink-2); padding: 0 6px; }
 .tr-more-a { display: inline-block; margin-top: 12px; }
+/* Past the marks a phone draws, how many more it has (the Dashboard draws at most 60 a page). */
+.tr-dots-more { font-size: 12px; font-weight: 600; color: var(--ink-2); line-height: 10px; align-self: center; }
+/* The links and buttons that bring the next of a list that comes a page at a time. */
+.tr-tiles-more { grid-column: 1 / -1; align-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+.tr-jmore, .tr-mx-more, .tr-hist-more { margin-top: 12px; min-height: 44px; }
 
 /* lists of jobs and tries */
 .tr-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
@@ -307,7 +312,7 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-mx-row > * { display: flex; align-items: center; gap: 4px; padding: 4px 6px; min-height: 40px; font-size: 13px; }
 .tr-mx-h > * { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .tr-mx-pg, .tr-mx-cell { border: 0; background: transparent; color: var(--ink); cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
-.tr-mx-pg { overflow-wrap: break-word; }
+.tr-mx-pg { overflow-wrap: anywhere; min-width: 0; }
 /* A page's address under its name when names repeat (the Guide and its lessons), broken only at its slashes. */
 .tr-mx-row > .tr-mx-pg { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
 .tr-mx-pg .tr-ppath { display: block; margin-top: 0; font-size: 11px; font-weight: 500; overflow-wrap: normal; word-break: normal; }

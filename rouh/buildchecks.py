@@ -285,6 +285,24 @@ def owners(c: Ctx) -> str:
     raise Failed("Nothing was pushed: " + (first or "the gene ownership map could not be read"), "owners=false")
 
 
+def read_bounds(c: Ctx) -> str:
+    """No reading the change adds loads a whole collection (`python -m rouh.read_bounds`): the owner's word of
+    20 December 2026, "you can't pull 11000 objects at once and all their related data. this should be a rule of
+    hte SDLC". A diff check: only the lines a change adds are held to it."""
+    if c.tree:
+        return "not a history to compare"
+    if not c.has("rouh/read_bounds.py") or not (c.home / "rouh/read_bounds.py").is_file():
+        return "no read bounds check in this code"
+    if not c.changed(*PYTHON):
+        return "nothing it checks is changed"
+    rc, said = c.module(c.home, "-m", "rouh.read_bounds", "changed", "--repo", c.repo, "--before", c.before,
+                        "--after", c.after)
+    if rc == 0:
+        return "every reading bounded"
+    raise Failed("Nothing was pushed: a reading loads a whole collection (python -m rouh.read_bounds): "
+                 f"{_last(said).rstrip('.')}. The first: {_first_fail(said)}", "bounds=false")
+
+
 def design(c: Ctx) -> str:
     """The design standard (`rouh/design_standard.py`): a change to the screen lands with a design
     record that passes, or a commit line that says it shows nothing new."""
@@ -455,6 +473,7 @@ CHECKS = (
     Check("host", "code", "the old server's layout", host),
     Check("genes", "code", "the gene contract", genes),
     Check("owners", "diff", "every file belongs to a gene", owners),
+    Check("bounds", "diff", "every reading is bounded", read_bounds),
     Check("design", "diff", "the design standard", design),
     Check("signals", "code", "how each gene says it was used", signals),
     Check("background", "code", "what the page reads behind the screen", background),

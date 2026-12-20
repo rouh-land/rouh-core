@@ -324,6 +324,7 @@
     "rouh/buildchecks.py",
     "rouh/hostguard.py",
     "rouh/background_guard.py",
+    "rouh/read_bounds.py",
     "rouh/hostpaths.json",
     "update-all.sh",
     "rouh/answers_now.py",

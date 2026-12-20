@@ -14637,14 +14637,19 @@ class ToolRegistry:
             if action == "problems":
                 status = str(args.get("status") or "open")
                 screen = _trials.screen_key(args["screen"]) if args.get("screen") else ""
-                got = await asyncio.to_thread(lambda: _trials.problems(
-                    who, status="" if status == "all" else status, source=source, persona_id=persona, screen=screen,
-                    since=since, job=job_no, team=team))
-                if not got:
+                # Only the page asked for is read whole; the rest is counted by the database (23 thousand open, live).
+                def read_page():
+                    kw = dict(status="" if status == "all" else status, source=source, persona_id=persona,
+                              since=since, job=job_no, team=team)
+                    total = _trials.problem_query(who, **kw, screen=screen or None).count()
+                    return total, _trials.problems(who, **kw, screen=screen, offset=offset or 0, limit=most or 100)
+                total, got = await asyncio.to_thread(read_page)
+                if not total:
                     return "No problems on the list" + (" that match." if (persona or team or since or screen or source or job_no) else ".")
-                page, where = _trials.page_of_index([_trials.problem_line(p) for p in got], offset=offset, most=most)
-                return "\n".join([f"{len(got)} problems. problem opens one whole: every sighting, its discussion and the decision."]
-                                 + page + ([where] if where else []))
+                lines = [_trials.problem_line(p) for p in got]
+                where = _trials.page_said(total, offset=offset or 0, most=most or 100, shown=len(lines))
+                return "\n".join([f"{total} problems. problem opens one whole: every sighting, its discussion and the decision."]
+                                 + lines + ([where] if where else []))
             if action == "problem":
                 p = await asyncio.to_thread(_trials.problem, who, args.get("number"))
                 lines = [_trials.problem_line(p)]
