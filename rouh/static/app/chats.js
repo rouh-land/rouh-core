@@ -74,6 +74,8 @@ var FORKS = {
   // The chats laid out left to right with the one on screen among them,
   // each with the last few things said in it. Empty with no fork in sight.
   strip: [],
+  // Whether the strip back to Chats was wanted when the row was last laid out (`chatsHomeWanted`).
+  home: false,
   // Every fork the chat on screen has had, and the message each came off.
   marks: [],
   // Whether the chat on screen may be forked before anything is said in it:
@@ -177,12 +179,18 @@ function chatIsTask() {
  * Pressing the project narrows the sidebar's list to it, which is the same
  * thing pressing it in the sidebar does: the chip is a way back up.
  */
-/* No "‹ Chats" in a task's chat, or in a sub-chat of one: the task is where it is reached from, and its
-   page is beside it. Petar, 17 December 2026: "If we are on a task, and this is a chat related to a task,
-   the chats back button should not exist." A sub-chat is a task's when the chat its strip starts from is. */
-function chatsBackPaint() {
-  var back = $('chatsBack');
-  if (!back) return;
+/* The way back to Chats, the list of every chat. Petar, 20 December 2026, of a chat opened from Chats: "there
+   is a < Chat back button in blue which takes us to that chats page. In this situation, it think it should be
+   on the vertical bar like the parent chats. it feels natural adn that's where I look for it now." So it is no
+   longer a link in the chat's head: it is a strip at the left of the chat, drawn like a side chat's parent
+   (`chatsStrip`, laid out by `forksPaint`), and in a side chat it is the top of the bar on the left, over the
+   parent's strip (`forkStack`).
+   Not in a task's chat, or in a sub-chat of one: the task is where it is reached from, and its page is beside
+   it. Petar, 17 December 2026: "If we are on a task, and this is a chat related to a task, the chats back
+   button should not exist." A sub-chat is a task's when the chat its strip starts from is. */
+function chatsHomeWanted() {
+  // Not while Chats itself is on the screen: the list is the column's own screen, with a head of its own.
+  if (!CHATS || !CHATS.active || document.documentElement.classList.contains('chats-list')) return false;
   var mine = chatOfTask(chatById(CHATS.active));
   // A sub-chat is a task's when any chat of its strip is, itself included: one that came off General and
   // was filed in a task is that task's too (Petar's screenshot of 17 December 2026, a task's chat whose
@@ -194,8 +202,16 @@ function chatsBackPaint() {
   // And a sub-chat opened on a task, whatever its parent: "If we are on a task, and this is a chat related
   // to a task" (Petar, with a task's sub-chat whose parent strip was General).
   if (!mine && FORKS.strip.length > 1 && tasksViewing()) mine = true;
-  back.hidden = mine;
+  return !mine;
 }
+
+/* The head is drawn again whenever the chat or its lists change: the strip follows when whether it is
+   wanted has changed since `forksPaint` last laid the row out. */
+function chatsBackPaint() {
+  if (chatsHomeWanted() !== FORKS.home) forksPaint();
+}
+// Chats opened or put away (app/chathome.js).
+document.addEventListener('rouh:chats-list', chatsBackPaint);
 
 /** @param {any} chat */
 function chatOfTask(chat) {
@@ -1496,12 +1512,14 @@ function forksPaint() {
   right.innerHTML = '';
   var strip = FORKS.strip, at = -1, i;
   for (i = 0; i < strip.length; i++) if (strip[i].id === CHATS.active) at = i;
-  var on = strip.length > 1 && at >= 0 && !ADDR.front;
-  left.hidden = !on || at === 0;
-  right.hidden = !on || at === strip.length - 1;
+  var forked = strip.length > 1 && at >= 0 && !ADDR.front;
+  FORKS.home = chatsHomeWanted();
+  var home = FORKS.home && !ADDR.front;
+  var on = forked || home;
+  left.hidden = !(home || (forked && at > 0));
+  right.hidden = !forked || at === strip.length - 1;
   col.classList.toggle('stripped', on);
-  forkNavPaint(on ? at : -1);
-  chatsBackPaint();
+  forkNavPaint(forked ? at : -1);
   headLift(on);
   // The cross in the corner of the chat being talked in, when it is a fork.
   // Unlink is on its three dots since 4 November 2026, not a circle here.
@@ -1509,7 +1527,7 @@ function forksPaint() {
   var had = document.querySelectorAll('#chatSelf > .fork-x, #chatCol .crumb > .fork-x');
   for (i = 0; i < had.length; i++) had[i].remove();
   if (!on) { forkRoom(0); STRIP.ids = ''; STRIP.active = ''; STRIP.placed = false; return; }
-  if (self && strip[at].fork_of) {
+  if (self && forked && strip[at].fork_of) {
     // In the head when the head is lifted over the strips (`headLift`), just before Hide, so the cross
     // is the head's last glyph but one; otherwise floating in the chat's own corner, as before.
     var crumbUp = lifted && !lifted.hidden ? lifted.querySelector('.crumb') : null;
@@ -1519,15 +1537,20 @@ function forksPaint() {
   if (!forkWholeRow()) {
     // The chat it came off and the fork from it are strips either side of
     // it, and the rest of the path is behind the count (`forkStrip`).
-    if (at > 0) left.appendChild(forkStrip(strip[at - 1], at - 1, 'left'));
-    if (at < strip.length - 1) right.appendChild(forkStrip(strip[at + 1], at + 1, 'right'));
-  } else {
+    // The way back to Chats is the top of the bar on the left (`chatsStrip`).
+    var up = forked && at > 0 ? forkStrip(strip[at - 1], at - 1, 'left') : null;
+    if (home) left.appendChild(up ? forkStack(chatsStrip(true), up) : chatsStrip(false));
+    else if (up) left.appendChild(up);
+    if (forked && at < strip.length - 1) right.appendChild(forkStrip(strip[at + 1], at + 1, 'right'));
+  } else if (forked) {
     for (i = 0; i < at; i++) left.appendChild(forkPane(strip[i], i));
     for (i = at + 1; i < strip.length; i++) right.appendChild(forkPane(strip[i], i));
   }
-  forkRoom(forkRoomFor(strip.length));
+  // Only a side chat's strips widen the column: Chats' strip takes its room from the chat, so going between
+  // Chats and a chat never moves the canvas.
+  forkRoom(forked ? forkRoomFor(strip.length) : 0);
   stripPlace();
-  for (i = 0; i < strip.length; i++) if (i !== at) forkPeekAsk(strip[i]);
+  for (i = 0; forked && i < strip.length; i++) if (i !== at) forkPeekAsk(strip[i]);
 }
 
 /* ---------- each chat beside this one, whole ----------
@@ -2201,13 +2224,43 @@ function forkStrip(chat, index, side) {
   return b;
 }
 
+/* The strip back to Chats, the list of every chat (`chatsHomeWanted`): a side chat's parent strip in
+   look, its chevron and its name read sideways, here the word Chats. `compact`, over a side chat's parent
+   strip: only as tall as its chevron, glyph and word, and the parent's strip takes the rest of the bar.
+   @param {boolean} compact */
+function chatsStrip(compact) {
+  var b = el('button', 'fork-pane fork-strip is-left chats-strip' + (compact ? ' is-compact' : ''));
+  b.type = 'button';
+  b.setAttribute('aria-label', 'Back to Chats, the list of every chat');
+  b.title = 'Back to Chats';
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"'
+    + ' stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="m14.5 6-6 6 6 6"/></svg>'
+    + '<svg class="chats-strip-glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"'
+    + ' stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"/></svg>';
+  b.appendChild(el('span', 'fork-strip-name', 'Chats'));
+  // app/chathome.js opens the list (`chShow`); it imports this module, so it is told rather than called.
+  b.addEventListener('click', function () { document.dispatchEvent(new CustomEvent('rouh:chats-home')); });
+  return b;
+}
+
+/* The bar on the left of a side chat that Chats' strip tops: the two, one over the other, in one column.
+   @param {HTMLElement} top @param {HTMLElement} below */
+function forkStack(top, below) {
+  var box = el('div', 'fork-stack');
+  box.appendChild(top);
+  box.appendChild(below);
+  return box;
+}
+
 /* A fork being opened at a desk: its strip on the right at once, saying
    what was asked, until the server's answer lays the strip out with it. */
 function forkStripComing(how) {
   var col = $('chatCol'), right = $('forkRight');
   if (!col || !right) return false;
   if (how.text) hideTyping();
-  var at = col.classList.contains('stripped') ? forkAt(CHATS.active) : 0;
+  var at = col.classList.contains('stripped') && FORKS.strip.length > 1 ? forkAt(CHATS.active) : 0;
   if (at < 0) return false;
   var mk = how.mark;
   var name = (mk && (mk.title || String(mk.asked || '').trim())) || how.text || '💬 New chat';

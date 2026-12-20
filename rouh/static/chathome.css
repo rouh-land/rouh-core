@@ -12,7 +12,6 @@
 html.chats-list #chatCol .fork-x,
 html.chats-list #chatCol #chatHide,
 html.chats-list #chatCol .crumb-line,
-html.chats-list #chatCol #chatsBack,
 html.chats-list #chatCol #chatMenuBtn,
 html.chats-list #chatCol #chatMenu,
 html.chats-list #chatCol #crumbToParent,
@@ -166,13 +165,6 @@ button.chm-side:hover .chm-count { color: var(--dim); }
 .chm-empty-head { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--text); }
 .chm-empty p { margin: 0 0 4px; }
 
-/* "‹ Chats" at the head of a chat. */
-.chats-back { display: inline-flex; align-items: center; gap: 2px; width: auto !important; padding: 0 8px 0 2px; color: var(--accent); font-weight: 600; }
-.chats-back span { font-size: 14px; }
-/* Not in a task's chat, nor in a sub-chat of one: the task is where that chat is reached from (Petar,
-   17 December 2026: "If we are on a task, and this is a chat related to a task, the chats back button
-   should not exist"; `showCrumb` in app/chats.js). */
-.chats-back[hidden] { display: none; }
 
 /* Chats does not inherit the side-chat's horizontal strip or its floating header geometry. */
 html.chats-list #chatCol > .fork-row { display: contents; }

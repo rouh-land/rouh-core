@@ -27,7 +27,7 @@
  * each by its name, to jump straight to one. On the phone's home screen app, where no browser swipes
  * back, a swipe in from the left edge goes back, unless that edge already opens the menu (`edge_swipe`).
  */
-import { $, el } from 'app/helpers.js';
+import { $ } from 'app/helpers.js';
 import { narrow, SB, setPane, typingHere } from 'app/controls.js';
 import { addrFolder, addrName, FACE_STATE, navCan, navGo, navList } from 'app/address.js';
 import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
@@ -151,23 +151,9 @@ function navPaint() {
     var label = can && next ? word + ' to ' + String(next.n).slice(0, 60) : (b.way < 0 ? 'Back: nothing before this yet' : 'Forward: nothing ahead');
     b.el.setAttribute('aria-label', label);
     b.el.title = label + (narrow() ? '' : (b.way < 0 ? ' (Alt+Left)' : ' (Alt+Right)')) + (can ? '. Hold for the list' : '');
-    // At a desk, the name of where it goes, in words beside the arrow (`rouh/first_known.py`, back_words,
-    // problem 26034); a phone's bar has no room, and keeps the arrow alone.
-    var known = window.RouhKnown;
-    var wordEl = /** @type {HTMLElement | null} */ (b.el.querySelector('.kn-nav-word'));
-    var say = known && known.on('back_words') && !narrow() && can && next ? String(next.n).slice(0, 18) : '';
-    if (say && !wordEl) {
-      wordEl = el('span', 'kn-nav-word');
-      wordEl.setAttribute('aria-hidden', 'true');
-      if (b.way < 0) b.el.appendChild(wordEl); else b.el.insertBefore(wordEl, b.el.firstChild);
-      var way = b.way, btn = b.el;
-      btn.addEventListener('click', function () {
-        var w = /** @type {HTMLElement | null} */ (btn.querySelector('.kn-nav-word'));
-        if (w && !w.hidden && known) known.used('back_words', 'went', way < 0 ? 'back' : 'forward');
-      });
-    }
-    if (wordEl) { wordEl.textContent = say; wordEl.hidden = !say; }
-    b.el.classList.toggle('kn-has-word', !!say);
+    // Two arrows and nothing more, at every width: where each goes is in its label and its title, and held
+    // it lists the screens that way (Petar, 20 December 2026: "they shouldn't have words in them. Just two
+    // buttons"; the words beside them, back_words of night 79, are taken out).
   });
 }
 
@@ -342,7 +328,14 @@ function navHead() {
   var canvas = $('canvasPanel');
   if (pane.id === 'chatCol') {
     var lift = $('chatHeadLift');
-    if (lift && !lift.hidden) return lift;
+    if (lift && !lift.hidden) {
+      // Over the strip back to Chats alone, the two stand in the chat's own row, before its name, as in any
+      // chat; over a side chat's strips they keep a row of their own, so the count's back arrow stays over
+      // the strip on the left (Petar, 17 December 2026).
+      var nav = $('forkNav'), row = /** @type {HTMLElement | null} */ (lift.querySelector(':scope > .crumb'));
+      if (row && (!nav || nav.hidden)) return row;
+      return lift;
+    }
     return /** @type {HTMLElement | null} */ (document.querySelector('#chatSelf .panel-transcript > .crumb'));
   }
   var bar = $('canvasBar');

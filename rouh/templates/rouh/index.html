@@ -1244,13 +1244,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           </svg>
           Incognito
         </span>
-        {% comment %} Back to Chats (app/chathome.js): the list of every chat is the home, and a chat is one
-             step into it. {% endcomment %}
-        <button id="chatsBack" class="crumb-act chats-back" type="button" aria-label="Back to Chats" title="Back to Chats">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
-          <span>Chats</span>
-        </button>
         {% comment %} Chats, the list of every chat, is this column's own screen and not a page over it
              (Petar, 17 December 2026: "general chat screen should become the list of chats"): while it is
              on (`html.chats-list`, app/chathome.js) the head says Chats, with Search and Incognito, and

@@ -3445,7 +3445,7 @@ def fork_snapshot(active: str, tip: str = "") -> dict:
                           "fork_of": row.get("fork_of") or "",
                           # The folder of the task that owns it, or "": a strip that starts in a task's
                           # chat is that task's, whether or not its row is in the page's lists yet
-                          # (`chatsBackPaint` in app/chats.js).
+                          # (`chatsHomeWanted` in app/chats.js).
                           "task": row.get("task") or "",
                           "said": said})
     return {"strip": strip if len(strip) > 1 else [], "marks": forks.children(active),

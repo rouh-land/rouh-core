@@ -7104,7 +7104,7 @@ if (plainOn('key_what')) {
      copy_works (backupspage.js), refusal_kept (runs.js), still_working (turnline.js),
      chat_busy_for (chathome.js), idea_needs_chat (ideaspage.js), day_said (runs.js),
      side_close (chats.js), key_check_says (keyspage.js), keys_all (newcomer.js),
-     guide_enter_screen (handholdingpage.js), escape_notice (notices.js), back_words (bottombar.js).
+     guide_enter_screen (handholdingpage.js), escape_notice (notices.js).
    - Here: table_open and table_csv (a table of an answer, opened in a window of its own and saved as a
      spreadsheet), chats_top (Chats pressed again goes to the top), new_chat_key (Alt+N). */
 

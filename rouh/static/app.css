@@ -15154,9 +15154,6 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
     padding-top: calc((var(--row2-pill) - 16px) / 2 - 1px);
   }
 
-  /* The head's row. "‹ Chats" stands 10 in like everything else, and the title a gap after it. */
-  #chatCol .crumb > #chatsBack:not([hidden]) { margin-left: var(--sb-pad); }
-  #chatCol .crumb:has(> #chatsBack:not([hidden])) .crumb-line { padding-left: 0; }
   /* The chat's icon is a circle's width at the pill's left, so with a strip under it, it is centred on
      the strip, and the words start where the chat does. */
   #chatCol .crumb-title { padding-left: 0; }
@@ -15296,17 +15293,6 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 .fork-strip .kn-strip-x:hover { color: var(--text); background: var(--panel); }
 .fork-strip .kn-strip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* back_words: where Back and Forward go, in words, at a desk. */
-.nav-btn.kn-has-word, .bbar-nav.kn-has-word { width: auto; gap: 4px; padding: 0 8px; }
-.kn-nav-word { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-.kn-nav-word[hidden] { display: none; }
-/* The same width as `narrow()`: a desk window made narrow keeps the arrow alone, before the next move redraws it. */
-@media (max-width: 899px) {
-  .kn-nav-word { display: none; }
-  .nav-btn.kn-has-word { width: 32px; padding: 0; }
-  .bbar-nav.kn-has-word { width: 44px; padding: 0; }
-}
-
 /* video_plays: a video sent in the chat, with its own player above its name. */
 .att.kn-video-chip { flex-direction: column; align-items: stretch; max-width: min(420px, 100%); }
 .kn-video { display: block; width: 100%; max-height: 320px; border-radius: 8px; background: var(--bg-2); }
@@ -15314,3 +15300,29 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 /* day_said: under Schedule's Day box, while it holds a day it did not take. */
 .kn-day-said { margin: -4px 0 8px; font-size: 13px; line-height: 1.45; color: var(--bad); }
 .kn-day-said[hidden] { display: none; }
+
+/* Back to Chats, on the bar at the left of a chat (`chatsStrip` in app/chats.js; Petar, 20 December 2026: "it
+   should be on the vertical bar like the parent chats"). Alone, it is a strip like a side chat's parent: its
+   chevron, the chats glyph and the word read upwards. Over a side chat's parent strip the two share the one
+   column (`.fork-stack`): Chats at the top, only as tall as it needs, and the parent's strip under it. */
+.chats-strip .chats-strip-glyph { margin-top: -4px; }
+/* In the blue the old "‹ Chats" link had, so the way back reads as one at a glance (trial 2015: a tester on
+   a phone saw nothing that said where back was); a parent's strip stays dim, as a chat beside this one. */
+.col-chat.stripped .fork-pane.chats-strip { color: var(--accent); }
+.col-chat.stripped .fork-pane.chats-strip:hover { color: var(--accent); background: var(--panel-2); }
+.col-chat.stripped .fork-stack {
+  flex: 0 0 var(--strip-peek); min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; gap: var(--strip-gap);
+}
+.col-chat.stripped .fork-stack > .fork-pane.fork-strip { flex: 1 1 0; width: auto; margin-top: 0; }
+.col-chat.stripped .fork-stack > .fork-pane.chats-strip.is-compact { flex: 0 0 auto; padding-bottom: 14px; }
+@media (max-width: 899px) {
+  /* The column starts under the head's row, as the strips do there; the orb's room is at the foot of the
+     parent's strip, and Chats' strip at the top needs none. */
+  .col-chat.stripped .fork-stack { margin-top: calc(var(--top-air) * 2 + var(--top-chip)); }
+  .col-chat.stripped .fork-stack > .fork-pane.chats-strip.is-compact { padding-bottom: 14px; }
+}
+@media (max-width: 640px) {
+  #chatCol.stripped .fork-stack { margin-top: var(--row2-top); }
+  #chatCol.stripped .fork-stack > .fork-pane.fork-strip { margin-top: 0; }
+}

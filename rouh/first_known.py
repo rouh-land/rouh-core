@@ -1,4 +1,4 @@
-"""Twenty genes for knowing where you are in the first hours (night 79 of the ledger, 20 December 2026).
+"""Twenty genes (nineteen since back_words was taken out) for knowing where you are in the first hours (night 79 of the ledger, 20 December 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance: "build features that make
 someone's first 1 hour more oriented and also features that make someone's first 10h easier,
@@ -38,7 +38,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     # Changes how you work.
     "guide_enter_screen": ("Enter in the Guide opens the screen it names", ("entered",)),
     "escape_notice": ("Escape puts the newest notice away", ("closed",)),
-    "back_words": ("Back and Forward say where they go", ("went",)),
     "chats_top": ("Chats pressed again goes to the top of the list", ("topped",)),
     "new_chat_key": ("A key for a new chat from anywhere", ("started",)),
 }
@@ -139,8 +138,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("guide_enter_screen", "entered", who=who, detail=detail)
     elif switch == "escape_notice":
         evolution.used("escape_notice", "closed", who=who, detail=detail)
-    elif switch == "back_words":
-        evolution.used("back_words", "went", who=who, detail=detail)
     elif switch == "chats_top":
         evolution.used("chats_top", "topped", who=who, detail=detail)
     elif switch == "new_chat_key":

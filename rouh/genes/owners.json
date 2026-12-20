@@ -8508,27 +8508,6 @@
     "rouh/static/app/notices.js"
    ]
   },
-  "n79-back-words": {
-   "name": "Back and Forward say where they go",
-   "what": "At a desk, the Back and Forward arrows carry the name of the screen they go to, in words beside the arrow.",
-   "switch": "back_words",
-   "signals": {
-    "events": {
-     "went": "You pressed Back or Forward while it named where it goes"
-    }
-   },
-   "files": [
-    "rouh/first_known.py",
-    "rouh/web/first_known.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/static/app/bottombar.js"
-   ]
-  },
   "n79-chats-top": {
    "name": "Chats pressed again goes to the top of the list",
    "what": "Pressing Chats in the bottom bar while the list is already showing takes the list back to its top.",

@@ -28,8 +28,8 @@
  * up to the top, or presses "Older chats" there, and the list stays where it was while they are put above
  * (Petar, the same day: "we shouldn't list all chats. Load 50 root level chats. And their children").
  * Search finds every chat, loaded or not.
- * Opening any chat, here or anywhere else, puts the list away (`rouh:chat-opened`); "‹ Chats" at a chat's
- * head (`#chatsBack`) brings it back.
+ * Opening any chat, here or anywhere else, puts the list away (`rouh:chat-opened`); the Chats strip at the
+ * left of a chat (`chatsStrip` in app/chats.js) brings it back.
  */
 import { $, el } from 'app/helpers.js';
 import { shared } from 'app/shared.js';
@@ -455,6 +455,8 @@ function chShow(boot) {
     CH.stick = true;   // it opens at its bottom, on the newest
     if (CH.data) chPaint();
     document.documentElement.classList.add('chats-list');
+    // The chat column lays itself out again without the strip back to Chats (`chatsHomeWanted`, app/chats.js).
+    document.dispatchEvent(new CustomEvent('rouh:chats-list'));
     // The tab is named by `addrShow` once the list's own entry is written: named here, the entry the
     // person was on would be called Chats in Back's list.
     chBox(true);
@@ -489,6 +491,7 @@ function chHide(quiet) {
   CH.on = false;
   CH.hold = 0;
   document.documentElement.classList.remove('chats-list');
+  document.dispatchEvent(new CustomEvent('rouh:chats-list'));
   chBox(false);
   if (!quiet) addrTouch();
 }
@@ -514,8 +517,8 @@ function chHolding() {
     window.addEventListener('pointerup', lift, true);
     window.addEventListener('pointercancel', lift, true);
   }
-  var back = $('chatsBack');
-  if (back) back.addEventListener('click', function () { chShow(); });
+  // The strip back to Chats at the left of a chat (`chatsStrip` in app/chats.js).
+  document.addEventListener('rouh:chats-home', function () { chShow(); });
   // Another chat opened, from here or from anywhere (search, the menu, a link): the list gives way. The
   // chat the page starts on, sent while the list is the home, is the one it was entered from.
   document.addEventListener('rouh:chat-opened', function (e) {

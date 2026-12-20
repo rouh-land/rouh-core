@@ -988,7 +988,7 @@
   },
   "c1-chats-back": {
    "at": [
-    "#chatsBack"
+    "button.chats-strip"
    ],
    "name": "Back to Chats",
    "say": "Goes back to Chats, the list of every chat, newest first, where the box at the foot starts a new one. The chat you leave stays as it is.",
@@ -996,7 +996,7 @@
     "chat-threads"
    ],
    "area": "chat",
-   "where": "at the head of a chat",
+   "where": "on the bar at the left of a chat",
    "first": {
     "say": "Goes back to Chats, the list of all your chats, newest first. The chat you are in stays as it is."
    }
