@@ -1598,6 +1598,12 @@ var REPLY_TICK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" st
 function repliesSaid(offer) {
   var opts = offer.options || [];
   var chosen = opts.filter(function (o) { return o.state === 'chosen'; }).length;
+  // As many replies as the moment has, one included (Petar, 20 December 2026: "Can be sometimes just one").
+  if (opts.length === 1) {
+    if (offer.open) return 'Suggested reply · tap to send';
+    if (chosen) return 'Suggested reply · you chose it';
+    return offer.closed_how === 'passed' ? 'Suggested reply · you wrote your own' : 'Suggested reply · closed';
+  }
   if (offer.open) return offer.mode === 'many' ? (chosen ? 'Suggested replies · pick another if you like' : 'Suggested replies · tap any to send') : 'Suggested replies · tap one to answer';
   var then = offer.closed_how === 'passed' ? ', then wrote your own' : '';
   if (chosen) return 'Suggested replies · you chose ' + (chosen > 1 ? String(chosen) : 'one') + then;
@@ -1659,7 +1665,7 @@ function repliesDraw(turn, offer) {
   node.setAttribute('data-offer', key);
   var head = el('div', 'rp-head');
   node.appendChild(head);
-  node.setAttribute('aria-label', 'Suggested replies');
+  node.setAttribute('aria-label', offer.options.length === 1 ? 'Suggested reply' : 'Suggested replies');
   node.appendChild(el('div', 'rp-list'));
   repliesPaint(node, offer);
   noteUnder(turn, node);

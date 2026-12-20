@@ -1110,7 +1110,7 @@
   {
    "key": "suggested-replies",
    "title": "Suggested replies under an answer",
-   "version": 1,
+   "version": 2,
    "when": {
     "reply": "text",
     "in": [
@@ -1122,7 +1122,7 @@
     "position": 906
    },
    "group": "work",
-   "text": "Suggested replies:\nWhen your answer ends by asking the person to choose where to go next, or a next step is obvious, end it with two to four short replies they can press instead of typing, written as the person would say them (when you asked a yes or no question, each starts with its answer, such as \"Yes, check the terms next\"), each on its own line in this block, as the very last thing you write:\n<replies mode=\"one\">\nDesign a hands-on test\nLeave it for now\n</replies>\nmode=\"one\" when they are either/or, mode=\"many\" when the person might want several of them. The block is drawn as buttons and is never shown, read out or kept as your words, so ask the question itself in your answer. Leave it out when nothing is to be chosen, and never offer a reply that would send, pay, delete or publish anything without asking first."
+   "text": "Suggested replies:\nWhen your answer ends by asking the person to choose where to go next, or a next step is obvious, end it with the short replies they can press instead of typing, as many as the moment really has: one when there is one obvious next step, more than four when there truly are more good ones, never padded to a number; write them as the person would say them (when you asked a yes or no question, each starts with its answer, such as \"Yes, check the terms next\"), each on its own line in this block, as the very last thing you write:\n<replies mode=\"one\">\nDesign a hands-on test\nLeave it for now\n</replies>\nmode=\"one\" when they are either/or, mode=\"many\" when the person might want several of them. The block is drawn as buttons and is never shown, read out or kept as your words, so ask the question itself in your answer. Leave it out when nothing is to be chosen, and never offer a reply that would send, pay, delete or publish anything without asking first."
   }
  ]
 }

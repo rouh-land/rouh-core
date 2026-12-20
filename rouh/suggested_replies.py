@@ -38,8 +38,9 @@ log = logging.getLogger("rouh.suggested_replies")
 
 #: The two kinds of offer: either/or, and pick as many as you like.
 MODES = ("one", "many")
-#: At most this many replies in one offer, each at most this long. A longer one is cut, never dropped.
-MOST = 4
+#: Each reply at most this long; a longer one is cut, never dropped. There is no count: an offer has as many
+#: replies as the model wrote, one or many (‹owner›, 20 December 2026: "Can be sometimes just one. Or none. Or
+#: sometimes more than 4").
 LONGEST = 120
 
 #: The block at the end of an answer. Its closing tag may be missing (a reply cut short), and it may be the
@@ -57,16 +58,13 @@ def _options(body: str) -> list[str]:
         if not said or said in out:
             continue
         out.append(said[:LONGEST].rstrip())
-        if len(out) >= MOST:
-            break
     return out
 
 
 def split(text: str) -> tuple[str, dict | None]:
     """The answer's words without the block, and the offer it made: `{"mode", "options"}`, or None.
 
-    Text with no block comes back unchanged. A block with fewer than one reply is taken out and offers
-    nothing."""
+    Text with no block comes back unchanged. A block with no reply in it is taken out and offers nothing."""
     text = text if isinstance(text, str) else ""
     if _OPEN not in text.lower():
         return text, None
