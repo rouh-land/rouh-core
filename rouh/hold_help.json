@@ -693,33 +693,17 @@
    "at": [
     "#ownChatBtn"
    ],
-   "name": "File in a task",
-   "say": "Opens a picker to file this chat under a project or task, or take it out of one, so it is kept with the work it is about. A sub-chat is unlinked into the task you pick.",
+   "name": "Move this chat",
+   "say": "Opens one box with a search: send this chat to your Chats on its own (no task, under no other chat), into any task or step, or under another chat as a side chat of it. Every message goes with it.",
    "guide": [
     "projects#Moving and renaming",
     "chat-threads"
    ],
    "first": {
-    "say": "Moves this chat into a project or a task, or out of one, so it is kept with the work it is about."
+    "say": "Moves this chat anywhere: back to your Chats, into a task or step, or under another chat."
    },
    "area": "chat",
    "where": "in a chat's own menu"
-  },
-  "c1-unfile": {
-   "at": [
-    "#unfileChatBtn"
-   ],
-   "name": "Unfile",
-   "say": "Takes this chat out of the task it was filed in. It stays in your Chats either way, with all its messages; only the task's tag goes.",
-   "guide": [
-    "projects#Moving and renaming",
-    "chat-threads"
-   ],
-   "area": "chat",
-   "where": "in a chat's menu, the three dots",
-   "first": {
-    "say": "Takes this chat out of its task. It stays in your Chats with all its messages."
-   }
   },
   "s1-chat-open-active": {
    "at": [
@@ -827,22 +811,6 @@
    },
    "area": "chat",
    "where": "as a tab atop the chat column"
-  },
-  "s1-chat-unlink": {
-   "at": [
-    "#unlinkChatBtn"
-   ],
-   "name": "Unlink",
-   "say": "Only on a sub-chat: detaches it from the chat it branched off and files it as a chat of a task you pick, so it stands on its own. Its messages are kept.",
-   "guide": [
-    "chat-fork",
-    "chat-threads"
-   ],
-   "first": {
-    "say": "On a sub-chat, detaches it from the chat it came off and makes it a chat of a task you pick."
-   },
-   "area": "chat",
-   "where": "in a sub-chat's head"
   },
   "s1-crumb-fork": {
    "at": [
@@ -5531,13 +5499,13 @@
    "at": [
     "#detachClose"
    ],
-   "name": "Cancel detach",
-   "say": "Stops detaching without picking a task. The sub-chat stays attached where it was, and nothing moves. Esc or a press outside does the same.",
+   "name": "Cancel the move",
+   "say": "Closes Move this chat without moving anything. The chat stays exactly where it was. Esc or a press outside does the same.",
    "guide": [
     "chat-fork"
    ],
    "first": {
-    "say": "Stops detaching. The sub-chat stays where it was, and nothing is moved. Esc does the same."
+    "say": "Closes the box; the chat stays where it was."
    },
    "area": "chat"
   },

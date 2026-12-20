@@ -1413,22 +1413,15 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                   data-icon="list">Open Active</button>
           {% comment %} A chat belongs to a project or to a task, or to nothing, which
                is the default and is not a state to be tidied up. {% endcomment %}
-          {% comment %} Filed, never moved (Petar, 17 December 2026, Chats first): a chat filed in a task
-               stays in Chats with the task's tag, and Unfile takes the tag away again. {% endcomment %}
+          {% comment %} Move this chat, the one way a chat goes anywhere: to your Chats on its own, into a
+               task or step, or under another chat as a side chat (`detachAsk` in app/search.js,
+               `rouh/chatmove.py`). Petar, 20 December 2026: Unlink, Unfile and File in a task were three
+               half-pickers, "so it is confusing". {% endcomment %}
           <button id="ownChatBtn" class="menu-item" type="button" role="menuitem"
-                  data-icon="move">File in a task…</button>
-          <button id="unfileChatBtn" class="menu-item" type="button" role="menuitem"
-                  data-icon="unlink" hidden>Unfile</button>
+                  data-icon="move">Move this chat…</button>
           {# In a subtask's chat: the same as the arrow beside New chat. #}
           <button id="toParentBtn" class="menu-item" type="button" role="menuitem"
                   data-icon="up" hidden>Send to the task</button>
-          {% comment %} Unlink, on a fork only: it leaves the chat it came off and
-               becomes a chat of the task the person picks (`detachAsk`). It
-               was a chain-link circle beside the fork's cross until 4 November
-               2026, when Petar asked for it here (fr_ad19bb8be13e): "the
-               unlink should be put in the contextual menu". {% endcomment %}
-          <button id="unlinkChatBtn" class="menu-item" type="button" role="menuitem"
-                  data-icon="unlink" hidden>Unlink</button>
           {% comment %} "This one is work." A loose chat takes the next task number,
                keeps every message and gets a folder in the workspace written
                out from its row. Hidden for a chat that is already a task and
@@ -6285,7 +6278,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <dialog id="detachDialog" class="find detach" aria-labelledby="detachHead">
   <div class="find-box">
     <div class="detach-top">
-      <h2 class="detach-head" id="detachHead">Detach into a task</h2>
+      <h2 class="detach-head" id="detachHead">Move this chat</h2>
       <p class="detach-what" id="detachWhat"></p>
     </div>
     <div class="find-top">
@@ -6295,9 +6288,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </svg>
       <input id="detachInput" class="find-input" type="text" role="combobox"
              autocomplete="off" autocapitalize="off" spellcheck="false"
-             aria-label="Which task it goes to" aria-controls="detachList"
+             aria-label="Where it goes: search tasks, steps and chats" aria-controls="detachList"
              aria-autocomplete="list" aria-expanded="true"
-             placeholder="Search tasks by name or number">
+             placeholder="Search tasks, steps, chats or a number">
       <button id="detachClose" class="find-x" type="button"
               aria-label="Cancel, and keep it where it is">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none"
@@ -6308,11 +6301,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
     </div>
     {# Over the tasks last worked on, before anything is typed. #}
     <p class="find-head" id="detachListHead" hidden>Latest tasks</p>
-    <div class="find-list" id="detachList" role="listbox" aria-label="Tasks"></div>
+    <div class="find-list" id="detachList" role="listbox" aria-label="Where it can go"></div>
     <p class="find-said" id="detachSaid" hidden></p>
     <div class="find-foot">
       <span class="find-hint"><kbd class="sq">&#8593;</kbd><kbd class="sq">&#8595;</kbd> move</span>
-      <span class="find-hint"><kbd class="sq">&#8629;</kbd> detach into it</span>
+      <span class="find-hint"><kbd class="sq">&#8629;</kbd> move it there</span>
       <span class="find-hint"><kbd class="sq">esc</kbd> keep it where it is</span>
     </div>
   </div>

@@ -10191,6 +10191,19 @@ a.att-name:hover { text-decoration: underline; }
 }
 .detach .find-top { padding-top: 10px; }
 .detach.is-busy .find-list { opacity: 0.55; pointer-events: none; }
+/* Move this chat (`detachAsk`): the first line, your Chats, is set apart from the places under it; the
+   place the chat is in now says so and is quieter; a row is a touch target on a phone. */
+.move-row.is-root .find-name { font-weight: 600; }
+.move-row.is-root { margin-bottom: 2px; }
+.move-row.is-here { cursor: default; }
+.move-row.is-here .find-name, .move-row.is-here .find-icon { color: var(--dimmer); }
+.move-head { padding-top: 12px; }
+.move-row .find-snip { color: var(--dimmer); }
+.move-row .find-num { min-width: 7ch; }
+/* Where it is now says so in words at every width, not only by being dimmed (trial 2053). */
+.move-row.is-here .find-snip { display: inline; }
+.move-row .find-num:empty { display: none; }
+@media (max-width: 899px) { .move-row { min-height: 44px; } }
 @media (max-width: 899px) {
   .detach-top { padding-top: max(14px, env(safe-area-inset-top)); }
   .detach .find-top { padding-top: 10px; }

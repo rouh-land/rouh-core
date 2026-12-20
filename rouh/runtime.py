@@ -3986,6 +3986,38 @@ async def detach_fork(chat_id: str, task_id: str, emit) -> None:
     await Hub.broadcast({"type": "tasks", "tasks": await task_list()})
 
 
+async def place_chat(chat_id: str, to: str, target: str, tab: "Session") -> None:
+    """Move this chat: to Your Chats, a task or step, or under another chat (`rouh/chatmove.py`).
+
+    Answered as every move is, `attached`, before the lists, so the page says where it went
+    (`movedTell`); `under` names the chat it went under. The tab that moved the chat it is in, or one on
+    its strip, is put in that chat again at once, laid out where it is now: alone, or beside the chat it
+    went under. Its strip as it was still showed the chat it left, and the lists every tab is sent next
+    can take seconds on a big workspace, longer than the page waits for a move (`moveAsked`).
+    """
+    from . import chatmove
+
+    got = await asyncio.to_thread(chatmove.move, chat_id, to, target)
+    await tab.emit(dict(got, type="attached", kind="chat", id=chat_id))
+    if not got.get("ok"):
+        return
+    log.info("chat %s is moved to %s %s", chat_id, to, target)
+    if tab.session_id == chat_id or chat_id in (tab.beside or ()):
+        await switch_chat(chat_id, tab, tip=chat_id)
+
+    # Beside the tab, never in its way: the lists of every task can take seconds on a big workspace,
+    # and the tab's next ask (Move this chat opened again, a word typed) waited behind them.
+    async def tell_everyone() -> None:
+        try:
+            await announce_chats()
+            await announce_objects()
+            await Hub.broadcast({"type": "tasks", "tasks": await task_list()})
+        except Exception:  # noqa: BLE001 - the move is made; the lists come with the next change
+            log.exception("the lists after chat %s was moved could not be sent", chat_id)
+
+    tab.errand(tell_everyone())
+
+
 class ChatNames:
     """A chat named in the background, from its first message and else from its first exchange.
 
@@ -7610,6 +7642,22 @@ class Session:
         elif kind == "detach_fork":
             await detach_fork(str(msg.get("id") or ""), str(msg.get("task") or ""),
                               self.emit)
+
+        elif kind == "move_places":
+            # What Move this chat lists: a handful of tasks, steps and chats before anything is
+            # typed, the search over them after, and where the chat is now (`rouh/chatmove.py`).
+            from . import chatmove
+
+            chat_id = str(msg.get("chat") or "")
+            q = str(msg.get("q") or "")[:400]
+            got = await asyncio.to_thread(chatmove.places, q, chat_id)
+            now = await asyncio.to_thread(chatmove.where, chat_id) if chat_id and not q else None
+            await self.emit(dict(got, type="move_places", gen=int(msg.get("gen") or 0),
+                                 chat=chat_id, **({"where": now} if now else {})))
+
+        elif kind == "place_chat":
+            await place_chat(str(msg.get("id") or ""), str(msg.get("to") or ""),
+                             str(msg.get("target") or ""), self)
 
         elif kind == "retry":
             await self.answer_again(msg)

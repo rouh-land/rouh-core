@@ -3397,17 +3397,24 @@ function movedTell(m, how) {
   var same = known && (owner ? !!before && before.type === owner.type && before.id === owner.id
     : !before);
   var said;
-  if (same) said = capital(name) + (owner ? ' is in ' + where + ' already.' : ' is on its own already.');
+  // A move picked in Move this chat is never to where it is already: that row picks nothing.
+  if (how === 'moved') same = false;
+  if (m.under) {
+    said = 'Moved ' + name + ' under \u201c' + (m.under.label || 'a chat') + '\u201d, as a side chat of it.';
+  } else if (same) said = capital(name) + (owner ? ' is in ' + where + ' already.' : ' is on its own already.');
   else if (owner && how === 'detached') said = 'Detached ' + name + ' and moved it to ' + where + '.';
   else if (owner) said = 'Moved ' + name + ' to ' + where + '.';
+  else if (how === 'moved' && kind === 'chat') said = 'Moved ' + name + ' to your Chats, on its own.';
   else said = capital(name) + ' is on its own now, in no project or task.';
   if (MOVED.note) MOVED.note.remove();
   var act = movedAction(kind, id, owner);
   // It leaves the stack by itself, unlike a notice with a button on it anywhere
   // else: what it has to say is said in the reading, and the button is only a
   // way to look. The list that holds the thing now is the line under it.
+  // `now`: the answer to the press just made, never held behind it (trial 2053: a phone that had just
+  // pressed Later on a tip moved a chat and heard nothing).
   MOVED.note = notify(said, { tone: 'success', body: movedListed(kind, owner) || '',
-                              action: act, for: MOVED_FOR });
+                              action: act, for: MOVED_FOR, now: true });
   if (!same) movedRedraw(before, owner);
 }
 
@@ -3500,6 +3507,7 @@ function placeWords(owner) {
   if (owner.type === 'task') {
     var t = flatTaskById(owner.id);
     if (t && isStep(t) && t.step) return 'step ' + t.step + ' \u00b7 ' + (t.title || owner.label);
+    if (!t && owner.step) return 'step ' + owner.step + ' \u00b7 ' + owner.label;
     return taskWords(owner, false);
   }
   if (owner.type === 'project') {
@@ -3531,6 +3539,15 @@ function movedAction(kind, id, owner) {
         label: 'Open ' + (isStep(t) && t.step ? 'step ' + t.step
           : t.number != null ? 'task ' + t.number : 'the task'),
         run: function () { movedOpen(t.folder, kind, id); }
+      };
+    }
+    // The page may not have the list of tasks (it is sent only to the page that reads it): the answer
+    // names the task's folder, number and step itself (`owning.describe`).
+    if (owner.folder) {
+      return {
+        label: 'Open ' + (owner.step ? 'step ' + owner.step
+          : owner.number != null ? 'task ' + owner.number : 'the task'),
+        run: function () { movedOpen(owner.folder, kind, id); }
       };
     }
     return { label: 'Show the task',
@@ -4671,11 +4688,9 @@ $('ownChatBtn').addEventListener('click', function () {
   var chat = CHATS && chatById(CHATS.active);
   chatMenuShow(false);
   if (!chat) return;
-  // A fork is moved by being unlinked into the task picked for it: filed
-  // anywhere while it still hung off another chat, it would be in two places
-  // at once (Petar, 6 October 2026, fr_efa418fa7e82).
-  if (chat.fork_of) { detachAsk(chat); return; }
-  openOwner('chat', chat.id, chat.title || chat.id);
+  // Every chat, a side chat or not, is moved from the one box with a search: to your Chats, a task or
+  // step, or under another chat (Petar, 20 December 2026, `detachAsk`).
+  detachAsk(chat);
 });
 
 /* ---------- threads ----------

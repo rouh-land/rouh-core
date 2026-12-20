@@ -1814,7 +1814,7 @@ def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, ta
     3 pages · subtasks left out", "Subtask 130-02 · 1 note · parent task", "Forked from General · history included".
     "" when the chat has nothing to choose (General, or a chat of its own), and no strip is drawn. How Rouh
     works (the mode) is said on the Chat Options button, never here."""
-    from . import subtasknotes
+    from . import forks, subtasknotes
 
     s = s or settings(chat_id)
     if got is None:
@@ -1867,7 +1867,12 @@ def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, ta
             said = "parent chat included"
         else:
             said = f"{k} of {n} parent chats"
-        bits.append(f"Sub-chat of {chain[0].label} · {said}" if task is None else f"a sub-chat, {said}")
+        # A chat moved out from under the chat it came off (Move this chat, `rouh/chatmove.py`) still
+        # carries it, but is no sub-chat of it any more: it says where it started instead.
+        if not forks.parent_of(chat_id):
+            bits.append(f"Started from {chain[0].label} · {said}")
+        else:
+            bits.append(f"Sub-chat of {chain[0].label} · {said}" if task is None else f"a sub-chat, {said}")
     if not s.get("history", True):
         bits.append("this chat's history left out")
     return " · ".join(bits)

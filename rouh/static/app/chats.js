@@ -17,7 +17,7 @@ import { drawTranscriptInto, drawWords, editTurn, hideTyping, endTurnOnScreen, p
   catchUp, emptyWords, olderBack, olderFrom, olderLearn, olderMoved, putBack, seenSet, showStop, T, transcriptEl, turnIsRunning, updateJump, wipeTranscript } from 'app/transcript.js';
 import { CARDS, cardsAdriftSay, cardWaysSay, frameLoad, projectSaidIt, resetCanvas,
   resetStreamCards, taskSaidIt, WORKSPACE_ROUTE } from 'app/cards.js';
-import { detachAsk, FIND, findAsk, findShow } from 'app/search.js';
+import { FIND, findAsk, findShow } from 'app/search.js';
 import { ADDR, addrIsTasksOwn, addrLeftSaid, addrOf, addrTouch, FRESH, freshChatOpened, navRename } from 'app/address.js';
 import { boxBack, CANVAS_MIN, CHAT_W, chatIsWanted, chatRoom, panelsForChat, panelsHold, drawTyped, growInput, input, narrow,
   sendTyped, setPane, sidebarDone } from 'app/controls.js';
@@ -303,32 +303,23 @@ function showCrumb() {
    * stays at the head of the chats whatever its pin says,
    * so Pin and Un-pin on it would both do nothing anybody could see, and
    * neither is offered. */
-  var promote = $('promoteChatBtn'), pin = $('pinChatBtn'), unlink = $('unlinkChatBtn');
+  var promote = $('promoteChatBtn'), pin = $('pinChatBtn');
   // General is the system's own chat, never renamed or moved: Copy link is all its dots hold.
   var mainChat = !!chat && chat.id === CHATS.general && !forkOf;
   // General is a chat like the others (Chats first, 17 December 2026): it is renamed like any, and
-  // only filing stays off it, as it is every chat's beginning rather than a task's.
+  // only moving stays off it, as it is every chat's beginning rather than a task's.
   if ($('renameChatBtn')) $('renameChatBtn').hidden = false;
+  // Move this chat, for every chat but General: to your Chats, a task or step, or under another chat
+  // (Petar, 20 December 2026, in place of Unlink, Unfile and File in a task: `detachAsk`).
   if ($('ownChatBtn')) {
     $('ownChatBtn').hidden = mainChat;
-    RouhMenu.label($('ownChatBtn'), chat && chat.task && !forkOf ? 'File in another task…' : 'File in a task…');
-  }
-  // Unfile: a chat filed in a task, never a task's own first chat, which is the task.
-  var unfile = $('unfileChatBtn');
-  if (unfile) {
-    unfile.hidden = !chat || !chat.task || !!forkOf || !!(chat.number != null && chat.thread);
-    unfile.title = 'Take this chat out of its task. It stays in your Chats either way.';
+    $('ownChatBtn').title = 'Move this chat to your Chats on its own, into a task or step, or under'
+      + ' another chat. Every message goes with it.';
   }
   var linkItem = $('copyChatLinkBtn');
   if (linkItem) {
     linkItem.title = 'Copy this chat\'s link. Paste it into another chat and Rouh reads this one'
       + ' before it answers.';
-  }
-  // Unlink is a fork's alone: it is the one thing hanging off another chat.
-  if (unlink) {
-    unlink.hidden = !forkOf;
-    unlink.title = 'Detach from the chat it came off, into a task you pick. It becomes a'
-      + ' chat of that task, with every message it has.';
   }
   var loose = !!chat && !chat.task;
   if (promote) {
@@ -2748,36 +2739,6 @@ function forkX(chat) {
   });
   return x;
 }
-
-/* Unlink, on a fork's three dots: detach from parent chat.
-   Petar, 5 October 2026: a fork that has grown into work of its own should
-   be able to stop hanging off the chat it came off and become a chat like
-   any other - in the lists, found by search as itself, laid out alone.
-   Nothing is copied or deleted (`forks.detach`): the chat keeps every
-   message and its own forks, the model still reads what it carried, and
-   the chat it came off keeps a mark that opens it. Nobody is moved: the
-   person stays where they are and the strip is laid out again without it.
-
-   And never into nowhere. Petar, 6 October 2026 (fr_efa418fa7e82): "when I
-   detach a chat I have to pick which task I move it to, or else I am not
-   detaching. this is done to prevent loose chats". So the press opens the
-   box that picks the task (`detachAsk`), and the fork is detached and filed
-   under that task in one step only once one is picked.
-
-   It was a chain-link circle beside each fork's cross until 4 November
-   2026, when Petar asked for it on the three dots (fr_ad19bb8be13e). */
-$('unfileChatBtn').addEventListener('click', function () {
-  var chat = CHATS && chatById(CHATS.active);
-  chatMenuShow(false);
-  if (!chat) return;
-  send({ type: 'attach', kind: 'chat', id: chat.id });
-});
-$('unlinkChatBtn').addEventListener('click', function () {
-  chatMenuShow(false);
-  var chat = chatById(CHATS.active);
-  if (!chat || !chat.fork_of) return;
-  detachAsk(chat);
-});
 
 /* The marks: one line in this conversation for each fork it has had, after
    the answer it came off. A mark whose place is further back than what is

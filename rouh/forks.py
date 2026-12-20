@@ -289,6 +289,23 @@ def detach(chat_id: str) -> str:
     return parent
 
 
+def adopt(chat_id: str, parent_id: str) -> None:
+    """Make a chat that already exists a side chat of another: Move this chat, under a chat
+    (`rouh/chatmove.py`, Petar, 20 December 2026: a wrongly started chat "should be able to get to ...
+    any other place - chat or task").
+
+    One row of `chat_fork`, written over whatever row it had (a fork of another chat, a cut fork, or a
+    chat that belonged to General): it comes off the parent's newest message, so the parent marks it at
+    its end, and the model reads the parent above its own first words, as a fork made there now would.
+    Laid out, so it leaves the lists and is drawn beside the parent; nothing is copied or deleted. The
+    caller has checked the parent is not under it (`lineage`)."""
+    at = _last_message(parent_id)
+    now = time.time()
+    ChatFork.objects.update_or_create(chat_id=chat_id, defaults={
+        "parent_id": parent_id, "at": at, "created_at": now, "cut_at": None, "unfolded_at": None})
+    log.info("chat %s is moved under %s, after message %s", chat_id, parent_id, at)
+
+
 def root_of(chat_id: str) -> str:
     line = lineage(chat_id)
     return line[0] if line else ""

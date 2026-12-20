@@ -170,7 +170,8 @@ def number_of_folder(folder: str) -> str:
     return name
 
 
-def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shared=()) -> dict:
+def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shared=(),
+           only: tuple[str, ...] = ()) -> dict:
     """Everything that matches, as the row of lines the page draws.
 
     `kind` is one of `KINDS` or "all". The counts come back for every pill
@@ -182,6 +183,9 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
     the words people use for them in the gene registry (`gene_lines`).
     They come first, on All alone: there is no pill of their own. `shared` is the shared
     genes in the organisation's lab (`rouh/genelab.py`), found the same way.
+
+    `only`, when given, keeps those types alone in the results, before they are cut to `limit`: the box
+    a chat is moved from finds tasks, steps and chats, never a run or a file (`rouh/chatmove.py`).
     """
     kind = kind if kind in KINDS else ALL
     limit = max(1, min(int(limit or LIMIT), 100))
@@ -241,7 +245,8 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
             out["counts"][PAGE] += 1
     out["counts"][ALL] = len(found_places) + len(found)
     wanted = [hit for hit in found
-              if kind in (ALL, hit["type"]) or (kind == PAGE and _is_page_hit(hit))]
+              if (kind in (ALL, hit["type"]) or (kind == PAGE and _is_page_hit(hit)))
+              and (not only or hit["type"] in only)]
     wanted = wanted[:max(0, limit - len(out["results"]))]
     _label(store, wanted)
     out["results"] = out["results"] + [_line(store, hit, words) for hit in wanted]

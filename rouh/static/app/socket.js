@@ -224,7 +224,7 @@ var SWITCHES = { open_chat: true, new_chat: true, open_thread: true };
 //: app/chats.js). The handshake is one: a page that connects again says
 //: where it is, and everything before that is behind it.
 var MOVES = { hello: true, open_chat: true, new_chat: true, open_thread: true, close_fork: true,
-              fork: true, fork_chat: true, answer_chat: true, detach_fork: true, delete_chat: true,
+              fork: true, fork_chat: true, answer_chat: true, detach_fork: true, place_chat: true, delete_chat: true,
               delete_folder: true, delete_object: true };
 
 /** @param {import('./protocol').ClientMessage} obj */
@@ -909,13 +909,16 @@ function handleMessage(m) {
       if (forkBehind(m)) applyChats(Object.assign({}, m, { active_chat: undefined, forks: undefined, draft: undefined }));
       else applyChats(m);
       break;
+    case 'move_places':
+      // What Move this chat lists, for the words in its field now (`detachAsk`).
+      detachAnswer(m);
+      break;
     case 'search_results':
       // What the search box asked for. It carries the page's own counter
       // back, so an answer to the word before this one is thrown away. The
       // box a fork is detached from asks the same question (`detachAsk`),
       // and says so, so each box hears only its own answers.
-      if (m.box === 'detach') detachAnswer(m);
-      else findAnswer(m);
+      findAnswer(m);
       break;
     case 'task_refs':
       // What the task numbers in an answer are, to draw each as its name.

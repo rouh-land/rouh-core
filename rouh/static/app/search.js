@@ -3,14 +3,14 @@
  * Imports app/chats.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { chatById, chatIconButton, chatIconParts, CHATS, chatShow } from 'app/chats.js';
+import { chatById, chatIconButton, chatIconParts, CHATS, chatShow, FORKS } from 'app/chats.js';
 import { $, el, linkTo } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
 import { send } from 'app/socket.js';
 import { transcriptEl } from 'app/transcript.js';
 import { goToAddress, openCardView, svgEl } from 'app/cards.js';
 import { jobOpens, openTask, taskRecs } from 'app/tasks.js';
-import { askDelete, canvasLoad, canvasStepPage, canvasTask, movedTell, OBJ, projectsOpen,
+import { askDelete, CANVAS, canvasLoad, canvasStepPage, canvasTask, goNow, movedTell, OBJ, projectsOpen, tasksViewing,
   railChats, railName, runKind, runsOpen, threadName } from 'app/runs.js';
 import { ADDR, addrOf, addrTouch } from 'app/address.js';
 import { chatIsWanted, sidebarDone } from 'app/controls.js';
@@ -934,49 +934,80 @@ function findChanged(m) {
   if (FIND.open) findAsk(true);
 }
 
-/* ---------- detaching a fork, into a task ----------
+/* ---------- Move this chat ----------
 
-   Petar, 6 October 2026 (fr_efa418fa7e82): "when I detach a chat I have to
-   pick which task I move it to, or else I am not detaching. this is done to
-   prevent loose chats. so I click the detach, I end up in a modal that has
-   search (the same mechanics as the normal search with CMD+K) and then it
-   gets detached and moved at the same time."
+   Petar, 20 December 2026: "when I press unlink, I get a popup that allows me to select a task, but not
+   NONE. there is a different option that is file in a task, which does have some tasks (I don't
+   understand why some are without numbers) but also doesn't have a search. so it is confusing.
+   basically a wrongly started chat should be able to get to the root chat list and also to any other
+   place - chat or task."
 
-   So the unlinked chain on a fork's card (`forkDetach`) opens this and does
-   nothing else. It is the box above, narrowed to tasks: what is typed is
-   asked of the server exactly as the box's Tasks pill asks it
-   (`searching.search`), so a task is found by the same words and its number
-   puts it first; before anything is typed it lists the tasks last worked
-   on, the way the box lists the latest chats. The arrows move, Enter or a
-   press picks, and picking is the whole move: one `detach_fork` naming the
-   task, which the server carries out as one step or refuses
-   (`owning.detach_fork_into`). Escape, the cross and a press outside it
-   close it, and the fork is still a fork, beside the chat it came off.
+   So there is one box for every chat, a side chat or not, on the chat's three dots as Move this chat…
+   (it replaced Unlink, Unfile and File in a task, which were three ways into two half-pickers). Its
+   first line is always Your Chats, on its own: no task, and hanging off no other chat. Under it, before
+   anything is typed, the tasks and steps last talked about and the latest chats, a handful each; typed
+   words are asked of the server, which searches tasks, steps and chats as the search box does
+   (`rouh/chatmove.py`), so a box over two thousand tasks still opens at once. Every task and step wears
+   its number; a task made with New task has none yet, and its row says so.
 
-   The answer is `attached`, the answer every move has, so the bar that says
-   where it went is the one every move puts up (`movedTell`). The person
-   stays where they are; the bar's button opens the task. */
+   The arrows move, Enter or a press picks, and picking is the whole move: one `place_chat`, which the
+   server carries out or refuses in a sentence. The answer is `attached`, the answer every move has, so
+   the bar that says where it went is the one every move puts up (`movedTell`). Escape, the cross and a
+   press outside close it, and nothing has moved.
 
-var DETACH = { chat: '', not: '', q: '', rows: [], at: -1, gen: 0, timer: 0, busy: false };
+   It is still called `detach…` in the names here, where it began (6 October 2026, a fork detached into
+   a task); `moveAsk` is the same box. */
 
+/** @type {{chat: string, q: string, rows: any[], at: number, gen: number, timer: any, busy: boolean, where: any, wait: boolean, picked: any, keyed: boolean}} */
+var DETACH = { chat: '', q: '', rows: [], at: -1, gen: 0, timer: 0, busy: false, where: null,
+               wait: false, picked: null, keyed: false };
+
+//: The one line that is always first: back to the list of chats, in no task and under no chat.
+/** @type {any} */
+var MOVE_ROOT = { type: 'root', id: '', title: 'Your Chats, on its own',
+                  snippet: 'No task, and under no other chat' };
+
+/** @param {any} chat */
 function detachAsk(chat) {
   var dlg = $('detachDialog'), box = $('detachInput');
   if (!dlg || !box || !chat || !chat.id) return;
   var row = chatById(chat.id) || chat;
-  // A fork is in no task, so there is no "where it is now" to leave off the
-  // list. Were it in one, moving it there would do nothing.
-  var owned = row.owned_by;
-  DETACH = { chat: chat.id, not: owned && owned.type === 'task' ? owned.id : '',
-             q: '', rows: [], at: -1, gen: DETACH.gen, timer: 0, busy: false };
-  $('detachWhat').textContent = '“' + threadName(row) + '” leaves the chat it came'
-    + ' off and becomes a chat of the task you pick, with every message it has.'
-    + ' Nothing changes until you pick one.';
+  DETACH = { chat: chat.id, q: '', rows: [MOVE_ROOT], at: -1, gen: DETACH.gen, timer: 0,
+             busy: false, where: moveWhereNow(row), wait: true, picked: null, keyed: false };
+  $('detachHead').textContent = 'Move this chat';
+  moveSayWhat(row);
   dlg.classList.remove('is-busy');
   box.value = '';
   detachSaid('', false);
   try { dlg.showModal(); } catch (err) { dlg.setAttribute('open', ''); }
   box.focus();
   detachSearch(true);
+}
+var moveAsk = detachAsk;
+
+/* Where the chat is now, as far as this page knows it, until the server says (`where` on the first
+   answer): under the chat it hangs off, in its task, or on its own. */
+function moveWhereNow(row) {
+  if (row && row.fork_of) {
+    var up = chatById(row.fork_of) || FORKS.strip.filter(function (f) { return f.id === row.fork_of; })[0];
+    return { kind: 'chat', id: row.fork_of, label: up ? threadName(up) : '' };
+  }
+  if (row && row.task_id) return { kind: 'task', id: row.task_id,
+                                    label: (row.number != null ? row.number + ' ' : '') + (row.task_title || '') };
+  return { kind: 'root' };
+}
+
+function moveSayWhat(row) {
+  var w = DETACH.where || { kind: 'root' }, now;
+  var own = row || chatById(DETACH.chat) || {};
+  var where = (/^\d+-/.test(w.label || '') ? 'step ' : 'task ') + (w.label || '');
+  if (w.kind === 'chat') now = 'is a side chat of \u201c' + (w.label || 'another chat') + '\u201d';
+  else if (w.kind === 'task' && own.thread) now = 'is the chat of ' + where;
+  else if (w.kind === 'task') now = 'is in ' + where;
+  else now = 'is in your Chats, on its own';
+  $('detachWhat').textContent = (own.thread ? 'This chat' : '\u201c' + threadName(own) + '\u201d') + ' '
+    + now + '. Pick where it goes: your Chats, a task or step, or under another chat.'
+    + ' Every message goes with it.';
 }
 
 function detachClose() {
@@ -990,51 +1021,44 @@ function detachOpen() {
   return !!dlg && dlg.open;
 }
 
+/* Ask the server: the handful before anything is typed, or what the words find. Typing waits for a
+   pause, as the search box does; Enter asks at once. */
 function detachSearch(now) {
   if (DETACH.timer) { clearTimeout(DETACH.timer); DETACH.timer = 0; }
-  if (!DETACH.q) {
-    DETACH.rows = detachLatest();
-    DETACH.at = DETACH.rows.length ? 0 : -1;
-    detachDraw();
-    return;
-  }
   if (!now) {
     DETACH.timer = setTimeout(function () { DETACH.timer = 0; detachSearch(true); }, FIND_WAIT);
     return;
   }
   DETACH.gen++;
-  send({ type: 'search', q: DETACH.q, kind: 'task', gen: DETACH.gen, box: 'detach' });
+  DETACH.wait = true;
+  detachDraw();
+  send({ type: 'move_places', q: DETACH.q, chat: DETACH.chat, gen: DETACH.gen });
 }
 
-/* The tasks, the one last worked on first, before anything is typed. The
-   same list the owner dialog and the Start box are drawn from, which has no
-   archived task in it (`owning.snapshot`). */
-function detachLatest() {
-  return (OBJ.tasks || []).filter(function (t) {
-    return t.id !== DETACH.not;
-  }).sort(function (a, b) {
-    return (Number(b.changed_at) || 0) - (Number(a.changed_at) || 0);
-  }).map(function (t) {
-    return { type: 'task', id: t.id, title: t.title || t.id,
-             number: t.number, label: t.number != null ? String(t.number) : '',
-             snippet: detachState(t.state), at: Number(t.changed_at) || 0 };
-  });
-}
-
-function detachState(state) {
-  return { waiting: 'Waiting on you', done: 'Done' }[String(state || '')] || '';
-}
-
-/* An answer, kept only when it is the answer to the words in the field now.
-   Only tasks, and never an archived one or the one it is in already. */
-/** @param {import('./protocol').FromServer<'search_results'>} m */
+/* An answer, kept only when it is the answer to the words in the field now. */
+/** @param {import('./protocol').FromServer<'move_places'>} m */
 function detachAnswer(m) {
   if (!m || Number(m.gen || 0) !== DETACH.gen || !detachOpen()) return;
-  DETACH.rows = (Array.isArray(m.results) ? m.results : []).filter(function (row) {
-    return row.type === 'task' && !row.archived && row.id !== DETACH.not;
+  if (m.where) { DETACH.where = m.where; moveSayWhat(null); }
+  DETACH.wait = false;
+  var rows = (Array.isArray(m.rows) ? m.rows : []).filter(function (row) {
+    return !(row.type === 'chat' && row.id === DETACH.chat);
   });
-  DETACH.at = DETACH.rows.length ? 0 : -1;
+  DETACH.rows = [MOVE_ROOT].concat(rows);
+  // The first place it is not in already, so Enter after a word picks what the word found.
+  DETACH.at = -1;
+  for (var i = 0; i < DETACH.rows.length; i++) {
+    if (!moveHere(DETACH.rows[i]) && (DETACH.q ? DETACH.rows[i].type !== 'root' : true)) { DETACH.at = i; break; }
+  }
+  if (DETACH.at < 0) DETACH.at = 0;
   detachDraw();
+}
+
+//: Whether this row is where the chat is now.
+function moveHere(row) {
+  var w = DETACH.where || { kind: 'root' };
+  if (row.type === 'root') return w.kind === 'root';
+  return w.kind === row.type && w.id === row.id;
 }
 
 function detachDraw() {
@@ -1042,74 +1066,95 @@ function detachDraw() {
   if (!host) return;
   var words = DETACH.q ? String(DETACH.q).split(/\s+/).filter(function (w) { return !!w; }) : [];
   host.textContent = '';
+  var lastType = '';
   for (var i = 0; i < DETACH.rows.length; i++) {
-    host.appendChild(detachRow(DETACH.rows[i], i, words));
+    var row = DETACH.rows[i];
+    if (row.type !== 'root' && row.type !== lastType) {
+      var head = el('p', 'find-head move-head', row.type === 'task'
+        ? (DETACH.q ? 'Tasks and steps' : 'Tasks and steps you talked about last')
+        : (DETACH.q ? 'Chats' : 'Latest chats') + ' · it goes under the one you pick');
+      head.setAttribute('role', 'presentation');
+      host.appendChild(head);
+    }
+    lastType = row.type;
+    host.appendChild(detachRow(row, i, words));
   }
-  $('detachListHead').hidden = !!DETACH.q || !DETACH.rows.length;
+  $('detachListHead').hidden = true;
   if (DETACH.busy) return;
-  detachSaid(DETACH.rows.length ? ''
-    : DETACH.q ? 'No task matches “' + DETACH.q + '”.'
-      : 'There are no tasks yet to put it in.', false);
+  var found = DETACH.rows.length > 1;
+  detachSaid(DETACH.wait ? (DETACH.q ? 'Looking…' : '')
+    : found ? '' : DETACH.q ? 'No task, step or chat matches “' + DETACH.q + '”.'
+      : '', false);
   detachKeepOnScreen();
 }
 
-/* One task, drawn the way the box draws one: its glyph, its number in a
-   column of its own, its name, and when it was last worked on. */
+/* The row Enter would pick is lit only where there is a keyboard to press it, or once a word is typed or
+   an arrow pressed: on a phone a lit first row read as a choice already made (trial 2053). */
+function moveShowAt() {
+  return !!(DETACH.q || DETACH.keyed || !window.matchMedia('(hover: none)').matches);
+}
+
+/* One place, drawn the way the search box draws a row: its glyph, its number in a column of its own,
+   its name, and a few words after it. */
 function detachRow(row, i, words) {
-  var node = el('div', 'find-row' + (i === DETACH.at ? ' on' : ''));
+  var here = moveHere(row);
+  var node = el('div', 'find-row move-row' + (i === DETACH.at && moveShowAt() ? ' on' : '') + (here ? ' is-here' : '')
+    + (row.type === 'root' ? ' is-root' : ''));
   node.setAttribute('role', 'option');
   node.setAttribute('aria-selected', i === DETACH.at ? 'true' : 'false');
+  if (here) node.setAttribute('aria-disabled', 'true');
   node.setAttribute('data-i', String(i));
   var icon = el('span', 'find-icon');
-  icon.appendChild(findIcon('task'));
+  icon.appendChild(findIcon(row.type === 'root' ? 'chat' : row.type === 'chat' && row.side ? 'fork' : row.type));
   node.appendChild(icon);
   var num = el('span', 'find-num');
-  findMark(num, findLabel(row), words);
+  if (row.type === 'task') findMark(num, row.label || '', words);
+  else if (row.type === 'chat' && row.label) findMark(num, row.label, words);
   node.appendChild(num);
   var name = el('span', 'find-name');
-  // A chat's emoji is its icon, and a press on it changes it (`chatIconPick`).
-  var iconOf = row.type === 'chat' && !row.branch ? chatById(row.id) : null;
-  var parts = iconOf ? chatIconParts(iconOf, findTitle(row)) : null;
-  if (parts) {
-    name.appendChild(chatIconButton(iconOf, parts, 'find-chat-icon'));
-    var named = el('span', 'find-chat-words');
-    findMark(named, parts.words, words);
-    name.appendChild(named);
-  } else {
-    findMark(name, findTitle(row), words);
-  }
+  findMark(name, row.title || '', words);
   node.appendChild(name);
-  var snip = el('span', 'find-snip');
-  findMark(snip, row.snippet || '', words);
-  node.appendChild(snip);
-  node.appendChild(el('span', 'find-when', findWhen(row.at)));
-  node.title = 'Detach into ' + findName(row);
+  var said = here ? 'It is here now'
+    : row.type === 'root' ? row.snippet
+      : row.type === 'task' && row.loose ? 'No number yet: made with New task'
+        : row.type === 'task' && row.step ? 'Step'
+          : row.type === 'task' ? detachState(row.state)
+            : row.side ? 'Side chat' : '';
+  node.appendChild(el('span', 'find-snip', said || ''));
+  node.appendChild(el('span', 'find-when', row.type === 'chat' ? findWhen(row.at) : ''));
+  node.title = here ? 'It is here already'
+    : row.type === 'root' ? 'Move it to your Chats, in no task and under no other chat'
+      : row.type === 'task' ? 'Move it into ' + (row.step ? 'step ' : 'task ') + (row.label ? row.label + ' ' : '')
+        + (row.title || '')
+        : 'Move it under “' + (row.title || 'this chat') + '”, as a side chat';
   return node;
+}
+
+function detachState(state) {
+  return { waiting: 'Waiting on you', done: 'Done' }[String(state || '')] || '';
+}
+
+function detachNode(host, i) {
+  return host ? host.querySelector('.find-row[data-i="' + i + '"]') : null;
 }
 
 function detachMove(step) {
   if (!DETACH.rows.length) return;
   var host = $('detachList'), was = DETACH.at;
+  DETACH.keyed = true;
   DETACH.at = (DETACH.at + step + DETACH.rows.length) % DETACH.rows.length;
   detachPaint(host, was);
   detachKeepOnScreen();
 }
 
 function detachPaint(host, was) {
-  var nodes = host ? host.children : [];
-  if (was >= 0 && nodes[was]) {
-    nodes[was].classList.remove('on');
-    nodes[was].setAttribute('aria-selected', 'false');
-  }
-  if (DETACH.at >= 0 && nodes[DETACH.at]) {
-    nodes[DETACH.at].classList.add('on');
-    nodes[DETACH.at].setAttribute('aria-selected', 'true');
-  }
+  var a = detachNode(host, was), b = detachNode(host, DETACH.at);
+  if (a) { a.classList.remove('on'); a.setAttribute('aria-selected', 'false'); }
+  if (b) { b.classList.add('on'); b.setAttribute('aria-selected', 'true'); }
 }
 
 function detachKeepOnScreen() {
-  var host = $('detachList');
-  var node = host && DETACH.at >= 0 ? host.children[DETACH.at] : null;
+  var node = detachNode($('detachList'), DETACH.at);
   if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' });
 }
 
@@ -1121,41 +1166,81 @@ function detachSaid(words, bad) {
   said.hidden = !words;
 }
 
-/* Picked: the one message that detaches it and files it, and the box waits
-   for the answer, so a second press cannot send it twice. */
+/* Picked: the one message that moves it, and the box waits for the answer, so a second press cannot
+   send it twice. The place it is in already moves nothing, and says so. */
 function detachPick(i) {
   var row = DETACH.rows[i];
   if (!row || DETACH.busy || !DETACH.chat) return;
+  if (moveHere(row)) { detachSaid('It is there already. Pick another place, or Escape to leave it.', false); return; }
   DETACH.busy = true;
+  DETACH.picked = row;
   $('detachDialog').classList.add('is-busy');
-  detachSaid('Detaching it into ' + findName(row) + '…', false);
-  send({ type: 'detach_fork', id: DETACH.chat, task: row.id });
+  detachSaid(row.type === 'root' ? 'Moving it to your Chats…'
+    : 'Moving it to “' + (row.title || '') + '”…', false);
+  send({ type: 'place_chat', id: DETACH.chat, to: row.type, target: row.id || '' });
 }
 
-/* The answer to a pick, which is `attached` about the fork. True when it was
-   this box's to take: it closes and the bar says where the chat went, or it
-   stays open and says why not, so another task can be picked. */
+/* The answer to a pick, which is `attached` about the chat. True when it was this box's to take: it
+   closes and the bar says where the chat went, or it stays open and says why not. A chat moved into a
+   task opens that task beside it, as opening a task's chat does (18 December 2026). */
 /** @param {import('./protocol').FromServer<'attached'>} m */
 function detachAnswered(m) {
   if (!m || !DETACH.busy || m.kind !== 'chat' || m.id !== DETACH.chat) return false;
   DETACH.busy = false;
   $('detachDialog').classList.remove('is-busy');
   if (!m.ok) {
-    detachSaid(m.why || 'It could not be detached into that task.', true);
+    detachSaid(m.why || 'It could not be moved there.', true);
     return true;
   }
+  var picked = DETACH.picked, moved = DETACH.chat;
+  var leftTask = !!(DETACH.where && DETACH.where.kind === 'task');
   DETACH.chat = '';
   detachClose();
-  movedTell(m, 'detached');
+  movedTell(m, 'moved');
+  // The chat on screen is put there again by the server, laid out where it is now (`place_chat`).
+  var onScreen = moved === CHATS.active
+    || FORKS.strip.some(function (f) { return f.id === moved; });
+  // What it reads changed with where it is (a side chat reads the chat above it): its Included content
+  // line is asked again (app/reading.js).
+  window.dispatchEvent(new CustomEvent('rouh:reading-again'));
+  // The Content tab follows where the chat is now (Petar, 18 December 2026: a chat of a task opens that
+  // task beside it): under a chat of a task, that task; out of a task into your Chats, nothing of it.
+  if (onScreen && picked && picked.type === 'chat') {
+    var parent = chatById(picked.id);
+    if (parent && parent.task) {
+      moveBehind(String(parent.task));
+      chatIsWanted();
+    } else if (leftTask && tasksViewing()) goNow();
+  }
+  if (onScreen && picked && picked.type === 'root' && leftTask && tasksViewing()) goNow();
+  if (picked && picked.type === 'task' && m.owner && onScreen) {
+    var folder = m.owner.folder || '';
+    // Beside the chat, which stays where it is in the address (`movedOpen` does the same).
+    if (folder) {
+      moveBehind(folder);
+      // And the chat stays in view beside it: loading a page folds the chat away by itself.
+      chatIsWanted();
+    }
+  }
   return true;
+}
+
+/* A task's page put on the canvas behind the chat that was just moved into it, never in front of it: the
+   address keeps the chat, and on a phone the chat stays the pane on screen (`onChatSwitched` does the
+   same for a chat opened). The bar's Open button is the press that goes to the page. */
+/** @param {string} folder */
+function moveBehind(folder) {
+  ADDR.chatNamed = true;
+  CANVAS.redraw = true;
+  try { canvasTask(folder); } finally { ADDR.chatNamed = false; CANVAS.redraw = false; }
 }
 
 (function () {
   var dlg = $('detachDialog'), box = $('detachInput'), list = $('detachList');
   if (!dlg || !box || !list) return;
   $('detachClose').addEventListener('click', detachClose);
-  // Closed however it was closed, nothing is detached: a pick still on its
-  // way is answered, and the answer is put in the bar instead.
+  // Closed however it was closed, nothing moves: a pick still on its way is answered, and the answer
+  // is put in the bar instead.
   dlg.addEventListener('close', function () {
     if (DETACH.timer) { clearTimeout(DETACH.timer); DETACH.timer = 0; }
     if (!DETACH.busy) DETACH.chat = '';
@@ -1187,9 +1272,8 @@ function detachAnswered(m) {
     if (e.key === 'ArrowUp') { e.preventDefault(); detachMove(-1); return; }
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      // Words typed faster than the answer: Enter asks now and picks the
-      // first of what comes back, rather than the first of the list before.
-      if (DETACH.timer) { detachSearch(true); return; }
+      // Words typed faster than the answer: Enter asks now and waits for what comes back.
+      if (DETACH.timer || DETACH.wait) { if (DETACH.timer) detachSearch(true); return; }
       if (DETACH.at >= 0) detachPick(DETACH.at);
     }
   });
@@ -1659,6 +1743,6 @@ window.addEventListener('message', function (e) {
   }
 });
 
-export { detachAnswer, detachAnswered, detachAsk, FIND, FIND_KEYS, FIND_MORE, findAct, findAnswer, findAsk, findReconnected,
+export { detachAnswer, detachAnswered, detachAsk, moveAsk, FIND, FIND_KEYS, FIND_MORE, findAct, findAnswer, findAsk, findReconnected,
   findChanged, findGo, findLabels, findMenuShow, findMove, findMsgReveal, findPaint, findShow,
   RUN_WANTED, runsArrived };

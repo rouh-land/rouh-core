@@ -139,7 +139,12 @@ export interface ServerMessages {
     /** What failed, for whoever helps: shown folded under Details with Copy for help (`rouh/error_details.py`). */ details?: ErrorDetails | null; };
   canvas: { mode: any; task?: any; step?: any; page?: any; stay?: any; chat?: any; };
   objects: { tasks: any[]; projects: any[]; workspaces: any[]; policies: any[]; /** Which kinds can own which (`owning.OWNERS_FOR`). */ owners_for?: Record<string, string[]>; };
-  attached: { ok: any; kind: any; id: any; owner?: any; why?: any; };
+  attached: { ok: any; kind: any; id: any; owner?: any; why?: any;
+    /** Move this chat put it under another chat, as a side chat of it (`rouh/chatmove.py`). */ under?: { id: string; label: string }; };
+  /** What Move this chat lists (`rouh/chatmove.py`): tasks and steps, then chats; `where` the chat is now, on the first answer. */
+  move_places: { gen: number; chat: string; searched: boolean; rows: Array<{ type: 'task' | 'chat'; id: string; title: string; label: string;
+    loose?: boolean; step?: boolean; state?: string; side?: boolean; at?: number }>;
+    where?: { kind: 'root' | 'task' | 'chat'; id?: string; label?: string }; };
   search_results: { query: any; kind: any; gen: any; counts: any; results: any[]; /** Which box asked: '' for the search over everything, 'detach' for detaching a fork. */ box?: string; };
   search_labels: { kind: any; labels: any; };
   task_refs: { asked: string[]; refs: Record<string, { title: string; number: string; url: string; icon: string; img: string }>; };
@@ -250,6 +255,10 @@ export interface ClientMessages {
     /** The parent's Chat Options as the page draws them: the mode and, on Custom, every switch (`forks._with_options`). */
     options?: Record<string, any>; };
   close_fork: { id: any; };
+  /** Move this chat's list: a handful before anything is typed, the search over tasks, steps and chats after. */
+  move_places: { q: string; chat: string; gen: number; };
+  /** Move this chat: to Your Chats (`root`), into a task or step, or under another chat (`rouh/chatmove.py`). */
+  place_chat: { id: string; to: string; target: string; };
   detach_fork: { id: any; /** The task it goes into: a fork is detached into a task or not at all. */ task: string; };
   rename_chat: { id: any; title: any; };
   move_chat: { id: any; folder: any; };
