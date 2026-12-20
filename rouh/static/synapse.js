@@ -124,8 +124,27 @@
     return d.getDate() + ' ' + d.toLocaleString('en-GB', { month: 'short' }) + ' ' + d.getFullYear();
   }
   function chip(what, n, cls) {
+    if (what === 'vectors') return vectorsChip(n);
     var c = el('span', 'syn-chip' + (cls ? ' ' + cls : ''), n + ' ' + what);
     c.dataset.explain = 'The count of ' + what + ' in a dataset';
+    return c;
+  }
+  // The count of vectors opens Tune at the Vectors card, which says which model makes them and
+  // whether search by meaning works on this machine: where people looked for it in the trials.
+  function vectorsChip(n) {
+    var c = help(btn(n + ' vectors', 'syn-chip syn-chip-go', function () {
+      setTab('tune');
+      // After the tab is drawn and its scroll kept, bring the card to the top of the dataset's own scroller.
+      requestAnimationFrame(function () {
+        var vc = $('synVectors'), body = $('synBody');
+        if (!vc || !body) return;
+        body.scrollTop += vc.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+        vc.setAttribute('tabindex', '-1');
+        vc.focus({ preventScroll: true });
+      });
+    }), 'a-syn-vectors-chip');
+    c.classList.remove('syn-btn');
+    c.setAttribute('aria-label', n + ' vectors: which model makes them, on Tune');
     return c;
   }
   // A heading whose words carry this dataset's values, explained by its
@@ -1104,8 +1123,10 @@
       dec.status === 'no_key' ? 'no OpenAI key on this machine' : 'not asked yet';
     var tbl = table(['Part', 'What answers it'], [
       [rowLabel('Store'), b.store],
-      [rowLabel('Embeddings, for search by meaning'), b.embeddings + ', 1,024 dimensions, half precision, for new datasets. ' +
-        'Each dataset searches the one model its vectors are; Tune > Vectors moves a dataset to another.'],
+      [rowLabel('Embeddings, for search by meaning'), b.embeddings + ', 1,024 dimensions, half precision, for new datasets: made by ' +
+        'voyage-4 on Voyage\'s servers when this machine has a Voyage key, and by voyage-4-nano on this machine when it has none. ' +
+        'The two are one space, so either\'s vectors are searched with the other\'s; Tune > Search chooses for a dataset, and ' +
+        'Tune > Vectors moves a dataset to another model.'],
       [rowLabel('Helper model: X-rays, judgement links, layers, the map\'s words'), b.helper],
       [rowLabel('Tier call: every item\'s tier, with a one-line reason (D80)'), b.helper + ' reads the signals code gathered with the ' +
         'item\'s text and decides tier 0, 1 or 2 for every item, every time. Code decides no tier. If the helper model cannot answer, ' +
@@ -1119,7 +1140,8 @@
         ') or ' + b.decision_generative + ' with log probabilities answers, and every decision says which backend answered.'],
       [rowLabel('Judge for evaluations'), b.judge + '; a judge of the family that ranked or answered is said beside the result (D77)'],
       [rowLabel('OpenAI key'), b.openai_key ? 'present (read by the server, never shown)' : 'missing: nothing can be X-rayed'],
-      [rowLabel('Voyage AI key'), b.voyage_key ? 'present (read by the server, never shown)' : 'missing: voyage-4 vectors cannot be made, so search is by words']
+      [rowLabel('Voyage AI key'), b.voyage_key ? 'present (read by the server, never shown)' : 'not set: voyage-4-nano makes the vectors on this machine, with no key'],
+      [rowLabel('voyage-4-nano, on this machine'), localSays(b.local_embed || {})]
     ]);
     models.appendChild(tbl);
     var decRow = el('div', 'syn-row');
@@ -1643,7 +1665,15 @@
     wrap.appendChild(top);
     if (d.dataset.about) wrap.appendChild(el('p', 'syn-about', d.dataset.about));
     wrap.appendChild(peopleLine(d));
-    if (!d.openai_key) wrap.appendChild(say('This machine has no OpenAI key, so items are stored and found by their words only; nothing is X-rayed or embedded.', 'warn'));
+    if (!d.openai_key) {
+      // Vectors need no OpenAI key since 20 December 2026: voyage-4-nano makes them on this machine.
+      var v = d.vectors || {}, l = v.local || {};
+      var local = v.documents_with === 'voyage-4-nano' && l.on;
+      wrap.appendChild(say('This machine has no OpenAI key, so nothing is X-rayed: no people, topics or links are drawn out of items. ' +
+        (local && l.error ? 'voyage-4-nano would make the vectors on this machine, but could not be put in place yet, so items are found by their words only; Tune > Vectors says why.'
+          : local ? 'Search by meaning still works: voyage-4-nano makes the vectors on this machine.'
+            : 'Items are stored and found by their words only.'), 'warn'));
+    }
 
     var tabs = el('div', 'syn-tabs');
     tabs.setAttribute('role', 'tablist');
@@ -4497,6 +4527,17 @@
     renderCompare();
   }
 
+  /* Where voyage-4-nano stands on this machine (localembed.py), in a sentence. */
+  function localSays(l) {
+    if (!l.model) return 'not known';
+    if (!l.on) return 'turned off on this machine (ROUH_LOCAL_EMBED=off)';
+    var what = l.variant === 'int8' ? 'int8 copy, 0.4 GB' : 'full precision, 1.4 GB';
+    if (l.ready) return 'ready (' + what + ', ' + plural(l.threads || 1, 'thread') + '); runs only when a dataset uses it';
+    if (l.preparing) return 'being put in place (' + what + ', once)';
+    if (l.error) return 'could not be put in place: ' + l.error;
+    return l.files_here ? 'in place, loaded the first time a dataset uses it' : 'fetched once (' + what + ') the first time a dataset uses it';
+  }
+
   /* The model this dataset's vectors are, and moving them to another (vectors.py). */
   var MOVE_SAYS = {
     moving: 'Moving', switched: 'Moved', failed: 'Stopped', put_back: 'Put back'
@@ -4509,11 +4550,28 @@
     var keys = v.keys || {};
     card.replaceChildren();
     card.appendChild(el('h6', null, 'Vectors'));
+    var made = v.made_by || {};
+    var makers = Object.keys(made).filter(function (k) { return k && made[k]; });
     card.appendChild(el('p', 'syn-note', 'Search by meaning reads ' + plural(c.on_model || 0, v.model + ' vector') +
-      ' of ' + plural(c.passages || 0, 'passage') + '. A dataset\'s vectors are all one model\'s, and a question is ' +
-      'embedded with that model, because two models\' numbers mean nothing to each other.' +
+      ' of ' + plural(c.passages || 0, 'passage') +
+      (makers.length > 1 ? ' (' + makers.map(function (k) { return count(made[k]) + ' made by ' + k; }).join(', ') + ')' : '') +
+      '. A question is compared only with vectors of its own space: voyage-4 and voyage-4-nano are one space, ' +
+      'any other model\'s numbers mean nothing to them.' +
       (c.strays ? ' ' + plural(c.strays, 'passage') + ' still hold another model\'s vector and are found by words until swept.' : '')));
-    if (!keys[v.model]) card.appendChild(say('This machine has no key for ' + v.model + ', so questions here are answered by words alone.', 'warn'));
+    var local = v.local || {};
+    if (v.queries_with) {
+      card.appendChild(kv({ 'questions embedded by': v.queries_with + (v.queries_with === local.model ? ', on this machine' : ''),
+        'stored passages embedded by': v.documents_with + (v.documents_with === local.model ? ', on this machine' : '') }));
+    }
+    var usesLocal = local.model && (v.queries_with === local.model || v.documents_with === local.model);
+    if (!keys[v.queries_with || v.model]) {
+      card.appendChild(say('This machine cannot make ' + (v.queries_with || v.model) + ' vectors, so questions here are answered by words alone.', 'warn'));
+    } else if (usesLocal && !local.ready) {
+      card.appendChild(say(local.error && !local.preparing
+        ? local.model + ' could not be put in place on this machine: ' + local.error + '. Questions are answered by words until it is; it is tried again every ten minutes.'
+        : local.model + ' is being put in place on this machine, once (about 1.4 GB). Until it is ready, questions are answered by words alone.',
+        local.error && !local.preparing ? 'warn' : ''));
+    }
     var facts = {};
     if (m.state) {
       facts['move'] = (MOVE_SAYS[m.state] || m.state) + ': ' + m.from + ' to ' + m.to;

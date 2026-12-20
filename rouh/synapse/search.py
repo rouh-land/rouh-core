@@ -22,9 +22,10 @@ October 2026: ready for 10,000 items now and 100,000 later).
 - **Meaning**: the nearest passages to the question's vector (pgvector HNSW,
   built with m 32 and ef_construction 128 and searched 100 deep since card
   1125's measurements, with iterative scans on so a filter cannot starve it, D38), among the
-  vectors of the model the question was embedded with, and no other: two
-  models' numbers mean nothing to each other, so a passage still holding
-  another model's vector (`vectors.py`) is found by its words only.
+  vectors of the model the question was embedded with, or of a model of the
+  same space (`ai.SPACES`: voyage-4 and voyage-4-nano), and no other: two
+  spaces' numbers mean nothing to each other, so a passage still holding
+  another space's vector (`vectors.py`) is found by its words only.
 - **Permissions in the scan** (D38): each passage carries its item's reader set
   (`can_read`, kept by triggers from `synapse.reader`, migration 0071), so the
   filter is a column of the row being scanned, never a lookup per candidate.
@@ -93,13 +94,13 @@ def parse_vec(value) -> list[float] | None:
     return [float(x) for x in s.split(",")] if s else None
 
 
-#: The dataset's own model, for a vector whose model the caller did not say.
-LIVE_MODEL = "(SELECT d.vec_model FROM synapse.dataset d WHERE d.id = %s)"
+def _model_sql(model: str | None, ds_id: str) -> tuple[str, list]:
+    """`= ANY(<the models>)`: every model whose vectors can be compared with the question's
+    (`ai.space`: voyage-4 and voyage-4-nano are one space), or with the dataset's own when the
+    caller did not say, with its parameter."""
+    from . import ai, vectors
 
-
-def _model_sql(model: str | None) -> tuple[str, list]:
-    """`= <the model>`, the one said or else the dataset's own, with its parameter."""
-    return ("= %s", [model]) if model else ("= " + LIVE_MODEL, [])
+    return "= ANY(%s)", [list(ai.space(model or vectors.live_model(ds_id)))]
 
 
 def scope(ds_id: str) -> list[str]:
@@ -496,8 +497,7 @@ def hybrid(ds_id: str, query: str, qvec, *, asker: str, settings, exclude_kinds=
              "kinds_out": list(NEVER_SEARCHED) + list(exclude_kinds), "only": list(only_kinds),
              "excluded": [str(x) for x in exclude_ids] or NO_IDS}
     v = db.vec(qvec) if (qvec is not None and meaning) else None
-    model_is, model_params = _model_sql(model)
-    model_params = model_params or [ds_id]
+    model_is, model_params = _model_sql(model, ds_id)
     keep = depth * 2  # the words list is cheap to keep long; a few may fail the check of each result
     ef_search = None
     if v is not None:
@@ -587,8 +587,8 @@ def item_vectors(ds_id: str, ids) -> dict[str, list[float]]:
         return {}
     got = db.rows("SELECT DISTINCT ON (item_id) item_id, vec::text AS vec FROM synapse.passage "
                   "WHERE dataset_id = ANY(synapse.scope(%s)) AND item_id = ANY(%s::uuid[]) AND vec IS NOT NULL "
-                  f"AND embed_model = {LIVE_MODEL} "
-                  "ORDER BY item_id, from_xray DESC, part, seq", (ds_id, ids, ds_id))
+                  "AND embed_model = ANY(%s) "
+                  "ORDER BY item_id, from_xray DESC, part, seq", (ds_id, ids, *_model_sql(None, ds_id)[1]))
     return {r["item_id"]: parse_vec(r["vec"]) for r in got}
 
 
@@ -598,11 +598,11 @@ def cosines(ds_id: str, ids, qvec, model: str | None = None) -> dict[str, float]
     ids = [str(i) for i in ids if i]
     if not ids or qvec is None:
         return {}
-    model_is, model_params = _model_sql(model)
+    model_is, model_params = _model_sql(model, ds_id)
     got = db.rows("SELECT item_id, max(1 - (vec <=> %s::halfvec)) AS cos FROM synapse.passage "
                   "WHERE dataset_id = ANY(synapse.scope(%s)) AND item_id = ANY(%s::uuid[]) AND vec IS NOT NULL "
                   f"AND embed_model {model_is} "
-                  "GROUP BY item_id", (db.vec(qvec), ds_id, ids, *(model_params or [ds_id])))
+                  "GROUP BY item_id", (db.vec(qvec), ds_id, ids, *model_params))
     return {r["item_id"]: float(r["cos"]) for r in got}
 
 

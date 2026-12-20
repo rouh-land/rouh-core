@@ -2282,8 +2282,8 @@ def topic_choices(ds_id: str, item_id: str, s) -> dict:
 
 
 def _topic_cosines(ds: dict, names: list[str], targets: list[str], s) -> tuple[list[list[float]], str]:
-    """Each proposed name's cosine to each target name, in the dataset's own embedding model, or why not."""
-    model = vectors.live_model(ds["id"])
+    """Each proposed name's cosine to each target name, in the dataset's own embedding space, or why not."""
+    model = vectors.maker(ds["id"], "document")[1]
     if not names or not targets:
         return [], ""
     if not ai.can_embed(model):

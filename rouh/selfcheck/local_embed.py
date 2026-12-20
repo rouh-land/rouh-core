@@ -1,0 +1,155 @@
+"""Synapse makes its vectors with no Voyage key: voyage-4-nano on the machine itself.
+
+Petar, 20 December 2026: "Build nano as the default and benchmark it", so that a new Rouh needs no
+Voyage signup and no key (`rouh/synapse/localembed.py`). These hold it, with a stand-in for the
+model so nothing is fetched and no network is used:
+
+- with no Voyage key a `voyage-4` dataset's questions and passages are made by voyage-4-nano, with a
+  key by Voyage's servers, and a dataset's own choice is kept; a model of another space is never
+  swapped in;
+- a local embedding is the model's recipe (its prompt before the text, cut to 1,024 numbers, unit
+  length, in the order asked) and is written down like every model call, provider `local`, at no
+  cost;
+- search compares a question with every vector of its space, voyage-4's and voyage-4-nano's, and
+  never with another model's.
+"""
+from __future__ import annotations
+
+import time
+import uuid
+
+from . import check, expect
+
+
+class _Stand:
+    """A stand-in for the model: one token per character, and 2,048 numbers saying which text it was."""
+
+    def __init__(self) -> None:
+        self.seen: list[str] = []
+
+    def tokenize(self, texts):
+        self.seen.extend(texts)
+        return [[ord(c) % 5000 for c in t] for t in texts]
+
+    def forward(self, batch, dims):
+        out = []
+        for ids in batch:
+            v = [0.0] * 2048
+            v[0], v[1], v[2] = float(len(ids)), float(sum(ids) % 97 + 1), 3.0
+            v[1500] = 1000.0                 # past 1,024: must be cut away before the length is made one
+            out.append(v[:dims])
+        return out
+
+
+class _Keys:
+    def __init__(self, voyage: str, local: bool = True) -> None:
+        self.voyage, self.local = voyage, local
+
+    def __enter__(self):
+        from rouh.config import config
+
+        self.was = (config.voyage_api_key, config.local_embed)
+        config.voyage_api_key, config.local_embed = self.voyage, self.local
+        return self
+
+    def __exit__(self, *exc):
+        from rouh.config import config
+
+        config.voyage_api_key, config.local_embed = self.was
+
+
+@check("local_embed", "with no Voyage key, voyage-4-nano makes the vectors",
+       "a voyage-4 dataset's questions and passages are made on the machine with no key and by Voyage with one, "
+       "a dataset's own choice is kept, and no model of another space is ever swapped in")
+def who_embeds() -> None:
+    from rouh.synapse import ai
+
+    with _Keys(""):
+        for kind in ("query", "document"):
+            expect(ai.embedder("voyage-4", kind) == "voyage-4-nano",
+                   f"with no key a {kind} is made by {ai.embedder('voyage-4', kind)}, not voyage-4-nano")
+        expect(ai.embedder("voyage-4", "query", "voyage-4") == "voyage-4-nano",
+               "with no key a choice of hosted voyage-4 is not carried by the machine's own model")
+    with _Keys("k"):
+        expect(ai.embedder("voyage-4", "query") == "voyage-4", "with a key, auto does not ask Voyage")
+        expect(ai.embedder("voyage-4", "query", "voyage-4-nano") == "voyage-4-nano",
+               "a dataset that chose voyage-4-nano for its questions is not given it")
+        expect(ai.embedder("voyage-4-nano", "document") == "voyage-4", "with a key, auto does not ask Voyage")
+    with _Keys("", local=False):
+        expect(not ai.can_embed(ai.embedder("voyage-4", "query")),
+               "with no key and the local model turned off, something still claims to embed")
+    for kind in ("query", "document"):
+        expect(ai.embedder("text-embedding-3-large", kind, "voyage-4-nano") == "text-embedding-3-large",
+               "an OpenAI dataset was given a Voyage model, whose numbers mean nothing to its own")
+    expect(set(ai.space("voyage-4")) == {"voyage-4", "voyage-4-nano"} and ai.space("text-embedding-3-large")
+           == ("text-embedding-3-large",), "the spaces are not voyage-4 with voyage-4-nano, and every other alone")
+    expect(not ai.is_voyage("voyage-4-nano") and ai.is_voyage("voyage-4"),
+           "voyage-4-nano would be sent to Voyage's servers")
+
+
+@check("local_embed", "a local embedding is the model's, and written down at no cost",
+       "the model's prompt goes before the text, each vector is cut to 1,024 numbers and made unit length, in the "
+       "order asked, and the call is a row of llm_requests, provider local, cost 0", needs_db=True)
+def embeds_and_is_logged() -> None:
+    from rouh import llmlog
+    from rouh.models.llmlog import LLMRequest
+    from rouh.synapse import ai, localembed
+
+    stand = _Stand()
+    purpose = "selfcheck_local_" + uuid.uuid4().hex[:8]
+    texts = ["a longer text about the board meeting on Thursday", "short", "Кратък текст на български"]
+    with localembed.using(stand):
+        got = ai.embed(texts, model="voyage-4-nano", purpose=purpose, input_type="query")
+        docs = ai.embed(["stored"], model="voyage-4-nano", purpose=purpose, input_type="document")
+    expect(len(got) == 3 and all(len(v) == ai.EMBED_DIMS for v in got + docs),
+           f"came back {len(got)} vectors of {[len(v) for v in got]} numbers")
+    expect(all(abs(sum(x * x for x in v) - 1.0) < 1e-6 for v in got + docs), "a vector is not unit length")
+    expect(all(abs(v[2] / v[0] - 3.0 / (len(localembed.PROMPTS['query']) + len(t))) < 1e-9 for v, t in zip(got, texts)),
+           "the vectors are not in the order the texts were asked, or a number past 1,024 was counted")
+    expect(stand.seen[:3] == [localembed.PROMPTS["query"] + t for t in texts]
+           and stand.seen[3] == localembed.PROMPTS["document"] + "stored",
+           "the model's prompts were not put before the texts")
+    llmlog.WRITER.flush(10.0)
+    rows = []
+    for _ in range(50):
+        rows = list(LLMRequest.objects.filter(purpose="synapse_" + purpose).values(
+            "provider", "model", "cost_usd", "input_tokens", "status"))
+        if len(rows) >= 2:
+            break
+        time.sleep(0.2)
+    expect(len(rows) == 2, f"{len(rows)} rows of llm_requests for two local embeddings")
+    expect(all(r["provider"] == "local" and r["model"] == "voyage-4-nano" for r in rows),
+           f"written down as {[(r['provider'], r['model']) for r in rows]}")
+    expect(all(r["cost_usd"] is not None and float(r["cost_usd"]) == 0.0 for r in rows),
+           f"priced at {[r['cost_usd'] for r in rows]}, not nothing")
+    expect(sum(r["input_tokens"] for r in rows) == sum(len(t) for t in stand.seen),
+           "the tokens the model read are not the ones written down")
+
+
+@check("local_embed", "search compares a question with its whole space",
+       "a question made by voyage-4-nano finds passages Voyage embedded and its own, and never another model's",
+       needs_db=True)
+def one_space() -> None:
+    from rouh.synapse import db, search
+
+    org, user = str(uuid.uuid4()), str(uuid.uuid4())
+    ds = db.value("INSERT INTO synapse.dataset (org_id, user_id, name, vec_model, owner_name) VALUES "
+                  "(%s, %s, 'Self-check: one space', 'voyage-4', 'A. Tester') RETURNING id", (org, user))
+    try:
+        vec = [1.0] + [0.0] * 1023
+        items = {}
+        for model in ("voyage-4", "voyage-4-nano", "text-embedding-3-large"):
+            item = db.value("INSERT INTO synapse.item (dataset_id, kind, source, source_key, title, raw, body, "
+                            "said_at, sensitivity, status) VALUES (%s, 'note', 'selfcheck', %s, %s, 'x', 'x', now(), "
+                            "'normal', 'ready') RETURNING id", (ds, model, model))
+            db.run("INSERT INTO synapse.passage (dataset_id, item_id, seq, text, words, vec, embed_model) "
+                   "VALUES (%s, %s, 1, 'x', to_tsvector('simple', 'x'), %s::halfvec, %s)", (ds, item, db.vec(vec), model))
+            items[model] = str(item)
+        got = search.cosines(str(ds), list(items.values()), vec, "voyage-4-nano")
+        expect({str(k) for k in got} == {items["voyage-4"], items["voyage-4-nano"]},
+               f"a voyage-4-nano question was compared with {sorted(got)} of {items}")
+        got = search.cosines(str(ds), list(items.values()), vec, None)
+        expect({str(k) for k in got} == {items["voyage-4"], items["voyage-4-nano"]},
+               "with no model said, the dataset's whole space was not compared")
+    finally:
+        db.run("DELETE FROM synapse.dataset WHERE id = %s", (ds,))

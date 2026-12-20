@@ -4934,9 +4934,22 @@ function clearIntoView(part, pressed) {
   }, 80);
 }
 
+/* A details drawn already open fires toggle too, as a page draws it (Synapse's Tune tab did, and
+   was thrown thousands of pixels down): only one the person opened with its summary is brought
+   into view. */
+/** @type {{ at: Element | null, t: number }} */
+var CLEAR_SUMMARY_PRESS = { at: null, t: 0 };
+['click', 'keydown'].forEach(function (kind) {
+  document.addEventListener(kind, function (e) {
+    var s = e.target instanceof Element ? e.target.closest('summary') : null;
+    if (s) CLEAR_SUMMARY_PRESS = { at: s.parentElement, t: Date.now() };
+  }, true);
+});
 document.addEventListener('toggle', function (e) {
   var d = e.target;
-  if (d instanceof HTMLDetailsElement && d.open) clearIntoView(d);
+  if (!(d instanceof HTMLDetailsElement) || !d.open) return;
+  if (CLEAR_SUMMARY_PRESS.at !== d || Date.now() - CLEAR_SUMMARY_PRESS.t > 1000) return;
+  clearIntoView(d);
 }, true);
 
 document.addEventListener('click', function (e) {

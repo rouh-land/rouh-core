@@ -298,12 +298,12 @@ def own_words(ds: dict, gathered: list[dict], facts: dict, s, query: str = "", q
             "  THEN replace((plainto_tsquery('english', %s) || plainto_tsquery('simple', %s))::text, '&', '|')::tsquery "
             "  END AS w) "
             "SELECT p.item_id, p.part, p.seq, p.text, "
-            " coalesce(CASE WHEN %s::halfvec IS NOT NULL AND p.vec IS NOT NULL AND p.embed_model = %s "
+            " coalesce(CASE WHEN %s::halfvec IS NOT NULL AND p.vec IS NOT NULL AND p.embed_model = ANY(%s) "
             "   THEN 1 - (p.vec <=> %s::halfvec) END, 0) "
             " + coalesce(CASE WHEN q.w IS NOT NULL THEN ts_rank_cd(p.words, q.w) END, 0) AS score "
             "FROM synapse.passage p, q WHERE p.dataset_id = ANY(synapse.scope(%s)) AND p.item_id = ANY(%s::uuid[]) "
             "AND NOT p.from_xray ORDER BY p.item_id, score DESC",
-            (query, query, query, query, v, qmodel or "", v, ds["id"], long_ids))
+            (query, query, query, query, v, list(ai.space(qmodel or "")), v, ds["id"], long_ids))
         for r in got:
             # Up to `per_item` of each part: a meeting's transcript is counted apart from its text.
             if sum(1 for p in best.setdefault(r["item_id"], []) if p.get("part") == r.get("part")) < per_item:

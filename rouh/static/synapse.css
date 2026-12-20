@@ -85,6 +85,10 @@ input.syn-in:not(.num) { flex: 1 1 220px; }
 .syn-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
 .syn-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
 .syn-chip { font-size: 12px; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.syn-chip-go { position: relative; background: none; font: inherit; font-size: 12px; cursor: pointer; color: var(--accent, var(--dim)); }
+.syn-chip-go::after { content: ''; position: absolute; inset: -11px 0; }
+.syn-chip-go:hover { border-color: currentColor; }
+.syn-chip-go:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .syn-chip.busy { color: var(--warn); border-color: rgba(242, 180, 94, 0.45); }
 .syn-about { color: var(--dim); font-size: 12.5px !important; max-width: 80ch; }
 .syn-tabs {

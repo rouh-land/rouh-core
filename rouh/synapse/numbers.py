@@ -318,6 +318,18 @@ NUMBERS: tuple[Number, ...] = (
            "A dataset's vectors are all one model's, and search uses that model: changing this only "
            "says where Vectors > Move goes, which re-embeds every passage beside the old vectors, "
            "checks them, and only then switches search over."),
+    N("embed_documents_with", "Search", "Stored passages are embedded by", "auto", "D37", "choice",
+      choices=("auto", "voyage-4", "voyage-4-nano"), moves="Recall with each, on the frozen copy",
+      note="Within Voyage's fourth family, one space: voyage-4 on Voyage's servers, with a key, or "
+           "voyage-4-nano on this machine, with none. Auto is voyage-4 when this machine has a Voyage key "
+           "and voyage-4-nano when it has none. Either's vectors are searched with the other's, so changing "
+           "this embeds nothing again: only passages stored from now on."),
+    N("embed_queries_with", "Search", "Questions are embedded by", "auto", "D37", "choice",
+      choices=("auto", "voyage-4", "voyage-4-nano"), moves="Recall and time to pack with each",
+      note="The same choice for the question a search asks, made while the person waits: voyage-4-nano "
+           "answers on this machine, in 50 to 100 ms on a desktop processor, with no network; voyage-4 makes "
+           "a round trip to Voyage's servers. "
+           "Auto is voyage-4 with a key and voyage-4-nano without."),
 
     # --- reranking (D39, D70) ----------------------------------------------------------------
     N("seed_rerank", "Reranking", "Rerank the seed candidates with a decision model", False, "D70", "bool",

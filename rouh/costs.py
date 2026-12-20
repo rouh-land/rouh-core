@@ -102,6 +102,9 @@ PRICES = {
     # October 2026 (spec D37): $0.06 per million tokens at list price, the
     # first 200 million free, which this does not count.
     "voyage-4": (0.06, 0.0),
+    # And voyage-4-nano, its open member, run on the machine itself (`rouh/synapse/localembed.py`):
+    # nothing per call.
+    "voyage-4-nano": (0.0, 0.0),
     # Google's Gemini models (`config.GOOGLE_CHOICES`), at the Gemini API's paid-tier list
     # prices for prompts up to 200K tokens (ai.google.dev/gemini-api/docs/pricing, last
     # updated 22 October 2026), and xAI's Grok models below 200K tokens (docs.x.ai/docs/models,

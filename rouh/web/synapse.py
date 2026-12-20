@@ -218,7 +218,7 @@ def _improvements_home(person) -> dict:
 def _home(person) -> dict:
     from rouh import modeldefaults
     from rouh.config import model_name
-    from rouh.synapse import ai, datasets, kinds, numbers, seeds, worker
+    from rouh.synapse import ai, datasets, kinds, localembed, numbers, seeds, worker
 
     worker.start()
     lab = _lab(person)
@@ -241,6 +241,7 @@ def _home(person) -> dict:
         "backends": {
             "openai_key": ai.have_key(),
             "voyage_key": ai.have_voyage(),
+            "local_embed": localembed.state(),
             "decisions": status,
             "embeddings": numbers.BY_KEY["embed_model"].value,
             # The Models page's, now (`synapse/numbers.MODEL_USES`), by name.

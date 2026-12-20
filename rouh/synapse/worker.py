@@ -129,6 +129,23 @@ def start() -> None:
     from . import meetings
 
     meetings.start()
+    # voyage-4-nano put in place a minute after the start when a dataset makes its vectors with it, so
+    # the first question finds it ready rather than answered by words (`localembed.py`).
+    threading.Thread(target=_local_embed_soon, name="synapse-local-embed", daemon=True).start()
+
+
+def _local_embed_soon(delay: float = 60.0) -> None:
+    from . import ai, localembed, vectors
+
+    time.sleep(delay)
+    try:
+        if not localembed.enabled():
+            return
+        ids = [r["id"] for r in db.rows("SELECT id FROM synapse.dataset WHERE NOT frozen ORDER BY created_at", ())]
+        if any(ai.is_local(vectors.maker(i, kind)[1]) for i in ids for kind in ("query", "document")):
+            localembed.prepare_soon()
+    except Exception:  # noqa: BLE001 - the first question puts it in place instead
+        log.exception("could not tell whether voyage-4-nano is wanted here")
 
 
 #: Jobs of one item that never run side by side: each writes the item's X-ray passage, links and

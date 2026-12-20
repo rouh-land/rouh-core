@@ -726,6 +726,13 @@ class Config:
     #: everything else Synapse asks.
     voyage_api_key: str = field(default_factory=lambda: _env("VOYAGE_API_KEY"))
     voyage_endpoint: str = field(default_factory=lambda: _env("VOYAGE_ENDPOINT"))
+    #: voyage-4-nano on this machine (`rouh/synapse/localembed.py`), Synapse's vectors with no
+    #: Voyage key: on unless `ROUH_LOCAL_EMBED=off`; which copy of its weights (`fp32`, exact and
+    #: fastest on a processor without int8 instructions, or `int8`, a third of the memory); how
+    #: many processor threads one embedding may use (0: half the processors, at most 4).
+    local_embed: bool = field(default_factory=lambda: _flag("ROUH_LOCAL_EMBED", True))
+    local_embed_variant: str = field(default_factory=lambda: _env("ROUH_LOCAL_EMBED_VARIANT") or "fp32")
+    local_embed_threads: int = field(default_factory=lambda: int(_env("ROUH_LOCAL_EMBED_THREADS") or 0))
     #: The most one Luna request may write. Larger than `max_tokens` on
     #: purpose: OpenAI counts the reasoning a model does before it answers as
     #: output, and a ceiling the reasoning can use up is an answer that stops

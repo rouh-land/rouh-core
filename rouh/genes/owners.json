@@ -614,7 +614,8 @@
     "rouh/management/commands/synapse_vectors.py",
     "rouh/decision_words.py",
     "rouh/task_decisions.py",
-    "rouh/selfcheck/task_decisions.py"
+    "rouh/selfcheck/task_decisions.py",
+    "rouh/selfcheck/local_embed.py"
    ],
    "needed_by": [
     "answered-in-chat",

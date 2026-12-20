@@ -26,9 +26,20 @@ looks like a score and is noise. So:
 
 The state of a move is `synapse.dataset.vec_move`: `{"state": "moving" |
 "switched" | "failed" | "put_back", "from", "to", ...}`.
+
+**One space, several models** (20 December 2026). Voyage's fourth family is
+one space (`ai.SPACES`): hosted voyage-4 and voyage-4-nano, run on this
+machine (`localembed.py`), make vectors that can be compared. So a `voyage-4`
+dataset's passages may hold either's, each says which (`embed_model`), search
+reads both, and which one makes a new vector is the dataset's choice, for
+stored passages and for questions apart (`embed_documents_with`,
+`embed_queries_with`, `ai.embedder`): by default the hosted one when this
+machine has a Voyage key and the local one when it has none. A passage of the
+other member is not a stray, and nothing is swept for it.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
 import time
@@ -56,6 +67,35 @@ def live_model(ds_id: str) -> str:
     return db.value("SELECT vec_model FROM synapse.dataset WHERE id = %s", (ds_id,)) or ""
 
 
+#: A benchmark's choice of which model makes one dataset's questions or stored passages, in this
+#: process only and never stored (`lab_choice`): how the lab measures voyage-4-nano's questions
+#: against Voyage's stored passages on the frozen copy without changing the copy.
+_LAB: dict[str, dict[str, str]] = {}
+
+
+@contextlib.contextmanager
+def lab_choice(ds_id: str, *, queries: str | None = None, documents: str | None = None):
+    said = {k: v for k, v in (("query", queries), ("document", documents)) if v}
+    was = _LAB.get(str(ds_id))
+    _LAB[str(ds_id)] = said
+    try:
+        yield
+    finally:
+        if was is None:
+            _LAB.pop(str(ds_id), None)
+        else:
+            _LAB[str(ds_id)] = was
+
+
+def maker(ds_id: str, input_type: str) -> tuple[str, str]:
+    """(the dataset's model, the model that makes its `input_type` vectors now)."""
+    key = "embed_queries_with" if input_type == "query" else "embed_documents_with"
+    row = db.row("SELECT vec_model, tuning->>%s AS choice FROM synapse.dataset WHERE id = %s", (key, ds_id)) or {}
+    model = row.get("vec_model") or ""
+    choice = (_LAB.get(str(ds_id)) or {}).get(input_type) or row.get("choice") or "auto"
+    return model, ai.embedder(model, input_type, choice)
+
+
 def _move(ds_id: str) -> dict:
     return db.value("SELECT vec_move FROM synapse.dataset WHERE id = %s", (ds_id,)) or {}
 
@@ -75,24 +115,24 @@ def store(ds: dict, rows: list[dict], *, trace=None, purpose: str, items=(), own
     if not rows:
         return {"passages": 0, "model": live_model(ds["id"])}
     first: list[float] = []
-    model = ""
+    model = made_by = ""
     total = len(rows)
     for _ in range(2):
-        model = live_model(ds["id"])
-        vectors = ai.embed([r["text"] for r in rows], model=model, trace=trace, purpose=purpose,
+        model, made_by = maker(ds["id"], "document")
+        vectors = ai.embed([r["text"] for r in rows], model=made_by, trace=trace, purpose=purpose,
                            items=items, owner=owner, input_type="document")
         first = first or (vectors[0] if vectors else [])
         missed = []
         for r, v in zip(rows, vectors):
             n = db.run("UPDATE synapse.passage p SET vec = %s::halfvec, embed_model = %s "
                        "WHERE p.id = %s AND p.dataset_id = %s AND %s = (SELECT d.vec_model FROM synapse.dataset d "
-                       "WHERE d.id = p.dataset_id)", (db.vec(v), model, r["id"], ds["id"], model))
+                       "WHERE d.id = p.dataset_id)", (db.vec(v), made_by, r["id"], ds["id"], model))
             if not n:
                 missed.append(r)
         if not missed:
             break
         rows = missed
-    return {"passages": total, "model": model, "dims": len(first),
+    return {"passages": total, "model": made_by, "dims": len(first),
             "stored_as": "halfvec (2 bytes a number)", "sample": [round(x, 4) for x in first[:12]],
             "norm": round(math.sqrt(sum(x * x for x in first)), 4) if first else 0}
 
@@ -101,11 +141,13 @@ def query(ds: dict, text: str, *, trace=None, purpose: str = "embed_query", owne
     """A question's vector in the dataset's own model, or none and why.
 
     Search by words never needs one, so a question whose vector cannot be
-    made - no key, Voyage refusing or out of reach - is answered by words
-    alone, and the reason goes on the trace. It is never embedded with
-    another model instead: those numbers would be compared with these.
+    made - no key, Voyage refusing or out of reach, the model on this machine
+    still being put in place - is answered by words alone, and the reason goes
+    on the trace. It is never embedded with a model of another space instead:
+    those numbers would be compared with these. `model` in the answer is the
+    model that made it, which search compares within its space.
     """
-    model = live_model(ds["id"])
+    _, model = maker(ds["id"], "query")
     if not ai.can_embed(model):
         return {"vec": None, "model": model, "why": f"no key for {model} on this machine: words only"}
     try:
@@ -123,15 +165,23 @@ def status(ds: dict) -> dict:
     move = _move(ds_id)
     target = move.get("to") or ""
     model = live_model(ds_id)
+    members = list(ai.space(model))
     c = db.row(
         "SELECT count(*) AS passages, count(vec) AS vectors, "
-        " count(*) FILTER (WHERE vec IS NOT NULL AND embed_model = %s) AS on_model, "
-        " count(*) FILTER (WHERE vec IS NOT NULL AND embed_model <> %s) AS strays, "
+        " count(*) FILTER (WHERE vec IS NOT NULL AND embed_model = ANY(%s)) AS on_model, "
+        " count(*) FILTER (WHERE vec IS NOT NULL AND NOT embed_model = ANY(%s)) AS strays, "
         " count(*) FILTER (WHERE vec IS NOT NULL AND vec_next IS NOT NULL AND next_model = %s) AS staged, "
         " count(*) FILTER (WHERE vec_prev IS NOT NULL) AS kept "
-        "FROM synapse.passage WHERE dataset_id = %s", (model, model, target, ds_id)) or {}
-    return {"model": model, "move": move, "counts": c, "keys": {
-        m: ai.can_embed(m) for m in (*ai.VOYAGE_MODELS, *ai.OPENAI_EMBED_MODELS)}}
+        "FROM synapse.passage WHERE dataset_id = %s", (members, members, target, ds_id)) or {}
+    by = {r["embed_model"]: int(r["n"]) for r in db.rows(
+        "SELECT embed_model, count(*) AS n FROM synapse.passage WHERE dataset_id = %s AND vec IS NOT NULL "
+        "GROUP BY embed_model", (ds_id,))}
+    from . import localembed
+
+    return {"model": model, "move": move, "counts": c, "made_by": by,
+            "documents_with": maker(ds_id, "document")[1], "queries_with": maker(ds_id, "query")[1],
+            "local": localembed.state(),
+            "keys": {m: ai.can_embed(m) for m in (*ai.VOYAGE_MODELS, *ai.LOCAL_MODELS, *ai.OPENAI_EMBED_MODELS)}}
 
 
 # --- a move ---------------------------------------------------------------------------
@@ -139,13 +189,13 @@ def status(ds: dict) -> dict:
 def start(ds: dict, to: str, *, by: str = "page") -> dict:
     """Start moving this dataset's vectors to `to`, or carry on with a move
     that stopped. Says no rather than starting something it cannot finish."""
-    if to not in ai.VOYAGE_MODELS + ai.OPENAI_EMBED_MODELS:
+    if to not in ai.VOYAGE_MODELS + ai.LOCAL_MODELS + ai.OPENAI_EMBED_MODELS:
         return {"ok": False, "why": f"{to} is not an embedding model Synapse knows"}
     model = live_model(ds["id"])
     if to == model:
         return {"ok": False, "why": f"this dataset's vectors are already {to}"}
     if not ai.can_embed(to):
-        return {"ok": False, "why": f"this machine has no key for {to}"}
+        return {"ok": False, "why": f"this machine cannot make {to} vectors (no key, or turned off)"}
     move = _move(ds["id"])
     carrying_on = move.get("state") in ("moving", "failed") and move.get("to") == to
     if move.get("state") == "moving" and move.get("to") != to:
@@ -352,13 +402,13 @@ def put_back(ds: dict, *, by: str = "page") -> dict:
 
 def sweep(ds: dict) -> int:
     """Embed again, in the dataset's own model, any passage holding another's."""
-    model = live_model(ds["id"])
-    if not ai.can_embed(model):
+    model, made_by = maker(ds["id"], "document")
+    if not ai.can_embed(made_by):
         return 0
     rows = db.rows("SELECT p.id, p.text, p.from_xray, p.item_id, i.title FROM synapse.passage p "
                    "JOIN synapse.item i ON i.dataset_id = p.dataset_id AND i.id = p.item_id "
-                   "WHERE p.dataset_id = %s AND p.vec IS NOT NULL AND p.embed_model <> %s ORDER BY p.id LIMIT 200",
-                   (ds["id"], model))
+                   "WHERE p.dataset_id = %s AND p.vec IS NOT NULL AND NOT p.embed_model = ANY(%s) "
+                   "ORDER BY p.id LIMIT 200", (ds["id"], list(ai.space(model))))
     if not rows:
         return 0
     got = store(ds, [{"id": r["id"], "text": _text_of(r)} for r in rows], purpose="revector_sweep",

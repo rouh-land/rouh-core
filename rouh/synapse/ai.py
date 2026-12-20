@@ -6,8 +6,11 @@ Three kinds of call, as the spec has them (D64):
   1,024 dimensions since 3 October 2026, with the query asked as a `query` and
   everything stored as a `document`. Datasets made before then keep OpenAI's
   `text-embedding-3-large` until their vectors are moved (`vectors.py`): a
-  dataset's vectors are all one model's, and a question is embedded with that
-  model, because two models' numbers mean nothing to each other;
+  dataset's vectors are all one space's, and a question is embedded in that
+  space, because two spaces' numbers mean nothing to each other. Since
+  20 December 2026 voyage-4-nano, run on this machine (`localembed.py`),
+  makes voyage-4's vectors when there is no Voyage key, in the same space
+  (`SPACES`), so a Rouh needs no key to search by meaning;
 - **generative** calls, all of them OpenAI's, for the X-ray and judgement links (D9), layers (D54),
   the map's words (D16), the checkpoint and the answer (D50) and the judge (D77);
 - **decisions** (D66): one interface, `decide`, in the spec's Choice, Score and
@@ -56,9 +59,22 @@ from . import db
 log = logging.getLogger("rouh.synapse.ai")
 
 EMBED_DIMS = 1024
-#: The embedding models, by who answers them.
+#: The embedding models, by who answers them: Voyage's API, OpenAI's, and this machine itself
+#: (voyage-4-nano, `localembed.py`, since 20 December 2026).
 VOYAGE_MODELS = ("voyage-4",)
 OPENAI_EMBED_MODELS = ("text-embedding-3-large", "text-embedding-3-small")
+LOCAL_MODELS = ("voyage-4-nano",)
+#: Models whose vectors are one space, each listed with every model it can be compared with. Voyage's
+#: fourth family was trained into one space (its model card); the vectors of a passage made by each
+#: point the same way (cosine well above any two different passages'), checked on 20 December 2026.
+#: So a dataset's vectors are named by its space's model (`synapse.dataset.vec_model`, `voyage-4`), each
+#: passage says which member made it (`embed_model`), and search reads every member's
+#: (`search.py`). Any other model is a space of its own.
+SPACES = {"voyage-4": ("voyage-4", "voyage-4-nano"), "voyage-4-nano": ("voyage-4", "voyage-4-nano")}
+#: The choices of which member makes a dataset's vectors (`numbers.py`, `embed_documents_with` and
+#: `embed_queries_with`): `auto` is hosted voyage-4 when this machine has a Voyage key, and
+#: voyage-4-nano on this machine when it has none.
+EMBED_WITH = ("auto", "voyage-4", "voyage-4-nano")
 PROBE_EVERY = 3600
 
 _loop: asyncio.AbstractEventLoop | None = None
@@ -91,13 +107,46 @@ def have_voyage() -> bool:
     return bool(getattr(config, "voyage_api_key", ""))
 
 
+def is_local(model: str) -> bool:
+    return str(model or "") in LOCAL_MODELS
+
+
 def is_voyage(model: str) -> bool:
-    return str(model or "").startswith("voyage-")
+    """Asked of Voyage's API (voyage-4-nano is Voyage's too, and runs here)."""
+    return str(model or "").startswith("voyage-") and not is_local(model)
 
 
 def can_embed(model: str) -> bool:
-    """Whether this machine has the key that model is asked with."""
+    """Whether this machine can make that model's vectors: its key, or for one run here, not turned off."""
+    if is_local(model):
+        from . import localembed
+
+        return localembed.enabled()
     return have_voyage() if is_voyage(model) else have_key()
+
+
+def space(model: str) -> tuple[str, ...]:
+    """Every model whose vectors can be compared with `model`'s, itself included."""
+    return SPACES.get(str(model or ""), (str(model or ""),))
+
+
+def embedder(model: str, input_type: str, choice: str = "auto") -> str:
+    """Which model makes a vector for a dataset whose vectors are `model`'s: a question (`query`) or a
+    stored passage (`document`). Within a space of several models, `choice` (a dataset's
+    `embed_queries_with` or `embed_documents_with`) if this machine can make it; else, `auto`, the
+    hosted model when its key is here and the one on this machine when not. Outside one, `model`."""
+    members = space(model)
+    if len(members) == 1:
+        return model
+    if choice in members and can_embed(choice):
+        return choice
+    for m in (model, *members):
+        if not is_local(m) and can_embed(m):
+            return m
+    for m in members:
+        if is_local(m) and can_embed(m):
+            return m
+    return model
 
 
 def _ensure_loop() -> asyncio.AbstractEventLoop:
@@ -228,6 +277,8 @@ def _about(trace, purpose: str, owner: dict | None):
 # --- embeddings ------------------------------------------------------------------------
 
 async def _embed(texts: list[str], model: str, about, input_type: str) -> tuple[list[list[float]], dict, str]:
+    if is_local(model):
+        return await _embed_voyage(texts, model, about, input_type, local=True)
     if is_voyage(model):
         return await _embed_voyage(texts, model, about, input_type)
     client = _openai()
@@ -263,27 +314,51 @@ def _voyage_client():
     return _voyage
 
 
-async def _embed_voyage(texts: list[str], model: str, about, input_type: str):
+_local = None
+
+
+def _local_client():
+    global _local
+    if _local is None:
+        import httpx
+
+        from . import localembed
+        _local = llmlog.local_embed_client(localembed.Transport(), timeout=httpx.Timeout(900.0))
+    return _local
+
+
+async def _embed_voyage(texts: list[str], model: str, about, input_type: str, local: bool = False):
     """One request to Voyage AI's embeddings API (docs.voyageai.com, "Text
     embeddings"; MongoDB's own address for an Atlas key): bearer key, the
-    texts as `input`, `input_type` query or document, 1,024 numbers each."""
-    key = getattr(config, "voyage_api_key", "") or ""
-    if not key:
-        raise NoKey("There is no Voyage AI key, so Synapse cannot make voyage-4 vectors: the owner adds "
-                    "one in Anatomy, Connections, Keys, never in a chat.")
+    texts as `input`, `input_type` query or document, 1,024 numbers each.
+    `local`: the same request answered by voyage-4-nano in this process
+    (`localembed.py`), written down the same way, with no key."""
     body = {"input": texts, "model": model, "input_type": input_type, "output_dimension": EMBED_DIMS}
-    with about:
-        try:
-            r = await _voyage_client().post(voyage_url(), json=body,
-                                            headers={"Authorization": "Bearer " + key})
-        except Exception as exc:  # noqa: BLE001 - said as Voyage's, never with the key
-            raise VoyageError(f"Voyage AI could not be reached ({type(exc).__name__})") from None
+    if local:
+        from . import localembed
+
+        with about:
+            r = await _local_client().post(localembed.URL, json=body)
+        if r.status_code == 503:
+            raise localembed.NotReady(str(r.json().get("detail") or "voyage-4-nano is not ready"))
+        key = ""
+    else:
+        key = getattr(config, "voyage_api_key", "") or ""
+        if not key:
+            raise NoKey("There is no Voyage AI key, so Synapse cannot make voyage-4 vectors: the owner adds "
+                        "one in Anatomy, Connections, Keys, never in a chat.")
+        with about:
+            try:
+                r = await _voyage_client().post(voyage_url(), json=body,
+                                                headers={"Authorization": "Bearer " + key})
+            except Exception as exc:  # noqa: BLE001 - said as Voyage's, never with the key
+                raise VoyageError(f"Voyage AI could not be reached ({type(exc).__name__})") from None
     if r.status_code >= 400:
         try:
             said = r.json().get("detail") or r.json().get("error") or r.text
         except ValueError:
             said = r.text
-        said = str(said).replace(key, "[key]")[:300]
+        said = (str(said).replace(key, "[key]") if key else str(said))[:300]
         try:
             after = float(r.headers.get("retry-after") or 0)
         except ValueError:
@@ -313,7 +388,7 @@ VOYAGE_CHARS = 24000
 
 def _chunks(texts: list[str], model: str) -> list[list[str]]:
     texts = [t[:24000] or " " for t in texts]
-    if not is_voyage(model):
+    if not (is_voyage(model) or is_local(model)):
         return [texts[i:i + 64] for i in range(0, len(texts), 64)]
     out, now, size = [], [], 0
     for t in texts:
@@ -341,14 +416,21 @@ def embed(texts: list[str], *, model: str, trace=None, purpose: str = "embed", i
     """
     if input_type not in WAITS:
         raise ValueError("input_type is query or document")
-    backend = "voyage" if is_voyage(model) else "openai"
+    backend = "local" if is_local(model) else "voyage" if is_voyage(model) else "openai"
+    if backend == "local" and input_type == "document":
+        # Stored passages wait here, on their own thread, for the model to be put in place the first time;
+        # a question never does (`localembed.embed`).
+        from . import localembed
+
+        localembed.prepare(wait=True)
     out: list[list[float]] = []
     for chunk in _chunks(texts, model):
         waits = list(WAITS[input_type])
         began = time.time()
         while True:
             try:
-                vectors, usage, served = run(_embed(chunk, model, _about(trace, purpose, owner), input_type), 130)
+                vectors, usage, served = run(_embed(chunk, model, _about(trace, purpose, owner), input_type),
+                                             900 if backend == "local" else 130)
                 break
             except VoyageError as exc:
                 if exc.status in (429, 500, 502, 503, 504) and waits:

@@ -28987,6 +28987,23 @@
     "say": "Opens the Models page, where Dreaming's model and the OpenAI key are set: a night is compared at half the price only with an OpenAI model and a key.",
     "line": "Where Dreaming's model is set"
    }
+  },
+  "a-syn-vectors-chip": {
+   "at": [
+    "#synBody button.syn-chip-go"
+   ],
+   "name": "Vectors",
+   "say": "Opens this dataset's Tune tab at its Vectors card: which model makes the vectors search by meaning reads (voyage-4 from Voyage with a key, voyage-4-nano on this machine without), whether that model is ready, and moving the vectors to another model.",
+   "guide": [
+    "synapse#Datasets"
+   ],
+   "line": "Which model makes them",
+   "area": "pages",
+   "where": "in the counts at the top of a dataset of Synapse (Memory)",
+   "first": {
+    "say": "Opens Tune at the Vectors card: which model makes the vectors search by meaning reads, and whether it works on this machine.",
+    "line": "Which model makes them"
+   }
   }
  },
  "aside": {

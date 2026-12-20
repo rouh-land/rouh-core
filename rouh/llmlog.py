@@ -376,6 +376,13 @@ def voyage_client(**options) -> httpx.AsyncClient:
     return VoyageRecording(**options)
 
 
+def local_embed_client(transport, **options) -> httpx.AsyncClient:
+    """The HTTP client Synapse asks the embedding model on this machine with (voyage-4-nano,
+    `rouh/synapse/localembed.py`): its transport answers in the process, in Voyage's shape, so each
+    request is a row of `llm_requests` like a hosted embedding's, provider `local`, priced at nothing."""
+    return LocalEmbedRecording(transport=transport, **options)
+
+
 def fal_client(**options) -> httpx.AsyncClient:
     """The HTTP client fal is asked with, for pictures and through its queue, written down the
     same way.
@@ -483,14 +490,17 @@ class _Recording:
     #: The body wrapper for this SDK's HTTP library (`_tee_on`); `httpx`'s
     #: when this says nothing.
     tee = None
+    #: A model that costs nothing per call, which the spending limit never holds back.
+    free = False
 
     async def send(self, request: httpx.Request, **kwargs) -> httpx.Response:
         if not _is_model_call(request, self.provider):
             return await super().send(request, **kwargs)
         request = _owner_said(request)
         # Rouh's own spending limit (`rouh/spending_limit.py`): at the limit, set to stop, the call
-        # is answered here with a refusal and never leaves this machine.
-        refused = await _over_limit(request, self.provider)
+        # is answered here with a refusal and never leaves this machine. A model run in Rouh's own
+        # process costs nothing and is never held back by it (`LocalEmbedRecording`).
+        refused = None if self.free else await _over_limit(request, self.provider)
         if refused is not None:
             return refused
         entry = Entry(request, provider=self.provider)
@@ -577,6 +587,14 @@ class VoyageRecording(_Recording, httpx.AsyncClient):
     provider = VOYAGE
 
 
+class LocalEmbedRecording(_Recording, httpx.AsyncClient):
+    """voyage-4-nano in Rouh's own process (`rouh/synapse/localembed.py`), asked over a transport
+    that never leaves it, written down as a `local` embedding at no cost."""
+
+    provider = LOCAL
+    free = True
+
+
 class FalRecording(_Recording, httpx.AsyncClient):
     """A plain HTTP client for fal, writing down every picture asked of it and every clip
     submitted to its queue."""
@@ -603,6 +621,8 @@ def _is_model_call(request: httpx.Request, provider: str = PROVIDER) -> bool:
         return request.method == "POST" and "/requests/" not in path + "/"
     if provider == VOYAGE:
         return request.method == "POST" and path.endswith("/embeddings")
+    if provider == LOCAL and path.endswith("/embeddings"):
+        return request.method == "POST"
     if provider in COMPAT:
         return request.method == "POST" and path.endswith("/chat/completions")
     if provider == OPENAI:
@@ -818,7 +838,7 @@ class Entry:
         # fal's model is the endpoint asked (fal-ai/veo3.1), a clip's as a picture's
         # (`_fal_request`), and the words are its prompt (`picture`, below).
         pieces = self.pieces
-        if self.provider in COMPAT:
+        if self.provider in COMPAT and not self.endpoint.rstrip("/").endswith(OTHER_ENDPOINTS):
             # Chat Completions: the system prompt is the conversation's first message, and the
             # level is `reasoning_effort` (`rouh/compat.py`).
             said = body.get("messages") if isinstance(body.get("messages"), list) else []
@@ -939,7 +959,7 @@ class Entry:
                 message["usage"].update(resolution=getattr(self, "fal_said", {}).get("resolution", ""))
         elif picture:
             message, error = read_openai_images(raw)
-        elif self.provider == VOYAGE or (self.provider == OPENAI
+        elif self.provider == VOYAGE or (self.provider in (OPENAI, LOCAL)
                                          and self.endpoint.rstrip("/").endswith(OTHER_ENDPOINTS)):
             message, error = read_openai_other(raw)
         elif self.provider == OPENAI:
