@@ -1,4 +1,4 @@
-"""Night 67's four genes for somebody new, over the web (`rouh/first_snug.py`).
+"""Night 67's genes (three since left_chat was taken out) for somebody new, over the web (`rouh/first_snug.py`).
 
 ``POST /api/first-snug`` ``{switch, event, detail}``: one of them was used, as the page saw it.
 ``GET /api/first-snug/qr?path=/chat/...``: that address of this Rouh, whole, and its QR code as an SVG picture's data address (`phone_qr`).

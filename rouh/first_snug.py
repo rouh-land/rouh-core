@@ -1,4 +1,4 @@
-"""Four genes for somebody new to Rouh (night 67 of the ledger, 9 December 2026).
+"""Four genes (three since left_chat was taken out, 20 December 2026) for somebody new to Rouh (night 67 of the ledger, 9 December 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance that half of what is built
 makes Rouh easier for first-time users, technical or not. Each has its own switch, and each lives
@@ -8,8 +8,6 @@ in the page (the night 67 part of `rouh/static/app/new_here.js`):
   chat (a document, a text, a PDF) opens it over the chat, anywhere on the card: a text as words, a
   PDF in a viewer, anything else with its name, size and Download; Close brings the chat back. A
   phone no longer hides it in a tab it does not show.
-- **Rouh answered in the chat you left** (`left_chat`, shows up by itself). When an answer finishes
-  in a chat you have left for another, a notice says so, with the chat's name and Open it.
 - **Go to a day in this chat** (`chat_days`, you ask for it). Over a chat whose messages span more
   than one day, the Days tab of Find in this chat lists each day with how many messages; a day
   picked is scrolled to and marked.
@@ -25,7 +23,6 @@ from __future__ import annotations
 #: Each gene's switch, its title, and the events the page reports.
 GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "file_in_place": ("A file in the chat opens in place", ("opened",)),
-    "left_chat": ("Rouh answered in the chat you left", ("opened",)),
     "chat_days": ("Go to a day in this chat", ("went",)),
     "phone_qr": ("Carry this chat to your phone", ("shown",)),
 }
@@ -39,7 +36,7 @@ def _org(who) -> str | None:
 
 
 def on_for(who) -> list[str]:
-    """The switches of the four that are on for this person's organisation, for the page."""
+    """The switches of the three that are on for this person's organisation, for the page."""
     from . import switches
 
     if who is None:
@@ -68,7 +65,7 @@ def qr(who, address: str) -> str | None:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the four used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the three used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution, switches
 
@@ -79,8 +76,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
     detail = " ".join(str(detail or "").split())[:120]
     if switch == "file_in_place":
         evolution.used("file_in_place", "opened", who=who, detail=detail)
-    elif switch == "left_chat":
-        evolution.used("left_chat", "opened", who=who, detail=detail)
     elif switch == "chat_days":
         evolution.used("chat_days", "went", who=who, detail=detail)
     else:

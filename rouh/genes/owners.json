@@ -6473,25 +6473,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n67-left-chat": {
-   "name": "Rouh answered in the chat you left",
-   "what": "When an answer finishes in a chat you have left for another, a notice says so with the chat's name and Open it.",
-   "switch": "left_chat",
-   "signals": {
-    "events": {
-     "opened": "You pressed Open it on the notice that Rouh answered in the chat you left"
-    }
-   },
-   "files": [
-    "rouh/first_snug.py",
-    "rouh/web/first_snug.py",
-    "rouh/static/app/new_here.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n67-chat-days": {
    "name": "Go to a day in this chat",
    "what": "Over a chat written on more than one day, Days lists each day with how many messages, and pressing one goes to its first message.",

@@ -4574,6 +4574,6 @@ print(json.dumps({"page": sorted(page["on"]), "qr": qr.startswith("data:image/sv
     "counted": first_snug.used(who, "chat_days", "went", "Yesterday"),
     "refused": first_snug.used(who, "phone_qr", "went", "x")}))
 """))
-    expect('"page": ["chat_days", "file_in_place", "left_chat", "phone_qr"]' in out and '"qr": true' in out
+    expect('"page": ["chat_days", "file_in_place", "phone_qr"]' in out and '"qr": true' in out
            and '"noqr": true' in out and '"counted": true' in out and '"refused": false' in out,
            f"the first snug genes did not do what they should: {out[-600:]}")

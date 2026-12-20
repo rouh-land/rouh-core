@@ -3469,35 +3469,6 @@ if (snugOn('file_in_place')) {
   }, true);
 }
 
-/* left_chat */
-
-/** The chats being answered when last told, when each was last said, and the chats this page has been in. */
-var LEFT = { was: /** @type {string[]} */ ([]), told: /** @type {Record<string, number>} */ ({}), been: /** @type {Record<string, boolean>} */ ({}) };
-
-if (snugOn('left_chat')) {
-  // Only a chat the person was in on this page and left: one answered on another device, or by a run, is not news here.
-  window.setInterval(function () { if (CHATS && CHATS.active) LEFT.been[CHATS.active] = true; }, 1000);
-  document.addEventListener('rouh:answering', function () {
-    var now = (CHATS && CHATS.answering || []).slice();
-    var done = LEFT.was.filter(function (id) { return now.indexOf(id) < 0; });
-    LEFT.was = now;
-    done.forEach(function (id) {
-      if (!id || !CHATS || id === CHATS.active || !LEFT.been[id]) return;
-      var at = Date.now();
-      if (LEFT.told[id] && at - LEFT.told[id] < 60000) return;
-      LEFT.told[id] = at;
-      var chat = chatById(id);
-      var name = chat ? threadName(chat) : 'another chat';
-      notify('Rouh answered in ' + name + '.', {
-        tone: 'info', kind: 'left_chat',
-        body: 'You left that chat while Rouh was still answering. The answer is there now.',
-        action: { label: 'Open it', run: function () { snugUsed('left_chat', 'opened', name.slice(0, 60)); openChat(id); } },
-        for: 20000
-      });
-    });
-  });
-}
-
 /* chat_days and phone_qr: a row of pills beside Find and Files */
 
 /** The day a message was written, as a key and in words. @param {number} at seconds */
