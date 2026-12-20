@@ -80,18 +80,25 @@ def _everything(me, g=None) -> dict:
     from rouh import trials
 
     g = g or {}
-    return {"ok": True, "jobs": trials.jobs(me, tester=g.get("persona", ""), result=g.get("result", ""), team=g.get("team", "")),
+    # Every try, journey, job, sighting and problem's standing read once for all of it, and the testers in one more
+    # reading (20 December 2026: 42.7 s live, in 264 queries, when each part read them again, and each of the forty
+    # tries read its own; `trials._Read`).
+    pre = trials._Read(me)
+    tp = trials.testers_page(me, personas=True, pre=pre)
+    return {"ok": True, "jobs": trials.jobs(me, tester=g.get("persona", ""), result=g.get("result", ""), team=g.get("team", ""),
+                                            pre=pre),
             # Forty of the newest tries: enough for the Atlas's latest row, its week of bars and each job's
             # newest try against its one before (`trialspage.js`, the Page atlas design, 7 November 2026).
-            "trials": trials.listing(me, limit=40), "counts": trials.counts(me), "personas": trials.personas(me),
+            "trials": trials.listing(me, limit=40, pre=pre), "counts": trials.counts(me, pre=pre),
+            "personas": tp["personas"],
             # The jobs above the journeys (Petar, 22 November 2026): each request the person gave, with its words.
             # Each with its summary and whether the person (manual) or Rouh (automatic) started it.
-            "requests": trials.requests(me),
-            "testers": trials.testers(me), "paused_all": trials.paused_all(me) is not None,
+            "requests": trials.requests(me, pre=pre),
+            "testers": tp["testers"], "paused_all": tp["paused_all"],
             # The teams, each with its testers (Petar, 2 December 2026): the Start dialog ticks a whole team at once.
             "teams": [{"key": t["key"], "name": t["name"], "members": [m["key"] for m in t["members"]]}
-                      for t in trials.teams(me)],
-            "default": trials.default_persona(me), "owner": _owner_name(me),
+                      for t in tp["teams"]],
+            "default": tp["default"], "owner": _owner_name(me),
             "rounds": trials.ROUNDS, "verdicts": trials.VERDICTS}
 
 

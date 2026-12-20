@@ -419,7 +419,19 @@ def testers(who, *, archived: bool = False) -> list[dict]:
              "running": counts["running"].get(r.key, 0), "problems": counts["found"].get(r.key, 0)} for r in rows]
 
 
-def testers_page(who, *, archived: bool = False) -> dict:
+def _tester_rows_light(who) -> list:
+    """Every tester of this person, the removed ones too, oldest first, without their long profiles; the two every
+    Rouh starts with are written first if there are none at all."""
+    M = _m()
+    fields = [f.name for f in M.TrialTester._meta.concrete_fields if f.name != "profile"]
+    rows = list(M.TrialTester.objects.filter(**_whose(who)).only(*fields).order_by("created_at", "id"))
+    if not rows:
+        ensure_testers(who)
+        rows = list(M.TrialTester.objects.filter(**_whose(who)).only(*fields).order_by("created_at", "id"))
+    return rows
+
+
+def testers_page(who, *, archived: bool = False, personas: bool = False, pre: "_Read | None" = None) -> dict:
     """Everything the Testers page reads (`GET /api/trials/testers`), in five queries, not twenty: the same
     answer `testers`, `teams`, `default_persona` and `paused_all` give one by one.
 
@@ -433,11 +445,8 @@ def testers_page(who, *, archived: bool = False) -> dict:
     from rouh.models import UserSetting
 
     M = _m()
-    fields = [f.name for f in M.TrialTester._meta.concrete_fields if f.name != "profile"]
-    rows = list(M.TrialTester.objects.filter(**_whose(who)).only(*fields).order_by("created_at", "id"))
-    if not rows:
-        ensure_testers(who)
-        rows = list(M.TrialTester.objects.filter(**_whose(who)).only(*fields).order_by("created_at", "id"))
+    # With `pre` (`_Read`, the whole Trials page's reading) the testers, the teams and the tries are its own.
+    rows = pre.testers if pre is not None else _tester_rows_light(who)
     live = [r for r in rows if r.archived_at is None]
     settings = {n: (v, at) for n, v, at in UserSetting.objects.filter(
         user_id=str(who.user_id), org_id=str(who.org_id or ""), name__in=[DEFAULT_SETTING, PAUSE_SETTING])
@@ -453,15 +462,21 @@ def testers_page(who, *, archived: bool = False) -> dict:
             paused = bool(json.loads(settings[PAUSE_SETTING][0] or "false"))
         except ValueError:
             paused = False
-    team_rows = list(M.TrialTeam.objects.filter(**_whose(who)).order_by("created_at", "id"))
+    team_rows = pre.teams if pre is not None else list(M.TrialTeam.objects.filter(**_whose(who)).order_by("created_at", "id"))
     tn = {t.key: t.name for t in team_rows}
     # As `_tester_counts`, added up by the database.
     tries: dict = {}
     running: dict = {}
-    for key, n, going in (M.Trial.objects.filter(**_whose(who)).order_by().values("persona")
-                          .annotate(n=Count("id"), going=Count("id", filter=Q(state__in=("queued", "running"))))
-                          .values_list("persona", "n", "going")):
-        tries[key], running[key] = n, going
+    if pre is not None:
+        for t in pre.tries:
+            tries[t.persona] = tries.get(t.persona, 0) + 1
+            if t.state in ("queued", "running"):
+                running[t.persona] = running.get(t.persona, 0) + 1
+    else:
+        for key, n, going in (M.Trial.objects.filter(**_whose(who)).order_by().values("persona")
+                              .annotate(n=Count("id"), going=Count("id", filter=Q(state__in=("queued", "running"))))
+                              .values_list("persona", "n", "going")):
+            tries[key], running[key] = n, going
     found = dict(M.TrialSighting.objects.filter(**_whose(who), source="persona").order_by().values("persona")
                  .annotate(n=Count("problem_id", distinct=True)).values_list("persona", "n"))
     # As `testers`: the default first, then oldest first.
@@ -472,8 +487,12 @@ def testers_page(who, *, archived: bool = False) -> dict:
     by: dict = {}
     for r in live:
         by.setdefault(r.team if r.team in tn else "", []).append(tester_brief(r, tn))
-    return {"testers": listed, "teams": [team_dict(who, t, members=by.get(t.key, [])) for t in team_rows],
-            "default": default, "paused_all": paused}
+    out = {"testers": listed, "teams": [team_dict(who, t, members=by.get(t.key, [])) for t in team_rows],
+           "default": default, "paused_all": paused}
+    if personas:
+        # As `personas`: every tester not removed, oldest first (`GET /api/trials` reads it with the rest).
+        out["personas"] = [tester_brief(r, tn) for r in live]
+    return out
 
 
 # --- pausing ------------------------------------------------------------------------------------
@@ -1105,8 +1124,100 @@ def shot_key(t) -> str:
     return str(t.id)
 
 
-def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: dict | None = None) -> dict:
+class _Stand:
+    """A problem as far as where it stands goes (`standing`): its status and verdict, and nothing else."""
+
+    __slots__ = ("status", "verdict")
+
+    def __init__(self, status, verdict):
+        self.status, self.verdict = status, verdict
+
+
+class _Read:
+    """Everything one reading of the Trials page stands on, each read once (`GET /api/trials`, `shell`).
+
+    20 December 2026: that reading took 42.7 s live, 17.5 s of it in 264 queries, because the jobs, the job list, the
+    counts and the forty newest tries each read the tries, the journeys, the sightings and the problems again, and each
+    of the forty tries read its own job, request, sightings, problems and first try one query at a time: a sightings
+    query by try is a whole scan of the table, which has no index by try. Behind a busy chat turn every query waits for
+    Python's lock, so the fewer the better: here the whole of it is about a dozen, whatever the counts. Only the two
+    fields of a problem that say where it stands are read, never its long words."""
+
+    #: What the jobs and the job list read of a try: never its ending, its screens or its words.
+    TRY_FIELDS = ("id", "org_id", "user_id", "number", "persona", "state", "round", "managed", "mode", "job_id",
+                  "created_at", "device", "void_at")
+
+    def __init__(self, who):
+        from django.db import connection
+
+        settle_waves(who)
+        M, w = _m(), _whose(who)
+        self.tries = list(M.Trial.objects.filter(**w).order_by("created_at", "number").only(*self.TRY_FIELDS))
+        self.journeys = list(M.TrialJob.objects.filter(**w).order_by("number"))
+        self.requests = {r.id: r for r in M.TrialRequest.objects.filter(**w)}
+        sightings, problems = M.TrialSighting._meta.db_table, M.TrialProblem._meta.db_table
+        with connection.cursor() as cur:
+            # For each try, the different problems it found that are still on the list, with the ones that are not
+            # plain open by where they stand: one row a try, added up by the database, rather than every sighting
+            # (48 thousand live) and every problem (27 thousand) read into Python one row at a time.
+            cur.execute(
+                "SELECT s.trial_id, array_agg(DISTINCT s.problem_id), "
+                "array_agg(DISTINCT s.problem_id) FILTER (WHERE p.status = 'closed'), "
+                "array_agg(DISTINCT s.problem_id) FILTER (WHERE p.status <> 'closed' AND p.verdict = ANY(%s)), "
+                "array_agg(DISTINCT s.problem_id) FILTER (WHERE p.status <> 'closed' AND p.verdict IN ('decided', 'sent')) "
+                f"FROM {sightings} s JOIN {problems} p ON p.id = s.problem_id AND p.org_id = s.org_id "
+                "AND p.user_id = s.user_id WHERE s.org_id = %s AND s.user_id = %s AND s.trial_id IS NOT NULL "
+                "GROUP BY s.trial_id", [list(SET_ASIDE), w["org_id"], w["user_id"]])
+            self.found, settled = {}, _Standings()
+            for tid, ids, fixed, aside, decided in cur.fetchall():
+                self.found[tid] = set(ids)
+                for got, stand in ((fixed, _Standings.FIXED), (aside, _Standings.ASIDE), (decided, _Standings.DECIDED)):
+                    for pid in got or ():
+                        settled[pid] = stand
+            # Every problem a try found is on the list (the join above), and one not settled is open.
+            self.problems = settled
+            # Where every problem stands, counted by the database.
+            cur.execute(f"SELECT status, verdict, count(*) FROM {problems} WHERE org_id = %s AND user_id = %s "
+                        "GROUP BY status, verdict", [w["org_id"], w["user_id"]])
+            self.by = {k: 0 for k in ("open", "decided", "fixed", "set_aside")}
+            for st, v, n in cur.fetchall():
+                self.by[standing(_Stand(st, v))] += n
+        # The testers (the removed ones too, so an old try still says who did it) and the teams, once, for the
+        # tries' names and teams here and for `testers_page`.
+        self.testers = _tester_rows_light(who)
+        self.teams = list(M.TrialTeam.objects.filter(**w).order_by("created_at", "id"))
+        team_names = {t.key: t.name for t in self.teams}
+        self.names, self.teams_of = {}, {}
+        for r in self.testers:
+            self.names[r.key] = (r.name.split() or [r.key])[0]
+            if r.team and r.team in team_names:
+                self.teams_of[r.key] = team_names[r.team]
+        self.journey = {j.id: j for j in self.journeys}
+        self.journey_names: dict = {}
+        for j in self.journeys:
+            if j.request_id:
+                self.journey_names.setdefault(j.request_id, []).append(j.name)
+        self.number_of = {t.id: t.number for t in self.tries}
+
+
+class _Standings(dict):
+    """{problem id: where it stands} for the problems a try found: the ones read, and open for every other one."""
+
+    OPEN, FIXED, ASIDE, DECIDED = _Stand("open", ""), _Stand("closed", ""), _Stand("open", "wont_fix"), _Stand("open", "decided")
+
+    def __missing__(self, key):
+        return self.OPEN
+
+    def __contains__(self, key):
+        return True
+
+
+def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: dict | None = None,
+               pre: _Read | None = None) -> dict:
+    """One try. With `pre` (`_Read`) everything beside the try's own row is taken from it, with no query."""
     who = _Whose(t.org_id, t.user_id)
+    if pre is not None:
+        names, teams_of = pre.names, pre.teams_of
     names = names if names is not None else _names(who)
     out = {"number": t.number, "persona": t.persona, "persona_name": names.get(t.persona) or t.persona.title(),
            "team_name": (teams_of if teams_of is not None else _tester_teams(who)).get(t.persona, ""),
@@ -1123,15 +1234,26 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: d
            "void": ({"at": t.void_at, "why": t.void_why, "by": t.void_by}
                     if getattr(t, "void_at", None) else None)}
     if t.job_id:
-        j = _m().TrialJob.objects.filter(id=t.job_id, org_id=t.org_id, user_id=t.user_id).first()
+        if pre is not None:
+            j = pre.journey.get(t.job_id)
+        else:
+            j = _m().TrialJob.objects.filter(id=t.job_id, org_id=t.org_id, user_id=t.user_id).first()
         if j is not None:
             out["job"], out["job_name"] = j.number, j.name
-            r = _request_row(j)
-            out["request"] = {"number": r.number, "title": request_title(r)} if r is not None else None
+            if pre is not None:
+                r = pre.requests.get(j.request_id) if j.request_id else None
+                title = request_title(r, pre.journey_names.get(r.id, [])) if r is not None else ""
+            else:
+                r = _request_row(j)
+                title = request_title(r) if r is not None else ""
+            out["request"] = {"number": r.number, "title": title} if r is not None else None
     # How many of the problems it found are still not fixed, so a try says it without opening it.
-    ids = set(_m().TrialSighting.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id)
-              .values_list("problem_id", flat=True))
-    rows = list(_m().TrialProblem.objects.filter(id__in=ids, org_id=t.org_id, user_id=t.user_id)) if ids else []
+    if pre is not None:
+        rows = [pre.problems[i] for i in pre.found.get(t.id, ()) if i in pre.problems]
+    else:
+        ids = set(_m().TrialSighting.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id)
+                  .values_list("problem_id", flat=True))
+        rows = list(_m().TrialProblem.objects.filter(id__in=ids, org_id=t.org_id, user_id=t.user_id)) if ids else []
     out["open"] = sum(1 for p in rows if standing(p) in ("open", "decided"))
     # How many different problems it found, the same unit as "open": `problems` is what the try wrote
     # down, where one problem can be counted twice (the Trials pages, 7 November 2026).
@@ -1142,7 +1264,9 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: d
     out["problems_said"] = t.problems
     if rows or t.state not in ("queued", "running"):
         out["problems"] = len(rows)
-    if t.first_id:
+    if t.first_id and pre is not None:
+        out["first"] = pre.number_of.get(t.first_id)
+    elif t.first_id:
         out["first"] = _m().Trial.objects.filter(id=t.first_id, org_id=t.org_id, user_id=t.user_id).values_list(
             "number", flat=True).first()
     if steps:
@@ -1177,7 +1301,11 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: d
 
 
 def listing(who, *, persona_id: str = "", since: float | None = None, limit: int = 200, job: int | None = None,
-            team: str = "") -> list[dict]:
+            team: str = "", pre: _Read | None = None) -> list[dict]:
+    if pre is not None and not (persona_id or team or since or job):
+        # The newest tries whole but for the screens each one went through, which a try in a list never shows.
+        return [trial_dict(t, pre=pre) for t in
+                _m().Trial.objects.filter(**_whose(who)).defer("screens").order_by("-created_at", "-number")[:limit]]
     settle_waves(who)
     q = _m().Trial.objects.filter(**_whose(who))
     if persona_id:
@@ -1314,34 +1442,27 @@ def job_dict(j, *, tries: list | None = None, latest=None, count: int = 0, probl
     return out
 
 
-def jobs(who, *, tester: str = "", result: str = "", team: str = "") -> list[dict]:
+def jobs(who, *, tester: str = "", result: str = "", team: str = "", pre: _Read | None = None) -> list[dict]:
     """Every job, the one tried most lately first, with its latest result, its tries and its open problems.
-    Who tried each is not said here: only once a job is opened."""
-    M = _m()
-    rows = list(M.TrialJob.objects.filter(**_whose(who)))
-    trials = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in rows]).order_by("created_at").only(
-        "id", "org_id", "user_id", "number", "persona", "state", "round", "managed", "mode", "job_id", "created_at",
-        "device", "void_at"))
+    Who tried each is not said here: only once a job is opened. Everything is read once (`_Read`), or taken from `pre`."""
+    pre = pre or _Read(who)
+    rows = pre.journeys
+    trials = [t for t in pre.tries if t.job_id in pre.journey]
     by_job: dict = {}
     for t in trials:
         by_job.setdefault(t.job_id, []).append(t)
-    pids = _job_problems(who, [j.id for j in rows])
-    probs = {p.id: p for p in M.TrialProblem.objects.filter(
-        **_whose(who), id__in=set().union(*pids.values()) if pids else []).only("id", "status", "verdict")}
+    # As `_job_problems`: for each job, the problems its counted tries found.
+    pids: dict = {}
+    for t in trials:
+        if not t.void_at and t.id in pre.found:
+            pids.setdefault(t.job_id, set()).update(pre.found[t.id])
+    probs = pre.problems
     key = _tester(who, tester).key if tester else ""
     crew = set(team_keys(who, team)) if team else set()
-    teams_of = _tester_teams(who)
-    reqs = {r.id: r for r in M.TrialRequest.objects.filter(**_whose(who), id__in={j.request_id for j in rows if j.request_id})}
-    names = _names(who)
+    teams_of, names, reqs = pre.teams_of, pre.names, pre.requests
     # A job with no title of its own is named from its journeys: all of them are in `rows` already.
-    journeys_of: dict = {}
-    for j in sorted(rows, key=lambda j: j.number):
-        if j.request_id:
-            journeys_of.setdefault(j.request_id, []).append(j.name)
-    found_n: dict = {}
-    for tid, pid in M.TrialSighting.objects.filter(**_whose(who), trial_id__in=[t.id for t in trials]).values_list(
-            "trial_id", "problem_id").distinct():
-        found_n[tid] = found_n.get(tid, 0) + 1
+    journeys_of = pre.journey_names
+    found_n = {tid: len(ids) for tid, ids in pre.found.items()}
     out = []
     for j in rows:
         mine = by_job.get(j.id, [])
@@ -1522,7 +1643,7 @@ def kind_of(source: str = "", mode: str = "") -> str:
     return "manual" if mode == "review" or source in ("chat", "form") else "automatic"
 
 
-def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
+def _request_summaries(who, rows: list, *, attempts: bool = False, pre: _Read | None = None) -> dict:
     """For each job (`TrialRequest.id`): its journeys, attempts, how many journeys a tester finished, and its problems
     by where they stand - found, fixed (by a wave, or a later try that got past it), set aside (Won't fix
     problem), resolved (the two together, everything settled), decided (chosen to fix, not fixed yet) and open (not
@@ -1532,31 +1653,43 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
                   "resolved": 0, "decided": 0, "open": 0, "last_at": None} for r in rows}
     if not rows:
         return out
-    journeys = list(M.TrialJob.objects.filter(**_whose(who), request_id__in=list(out)).order_by("number"))
-    tries = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in journeys]).order_by("created_at", "number"))
+    if pre is not None:
+        # The whole page's reading, read once (`_Read`): the same rows, filtered here rather than asked for again.
+        journeys = [j for j in pre.journeys if j.request_id in out]
+        jids = {j.id for j in journeys}
+        tries = [t for t in pre.tries if t.job_id in jids]
+        # Each try's problems are sets already, every one of them still on the list.
+        per_try = {t.id: pre.found[t.id] for t in tries if t.id in pre.found}
+        probs = pre.problems
+    else:
+        journeys = list(M.TrialJob.objects.filter(**_whose(who), request_id__in=list(out)).order_by("number"))
+        tries = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in journeys]).order_by("created_at", "number"))
+        seen = list(M.TrialSighting.objects.filter(**_whose(who), trial_id__in=[t.id for t in tries])
+                    .values_list("trial_id", "problem_id").distinct())
+        # Only where each stands is read (`standing`), never a problem's long words.
+        probs = {p.id: p for p in M.TrialProblem.objects.filter(**_whose(who), id__in={pid for _, pid in seen})
+                 .only("id", "status", "verdict")}
     by_j: dict = {}
     for t in tries:
         by_j.setdefault(t.job_id, []).append(t)
-    seen = list(M.TrialSighting.objects.filter(**_whose(who), trial_id__in=[t.id for t in tries])
-                .values_list("trial_id", "problem_id").distinct())
-    probs = {p.id: p for p in M.TrialProblem.objects.filter(**_whose(who), id__in={pid for _, pid in seen})}
     t_job = {t.id: t.job_id for t in tries}
     j_req = {j.id: j.request_id for j in journeys}
     per_req: dict = {}
-    per_try: dict = {}
     per_j: dict = {}
     void = {t.id for t in tries if t.void_at}
-    for tid, pid in seen:
-        if pid not in probs:
-            continue
-        per_try.setdefault(tid, set()).add(pid)
+    if pre is None:
+        per_try = {}
+        for tid, pid in seen:
+            if pid in probs:
+                per_try.setdefault(tid, set()).add(pid)
+    for tid, pids in per_try.items():
         if tid in void:
             # A try that does not count keeps its own findings, but they are not its journey's or its job's.
             continue
-        per_j.setdefault(t_job[tid], set()).add(pid)
-        per_req.setdefault(j_req[t_job[tid]], set()).add(pid)
-    names = _names(who) if attempts else {}
-    teams_of = _tester_teams(who) if attempts else {}
+        per_j.setdefault(t_job[tid], set()).update(pids)
+        per_req.setdefault(j_req[t_job[tid]], set()).update(pids)
+    names = (pre.names if pre is not None else _names(who)) if attempts else {}
+    teams_of = (pre.teams_of if pre is not None else _tester_teams(who)) if attempts else {}
 
     def tally(d: dict, ids) -> dict:
         for pid in ids:
@@ -1615,15 +1748,18 @@ def _request_out(r, s: dict) -> dict:
             "summary": {k: v for k, v in s.items() if k != "journeys"} | {"journeys_n": len(s["journeys"])}}
 
 
-def requests(who, *, kind: str = "") -> list[dict]:
+def requests(who, *, kind: str = "", pre: _Read | None = None) -> list[dict]:
     """Every job, the one tried most lately first: its title, the person's words, whether the person started it
     (manual) or Rouh did (automatic), its journeys' numbers and its summary (`_request_summaries`)."""
     M = _m()
-    q = M.TrialRequest.objects.filter(**_whose(who))
-    if kind in KINDS:
-        q = q.filter(kind=kind)
-    rows = list(q)
-    sums = _request_summaries(who, rows)
+    if pre is not None:
+        rows = [r for r in pre.requests.values() if kind not in KINDS or r.kind == kind]
+    else:
+        q = M.TrialRequest.objects.filter(**_whose(who))
+        if kind in KINDS:
+            q = q.filter(kind=kind)
+        rows = list(q)
+    sums = _request_summaries(who, rows, pre=pre)
     out = [_request_out(r, sums[r.id]) for r in rows]
     out = [d for d in out if d["journeys"]]
     out.sort(key=lambda d: -(d["summary"]["last_at"] or d["updated_at"] or d["created_at"] or 0))
@@ -2448,7 +2584,11 @@ def page_of_gene(key: str) -> str:
     return ""
 
 
-def counts(who) -> dict:
+def counts(who, *, pre: _Read | None = None) -> dict:
+    if pre is not None:
+        by = dict(pre.by)
+        return {"trials": len(pre.tries), "jobs": len(pre.journeys), "open": by["open"] + by["decided"],
+                "closed": by["fixed"], **{"by": by}}
     settle_waves(who)
     # Only the two fields where a problem stands is read from (`standing`): the whole rows cost the page's list
     # a second reading of every problem.
@@ -3533,7 +3673,7 @@ async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = 
     return {**t, "run_id": run, "said": f"Test run {t['number']} is starting: {name} will go through {t['job_name'] or t['subject'] or 'it'}"
                                          f" on a {t['device_name'].lower()}"
                                          + (f", at {t['page']}" if t.get("outside") else "") + ". "
-                                         f"It takes a few minutes. Nothing is fixed from it until you choose what."}
+                                         "It takes a few minutes. Nothing is fixed from it until you choose what."}
 
 
 __all__ = ["DEVICES", "DEVICE_NAMES", "DEVICE_SIZES", "device_of", "outside_url", "page_of", "BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotFound", "Paused", "Refused", "SKIPPED",
