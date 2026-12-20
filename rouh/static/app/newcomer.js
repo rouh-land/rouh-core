@@ -62,6 +62,7 @@ function keysAll() {
   var base = [
     [CMD + 'K', 'Search everything: chats, tasks, pages, runs and Rouh’s own pages'],
     [CMD + 'B', 'Show or hide the navigation'],
+    [CMD + 'F', 'Find words on the screen: the chat, the canvas and whatever is open over them. Enter for the next, Shift+Enter for the one before, Escape to close'],
     [CMD + 'R', 'Reload Rouh as the newest version, like Reload at the top of the navigation (' + CMD + 'Shift+R is still the browser’s own)'],
     ['Enter', 'Send what you typed'],
     ['Shift+Enter', 'A new line in what you are typing'],

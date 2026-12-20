@@ -1586,6 +1586,66 @@
    "area": "chat",
    "where": "in the top bar"
   },
+  "page-find-q": {
+   "at": [
+    "#pageFindQ"
+   ],
+   "name": "Find on this screen",
+   "say": "The words to find on the screen: the chat, the canvas, Settings and whatever is open over them. Every match turns grey and the current one yellow, with how many there are beside the box. Enter goes to the next, Shift+Enter to the one before, Escape closes it. Cmd+F (Ctrl+F on Windows or Linux) opens it.",
+   "guide": [
+    "layout"
+   ],
+   "first": {
+    "say": "Type words here to find them anywhere on the screen; each match turns grey, the current one yellow."
+   },
+   "area": "chat",
+   "where": "in the find bar at the top right, opened with Cmd+F"
+  },
+  "page-find-prev": {
+   "at": [
+    "#pageFindPrev"
+   ],
+   "name": "The one before",
+   "say": "Goes to the match before the yellow one and brings it into view; from the first it goes round to the last. Shift+Enter in the box, or Cmd+Shift+G, does the same.",
+   "guide": [
+    "layout"
+   ],
+   "first": {
+    "say": "Goes back to the match before the current one."
+   },
+   "area": "chat",
+   "where": "in the find bar at the top right, opened with Cmd+F"
+  },
+  "page-find-next": {
+   "at": [
+    "#pageFindNext"
+   ],
+   "name": "The next one",
+   "say": "Goes to the match after the yellow one and brings it into view; from the last it goes round to the first. Enter in the box, or Cmd+G, does the same.",
+   "guide": [
+    "layout"
+   ],
+   "first": {
+    "say": "Goes on to the next match."
+   },
+   "area": "chat",
+   "where": "in the find bar at the top right, opened with Cmd+F"
+  },
+  "page-find-close": {
+   "at": [
+    "#pageFindClose"
+   ],
+   "name": "Close Find",
+   "say": "Closes the find bar and takes the grey and yellow marks off the screen; the words are kept for the next Cmd+F. Escape does the same.",
+   "guide": [
+    "layout"
+   ],
+   "first": {
+    "say": "Closes Find and takes the marks away."
+   },
+   "area": "chat",
+   "where": "in the find bar at the top right, opened with Cmd+F"
+  },
   "s1-robot-chat": {
    "at": [
     "#robotRow"

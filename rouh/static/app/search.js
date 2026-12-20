@@ -18,6 +18,7 @@ import { geneGo, geneIcon } from 'app/navgroups.js';
 import { openImage } from 'app/attachments.js';
 import { newcomerUsed } from 'app/newcomer.js';
 import { askRouh, firstStepOn, firstStepUsed, settingOpen } from 'app/first_steps.js';
+import { shared } from 'app/shared.js';
 
 /* ---------------------------------------------------------------- 10d */
 
@@ -1193,6 +1194,470 @@ function detachAnswered(m) {
     }
   });
 }());
+
+/* ------------------------------------------------------------ find on the screen */
+
+/* Find, over everything on the screen: Cmd+F, or Ctrl+F off a Mac.
+ *
+ * Petar, 20 December 2026: "also I would love it if I had CMD +F to search on all content panes.
+ * chat, content, hovers like widget or settings… and highlight in gray each appearance and the
+ * active one in yellow. follow chrome's search concept."
+ *
+ * So it is Chrome's find bar: a small bar at the top right, the words, "3 of 12", Previous, Next
+ * and Close. It looks through every part of the window a person can see - the chat, the canvas,
+ * Settings, the navigation, a panel open over them - and, when a dialog is open, through that
+ * dialog alone, since nothing behind it can be reached. A task's page on the canvas is a frame,
+ * whose words this page cannot read, so the page is sent the words and marks and counts them
+ * itself (`pages.find_script`); its matches are counted where the frame stands on the screen.
+ *
+ * Case is ignored and a run of spaces matches one space. Each match is grey and the current one
+ * yellow, drawn with the browser's highlight layer, so no word on the page is rewritten and a page
+ * redrawing itself under the bar loses nothing. It counts again as the screen changes (a reply
+ * arriving, a panel opening). Enter and Shift+Enter, Cmd+G and Cmd+Shift+G, and F3 go to the next
+ * and the one before, round from the end to the start as in Chrome; Escape closes it and takes
+ * the marks away. The chat's own Find, on its three dots, is left as it is: it also finds side
+ * chats by name and goes by day, and the two never mark at once.
+ */
+var PFIND_MAX = 2000;
+var PFIND_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+/** One match: a range on this page, or the `i`th of the frame's own. @typedef {{r?: Range, f?: HTMLIFrameElement, i?: number}} PFindHit */
+var PFIND = {
+  open: false, q: '', gen: 0, at: -1, capped: false,
+  /** @type {PFindHit[]} */ hits: [],
+  /** The frame on the canvas the words were sent to, and how many it found for this `gen`. @type {HTMLIFrameElement | null} */
+  frame: null, frameN: 0, frameAt: -2,
+  /** Where the keyboard was when the bar opened, given back when it closes. @type {Element | null} */
+  back: null,
+  timer: 0, typing: 0,
+  /** @type {MutationObserver | null} */ watch: null,
+};
+
+/** @returns {any} */
+function pfindLayer() {
+  var c = /** @type {any} */ (window.CSS);
+  return c && c.highlights && typeof (/** @type {any} */ (window)).Highlight === 'function' ? c.highlights : null;
+}
+
+/** The dialog in front, when one is open as a dialog: only it can be reached, so only it is searched. */
+function pfindDialog() {
+  var open = document.querySelectorAll('dialog[open]');
+  for (var i = open.length - 1; i >= 0; i--) {
+    try { if (open[i].matches(':modal')) return /** @type {HTMLElement} */ (open[i]); } catch (err) { return null; }
+  }
+  return null;
+}
+
+/** The task page on the canvas, while it is showing. @returns {HTMLIFrameElement | null} */
+function pfindFrame() {
+  var f = /** @type {HTMLIFrameElement | null} */ (document.querySelector('#tasksView:not([hidden]) #tasksBody > iframe'));
+  return f && f.contentWindow && pfindSeen(f) ? f : null;
+}
+
+/** Drawn and showing: not display none, not hidden, not see-through, not a sliver read only by a screen reader. @param {Element} e */
+function pfindSeen(e) {
+  var any = /** @type {any} */ (e);
+  if (typeof any.checkVisibility === 'function') {
+    if (any.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return true;
+  } else if (e.getClientRects().length) return true;
+  // A wrapper drawn as its children alone (display: contents) has no box, and is "not visible" for it;
+  // what is in it is judged by itself.
+  return getComputedStyle(e).display === 'contents';
+}
+
+/** Every match of `q` in what can be seen, in the order it stands on the screen. @param {string} q @returns {PFindHit[]} */
+function pfindAll(q) {
+  /** @type {PFindHit[]} */
+  var hits = [];
+  PFIND.capped = false;
+  if (!q) return hits;
+  var bar = $('pageFind');
+  var root = pfindDialog() || document.body;
+  var want = q.toLowerCase().replace(/\s+/g, ' ');
+  var frame = PFIND.frame;
+  /** @type {Text[]} */ var nodes = [];
+  /** @type {number[]} */ var offs = [];
+  var flat = '', space = false;
+  /** @type {Map<Element, boolean>} */ var sized = new Map();
+  function match() {
+    for (var j = flat.indexOf(want); j >= 0 && hits.length < PFIND_MAX; j = flat.indexOf(want, j + want.length)) {
+      var r = document.createRange();
+      try {
+        r.setStart(nodes[j], offs[j]);
+        r.setEnd(nodes[j + want.length - 1], offs[j + want.length - 1] + 1);
+        hits.push({ r: r });
+      } catch (err) { /* a node gone while it was being read */ }
+    }
+    if (hits.length >= PFIND_MAX) PFIND.capped = true;
+    nodes = []; offs = []; flat = ''; space = false;
+  }
+  var walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+    if (n.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
+    var e = /** @type {Element} */ (n);
+    if (e === bar) return NodeFilter.FILTER_REJECT;
+    var tag = e.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEMPLATE' || tag === 'TEXTAREA'
+      || tag === 'SELECT' || tag === 'OPTION' || tag === 'title' || tag === 'TITLE') return NodeFilter.FILTER_REJECT;
+    if (tag === 'DIALOG' && e !== root && !(/** @type {HTMLDialogElement} */ (e)).open) return NodeFilter.FILTER_REJECT;
+    if ((/** @type {HTMLElement} */ (e)).hidden || !pfindSeen(e)) return NodeFilter.FILTER_REJECT;
+    return NodeFilter.FILTER_SKIP;
+  } });
+  for (var n = walk.nextNode(); n && !PFIND.capped; n = walk.nextNode()) {
+    var v = String(n.nodeValue || '');
+    if (!v) continue;
+    var up = n.parentElement;
+    if (up && up.tagName === 'IFRAME') continue;
+    // A word kept off the screen for a screen reader only, one pixel square: not something to find.
+    if (up) {
+      var big = sized.get(up);
+      if (big === undefined) { var b = up.getBoundingClientRect(); big = b.width > 1 || b.height > 1; sized.set(up, big); }
+      if (!big) continue;
+    }
+    for (var i = 0; i < v.length; i++) {
+      var c = v.charAt(i);
+      if (c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f' || c === ' ') {
+        if (space) continue;
+        c = ' ';
+        space = true;
+      } else space = false;
+      var lo = c.toLowerCase();
+      flat += lo.length === 1 ? lo : c;
+      nodes.push(/** @type {Text} */ (n));
+      offs.push(i);
+    }
+    if (flat.length > 200000) match();
+  }
+  match();
+  // The frame's own, counted where the frame stands among the rest.
+  if (frame && frame.isConnected && PFIND.frameN > 0 && root.contains(frame)) {
+    var at = hits.length;
+    for (var h = 0; h < hits.length; h++) {
+      var r0 = /** @type {Range} */ (hits[h].r);
+      if (r0.comparePoint(frame, 0) < 0) { at = h; break; }
+    }
+    /** @type {PFindHit[]} */ var ours = [];
+    for (var k = 0; k < PFIND.frameN; k++) ours.push({ f: frame, i: k });
+    hits.splice.apply(hits, /** @type {any} */ ([at, 0].concat(/** @type {any} */ (ours))));
+  }
+  return hits;
+}
+
+/** In sight: on the screen and inside every box around it that scrolls. @param {Range} r */
+function pfindInSight(r) {
+  var b = r.getBoundingClientRect();
+  if (!b.width && !b.height) return false;
+  if (b.top < 0 || b.bottom > window.innerHeight || b.left < 0 || b.right > window.innerWidth) return false;
+  for (var e = r.startContainer.parentElement; e && e !== document.body; e = e.parentElement) {
+    var s = getComputedStyle(e);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    var c = e.getBoundingClientRect();
+    if (b.top < c.top || b.bottom > c.bottom || b.left < c.left || b.right > c.right) return false;
+  }
+  return true;
+}
+
+function pfindPaint() {
+  var hl = pfindLayer();
+  if (!hl) return;
+  var H = /** @type {any} */ (window).Highlight;
+  /** @type {Range[]} */ var mine = [];
+  PFIND.hits.forEach(function (h) { if (h.r) mine.push(h.r); });
+  hl.set('rouh-find', new H(...mine));
+  var now = PFIND.at >= 0 && PFIND.hits[PFIND.at] && PFIND.hits[PFIND.at].r ? new H(PFIND.hits[PFIND.at].r) : new H();
+  now.priority = 1;
+  hl.set('rouh-find-now', now);
+}
+
+function pfindCount() {
+  var c = $('pageFindCount');
+  if (!c) return;
+  var n = PFIND.hits.length;
+  var said = !PFIND.q ? '' : !n ? 'None' : (PFIND.at + 1) + ' of ' + n + (PFIND.capped ? '+' : '');
+  if (c.textContent !== said) c.textContent = said;
+  var q = $('pageFindQ');
+  if (q) q.classList.toggle('none', !!PFIND.q && !n);
+  var prev = /** @type {HTMLButtonElement | null} */ ($('pageFindPrev'));
+  var next = /** @type {HTMLButtonElement | null} */ ($('pageFindNext'));
+  if (prev && prev.disabled !== !n) prev.disabled = !n;
+  if (next && next.disabled !== !n) next.disabled = !n;
+}
+
+/** Tell the frame the words, and which of its own is the current one (-1 for none). @param {boolean} go @param {boolean} [again] */
+function pfindTellFrame(go, again) {
+  var f = PFIND.frame;
+  if (!f || !f.contentWindow) return;
+  var h = PFIND.hits[PFIND.at];
+  var at = h && h.f === f ? /** @type {number} */ (h.i) : -1;
+  if (!go && !again && at === PFIND.frameAt) return;
+  PFIND.frameAt = at;
+  try { f.contentWindow.postMessage({ type: 'rouh-frame-find', q: PFIND.q, at: at, go: go, gen: PFIND.gen, again: !!again }, '*'); } catch (err) {}
+}
+
+/** Go to one of them, round from the end to the start. @param {number} i */
+function pfindGo(i) {
+  var n = PFIND.hits.length;
+  PFIND.at = n ? ((i % n) + n) % n : -1;
+  pfindPaint();
+  pfindCount();
+  var h = PFIND.hits[PFIND.at];
+  if (h && h.r) {
+    if (!pfindInSight(h.r)) {
+      var up = h.r.startContainer.parentElement;
+      // Going up the chat is the reader moving: it stops following its end, or it is pulled straight back.
+      if (up && up.closest('#transcript')) shared.stick = false;
+      if (up) up.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+  } else if (h && h.f) {
+    h.f.scrollIntoView({ block: 'nearest' });
+  }
+  pfindTellFrame(!!(h && h.f));
+}
+
+/** Count again, keeping the current one where it was. @param {boolean} fresh the words changed */
+function pfindRun(fresh) {
+  /** @type {PFindHit | null} */
+  var was = PFIND.hits[PFIND.at] || null;
+  var f = pfindFrame();
+  if (f !== PFIND.frame) { PFIND.frame = f; PFIND.frameN = 0; PFIND.frameAt = -2; if (f) fresh = true; }
+  PFIND.hits = pfindAll(PFIND.q);
+  var at = -1;
+  if (!fresh && was) {
+    for (var i = 0; i < PFIND.hits.length; i++) {
+      var h = PFIND.hits[i];
+      if (was.r && h.r && h.r.startContainer === was.r.startContainer && h.r.startOffset === was.r.startOffset) { at = i; break; }
+      if (was.f && h.f === was.f && h.i === was.i) { at = i; break; }
+    }
+    if (at < 0) at = Math.min(PFIND.at, PFIND.hits.length - 1);
+    PFIND.at = at;
+    pfindPaint();
+    pfindCount();
+    pfindTellFrame(false);
+    return;
+  }
+  // New words: the first one in sight, as Chrome starts from where the reader is; else the first.
+  for (var j = 0; j < PFIND.hits.length && at < 0; j++) {
+    var r = PFIND.hits[j].r;
+    if (r && pfindInSight(r)) at = j;
+  }
+  if (at < 0) for (var k = 0; k < PFIND.hits.length && at < 0; k++) if (PFIND.hits[k].f) at = k;
+  pfindGo(at < 0 ? 0 : at);
+  if (fresh && PFIND.frame) { PFIND.gen += 1; pfindTellFrame(false, true); }
+}
+
+/** The screen changed under the bar: count again, at most every third of a second, never on every word of a reply. */
+function pfindLater() {
+  if (!PFIND.open || !PFIND.q || PFIND.timer) return;
+  PFIND.timer = window.setTimeout(function () {
+    PFIND.timer = 0;
+    if (PFIND.open && PFIND.q) pfindRun(false);
+  }, 350);
+}
+
+/** @returns {HTMLElement} */
+function pfindBar() {
+  var bar = $('pageFind');
+  if (bar) return bar;
+  bar = el('div', 'page-find');
+  bar.id = 'pageFind';
+  bar.setAttribute('role', 'search');
+  bar.setAttribute('aria-label', 'Find on this screen');
+  bar.hidden = true;
+  var q = /** @type {HTMLInputElement} */ (el('input', 'page-find-q'));
+  q.id = 'pageFindQ';
+  q.type = 'text';
+  q.autocomplete = 'off';
+  q.spellcheck = false;
+  q.enterKeyHint = 'search';
+  q.placeholder = 'Find on this screen';
+  q.setAttribute('aria-label', 'Find on this screen');
+  var count = el('span', 'page-find-count');
+  count.id = 'pageFindCount';
+  count.setAttribute('aria-live', 'polite');
+  var line = el('span', 'page-find-line');
+  line.setAttribute('aria-hidden', 'true');
+  /** @param {string} id @param {string} label @param {string} path */
+  function btn(id, label, path) {
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'page-find-btn'));
+    b.type = 'button';
+    b.id = id;
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+    return b;
+  }
+  var prev = btn('pageFindPrev', 'The one before (Shift+Enter)', 'm6 15 6-6 6 6');
+  var next = btn('pageFindNext', 'The next one (Enter)', 'm6 9 6 6 6-6');
+  var x = btn('pageFindClose', 'Close Find (Escape)', 'M6 6l12 12M18 6 6 18');
+  prev.disabled = next.disabled = true;
+  bar.append(q, count, line, prev, next, x);
+  q.addEventListener('input', function () {
+    window.clearTimeout(PFIND.typing);
+    PFIND.typing = window.setTimeout(function () {
+      var w = q.value.replace(/^\s+/, '');
+      if (w === PFIND.q) return;
+      PFIND.q = w;
+      PFIND.gen += 1;
+      pfindRun(true);
+    }, 90);
+  });
+  q.addEventListener('keydown', function (e) {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') { e.preventDefault(); pfindStep(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); pfindClose(); }
+  });
+  bar.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && e.target !== q) { e.preventDefault(); e.stopImmediatePropagation(); pfindClose(); return; }
+    // The bar's keys are its own: in an open dialog, Enter would otherwise also open that dialog's chosen row,
+    // and the arrows move its list. Rouh's keys over the whole window listen before this and still work.
+    e.stopPropagation();
+  });
+  prev.addEventListener('click', function () { pfindStep(-1); });
+  next.addEventListener('click', function () { pfindStep(1); });
+  x.addEventListener('click', function () { pfindClose(); });
+  document.body.appendChild(bar);
+  return bar;
+}
+
+/** Next or the one before, with the words in the box counted first if they were still being typed. @param {number} by */
+function pfindStep(by) {
+  var q = /** @type {HTMLInputElement | null} */ ($('pageFindQ'));
+  var w = q ? q.value.replace(/^\s+/, '') : PFIND.q;
+  if (w !== PFIND.q) { window.clearTimeout(PFIND.typing); PFIND.q = w; PFIND.gen += 1; pfindRun(true); return; }
+  if (!PFIND.hits.length) return;
+  pfindGo(PFIND.at + by);
+}
+
+/** The bar on top of everything, in the open dialog when there is one, which alone can be reached. @param {HTMLElement} bar */
+function pfindPlace(bar) {
+  var host = pfindDialog() || document.body;
+  var pop = typeof (/** @type {any} */ (bar)).showPopover === 'function';
+  if (bar.parentElement !== host) {
+    if (pop && bar.matches(':popover-open')) (/** @type {any} */ (bar)).hidePopover();
+    host.appendChild(bar);
+  }
+  bar.hidden = false;
+  if (pop) {
+    if (!bar.hasAttribute('popover')) bar.setAttribute('popover', 'manual');
+    if (!bar.matches(':popover-open')) (/** @type {any} */ (bar)).showPopover();
+  }
+}
+
+function pfindOpen() {
+  var bar = pfindBar();
+  var q = /** @type {HTMLInputElement} */ ($('pageFindQ'));
+  // The chat's own Find closes, so the two never mark the screen at once.
+  var chatQ = $('chatFindQ');
+  var chatPanel = $('chatFind');
+  if (chatQ && chatPanel && !chatPanel.hidden) chatQ.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  // Words picked on the screen are what is looked for, as in Chrome; else the words of last time.
+  var sel = window.getSelection ? String(window.getSelection() || '') : '';
+  var picked = sel && sel.length <= 200 && !/\n/.test(sel.trim()) && !bar.contains(document.activeElement) ? sel.trim() : '';
+  if (!PFIND.open) {
+    var a = document.activeElement;
+    PFIND.back = a && a !== document.body && a !== q ? a : null;
+  }
+  pfindPlace(bar);
+  if (picked) q.value = picked;
+  q.focus();
+  q.select();
+  var again = !PFIND.open;
+  PFIND.open = true;
+  if (!PFIND.watch && typeof MutationObserver === 'function') {
+    PFIND.watch = new MutationObserver(function (list) {
+      // A dialog opened or closed: the bar goes to the one in front, or back onto the page, at once.
+      if (PFIND.open && !bar.hidden && bar.parentElement !== (pfindDialog() || document.body)) {
+        var had = bar.contains(document.activeElement) || document.activeElement === document.body;
+        pfindPlace(bar);
+        if (had) q.focus({ preventScroll: true });
+        pfindLater();
+      }
+      for (var i = 0; i < list.length; i++) {
+        if (!bar.contains(list[i].target)) { pfindLater(); return; }
+      }
+    });
+    PFIND.watch.observe(document.body, { childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ['hidden', 'open'] });
+  }
+  var w = q.value.replace(/^\s+/, '');
+  if (w !== PFIND.q || again) { PFIND.q = w; PFIND.gen += 1; pfindRun(true); }
+}
+
+function pfindClose() {
+  if (!PFIND.open) return;
+  PFIND.open = false;
+  window.clearTimeout(PFIND.timer);
+  window.clearTimeout(PFIND.typing);
+  PFIND.timer = 0;
+  if (PFIND.watch) { PFIND.watch.disconnect(); PFIND.watch = null; }
+  var hl = pfindLayer();
+  if (hl) { hl.delete('rouh-find'); hl.delete('rouh-find-now'); }
+  var f = PFIND.frame;
+  if (f && f.contentWindow) try { f.contentWindow.postMessage({ type: 'rouh-frame-find', q: '', at: -1, gen: PFIND.gen }, '*'); } catch (err) {}
+  PFIND.hits = [];
+  PFIND.at = -1;
+  PFIND.frame = null;
+  PFIND.frameN = 0;
+  PFIND.frameAt = -2;
+  var bar = $('pageFind');
+  if (bar) {
+    var had = bar.contains(document.activeElement);
+    try { if (bar.matches(':popover-open')) (/** @type {any} */ (bar)).hidePopover(); } catch (err) {}
+    bar.hidden = true;
+    var back = PFIND.back;
+    PFIND.back = null;
+    if (had && back && back.isConnected && typeof (/** @type {any} */ (back)).focus === 'function') {
+      try { (/** @type {HTMLElement} */ (back)).focus({ preventScroll: true }); } catch (err) {}
+    }
+  }
+}
+
+/** Cmd+F, Ctrl+F off a Mac; and, while the bar is open, Cmd+G, Cmd+Shift+G and F3 to go on. @param {KeyboardEvent} e */
+function pfindKey(e) {
+  if (e.defaultPrevented || e.altKey || e.isComposing) return;
+  if (e.key === 'F3' && !e.metaKey && !e.ctrlKey) {
+    if (!PFIND.open) return;
+    e.preventDefault();
+    pfindStep(e.shiftKey ? -1 : 1);
+    return;
+  }
+  var k = String(e.key || '').toLowerCase();
+  if (k !== 'f' && k !== 'g' && e.code !== 'KeyF' && e.code !== 'KeyG') return;
+  if (PFIND_MAC ? !(e.metaKey && !e.ctrlKey) : !(e.ctrlKey && !e.metaKey)) return;
+  var g = k === 'g' || (k !== 'f' && e.code === 'KeyG');
+  if (g) {
+    if (!PFIND.open) return;
+    e.preventDefault();
+    pfindStep(e.shiftKey ? -1 : 1);
+    return;
+  }
+  if (e.shiftKey) return;
+  e.preventDefault();
+  pfindOpen();
+}
+window.addEventListener('keydown', pfindKey, true);
+
+// The task page on the canvas: how many it found, and Cmd+F or Cmd+G pressed inside it.
+window.addEventListener('message', function (e) {
+  var m = e.data;
+  if (!m || (m.type !== 'rouh-page-found' && m.type !== 'rouh-page-findkey')) return;
+  var f = pfindFrame();
+  if (!f || e.source !== f.contentWindow) return;
+  if (m.type === 'rouh-page-findkey') {
+    if (m.key === 'f') pfindOpen();
+    else if (m.key === 'g' && PFIND.open) pfindStep(m.shift ? -1 : 1);
+    return;
+  }
+  if (!PFIND.open || f !== PFIND.frame || (m.gen | 0) !== PFIND.gen) return;
+  var n = Math.max(0, Math.min(PFIND_MAX, Number(m.n) | 0));
+  if (n === PFIND.frameN) return;
+  var fresh = PFIND.frameN === 0 && !PFIND.hits.some(function (h) { return !!h.r; });
+  PFIND.frameN = n;
+  pfindRun(false);
+  // Found only in the page: go to its first, as the words were just typed.
+  if (fresh && n) {
+    for (var i = 0; i < PFIND.hits.length; i++) if (PFIND.hits[i].f) { pfindGo(i); break; }
+  }
+});
 
 export { detachAnswer, detachAnswered, detachAsk, FIND, FIND_KEYS, FIND_MORE, findAct, findAnswer, findAsk, findReconnected,
   findChanged, findGo, findLabels, findMenuShow, findMove, findMsgReveal, findPaint, findShow,

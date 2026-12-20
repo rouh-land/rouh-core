@@ -15328,7 +15328,36 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   #chatCol.stripped .fork-stack { margin-top: var(--row2-top); }
   #chatCol.stripped .fork-stack > .fork-pane.fork-strip { margin-top: 0; }
 }
-||||||| parent of 701f1d990 (rouh: Models says Codex answers when the Claude plan runs out, with a button to the cost screen's route split)
 /* Models, Agents' sign-ins: which plan does the quick background work, and the way to the record of it (task 182). */
 .agents-plans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agents-plans span { flex: 1 1 18rem; min-width: 0; }
+
+/* Find on the screen: Cmd+F, or Ctrl+F off a Mac (app/search.js, `pfindOpen`). Chrome's find bar, at
+   the top right over everything, in the open dialog when there is one. Every match grey, the current
+   one yellow: grey see-through, so it reads on a light page in a frame too. */
+.page-find {
+  position: fixed; inset: auto; top: calc(var(--top-air, 0px) + 8px); right: 16px; left: auto; bottom: auto;
+  margin: 0; z-index: 2147483000; box-sizing: border-box;
+  display: flex; align-items: center; gap: 2px; width: min(400px, calc(100vw - 32px));
+  padding: 4px 4px 4px 6px; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+.page-find[hidden] { display: none; }
+.page-find-q {
+  flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 8px; font: inherit; font-size: 15px;
+  color: var(--text); background: transparent; border: 0; border-radius: 6px;
+}
+.page-find-q::placeholder { color: var(--dimmer); }
+.page-find-q:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.page-find-q.none { color: var(--bad, #ff6b6b); }
+.page-find-count { flex: none; padding: 0 6px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page-find-line { flex: none; align-self: stretch; width: 1px; margin: 8px 2px; background: var(--line); }
+.page-find-btn {
+  flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  color: var(--text); background: transparent; border: 0; border-radius: 50%; cursor: pointer;
+}
+.page-find-btn:hover:not(:disabled) { background: var(--accent-soft); }
+.page-find-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.page-find-btn:disabled { color: var(--dimmer); cursor: default; }
+::highlight(rouh-find) { background-color: rgba(128, 128, 128, 0.45); color: inherit; }
+::highlight(rouh-find-now) { background-color: #ffd60a; color: #141100; }

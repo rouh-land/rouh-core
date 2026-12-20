@@ -343,6 +343,16 @@ KEY_MESSAGE = "rouh-page-key"
 #: - the arrows, Enter, Space and "/" of the workspace's own index.
 TYPE_MESSAGE = "rouh-frame-key"
 
+#: Find, across the frame's edge (Petar, 20 December 2026: "CMD +F to search on all
+#: content panes ... follow chrome's search concept"). Rouh's own find bar sends
+#: the words, and which of them is the current one, down to the page on the
+#: canvas (``FIND_MESSAGE``); the page marks them itself and says how many there
+#: are (``FOUND_MESSAGE``), again whenever its words change. Cmd+F and Cmd+G
+#: pressed inside the page go up as ``FIND_KEY_MESSAGE``, so the bar opens there too.
+FIND_MESSAGE = "rouh-frame-find"
+FOUND_MESSAGE = "rouh-page-found"
+FIND_KEY_MESSAGE = "rouh-page-findkey"
+
 #: The message a framed page sends when the Ask AI drawer on it wants to ask
 #: Rouh something. A sandboxed page cannot call out at all - ``connect-src
 #: 'none'``, and an origin of its own, so no sign-in would go with the request
@@ -773,6 +783,74 @@ def keys_script() -> bytes:
     )
 
 
+def find_script() -> bytes:
+    """Rouh's find bar, inside the page on the canvas.
+
+    A frame's words cannot be read from the page around it, so the page finds
+    them itself: it is sent the words and which match is the current one, marks
+    every match grey and the current one yellow with the browser's highlight
+    layer (nothing in the page is rewritten), brings the current one into view,
+    and says how many it found. It says so again when its own words change.
+    Case is ignored and a run of spaces matches one space, as in Chrome.
+
+    Cmd+F (Ctrl+F off a Mac) and Cmd+G pressed inside the page are stopped and
+    handed up, so the bar opens, or moves on, wherever the reader's keyboard is.
+    """
+    ask = FIND_MESSAGE.encode("ascii")
+    say = FOUND_MESSAGE.encode("ascii")
+    key = FIND_KEY_MESSAGE.encode("ascii")
+    return (
+        b"<script>/* Also put in by Rouh: its find bar, inside this page. */\n"
+        b"(function(){var p;try{p=window.parent}catch(e){return}if(!p||p===window)return;"
+        b"var mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');"
+        b"window.addEventListener('keydown',function(e){"
+        b"if(e.defaultPrevented||e.altKey||(mac?!e.metaKey||e.ctrlKey:!e.ctrlKey||e.metaKey))return;"
+        b"var k=e.key&&e.key.toLowerCase();if(k!=='f'&&k!=='g')return;e.preventDefault();"
+        b"try{p.postMessage({type:'" + key + b"',key:k,shift:!!e.shiftKey},'*')}catch(err){}},true);"
+        b"var H=window.CSS&&CSS.highlights&&typeof Highlight==='function'?CSS.highlights:null;"
+        b"var q='',at=-1,gen=0,R=[],styled=false,timer=0,mo=null,told=-1;"
+        b"function style(){if(styled||!H)return;styled=true;"
+        b"var css='::highlight(rouh-find){background-color:rgba(128,128,128,.45);color:inherit}'"
+        b"+'::highlight(rouh-find-now){background-color:#ffd60a;color:#141100}';"
+        b"try{var sh=new CSSStyleSheet();sh.replaceSync(css);"
+        b"document.adoptedStyleSheets=document.adoptedStyleSheets.concat([sh])}catch(err){"
+        b"var st=document.createElement('style');st.textContent=css;(document.head||document.documentElement).appendChild(st)}}"
+        b"function seen(n){var e=n.parentElement;if(!e)return false;"
+        b"if(e.closest('script,style,noscript,textarea,template,svg title'))return false;"
+        b"if(e.checkVisibility?e.checkVisibility({visibilityProperty:true}):e.getClientRects().length)return true;"
+        b"for(;e;e=e.parentElement){var d=getComputedStyle(e).display;if(d==='none')return false;"
+        b"if(d!=='contents')return !!(e.checkVisibility?e.checkVisibility({visibilityProperty:true}):e.getClientRects().length)}return false}"
+        b"function all(){R=[];if(!q||!document.body)return;"
+        b"var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),T=[],P=[],s='',sp=false,n;"
+        b"while((n=w.nextNode())){if(!seen(n))continue;var v=n.nodeValue||'';"
+        b"for(var i=0;i<v.length;i++){var c=v.charAt(i);if(/\\s/.test(c)){if(sp)continue;c=' ';sp=true}else sp=false;"
+        b"s+=c.toLowerCase().length===1?c.toLowerCase():c;T.push(n);P.push(i)}"
+        b"if(s.length>400000)break}"
+        b"var t=q.toLowerCase().replace(/\\s+/g,' ');"
+        b"for(var j=s.indexOf(t);j>=0&&R.length<2000;j=s.indexOf(t,j+t.length)){"
+        b"var r=document.createRange();try{r.setStart(T[j],P[j]);r.setEnd(T[j+t.length-1],P[j+t.length-1]+1);R.push(r)}catch(err){}}}"
+        b"function paint(go){if(!H)return;style();"
+        b"H.set('rouh-find',new Highlight(...R));"
+        b"H.set('rouh-find-now',at>=0&&R[at]?new Highlight(R[at]):new Highlight());"
+        b"if(go&&at>=0&&R[at]){var b=R[at].getBoundingClientRect();"
+        b"if(b.top<0||b.bottom>innerHeight||b.left<0||b.right>innerWidth){"
+        b"var e=R[at].startContainer.parentElement;if(e)e.scrollIntoView({block:'center',inline:'nearest'})}}}"
+        b"function tell(f){if(!f&&R.length===told)return;told=R.length;"
+        b"try{p.postMessage({type:'" + say + b"',n:R.length,gen:gen},'*')}catch(err){}}"
+        b"function watch(){if(mo||!window.MutationObserver||!document.body)return;"
+        b"mo=new MutationObserver(function(){if(!q)return;clearTimeout(timer);"
+        b"timer=setTimeout(function(){all();paint(false);tell()},300)});"
+        b"mo.observe(document.body,{childList:true,subtree:true,characterData:true})}"
+        b"window.addEventListener('message',function(e){if(e.source!==p)return;var m=e.data;"
+        b"if(!m||m.type!=='" + ask + b"'||typeof m.q!=='string')return;"
+        b"var nq=m.q.slice(0,500);gen=m.gen|0;"
+        b"if(nq!==q||m.again){q=nq;all();told=-1}"
+        b"at=typeof m.at==='number'?m.at:-1;"
+        b"if(!q){R=[];at=-1;if(H){H.delete('rouh-find');H.delete('rouh-find-now')}tell(1);return}"
+        b"watch();paint(!!m.go);tell(1)},false)})();</script>\n"
+    )
+
+
 def ask_script() -> bytes:
     """The Ask AI drawer's questions, carried out through the page around the frame.
 
@@ -911,11 +989,11 @@ def press_script() -> bytes:
 
 
 def frame_script() -> bytes:
-    """The four things a page can only do while Rouh is framing it: follow a
-    link through the page around it, share the keyboard with it, reach Rouh's
-    own routes through it, and take a tap on a button while a field has the
-    keyboard."""
-    return follow_script() + keys_script() + ask_script() + press_script()
+    """The five things a page can only do while Rouh is framing it: follow a
+    link through the page around it, share the keyboard with it, be searched by
+    Rouh's find bar, reach Rouh's own routes through it, and take a tap on a
+    button while a field has the keyboard."""
+    return follow_script() + keys_script() + find_script() + ask_script() + press_script()
 
 
 def page_script(at: str | None = None, base: bool = True,
