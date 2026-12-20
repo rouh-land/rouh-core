@@ -67,7 +67,14 @@ def _may(user) -> bool:
 
 
 async def _ask(do: str, timeout: float = 30.0, **fields) -> dict:
-    return await OneClient(timeout=timeout).ask("claude_signin", do=do, **fields)
+    got = await OneClient(timeout=timeout).ask("claude_signin", do=do, **fields)
+    if isinstance(got, dict) and "installed" in got:
+        # A status, after a sign-in, a sign-out or a look: whether the uses that run on this Rouh's own
+        # Claude plan go there changes at once, not at the next look (`claude_plan`, task 182).
+        from rouh import claude_plan
+
+        claude_plan.put(claude_plan.on_plan_from(got), got)
+    return got
 
 
 async def _status() -> dict:

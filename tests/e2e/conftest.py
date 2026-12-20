@@ -848,6 +848,10 @@ def one_app(tmp_path_factory) -> App:
     world = folder / "world"
     env = clean_env("ONE_")
     env["PYTHONUNBUFFERED"] = "1"
+    if os.environ.get("E2E_CLAUDE_SIGNIN") == "1":
+        # Rouh's page signs this program's Claude Code in (`one/claude_signin.py`), on the stand-in in a folder
+        # of this world's (`one/tests/dev_server.py`): for a Rouh whose uses run on its own Claude plan.
+        env["ONE_CLAUDE_SIGNIN"] = "1"
     app = start(
         "one",
         [sys.executable, "-m", "one.tests.dev_server", str(world), str(port)],
@@ -1053,6 +1057,9 @@ def rouh_with_one(tmp_path_factory, one_app, one_repo) -> App:
         ROUH_WORKER_KEY_FILE=str(Path(one_app.data) / "rouh-worker.json"),
         ROUH_INTERNAL_URL=f"http://127.0.0.1:{port}",
     )
+    if os.environ.get("E2E_CLAUDE_SIGNIN") == "1":
+        # The page's Sign in with Claude (`rouh/web/claude_signin.py`), on the one program's stand-in.
+        env["ROUH_CLAUDE_SIGNIN"] = "1"
     make_account(data, env)
     seed_tasks(env, data, workspace)
     app = start(

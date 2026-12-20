@@ -70,6 +70,11 @@ async def settings_models(request: HttpRequest):
     def now():
         return modeldefaults.shown(me.org_id, config, who=me)
 
+    # Whether this Rouh's own Claude Code is on a Claude plan, which the page says beside each use that runs
+    # there (`claude_plan`, task 182).
+    from rouh import claude_plan
+
+    await claude_plan.know()
     if request.method == "GET":
         return answer(await sync_to_async(now)())
     if not modeldefaults.may_change(me):

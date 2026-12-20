@@ -413,6 +413,7 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
 
     cfg = cfg or _config
     org = org_id or (str(getattr(who, "org_id", "") or "") or None)
+    await plan_known(use)
     pair = await asyncio.to_thread(modeldefaults.use_pair, use, org, cfg)
     if required_tier:
         from . import modelstandard
@@ -424,9 +425,11 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
     if pair.model == modeldefaults.NONE:
         raise Cannot(f"{modeldefaults.BY_ID[use].name} has no model it can ask here: "
                      "no provider on its list has a key")
-    if await asyncio.to_thread(modeldefaults.on_claude_code, use, org, pair.model):
+    if await asyncio.to_thread(modeldefaults.on_claude_code, use, org, pair.model,
+                               str(getattr(who, "user_id", "") or "")):
         # Asked of Claude Code on the subscription, never of the per-use API (`ask_claude_code`): Trials
-        # everywhere, and the uses marked `claude_code_on_own` on the owner's own Rouh only.
+        # everywhere, the uses marked `claude_code_on_plan` on every Rouh whose own Claude Code is on a
+        # Claude plan, and the uses marked `claude_code_on_own` on the owner's own Rouh only.
         said_by = {"purpose": purpose or use, "subject": subject, "org_id": org or "",
                    "user_id": str(getattr(who, "user_id", "") or ""), "session_id": session_id or ""}
         got = await ask_claude_code(pair.model, pair.effort, system=system, messages=messages,
@@ -467,6 +470,18 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
         double(use, got, system=system, messages=messages, max_tokens=max_tokens, who=who,
                org_id=org, cfg=cfg)
     return got
+
+
+async def plan_known(use: str) -> None:
+    """For a use that may be asked on this Rouh's own Claude plan (`Use.claude_code_on_plan`), asks the
+    worker whether Claude Code is signed in on one, at most once every two minutes (`claude_plan.know`),
+    so the model and the road are chosen on what is true now. Never raises."""
+    from . import modeldefaults
+
+    if getattr(modeldefaults.BY_ID.get(use), "claude_code_on_plan", False):
+        from . import claude_plan
+
+        await claude_plan.know()
 
 
 async def ask_claude_code(model: str, effort: str, *, system: str = "", messages, timeout: float | None = None,

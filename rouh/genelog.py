@@ -1217,9 +1217,23 @@ async def ask_model(use: str, who, system: str, text: str, *, max_tokens: int = 
     from .config import config
 
     org = str(getattr(who, "org_id", "") or "") or None
+    await llm.plan_known(use)
     work = await asyncio.to_thread(modeldefaults.use_pair, use, org, config)
     if not work.model or work.model == modeldefaults.OFF:
         return "", ""
+    if await asyncio.to_thread(modeldefaults.on_claude_code, use, org, work.model,
+                               str(getattr(who, "user_id", "") or "")):
+        # On this Rouh's own Claude plan (`Use.claude_code_on_plan`, task 182): Claude Code at $0 per use,
+        # and when the plan cannot answer, nothing (as with no model), never the per-use API instead.
+        try:
+            got = await llm.ask_claude_code(work.model, effort or work.effort, system=system, messages=text,
+                                            timeout=600, use=use, said={"purpose": purpose or use,
+                                                                        "org_id": org or "",
+                                                                        "user_id": str(getattr(who, "user_id", "") or "")})
+        except llm.Cannot as exc:
+            log.warning("%s could not be asked on the Claude plan: %s", use, exc)
+            return "", ""
+        return got.text, got.model
     # The use's own model, whichever company's (`rouh/llm.py`), at `effort` rather than its usual
     # level, for the reason above.
     with llmlog.about(who, purpose=purpose or use):

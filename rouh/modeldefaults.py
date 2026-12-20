@@ -238,6 +238,16 @@ class Use:
     #: memory's self-test judge. When the plan cannot answer (its limit reached) the call fails, and is
     #: never sent to the per-use API instead.
     claude_code_on_own: bool = False
+    #: Whether its one question is asked of Claude Code on the subscription on every Rouh whose own Claude
+    #: Code is signed in on a Claude plan (`claude_plan`), with a Claude model of its list first: each Rouh
+    #: on its own owner's plan, never anybody else's. Petar, 20 December 2026 (task 182): "it needs to be
+    #: subscription for everybody, but only if that feature is for everybody. if it is improving the
+    #: memory/judge, that is developer and creator only. otherwise none of this should be api-based if it
+    #: can be subscription." A Rouh with no sign-in asks the per-use API as before, and the Models page says
+    #: it would be free with one; a Rouh with one whose plan cannot answer fails quietly, never paying
+    #: instead. Never for a person who is not one of the Rouh's administrators (a guest's question is not
+    #: the owner's own use of the plan). The uses that cannot, and why, are in `NOT_ON_PLAN`.
+    claude_code_on_plan: bool = False
 
     @property
     def providers(self) -> tuple:
@@ -318,12 +328,12 @@ USES: tuple[Use, ...] = (
     Use("general_summary", "Chats", "Summary of earlier messages",
         "Folds what fell out of the window of newest messages of Earlier messages, the long chat that was "
         "General, into one running summary, told in every chat so each knows what was said before.",
-        purposes=("general_summary",)),
+        purposes=("general_summary",), claude_code_on_plan=True),
     # Petar, 25 November 2026 (task 182, step 182-21): every other chat sent as its newest messages and a running
     # summary of the rest, chosen in the strip's panel (`rouh/chat_window.py`).
     Use("chat_summary", "Chats", "Chats' running summaries",
         "Folds a chat's older messages into one running summary, sent in front of its newest ones, once the "
-        "chat has been quiet for an hour.", purposes=("chat_summary",)),
+        "chat has been quiet for an hour.", purposes=("chat_summary",), claude_code_on_plan=True),
     # Rouh Phone (Petar, 5 December 2026, `rouh/calls/brain.py`): every word Rouh says on a phone call,
     # whichever vendor carries it; a use of its own, separate from the chats', so it can be a fast one.
     Use("phone", "Chats", "Phone calls",
@@ -331,20 +341,20 @@ USES: tuple[Use, ...] = (
         "while the caller waits.", purposes=("phone",)),
     Use("chat_title", "Chats", "Chat titles",
         "Names a chat from its first exchange, in an emoji and a few words.",
-        purposes=("chat_title",)),
+        purposes=("chat_title",), claude_code_on_plan=True),
     # Petar, 8 November 2026 (fr_76401247a621): a picture asked for with the picture
     # controls is drawn from the conversation, not the last message alone (`imaging.with_conversation`).
     Use("picture_prompt", "Chats", "Picture descriptions",
         "Writes the description a picture is drawn from, out of what was asked and the chat "
         "before it, so \u201cnow make it blue\u201d keeps the subject and style already settled.",
-        purposes=("picture_prompt",)),
+        purposes=("picture_prompt",), claude_code_on_plan=True),
     # Petar, 17 November 2026: a picture dropped into the chat put on a contact, cut square round the face
     # (`rouh/contact_picture.py`).
     Use("contact_picture", "Chats", "Contact pictures",
         "Finds the face in a picture put on a contact, a person's or an animal's, so the square kept "
         "on their card is round it. Off, or when it cannot be asked, the square is the picture's middle.",
         can_be_off=True, off_said="Off: a contact's picture is cut from the middle of the picture.",
-        purposes=("contact_picture",)),
+        purposes=("contact_picture",), claude_code_on_plan=True),
     # Task 218, Petar 5 December 2026 (device commands): a photo or scan Rouh asked the phone for
     # is read, so the phone can show what Rouh understood (`rouh/mobile_commands.py`).
     Use("phone_photo_read", "Chats", "Photos from the phone",
@@ -352,20 +362,20 @@ USES: tuple[Use, ...] = (
         "meter reading - so the phone shows what Rouh understood for a quick check. Off, the photo is "
         "still kept on the task, unread.",
         can_be_off=True, off_said="Off: photos from the phone are kept on their task, unread.",
-        purposes=("phone_photo_read",)),
+        purposes=("phone_photo_read",), claude_code_on_plan=True),
     Use("task_icon", "Chats", "Task icons",
         "Picks the emoji in front of each new task's title, from its title, many tasks to a "
-        "question.", purposes=("task_icon",)),
+        "question.", purposes=("task_icon",), claude_code_on_plan=True),
     Use("filing", "Chats", "Filing new tasks",
         "Picks the project a new task belongs in.",
-        purposes=("filing",)),
+        purposes=("filing",), claude_code_on_plan=True),
     Use("reminder_title", "Chats", "Clockwork titles",
         "Gives a reminder or scheduled work in Clockwork that has none a one-line title that says "
         "on its own what it is about.",
-        purposes=("reminder_title",)),
+        purposes=("reminder_title",), claude_code_on_plan=True),
     Use("reminder_words", "Chats", "Reading Clockwork's words",
         "Turns words typed into Clockwork, like \u201cnext Tuesday after lunch\u201d, into a day "
-        "and a time.", purposes=("reminder_words",)),
+        "and a time.", purposes=("reminder_words",), claude_code_on_plan=True),
     Use("heartbeat_check", "Heartbeat", "Wake-up check",
         "An optional first step of a beat with something to do: reads its brief and decides "
         "whether anything in it needs attention. Only when something does is the beat's job "
@@ -467,26 +477,26 @@ USES: tuple[Use, ...] = (
         "built from. Gene therapy is Feedback now, which builds nothing.", purposes=("triage",)),
     Use("run_summary", "Runs and helpers", "Run summaries",
         "The one line on a finished run's card.",
-        purposes=("run_summary",)),
+        purposes=("run_summary",), claude_code_on_plan=True),
     # Task 232, problem S6 (16 December 2026): a build says as it starts how long it should take
     # (`rouh/build_time.py`).
     Use("build_estimate", "Runs and helpers", "How long a build will take",
         "Reads a change to Rouh's own code as it starts, says whether it is small, medium or large "
         "and guesses its minutes, which Rouh scales by how past guesses went and says.",
-        purposes=("build_estimate",)),
+        purposes=("build_estimate",), claude_code_on_plan=True),
     # Petar, 25 October 2026: a job asks Rouh for what none of its tools gives, and carries on
     # (`rouh/job_gateway.py`). Its plain tool calls ask no model at all.
     Use("job_request", "Runs and helpers", "What a job asks Rouh for",
         "Reads a background job's request_from_rouh: whether a tool it has does it, whether only "
         "you can give it, or neither. A job's own calls of Rouh's tools ask no model.",
-        purposes=("job_request",)),
+        purposes=("job_request",), claude_code_on_plan=True),
     # Petar, 2 November 2026: "tomorrow I don't get a decision but whatever the new thing gets
     # done". A job's call that would wait on his yes is first read against his own words for
     # the job and his standing rules (`rouh/his_word.py`); covered, it runs.
     Use("his_word", "Runs and helpers", "Whether you already asked for this",
         "Reads a background job's call that would otherwise wait on your yes against your own "
         "words for that job and your standing rules: when they already ask for it, it runs and is "
-        "listed under Done on your word on the Metabolism page.", purposes=("his_word",)),
+        "listed under Done on your word on the Metabolism page.", purposes=("his_word",), claude_code_on_plan=True),
     Use("subagent", "Runs and helpers", "Helpers",
         "look_into and the other helpers a turn sends to look something up.", purposes=("subagent",),
         only=ANTHROPIC, needs="Its loop reads the web with Anthropic's own web search and fetch tools, which run on Anthropic's side.",
@@ -533,36 +543,36 @@ USES: tuple[Use, ...] = (
     # Night 10 of the nightly feature run, 13 October 2026 (`rouh/source_check.py`).
     Use("source_check", "Pages", "Checking a page's sources",
         "Reads each footnoted source of a research page against what the page says it says, and "
-        "marks the ones that say less, otherwise or nothing about it.", purposes=("source_check",)),
+        "marks the ones that say less, otherwise or nothing about it.", purposes=("source_check",), claude_code_on_plan=True),
     # Petar, 13 October 2026, task 94 step 94-08: Ask a question on a gene's card in Mutations
     # (the Gene library until 14 October 2026), answered there from the gene's record, with follow-ups (`rouh/gene_questions.py`).
     Use("gene_question", "Pages", "Questions about a gene",
         "Ask a question on a gene's card in Mutations: answered from that gene's own "
-        "record, with follow-ups.", purposes=("gene_question",)),
+        "record, with follow-ups.", purposes=("gene_question",), claude_code_on_plan=True),
     # Task 98, step 98-16 (Petar, 13 October 2026): the gene log, filled by itself from every change
     # that lands (`rouh/genelog.py`), what each gene is worth to the person (`rouh/geneuse.py`), and
     # the Gene Pool's genes matched to how they use Rouh (`rouh/genepool.py`).
     Use("gene_writer", "Genes", "Writing the gene log",
         "Puts a change that landed in Rouh's code to the gene it built on, a new gene or a sub-gene, "
         "when its commit does not say.",
-        purposes=("gene_writer",)),
+        purposes=("gene_writer",), claude_code_on_plan=True),
     Use("gene_eval", "Genes", "How useful a gene is",
         "Once a month, and when asked: a score, what a gene replaced and the minutes it saves, from "
         "its contract and your relative use of it.",
-        purposes=("gene_eval",)),
+        purposes=("gene_eval",), claude_code_on_plan=True),
     # Petar, 4 November 2026: every idea of the Incubator scored from parts he can read and change
     # (`rouh/incubator_score.py`), in batches, and each new idea as it comes.
     Use("incubator_score", "Genes", "Scoring the Incubator's ideas",
         "Writes each Incubator idea's score parts, impact, confidence, frequency, pain, clarity and "
         "risk, each with a one-line reason, and suggests its stars; never a part or stars you set.",
-        purposes=("incubator_score",), claude_code_on_own=True),
+        purposes=("incubator_score",), claude_code_on_plan=True),
     # Petar, 7 November 2026: titles are too short to grasp an idea, so each is summed up once, in a line,
     # its problem, who it helps, what it looks like in use, its vision, its size and its lookalikes
     # (`rouh/incubator_gist.py`), kept on the idea and never written again on each view.
     Use("incubator_gist", "Genes", "Summing up the Incubator's ideas",
         "Writes each Incubator idea's one-line summary, its problem, who it helps, what it looks like in "
         "use, its vision and size, and names the ideas that are the same; once per idea, never its words.",
-        purposes=("incubator_gist",), claude_code_on_own=True),
+        purposes=("incubator_gist",), claude_code_on_plan=True),
     # Petar, 4 November 2026: Trials (`rouh/trials/`). A made-up person tries each change a person will
     # see, one step at a time, on the Smart tier, and the problems they name are matched against the list.
     # Petar, 1 December 2026: "can you move testing trials to claude code please?" Every one of them asks
@@ -590,20 +600,20 @@ USES: tuple[Use, ...] = (
     Use("gene_match", "Genes", "Genes for you from the Gene Pool",
         "Picks the Gene Pool's genes and branches that fit how you use Rouh, says why, and may "
         "propose how one should be different for you.",
-        purposes=("gene_match",)),
+        purposes=("gene_match",), claude_code_on_plan=True),
     # Petar, 4 December 2026 (task 197): every skill from ClawHub or the Hermes Skills Hub is read
     # once before it is installed, as quoted data; the model can only make the code's verdict
     # stricter (`rouh/skill_checks.py`).
     Use("skill_review", "Genes", "Checking a skill before it is installed",
         "Reads a skill from ClawHub or the Hermes Skills Hub once, as quoted data, before it is "
         "installed, and says whether following it could harm you; it can only make the checks stricter.",
-        purposes=("skill_review",)),
+        purposes=("skill_review",), claude_code_on_plan=True),
     # Petar, 23 October 2026 (task 141): about a hundred days after its birth a Rouh reads its
     # own history and gives itself a second name, with a short line on why (`rouh/birth.py`).
     Use("second_name", "Genes", "A Rouh's second name",
         "Once in its life, about a hundred days after its birth, reads its own history (counts and "
         "the names of its genes, never a chat) and gives itself a second name with a line on why.",
-        purposes=("second_name",)),
+        purposes=("second_name",), claude_code_on_plan=True),
     # Petar, 8 October 2026: a step of a case marked a false alarm starts a run that fixes
     # the check behind it (`case_fixes.py`), a Claude Code run of the one program.
     Use("case_fix_run", "Mail", "Fixing a false alarm",
@@ -620,47 +630,47 @@ USES: tuple[Use, ...] = (
         "routed per message.", purposes=("turn",)),
     Use("case_ask", "Mail", "Questions about a mail case",
         "The question box on a mail case's trace page.",
-        purposes=("case_ask",)),
+        purposes=("case_ask",), claude_code_on_plan=True),
     # Petar, 16 October 2026: promises made in Slack, by him or to him, wait in Decisions
     # (`rouh/slack_promises.py`). Every message Rouh keeps is read, a conversation a call.
     Use("slack_promises", "Slack", "Promises in Slack",
         "Reads new Slack messages for promises made by you or to you, with a deadline, says which "
-        "open ones a later message shows kept, and drafts the nudge for one that is late.", purposes=("slack_promises",)),
+        "open ones a later message shows kept, and drafts the nudge for one that is late.", purposes=("slack_promises",), claude_code_on_plan=True),
     # Petar, 16 October 2026: a Slack channel linked to a task has its decisions written into the
     # task's notes (`rouh/slack_tasks.py`), a linked channel a call when Slack goes quiet.
     Use("slack_decisions", "Slack", "Decisions in a linked channel",
         "Reads new messages in a Slack channel linked to a task for clear decisions, and writes each "
-        "into that task's notes with a link to the message.", purposes=("slack_decisions",)),
+        "into that task's notes with a link to the message.", purposes=("slack_decisions",), claude_code_on_plan=True),
     Use("goal_split", "Goals and the brief", "Splitting a goal into steps",
         "Writes a goal's plan as its steps.",
-        purposes=("goal_split",)),
+        purposes=("goal_split",), claude_code_on_plan=True),
     Use("goal_revise", "Goals and the brief", "Rewriting a goal's step",
         "Rewrites one step of a goal's plan the way it was asked, before it starts.",
-        purposes=("goal_step_revise",)),
+        purposes=("goal_step_revise",), claude_code_on_plan=True),
     Use("morning_brief", "Goals and the brief", "Morning brief",
         "Picks the world stories, the AI news and the day in history for the brief, and reads "
         "which Slack messages wait on you.", purposes=("brief_world", "brief_ai", "brief_history", "brief_slack"),
-        claude_code_on_own=True),
+        claude_code_on_plan=True),
     Use("meeting_brief", "Goals and the brief", "What to raise before a meeting",
         "Reads the mail with a meeting's guests from outside and says where things stand, "
-        "what is open and what to raise, and where you and each guest left things in Slack.", purposes=("meeting_brief", "meeting_slack")),
+        "what is open and what to raise, and where you and each guest left things in Slack.", purposes=("meeting_brief", "meeting_slack"), claude_code_on_plan=True),
     # Petar, 9 October 2026: an answer in his own words to which LinkedIn profile is a meeting
     # guest's is read against the candidates, not failed (`meeting_people.read_with_model`).
     Use("meeting_pick_words", "Goals and the brief", "Reading which profile a meeting guest is",
         "Reads an answer in your own words to which LinkedIn profile is a meeting guest's, when "
-        "it is not simply a name and a number, and asks back when the words fit more than one.", purposes=("meeting_pick_words",)),
+        "it is not simply a name and a number, and asks back when the words fit more than one.", purposes=("meeting_pick_words",), claude_code_on_plan=True),
     Use("meeting_next", "Goals and the brief", "Work to start after a meeting",
         "Reads a meeting's notes from the meeting library and says which work it calls for that "
-        "Rouh can start, waiting in Decisions.", purposes=("meeting_next",)),
+        "Rouh can start, waiting in Decisions.", purposes=("meeting_next",), claude_code_on_plan=True),
     # Night 9 of the nightly feature run, 12 October 2026 (`rouh/answered_in_chat.py`).
     Use("answered_in_chat", "Goals and the brief", "Questions you already answered in a chat",
         "Reads a question waiting in Decisions against what you said in your chats since it was "
-        "asked, and says when one of your messages already answers it.", purposes=("answered_in_chat",)),
+        "asked, and says when one of your messages already answers it.", purposes=("answered_in_chat",), claude_code_on_plan=True),
     # Petar, 18 October 2026: a question reaches him only when work he asked for has truly
     # stopped without him and the answer is his to give (`rouh/decision_gate.py`).
     Use("decision_gate", "Goals and the brief", "Whether a question needs you",
         "Reads a task's or a goal step's question before it reaches Decisions, and keeps it from "
-        "you unless the work truly stopped on it and the answer is yours to give.", purposes=("decision_gate",)),
+        "you unless the work truly stopped on it and the answer is yours to give.", purposes=("decision_gate",), claude_code_on_plan=True),
     # Petar, 7 November 2026: "this is not a decision. This is a blocker action I need to do."
     # What waits on him is read once to tell a hands-on action from a choice, and an action's
     # page is written for someone who forgot everything (`rouh/actions.py`).
@@ -669,14 +679,14 @@ USES: tuple[Use, ...] = (
     Use("contribution_review", "Runs and helpers", "Reviewing a pull request",
         "On the Rouh that makes Rouh's releases, reads each pull request sent to rouh-core and "
         "writes your review of it: what it changes, why, what could go wrong, and what Rouh "
-        "recommends.", purposes=("contribution_review",)),
+        "recommends.", purposes=("contribution_review",), claude_code_on_own=True),
     Use("action_reader", "Goals and the brief", "Whether it is something only you can do",
         "Reads what waits on you once, tells a hands-on step only you can do from a choice, and "
         "writes the action's page: the steps with their links, how Rouh checks it, and the story "
-        "so far.", purposes=("action_reader",)),
+        "so far.", purposes=("action_reader",), claude_code_on_plan=True),
     Use("action_ask", "Goals and the brief", "Questions about something you have to do",
         "Answers a question you ask on an action's page, in place, from what Rouh knows of the "
-        "action and the work it holds up.", purposes=("action_ask",)),
+        "action and the work it holds up.", purposes=("action_ask",), claude_code_on_plan=True),
     # Petar, the evening of 18 October 2026: "No exceptions", Synapse included. Its lab picked
     # its own models per dataset until then (`rouh/synapse/numbers.py`); now each model job is a
     # use here. Its embeddings are not: a dataset's vectors are all one embedding model's, and a
@@ -975,6 +985,26 @@ class Now:
                 self._own_plan = False
         return self._own_plan
 
+    def on_plan(self) -> bool:
+        """Whether this Rouh's own Claude Code is signed in on a Claude plan, as the worker last said
+        (`claude_plan`), where the uses marked `claude_code_on_plan` ask a Claude model there. No when it
+        is not known."""
+        try:
+            from . import claude_plan
+
+            return claude_plan.on() is True
+        except Exception:  # noqa: BLE001 - the per-use API, as before
+            return False
+
+    def _plan_known(self) -> bool | None:
+        """What the worker last said of a Claude plan (`claude_plan.on`): None when not known."""
+        try:
+            from . import claude_plan
+
+            return claude_plan.on()
+        except Exception:  # noqa: BLE001 - not known
+            return None
+
     def can_ask(self, model: str) -> bool:
         """Whether this model's provider has a key here (and, for OpenRouter's and your own
         server's, whether the model is still one it offers)."""
@@ -1058,6 +1088,13 @@ class Now:
             # Claude Code and Codex sign in by themselves; a model of your own server is asked only
             # when that server is set up here and still offers it.
             return next((m for m in models if company(m) not in OPEN_PROVIDERS or self.can_ask(m)), NONE)
+        if use.claude_code_on_plan and self.on_plan():
+            # This Rouh's own Claude Code is on a Claude plan: the first Claude model of its list is asked
+            # there, at $0 per use and with no Anthropic key here, ahead of a model paid per use
+            # (`on_claude_code`). A list with no Claude model on it (a Custom list) keeps its own order.
+            claude = next((m for m in models if company(m) == ANTHROPIC), "")
+            if claude:
+                return claude
         if use.claude_code_on_own and any(company(m) == ANTHROPIC for m in models) and self.own_plan():
             # On the owner's own Rouh a Claude model is asked of Claude Code, which signs in by itself, so
             # it needs no Anthropic key here (`on_claude_code`).
@@ -1134,8 +1171,11 @@ class Now:
                 return use.fallback
             asked = sorted({company(m) for m in self.candidates(use, choice)}, key=PROVIDERS.index)
             who = " or ".join(PROVIDER_NAMES[p] for p in asked) or "any provider"
-            return (f"No model on its list can be asked here: there is no {who} key, so this does "
+            said = (f"No model on its list can be asked here: there is no {who} key, so this does "
                     "not run." + (f" {use.fallback}" if use.fallback else " Add a key in Models, above."))
+            if use.claude_code_on_plan and ANTHROPIC in use.providers and self._plan_known() is False:
+                said += " Or sign in with Claude in Connections, and it runs on your own Claude plan at no cost per use."
+            return said
         if use.decisions and not is_decisions_model(pair.model):
             return (f"{model_name(pair.model)} cannot be asked: OpenAI's Decisions API takes only "
                     + ", ".join(model_name(m) for m in DECISIONS_MODELS) + ", so this does not run.")
@@ -1547,17 +1587,92 @@ ON_OWN_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Co
                     "never the per-use API; if the plan cannot answer, it waits rather than paying.")
 
 
-def on_claude_code(use_id: str, org_id: str | None, model: str) -> bool:
+#: What the Models page says beside a use asked of Claude Code on this Rouh's own Claude plan
+#: (`claude_code_on_plan`), while it is.
+ON_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Code on your own Claude plan, at $0 "
+                "per use; if the plan cannot answer, it waits rather than paying.")
+
+#: What the Models page says beside the same use on a Rouh whose Claude Code is not signed in on a plan.
+FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Connections and this runs on your "
+                       "own Claude plan instead of the per-use API.")
+
+#: Every use that is not asked on a Claude plan, and why (task 182, 20 December 2026). Said in the task and
+#: kept here so a use added later is weighed the same way; the uses on the plan are marked
+#: `claude_code_on_plan` (everybody's) or `claude_code_on_own` (the creator's only).
+NOT_ON_PLAN = {
+    "code_update_run": "a run of its own: already Claude Code or Codex on the subscription",
+    "code_runs": "a run of its own: already on the subscription", "codex_runs": "already Codex on the subscription",
+    "merge_pass": "a run of its own: already on the subscription", "workers": "already on the subscription",
+    "nightly_feature_run": "a run of its own: already on the subscription",
+    "nightly_refactor_run": "a run of its own: already on the subscription",
+    "case_fix_run": "a run of its own: already on the subscription",
+    "heartbeat_decide": "a run of its own: already on the subscription",
+    "trial_tester": "already on Claude Code", "trial_matcher": "already on Claude Code",
+    "trial_writer": "already on Claude Code", "trial_discuss": "already on Claude Code",
+    "trial_step_names": "already on Claude Code",
+    "general": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
+    "chats": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
+    "case_read": "a chat's turn about somebody else's message, with Rouh's tools",
+    "router_decisions": "OpenAI's own Decisions API, which no plan has",
+    "synapse_decisions_api": "OpenAI's own Decisions API, which no plan has",
+    "synapse_decision": "OpenAI's decision backend, which no plan has",
+    "router_question": "it must answer in a second or two, before a chat's reply; Claude Code takes seconds to start",
+    "phone": "live speech on a call: every word has to come at once",
+    "page_listen": "it reads a page aloud as the words come, and a guest on a shared page may ask it",
+    "page_define": "a guest on a shared page may ask it, and a guest's question is not the owner's own use",
+    "askai": "a loop with tools, and a guest on a shared page may ask it",
+    "comment_pass": "a loop with tools, answering other people's comments",
+    "link_space_work": "it works for the people in a live shared space, not only the owner",
+    "subagent": "a loop with Rouh's tools, not one question",
+    "computer_use": "one step after another on a screen, many a minute: not ordinary individual use",
+    "heartbeat_check": "asked on every beat, all day: not ordinary individual use",
+    "provider_check_anthropic": "it checks Anthropic's per-use API itself",
+    "provider_check_openai": "it checks OpenAI's per-use API itself",
+    "key_check_anthropic": "it checks a new API key itself", "key_check_openai": "it checks a new API key itself",
+    "key_check_google": "it checks a new API key itself",
+    "code_adapt": "Rouh's protected update path: frontier models checked by the core, changed in a step of its own",
+    "triage": "no longer used",
+    "synapse_helper": "memory reading, about 1,800 calls a day: well past ordinary individual use",
+    "synapse_sections": "memory reading of long files, hundreds of calls a day",
+    "synapse_vision": "memory's eyes, read with each picture that comes in: memory reading",
+    "synapse_answer": "memory's own answers, in its loop and its benchmarks",
+    "synapse_recall_first": "on every message, within a few seconds, racing a second reader",
+    "synapse_recall_second": "on every message, within a few seconds",
+    "synapse_dream": "improving memory, the creator's; it goes through OpenAI's Batch API at half price",
+    "double_judge": "it compares two per-use models to choose between them: that is the comparison itself",
+}
+
+
+def on_claude_code(use_id: str, org_id: str | None, model: str, user_id: str = "") -> bool:
     """Whether this use's question, to this model, is asked of Claude Code on the subscription here
-    rather than of the per-use API: always for a use marked `claude_code` (Trials), and for one marked
-    `claude_code_on_own` only on the owner's own Rouh (`lean.preset` "creator") and only for a Claude
-    model. Never raises: when it cannot be told, the answer is no, which is the per-use API as before."""
+    rather than of the per-use API: always for a use marked `claude_code` (Trials); for one marked
+    `claude_code_on_plan` on any Rouh whose own Claude Code is signed in on a Claude plan (`claude_plan`),
+    for a Claude model, and never for a person who is not one of its administrators (`user_id`, a guest);
+    and for one marked `claude_code_on_own` only on the owner's own Rouh (`lean.preset` "creator") and only
+    for a Claude model. Never raises: when it cannot be told, the answer is no, which is the per-use API as
+    before."""
     use = BY_ID.get(use_id)
     if use is None:
         return False
     if use.claude_code:
         return True
-    if not use.claude_code_on_own or company(model) != ANTHROPIC:
+    if company(model) != ANTHROPIC:
+        return False
+    if use.claude_code_on_plan:
+        try:
+            from . import claude_plan
+
+            if claude_plan.on() is not True:
+                return False
+            if user_id:
+                from . import freechat
+
+                return freechat.may_use_workspace(str(user_id))
+            return True
+        except Exception:  # noqa: BLE001 - cannot be told: the per-use API, as before
+            log.exception("whether %s runs on Claude Code here could not be told", use_id)
+            return False
+    if not use.claude_code_on_own:
         return False
     try:
         from . import lean
@@ -1566,6 +1681,25 @@ def on_claude_code(use_id: str, org_id: str | None, model: str) -> bool:
     except Exception:  # noqa: BLE001 - cannot be told: the per-use API, as before
         log.exception("whether %s runs on Claude Code here could not be told", use_id)
         return False
+
+
+def _plan_said(use: Use, now: "Now", model: str) -> str:
+    """What the Models page says beside a use about the Claude plan: that it runs there, that it would be
+    free with a Claude sign-in, or, for a use with nothing to do with it, its own fallback."""
+    if use.claude_code_on_own and on_claude_code(use.id, now.org, model):
+        return ON_OWN_PLAN_SAID
+    if use.claude_code_on_plan:
+        if on_claude_code(use.id, now.org, model):
+            return ON_PLAN_SAID
+        try:
+            from . import claude_plan
+
+            known = claude_plan.on()
+        except Exception:  # noqa: BLE001 - not known: nothing said
+            known = None
+        if known is False:
+            return FREE_WITH_PLAN_SAID
+    return "" if company(model) in OPEN_PROVIDERS else use.fallback
 
 
 def next_claude_model(first: str) -> str:
@@ -1782,6 +1916,8 @@ def _list_shown(models: list, asked: str, doc: dict, now: "Now", use: Use | None
         shown["asked"] = m == asked
         if use is not None and not use.needs_key and company(m) not in OPEN_PROVIDERS:
             shown["has_key"] = True        # signs in by itself
+        elif use is not None and use.claude_code_on_plan and company(m) == ANTHROPIC and now.on_plan():
+            shown["has_key"] = True        # Claude Code on this Rouh's own Claude plan signs in by itself
         elif use is not None and use.claude_code_on_own and company(m) == ANTHROPIC and now.own_plan():
             shown["has_key"] = True        # Claude Code on the owner's own Rouh signs in by itself
         out.append(shown)
@@ -1847,8 +1983,8 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
                 "recommended_model": plain.pair(use.id).model if rec_choice != OFF else "",
                 "only": use.only, "providers": list(use.providers), "needs": use.needs,
                 # A run on a model of your own server uses no sign-in, so the sign-in is not said.
-                "fallback_said": (ON_OWN_PLAN_SAID if use.claude_code_on_own and on_claude_code(use.id, now.org, pair.model)
-                                  else "" if company(pair.model) in OPEN_PROVIDERS else use.fallback),
+                "fallback_said": _plan_said(use, now, pair.model),
+                "on_plan": on_claude_code(use.id, now.org, pair.model) and not use.claude_code,
                 "blocked": now.blocked(use.id),
                 "off_said": use.off_said, "options": options,
                 "changed": not _same(choice, rec_choice), "locked": use.id in now.locked,
