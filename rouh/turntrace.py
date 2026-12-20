@@ -34,6 +34,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import logging
+import re
 import threading
 import time
 
@@ -72,6 +73,30 @@ def _short(value, most: int) -> str:
             value = str(value)
     value = " ".join(value.split())
     return value if len(value) <= most else value[: most - 1] + "\u2026"
+
+
+#: How much of the answer's words since its last step are kept to find the plan in.
+STEP_WORDS_MAX = 600
+#: The longest plan the live line says, in characters.
+PLAN_MAX = 70
+
+
+def plan_of(words: str) -> str:
+    """The plan the answer gave its next step: the last sentence it wrote before calling the
+    tools, cut to a line and without its full stop, or ""."""
+    text = " ".join(str(words or "").split())
+    text = re.sub(r"[*_`#>]+", "", text).strip()
+    if not text:
+        return ""
+    sentences = [x.strip() for x in re.split(r"(?<=[.!?:])\s+", text) if x.strip()]
+    said = sentences[-1] if sentences else text
+    said = worklabel.redact(said).rstrip(" .:;,!")
+    said = re.sub(r"^(?:(?:ok(?:ay)?|now|first|next|then|so)[,:]?\s+)*(?:let me|let's|i'll|i will|i'm going to)\s+",
+                  "", said, flags=re.I) or said
+    if len(said) > PLAN_MAX:
+        cut = said[:PLAN_MAX].rsplit(" ", 1)[0].rstrip(" ,;:")
+        said = cut + "\u2026"
+    return said[:1].upper() + said[1:]
 
 
 class Trace:
@@ -133,6 +158,13 @@ class Trace:
         self.synapse: list[dict] = []
         #: Keeps the timeline with the turn again (`runtime.Turn`), for what arrives once it is over.
         self.keep = None
+        #: The words the answer wrote since its last step of tools, and the plan they gave the step now
+        #: running (`plan_of`): the live line says it before the tool's own words. Petar, 20 December
+        #: 2026: "it is not only about using tools, it is about what is the strategy of attacking the
+        #: problem", and no call of a model only for the line: it is read from the answer's own stream.
+        self._step_words = ""
+        self._plan = ""
+        self._after_tools = False
         self._n = 0
         self._lock = threading.Lock()
         self._sent_at = 0.0
@@ -243,6 +275,10 @@ class Trace:
                 # The recall's own trace in Synapse is written once the turn is over.
                 self._keep_again()
         elif kind == "assistant_delta" and str(message.get("text") or "").strip():
+            if self._after_tools:
+                # Words after a step's tools start the next step: the last plan is over.
+                self._after_tools, self._step_words, self._plan = False, "", ""
+            self._step_words = (self._step_words + str(message.get("text") or ""))[-STEP_WORDS_MAX:]
             at = self.ms()
             if self.first_word_ms is None:
                 self.first_word_ms = at
@@ -254,10 +290,14 @@ class Trace:
                 self.update(lane["id"], first_word_ms=at)
             self.touch()
         elif kind == "tool_start" and not message.get("orb_only"):
+            if self._step_words.strip():
+                self._plan = plan_of(self._step_words)
+            self._step_words, self._after_tools = "", True
             key = "tool-" + str(message.get("id") or message.get("name") or "")
             self.start("tool", str(message.get("name") or "tool"), key=key,
                        what=str(message.get("what") or "")[:200], input=_short(message.get("input"), 600),
-                       plain=str(message.get("plain") or "")[:80] or worklabel.plain_doing(message.get("name")))
+                       plain=str(message.get("plain") or "")[:80] or worklabel.plain_doing(message.get("name")),
+                       plan=self._plan)
         elif kind == "tool_update" and not message.get("orb_only"):
             key = "tool-" + str(message.get("id") or message.get("name") or "")
             if message.get("input") is not None:
@@ -288,6 +328,8 @@ class Trace:
         """A request of the answer went out (`llmlog.Entry`): a bar for it, waiting for its first word."""
         if purpose != "turn":
             return ""
+        # A new request is a new step: a plan is only the one its own words give it.
+        self._step_words, self._plan, self._after_tools = "", "", False
         n = sum(1 for lane in self.lanes if lane["kind"] == "model") + 1
         if n == 1 and self._ready_ms is not None:
             self.waited("Getting the request ready", self.started_at + self._ready_ms / 1000)
@@ -429,7 +471,15 @@ class Trace:
             # In plain words, never the tool's name or the command it ran (Petar, 20 December 2026:
             # what Rouh is doing right now, as another assistant says "Updating settings").
             lane = tool[-1]
-            return lane.get("plain") or worklabel.plain_doing(lane.get("name"))
+            doing = lane.get("plain") or worklabel.plain_doing(lane.get("name"))
+            plan = lane.get("plan") or ""
+            if not plan:
+                return doing
+            # "Looking at your calendar" says the tool already: no "→ checking your calendar" after it.
+            what = doing.split(" ", 1)[-1].lower()
+            if what in plan.lower():
+                return plan
+            return f"{plan} \u2192 {doing[:1].lower()}{doing[1:]}"
         model = [lane for lane in running if lane["kind"] == "model"]
         if model:
             lane = model[-1]

@@ -978,8 +978,8 @@
   },
   {
    "key": "first-line",
-   "title": "One line before the first tool",
-   "version": 1,
+   "title": "One line of plan before each step",
+   "version": 2,
    "when": {
     "in": [
      "chats"
@@ -990,7 +990,7 @@
     "position": 905
    },
    "group": "work",
-   "text": "Before your first tool:\nWhen this reply needs a tool before you can answer, its first words are one\nshort line of what you are doing, such as \"Looking at your calendar.\", written\nbefore you call anything, so the person sees words within seconds instead of\nwaiting in silence. Once per reply, never a line for each tool, and none when\nyou answer without a tool."
+   "text": "Before each step:\nWhen this reply needs a tool, write one short line of your plan before each step of tools,\nsaying what you are finding out or doing and why, such as \"Checking whether the invoice was paid.\",\nwritten before you call anything. A step is the tools you call together; the line goes before the\nfirst step too, so the person sees words within seconds instead of waiting in silence. The person\nsees this line live while the step runs, so say the goal of the step, not the tool's name, and keep\nit under ten words. Write none when you answer without a tool."
   },
   {
    "key": "from-telegram",

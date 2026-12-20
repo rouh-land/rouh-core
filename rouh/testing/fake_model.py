@@ -19,7 +19,8 @@ It also calls a tool when the person's own words tell it to. A line like
 
     TOOL delegate_task {"task": "sleep 600", "title": "A long job"}
 
-typed into the box comes back as a real `tool_use` block, so a test can drive a
+typed into the box comes back as a real `tool_use` block (with `"__plan": "words"` among its
+arguments, those words are written as text before it, the plan line of `first-line`), so a test can drive a
 whole tool turn - Rouh runs the tool, sends the result back, and this answers
 in words - without a real model deciding anything. The words the test types are
 the trigger, so the test reads as what the person did. Several `TOOL` lines in
@@ -3619,6 +3620,19 @@ def build_app(record_dir: str) -> FastAPI:
                 time.sleep(HANG_SECONDS)
                 return
             at = 1 if thinks else 0
+            # A plan line before the step, as the rule `first-line` asks of a real model: a call typed
+            # with `"__plan": "Checking whether the invoice was paid."` in its arguments has those words
+            # written first, as text, and the argument left out of the call itself.
+            plans = [str(a.pop("__plan")) for _n, a in calls if isinstance(a, dict) and "__plan" in a]
+            if plans:
+                yield _sse("content_block_start", {
+                    "type": "content_block_start", "index": at,
+                    "content_block": {"type": "text", "text": ""}})
+                yield _sse("content_block_delta", {
+                    "type": "content_block_delta", "index": at,
+                    "delta": {"type": "text_delta", "text": " ".join(plans)}})
+                yield _sse("content_block_stop", {"type": "content_block_stop", "index": at})
+                at += 1
             for n, (name, args) in enumerate(calls):
                 yield _sse("content_block_start", {
                     "type": "content_block_start", "index": at + n,
