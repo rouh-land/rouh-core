@@ -229,6 +229,15 @@ class Use:
     #: the LLM service routes it there (`llm.ask`). Petar, 1 December 2026: "can you move
     #: testing trials to claude code please?" Only with `only=ANTHROPIC`.
     claude_code: bool = False
+    #: Whether its one question is asked of Claude Code on the subscription, as `claude_code` is, but
+    #: only on the owner's own Rouh (the Creator Rouh, `lean.preset` "creator") and only while its
+    #: model is a Claude model: every other Rouh asks the per-use API as before, so nobody else's Rouh
+    #: ever runs on the owner's plan (`on_claude_code`). Petar, 20 December 2026 (task 182, step
+    #: 182-34): "So, should I be switching those to subscription? Am I allowed? If I am allowed I don't
+    #: see why I would not do the switch." The Incubator's scoring and summing up, the morning brief and
+    #: memory's self-test judge. When the plan cannot answer (its limit reached) the call fails, and is
+    #: never sent to the per-use API instead.
+    claude_code_on_own: bool = False
 
     @property
     def providers(self) -> tuple:
@@ -546,14 +555,14 @@ USES: tuple[Use, ...] = (
     Use("incubator_score", "Genes", "Scoring the Incubator's ideas",
         "Writes each Incubator idea's score parts, impact, confidence, frequency, pain, clarity and "
         "risk, each with a one-line reason, and suggests its stars; never a part or stars you set.",
-        purposes=("incubator_score",)),
+        purposes=("incubator_score",), claude_code_on_own=True),
     # Petar, 7 November 2026: titles are too short to grasp an idea, so each is summed up once, in a line,
     # its problem, who it helps, what it looks like in use, its vision, its size and its lookalikes
     # (`rouh/incubator_gist.py`), kept on the idea and never written again on each view.
     Use("incubator_gist", "Genes", "Summing up the Incubator's ideas",
         "Writes each Incubator idea's one-line summary, its problem, who it helps, what it looks like in "
         "use, its vision and size, and names the ideas that are the same; once per idea, never its words.",
-        purposes=("incubator_gist",)),
+        purposes=("incubator_gist",), claude_code_on_own=True),
     # Petar, 4 November 2026: Trials (`rouh/trials/`). A made-up person tries each change a person will
     # see, one step at a time, on the Smart tier, and the problems they name are matched against the list.
     # Petar, 1 December 2026: "can you move testing trials to claude code please?" Every one of them asks
@@ -630,7 +639,8 @@ USES: tuple[Use, ...] = (
         purposes=("goal_step_revise",)),
     Use("morning_brief", "Goals and the brief", "Morning brief",
         "Picks the world stories, the AI news and the day in history for the brief, and reads "
-        "which Slack messages wait on you.", purposes=("brief_world", "brief_ai", "brief_history", "brief_slack")),
+        "which Slack messages wait on you.", purposes=("brief_world", "brief_ai", "brief_history", "brief_slack"),
+        claude_code_on_own=True),
     Use("meeting_brief", "Goals and the brief", "What to raise before a meeting",
         "Reads the mail with a meeting's guests from outside and says where things stand, "
         "what is open and what to raise, and where you and each guest left things in Slack.", purposes=("meeting_brief", "meeting_slack")),
@@ -712,7 +722,7 @@ USES: tuple[Use, ...] = (
         "recall, raced against the first."),
     Use("synapse_judge", "Synapse", "Judging Synapse's answers",
         "Scores Synapse's answers and citations in its benchmarks, so a change can be measured.",
-        purposes=("synapse_judge",)),
+        purposes=("synapse_judge",), claude_code_on_own=True),
     Use("synapse_dream", "Synapse", "Dreaming",
         "Proposes what Synapse should change about itself from what it saw, for the gate to test.",
         purposes=("synapse_dream",)),
@@ -946,6 +956,18 @@ class Now:
         locked."""
         return not self.auto_in(box_of(item)) or item in self.locked
 
+    def own_plan(self) -> bool:
+        """Whether this is the owner's own Rouh, where the uses marked `claude_code_on_own` ask Claude
+        Code on the subscription (`lean.preset` "creator"). Read once; no when it cannot be told."""
+        if not hasattr(self, "_own_plan"):
+            try:
+                from . import lean
+
+                self._own_plan = lean.preset(self.org) == "creator"
+            except Exception:  # noqa: BLE001 - the per-use API, as before
+                self._own_plan = False
+        return self._own_plan
+
     def can_ask(self, model: str) -> bool:
         """Whether this model's provider has a key here (and, for OpenRouter's and your own
         server's, whether the model is still one it offers)."""
@@ -1029,6 +1051,10 @@ class Now:
             # Claude Code and Codex sign in by themselves; a model of your own server is asked only
             # when that server is set up here and still offers it.
             return next((m for m in models if company(m) not in OPEN_PROVIDERS or self.can_ask(m)), NONE)
+        if use.claude_code_on_own and any(company(m) == ANTHROPIC for m in models) and self.own_plan():
+            # On the owner's own Rouh a Claude model is asked of Claude Code, which signs in by itself, so
+            # it needs no Anthropic key here (`on_claude_code`).
+            return next((m for m in models if company(m) == ANTHROPIC or self.can_ask(m)), NONE)
         return next((m for m in models if self.can_ask(m)), NONE)
 
     def _fallback(self, use: Use, choice) -> str:
@@ -1509,6 +1535,32 @@ def second_opinion(use_id: str, first: str, org_id: str | None = None, cfg=None)
     return None
 
 
+#: What the Models page says beside a use asked of Claude Code on this Rouh only (`claude_code_on_own`).
+ON_OWN_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Code on your Claude subscription, "
+                    "never the per-use API; if the plan cannot answer, it waits rather than paying.")
+
+
+def on_claude_code(use_id: str, org_id: str | None, model: str) -> bool:
+    """Whether this use's question, to this model, is asked of Claude Code on the subscription here
+    rather than of the per-use API: always for a use marked `claude_code` (Trials), and for one marked
+    `claude_code_on_own` only on the owner's own Rouh (`lean.preset` "creator") and only for a Claude
+    model. Never raises: when it cannot be told, the answer is no, which is the per-use API as before."""
+    use = BY_ID.get(use_id)
+    if use is None:
+        return False
+    if use.claude_code:
+        return True
+    if not use.claude_code_on_own or company(model) != ANTHROPIC:
+        return False
+    try:
+        from . import lean
+
+        return lean.preset(org_id) == "creator"
+    except Exception:  # noqa: BLE001 - cannot be told: the per-use API, as before
+        log.exception("whether %s runs on Claude Code here could not be told", use_id)
+        return False
+
+
 def next_claude_model(first: str) -> str:
     """The Claude model after `first` on the Models page's own list of Anthropic's models
     (`config.ANTHROPIC_CHOICES`), for a use asked of Claude Code (`Use.claude_code`) whose model
@@ -1723,6 +1775,8 @@ def _list_shown(models: list, asked: str, doc: dict, now: "Now", use: Use | None
         shown["asked"] = m == asked
         if use is not None and not use.needs_key and company(m) not in OPEN_PROVIDERS:
             shown["has_key"] = True        # signs in by itself
+        elif use is not None and use.claude_code_on_own and company(m) == ANTHROPIC and now.own_plan():
+            shown["has_key"] = True        # Claude Code on the owner's own Rouh signs in by itself
         out.append(shown)
     return out
 
@@ -1786,7 +1840,8 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
                 "recommended_model": plain.pair(use.id).model if rec_choice != OFF else "",
                 "only": use.only, "providers": list(use.providers), "needs": use.needs,
                 # A run on a model of your own server uses no sign-in, so the sign-in is not said.
-                "fallback_said": "" if company(pair.model) in OPEN_PROVIDERS else use.fallback,
+                "fallback_said": (ON_OWN_PLAN_SAID if use.claude_code_on_own and on_claude_code(use.id, now.org, pair.model)
+                                  else "" if company(pair.model) in OPEN_PROVIDERS else use.fallback),
                 "blocked": now.blocked(use.id),
                 "off_said": use.off_said, "options": options,
                 "changed": not _same(choice, rec_choice), "locked": use.id in now.locked,

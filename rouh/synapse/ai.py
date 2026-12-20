@@ -515,6 +515,73 @@ async def _generate_once(model: str, instructions: str, text: str, schema: dict,
     return parsed, _usage_of(getattr(got, "usage", None)), str(getattr(got, "model", model) or model)
 
 
+#: The backend a call asked of Claude Code on the subscription is written down under on the trace.
+PLAN_BACKEND = "claude_code"
+
+
+def on_plan(use: str, org_id, model: str) -> bool:
+    """Whether this use's call is asked of Claude Code on the subscription here (`modeldefaults.on_claude_code`).
+    Never raises: no, when it cannot be told."""
+    try:
+        from .. import modeldefaults
+
+        return modeldefaults.on_claude_code(use, str(org_id or "") or None, model)
+    except Exception:  # noqa: BLE001 - the per-use API, as before
+        log.exception("whether %s runs on Claude Code could not be told", use)
+        return False
+
+
+def _json_in(words: str) -> dict:
+    """The one JSON object in an answer, fenced or not; {} when there is none."""
+    words = (words or "").strip()
+    if words.startswith("```"):
+        words = words.split("\n", 1)[-1].rsplit("```", 1)[0]
+    try:
+        got = json.loads(words)
+    except ValueError:
+        start, end = words.find("{"), words.rfind("}")
+        try:
+            got = json.loads(words[start:end + 1]) if start >= 0 < end else {}
+        except ValueError:
+            got = {}
+    return got if isinstance(got, dict) else {}
+
+
+def _said(trace, purpose: str, owner: dict | None) -> dict:
+    """What `_about` says of a memory call, as a dict, read on the thread that asks."""
+    from . import feeds
+
+    owner = owner or {}
+    here = llmlog.current()
+    return {"purpose": f"synapse_{purpose}", "subject": f"synapse/{trace.dataset_id}/{trace.id}" if trace else "synapse",
+            "user_id": str(owner.get("user_id") or ""), "org_id": str(owner.get("org_id") or ""),
+            "source": here.get("source") or feeds.of_purpose(purpose) or "", "source_key": here.get("source_key") or ""}
+
+
+async def _generate_plan(model: str, instructions: str, text: str, schema: dict, effort: str, use: str,
+                         said: dict, timeout: float) -> tuple[dict, dict, str]:
+    """The same structured answer, asked of Claude Code on the subscription (`llm.ask_claude_code`): Claude
+    Code's print mode has no schema of its own, so the schema goes in the instructions and the one JSON object
+    is read from the answer. Raises when Claude Code cannot answer (its plan's limit, no sign-in), and is never
+    tried on the per-use API instead."""
+    from .. import llm
+
+    system = (instructions + "\n\nAnswer with one JSON object and nothing else, no code fence, held to this "
+              "JSON schema:\n" + json.dumps(schema, ensure_ascii=False))
+    got = await llm.ask_claude_code(model, effort or "", system=system, messages=text, timeout=timeout, use=use,
+                                    subject=said.get("subject") or "", said=said)
+    if llm.refused(got):
+        raise RuntimeError(f"{model} declined to answer on Claude Code")
+    parsed = _json_in(got.text)
+    if not parsed:
+        raise RuntimeError(f"{model} on Claude Code gave no JSON object")
+    u = got.usage or {}
+    usage = {"input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
+             "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
+             "plan": "claude_code", "list_usd": float(u.get("list_usd") or 0)}
+    return parsed, usage, got.model or model
+
+
 def backend_of(model: str) -> str:
     from ..config import provider_of
 
@@ -523,12 +590,17 @@ def backend_of(model: str) -> str:
 
 def generate(*, model: str, instructions: str, text: str, schema: dict, name: str,
              purpose: str, trace=None, items=(), effort: str | None = None, max_tokens: int = 4000,
-             owner: dict | None = None, timeout: float | None = None, cache_key: str = "") -> dict:
+             owner: dict | None = None, timeout: float | None = None, cache_key: str = "", use: str = "") -> dict:
     """One structured answer from a generative model, written down on the trace.
 
     `model` is the one the Models page has for the job asking (`numbers.MODEL_USES`): nothing here
     picks or swaps one. It thinks at the level that comes with it (`modelstandard.effort`) unless
-    `effort` says otherwise."""
+    `effort` says otherwise.
+
+    `use` is the Models page's use asking (`synapse_judge`), for one that may be asked of Claude Code
+    on the subscription here rather than of the per-use API (`modeldefaults.on_claude_code`; Petar,
+    20 December 2026, task 182): it then goes there, costs $0, and is never sent to the API instead
+    when the plan cannot answer (`_generate_plan`)."""
     if effort is None:
         from .. import modelstandard
 
@@ -536,18 +608,24 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
         effort = "" if effort == "none" and is_claude(model) else effort
     timeout = GENERATE_LIMIT if timeout is None else timeout
     began = time.time()
+    plan = bool(use) and on_plan(use, (owner or {}).get("org_id"), model)
     try:
-        parsed, usage, served = run(_generate(model, instructions, text, schema, name, effort, max_tokens,
-                                              _about(trace, purpose, owner), cache_key), timeout)
+        if plan:
+            parsed, usage, served = run(_generate_plan(model, instructions, text, schema, effort, use,
+                                                       _said(trace, purpose, owner), timeout), timeout + 30)
+        else:
+            parsed, usage, served = run(_generate(model, instructions, text, schema, name, effort, max_tokens,
+                                                  _about(trace, purpose, owner), cache_key), timeout)
     except Exception as exc:
         if trace is not None:
             trace.call(kind="generate", purpose=purpose, backend=backend_of(model), model=model,
                        ms=int((time.time() - began) * 1000), items=items, ok=False,
                        error=f"{type(exc).__name__}: {exc}")
         raise
-    ms, cost = int((time.time() - began) * 1000), price(usage, model)
+    ms, cost = int((time.time() - began) * 1000), 0.0 if plan else price(usage, model)
     if trace is not None:
-        trace.call(kind="generate", purpose=purpose, backend=backend_of(model), model=model, version=served,
+        trace.call(kind="generate", purpose=purpose, backend=PLAN_BACKEND if plan else backend_of(model), model=model,
+                   version=served,
                    ms=ms, tokens_in=usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0),
                    tokens_out=usage.get("output_tokens", 0), cost=cost, items=items)
     parsed.update({"_model": served, "_ms": ms, "_cost": cost, "_usage": usage})

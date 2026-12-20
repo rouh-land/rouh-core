@@ -562,16 +562,63 @@ def unscored_ids(who) -> list[int]:
     return list(incubator._rows(who).filter(scored_at__isnull=True).order_by("number").values_list("id", flat=True))
 
 
+class Backoff:
+    """When the beat may ask a model again after its asks failed. Petar's Rouh tried 2,240 failed
+    Incubator calls in three days while its Anthropic credit was empty (task 182, step 182-34), because
+    every beat (`runtime.EVOLUTION_EVERY`) sent its four batches again. Now a beat whose first batch
+    fails waits: 15 minutes, then twice as long each time it fails again, at most 12 hours; one that
+    answers starts over. Safe from any thread."""
+
+    FIRST = 15 * 60
+    MOST = 12 * 3600
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self._lock = threading.Lock()
+        self._held: dict = {}     # key: (failures in a row, not before)
+
+    def ready(self, key, now: float | None = None) -> bool:
+        with self._lock:
+            held = self._held.get(key)
+        return held is None or (now or time.time()) >= held[1]
+
+    def failed(self, key, why: str = "", now: float | None = None) -> float:
+        """One more failure; how many seconds until the next try."""
+        with self._lock:
+            n = (self._held.get(key) or (0, 0.0))[0] + 1
+            wait = min(self.MOST, self.FIRST * 2 ** (n - 1))
+            self._held[key] = (n, (now or time.time()) + wait)
+        log.warning("%s failed %d time%s in a row (%s); the next try in %d minutes", self.name, n,
+                    "" if n == 1 else "s", (why or "no answer")[:200], wait // 60)
+        return wait
+
+    def worked(self, key) -> None:
+        with self._lock:
+            self._held.pop(key, None)
+
+
+#: The beat's back-off for scoring (`Backoff`).
+BACKOFF = Backoff("The Incubator's scoring")
+
+
 async def sweep(who) -> int:
     """Mutations' beat: any idea still without a score is scored. Not while a whole run is going, and
-    at most a few batches a beat, so a Rouh without a model does not ask again and again."""
-    if (PROGRESS.get(_key(who)) or {}).get("running"):
+    at most a few batches a beat, so a Rouh without a model does not ask again and again: one batch
+    first, the rest only when it answered, and after a failure not again until `BACKOFF` says."""
+    key = _key(who)
+    if (PROGRESS.get(key) or {}).get("running") or not BACKOFF.ready(key):
         return 0
     ids = await asyncio.to_thread(unscored_ids, who)
     if not ids:
         return 0
-    got = await score(who, ids[:BATCH * AT_ONCE])
-    return got["scored"]
+    first = await score(who, ids[:BATCH])
+    if first["failed"] and not first["scored"]:
+        BACKOFF.failed(key, "; ".join(first.get("errors") or []))
+        return 0
+    BACKOFF.worked(key)
+    rest = ids[BATCH:BATCH * AT_ONCE]
+    more = await score(who, rest) if rest else {"scored": 0}
+    return first["scored"] + more["scored"]
 
 
 async def start_all(who, *, force: bool = False) -> dict:

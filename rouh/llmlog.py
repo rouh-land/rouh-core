@@ -226,6 +226,42 @@ def about(who=None, **said):
         _ABOUT.reset(token)
 
 
+#: The endpoint a question asked of Claude Code on the subscription is written down under
+#: (`plan_call`): it went to no API endpoint, and its cost is the plan's, so $0.
+PLAN_ENDPOINT = "claude_code"
+
+
+def plan_call(*, model: str, effort: str = "", began: float, said: dict | None = None, usage: dict | None = None,
+              served: str = "", text: str = "", ms: int = 0, error: str = "") -> None:
+    """One question asked of Claude Code on the subscription (`llm.ask_claude_code`), written into the
+    cost log at $0 (Petar, 20 December 2026, task 182: Rouh's background uses moved onto the plan should
+    show there as plan calls, not vanish): endpoint `PLAN_ENDPOINT`, `usage["plan"]` "claude_code" and
+    `usage["list_usd"]` what the same call would have cost per use. A call that failed (the plan's limit,
+    no sign-in) is written as an error, still at $0. Never raises: the log is never why a call fails."""
+    try:
+        from .models import LLMRequest
+
+        about = {**current(), **{k: v for k, v in (said or {}).items() if v}}
+        now = time.time()
+        tokens = usage or {}
+        LLMRequest.objects.create(
+            started_at=began, finished_at=now,
+            org_id=str(about.get("org_id") or "")[:80], user_id=str(about.get("user_id") or "")[:80],
+            session_id=str(about.get("session_id") or ""), turn_id=str(about.get("turn_id") or ""),
+            purpose=str(about.get("purpose") or "")[:120], subject=str(about.get("subject") or "")[:300],
+            source=str(about.get("source") or "")[:80], source_key=str(about.get("source_key") or "")[:300],
+            caller=_caller(), provider="anthropic", endpoint=PLAN_ENDPOINT, model=str(model or ""),
+            effort=str(effort or ""), status="error" if error else "ok",
+            served_model=str(served or model or ""), stop_reason=str(tokens.get("stop_reason") or ""),
+            error_type="claude_code" if error else "", error=str(error or "")[:2000],
+            text=str(text or "")[:ANSWER_MAX], answered={"text": str(text or "")[:ANSWER_MAX]} if text else None,
+            input_tokens=int(tokens.get("input_tokens") or 0), output_tokens=int(tokens.get("output_tokens") or 0),
+            usage={**{k: v for k, v in tokens.items() if k != "refusal"}, "plan": "claude_code"},
+            cost_usd=Decimal("0"), duration_ms=int(ms or (now - began) * 1000))
+    except Exception:  # noqa: BLE001 - the log is never why a call fails
+        log.warning("a call on Claude Code could not be written into the cost log", exc_info=True)
+
+
 @contextlib.contextmanager
 def priced_by_caller(usd: float | None):
     """Say what the requests made inside this block cost, for a provider whose answer says no

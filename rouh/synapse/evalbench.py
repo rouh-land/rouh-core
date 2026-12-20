@@ -177,6 +177,18 @@ def _summary(rows: list[dict], s) -> dict:
             "cost_per_question_usd": out["cost"], "leaks": out["leaks"], "errors": out["errors"]}
 
 
+def _judge_tonight(judge: bool, ds: dict, s, log=None) -> tuple[bool, str]:
+    """Whether a pass to be judged really is: only when the judge can answer now (`evaluate.judge_ready`).
+    Unjudged, a pass asks no answers either (`evaluate.ask_one`), so a night the judge cannot judge pays
+    for none (task 182, step 182-34). Whether, and why not."""
+    if not judge:
+        return False, ""
+    ok, why = evaluate.judge_ready(ds, s)
+    if not ok and log:
+        log(f"unjudged: {why}")
+    return ok, why
+
+
 def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] = SETS, only: list[int] | None = None,
         log=None) -> dict:
     """One pass of the benchmark on the frozen dataset, with this checkout's code. Returns the whole result.
@@ -190,6 +202,7 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
     bench = load()
     install(ds, bench)
     s = datasets.settings(ds, PINNED)
+    judge, unjudged = _judge_tonight(judge, ds, s, log)
     config = {"label": "benchmark", "override": dict(PINNED)}
     qs = [q for q in evaluate.questions(ds) if (q.get("grp") or "").split("/", 1)[0] in sets]
     if only:
@@ -221,7 +234,7 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
         summary[st] = _summary([r for r in rows if r["set"] == st], s)
     spend = round(sum(float(r.get("cost") or 0) + float(r.get("judge_spend") or 0) for r in rows), 4)
     return {"benchmark": NAME, "version": bench["version"], "fingerprint": fingerprint(), "dataset": ds["id"],
-            "synapse_code": synapse_code(), "judged": judge, "started_at": began, "seconds": round(time.time() - began, 1), "pinned": PINNED,
+            "synapse_code": synapse_code(), "judged": judge, "unjudged_why": unjudged, "started_at": began, "seconds": round(time.time() - began, 1), "pinned": PINNED,
             "judge_model": s.judge_model,
             "spend_usd": spend, "summary": summary, "reference": REFERENCE, "rows": rows}
 
@@ -332,6 +345,7 @@ def run_current(org_id: str, user_id: str, *, judge: bool = True, log=None) -> d
     began = time.time()
     ids = _install_current(ds, bench)
     s = datasets.settings(ds, PINNED)
+    judge, unjudged = _judge_tonight(judge, ds, s, log)
     config = {"label": "benchmark current", "override": dict(PINNED)}
     by_id = {q["id"]: q for q in evaluate.questions(ds)}
     entries = [(e, by_id.get(ids.get(str(e["id"])))) for e in bench["sets"]["current"]]
@@ -365,5 +379,5 @@ def run_current(org_id: str, user_id: str, *, judge: bool = True, log=None) -> d
     summary["current"]["stale_shown"] = sum(1 for r in with_stale if r.get("stale_shown"))
     spend = round(sum(float(r.get("cost") or 0) + float(r.get("judge_spend") or 0) for r in rows), 4)
     return {"benchmark": CURRENT_NAME, "version": bench["version"], "dataset": ds["id"], "synapse_code": synapse_code(),
-            "judged": judge, "started_at": began, "seconds": round(time.time() - began, 1), "pinned": PINNED,
-            "judge_model": s.judge_model, "spend_usd": spend, "summary": summary, "rows": rows}
+            "judged": judge, "unjudged_why": unjudged, "started_at": began, "seconds": round(time.time() - began, 1),
+            "pinned": PINNED, "judge_model": s.judge_model, "spend_usd": spend, "summary": summary, "rows": rows}

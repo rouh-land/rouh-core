@@ -209,15 +209,33 @@ _RUN: dict = {}
 _KEEP: set = set()
 
 
+def _backoff():
+    from .incubator_score import Backoff
+
+    return Backoff("The Incubator's summing up")
+
+
+#: The beat's back-off for summing up (`incubator_score.Backoff`).
+BACKOFF = _backoff()
+
+
 async def sweep(who) -> int:
     """Mutations' beat: a few batches of the summaries still missing. Not while a whole run is going."""
     key = (str(who.org_id), str(who.user_id))
-    if (_RUN.get(key) or {}).get("running"):
+    if (_RUN.get(key) or {}).get("running") or not BACKOFF.ready(key):
         return 0
     ids = await asyncio.to_thread(missing_ids, who)
     if not ids:
         return 0
-    return (await write(who, ids[:BATCH * AT_ONCE]))["written"]
+    # One batch first, the rest only when it answered, and after a failure not again until the back-off
+    # says (`incubator_score.Backoff`, task 182: 2,240 failed tries in three days with the credit empty).
+    first = await write(who, ids[:BATCH])
+    if first["failed"] and not first["written"]:
+        BACKOFF.failed(key, "; ".join(first.get("errors") or []))
+        return 0
+    BACKOFF.worked(key)
+    rest = ids[BATCH:BATCH * AT_ONCE]
+    return first["written"] + ((await write(who, rest))["written"] if rest else 0)
 
 
 async def start_all(who) -> dict:

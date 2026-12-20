@@ -232,11 +232,18 @@ def _measure(org: str, user: str, attempt: dict) -> dict:
     code = evalbench.synapse_code()
     judged = _judge_frozen(org, user, code)
     frozen = evalbench.run(org, user, judge=judged)
+    # Asked to be judged, but the judge could not answer tonight: run unjudged, with no answers paid for
+    # (`evalbench._judge_tonight`, task 182), and said so.
+    skipped = judged and not frozen.get("judged")
+    judged = bool(frozen.get("judged"))
     before = evalbench.measures(frozen)
     spend = float(frozen.get("spend_usd") or 0)
     lines = [f"Frozen set ({'judged' if judged else 'not judged'}): recall {_pct(before.get('recall'))}"
              + (f", answers {_pct(before.get('answer'))}, citations {_pct(before.get('citation'))}" if judged else "")
              + f", {before.get('leaks') or 0} leaks, pack p95 {before.get('p95_ms')} ms."]
+    if skipped:
+        lines.append(f"The judge could not answer tonight ({frozen.get('unjudged_why') or 'no reason given'}), "
+                     "so no answers were asked or paid for.")
     by_group = {}
     if evalbench.current_available():
         cur = evalbench.run_current(org, user)

@@ -424,10 +424,13 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
     if pair.model == modeldefaults.NONE:
         raise Cannot(f"{modeldefaults.BY_ID[use].name} has no model it can ask here: "
                      "no provider on its list has a key")
-    if getattr(modeldefaults.BY_ID.get(use), "claude_code", False):
-        # Asked of Claude Code on the subscription, never of the per-use API (`ask_claude_code`).
+    if await asyncio.to_thread(modeldefaults.on_claude_code, use, org, pair.model):
+        # Asked of Claude Code on the subscription, never of the per-use API (`ask_claude_code`): Trials
+        # everywhere, and the uses marked `claude_code_on_own` on the owner's own Rouh only.
+        said_by = {"purpose": purpose or use, "subject": subject, "org_id": org or "",
+                   "user_id": str(getattr(who, "user_id", "") or ""), "session_id": session_id or ""}
         got = await ask_claude_code(pair.model, pair.effort, system=system, messages=messages,
-                                    timeout=timeout, use=use, subject=subject)
+                                    timeout=timeout, use=use, subject=subject, said=said_by)
         if past_refusal and refused(got):
             # Claude Code has already asked again by itself (`safety_stops`), so the next Claude
             # model on the Models page's list is asked, still on the subscription: never the per-use
@@ -440,8 +443,8 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
             if nxt:
                 log.info("%s: %s refused on Claude Code, so %s is asked", use, got.model, nxt)
                 level = await asyncio.to_thread(standard_effort, nxt, org)
-                got = await ask_claude_code(nxt, level, system=system,
-                                            messages=messages, timeout=timeout, use=use, subject=subject)
+                got = await ask_claude_code(nxt, level, system=system, messages=messages, timeout=timeout,
+                                            use=use, subject=subject, said=said_by)
                 if refused(got):
                     gone.append(got.model)
                     refusals.append((got.usage or {}).get("refusal") or {"model": got.model})
@@ -467,27 +470,39 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
 
 
 async def ask_claude_code(model: str, effort: str, *, system: str = "", messages, timeout: float | None = None,
-                          use: str = "", subject: str = "") -> Answer:
+                          use: str = "", subject: str = "", said: dict | None = None) -> Answer:
     """Ask Claude Code one question on the worker's own Claude sign-in, through the one program
     (`one/claude_ask.py`), for a use the Models page runs on Claude Code (`Use.claude_code`: Trials,
     Petar, 1 December 2026). Nothing is asked of the per-use API, and nothing is written to the log
     of paid requests, since the subscription is not paid per call: `usage["list_usd"]` says what
     the same call would have cost at list prices, and `usage["plan"]` that it was on the plan.
-    Raises `Cannot` when Claude Code cannot be asked here."""
+    Raises `Cannot` when Claude Code cannot be asked here.
+
+    Since 20 December 2026 each call is still written into the cost log, at $0, with `plan`
+    "claude_code" and its list price in its usage (`llmlog.plan_call`), so the stats screen shows
+    what moved onto the subscription and whether it answered; nothing of it is a paid request.
+    `said` is who and what it was for (purpose, subject, org_id, user_id, session_id)."""
     from .config import effort_for
     from .one_client import OneClient, OneRefused, OneUnavailable
 
     wait = float(timeout or 300)
     level = effort_for(model, effort if effort not in ("", "none") else "low")
+    about = {"purpose": use, **(said or {})}
+    began = time.time()
     try:
         said = await OneClient(timeout=wait + 30).ask(
             "claude_ask", system=system, messages=messages, model=model, effort=level, timeout=wait)
     except OneUnavailable as exc:
+        await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, error=str(exc))
         raise Cannot(f"it asks Claude Code through the one program, and {str(exc)[:1].lower()}{str(exc)[1:]}")
     except OneRefused as exc:
+        await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, error=str(exc))
         raise Cannot(str(exc))
     usage = dict(said.get("usage") or {})
     usage.update(plan="claude_code", list_usd=float(said.get("list_usd") or 0))
+    await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, usage=usage,
+                            served=str(said.get("model") or model), text=str(said.get("text") or ""),
+                            ms=int(said.get("ms") or 0))
     refusal = said.get("refusal")
     if isinstance(refusal, dict):
         # A refusal keeps what the model had written before its safeguards stopped it, and why

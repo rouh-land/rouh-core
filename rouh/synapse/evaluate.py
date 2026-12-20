@@ -24,6 +24,7 @@ Evaluation runs are background work: they never teach the links (D57).
 """
 from __future__ import annotations
 
+import logging
 import re
 import statistics
 import time
@@ -31,6 +32,8 @@ import time
 from . import ai, datasets, db, numbers, people, recall, text as tx
 from .db import Json
 from .trace import Trace
+
+log = logging.getLogger("rouh.synapse.evaluate")
 
 JUDGE_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["citations", "facts"],
@@ -266,7 +269,7 @@ def judge(ds: dict, s, q: dict, answer: dict, pack_items: list[dict], ranked_by:
             ("\n\n".join(blocks) or "none") + "\n\nKEY FACTS THE ANSWER SHOULD HOLD:\n" +
             ("\n".join(f"- {f}" for f in q.get("facts") or []) or "none"))
     got = ai.generate(model=model, name="judge", purpose="judge", trace=trace, owner=datasets.owner_of(ds),
-                      schema=JUDGE_SCHEMA, max_tokens=2000,
+                      schema=JUDGE_SCHEMA, max_tokens=2000, use="synapse_judge",
                       instructions=JUDGE_INSTRUCTIONS_V1 if version == "v1" else JUDGE_INSTRUCTIONS, text=text,
                       items=[i["id"] for i in cited])
     cits = got.get("citations") or []
@@ -275,6 +278,38 @@ def judge(ds: dict, s, q: dict, answer: dict, pack_items: list[dict], ranked_by:
             "citation_correctness": (sum(1 for c in cits if c.get("supported")) / len(cits)) if cits else None,
             "answer_correctness": (sum(1 for f in fct if f.get("present")) / len(fct)) if fct else None,
             "citations": cits, "facts": fct}
+
+
+#: Whether the judge could answer, by organisation and model: (when it was asked, whether it could, why not).
+_JUDGE_READY: dict = {}
+#: How long one look at whether the judge can answer holds, in seconds.
+JUDGE_READY_FOR = 30 * 60
+_READY_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"],
+                 "additionalProperties": False}
+
+
+def judge_ready(ds: dict, s) -> tuple[bool, str]:
+    """Whether the judge can answer tonight, asked once with a question of a few words before a pass, and
+    why not. Petar, 20 December 2026 (task 182, step 182-34): on a night the judge cannot judge (the
+    Anthropic credit ran out on 16 December, and every judge call failed after its answer had been paid
+    for), a pass is run unjudged, which asks no answer either, rather than paying for answers nobody
+    grades. Never raises."""
+    model = str(s.judge_model)
+    key = (str(ds.get("org_id") or ""), model)
+    seen = _JUDGE_READY.get(key)
+    if seen and time.time() - seen[0] < JUDGE_READY_FOR:
+        return seen[1], seen[2]
+    try:
+        got = ai.generate(model=model, name="judge_ready", purpose="judge", trace=None, owner=datasets.owner_of(ds),
+                          schema=_READY_SCHEMA, max_tokens=200, use="synapse_judge", timeout=180,
+                          instructions="You check that you can answer. Say ok.", text='Answer {"ok": true}.')
+        ok, why = got.get("ok") is True, "" if got.get("ok") is True else "the judge did not say it could answer"
+    except Exception as exc:  # noqa: BLE001 - said as why the pass is unjudged
+        ok, why = False, f"{model} could not be asked: {type(exc).__name__}: {str(exc)[:200]}"
+    _JUDGE_READY[key] = (time.time(), ok, why)
+    if not ok:
+        log.warning("Synapse's judge cannot judge now, so the pass runs unjudged and asks no answers: %s", why)
+    return ok, why
 
 
 def with_facts(q: dict, name: str) -> dict:
