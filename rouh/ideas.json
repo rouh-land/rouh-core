@@ -10,6 +10,11 @@
    "about": "The first things worth doing in a new Rouh."
   },
   {
+   "id": "grow",
+   "name": "Teach Rouh something new",
+   "about": "Say what you wish I could do, and I learn to do it: I build it into my own code, test it, put it live and tell you. You can always take it back."
+  },
+  {
    "id": "day",
    "name": "Your day",
    "about": "Mail, calendar and the small things that eat a day."
@@ -189,6 +194,171 @@
    "origin": "rouh",
    "makes": [
     "Rules on the Rules page, which you can change at any time"
+   ]
+  },
+  {
+   "id": "change-rouh",
+   "group": "grow",
+   "offer": "Missing something? Tell me, and I'll learn to do it.",
+   "line": "A new page, a new ability, a fix: say it the way you'd tell a person. That's all I need to start.",
+   "say": "Improve yourself so you can ",
+   "glyph": "spark",
+   "needs": [],
+   "lesson": "gene-therapy",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "What you asked for, working in Rouh, and yours to undo"
+   ]
+  },
+  {
+   "id": "grow-page",
+   "group": "grow",
+   "offer": "A page of your own in my menu, for whatever you keep track of.",
+   "line": "Plants you water, books you lend, a team's holidays: tell me what goes on it and I add the page.",
+   "say": "Improve yourself so I have a page of my own in the menu for: ",
+   "glyph": "grid",
+   "needs": [],
+   "lesson": "gene-therapy",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "A new page in Rouh's menu, built, tested and live"
+   ]
+  },
+  {
+   "id": "grow-connection",
+   "group": "grow",
+   "offer": "Hook me up to a service you use that I can't reach yet.",
+   "line": "If it lets programs in, I write the connection, you sign in once, and I can work with it from any chat.",
+   "say": "Improve yourself so you can work with this service I use: ",
+   "glyph": "link",
+   "needs": [],
+   "lesson": "gene-therapy",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "A new connection in Rouh, tested before it goes live"
+   ]
+  },
+  {
+   "id": "grow-button",
+   "group": "grow",
+   "offer": "A button or a shortcut for the thing you do over and over.",
+   "line": "Name the chore and where you'd like to press; one press then does what took five.",
+   "say": "Improve yourself so there's one button for this thing I keep doing by hand: ",
+   "glyph": "spark",
+   "needs": [],
+   "lesson": "gene-therapy",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "What you asked for, working in Rouh, and yours to undo"
+   ]
+  },
+  {
+   "id": "grow-routine",
+   "group": "grow",
+   "offer": "A new routine, daily or weekly, that needs a skill I don't have yet.",
+   "line": "When a schedule alone won't do, because I'd need a new source or a new kind of report, I grow that part first.",
+   "say": "Improve yourself so you can do this for me on a fixed day each week, and add whatever you'd need for it: ",
+   "glyph": "repeat",
+   "needs": [],
+   "lesson": "gene-therapy",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "A new ability, then a routine in Clockwork that uses it"
+   ]
+  },
+  {
+   "id": "grow-look",
+   "group": "grow",
+   "offer": "Change how one of my screens looks, so it suits you.",
+   "line": "Bigger type, a calmer colour, the thing you use most moved to the top. Say which screen and what bothers you.",
+   "say": "Improve yourself so this screen looks different: ",
+   "glyph": "eye",
+   "needs": [],
+   "lesson": "gene-therapy",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "What you asked for, working in Rouh, and yours to undo"
+   ]
+  },
+  {
+   "id": "grow-fix",
+   "group": "grow",
+   "offer": "Something of mine that annoys you, fixed for good.",
+   "line": "Say what keeps going wrong. I find the cause, fix it and show it working before it goes live.",
+   "say": "Improve yourself so this stops happening: ",
+   "glyph": "wrench",
+   "needs": [],
+   "lesson": "gene-therapy",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "A fix to Rouh, shown working before it goes live"
+   ]
+  },
+  {
+   "id": "grow-from-app",
+   "group": "grow",
+   "offer": "A trick from an app or tool you love, learned my own way.",
+   "line": "Name it and what you like about it. I learn to do the same here, joined up with everything else I know about you.",
+   "say": "Improve yourself so you can do what this app does for me, in your own way: ",
+   "glyph": "import",
+   "needs": [],
+   "lesson": "skills",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "A new ability in Rouh, modelled on a tool you like"
+   ]
+  },
+  {
+   "id": "grow-brief",
+   "group": "grow",
+   "offer": "One more thing in your morning brief.",
+   "line": "Birthdays this week, a parcel on its way, the price you are watching: if I can't fetch it yet, I learn how.",
+   "say": "Improve yourself so the morning brief also shows ",
+   "glyph": "sun",
+   "needs": [],
+   "lesson": "brief",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "A morning brief with the part you asked for"
+   ]
+  },
+  {
+   "id": "grow-nightly",
+   "group": "grow",
+   "offer": "Let me suggest new abilities, built while you sleep.",
+   "line": "From what you ask me most, I build a few new abilities overnight. Keep or reject each one in the morning.",
+   "say": "From what you've seen me do, which three new abilities would help me most? Say how you'd build each before you start.",
+   "glyph": "moon",
+   "needs": [],
+   "lesson": "evolution",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "Three suggestions in the chat; the ones you pick are built"
+   ]
+  },
+  {
+   "id": "grow-take-back",
+   "group": "grow",
+   "offer": "Didn't like a change I made? Take it back.",
+   "line": "Every change to me is listed with the words that asked for it. Switch one off, reject it, or ask for it done differently.",
+   "say": "Show me the latest changes you made to yourself, and help me take back the one I don't want.",
+   "glyph": "chain",
+   "needs": [],
+   "lesson": "evolution",
+   "gene": null,
+   "origin": "rouh",
+   "makes": [
+    "A change of Rouh's switched off or taken out, at your word"
    ]
   },
   {
@@ -1142,21 +1312,6 @@
    "origin": "rouh",
    "makes": [
     "A box only Rouh's tools can open"
-   ]
-  },
-  {
-   "id": "change-rouh",
-   "group": "delegate",
-   "offer": "Missing something? Ask me to grow it, in one sentence.",
-   "line": "I can change my own code: a new page, a new ability, a fix, tested before it goes live.",
-   "say": "I wish you could ",
-   "glyph": "spark",
-   "needs": [],
-   "lesson": "gene-therapy",
-   "gene": null,
-   "origin": "rouh",
-   "makes": [
-    "A change to Rouh itself, tested before it goes live"
    ]
   },
   {
