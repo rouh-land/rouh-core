@@ -4,7 +4,9 @@
     python manage.py synapse_audit undo                  undo of each kind checked on real rows, rolled back
     python manage.py synapse_audit agree 3,17,41         the spot-checked samples the owner disagreed with
     python manage.py synapse_audit remeasure             the last run's rates again, without what memory took back
-    python manage.py synapse_audit owner 20=wrong,25=right   the owner's own verdicts, by spot-check number
+    python manage.py synapse_audit owner 20=wrong,25=right [--samples <file>]   the owner's own verdicts, by
+                                                         spot-check number in the published samples (n40 for an
+                                                         audit number)
     python manage.py synapse_audit recheck replaced|labels|labels-back [--apply] [--no-judge]
                                                          decisions held to the stricter rules of 85-05 and the
                                                          ones that break them taken back (`recheck.py`)
@@ -25,6 +27,7 @@ class Command(BaseCommand):
         parser.add_argument("numbers", nargs="?", default="")
         parser.add_argument("--per-kind", type=int, default=40)
         parser.add_argument("--apply", action="store_true", help="recheck: take back what breaks the rule")
+        parser.add_argument("--samples", default="", help="owner: the published spot-check samples (JSON)")
         parser.add_argument("--no-judge", action="store_true", help="recheck: ask nothing, use the verdicts kept")
 
     def handle(self, *args, **opts):
@@ -63,9 +66,14 @@ class Command(BaseCommand):
             for part in opts["numbers"].replace(" ", "").split(","):
                 if part:
                     no, _, verdict = part.partition("=")
-                    spot[int(no)] = verdict
+                    spot[no] = verdict
+            samples = None
+            if opts["samples"]:
+                with open(opts["samples"], encoding="utf-8") as fh:
+                    got = json.load(fh)
+                samples = got.get("samples") if isinstance(got, dict) else got
             try:
-                owner_said = audit.owner_says(result, spot)
+                owner_said = audit.owner_says(result, spot, samples)
             except ValueError as exc:
                 raise CommandError(str(exc)) from exc
             with open(path, "w", encoding="utf-8") as fh:

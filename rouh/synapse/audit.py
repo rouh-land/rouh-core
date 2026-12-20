@@ -223,16 +223,27 @@ def agreement(result: dict, disagree: set[int]) -> dict:
             "rates_by_owner": rates(fixed)}
 
 
-def owner_says(result: dict, spot: dict[int, str]) -> dict:
-    """The owner's own verdicts on spot-checked samples, by their spot-check number (1 to 50, as the step's page and
-    Decision 574 number them), kept with the audit by the sample's audit number. His word replaces the model's grade
-    wherever he gave one, unsure included (20 December 2026: "Use your four: 20, 25, 26, 46")."""
+def owner_says(result: dict, spot: dict, samples: list[dict] | None = None) -> dict:
+    """The owner's own verdicts, kept with the audit by each sample's audit number (`n`). A key "n40" is an audit
+    number; a plain number is a spot-check number as the owner was shown it: in `samples` (the published list,
+    each with its spot-check number `s` and audit number `n`) when given, else in the audit's own `spot_check`.
+    His word replaces the model's grade wherever he gave one, unsure included (20 December 2026, Decision 574:
+    "Use your four: 20, 25, 26, 46")."""
     picks = result.get("spot_check") or []
+    by_spot = {int(x["s"]): int(x["n"]) for x in samples or [] if "s" in x and "n" in x}
+    known = {c.get("n") for c in result.get("cases") or []}
     owner = dict(result.get("owner") or {})
-    for s_no, verdict in spot.items():
-        if verdict not in ("right", "wrong") or not 1 <= int(s_no) <= len(picks):
-            raise ValueError(f"spot-check sample {s_no} as {verdict}")
-        owner[str(picks[int(s_no) - 1])] = verdict
+    for key, verdict in spot.items():
+        key = str(key).strip()
+        if key.startswith("n"):
+            n = int(key[1:])
+        elif by_spot:
+            n = by_spot.get(int(key))
+        else:
+            n = picks[int(key) - 1] if 1 <= int(key) <= len(picks) else None
+        if verdict not in ("right", "wrong") or n not in known:
+            raise ValueError(f"sample {key} as {verdict}: no such sample, or not right or wrong")
+        owner[str(n)] = verdict
     result["owner"] = owner
     return owner
 
