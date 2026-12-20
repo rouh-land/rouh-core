@@ -2785,12 +2785,18 @@ def delete(ds: dict, item_id: str, *, by: str = "page", scrub: bool = True) -> d
             hidden.append({"rule": rule["title"], "kept": True,
                            "note": "A rule is the owner's own and stays; its source is gone."})
         st.data["layers"] = hidden
-    with trace.step("queries", "Stored packs and answers that held it, redacted") as st:
-        packs = db.rows("SELECT id FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
-                        (ds["id"], f"%{item_id}%"))
-        for q in packs:
-            redact_query(ds["id"], q["id"], item_id)
-        st.data["queries"] = len(packs)
+    if scrub:
+        with trace.step("queries", "Stored packs and answers that held it, redacted") as st:
+            packs = db.rows("SELECT id FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
+                            (ds["id"], f"%{item_id}%"))
+            for q in packs:
+                redact_query(ds["id"], q["id"], item_id)
+            st.data["queries"] = len(packs)
+    else:
+        # Its words are still in Master, so stored packs keep them like the logs do; the search of every stored
+        # pack was 8 seconds an item, most of a take-out (20 December 2026, step 182-35).
+        with trace.step("queries", "Stored packs left as they are: its words are still in Master") as st:
+            st.data["why"] = "moved or filed again"
     with trace.step("map", "The map rebuilt (D60, step 4)") as st:
         from . import mapping
         st.data.update(mapping.queue(ds, datasets.settings(ds), force=True))

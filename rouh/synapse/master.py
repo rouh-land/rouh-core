@@ -251,7 +251,7 @@ CODE_EXT = {".py", ".mjs", ".cjs", ".js", ".jsx", ".ts", ".tsx", ".sh", ".bash",
             ".cpp", ".hpp", ".php", ".pl"}
 #: Items read before this rule, taken out and filed again by name, at most this many a sync (every ten minutes),
 #: so the first syncs after it do not hold the worker for hours.
-TAKE_OUT_PER_SYNC = 300
+TAKE_OUT_PER_SYNC = 150
 
 
 def by_name_only(rel: str) -> str:
