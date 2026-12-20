@@ -157,6 +157,11 @@ def _claim(lane: str = "live", n: int = 1, dataset_id: str | None = None, me: st
         f"  AND o.kind IN {ONE_AT_A_TIME} AND o.done_at IS NULL AND o.id <> j.id AND "
         "   ((o.locked_by IS NOT NULL AND o.locked_at >= now() - interval '20 minutes') OR "
         f"   (o.id < j.id AND o.locked_by IS NULL AND o.not_before <= now() AND o.tries < {MAX_TRIES})))) "
+        # Nor a layer's rebuild while the same layer is being rebuilt: both wrote its one X-ray passage, and one
+        # failed on it (20 December 2026, step 182-35, when many files' old readings were taken out at once).
+        " AND NOT (j.kind = 'layer' AND EXISTS (SELECT 1 FROM synapse.job o WHERE o.dataset_id = j.dataset_id "
+        "   AND o.kind = 'layer' AND o.done_at IS NULL AND o.id <> j.id AND o.payload->>'key' = j.payload->>'key' "
+        "   AND o.locked_by IS NOT NULL AND o.locked_at >= now() - interval '20 minutes')) "
         " ORDER BY j.priority, j.not_before, j.id FOR UPDATE SKIP LOCKED LIMIT %s) RETURNING *",
         (me or _me, lane, MAX_TRIES, dataset_id, dataset_id, master.owner_id() or "-", int(n)))
     if lane == "backfill":

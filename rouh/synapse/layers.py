@@ -365,8 +365,10 @@ def _build(ds: dict, payload: dict, sources: list[dict], *, by: str) -> dict:
             joined = name + "\n" + xray["gist"] + "\n" + "\n".join(tx.claim_line(c) for c in new)
             db.run("INSERT INTO synapse.passage (dataset_id, item_id, seq, text, words, from_xray) VALUES "
                    "(%s, %s, NULL, %s, to_tsvector('english', %s) || to_tsvector('synapse.bg', %s) || "
-                   "to_tsvector('simple', %s), true)", (ds["id"], layer_id, joined, joined, joined, joined))
-            passage = db.value("SELECT id FROM synapse.passage WHERE dataset_id = %s AND item_id = %s",
+                   "to_tsvector('simple', %s), true) ON CONFLICT (dataset_id, item_id) WHERE from_xray DO UPDATE "
+                   "SET text = EXCLUDED.text, words = EXCLUDED.words, vec = NULL, embed_model = ''",
+                   (ds["id"], layer_id, joined, joined, joined, joined))
+            passage = db.value("SELECT id FROM synapse.passage WHERE dataset_id = %s AND item_id = %s AND from_xray",
                                (ds["id"], layer_id))
             vectors.store(ds, [{"id": passage, "text": joined}], trace=trace, purpose="embed_layer",
                           items=[layer_id], owner=owner)
