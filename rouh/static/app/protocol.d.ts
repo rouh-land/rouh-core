@@ -45,7 +45,10 @@ export interface ServerMessages {
   stt: { text: any; final: any; turn_id?: any; };
   assistant_delta: { text: any; turn_id: any; chat: any; };
   assistant_done: { text: any; usage: any; spent: any; turn_id: any; chat: any;
-    /** The answer is the plain words of a failure: its details, for whoever helps (`rouh/error_details.py`). */ failed?: ErrorDetails | null; };
+    /** The answer is the plain words of a failure: its details, for whoever helps (`rouh/error_details.py`). */ failed?: ErrorDetails | null;
+    /** The replies the answer offers as buttons under it (`rouh/suggested_replies.py`). */ replies?: SuggestedReplies | null; };
+  /** An offer of suggested replies as it now stands: one pressed, or passed over (`Session.replies_moved_on`). */
+  replies_state: { replies: SuggestedReplies; chat: string; };
   /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
   claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
   transcript_add: { role: any; text: any; attachments?: any; ts: any; chat: any; id?: number; notice?: boolean;
@@ -213,7 +216,9 @@ export interface ClientMessages {
      *  Rouh's own path, told to a job asked to change Rouh (`rouh/fix_context.py`). */
     where?: string;
     /** Sent while an answer is being written: the page's own name for it, said back in `steer_taken`. */
-    steer?: string; };
+    steer?: string;
+    /** A suggested reply pressed under the last answer: which offer, and which of its replies (`rouh/suggested_replies.py`). */
+    reply_pick?: { offer: number; option: number; }; };
   dismiss_question: { task: any; asked: any; };
   retry: { root: any; text?: any; tier?: 'cheaper' | 'smart'; };
   pick_version: { root: any; version: any; };
@@ -493,6 +498,11 @@ export interface ClaudeCodeLine {
   /** What the session has cost at list prices; the plan pays. */ usd?: number; answers?: number;
   commands?: { name: string; arg: string; says: string; }[];
 }
+
+/** The replies one answer offers (`rouh/suggested_replies.py`): `one` is either/or, `many` pick several. Each
+ *  reply is `open`, `chosen`, `passed` (the person wrote their own) or `unused` (a newer answer offered others). */
+export interface SuggestedReplies { id: number; root: number; mode: 'one' | 'many'; open: boolean; closed_how: string;
+  options: { text: string; state: 'open' | 'chosen' | 'passed' | 'unused'; at?: number; }[]; }
 
 /** What failed, for whoever helps (`rouh/error_details.py`, item 15 of task 197-09): every field may be missing. */
 export interface ErrorDetails { service?: string; where?: string; error?: string; status?: number; code?: string;

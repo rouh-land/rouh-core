@@ -8562,6 +8562,11 @@
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
+  },
+  "suggested-replies": {
+   "files": [
+    "rouh/suggested_replies.py"
+   ]
   }
  }
 }

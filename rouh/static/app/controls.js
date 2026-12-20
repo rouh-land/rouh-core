@@ -13,7 +13,7 @@ import { A, acquireMic, beginUtterance, endUtterance, MIC, releaseMic } from 'ap
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
 import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
-  emptyWords, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
+  emptyWords, markChosenReply, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip } from 'app/chats.js';
@@ -2401,6 +2401,12 @@ function sendTyped(asFork) {
     /** @type {import('./protocol').ToServer<'text'>} */ (msg).answers = shared.TYPED_ANSWER.answers;
   }
   shared.TYPED_ANSWER = null;
+  // A suggested reply pressed under the last answer, while the words are still its words (`replyPickSend`).
+  var pick = shared.REPLY_PICK;
+  shared.REPLY_PICK = null;
+  if (!asFork && pick && pick.text === text) {
+    /** @type {import('./protocol').ToServer<'text'>} */ (msg).reply_pick = { offer: pick.offer, option: pick.option };
+  }
   // The page open beside the chat, and what of it was selected or pointed at (`rouh/page_in_chat.py`).
   if (!asFork) {
     var beside = askPageNow();
@@ -2452,6 +2458,26 @@ function sendTyped(asFork) {
   }
   if (steerId) { drawWaiting(text, drawn, steerId); return; }
   drawTyped(text, drawn);
+  if (pick && pick.text === text && T.typed) markChosenReply(T.typed.turn);
+}
+
+/* A suggested reply pressed under an answer (`repliesDraw` in app/transcript.js): its words go as the person's
+   next message, exactly as if typed and sent, with which reply of which offer it was, so the server marks it
+   chosen and tells the model (`rouh/suggested_replies.py`). Whatever was in the box is put back afterwards.
+   Says whether it went. */
+/** @param {number} offer @param {number} option @param {string} text */
+function replyPickSend(offer, option, text) {
+  var kept = input.value;
+  shared.REPLY_PICK = { offer: offer, option: option, text: text };
+  input.value = text;
+  sendTyped();
+  shared.REPLY_PICK = null;
+  var went = input.value !== text;
+  if (!went || kept) {
+    input.value = kept;
+    growInput();
+  }
+  return went;
 }
 
 /* Typed and sent before the conversation was there (23 October 2026).
@@ -2688,7 +2714,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { foldBox, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { replyPickSend, foldBox, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

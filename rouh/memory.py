@@ -1130,10 +1130,22 @@ class Memory:
         written against an id with no chat behind it.
         """
         conversations.make(session_id)
+        # The replies an answer offers as buttons under it are never its words: the block it wrote them in
+        # is taken out here, whichever chat wrote the answer, and kept as an offer against its exchange
+        # (`rouh/suggested_replies.py`).
+        offer = None
+        if role == "assistant" and not notice:
+            from . import suggested_replies
+
+            content, offer = suggested_replies.strip_blocks(content)
         new_id = self._write_transcript_message(
             session_id, role, content, spoken, root=root, version=version,
             supersede=supersede, note=note, notice=notice)
         self._record_chat_turn(session_id, role, content, note=note)
+        if offer:
+            from . import suggested_replies
+
+            suggested_replies.record(session_id, root if root is not None else new_id, new_id, offer)
         return new_id
 
     def _write_transcript_message(self, session_id: str, role: str, content,
@@ -2545,6 +2557,23 @@ class Memory:
                 spread = more.get(row.get("root"))
                 if spread:
                     row.update(spread)
+        # The replies each answer offered, on the answer's last row, drawn under it as they now stand: the
+        # chosen one ticked, the rest as they were left (`rouh/suggested_replies.py`).
+        from . import suggested_replies
+
+        try:
+            offers = suggested_replies.of_chat(session_id, {row.get("root") for row in out
+                                                            if row.get("role") == "assistant"})
+        except Exception:  # noqa: BLE001 - the words read back without their buttons
+            log.exception("the replies offered in %s could not be read", session_id)
+            offers = {}
+        if offers:
+            last_of: dict[int, dict] = {}
+            for row in out:
+                if row.get("role") == "assistant" and row.get("root") in offers:
+                    last_of[row["root"]] = row
+            for r, row in last_of.items():
+                row["replies"] = offers[r]
         return out, older
 
     def _many_tries(self, session_id: str, since_root: int) -> dict[int, dict]:

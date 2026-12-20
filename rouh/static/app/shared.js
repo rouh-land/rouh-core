@@ -19,6 +19,8 @@ export const shared = {
   /** @type {any} Ask again pressed on a message that had no number yet (`askWhenStored`). */
   ASK_WHEN_STORED: null, // transcript.js
   TYPED_ANSWER: null, // cards.js
+  /** @type {{offer: number, option: number, text: string} | null} A suggested reply being sent (controls.js `replyPickSend`). */
+  REPLY_PICK: null, // controls.js
   THREAD_ASKED: '', // runs.js
   TASK_CHAT_ASKED: '', // runs.js
   LEFT_UP: 0, // runs.js

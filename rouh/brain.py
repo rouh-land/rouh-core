@@ -1323,7 +1323,45 @@ class Brain:
         return [{"type": "text", "text": text, "cache_control": dict(promptcache.LONG)},
                 {"type": "text", "text": said}]
 
-    async def run_turn(
+    async def run_turn(self, session_id: str, user_content, emit: Callable[[dict], Awaitable[None]],
+                       on_sentence: Callable[[str], Awaitable[None]] | None = None, **how) -> str:
+        """Run one turn to completion (`_run_turn`), with the replies it offers kept apart from its words.
+
+        Every chat's turn passes here, whichever model or program answers it, so this is where the block of
+        suggested replies an answer ends with (`rouh/suggested_replies.py`) is held back: never streamed onto
+        a screen, never spoken, never in the words handed back; the finished answer carries the offer as data
+        (`replies` on `assistant_done`), kept by `memory.Memory.add_message` as the answer was written down.
+        """
+        from . import suggested_replies
+
+        tail = suggested_replies.Tail()
+        began = time.time() - 1.0
+
+        async def shown(message: dict) -> None:
+            kind = message.get("type")
+            if kind == "assistant_delta":
+                piece = tail.take(str(message.get("text") or ""))
+                if not piece:
+                    return
+                message = dict(message, text=piece)
+            elif kind == "assistant_done":
+                words, made = suggested_replies.split(str(message.get("text") or ""))
+                message = dict(message, text=words)
+                if made or tail.seen:
+                    offer = await asyncio.to_thread(suggested_replies.newest, session_id, began)
+                    if offer:
+                        message["replies"] = offer
+            await emit(message)
+
+        async def heard(sentence: str) -> None:
+            said = tail.speakable(sentence)
+            if said and on_sentence is not None:
+                await on_sentence(said)
+
+        text = await self._run_turn(session_id, user_content, shown, heard if on_sentence else None, **how)
+        return suggested_replies.split(text)[0] if isinstance(text, str) else text
+
+    async def _run_turn(
         self,
         session_id: str,
         user_content,

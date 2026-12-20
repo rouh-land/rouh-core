@@ -12,7 +12,7 @@ import { debug, endUtterance } from 'app/voice.js';
 import { onAudioChunk, onAudioEnd, onAudioStart, PB, stopPlayback } from 'app/playback.js';
 import { applyTree, noteServerClock, ORB_SOUND, orbExpand, orbFromServer, setState } from 'app/orb.js';
 import { addTurnFromElsewhere, askaiSaid, closeEmptyAssistant, endTurnOnScreen, markStopped,
-  deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onRetract, onTrace,
+  deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onRetract, onTrace, repliesState,
   onRetryStart, onStt, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
   catchUp, olderFrom, openTheStream, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
 import { askSaid, cardFiled, cardsEarly, composeKept, composeSaid, contactNoteSaid, inboxChanged, inboxLost,
@@ -1129,12 +1129,16 @@ function handleMessage(m) {
     case 'assistant_done':
       noteTurnSign(m.turn_id);
       if (S.stopped) break;
-      onDone(m.text, m.usage, m.turn_id, m.spent, m.failed || null);
+      onDone(m.text, m.usage, m.turn_id, m.spent, m.failed || null, m.replies || null);
       setBusy(false);
       // Every word of the answer is here, so the only thing that can still
       // be coming is the sound of it. If none starts, the watchdog above
       // ends the turn rather than waiting on a message that may never come.
       S.textDone = true;
+      break;
+    case 'replies_state':
+      // An answer's suggested replies as they now stand: one pressed, or passed over (app/transcript.js).
+      repliesState(m.replies);
       break;
     case 'model_compare':
       // A blind comparison under an answer, with the opt-in on (app/compare.js).

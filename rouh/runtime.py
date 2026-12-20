@@ -6259,6 +6259,9 @@ class Session:
         asked = " ".join(self.pending).strip()
         if not asked:
             return
+        # Said aloud while the last answer offered replies: they were passed over (`replies_moved_on`).
+        if self.device is None:
+            await self.replies_moved_on(asked)
         # Said aloud, which is how a thought kept in this turn says it came (`rouh/thoughts.py`).
         thoughts.HOW.set("voice")
         if self.device is not None:
@@ -7567,6 +7570,9 @@ class Session:
             from . import fix_context
 
             screen = fix_context.WHERE.set(fix_context.take(msg.get("where")))
+            # A reply pressed under the last answer, or the person's own words while one was offered: the offer
+            # closes, and the model is told which (`rouh/suggested_replies.py`).
+            await self.replies_moved_on((msg.get("text") or "").strip(), msg.get("reply_pick"))
             try:
                 await self.typed((msg.get("text") or "").strip(), msg.get("attachments"),
                                  steer=str(msg.get("steer") or "")[:64])
@@ -7607,6 +7613,28 @@ class Session:
             # theirs (`Turn.note`).
             note = f"[the person interacted with the screen: {json.dumps(msg)[:300]}]"
             await self.start_turn(note, answer_now=True, note=True)
+
+    # --- the replies an answer offered ------------------------------------
+
+    async def replies_moved_on(self, text: str, pick=None) -> None:
+        """The person said something in this chat: close the replies its last answer offered.
+
+        A press of one of them (`pick`) marks it chosen; their own words instead mark the rest passed over.
+        Either way the model is told in one line, written down as a note of Rouh's software just before their
+        message, never as their words, and every tab of the chat draws the offer as it now stands
+        (`replies_state`). Nothing open, nothing happens (`rouh/suggested_replies.py`)."""
+        if not self.session_id or not text:
+            return
+        from . import suggested_replies
+
+        line, changed = await asyncio.to_thread(suggested_replies.moved_on, self.session_id,
+                                                pick if isinstance(pick, dict) else None, text)
+        if line:
+            with contextlib.suppress(Exception):
+                await asyncio.to_thread(memory.add_message, self.session_id, "user",
+                                        [{"type": "text", "text": line}], note=True)
+        for offer in changed:
+            await Pictures.to_chat(self.session_id, {"type": "replies_state", "replies": offer})
 
     # --- an answer to a waiting task --------------------------------------
 

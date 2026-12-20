@@ -3518,7 +3518,9 @@ def build_app(record_dir: str) -> FastAPI:
         # lets a test give Rouh a sentence to have said, after any TOOL lines run.
         told = None if errand else REPLY_LINE.search(_typed_calls(body)[2])
         if told:
-            reply = told.group(1).strip()
+            # A written "\n" is a new line, so a test can give an answer of several lines from one box,
+            # such as one ending with suggested replies (`rouh/suggested_replies.py`).
+            reply = told.group(1).strip().replace("\\n", "\n")
         # Whether the person had finished asking, which the real model answers
         # with the first character of its reply (`rouh/turnmarks.py`). An
         # unfinished one writes the mark and nothing else at all: no words, no

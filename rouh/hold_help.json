@@ -28937,6 +28937,22 @@
    "line": "Add a key so chat can answer",
    "area": "pages",
    "where": "in an idea's sheet on the Ideas page, while chat is not set up"
+  },
+  "chat-suggested-reply": {
+   "at": [
+    ".rp-opt"
+   ],
+   "name": "A suggested reply",
+   "own_name": true,
+   "say": "One of the replies Rouh's answer offers, under Suggested replies. Press it and its words are sent as your next message, so the chat goes on with one tap; it then turns solid with a tick and Sent, and cannot be pressed again. When the replies are either/or, the others lock and fade at once; when you may pick several, the rest stay pressable until you write something of your own. Rouh never treats a reply you did not press as said: if you type your own answer instead, it is told only that you passed them over. Only the newest answer's replies can be pressed; older ones show what you chose.",
+   "guide": [
+    "chat-actions"
+   ],
+   "area": "chat",
+   "where": "in a conversation, under an answer that offers replies",
+   "first": {
+    "say": "Sends this reply as your next message, in one tap. It turns solid with Sent and cannot be pressed again."
+   }
   }
  },
  "aside": {

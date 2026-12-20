@@ -29,7 +29,8 @@ from .signin import Passkey, SignInEmail, SignInLink
 from .prompt_parts import PromptPart
 from .llmlog import LLMCallMakeup, LLMPiece, LLMRequest, TurnTiers
 from .memory import (AppState, ChatFolder, Event, Fact, LegacySession, OpenTurn,
-                     RecallTimeline, RouteTimeline, ScreenCard, Spend, ToolLine, TranscriptMessage, TurnRecord)
+                     RecallTimeline, RouteTimeline, ScreenCard, Spend, SuggestedReply, ToolLine, TranscriptMessage,
+                     TurnRecord)
 from .objects import (Artifact, ArtifactVersion, Chat, ChatFork, ChatMessage, ChatSummary, ContentFile,
                       Link, ObjectRow, Project, Run, SubtaskNote, Task, TaskAnswer, TaskChange,
                       TaskToken, TelegramFork,
@@ -105,7 +106,7 @@ __all__ = [
     "PromptPart",
     "LLMCallMakeup", "LLMPiece", "LLMRequest", "TurnTiers",
     "AppState", "ChatFolder", "Event", "Fact", "LegacySession", "OpenTurn", "RecallTimeline", "RouteTimeline", "ScreenCard",
-    "Spend", "ToolLine", "TranscriptMessage", "TurnRecord",
+    "Spend", "SuggestedReply", "ToolLine", "TranscriptMessage", "TurnRecord",
     "Artifact", "ArtifactVersion", "Chat", "ChatFork", "ChatMessage", "ChatSummary", "ContentFile", "Link",
     "ObjectRow", "Project", "Run", "SubtaskNote", "Task", "TaskAnswer", "TaskChange", "TaskToken",
     "TelegramFork", "TelegramReply",

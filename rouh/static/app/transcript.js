@@ -15,7 +15,7 @@ import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderB
 import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, keysHintPaint, sendKeys } from 'app/chats.js';
-import { screenHeight } from 'app/controls.js';
+import { replyPickSend, screenHeight } from 'app/controls.js';
 import { drawTurnFiles, isDrawn } from 'app/attachments.js';
 import { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove } from 'app/turnline.js';
 
@@ -1570,6 +1570,143 @@ function newTurn(who, cls, before) {
   return { turn: turn, body: body };
 }
 
+/* ---------- suggested replies ------------------------------------------
+
+   Petar, 20 December 2026: "the last message has suggestions of where to go
+   next. You click those buttons and they become disabled so you can't click
+   them again and they get submitted as my next message so with one tap, the
+   conversation continues." An answer's offer (`rouh/suggested_replies.py`) is
+   data on the answer, never its words, drawn here under it as real buttons,
+   apart from the answer under a small label.
+
+   - `one` (either/or): a press sends that reply as the person's message and
+     locks every button: the chosen one filled and ticked, the others faded.
+   - `many`: a press sends and locks only that one; the rest stay pressable
+     until the conversation moves on.
+   - Not pressed: their own words instead close it, said under it as
+     "You wrote your own reply", and the server tells the model.
+   - Only the newest answer's offer can be pressed. Read back, every offer is
+     drawn as it was left, closed. */
+
+/** @type {{byId: Record<string, {node: HTMLElement, offer: any}>, chosen: string[]}} */
+var REPLIES = { byId: {}, chosen: [] };
+
+var REPLY_TICK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"' +
+  ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>';
+
+/** What the label over an offer says, as it now stands. @param {any} offer */
+function repliesSaid(offer) {
+  var opts = offer.options || [];
+  var chosen = opts.filter(function (o) { return o.state === 'chosen'; }).length;
+  if (offer.open) return offer.mode === 'many' ? (chosen ? 'Suggested replies · pick another if you like' : 'Suggested replies · tap any to send') : 'Suggested replies · tap one to answer';
+  var then = offer.closed_how === 'passed' ? ', then wrote your own' : '';
+  if (chosen) return 'Suggested replies · you chose ' + (chosen > 1 ? String(chosen) : 'one') + then;
+  if (offer.closed_how === 'passed') return 'Suggested replies · you wrote your own reply';
+  return 'Suggested replies · closed';
+}
+
+/** The offer's buttons, drawn (again) as `offer` says. @param {HTMLElement} node @param {any} offer */
+function repliesPaint(node, offer) {
+  node.className = 'rp' + (offer.open ? ' is-open' : ' is-closed') + ' rp-' + (offer.mode === 'many' ? 'many' : 'one');
+  var head = node.querySelector('.rp-head');
+  if (head) head.textContent = repliesSaid(offer);
+  var list = /** @type {HTMLElement} */ (node.querySelector('.rp-list'));
+  list.textContent = '';
+  (offer.options || []).forEach(function (o, i) {
+    var live = offer.open && o.state === 'open';
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'rp-opt is-' + (o.state || 'open')));
+    b.type = 'button';
+    b.disabled = !live;
+    b.setAttribute('data-i', String(i));
+    var words = el('span', 'rp-words', String(o.text || ''));
+    if (o.state === 'chosen') {
+      var tick = el('span', 'rp-tick');
+      tick.innerHTML = REPLY_TICK;
+      b.appendChild(tick);
+      b.appendChild(words);
+      b.appendChild(el('span', 'rp-sent', 'Sent'));
+      b.setAttribute('aria-label', String(o.text || '') + ', sent');
+    } else {
+      b.appendChild(words);
+      if (!live) {
+        b.appendChild(el('span', 'rp-not', o.state === 'open' ? 'Closed' : 'Not chosen'));
+        b.setAttribute('aria-label', String(o.text || '') + ', not chosen');
+      }
+    }
+    if (live) b.addEventListener('click', function () { replyPress(offer, i); });
+    list.appendChild(b);
+  });
+}
+
+/** Draw an answer's offer under it. Any other offer still drawn open is closed: only the newest can be pressed.
+ *  @param {HTMLElement} turn @param {any} offer */
+function repliesDraw(turn, offer) {
+  if (!turn || !offer || !Array.isArray(offer.options) || !offer.options.length) return;
+  var key = String(offer.id);
+  var had = REPLIES.byId[key];
+  if (had && had.node.isConnected && had.node.parentNode === turn) { had.offer = offer; repliesPaint(had.node, offer); return; }
+  if (offer.open) {
+    Object.keys(REPLIES.byId).forEach(function (k) {
+      var o = REPLIES.byId[k];
+      if (k === key || !o.offer.open) return;
+      o.offer = Object.assign({}, o.offer, { open: false, closed_how: 'newer',
+        options: o.offer.options.map(function (x) { return x.state === 'open' ? Object.assign({}, x, { state: 'unused' }) : x; }) });
+      if (o.node.isConnected) repliesPaint(o.node, o.offer);
+    });
+  }
+  var node = el('div', 'rp');
+  node.setAttribute('role', 'group');
+  node.setAttribute('data-offer', key);
+  var head = el('div', 'rp-head');
+  node.appendChild(head);
+  node.setAttribute('aria-label', 'Suggested replies');
+  node.appendChild(el('div', 'rp-list'));
+  repliesPaint(node, offer);
+  noteUnder(turn, node);
+  REPLIES.byId[key] = { node: node, offer: offer };
+  REPLIES.chosen = (offer.options || []).filter(function (o) { return o.state === 'chosen'; })
+    .map(function (o) { return String(o.text || '').trim(); });
+}
+
+/** A press: locked at once, as the mode says, and sent as the person's message. Put back if it could not go.
+ *  @param {any} offer @param {number} i */
+function replyPress(offer, i) {
+  var held = REPLIES.byId[String(offer.id)];
+  if (!held || !held.offer.open) return;
+  var before = held.offer;
+  var opts = before.options.map(function (o, k) {
+    if (k === i) return Object.assign({}, o, { state: 'chosen' });
+    return before.mode === 'one' && o.state === 'open' ? Object.assign({}, o, { state: 'unused' }) : o;
+  });
+  var left = opts.some(function (o) { return o.state === 'open'; });
+  var now = Object.assign({}, before, { options: opts, open: before.mode === 'many' && left,
+    closed_how: before.mode === 'many' && left ? '' : 'chosen' });
+  held.offer = now;
+  repliesPaint(held.node, now);
+  var went = replyPickSend(Number(before.id), i, String(before.options[i].text || ''));
+  if (!went) { held.offer = before; repliesPaint(held.node, before); }
+}
+
+/** The server's word on an offer: chosen, passed over or closed, from this tab or another. @param {any} offer */
+function repliesState(offer) {
+  if (!offer) return;
+  var held = REPLIES.byId[String(offer.id)];
+  if (!held) return;
+  held.offer = offer;
+  if (held.node.isConnected) repliesPaint(held.node, offer);
+}
+
+/** A message of the person's that was a pressed reply says so above its words. @param {HTMLElement} turn */
+function markChosenReply(turn) {
+  if (!turn || turn.querySelector(':scope > .rp-from')) return;
+  turn.classList.add('from-reply');
+  var mark = el('div', 'rp-from');
+  mark.innerHTML = REPLY_TICK;
+  mark.appendChild(document.createTextNode('Suggested reply'));
+  var body = turn.querySelector(':scope > .turn-body');
+  turn.insertBefore(mark, body);
+}
+
 /* One row of stored conversation, drawn where it belongs.
 
    Used by both halves of the same job: the whole transcript read back on a
@@ -1596,6 +1733,7 @@ function drawStored(e, before, last) {
     // were while it was answered (they were lost on a reload until 5 December
     // 2026, because only the row's words and lines were drawn here).
     if (e.attachments && e.attachments.length) drawTurnFiles(last, e.attachments);
+    if (e.replies) repliesDraw(last.turn, e.replies);
     return last;
   }
   var turn = newTurn(mine ? 'You' : 'Rouh', mine ? 'user' : 'assistant', before);
@@ -1652,6 +1790,10 @@ function drawStored(e, before, last) {
   }
   if (!mine) lineFor(turn.turn);
   fitActs(turn.turn);
+  // The replies the answer offered, under it; a message of the person's that was one of them, marked so.
+  if (!mine && e.replies) repliesDraw(turn.turn, e.replies);
+  var pressed = mine ? REPLIES.chosen.indexOf(String(e.text || '').trim()) : -1;
+  if (pressed >= 0) { markChosenReply(turn.turn); REPLIES.chosen.splice(pressed, 1); }
   return turn;
 }
 
@@ -2302,8 +2444,9 @@ function closeAssistant() {
 }
 
 /** @param {any} text @param {any} usage @param {any} turnId @param {any} spent
- *  @param {Record<string, any> | null} [failed] the details of a failure whose plain words are this answer */
-function onDone(text, usage, turnId, spent, failed) {
+ *  @param {Record<string, any> | null} [failed] the details of a failure whose plain words are this answer
+ *  @param {any} [replies] the replies it offers (`rouh/suggested_replies.py`) */
+function onDone(text, usage, turnId, spent, failed, replies) {
   var words = typeof text === 'string' ? text : '';
   var written = T.assistant ? (T.assistant.text || '') : '';
   // An answer the person's message was read in the middle of is two bubbles,
@@ -2344,6 +2487,8 @@ function onDone(text, usage, turnId, spent, failed) {
   if (failed) a.turn.appendChild(errorFold(words.trim().split('\n')[0].slice(0, 200), '', techLines(failed),
     'turn:' + String(turnId || '')));
   fitActs(a.turn);
+  // The replies it offers, as buttons under it (`repliesDraw`).
+  if (replies) repliesDraw(a.turn, replies);
   closeAssistant();
   T.typed = null;
   scrollDown();
@@ -3386,7 +3531,7 @@ function onToolEnd(m) {
   scrollDown();
 }
 
-export { actBtn, emptyWords, movedBySelf, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
+export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,

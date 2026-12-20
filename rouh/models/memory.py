@@ -100,6 +100,30 @@ class TranscriptMessage(models.Model):
         ]
 
 
+class SuggestedReply(models.Model):
+    """The replies one answer offered as buttons under it, and what became of each (`rouh/suggested_replies.py`).
+
+    ``root`` is the answer's exchange and ``message_id`` the row of the answer the offer was taken out of.
+    ``options`` is ``[{"text", "state", "at"?}]``, each state ``open``, ``chosen``, ``passed`` (the person
+    wrote their own reply instead) or ``unused`` (a newer answer offered others). ``mode`` is ``one``
+    (either/or) or ``many``. ``closed_at`` is null while any of it can still be pressed.
+    """
+
+    id = models.BigAutoField(primary_key=True)
+    session_id = models.TextField()
+    root = models.BigIntegerField()
+    message_id = models.BigIntegerField()
+    mode = models.TextField(default="one")
+    options = models.JSONField(default=list)
+    created_at = models.FloatField()
+    closed_at = models.FloatField(null=True, blank=True)
+    closed_how = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "suggested_replies"
+        indexes = [models.Index(fields=["session_id", "root"], name="suggested_replies_chat")]
+
+
 class RecallTimeline(models.Model):
     """What Synapse Master's look-ups did for one of the person's messages, as its timeline draws it.
 
