@@ -2904,6 +2904,54 @@ def delete(ds: dict, item_id: str, *, by: str = "page", scrub: bool = True) -> d
     return {"ok": True, "item": item_id, "trace": trace.id}
 
 
+def unfinished_deletes(ds_id: str, older_s: int = 3600) -> list[str]:
+    """Items forgotten whose forget was cut off before its last step (a restart in the middle of the redaction):
+    tombstoned, yet their own words, title or X-ray are still there (task 85, item 6: 308 of 10,031 on
+    20 December 2026, the oldest from 5 October)."""
+    return [str(r["id"]) for r in db.rows(
+        "SELECT id FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NOT NULL AND status = 'deleted' AND "
+        "deleted_at < now() - make_interval(secs => %s) AND (raw <> '' OR body <> '' OR title <> '' OR xray IS NOT NULL) "
+        "ORDER BY deleted_at", (ds_id, older_s))]
+
+
+def finish_delete(ds: dict, item_id: str, *, by: str = "worker") -> dict:
+    """A forget that was cut off, finished: every step of `delete` after the tombstone done again (each is safe to
+    do twice), then its own words wiped. Its words are taken out of the logs and records unless it was a move
+    (its first trace kept them on purpose, `delete(scrub=False)`)."""
+    item = db.row("SELECT * FROM synapse.item WHERE dataset_id = %s AND id = %s AND deleted_at IS NOT NULL",
+                  (ds["id"], item_id))
+    if item is None:
+        return {"ok": False, "why": "not a forgotten item"}
+    moved = bool(db.value("SELECT 1 FROM synapse.trace t JOIN synapse.trace_step s ON s.trace_id = t.id WHERE "
+                          "t.item_id = %s AND t.kind = 'delete' AND s.name = 'words_kept' LIMIT 1", (item_id,)))
+    trace = Trace(ds["id"], "delete", f"Delete finished: {item['title']}", by=by, item_id=item_id)
+    with trace.step("rest", "The steps after the tombstone, done again (a forget that was cut off)") as st:
+        from . import dreaming
+
+        if dreaming.ready():
+            st.data["dreams"] = dreaming.forget_item(ds["id"], item_id)
+        st.data["passages"] = db.run("DELETE FROM synapse.passage WHERE dataset_id = %s AND item_id = %s", (ds["id"], item_id))
+        st.data["links"] = db.run("DELETE FROM synapse.link WHERE dataset_id = %s AND (src = %s OR dst = %s)",
+                                  (ds["id"], item_id, item_id))
+        for table in ("reader", "use", "item_version", "topic_proposal", "word_proposal", "derived"):
+            st.data[table] = db.run(f"DELETE FROM synapse.{table} WHERE dataset_id = %s AND item_id = %s",
+                                    (ds["id"], item_id))
+    if not moved:
+        with trace.step("scrub", "Stored packs, logged prompts and the debugger's records redacted") as st:
+            packs = db.rows("SELECT id FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
+                            (ds["id"], f"%{item_id}%"))
+            for q in packs:
+                redact_query(ds["id"], q["id"], item_id)
+            st.data["queries"] = len(packs)
+            st.data["logs"] = redact_logs(ds, item_id, item)
+            st.data["records"] = redact_traces(ds, item, trace.id)
+    with trace.step("raw", "The raw copy deleted last; the tombstone keeps id, key and date") as st:
+        db.run("UPDATE synapse.item SET raw = '', body = '', title = '', xray = NULL, xray_by = NULL, "
+               "meta = %s::jsonb WHERE id = %s", (Json({"deleted": True}), item_id))
+    trace.finish("done")
+    return {"ok": True, "item": item_id, "moved": moved, "trace": trace.id}
+
+
 def _item_lines(item: dict) -> list[str]:
     lines = [l.strip() for l in re.split(r"\n+", item.get("raw") or "") if len(l.strip()) >= 20]
     lines += [s.strip() for s in re.split(r"(?<=[.!?])\s+", item.get("raw") or "") if len(s.strip()) >= 25]

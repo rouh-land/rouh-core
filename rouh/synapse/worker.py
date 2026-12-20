@@ -434,6 +434,8 @@ def _run_job(job: dict) -> None:
             mapping.build(ds, viewer, why="rebuilt with the owner's")
     elif kind == "eval":
         evaluate.execute(ds, payload["run"], payload.get("only") or [])
+    elif kind == "finish_delete":
+        ingest.finish_delete(ds, job["item_id"])
     elif kind == "seed":
         seeds.fill(ds, payload.get("example") or ds.get("example"), only=payload.get("only") or "")
     elif kind == "revector":

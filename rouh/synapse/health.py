@@ -277,6 +277,21 @@ def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
                    + (f", the oldest since {q['stuck_oldest']:%d %b}" if q.get("stuck_oldest") else ""))
     if int(q.get("gave_up") or 0) > GAVE_UP_DAY:
         why.append(f"{q['gave_up']} jobs gave up in the last day")
+    # Forgets cut off before their last step are finished by the worker (task 85, item 6); one still unfinished a
+    # day after it was asked is a failure.
+    from . import ingest
+
+    left = ingest.unfinished_deletes(ds["id"])
+    if left:
+        queued = {str(r["item_id"]) for r in db.rows(
+            "SELECT item_id FROM synapse.job WHERE dataset_id = %s AND kind = 'finish_delete' AND done_at IS NULL",
+            (ds["id"],))}
+        for item_id in [i for i in left if i not in queued][:100]:
+            db.run("INSERT INTO synapse.job (dataset_id, kind, item_id, lane, priority) VALUES (%s, 'finish_delete', %s, "
+                   "'backfill', 6)", (ds["id"], item_id))
+        old = len(ingest.unfinished_deletes(ds["id"], 86400))
+        if old:
+            why.append(f"{old} forgotten items still hold their words a day on (being finished: {len(left)})")
     out.append(_entry("memory.queue", "Memory's work queue", not why, "; ".join(why),
                       said=f"{q.get('waiting') or 0} waiting ({q.get('live') or 0} live)"))
     return out

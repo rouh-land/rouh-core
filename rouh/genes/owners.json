@@ -608,6 +608,7 @@
     "rouh/management/commands/synapse_restore_drill.py",
     "rouh/management/commands/synapse_heldout.py",
     "rouh/management/commands/synapse_audit.py",
+    "rouh/management/commands/synapse_privacy.py",
     "rouh/management/commands/synapse_benchmark.py",
     "rouh/management/commands/synapse_dream.py",
     "rouh/management/commands/synapse_mail.py",
