@@ -30,7 +30,7 @@
   --crr-stone: oklch(0.62 0.02 80);
   --crr-row: 44px;
   --crr-tile: 30px;
-  --crr-strip: 56px;
+  --crr-strip: 68px;
 }
 /* Rouh is dark only today; the light values are in designs/control-room/HANDOFF.md for when it has one. */
 
@@ -219,7 +219,12 @@
   font: inherit; font-size: 12px; cursor: pointer;
 }
 
-/* ---------------------------------------------------------------- folded: the tiles alone */
+/* ---------------------------------------------------------------- the Active bar, on a desk */
+/* The menu shut on a desk leaves Active's slots down the left edge (app/controlslots.js,
+   `drawStrip`), as Petar shaped it on 20 December 2026 (designs/active-bar/): a > on the left of a
+   group, the tile, the ⋯ on the right; under the tile one line of the four stages per thing; one red
+   number on its corner and the green spinner while it works; the slot open here in a filled box with
+   the tile ringed in the accent; the name and status beside the bar the moment it is pointed at. */
 
 .app.cr-strip-on[data-sb="shut"] { --sb-track: var(--crr-strip); }
 .crr-strip {
@@ -228,41 +233,141 @@
   width: var(--crr-strip);
   /* It ends above the orb, which stays in its corner. */
   max-height: calc(100vh - var(--orb-btn, 66px) - var(--fold-air, 79px) - 40px);
-  padding: 10px 0 8px;
   box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column;
 }
 .crr-strip[hidden] { display: none; }
+.crr-slist {
+  flex: 0 1 auto; min-height: 0;
+  list-style: none; margin: 0; padding: 10px 0 4px;
+  display: flex; flex-direction: column; gap: 6px;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.crr-slist::-webkit-scrollbar { display: none; }
+.crr-sslot { position: relative; margin: 0 4px; padding: 4px 0 6px; border-radius: 12px; }
+.crr-sslot.here {
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent);
+}
+.crr-sslot.dragging { opacity: 0.45; }
+.crr-sslot.drop-over { box-shadow: inset 0 2px 0 var(--accent); }
+.crr-srow { display: grid; grid-template-columns: 14px 36px 12px; align-items: center; justify-content: center; }
+.crr-schev, .crr-sdots {
+  width: 14px; height: 36px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 5px; background: transparent; color: var(--dim);
+  cursor: pointer;
+}
+.crr-schev { color: var(--text); }
+.crr-sdots { width: 12px; opacity: .5; }
+.crr-schev:hover, .crr-sdots:hover { color: var(--text); background: var(--panel-2); }
+.crr-schev svg { transition: transform 160ms ease; }
+.crr-schev[aria-expanded="true"] svg { transform: rotate(90deg); }
+.crr-sslot:hover > .crr-srow > .crr-sdots, .crr-sslot.here > .crr-srow > .crr-sdots,
+.crr-ssub:hover > .crr-sdots, .crr-sdots:focus-visible, .crr-sdots[aria-expanded="true"] { opacity: 1; }
 .crr-stile {
   position: relative;
-  width: 44px; height: 44px; flex: 0 0 auto;
+  width: 36px; height: 36px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 10px; background: transparent; cursor: pointer;
 }
-.crr-stile:hover { background: var(--panel); }
+.crr-stile .crr-tile { width: 36px; height: 36px; border-radius: 10px; }
+.crr-stile .crr-emoji { font-size: 18px; }
+.crr-stile:hover .crr-tile { background: color-mix(in srgb, var(--c) 38%, var(--panel)); }
+.crr-sslot.here .crr-stile .crr-tile {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent), 0 0 0 2px var(--sb-bg), 0 0 0 4.5px var(--text);
+}
+:is(.crr-stile, .crr-schev, .crr-sdots, .crr-ssub-open, .crr-shist, .crr-smore):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* One red number on the corner: how many things in it need him. */
+.crr-sbadge {
+  position: absolute; top: -5px; right: -6px;
+  min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 9px; background: var(--bad); color: #1a0503;
+  font-size: 10.5px; font-weight: 750; line-height: 17px; text-align: center;
+  box-shadow: 0 0 0 2px var(--sb-bg);
+}
+/* The spinner he likes: top right, or under the number when both are true. */
+.crr-sspin {
+  position: absolute; top: -4px; right: -4px;
+  width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid var(--good); border-right-color: transparent;
+  background: var(--sb-bg); box-shadow: 0 0 0 2px var(--sb-bg);
+  animation: crr-turning 1.1s linear infinite;
+}
+.crr-sbadge + .crr-sspin { top: auto; bottom: -4px; }
+/* Under the tile, its status: the four stages per thing (`stageLine`), as wide as the tile. */
+.crr-slines { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 6px; }
+.crr-slines .crr-line, .crr-scard-said .crr-line { grid-template-columns: repeat(4, 7px); }
+.crr-strip .crr-line i, .crr-scard .crr-line i { background: color-mix(in srgb, var(--dim) 60%, transparent); }
+.crr-strip .crr-line[data-how="going"] i.on, .crr-scard .crr-line[data-how="going"] i.on { background: var(--accent); opacity: .55; }
+.crr-strip .crr-line[data-how="going"] i.now, .crr-scard .crr-line[data-how="going"] i.now { background: var(--accent); }
+.crr-strip .crr-line[data-how="turn"] i, .crr-scard .crr-line[data-how="turn"] i { background: var(--warn); }
+.crr-strip .crr-line[data-how="done"] i, .crr-scard .crr-line[data-how="done"] i { background: var(--good); }
+.crr-strip .crr-line[data-how="stopped"] i.on, .crr-scard .crr-line[data-how="stopped"] i.on { background: var(--bad); opacity: .45; }
+.crr-strip .crr-line[data-how="stopped"] i.now, .crr-scard .crr-line[data-how="stopped"] i.now { background: var(--bad); }
+.crr-slines-more { font-size: 10.5px; line-height: 12px; font-weight: 700; color: var(--dim); }
+/* A group opened under its tile: each thing, its face, its own line, its own red dot or spinner. */
+.crr-ssubs { list-style: none; margin: 6px 0 0; padding: 0 0 0 10px; display: flex; flex-direction: column; gap: 4px; }
+.crr-ssub {
+  position: relative;
+  display: grid; grid-template-columns: 30px 12px; align-items: center; justify-content: center;
+  margin-left: 8px; padding-left: 4px; border-left: 1px solid var(--line);
+}
+.crr-ssub-open {
+  position: relative; width: 30px; padding: 3px 0;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer;
+}
+.crr-ssub-open:hover { background: var(--panel-2); }
+.crr-ssub.here .crr-ssub-open { background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--text); }
+.crr-ssub-face { position: relative; font-size: 15px; line-height: 1; }
+.crr-ssub .crr-line { grid-template-columns: repeat(4, 5px); }
+.crr-ssub .crr-sdots { height: 30px; }
+.crr-ssub-face .crr-reddot { top: -3px; right: -5px; width: 8px; height: 8px; }
+.crr-ssub-face .crr-sspin { top: -3px; right: -6px; width: 9px; height: 9px; border-width: 1.6px; }
+/* At the foot: "+N ●M" (or an arrow) when some are below the edge, and History. */
+.crr-sfoot { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 4px; }
 .crr-smore {
-  flex: 0 0 auto; position: sticky; bottom: 0;
+  flex: 0 0 auto;
   min-width: 44px; min-height: 30px; padding: 0 6px;
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--panel); color: var(--text);
   font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer;
 }
 .crr-smore b { color: var(--bad); }
-.crr-stile[aria-current="true"] { background: var(--panel-2); }
-.crr-stile .crr-tile { width: 34px; height: 34px; }
-.crr-stile .crr-dot {
-  position: absolute; right: 2px; top: 2px;
-  width: 11px; height: 11px;
-  box-shadow: 0 0 0 2px var(--sb-bg);
+.crr-shist {
+  width: 44px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px; color: var(--dim);
 }
-.crr-stile .crr-dot[data-state="quiet"] { display: none; }
-.crr-scount {
-  position: absolute; right: 0; bottom: 1px;
-  min-width: 16px; height: 15px; padding: 0 4px; box-sizing: border-box;
-  border-radius: 8px; background: var(--text); color: var(--sb-bg);
-  font-size: 10px; font-weight: 700; line-height: 15px; text-align: center;
+.crr-shist:hover { background: var(--panel-2); color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .crr-sspin, .crr-strip .crr-line i.now { animation: none; } }
+
+/* The card beside the bar: the name, the thing opened last, and each thing's status in words. */
+.crr-scard {
+  position: fixed; z-index: 60;
+  width: max-content; max-width: 300px; box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2); color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 30px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
+.crr-scard[hidden] { display: none; }
+.crr-scard-name { font-size: 13.5px; font-weight: 650; line-height: 1.3; overflow-wrap: break-word; }
+.crr-scard-under { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; font-size: 12.5px; color: var(--dim); overflow-wrap: break-word; }
+.crr-scard-under[data-state="ended"] { font-style: italic; color: var(--dimmer); }
+.crr-scard-more { white-space: nowrap; }
+.crr-scard-said {
+  list-style: none; margin: 6px 0 0; padding: 6px 0 0;
+  border-top: 1px solid var(--line-soft);
+  display: flex; flex-direction: column; gap: 3px;
+  font-size: 12px;
+}
+.crr-scard-said li { display: flex; align-items: center; gap: 7px; }
+.crr-scard-said .crr-line { flex: 0 0 auto; }
+.crr-scard-said span { color: var(--dim); overflow-wrap: break-word; }
+.crr-scard-rest { color: var(--dim); }
 
 /* ---------------------------------------------------------------- the menu, the boxes, the toast */
 

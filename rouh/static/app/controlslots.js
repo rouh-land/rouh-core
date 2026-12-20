@@ -483,7 +483,7 @@ function signature() {
             n.items.map(function (x) { var l = lineOf(x.now); return [x.it.id, x.now.title, x.now.turn, x.now.working, l.how, l.n]; }),
             n.stage ? n.stage.n : 0,
             unfolded(s.id)];
-  }), ROOM.history.length, here ? here.id : 0, document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
+  }), ROOM.history.length, here ? here.id : 0, JSON.stringify(openHere()), document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
   window.innerWidth >= 900]);
 }
 
@@ -510,7 +510,8 @@ function foldToggle(id) {
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(list.slice(-60))); } catch (err) {}
   ROOM.sig = '';
   draw();
-  var b = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots [data-id="' + id + '"] .crr-open'));
+  var b = /** @type {HTMLElement|null} */ (document.querySelector(stripOn()
+    ? '#crRoomStrip [data-id="' + id + '"] .crr-schev' : '#crRoomSlots [data-id="' + id + '"] .crr-open'));
   if (b) b.focus();
 }
 
@@ -530,6 +531,7 @@ var STARTED = false;
 function draw() {
   if (!STARTED) return;
   try { drawNow(); } catch (err) { console.warn('Control room: not drawn', err); }
+  try { menuCopy(); } catch (err) { console.warn('Control room: the menu not fitted to the bar', err); }
   try { drawHere(); } catch (err) { console.warn('Control room: its buttons not drawn', err); }
 }
 
@@ -843,9 +845,45 @@ function moreBelow() {
   more.textContent = hidden ? hidden + ' more below' + (turn ? ' · ' + turn + ' your turn' : '') : '';
 }
 
+/* The Active bar: on a desk with the menu shut, the slots stand down the left edge. Petar, 20
+   December 2026: "super convinient and I can switch so easily between the different jobs ... I love
+   how I can see that some of those are spinning", and five things missing: one badge rather than a
+   red dot and a count, the names ("Name and second row can be on hover (without delay)"), the full
+   status ("like the 4 dashes ... Status can be under the picture"), the ⋯ menu ("Dots … can be on
+   the side"), a group that toggles open ("we need space on the left for > too"), and "if one is
+   selected and I am on this screen - it should be obvious to me". designs/active-bar/. */
+
+/** A desk wide enough for the bar, with something in Active to show in it. */
+function deskBar() {
+  return window.innerWidth >= 900 && ROOM.slots.length > 0;
+}
+
 function stripOn() {
   var app = $('app');
-  return !!app && app.getAttribute('data-sb') === 'shut' && window.innerWidth >= 900 && ROOM.slots.length > 0;
+  return !!app && app.getAttribute('data-sb') === 'shut' && deskBar();
+}
+
+var DOTS_V = '<svg viewBox="0 0 4 16" width="4" height="16" aria-hidden="true" fill="currentColor"><circle cx="2" cy="3" r="1.6"/><circle cx="2" cy="8" r="1.6"/><circle cx="2" cy="13" r="1.6"/></svg>';
+var CHEV = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+/** As many stage lines as stand under a folded tile; "+N" says the rest. */
+var STRIP_LINES = 3;
+
+/** The marks on a tile's corners: one red number for what needs him, top right, never a red
+    dot beside a count (his point 1); and the green spinner while something in it works, top right,
+    or bottom right under the number when both are true. @param {HTMLElement} tileBtn
+    @param {number} count @param {boolean} working */
+function cornerMarks(tileBtn, count, working) {
+  if (count) {
+    var b = el('span', 'crr-sbadge', String(count));
+    b.setAttribute('data-dot', '');
+    b.setAttribute('aria-hidden', 'true');
+    tileBtn.appendChild(b);
+  }
+  if (working) {
+    var s = el('span', 'crr-sspin');
+    s.setAttribute('aria-hidden', 'true');
+    tileBtn.appendChild(s);
+  }
 }
 
 function drawStrip() {
@@ -854,59 +892,237 @@ function drawStrip() {
   var on = stripOn();
   app.classList.toggle('cr-strip-on', on);
   strip.hidden = !on;
+  cardHide();
+  var keep = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
+  var top = keep ? keep.scrollTop : 0;
   strip.textContent = '';
   if (!on) return;
-  var here = slotHere();
+  var here = slotHere(), at = openHere();
+  var list = el('ol', 'crr-slist');
+  list.setAttribute('aria-label', 'Active slots');
   ROOM.slots.forEach(function (slot, n) {
     var now = slotNow(slot);
+    var several = now.items.length > 1, open1 = several && unfolded(slot.id);
+    var working = now.items.some(function (x) { return x.now.working; });
+    var li = el('li', 'crr-sslot');
+    li.draggable = true;
+    li.setAttribute('data-id', String(slot.id));
+    li.setAttribute('data-state', now.state);
+    li.setAttribute('data-turns', String(now.count));
+    var mine = !!here && here.id === slot.id;
+    if (mine) li.classList.add('here');
+    var row = el('div', 'crr-srow');
+    if (several) {
+      var chev = el('button', 'crr-schev');
+      chev.type = 'button';
+      chev.setAttribute('data-act', 'fold');
+      chev.setAttribute('aria-expanded', open1 ? 'true' : 'false');
+      chev.setAttribute('aria-label', (open1 ? 'Fold ' : 'Show the ' + now.items.length + ' in ') + (now.name || 'this slot'));
+      chev.innerHTML = CHEV;
+      row.appendChild(chev);
+    } else row.appendChild(el('span', 'crr-schev-room'));
     var b = el('button', 'crr-stile');
     b.type = 'button';
-    b.setAttribute('data-id', String(slot.id));
     b.setAttribute('data-act', 'open');
-    b.setAttribute('data-state', now.state);
-    b.setAttribute('data-turns', String(now.count));
-    if (here && here.id === slot.id) b.setAttribute('aria-current', 'true');
-    var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.said)
-      + (now.stage ? ', ' + now.stage.name + ', step ' + now.stage.n + ' of 4' : '')
-      + (now.count ? ', ' + now.count + ' with something new' : '') + (n < 9 ? ' (Option ' + (n + 1) + ')' : '');
+    if (mine) b.setAttribute('aria-current', 'page');
+    var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.items.map(function (x) { return lineOf(x.now).said; }).join(', '))
+      + (now.count ? ', ' + now.count + ' need you' : '') + (mine ? ', open now' : '') + (n < 9 ? ' (Option ' + (n + 1) + ')' : '');
     b.setAttribute('aria-label', label);
-    b.title = label;
     b.appendChild(tile(slot));
-    b.appendChild(dot(now.state, stateWord(now.state)));
-    if (now.count) b.appendChild(el('span', 'crr-scount', String(now.count)));
-    strip.appendChild(b);
+    cornerMarks(b, now.count, working);
+    row.appendChild(b);
+    var dots = el('button', 'crr-sdots');
+    dots.type = 'button';
+    dots.setAttribute('data-act', 'menu');
+    dots.setAttribute('aria-haspopup', 'menu');
+    dots.setAttribute('aria-label', 'What to do with ' + (now.name || 'this slot'));
+    dots.innerHTML = DOTS_V;
+    row.appendChild(dots);
+    li.appendChild(row);
+    if (!open1) {
+      // Under the tile, its status: one line of the four stages for each thing in it.
+      var lines = el('div', 'crr-slines');
+      lines.setAttribute('aria-hidden', 'true');
+      now.items.slice(0, STRIP_LINES).forEach(function (x) { lines.appendChild(stageLine(x.now)); });
+      if (now.items.length > STRIP_LINES) lines.appendChild(el('span', 'crr-slines-more', '+' + (now.items.length - STRIP_LINES)));
+      li.appendChild(lines);
+    } else {
+      var subs = el('ul', 'crr-ssubs');
+      subs.setAttribute('aria-label', 'In ' + (now.name || 'this slot'));
+      now.items.forEach(function (x) {
+        var sub = el('li', 'crr-ssub');
+        sub.setAttribute('data-item', String(x.it.id));
+        var go = el('button', 'crr-ssub-open');
+        go.type = 'button';
+        go.setAttribute('data-act', 'opensub');
+        var open2 = mine && !!at && at.kind === x.it.kind && at.ref === x.it.ref;
+        if (open2) { sub.classList.add('here'); go.setAttribute('aria-current', 'page'); }
+        go.setAttribute('aria-label', bareTitle(x.now.title) + ', ' + lineOf(x.now).said + (open2 ? ', open now' : ''));
+        var face = el('span', 'crr-ssub-face', itemFace(x.it, x.now));
+        face.setAttribute('aria-hidden', 'true');
+        if (x.now.turn || x.now.stopped) {
+          var red = el('span', 'crr-reddot');
+          red.setAttribute('data-dot', '');
+          face.appendChild(red);
+        } else if (x.now.working) face.appendChild(el('span', 'crr-sspin'));
+        go.appendChild(face);
+        go.appendChild(stageLine(x.now));
+        sub.appendChild(go);
+        var more = el('button', 'crr-sdots crr-ssub-dots');
+        more.type = 'button';
+        more.setAttribute('data-act', 'submenu');
+        more.setAttribute('aria-haspopup', 'menu');
+        more.setAttribute('aria-label', 'What to do with ' + bareTitle(x.now.title));
+        more.innerHTML = DOTS_V;
+        sub.appendChild(more);
+        subs.appendChild(sub);
+      });
+      li.appendChild(subs);
+    }
+    list.appendChild(li);
   });
+  strip.appendChild(list);
+  list.scrollTop = top;
+  list.addEventListener('scroll', function () { cardHide(); window.clearTimeout(ROOM.stripTimer); ROOM.stripTimer = window.setTimeout(stripMore, 120); }, { passive: true });
+  var foot = el('div', 'crr-sfoot');
+  // History, the one link Active had in the menu, which a desk leaves Active out of (`menuCopy`).
+  var hist = /** @type {HTMLAnchorElement} */ (el('a', 'crr-shist'));
+  hist.id = 'crStripHistory';
+  hist.href = '/control';
+  hist.setAttribute('aria-label', 'History of Active');
+  hist.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+  hist.addEventListener('click', function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    goToAddress('/control');
+  });
+  foot.appendChild(hist);
+  strip.appendChild(foot);
   stripMore();
 }
 
-/* "+6 ●2" at the foot of the folded tiles when some are below its edge, so a slot that needs him
-   is never hidden without a sign. Pressed, the tiles scroll. */
+/* "+6 ●2" at the foot of the bar when some slots are below its edge, so a slot that needs him
+   is never hidden without a sign. Pressed, the list scrolls. */
 function stripMore() {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
+  var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist')), foot = strip.querySelector('.crr-sfoot');
+  if (!list || !foot) return;
   var old = strip.querySelector('.crr-smore');
   if (old) old.remove();
-  // The strip is as tall as its tiles up to its limit above the orb: below that, none is hidden
-  // (a lone tile was counted as "+1" when this ran before the strip had its height).
-  if (strip.scrollHeight <= strip.clientHeight + 1) return;
-  var box = strip.getBoundingClientRect(), hidden = 0, turn = 0;
-  Array.prototype.forEach.call(strip.querySelectorAll('.crr-stile'), function (b) {
-    var r = b.getBoundingClientRect();
-    if (r.bottom > box.bottom - 34 || r.top < box.top) {
+  if (list.scrollHeight <= list.clientHeight + 1) return;
+  var box = list.getBoundingClientRect(), hidden = 0, turn = 0;
+  var below = list.scrollTop + list.clientHeight < list.scrollHeight - 4;
+  Array.prototype.forEach.call(list.querySelectorAll('.crr-sslot'), function (li) {
+    var r = li.getBoundingClientRect();
+    if (r.top + Math.min(r.height, 44) / 2 > box.bottom) {
       hidden++;
-      turn += Number(b.getAttribute('data-turns')) || 0;
+      turn += Number(li.getAttribute('data-turns')) || 0;
     }
   });
-  if (!hidden) return;
-  var more = el('button', 'crr-smore', '+' + hidden);
+  // A whole slot below the edge is counted; an opened group running past it is an arrow; at the
+  // end of a list scrolled down, an arrow back up, so the sign never counts slots above as more.
+  var up = !hidden && !below && list.scrollTop > 4;
+  if (!hidden && !below && !up) return;
+  var more = el('button', 'crr-smore', hidden ? '+' + hidden : up ? '↑' : '↓');
   more.type = 'button';
   if (turn) { more.appendChild(document.createTextNode(' ')); more.appendChild(el('b', null, '●' + turn)); }
-  more.setAttribute('aria-label', hidden + ' more slots' + (turn ? ', ' + turn + ' your turn' : '') + '. Press to see them.');
+  more.setAttribute('aria-label', hidden ? hidden + ' more slots below' + (turn ? ', ' + turn + ' need you' : '') + '. Press to see them.'
+    : up ? 'Back to the top of Active.' : 'More below. Press to see it.');
   more.addEventListener('click', function () {
-    var atEnd = strip.scrollTop + strip.clientHeight >= strip.scrollHeight - 4;
-    strip.scrollTo({ top: atEnd ? 0 : strip.scrollTop + strip.clientHeight * 0.8, behavior: 'smooth' });
+    var atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
+    list.scrollTo({ top: atEnd ? 0 : list.scrollTop + list.clientHeight * 0.8, behavior: 'smooth' });
   });
-  strip.appendChild(more);
+  foot.insertBefore(more, foot.firstChild);
+}
+
+/* The card beside the bar with a tile's name, the thing in it opened last and each thing's
+   status in words, the moment the pointer reaches the tile or the keyboard does ("Name and second
+   row can be on hover (without delay)"). Drawn by the page rather than the browser's title, which
+   waits a second and more. */
+var CARD = { at: /** @type {HTMLElement|null} */ (null) };
+
+/** @param {HTMLElement} target a tile, or one thing's button under an opened tile */
+function cardShow(target) {
+  var slot = slotOf(target);
+  if (!slot) return;
+  var card = $('crStripCard');
+  if (!card) {
+    card = el('div', 'crr-scard');
+    card.id = 'crStripCard';
+    card.setAttribute('aria-hidden', 'true');
+    card.hidden = true;
+    document.body.appendChild(card);
+  }
+  var now = slotNow(slot);
+  var sub = target.closest('.crr-ssub');
+  var one = sub ? now.items.filter(function (x) { return x.it.id === Number(sub.getAttribute('data-item')); })[0] : null;
+  card.textContent = '';
+  if (one) {
+    card.appendChild(el('div', 'crr-scard-name', bareTitle(one.now.title)));
+    card.appendChild(el('div', 'crr-scard-under', 'In ' + (now.name || 'this slot')));
+  } else {
+    card.appendChild(el('div', 'crr-scard-name', now.name || 'Slot'));
+    var under = el('div', 'crr-scard-under');
+    if (now.face) under.appendChild(el('span', 'crr-scard-face', now.face));
+    under.appendChild(el('span', null, now.under || ''));
+    if (now.others) under.appendChild(el('span', 'crr-scard-more', now.others));
+    if (now.ended || !now.items.length) under.setAttribute('data-state', 'ended');
+    card.appendChild(under);
+  }
+  var shown = one ? [one] : now.items.slice(0, 6);
+  if (shown.length) {
+    var ul = el('ul', 'crr-scard-said');
+    shown.forEach(function (x) {
+      var row = el('li');
+      var line = stageLine(x.now);
+      var sr = line.querySelector('.sr-only');
+      if (sr) sr.remove();
+      row.appendChild(line);
+      var said = lineOf(x.now).said;
+      said = said.charAt(0).toUpperCase() + said.slice(1);
+      row.appendChild(el('span', null, (shown.length > 1 ? bareTitle(x.now.title) + ': ' : '') + said));
+      ul.appendChild(row);
+    });
+    if (!one && now.items.length > shown.length) ul.appendChild(el('li', 'crr-scard-rest', '+ ' + (now.items.length - shown.length) + ' more'));
+    card.appendChild(ul);
+  }
+  card.hidden = false;
+  CARD.at = target;
+  var r = target.getBoundingClientRect(), bar = $('crRoomStrip');
+  var left = bar ? bar.getBoundingClientRect().right + 6 : r.right + 8;
+  var h = card.offsetHeight;
+  card.style.left = left + 'px';
+  card.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, r.top + r.height / 2 - h / 2)) + 'px';
+}
+
+function cardHide() {
+  var card = $('crStripCard');
+  if (card && !card.hidden) card.hidden = true;
+  CARD.at = null;
+}
+
+/* Point 5 (Petar, 20 December 2026: "if it is there for the desktop, should we also have it in
+   the navigation just for consistency? It feels a bit pointless."): on a desk with the bar there,
+   the menu leaves out Active's box and its panel, and another group is shown in its place; with
+   nothing in Active, or on a phone, where there is no bar, Active is in the menu as before. To
+   put it back on a desk, make this return without hiding anything. */
+function menuCopy() {
+  var tab = $('navTab-control'), panel = $('navGroup-control');
+  if (!tab || !panel) return;
+  var hide = deskBar();
+  if (tab.hidden === hide) return;
+  tab.hidden = hide;
+  panel.hidden = hide;
+  if (hide && tab.getAttribute('aria-selected') === 'true') {
+    var other = /** @type {HTMLElement|null} */ (document.querySelector('#sbTabs .sb-tab:not([hidden]):not(#navTab-control)'));
+    if (other) navGroupShow(other.getAttribute('data-group') || '', false);
+  } else if (!hide) {
+    var kept = '';
+    try { kept = localStorage.getItem('rouh.navPick') || ''; } catch (err) {}
+    if (!kept || kept === 'control') navGroupShow('control', false);
+  }
+  dotsRoll();
 }
 
 /* ------------------------------------------------------------ the browser tab */
@@ -1333,15 +1549,19 @@ function menuOpen(slot, anchor, thing) {
     // the slot's chevron, each with its own dots.
     // No Move up or Move down: Petar, 13 December 2026, "Remove "move up and down" those are
     // draggable" - a slot is moved by dragging it, or by keyboard on its row.
-    item('Edit', 'edit', 'edit');
+    item('Rename or edit', 'edit', 'edit');
     menu.appendChild(el('hr', 'menu-rule'));
     item('Done', 'done', 'done');
     item('Dropped', 'dropped', 'dropped', true);
     // Where Move up and Move down were: how a slot moves now (trial 1438: "no drag handle and
     // no 'move to top'").
-    var how = el('p', 'menu-foot', 'To move it, drag the row up or down.');
-    how.setAttribute('role', 'none');
-    menu.appendChild(how);
+    // On the bar a slot is dragged by its tile; the menu's foot line speaks of the list's rows.
+    var fromBar = !!$('crRoomStrip') && /** @type {HTMLElement} */ ($('crRoomStrip')).contains(anchor);
+    {
+      var how = el('p', 'menu-foot', fromBar ? 'To move it, drag the tile up or down.' : 'To move it, drag the row up or down.');
+      how.setAttribute('role', 'none');
+      menu.appendChild(how);
+    }
   }
   if (window.RouhMenu) window.RouhMenu.dress(menu);
   menu.hidden = false;
@@ -1349,6 +1569,13 @@ function menuOpen(slot, anchor, thing) {
   var w = menu.offsetWidth, h = menu.offsetHeight;
   var left = Math.min(r.left, window.innerWidth - w - 8);
   var top = r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+  var bar = $('crRoomStrip');
+  if (bar && bar.contains(anchor)) {
+    // From the bar: beside it, level with the ⋯, and upwards near the foot of the window.
+    left = bar.getBoundingClientRect().right + 6;
+    top = r.top + h > window.innerHeight - 8 ? Math.max(8, r.bottom - h) : r.top;
+    cardHide();
+  }
   menu.style.left = Math.max(8, left) + 'px';
   menu.style.top = top + 'px';
   anchor.setAttribute('aria-expanded', 'true');
@@ -1428,7 +1655,8 @@ function reorder(ids, focus) {
   ROOM.sig = '';
   draw();
   if (focus) {
-    var b = document.querySelector('#crRoomSlots [data-id="' + focus + '"] .crr-open');
+    var b = document.querySelector(stripOn() ? '#crRoomStrip [data-id="' + focus + '"] .crr-stile'
+      : '#crRoomSlots [data-id="' + focus + '"] .crr-open');
     if (b) /** @type {HTMLElement} */ (b).focus();
   }
   post({ do: 'order', ids: ids }).catch(function (err) { toast(err.message); });
@@ -1592,6 +1820,15 @@ function drawHistory(host) {
 
 /** Opens the menu at Active, its slots at the top and the first in focus. */
 function showActive() {
+  if (deskBar()) {
+    // On a desk Active is the bar, not a group of the menu (`menuCopy`): shut the menu and go there.
+    sidebarDone();
+    window.setTimeout(function () {
+      var at = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomStrip .crr-sslot.here .crr-stile, #crRoomStrip .crr-stile'));
+      if (at) at.focus();
+    }, 60);
+    return;
+  }
   sbSet(true);
   navGroupShow('control', true);
   var body = /** @type {HTMLElement|null} */ (document.querySelector('.sb-body'));
@@ -1617,7 +1854,7 @@ function slotOf(node) {
     if (what === 'open') openSlot(slot);
     else if (what === 'fold') foldToggle(slot.id);
     else if (what === 'opensub' || what === 'submenu') {
-      var line = act.closest('.crr-sub');
+      var line = act.closest('.crr-sub, .crr-ssub');
       var id = line ? Number(line.getAttribute('data-item')) : 0;
       var thing = (slot.items || []).filter(function (it) { return it.id === id; })[0];
       if (!thing) return;
@@ -1677,7 +1914,73 @@ function slotOf(node) {
   }
   if (strip) {
     strip.addEventListener('click', onPress);
-    strip.addEventListener('scroll', function () { window.clearTimeout(ROOM.stripTimer); ROOM.stripTimer = window.setTimeout(stripMore, 120); }, { passive: true });
+    strip.addEventListener('contextmenu', function (e) {
+      var slot = slotOf(e.target);
+      if (!slot) return;
+      e.preventDefault();
+      var li = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('.crr-sslot'));
+      var sub = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (e.target).closest('.crr-ssub'));
+      if (sub) {
+        var thing = (slot.items || []).filter(function (it) { return it.id === Number(sub.getAttribute('data-item')); })[0];
+        if (thing) { menuOpen(slot, /** @type {HTMLElement} */ (sub.querySelector('.crr-sdots') || sub), thing); return; }
+      }
+      menuOpen(slot, /** @type {HTMLElement} */ (li.querySelector('.crr-srow > .crr-sdots') || li));
+    });
+    // The name and status the moment the pointer or the keyboard reaches a tile, never after a wait.
+    var cardFor = function (/** @type {Event} */ e) {
+      var t = /** @type {HTMLElement} */ (e.target);
+      return /** @type {HTMLElement|null} */ (t && t.closest ? t.closest('.crr-stile, .crr-ssub-open') : null);
+    };
+    strip.addEventListener('pointerover', function (e) {
+      var t = cardFor(e);
+      if (t && t !== CARD.at && $('crMenu').hidden) cardShow(t);
+    });
+    strip.addEventListener('pointerout', function (e) {
+      var t = cardFor(e);
+      if (t && !t.contains(/** @type {Node} */ (e.relatedTarget))) cardHide();
+    });
+    // By keyboard only: a click leaves its focus on the tile, and the card must not stay up over the bar.
+    strip.addEventListener('focusin', function (e) {
+      var t = cardFor(e);
+      if (t && t.matches(':focus-visible')) cardShow(t); else cardHide();
+    });
+    strip.addEventListener('focusout', cardHide);
+    strip.addEventListener('pointerdown', cardHide);
+    strip.addEventListener('click', cardHide);
+    // Dragged up or down the bar, as the rows of the menu's list are.
+    var stripSlots = function () { return Array.prototype.slice.call(strip.querySelectorAll('.crr-sslot')); };
+    strip.addEventListener('dragstart', function (e) {
+      var slot = slotOf(e.target);
+      if (!slot) return;
+      cardHide();
+      ROOM.drag = slot.id;
+      if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(slot.id)); }
+      /** @type {HTMLElement} */ (e.target).classList.add('dragging');
+    });
+    strip.addEventListener('dragover', function (e) {
+      if (!ROOM.drag) return;
+      e.preventDefault();
+      var over = slotOf(e.target);
+      stripSlots().forEach(function (li) {
+        li.classList.toggle('drop-over', !!over && Number(li.getAttribute('data-id')) === over.id && over.id !== ROOM.drag);
+      });
+    });
+    strip.addEventListener('drop', function (e) {
+      if (!ROOM.drag) return;
+      e.preventDefault();
+      var over = slotOf(e.target), from = ROOM.drag;
+      ROOM.drag = 0;
+      if (!over || over.id === from) { ROOM.sig = ''; draw(); return; }
+      var ids = ROOM.slots.map(function (s) { return s.id; });
+      var down = ROOM.slots.indexOf(over) > ROOM.slots.indexOf(/** @type {any} */ (slotById(from)));
+      ids.splice(ids.indexOf(from), 1);
+      ids.splice(ids.indexOf(over.id) + (down ? 1 : 0), 0, from);
+      reorder(ids, from);
+    });
+    strip.addEventListener('dragend', function () {
+      ROOM.drag = 0;
+      stripSlots().forEach(function (li) { li.classList.remove('drop-over', 'dragging'); });
+    });
   }
   var more = $('crRoomMore');
   if (more && list) more.addEventListener('click', function () { list.scrollBy({ top: list.clientHeight * 0.8, behavior: 'smooth' }); });
@@ -1753,6 +2056,7 @@ function slotOf(node) {
   });
   // Option 1-9 opens a slot, Option D puts what is open in, Option Up and Down move the slot in focus.
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') cardHide();
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     var code = e.code || '';
     var digit = /^Digit([1-9])$/.exec(code);
@@ -1764,7 +2068,7 @@ function slotOf(node) {
     if (code === 'KeyD') { e.preventDefault(); putOpen(onScreen()); return; }
     if (code === 'ArrowUp' || code === 'ArrowDown') {
       var focused = slotOf(document.activeElement);
-      if (focused && list && list.contains(document.activeElement)) {
+      if (focused && ((list && list.contains(document.activeElement)) || (strip && strip.contains(document.activeElement)))) {
         e.preventDefault();
         move(focused, code === 'ArrowUp' ? -1 : 1);
       }

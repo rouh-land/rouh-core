@@ -15084,8 +15084,8 @@
    "at": [
     "#crRoomStrip .crr-stile"
    ],
-   "name": "A tile of Active",
-   "say": "One Active slot while the menu is folded: its emoji and colour with a dot for its state and a count of what is new. Press it to open it.",
+   "name": "A tile of the Active bar",
+   "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, the green spinner while Rouh works on it, and under it a line of four dashes per thing showing how far each has got. Point at it for its name and status; press it to open it.",
    "guide": [
     "active#Slots"
    ],
@@ -15093,7 +15093,7 @@
    "where": "down the left edge",
    "own_name": true,
    "first": {
-    "say": "One Active slot while the menu is folded: its emoji and colour with a dot for its state and a count of what is new. Press it to open it."
+    "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, the green spinner while Rouh works on it, and under it a line of four dashes per thing showing how far each has got. Point at it for its name and status; press it to open it."
    }
   },
   "b2-crr-smore": {
@@ -15101,14 +15101,14 @@
     "#crRoomStrip .crr-smore"
    ],
    "name": "More slots below",
-   "say": "Some Active tiles are below the edge; the red number counts those waiting on you. Press it to scroll down to them.",
+   "say": "Some Active slots are below the edge of the bar; the red number counts the ones waiting on you, and an arrow means an opened group runs on below. Press it to scroll down to them.",
    "guide": [
     "active#Slots"
    ],
    "area": "runs",
-   "where": "at the foot of the Active tiles",
+   "where": "at the foot of the Active bar",
    "first": {
-    "say": "Some Active tiles are below the edge; the red number counts those waiting on you. Press it to scroll down to them."
+    "say": "Some Active slots are below the edge of the bar; the red number counts the ones waiting on you, and an arrow means an opened group runs on below. Press it to scroll down to them."
    }
   },
   "b2-crr-into": {
@@ -29137,6 +29137,82 @@
     "say": "Lets your ChatGPT plan, through Codex, answer Rouh's background work when your Claude plan can't, at $0 per use."
    },
    "area": "settings"
+  },
+  "b2-crr-schev": {
+   "at": [
+    "#crRoomStrip .crr-schev"
+   ],
+   "name": "Open or fold this group",
+   "say": "This slot holds several chats, runs or tasks. Press the arrow to show each of them under the tile with its own status, and again to fold them away.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "left of a tile on the Active bar",
+   "first": {
+    "say": "This slot holds several chats, runs or tasks. Press the arrow to show each of them under the tile with its own status, and again to fold them away."
+   }
+  },
+  "b2-crr-sdots": {
+   "at": [
+    "#crRoomStrip .crr-srow > .crr-sdots"
+   ],
+   "name": "What to do with this slot",
+   "say": "Opens the slot's menu: Rename or edit its name, emoji and colour, or take it out of Active as Done or Dropped, with Undo.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "right of a tile on the Active bar",
+   "first": {
+    "say": "Opens the slot's menu: Rename or edit its name, emoji and colour, or take it out of Active as Done or Dropped, with Undo."
+   }
+  },
+  "b2-crr-ssub-open": {
+   "at": [
+    "#crRoomStrip .crr-ssub-open"
+   ],
+   "name": "A thing in the opened group",
+   "say": "One chat, task or run inside this Active slot, with its own four dashes and a red dot if it needs you. Point at it for its name; press it to open it.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "under an opened tile on the Active bar",
+   "own_name": true,
+   "first": {
+    "say": "One chat, task or run inside this Active slot, with its own four dashes and a red dot if it needs you. Point at it for its name; press it to open it."
+   }
+  },
+  "b2-crr-ssub-dots": {
+   "at": [
+    "#crRoomStrip .crr-ssub-dots"
+   ],
+   "name": "What to do with this thing",
+   "say": "Opens a menu to take this one chat, task or run out of the slot, or move it to another slot.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "beside a thing under an opened tile on the Active bar",
+   "first": {
+    "say": "Opens a menu to take this one chat, task or run out of the slot, or move it to another slot."
+   }
+  },
+  "b2-crr-shist": {
+   "at": [
+    "#crStripHistory"
+   ],
+   "name": "History of Active",
+   "say": "Opens History: every slot you marked Done or Dropped, which you can search and put back in Active.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "at the foot of the Active bar",
+   "first": {
+    "say": "Opens History: every slot you marked Done or Dropped, which you can search and put back in Active."
+   }
   }
  },
  "aside": {

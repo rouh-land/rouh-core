@@ -1168,7 +1168,8 @@
     "rouh/static/controlslots.css",
     "rouh/templates/rouh/_control_room.html",
     "designs/control-room/**",
-    "designs/control-room-menu/**"
+    "designs/control-room-menu/**",
+    "designs/active-bar/**"
    ]
   },
   "brief": {
