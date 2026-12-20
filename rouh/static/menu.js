@@ -131,6 +131,9 @@
   ICONS.rouh = '<circle cx="12" cy="12" r="8"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3z"/>';
   ICONS.chat = '<path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.6A8 8 0 1 1 21 12z"/>';
   ICONS.edit = ICONS.rename;
+  // A QR code (the chat on your phone): three corner squares and a few dots.
+  ICONS.qr = '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/>'
+    + '<rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5v2.5M20 14v.01M14 20h.01M17.5 20H20v-3"/>';
   // Find in this chat: a magnifying glass.
   ICONS.find = '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>';
   // History: a clock with its hand going back round.

@@ -3572,117 +3572,76 @@ function snugDesk() {
   return window.innerWidth >= 900 && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
 
-/** The row of pills sits left of the pills already over the chat (Your questions, Find, Files), whichever show.
- * @param {HTMLElement} bar */
-function snugPlace(bar) {
-  // Its own place is written once at the end, and only when it moved: it was cleared and written again on
-  // every look, a change of the page that woke all its watchers each time (17 December 2026).
-  var put = function (/** @type {string} */ v) { if (bar.style.right !== v) bar.style.right = v; };
-  var cs = getComputedStyle(bar);
-  if (bar.hidden || cs.position !== 'absolute') { put(''); return; }
-  var parent = bar.offsetParent;
-  if (!parent) { put(''); return; }
-  var left = Infinity;
-  ['myQuestions', 'chatFindBar', 'chatFilesBar', 'chatActiveBar'].forEach(function (id) {
-    var other = $(id);
-    if (!other || other.hidden || other.parentNode !== bar.parentNode || getComputedStyle(other).position !== 'absolute') return;
-    other.querySelectorAll(':scope > .ctl, :scope > button').forEach(function (b) {
-      var r = b.getBoundingClientRect();
-      if (r.width) left = Math.min(left, r.left);
-    });
-  });
-  if (left === Infinity) { put(''); return; }
-  put(Math.max(8, Math.round(parent.getBoundingClientRect().right - left + 6)) + 'px');
-}
-
-/** A list under the row of pills, inside the chat's own room: right to its right edge, never under a fork's rail.
- * @param {HTMLElement} bar @param {HTMLElement} list @param {number} most */
-function snugListPlace(bar, list, most) {
-  var col = bar.closest('.col-chat') || document.body;
-  var cr = col.getBoundingClientRect();
-  var start = cr.left + 12;
-  var strip = $('readingStrip');
-  if (strip && !strip.hidden && strip.getBoundingClientRect().width) start = Math.max(start, strip.getBoundingClientRect().left);
-  var end = Math.min(cr.right - 8, window.innerWidth - 8);
-  var br = bar.getBoundingClientRect();
-  list.style.right = Math.round(br.right - end) + 'px';
-  list.style.width = Math.max(200, Math.min(most, Math.round(end - start))) + 'px';
-}
-
-// Days is a tab of Find (`findDaysTab`), and this row holds only QR (Petar, 10 December 2026: "days should go in
-// search ... on your phone stays and rename it to QR").
+// The QR code of this chat is an item of the chat's three dots (Petar, 20 December 2026: "qr should be in the
+// context menu under ... not floating freely"). It was a pill over the chat from 10 December, which at some widths
+// stood on top of Add to Active. It opens the code in a dialog of its own, over the chat.
 if (snugOn('phone_qr')) {
   (function () {
     var tr = $('transcript');
-    if (!tr || !tr.parentNode) return;
-    var bar = el('div', 'calm-myq fond-files-bar snug-bar');
-    bar.id = 'snugBar';
-    bar.hidden = true;
-    tr.parentNode.insertBefore(bar, tr);
-    var phone = el('button', 'ctl small', 'QR');
+    var menu = $('chatMenu');
+    if (!tr || !menu) return;
+    var phone = el('button', 'menu-item', 'QR code for your phone');
     phone.id = 'phoneQrBtn';
     /** @type {HTMLButtonElement} */ (phone).type = 'button';
+    phone.setAttribute('role', 'menuitem');
+    phone.setAttribute('data-icon', 'qr');
     phone.title = 'A QR code your phone\'s camera reads, to open this chat there';
-    phone.setAttribute('aria-label', 'QR code: open this chat on your phone');
-    phone.setAttribute('aria-expanded', 'false');
-    phone.setAttribute('aria-controls', 'phoneQrBox');
-    var pl = el('div', 'calm-myq-list snug-qr');
-    pl.id = 'phoneQrBox';
-    pl.setAttribute('role', 'region');
-    pl.setAttribute('aria-label', 'This chat on your phone');
-    pl.hidden = true;
-    bar.append(phone, pl);
-    var close = function () { pl.hidden = true; phone.setAttribute('aria-expanded', 'false'); };
+    phone.hidden = true;
+    var link = $('copyChatLinkBtn');
+    menu.insertBefore(phone, link && link.parentNode === menu ? link.nextSibling : null);
+    var RM = /** @type {any} */ (window).RouhMenu;
+    if (RM && RM.dress) RM.dress(menu);
+    var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'snug-file snug-qr-dlg'));
+    dlg.id = 'phoneQrBox';
+    dlg.setAttribute('aria-labelledby', 'phoneQrHead');
+    var head = el('div', 'snug-file-head');
+    var name = el('h2', 'snug-file-name', 'Open this chat on your phone');
+    name.id = 'phoneQrHead';
+    var shut = el('button', 'ctl small snug-file-close', 'Close');
+    /** @type {HTMLButtonElement} */ (shut).type = 'button';
+    shut.addEventListener('click', function () { dlg.close(); });
+    head.append(name, shut);
+    var pl = el('div', 'snug-qr');
+    dlg.append(head, pl);
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    document.body.appendChild(dlg);
     phone.addEventListener('click', function () {
-      if (!pl.hidden) { close(); return; }
       var path = location.pathname + location.search;
       pl.textContent = '';
       var img = /** @type {HTMLImageElement} */ (el('img', 'snug-qr-pic'));
       img.alt = 'A QR code of this chat\'s address';
+      var addr = el('p', 'snug-qr-addr', location.origin + path);
+      var failed = function () { img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.')); };
       fetch('/api/first-snug/qr?path=' + encodeURIComponent(path), { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (got) {
           if (got && got.qr) { img.src = got.qr; if (got.address) addr.textContent = got.address; return; }
-          img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.'));
+          failed();
         })
-        .catch(function () { img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.')); });
-      var addr = el('p', 'snug-qr-addr', location.origin + path);
-      pl.append(el('p', 'snug-qr-head', 'Open this chat on your phone'), img,
+        .catch(failed);
+      pl.append(img,
         el('p', 'fond-files-say', 'Point your phone\'s camera at the code and press the link it shows. Sign in there once if it asks; you land in this same chat.'),
         addr);
-      // An address only this computer knows cannot be opened from a phone: say so rather than let the code fail there.
+      // An address only this computer knows cannot be opened from a phone: say so first, before the steps it
+      // cancels, rather than let the code fail there.
       if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
-        pl.appendChild(el('p', 'fond-files-say snug-qr-local', 'This is this computer\'s own address, which a phone cannot open. Open Rouh by its usual address here, and the code will work.'));
+        pl.prepend(el('p', 'fond-files-say snug-qr-local', 'This code will not work from a phone: this is this computer\'s own address, which a phone cannot open. Open Rouh in this browser by the address you usually use for it, then open this again.'));
       }
-      pl.hidden = false;
-      snugListPlace(bar, pl, 300);
-      phone.setAttribute('aria-expanded', 'true');
+      if (!dlg.open) dlg.showModal();
       snugUsed('phone_qr', 'shown', path.slice(0, 80));
     });
-    document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || pl.hidden) return;
-      e.preventDefault();
-      close();
-      phone.focus();
-    }, true);
-    document.addEventListener('pointerdown', function (e) {
-      if (e.target instanceof Node && !bar.contains(e.target)) close();
-    }, true);
+    // Only at a desk, in a chat: a phone has no use for a code to carry the chat to a phone.
     var draw = function () {
       var off = !(snugDesk() && !!(CHATS && CHATS.active));
       if (phone.hidden !== off) phone.hidden = off;
-      if (bar.hidden !== off) bar.hidden = off;
-      if (bar.hidden) close();
-      snugPlace(bar);
+      if (off && dlg.open) dlg.close();
     };
     var later = 0;
     var soon = function () { window.clearTimeout(later); later = window.setTimeout(draw, 400); };
-    new MutationObserver(function (list) {
-      // Its own box opening is not the chat changing.
-      if (list.every(function (m) { return bar.contains(/** @type {Node} */ (m.target)); })) return;
-      soon();
-    }).observe(tr.parentNode, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(soon).observe(tr, { childList: true });
     window.addEventListener('resize', soon);
+    var btn = $('chatMenuBtn');
+    if (btn) btn.addEventListener('click', draw, true);
     draw();
   }());
 }

@@ -13,7 +13,7 @@ in the page (the night 67 part of `rouh/static/app/new_here.js`):
 - **Go to a day in this chat** (`chat_days`, you ask for it). Over a chat whose messages span more
   than one day, the Days tab of Find in this chat lists each day with how many messages; a day
   picked is scrolled to and marked.
-- **Carry this chat to your phone** (`phone_qr`, changes how you work). At a desk, QR over the chat
+- **Carry this chat to your phone** (`phone_qr`, changes how you work). At a desk, QR code for your phone in the chat's three dots menu
   shows a QR code of this chat's address (`qr`), drawn here, which a phone's camera opens.
 
 The page is told which are on in `#rouhFirstSnug` (`for_page`) and reports each use through

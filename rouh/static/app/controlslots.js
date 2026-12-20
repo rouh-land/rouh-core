@@ -652,7 +652,7 @@ RUN_HEADS.forEach(function (bid) {
     putOpen(id ? { kind: 'chat', ref: id, title: chat ? threadName(chat) : '' } : null);
   });
   // At a desk it stands at the right end of the Included content row, wherever the title row above ends;
-  // set on the column, so the pills beside it (the phone's QR code) stand on the same line.
+  // set on the column.
   var place = function () {
     var rs = $('readingStrip');
     if (rs) /** @type {HTMLElement} */ (bar.parentNode).style.setProperty('--strip-top', rs.offsetTop + 'px');

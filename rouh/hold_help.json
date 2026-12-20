@@ -10702,7 +10702,7 @@
    }
   },
   "b1-phone-qr": {
-   "name": "QR",
+   "name": "QR code for your phone",
    "say": "Shows a QR code of this chat's address. Point your phone's camera at it to open the same chat on your phone and carry on there.",
    "guide": [
     "chat-phone",
@@ -10713,7 +10713,7 @@
     "#phoneQrBtn"
    ],
    "line": "Open this chat on your phone",
-   "where": "over the chat",
+   "where": "in the chat's three dots menu",
    "first": {
     "say": "Shows a QR code of this chat's address. Point your phone's camera at it to open the same chat on your phone and carry on there.",
     "line": "Open this chat on your phone"

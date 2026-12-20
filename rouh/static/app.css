@@ -3438,6 +3438,9 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
    hand end where the dots are. The menu itself is the one every three dots
    here open (`menu.css`). */
 .crumb-menu { position: absolute; z-index: 30; top: 38px; right: 10px; }
+/* While the chat's three dots menu is open, its row stands over the pills under it (Add to Active, Your
+   questions), which share its layer and come later in the page: Add to Active covered Rename (20 December 2026). */
+.crumb:has(#chatMenu:not([hidden])) { z-index: 9; }
 
 /* A row that opens something: a run on the canvas, or a task's page. */
 .task.opens { cursor: pointer; }
@@ -14403,10 +14406,10 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .neat-at-item { gap: 10px; min-width: 0; cursor: pointer; }
 .neat-at-name { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; flex: none; }
 .neat-at-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.snug-bar { gap: 6px; }
-.snug-bar > [hidden] { display: none; }
-.snug-qr { padding: 12px; }
-.snug-qr-head { margin: 0 0 8px; font-weight: 600; font-size: 14px; }
+.snug-qr { padding: 16px; }
+.snug-file.snug-qr-dlg { width: min(360px, calc(100vw - 32px)); }
+.snug-qr-dlg .snug-qr .fond-files-say { margin: 0 4px 8px; font-size: 14px; line-height: 1.45; color: var(--dim); }
+.snug-qr-dlg .snug-qr .snug-qr-local { margin: 0 4px 12px; color: var(--text, inherit); font-weight: 600; }
 .snug-qr-pic { display: block; width: 200px; height: 200px; margin: 0 auto 8px; border-radius: 8px; background: #fff; }
 .snug-qr-addr { margin: 4px 4px 0; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
 .snug-file { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-m, 12px);
@@ -14423,7 +14426,6 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .snug-file-text { margin: 0; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
 .snug-file-pdf { display: block; width: 100%; height: min(70dvh, 900px); border: 0; background: #fff; }
 .snug-file-say { margin: 0; padding: 20px 16px; color: var(--dim); }
-.col-chat:has(#snugBar:not([hidden])) .reading-strip { max-width: calc(100% - 140px); }
 
 /* night 68: rouh/build_crisp.py and rouh/first_cosy.py */
 .crisp-bang-name { flex: none; font-weight: 600; }
