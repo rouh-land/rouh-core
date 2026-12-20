@@ -9,6 +9,8 @@
     python manage.py synapse_dream undo 3                    # every change night 3 applied, put back
     python manage.py synapse_dream schedule on|off           # the 01:00 row on Clockwork, resumed or
                                                              # paused (made paused first if there is none)
+    python manage.py synapse_dream dated [--apply]          # duplicates joining events of different dates:
+                                                             # counted; with --apply undone or rejected
     python manage.py synapse_dream examples --dataset <id>   # an example set's dream examples, if it lacks them
 
 Rouh starts a night by itself at 01:00 on the person's clock once the schedule is on; this is for running one
@@ -30,12 +32,12 @@ class Command(BaseCommand):
     help = "Dreaming over Synapse: run a night now, read one, undo one, or turn the nightly schedule on or off."
 
     def add_arguments(self, parser):
-        parser.add_argument("action", choices=["status", "run", "show", "undo", "schedule", "examples", "backlog"])
+        parser.add_argument("action", choices=["status", "run", "show", "undo", "schedule", "examples", "backlog", "dated"])
         parser.add_argument("what", nargs="?", default="", help="a night's number, or on/off for schedule")
         parser.add_argument("--user", default="1", help="the account whose Synapse it is")
         parser.add_argument("--dataset", default="", help="a dataset of that account; Synapse Master when left out")
         parser.add_argument("--hold", action="store_true", help="apply nothing: every change waits for Approve")
-        parser.add_argument("--apply", action="store_true", help="backlog: apply and close; without it, only count")
+        parser.add_argument("--apply", action="store_true", help="backlog and dated: apply and close; without it, only count")
 
     def handle(self, *args, **o):
         os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
@@ -51,6 +53,12 @@ class Command(BaseCommand):
             raise CommandError("There is no such dataset for that account.")
         viewer = search.readers_for(datasets.me(ds))
         action = o["action"]
+        if action == "dated":
+            import json as _json
+
+            self.stdout.write(_json.dumps(dreaming.separate_dated_duplicates(ds, apply=o["apply"]), indent=1,
+                                          default=str))
+            return
         if action == "backlog":
             import json as _json
 

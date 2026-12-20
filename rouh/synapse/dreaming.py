@@ -97,7 +97,7 @@ Propose only what the items' own words show. The kinds:
 - superseded: a claim (old_item, old_claim) is replaced by a later item's claim (new_item, new_claim): a newer code, a changed date or time, a changed price or amount, a cancelled or deleted event, a decision changed. new_item must be later than old_item. changed_on is the date the change was made, YYYY-MM-DD (the later item's date when nothing else says).
 - ask_closed: an ASK claim marked open (old_item, old_claim) was answered or done, as a later item shows (new_item, and new_claim or -1).
 - promise_kept: a PROMISE claim marked open was kept, as a later item shows.
-- duplicate: old_item and new_item are the same thing stored twice: the same receipt, the same message, a forwarded copy of it. Two items with the same title and the same text are a duplicate. Never two different things about the same subject.
+- duplicate: old_item and new_item are the same thing stored twice: the same receipt, the same message, a forwarded copy of it. Two items with the same title and the same text are a duplicate. Never two different things about the same subject, and never two events or meetings on different dates (the same holiday in two years is two events).
 - misfiled_rule: a RULE claim (old_item, old_claim) is not a standing instruction from the owner but a fact, a contract term or a description; new_kind says what it is.
 - contradiction: two current claims in different items disagree (old_item and old_claim, new_item and new_claim) and neither clearly replaces the other, such as two people giving different dates.
 
@@ -490,6 +490,47 @@ def sensitivity_groups(ds: dict, ids: list[str]) -> list[dict]:
     return out
 
 
+#: Kinds of item that happen at a time of their own: two of them at different times are two things, however
+#: alike their words (task 85, step 85-03: "Christmas Day" of 2021 and of 2027 on a holiday calendar were
+#: flagged as one event stored twice, and the later one became an alias, losing its date).
+DATED_KINDS = ("event", "meeting")
+
+
+def _happens_at(it: dict):
+    """When a dated item happens, as something to compare: a day for an all-day event, else the minute in UTC;
+    None when it says no time of its own."""
+    if it.get("kind") not in DATED_KINDS:
+        return None
+    raw = str((it.get("meta") or {}).get("start") or "").strip() or it.get("said_at")
+    if not raw:
+        return None
+    if isinstance(raw, datetime):
+        moment = raw
+    else:
+        text = str(raw).strip()
+        if len(text) == 10:
+            return text
+        try:
+            moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return text[:16]
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M")
+
+
+def apart_in_time(a: dict, b: dict) -> str:
+    """Why two items can never be one thing stored twice because they happen at different times, else ""."""
+    x, y = _happens_at(a), _happens_at(b)
+    if x is None or y is None:
+        return ""
+    if len(x) == 10 or len(y) == 10:  # an all-day event against a timed one: the day decides
+        x, y = x[:10], y[:10]
+    if x == y:
+        return ""
+    return f"they happen at different times ({x.replace('T', ' ')} and {y.replace('T', ' ')})"
+
+
 def duplicate_pairs(ds: dict, ids: list[str]) -> list[dict]:
     """Code's own finding, besides the model's: an item stored again with the same kind and title and the same
     words (a receipt imported twice). Each later copy is proposed as an alias of the first; it waits for Petar."""
@@ -508,6 +549,8 @@ def duplicate_pairs(ds: dict, ids: list[str]) -> list[dict]:
         a = tx.norm(first.get("raw") or "")
         for other in same[1:]:
             b = tx.norm(other.get("raw") or "")
+            if apart_in_time(first, other):
+                continue
             if not a or not b or difflib.SequenceMatcher(None, a[:3000], b[:3000], autojunk=False).ratio() < 0.97:
                 continue
             line = next((ln.strip() for ln in (first.get("raw") or "").splitlines()
@@ -515,7 +558,8 @@ def duplicate_pairs(ds: dict, ids: list[str]) -> list[dict]:
             if not line:
                 continue
             out.append({"kind": "duplicate", "old_item": other["id"], "new_item": first["id"], "old_claim": None,
-                        "new_claim": None, "reason": f"The same {first['kind']} was stored twice, word for word: "
+                        "new_claim": None, "reason": f"The same {first['kind']} was stored twice, "
+                                                     f"{'word for word' if a == b else 'in nearly the same words'}: "
                                                      f"\"{first['title']}\". The first is kept, the copy becomes its alias.",
                         "evidence": [{"item": first["id"], "quote": line[:200]}, {"item": other["id"], "quote": line[:200]}],
                         "payload": {"alike": 1.0, "found_by": "code", "exact": a == b}, "effect": {}})
@@ -596,7 +640,10 @@ def check(p: dict, members: list[dict]) -> tuple[dict | None, str]:
     elif kind == "duplicate":
         if old.get("kind") != new.get("kind"):
             return None, "the two items are of different kinds"
-        a, b = tx.norm(old.get("raw") or "")[:3000], tx.norm(new.get("raw") or "")[:3000]
+        apart = apart_in_time(old, new)
+        if apart:
+            return None, apart
+        a, b =tx.norm(old.get("raw") or "")[:3000], tx.norm(new.get("raw") or "")[:3000]
         same = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() if a and b else 0.0
         if same < 0.6 and not (a and b and (a in b or b in a)):
             return None, f"their texts are only {same:.0%} alike"
@@ -728,6 +775,10 @@ def apply_change(ds: dict, change: dict, *, by: str = "dream") -> dict:
                 for r in made:
                     db.run("UPDATE synapse.item SET kind = 'note' WHERE id = %s", (r["id"],))
         elif kind == "duplicate":
+            pair = _items(ds["id"], [change.get("old_item"), change.get("new_item")])
+            apart = apart_in_time(pair.get(str(change.get("old_item"))) or {}, pair.get(str(change.get("new_item"))) or {})
+            if apart:
+                return {"ok": False, "why": f"they are two things, not one stored twice: {apart}"}
             got = db.row("SELECT alias_of FROM synapse.item WHERE dataset_id = %s AND id = %s",
                          (ds["id"], change["old_item"]))
             if got is None:
@@ -1018,7 +1069,49 @@ def _still_holds(ds: dict, c: dict) -> str:
             return "the claim already carries a note"
     if c["kind"] == "duplicate" and have.get(str(c["old_item"]), {}).get("alias_of"):
         return "it is already a copy of another item"
+    if c["kind"] == "duplicate":
+        apart = apart_in_time(have.get(str(c.get("old_item"))) or {}, have.get(str(c.get("new_item"))) or {})
+        if apart:
+            return apart
     return ""
+
+
+BY_DATES = "dated duplicates, 85-03"
+
+
+def separate_dated_duplicates(ds: dict, *, apply: bool = False) -> dict:
+    """Every duplicate that joined two events or meetings happening at different times, taken back (85-03): one
+    applied is undone with its own Undo, so the copy is an item of its own again with its date; one still
+    waiting is rejected, so it is never proposed again. `apply` False only counts."""
+    rows = db.rows("SELECT * FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'duplicate' "
+                   "AND state IN ('applied', 'waiting', 'shown') ORDER BY id DESC", (ds["id"],))
+    out = {"duplicates": len(rows), "applied": 0, "waiting": 0, "undone": 0, "rejected": 0, "undo_left": 0,
+           "failed": 0, "examples": []}
+    for c in rows:
+        pair = _items(ds["id"], [c.get("old_item"), c.get("new_item")])
+        apart = apart_in_time(pair.get(str(c.get("old_item"))) or {}, pair.get(str(c.get("new_item"))) or {})
+        if not apart:
+            continue
+        out["applied" if c["state"] == "applied" else "waiting"] += 1
+        if len(out["examples"]) < 5:
+            out["examples"].append({"change": c["id"], "state": c["state"], "why": apart})
+        if not apply:
+            continue
+        if c["state"] == "applied":
+            got = undo_change(ds, c, by=f"{BY_DATES}: {apart}")
+            if got.get("ok"):
+                out["undone"] += 1
+                out["undo_left"] += len(got.get("left") or [])
+            else:
+                out["failed"] += 1
+        else:
+            out["rejected"] += db.run("UPDATE synapse.dream_change SET state = 'rejected', decided_at = now(), "
+                                      "decided_by = %s WHERE id = %s AND state IN ('waiting', 'shown')",
+                                      (f"{BY_DATES}: {apart}", c["id"]))
+    if apply:
+        for d in {c["dream_id"] for c in rows if c.get("dream_id")}:
+            _refresh_counts(ds, d)
+    return out
 
 
 def _same_words(ds: dict, c: dict) -> bool:

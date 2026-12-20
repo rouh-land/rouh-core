@@ -3,6 +3,7 @@
     python manage.py synapse_audit run [--per-kind 40]   sample, grade on the owner's Claude plan, error rates
     python manage.py synapse_audit undo                  undo of each kind checked on real rows, rolled back
     python manage.py synapse_audit agree 3,17,41         the spot-checked samples the owner disagreed with
+    python manage.py synapse_audit remeasure             the last run's rates again, without what memory took back
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ class Command(BaseCommand):
     help = "Audit memory's links, merges, replaced facts, sensitivity labels and duplicates."
 
     def add_arguments(self, parser):
-        parser.add_argument("action", choices=("run", "undo", "agree"))
+        parser.add_argument("action", choices=("run", "undo", "agree", "remeasure"))
         parser.add_argument("numbers", nargs="?", default="")
         parser.add_argument("--per-kind", type=int, default=40)
 
@@ -32,6 +33,8 @@ class Command(BaseCommand):
         if opts["action"] == "run":
             got = audit.run(owner, per_kind=opts["per_kind"], say=self.stdout.write)
             self.stdout.write(json.dumps(got["rates"], indent=1))
+        elif opts["action"] == "remeasure":
+            self.stdout.write(json.dumps(audit.remeasure(owner), indent=1, default=str))
         elif opts["action"] == "undo":
             self.stdout.write(json.dumps(audit.undo_check(owner), indent=1, default=str))
         else:

@@ -213,6 +213,32 @@ def agreement(result: dict, disagree: set[int]) -> dict:
             "rates_by_owner": rates(fixed)}
 
 
+def remeasure(who) -> dict:
+    """The rates again after a fix, with no model asked: each graded case of the last run whose decision memory has
+    since taken back (its duplicate rejected or undone, as `dreaming.separate_dated_duplicates` does) leaves the
+    count, and the rest keep the grade they had. Duplicates are the only kind a fix takes back so far."""
+    from . import master
+
+    ds = master.of(str(who.org_id), str(who.user_id))
+    with open(os.path.join(_dir(), "audit.json"), encoding="utf-8") as fh:
+        result = json.load(fh)
+    kept, gone = [], []
+    for c in result["cases"]:
+        if c["kind"] == "duplicate" and len(c.get("ids") or []) >= 2:
+            stands = db.value("SELECT 1 FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'duplicate' "
+                              "AND state IN ('waiting', 'shown', 'applied') AND %s::uuid = ANY(items) "
+                              "AND %s::uuid = ANY(items) LIMIT 1", (ds["id"], c["ids"][0], c["ids"][1]))
+            if not stands:
+                gone.append(c)
+                continue
+        kept.append(c)
+    waiting = db.value("SELECT count(*) FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'duplicate' "
+                       "AND state = 'waiting'", (ds["id"],))
+    return {"from_run": result.get("at"), "before": result.get("rates"), "after": rates(kept),
+            "taken_back": [{"n": c.get("n"), "verdict": c.get("verdict")} for c in gone],
+            "duplicates_waiting_now": waiting}
+
+
 # --- undo, checked on real rows and rolled back --------------------------------------------------------------
 
 class _Rollback(Exception):
