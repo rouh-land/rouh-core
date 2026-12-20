@@ -14,6 +14,11 @@ the full tier critic rounds until no blocker is left. This tool writes what was 
                                                                 the screen's code changes; designs/<screen>/ is
                                                                 committed with the change
     python3 tools/design/record.py critic --round 1 --blockers 3 [--report path]
+    python3 tools/design/record.py states "the reply buttons" --state untouched --state answered \
+                                   --state "old turn" --shot a.png --shot b.png   every state looked at, not
+                                                                only the first look (both tiers)
+    python3 tools/design/record.py subtract --found 4 --removed 4 [--kept "why"] [--report path]
+                                                                the one round that only takes away (both tiers)
     python3 tools/design/record.py screens --url http://127.0.0.1:PORT --user U --password P / /evolution/trials
     python3 tools/design/record.py refresh [--since REF]          the same screens checked again on the code
                                                                 as it is now, in a test world it stands up
@@ -139,7 +144,8 @@ def cmd_skill(_a) -> int:
 
 def cmd_start(a) -> int:
     rec = {"tier": a.tier, "what": a.what, "started": time.time(), "journeys": [], "designs": [],
-           "critic": [], "screens": {}, "files": {}, "cost_usd": None}
+           "critic": [], "screens": {}, "files": {}, "cost_usd": None,
+           "version": ds.TASTE, "states": [], "subtract": None}
     found = ds.find_skill()
     rec["skill"] = str(found["path"]) if found["path"] else ""
     rec["guide"] = "private" if found["guide"] else "fallback"
@@ -212,6 +218,40 @@ def cmd_critic(a) -> int:
     rec["critic"].sort(key=lambda c: c["round"])
     save(rec)
     print(f"Critic round {a.round}: {a.blockers} blocker(s).")
+    return 0
+
+
+def cmd_states(a) -> int:
+    """The states of one changed element that were looked at: a screen that is right fresh can be
+    cluttered once used (the suggested replies, 20 December 2026)."""
+    rec = need(load())
+    missing = [s for s in a.shot if not Path(s).is_file()]
+    if missing:
+        sys.exit(f"No screenshot at {missing[0]}: take one of each state, then record it.")
+    if not a.shot:
+        sys.exit("Give the screenshot of each state with --shot, so the states were really looked at.")
+    rec.setdefault("states", [])
+    rec["states"] = [x for x in rec["states"] if x["what"] != a.what]
+    rec["states"].append({"what": a.what, "states": a.state, "shots": [str(Path(s).resolve()) for s in a.shot],
+                          "at": time.time()})
+    save(rec)
+    print(f"States of {a.what}: {', '.join(a.state)} ({len(a.shot)} shot(s)). Judge each like the first look; "
+          "a label for a state already plain on the screen is noise.")
+    return 0
+
+
+def cmd_subtract(a) -> int:
+    """The one round that only takes away, its count, and why anything it found was kept."""
+    rec = need(load())
+    if a.removed > a.found:
+        sys.exit("--removed cannot be more than --found.")
+    rec["subtract"] = {"found": a.found, "removed": a.removed, "kept": a.kept, "report": a.report or "",
+                       "at": time.time()}
+    save(rec)
+    left = a.found - a.removed
+    print(f"Subtraction round: {a.found} found, {a.removed} removed"
+          + (f", {left} kept: {a.kept}" if left and a.kept else
+             f", {left} kept with no reason: landing will refuse it until --kept says why" if left else "") + ".")
     return 0
 
 
@@ -591,6 +631,18 @@ def main(argv=None) -> int:
     s.add_argument("--blockers", type=int, required=True)
     s.add_argument("--report", default="")
     s.set_defaults(fn=cmd_critic)
+    s = sub.add_parser("states")
+    s.add_argument("what", help="the element that changed, in a few words")
+    s.add_argument("--state", action="append", required=True,
+                   help="a state looked at: untouched, after acting, closed or expired, repeated further up")
+    s.add_argument("--shot", action="append", default=[], help="the screenshot of a state; give each")
+    s.set_defaults(fn=cmd_states)
+    s = sub.add_parser("subtract")
+    s.add_argument("--found", type=int, required=True, help="how many things the round said could go")
+    s.add_argument("--removed", type=int, required=True, help="how many of them were taken away")
+    s.add_argument("--kept", default="", help="why the rest stayed")
+    s.add_argument("--report", default="")
+    s.set_defaults(fn=cmd_subtract)
     s = sub.add_parser("cost")
     s.add_argument("--usd", type=float, required=True)
     s.set_defaults(fn=cmd_cost)

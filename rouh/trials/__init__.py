@@ -184,6 +184,7 @@ GUIDANCE = """\
 - You can only look at the screen and use it, the way a person does: tap something, type into a box, scroll, or go back. You cannot see anything that is not on the screen.
 - When you come to a screen for the first time, or it changes a lot, answer three questions in your own words: What is this? What do I do here? What happens when I do it? If you cannot answer one clearly, say so.
 - Every time something stops you, confuses you, annoys you, or is a small bother, say it as a problem, in your own words.
+- After you do something, look again at what you did it on: how it looks now that it is done, and how the same kind of thing looks further up the screen from before. If it shows you more than you need, such as words telling you what you can already see, say it as a problem, even a minor one.
 - Judge the screen as it is now. Do not go looking for something where you think it used to be, or by a name you think it used to have, and never say "it moved", "it was renamed" or "it used to be here" as a problem. Find your way by what the screen shows today. If you cannot find what you want, the problem is what this screen does not tell you now, such as: Nothing on this screen says where my memory is.
 
 ## What you are shown

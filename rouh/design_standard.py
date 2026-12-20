@@ -83,6 +83,10 @@ NONE_LINE = "Design: none"
 #: At most this many critic rounds on the full tier.
 MOST_ROUNDS = 3
 
+#: A record started by a record.py that knows every-state shots and the subtraction round (20 December
+#: 2026). Landing asks for both only of such a record, so a run that began before it is not stranded.
+TASTE = 2
+
 #: Measured aims for the full tier, per screen (task 169, test 3 and ‹owner›'s brief).
 AIM = "about 45 to 60 minutes and about 15 dollars a screen"
 
@@ -99,32 +103,35 @@ Everything that you build or change that a person sees follows one design proces
    1. Journeys first. Before you build anything, write `journeys.md` in the person's words: where each journey starts, the question in the person's head, the data that answers it, the action, and a target such as "1 click, 5 s". Get the journeys from the request and the existing screens (5 to 8 for a screen). Never ask ‹owner› for them. If ‹he› named journeys, they are the spine, in ‹his› order and ‹his› words.
    2. Then the page structure (`ia.md`), the full brief (`brief.md`: what it is, who comes and how often, the journeys, the freedom to rethink the pages, the must-keep list, the style, the real counts and the settled words), and the awkward real states (`states.md`, MUST and SHOULD). Navigation, tab names and the page list are not fixed unless ‹owner› says so; data, data names, decision names and the must-keep items are.
    3. Build ONE direction as one self-contained HTML file, after you read the guide (below). Check it with the skill's `shoot.mjs` at 1440 and 390 px, dark and light, and fix what it finds.
-   4. Critic rounds: one new helper (not a fork) per round, given the skill's `critic-prompt.md` word for word, with only the brief, journeys, states, the guide's paths and the screenshots. It judges journeys first and must-keep items second. Fix and repeat until a round finds no blocker, at most {MOST_ROUNDS} rounds.
-   5. Write the handoff with tokens for both themes (`HANDOFF.md`). Then build it into the real code, prove it in the browser, and land it.
+   4. Critic rounds: one new helper (not a fork) per round, given the skill's `critic-prompt.md` word for word, with only the brief, journeys, states, the guide's paths and the screenshots of every state (below). It judges journeys first and must-keep items second. Fix and repeat until a round finds no blocker, at most {MOST_ROUNDS} rounds.
+   5. The subtraction round (below), once.
+   6. Write the handoff with tokens for both themes (`HANDOFF.md`). Then build it into the real code, prove it in the browser, and land it.
    Aim: {AIM}. Write down the time and the cost that you really used.
-2. **Small tier**, for a change on an existing screen or page: a label, a button, a field, a fix. The same instructions in full, with NO critic loop: read the guide; write in `journeys.md` the journeys that the change touches, with their targets, and the must-keep items it touches; follow the existing look and tokens of the screen and do not restyle the rest; then check the changed screen at 1440 and 390 px, dark and light, and fix what the check finds.
+2. **Small tier**, for a change on an existing screen or page: a label, a button, a field, a fix. The same instructions in full, with NO critic loop: read the guide; write in `journeys.md` the journeys that the change touches, with their targets, and the must-keep items it touches; follow the existing look and tokens of the screen and do not restyle the rest; then check the changed screen at 1440 and 390 px, dark and light, in every state (below), fix what the check finds, and do the subtraction round once.
 3. Workspace pages (explainers, task and step pages, research pages) use the skill's own tiers for them, all with no critic loop.
+
+**Every state, then one round that subtracts (both tiers).** Each of our rules adds something (a shape, a label, words for a screen reader), and our checks used to look at a screen only fresh, so together they let clutter through: the chat's suggested replies, 20 December 2026, kept "Not chosen" on every option nobody picked and "Sent" beside the tick, and it showed only once they were answered and repeated up the chat. So shoot each changed element in every state it can reach (untouched, after the person acts on it, closed or expired, and repeated further up a history: old chat turns, past items) and judge each like the fresh one. Then give one new helper (not a fork) the subtraction prompt at the end of the skill's `critic-prompt.md`, with those shots and nothing about how it was made: it lists every label, badge, word and element that could go with the meaning still clear. Remove each, or write why it stays; noise you added is a failure, like a missed journey. It is one round, never a loop.
 
 **The guide, which you read at run time.** The design skill `bb-local-design` is in ‹owner›'s workspace, at `{SKILL}/`: its `SKILL.md`, `critic-prompt.md`, `brief-template.md`, scorecard, `shoot.mjs`, `fonts.conf` and `reference/`. In a checkout of Rouh's code, `python3 tools/design/record.py skill` finds it and says where it is. Read these each time, before you design: the skill's `SKILL.md`; Anthropic's design guide, `{PRIVATE_GUIDE[0]}` and `{PRIVATE_GUIDE[1]}`; `{OPEN_GUIDE}`; and `reference/extra-checks.md`.
 - Anthropic's two guide files have no published licence. They are a private copy for our own jobs. Read them where they are. Never copy them or their text into Rouh's code, a commit, a gene, a page, a step's files, anything that the Gene Pool sends, or anything that is published or shared.
 - If they are not there, use frontend-design and the rules in this section, and write in your report: "Design guide: not found, used frontend-design and Rouh's own rules."
 - Use no leaked prompts. Make no Anthropic artifacts: the output is plain HTML in our own code and pages.
 
-**Rules for every build.** One self-contained page that makes no network requests (no CDN, no Google Fonts). All data in one object, so every count agrees on every view. Tokens as CSS custom properties, for both themes. One accent colour. Semantic colours differ in lightness and come with a shape or a label, and are never the colour of a button or the brand. One primary button for each view. Each view starts with a headline sentence, then summary visuals, then detail. Real buttons, links and labelled inputs, touch targets of at least 44 px, and a visible focus. A designed empty state, never a blank box. It works at 390 px with no sideways scroll. No left-border cards, gradient washes or emoji.
+**Rules for every build.** One self-contained page that makes no network requests (no CDN, no Google Fonts). All data in one object, so every count agrees on every view. Tokens as CSS custom properties, for both themes. One accent colour. Semantic colours differ in lightness and come with a shape or a label, and are never the colour of a button or the brand. A state is said once: one the screen already makes plain (a tick, an option that is gone, a folded row) gets no label, because a label is read on every visit and repeats down every history. One primary button for each view. Each view starts with a headline sentence, then summary visuals, then detail. Real buttons, links and labelled inputs, touch targets of at least 44 px, and a visible focus. A designed empty state, never a blank box. It works at 390 px with no sideways scroll. No left-border cards, gradient washes or emoji.
 
 **Red dots are breadcrumbs.** ‹owner›, 15 December 2026: "you have a dot in an overall button. You click it. There you have five sections, whichever contains the active thing has a red dot, you click it and you get to the item with red dot." A red dot or red count on anything that opens other things (the menu button, a box of the rail, a link, a tab, a section, a folded group) is never set by its own count: it is shown only while something inside it carries a red dot, and every level down to the item that caused it carries one, so following the red always ends at that item. The red count and the marked items agree; with nothing marked inside, nothing is red outside. In Rouh's page: mark an item with an element carrying `data-dot` (or the rows' `sb-row-dot`, which a gene's link gets from `nav.marks`); the rail's boxes and the menu button take their red from those by themselves (`dotsRoll` in `rouh/static/app/navgroups.js`), never from code of the gene's own; a page that a red link opens says so with `data-dots-for="<that link's id>"` and marks its items. `RouhDots.audit()` lists every break, and the screen check (`record.py screens`) fails on one ("red dot that leads nowhere"). Grey counts and other colours are information, not a call to look, and are not red.
 
 **Everything that can be held says what it is.** ‹owner›, 15 December 2026: "make sure none are empty like that." Every button, link, tab, summary or menu choice a person can hold on Rouh's page has an entry in `rouh/hold_help.json` that someone who reads only it can act on, and that says more than its label: a control drawn once has its id in the entry's `at`; controls drawn by script, many of a kind (a row's lock, a message's clock), share one entry whose `at` is a class selector, with `own_name` when each should be named by its own label. The screen check (`record.py screens`) fails on a control a hold would explain with nothing of its own ("held for help with no explanation of its own", `RouhHoldHelp.audit()`), and `python -m rouh.hold_help` on an entry that says too little.
 
-**The record, which landing checks (Rouh's code).** In a checkout of Rouh's code, keep the record of the design with `tools/design/record.py`, in `.design/` (never committed). The design files of the full tier are committed with the code, in `{DESIGNS}/<screen>/` (`brief.md`, `journeys.md`, `ia.md`, `states.md`, `loop-log.md`, `HANDOFF.md` and the direction `a-<name>/index.html`, with made-up names and data only, no screenshots), and copied to the task's step folder when the run has a task. The prototype comes before the code: run `designs {DESIGNS}/<screen>` before you change the screen's files, because landing refuses a full-tier change whose screen files were already changed when its prototype was first checked. A new screen file (a new script, style sheet or template) is always the full tier. `start --tier full|small --what "..."`, then `journey "<name>" --target "..." --met` (or `--missed`) for each journey, `designs <folder>` for the prototype of the full tier, `critic --round N --blockers K` after each critic round, `screens --url <test world> --user <login> --password <password> <each changed address>` after the real code is built (it checks the real screens at 1440 and 390 px, dark and light), and `cost --usd <amount>`. Landing (the `design` check of `rouh/buildchecks.py`, which `./land.sh`, `rouh-land` in the containers and the core's check of every proposal all run) does not push a change to the screen (`rouh/static/`, `rouh/templates/`, `one/static/`) when the record is missing, when a journey is missed, when the screen check found a fault (sideways scroll, cut text, a panel that covers the page, a page that draws almost nothing, a script error, a broken image, a request to another site), when a full-tier design has no critic round or still has blockers, when a full-tier change has no committed `{DESIGNS}/<screen>/` folder or was built before its prototype, when a new screen file comes with only the small tier, or when the screen files changed after the check (that one alone the landing mends by itself: it checks the same screens again, in a test world of its own, on exactly the code it is about to push, and blocks only if that check finds a fault; it still saves time to run `screens` again yourself after your last screen edit). A commit that changes those files but truly changes nothing that a person sees (types, comments, a refactor that the screenshot comparisons prove) says so with a line `{NONE_LINE} - <why>` in its own commit message; the line covers only that commit's files.
+**The record, which landing checks (Rouh's code).** In a checkout of Rouh's code, keep the record of the design with `tools/design/record.py`, in `.design/` (never committed). The design files of the full tier are committed with the code, in `{DESIGNS}/<screen>/` (`brief.md`, `journeys.md`, `ia.md`, `states.md`, `loop-log.md`, `HANDOFF.md` and the direction `a-<name>/index.html`, with made-up names and data only, no screenshots), and copied to the task's step folder when the run has a task. The prototype comes before the code: run `designs {DESIGNS}/<screen>` before you change the screen's files, because landing refuses a full-tier change whose screen files were already changed when its prototype was first checked. A new screen file (a new script, style sheet or template) is always the full tier. `start --tier full|small --what "..."`, then `journey "<name>" --target "..." --met` (or `--missed`) for each journey, `designs <folder>` for the prototype of the full tier, `critic --round N --blockers K` after each critic round, `states "<what changed>" --state <each state> --shot <its screenshot>` for every state you looked at, `subtract --found N --removed M [--kept "why"]` after the subtraction round, `screens --url <test world> --user <login> --password <password> <each changed address>` after the real code is built (it checks the real screens at 1440 and 390 px, dark and light), and `cost --usd <amount>`. Landing (the `design` check of `rouh/buildchecks.py`, which `./land.sh`, `rouh-land` in the containers and the core's check of every proposal all run) does not push a change to the screen (`rouh/static/`, `rouh/templates/`, `one/static/`) when the record is missing, when a journey is missed, when the screen check found a fault (sideways scroll, cut text, a panel that covers the page, a page that draws almost nothing, a script error, a broken image, a request to another site), when no state beyond the page's first look was recorded or the subtraction round is missing or left noise in without a reason, when a full-tier design has no critic round or still has blockers, when a full-tier change has no committed `{DESIGNS}/<screen>/` folder or was built before its prototype, when a new screen file comes with only the small tier, or when the screen files changed after the check (that one alone the landing mends by itself: it checks the same screens again, in a test world of its own, on exactly the code it is about to push, and blocks only if that check finds a fault; it still saves time to run `screens` again yourself after your last screen edit). A commit that changes those files but truly changes nothing that a person sees (types, comments, a refactor that the screenshot comparisons prove) says so with a line `{NONE_LINE} - <why>` in its own commit message; the line covers only that commit's files.
 
-In your last message, say in one or two short lines under How: the tier, the journeys and whether each was met, the result of the check at both widths, the critic rounds (full tier), and the time and the cost."""
+In your last message, say in one or two short lines under How: the tier, the journeys and whether each was met, the result of the check at both widths, the states you looked at, what the subtraction round took away, the critic rounds (full tier), and the time and the cost."""
 
 #: What a build of Rouh's code is told in its brief, after the standing text above.
 BUILD_STAGE = f"""\
 ## Design
 
-If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions. Pick the tier yourself and do not ask: the full tier for a new or reworked screen (journeys first, one direction, critic rounds until no blocker is left, at most {MOST_ROUNDS}, then the handoff), and the small tier for a change on an existing screen (the same instructions, no critic loop). Keep the record with `tools/design/record.py` (`python3 tools/design/record.py skill` first): Landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
+If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions. Pick the tier yourself and do not ask: the full tier for a new or reworked screen (journeys first, one direction, critic rounds until no blocker is left, at most {MOST_ROUNDS}, then the handoff), and the small tier for a change on an existing screen (the same instructions, no critic loop). On both, look at every state of what changed and do the one subtraction round. Keep the record with `tools/design/record.py` (`python3 tools/design/record.py skill` first): Landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
 
 #: What Ask AI and the comment pass are told when they may change a page: the small tier.
 FOR_PAGE_EDITS = (
@@ -135,6 +142,9 @@ FOR_PAGE_EDITS = (
     "- Keep what the page must keep: its recommendation, its numbers, its sources, any decision it asks for.\n"
     "- Follow the page's own look and tokens: its colours (its CSS custom properties), type, "
     "spacing, components and words. Do not restyle the rest. Make one version, not several.\n"
+    "- Picture every state of what you change: before and after it is used, closed, and repeated "
+    "further down the page. A state the page already makes plain (a tick, something gone) gets no "
+    "label of its own; prefer taking a word away to adding one.\n"
     "- A red dot or red count on anything that opens other things is shown only while something "
     "inside it carries a red dot, level by level down to the item itself (red dots are breadcrumbs).\n"
     "- It must still work at 390 px wide with no sideways scrolling and nothing cut off, and at "
@@ -299,6 +309,12 @@ def summary(rec: dict) -> str:
         lines.append(f"  prototype check ({d['folder']}): {'clean' if d.get('ok') else 'FAULTS: ' + '; '.join(d.get('faults', [])[:4])}")
     for c in rounds:
         lines.append(f"  critic round {c['round']}: {c['blockers']} blocker(s)")
+    for st in rec.get("states") or []:
+        lines.append(f"  states of {st['what']}: {', '.join(st.get('states') or [])} ({len(st.get('shots') or [])} shot(s))")
+    sub = rec.get("subtract")
+    if sub:
+        lines.append(f"  subtraction round: {sub.get('found', 0)} found, {sub.get('removed', 0)} removed"
+                     + (f"; kept because {sub['kept']}" if sub.get("kept") else ""))
     if s:
         lines.append(f"  screens: {s.get('faults', 0)} fault(s), {len(s.get('pages') or {})} page(s) at 1440 and 390 px, dark and light")
     else:
@@ -355,7 +371,7 @@ def judge(repo: Path | str, before: str, after: str,
         rec = {}
     first = changed[0]
     how = ("Follow the Design section of your instructions and keep the record with tools/design/record.py "
-           "(start, journey, screens, and critic on the full tier), or, if nothing a person sees changes, say so in a "
+           "(start, journey, screens, states, subtract, and critic on the full tier), or, if nothing a person sees changes, say so in a "
            f"commit message line \"{NONE_LINE} - <why>\".")
     if not rec.get("tier"):
         return False, f"this changes the screen ({first}) and there is no design record in {RECORD}. {how}", False
@@ -376,6 +392,8 @@ def judge(repo: Path | str, before: str, after: str,
                 for f in got.get("faults") or []:
                     bad.append(f"{page} {view}: {f}")
         wrong.append(f"the screen check found {screens['faults']} fault(s), the first: " + (bad[0][:240] if bad else "?"))
+    if rec.get("version", 1) >= TASTE:
+        wrong += taste_wrong(rec)
     if new_files and rec.get("tier") != "full":
         wrong.append(f"{new_files[0]} is a new screen file, so this is the full tier, not the {rec.get('tier')} tier")
     if rec.get("tier") == "full":
@@ -406,6 +424,24 @@ def judge(repo: Path | str, before: str, after: str,
     j = len(journeys)
     tail = f", {len(rec.get('critic') or [])} critic round(s), no blocker left" if rec.get("tier") == "full" else ""
     return True, (f"the design check ({rec['tier']} tier): {j} journey(s) met, no fault at 1440 or 390 px{tail}"), False
+
+
+def taste_wrong(rec: dict) -> list[str]:
+    """What is missing of the two checks of taste: every state looked at, and one round that subtracts.
+    ‹Owner›, 20 December 2026, after the suggested replies kept "Not chosen" and "Sent" beside a tick:
+    every rule had been followed and only the fresh state had been looked at."""
+    wrong = []
+    states = rec.get("states") or []
+    if not states:
+        wrong.append("no state of what changed was looked at beyond the page's first look "
+                     "(record.py states: untouched, after acting, closed or expired, repeated further up)")
+    sub = rec.get("subtract")
+    if not sub:
+        wrong.append("no subtraction round (record.py subtract)")
+    elif sub.get("removed", 0) < sub.get("found", 0) and not (sub.get("kept") or "").strip():
+        wrong.append(f"the subtraction round found {sub['found']} thing(s) to take away and {sub['removed']} went, "
+                     "with no reason written for the rest (record.py subtract --kept)")
+    return wrong
 
 
 def designs_wrong(repo: Path | str, after: str, rec: dict) -> list[str]:
@@ -464,5 +500,5 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["BUILD_STAGE", "STALE_ONLY", "judge", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
+__all__ = ["BUILD_STAGE", "STALE_ONLY", "judge", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "taste_wrong", "TASTE", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
            "find_skill", "for_runs", "is_screen", "screen_files", "skill_report", "stage_section", "summary"]
