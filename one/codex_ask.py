@@ -94,13 +94,7 @@ def question(messages: Any, folder: Path) -> tuple[str, list[str]]:
 
 def known_models() -> set[str]:
     """The models Codex lists for this sign-in (its own ``models_cache.json``); empty when it has none yet."""
-    try:
-        with open(os.path.join(codexhome.folder(), "models_cache.json"), encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, ValueError):
-        return set()
-    models = doc.get("models") if isinstance(doc, dict) else doc
-    return {str(m.get("slug")) for m in models or [] if isinstance(m, dict) and m.get("slug")}
+    return codexhome.listed_models() or set()
 
 
 def read_answer(out: str) -> dict[str, Any]:

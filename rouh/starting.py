@@ -477,11 +477,14 @@ async def start(*, brief: str, title: str = "", preset: str = "",
         log.info("starting as Codex%s: the request named %r",
                  f" on {model}" if model else "", routed.word)
         brief = f"{brief}\n\n{routed.line()}"
-    from .config import OPENAI_CHOICES, ANTHROPIC_CHOICES
+    from .config import ANTHROPIC_CHOICES, is_openai
 
     if model:
-        known = dict(OPENAI_CHOICES if agent == "codex" else ANTHROPIC_CHOICES)
-        if model not in known:
+        # Codex: any of OpenAI's by its name. Which ones this sign-in has is Codex's own list, in
+        # the worker beside it, and the one program refuses one it does not list (`one/rules.py`,
+        # `codexhome.listed_models`), so a new model works the day Codex lists it (20 December 2026).
+        known = is_openai(model) if agent == "codex" else model in dict(ANTHROPIC_CHOICES)
+        if not known:
             raise CannotStart(f"Unknown model for {agent or 'claude'}: {model}. Nothing was started.")
     brief = with_its_task(brief, chat)
     from . import lean

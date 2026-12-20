@@ -80,3 +80,36 @@ def spread(homes: list[str], *, remove: bool = False) -> None:
             shutil.copyfile(source, tmp)
             os.chmod(tmp, 0o600)
             os.replace(tmp, target)
+
+
+#: How old Codex's own list of models may be and still be trusted to refuse a model it does not
+#: list. Codex refreshes ``models_cache.json`` as it starts, so a day-old list says nothing sure.
+MODELS_FRESH = 24 * 3600
+
+
+def listed_models(*, fresh: float | None = None) -> set[str] | None:
+    """The models Codex lists for this sign-in, from its own ``models_cache.json``.
+
+    None when there is no list to go by: no file, an unreadable one, or one older than ``fresh``
+    seconds by its ``fetched_at``. A list is the sign-in's own catalogue, the one OpenAI checks a
+    model against ("model_not_in_accessible_catalog"), so a new model is taken the day Codex lists
+    it, with no change to Rouh's code (Petar, 20 December 2026, GPT-6.3 Astra).
+    """
+    import json
+    from datetime import datetime, timezone
+
+    try:
+        with open(os.path.join(folder(), "models_cache.json"), encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if fresh is not None:
+        when = str(doc.get("fetched_at") or "") if isinstance(doc, dict) else ""
+        try:  # Codex writes nanoseconds and a Z; the second is all that matters here
+            fetched = datetime.strptime(when[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+        if (datetime.now(timezone.utc) - fetched).total_seconds() > fresh:
+            return None
+    models = doc.get("models") if isinstance(doc, dict) else doc
+    return {str(m.get("slug")) for m in models or [] if isinstance(m, dict) and m.get("slug")}

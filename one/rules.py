@@ -297,6 +297,18 @@ def start_options(surface: str, msg: Mapping[str, Any]) -> dict[str, Any]:
         pays = billing.asked_for(engine, msg.get("billing"))
     except ValueError as exc:
         raise Refused(str(exc)) from None
+    model = str(msg.get("model") or "").strip()
+    if engine == "codex" and model and pays != billing.API:
+        # Codex on the ChatGPT plan takes only the models its sign-in lists, and its own list says
+        # which (`codexhome.listed_models`): one it does not list fails at OpenAI a minute in, so it
+        # is refused here, with OpenAI's reason, before anything starts. No fresh list, no refusal.
+        from one import codexhome
+
+        listed = codexhome.listed_models(fresh=codexhome.MODELS_FRESH)
+        if listed and model not in listed:
+            shown = sorted(m for m in listed if m.startswith("gpt-"))
+            raise Refused(f"Codex does not list {model} for this ChatGPT sign-in, so OpenAI would refuse it; "
+                          f"it lists {', '.join(shown)}. Nothing was started.")
     boxes, box_key = handed_boxes(msg.get("boxes"))
     port = msg.get("browser_port")
     if port not in (None, "", 0):
@@ -307,7 +319,7 @@ def start_options(surface: str, msg: Mapping[str, Any]) -> dict[str, Any]:
         "title": str(msg.get("title") or "").strip()[:120],
         "kind": kind,
         "space": space,
-        "model": str(msg.get("model") or "").strip() or None,
+        "model": model or None,
         # How hard it thinks, when the place that asked for it says: `claude
         # --effort`, or Codex's `model_reasoning_effort`. None is the
         # program's own level for its agent (`Settings.agent_effort`).
