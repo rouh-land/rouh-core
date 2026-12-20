@@ -197,6 +197,9 @@ def run(*, keep: bool = False, folder: str = "") -> dict:
     out.update(copy=os.path.basename(dump), copy_bytes=os.path.getsize(dump),
                copy_made_at=dt.datetime.fromtimestamp(made, dt.timezone.utc).isoformat(timespec="seconds"),
                dataset=str(ds["id"]))
+    if os.path.isdir("/opt/pg/lib") and "/opt/pg/lib" not in os.environ.get("LD_LIBRARY_PATH", ""):
+        # The base image's PostgreSQL programs find libpq there (deploy/container/Dockerfile.base).
+        os.environ["LD_LIBRARY_PATH"] = "/opt/pg/lib:" + os.environ.get("LD_LIBRARY_PATH", "")
     work = Path(folder or os.path.join(config.data_dir, "restore-drill-work"))
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
