@@ -3891,6 +3891,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 </div>
               </div>
               <p class="settings-help">Rouh's runs are Claude Code and Codex, each signed in with its own plan. A run refused for a lost sign-in says so here, once.</p>
+              {% comment %} Task 182, 20 December 2026: Rouh's quick background work runs on these plans too, and on the
+                   owner's own Rouh Codex answers when the Claude plan runs out (`rouh/codex_plan.py`). Which plan answered
+                   each call is on the cost screen, split by route. {% endcomment %}
+              <p class="settings-help agents-plans"><span id="agentsPlansSaid">Rouh's quick background work, such as chat titles and scoring ideas, also runs on these plans, at $0 per use.</span>
+                <button type="button" class="ctl small" id="agentsPlansSee">See which plan answered</button></p>
             </section>
             {% comment %} The two sharing choices, each its own and neither part of Auto (Petar,
                  24 October 2026): the anonymous daily totals, with the payload itself one press

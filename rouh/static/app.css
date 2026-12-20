@@ -15326,3 +15326,7 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   #chatCol.stripped .fork-stack { margin-top: var(--row2-top); }
   #chatCol.stripped .fork-stack > .fork-pane.fork-strip { margin-top: 0; }
 }
+||||||| parent of 701f1d990 (rouh: Models says Codex answers when the Claude plan runs out, with a button to the cost screen's route split)
+/* Models, Agents' sign-ins: which plan does the quick background work, and the way to the record of it (task 182). */
+.agents-plans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agents-plans span { flex: 1 1 18rem; min-width: 0; }

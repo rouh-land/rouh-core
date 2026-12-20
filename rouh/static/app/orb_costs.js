@@ -1607,7 +1607,10 @@ function wireOrbUsage() {
   });
   // A link to the screen itself, `?costs=1`: the spending limit's notices lead here
   // (`rouh/spending_limit.py`). The orb opens over the whole screen, then the screen in it.
-  var open = function () {
+  var open = function (e) {
+    // Asked for a split (`detail.by`, such as "route" from Models' "See which plan answered"): the top level, split so.
+    var by = e && e.detail && e.detail.by;
+    if (by) { OU.filters = []; OU.by = String(by); OU.view = 'level'; OU.unpriced = false; }
     orbExpand(true);
     var tries = 0;
     var wait = function () {

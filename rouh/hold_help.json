@@ -29004,6 +29004,20 @@
     "say": "Opens Tune at the Vectors card: which model makes the vectors search by meaning reads, and whether it works on this machine.",
     "line": "Which model makes them"
    }
+  },
+  "s3-agents-plans-see": {
+   "at": [
+    "#agentsPlansSee"
+   ],
+   "name": "See which plan answered",
+   "say": "Opens What the models cost, split by route: how many of Rouh's calls ran on your Claude plan through Claude Code, how many on your ChatGPT plan through Codex when the Claude plan ran out, and how many were paid per use.",
+   "guide": [
+    "cost-plans"
+   ],
+   "first": {
+    "say": "Shows which of your plans answered Rouh's background work, Claude or ChatGPT, on the cost screen."
+   },
+   "area": "settings"
   }
  },
  "aside": {

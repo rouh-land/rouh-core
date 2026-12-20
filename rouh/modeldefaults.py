@@ -1707,6 +1707,16 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
     return "" if company(model) in OPEN_PROVIDERS else use.fallback
 
 
+def _codex_here(org: str | None) -> bool:
+    """Whether Codex on the ChatGPT plan answers here when the Claude plan cannot (`codex_plan.here`)."""
+    try:
+        from . import codex_plan
+
+        return codex_plan.here(org)
+    except Exception:  # noqa: BLE001 - not said
+        return False
+
+
 def _with_codex(use: Use, now: "Now", said: str) -> str:
     """A plan sentence, saying Codex answers when the plan cannot, where it does (`codex_plan.allowed`)."""
     try:
@@ -1963,6 +1973,7 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
            "providers": providerkeys.shown(now.org, cfg),
            "provider_names": dict(PROVIDER_NAMES),
            "share_totals": now.share_totals, "compare": now.compare,
+           "codex_fallback": _codex_here(now.org),
            "compare_per_day": now.compare_per_day,
            "models": {p: [_model_shown(m, doc, now) for m in _offered(p, now)] for p in PROVIDERS},
            "tiers": [], "groups": list(GROUPS), "uses": []}

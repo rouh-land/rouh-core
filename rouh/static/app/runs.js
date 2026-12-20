@@ -10740,6 +10740,12 @@ $('googleDisconnect').addEventListener('click', function () {
    the sign-in goes on at /setup/codex with its code; here is only where it stands. */
 function agentsSigninLoad() {
   var card = $('agentsSignin');
+  var see = $('agentsPlansSee');
+  if (see && !see.dataset.wired) {
+    see.dataset.wired = '1';
+    // The cost screen, opened on its split by route: Claude plan, ChatGPT plan, paid per use (app/orb_costs.js).
+    see.addEventListener('click', function () { window.dispatchEvent(new CustomEvent('rouh:costs', { detail: { by: 'route' } })); });
+  }
   if (!card || typeof fetch !== 'function') return;
   var json = function (r) { return r.ok ? r.json() : null; };
   fetch('/setup/codex/state', { credentials: 'same-origin', cache: 'no-store' }).then(json).then(function (s) {
@@ -10906,6 +10912,12 @@ function modesDraw(d, locked) {
 function modelsDraw() {
   var d = MODELS.data;
   if (!d || !d.tiers) return;
+  // Which plan does the quick background work, and on the owner's own Rouh Codex when the Claude plan runs out
+  // (`rouh/codex_plan.py`, task 182).
+  var plansSaid = $('agentsPlansSaid');
+  if (plansSaid) plansSaid.textContent = 'Rouh\'s quick background work, such as chat titles and scoring ideas, ' +
+    'also runs on these plans, at $0 per use' + (d.codex_fallback
+      ? ': Claude first, and Codex on your ChatGPT plan when the Claude plan runs out.' : '.');
   var locked = !d.can_change;
   modesDraw(d, locked);
   var box = $('modelsTiers');

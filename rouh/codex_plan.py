@@ -70,6 +70,21 @@ def allowed(use_id: str, org_id: str | None) -> bool:
         return False
 
 
+def here(org_id: str | None) -> bool:
+    """Whether this Rouh asks Codex when the Claude plan cannot answer, for any use at all (`WHO`), for the
+    Models page to say so. Never raises: no."""
+    if WHO == "off":
+        return False
+    if WHO == "every_owner":
+        return True
+    try:
+        from . import lean
+
+        return lean.preset(org_id or None) == "creator"
+    except Exception:  # noqa: BLE001 - not said
+        return False
+
+
 def model_for(claude_model: str, org_id: str | None = None) -> str:
     """The OpenAI model asked in place of a Claude model: the first OpenAI model of the same tier of the model
     standard (Cheaper: GPT-6 Luna; Smart: GPT-6.1 Sol). A Claude model on neither list is taken as Smart."""
