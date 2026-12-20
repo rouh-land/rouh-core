@@ -38,7 +38,7 @@ from django.shortcuts import render
 
 from rouh.one_client import OneClient, OneRefused, OneUnavailable
 
-from .common import client_ip
+from .common import client_ip, who
 
 log = logging.getLogger("rouh.claude_signin")
 
@@ -193,6 +193,15 @@ def has_key() -> bool:
         return False
 
 
+def _names_beside(request: HttpRequest) -> bool:
+    from rouh import first_known
+
+    try:
+        return first_known.on(who(request), "name_beside")
+    except Exception:
+        return False
+
+
 def _page(request: HttpRequest, status: dict, *, problem: str = "", key_problem: bool = False,
           chat_problem: str = "", http: int = 200) -> HttpResponse:
     state = state_of(status)
@@ -210,6 +219,8 @@ def _page(request: HttpRequest, status: dict, *, problem: str = "", key_problem:
         # Rouh's own chats, apart from Claude Code: which provider they answer with, if any.
         "chats_key": chats_key(),
         "chat_problem": chat_problem,
+        # The companies named by their chat apps too (`rouh/first_known.py`, name_beside).
+        "names_beside": _names_beside(request),
     }, status=http)
     response["Cache-Control"] = "no-store"
     response["Referrer-Policy"] = "same-origin"

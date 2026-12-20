@@ -1364,8 +1364,23 @@ document.addEventListener('visibilitychange', function () {
     });
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && NT.mode === 'list') { e.preventDefault(); closeList(); }
-  });
+    if (e.key === 'Escape' && NT.mode === 'list') { e.preventDefault(); closeList(); return; }
+    // With nothing else open, Escape puts the newest notice away, as its own close would (`rouh/first_known.py`,
+    // escape_notice, problems 21247 and 24384). Never while an answer is being written, which Escape stops,
+    // nor from a box with words in it, nor over a dialog or a menu.
+    var known = window.RouhKnown;
+    if (e.key !== 'Escape' || e.defaultPrevented || NT.mode !== 'stack' || !known || !known.on('escape_notice')) return;
+    if (document.querySelector('dialog[open], [role="menu"]:not([hidden]), .menu-open')) return;
+    var at = /** @type {HTMLInputElement | null} */ (document.activeElement);
+    if (at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) && String(at.value || '').trim()) return;
+    if (known.answering()) return;
+    var top = fresh()[0];
+    if (!top) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dismiss(top);
+    known.used('escape_notice', 'closed', String(top.kind || top.title || '').slice(0, 60));
+  }, true);
   document.addEventListener('visibilitychange', tellSeen);
   // The page of every notification opened or closed: the stack steps aside for it, or comes back.
   window.addEventListener('rouh:notices-page', function () { draw(); });

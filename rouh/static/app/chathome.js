@@ -283,7 +283,21 @@ function chRow(c, depth, subs, up, open) {
   if (lead) name.appendChild(el('span', 'chm-face', lead.emoji));
   name.appendChild(document.createTextNode(lead ? lead.words : title));
   top.appendChild(name);
-  top.appendChild(el('span', 'chm-when', chWhen(c.updated_at)));
+  // A chat answering now says for how long, beside its time (`rouh/first_known.py`, chat_busy_for,
+  // problems 24485 and 24518), counted from when this page first saw it answering.
+  var known = window.RouhKnown;
+  var busy = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(c.id) >= 0);
+  var busyFrom = known && known.on('chat_busy_for') ? known.busySince(c.id, busy) : 0;
+  if (busyFrom) {
+    var w = el('span', 'chm-when kn-busy-for', knownBusyWords(busyFrom));
+    w.setAttribute('data-from', String(busyFrom));
+    top.appendChild(w);
+    b.addEventListener('click', function () {
+      if (known) known.used('chat_busy_for', 'opened', Math.floor((Date.now() - busyFrom) / 60000) + ' min');
+    });
+  } else {
+    top.appendChild(el('span', 'chm-when', chWhen(c.updated_at)));
+  }
   // Only the filing belongs on a second line; running time is in the badge’s help.
   // A sub-chat is shown under or inside its parent, which already says its task: it says one only when it
   // is filed somewhere else, so the sub-chats of a filed chat are one line too, not its folder again and
@@ -558,3 +572,16 @@ function chHolding() {
 }());
 
 export { chCard, chHide, chShow };
+
+/* chat_busy_for (`rouh/first_known.py`): how long, in words, and kept true while the list stays open. */
+/** @param {number} from */
+function knownBusyWords(from) {
+  var mins = Math.floor((Date.now() - from) / 60000);
+  return 'Working, ' + (mins < 1 ? 'under a minute' : mins + ' min');
+}
+setInterval(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('.kn-busy-for[data-from]'), function (/** @type {HTMLElement} */ n) {
+    var words = knownBusyWords(Number(n.getAttribute('data-from')) || Date.now());
+    if (n.textContent !== words) n.textContent = words;
+  });
+}, 30000);

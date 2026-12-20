@@ -28872,6 +28872,71 @@
    "line": "Open the features that are back on",
    "area": "pages",
    "where": "over the lists of genes in Mutations (Changes)"
+  },
+  "n79-table-open": {
+   "at": [
+    ".kn-table-open"
+   ],
+   "name": "Open the table",
+   "say": "Opens this table from the answer in a window of its own, at full size, so a wide table is read without scrolling sideways in the chat. Close or Escape puts it away.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See the table at full size",
+   "area": "chat",
+   "where": "under a table in one of Rouh's answers"
+  },
+  "n79-table-csv": {
+   "at": [
+    ".kn-table-csv"
+   ],
+   "name": "Download as a spreadsheet",
+   "say": "Saves the table as a CSV file in your downloads, which Google Sheets, Excel and Numbers open as rows and columns.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Save the table as a spreadsheet file",
+   "area": "chat",
+   "where": "in a table opened at full size"
+  },
+  "n79-table-close": {
+   "at": [
+    ".kn-table-close"
+   ],
+   "name": "Close the table",
+   "say": "Puts the table opened at full size away and goes back to the chat, where you were.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Back to the chat",
+   "area": "chat",
+   "where": "in a table opened at full size"
+  },
+  "n79-strip-x": {
+   "at": [
+    ".kn-strip-x"
+   ],
+   "name": "Close the side chat",
+   "say": "Closes this side chat from its parent, without going into it first. Its messages are kept, and it can be opened again from the chat's list of side chats.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Put this side chat away",
+   "area": "chat",
+   "where": "on a side chat's strip beside its parent chat"
+  },
+  "n79-idea-setup": {
+   "at": [
+    "#ideasSheet [data-setupchat]"
+   ],
+   "name": "Set up chat, from an idea",
+   "say": "Opens Models, where a key from one AI company is added so Rouh can answer in a chat. The idea stays on the Ideas page, to start once chat works; Put the words in a chat keeps its words in a chat meanwhile, unsent.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Add a key so chat can answer",
+   "area": "pages",
+   "where": "in an idea's sheet on the Ideas page, while chat is not set up"
   }
  },
  "aside": {

@@ -238,6 +238,31 @@
     if (n < 0.1) return Math.max(1, Math.round((bytes || 0) / 1e3)) + ' KB';
     return n >= 1000 ? (n / 1000).toFixed(1) + ' GB' : n.toFixed(n < 10 ? 1 : 0) + ' MB';
   }
+  /* Night 79 (`rouh/first_known.py`), through `window.RouhKnown`: password_named, the tile that says which
+     password locks the copies; copy_works, Copy that works on a phone. */
+  var KNOWN_PW_TOLD = false;
+  function knownPasswordTile(tile, said) {
+    if (!KNOWN_PW_TOLD && window.RouhKnown) { KNOWN_PW_TOLD = true; window.RouhKnown.used('password_named', 'opened', 'Copy off this machine'); }
+    return tile('Locked with', said.value, said.sub);
+  }
+  function knownOn(name) { return !!(window.RouhKnown && window.RouhKnown.on(name)); }
+  /* The browser's own copy, from a box selected for a moment, where the clipboard is refused (a phone's
+     browser often refuses it to a page). True when it copied. */
+  function knownCopyByHand(text) {
+    var box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.style.position = 'fixed'; box.style.top = '0'; box.style.left = '0'; box.style.opacity = '0';
+    document.body.appendChild(box);
+    box.select();
+    try { box.setSelectionRange(0, text.length); } catch (err) { /* older browsers */ }
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    box.remove();
+    return ok;
+  }
+  function knownTouch() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
+
   function tile(label, main, small) {
     var t = el('div', 'bk-tile');
     t.appendChild(el('dt', null, label));
@@ -266,6 +291,7 @@
       d.last_good ? mb(d.last_good.bytes) : 'none in the bucket yet';
     tiles.appendChild(tile('Newest copy', newest, size));
     tiles.appendChild(d.lock === 'key' ? tile('Locked with', 'Your own age key', 'its private half kept off this machine')
+      : d.password_said ? knownPasswordTile(tile, d.password_said)
       : tile('Locked with', 'A password', d.password_made ? 'made ' + d.password_made : ''));
     card.appendChild(tiles);
     if (d.admin) {
@@ -423,7 +449,11 @@
      to copy by hand (trial 1283: a silent button left the tester unsure anything was copied). */
   function copyText(text, what) {
     var ok = function () { S.copiedWhat = what; S.copyFailed = ''; S.focus = 'bkCopySaid'; draw(); };
-    var no = function () { S.copiedWhat = ''; S.copyFailed = text; S.copyFailedWhat = what; S.focus = 'bkCopyBlock'; draw(); };
+    var no = function () {
+      // Copied the browser's own way when the clipboard was refused (copy_works, problem 13973).
+      if (knownOn('copy_works') && knownCopyByHand(text)) { ok(); window.RouhKnown.used('copy_works', 'copied', String(what)); return; }
+      S.copiedWhat = ''; S.copyFailed = text; S.copyFailedWhat = what; S.focus = 'bkCopyBlock'; draw();
+    };
     try { navigator.clipboard.writeText(text).then(ok, no); } catch (err) { no(); }
   }
 
@@ -489,8 +519,9 @@
     }
     if (S.copyFailed) {
       card.appendChild(say('This browser did not let Rouh copy ' + (S.copyFailedWhat === 'all' ? 'the whole note' : 'the '
-        + String(S.copyFailedWhat).toLowerCase()) + '. It is below, selected: on a phone press and hold it and choose Copy; '
-        + 'on a computer press Ctrl+C (Cmd+C on a Mac).', 'note'));
+        + String(S.copyFailedWhat).toLowerCase()) + '. It is below, selected: '
+        + (knownOn('copy_works') && knownTouch() ? 'press and hold it and choose Copy.'
+          : 'on a phone press and hold it and choose Copy; on a computer press Ctrl+C (Cmd+C on a Mac).'), 'note'));
       var pre = el('pre', 'bk-pre bk-pre-wrap', S.copyFailed);
       pre.id = 'bkCopyBlock';
       pre.tabIndex = 0;

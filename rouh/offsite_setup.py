@@ -196,6 +196,16 @@ def _at(text: str) -> str:
     return clock.moment(ts).strftime("%-d %b %Y, %H:%M")
 
 
+def _password_said(who, made: str) -> dict | None:
+    """The tile's words for the copies' password, while password_named is on (`rouh/first_known.py`)."""
+    from . import first_known
+
+    try:
+        return first_known.password_line(made) if first_known.on(who, "password_named") else None
+    except Exception:
+        return None
+
+
 def state(who) -> dict:
     """Everything Copy off this machine shows: whether it is set up, where to, how it is locked,
     the last copy and what the bucket holds, and the two kinds with their steps. Never a key or the
@@ -225,6 +235,8 @@ def state(who) -> dict:
         "prefix": s["prefix"],
         "lock": "key" if s["recipient"] else "password",
         "password_made": _when(_saved_at("ROUH_OFFSITE_PASSPHRASE")) if s["passphrase"] else "",
+        # Which password, said plainly, while password_named is on (`rouh/first_known.py`, problem 13800).
+        "password_said": _password_said(who, _when(_saved_at("ROUH_OFFSITE_PASSPHRASE")) if s["passphrase"] else ""),
         "every_days": 1, "keep": offsite.KEEP, "retry_hours": offsite.RETRY_HOURS,
         "last_good": {"at": _at(good.get("at", "")), "bytes": int(good.get("bytes") or 0),
                       # The worker's part: whether the chats' sessions went in (one/backup.py).

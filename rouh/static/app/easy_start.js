@@ -112,7 +112,7 @@ function onPhone() {
 /** An iPhone or an iPod, where only the steps can be offered. */
 function onIphone() { return /iPhone|iPod/i.test(navigator.userAgent || ''); }
 
-var HOME = { prompt: /** @type {any} */ (null), offered: false, pressed: 0, closed: 0 };
+var HOME = { prompt: /** @type {any} */ (null), offered: false, pressed: 0, closed: 0, held: false, heldTold: false };
 
 /* A calm moment, not the middle of a choice (trials 1568 and 1571, 15 December 2026: the offer came
    over the page just after a privacy choice, and just after the window on how freely Rouh may act).
@@ -127,6 +127,12 @@ document.addEventListener('keydown', function () { HOME.pressed = Date.now(); },
 document.addEventListener('close', function (e) {
   if (e.target instanceof HTMLDialogElement) HOME.closed = Date.now();
 }, true);
+// A message sent while the offer waited for it (home_calm): counted once, the offer still to come.
+document.addEventListener('rouh:box-sent', function () {
+  if (!HOME.held || HOME.heldTold || !window.RouhKnown) return;
+  HOME.heldTold = true;
+  window.RouhKnown.used('home_calm', 'sent', 'the offer waited');
+});
 
 /** @returns {number} how long to wait before offering, 0 when now is calm */
 function homeCalm() {
@@ -136,6 +142,15 @@ function homeCalm() {
   // Decisions, notifications and mail (trial 1584: it came over the Gene Pool's question to someone
   // reading slowly, with no press for 20 seconds). It waits until they are somewhere else.
   if (/^\/(anatomy|evolution|decisions|notifications|mail|approvals)(\/|$)/.test(location.pathname)) return 5000;
+  // Never while a message is being written or answered (`rouh/first_known.py`, home_calm, problems 11418,
+  // 16168, 25911): a pause to think over the words is not a calm moment.
+  if (window.RouhKnown && window.RouhKnown.on('home_calm')) {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    // Words in the box: the cursor left in an empty box after sending is not writing.
+    var writing = !!box && !!box.value.trim();
+    var answering = !!(CHATS && CHATS.active && CHATS.answering && CHATS.answering.indexOf(CHATS.active) >= 0);
+    if (writing || answering) { HOME.held = true; return 5000; }
+  }
   var after = Math.max(HOME.closed + 60000, HOME.pressed + 20000) - now;
   return after > 0 ? after + 250 : 0;
 }

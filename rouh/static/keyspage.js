@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  var K = { open: false, data: null, busy: '', error: {}, said: '', seq: 0, editing: '', changing: {}, typed: {}, refocus: '' };
+  var K = { open: false, data: null, busy: '', error: {}, said: '', seq: 0, editing: '', changing: {}, typed: {}, refocus: '', knownChecking: '', knownSaid: null };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -195,6 +195,12 @@
                                       sv.check.at + ': ' + sv.check.said));
       s.appendChild(line);
     }
+    // What Check again found, said on its own card, beside the button (key_check_says).
+    if (K.knownSaid && K.knownSaid.id === sv.id) {
+      var found = el('p', 'keys-check keys-found', K.knownSaid.words);
+      found.setAttribute('role', 'status');
+      s.appendChild(found);
+    }
     var err = K.error[sv.id];
     if (err) {
       var bad = el('p', 'keys-check bad keys-error');
@@ -225,9 +231,29 @@
         var first = $('keys-' + sv.id + '-0');
         if (first) first.focus();
       }, 'Change ' + sv.name));
-      acts.appendChild(button('Check again', sv.check && sv.check.ok === false ? 'primary' : '', function () {
-        post('/api/settings/keys/check', { service: sv.id }, sv.id);
-      }, 'Ask the service again whether these still work'));
+      var checking = K.knownChecking === sv.id;
+      var again = button(checking ? 'Checking…' : 'Check again', sv.check && sv.check.ok === false ? 'primary' : '', function () {
+        // Check again says it is checking, and then what it found, even when the server has no words for it
+        // (`rouh/first_known.py`, key_check_says, problem 13027).
+        var known = window.RouhKnown && window.RouhKnown.on('key_check_says');
+        if (known) { K.knownChecking = sv.id; draw(); }
+        var asked = post('/api/settings/keys/check', { service: sv.id }, sv.id);
+        if (!known || !asked) return;
+        asked.then(function () {
+          K.knownChecking = '';
+          var now = (K.data && K.data.services || []).filter(function (s) { return s.id === sv.id; })[0] || sv;
+          if (!K.error[sv.id]) {
+            var at = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            K.knownSaid = { id: sv.id, words: now.check && now.check.ok === false
+              ? 'Checked again at ' + at + ': it did not work, as said above.'
+              : 'Checked again at ' + at + ': it works.' };
+          }
+          draw();
+          window.RouhKnown.used('key_check_says', 'checked', sv.name + (now.check && now.check.ok === false ? ': failed' : ': works'));
+        });
+      }, 'Ask the service again whether these still work');
+      if (checking) again.disabled = true;
+      acts.appendChild(again);
       if (sv.from_page) {
         acts.appendChild(button('Remove', '', function () {
           if (!window.confirm('Remove ' + sv.name + '? Rouh forgets what was kept here, and uses the ' +

@@ -8139,6 +8139,429 @@
     "designs/ideas/**",
     "rouh/genes/manifests/ideas.json"
    ]
+  },
+  "n79-name-beside": {
+   "name": "OpenAI named with ChatGPT where a key is asked",
+   "what": "Where a key is asked, the companies are named with the chat apps people know: OpenAI (ChatGPT), Anthropic (Claude), Google (Gemini), on Models, the chat setup card and the sign-in page's key box.",
+   "switch": "name_beside",
+   "signals": {
+    "events": {
+     "saved": "You saved a key on a Models row that named the company's chat app too"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/runs.js",
+    "rouh/providerkeys.py",
+    "rouh/web/claude_signin.py",
+    "rouh/templates/rouh/claude_signin.html"
+   ]
+  },
+  "n79-home-calm": {
+   "name": "The home-screen offer waits while you write",
+   "what": "The offer to put Rouh on the home screen is never put up while the message box has words or the cursor, or while an answer is being written.",
+   "switch": "home_calm",
+   "signals": {
+    "events": {
+     "sent": "You sent a message you were writing while the home-screen offer waited"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/easy_start.js"
+   ]
+  },
+  "n79-video-plays": {
+   "name": "A video sent in a chat plays where it is",
+   "what": "An MP4 sent in a chat plays in the chat in the browser's own player, with its name and size still under it.",
+   "switch": "video_plays",
+   "signals": {
+    "events": {
+     "played": "You played a video in the chat"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/attachments.js"
+   ]
+  },
+  "n79-password-named": {
+   "name": "The copies' password said plainly",
+   "what": "Copy off this machine says which password locks the copies: the one saved at set-up, needed to bring them back, never shown again.",
+   "switch": "password_named",
+   "signals": {
+    "events": {
+     "opened": "You opened Copy off this machine and it said which password locks the copies"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/offsite_setup.py",
+    "rouh/static/backupspage.js"
+   ]
+  },
+  "n79-copy-works": {
+   "name": "Copy all works on a phone",
+   "what": "On Copy off this machine, Copy falls back to the browser's own copy when the clipboard is refused, and a phone is never told to press Ctrl+C.",
+   "switch": "copy_works",
+   "signals": {
+    "events": {
+     "copied": "You copied the off-site copy's details where the clipboard was refused"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/backupspage.js"
+   ]
+  },
+  "n79-refusal-kept": {
+   "name": "A refused key is still said when you come back",
+   "what": "The last refusal of a company's key is kept in this browser (never the key) and said under its Models row again after leaving, until a key is saved.",
+   "switch": "refusal_kept",
+   "signals": {
+    "events": {
+     "saved": "You came back to Models and saved a key under the earlier refusal"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/runs.js"
+   ]
+  },
+  "n79-still-working": {
+   "name": "A long answer says it is still being written",
+   "what": "After twenty seconds, the turn line of an answer still being written starts with Still working.",
+   "switch": "still_working",
+   "signals": {
+    "events": {
+     "waited": "You waited on a long answer that said it was still working, and it came"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/turnline.js"
+   ]
+  },
+  "n79-chat-busy-for": {
+   "name": "A working chat says for how long",
+   "what": "A chat on the Chats list that is being answered says Working, and for how many minutes, where its time was.",
+   "switch": "chat_busy_for",
+   "signals": {
+    "events": {
+     "opened": "You opened a chat whose row said how long it had been working"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/chathome.js"
+   ]
+  },
+  "n79-idea-needs-chat": {
+   "name": "An idea says first when chat is not set up",
+   "what": "While chat is not set up, an idea's sheet says so before anything is pressed, makes Set up chat its main button, and offers to put the words in a chat unsent, instead of starting a chat that can only fail.",
+   "switch": "idea_needs_chat",
+   "signals": {
+    "events": {
+     "setup": "You pressed Set up chat on an idea's sheet"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/ideaspage.js",
+    "rouh/static/app/runs.js",
+    "rouh/static/ideaspage.css"
+   ]
+  },
+  "n79-day-said": {
+   "name": "A day the box did not take is said",
+   "what": "Schedule's Day box says under it, as you type, when it has not taken the day, and how to put one in (month, day, year, or the calendar), instead of staying blank in silence.",
+   "switch": "day_said",
+   "signals": {
+    "events": {
+     "fixed": "You put a whole day in after the Day box said it had not taken one"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/runs.js"
+   ]
+  },
+  "n79-side-close": {
+   "name": "Close a side chat from its parent",
+   "what": "A side chat's strip in its parent chat has its own close, so it is put away without going into it first.",
+   "switch": "side_close",
+   "signals": {
+    "events": {
+     "closed": "You closed a side chat from its strip in the parent"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/chats.js"
+   ]
+  },
+  "n79-table-open": {
+   "name": "Open a table from a chat at full size",
+   "what": "A table in an answer has Open beside Copy table, which shows it in a window of its own at full size.",
+   "switch": "table_open",
+   "signals": {
+    "events": {
+     "opened": "You pressed Open on a table in an answer"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n79-table-csv": {
+   "name": "A table from a chat as a spreadsheet",
+   "what": "A table opened at full size has Download as a spreadsheet, which saves it as a CSV file Sheets, Excel and Numbers open.",
+   "switch": "table_csv",
+   "signals": {
+    "events": {
+     "saved": "You saved a table from a chat as a spreadsheet"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n79-key-check-says": {
+   "name": "Check again says what it found",
+   "what": "Check again on the Keys page says Checking while it runs, then Checked: it works, or that it did not, when the server had no words of its own.",
+   "switch": "key_check_says",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check again on the Keys page and it said what it found"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/keyspage.js",
+    "rouh/static/keyspage.css"
+   ]
+  },
+  "n79-keys-all": {
+   "name": "The list of keys names every key",
+   "what": "The shortcut list opened with ? also names Back and Forward, the Active places, the G keys and tonight's Alt+N and Escape, each where it is on.",
+   "switch": "keys_all",
+   "signals": {
+    "events": {
+     "opened": "You opened the list of keys with ?"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/newcomer.js"
+   ]
+  },
+  "n79-guide-enter-screen": {
+   "name": "Enter in the Guide opens the screen it names",
+   "what": "When the Guide's search names a screen of Rouh, Enter opens that screen rather than the first tip, and the hint says so.",
+   "switch": "guide_enter_screen",
+   "signals": {
+    "events": {
+     "entered": "You pressed Enter in the Guide's search and it opened the screen it named"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/handholdingpage.js"
+   ]
+  },
+  "n79-escape-notice": {
+   "name": "Escape puts the newest notice away",
+   "what": "With nothing else open and no answer being written, Escape puts away the newest notice over the screen, as its own close would.",
+   "switch": "escape_notice",
+   "signals": {
+    "events": {
+     "closed": "You pressed Escape and the newest notice went away"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/notices.js"
+   ]
+  },
+  "n79-back-words": {
+   "name": "Back and Forward say where they go",
+   "what": "At a desk, the Back and Forward arrows carry the name of the screen they go to, in words beside the arrow.",
+   "switch": "back_words",
+   "signals": {
+    "events": {
+     "went": "You pressed Back or Forward while it named where it goes"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/bottombar.js"
+   ]
+  },
+  "n79-chats-top": {
+   "name": "Chats pressed again goes to the top of the list",
+   "what": "Pressing Chats in the bottom bar while the list is already showing takes the list back to its top.",
+   "switch": "chats_top",
+   "signals": {
+    "events": {
+     "topped": "You pressed Chats again and the list went back to its top"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n79-new-chat-key": {
+   "name": "A key for a new chat from anywhere",
+   "what": "Alt+N, outside a box being typed in, opens a new chat with the cursor in its box, from any screen.",
+   "switch": "new_chat_key",
+   "signals": {
+    "events": {
+     "started": "You pressed Alt+N and a new chat opened"
+    }
+   },
+   "files": [
+    "rouh/first_known.py",
+    "rouh/web/first_known.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

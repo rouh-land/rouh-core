@@ -581,6 +581,9 @@
     } catch (e) { return { on: [] }; }
   }());
   function eon(name) { return EASE.on.indexOf(name) >= 0; }
+  /* Night 79's genes (`rouh/first_known.py`), through `window.RouhKnown`. */
+  function kon(name) { return !!(window.RouhKnown && window.RouhKnown.on(name)); }
+  function kused(sw, ev, detail) { if (window.RouhKnown) { window.RouhKnown.used(sw, ev, detail); } }
   /** A keyboard and a mouse, where the keys are worth saying (as guide_slash's hint). */
   function deskNow() { return !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches); }
   function eused(sw, ev, detail) {
@@ -972,6 +975,16 @@
   function enterOpens(e) {
     var chose = eon('result_arrows') && RES.moved;
     if (e.defaultPrevented || e.isComposing || !(fon('guide_enter') || chose) || !H.open || H.lesson || !H.find.trim()) { return; }
+    // The screen the search names, when it names one and no tip was chosen with the arrows
+    // (`rouh/first_known.py`, guide_enter_screen, problem 25913).
+    var screenGo = !chose && kon('guide_enter_screen') ? document.querySelector('#hh-path a.hh-screen-go') : null;
+    if (screenGo) {
+      e.preventDefault();
+      kused('guide_enter_screen', 'entered', H.find.trim().slice(0, 50) + ' > ' + screenGo.textContent);
+      RES.i = 0; RES.moved = false;
+      screenGo.click();
+      return;
+    }
     var cards = document.querySelectorAll('#hh-path .hh-cards a.hh-card');
     var first = chose ? cards[Math.min(RES.i, cards.length - 1)] : cards[0];
     if (!first) { return; }
@@ -1098,7 +1111,8 @@
       var said = el('p', 'hh-count', got.length ? got.length + ' ' + plural(got.length, 'tip', 'tips') + ' with “' +
         (SOUGHT.used || q) + '”' + (SOUGHT.used ? (SOUGHT.everyday ? ' (the Guide’s word for “' + SOUGHT.typed + '”)'
           : ' (you typed “' + SOUGHT.typed + '”)') : '') +
-        (fon('guide_enter') ? '. Press Enter to open the first' + (eon('result_arrows') && deskNow() ? ', or the down arrow to choose another.' : '.')
+        (kon('guide_enter_screen') && son('guide_screen_first') && screenFor(q) ? '. Press Enter to open the screen named above' + (eon('result_arrows') && deskNow() ? ', or the down arrow to choose a tip.' : '.')
+          : fon('guide_enter') ? '. Press Enter to open the first' + (eon('result_arrows') && deskNow() ? ', or the down arrow to choose another.' : '.')
           : eon('result_arrows') && deskNow() ? '. The down and up arrows choose one, Enter opens it.' : '')
         : 'No tip has “' + q + '”. Try another word, such as rules, email or task.');
       said.setAttribute('aria-live', 'polite');

@@ -2177,6 +2177,27 @@ function forkStrip(chat, index, side) {
   b.appendChild(el('span', 'fork-strip-no', String(index + 1)));
   b.appendChild(el('span', 'fork-strip-name', name));
   b.addEventListener('click', function () { stripTo(chat.id); });
+  // A side chat's strip on the right has its own close, so it is put away from its parent without going
+  // into it first (`rouh/first_known.py`, side_close, problem 21380). Inside the button, so the strip stays
+  // one thing; its press does not reach the strip's.
+  if (index > 0 && side === 'right' && window.RouhKnown && window.RouhKnown.on('side_close')) {
+    var x = el('span', 'kn-strip-x');
+    x.setAttribute('role', 'button');
+    x.tabIndex = 0;
+    x.setAttribute('aria-label', 'Close the side chat ' + name);
+    x.title = 'Close this side chat';
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"'
+      + ' stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    var shut = function (/** @type {Event} */ e) {
+      e.preventDefault();
+      e.stopPropagation();
+      forkClose(chat.id);
+      if (window.RouhKnown) window.RouhKnown.used('side_close', 'closed', name);
+    };
+    x.addEventListener('click', shut);
+    x.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') shut(e); });
+    b.appendChild(x);
+  }
   return b;
 }
 

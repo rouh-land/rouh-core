@@ -255,10 +255,14 @@ def chat_setup(org_id: str | None = None, cfg=None) -> dict | None:
     what to do ... and say whether it costs money")."""
     if chats_can_answer(org_id, cfg):
         return None
+    from . import first_known
+
     return {
         "head": "Chat is not set up yet",
-        "said": "Rouh needs an AI service to answer you in the chat, and none is connected yet. "
-                "Everything else in Rouh still works.",
+        # The companies named by their chat apps too, while name_beside is on (`rouh/first_known.py`).
+        "said": first_known.chat_setup_words(
+            "Rouh needs an AI service to answer you in the chat, and none is connected yet. "
+            "Everything else in Rouh still works.", _org(org_id)),
         "cost": "Setting it up costs money: a key is paid per use, a little for each answer, usually "
                 "a few cents, and Rouh stops at a daily limit. If someone else set up Rouh for you, "
                 "ask them to do this.",

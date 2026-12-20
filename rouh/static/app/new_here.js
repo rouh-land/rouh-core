@@ -23,7 +23,7 @@
  * - steps_one: One at a time under an answer with numbered steps walks them, Back and Next.
  * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
-import { goToAddress } from 'app/cards.js';
+import { goToAddress, newChatSaying } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
 import { $, el, holdHelpLive } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
@@ -3459,8 +3459,8 @@ if (snugOn('file_in_place')) {
     var t = e.target instanceof Element ? e.target : null;
     var chip = t ? t.closest('#transcript .turn-files .att') : null;
     if (!chip || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    // A picture already opens full size where it is pressed.
-    if (t && t.closest('img.att-thumb')) return;
+    // A picture already opens full size where it is pressed, and a video plays where it is (night 79's video_plays).
+    if (t && (t.closest('img.att-thumb') || t.closest('video.kn-video'))) return;
     var a = /** @type {HTMLAnchorElement | null} */ (chip.querySelector('a.att-name'));
     if (!a || !a.href) return;
     e.preventDefault();
@@ -7077,4 +7077,201 @@ if (plainOn('key_what')) {
     new MutationObserver(function () { try { plainKeyWhat(); } catch (err) {} })
       .observe(plainSetupBox, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
   }
+}
+
+
+/* ---------- Night 79: knowing where you are in the first hours (`rouh/first_known.py`) ----------
+
+   Told which are on in `#rouhFirstKnown`; each use is told to the server (`POST /api/first-known`).
+   The other modules and pages ask through `window.RouhKnown` (on, used, name, busySince), so none of
+   them imports this one: an import would change the order the modules run in.
+   Drawn here: escape is notices.js's, the rest are where they belong, each behind its own switch:
+   - name_beside (runs.js, providerkeys.py, claude_signin.html), home_calm (easy_start.js),
+     video_plays (attachments.js), password_named (offsite_setup.py, backupspage.js),
+     copy_works (backupspage.js), refusal_kept (runs.js), still_working (turnline.js),
+     chat_busy_for (chathome.js), idea_needs_chat (ideaspage.js), day_said (runs.js),
+     side_close (chats.js), key_check_says (keyspage.js), keys_all (newcomer.js),
+     guide_enter_screen (handholdingpage.js), escape_notice (notices.js), back_words (bottombar.js).
+   - Here: table_open and table_csv (a table of an answer, opened in a window of its own and saved as a
+     spreadsheet), chats_top (Chats pressed again goes to the top), new_chat_key (Alt+N). */
+
+/** @type {{on: string[], known_for: Record<string, string>}} */
+var KNOWNX = (function () {
+  try {
+    var node = document.getElementById('rouhFirstKnown');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], known_for: got.known_for || {} };
+  } catch (err) { return { on: [], known_for: {} }; }
+}());
+
+/** @param {string} name */
+function knownOn(name) { return !!KNOWNX && KNOWNX.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function knownUsed(name, event, detail) {
+  if (!knownOn(name)) return;
+  gentleFetch('/api/first-known', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A company's name with the chat app people know it by (name_beside): "OpenAI (ChatGPT)".
+ * @param {string} id @param {string} name */
+function knownName(id, name) {
+  var app = knownOn('name_beside') ? KNOWNX.known_for[id] : '';
+  return app && String(name).indexOf(app) < 0 ? name + ' (' + app + ')' : name;
+}
+
+/** When the page first saw a chat answering (chat_busy_for), cleared when it stops. */
+var KNOWN_BUSY = /** @type {Record<string, number>} */ ({});
+/** @param {string} id @param {boolean} busy @returns {number} */
+function knownBusySince(id, busy) {
+  if (!busy) { delete KNOWN_BUSY[id]; return 0; }
+  if (!KNOWN_BUSY[id]) KNOWN_BUSY[id] = Date.now();
+  return KNOWN_BUSY[id];
+}
+
+window.RouhKnown = { on: knownOn, used: knownUsed, name: knownName, busySince: knownBusySince,
+  /** Whether the chat on the screen is being answered this instant. */
+  answering: function () { return !!(CHATS && CHATS.active && CHATS.answering && CHATS.answering.indexOf(CHATS.active) >= 0); } };
+
+/* table_open and table_csv */
+
+/** @param {string[][]} cells */
+function knownCsv(cells) {
+  return cells.map(function (r) {
+    return r.map(function (c) { return /[",\n;]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',');
+  }).join('\r\n');
+}
+
+/** @param {HTMLTableElement} table */
+function knownTableOpen(table) {
+  var old = document.getElementById('knTableDlg');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'kn-table-dlg'));
+  dlg.id = 'knTableDlg';
+  dlg.setAttribute('aria-labelledby', 'knTableHead');
+  var head = el('div', 'kn-table-head');
+  var cells = tableCells(table);
+  var h = el('h2', 'kn-table-title', 'The table, at full size');
+  h.id = 'knTableHead';
+  head.appendChild(h);
+  head.appendChild(el('span', 'kn-table-size', (cells.length - 1) + (cells.length === 2 ? ' row, ' : ' rows, ')
+    + (cells[0] ? cells[0].length : 0) + ' columns'));
+  var close = /** @type {HTMLButtonElement} */ (el('button', 'ctl small kn-table-close', 'Close'));
+  close.type = 'button';
+  close.addEventListener('click', function () { dlg.close(); });
+  head.appendChild(close);
+  dlg.appendChild(head);
+  var body = el('div', 'kn-table-body');
+  var copy = /** @type {HTMLTableElement} */ (table.cloneNode(true));
+  copy.removeAttribute('id');
+  body.appendChild(copy);
+  dlg.appendChild(body);
+  if (knownOn('table_csv')) {
+    var foot = el('div', 'kn-table-foot');
+    var save = /** @type {HTMLButtonElement} */ (el('button', 'ctl small kn-table-csv', 'Download as a spreadsheet'));
+    save.type = 'button';
+    save.title = 'Save it as a CSV file, which Google Sheets, Excel and Numbers open';
+    save.addEventListener('click', function () {
+      // A byte-order mark first, so Excel reads accented letters right.
+      var blob = new Blob(['﻿' + knownCsv(cells)], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'table from Rouh.csv';
+      document.body.appendChild(a);
+      a.click();
+      window.setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      foot.querySelectorAll('.kn-table-said').forEach(function (n) { n.remove(); });
+      var said = el('span', 'kn-table-said', 'Saved as “table from Rouh.csv” in your downloads.');
+      said.setAttribute('role', 'status');
+      foot.appendChild(said);
+      knownUsed('table_csv', 'saved', (cells.length - 1) + ' rows');
+    });
+    foot.appendChild(save);
+    dlg.appendChild(foot);
+  }
+  dlg.addEventListener('close', function () { dlg.remove(); });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  close.focus();
+  knownUsed('table_open', 'opened', (cells.length - 1) + ' rows, ' + (cells[0] ? cells[0].length : 0) + ' columns');
+}
+
+function knownTablesDraw() {
+  kindTables().forEach(function (table) {
+    if (table.rows.length < 2) return;
+    var box = kindWrap(table);
+    if (box.querySelector(':scope > .kn-table-open')) return;
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'kn-table-open'));
+    b.type = 'button';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
+    b.appendChild(el('span', 'kn-table-open-say', 'Open'));
+    b.title = 'Open this table at full size' + (knownOn('table_csv') ? ', to read it or save it as a spreadsheet' : '');
+    b.addEventListener('click', function () { knownTableOpen(table); });
+    box.appendChild(b);
+  });
+}
+
+if (knownOn('table_open')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    var timer = 0;
+    new MutationObserver(function (changes) {
+      var ours = changes.every(function (c) {
+        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
+        return all.length > 0 && all.every(function (/** @type {Node} */ n) {
+          return n instanceof Element && (n.classList.contains('kn-table-open') || n.classList.contains('kind-table')
+            || n.classList.contains('kind-copy') || n.tagName === 'TABLE');
+        });
+      });
+      if (ours) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(knownTablesDraw, 750);
+    }).observe(tr, { childList: true, subtree: true });
+    window.setTimeout(knownTablesDraw, 1500);
+  }());
+}
+
+/* chats_top: Chats pressed while the list is already there takes the list back to its top. */
+
+if (knownOn('chats_top')) {
+  (function () {
+    var tab = $('bbChat');
+    if (!tab) return;
+    tab.addEventListener('click', function () {
+      if (!document.documentElement.classList.contains('chats-list')) return;
+      var list = $('chomeList');
+      /** @type {HTMLElement | null} */
+      var scroller = list;
+      while (scroller && scroller !== document.body && scroller.scrollHeight <= scroller.clientHeight + 2) scroller = scroller.parentElement;
+      if (!scroller || scroller === document.body || scroller.scrollTop < 40) return;
+      var from = Math.round(scroller.scrollTop);
+      var to = scroller;
+      // After the press's own redraw of the list, which cuts a smooth scroll short: straight to the top.
+      window.setTimeout(function () { to.scrollTop = 0; }, 0);
+      knownUsed('chats_top', 'topped', from + ' px');
+    }, true);
+  }());
+}
+
+/* new_chat_key: Alt+N, from anywhere but a box being typed in, opens a new chat ready to type in. */
+
+if (knownOn('new_chat_key')) {
+  document.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyN' || e.defaultPrevented) return;
+    var at = /** @type {HTMLElement | null} */ (document.activeElement);
+    // In a box being typed in, Alt+N is the keyboard's own (a Mac's tilde): only from the chat's own box, empty.
+    if (at && at.id !== 'input' && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+    if (at && at.id === 'input' && /** @type {HTMLTextAreaElement} */ (at).value.trim()) return;
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    if (newChatSaying('', true)) {
+      window.setTimeout(function () { var box = $('input'); if (box) box.focus(); }, 300);
+      knownUsed('new_chat_key', 'started', location.pathname.slice(0, 60));
+    }
+  }, true);
 }

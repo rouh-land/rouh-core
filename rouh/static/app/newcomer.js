@@ -58,7 +58,8 @@ function keysRows() {
 
 /** @returns {[string, string][]} */
 function keysAll() {
-  return [
+  /** @type {[string, string][]} */
+  var base = [
     [CMD + 'K', 'Search everything: chats, tasks, pages, runs and Rouh’s own pages'],
     [CMD + 'B', 'Show or hide the navigation'],
     ['Enter', 'Send what you typed'],
@@ -70,6 +71,23 @@ function keysAll() {
     ['Arrow keys', 'Move between the navigation’s groups, and between the rows of Search'],
     ['?', holdHelpLive() ? 'Explain the next thing you click' : 'This list'],
   ];
+  return base.concat(knownKeys());
+}
+
+/* The keys the list left out, named too (`rouh/first_known.py`, keys_all): Back and Forward, the Active
+   places, Alt+N and Escape for a notice, each only where it is on. */
+/** @returns {[string, string][]} */
+function knownKeys() {
+  var known = window.RouhKnown;
+  if (!known || !known.on('keys_all')) return [];
+  /** @type {[string, string][]} */
+  var more = [
+    ['Alt+Left, Alt+Right', 'Back and Forward, to the screen before or after'],
+    ['Alt+1 to Alt+9', 'Open what is in that place of Active'],
+  ];
+  if (known.on('new_chat_key')) more.push(['Alt+N', 'A new chat, ready to type in, from any screen']);
+  if (known.on('escape_notice')) more.push(['Escape', 'With nothing open, put the newest notice away']);
+  return more;
 }
 
 function keysDialog() {
@@ -108,6 +126,7 @@ function keysShow() {
   if (dlg.open) return;
   dlg.showModal();
   newcomerUsed('keys_list', 'opened');
+  if (window.RouhKnown && window.RouhKnown.on('keys_all')) window.RouhKnown.used('keys_all', 'opened', knownKeys().length + ' more keys');
 }
 
 document.addEventListener('keydown', function (e) {

@@ -11285,7 +11285,8 @@ function providersDraw(d, locked, into, list) {
     if (!row) {
       row = el('div', 'prov-row');
       row.setAttribute('data-provider', p.id);
-      row.appendChild(el('span', 'prov-name', p.name));
+      var shownName = window.RouhKnown ? window.RouhKnown.name(p.id, p.name) : p.name;
+      row.appendChild(el('span', 'prov-name', shownName));
       row.appendChild(el('span', 'prov-state'));
       if (p.open) row.appendChild(serverForm(p));
       else if (p.typed) {
@@ -11294,8 +11295,8 @@ function providersDraw(d, locked, into, list) {
         input.type = 'password';
         input.autocomplete = 'off';
         input.spellcheck = false;
-        input.placeholder = p.name + ' API key';
-        input.setAttribute('aria-label', p.name + ' API key');
+        input.placeholder = shownName + ' API key';
+        input.setAttribute('aria-label', shownName + ' API key');
         var save = /** @type {HTMLButtonElement} */ (el('button', 'ctl small prov-save', 'Save'));
         save.type = 'submit';
         var drop = /** @type {HTMLButtonElement} */ (el('button', 'ctl small prov-remove', 'Remove'));
@@ -11310,6 +11311,8 @@ function providersDraw(d, locked, into, list) {
           if (!input.value.trim()) return;
           // The key leaves the page with this one request and is not kept in it.
           var typed = input.value;
+          // Saved on a row that names the company's chat app too (`rouh/first_known.py`, name_beside).
+          if (shownName !== p.name && window.RouhKnown) window.RouhKnown.used('name_beside', 'saved', shownName);
           // A refused key stays in its box with the reason under it (`rouh/new_here.py`, key_kept);
           // it is still never kept anywhere but the box it was typed in.
           if (newHereOn('key_kept')) {
@@ -11329,6 +11332,7 @@ function providersDraw(d, locked, into, list) {
       : p.source === 'settings' ? 'Key ending ' + p.last4 + (p.saved_by ? ', saved by ' + p.saved_by : '')
       : 'This server\'s key';
     row.classList.toggle('on', !!p.has);
+    if (p.typed) knownRefusalSay(row, p.id, !!p.has && p.source === 'settings');
     if (p.open) serverFill(row, p);
     var f = row.querySelector('.prov-form');
     if (f) {
@@ -11554,7 +11558,50 @@ function keyKeptRefused(form, input, name) {
     input.focus();
     input.select();
     newHereUsed('key_kept', 'kept', name);
+    knownRefusalKeep(row, why);
   };
+}
+
+/* refusal_kept (`rouh/first_known.py`): the last refusal of a company's key, kept in this browser only
+   (never the key), and said under its row again after leaving Models, until a key is saved (problem 25918). */
+var KNOWN_REFUSED_KEY = 'rouh.knownRefused';
+/** @returns {Record<string, {why: string, at: number}>} */
+function knownRefusals() {
+  try { return JSON.parse(localStorage.getItem(KNOWN_REFUSED_KEY) || '{}') || {}; } catch (err) { return {}; }
+}
+/** @param {HTMLElement} row @param {string} why */
+function knownRefusalKeep(row, why) {
+  if (!window.RouhKnown || !window.RouhKnown.on('refusal_kept')) return;
+  var id = row.getAttribute('data-provider') || '';
+  if (!id) return;
+  var all = knownRefusals();
+  all[id] = { why: String(why || '').slice(0, 400), at: Date.now() };
+  try { localStorage.setItem(KNOWN_REFUSED_KEY, JSON.stringify(all)); } catch (err) { /* private window */ }
+}
+/** @param {string} id */
+function knownRefusalForget(id) {
+  var all = knownRefusals();
+  if (!all[id]) return false;
+  delete all[id];
+  try { localStorage.setItem(KNOWN_REFUSED_KEY, JSON.stringify(all)); } catch (err) { /* private window */ }
+  return true;
+}
+/** The row drawn again: its last refusal said under it, with when, unless one is said there now.
+ * @param {HTMLElement} row @param {string} id @param {boolean} has */
+function knownRefusalSay(row, id, has) {
+  if (!window.RouhKnown || !window.RouhKnown.on('refusal_kept')) return;
+  var was = knownRefusals()[id];
+  var old = row.querySelector('.kn-refused-before');
+  // A key that works now: the refusal before it is history.
+  if (!was || (has && !row.querySelector('.prov-refused'))) { if (old) old.remove(); if (was && has) knownRefusalForget(id); return; }
+  if (row.querySelector('.prov-refused')) { if (old) old.remove(); return; }
+  var when = new Date(was.at);
+  var day = when.toDateString() === new Date().toDateString() ? 'today' : when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  var said = old || el('p', 'kn-refused-before');
+  said.textContent = 'The last key you pasted here was refused (' + day + ' at '
+    + when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) + '): ' + was.why;
+  said.setAttribute('role', 'note');
+  if (!old) row.appendChild(said);
 }
 
 /** key_kept: a key saved, so the box is emptied, and a refusal before it is forgotten.
@@ -11567,6 +11614,13 @@ function keyKeptDone(form, input, name) {
     var said = form.parentNode ? /** @type {HTMLElement} */ (form.parentNode).querySelector('.prov-refused') : null;
     if (said) said.remove();
     if (form.getAttribute('data-refused')) newHereUsed('key_kept', 'saved', name);
+    // A key saved where a refusal was said again after coming back (refusal_kept).
+    var row = /** @type {HTMLElement | null} */ (form.parentNode);
+    var before = row ? row.querySelector('.kn-refused-before') : null;
+    if (before) before.remove();
+    if (row && knownRefusalForget(row.getAttribute('data-provider') || '') && before && window.RouhKnown) {
+      window.RouhKnown.used('refusal_kept', 'saved', name);
+    }
     form.removeAttribute('data-refused');
   };
 }
@@ -20251,6 +20305,21 @@ window.RouhIdeasHost = {
   },
   /** Whether a chat could start now. */
   connected: function () { return !!(S.ws && S.ws.readyState === 1); },
+  /** Whether chat can answer, when idea_needs_chat is on (`rouh/first_known.py`): the chat setup card is
+      hidden once it can. True when the gene is off, so nothing changes then. */
+  chatUnset: function () {
+    if (!window.RouhKnown || !window.RouhKnown.on('idea_needs_chat')) return null;
+    var box = $('chatSetup');
+    if (!box || box.hidden) return null;
+    var go = /** @type {HTMLAnchorElement | null} */ (box.querySelector('a[href]'));
+    return { href: go ? go.getAttribute('href') : '/anatomy/behaviour/models' };
+  },
+  /** idea_needs_chat: Set up chat pressed on an idea's sheet: counted, and the setup opened.
+      @param {string} title @param {string} href */
+  chatSetupGo: function (title, href) {
+    if (window.RouhKnown) window.RouhKnown.used('idea_needs_chat', 'setup', title);
+    goToAddress(href);
+  },
   /** A tip of the Guide; the browser's Back comes back to Ideas. @param {string} id */
   lesson: function (id) { goToAddress('/guide/lesson/' + encodeURIComponent(id)); },
   /** The sheet open or shut: the address bar follows. @param {string} id */
@@ -21053,6 +21122,7 @@ window.RouhBeatsHost = {
     $('goalsNew').focus();
   });
   $('remindersForm').addEventListener('submit', remindersSave);
+  knownDayWatch();
   $('remindersWhat').addEventListener('input', function () {
     CLOCK.rOwn.typed = true;
     remindersReadSoon();
@@ -21138,3 +21208,41 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   SYNAPSE, synapseClose, synapseOpen, synapseViewing, TASK_PREFIX, TASKS, TASKS_VIEW,
   tasksClose, tasksFrame, tasksOpen, tasksUp, tasksViewing, taskUrl, taskWords, TC, tcPerson,
   threadName, threadUnread, whenWords, wsProjects };
+
+/* day_said (`rouh/first_known.py`, problem 18558): the Day box takes a day one part at a time (month, day,
+   year, as it shows them) and stays blank on anything else, with no word. While it holds a day it did not
+   take, a line under it says so and how to put one in; once it holds a whole day the line goes. */
+function knownDayWatch() {
+  var box = /** @type {HTMLInputElement | null} */ ($('remindersDate'));
+  var field = $('remindersDateField');
+  if (!box || !field) return;
+  var said = /** @type {HTMLElement | null} */ (null);
+  var typed = false;
+  var check = function (/** @type {boolean} */ leaving) {
+    if (!window.RouhKnown || !window.RouhKnown.on('day_said')) return;
+    var bad = !!(box.validity && box.validity.badInput) || (typed && leaving && !box.value);
+    if (bad) {
+      if (!said) {
+        said = el('p', 'kn-day-said');
+        said.id = 'knDaySaid';
+        said.setAttribute('role', 'alert');
+        // Under the row of Day, Time and Repeat, so the three boxes stay in line.
+        (field.parentElement || field).insertAdjacentElement('afterend', said);
+        box.setAttribute('aria-describedby', 'knDaySaid');
+      }
+      said.textContent = 'Day has not taken a whole day yet. Type the month, the day and the year as numbers (12, 28, 2026): '
+        + 'the box moves on by itself. Or pick the day from the calendar at the end of the box.';
+      said.hidden = false;
+      return;
+    }
+    if (said && !said.hidden && box.value) {
+      said.hidden = true;
+      typed = false;
+      window.RouhKnown.used('day_said', 'fixed', box.value);
+    }
+  };
+  box.addEventListener('keydown', function (e) { if (e.key.length === 1) typed = true; });
+  box.addEventListener('input', function () { check(false); });
+  box.addEventListener('change', function () { check(false); });
+  box.addEventListener('blur', function () { check(true); });
+}

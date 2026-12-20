@@ -594,6 +594,27 @@ function paint(box) {
   // The closed line.
   var words = [decisionWords(r, tl), memWords(m, memLanes)].filter(Boolean).join(' · ');
   if (!words && tl && tl.state === 'running') words = tl.now || 'Starting';
+  // A long answer says it is still being written, after twenty seconds (`rouh/first_known.py`,
+  // still_working, problems 21570 and 386), so a wait is not read as a stall; and the wait is counted
+  // once the answer comes.
+  var known = window.RouhKnown;
+  if (tl && tl.state === 'running' && box.__live && now >= 20000 && known && known.on('still_working')) {
+    words = 'Still working' + (words ? ' · ' + words : '');
+    box.__knownSaid = true;
+    // And in the label beside the dot, which is what shows while nothing is written yet, the answer line
+    // or not; unless the server already says the model has gone quiet.
+    var turn = box.closest('.turn');
+    var said = turn ? turn.querySelector('.dots .dots-said') : null;
+    if (said) {
+      var base = String(said.textContent || '').replace(/^Still working, \d+ s(: )?/, '');
+      var line = /^No word from /.test(base) ? base
+        : 'Still working, ' + Math.floor(now / 1000) + ' s' + (base ? ': ' + base : '');
+      if (said.textContent !== line) said.textContent = line;
+    }
+  } else if (tl && tl.state !== 'running' && box.__knownSaid && !box.__knownTold && known) {
+    box.__knownTold = true;
+    known.used('still_working', 'waited', Math.round((tl.elapsed_ms || 0) / 1000) + ' s');
+  }
   var sum = box.querySelector('.tl-sum');
   if (sum.textContent !== words) sum.textContent = words;
   // Closed, one line: the whole turn's time, the main model's tokens, and the whole turn's cost, said

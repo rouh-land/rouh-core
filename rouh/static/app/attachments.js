@@ -723,6 +723,24 @@ function drawTurnFiles(turn, list) {
       chip.appendChild(img);
       // The area painted, or the picture asked about: the picture says it.
       if (shown) { box.appendChild(chip); return; }
+    } else if (f.media_type === 'video/mp4' && window.RouhKnown && window.RouhKnown.on('video_plays')) {
+      // An MP4 sent in the chat plays where it is, in the browser's own player (`rouh/first_known.py`,
+      // video_plays, problems 11432 and 11414); its name and size stay under it, the name still the download.
+      chip.classList.add('kn-video-chip');
+      var vid = document.createElement('video');
+      vid.className = 'kn-video';
+      vid.controls = true;
+      vid.preload = 'metadata';
+      vid.setAttribute('playsinline', '');
+      vid.src = url;
+      vid.setAttribute('aria-label', 'Play ' + (f.name || 'the video'));
+      var played = false;
+      vid.addEventListener('play', function () {
+        if (played || !window.RouhKnown) return;
+        played = true;
+        window.RouhKnown.used('video_plays', 'played', f.name || '');
+      });
+      chip.appendChild(vid);
     } else {
       chip.appendChild(attThumb({ name: f.name, media_type: f.media_type }));
     }

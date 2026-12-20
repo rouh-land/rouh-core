@@ -15187,3 +15187,53 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 /* my_jumps: the message jumped to says so for a moment. */
 .turn.user.plain-jumped { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 10px; transition: outline-color 1.2s ease; }
 @media (prefers-reduced-motion: reduce) { .turn.user.plain-jumped { transition: none; } }
+
+/* ---------- Night 79: knowing where you are in the first hours (`rouh/first_known.py`) ---------- */
+
+/* table_open, table_csv: Open beside Copy table, and the table in a window of its own. */
+.kind-table:has(> .kn-table-open)::before, .kind-table:has(> .kn-table-open)::after { bottom: 50px; }
+.kn-table-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; margin-right: 6px;
+  font: inherit; font-size: 12.5px; color: var(--dim); background: none; border: 1px solid var(--line);
+  border-radius: var(--radius-s); cursor: pointer; }
+.kn-table-open:hover, .kn-table-open:focus-visible { color: var(--text); background: var(--accent-soft); }
+.kn-table-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kn-table-dlg { width: fit-content; min-width: min(480px, calc(100vw - 32px)); max-width: min(1200px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; display: flex;
+  flex-direction: column; color: var(--text); background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; }
+.kn-table-dlg:not([open]) { display: none; }
+.kn-table-dlg::backdrop { background: rgba(5, 7, 10, 0.55); }
+.kn-table-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.kn-table-title { margin: 0; font-size: 16px; font-weight: 600; }
+.kn-table-size { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--dim); }
+.kn-table-close { min-height: 44px; min-width: 64px; }
+.kn-table-body { flex: 1 1 auto; overflow: auto; padding: 12px 16px; }
+.kn-table-body table { border-collapse: collapse; font-size: 14px; }
+.kn-table-body th, .kn-table-body td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.kn-table-body th { background: var(--panel-2); position: sticky; top: -12px; }
+.kn-table-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.kn-table-csv { min-height: 44px; }
+.kn-table-said { font-size: 13px; color: var(--dim); }
+
+/* refusal_kept: the last refusal, said again under its row after coming back. */
+.kn-refused-before { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
+
+/* chat_busy_for: how long a chat has been answering, where its time was. */
+.chm-when.kn-busy-for { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* side_close: a close on a side chat's strip, at its foot. */
+.fork-strip .kn-strip-x { margin-top: auto; display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 44px; border-radius: 8px; color: var(--dim); flex: 0 0 auto; }
+.fork-strip .kn-strip-x:hover { color: var(--text); background: var(--panel); }
+.fork-strip .kn-strip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* back_words: where Back and Forward go, in words, at a desk. */
+.nav-btn.kn-has-word, .bbar-nav.kn-has-word { width: auto; gap: 4px; padding: 0 8px; }
+.kn-nav-word { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.kn-nav-word[hidden] { display: none; }
+
+/* video_plays: a video sent in the chat, with its own player above its name. */
+.att.kn-video-chip { flex-direction: column; align-items: stretch; max-width: min(420px, 100%); }
+.kn-video { display: block; width: 100%; max-height: 320px; border-radius: 8px; background: var(--bg-2); }
+
+/* day_said: under Schedule's Day box, while it holds a day it did not take. */
+.kn-day-said { margin: -4px 0 8px; font-size: 13px; line-height: 1.45; color: var(--bad); }
+.kn-day-said[hidden] { display: none; }

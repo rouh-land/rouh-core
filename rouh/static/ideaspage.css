@@ -175,3 +175,6 @@
   .ide-row, .ide-chip, .ide-btn { transition: none; }
 }
 .ide-needs li .ide-btn.quiet { margin-left: auto; padding: 0 10px; color: var(--accent); }
+
+/* idea_needs_chat (`rouh/first_known.py`): the words, then Set up chat beside them or under them. */
+.ide-needs-chat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; line-height: 1.45; }

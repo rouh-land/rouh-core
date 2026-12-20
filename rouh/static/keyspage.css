@@ -42,3 +42,6 @@
   .keys-fields { grid-template-columns: minmax(0, 1fr); gap: 0 10px; }
   .keys-fields dd { margin-bottom: 6px; }
 }
+
+/* key_check_says (`rouh/first_known.py`): what Check again found, on its own card. */
+.keys-found { color: var(--text); font-weight: 600; }

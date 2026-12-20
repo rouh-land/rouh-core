@@ -267,11 +267,21 @@
     h += '<div class="ide-part"><h4>What Rouh will be asked</h4><p class="ide-say">' + esc(i.say) + '</p>' +
       '<p class="ide-say-note">' + (/[\s:]$/.test(i.say) ? 'Finish the sentence with your own details.' : 'You can change the words before it is sent.') + '</p></div>';
     h += '</div><div class="ide-sheet-acts">';
+    // Chat that cannot answer yet, said before Start rather than after (`rouh/first_known.py`, idea_needs_chat,
+    // problems 26119, 26181, 25289).
+    var unset = connected && host().chatUnset ? host().chatUnset() : null;
+    if (unset) h += '<p class="ide-warn ide-needs-chat" role="note">Chat is not set up yet, so Rouh cannot answer this yet. ' +
+      'Setting it up takes a key from an AI company, paid per use; until then the words can wait in a chat, unsent.</p>';
     if (!connected) h += '<p class="ide-warn" role="alert">Rouh is not connected right now, so no chat can start. ' +
       '<button type="button" class="ide-btn" data-copy="' + esc(i.id) + '">Copy the words</button></p>';
     var unfinished = /[\s:]$/.test(i.say);
     h += '<div class="ide-sheet-main">' +
-      (unfinished
+      // Until chat can answer (trial 1977): setting it up is the main step, and the words wait in a chat unsent,
+      // so no chat is left holding only a failure.
+      (unset
+        ? '<button type="button" class="ide-btn primary" data-setupchat="' + esc(unset.href) + '" data-title="' + esc(i.offer || '') + '">' + svg(UI.chat) + 'Set up chat</button>' +
+          '<button type="button" class="ide-btn" data-start="' + esc(i.id) + '" data-send="0">' + svg(UI.pencil) + 'Put the words in a chat</button>'
+      : unfinished
         ? '<button type="button" class="ide-btn primary" data-start="' + esc(i.id) + '" data-send="0"' + (connected ? '' : ' disabled') + '>' + svg(UI.pencil) + 'Start in a chat</button>'
         : '<button type="button" class="ide-btn primary" data-start="' + esc(i.id) + '" data-send="1"' + (connected ? '' : ' disabled') + '>' + svg(UI.chat) + 'Start in a chat</button>' +
           '<button type="button" class="ide-btn" data-start="' + esc(i.id) + '" data-send="0"' + (connected ? '' : ' disabled') + '>' + svg(UI.pencil) + 'Change the words first</button>') +
@@ -361,6 +371,7 @@
     if (d.start) { start(d.start, d.send === '1'); return; }
     if (d.like) { moreLike(d.like); return; }
     if (d.copy) { copyWords(d.copy, t); return; }
+    if (d.setupchat) { closeSheet(); if (host().chatSetupGo) host().chatSetupGo(d.title || '', d.setupchat); return; }
     if (d.lesson) { closeSheet(); if (host().lesson) host().lesson(d.lesson); return; }
     if (d.act === 'close') { closeSheet(); return; }
     if (d.act === 'clear') { S.q = ''; draw(); var f = $('ideFind'); if (f) f.focus(); return; }
