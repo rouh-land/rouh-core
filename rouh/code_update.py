@@ -66,6 +66,7 @@ import threading
 import time
 import uuid
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -364,6 +365,79 @@ def newest(*, fresh: bool = False) -> dict:
     return got
 
 
+# --- Shared main past the newest release (Petar, 20 December 2026) -----------------------------
+#
+# Another Rouh was days behind, and Meta, Changes said it was up to date: it was, with the newest
+# *release*, while 137 changes waited on shared main because main's tests had not passed since the
+# release before (a release is only cut from a commit that passed, ``code_release.master_checked``).
+# So the card says how far main is past the release, and why those changes are not released yet,
+# read from rouh-core's public GitHub and kept beside the release for as long (``FRESH``).
+
+GITHUB_COMPARE = (os.environ.get("ROUH_CODE_MAIN_COMPARE")
+                  or "https://api.github.com/repos/{org}/rouh-core/compare/{release}...main")
+GITHUB_TESTS = (os.environ.get("ROUH_CODE_MAIN_TESTS")
+                or "https://api.github.com/repos/{org}/rouh-core/actions/workflows/main-tests.yml/runs?{query}")
+GITHUB_HEADERS = {"Accept": "application/vnd.github+json", "User-Agent": UA}
+
+
+def _tests_on_main(**query) -> list[dict]:
+    from . import github_org
+
+    q = urllib.parse.urlencode({"branch": "main", "per_page": 1, **query})
+    doc = github_org.read_json(GITHUB_TESTS.replace("{query}", q), headers=GITHUB_HEADERS, timeout=15)
+    return [r for r in (doc.get("workflow_runs") or []) if isinstance(r, dict)]
+
+
+def main_why(ahead: int, passed: dict, newest_run: dict, rel: dict) -> str:
+    """Why `ahead` changes of main are not released yet, as the rest of a sentence."""
+    from . import code_release
+
+    passed_at = str(passed.get("created_at") or "")
+    released_at = str(rel.get("released_at") or "")
+    if passed.get("head_sha") and passed.get("head_sha") != rel.get("commit") and passed_at > released_at:
+        return (f"the newest one that passed the checks is tried for {code_release.waited()} on the Rouhs that "
+                "test changes first, and is released after that")
+    day = _day(passed_at)
+    since = (f"the checks every release must pass have failed since {day}, so no new release was made" if day
+             else "the checks every release must pass have failed since this release, so no new release was made")
+    if newest_run.get("status") in ("queued", "in_progress", "waiting", "pending", "requested"):
+        return since + "; they are running again on the newest change now"
+    return since
+
+
+def main_ahead(rel: dict, *, fresh: bool = False, kept_only: bool = False) -> dict:
+    """How far rouh-core's shared main is past the newest release `rel`, and why: {"ahead": n,
+    "why": "...", "said": "137 changes on main are not released yet: ...", "at": time}, kept with
+    the release for ``FRESH``. {} when it cannot be read; the last answer for this release is kept
+    then, so a moment of GitHub's rate limit does not take the line away."""
+    commit = str((rel or {}).get("commit") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return {}
+    kept = state().get("main") or {}
+    if kept.get("release") != commit:
+        kept = {}
+    if kept_only or (kept and not fresh and time.time() - float(kept.get("at") or 0) < FRESH):
+        return kept
+    from . import github_org
+
+    try:
+        doc = github_org.read_json(GITHUB_COMPARE.replace("{release}", commit), headers=GITHUB_HEADERS, timeout=15)
+        ahead = int(doc.get("ahead_by") or 0)
+        got = {"release": commit, "ahead": ahead, "at": time.time(), "why": "", "said": ""}
+        if ahead:
+            passed = (_tests_on_main(status="success") or [{}])[0]
+            newest_run = (_tests_on_main() or [{}])[0]
+            got["why"] = main_why(ahead, passed, newest_run, rel)
+            got["passed_at"] = str(passed.get("created_at") or "")
+            got["said"] = (f"{ahead} newer change{'s' if ahead != 1 else ''} to Rouh {'are' if ahead != 1 else 'is'} "
+                           f"not released yet: {got['why']}.")
+    except Exception as exc:  # noqa: BLE001 - only a line on the card; the release itself stands
+        log.info("how far main is past the release could not be read: %s", exc)
+        return kept
+    _change(main=got)
+    return got
+
+
 def number_of(commit: str, release: dict | None = None) -> str:
     """The release number of `commit` ("1.1.3"), as the releases this Rouh has read say it; else ""."""
     rel = (state().get("release") or {}) if release is None else release
@@ -536,6 +610,8 @@ def public(who, *, look: bool = False) -> dict:
         have = {r.get("master") for r in evolution.get("changes") or []
                 if r.get("status") in code_evolution.TAKEN} | {evolution.get("installed"), b.get("release")}
         out["whats_new"] = [] if out["up_to_date"] else whats_new(rel, here, have=have)
+        if not out["makes_releases"]:
+            out["main"] = main_ahead(rel, fresh=look, kept_only=own and not look) or None
     out["why_not"] = why_not(b, rel, s)
     out["stuck"] = stuck_public(evolution, out)
     return out
@@ -719,6 +795,8 @@ def said(got: dict) -> str:
             parts.append(f"The newest release is {new['label']}.")
             if got.get("whats_new"):
                 parts.append("What is new: " + "; ".join(got["whats_new"]) + ".")
+        if (got.get("main") or {}).get("said"):
+            parts.append(got["main"]["said"])
         if got.get("release_from") == "github":
             parts.append("rouh.land did not answer, so the release was read from Rouh's GitHub Releases, its signature checked.")
     elif got.get("check_error"):

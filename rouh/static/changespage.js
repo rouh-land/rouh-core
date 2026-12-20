@@ -185,7 +185,8 @@
     if (d.ledger && d.ledger.waiting) return d.ledger.waiting + ' change' + (d.ledger.waiting === 1 ? ' is' : 's are') + ' waiting.';
     if (!d.newest) return d.on_its_own ? 'This Rouh is on its own, so it does not look for releases by itself.'
       : 'The newest release of Rouh is not known yet.';
-    if (d.up_to_date) return 'This Rouh is up to date.';
+    // Up to date with the newest release is not up to date with shared main (20 December 2026): say which.
+    if (d.up_to_date) return d.main && d.main.ahead ? 'This Rouh has everything released so far.' : 'This Rouh is up to date.';
     return 'A newer Rouh is ready.';
   }
 
@@ -338,6 +339,11 @@
     // Only the Rouh that makes the releases says so: purple there (`rouh/creator_marks.py`).
     if (d.makes_releases) lead.setAttribute('data-creator-key', 'gate:makes_releases');
     s.appendChild(lead);
+    // How far shared main is past that release, and why those changes are not released yet
+    // (code_update.main_ahead): so a Rouh days behind main never reads as having nothing new.
+    if (d.main && d.main.said && !d.makes_releases) {
+      s.appendChild(el('p', 'cu-main', d.main.said + ' They come to this Rouh with the next release, with nothing for you to do.'));
+    }
 
     var dl = el('dl', 'hb-ask-dl ch-dl cu-dl');
     var rows = [];

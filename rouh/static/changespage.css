@@ -33,6 +33,7 @@
    new releases can come, each a whole row to press. */
 .cu-lead { font-size: 15px; margin: 2px 0 8px; }
 .cu-lead.new { font-weight: 600; }
+.cu-main { font-size: 14px; margin: -4px 0 10px; max-width: 70ch; overflow-wrap: anywhere; }
 .cu-sub-h { font-size: 13px; font-weight: 600; margin: 12px 0 4px; padding: 0; }
 .cu-new { margin: 0 0 4px; padding-left: 20px; display: grid; gap: 2px; }
 .cu-new li { overflow-wrap: anywhere; }
