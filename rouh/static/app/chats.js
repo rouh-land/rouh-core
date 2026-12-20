@@ -2045,7 +2045,7 @@ function forkCopy() {
   for (i = 0; i < gone.length; i++) gone[i].remove();
   var typed = copy.querySelectorAll('textarea');
   for (i = 0; i < typed.length; i++) /** @type {HTMLTextAreaElement} */ (typed[i]).value = '';
-  var off = copy.querySelectorAll('[data-was="jumpLatest"], [data-was="stopBtn"], [data-was="attachRow"]');
+  var off = copy.querySelectorAll('[data-was="jumpLatest"], [data-was="liveLine"], [data-was="stopBtn"], [data-was="attachRow"]');
   for (i = 0; i < off.length; i++) /** @type {HTMLElement} */ (off[i]).hidden = true;
   // Send as it stands in a chat with nobody waiting on an answer.
   var sendIt = /** @type {HTMLButtonElement|null} */ (copy.querySelector('[data-was="sendBtn"]'));

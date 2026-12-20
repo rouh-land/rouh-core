@@ -1551,6 +1551,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
          (Petar, 8 December 2026; app/composer_extras.js, rouh/panel_chats.py). Hidden when there is none. {% endcomment %}
     <div class="browser-pairs" id="browserPairs" hidden role="status" aria-live="polite"></div>
     <form class="composer" id="composer" autocomplete="off">
+      {% comment %} What Rouh is doing now, in one steady place while it answers, on top of the box
+           (`liveLineFit` in app/transcript.js): tool rows and the answer grow above it and never move it, and
+           nothing floats over it there. Petar, 20 December
+           2026: "Moves and jumps and you can't see it and there are tool calls." {% endcomment %}
+      <p id="liveLine" class="live-line" role="status" aria-live="polite" hidden><span class="dot" aria-hidden="true"></span><span class="live-line-said">Sending</span></p>
       <div id="dictationNote" class="dictation-note" role="status" hidden>
         Dictating. Pauses are fine.
         Press <b>Stop</b> when you are done and it goes into the box for you to read and send, or <b>Cancel</b> to throw it away.

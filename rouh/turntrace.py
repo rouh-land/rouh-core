@@ -81,15 +81,9 @@ STEP_WORDS_MAX = 600
 PLAN_MAX = 70
 
 
-def plan_of(words: str) -> str:
-    """The plan the answer gave its next step: the last sentence it wrote before calling the
-    tools, cut to a line and without its full stop, or ""."""
-    text = " ".join(str(words or "").split())
-    text = re.sub(r"[*_`#>]+", "", text).strip()
-    if not text:
-        return ""
-    sentences = [x.strip() for x in re.split(r"(?<=[.!?:])\s+", text) if x.strip()]
-    said = sentences[-1] if sentences else text
+def _line(said: str) -> str:
+    """A sentence as the live line says it: secrets hidden, "Let me" and the like taken off, no full
+    stop, at most `PLAN_MAX` characters, a capital first."""
     said = worklabel.redact(said).rstrip(" .:;,!")
     said = re.sub(r"^(?:(?:ok(?:ay)?|now|first|next|then|so)[,:]?\s+)*(?:let me|let's|i'll|i will|i'm going to)\s+",
                   "", said, flags=re.I) or said
@@ -97,6 +91,97 @@ def plan_of(words: str) -> str:
         cut = said[:PLAN_MAX].rsplit(" ", 1)[0].rstrip(" ,;:")
         said = cut + "\u2026"
     return said[:1].upper() + said[1:]
+
+
+def _sentences(words: str) -> list[str]:
+    text = " ".join(str(words or "").split())
+    text = re.sub(r"[*_`#>]+", "", text).strip()
+    return [x.strip() for x in re.split(r"(?<=[.!?:])\s+", text) if x.strip()] if text else []
+
+
+def plan_of(words: str) -> str:
+    """The plan the answer gave its next step: the last sentence it wrote before calling the
+    tools, cut to a line and without its full stop, or ""."""
+    sentences = _sentences(words)
+    return _line(sentences[-1]) if sentences else ""
+
+
+def lead_of(words: str) -> str:
+    """What the answer being written is about: its first finished sentence of three words or more
+    ("Today (Sunday):" alone says too little), or "" while none is finished yet. Petar, 20 December
+    2026: as soon as Rouh starts streaming, the line says its first words rather than "Writing"."""
+    sentences = _sentences(words)
+    if sentences and not re.search(r"[.!?:]$", sentences[-1]):
+        sentences = sentences[:-1]
+    for sentence in sentences:
+        if len(sentence.split()) >= 3:
+            return _line(sentence)
+    return ""
+
+
+#: The longest piece of the person's question the live line quotes.
+GIST_MAX = 48
+_FILLER = re.compile(r"^(?:(?:hey|hi|hello|ok(?:ay)?|so|and|also|although|but|ah|oh|yes|yeah|well|please|"
+                     r"rouh|now|right|hmm+)\b[,!.]?\s*)+", re.I)
+_ASKING = re.compile(r"^(?:(?:can|could|would|will) you(?: please)?|i want you to|i need you to|i'd like you to)\s+",
+                     re.I)
+
+
+_OPENER = re.compile(r"^(?:check(?: on)?|tell me(?: about)?|find(?: out)?(?: me)?|look up|look into|"
+                     r"show me|get me|let me know|i (?:need|want|would like|'d like)|see|work out|figure out|remind me(?: about)?|help me(?: with)?)\s+",
+                     re.I)
+_YOURS_FOR = {"my": "your", "me": "you", "i": "you", "i'm": "you're", "i've": "you've", "mine": "yours",
+              "myself": "yourself", "am": "are"}
+_YOURS = re.compile(r"\b(?:my|me|i'm|i've|i|mine|myself)\b|(?<=\bI )am\b", re.I)
+
+
+def gist_of(asked: str) -> str:
+    """The person's question in a few of their own words, for the live line before Rouh has said
+    anything of its own: the first sentence of three words or more, without "Hey" or "Can you",
+    cut to `GIST_MAX` characters. No model is asked for it."""
+    for sentence in _sentences(asked) or []:
+        said = _ASKING.sub("", _FILLER.sub("", sentence)).strip(" .?!,;:")
+        if len(said.split()) >= 3:
+            break
+    else:
+        said = _ASKING.sub("", _FILLER.sub("", " ".join(str(asked or "").split()))).strip(" .?!,;:")
+    said = worklabel.redact(re.sub(r"[*_`#>]+", "", said)).strip()
+    # Said as Rouh's own words about it rather than their sentence quoted back (a tester, 20 December 2026:
+    # "'Thinking about' plus my own question repeated back tells me nothing"): "check what's on my calendar"
+    # is "what's on your calendar".
+    said = _OPENER.sub("", said).strip() or said
+    said = _YOURS.sub(lambda m: _YOURS_FOR[m.group(0).lower()], said)
+    # It goes after "Thinking about": a small first letter, but not on a name or a short form ("NASA").
+    if len(said) > 1 and said[1:2].islower():
+        said = said[:1].lower() + said[1:]
+    if not said:
+        return ""
+    if len(said) > GIST_MAX:
+        said = said[:GIST_MAX].rsplit(" ", 1)[0].rstrip(" ,;:") + "\u2026"
+    return said
+
+
+#: The tools that look in memory, and the argument that says what they look for.
+MEMORY_TOOLS = ("synapse_find", "synapse_query", "recall_result", "list_memory")
+_LOOKED_FOR = ("words", "question", "query", "q", "about", "topic")
+
+
+def _recalling(message: dict) -> str:
+    """A look in memory by what it looks for ("Remembering the venue deposit"), rather than "Looking in
+    memory" for every one; "" for any other tool, or one that says nothing of what it looks for."""
+    if message.get("name") not in MEMORY_TOOLS or not isinstance(message.get("input"), dict):
+        return ""
+    looked = next((message["input"][k] for k in _LOOKED_FOR if isinstance(message["input"].get(k), str)
+                   and message["input"][k].strip()), "")
+    looked = " ".join(looked.split())
+    return _line("Remembering " + looked) if looked else ""
+
+
+#: Lines that say only where Rouh's machinery is, never what it is working on: the live line says
+#: them only when nothing of the question is known (Petar, 20 December 2026: "it mostly says getting
+#: answer ready, looking up memory... they are not diverse and related to the content. They are
+#: related to the structure").
+STRUCTURAL = frozenset({"Getting ready", "Working on it"})
 
 
 class Trace:
@@ -165,6 +250,10 @@ class Trace:
         self._step_words = ""
         self._plan = ""
         self._after_tools = False
+        #: The last line about the work itself the live line said (a plan, a tool's words, what memory
+        #: is recalling, the answer's first sentence): between steps and while the model thinks, the
+        #: line keeps saying it rather than a stage of the machinery.
+        self._said = ""
         self._n = 0
         self._lock = threading.Lock()
         self._sent_at = 0.0
@@ -296,7 +385,8 @@ class Trace:
             key = "tool-" + str(message.get("id") or message.get("name") or "")
             self.start("tool", str(message.get("name") or "tool"), key=key,
                        what=str(message.get("what") or "")[:200], input=_short(message.get("input"), 600),
-                       plain=str(message.get("plain") or "")[:80] or worklabel.plain_doing(message.get("name")),
+                       plain=str(message.get("plain") or "")[:80] or _recalling(message)
+                       or worklabel.plain_doing(message.get("name")),
                        plan=self._plan)
         elif kind == "tool_update" and not message.get("orb_only"):
             key = "tool-" + str(message.get("id") or message.get("name") or "")
@@ -463,8 +553,45 @@ class Trace:
                         **({"cost": b["cost"]} if b.get("cost") is not None else {})})
         return out
 
+    def _remembering(self) -> str:
+        """What memory is recalling right now, by its topics ("Remembering the launch and Maria"), from
+        the look-ups the message's recall already named; "" while it names none."""
+        tl = self.memory or {}
+        running = [b for b in tl.get("bars") or []
+                   if b.get("end_ms") is None and str(b.get("outcome") or "") == "running"]
+        if not running:
+            return ""
+        # A thing by its name ("Muse activity updates") before how several connect, which is a list of them.
+        topics = [" ".join(str(b.get("what") or "").split()) for b in running if b.get("tool") == "synapse_find"]
+        topics = [t for t in topics if t] or [
+            t for t in (" ".join(str(b.get("what") or "").split()) for b in running
+                        if b.get("tool") == "synapse_query") if t]
+        if not topics:
+            topics = [" ".join(str(n.get("label") or "").split()) for n in tl.get("named") or []
+                      if isinstance(n, dict)]
+            topics = [t for t in topics if t]
+        if not topics:
+            return ""
+        said = " and ".join(topics[:2]) + (" and more" if len(topics) > 2 else "")
+        return _line("Remembering " + worklabel.redact(said))
+
+    def _about(self, otherwise: str) -> str:
+        """The line when the machinery is between things: the last thing said about the work, else the
+        person's question in their own words, else `otherwise`."""
+        if self._said:
+            return self._said
+        gist = gist_of(self.asked)
+        return f"Thinking about {gist}" if gist else otherwise
+
+    def _content(self, line: str) -> str:
+        if line:
+            self._said = line
+        return line
+
     def now_said(self, lanes: list[dict]) -> str:
-        """What is happening at this moment, in a few words: the label in place of the dots."""
+        """What is happening at this moment, in a few words: the label in place of the dots. About the
+        work - the plan Rouh wrote, the tool's plain words, what memory recalls, the answer's first
+        sentence, the person's question - and a stage of the machinery only when nothing else is known."""
         running = [lane for lane in lanes if lane["state"] == RUNNING]
         tool = [lane for lane in running if lane["kind"] == "tool"]
         if tool:
@@ -474,10 +601,13 @@ class Trace:
             doing = lane.get("plain") or worklabel.plain_doing(lane.get("name"))
             plan = lane.get("plan") or ""
             if not plan:
-                return doing
+                if doing in STRUCTURAL:
+                    return self._about(doing)
+                return self._content(doing)
+            self._said = plan
             # "Looking at your calendar" says the tool already: no "→ checking your calendar" after it.
             what = doing.split(" ", 1)[-1].lower()
-            if what in plan.lower():
+            if what in plan.lower() or doing in STRUCTURAL:
                 return plan
             return f"{plan} \u2192 {doing[:1].lower()}{doing[1:]}"
         model = [lane for lane in running if lane["kind"] == "model"]
@@ -492,29 +622,29 @@ class Trace:
             # The plan it has just written, the moment it starts calling the step's tools, rather than
             # only once the first of them runs.
             if phase == CALLING and self._step_words.strip():
-                return plan_of(self._step_words) or "Deciding what to do next"
-            # What it is doing in plain words, not the model's name (a tester, 20 December 2026: "It just
-            # tells me it's waiting for some 'Opus 5.5' to speak. That gives me nothing about my task.").
-            return {WAITING: "Thinking", THINKING: "Thinking", WRITING: "Writing the answer",
-                    CALLING: "Deciding what to do next"}.get(phase, "Working on the answer")
+                return self._content(plan_of(self._step_words)) or self._about("Deciding what to do next")
+            # Writing: the answer's first sentence, once one is finished (Petar, 20 December 2026: the
+            # line about the content, its first words as soon as Rouh streams).
+            if phase == WRITING:
+                return self._content(lead_of(self._step_words)) or self._about("Writing the answer")
+            # Waiting for the model or thinking: what it is working on, never the model's name (a tester,
+            # 20 December 2026: "It just tells me it's waiting for some 'Opus 5.5' to speak").
+            return self._about("Thinking")
         step = [lane for lane in running if lane["kind"] == "step"]
         if step:
             return step[-1]["name"]
-        router = any(lane["kind"] == "router" for lane in running)
         memory = any(lane["kind"] == "memory" for lane in running)
-        if router and memory:
-            return "Choosing the model and looking in memory"
-        if router:
-            return "Choosing the model"
         if memory:
-            return "Looking in memory"
+            remembering = self._remembering()
+            if remembering:
+                return self._content(remembering)
         if self.state != RUNNING:
             return ""
-        # Between steps: a step's tools are back and the model has not been asked again yet (a tester,
-        # 20 December 2026: "'Getting the answer ready' tells me nothing").
+        # The router, memory reading the message, the request being built, a step's tools back and the
+        # model not asked again yet: all stages of the machinery, so the line stays on the work.
         if any(lane["kind"] == "tool" for lane in lanes):
-            return "Looking at what came back"
-        return "Getting the answer ready" if self.model else "Starting"
+            return self._about("Looking at what came back")
+        return self._about("Thinking" if self.model else "Starting")
 
     def snapshot(self) -> dict:
         with self._lock:

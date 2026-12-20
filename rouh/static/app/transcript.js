@@ -2337,11 +2337,28 @@ function dotsBody() {
 /** The label in every sign on the page, as the live timeline says it. */
 function dotsSay(words) {
   TRACE.now = words || '';
+  liveLineFit();
   var host = transcriptEl();
   if (!host || !words) return;
   Array.prototype.forEach.call(host.querySelectorAll('.dots .dots-said'), function (n) {
     if (n.textContent !== words) n.textContent = words;
   });
+}
+
+/* The live line: what Rouh is doing now (`trace.now`), in one steady place at the foot of the
+   conversation, just above the box. Petar, 20 December 2026, of the words at the end of the reply: "it is a
+   bad spot there. Moves and jumps and you can't see it and there are tool calls." Tool rows and the answer
+   grow above it and never move it; the sign in the reply keeps only its dot (app.css, `.live-line`). Shown
+   while this chat's answer is being worked out, gone when it ends. */
+function liveLineFit() {
+  var line = $('liveLine');
+  if (!line) return;
+  var on = !!S.busy;
+  if (line.hidden !== !on) line.hidden = !on;
+  if (!on) return;
+  var said = line.querySelector('.live-line-said');
+  var words = TRACE.now || 'Sending';
+  if (said && said.textContent !== words) said.textContent = words;
 }
 
 /** The live timeline of the turn running in this chat (`trace`). */
@@ -2656,6 +2673,7 @@ function showStop() {
   // watcher of the page (17 December 2026).
   if (b && b.hidden !== !stop) b.hidden = !stop;
   if (go && go.hidden !== stop) go.hidden = stop;
+  liveLineFit();
   composerShape();
 }
 
