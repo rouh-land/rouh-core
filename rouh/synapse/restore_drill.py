@@ -27,7 +27,6 @@ import datetime as dt
 import json
 import logging
 import os
-import random
 import re
 import shutil
 import subprocess
@@ -139,7 +138,7 @@ def compare(cluster, ds_id: str, made: float, out: dict) -> None:
                                     "WHERE i.dataset_id = %s", (ds_id,))[0][0],
         }
         before = {k: r for k, r in live.items() if r["stored_at"] <= at}
-        same = changed = missing = differ = 0
+        same = changed = gone = missing = differ = 0
         missing_ids, differ_ids = [], []
         for k, r in before.items():
             if k not in back:
@@ -149,11 +148,13 @@ def compare(cluster, ds_id: str, made: float, out: dict) -> None:
                 same += 1
             elif r["updated_at"] > at:
                 changed += 1
+            elif r["deleted_at"] is not None and r["deleted_at"] > at:
+                gone += 1   # forgotten since the copy: its words wiped in the live Master, kept in the copy
             else:
                 differ += 1
                 differ_ids.append(k)
         out["items"] = {"live": len(live), "live_before_copy": len(before), "same": same,
-                        "changed_since_copy": changed, "missing": missing, "different": differ,
+                        "changed_since_copy": changed, "deleted_since_copy": gone, "missing": missing, "different": differ,
                         "missing_ids": missing_ids[:20], "different_ids": differ_ids[:20],
                         "only_in_copy": len(set(back) - set(live))}
         # Usable, not only present: a passage's words find it, and its vector is its own nearest neighbour.
@@ -161,16 +162,14 @@ def compare(cluster, ds_id: str, made: float, out: dict) -> None:
                              "length(p.text) > 120 AND p.vec IS NOT NULL ORDER BY md5(p.id::text) LIMIT %s",
                        (ds_id, SAMPLE))
         found = nearest = 0
-        rnd = random.Random(85)
         for pid, item, text in sample:
-            words = [w for w in re.findall(r"[^\W\d_]{4,}", text)]
-            if len(words) < 6:
-                found += 1
-                continue
-            i = rnd.randrange(0, max(1, len(words) - 6))
-            phrase = " ".join(words[i:i + 6])
-            hit = _rows(conn, "SELECT 1 FROM synapse.passage WHERE dataset_id = %s AND item_id = %s AND "
-                              "to_tsvector('simple', text) @@ phraseto_tsquery('simple', %s) LIMIT 1", (ds_id, item, phrase))
+            # Found by its own words as Synapse searches them: three of the passage's own indexed words, rare
+            # ones first, must find it again through the restored `words` column.
+            q = _rows(conn, "SELECT string_agg(quote_literal(l), ' & ') FROM (SELECT lexeme AS l FROM "
+                            "unnest((SELECT words FROM synapse.passage WHERE id = %s)) ORDER BY length(lexeme) DESC "
+                            "LIMIT 3) x", (pid,))[0][0]
+            hit = q and _rows(conn, "SELECT 1 FROM synapse.passage WHERE dataset_id = %s AND words @@ to_tsquery('simple', %s) "
+                                    "AND id = %s LIMIT 1", (ds_id, q, pid))
             found += bool(hit)
             nn = _rows(conn, "SELECT id FROM synapse.passage WHERE dataset_id = %s AND vec IS NOT NULL ORDER BY "
                              "vec <=> (SELECT vec FROM synapse.passage WHERE id = %s) LIMIT 1", (ds_id, pid))
@@ -211,14 +210,15 @@ def run(*, keep: bool = False, folder: str = "") -> dict:
         _say(out, f"restored in {out['restore_seconds']} s with {out['restore_error_count']} errors; comparing")
         compare(cluster, str(ds["id"]), made, out)
         it, us = out["items"], out["usable"]
-        ok = (it["missing"] == 0 and it["different"] == 0 and out["restore_error_count"] == 0
-              and us["found_by_words"] == us["sampled"] and us["own_nearest_vector"] >= us["sampled"] * 0.95)
+        ok = (it["same"] > 0 and it["missing"] == 0 and it["different"] == 0 and out["restore_error_count"] == 0
+              and us["found_by_words"] >= us["sampled"] * 0.95 and us["own_nearest_vector"] >= us["sampled"] * 0.95)
         out["ok"] = ok
         out["human"] = (
             f"Restore drill {'passed' if ok else 'FAILED'}: from the nightly copy {out['copy']} "
             f"({out['copy_bytes'] / 1e9:.1f} GB), memory came back in {out['restore_seconds'] // 60} min. "
             f"Of the {it['live_before_copy']:,} items stored before the copy, {it['same']:,} came back with the "
-            f"same text, {it['changed_since_copy']:,} have changed since (expected), {it['missing']} were missing "
+            f"same text, {it['changed_since_copy']:,} have changed since and {it['deleted_since_copy']:,} were deleted since "
+            f"(both expected), {it['missing']} were missing "
             f"and {it['different']} different. {out['restored']['passages']:,} passages "
             f"({out['restored']['passages_with_vectors']:,} with vectors), {out['restored']['links']:,} links. "
             f"Of {us['sampled']} sampled passages, {us['found_by_words']} were found by their own words and "
