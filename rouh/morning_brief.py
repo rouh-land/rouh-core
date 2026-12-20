@@ -1799,13 +1799,17 @@ def _memory(who, zone=None) -> dict | None:
     result = job_watch.kept()
     if not result:
         return None
-    bad = [{"title": j["title"], "why": job_watch._plain_why(j)} for j in health.memory_failures(result)]
-    titles = {j["job"]: j["title"] for j in result.get("jobs") or []}
+    bad = [{"title": health.PLAIN_TITLES.get(j["job"], j["title"]), "why": job_watch._plain_why(j)}
+           for j in health.memory_failures(result)]
+    titles = {j["job"]: health.PLAIN_TITLES.get(j["job"], j["title"]) for j in result.get("jobs") or []}
     today = datetime.now(zone or clock.zone_of(who)).date()
     recovered = [titles.get(j, j) for j in health.unsaid(today, {j["job"] for j in health.memory_failures(result)})]
     if not bad and not recovered:
         return None
-    return {"failing": bad, "recovered": recovered, "gate": health.gate()["human"], "address": "/clockwork"}
+    worked = [health.PLAIN_TITLES.get(j["job"], j["title"]) for j in result.get("jobs") or []
+              if j.get("ok") is True and health.is_memory(str(j.get("job") or ""))]
+    return {"failing": bad, "recovered": recovered, "worked": worked, "gate": health.gate()["human"],
+            "address": "/clockwork"}
 
 
 def _report(who, since: float, zone=None) -> dict:

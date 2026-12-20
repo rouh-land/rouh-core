@@ -4293,37 +4293,7 @@
   function drawReport(body, r) {
     var sec = section('report', 'Report', r);
     if (!r.ok) { body.appendChild(sec); return; }
-    var s = r.synapse, ran = r.ran || [], mem = r.memory;
-    // Memory's checks (task 85): only when one failed, or failed in the night and came right by itself,
-    // so a night that went wrong is said the next morning and a good one says nothing.
-    if (mem && ((mem.failing || []).length || (mem.recovered || []).length)) {
-      var mc = el('div', 'bf-rp-night bf-rp-memory');
-      var mh = el('p', 'bf-rp-head');
-      mh.appendChild(el('span', 'bf-rp-name', 'Memory, last night'));
-      mh.appendChild(el('span', 'bf-rp-outcome bad', (mem.failing || []).length
-        ? (mem.failing.length === 1 ? '1 check failed' : mem.failing.length + ' checks failed') : 'Came right by itself'));
-      mc.appendChild(mh);
-      if ((mem.failing || []).length) {
-        var ml = el('ul', 'bf-rp-opts');
-        mem.failing.forEach(function (f) {
-          var li = el('li');
-          li.appendChild(el('strong', null, f.title));
-          li.appendChild(document.createTextNode(': ' + f.why));
-          ml.appendChild(li);
-        });
-        mc.appendChild(ml);
-      }
-      if ((mem.recovered || []).length) {
-        mc.appendChild(el('p', 'bf-rp-text', 'Failed in the night and came right by itself: ' + mem.recovered.join(', ') + '.'));
-      }
-      if (mem.gate) mc.appendChild(el('p', 'bf-note', mem.gate));
-      if (mem.address && host().go) {
-        var mgo = goLink(el('a', 'bf-settings bf-rp-see', 'Open Clockwork'), mem.address);
-        mgo.addEventListener('click', function () { host().go(mem.address); });
-        mc.appendChild(mgo);
-      }
-      sec.appendChild(mc);
-    }
+    var s = r.synapse, ran = r.ran || [];
     if (s) {
       var card = el('div', 'bf-rp-night');
       var head = el('p', 'bf-rp-head');
@@ -4397,7 +4367,49 @@
       });
       sec.appendChild(dl);
     }
-    if (s || ran.length || given.length || sec.querySelector('.bf-rp-memory')) body.appendChild(sec);
+    if (s || ran.length || given.length) body.appendChild(sec);
+  }
+
+  // Memory's night (task 85, item 1): only when one of memory's checks failed, or failed in the night
+  // and came right by itself, and then at the top, under the greeting: a tester found it under the news
+  // and the videos and said what needs him should come first (trial 2006). A good night draws nothing.
+  function drawMemory(body, mem) {
+    if (!mem || !((mem.failing || []).length || (mem.recovered || []).length)) return;
+    var n = (mem.failing || []).length;
+    var sec = section('report', 'Memory last night', { ok: true }, n ? (n === 1 ? '1 check failed' : n + ' checks failed')
+                                                                    : 'a check failed and came right');
+    var mc = el('div', 'bf-rp-night bf-rp-memory');
+    mc.appendChild(el('p', 'bf-rp-text', n
+      ? 'Rouh checks every night that your memory (Synapse) read your mail, calendar, meetings and tasks, and did its night work. This did not work:'
+      : 'Rouh checks every night that your memory (Synapse) did its night work. Something failed in the night and then worked again by itself.'));
+    if (n) {
+      var ml = el('ul', 'bf-rp-opts');
+      mem.failing.forEach(function (f) {
+        var li = el('li');
+        li.appendChild(el('strong', null, f.title));
+        li.appendChild(document.createTextNode(': ' + f.why));
+        ml.appendChild(li);
+      });
+      mc.appendChild(ml);
+    }
+    if ((mem.recovered || []).length) {
+      mc.appendChild(el('p', 'bf-rp-text', 'Failed in the night and came right by itself: ' + mem.recovered.join(', ') + '.'));
+    }
+    if ((mem.worked || []).length) {
+      mc.appendChild(el('p', 'bf-rp-text', 'Worked: ' + mem.worked.join(', ') + '.'));
+    }
+    if (n) {
+      mc.appendChild(el('p', 'bf-rp-text', 'You need not do anything now: syncs and night work run again by themselves, and Rouh tells you ' +
+        'again if one still fails. To look into one, ask Rouh in a chat: \u201cWhy did memory fail last night?\u201d'));
+    }
+    if (mem.gate) mc.appendChild(el('p', 'bf-note', mem.gate));
+    if (mem.address && host().go) {
+      var mgo = goLink(el('a', 'bf-settings bf-rp-see', 'See every night job in Clockwork (Schedule)'), mem.address);
+      mgo.addEventListener('click', function () { host().go(mem.address); });
+      mc.appendChild(mgo);
+    }
+    sec.appendChild(mc);
+    body.appendChild(sec);
   }
 
   // Last night's refactoring (`rouh/nightly_refactor.py`): each thing it refactored, and Undo,
@@ -6393,6 +6405,7 @@
     page.appendChild(hello);
     if (older()) drawOlder(page, d);
     drawUpdate(page, d);
+    if (d.report && d.report.ok) drawMemory(page, d.report.memory);
     drawWeather(page, d.weather);
     // The one thing and the mail are today's, and read as the page opens,
     // so a past brief has neither.

@@ -251,7 +251,7 @@ def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
     failed = int(db.value("SELECT count(*) FROM synapse.item WHERE dataset_id = %s AND status = 'failed' AND "
                           "deleted_at IS NULL", (ds["id"],)) or 0)
     grew = failed - last_failed if last_failed is not None else 0
-    out.append(_entry("memory.failed", "Memory's failed items", grew <= FAILED_JUMP,
+    out.append(_entry("memory.failed", "Memory reading new items", grew <= FAILED_JUMP,
                       f"{grew} more items failed to be read since the day before ({failed} in all)" if grew > FAILED_JUMP else "",
                       said=f"{failed} failed in all"))
     q = db.row(
@@ -407,12 +407,26 @@ def gate(today: dt.date | None = None) -> dict:
         d -= dt.timedelta(days=1)
     passed = streak >= GATE_DAYS
     first_pass = (dt.date.fromisoformat(since) + dt.timedelta(days=GATE_DAYS)).isoformat() if since else ""
-    human = (f"Memory has had {streak} days in a row with no silent failure, of the {GATE_DAYS} the gate asks; "
-             f"the clock started on {since or 'no day yet'}"
-             + (f", so the earliest pass is {first_pass}" if since and not passed else "")
-             + (f". It broke on {silent[0]}" if silent else "") + ".")
+    human = (f"Rouh is counting the days in a row on which nothing in memory failed without Rouh telling you: "
+             f"{streak} so far, of the {GATE_DAYS} it aims for"
+             + (f" (counting since {_day(since)}, so the earliest is {_day(first_pass)})" if since and not passed else "")
+             + (f". The count started again after {_day(silent[0][:10])}" if silent and streak == 0 and silent[0][:10] >= since else "")
+             + ".")
     return {"since": since, "streak": streak, "days": GATE_DAYS, "passed": passed, "broke": silent[:1],
             "earliest_pass": first_pass, "human": human}
+
+
+def _day(iso: str) -> str:
+    try:
+        d = dt.date.fromisoformat(iso[:10])
+    except ValueError:
+        return iso
+    return f"{d.day} {d:%B %Y}"
+
+
+#: The plain names of memory's two Clockwork jobs, for a person reading the brief.
+PLAIN_TITLES = {"synapse_dream": "Memory's night pass (dreaming: comparing what changed with what came before)",
+                "synapse_nightly": "Memory's nightly self-test"}
 
 
 def memory_failures(result: dict) -> list[dict]:
