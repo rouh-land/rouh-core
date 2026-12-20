@@ -28953,6 +28953,40 @@
    "first": {
     "say": "Sends this reply as your next message, in one tap. It turns solid with Sent and cannot be pressed again."
    }
+  },
+  "a-syn-dr-to-tune": {
+   "at": [
+    "#synBody button.dr-to-tune"
+   ],
+   "name": "Tune, under Dreaming",
+   "say": "Opens the Tune tab of this dataset, where Dreaming's settings are: whether a night is compared in one batch at half the price, its spend cap, and what it applies by itself.",
+   "guide": [
+    "synapse#Dreams: what changes overnight"
+   ],
+   "line": "Dreaming's settings, in Tune",
+   "area": "pages",
+   "where": "under the Dreams tab's title in Synapse (Memory)",
+   "first": {
+    "say": "Opens the Tune tab of this dataset, where Dreaming's settings are: whether a night is compared in one batch at half the price, its spend cap, and what it applies by itself.",
+    "line": "Dreaming's settings, in Tune"
+   }
+  },
+  "a-syn-dr-to-models": {
+   "at": [
+    "#synBody a.dr-to-models"
+   ],
+   "name": "Models page",
+   "say": "Opens the Models page, where Dreaming's model and the OpenAI key are set: a night is compared at half the price only with an OpenAI model and a key.",
+   "guide": [
+    "synapse#Dreams: what changes overnight"
+   ],
+   "line": "Where Dreaming's model is set",
+   "area": "pages",
+   "where": "under the Dreams tab's title in Synapse (Memory), when a night runs at the full price",
+   "first": {
+    "say": "Opens the Models page, where Dreaming's model and the OpenAI key are set: a night is compared at half the price only with an OpenAI model and a key.",
+    "line": "Where Dreaming's model is set"
+   }
   }
  },
  "aside": {

@@ -1502,6 +1502,12 @@
     Object.keys(groups).forEach(function (g) {
       var det = el('details', 'syn-group');
       if (draft) det.open = g === 'Traversal' || g === 'Decision models';
+      // The Dreams tab's "Tune, under Dreaming" opens Tune on that group, scrolled to it.
+      if (S.tuneOpen === g) {
+        det.open = true;
+        S.tuneOpen = '';
+        setTimeout(function () { det.scrollIntoView({ block: 'start' }); }, 0);
+      }
       add(det, el('summary', null, g + ' (' + groups[g].length + ')'));
       var rows = groups[g].map(function (n) {
         var label = el('div', 'syn-set-label');
@@ -1812,13 +1818,29 @@
     var line = [];
     var st = d.settings || {};
     if (d.schedule) line.push('Nightly on Clockwork (Schedule): ' + (d.schedule.state === 'on' ? 'on' + (d.schedule.when ? ', next ' + d.schedule.when : '') : d.schedule.state + ', until it is turned on'));
+    line.push(st.dream_batch ? 'compared in one batch at half the price (OpenAI\u2019s Batch API)'
+      : 'compared one call at a time, at the full price' + (st.dream_batch_why ? ' (' + st.dream_batch_why + ')' : ''));
     line.push('spend cap $' + Number(st.dream_cap_usd || 0).toFixed(2) + ' a night');
     line.push('at most ' + Math.round(Number(st.dream_guard_share || 0) * 100) + '% of an area changed in one night');
     var autoOn = [['dream_auto_replaced', 'replaced'], ['dream_auto_closed', 'closed asks'], ['dream_auto_links', 'links'],
       ['dream_auto_duplicates', 'duplicates'], ['dream_auto_kinds', 'rule fixes'], ['dream_auto_sensitivity', 'sensitivity']]
       .filter(function (k) { return st[k[0]]; }).map(function (k) { return k[1]; });
     line.push('applies by itself: ' + (autoOn.join(', ') || 'nothing'));
-    add(head, el('p', 'syn-note dr-settings', line.join(' · ') + '. Change these in Tune, under Dreaming.'));
+    var where = el('p', 'syn-note dr-settings', line.join(' · ') + '. Change these in ');
+    // A real way there: the tab row scrolls on a phone, so "Tune" alone was a dead end (trial 1998).
+    var toTune = el('button', 'syn-link dr-to-tune', 'Tune, under Dreaming');
+    toTune.type = 'button';
+    toTune.title = 'Open the Tune tab, where Dreaming\u2019s settings are';
+    toTune.addEventListener('click', function () { S.tuneOpen = 'Dreaming'; setTab('tune'); });
+    add(where, toTune, document.createTextNode('.'));
+    // Half the price needs an OpenAI model with a key: when that is what is missing, say where it is set.
+    if (!st.dream_batch && st.dream_batch_why && st.dream_batch_why !== 'off in Tune') {
+      var toModels = el('a', 'syn-link dr-to-models', 'Models page');
+      toModels.setAttribute('href', (window.RouhNav && window.RouhNav.route('models')) || '/anatomy/behaviour/models');
+      add(where, document.createTextNode(' Dreaming\u2019s model and the OpenAI key are set on the '), toModels,
+        document.createTextNode('.'));
+    }
+    add(head, where);
     wrap.appendChild(head);
 
     if (!nights.length) {

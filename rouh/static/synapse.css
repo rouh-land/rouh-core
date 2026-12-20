@@ -758,3 +758,5 @@ input.syn-in:not(.num) { flex: 1 1 220px; }
   .dr-nightlink { margin-left: 0; }
 }
 .syn-pick { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+/* "Tune, under Dreaming" in the Dreams tab's settings line: a 44 px target without moving the line. */
+.dr-to-tune, .dr-to-models { display: inline-block; padding: 12px 0; margin: -12px 0; }

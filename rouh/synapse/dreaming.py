@@ -1553,6 +1553,23 @@ def batched(s) -> bool:
     return bool(s.get("dream_batch", True)) and openai_batch.usable(str(s.dream_model))
 
 
+def batch_why(s) -> str:
+    """Why a night is not batched, in a few words for the Dreams tab ("" when it is): the switch, the model or the
+    key. Trial 2001: the switch was on and the tab said full price, with nothing to say why."""
+    from . import ai
+
+    if not s.get("dream_batch", True):
+        return "off in Tune"
+    if not ai.have_key():
+        return "Rouh has no OpenAI key"
+    m = str(s.dream_model or "")
+    if not m:
+        return "Dreaming has no model"
+    if ai.backend_of(m) != "openai" or ai.is_claude(m) or m.startswith(("gemini-", "grok-")):
+        return f"Dreaming's model, {m}, is not an OpenAI one"
+    return ""
+
+
 def _judge_batch(ds: dict, night: dict, s, todo: list[dict], plan: dict, trace, lock, spent: dict, cap: float,
                  took, save_judged) -> tuple[list[dict], str, dict]:
     """The night's groups asked in one batch (`openai_batch.ask_many`), each answer checked as `judge` checks
@@ -2036,7 +2053,9 @@ def listing(ds: dict, viewer: list[str], s=None) -> dict:
             "settings": {**{k: s.get(k) for k in ("dream_cap_usd", "dream_guard_share", "dream_backfill_items",
                                                   *sorted(set(AUTO_SETTING.values())))},
                          # The Models page's, now (`numbers.MODEL_USES`).
-                         "dream_model": s.dream_model},
+                         "dream_model": s.dream_model,
+                         # Whether the nights go through OpenAI's Batch API at half the price (`batched`).
+                         "dream_batch": batched(s), "dream_batch_why": batch_why(s)},
             "kinds": [{"kind": k, "words": KIND_WORDS[k]} for k in KINDS]}
 
 
