@@ -213,6 +213,42 @@ function toggleDictation() {
   });
 }
 
+/** Whether the page is inside Rouh for Mac, where a refused microphone is the Mac's to allow, not a browser's
+    (Petar, 20 December 2026, of the error below in the Mac app: there is no browser setting to find there).
+    `bridge` is the app's own (`window.rouhForMac`, 0.5.17 on); an older app shows only as a Mac web view
+    with no browser's name in its user agent, and cannot be given the microphone until it is updated.
+    @returns {{ bridge: Window['rouhForMac'] | null } | null} */
+function macApp() {
+  if (window.rouhForMac) return { bridge: window.rouhForMac };
+  var ua = navigator.userAgent || '';
+  if (/Macintosh/.test(ua) && /AppleWebKit\//.test(ua) && !/(Safari|Chrome|Firefox|Edg|OPR)\//.test(ua)) return { bridge: null };
+  return null;
+}
+
+/** A microphone refused in Rouh for Mac, said in the Mac's words, with the Mac's settings to press.
+    @param {string} what 'Dictate' or 'The voice conversation' @param {string} again what to press after
+    @returns {{ title: string, body: string, action: { label: string, run: () => void } | null } | null} */
+function macMicWords(what, again) {
+  var mac = macApp();
+  if (!mac) return null;
+  if (!mac.bridge) return {
+    title: what + ' cannot use the microphone in this version of Rouh for Mac.',
+    body: 'Choose Check for Updates in Rouh\'s menu in the menu bar, then open this window again and press ' + again + '. Typing still works.',
+    action: null
+  };
+  var bridge = mac.bridge;
+  if (bridge.mic === 'restricted') return {
+    title: what + ' cannot use the microphone: this Mac\'s administrator does not allow it.',
+    body: 'Ask whoever manages this Mac to allow the microphone for Rouh for Mac. Typing still works.',
+    action: null
+  };
+  return {
+    title: what + ' cannot use the microphone: macOS has not allowed Rouh for Mac to use it.',
+    body: 'In System Settings, open Privacy & Security, then Microphone, and turn on Rouh for Mac. Then press ' + again + ' again. Typing still works.',
+    action: { label: 'Open Microphone settings', run: function () { bridge.openMicrophoneSettings(); } }
+  };
+}
+
 /** Dictate could not open a microphone: said in plain words, on the screen, with the box to type in
     as the one thing to press. It says nothing on the voice conversation's button, which was never
     pressed: a retry offered there would look like starting the conversation the person did not want.
@@ -233,8 +269,15 @@ function dictationRefused(err) {
       : name === 'NotReadableError'
         ? 'Close the other app using it, then press Dictate again. Typing still works.'
         : 'Press Dictate to try again. Typing still works.';
+  var typeInstead = { label: 'Type instead', run: function () { var box = $('input'); if (box) box.focus(); } };
+  var mac = name === 'NotAllowedError' || name === 'SecurityError' ? macMicWords('Dictate', 'Dictate') : null;
+  if (mac) {
+    notify(mac.title, { tone: 'error', body: mac.body, details: err && err.message ? String(err.message) : '',
+      action: mac.action || typeInstead, also: mac.action ? typeInstead : null });
+    return;
+  }
   notify(title, { tone: 'error', body: body, details: err && err.message ? String(err.message) : '',
-    action: { label: 'Type instead', run: function () { var box = $('input'); if (box) box.focus(); } } });
+    action: typeInstead });
 }
 
 var dictateBtn = $('dictateBtn');
@@ -1974,6 +2017,13 @@ function micSays() {
 // the one failure a person cannot see for themselves: nothing happens, and
 // without this they would be left talking to a page that is not listening.
 function micRefused(err) {
+  var mac = err && err.name === 'NotAllowedError' ? macMicWords('The voice conversation', 'the microphone button') : null;
+  if (mac) {
+    notify(mac.title, { tone: 'error', body: mac.body, action: mac.action });
+    micTrouble = 'The microphone did not open. Press to try again.';
+    micSays();
+    return;
+  }
   var why = err && err.name === 'NotAllowedError'
     ? 'this browser is not allowing it. Turn the microphone back on for this'
       + ' site in its settings, then press the microphone button again.'

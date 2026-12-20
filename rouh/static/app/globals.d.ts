@@ -3,6 +3,10 @@
  * browser: a .d.ts file is types and nothing else. */
 
 interface Window {
+  /** Set by Rouh for Mac (0.5.17 and later) on every page of its window: that the page is in the Mac app, what
+      macOS last said of the microphone (`allowed`, `denied`, `restricted`, or '' before it was asked), and the
+      one thing the page may ask of it, opening System Settings at the microphone. */
+  rouhForMac?: { app: string; version: string; mic: string; openMicrophoneSettings: () => boolean };
   /** The glass orb's own settings as the server kept them (app/socket.js), and the call that takes them (app/orb3d.js). */
   rouhOrb3dServer?: any;
   orb3dFromServer?: (cfg: any) => void;
