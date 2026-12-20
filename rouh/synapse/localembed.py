@@ -33,8 +33,10 @@ A question asked while it is still being put in place is answered by words alone
 as one with no key always was; stored passages wait for it.
 
 **What it costs the machine.** The full precision copy is 1.4 GB on disk and about 1.6 GB in
-memory once loaded (1.4 to 2.4 GB measured), the int8 copy 0.4 GB (`ROUH_LOCAL_EMBED_VARIANT`),
-which on a processor without int8 dot-product instructions (a Ryzen 7 3700X) is slower, not faster.
+memory once loaded (1.4 to 2.4 GB measured), and about 1 GB more while it reads, given back after:
+it reads at most 2,048 tokens at once (`WINDOW`), with no memory pool of ONNX Runtime's own,
+because a reading's memory grows with the square of its length and the pool kept the largest.
+The int8 copy is 0.4 GB (`ROUH_LOCAL_EMBED_VARIANT`), which on a processor without int8 dot-product instructions (a Ryzen 7 3700X) is slower, not faster.
 On that Ryzen, busy with other work, a question took 50 to 95 ms with four threads (133 ms at the
 90th percentile), and stored passages went at about 550 tokens a second. One
 embedding uses at most `ROUH_LOCAL_EMBED_THREADS` threads (half the processors, at most four, when
@@ -81,6 +83,12 @@ MAX_TOKENS = 32000
 #: of stored passages for a second or two at most.
 BATCH_TOKENS = 4096
 BATCH_MOST = 32
+#: The longest piece the model reads at once (`embed`): 2,048 tokens took about 1.1 GB above the
+#: loaded model and gave it back afterwards, measured on 20 December 2026; 4,096 took 2.6 GB, and
+#: it grows with the square of the length.
+WINDOW = 2048
+#: A batch at least this wide gives its memory back as soon as it is read.
+TRIM_FROM = 1024
 
 HUB = "https://huggingface.co"
 #: The libraries, held to the base's own pins by `rouh-extra-pip`.
@@ -247,6 +255,12 @@ class Engine:
         so.intra_op_num_threads = n_threads
         so.inter_op_num_threads = 1
         so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        # No memory pool of ONNX Runtime's own, and no memory plan kept for every shape of input:
+        # with them the server kept the most the longest text ever needed (3.8 GB after one 4,096
+        # token passage, 15 to 23 GB on 20 December 2026), and without them it is back to the
+        # loaded model after each one (0.8 GB). A few per cent slower.
+        so.enable_cpu_mem_arena = False
+        so.enable_mem_pattern = False
         # Its threads sleep between requests rather than spin: this machine runs everything else too.
         so.add_session_config_entry("session.intra_op.allow_spinning", "0")
         so.add_session_config_entry("session.inter_op.allow_spinning", "0")
@@ -372,9 +386,28 @@ def _unit(v: list[float]) -> list[float]:
     return [x / n for x in v]
 
 
+def _windows(ids: list[int], prompt: list[int]) -> list[list[int]]:
+    """One text's tokens as the pieces the model reads, each at most `WINDOW` long: the whole of it
+    when it fits, otherwise its first `WINDOW` tokens and then the rest in pieces, each after the
+    model's prompt again so every piece is read as what it is."""
+    if len(ids) <= WINDOW:
+        return [ids]
+    out, step = [ids[:WINDOW]], max(1, WINDOW - len(prompt))
+    for at in range(WINDOW, len(ids), step):
+        out.append(prompt + ids[at:at + step])
+    return out
+
+
 def embed(texts: list[str], input_type: str, dims: int) -> tuple[list[list[float]], int]:
     """Vectors for these texts and the tokens read, in their order. A question never waits for the
-    model to be put in place (`NotReady`); stored passages do."""
+    model to be put in place (`NotReady`); stored passages do.
+
+    A text longer than `WINDOW` tokens is read in pieces and its vector is the mean of every token
+    over all of them, as one reading would make it, only without each token looking at the ones in
+    the other pieces. That keeps the memory one reading takes to about a gigabyte, however long the
+    text: on 20 December 2026 whole passages of up to 32,000 tokens went through in one reading,
+    and the attention of one such reading grows with the square of its length, so the server held
+    15 to 23 GB and the machine killed it ten times that afternoon."""
     if input_type not in PROMPTS:
         raise ValueError("input_type is query or document")
     engine = _test_engine or _state["engine"]
@@ -386,20 +419,36 @@ def embed(texts: list[str], input_type: str, dims: int) -> tuple[list[list[float
         engine = _state["engine"]
     ids = engine.tokenize([PROMPTS[input_type] + (t or " ") for t in texts])
     ids = [one[:MAX_TOKENS] for one in ids]
-    order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
-    out: list[list[float] | None] = [None] * len(ids)
+    prompt: list[int] = []
+    if any(len(one) > WINDOW for one in ids):
+        prompt = engine.tokenize([PROMPTS[input_type]])[0]
+    pieces = [(k, w) for k, one in enumerate(ids) for w in _windows(one, prompt)]
+    order = sorted(range(len(pieces)), key=lambda i: len(pieces[i][1]))
+    sums: list[list[float] | None] = [None] * len(ids)
     i = 0
     while i < len(order):
         j = i + 1
-        while j < len(order) and j - i < BATCH_MOST and (j - i + 1) * len(ids[order[j]]) <= BATCH_TOKENS:
+        while j < len(order) and j - i < BATCH_MOST:
+            width, n = len(pieces[order[j]][1]), j - i + 1
+            # Padding counted, and the attention's own size (pieces times width squared) kept to one
+            # full window's, so two long pieces are never read at once.
+            if n * width > BATCH_TOKENS or n * width * width > WINDOW * WINDOW:
+                break
             j += 1
         take = order[i:j]
         with _go(input_type == "query"):
-            got = engine.forward([ids[k] for k in take], dims)
+            got = engine.forward([pieces[k][1] for k in take], dims)
         for k, v in zip(take, got):
-            out[k] = _unit(list(v)[:dims])
+            text, weight = pieces[k][0], len(pieces[k][1])
+            v = [x * weight for x in list(v)[:dims]]
+            sums[text] = v if sums[text] is None else [a + b for a, b in zip(sums[text], v)]
+        if len(pieces[take[-1]][1]) >= TRIM_FROM and _test_engine is None:
+            # What a long reading used goes back to the machine now, not at the next two-minute trim.
+            with contextlib.suppress(Exception):
+                from .. import memtrim
+                memtrim.trim()
         i = j
-    return [v or [] for v in out], sum(len(one) for one in ids)
+    return [_unit(v) if v else [] for v in sums], sum(len(w) for _, w in pieces)
 
 
 # --- asked like a model over HTTP, so the call log writes it down ------------------------------
