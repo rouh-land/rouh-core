@@ -22,7 +22,8 @@ use it." So:
   its own, attached to the task whose folder holds it (the deepest task folder): text
   files as they are, pages, PDFs and office files read by Rouh's own extractor, pictures and other
   binaries as a file described by its name, type and size, filed by that name and path with no model call
-  (`ingest.filed_by_name`). Logs, data files, the nightly runs' ledgers and `_tasks.md` are left out
+  (`ingest.filed_by_name`). Print copies, page sources and code are filed by name the same way (`by_name_only`,
+  step 182-35); a picture is then described by Synapse's eyes and found by that description. Logs, data files, the nightly runs' ledgers and `_tasks.md` are left out
   (`left_out`): they change every night and say nothing a task, its notes or its pages do not. `sync_chats`
   stores every chat attached to the task that owns it (or the one the chat it was forked from belongs to),
   and only its new part as it grows (`_chat_new_part`), and `sync_cards` every card a task or a chat owns.
@@ -238,6 +239,35 @@ LEFT_OUT_DIRS = {"logs", "log", "run-logs", "run-log", "temp", "tmp"}
 LEFT_OUT_PATHS = {"_tasks.md"}
 
 
+#: Filed by their name and path only, with no model call and no vectors, and taken out of Master's reading if they
+#: were read before (Petar, 20 December 2026, task 182, step 182-35: "Build cut A, but keep picture descriptions").
+#: A print copy (`print.html`) and a page's source (`*.src.html`, or the HTML in a step's `source-code/` folder that
+#: a build script turns into the page) say again what the built page says, and code says nothing a task's notes do
+#: not; together they were about $1.2 a day of memory's reading on 17 to 19 December. The built page is still read.
+PRINT_NAMES = {"print.html"}
+SOURCE_DIR = "source-code"
+CODE_EXT = {".py", ".mjs", ".cjs", ".js", ".jsx", ".ts", ".tsx", ".sh", ".bash", ".zsh", ".css", ".scss", ".less",
+            ".lua", ".sql", ".patch", ".diff", ".rb", ".go", ".rs", ".java", ".kt", ".swift", ".c", ".h", ".cc",
+            ".cpp", ".hpp", ".php", ".pl"}
+#: Items read before this rule, taken out and filed again by name, at most this many a sync (every ten minutes),
+#: so the first syncs after it do not hold the worker for hours.
+TAKE_OUT_PER_SYNC = 300
+
+
+def by_name_only(rel: str) -> str:
+    """Why a workspace file is filed by its name only, in a few words, or "" when its words are read."""
+    parts = rel.split("/")
+    name = parts[-1].lower()
+    ext = os.path.splitext(name)[1]
+    if name in PRINT_NAMES:
+        return "a print copy of a page"
+    if name.endswith(".src.html") or (ext in (".html", ".htm") and SOURCE_DIR in (p.lower() for p in parts[:-1])):
+        return "a page's source"
+    if ext in CODE_EXT:
+        return "a code file"
+    return ""
+
+
 def left_out(rel: str) -> str:
     """Why a workspace file is left out of Master, in a few words, or "" when it is stored."""
     parts = rel.split("/")
@@ -306,6 +336,18 @@ def _file_words(path: str, name: str) -> tuple[str, str]:
     return "file", f"{what}: {name} ({mime}, {size:,} bytes). Its contents are not read as words."
 
 
+def _take_out(ds: dict, item_id: str, by: str, *, scrub: bool = True) -> None:
+    """One item deleted from Master with all derived from it (D60), and its key freed, so the thing it was kept
+    for is stored again under the same key if it comes back."""
+    from . import ingest
+
+    ingest.delete(ds, item_id, by=by, scrub=scrub)
+    # Its key freed: the file is gone from the workspace, or filed again otherwise, not deleted by a person
+    # (D60's kept key is for those), so if it comes back it is stored again.
+    db.run("UPDATE synapse.item SET source_key = source_key || '#gone-' || floor(extract(epoch FROM now())) "
+           "WHERE id = %s", (item_id,))
+
+
 def _gone(ds: dict, source: str, keep: set[str], by: str, moved: set[str] | None = None) -> int:
     """Items of a source whose thing is gone, deleted from Master (with all derived from them). One whose key is
     in `moved` is still in Master under another key, or still in the workspace and only left out (`left_out`),
@@ -317,11 +359,7 @@ def _gone(ds: dict, source: str, keep: set[str], by: str, moved: set[str] | None
                      "AND deleted_at IS NULL", (ds["id"], source)):
         if r["source_key"] not in keep:
             try:
-                ingest.delete(ds, r["id"], by=by, scrub=r["source_key"] not in (moved or ()))
-                # Its key freed: the file is gone from the workspace, not deleted by a person (D60's kept
-                # key is for those), so if it comes back it is stored again.
-                db.run("UPDATE synapse.item SET source_key = source_key || '#gone-' || floor(extract(epoch FROM now())) "
-                       "WHERE id = %s", (r["id"],))
+                _take_out(ds, r["id"], by, scrub=r["source_key"] not in (moved or ()))
                 n += 1
             except Exception:  # noqa: BLE001
                 log.exception("Synapse Master could not delete %s", r["source_key"])
@@ -374,12 +412,13 @@ def sync_files(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: i
     """Every file of the workspace, each attached to its task; read again only when it changed."""
     root = _workspace()
     out = {"files": 0, "stored": 0, "changed": 0, "same": 0, "failed": 0, "deleted_kept_out": 0, "gone": 0,
-           "left_out": 0, "by_name": 0}
+           "left_out": 0, "by_name": 0, "taken_out": 0, "take_out_later": 0}
     if not root or not os.path.isdir(root):
         return out
     folders = _task_folders()
     have = {r["source_key"]: r for r in db.rows(
-        "SELECT id, source_key, deleted_at, meta->>'file_mtime' AS mtime, meta->>'file_size' AS size FROM synapse.item "
+        "SELECT id, source_key, deleted_at, meta->>'file_mtime' AS mtime, meta->>'file_size' AS size, "
+        "meta->>'by_name' AS by_name FROM synapse.item "
         "WHERE dataset_id = %s AND source = %s", (ds["id"], FILE_SOURCE))}
     seen: set[str] = set()
     here: set[tuple[str, int]] = set()  # (file name, size) of every file there now, to tell a move from a deletion
@@ -404,6 +443,21 @@ def sync_files(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: i
                 continue
             here.add((name, st.st_size))
             old = have.get(key)
+            name_only = by_name_only(rel)
+            if name_only and old and old.get("deleted_at") is None and old.get("by_name") != "true":
+                # Read before the rule: its reading, vectors, links and named things taken out, and the file filed
+                # again by its name (`by_name_only`). Its words stay in the logs: the file is still in Master.
+                if out["taken_out"] >= TAKE_OUT_PER_SYNC:
+                    out["take_out_later"] += 1
+                    continue
+                try:
+                    _take_out(ds, old["id"], by, scrub=False)
+                except Exception:  # noqa: BLE001 - one never stops the others
+                    log.exception("Synapse Master could not take out %s", key)
+                    out["failed"] += 1
+                    continue
+                out["taken_out"] += 1
+                old = None
             if old and old.get("deleted_at") is None and old.get("mtime") == str(int(st.st_mtime)) \
                     and old.get("size") == str(st.st_size):
                 out["same"] += 1
@@ -411,7 +465,14 @@ def sync_files(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: i
             if limit and done >= limit:
                 continue
             done += 1
-            kind, text = _file_words(path, name)
+            if name_only:
+                import mimetypes
+
+                mime = mimetypes.guess_type(name)[0] or "text/plain"
+                kind, text = "file", (f"A file: {name} ({mime}, {st.st_size:,} bytes), {name_only}. "
+                                      "Its contents are not read as words.")
+            else:
+                kind, text = _file_words(path, name)
             folder, task = _owner_task(rel, folders)
             # Named with its task, since many files share a name (index.html, AGENTS.md).
             title = f"{task['title']}: {name}" if task else rel
@@ -420,8 +481,9 @@ def sync_files(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: i
                        "file_size": st.st_size, "file_type": os.path.splitext(name)[1].lower().lstrip("."),
                        "file_mtime": str(int(st.st_mtime))}
             if kind == "file":
-                # A picture or a file no model can read: filed by its name and path, with no model call
-                # (Petar, 23 November 2026, step 182-15; `ingest.filed_by_name`).
+                # A picture, a file no model can read, or a print copy, page source or code file
+                # (`by_name_only`): filed by its name and path, with no model call (Petar, 23 November 2026,
+                # step 182-15; `ingest.filed_by_name`). A picture is then described by Synapse's eyes.
                 payload["by_name"] = True
                 out["by_name"] += 1
             if task:

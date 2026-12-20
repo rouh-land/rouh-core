@@ -1345,6 +1345,11 @@ def model_part(ds: dict, item_id: str, trace_id: str | None, *, editing: dict | 
         read = vision.into_item(ds, item, trace, s) if vision.can_read(item) and s.get("read_pictures", True) else {}
         if not read.get("ok"):
             return filed_by_name(ds, item, trace)
+        if not s.get("picture_reading", False):
+            # Its description is embedded so the picture is found by what it shows, and no one reading (claims,
+            # links, named things) is made of it (Petar, 20 December 2026, task 182, step 182-35: "keep picture
+            # descriptions"; that reading cost about four times the description).
+            return described_picture(ds, get_item(ds["id"], item_id), trace, s)
         item = get_item(ds["id"], item_id)
     me = datasets.me(ds)
     body = item.get("body") or ""
@@ -1592,6 +1597,29 @@ def filed_by_name(ds: dict, item: dict, trace) -> dict:
                         "note": "Found by its name, path and type in a word search, and linked to its task by code."})
     trace.finish("done", tier=1, by_name=True)
     return {"ok": True, "tier": 1, "by_name": True}
+
+
+def described_picture(ds: dict, item: dict, trace, s) -> dict:
+    """A picture Synapse's eyes described (`vision.into_item`), its description cut into passages, embedded and
+    filed, with no further model call (Petar, 20 December 2026, task 182, step 182-35: "Build cut A, but keep
+    picture descriptions"). Found by what it shows in a word or meaning search, and linked to its task by code;
+    no X-ray, judgement links, topics, named things or layers are made from it. Tune's `picture_reading` puts
+    the one reading back."""
+    item_id = item["id"]
+    owner = datasets.owner_of(ds)
+    with trace.step("embedding", "Embeddings of the picture's description (D37)") as st:
+        st.data.update(embed_item(ds, item_id, s, trace, owner))
+    with trace.step("by_description", "Filed by its description, with no one reading (step 182-35)") as st:
+        gist = (item.get("title") or "").strip() or tx.first_sentence(item.get("body") or "", 40)
+        xray = {"x": 1, "gist": gist, "claims": [], "by": "code"}
+        db.run("UPDATE synapse.item SET tier = 1, tier_by = 'code', tier_why = %s, xray = %s::jsonb, "
+               "xray_by = %s::jsonb, mentions = NULL, status = 'ready', updated_at = now() WHERE id = %s",
+               ("a picture, described by Synapse's eyes and found by that description", Json(xray),
+                Json({"by": "code", "at": _now().isoformat()}), item_id))
+        st.data.update({"tier": 1, "gist": gist, "model_calls_after_description": 0,
+                        "note": "Its description's passages carry vectors; no claims, links or named things."})
+    trace.finish("done", tier=1, described=True)
+    return {"ok": True, "tier": 1, "described": True}
 
 
 def older_claims_wanted(s) -> bool:

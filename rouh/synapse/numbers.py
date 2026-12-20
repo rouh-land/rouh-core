@@ -610,6 +610,9 @@ NUMBERS: tuple[Number, ...] = (
       note="A picture of the workspace is read into words once (what it shows and its text) by the model the "
       "Models page has for Synapse's eyes; off, pictures are filed by their name only. A night reads up to "
       "picture_backfill of the older ones."),
+    N("picture_reading", "X-rays", "Give a picture's description its one reading too", False, "182-35", "bool",
+      starting=False, note="Off: a picture's description is embedded and found by what it shows, with no claims, "
+      "links or named things made of it (about $0.0028 a picture less, four times the description's cost)."),
     N("picture_backfill", "X-rays", "Older pictures read a night, at most", 500, "217-02", "int", 0, 5000, 50,
       "What the pictures kept before cost to read", starting=False),
     N("owner_profile", "Layers", "A profile of the owner, from their own words, kept nightly", True, "217-02",

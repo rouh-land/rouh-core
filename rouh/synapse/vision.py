@@ -4,8 +4,9 @@ Until now a picture Synapse kept (a photo, a screenshot, a scan in a task's fold
 and size with no model call (`ingest.filed_by_name`, step 182-15): a search for what was in it found nothing.
 Mem0 reads images it is given into text. Here a picture of the workspace is read once by "Synapse's eyes", its own
 use on the Models page (`synapse_vision`): what it shows and every word in it, in the picture's own language. Its
-words then replace the line that only named it, and the item is read like any other: passages, vectors and its
-one reading (claims, links, named things). A picture too large, of a kind no model reads, or with the use off,
+words then replace the line that only named it, cut into passages with vectors, so the picture is found by what it
+shows. Since 20 December 2026 (task 182, step 182-35) no one reading (claims, links, named things) is made of the
+description: it cost about four times the description itself (`ingest.described_picture`). A picture too large, of a kind no model reads, or with the use off,
 stays filed by its name.
 
 Pictures already kept are read a few hundred a night, oldest first, by a night of dreaming (`backfill`).
