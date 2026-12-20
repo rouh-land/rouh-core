@@ -15204,6 +15204,12 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 .kn-table-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .kn-table-title { margin: 0; font-size: 16px; font-weight: 600; }
 .kn-table-size { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--dim); }
+/* On a phone the size goes under the heading, so the heading keeps its line. */
+@media (max-width: 520px) {
+  .kn-table-head { flex-wrap: wrap; row-gap: 2px; }
+  .kn-table-title { flex: 1 1 auto; }
+  .kn-table-size { order: 3; flex-basis: 100%; }
+}
 .kn-table-close { min-height: 44px; min-width: 64px; }
 .kn-table-body { flex: 1 1 auto; overflow: auto; padding: 12px 16px; }
 .kn-table-body table { border-collapse: collapse; font-size: 14px; }
@@ -15229,6 +15235,12 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 .nav-btn.kn-has-word, .bbar-nav.kn-has-word { width: auto; gap: 4px; padding: 0 8px; }
 .kn-nav-word { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .kn-nav-word[hidden] { display: none; }
+/* The same width as `narrow()`: a desk window made narrow keeps the arrow alone, before the next move redraws it. */
+@media (max-width: 899px) {
+  .kn-nav-word { display: none; }
+  .nav-btn.kn-has-word { width: 32px; padding: 0; }
+  .bbar-nav.kn-has-word { width: 44px; padding: 0; }
+}
 
 /* video_plays: a video sent in the chat, with its own player above its name. */
 .att.kn-video-chip { flex-direction: column; align-items: stretch; max-width: min(420px, 100%); }
