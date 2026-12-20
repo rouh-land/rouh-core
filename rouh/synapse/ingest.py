@@ -29,6 +29,7 @@ copy last, and searches every table for its phrases to prove nothing is left.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import logging
 import re
@@ -781,25 +782,38 @@ def area_step(ds: dict, item: dict, xray: dict, s, trace) -> None:
         st.data.update(mapping.queue(ds, s))
 
 
-def write_passages(ds_id: str, item_id: str, title: str, body: str, s) -> int:
+def write_passages(ds_id: str, item_id: str, title: str, body: str, s, *, keep_vectors: bool = False) -> int:
     """The item's text pieces, numbered 1, 2, 3 in order (seq), with no ceiling.
 
     The X-ray passage is not one of them: it is marked by `from_xray`, has no
     seq, and is left alone here (migration 0067). Neither are passages of another
     part, such as a meeting's transcript (`meetings.py`, migration 0110), which
-    their own code keeps."""
+    their own code keeps.
+
+    `keep_vectors` (an edit that kept the item's title): a passage whose words are exactly a passage's before
+    keeps that passage's vectors, so only the passages the edit changed are embedded again (`embed_item` takes
+    those with none). Task 182, step 182-36: every passage of a changed file was embedded again."""
     parts = tx.passages(body, int(s.passage_tokens), int(s.passage_overlap)) or [title or " "]
+    # One statement for all of them, so the word counts (`term_delta`, migration 0071) get one
+    # row per word for the whole item.
+    words = [f"{title} {part}" if seq == 1 else part for seq, part in enumerate(parts, start=1)]
+    made = ("to_tsvector('english', w) || to_tsvector('synapse.bg', w) || to_tsvector('simple', w || ' ' || %s)")
     with db.atomic():
-        db.run("DELETE FROM synapse.passage WHERE dataset_id = %s AND item_id = %s AND NOT from_xray "
-               "AND part = ''", (ds_id, item_id))
-        # One statement for all of them, so the word counts (`term_delta`, migration 0071) get one
-        # row per word for the whole item.
-        words = [f"{title} {part}" if seq == 1 else part for seq, part in enumerate(parts, start=1)]
-        db.run("INSERT INTO synapse.passage (dataset_id, item_id, seq, text, words) "
-               "SELECT %s, %s, n, t, to_tsvector('english', w) || to_tsvector('synapse.bg', w) || "
-               "to_tsvector('simple', w || ' ' || %s) FROM unnest(%s::text[], %s::text[]) "
-               "WITH ORDINALITY AS x(t, w, n)",
-               (ds_id, item_id, tx.other_alphabet(title), parts, words))
+        if keep_vectors:
+            db.run("WITH old AS (DELETE FROM synapse.passage WHERE dataset_id = %s AND item_id = %s AND NOT from_xray "
+                   "AND part = '' RETURNING text, vec, embed_model, vec_next, next_model, vec_prev, prev_model) "
+                   "INSERT INTO synapse.passage (dataset_id, item_id, seq, text, words, vec, embed_model, vec_next, "
+                   "next_model, vec_prev, prev_model) "
+                   f"SELECT %s, %s, n, t, {made}, o.vec, coalesce(o.embed_model, ''), o.vec_next, coalesce(o.next_model, ''), "
+                   "o.vec_prev, coalesce(o.prev_model, '') FROM unnest(%s::text[], %s::text[]) WITH ORDINALITY AS x(t, w, n) "
+                   "LEFT JOIN LATERAL (SELECT * FROM old WHERE old.text = x.t AND old.vec IS NOT NULL LIMIT 1) o ON true",
+                   (ds_id, item_id, ds_id, item_id, tx.other_alphabet(title), parts, words))
+        else:
+            db.run("DELETE FROM synapse.passage WHERE dataset_id = %s AND item_id = %s AND NOT from_xray "
+                   "AND part = ''", (ds_id, item_id))
+            db.run(f"INSERT INTO synapse.passage (dataset_id, item_id, seq, text, words) SELECT %s, %s, n, t, {made} "
+                   "FROM unnest(%s::text[], %s::text[]) WITH ORDINALITY AS x(t, w, n)",
+                   (ds_id, item_id, tx.other_alphabet(title), parts, words))
     return len(parts)
 
 
@@ -1917,6 +1931,55 @@ def owner_first_name(ds: dict) -> str:
     return (people.owner_name_of(ds).split() or ["the owner"])[0]
 
 
+#: A long document's section, about this many tokens (D8).
+SECTION_TOKENS = 2000
+#: What a section's reading says beyond its gist and claims, kept on the X-ray so an unchanged section's reading
+#: is whole when it is taken again: the people and things it names (`mentions.merge`, `_named`).
+SECTION_KEPT = ("named", "people_mentioned", "unattributed_identifiers")
+
+
+def section_hash(part: str) -> str:
+    """A section's words, as one short key: the same words give the same key."""
+    return hashlib.sha256(" ".join(part.split()).encode("utf-8")).hexdigest()[:20]
+
+
+def _ends_here(unit: str) -> bool:
+    """Whether a section may end after this paragraph, decided by its own words (one in three), so the same
+    paragraph ends a section in every version of the document."""
+    return int(hashlib.sha256(" ".join(unit.split()).encode("utf-8")).hexdigest()[:8], 16) % 3 == 0
+
+
+def sections_of(body: str, size: int = SECTION_TOKENS) -> list[str]:
+    """A long document cut into sections of about `size` tokens, at paragraphs, where each cut is placed by the
+    paragraphs themselves rather than by a running count from the top (task 182, step 182-36). A section ends
+    before a heading or after a paragraph `_ends_here` picks, once it holds half of `size`, and always before it
+    would pass one and a half times `size`; a paragraph longer than `size` is cut at sentences on its own. So an
+    edit (a paragraph added at the top of an `AGENTS.md`, say) changes the sections around it only: the cuts
+    after it fall where they fell before, and those sections are not read again (`xray_call`). Until then a
+    long file was cut every 2,000 tokens from the top, and every section was read again on every change."""
+    units: list[str] = []
+    for para in (p.strip() for p in re.split(r"\n\s*\n", body or "")):
+        if not para:
+            continue
+        units.extend(tx.passages(para, size, 0) if tx.tokens(para) > size else [para])
+    out: list[str] = []
+    now: list[str] = []
+    held = 0
+    for u in units:
+        n = tx.tokens(u) + 1
+        if now and (held + n > size * 1.5 or (u.lstrip().startswith("#") and held >= size / 2)):
+            out.append("\n\n".join(now))
+            now, held = [], 0
+        now.append(u)
+        held += n
+        if held >= size / 2 and _ends_here(u):
+            out.append("\n\n".join(now))
+            now, held = [], 0
+    if now:
+        out.append("\n\n".join(now))
+    return out
+
+
 def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s, trace, owner,
               *, editing: dict | None = None, signals: str = "") -> tuple[dict, dict]:
     body = item.get("body") or ""
@@ -1924,9 +1987,18 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
     target = max(int(s.claims_min), min(int(s.claims_max), int(round(n_words / max(1, int(s.claims_per_words))))))
     sections, section_people = [], []
     if n_words > int(s.long_doc_words):
-        # A long document: X-rayed per section, then once as a whole (D8).
-        parts = tx.passages(body, 2000, 0)
+        # A long document: X-rayed per section, then once as a whole (D8). A section an edit left as it was is
+        # not read again: its reading is taken from the X-ray before (`sections_of`, task 182, step 182-36).
+        parts = sections_of(body, SECTION_TOKENS)
+        before = {x["h"]: x for x in (editing or {}).get("sections") or [] if isinstance(x, dict) and x.get("h")}
         for i, part in enumerate(parts):
+            h = section_hash(part)
+            was = before.get(h)
+            if was is not None:
+                sections.append({"n": i + 1, "gist": was.get("gist", ""), "claims": was.get("claims") or [], "h": h,
+                                 **{k: was[k] for k in SECTION_KEPT if was.get(k)}, "kept": True})
+                section_people.append({k: was.get(k) or [] for k in SECTION_KEPT})
+                continue
             # Its own use on the Models page (217-02), and only what a section's reading is used for: its gist,
             # claims, people and named things, never the item's tier, sensitivity, area or silos.
             got = ai.generate(
@@ -1936,7 +2008,8 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
                     tier_words=int(s.tier_reason_words), me=owner_first_name(ds)),
                 text=f"ITEM SECTION {i + 1} of {len(parts)}:\n{part}\n\nCANDIDATES: none",
                 schema=xray_schema(attributes=False), effort=_section_effort(s.section_model))
-            sections.append({"n": i + 1, "gist": got.get("gist", ""), "claims": got.get("claims") or []})
+            sections.append({"n": i + 1, "gist": got.get("gist", ""), "claims": got.get("claims") or [], "h": h,
+                             **{k: got[k] for k in SECTION_KEPT if got.get(k)}})
             section_people.append(got)
         doc_text = "\n".join(f"Section {x['n']}: {x['gist']}" for x in sections)
         content = f"DOCUMENT (in {len(parts)} sections), section gists:\n{doc_text}\n\nBEGINNING:\n{body[:6000]}"
@@ -1966,6 +2039,7 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
     if sections:
         xray["sections"] = sections
     out = {"model": got.get("_model"), "asked_claims": target, "candidates_shown": len(candidates),
+           "sections": len(sections), "sections_kept": sum(1 for x in sections if x.get("kept")),
            "areas_shown": [area_line(a) for a in areas],
            "topics_shown": [t["name"] for t in shown["topics"]],
            "proposals_shown": [t["name"] for t in shown["proposals"]],
@@ -2577,10 +2651,11 @@ def _edit(ds: dict, item: dict, item_id: str, changes: dict, *, by: str, hold: b
             db.run("UPDATE synapse.item SET sensitivity = %s, sensitivity_why = %s::jsonb WHERE id = %s",
                    (changes["sensitivity"], Json(why), item_id))
         # Every passage of the item's own text and its X-ray passage; another part's, such as a meeting's
-        # transcript, is its own code's to keep (`meetings.py`).
-        db.run("DELETE FROM synapse.passage WHERE dataset_id = %s AND item_id = %s AND part = ''",
+        # transcript, is its own code's to keep (`meetings.py`). The X-ray passage here, the text's own in
+        # `write_passages`, which keeps the vectors of those whose words did not change.
+        db.run("DELETE FROM synapse.passage WHERE dataset_id = %s AND item_id = %s AND part = '' AND from_xray",
                (ds["id"], item_id))
-        made = write_passages(ds["id"], item_id, new_title, body, s)
+        made = write_passages(ds["id"], item_id, new_title, body, s, keep_vectors=new_title == item["title"])
         st.data.update({"passages_before": old_passages, "passages_after": made,
                         "readers": readers_of(ds["id"], item_id),
                         "reader_names": [people.name_of(r) for r in readers_of(ds["id"], item_id)]})
@@ -2678,7 +2753,8 @@ def edit_person(ds: dict, item: dict, changes: dict, *, by: str = "page") -> dic
 
 def model_part_of_edit(ds: dict, item_id: str, trace_id: str, payload: dict) -> dict:
     db.run("UPDATE synapse.item SET xray = NULL WHERE id = %s", (item_id,))
-    got = model_part(ds, item_id, trace_id, editing={"links": payload.get("links") or []})
+    got = model_part(ds, item_id, trace_id, editing={"links": payload.get("links") or [],
+                                                     "sections": (payload.get("old_xray") or {}).get("sections") or []})
     trace = Trace(ds["id"], "edit", "", trace_id=trace_id)
     with trace.step("xray_diff", "The X-ray before and after") as st:
         new = (get_item(ds["id"], item_id) or {}).get("xray") or {}

@@ -27,8 +27,9 @@ use it." So:
   (`left_out`): they change every night and say nothing a task, its notes or its pages do not. `sync_chats`
   stores every chat attached to the task that owns it (or the one the chat it was forked from belongs to),
   and only its new part as it grows (`_chat_new_part`), and `sync_cards` every card a task or a chat owns.
-  A file is read again only when its size or time changed; one that is gone, or left out, is deleted from
-  Master.
+  A file is read again only when its size or time changed, and then only once it has been left alone for
+  `QUIET_HOURS` (task 182, step 182-36), so a file being written over and over is read once it rests, not on
+  every sync; one that is gone, or left out, is deleted from Master.
 - **And every chat that is in no task** (Petar, 5 October 2026: "Include chats that don't belong to
   tasks please"): General, each email's chat, a chat started on its own, and their cards. A chat longer
   than `SPLIT_AT` is kept one item a day (the installation's own day), so General's thousands of messages are each found
@@ -408,14 +409,39 @@ def _walk(root: str):
                     yield inner, inner_dirs, inner_files
 
 
+#: A changed file is read again once it has been left alone this long (Tune's `file_quiet_hours`). Petar, 20 December
+#: 2026 (task 182, step 182-34, cut B): a long file was read again on every ten-minute sync while it was being
+#: written, task 197's `AGENTS.md` 42 times in three days.
+QUIET_HOURS = 3.0
+#: A file that keeps changing is read again at least this often all the same, in seconds.
+MOST_WAIT = 24 * 3600
+#: When each changed file was first seen waiting, by its key (this process's memory: a restart starts it again).
+_WAITING: dict[str, float] = {}
+
+
+def rested(key: str, mtime: float, quiet: float, now: float | None = None) -> bool:
+    """Whether a changed file is read again now: it has not changed for `quiet` seconds, or it has been waiting
+    `MOST_WAIT`. A new file is read at once and never asks this."""
+    now = time.time() if now is None else now
+    if quiet <= 0 or now - float(mtime) >= quiet:
+        _WAITING.pop(key, None)
+        return True
+    first = _WAITING.setdefault(key, now)
+    if now - first >= MOST_WAIT:
+        _WAITING.pop(key, None)
+        return True
+    return False
+
+
 def sync_files(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: int | None = None) -> dict:
     """Every file of the workspace, each attached to its task; read again only when it changed."""
     root = _workspace()
     out = {"files": 0, "stored": 0, "changed": 0, "same": 0, "failed": 0, "deleted_kept_out": 0, "gone": 0,
-           "left_out": 0, "by_name": 0, "taken_out": 0, "take_out_later": 0}
+           "left_out": 0, "by_name": 0, "taken_out": 0, "take_out_later": 0, "waiting": 0}
     if not root or not os.path.isdir(root):
         return out
     folders = _task_folders()
+    quiet = float(datasets.settings(ds).get("file_quiet_hours", QUIET_HOURS)) * 3600
     have = {r["source_key"]: r for r in db.rows(
         "SELECT id, source_key, deleted_at, meta->>'file_mtime' AS mtime, meta->>'file_size' AS size, "
         "meta->>'by_name' AS by_name FROM synapse.item "
@@ -461,6 +487,9 @@ def sync_files(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: i
             if old and old.get("deleted_at") is None and old.get("mtime") == str(int(st.st_mtime)) \
                     and old.get("size") == str(st.st_size):
                 out["same"] += 1
+                continue
+            if old and old.get("deleted_at") is None and not rested(key, st.st_mtime, quiet):
+                out["waiting"] += 1
                 continue
             if limit and done >= limit:
                 continue

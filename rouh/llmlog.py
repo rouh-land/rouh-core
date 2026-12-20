@@ -1190,7 +1190,11 @@ def priced(usage, model: str, provider: str, endpoint: str) -> float | None:
         return costs.image_cost(usage, model)
     if provider == OPENAI and str(endpoint or "").rstrip("/").endswith("/decisions"):
         return costs.decision_cost(usage, model)
-    return costs.request_cost(usage, model)
+    got = costs.request_cost(usage, model)
+    if got is not None and str(endpoint or "").rstrip("/").endswith("/batches"):
+        # Asked through OpenAI's Batch API (`synapse/openai_batch.py`), at its discount.
+        return float(got) * float(usage.get("discount") or 0.5)
+    return got
 
 
 def reprice(*, apply: bool = True, since: float | None = None) -> dict:

@@ -715,11 +715,12 @@ USES: tuple[Use, ...] = (
         purposes=("synapse_decisions_probe",), decisions=True, effort="none",
         fallback="Without an OpenAI key it does not run, and Synapse uses its other backends."),
     Use("synapse_recall_first", "Synapse", "Automatic recall's first reader",
-        "The first of the two models that read a message at once for what Synapse should recall.",
+        "The model that reads each message for what Synapse should recall; the second reader is "
+        "asked only when it fails or is slow.",
         purposes=("synapse_recall_pick",)),
     Use("synapse_recall_second", "Synapse", "Automatic recall's second reader",
-        "The second of the two models that read a message at once for what Synapse should "
-        "recall, raced against the first."),
+        "The second of the two models that read a message for what Synapse should recall: asked "
+        "only when the first fails or is silent for 8 seconds."),
     Use("synapse_judge", "Synapse", "Judging Synapse's answers",
         "Scores Synapse's answers and citations in its benchmarks, so a change can be measured.",
         purposes=("synapse_judge",), claude_code_on_own=True),

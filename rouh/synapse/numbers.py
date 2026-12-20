@@ -59,6 +59,10 @@ NUMBERS: tuple[Number, ...] = (
       "Facts of long items missed"),
     N("doc_claims_max", "X-rays", "Document-level claims of a long document", 7, "D8", "int", 2, 20, 1,
       "Facts of long items missed"),
+    N("file_quiet_hours", "X-rays", "A changed workspace file is read again once quiet this many hours", 3.0,
+      "182-36", "float", 0, 48, 0.5, "How late memory knows a busy file", starting=False,
+      note="A file being written over and over is read once it has rested, not on every save; a new file is "
+      "read at once, and one that keeps changing is read at least once a day. 0 reads every change at once."),
     N("claim_words", "X-rays", "Gist and claim length, words", 30, "D7", "int", 10, 80, 1,
       "Citation failures from long claims"),
     N("quote_reject_share", "X-rays", "Reject the X-ray when this share of quotes fail", 0.5, "D10", "float", 0.1, 1.0, 0.05,
@@ -598,6 +602,10 @@ NUMBERS: tuple[Number, ...] = (
       "Changes found by search alone", starting=False),
     N("dream_concurrency", "Dreaming", "Judge calls at once", 4, "D88", "int", 1, 16, 1,
       "A night's time against rate limits", starting=False),
+    N("dream_batch", "Dreaming", "Judge through OpenAI's Batch API, at half the price", True, "182-36", "bool",
+      starting=False, note="On: a night's groups go to OpenAI in one batch, answered within 24 hours (usually "
+      "minutes) at half the price; what the batch does not answer in 6 hours is asked at once. Only with an "
+      "OpenAI model for Dreaming."),
     N("dream_auto_replaced", "Dreaming", "Apply by itself: a claim replaced by a newer one", True, "D91", "bool",
       starting=False, note="An annotation beside the claim, never an edit; Undo puts it back."),
     N("dream_auto_closed", "Dreaming", "Apply by itself: an ask answered, a promise kept", True, "D91", "bool",
@@ -659,6 +667,11 @@ NUMBERS: tuple[Number, ...] = (
       50000, 500, "Citation correctness against judge cost", starting=False,
       note="A longer item is quoted in the passages that best match what the answer says with it, not its "
            "first part (4 October 2026)."),
+    N("batch_answers", "Evaluation", "The benchmark's answers through OpenAI's Batch API, at half the price", True,
+      "182-36", "bool", starting=False,
+      note="On: a judged pass of the benchmark gathers its questions' answers into batches (OpenAI's Batch API, "
+      "half the price); what a batch does not answer in 45 minutes, and every answer after it, is asked at "
+      "once. Only with an OpenAI answer model. Time to pack is measured before the answer, so it is unchanged."),
 )
 
 BY_KEY = {n.key: n for n in NUMBERS}

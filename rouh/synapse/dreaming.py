@@ -643,14 +643,22 @@ def judge(ds: dict, group: dict, s, trace, lock, spent) -> dict:
     from . import ai
 
     members = group["members"]
-    text = "\n".join(render(n + 1, m) for n, m in enumerate(members))
     try:
-        got = ai.generate(model=s.dream_model, instructions=INSTRUCTIONS, text="ITEMS:\n" + text,
+        got = ai.generate(model=s.dream_model, instructions=INSTRUCTIONS, text=_group_text(group),
                           schema=SCHEMA, name="dream_proposals", purpose="dream", trace=_Shared(trace, lock, spent),
                           items=[m["id"] for m in members], owner=datasets.owner_of(ds), max_tokens=3000)
         ok, error, cost = True, "", float(got.get("_cost") or 0)
     except Exception as exc:  # noqa: BLE001 - one group failing never stops the night
         got, ok, error, cost = {"proposals": []}, False, f"{type(exc).__name__}: {exc}", 0.0
+    return _checked(got, members, ok, error, cost)
+
+
+def _group_text(group: dict) -> str:
+    return "ITEMS:\n" + "\n".join(render(n + 1, m) for n, m in enumerate(group["members"]))
+
+
+def _checked(got: dict, members: list[dict], ok: bool, error: str, cost: float) -> dict:
+    """A group's answer with every proposal checked (`check`): what passed, what was dropped and why."""
     kept, dropped = [], []
     for p in got.get("proposals") or []:
         change, why = check(p, members)
@@ -1387,7 +1395,24 @@ def _night(ds: dict, night: dict, s, *, by: str, resumed: bool) -> dict:
                             round(spent["usd"], 6), night["id"]))
                     fresh, saved_at = [], time.time()
 
+                def took(g: dict, got: dict) -> None:
+                    nonlocal failed, changes, dropped, dropped_n
+                    failed += 0 if got["ok"] else 1
+                    changes += got["kept"]
+                    dropped += got["dropped"]
+                    dropped_n += len(got["dropped"])
+                    if got["ok"]:
+                        # A group whose call failed is not read: the next night asks it again.
+                        judged_seeds.append(g["seed"])
+                        fresh.append(g["seed"])
+
                 try:
+                    if batched(s):
+                        # Through OpenAI's Batch API at half the price (task 182, cut D); what it does not
+                        # answer is asked at once below, and what the cap leaves is left for the next night.
+                        todo, batch_stopped, st.data["batch"] = _judge_batch(ds, night, s, todo, plan, trace, lock,
+                                                                             spent, cap, took, save_judged)
+                        stopped = stopped or batch_stopped
                     pending = list(todo)
                     running_now: dict = {}
                     while pending or running_now:
@@ -1406,15 +1431,7 @@ def _night(ds: dict, night: dict, s, *, by: str, resumed: bool) -> dict:
                                                               return_when=concurrent.futures.FIRST_COMPLETED)
                         for f in finished:
                             g = running_now.pop(f)
-                            got = f.result()
-                            failed += 0 if got["ok"] else 1
-                            changes += got["kept"]
-                            dropped += got["dropped"]
-                            dropped_n += len(got["dropped"])
-                            if got["ok"]:
-                                # A group whose call failed is not read: the next night asks it again.
-                                judged_seeds.append(g["seed"])
-                                fresh.append(g["seed"])
+                            took(g, f.result())
                         save_judged()
                         _progress(night["id"], stage="judge", groups=len(groups), done=len(judged_seeds),
                                   found=len(changes), calls=spent["calls"])
@@ -1521,6 +1538,103 @@ def _judge_in_thread(ds, group, s, trace, lock, spent) -> dict:
         return judge(ds, group, s, trace, lock, spent)
     finally:
         connection.close()
+
+
+#: How long a night waits for its batch before it asks what the batch has not answered at once, in seconds.
+BATCH_WAIT = 6 * 3600
+
+
+def batched(s) -> bool:
+    """Whether a night's judging goes through OpenAI's Batch API at half the price: Tune's `dream_batch` (on),
+    and Dreaming's model an OpenAI one with a key here (`openai_batch.usable`). Petar, 20 December 2026 (task
+    182, step 182-34, cut D)."""
+    from . import openai_batch
+
+    return bool(s.get("dream_batch", True)) and openai_batch.usable(str(s.dream_model))
+
+
+def _judge_batch(ds: dict, night: dict, s, todo: list[dict], plan: dict, trace, lock, spent: dict, cap: float,
+                 took, save_judged) -> tuple[list[dict], str, dict]:
+    """The night's groups asked in one batch (`openai_batch.ask_many`), each answer checked as `judge` checks
+    one and handed to `took`. The batch's id is kept in the night's plan the moment it is sent, so a night
+    picked up after a restart waits for the same batch rather than paying for it again.
+
+    Returns `(the groups to ask at once, why the cap stopped the night or "", what the batch did)`: the groups
+    the batch did not answer (a failed line, or a batch that failed, expired or took over `BATCH_WAIT`) are
+    asked at once by the caller; the groups past the spend cap are left for the next night."""
+    from .. import modelstandard
+    from . import ai, feeds, openai_batch
+
+    owner = datasets.owner_of(ds)
+    model = str(s.dream_model)
+    effort = modelstandard.effort(model)
+    effort = "" if effort == "none" and ai.is_claude(model) else (effort or "")
+    by_seed = {g["seed"]: g for g in todo}
+    was = dict(plan.get("batch") or {})
+    stopped = ""
+    if was.get("id"):
+        # Picked up again with a batch already out: the groups it holds that are not judged yet.
+        take = [by_seed[x] for x in was.get("seeds") or [] if x in by_seed]
+        if len(take) < len(todo):
+            stopped = (f"The night's spend cap of ${cap:g} was reached after {len(take)} of {len(todo)} groups left, "
+                       "so it stopped there and kept what it had judged.")
+    else:
+        # The cap, at the batch's price: the night's average so far, or about $0.002 a group at list price.
+        each = (spent["usd"] / spent["calls"]) if spent["calls"] else 0.002 * openai_batch.DISCOUNT
+        room = max(0.0, cap - spent["usd"])
+        n = len(todo) if each <= 0 else min(len(todo), int(room / each))
+        take = todo[:n]
+        if n < len(todo):
+            stopped = (f"The night's spend cap of ${cap:g} was reached after {n} of {len(todo)} groups, so it stopped "
+                       "there and kept what it had judged.")
+    if not take:
+        return [], stopped, {"lines": 0}
+    said = {"purpose": "synapse_dream", "subject": f"synapse/{trace.dataset_id}/{trace.id}",
+            "user_id": str(owner.get("user_id") or ""), "org_id": str(owner.get("org_id") or ""),
+            "source": feeds.of_purpose("dream") or ""}
+    reqs = [openai_batch.Request(key=g["seed"], model=model, instructions=INSTRUCTIONS, text=_group_text(g),
+                                 schema=SCHEMA, name="dream_proposals", effort=effort, max_tokens=3000, said=said)
+            for g in take]
+
+    def submitted(batch_id: str, began: float) -> None:
+        db.run("UPDATE synapse.dream SET plan = plan || %s::jsonb WHERE id = %s",
+               (Json({"batch": {"id": batch_id, "began": began, "seeds": [g["seed"] for g in take]}}), night["id"]))
+        _progress(night["id"], stage="judge", batch=batch_id, batch_lines=len(take))
+        _orb("tool_update", night, ds, f"{len(take)} groups sent to be compared in one batch")
+
+    def beat(b: dict) -> None:
+        counts = b.get("request_counts") or {}
+        _progress(night["id"], stage="judge", batch_status=str(b.get("status") or ""),
+                  batch_done=int(counts.get("completed") or 0) + int(counts.get("failed") or 0))
+
+    try:
+        answers, batch_id, ended = openai_batch.ask_many(
+            reqs, org=str(owner.get("org_id") or ds.get("org_id") or ""), purpose="synapse_dream",
+            batch_id=str(was.get("id") or ""), began=was.get("began"), on_submitted=submitted, beat=beat,
+            give_up_after=BATCH_WAIT)
+    except Exception as exc:  # noqa: BLE001 - asked at once instead, as before
+        log.warning("night %s: its batch could not go out (%s); its groups are asked at once", night["number"], exc)
+        return take, stopped, {"lines": len(take), "ended": f"not sent: {type(exc).__name__}: {str(exc)[:200]}"}
+    shared = _Shared(trace, lock, spent)
+    left = []
+    for g in take:
+        a = answers.get(g["seed"])
+        if a is None or not a.get("ok"):
+            left.append(g)
+            continue
+        u = a.get("usage") or {}
+        cost = float(a.get("cost") or 0.0)
+        shared.call(kind="generate", purpose="dream", backend="openai_batch", model=model, version=a.get("served") or model,
+                    ms=0, tokens_in=u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0),
+                    tokens_out=u.get("output_tokens", 0), cost=cost, items=[m["id"] for m in g["members"]])
+        took(g, _checked(a.get("parsed") or {}, g["members"], True, "", cost))
+    save_judged(True)
+    db.run("UPDATE synapse.dream SET plan = plan - 'batch' WHERE id = %s", (night["id"],))
+    if left:
+        log.info("night %s: the batch %s %s and left %d of %d groups, asked at once", night["number"], batch_id,
+                 ended, len(left), len(take))
+    return left, stopped, {"id": batch_id, "lines": len(take), "answered": len(take) - len(left), "ended": ended,
+                           "spent": round(sum(float((answers.get(g["seed"]) or {}).get("cost") or 0) for g in take), 6)}
 
 
 def _dedupe(ds: dict, changes: list[dict], viewer: list[str]) -> list[dict]:

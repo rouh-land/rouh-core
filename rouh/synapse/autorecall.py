@@ -26,8 +26,9 @@ up.
   each the one the Models page has for it (GPT-4.1 Mini and Haiku 4.5 to start with), each with structured
   output, the same prompt, and `PICK_TIMEOUT_S` to answer. Petar, 10 October 2026: "Make a backup call ...
   switching providers is good option", then "If the cost is like a fraction of a cent, let's always make both
-  calls and take the first's results"; both together cost under a cent a message (below), so `RACE` is on, and
-  off the second is asked only once the first has failed or been silent `HEDGE_S`. The slower is never waited
+  calls and take the first's results"; both together cost under a cent a message (below), so `RACE` was on until
+  20 December 2026, when Petar cut the second reader to a fallback (task 182, cut E): now the second is asked only
+  once the first has failed or been silent `HEDGE_S`. The slower is never waited
   for, and never stopped: Petar, 14 October 2026, "don't stop the second one, let it finish even if the rest of
   the flow is triggered. We want to keep the logs and later do evaluations." It runs on to its own end, and
   only then is the recall recorded, with both readings whole, which came first, and how long each took
@@ -160,11 +161,17 @@ MOST_CHARS = 2000
 #: 2 second limit." A slow reading now only goes into the turn later (`recall_wait_ms`, `rouh/recalling.py`).
 PICK_TIMEOUT_S = CEILING_S
 #: Petar, 10 October 2026: "If the cost is like a fraction of a cent, let's always make both calls and take the
-#: first's results." Both readers together cost well under a cent a message (measured below), so both are asked
-#: at the same moment on every message. Off, the second is asked only once the first has failed or been silent
-#: `HEDGE_S` ("Make a backup call ... switching providers is good option").
-RACE = True
-HEDGE_S = 0.9
+#: first's results." Off since 20 December 2026 (task 182, step 182-34, cut E: "The lookup on each message runs
+#: without Haiku: gpt-4.1-mini alone, with Haiku only if that fails"): the second reader cost three times the
+#: first ($0.0088 a message against $0.0029, 1 to 14 December) and was used only when it came back first. So the
+#: second is asked only once the first has failed, answered in the wrong shape, or been silent `HEDGE_S`
+#: ("Make a backup call ... switching providers is good option").
+RACE = False
+#: How long the first reader may be silent before the second is asked, in seconds. The first, gpt-4.1-mini,
+#: answered in 5.2 s at the 99th percentile and 9.5 s at the slowest (859 readings, 6 to 20 December), so the
+#: second is asked for about one message in a hundred, and at once whenever the first fails. 0.9 s until then,
+#: when racing was on and this was only its fallback.
+HEDGE_S = 8.0
 #: People the model is shown by name, at most: those who matter most to Petar (`people.value`), with anybody
 #: he has a word for. Somebody else it hears named is found by their whole name or address.
 PEOPLE_SHOWN = 150

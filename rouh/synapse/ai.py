@@ -487,14 +487,10 @@ async def _generate(model: str, instructions: str, text: str, schema: dict, name
                                     contextlib.nullcontext(), cache_key)
 
 
-async def _generate_once(model: str, instructions: str, text: str, schema: dict, name: str,
-                         effort: str, max_tokens: int, about, cache_key: str = "") -> tuple[dict, dict, str]:
-    if is_claude(model):
-        return await _generate_claude(model, instructions, text, schema, effort, max_tokens, about,
-                                      cache=bool(cache_key))
-    if str(model or "").startswith(("gemini-", "grok-")):
-        return await _generate_compat(model, instructions, text, schema, name, effort, max_tokens, about)
-    client = _openai_long()
+def openai_body(model: str, instructions: str, text: str, schema: dict, name: str, effort: str,
+                max_tokens: int, cache_key: str = "") -> dict:
+    """The body of one structured answer asked of OpenAI's Responses API: the same whether it is sent at once
+    (`_generate_once`) or in a batch at half the price (`openai_batch.py`)."""
     body = dict(model=model, instructions=instructions, input=text,
                 text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
                 max_output_tokens=max_tokens)
@@ -505,6 +501,18 @@ async def _generate_once(model: str, instructions: str, text: str, schema: dict,
     if cache_key:
         # Requests with the same long start sent to the same cache, so it is read rather than paid again.
         body["prompt_cache_key"] = cache_key
+    return body
+
+
+async def _generate_once(model: str, instructions: str, text: str, schema: dict, name: str,
+                         effort: str, max_tokens: int, about, cache_key: str = "") -> tuple[dict, dict, str]:
+    if is_claude(model):
+        return await _generate_claude(model, instructions, text, schema, effort, max_tokens, about,
+                                      cache=bool(cache_key))
+    if str(model or "").startswith(("gemini-", "grok-")):
+        return await _generate_compat(model, instructions, text, schema, name, effort, max_tokens, about)
+    client = _openai_long()
+    body = openai_body(model, instructions, text, schema, name, effort, max_tokens, cache_key)
     with about:
         got = await client.responses.create(**body)
     words = getattr(got, "output_text", "") or ""
@@ -606,6 +614,17 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
 
         effort = modelstandard.effort(model)
         effort = "" if effort == "none" and is_claude(model) else effort
+    from . import openai_batch
+
+    lane = openai_batch.lane_for(purpose, model)
+    if lane is not None:
+        # Work nobody waits for, gathered into a batch at half the price (`openai_batch.Lane`, task 182);
+        # what the batch does not answer is asked at once below.
+        got = openai_batch.generate_in(lane, model=model, instructions=instructions, text=text, schema=schema,
+                                       name=name, purpose=purpose, trace=trace, items=items, effort=effort or "",
+                                       max_tokens=max_tokens, owner=owner, cache_key=cache_key)
+        if got is not None:
+            return got
     timeout = GENERATE_LIMIT if timeout is None else timeout
     began = time.time()
     plan = bool(use) and on_plan(use, (owner or {}).get("org_id"), model)

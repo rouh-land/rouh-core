@@ -39,6 +39,7 @@ of pass (an unjudged pack took about 1.1 s at the median against 0.66 s), so tim
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import hashlib
 import json
 import statistics
@@ -46,7 +47,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import datasets, db, evaluate, people, snapshot
+from . import datasets, db, evaluate, openai_batch, people, snapshot
 from ..config import _env, config
 
 HERE = Path(__file__).resolve().parent
@@ -68,6 +69,32 @@ SETS = ("inbox", "master")
 #: Its model is the Models page's (Synapse's judge), written on every result as `judge_model`.
 PINNED = {"judge_version": "v2", "key_facts": "current"}
 PARALLEL = 4
+#: Questions asked at once while their answers go in batches (`_answering`): each waits for its batch, so more
+#: at once means fewer batches; each holds a database connection while it waits (100 in all, about 40 in use).
+BATCH_PARALLEL = 24
+
+
+def _answering(ds: dict, s, judge: bool, name: str) -> tuple:
+    """`(the lane the pass's answers go into, how many questions at once)`. Petar, 20 December 2026 (task 182,
+    step 182-34, cut D): the self-test's answers go through OpenAI's Batch API at half the price
+    (`openai_batch.Lane`); only a judged pass asks answers, and only an OpenAI answer model can be batched.
+    Tune's `batch_answers` off asks them at once, as before."""
+    if not judge or not s.get("batch_answers", True) or not openai_batch.usable(str(s.answer_model)):
+        return None, PARALLEL
+    lane = openai_batch.Lane(("understand", "answer"), org=str(ds.get("org_id") or ""),
+                             label=f"synapse_answer ({name})")
+    return lane, BATCH_PARALLEL
+
+
+def _in(lane):
+    return lane if lane is not None else contextlib.nullcontext()
+
+
+def _batched(lane) -> list[dict]:
+    if lane is None:
+        return []
+    lane.close()
+    return list(lane.batches) + ([{"off": lane.off}] if lane.off else [])
 
 #: The newest inbox-only run before this benchmark, for reference (85-02.rouh-inbox-evaluation-set.md, run
 #: 01a105ea, configuration "4 Both": Claude Opus 5 judge, facts one claim to a line; 53 questions on the
@@ -212,7 +239,8 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
         from django.db import connection
         t = MemTrace(ds["id"])
         try:
-            row = evaluate.ask_one(ds, s, q, config, t, judge_it=judge)
+            with _in(lane):
+                row = evaluate.ask_one(ds, s, q, config, t, judge_it=judge)
         except Exception as exc:  # noqa: BLE001 - one question failing is counted, not fatal
             row = {"question": q["id"], "error": f"{type(exc).__name__}: {exc}"[:300]}
         finally:
@@ -223,7 +251,8 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
         return row
 
     rows = []
-    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
+    lane, at_once = _answering(ds, s, judge, "benchmark")
+    with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
         for r in pool.map(one, qs):
             rows.append(r)
             if log:
@@ -235,7 +264,7 @@ def run(org_id: str, user_id: str, *, judge: bool = True, sets: tuple[str, ...] 
     spend = round(sum(float(r.get("cost") or 0) + float(r.get("judge_spend") or 0) for r in rows), 4)
     return {"benchmark": NAME, "version": bench["version"], "fingerprint": fingerprint(), "dataset": ds["id"],
             "synapse_code": synapse_code(), "judged": judge, "unjudged_why": unjudged, "started_at": began, "seconds": round(time.time() - began, 1), "pinned": PINNED,
-            "judge_model": s.judge_model,
+            "judge_model": s.judge_model, "batches": _batched(lane),
             "spend_usd": spend, "summary": summary, "reference": REFERENCE, "rows": rows}
 
 
@@ -355,7 +384,8 @@ def run_current(org_id: str, user_id: str, *, judge: bool = True, log=None) -> d
         e, q = pair
         t = MemTrace(ds["id"])
         try:
-            row = evaluate.ask_one(ds, s, q, config, t, judge_it=judge)
+            with _in(lane):
+                row = evaluate.ask_one(ds, s, q, config, t, judge_it=judge)
             pack = (db.row("SELECT pack FROM synapse.query WHERE id = %s", (row["query"],)) or {}).get("pack") or {}
             row["stale_shown"] = stale_shown(pack, set(evaluate._resolve(ds, e.get("stale") or [])))
         except Exception as exc:  # noqa: BLE001 - one question failing is counted, not fatal
@@ -366,7 +396,8 @@ def run_current(org_id: str, user_id: str, *, judge: bool = True, log=None) -> d
         return row
 
     rows = []
-    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
+    lane, at_once = _answering(ds, s, judge, "benchmark current")
+    with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
         for r in pool.map(one, [p for p in entries if p[1] is not None]):
             rows.append(r)
             if log:
@@ -380,4 +411,5 @@ def run_current(org_id: str, user_id: str, *, judge: bool = True, log=None) -> d
     spend = round(sum(float(r.get("cost") or 0) + float(r.get("judge_spend") or 0) for r in rows), 4)
     return {"benchmark": CURRENT_NAME, "version": bench["version"], "dataset": ds["id"], "synapse_code": synapse_code(),
             "judged": judge, "unjudged_why": unjudged, "started_at": began, "seconds": round(time.time() - began, 1),
-            "pinned": PINNED, "judge_model": s.judge_model, "spend_usd": spend, "summary": summary, "rows": rows}
+            "pinned": PINNED, "judge_model": s.judge_model, "batches": _batched(lane), "spend_usd": spend,
+            "summary": summary, "rows": rows}
