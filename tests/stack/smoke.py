@@ -292,6 +292,11 @@ def first_run(s: Stack) -> None:
                 pg.click("button[value=own]")
             elif pg.query_selector("#hNick"):
                 pg.click("button[type=submit]")
+            elif pg.query_selector("input[name=mode][value=unrestricted]"):
+                # /setup/mode (task 232, T1): Ask first comes picked; the stack's checks are written for
+                # a Rouh that acts without asking, the mode a new Rouh had before the question, so the
+                # owner's own press picks Unrestricted here (gene.unrestricted-mode looks at the answer).
+                pg.check("input[name=mode][value=unrestricted]"); pg.click("button[type=submit]")
             elif pg.query_selector("#next"):
                 pg.eval_on_selector("#next", "e => e.hidden = false"); pg.click("#next")
             elif start.count():
@@ -314,12 +319,11 @@ def first_run(s: Stack) -> None:
 
 def owner_windows_answered(s: Stack) -> None:
     """The windows a new owner meets once in their first hours, answered now as their own press would
-    answer them: the one about Unrestricted (`rouh/mode_intro.py`, at about the tenth message) with
-    Keep Unrestricted, and the first night's explanation (`nightly_feature.first_seen`) with Keep it on.
-    Each is a modal that covers the whole page, and it comes up part way through this run, so without
-    this every later check that presses something on a page is pressing the window instead. The two
-    windows are checked on their own (`gene.unrestricted-mode` looks at its window as a new owner
-    has it, then answers it again)."""
+    answer them: the second ask about Unrestricted (`rouh/mode_intro.py`, on the owner's second day or
+    at their third chat) with Keep, and the first night's explanation (`nightly_feature.first_seen`) with
+    Keep it on. Each comes up part way through this run, over or beside what later checks press, so
+    without this they would be pressing it instead. Both are checked on their own (`gene.unrestricted-mode`
+    looks at the second ask as a new owner has it, then answers it again)."""
     s.manage("""
 from rouh.models import User
 from rouh.tenancy import Identity

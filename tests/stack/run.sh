@@ -45,6 +45,7 @@ out="$(cd "$out" && pwd)"
 # Its own name and ports, so several can run side by side on one Docker.
 project="${STACK_TEST_PROJECT:-rouh-stack-test}"
 port="${STACK_TEST_PORT:-8420}" google_port="${STACK_TEST_GOOGLE_PORT:-19015}" hue_port="${STACK_TEST_HUE_PORT:-19011}"
+teams_port="${STACK_TEST_TEAMS_PORT:-19023}"
 
 # The line's own pins (deploy/container/base/line.json, main's version list): the same Python, Node
 # and PostgreSQL the base built from this commit has, so a difference here is the change's and not the pins'.
@@ -73,7 +74,8 @@ settings="$work/settings.env" release="$work/release.env"
 { cat "$here/settings.env"; echo "POSTGRES_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
   echo "ROUH_STACK_NAME=$project"; echo "ROUH_PORT=$port"; echo "ROUH_PUBLIC_URL=http://127.0.0.1:$port"
   echo "ROUH_GOOGLE_AUTH_URL=http://127.0.0.1:$google_port/o/oauth2/v2/auth"; echo "ROUH_HUE_SIGN_IN=http://127.0.0.1:$hue_port"
-  echo "STACK_GOOGLE_PORT=$google_port"; echo "STACK_HUE_PORT=$hue_port"; } > "$settings"
+  echo "ROUH_TEAMS_SIGN_IN=http://127.0.0.1:$teams_port"
+  echo "STACK_GOOGLE_PORT=$google_port"; echo "STACK_HUE_PORT=$hue_port"; echo "STACK_TEAMS_PORT=$teams_port"; } > "$settings"
 # The weekly copy off the machine is encrypted for a key made here with the real age, which the
 # check opens it with (backup.offsite, tests/stack/checks_backup.py); without age it is not set up.
 if command -v age-keygen >/dev/null 2>&1; then
@@ -93,12 +95,15 @@ down() {
     "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
     # The second stack an existing Rouh is brought into (import.existing), if a check left it up.
     "${compose[@]}" -p "$project-import" down -v --remove-orphans >/dev/null 2>&1 || true
-    docker volume rm "$project-guard-files" >/dev/null 2>&1 || true
+    docker volume rm "$project-guard-files" "${project}_code" "${project}_extra" >/dev/null 2>&1 || true
   fi
   rm -rf "$work"
 }
 trap down EXIT
 "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+# The volumes below are made with docker volume create, which compose down -v leaves alone: a run
+# before this one on the same Docker would otherwise hand this one its code, own commits and all.
+docker volume rm "$project-guard-files" "${project}_code" "${project}_extra" >/dev/null 2>&1 || true
 
 # 1. The stack file a release would sign passes the stack check it would be held to, out of
 # the protected core's image built here, exactly as linux_stack.py runs it.

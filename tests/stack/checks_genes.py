@@ -4010,25 +4010,31 @@ print(json.dumps({"on": page["on"], "total": page["total"], "orb": page["spots"]
 
 @check("gene.unrestricted-mode")
 def unrestricted_mode_intro(s: Stack) -> None:
-    """A new Rouh's owner is told once, at about the tenth message, what Unrestricted means; an answer puts it away."""
+    """Asked twice (task 232, T1): the first run's /setup/mode answer is the owner's own press and is kept,
+    and is not asked again; the second ask is told to the page, due on the second day or at the third chat,
+    with the Guide's lesson, until an answer puts it away for good, leaving the mode as it was."""
     out = core_py(s, _owner_py("""
+from dataclasses import replace
 from rouh import handholding, mode_intro, unrestricted
-from rouh.models import UserSetting
-# The first run answered it (smoke.owner_windows_answered); look at it as a new owner has it.
-UserSetting.objects.filter(user_id=str(who.user_id), name=mode_intro.NAME).delete()
+who = replace(who, is_admin=True)
+held = mode_intro._held(who)
+setup = held.get("setup") or {}
 mode = unrestricted.current(who)
-default = mode.unrestricted and mode.set_by == unrestricted.DEFAULT_BY
+# The first run answered the second ask too (smoke.owner_windows_answered); look at it as a new owner has it.
+mode_intro._keep(who, {k: v for k, v in held.items() if k != "again"})
 page = mode_intro.for_page(who)
-said = mode_intro.said()
 lesson = [l for l in handholding.lessons() if l["id"] == mode_intro.LESSON]
 mode_intro.answered(who, "kept")
-print(json.dumps({"right": page["show"] == (default and mode_intro._owner_default(who) and said < mode_intro.LATE),
-    "at": page.get("at", 10), "lesson": bool(lesson), "after": mode_intro.for_page(who)["show"],
-    "mode": unrestricted.current(who).mode == mode.mode}))
+print(json.dumps({"setup": setup.get("chose"), "pressed": mode.unrestricted and mode.set_by != unrestricted.DEFAULT_BY,
+    "again_setup": mode_intro.setup_due(who), "show": page["show"], "need": page.get("need"),
+    "due": isinstance(page.get("due"), bool) and page.get("due_at", 0) > 0, "now": page.get("mode"),
+    "lesson": bool(lesson) and page.get("guide") == handholding.lesson_route(mode_intro.LESSON),
+    "after": mode_intro.for_page(who)["show"], "mode": unrestricted.current(who).mode == mode.mode}))
 """))
-    expect('"right": true' in out and '"at": 10' in out and '"lesson": true' in out
-           and '"after": false' in out and '"mode": true' in out,
-           f"the once-only window about Unrestricted was not told as it should be: {out[-500:]}")
+    expect('"setup": "unrestricted"' in out and '"pressed": true' in out and '"again_setup": false' in out
+           and '"show": true' in out and '"need": 3' in out and '"due": true' in out and '"now": "unrestricted"' in out
+           and '"lesson": true' in out and '"after": false' in out and '"mode": true' in out,
+           f"the two asks about Unrestricted were not told as they should be: {out[-500:]}")
 
 @check("gene.new-owner")
 def new_owner(s: Stack) -> None:

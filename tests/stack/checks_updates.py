@@ -8,7 +8,7 @@ built from that same code, as GitHub's tarball of a commit is (`git archive`, wh
 
     updates.press   Update to the newest Rouh, pressed on Meta, Changes: the release's files come in,
                     the gene is kept, the clashing purpose is adapted to its local title, the
-                    protected core makes it an undo point, Rouh starts again, and General says so
+                    protected core makes it an undo point, Rouh starts again, and the Rouh updates chat says so (General until 17 December 2026)
     updates.ride    Ride along, for a Connected Rouh: a second release is taken by itself at a quiet
                     moment, with no press
     updates.stuck   Your Rouh is stuck: while the update waits behind a change it cannot take, Meta,
@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shlex
 import shutil
 import time
@@ -63,6 +64,7 @@ def _browser(s: Stack, phase: str, expected: list[str] | None = None) -> None:
         executable = p.chromium.executable_path
 
     transcript = []
+    updates_chat = _updates_chat(s) if phase != "press" else ""
     async def drive():
         params = StdioServerParameters(command=os.environ.get("STACK_PLAYWRIGHT_MCP", "playwright-mcp"),
                                        args=["--headless", "--isolated", "--browser=chromium", "--executable-path=" + executable])
@@ -103,12 +105,12 @@ def _browser(s: Stack, phase: str, expected: list[str] | None = None) -> None:
                     shot = Path.cwd() / ".playwright-mcp" / ("updates-" + phase + ".png")
                     await call("browser_take_screenshot", filename=str(shot), scale="css")
                     shutil.copyfile(shot, s.out / shot.name)
-                    await call("browser_navigate", url=s.url + "/?chat=conversation")
+                    await call("browser_navigate", url=s.url + "/?chat=" + updates_chat)
                     await call("browser_wait_for", time=3)
                     general = await call("browser_snapshot")
                     result_words = "needs a frontier model" if phase in ("frontier-wait", "stuck") else "Adapted for this Rouh:"
                     expect("Rouh's update:" in general and result_words in general,
-                           "General did not visibly explain the update's result")
+                           "the Rouh updates chat did not visibly explain the update's result")
     try:
         asyncio.run(drive())
     except BaseException as exc:
@@ -260,20 +262,38 @@ def _drive(s: Stack, why: str, limit: float = 1800) -> str:
     raise Failed(f"{why}: the run {run} was still going: {said[-600:]}")
 
 
+#: Where Rouh says how an update went: the standing chat "Rouh updates" since 17 December 2026, when
+#: General went (`code_update` says it in `conversations.standing("updates", ...)`); General before.
+_UPDATES_CHAT = "conversations.STANDING + 'updates'"
+
+
+def _updates_chat(s: Stack) -> str:
+    """The id of the chat Rouh's updates are said in, or "conversation" (General) on an older Rouh."""
+    out = s.manage(f"""
+from rouh import conversations
+from rouh.models.memory import AppState
+print("chat=" + (AppState.objects.filter(key={_UPDATES_CHAT}).values_list("value", flat=True).first() or "conversation"))
+""")
+    found = re.findall(r"chat=(\S+)", out)
+    return found[-1] if found else "conversation"
+
+
 def _general_says(s: Stack, words: str, limit: float = 180) -> str:
+    """The newest message with `words` in the chat Rouh's updates are said in (`_updates_chat`)."""
     end = time.time() + limit
     while time.time() < end:
+        chat = _updates_chat(s)
         out = s.manage(f"""
 from rouh.models.memory import TranscriptMessage
 from rouh.models.objects import ChatMessage
-said = [m.content for m in TranscriptMessage.objects.filter(session_id="conversation", content__contains={words!r}).order_by("-id")[:1]]
-said += [m.body for m in ChatMessage.objects.filter(chat_id="conversation", body__contains={words!r}).order_by("-seq")[:1]]
+said = [m.content for m in TranscriptMessage.objects.filter(session_id={chat!r}, content__contains={words!r}).order_by("-id")[:1]]
+said += [m.body for m in ChatMessage.objects.filter(chat_id={chat!r}, body__contains={words!r}).order_by("-seq")[:1]]
 print(said[0][:2000] if said else "")
 """).strip()
         if out:
             return out
         time.sleep(5)
-    raise Failed(f"General never said {words!r}")
+    raise Failed(f"Rouh's updates chat never said {words!r}")
 
 
 def _older(s: Stack) -> str:
@@ -346,7 +366,7 @@ def _press(s: Stack) -> None:
     expect((ledger.get("counts") or {}).get("copied") == 2, f"the two exact changes are not recorded: {ledger}")
     expect((ledger.get("counts") or {}).get("adapted") == 1, f"the adapted change is not in the ledger: {ledger}")
     said = _general_says(s, "Rouh's update:")
-    expect("1 adapted" in said and "0 waiting" in said, f"General does not report the adaptation: {said}")
+    expect("1 adapted" in said and "0 waiting" in said, f"the Rouh updates chat does not report the adaptation: {said}")
     _browser(s, "copied-and-adapted", ["Copied exactly", "Adapted for this Rouh", "Stack release 1"])
     points = s.manage("from rouh import guardface\nprint(guardface.ask('status')['code']['point'])")
     expect("Rouh's update" in points, f"the update is not the undo point that runs: {points[-400:]}")
