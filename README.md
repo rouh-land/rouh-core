@@ -129,6 +129,8 @@ It became more complex than I wished, and more powerful than anything I have fou
 > ### ✨ Your feature not here? Rouh will build it for you.
 > This is only your starting point.
 
+The full list, kept up to date: [rouh.land/features](https://rouh.land/features/).
+
 How it stands next to OpenClaw, Hermes, Claude, ChatGPT and 7 more, feature by feature: [rouh.land/compare](https://rouh.land/compare/).
 
 ## Quick start
