@@ -30,7 +30,7 @@ It became more complex than I wished, and more powerful than anything I have fou
 
 ## What it does that other assistants don't
 
-- **It builds what it doesn't have.** A wish in plain words becomes working code, run as a background job in Claude Code or Codex, proved in a real browser, then shipped. Point it at another assistant and say "build that", and it will.
+- **It builds what it doesn't have.** A wish in plain words becomes working code, built in the background by Claude Code or Codex (AI coding tools), proved in a real browser, then shipped. Point it at another assistant and say "build that", and it will.
 - **It grows at night, by itself.** Each night it keeps a list of ideas, researches more, chooses a few and builds them. Each one is a **gene**: a feature with its own switch. New genes go live by default and are introduced to you the next day.
 - **You steer it in your own words.** "I see a button here, kill that gene" turns one off, and the reason shapes what it builds next. Every change it made to itself is listed and can be taken back.
 - **It remembers your whole working life.** Its memory, Synapse, takes in all your mail, chats, tasks, files, calendar and meeting transcripts, finds things by meaning without being told to remember, and knows when a later decision replaced an earlier one. It is built to hold more than 100,000 items, and it measures and improves its own search every night.
@@ -43,85 +43,85 @@ It became more complex than I wished, and more powerful than anything I have fou
 <tr>
 <td width="33%" valign="top">
 <h3>🧬 Grows by itself</h3>
-<ul><li>Writes, tests and ships new code for itself</li><li>Builds new features every night, as <b>genes</b></li><li>Turn off a gene in your own words; it learns why</li><li>Every change listed, with one-press undo</li><li>Puts itself back if a change breaks it</li><li>Imports an OpenClaw or Hermes setup</li></ul>
+<ul><li>Writes, tests and ships new code for itself</li><li>Builds new features every night; each is a <b>gene</b>, a feature with its own on/off switch</li><li>Turn off any new feature by saying so; it learns from your reason</li><li>Every change listed, with one-press undo</li><li>Rolls itself back if a change breaks it</li><li>Imports your setup from OpenClaw or Hermes, two other open-source assistants</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🧪 Builds like a software team</h3>
-<ul><li>Every job gets its own copy of the code</li><li>A throwaway test copy of the app, with its own database</li><li>Proved in a real browser at desk and phone sizes</li><li>Made-up testers with their own personas try each change before it ships</li><li>A design standard every screen and page is built to</li><li>Deploys with undo points; broken versions roll back</li></ul>
+<ul><li>Each piece of building work gets its own copy of the code</li><li>Tests on a throwaway copy of the app, with its own database</li><li>Each change is proved in a real browser, at desk and phone sizes</li><li>Made-up test users, each with their own background, try each change before it ships</li><li>A design standard every screen and page is built to</li><li>Each change goes live with a saved undo point; a broken one is rolled back</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🧠 Memory (Synapse)</h3>
-<ul><li>Mail, calendar, files, chats, contacts, tasks and meetings in one memory</li><li>Finds things by meaning, without “remember this”</li><li>Knows when a newer decision replaced an older one</li><li>Silos keep work and personal apart</li><li>Measures and improves its own search every night</li></ul>
+<ul><li>Mail, calendar, files, chats, contacts, tasks and meetings in one memory</li><li>Finds things by meaning; you never have to say “remember this”</li><li>Knows when a newer decision replaced an older one</li><li>Separate memories (silos) keep work and personal apart</li><li>Measures and improves its own search every night</li></ul>
 </td>
 </tr>
 <tr>
 <td width="33%" valign="top">
 <h3>📬 Mail, calendar & docs</h3>
-<ul><li>Gmail: read, send, reply in thread, label, archive</li><li>Every calendar you can see; blocks focus and away time</li><li>Drive, Docs, Sheets and Slides: edit and comment</li><li>Contacts, synced with Apple contacts</li><li>Meeting library with transcripts and decisions</li><li>Slack and Microsoft Teams; promises become reminders</li></ul>
+<ul><li>Gmail: read, send, reply in thread, label, archive</li><li>Google Calendar: every calendar you can see; blocks time for focus and time away</li><li>Drive, Docs, Sheets and Slides: edit and comment</li><li>Contacts, synced with Apple contacts</li><li>A searchable library of your meetings, with transcripts and decisions</li><li>Slack and Microsoft Teams; promises made there become reminders</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🗂️ Tasks & pages</h3>
-<ul><li>Every piece of work is a numbered task with steps</li><li>Results come back as rich HTML pages and visual explainers</li><li>Ask AI on any page: select text, ask, it edits</li><li>Side chats: fork any conversation and keep both</li><li>Active: everything open and running, in one list</li><li>Find, jump to a day, and every file, in each chat</li></ul>
+<ul><li>Every piece of work is a numbered task with steps</li><li>Results come back as rich HTML pages and visual explainers</li><li>Ask AI: select text on any of its pages, ask about it, and it can edit the page</li><li>Side chats: branch off any conversation and keep both</li><li>Active: one list of everything you have open and everything running</li><li>In each chat: search it, jump to a day, see every file shared</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🔎 Research</h3>
-<ul><li>Research comes back as a task with a page, not a chat reply</li><li>LinkedIn: people and companies before you meet them</li><li>YouTube: search and read transcripts</li><li>Reddit and the web, with every source cited</li><li>Meeting prep: who they are, what was said, how to steer it</li></ul>
+<ul><li>Research comes back as a task with a page, not a chat reply</li><li>LinkedIn: people and companies before you meet them</li><li>YouTube: search and read transcripts</li><li>Reddit and the web, with every source cited</li><li>Meeting prep: who you're meeting, what was said before, how to steer it</li></ul>
 </td>
 </tr>
 <tr>
 <td width="33%" valign="top">
 <h3>💬 Talk to it anywhere</h3>
-<ul><li>Web from anywhere, at its own rouh.is address</li><li>Voice: press once and talk (ElevenLabs)</li><li>Telegram, WhatsApp, Signal, Discord, Slack</li><li>iMessage, through a Mac</li><li>Its own email address for trusted contacts</li><li>Phone calls (trial)</li></ul>
+<ul><li>In any browser, anywhere, at its own web address on rouh.is</li><li>Voice: press once and talk; the voice is ElevenLabs</li><li>Chat with it on Telegram, WhatsApp, Signal, Discord or Slack</li><li>iMessage, through a Mac</li><li>Its own email address, which people you trust can write to</li><li>Phone calls (in testing)</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>💻 Your devices</h3>
-<ul><li>Rouh for Mac: your folders, and your apps with Touch ID before anything final</li><li>iPhone app (in testing): photos, location, reminders on your grant</li><li>Chrome extension: acts in your logged-in browser</li><li>A live browser you can watch and take over</li></ul>
+<ul><li>Rouh for Mac: works in your folders and apps, and asks for Touch ID before anything final</li><li>iPhone app (in testing): uses your photos, location and reminders when you allow it</li><li>Chrome extension: acts in your own Chrome, where you're already signed in</li><li>A live browser you can watch and take over</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🛠️ Does the work</h3>
-<ul><li>Background jobs in Claude Code or Codex, several at once</li><li>Pages, charts and decks; PDF and Google Docs export</li><li>Pictures and video clips</li><li>Sets up a server and builds, hosts and manages apps on it</li><li>Buys what you asked for, from a card vault with caps</li></ul>
+<ul><li>Long work runs in the background in Claude Code or Codex (AI coding tools), several at once</li><li>Makes pages, charts and slide decks; exports to PDF and Google Docs</li><li>Makes pictures and short video clips</li><li>Sets up a server and builds, hosts and manages apps on it</li><li>Buys what you asked for, with a stored card and spending caps</li></ul>
 </td>
 </tr>
 <tr>
 <td width="33%" valign="top">
 <h3>⏰ Works on its own</h3>
-<ul><li>Morning brief</li><li>Clockwork: reminders and timed jobs</li><li>Heartbeat: notices what needs you, unasked</li><li>Goals for what's next, projects for the long run</li><li>Quests carried forward for days</li><li>Webhooks, and watching mail and Slack for promises</li></ul>
+<ul><li>A morning brief of your day</li><li>Clockwork: reminders, and work it does at a set time</li><li>Heartbeat: it checks in on its own and notices what needs you</li><li>Goals: what you want to reach next, planned as steps</li><li>Quests: long-term projects it keeps moving on its own, day after day</li><li>Acts on webhooks (signals from other services); watches mail and Slack for promises</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>💭 Thoughts & boxes</h3>
-<ul><li>Thoughts: jot one line; it researches it, thinks it through and makes it a page</li><li>A journal of thoughts, searchable by words and topics</li><li>Boxes: passwords and keys Rouh itself can never read</li><li>Opened for a job only when you name the box</li><li>Rules and notes it keeps when you say so</li></ul>
+<ul><li>Thoughts: jot one line; it researches it, thinks it through and makes it a page</li><li>A journal of thoughts, searchable by words and topics</li><li>Boxes: locked storage for passwords and keys that Rouh's AI never sees</li><li>A box opens for a job only when you name it</li><li>Standing rules and notes it keeps when you tell it to</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🧭 Getting started</h3>
-<ul><li>A Guide with a lesson for every feature</li><li>Ideas: things to ask for, to get you going</li><li>Genes it offers at the right moment, so you learn what it can do</li><li>Suggested replies to press instead of typing</li><li>Demo mode blurs your content so you can show Rouh safely</li></ul>
+<ul><li>A Guide with a lesson for every feature</li><li>Ideas: things to ask for, to get you going</li><li>Offers features at the moment they'd help, so you learn what it can do</li><li>Suggested replies to press instead of typing</li><li>Demo mode blurs your content so you can show Rouh safely</li></ul>
 </td>
 </tr>
 <tr>
 <td width="33%" valign="top">
 <h3>🤖 Any model</h3>
-<ul><li>Anthropic, OpenAI, Google, xAI, OpenRouter</li><li>Local: Ollama, LM Studio, vLLM, llama.cpp</li><li>Pick the model for each use, no code</li><li>Claude or ChatGPT plan for jobs; switches when one runs out</li><li>Blind side-by-side model comparisons</li></ul>
+<ul><li>AI from Anthropic, OpenAI, Google, xAI or OpenRouter</li><li>Or models on your own machine: Ollama, LM Studio, vLLM, llama.cpp</li><li>Pick which model does each kind of work, with no code</li><li>Background work on your Claude or ChatGPT plan; switches to the other when one runs out</li><li>Compares two models' answers side by side, without saying which is which</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🛡️ Safety & control</h3>
-<ul><li><i>Ask first</i> or <i>Unrestricted</i>, your choice</li><li>Protected core with 15 frozen checks Rouh can’t edit</li><li>Security rules enforced in code, not prompts</li><li>Jobs never see your keys (key proxy)</li><li>Spending limits per day, month, build and card</li><li>“What Rouh did”: every action, with undo</li></ul>
+<ul><li>Two modes: <i>Ask first</i> (asks before acting) or <i>Unrestricted</i>, your choice</li><li>A protected core, a signed part Rouh can’t change, with 15 fixed safety checks</li><li>Security rules enforced in code, not only in instructions to the AI</li><li>Background work never sees your API keys; a key proxy adds them on the way out</li><li>Spending limits for each day, month, build and card</li><li>“What Rouh did”: a log of every action it took, with undo</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>👥 People & other Rouhs</h3>
-<ul><li>Trusted contacts get limited, expiring access</li><li>Live spaces: up to 5 Rouhs on one task at once</li><li>Rouh Link: signed messages between Rouhs</li><li>Books meetings by sharing only free and busy</li><li>Its own identity: address, numbers, web address</li></ul>
+<ul><li>People you trust can ask it for things, with limited access that expires</li><li>Live spaces: up to 5 people's Rouhs working on one task together</li><li>Rouh Link: different people's Rouhs send each other signed messages</li><li>Books meetings with others, sharing only when you're free or busy</li><li>Its own identity: email address, phone numbers, web address</li></ul>
 </td>
 </tr>
 <tr>
 <td width="33%" valign="top">
 <h3>🔌 Connections & skills</h3>
-<ul><li>MCP servers: GitHub, Notion, Linear and more</li><li>Cloudflare, GitHub, Spotify, iCloud Contacts</li><li>Skills from OpenClaw's ClawHub and the Hermes Skills Hub, checked first</li><li>Skills from agentskills.io</li><li>Gene Pool: Rouhs share ideas, not code</li></ul>
+<ul><li>MCP servers (a standard way to plug tools into AI): GitHub, Notion, Linear and more</li><li>Direct connections to Cloudflare, GitHub, Spotify and iCloud Contacts</li><li>Skills (add-on know-how) from OpenClaw's ClawHub and the Hermes Skills Hub, checked before use</li><li>Skills from agentskills.io, too</li><li>Gene Pool: Rouhs share feature ideas, not code, and each builds its own version</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🏠 Home & hardware</h3>
-<ul><li>Philips Hue lights</li><li>Robot vacuum</li><li>A robot with camera, mic, speaker and a head</li><li>A wall projector, run by a Raspberry Pi</li><li>Alexa skill</li></ul>
+<ul><li>Controls Philips Hue lights</li><li>Robot vacuum control</li><li>A robot with camera, mic, speaker and a head</li><li>A wall projector, run by a Raspberry Pi</li><li>An Alexa skill, to reach it through Amazon's Alexa</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🎬 Music & watching</h3>
-<ul><li>Spotify on any speaker, by voice</li><li>A watch list of films and shows, with posters</li><li>Seasons and episodes ticked off, with an Up next list</li><li>Your own ratings, notes, and who recommended it</li></ul>
+<ul><li>Spotify on any speaker, by voice</li><li>A watch list of films and shows, with posters</li><li>Tick off seasons and episodes; see what's up next</li><li>Your own ratings, notes, and who recommended it</li></ul>
 </td>
 </tr>
 </table>
@@ -211,7 +211,7 @@ What did we decide about pricing in October, and did it change later?
 Import my OpenClaw setup.        (with a .zip of ~/.openclaw or ~/.hermes attached)
 ```
 
-Anything longer than a quick answer becomes a **job** that runs in the background and reports back. You can see every change Rouh made to itself, and undo any of them, under **Meta → Changes**.
+Anything longer than a quick answer becomes a **job** that runs in the background and reports back. You can see every change Rouh made to itself, and undo any of them, on its Changes page (**Meta → Changes**).
 
 Useful commands on the host:
 
@@ -227,7 +227,7 @@ Most settings live in the app:
 
 - **Models → Providers:** add keys, OpenRouter, or a local OpenAI-compatible server.
 - **Models → Each use:** choose which model answers chats, briefs, code runs and the nightly run.
-- **Settings → Behaviour → Permissions:** switch between *Unrestricted* and *Ask first*.
+- **Settings → Behaviour → Permissions:** switch between *Unrestricted* (acts without asking) and *Ask first* (asks before acting).
 - **Spending limits:** chats and briefs stop at $20 a day and $300 a month by default ([`rouh/spending_limit.py`](rouh/spending_limit.py)). On an API key alone, each build stops at $50 ([`one/costcap.py`](one/costcap.py)).
 
 Installation-wide settings are environment variables, all listed with their reasoning in [`rouh/config.py`](rouh/config.py). Start from [`deploy/installation.env.example`](deploy/installation.env.example). [SETUP.md](SETUP.md) covers owners and fresh installs, and [GOOGLE.md](GOOGLE.md) covers connecting Google with your own OAuth client.
@@ -272,7 +272,7 @@ On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
    └──────────────────┘
 ```
 
-- Rouh runs as a few Docker containers: the core, a worker, a key proxy, a browser and the protected core ([`deploy/stack/compose.yml`](deploy/stack/compose.yml)).
+- Rouh runs as a few Docker containers: the core, a worker, a key proxy, a browser and the protected core, the signed part Rouh can't change ([`deploy/stack/compose.yml`](deploy/stack/compose.yml)).
 - Your work is kept as tasks and steps in **your own workspace**, a git repository separate from this code.
 - A new ability becomes a **gene**, a feature with its own switch. See [GENES.md](GENES.md) and [EVOLUTION.md](EVOLUTION.md).
 - [docs/design-notes.md](docs/design-notes.md) is the long version.
@@ -280,7 +280,7 @@ On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
 ## Privacy and security
 
 - Your data stays on your machine. Only what a request needs goes to the AI provider you chose, under your key. rouh.land never sees it.
-- The protected core enforces 15 frozen checks, such as *"somebody else's email can never send, forward or post"* and *"the browser never presses pay, book or submit by itself"*.
+- The protected core, the signed part Rouh can't change, enforces 15 fixed checks, such as *"somebody else's email can never send, forward or post"* and *"the browser never presses pay, book or submit by itself"*.
 - The full account of what is stored and what leaves is in [PRIVACY.md](PRIVACY.md).
 - **Found a vulnerability?** Please don't open a public issue. Follow [SECURITY.md](SECURITY.md).
 
@@ -332,7 +332,7 @@ uv run python -m uvicorn rouh.server:app --host 127.0.0.1 --port 8021
 
 `./run-local.sh` does the same on a laptop. Changes are proved by driving the real app in a browser. `./e2e.sh serve` starts a throwaway Rouh with a test account and no network access.
 
-- Sign off every commit under the DCO (`git commit -s`). There's no contributor agreement.
+- Sign off every commit under the DCO, the Developer Certificate of Origin (`git commit -s`). There's no contributor agreement.
 - **AI coding agents:** read [AGENTS.md](AGENTS.md) before changing anything.
 
 ## Code of conduct
