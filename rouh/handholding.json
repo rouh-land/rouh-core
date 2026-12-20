@@ -886,7 +886,7 @@
       "Claude Code and Codex can use the monthly plan you already pay for: your runs, and, for Claude Code, your chats while it answers them. Codex does runs only; it does not answer chats. Today a run on a plan adds nothing per use; it uses the plan's allowance instead. That is Anthropic's and OpenAI's rule today, and it can change."
      ],
      "how": [
-      "Sign in Claude Code: the Claude plan on the Models page under Agents' sign-ins, or the Subscriptions and keys card under Anatomy (Settings), Connections. Press Sign in with Claude and follow its steps.",
+      "Sign in Claude Code: the Claude plan on the Models page under Your Claude and ChatGPT plans, or the Subscriptions and keys card under Anatomy (Settings), Connections. Press Sign in with Claude and follow its steps.",
       "Sign in Codex the same way: Sign in Codex with ChatGPT.",
       "The Subscriptions and keys card shows each plan's 5-hour window and Weekly window, how much is used and when it resets.",
       "A Codex run on a plan that runs out pauses and asks before anything goes to your OpenAI key. In Start a run, Paid by chooses the plan or the key for one run.",

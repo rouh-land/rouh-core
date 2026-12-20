@@ -3873,7 +3873,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  /setup/claude. Drawn only where those pages are (the containers): hidden
                  until /setup/codex/state answers. {% endcomment %}
             <section class="setting-card" aria-labelledby="agentsHead" id="agentsSignin" hidden>
-              <h4 id="agentsHead">Agents' sign-ins</h4>
+              <h4 id="agentsHead">Your Claude and ChatGPT plans</h4>
               <div class="prov-list">
                 <div class="prov-row agent-row" id="agentClaudeRow">
                   <span class="prov-name">Claude Code</span>
@@ -3897,15 +3897,15 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               {% comment %} Petar, 20 December 2026: Codex on every owner's own ChatGPT plan whenever Claude Code cannot
                    answer on their Claude plan, with the owner's own consent (OpenAI's Sign in with ChatGPT terms,
                    step 182-40): this switch, on once Codex is signed in until they turn it off. {% endcomment %}
+              <p class="settings-help agents-plans"><span id="agentsPlansSaid">Rouh's quick background work, such as chat titles and scoring ideas, also runs on these plans, at $0 per use.</span>
+                <button type="button" class="ctl small" id="agentsPlansSee">See which plan answered</button></p>
               <div class="share-row" id="agentsCodexChoice" hidden>
                 <button id="agentsCodexOn" class="gt-switch models-auto" type="button" role="switch"
                         aria-checked="false" aria-describedby="agentsPlansSaid">
                   <span class="gt-switch-track" aria-hidden="true"><span class="gt-switch-knob"></span></span>
-                  <span class="gt-switch-label">Use my ChatGPT plan when Claude's can't answer</span>
+                  <span class="gt-switch-label">Background work on my ChatGPT plan when Claude can't answer</span>
                 </button>
               </div>
-              <p class="settings-help agents-plans"><span id="agentsPlansSaid">Rouh's quick background work, such as chat titles and scoring ideas, also runs on these plans, at $0 per use.</span>
-                <button type="button" class="ctl small" id="agentsPlansSee">See which plan answered</button></p>
             </section>
             {% comment %} The two sharing choices, each its own and neither part of Auto (Petar,
                  24 October 2026): the anonymous daily totals, with the payload itself one press

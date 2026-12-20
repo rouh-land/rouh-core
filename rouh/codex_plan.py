@@ -14,7 +14,7 @@ in that Rouh's own worker, `one/codex_ask.py`), on an OpenAI model of the same t
 
 The conditions kept from the Sign in with ChatGPT terms (step 182-40):
 
-- the owner's own consent: the switch on the Models page, under Agents' sign-ins (`consent`, kept in
+- the owner's own consent: the switch on the Models page, under Your Claude and ChatGPT plans (`consent`, kept in
   `ModelDefaults.codex_fallback`), which reads on once they sign Codex in with ChatGPT until they turn it off;
 - only that owner's own sign-in, the one their own Rouh's worker holds: plans are never pooled, and nothing is
   ever asked of another Rouh's plan;

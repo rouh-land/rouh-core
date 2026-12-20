@@ -10918,11 +10918,13 @@ function modelsDraw() {
   var cx = d.codex || { may: false, on: false, signed_in: null };
   if (plansSaid) plansSaid.textContent = 'Rouh\'s quick background work, such as chat titles and scoring ideas, ' +
     'also runs on these plans, at $0 per use' + (!cx.may ? '.'
-      : !cx.on ? ': on your Claude plan only. With the switch off, Codex is never asked on your ChatGPT plan.'
+      : !cx.on ? ': on your Claude plan only. With the switch below off, Codex is never asked on your ChatGPT plan ' +
+        'for this background work; Codex runs you start yourself are not affected.'
       : cx.signed_in === false ? ': Claude first. Sign Codex in with ChatGPT above, and Codex answers on your own ChatGPT plan ' +
         'whenever Claude Code can\'t, never anyone else\'s plan and never the paid API.'
       : ': Claude first, and Codex on your own ChatGPT plan whenever Claude Code can\'t answer on your Claude plan. ' +
-        'Only your own sign-in is used, never for guests, and never the paid API.');
+        'Only your own sign-in is used, never for guests, and never the paid API. The switch below turns this off; ' +
+        'Codex runs you start yourself are not affected.');
   var cxRow = $('agentsCodexChoice'), cxOn = $('agentsCodexOn');
   if (cxRow && cxOn) {
     cxRow.hidden = !cx.may;

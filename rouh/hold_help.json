@@ -29023,7 +29023,7 @@
    "at": [
     "#agentsCodexOn"
    ],
-   "name": "Use my ChatGPT plan when Claude's can't answer",
+   "name": "Background work on my ChatGPT plan when Claude can't answer",
    "say": "Your consent for Rouh's quick background work to go to Codex on your own ChatGPT plan whenever Claude Code can't answer on your Claude plan: not signed in, or at its limit. Only your own sign-in is used, never a guest's question, and never the paid API. Off: Codex is never asked for it.",
    "guide": [
     "cost-plans"

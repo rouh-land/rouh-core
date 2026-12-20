@@ -1741,7 +1741,7 @@ def _codex_model_name(use: Use, now: "Now", model: str) -> str:
 
 
 def _codex_shown(org: str | None) -> dict:
-    """The switch under Agents' sign-ins: whether this Rouh may ask Codex at all, the owner's choice, and whether
+    """The switch under Your Claude and ChatGPT plans: whether this Rouh may ask Codex at all, the owner's choice, and whether
     Codex is signed in with ChatGPT (None: not known yet)."""
     try:
         from . import codex_plan
