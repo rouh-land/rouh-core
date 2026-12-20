@@ -1580,8 +1580,9 @@ function newTurn(who, cls, before) {
    apart from the answer under a small label.
 
    - `one` (either/or): a press sends that reply as the person's message and
-     locks every button: the chosen one filled and ticked, the others faded.
-   - `many`: a press sends and locks only that one; the rest stay pressable.
+     the offer collapses to one quiet ticked line of the reply chosen.
+   - `many`: a press sends that one, which becomes a quiet ticked line; the
+     rest stay pressable until the offer closes.
    - Not pressed: Petar, 20 December 2026: "If you offer me buttons, but I
      write my own message, buttons should stay active for later." Their own
      words close nothing; the server tells the model once that they wrote
@@ -1615,37 +1616,56 @@ function repliesSaid(offer) {
   return 'Suggested replies · closed';
 }
 
-/** The offer's buttons, drawn (again) as `offer` says. @param {HTMLElement} node @param {any} offer */
+/** A chosen reply, settled: one quiet line, a tick and its words, never a button. @param {any} o */
+function replyDone(o) {
+  var line = el('span', 'rp-done');
+  var tick = el('span', 'rp-tick');
+  tick.innerHTML = REPLY_TICK;
+  line.appendChild(tick);
+  line.appendChild(el('span', 'rp-words', String(o.text || '')));
+  return line;
+}
+
+/** The offer, drawn (again) as `offer` says. Petar, 20 December 2026, of a filled Sent button between two
+ *  "Not chosen" ones: "do you think this is good ux?". So once an offer is settled it collapses to the reply
+ *  or replies chosen, each one quiet line with a tick, and nothing else: no Sent, no Not chosen, no button
+ *  that still looks pressable. A reply sent is a message in the chat and cannot be changed, so there is no
+ *  change control. While a `many` offer is still open, its chosen replies are those quiet lines and the rest
+ *  stay buttons. @param {HTMLElement} node @param {any} offer */
 function repliesPaint(node, offer) {
-  node.className = 'rp' + (offer.open ? ' is-open' : ' is-closed') + ' rp-' + (offer.mode === 'many' ? 'many' : 'one');
-  var head = node.querySelector('.rp-head');
-  if (head) head.textContent = repliesSaid(offer);
+  var opts = offer.options || [];
+  var chosen = opts.filter(function (o) { return o.state === 'chosen'; });
+  var settled = !offer.open;
+  node.className = 'rp' + (offer.open ? ' is-open' : ' is-closed') + ' rp-' + (offer.mode === 'many' ? 'many' : 'one') +
+    (settled && chosen.length ? ' is-settled' : '');
+  var head = /** @type {HTMLElement | null} */ (node.querySelector('.rp-head'));
+  if (head) {
+    head.textContent = repliesSaid(offer);
+    // Settled with a choice, the tick says it all; the label stays for a screen reader only.
+    head.hidden = settled && chosen.length > 0;
+  }
+  node.setAttribute('aria-label', settled && chosen.length
+    ? 'Suggested ' + (chosen.length > 1 ? 'replies' : 'reply') + ' you chose: ' + chosen.map(function (o) { return String(o.text || ''); }).join(', ')
+    : (opts.length === 1 ? 'Suggested reply' : 'Suggested replies'));
+  // The chosen in a row of their own, above whatever can still be pressed.
+  var picked = /** @type {HTMLElement} */ (node.querySelector('.rp-chosen'));
+  picked.textContent = '';
+  chosen.forEach(function (o) { picked.appendChild(replyDone(o)); });
+  picked.hidden = !chosen.length;
   var list = /** @type {HTMLElement} */ (node.querySelector('.rp-list'));
   list.textContent = '';
-  (offer.options || []).forEach(function (o, i) {
-    var live = offer.open && o.state === 'open';
-    var b = /** @type {HTMLButtonElement} */ (el('button', 'rp-opt is-' + (o.state || 'open')));
+  opts.forEach(function (o, i) {
+    if (o.state === 'chosen') return;
+    // Settled, the ones not chosen are gone; their label above says what happened when nothing was chosen.
+    if (settled || o.state !== 'open') return;
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'rp-opt'));
     b.type = 'button';
-    b.disabled = !live;
     b.setAttribute('data-i', String(i));
-    var words = el('span', 'rp-words', String(o.text || ''));
-    if (o.state === 'chosen') {
-      var tick = el('span', 'rp-tick');
-      tick.innerHTML = REPLY_TICK;
-      b.appendChild(tick);
-      b.appendChild(words);
-      b.appendChild(el('span', 'rp-sent', 'Sent'));
-      b.setAttribute('aria-label', String(o.text || '') + ', sent');
-    } else {
-      b.appendChild(words);
-      if (!live) {
-        b.appendChild(el('span', 'rp-not', o.state === 'open' ? 'Closed' : 'Not chosen'));
-        b.setAttribute('aria-label', String(o.text || '') + ', not chosen');
-      }
-    }
-    if (live) b.addEventListener('click', function () { replyPress(offer, i); });
+    b.appendChild(el('span', 'rp-words', String(o.text || '')));
+    b.addEventListener('click', function () { replyPress(offer, i); });
     list.appendChild(b);
   });
+  list.hidden = !list.childElementCount;
 }
 
 /** Draw an answer's offer under it. Other offers stay as they are: each is pressable until pressed.
@@ -1660,7 +1680,7 @@ function repliesDraw(turn, offer) {
   node.setAttribute('data-offer', key);
   var head = el('div', 'rp-head');
   node.appendChild(head);
-  node.setAttribute('aria-label', offer.options.length === 1 ? 'Suggested reply' : 'Suggested replies');
+  node.appendChild(el('div', 'rp-chosen'));
   node.appendChild(el('div', 'rp-list'));
   repliesPaint(node, offer);
   noteUnder(turn, node);

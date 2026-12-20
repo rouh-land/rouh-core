@@ -29004,7 +29004,7 @@
    ],
    "name": "A suggested reply",
    "own_name": true,
-   "say": "One of the replies Rouh's answer offers, under Suggested replies. Press it and its words are sent as your next message, so the chat goes on with one tap; it then turns solid with a tick and Sent, and cannot be pressed again. When the replies are either/or, the others lock and fade at once; when you may pick several, the rest stay pressable. If you type your own answer instead, the replies stay live, even under older answers, so you can still tap one later and it goes as your next message then. Rouh never treats a reply you did not press as said: it is told only that you wrote your own and the replies are still there.",
+   "say": "One of the replies Rouh's answer offers, under Suggested replies. Press it and its words are sent as your next message, so the chat goes on with one tap; it then becomes a quiet line with a tick, not a button, and cannot be pressed again. When the replies are either/or, the others go at once and only your choice stays, ticked; when you may pick several, the rest stay pressable. If you type your own answer instead, the replies stay live, even under older answers, so you can still tap one later and it goes as your next message then. Rouh never treats a reply you did not press as said: it is told only that you wrote your own and the replies are still there.",
    "guide": [
     "chat-actions"
    ],

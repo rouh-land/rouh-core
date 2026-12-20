@@ -8,8 +8,18 @@ from __future__ import annotations
 import json
 
 
+def _last(body: dict) -> str:
+    content = (body.get("messages") or [{}])[-1].get("content", "")
+    if isinstance(content, list):
+        content = "".join(x.get("text", "") for x in content if isinstance(x, dict))
+    return content if isinstance(content, str) else ""
+
+
 def matches(body: dict) -> bool:
-    return "When adapting a released master change," in json.dumps(body.get("system", ""))
+    # The rule is one of every Rouh's rules, so it is in a chat's turn too; only the adapting job sends the
+    # change as one JSON object, so a chat's message is never taken for one.
+    return ("When adapting a released master change," in json.dumps(body.get("system", ""))
+            and _last(body).lstrip().startswith("{"))
 
 
 def answer(body: dict) -> str:
