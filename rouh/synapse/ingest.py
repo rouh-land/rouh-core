@@ -2995,12 +2995,37 @@ class _Gentle:
             self.since = time.monotonic()
 
 
+def _redaction_rows(sql: str, params=()):
+    """Read a redaction's records a page at a time, never its whole history.
+
+    Four resumed forgets used to each keep every trace's JSON in memory, exhausting the server's
+    memory and starving its event loop. Keyset pages also let the caller update records without
+    keeping a database cursor or a transaction open while it works. Stop at the last id present
+    when the scan starts, as the old single read did, so new records cannot prolong it forever.
+    The SQL is supplied only by the redactors below and must select a unique, ordered id.
+    """
+    params = tuple(params)
+    source = f"({sql}) AS redaction"
+    end = db.value(f"SELECT id FROM {source} ORDER BY id DESC LIMIT 1", params)
+    if end is None:
+        return
+    after = None
+    while True:
+        bounds = "id <= %s" + (" AND id > %s" if after is not None else "")
+        batch = db.rows(f"SELECT * FROM {source} WHERE {bounds} ORDER BY id LIMIT %s",
+                        (*params, end, *((after,) if after is not None else ()), 32))
+        if not batch:
+            return
+        after = batch[-1]["id"]
+        yield from batch
+
+
 def redact_traces(ds: dict, item: dict, keep_trace: str) -> dict:
     """The store, edit and query records showed the item's words; they go too."""
     lines = _item_lines(item)
     variants = lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines]
-    steps = db.rows("SELECT id, data::text AS data FROM synapse.trace_step WHERE dataset_id = %s AND trace_id <> %s",
-                    (ds["id"], keep_trace))
+    steps = _redaction_rows("SELECT id, data::text AS data FROM synapse.trace_step WHERE dataset_id = %s AND trace_id <> %s",
+                            (ds["id"], keep_trace))
     changed = 0
     rest = _Gentle()
     for st in steps:
@@ -3013,7 +3038,7 @@ def redact_traces(ds: dict, item: dict, keep_trace: str) -> dict:
                 new = json.dumps({"redacted": "this step held a deleted item's words"})
             db.run("UPDATE synapse.trace_step SET data = %s::jsonb WHERE id = %s", (new, st["id"]))
             changed += 1
-    answers = db.rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s", (ds["id"],))
+    answers = _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s", (ds["id"],))
     answered = 0
     for q in answers:
         rest()
@@ -3029,9 +3054,9 @@ def redact_question_traces(ds: dict, item_id: str, texts: list[str], keep_trace:
     questions whose pack held the item: the only records that ever show those passages."""
     lines = _item_lines({"raw": "\n".join(texts)})
     variants = lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines]
-    steps = db.rows("SELECT s.id, s.data::text AS data FROM synapse.trace_step s JOIN synapse.query q ON "
-                    "q.trace_id = s.trace_id WHERE q.dataset_id = %s AND s.trace_id <> %s AND q.pack::text LIKE %s",
-                    (ds["id"], keep_trace, f"%{item_id}%"))
+    steps = _redaction_rows("SELECT s.id, s.data::text AS data FROM synapse.trace_step s JOIN synapse.query q ON "
+                            "q.trace_id = s.trace_id WHERE q.dataset_id = %s AND s.trace_id <> %s AND q.pack::text LIKE %s",
+                            (ds["id"], keep_trace, f"%{item_id}%"))
     changed = 0
     rest = _Gentle()
     for st in steps:
@@ -3045,8 +3070,8 @@ def redact_question_traces(ds: dict, item_id: str, texts: list[str], keep_trace:
             db.run("UPDATE synapse.trace_step SET data = %s::jsonb WHERE id = %s", (new, st["id"]))
             changed += 1
     answered = 0
-    for q in db.rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
-                     (ds["id"], f"%{item_id}%")):
+    for q in _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
+                             (ds["id"], f"%{item_id}%")):
         new, hits = _redact_text(q["answer"] or "", variants)
         if hits:
             db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (new, q["id"]))
@@ -3090,11 +3115,12 @@ def redact_logs(ds: dict, item_id: str, item: dict) -> dict:
 
 
 def _redact_requests(subjects: list[str], lines: list[str]) -> dict:
-    requests = db.rows("SELECT id, system_piece, message_pieces, text FROM llm_requests WHERE subject = ANY(%s)",
-                       (subjects,))
-    pieces_done, hits_total = set(), 0
+    requests = _redaction_rows("SELECT id, system_piece, message_pieces, text FROM llm_requests WHERE subject = ANY(%s)",
+                               (subjects,))
+    pieces_done, hits_total, requests_done = set(), 0, 0
     rest = _Gentle()
     for r in requests:
+        requests_done += 1
         rest()
         new_text, hits = _redact_text(r.get("text") or "", lines)
         if hits:
@@ -3112,7 +3138,7 @@ def _redact_requests(subjects: list[str], lines: list[str]) -> dict:
             if hits:
                 hits_total += hits
                 db.run("UPDATE llm_pieces SET body = %s WHERE hash = %s", (new_body, digest))
-    return {"requests": len(requests), "pieces_checked": len(pieces_done), "redacted_places": hits_total}
+    return {"requests": requests_done, "pieces_checked": len(pieces_done), "redacted_places": hits_total}
 
 
 def redact_logs_for_dataset(ds: dict) -> int:
