@@ -273,7 +273,7 @@ def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
         why.append(f"live work has waited {_ago(time.time() - oldest)}")
     if q.get("stuck"):
         n = int(q["stuck"])
-        why.append(("1 job is" if n == 1 else f"{n} jobs are") + " stuck after its last try"
+        why.append(("1 job is stuck after its last try" if n == 1 else f"{n} jobs are stuck after their last try")
                    + (f", the oldest since {q['stuck_oldest']:%d %b}" if q.get("stuck_oldest") else ""))
     if int(q.get("gave_up") or 0) > GAVE_UP_DAY:
         why.append(f"{q['gave_up']} jobs gave up in the last day")
@@ -304,26 +304,31 @@ def failed_count(ds: dict) -> int:
                         "deleted_at IS NULL", (ds["id"],)) or 0)
 
 
-#: Memory's metered cost a day that is a failure (a jump back to paid calls), and the gate (task 85, item 4).
-COST_ALARM_USD = 3.0
+#: Memory's metered cost a day the gate asks for (task 85, item 4).
 COST_GATE_USD = 0.50
 
 
 def cost(now: float | None = None) -> dict:
-    """Memory's model calls in the last 24 hours: metered dollars, calls on the owner's Claude plan, and local."""
+    """Memory's model calls in the last 24 hours: metered dollars, calls on the owner's Claude plan, and local. A
+    failure only when the day cost more than twice the median day of the week before and over $1 (a jump: paid
+    calls came back, or something looped); the level itself is said, against the gate."""
     from . import db
 
     now = now or time.time()
     r = db.row("SELECT coalesce(sum(cost_usd), 0) AS usd, count(*) FILTER (WHERE endpoint = 'claude_code') AS plan, "
                "count(*) FILTER (WHERE provider = 'local') AS local, count(*) AS calls FROM llm_requests "
                "WHERE purpose LIKE 'synapse%%' AND started_at > %s", (now - 86400,)) or {}
+    days = [float(d["usd"] or 0) for d in db.rows(
+        "SELECT floor((%s - started_at) / 86400) AS d, sum(cost_usd) AS usd FROM llm_requests WHERE purpose LIKE "
+        "'synapse%%' AND started_at > %s AND started_at <= %s GROUP BY 1", (now, now - 8 * 86400, now - 86400))]
     usd = float(r.get("usd") or 0)
-    entry = _entry("memory.cost", "Memory's model cost", usd <= COST_ALARM_USD,
-                   f"${usd:.2f} metered in the last day, over the ${COST_ALARM_USD:.2f} that means paid calls came back"
-                   if usd > COST_ALARM_USD else "",
-                   said=f"${usd:.2f} metered in a day (gate ${COST_GATE_USD:.2f}); {r.get('plan') or 0} calls on the "
-                        f"Claude plan, {r.get('local') or 0} on this machine, {r.get('calls') or 0} in all")
-    return entry
+    week = statistics.median(days) if days else None
+    jump = week is not None and usd > max(1.0, 2 * week)
+    said = (f"${usd:.2f} metered in a day (gate ${COST_GATE_USD:.2f}"
+            + (f"; the week before, ${week:.2f} a day" if week is not None else "") + f"); {r.get('plan') or 0} calls on "
+            f"the Claude plan, {r.get('local') or 0} on this machine, {r.get('calls') or 0} in all")
+    return _entry("memory.cost", "Memory's model cost", False if jump else (True if usd <= COST_GATE_USD else None),
+                  f"${usd:.2f} metered in the last day, over twice the week's ${week:.2f} a day" if jump else "", said=said)
 
 
 # --- every check together ----------------------------------------------------------------------------------

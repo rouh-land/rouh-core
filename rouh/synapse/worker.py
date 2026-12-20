@@ -78,6 +78,11 @@ def release_dead() -> int:
 
     A lock with this process's own number and another start (or none) is the process before this one,
     which had the same number in its container: gone, and given back at once."""
+    # A job out of tries that was never closed (it was given back on its last try) is never taken again and would
+    # wait for ever: closed now as given up, with why, so the queue says it once (task 85, item 1: four from
+    # 3 November 2026 were still waiting on 20 December).
+    db.run("UPDATE synapse.job SET done_at = now(), error = CASE WHEN error = '' THEN 'gave up: out of tries' "
+           "ELSE 'gave up: ' || error END WHERE done_at IS NULL AND tries >= %s AND locked_by IS NULL", (MAX_TRIES,))
     host = socket.gethostname()
     mine = db.rows("SELECT DISTINCT locked_by FROM synapse.job WHERE done_at IS NULL AND locked_by LIKE %s",
                    (host + ":%",))
