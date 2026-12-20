@@ -121,17 +121,19 @@ def identity(root, rel: str) -> tuple[str, str] | None:
     return None
 
 
-def remember(rel: str, root=None) -> bool:
+def remember(rel: str, root=None, *, found=False) -> bool:
     """Write down which page this path is, if it is one and was not written already.
 
     Never written over: a path that already names one object keeps naming it,
     so a page that moved away is still looked for at its object's new place
-    even once something else is at the old path.
+    even once something else is at the old path. `found` is its `identity` when
+    the caller has just worked it out.
     """
     from .models import PagePlace
 
     rel = _clean(rel)
-    found = identity(root, rel)
+    if found is False:
+        found = identity(root, rel)
     if found is None:
         return False
     _, made = PagePlace.objects.get_or_create(
@@ -461,19 +463,70 @@ def follow_one(rel: str, root=None) -> list[tuple[str, str]]:
         here = identity(base, rel)
         if here is None:
             return moved
-        remember(rel, base)
-        before = (PagePlace.objects.filter(object_id=here[0], sub=here[1])
-                  .exclude(rel=rel).values_list("rel", flat=True))
+        remember(rel, base, found=here)
+        before = sorted(PagePlace.objects.filter(object_id=here[0], sub=here[1])
+                        .exclude(rel=rel).values_list("rel", flat=True))
+        # Taken only when there is something to move: a whole follow holds it for seconds,
+        # and the page that moved nowhere never waits for one.
+        stale = [old for old in before if identity(base, old) != here]
+        if not stale:
+            return moved
         with _lock:
-            for old in sorted(before):
-                if identity(base, old) == here:
-                    continue
+            for old in stale:
                 _repoint(old, rel, base)
                 _lost.pop(old, None)
                 moved.append((old, rel))
                 log.info("a page moved from %s to %s, and what named it went with it", old, rel)
     except Exception:  # noqa: BLE001 - the page is answered for either way
         log.exception("could not follow the earlier paths of %s", rel)
+    return moved
+
+
+#: How often a reading of one page has every other named page followed too, in the background
+#: (`follow_page`).
+BACKGROUND_EVERY = 300.0
+
+_background_lock = threading.Lock()
+_background: threading.Thread | None = None
+
+
+def follow_later(root=None) -> None:
+    """Have every named page followed (`follow`), on a thread of its own, at most every
+    `BACKGROUND_EVERY` seconds. Never waits for it and never raises."""
+    global _background
+    if time.time() - _last_follow < BACKGROUND_EVERY:
+        return
+    with _background_lock:
+        if _background is not None and _background.is_alive():
+            return
+
+        def run():
+            try:
+                follow(root, force=False)
+            finally:
+                try:
+                    from django.db import connection
+
+                    connection.close()
+                except Exception:  # noqa: BLE001 - only tidying the thread's connection
+                    pass
+
+        _background = threading.Thread(target=run, name="pageplaces-follow", daemon=True)
+        _background.start()
+
+
+def follow_page(rel: str, root=None) -> list[tuple[str, str]]:
+    """What a reading of one page asks before it reads that page's rows. Never raises.
+
+    Its own earlier paths are followed here (`follow_one`): a query and a look at each.
+    Every other named page is followed in the background (`follow_later`), never while the
+    page waits. Until 20 December 2026 the comments, a page's settings and its shared lists
+    each ran the whole `follow` first, every half minute: a look at every page any row
+    names, and while one was lost, the whole workspace's tree and git's renames. Behind a
+    chat turn that was 26.6 s of a 29 s reading of one step's comments.
+    """
+    moved = follow_one(rel, root)
+    follow_later(root)
     return moved
 
 

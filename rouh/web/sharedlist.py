@@ -39,7 +39,7 @@ def _page(rel: str):
     from rouh.config import config
 
     page = askai.resolve(config.assistant_repo, rel)
-    pageplaces.follow()
+    pageplaces.follow_page(rel)
     return page
 
 

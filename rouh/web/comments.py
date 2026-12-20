@@ -124,7 +124,7 @@ def _owner_place(me, doc: str) -> comments.Place:
 
     page = askai.resolve(config.assistant_repo, doc)
     # Comments made before its folder moved are this page's too.
-    pageplaces.follow()
+    pageplaces.follow_page(doc)
     return comments.Place(org_id=me.org_id, owner_id=me.user_id, rel=doc,
                           title=pages.title_of(page))
 

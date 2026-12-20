@@ -453,7 +453,7 @@ def _owner():
 def _place(root, rel: str, who) -> comments.Place:
     from . import pageplaces, pages
 
-    pageplaces.follow()
+    pageplaces.follow_page(rel, root)
     return comments.Place(org_id=who.org_id, owner_id=str(who.user_id), rel=rel,
                           title=pages.title_of(Path(root) / rel))
 

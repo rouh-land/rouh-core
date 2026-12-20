@@ -23,7 +23,7 @@ def _page(doc: str) -> str:
     from rouh.config import config
 
     askai.resolve(config.assistant_repo, doc)
-    pageplaces.follow()
+    pageplaces.follow_page(doc)
     return doc
 
 
