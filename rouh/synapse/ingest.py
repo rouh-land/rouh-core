@@ -3020,17 +3020,31 @@ def _redaction_rows(sql: str, params=()):
         yield from batch
 
 
+def _words_of(item: dict) -> dict:
+    """The parts of an item `_item_lines` reads, to be handed to the search's own process."""
+    return {"raw": item.get("raw") or "", "body": item.get("body") or "", "xray": item.get("xray") or {}}
+
+
 def redact_traces(ds: dict, item: dict, keep_trace: str) -> dict:
-    """The store, edit and query records showed the item's words; they go too."""
+    """The store, edit and query records showed the item's words; they go too. Every record is read, so it
+    runs in a process of its own, one at a time (`redaction.py`, 20 December 2026)."""
+    from . import redaction
+
+    return redaction.apart("redact_traces", ds_id=str(ds["id"]), item=_words_of(item), keep_trace=str(keep_trace))
+
+
+def _redact_traces_here(ds_id: str, item: dict, keep_trace: str) -> dict:
+    from .redaction import Matcher
+
     lines = _item_lines(item)
-    variants = lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines]
+    variants = Matcher(lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines])
     steps = _redaction_rows("SELECT id, data::text AS data FROM synapse.trace_step WHERE dataset_id = %s AND trace_id <> %s",
-                            (ds["id"], keep_trace))
+                            (ds_id, keep_trace))
     changed = 0
     rest = _Gentle()
     for st in steps:
         rest()
-        new, hits = _redact_text(st["data"], variants)
+        new, hits = _redact_text(st["data"], variants.candidates(st["data"]))
         if hits:
             try:
                 json.loads(new)
@@ -3038,11 +3052,11 @@ def redact_traces(ds: dict, item: dict, keep_trace: str) -> dict:
                 new = json.dumps({"redacted": "this step held a deleted item's words"})
             db.run("UPDATE synapse.trace_step SET data = %s::jsonb WHERE id = %s", (new, st["id"]))
             changed += 1
-    answers = _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s", (ds["id"],))
+    answers = _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s", (ds_id,))
     answered = 0
     for q in answers:
         rest()
-        new, hits = _redact_text(q["answer"], variants)
+        new, hits = _redact_text(q["answer"] or "", variants.candidates(q["answer"] or ""))
         if hits:
             db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (new, q["id"]))
             answered += 1
@@ -3052,16 +3066,25 @@ def redact_traces(ds: dict, item: dict, keep_trace: str) -> dict:
 def redact_question_traces(ds: dict, item_id: str, texts: list[str], keep_trace: str) -> dict:
     """The words of an item's other passages (a meeting's transcript) taken out of the records of the
     questions whose pack held the item: the only records that ever show those passages."""
+    from . import redaction
+
+    return redaction.apart("redact_question_traces", ds_id=str(ds["id"]), item_id=str(item_id), texts=list(texts),
+                           keep_trace=str(keep_trace))
+
+
+def _redact_question_traces_here(ds_id: str, item_id: str, texts: list[str], keep_trace: str) -> dict:
+    from .redaction import Matcher
+
     lines = _item_lines({"raw": "\n".join(texts)})
-    variants = lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines]
+    variants = Matcher(lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines])
     steps = _redaction_rows("SELECT s.id, s.data::text AS data FROM synapse.trace_step s JOIN synapse.query q ON "
                             "q.trace_id = s.trace_id WHERE q.dataset_id = %s AND s.trace_id <> %s AND q.pack::text LIKE %s",
-                            (ds["id"], keep_trace, f"%{item_id}%"))
+                            (ds_id, keep_trace, f"%{item_id}%"))
     changed = 0
     rest = _Gentle()
     for st in steps:
         rest()
-        new, hits = _redact_text(st["data"], variants)
+        new, hits = _redact_text(st["data"], variants.candidates(st["data"]))
         if hits:
             try:
                 json.loads(new)
@@ -3071,8 +3094,9 @@ def redact_question_traces(ds: dict, item_id: str, texts: list[str], keep_trace:
             changed += 1
     answered = 0
     for q in _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
-                             (ds["id"], f"%{item_id}%")):
-        new, hits = _redact_text(q["answer"] or "", variants)
+                             (ds_id, f"%{item_id}%")):
+        rest()
+        new, hits = _redact_text(q["answer"] or "", variants.candidates(q["answer"] or ""))
         if hits:
             db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (new, q["id"]))
             answered += 1
@@ -3115,6 +3139,17 @@ def redact_logs(ds: dict, item_id: str, item: dict) -> dict:
 
 
 def _redact_requests(subjects: list[str], lines: list[str]) -> dict:
+    """Every logged request of these subjects searched for the lines, in a process of its own (`redaction.py`)."""
+    from . import redaction
+
+    return redaction.apart("redact_requests", subjects=list(subjects), lines=list(lines))
+
+
+def _redact_requests_here(subjects: list[str], lines: list[str]) -> dict:
+    from .redaction import Matcher
+
+    plain = Matcher(lines)
+    both = Matcher(lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines])
     requests = _redaction_rows("SELECT id, system_piece, message_pieces, text FROM llm_requests WHERE subject = ANY(%s)",
                                (subjects,))
     pieces_done, hits_total, requests_done = set(), 0, 0
@@ -3122,7 +3157,7 @@ def _redact_requests(subjects: list[str], lines: list[str]) -> dict:
     for r in requests:
         requests_done += 1
         rest()
-        new_text, hits = _redact_text(r.get("text") or "", lines)
+        new_text, hits = _redact_text(r.get("text") or "", plain.candidates(r.get("text") or ""))
         if hits:
             db.run("UPDATE llm_requests SET text = %s WHERE id = %s", (new_text, r["id"]))
             hits_total += hits
@@ -3134,7 +3169,7 @@ def _redact_requests(subjects: list[str], lines: list[str]) -> dict:
             if not piece:
                 continue
             body = piece["body"] if isinstance(piece["body"], str) else json.dumps(piece["body"], ensure_ascii=False)
-            new_body, hits = _redact_text(body, lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines])
+            new_body, hits = _redact_text(body, both.candidates(body))
             if hits:
                 hits_total += hits
                 db.run("UPDATE llm_pieces SET body = %s WHERE hash = %s", (new_body, digest))
