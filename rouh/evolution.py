@@ -84,6 +84,7 @@ its own run builds through the usual tests and `land.sh`, with no sign-ups and n
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import logging
 import re
 import subprocess
@@ -735,10 +736,38 @@ def _gene(who, gene_id, *, lock: bool = False):
     return rows.first()
 
 
+#: Inside `switches_read_once`, every switch of the organisations read so far, by (org, name).
+_SWITCHES_NOW: contextvars.ContextVar[dict | None] = contextvars.ContextVar("rouh_evolution_switches", default=None)
+
+
+@contextlib.contextmanager
+def switches_read_once():
+    """Inside this, a gene's switch comes from one read of its organisation's switches, not a query
+    a gene: Mutations drew 407 genes with 407 queries, half its 0.75 s (20 December 2026)."""
+    if _SWITCHES_NOW.get() is not None:
+        yield
+        return
+    token = _SWITCHES_NOW.set({})
+    try:
+        yield
+    finally:
+        _SWITCHES_NOW.reset(token)
+
+
 def _switch_on(g) -> bool | None:
     """The gene's switch as it is now, None when it has none."""
     if not g.switch:
         return None
+    seen = _SWITCHES_NOW.get()
+    if seen is not None:
+        org = str(g.org_id or "")
+        if ("org", org) not in seen:
+            seen[("org", org)] = True
+            # bounded: one organisation's switches, one row a feature (a few hundred)
+            for name, on in _models().FeatureSwitch.objects.filter(org_id=g.org_id).values_list("name", "on"):
+                seen[(org, name)] = bool(on)
+        got = seen.get((org, g.switch))
+        return got
     row = _models().FeatureSwitch.objects.filter(org_id=g.org_id, name=g.switch).first()
     return None if row is None else bool(row.on)
 
@@ -2862,6 +2891,11 @@ def mutations(who) -> dict:
     Rejected and Not used (Failed until 27 October 2026, fr_c1aa7f60359d) (Petar, 18 October 2026: "there are genes in trial and genes out of trial. That should
     be clear division and screens"; 19 October 2026: "I need things to land in a new section that
     will be the default tab"). A row in New carries its answers' lines, as it is answered there."""
+    with switches_read_once():
+        return _mutations(who)
+
+
+def _mutations(who) -> dict:
     m = _models()
     genes = list(m.MutationsGene.objects.filter(**_whose(who)).order_by("-night", "-version", "id"))
     # One row a gene: its newest version, with the versions before it inside that row, newest

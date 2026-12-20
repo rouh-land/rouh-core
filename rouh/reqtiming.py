@@ -15,7 +15,9 @@ page can read and the slow screen's notice says (`rouh/slow_reads.py`):
 The browser's own time less ``total`` is the time before Rouh had the request at all: the
 network, the proxy, or a server too busy to accept it.
 
-Nothing is kept: the numbers live in a context variable for one request and go with it. A query
+The numbers live in a context variable for one request and go with it; what is kept of them is
+each request's total, database time and queries, summed by code path and hour
+(`rouh/request_times.py`, since 20 December 2026). A query
 on a thread the request handed work to is counted, because asgiref and ``asyncio.to_thread`` copy
 the context into the thread, and the counter is one object they all add to.
 """
@@ -113,24 +115,38 @@ def watch(execute, sql, params, many, context):
 
 
 def wrap(app):
-    """The ASGI app, with every ``/api/`` answer saying where its time went."""
+    """The ASGI app, with every ``/api/`` answer saying where its time went, and every request's
+    time kept (`rouh/request_times.py`)."""
+    from . import request_times
 
     async def timed(scope, receive, send):
-        if scope.get("type") != "http" or not str(scope.get("path") or "").startswith("/api/"):
+        path = str(scope.get("path") or "")
+        if scope.get("type") != "http" or not request_times.timed(path):
             return await app(scope, receive, send)
+        api = path.startswith("/api/")
         t, token = begin()
+        status = [0, 0.0]
 
         async def sending(message):
             if message.get("type") == "http.response.start":
-                headers = [h for h in (message.get("headers") or []) if h[0].lower() != b"server-timing"]
-                headers.append((b"server-timing", t.header()))
-                message = {**message, "headers": headers}
+                status[0] = int(message.get("status") or 0)
+                status[1] = t.since()
+                if api:
+                    headers = [h for h in (message.get("headers") or []) if h[0].lower() != b"server-timing"]
+                    headers.append((b"server-timing", t.header()))
+                    message = {**message, "headers": headers}
             await send(message)
 
         try:
             return await app(scope, receive, sending)
         finally:
             end(token)
+            # Timed to the start of its answer, so a stream that goes on is not a slow reading.
+            if status[0] and status[0] != 101:
+                query = scope.get("query_string") or b""
+                where = path + ("?" + query.decode("latin-1") if query else "")
+                request_times.record(str(scope.get("method") or "GET"), where, status[1], t.db_ms,
+                                     t.queries, status[0])
 
     return timed
 

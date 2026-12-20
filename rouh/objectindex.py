@@ -2985,7 +2985,12 @@ def task_page(root, rel: str, raw: str = "", at: str | None = None,
                           {"doc": got[2], "framed": at is not None}, named="ROUH_FOLDER",
                           script=FOLDER_SCRIPT)
         return _shell(got[0] + (FLOW_SCRIPT if at is not None else ""), got[1], at)
-    body = build_task(store, root, rel, names, person)
+    # Every task's row and meta from one read each, rather than queries a step: a task of 77
+    # steps asked 427 queries, 2.0 s of its page (20 December 2026). Drawing writes no meta.
+    from . import objects as _objects, taskmeta as _taskmeta
+
+    with _objects.read_once(), _taskmeta.read_once():
+        body = build_task(store, root, rel, names, person)
     if body is None:
         raise pages.Missing(f"There is nothing filed at {rel} in the workspace.")
     title = title_at(store, rel, root) or rel.split("/")[-1] or "The workspace"

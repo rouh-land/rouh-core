@@ -810,7 +810,7 @@ def _order(row) -> tuple:
     return (urgency, row.due_at or float("inf"), -(row.created_at or 0))
 
 
-def delegated(who, rows=None) -> dict[int, str]:
+def delegated(who, rows=None, scopes=None) -> dict[int, str]:
     """The open decisions a trusted contact decides by the owner's grant, {id: their name}: kept
     off his list, his count and his phone, and on theirs (Petar, 21 October 2026). They stay in
     the record, at their own address, and in what the delegate is emailed (`rouh/delegation.py`)."""
@@ -821,7 +821,8 @@ def delegated(who, rows=None) -> dict[int, str]:
         # this is under the count every tab is sent on connect and after every decision, and
         # was 142 queries a time, one task's meta at a time (29 November 2026).
         with objects.read_once(), taskmeta.read_once():
-            scopes = delegation.deciders(who.user_id, who.org_id)
+            if scopes is None:
+                scopes = delegation.deciders(who.user_id, who.org_id)
             if not scopes:
                 return {}
             if rows is None:
@@ -871,8 +872,11 @@ def listing(who, *, history: bool = True) -> dict:
     done = list(m.Decision.objects.filter(**_whose(who), status__in=DONE)
                 .exclude(status=WITHDRAWN, result__startswith=FOLDED).exclude(kind="action")
                 .order_by("-resolved_at", "-id")[:HISTORY_MOST]) if history else []
-    # What a trusted contact decides is theirs, not his (`delegated`).
-    theirs = delegated(who, rows)
+    # What a trusted contact decides is theirs, not his (`delegated`). Who decides what is read
+    # once for the whole listing: it works out every task's access for each delegate, and was read
+    # twice, 0.35 s a time on 20 December 2026.
+    scopes = _deciders(who)
+    theirs = delegated(who, rows, scopes)
     # Drawn for the page's "Your delegates decide" fold, each with whose it is: shown, never
     # counted as his (the owner, 7 November 2026, task 62, step 62-27).
     theirs_drawn = []
@@ -886,13 +890,25 @@ def listing(who, *, history: bool = True) -> dict:
     now = time.time()
     open_, snoozed, going = _draw_listing_rows(rows, events, now)
     history = [as_dict(r, events=events.get(r.id, [])) for r in done]
-    with_delegates(who, rows, open_ + snoozed + going)
+    with_delegates(who, rows, open_ + snoozed + going, scopes)
     # What he already said in a chat that answers one, behind its switch (`rouh/answered_in_chat.py`).
     answered_in_chat.attach(who, open_ + snoozed)
     return {"open": open_, "snoozed": snoozed, "going": going,
             "history": history, "sources": source_names(),
             "arranged": arrange(open_), "counts": counts(who, theirs), "now": now,
             "delegated": len(theirs), "theirs": theirs_drawn}
+
+
+def _deciders(who) -> list | None:
+    """Every delegate's scope, read once with every task and meta from one read each; None when it
+    could not be read, so each use reads it again and says why itself."""
+    from . import delegation, objects, taskmeta
+
+    try:
+        with objects.read_once(), taskmeta.read_once():
+            return delegation.deciders(who.user_id, who.org_id)
+    except Exception:
+        return None
 
 
 def _draw_listing_rows(rows, events: dict[int, list], now: float) -> tuple[list, list, list]:
@@ -912,13 +928,14 @@ def _draw_listing_rows(rows, events: dict[int, list], now: float) -> tuple[list,
     return open_, snoozed, going
 
 
-def with_delegates(who, rows, drawn: list[dict]) -> None:
+def with_delegates(who, rows, drawn: list[dict], scopes=None) -> None:
     """Who decides each open one, when Petar gave somebody authority over it, and what a
     delegate recommended on one that stays his (`rouh/delegation.py`)."""
     from . import delegation
 
     try:
-        scopes = delegation.deciders(who.user_id, who.org_id)
+        if scopes is None:
+            scopes = delegation.deciders(who.user_id, who.org_id)
         notes = delegation.notes_on_decisions(who.user_id, who.org_id, [d["id"] for d in drawn])
         told = delegation.briefed_decisions(who.user_id, who.org_id, [d["id"] for d in drawn])
     except Exception:

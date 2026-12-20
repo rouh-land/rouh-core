@@ -14,6 +14,8 @@
     "rouh/project/**",
     "rouh/dbwork.py",
     "rouh/memtrim.py",
+    "rouh/squeeze.py",
+    "rouh/kept_reads.py",
     "rouh/restarts.py",
     "rouh/migrations/**",
     "rouh/models/__init__.py",
@@ -1315,6 +1317,14 @@
    "files": [
     "rouh/web/stats.py",
     "rouh/static/statspage.*"
+   ]
+  },
+  "load-times": {
+   "name": "How long each page took, kept",
+   "what": "Every reading Rouh answers is kept as its time by code path and hour, and every screen the person opens as how long they waited for it, so the slowest pages are found from what really happened (manage.py slow_pages, core_command slow_pages).",
+   "files": [
+    "rouh/request_times.py",
+    "rouh/management/commands/slow_pages.py"
    ]
   },
   "event-log": {

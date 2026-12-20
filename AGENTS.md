@@ -406,6 +406,8 @@ So it is one, for every page and every reading behind one, and a change is not d
 - **Every page answers in under a second**, from a press inside Rouh, signed in, in a real browser, on the real amount of data. Measure it before and after on a copy of the live tables in a test world (kept under `.one/tmp`, never committed), and say the numbers in your report.
 - **The check.** `python -m rouh.read_bounds changed --repo . --before <base> --after <commit>` reads the Python lines a change adds and refuses a database reading turned into rows (`list`, `sorted`, a loop, a comprehension) with no slice, no count or group in the database, and no ids already in hand. A reading that is truly small (the person's teams, a try's own steps) says so on its line with `# bounded: <why>`. It is the `bounds` check of `rouh/buildchecks.py`, so `land.sh`, `bin/rouh-land` and the core's check of every proposal all run it. Old code is held to it when somebody changes it.
 
+- **Where the real times are.** Since 20 December 2026 every request Rouh answers is kept as its time by code path and hour (`analytics.request_hourly`, `rouh/request_times.py`), and every screen the person opens as how long they waited for it (`ui.ready` in the event log, `rouh/static/track.js`). `python manage.py slow_pages` in the core, or `core_command slow_pages` from a job, says the slowest of the last week from both: start there, not from a guess.
+
 The check is a floor, not the rule: a page can pass it and still be slow (a page script drawing 140 thousand elements, a helper asking every link 1,428 questions). The measurement in the browser is the rule.
 
 ## The screenshot comparisons

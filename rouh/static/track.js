@@ -14,6 +14,11 @@
      characters were typed, deleted and pasted, and for how long. Counted as the
      field grows and shrinks; **what is typed is never read, kept or sent**, and a
      password field is not counted at all.
+   - **How long it took** (`ui.ready`): from the press that opened something (or
+     the tab's own start, for the first screen) until the last of Rouh's readings
+     it started came back, with how many there were and the slowest one's path
+     (its query's names, never their values). The time the person waited, kept so
+     the slow screens are found from what really happened (`rouh/request_times.py`).
    - **The tab** (`page.loaded`, `page.shown`, `page.hidden`): opened, in sight,
      out of sight, and how long it was in sight.
    - **The phone's edges** (`ui.edges`), on a touch screen only: what the browser says the
@@ -169,6 +174,7 @@
       // A chat opened beside what is already on the canvas is the chat that was opened.
       if (!pathMoved && chat) event('ui.open', { object_type: 'chat', object_id: chat, props: props });
       else event('ui.open', { props: props });
+      opened(props, !pathMoved && chat ? chat : '');
     } catch (err) { /* never the page's problem */ }
   }
   ['pushState', 'replaceState'].forEach(function (name) {
@@ -181,6 +187,119 @@
     };
   });
   window.addEventListener('popstate', changed);
+
+  /* ---- how long what was opened took to be ready ---- */
+  var JOIN_MS = 1500;     // a reading started this soon after the opening, or after one of its own, is its
+  var QUIET_MS = 500;     // ready once nothing of it is pending and nothing new has started for this long
+  var MOST_MS = 60000;    // past this it is said as it stands
+  var lastPress = 0;
+  var OPENING = null;
+  var firstOpen = true;
+  ['pointerdown', 'keydown', 'popstate'].forEach(function (ev) {
+    window.addEventListener(ev, function () { lastPress = Date.now(); }, true);
+  });
+  function epochNow() { return Date.now(); }
+  function opened(props, chat) {
+    try {
+      if (OPENING) settle(true);
+      var now = epochNow();
+      var at = firstOpen && typeof performance !== 'undefined' && performance.timeOrigin
+        ? Math.round(performance.timeOrigin) : (now - lastPress < 1000 ? lastPress : now);
+      OPENING = { at: at, last: now, pending: 0, reads: 0, end: 0, slowest: '', slowest_ms: 0, server_ms: 0,
+                  first: firstOpen, path: props.path, chat: chat || props.chat || '', spoilt: false };
+      firstOpen = false;
+      tick();
+    } catch (err) { /* never the page's problem */ }
+  }
+  /** The path of a reading with its query's names only: never what was asked for. */
+  function shapeOf(at) {
+    var keys = [];
+    at.searchParams.forEach(function (_v, k) { if (keys.indexOf(k) < 0) keys.push(k + '='); });
+    return short(at.pathname + (keys.length ? '?' + keys.join('&') : ''), 200);
+  }
+  function serverMs(r) {
+    try {
+      var m = /total;dur=(\d+)/.exec(r.headers.get('Server-Timing') || '');
+      return m ? +m[1] : 0;
+    } catch (err) { return 0; }
+  }
+  function joins(o, now) {
+    return now - o.at < JOIN_MS + (o.first ? 4000 : 0) || o.pending > 0 || (o.end && now - o.end < JOIN_MS);
+  }
+  function iframesLoading() {
+    var all = document.querySelectorAll('iframe');
+    for (var i = 0; i < all.length; i++) {
+      try {
+        var f = /** @type {HTMLIFrameElement} */ (all[i]);
+        if (!f.getClientRects().length) continue;
+        var d = f.contentDocument;
+        if (d && d.readyState !== 'complete') return true;
+      } catch (err) { /* another origin's frame: not ours to wait on */ }
+    }
+    return false;
+  }
+  var tickTimer = 0;
+  function tick() {
+    clearTimeout(tickTimer);
+    tickTimer = setTimeout(function () { settle(false); if (OPENING) tick(); }, 200);
+  }
+  function settle(leaving) {
+    var o = OPENING;
+    if (!o) return;
+    var now = epochNow();
+    if (document.visibilityState === 'hidden') o.spoilt = true;
+    var waited = now - o.at;
+    var done = !o.pending && !iframesLoading() && now - Math.max(o.last, o.end) >= QUIET_MS;
+    if (!leaving && !done && waited < MOST_MS) return;
+    OPENING = null;
+    clearTimeout(tickTimer);
+    // A tab put away while it loaded says nothing true about how long it took.
+    if (o.spoilt || (!o.reads && !o.first)) return;
+    var ms = o.pending || waited >= MOST_MS ? waited : Math.max(o.end || o.last, o.last) - o.at;
+    var props = { path: o.path, reads: o.reads, first: o.first };
+    if (o.chat) props.chat = o.chat;
+    if (o.slowest) { props.slowest = o.slowest; props.slowest_ms = o.slowest_ms; props.server_ms = o.server_ms; }
+    if (o.pending) props.left = true;
+    event('ui.ready', { object_type: o.chat && !o.first ? 'chat' : '', object_id: o.chat && !o.first ? o.chat : '',
+                        duration_ms: Math.max(0, ms), props: props });
+  }
+  if (typeof window.fetch === 'function') {
+    var fetchBefore = window.fetch;
+    window.fetch = function (input, init) {
+      var o = OPENING;
+      if (!o) return fetchBefore.apply(this, arguments);
+      var at, method = 'GET', later = '';
+      try {
+        at = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href);
+        method = String((init && init.method) || (typeof input === 'object' && input && 'method' in input ? input.method : 'GET')).toUpperCase();
+        var h = (init && init.headers) || null;
+        if (h) later = typeof h.get === 'function' ? (h.get('X-Rouh-Later') || '') : (h['X-Rouh-Later'] || h['x-rouh-later'] || '');
+      } catch (err) { return fetchBefore.apply(this, arguments); }
+      var now = epochNow();
+      if (at.origin !== location.origin || method !== 'GET' || at.pathname.indexOf('/api/') !== 0
+          || at.pathname.indexOf('/api/events') === 0 || later === '1' || !joins(o, now)) {
+        return fetchBefore.apply(this, arguments);
+      }
+      o.pending += 1;
+      o.reads += 1;
+      o.last = now;
+      var shape = shapeOf(at);
+      var done = function (r) {
+        var end = epochNow();
+        o.pending = Math.max(0, o.pending - 1);
+        o.end = Math.max(o.end, end);
+        if (end - now > o.slowest_ms) { o.slowest_ms = end - now; o.slowest = shape; o.server_ms = r ? serverMs(r) : 0; }
+      };
+      return fetchBefore.apply(this, arguments).then(function (r) { done(r); return r; },
+                                                     function (e) { done(null); throw e; });
+    };
+  }
+  document.addEventListener('load', function (e) {
+    if (OPENING && e.target && /** @type {Element} */ (e.target).tagName === 'IFRAME') {
+      OPENING.end = Math.max(OPENING.end, epochNow());
+      OPENING.reads += 1;
+    }
+  }, true);
 
   /* ---- typing: how much, never what ---- */
   var spells = [];
@@ -243,6 +362,7 @@
 
   /* ---- the tab ---- */
   function hidden() {
+    if (OPENING) OPENING.spoilt = true;
     finishTyping(true);
     if (shownAt) event('page.hidden', { duration_ms: Date.now() - shownAt });
     shownAt = 0;

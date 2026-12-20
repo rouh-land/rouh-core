@@ -163,34 +163,50 @@ async def book_calendar(org: str, who, cal, silo: str) -> tuple[str, str]:
     return "", f"Agreed; choose the calendar for meetings of your {side} silo on Live to have it put in"
 
 
+#: How long Google's list of calendars is kept for Live, in seconds: it was asked for on every
+#: visit, 0.75 s of the page (20 December 2026), and changes only when a calendar is made or shared.
+CALENDARS_KEPT = 120.0
+_CALENDARS: dict[str, tuple[float, list, dict]] = {}
+
+
 async def writable_calendars(org: str) -> dict:
     """What Live shows to choose from: the owner's calendars this Rouh may write to, each with
-    its side by the silo rules, and the calendar each side falls back to with no choice."""
+    its side by the silo rules, and the calendar each side falls back to with no choice. What
+    Google says is kept for `CALENDARS_KEPT` seconds; each calendar's side is read every time."""
     who, services = await asyncio.to_thread(_google_for, org)
     if who is None or services is None or getattr(services, "calendar", None) is None:
         return {"connected": False, "calendars": [], "fallback": {}}
     from rouh import silos
 
-    cal = services.calendar
-    try:
-        listed = await cal.calendars()
-    except Exception as exc:  # noqa: BLE001
-        if type(exc).__name__ == "NotConnected":   # no Google account on this Rouh yet: said as such
-            return {"connected": False, "calendars": [], "fallback": {}}
-        return {"connected": True, "calendars": [], "fallback": {}, "trouble": f"the calendar list could not be read ({type(exc).__name__})"}
+    got = _CALENDARS.get(str(org))
+    if got is not None and time.monotonic() - got[0] < CALENDARS_KEPT:
+        listed, fallback = got[1], got[2]
+    else:
+        cal = services.calendar
+        try:
+            listed = await cal.calendars()
+        except Exception as exc:  # noqa: BLE001
+            _CALENDARS.pop(str(org), None)
+            if type(exc).__name__ == "NotConnected":   # no Google account on this Rouh yet: said as such
+                return {"connected": False, "calendars": [], "fallback": {}}
+            return {"connected": True, "calendars": [], "fallback": {}, "trouble": f"the calendar list could not be read ({type(exc).__name__})"}
+        fallback = {}
+        whole = True
+        for side in ("work", "personal"):
+            try:
+                fallback[side] = (await _fallback_of(org, who, cal, side))
+            except Exception:  # noqa: BLE001
+                fallback[side] = ""
+                whole = False
+        if whole:
+            _CALENDARS[str(org)] = (time.monotonic(), listed, fallback)
     try:
         rm = (await asyncio.to_thread(silos.rule_map, who.user_id, who.org_id))["calendar"]
     except Exception:  # noqa: BLE001
         rm = {}
     out = [{"id": one["id"], "name": one["name"], "access": one["access"], "primary": one["primary"],
             "side": rm.get(one["id"], "")} for one in listed if one["writable"]]
-    fallback = {}
-    for side in ("work", "personal"):
-        try:
-            fallback[side] = (await _fallback_of(org, who, cal, side))
-        except Exception:  # noqa: BLE001
-            fallback[side] = ""
-    return {"connected": True, "calendars": out, "fallback": fallback}
+    return {"connected": True, "calendars": out, "fallback": dict(fallback)}
 
 
 async def _fallback_of(org: str, who, cal, silo: str) -> str:

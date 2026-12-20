@@ -765,7 +765,30 @@ def never_for_decision(row) -> str:
 
 
 def deciders(user_id, org_id) -> list[Scope]:
-    """Every contact who decides something now, with their scope: for the desk and the pages."""
+    """Every contact who decides something now, with their scope: for the desk and the pages.
+
+    Kept until a table it is worked out from is written to (`rouh/kept_reads.py`): it works out
+    every task's access for each delegate, about 0.35 s, and was worked out again under every
+    reading of the Decisions page, Goals and the list of chats (20 December 2026)."""
+    from . import kept_reads
+
+    return kept_reads.kept(("deciders", str(user_id), str(org_id)), _decider_tables(),
+                           lambda: _deciders(user_id, org_id))
+
+
+def _decider_tables() -> tuple[str, ...]:
+    """Every table a delegate's scope is worked out from: who was given what, the contacts and
+    their addresses, the grants, the tasks with their metas, projects, links, and the quests."""
+    from . import kept_reads
+    from .models import LongWork, PageGuest
+    from .models.objects import Link, ObjectRow, Project, Task
+    from .models.trust import Grant, TrustedAddress, TrustedContact
+
+    return kept_reads.tables_of(PageGuest, TrustedContact, TrustedAddress, Grant, Task, Project,
+                                Link, ObjectRow, LongWork)
+
+
+def _deciders(user_id, org_id) -> list[Scope]:
     from . import trusted
 
     from .models import PageGuest

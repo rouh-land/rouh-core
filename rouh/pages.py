@@ -1096,7 +1096,7 @@ def clean_file(root, rel: str) -> str:
         return rel
 
 
-def check(root, asked: str, raw: str = "") -> Path:
+def check(root, asked: str, raw: str = "", *, base: Path | None = None) -> Path:
     """The file ``asked`` names, if it may be served, or Refused saying why.
 
     ``asked`` is relative to the workspace and decoded once, as the route
@@ -1121,8 +1121,8 @@ def check(root, asked: str, raw: str = "") -> Path:
 
     # read_workspace's own checks: git's files, names secrets are kept under,
     # and anything a link leads to outside the folder.
-    base = Path(root).resolve()
-    target = resolve(base, rel)
+    base = base if base is not None else Path(root).resolve()
+    target = resolve(base, rel, base=base)
     # And this module's rules again, on where the links actually led.
     inside = target.relative_to(base).parts
     _check_parts(inside, rel)
@@ -1310,10 +1310,23 @@ class _Inliner:
         # are resolved by the map, and its folder prefixes, longest first.
         self.bare: set[str] = set()
         self.prefixes: list[tuple[str, str]] = []
+        # What each reference was found to be, for this page only: a page of 3,800 links
+        # named about a hundred files, and each was checked on disk again for every link,
+        # 2.1 s of the 2.5 s a step's page took on 20 December 2026.
+        self._found: dict[tuple, object] = {}
+        self._working: dict[tuple, str | None] = {}
+        self._checked: dict[tuple, object] = {}
+        self._base: Path | None = None
 
     def find(self, folder: str, ref: str, kinds: tuple[str, ...]):
         """``(asked, target, suffix, fragment)`` for the file ``ref`` names,
         read from ``folder``, if it may be put into this page, else None."""
+        key = (folder, ref, kinds)
+        if key not in self._found:
+            self._found[key] = self._find(folder, ref, kinds)
+        return self._found[key]
+
+    def _find(self, folder: str, ref: str, kinds: tuple[str, ...]):
         ref = re.sub(r"[\t\n\r]", "", ref.strip(_SPACE))
         if not ref or ref[0] in "#/?\\" or _SCHEME.match(ref):
             return None
@@ -1337,13 +1350,29 @@ class _Inliner:
         try:
             # The same function, and so the same rules, as a file asked for by
             # its own address: ``path`` is the address as the page wrote it.
-            target = check(self.root, asked, path)
+            target = self._check(asked, path)
         except Refused:
             return None
         suffix = os.path.splitext(target.name.lower())[1]
         if suffix not in kinds or os.path.splitext(asked.lower())[1] not in kinds:
             return None
         return asked, target, suffix, fragment
+
+    def _check(self, asked: str, path: str):
+        """`check`, once for each file this page names, by however many links and from wherever."""
+        key = (asked, path)
+        got = self._checked.get(key)
+        if got is None:
+            try:
+                if self._base is None:
+                    self._base = Path(self.root).resolve()
+                got = check(self.root, asked, path, base=self._base)
+            except Refused as exc:
+                got = exc
+            self._checked[key] = got
+        if isinstance(got, Refused):
+            raise got
+        return got
 
     def working_file(self, folder: str, ref: str) -> str | None:
         """The address ``self.files`` gives the working file a link names, read
@@ -1355,6 +1384,12 @@ class _Inliner:
         """
         if self.files is None:
             return None
+        key = (folder, ref)
+        if key not in self._working:
+            self._working[key] = self._working_file(folder, ref)
+        return self._working[key]
+
+    def _working_file(self, folder: str, ref: str) -> str | None:
         ref = re.sub(r"[\t\n\r]", "", ref.strip(_SPACE))
         if not ref or ref[0] in "#/?\\" or _SCHEME.match(ref):
             return None

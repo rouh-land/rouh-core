@@ -39,6 +39,8 @@ SYNC_EVERY = 30.0
 APPLY_EVERY = 1.0
 #: How long after a poke the sync waits, so a burst of changes is one read.
 POKE_GAP = 1.0
+#: A sync this recent is fresh enough for a page to read the list without starting another.
+FRESH = 10.0
 #: "Later" pressed on Telegram.
 LATER_SECONDS = 3 * 3600
 
@@ -61,6 +63,9 @@ class Desk:
         self._tasks: list[asyncio.Task] = []
         #: What every tab of each person's was last told, by "user/org" (`level`).
         self._last_counts: dict[str, dict] = {}
+        #: When each person's sources were last read in full, and the read going on now, by "user/org".
+        self._synced_at: dict[str, float] = {}
+        self._behind: dict[str, asyncio.Task] = {}
         #: async (who, address, subject, body): one email from Rouh's own mailbox, for the
         #: briefs a delegate is sent (`delegation.brief_delegates`). None sends nothing.
         self.mail = None
@@ -149,6 +154,8 @@ class Desk:
 
     async def sync(self, who, kinds=None) -> decisions.Synced:
         got = await asyncio.to_thread(decisions.sync, who, kinds)
+        if kinds is None:
+            self._synced_at[_whose_key(who)] = time.monotonic()
         if got.changed:
             await self.tell(who)
         for ident in got.new:
@@ -156,6 +163,29 @@ class Desk:
                 await self._phone_new(who, ident)
         await self._brief_delegates(who)
         return got
+
+    def behind(self, who) -> None:
+        """A page is about to read the list: its sources read again behind it, not before it.
+
+        The page's reading used to wait for every source to be read (1.7 to 6.4 s on 20 December
+        2026, the Decisions page's 4.3 s); the list it reads is the one the last sync left, at
+        most `SYNC_EVERY` old, and whatever this sync changes reaches every tab by the socket
+        (`tell`), which reads the list again. Nothing is started when the last full sync is
+        under `FRESH` seconds old, or one is already going."""
+        key = _whose_key(who)
+        if time.monotonic() - self._synced_at.get(key, 0.0) < FRESH:
+            return
+        going = self._behind.get(key)
+        if going is not None and not going.done():
+            return
+
+        async def read() -> None:
+            try:
+                await self.sync(who)
+            except Exception:
+                log.exception("decisions: the sources could not be read behind a page")
+
+        self._behind[key] = asyncio.create_task(read(), name="decisions-behind")
 
     async def _brief_delegates(self, who) -> None:
         """The decisions newly waiting on somebody the owner gave authority over them, emailed to

@@ -183,10 +183,29 @@ def _whose(who) -> dict:
     return {"org_id": str(who.org_id), "user_id": str(who.user_id)}
 
 
+#: The words of the pages read lately, by (path, size, time changed): a page is read on every
+#: visit, and a 3.3 MB one took half a second to take apart (20 December 2026), the same words
+#: each time until it changes.
+_WORDS: dict[tuple, tuple[str, str]] = {}
+_WORDS_KEPT = 64
+
+
 def _words(page) -> tuple[str, str]:
     """The page's words, one block a line, and their digest."""
+    try:
+        st = page.stat()
+        key = (str(page), st.st_size, st.st_mtime_ns)
+    except OSError:
+        key = None
+    if key is not None and key in _WORDS:
+        return _WORDS[key]
     text = "\n".join(text_of(page.read_text("utf-8", "replace")))[:MOST_TEXT]
-    return text, hashlib.sha256(text.encode("utf-8")).hexdigest()
+    got = text, hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if key is not None:
+        _WORDS[key] = got
+        while len(_WORDS) > _WORDS_KEPT:
+            _WORDS.pop(next(iter(_WORDS)))
+    return got
 
 
 def _visits(who, doc: str, now: float):

@@ -78,7 +78,7 @@ from django.conf import settings  # noqa: E402
 from django.core.asgi import get_asgi_application  # noqa: E402
 from django.urls import path, re_path  # noqa: E402
 
-from rouh import onebridge, reqtiming  # noqa: E402
+from rouh import onebridge, reqtiming, squeeze  # noqa: E402
 from rouh.onebridge import Socket as OneSocket  # noqa: E402
 from rouh.device_socket import DeviceSocket  # noqa: E402
 from rouh.web.consumers import NoSuchSocket, RouhSocket  # noqa: E402
@@ -194,8 +194,10 @@ async def _answer(scope, receive, send):
     return await _routes(scope, receive, send)
 
 
-# Every answer to `/api/` says where its time went, for a slow screen's notice (`rouh/reqtiming.py`).
-_timed = reqtiming.wrap(_answer)
+# Every answer to `/api/` says where its time went, for a slow screen's notice, and every
+# request's time is kept (`rouh/reqtiming.py`, `rouh/request_times.py`); a whole text answer is
+# compressed for a browser that reads gzip, since nothing on the way does (`rouh/squeeze.py`).
+_timed = reqtiming.wrap(squeeze.wrap(_answer))
 
 
 def _later(scope) -> str:

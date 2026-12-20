@@ -66,7 +66,7 @@ def _check_names(parts) -> None:
             raise Refused(f"{part} is a name secrets are kept under, so it is never read.")
 
 
-def resolve(root: str | os.PathLike, path: str) -> Path:
+def resolve(root: str | os.PathLike, path: str, *, base: Path | None = None) -> Path:
     """The file ``path`` names inside the repository at ``root``, or Refused.
 
     The names are checked twice: as asked, so ``.env`` is refused even where it
@@ -74,7 +74,8 @@ def resolve(root: str | os.PathLike, path: str) -> Path:
     harmless name that leads to ``.passphrase`` or out of the folder is refused
     too.
     """
-    base = Path(root).resolve()
+    # `base`: the root already resolved, by a caller checking many files of one page.
+    base = base if base is not None else Path(root).resolve()
     asked = str(path or "").strip()
     if not asked:
         raise Refused("No path was given.")

@@ -44,6 +44,13 @@ COMMANDS = {
                 "sizes (manage.py table_sizes). Only reads.",
         "manage": ["table_sizes"],
     },
+    "slow_pages": {
+        "what": "The slowest pages and readings of the last week, from what really happened: what the person "
+                "opened and waited a second or more for in the browser (ui.ready), and the server's code paths "
+                "by how often they took a second or more, with their database time (manage.py slow_pages, "
+                "rouh/request_times.py). Only reads.",
+        "manage": ["slow_pages"],
+    },
     "scrub_status": {
         "what": "How far the core's scrub of private reasoning out of llm_requests and llm_pieces "
                 "has got: its phase, rows read and scrubbed, its resume point, the sizes before and "

@@ -80,6 +80,13 @@ NAMES: dict[str, Kind] = {
     "ui.open": Kind(True, "The address changed: something was opened. object: what, read from "
                           "the address (task, step, project, file, chat, run, card, settings, place); "
                           "props.path."),
+    "ui.ready": Kind(True, "What was opened was ready: from the press or the address change that opened "
+                           "it (the tab's own start for the first) until the last of Rouh's readings it "
+                           "started came back (`rouh/request_times.py`). duration_ms: how long the person "
+                           "waited; object: as its ui.open; props.screen: the screen, as a kind "
+                           "(/chat, /tasks/{task}, /workspace/{file}.html); props.reads: how many readings; "
+                           "props.slowest: the slowest one's code path; props.slowest_ms; props.server_ms: "
+                           "its time inside Rouh; props.first: the tab's first screen."),
     "ui.typed": Kind(True, "A spell of typing in one field. count: characters typed; props.deleted, "
                            "props.pasted: characters deleted and pasted; duration_ms: time spent "
                            "typing; object: field and its key. Never what was typed."),
@@ -384,8 +391,10 @@ def take(who, body) -> dict:
             ident = ""
         props = event.get("props") if isinstance(event.get("props"), dict) else {}
         object_type, object_id = str(event.get("object_type") or ""), event.get("object_id") or ""
-        if name == "ui.open" and not object_type:
+        if name in ("ui.open", "ui.ready") and not object_type:
             object_type, object_id = place_of(str(props.get("path") or ""), str(props.get("chat") or ""))
+        if name == "ui.ready":
+            props = ready_props(props, object_type, str(object_id or ""))
         rows.append(_row(name, org_id=str(who.org_id), user_id=str(who.user_id), actor="person",
                          source="web", at=event.get("at"), session_id=session,
                          chat_id=_short(event.get("chat_id"), 128), object_type=object_type,
@@ -398,6 +407,33 @@ def take(who, body) -> dict:
 
 
 _NUMBERED = re.compile(r"^(\d+(?:-\d+)*)\.")
+
+
+def screen_of(object_type: str, object_id: str) -> str:
+    """The kind of screen something opened is, with the one thing it shows taken out: /chat,
+    /tasks/{step}, /workspace/{file}.html, /evolution. What `ui.ready` is ranked by."""
+    if object_type == "place":
+        return "/" + (object_id or "home")
+    if object_type == "settings":
+        return "/settings/" + object_id.split("/")[0]
+    if object_type == "file":
+        last = object_id.rsplit("/", 1)[-1]
+        ext = last.rsplit(".", 1)[-1].lower() if "." in last else "page"
+        return "/workspace/{file}." + ext[:6]
+    return "/" + (object_type or "home") + ("/{" + object_type + "}" if object_type else "")
+
+
+def ready_props(props: dict, object_type: str, object_id: str) -> dict:
+    """A `ui.ready`'s props, with its screen and its slowest reading said as code paths, never as
+    the thing they were of (`rouh/request_times.py`)."""
+    from .request_times import key_of
+
+    out = {k: props[k] for k in ("reads", "slowest_ms", "server_ms", "first", "left", "path", "chat") if k in props}
+    out["screen"] = screen_of(object_type, object_id)
+    slowest = str(props.get("slowest") or "")
+    if slowest.startswith("/"):
+        out["slowest"] = key_of("GET", slowest[:500]).split(" ", 1)[-1]
+    return out
 
 
 def place_of(path: str, chat: str = "") -> tuple[str, str]:

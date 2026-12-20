@@ -215,6 +215,26 @@ def _improvements_home(person) -> dict:
             "schedule": _schedule(person)}
 
 
+def _side_by_side(*calls) -> list:
+    """Each `(function, argument)` on a thread of its own with a database connection of its own,
+    closed when it is done, and what each gave, in order. One that fails fails the whole, as it
+    would have one after another."""
+    import contextvars
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import connection
+
+    def one(fn, arg):
+        try:
+            return fn(arg)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=len(calls), thread_name_prefix="synapse-home") as pool:
+        running = [pool.submit(contextvars.copy_context().run, one, fn, arg) for fn, arg in calls]
+        return [r.result() for r in running]
+
+
 def _home(person) -> dict:
     from rouh import modeldefaults
     from rouh.config import model_name
@@ -227,14 +247,19 @@ def _home(person) -> dict:
         seeds.seed_on_first_visit(person)
     status = ai.decisions_status(str(person.org_id))
     sets = datasets.listing(person)
+    # The cards are counted side by side: each is a few counts the database does, and one after
+    # another they waited 0.77 s of the page's 0.9 s on it (20 December 2026).
+    people, mail, calendar, meetings, improvements = _side_by_side(
+        (_people_home, person), (_mail_home, person), (_calendar_home, person),
+        (_meetings_home, person), (_improvements_home if lab else (lambda _p: {}), person))
     return {
         "lab": lab,
         "datasets": sets if lab else [d for d in sets if d.get("master")],
-        "people": _people_home(person),
-        "mail": _mail_home(person),
-        "calendar": _calendar_home(person),
-        "meetings": _meetings_home(person),
-        "improvements": _improvements_home(person) if lab else {},
+        "people": people,
+        "mail": mail,
+        "calendar": calendar,
+        "meetings": meetings,
+        "improvements": improvements,
         "kinds": kinds.catalogue(),
         "examples": seeds.examples() if lab else [],
         "settings": numbers.catalogue({}),

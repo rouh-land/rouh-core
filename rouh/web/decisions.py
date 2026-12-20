@@ -51,7 +51,8 @@ async def listing(request: HttpRequest):
     me = await asyncio.to_thread(_signed_in, request)
     if me is None:
         return refuse("Sign in first.", 401)
-    await _desk().sync(me)
+    # What the last sync left, at once; the sources are read again behind it (`Desk.behind`).
+    _desk().behind(me)
     got = await asyncio.to_thread(decisions.lines, me)
     return answer(got, headers=NO_STORE)
 
