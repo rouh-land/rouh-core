@@ -48,7 +48,7 @@ from .documents import DocumentsError
 from .hookbodies import CLOSING_TEXT
 from .terminals import read_exit, session_alive
 from .views import (API_ERROR, ENDED, OVER_COST, OVER_MEMORY, between_turns, cut_off, delivered,
-                    ended_state, work_left)
+                    ended_state, stopped, work_left)
 
 if TYPE_CHECKING:  # pragma: no cover
     from .program import Program
@@ -3099,10 +3099,22 @@ class Runs(_RunInteraction):
                or (land_why and self.repairable({"reason": land_why})) else {})})
         if left and leaves.get("unsaved") and land_why:
             left = f"{left}: landing them was tried as it ended and failed, because {land_why[:300]}"
+        # Stopped on purpose - asked of this program by the person, by Rouh or by its own tidying,
+        # or sent a stopping signal from outside, the way one run stops another - is no news for
+        # the phone: whoever stopped it knows, what it left stays in its checkout for the tidying,
+        # and Rouh settles the rest itself (`rouh/one_jobs.py`, ``_settle_left``). Petar, 20
+        # December 2026, of run 7975441e, stopped because he had stopped that work: "I shouldn't
+        # receive that message."
+        on_purpose = (how not in (None, "exited", "lost", "failed-to-start", OVER_MEMORY,
+                                  API_ERROR, "codex-error", "reaped")
+                      or (how is None and stopped(sig, code)))
         if run.get("redone_as"):
             # Not lost and not the person's: a fresh run writes the change again, and Rouh says so
             # once, from the entry that started it (``work.redone``).
             pass
+        elif on_purpose and state in ("unfinished", "failed"):
+            self.list.append("work.unfinished", run=run_id, body={
+                "why": (left or "it was stopped")[:400], "on_purpose": True, "told": False})
         elif state == "reaped" and left:
             # Cleaned up on the clock with its work not on main: that work is
             # in its checkout, which is kept, and somebody has to know.

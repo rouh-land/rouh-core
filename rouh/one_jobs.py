@@ -236,6 +236,58 @@ def cut_short_why(body: dict, run: dict | None = None) -> str:
     return "it was interrupted on our side"
 
 
+#: How a run ends when somebody meant it to end: the person or Rouh pressed Stop or asked for it,
+#: it was put away, the program closed it to make room or because it sat idle at its prompt, or it
+#: reached its cost cap. Its leftover work is kept quietly (`OneLander._settle_left`). Not here:
+#: being cleaned up after hours of nothing happening (``reaped``), an error that stopped it, or
+#: ending by itself, each of which is settled by carrying it on once.
+ON_PURPOSE = frozenset({"stopped", "closed-idle", "closed-for-room", "succeeded", "over-cost"})
+
+
+def stopped_on_purpose(run: dict, body: dict) -> bool:
+    """Whether somebody meant this run to end: a stop asked of the program stands on the run
+    (``close_wanted``, `one/views.py`) or its ``run.ended`` says how it was stopped."""
+    how = str((run or {}).get("close_wanted") or (body or {}).get("how") or "")
+    return how in ON_PURPOSE
+
+
+#: What a run carried on to settle its leftover work starts its last line with when that work is
+#: no longer wanted (`SETTLE`), so nothing more is said about it.
+SET_ASIDE = re.compile(r"^[\s*_>#-]*SET ASIDE\b[*_]*\s*:?.*$", re.M)
+
+#: The message a run that ended with work not on main is carried on with, once (`_settle_left`).
+SETTLE = ("Your run stopped before it finished, and it left work that is not on main. Settle it "
+          "yourself, without asking anyone. First decide whether that work is still wanted: "
+          "fetch main and read what landed there since you started (git fetch origin main, then "
+          "git log HEAD..origin/main), and the AGENTS.md of the task you worked on if there is "
+          "one. If the person stopped this work, or newer work on main replaces it, change "
+          "nothing and commit nothing, and end your last message with one line that starts "
+          "SET ASIDE: and says why in a few plain words. Otherwise finish only what you were "
+          "asked: commit it, land it with ./land.sh, and say what land.sh said.")
+
+#: The one sentence said when that did not settle it either: nothing to decide, no file paths.
+NOT_FINISHED = ("This job was interrupted before it finished. Rouh tried to finish it for you, but "
+                "that did not work either. Nothing is needed from you and nothing is lost: ask "
+                "again if you still want it done.")
+
+#: The ``app_state`` key that says a run was carried on once to settle its leftover work.
+SETTLE_CLAIM = "settle_left:"
+
+
+def _claim_settle(run_id: str) -> bool:
+    """Take the one carrying-on a run gets to settle its leftover work. True the first time."""
+    from django.db import IntegrityError, transaction
+
+    from .models.memory import AppState
+
+    try:
+        with transaction.atomic():
+            AppState.objects.create(key=f"{SETTLE_CLAIM}{run_id}"[:500], value="1")
+    except IntegrityError:
+        return False
+    return True
+
+
 def _live_words(summary: str, live: bool, deployed: str) -> str:
     """Whether a change is live, in words and with no commit, for the foot of its report, or ""
     when its own closing words say so already (Petar, 4 December 2026: no hashes on screen)."""
@@ -469,7 +521,7 @@ class OneLander(Lander):
                               "saved": bool(run.get("saved") or run.get("landed"))}}
         result = await self.report(entry)
         kind = str((result or {}).get("kind") or "")
-        if kind in ("", "carried_on", "silent", "deployed"):
+        if kind in ("", "carried_on", "silent", "deployed", "set_aside", "settling"):
             return ""
         return ("it stopped before it finished" if kind == "cut_short"
                 else "it finished") + ", and that is now said in the chat it came from"
@@ -549,7 +601,9 @@ class OneLander(Lander):
             result["kind"] = "goal_step"
             self._reported[run_id] = said
             return result
-        if kind in ("run.ended", "work.not-landed") and await self._goal_step_done(
+        if kind in ("run.ended", "work.not-landed") and not (
+                kind == "run.ended" and _left_behind(body) and stopped_on_purpose(run, body)
+        ) and await self._goal_step_done(
                 run_id, final, [], ok=False,
                 why=_left_behind(body) or str(body.get("why") or result.get("reason") or "")):
             # Its step says it is stuck and why; the report below still goes on.
@@ -559,7 +613,7 @@ class OneLander(Lander):
         elif kind == "run.ended" and not _left_behind(body):
             await self._show_cut_short(run_id, title, result, run, body)
         elif kind == "run.ended":
-            await self._show_left_behind(run_id, title, final, result, run, body)
+            await self._settle_left(run_id, title, final, result, run, body, ended=True)
         elif run.get("stalled") and (kind in ("agent.pause-ended", "work.landed") or (
                 kind == "work.nothing-new" and not _left_behind(body))):
             # Its turn was called over for it, so whatever was saved on the
@@ -573,10 +627,12 @@ class OneLander(Lander):
         elif kind == "agent.stopped":
             await self._show_done(run_id, title, final, result)
         elif kind == "work.nothing-new":
-            if space == "rouh" or _left_behind(body):
-                # Work left uncommitted is unfinished in any space: an
-                # "Answer" card with Done on it would hide it.
-                await self._show_unsaved(run_id, title, final, result, body, run)
+            if _left_behind(body):
+                # Work left uncommitted is never an "Answer" with Done on it, and never a
+                # "Needs you" either: Rouh settles it itself (`_settle_left`).
+                await self._settle_left(run_id, title, final, result, run, body, ended=False)
+            elif space == "rouh":
+                await self._show_done(run_id, title, final, result)
             else:
                 await self._show_answer(run_id, title, final, result)
         elif kind == "work.not-landed":
@@ -810,42 +866,76 @@ class OneLander(Lander):
 
     # --- a run that ended with work nobody saved ----------------------------------
 
-    async def _show_left_behind(self, run_id, title, final, result, run, body) -> None:
-        """The run is over and some of its work never reached main.
+    async def _settle_left(self, run_id, title, final, result, run, body, *, ended: bool) -> None:
+        """A run, or its turn, ended with work that is not on main: Rouh settles it itself.
 
-        This is the one report that is not about a turn. "Done" everywhere else
-        means committed and on main; this says, in the same breath, what is on
-        main and what is not, and where the checkout still holding it is, so the
-        work can be finished rather than found weeks later.
+        Petar, 20 December 2026, of a "Needs you" card for run 7975441e, stopped because he had
+        stopped that work, which listed fifteen file paths, said its paragraph twice and asked
+        him nothing: "I shouldn't receive that message. It tells me nothing, it is too busy, I
+        don't understand it let alone a simple user." What to do with leftover work is a
+        technical choice, and technical choices are Rouh's. So:
+
+        - **Stopped on purpose** (by the person, by Rouh, by the program's own tidying:
+          `stopped_on_purpose`): nothing is said. The leftovers stay in its folder, which the
+          program never removes while it holds work, and the normal tidying clears them later.
+        - **Set aside by the run itself**, carried on below and finding its work superseded
+          (its last words start ``SET ASIDE:``): nothing is said either.
+        - **Anything else**, once: the run is carried on with `SETTLE`, which has it judge
+          whether the work is still wanted, and land it if it is, or set it aside if newer work
+          on main replaced it. Its next turn is what is reported, the ordinary way.
+        - **Carried on already and still not on main**, or it cannot be carried on: one plain
+          sentence, with nothing to decide and no file paths (`NOT_FINISHED`); what it left is
+          on the run's page, behind the report's link.
         """
         left = _left_behind(body)
-        saved = bool(body.get("saved"))
-        where = (f"Some of its work is on main; {left}." if saved
-                 else f"None of its work reached main: {left}.")
         cwd = str(run.get("cwd") or body.get("kept_at") or "")
-        # Whether anything is lost, and where it is, in plain words (Petar, 10 December 2026: the
-        # notice says which files were left, where they are kept and whether anything is lost).
-        # The program never removes a checkout that still holds work (`Runs.holds_work`).
-        kept = (f"Nothing is lost: they are kept in its folder, {cwd}, which is not removed "
-                "while they are there." if cwd and body.get("dirty") else "")
-        blocks = [{"block": "text", "text": where}]
-        if kept:
-            blocks.append({"block": "text", "text": kept})
-        said = answer_from(final)
-        if said:
-            blocks.append({"block": "text", "text": said})
-        card_id = await self._card(f"Unfinished: {title}", blocks,
-                                   foot={"ended": run_report.STOPPED,
-                                         "why": "it ended with work that is not on main"})
-        result.update(kind="unfinished", card_id=card_id,
-                      reason=" ".join(x for x in (where, kept) if x), saved=saved)
-        log.warning("one run %s ended unfinished: %s (checkout %s)", run_id, left, cwd or "gone")
+        if ended and stopped_on_purpose(run, body):
+            result.update(kind="set_aside", reason="it was stopped on purpose")
+            log.info("run %s was stopped on purpose and left work behind, kept quietly: %s "
+                     "(checkout %s)", run_id, left, cwd or "gone")
+            return
+        aside = SET_ASIDE.search(final or "")
+        if aside:
+            result.update(kind="set_aside", reason="it set its own work aside")
+            log.info("run %s set its leftover work aside: %s (checkout %s)",
+                     run_id, aside.group(0).strip()[:200], cwd or "gone")
+            return
+        if await self._carry_on_once(run_id, run):
+            result.update(kind="settling", reason=left)
+            log.info("run %s ended with work not on main (%s): carried on once to settle it",
+                     run_id, left)
+            return
+        card_id = await self._card(f"Stopped: {title}",
+                                   [{"block": "text", "text": NOT_FINISHED}],
+                                   foot={"ended": run_report.STOPPED})
+        result.update(kind="cut_short", card_id=card_id, reason=NOT_FINISHED,
+                      saved=bool(body.get("saved") or run.get("landed")))
+        log.warning("run %s did not finish and could not be settled by itself: %s (checkout %s)",
+                    run_id, left, cwd or "gone")
         await self._say(
-            f'[The job "{title}" has ended without finishing. {where} Its checkout is still at '
-            f"{cwd or 'nowhere it can be found'}, and card {card_id} says so. Tell the person "
-            "plainly, in one or two short sentences, that it did not finish and that its work "
-            "is not on main. Do not say it is done. Do not start anything.]"
+            f'[The job "{title}" stopped before it finished, and carrying it on did not finish '
+            "it either. Its unsaved work is kept. Tell the person in one plain sentence that it "
+            "did not finish and that they can ask again if they still want it. No file names, "
+            "no folders, no codes. Do not start anything.]"
         )
+
+    async def _carry_on_once(self, run_id: str, run: dict) -> bool:
+        """Carry the run on with `SETTLE`, once in its life. True when it was carried on."""
+        if str(run.get("kind") or "agent") != "agent":
+            return False
+        try:
+            if not await asyncio.to_thread(_claim_settle, run_id):
+                return False
+        except Exception:
+            log.exception("could not read whether run %s was carried on to settle already", run_id)
+            return False
+        try:
+            await self.one.ask("say", run=run_id, text=SETTLE)
+        except Exception as exc:  # noqa: BLE001 - said once, plainly, instead
+            log.warning("run %s could not be carried on to settle its leftover work: %s",
+                        run_id, exc)
+            return False
+        return True
 
     async def _show_cut_short(self, run_id, title, result, run, body) -> None:
         """The run is over before it finished, and nothing of it is left behind to save.
@@ -944,59 +1034,4 @@ class OneLander(Lander):
             f'[The job "{title}" was waiting on work it started, and {why}, so its turn was '
             f"called over. {saved} Card {card_id} says so. Tell the person plainly in one or two short "
             "sentences that it did not finish. Do not say it is done. Do not start anything.]"
-        )
-
-    async def _show_unsaved(self, run_id, title, final, result, body, run=None) -> None:
-        """A turn of a change to Rouh that put nothing new on main.
-
-        Two different things, and the card says which, because the word on it
-        is read before anything else on it. A turn that left its changes
-        uncommitted has work that is not saved, and is called unfinished, the
-        same word the run's own end uses for it. Anything else is a turn with
-        nothing to save: an answer, a look round, or a follow-up to a change
-        that is on main already from an earlier turn.
-
-        This card used to be called "Not saved" in every case, and a run that
-        had pushed its own work with `./land.sh` arrived here too, so a change
-        that was on main and deployed was put in front of the person as "NOT
-        SAVED: Draggable divider..." (feedback fr_9e9cea243870, 23 September
-        2026). That run is reported as landed now (`one/asuser.py`); what is
-        left here is only ever a turn that truly put nothing new on main.
-        """
-        left = _left_behind(body)
-        if not left:
-            await self._show_done(run_id, title, final, result)
-            return
-        # An earlier turn's landing is its own news, already reported, and it
-        # stays true: said here so this card is not read as though nothing of
-        # the run ever reached main, nor as though the later work did.
-        earlier = str((run or {}).get("landed") or "")[:7]
-        before = (f"Its earlier work is on main at {earlier}, and that is unchanged. "
-                  if earlier else "")
-        blocks = [{"block": "text",
-                   "text": f"Its earlier work is saved and unchanged. Nothing new reached main "
-                           f"since: {left}." if earlier
-                   else f"Nothing new reached main: {left}."}]
-        if (run or {}).get("stalled"):
-            blocks.append({"block": "text",
-                           "text": f"It stopped waiting: {run['stalled']}."})
-        said = answer_from(final)
-        if said:
-            blocks.append({"block": "text", "text": said})
-        what = "change to your own code" if run and run.get("space") == "rouh" else "job"
-        card_id = await self._card(f"Unfinished: {title}", blocks,
-                                   foot={"ended": run_report.STOPPED,
-                                         "why": "nothing new of it reached main"})
-        cwd = str((run or {}).get("cwd") or body.get("kept_at") or "")
-        kept = (f" Nothing is lost: they are kept in its folder, {cwd}, which is not removed "
-                "while they are there." if cwd and body.get("dirty") else "")
-        result.update(kind="unfinished", card_id=card_id, reason=left + "." + kept)
-        log.info("change to Rouh %s stopped with nothing saved: %s", run_id, left)
-        spoken = summary_from(final, limit=1500)
-        await self._say(
-            f'[The {what} "{title}" has stopped, and nothing new of it '
-            f"reached main: {left}. {before}Card {card_id} says so. In its own words: "
-            f"{spoken or 'it said nothing that could be read'} Tell the person plainly in one "
-            "or two short sentences that this work is not on main. Do not say it is done. "
-            "Do not start anything.]"
         )

@@ -356,8 +356,10 @@ def details_from(final_text: str, blocks, overview: str = "") -> str:
         kind, label = one.get("block"), str(one.get("label") or "").strip()
         if kind == "text":
             text = str(one.get("text") or "").strip()
-            if text and text == str(overview or "").strip():
-                continue  # said already, as the overview
+            if text and " ".join(text.split()) in " ".join(str(overview or "").split()):
+                # Said already, as the overview or a part of it: a report whose overview joined
+                # two of its blocks said each of them a second time (Petar, 20 December 2026).
+                continue
             if text and whole and text in said:
                 if placed:
                     continue

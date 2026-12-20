@@ -94,6 +94,7 @@ A body over 16,000 bytes has its longest text fields shortened, and says which i
 | `work.not-landed` | `reason`, `files`, `sent_back` (it was sent back once to fix a clash) |
 | `work.nothing-new` | `dirty`, `unsaved`: the turn committed nothing, and whether its checkout still holds changes never committed or commits not on main |
 | `work.unfinished` | `why`, `sent_back`: the turn ended with work uncommitted and the run was asked, once, to finish it |
+| `work.unfinished` (at its end) | `why`, `on_purpose`, `told`: the run ended with work not on main and nobody is told - it was stopped on purpose, or the program or Rouh settles it by itself |
 | `copy.kept` | `branch`, `sha`, `commits`: commits made on the server's copy's own main were kept on `branch` and the copy moved onto main (no run) |
 | `copy.kept-landed` | `branch`, `sha`: those commits reached main through land.sh |
 | `copy.kept-not-landed` | `branch`, `reason`, `conflict`: they did not, and stay on `branch` |
