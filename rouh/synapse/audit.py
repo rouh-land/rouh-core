@@ -71,14 +71,22 @@ def sample(ds: dict, kind: str, n: int, seed: int = 85) -> list[dict]:
         return [{"kind": kind, "ids": [str(r["id"]), str(r["alias_of"])], "claim": "these are the same person",
                  "a": f"{r['at']}\n{_snip(r['ar'])}", "b": f"{r['bt']}\n{_snip(r['br'])}"} for r in rows]
     if kind == "replaced":
-        rows = db.rows("SELECT n.item_id, n.by_item, n.by_claim, n.claim_text, n.changed_on, b.xray AS bx, a.title AS at, "
+        from . import dreaming, recheck
+
+        rows = db.rows("SELECT n.item_id, n.by_item, n.by_claim, n.claim_text, n.changed_on, n.change_id, a.title AS at, "
                        "b.title AS bt FROM synapse.claim_note n JOIN synapse.item a ON a.id = n.item_id JOIN synapse.item b ON "
                        "b.id = n.by_item WHERE n.dataset_id = %s AND n.note = 'replaced' ORDER BY md5(n.id::text || %s) "
                        "LIMIT %s", (ds["id"], salt, n))
         out = []
         for r in rows:
-            claims = (r["bx"] or {}).get("claims") or []
-            newer = (claims[r["by_claim"]] or {}).get("c") if r["by_claim"] is not None and r["by_claim"] < len(claims) else ""
+            # The newer statement as memory holds it now, the same way the recheck finds it (85-05): never another
+            # claim that came to sit at the old index when the newer item was read again.
+            ch = db.row("SELECT * FROM synapse.dream_change WHERE id = %s", (r["change_id"],)) or \
+                {"new_item": r["by_item"], "new_claim": r["by_claim"], "payload": {}}
+            if (ch.get("payload") or {}).get("said"):
+                newer = (ch.get("payload") or {}).get("new_text") or ""
+            else:
+                newer = recheck.newer_statement(ch, dreaming._items(ds["id"], [r["by_item"]]))[1]
             out.append({"kind": kind, "ids": [str(r["item_id"]), str(r["by_item"])],
                         "claim": f"the newer statement replaces the older one (as of {r['changed_on']})",
                         "a": f"OLDER, from '{r['at']}': {r['claim_text']}", "b": f"NEWER, from '{r['bt']}': {newer or '(not found)'}"})
@@ -110,9 +118,11 @@ GRADE_INSTRUCTIONS = """You audit a memory system's own decisions about a person
 it made and the material it made it from. Say whether the decision is right, wrong, or unsure when the material
 cannot tell, and why in at most 25 words. Kinds: a link between two items (is that relation real?); two people
 folded into one (are they the same person?); a fact marked replaced by a newer one (does the newer one really
-replace it, about the same thing?); a sensitivity label (normal, private, special, unlabelled: special is health,
-money, legal or intimate matters; private is personal but not special; is the label right for the text?); two
-items flagged as the same (are they the same item stored twice?)."""
+replace it, about the same thing, so the older is no longer true? both can be true is wrong); a sensitivity label
+(normal, private, special, unlabelled: special is only a real person's own health, money, legal or intimate
+matters; private is personal but not special, such as account ids or contact details; technical documents,
+mock-ups with made-up data and general research are normal; is the label right for the text?); two items flagged
+as the same (are they the same item stored twice? files only when their contents match)."""
 
 
 def grade(ds: dict, cases: list[dict], say=print) -> list[dict]:
@@ -213,34 +223,89 @@ def agreement(result: dict, disagree: set[int]) -> dict:
             "rates_by_owner": rates(fixed)}
 
 
-def remeasure(who, *, by: str = "dated duplicates") -> dict:
-    """The rates again after a fix, with no model asked: each graded case of the last run that the fix took back
-    (its duplicate rejected or undone with `decided_by` starting `by`, as `dreaming.separate_dated_duplicates`
-    writes) leaves the count, and every other case keeps the grade it had, even one whose decision went away for
-    another reason since, so the change in the rate is the fix's alone. Duplicates are the only kind so far."""
+def owner_says(result: dict, spot: dict[int, str]) -> dict:
+    """The owner's own verdicts on spot-checked samples, by their spot-check number (1 to 50, as the step's page and
+    Decision 574 number them), kept with the audit by the sample's audit number. His word replaces the model's grade
+    wherever he gave one, unsure included (20 December 2026: "Use your four: 20, 25, 26, 46")."""
+    picks = result.get("spot_check") or []
+    owner = dict(result.get("owner") or {})
+    for s_no, verdict in spot.items():
+        if verdict not in ("right", "wrong") or not 1 <= int(s_no) <= len(picks):
+            raise ValueError(f"spot-check sample {s_no} as {verdict}")
+        owner[str(picks[int(s_no) - 1])] = verdict
+    result["owner"] = owner
+    return owner
+
+
+def _owner_verdicts(result: dict) -> list[dict]:
+    owner = result.get("owner") or {}
+    return [{**c, "verdict": owner.get(str(c.get("n")), c.get("verdict")), "model_verdict": c.get("verdict")}
+            for c in result["cases"]]
+
+
+#: What each fix writes on what it takes back (`decided_by` of a dream change, or the label's `rechecked.by`).
+FIXES = {"duplicate": ("dated duplicates, 85-03", "different files, 85-05"),
+         "replaced": ("recheck of replaced facts, 85-05",),
+         "sensitivity": ("recheck of special labels, 85-05",)}
+
+
+def _taken_back(ds: dict, c: dict) -> tuple[str, str]:
+    """("taken", fix) when a fix took this graded case back, ("gone", "") when its decision went away for another
+    reason, ("", "") when it still stands."""
+    ids = c.get("ids") or []
+    if c["kind"] == "sensitivity" and ids:
+        why = db.value("SELECT sensitivity_why FROM synapse.item WHERE id = %s", (ids[0],)) or {}
+        by = str((why.get("rechecked") or {}).get("by") or "")
+        return ("taken", by) if by in FIXES["sensitivity"] else ("", "")
+    if c["kind"] in ("duplicate", "replaced") and len(ids) >= 2:
+        if c["kind"] == "duplicate":
+            rows = db.rows("SELECT state, decided_by FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'duplicate' "
+                           "AND %s::uuid = ANY(items) AND %s::uuid = ANY(items)", (ds["id"], ids[0], ids[1]))
+        else:
+            rows = db.rows("SELECT state, decided_by FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'superseded' "
+                           "AND old_item = %s AND new_item = %s", (ds["id"], ids[0], ids[1]))
+        if any(r["state"] in ("waiting", "shown", "applied") for r in rows):
+            return "", ""
+        for r in rows:
+            for fix in FIXES[c["kind"]]:
+                if str(r["decided_by"] or "").startswith(fix):
+                    return "taken", fix
+        return "gone", ""
+    return "", ""
+
+
+def remeasure(who) -> dict:
+    """The rates again after the fixes, with no model asked (85-04, 85-05). Every grade is the owner's where he
+    gave one (`owner_says`), else the model's. A graded case a fix took back leaves the count, except a label that
+    was right before, which a recheck that changed it made wrong; every other case keeps its grade, even one whose
+    decision went away for another reason since, so the change in a rate is the fixes' alone. Each kind also says
+    how many cases graded right a fix took back, the price of the fix."""
     from . import master
 
     ds = master.of(str(who.org_id), str(who.user_id))
     with open(os.path.join(_dir(), "audit.json"), encoding="utf-8") as fh:
         result = json.load(fh)
-    kept, gone, elsewhere = [], [], []
-    for c in result["cases"]:
-        if c["kind"] == "duplicate" and len(c.get("ids") or []) >= 2:
-            rows = db.rows("SELECT state, decided_by FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'duplicate' "
-                           "AND %s::uuid = ANY(items) AND %s::uuid = ANY(items)", (ds["id"], c["ids"][0], c["ids"][1]))
-            standing = any(r["state"] in ("waiting", "shown", "applied") for r in rows)
-            if not standing and any(str(r["decided_by"] or "").startswith(by) for r in rows):
-                gone.append(c)
-                continue
-            if not standing:
-                elsewhere.append(c)
+    cases = _owner_verdicts(result)
+    kept, taken, elsewhere = [], [], []
+    for c in cases:
+        what, fix = _taken_back(ds, c)
+        if what == "taken":
+            taken.append({"n": c.get("n"), "kind": c["kind"], "verdict": c["verdict"], "fix": fix})
+            if c["kind"] == "sensitivity" and c["verdict"] == "right":
+                kept.append({**c, "verdict": "wrong"})
+            continue
+        if what == "gone":
+            elsewhere.append({"n": c.get("n"), "kind": c["kind"], "verdict": c["verdict"]})
         kept.append(c)
-    waiting = db.value("SELECT count(*) FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'duplicate' "
-                       "AND state = 'waiting'", (ds["id"],))
-    return {"from_run": result.get("at"), "fix": by, "before": result.get("rates"), "after": rates(kept),
-            "taken_back": [{"n": c.get("n"), "verdict": c.get("verdict")} for c in gone],
-            "gone_otherwise_kept_in_count": [{"n": c.get("n"), "verdict": c.get("verdict")} for c in elsewhere],
-            "duplicates_waiting_now": waiting}
+    lost_right = {k: sum(1 for t in taken if t["kind"] == k and t["verdict"] == "right") for k in KINDS}
+    return {"from_run": result.get("at"), "owner_verdicts": result.get("owner") or {},
+            "before_by_model": result.get("rates"), "before": rates(cases), "after": rates(kept),
+            "taken_back": taken, "right_ones_taken_back": lost_right,
+            "gone_otherwise_kept_in_count": elsewhere,
+            "duplicates_waiting_now": db.value("SELECT count(*) FROM synapse.dream_change WHERE dataset_id = %s AND "
+                                               "kind = 'duplicate' AND state = 'waiting'", (ds["id"],)),
+            "replaced_applied_now": db.value("SELECT count(*) FROM synapse.dream_change WHERE dataset_id = %s AND "
+                                             "kind = 'superseded' AND state = 'applied'", (ds["id"],))}
 
 
 # --- undo, checked on real rows and rolled back --------------------------------------------------------------

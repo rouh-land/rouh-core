@@ -509,6 +509,12 @@ def sync_files(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: i
                        "source_key": key, "said_at": _when(st.st_mtime), "file_name": name,
                        "file_size": st.st_size, "file_type": os.path.splitext(name)[1].lower().lstrip("."),
                        "file_mtime": str(int(st.st_mtime))}
+            from .dreaming import file_hash
+
+            # What the file holds, so two files of one name in two folders are one only when this matches (85-05).
+            digest = file_hash(path)
+            if digest:
+                payload["sha256"] = digest
             if kind == "file":
                 # A picture, a file no model can read, or a print copy, page source or code file
                 # (`by_name_only`): filed by its name and path, with no model call (Petar, 23 November 2026,

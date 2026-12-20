@@ -94,7 +94,7 @@ orb = None
 INSTRUCTIONS = """You compare the items of one person's memory, Synapse, written at different times, and propose corrections to how they are read. You never change anything yourself: code checks every quote you give against the items' stored text and applies only what passes.
 
 Propose only what the items' own words show. The kinds:
-- superseded: a claim (old_item, old_claim) is replaced by a later item's claim (new_item, new_claim): a newer code, a changed date or time, a changed price or amount, a cancelled or deleted event, a decision changed. new_item must be later than old_item. changed_on is the date the change was made, YYYY-MM-DD (the later item's date when nothing else says).
+- superseded: a claim (old_item, old_claim) is replaced by a later item's claim (new_item, new_claim) that gives a new value for the very same thing, so the older claim is no longer true: a newer code, a changed date or time, a changed price or amount, a cancelled or deleted event, a decision changed, something that was broken now fixed. new_item must be later than old_item, and new_claim must be one of its numbered claims, never -1. changed_on is the date the change was made, YYYY-MM-DD (the later item's date when nothing else says). same_thing says what both claims are about, old_value and new_value what each says it is, and both_true is true when both claims can be true at once: then it is not superseded. Not superseded: a newer claim on the same topic that adds a detail, counts something, tells a later event, says who did something, or describes another screen, step or part ("the runs are live, leave them alone" and "eleven runs are open" are both true; "Rouh put the email back in the inbox" and "Rouh archived it at 17:37" are two events).
 - ask_closed: an ASK claim marked open (old_item, old_claim) was answered or done, as a later item shows (new_item, and new_claim or -1).
 - promise_kept: a PROMISE claim marked open was kept, as a later item shows.
 - duplicate: old_item and new_item are the same thing stored twice: the same receipt, the same message, a forwarded copy of it. Two items with the same title and the same text are a duplicate. Never two different things about the same subject, and never two events or meetings on different dates (the same holiday in two years is two events).
@@ -107,6 +107,7 @@ For each proposal:
 - quotes: at least one short quote from every item it names, copied word for word from that item's TEXT or a claim's q, exactly as written. A proposal whose quotes are not in its items is thrown away.
 - reason: one plain sentence of at most 30 words saying what changed and how the items show it. No em dashes.
 - question, answer_before, answer_after: a question this change affects and its answer before and after the change, a few words each; all three empty when no question fits.
+- same_thing, old_value, new_value, both_true: for superseded and contradiction, as above; for other kinds empty and false.
 Unused numbers are -1 and unused text is empty."""
 
 SCHEMA = {
@@ -114,7 +115,8 @@ SCHEMA = {
     "properties": {"proposals": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
         "required": ["kind", "old_item", "old_claim", "new_item", "new_claim", "changed_on", "new_kind", "reason",
-                     "quotes", "question", "answer_before", "answer_after"],
+                     "quotes", "question", "answer_before", "answer_after", "same_thing", "old_value", "new_value",
+                     "both_true"],
         "properties": {
             "kind": {"type": "string", "enum": list(MODEL_KINDS)},
             "old_item": {"type": "integer"}, "old_claim": {"type": "integer"},
@@ -126,6 +128,8 @@ SCHEMA = {
                 "type": "object", "additionalProperties": False, "required": ["item", "quote"],
                 "properties": {"item": {"type": "integer"}, "quote": {"type": "string"}}}},
             "question": {"type": "string"}, "answer_before": {"type": "string"}, "answer_after": {"type": "string"},
+            "same_thing": {"type": "string"}, "old_value": {"type": "string"}, "new_value": {"type": "string"},
+            "both_true": {"type": "boolean"},
         }}}},
 }
 
@@ -531,6 +535,76 @@ def apart_in_time(a: dict, b: dict) -> str:
     return f"they happen at different times ({x.replace('T', ' ')} and {y.replace('T', ' ')})"
 
 
+def file_hash(path: str) -> str:
+    """The sha256 of a file's contents, read in pieces; "" when it cannot be read."""
+    import hashlib
+
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as fh:
+            for piece in iter(lambda: fh.read(1 << 20), b""):
+                h.update(piece)
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
+def fingerprint(it: dict) -> str:
+    """What a stored file's contents are, as a sha256: kept with the item (`meta.sha256`, since 85-05 for the
+    workspace's files and always for a mail's attachments), else read from the workspace file it came from and
+    kept from then on. "" when nobody can know."""
+    import os
+
+    meta = it.get("meta") or {}
+    if meta.get("sha256"):
+        return str(meta["sha256"])
+    key = str(it.get("source_key") or "")
+    if not key.startswith("file:") or not it.get("id"):
+        return ""
+    from . import master
+
+    root = master._workspace()
+    rel = key[len("file:"):]
+    if not root or not rel or rel.startswith("/") or ".." in rel.split("/"):
+        return ""
+    path = os.path.join(root, rel)
+    try:
+        st = os.stat(path)
+    except OSError:
+        return ""
+    if str(meta.get("file_size") or "") not in ("", str(st.st_size)):
+        return ""  # the file changed since it was stored: its contents now are not the item's
+    digest = file_hash(path)
+    if digest:
+        db.run("UPDATE synapse.item SET meta = meta || %s::jsonb WHERE id = %s", (Json({"sha256": digest}), it["id"]))
+        it.setdefault("meta", {})["sha256"] = digest
+    return digest
+
+
+def contents_apart(a: dict, b: dict) -> str:
+    """Why two stored files can never be one thing stored twice because their contents differ, else "" (85-05,
+    from item 5's audit: files with the same name in different folders, such as before-and-after evidence, were
+    flagged as one by their name, size and path). Where memory does not read a file's words (`kind` file), or
+    the two have the same file name, they are the same only when their contents match; two empty files match.
+    Files of different names with their words read (a page and its print copy) are judged by their words."""
+    ma, mb = a.get("meta") or {}, b.get("meta") or {}
+    unread = "file" in (a.get("kind"), b.get("kind"))
+    same_name = bool(ma.get("file_name")) and str(ma.get("file_name")).lower() == str(mb.get("file_name") or "").lower()
+    if not unread and not same_name:
+        return ""
+    fa, fb = fingerprint(a), fingerprint(b)
+    if not fa or not fb:
+        return "their contents could not be compared, and a file is the same only when its contents match"
+    if fa != fb:
+        return "their contents differ, though the files share a name"
+    return ""
+
+
+def apart(a: dict, b: dict) -> str:
+    """Why two items are two things and never one stored twice, else "": a different time or different contents."""
+    return apart_in_time(a, b) or contents_apart(a, b)
+
+
 def duplicate_pairs(ds: dict, ids: list[str]) -> list[dict]:
     """Code's own finding, besides the model's: an item stored again with the same kind and title and the same
     words (a receipt imported twice). Each later copy is proposed as an alias of the first; it waits for Petar."""
@@ -549,7 +623,7 @@ def duplicate_pairs(ds: dict, ids: list[str]) -> list[dict]:
         a = tx.norm(first.get("raw") or "")
         for other in same[1:]:
             b = tx.norm(other.get("raw") or "")
-            if apart_in_time(first, other):
+            if apart(first, other):
                 continue
             if not a or not b or difflib.SequenceMatcher(None, a[:3000], b[:3000], autojunk=False).ratio() < 0.97:
                 continue
@@ -627,7 +701,13 @@ def check(p: dict, members: list[dict]) -> tuple[dict | None, str]:
             return None, "the replaced claim is not one of the item's claims"
         if not later:
             return None, "the replacing item is older than the one it replaces"
+        why = not_a_replacement(p, old_claim, new_claim)
+        if why:
+            return None, why
         change["payload"]["changed_on"] = _valid_day(p.get("changed_on")) or _day(_when(new))
+        change["payload"].update({"same_thing": " ".join(str(p.get("same_thing") or "").split())[:200],
+                                  "old_value": " ".join(str(p.get("old_value") or "").split())[:200],
+                                  "new_value": " ".join(str(p.get("new_value") or "").split())[:200]})
     elif kind in ("ask_closed", "promise_kept"):
         if old_claim is None or old_claim.get("k") not in ("ask", "promise"):
             return None, "the claim closed is not an ask or a promise"
@@ -640,9 +720,9 @@ def check(p: dict, members: list[dict]) -> tuple[dict | None, str]:
     elif kind == "duplicate":
         if old.get("kind") != new.get("kind"):
             return None, "the two items are of different kinds"
-        apart = apart_in_time(old, new)
-        if apart:
-            return None, apart
+        two = apart(old, new)
+        if two:
+            return None, two
         a, b =tx.norm(old.get("raw") or "")[:3000], tx.norm(new.get("raw") or "")[:3000]
         same = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() if a and b else 0.0
         if same < 0.6 and not (a and b and (a in b or b in a)):
@@ -661,6 +741,27 @@ def check(p: dict, members: list[dict]) -> tuple[dict | None, str]:
         if old_claim is None or new_claim is None:
             return None, "a contradiction names one claim in each item"
     return change, ""
+
+
+def not_a_replacement(p: dict, old_claim: dict | None, new_claim: dict | None) -> str:
+    """Why a proposed replacement is not one, else "" (85-05, from item 5's audit: 36% of the facts marked
+    replaced were wrong). A replacement needs the newer statement itself, one of the newer item's claims, never
+    a replacement with none (samples 20 and 26); and the same thing said with a new value that leaves the older
+    claim untrue, never a newer claim on the same topic that can be true beside it (samples 15, 17, 19, 21).
+    The model says which in the same answer, so this costs no call of its own."""
+    if new_claim is None or not str(new_claim.get("c") or "").strip():
+        return "it names no newer statement that replaces the older one"
+    if tx.norm(str(new_claim.get("c") or "")) == tx.norm(str((old_claim or {}).get("c") or "")):
+        return "the newer statement only repeats the older one"
+    if p.get("both_true") is not False:
+        return ("both statements can be true at once, so nothing is replaced" if p.get("both_true")
+                else "it does not say that the two statements cannot both be true")
+    old_v, new_v = tx.norm(str(p.get("old_value") or "")), tx.norm(str(p.get("new_value") or ""))
+    if not str(p.get("same_thing") or "").strip() or not old_v or not new_v:
+        return "it does not say what the same thing is and its old and new value"
+    if old_v == new_v:
+        return "the old and the new value are the same"
+    return ""
 
 
 def _valid_day(value) -> str:
@@ -776,9 +877,9 @@ def apply_change(ds: dict, change: dict, *, by: str = "dream") -> dict:
                     db.run("UPDATE synapse.item SET kind = 'note' WHERE id = %s", (r["id"],))
         elif kind == "duplicate":
             pair = _items(ds["id"], [change.get("old_item"), change.get("new_item")])
-            apart = apart_in_time(pair.get(str(change.get("old_item"))) or {}, pair.get(str(change.get("new_item"))) or {})
-            if apart:
-                return {"ok": False, "why": f"they are two things, not one stored twice: {apart}"}
+            two = apart(pair.get(str(change.get("old_item"))) or {}, pair.get(str(change.get("new_item"))) or {})
+            if two:
+                return {"ok": False, "why": f"they are two things, not one stored twice: {two}"}
             got = db.row("SELECT alias_of FROM synapse.item WHERE dataset_id = %s AND id = %s",
                          (ds["id"], change["old_item"]))
             if got is None:
@@ -928,6 +1029,11 @@ def note_from_reading(ds: dict, new_item: dict, new_claims: list[dict], old_id: 
         # The person's own message: only what they say outright replaces anything ("X, not Y",
         # `said.replace_outright`); a question or a "maybe" read as "updates" must never.
         return []
+    if claim is None:
+        # The reading said "updates" without naming the claim of its own that does it: code would have to guess
+        # the pair from shared words, which cannot tell a new value from a newer detail on the same topic (85-05,
+        # samples 19 and 59). The "updates" link stays, and a night can still propose the replacement.
+        return []
     old = _items(ds["id"], [old_id]).get(str(old_id))
     if not old or old.get("kind") in NOT_DREAMED or _locked(old):
         return []
@@ -1070,35 +1176,46 @@ def _still_holds(ds: dict, c: dict) -> str:
     if c["kind"] == "duplicate" and have.get(str(c["old_item"]), {}).get("alias_of"):
         return "it is already a copy of another item"
     if c["kind"] == "duplicate":
-        apart = apart_in_time(have.get(str(c.get("old_item"))) or {}, have.get(str(c.get("new_item"))) or {})
-        if apart:
-            return apart
+        two = apart(have.get(str(c.get("old_item"))) or {}, have.get(str(c.get("new_item"))) or {})
+        if two:
+            return two
     return ""
 
 
 BY_DATES = "dated duplicates, 85-03"
+BY_FILES = "different files, 85-05"
 
 
 def separate_dated_duplicates(ds: dict, *, apply: bool = False) -> dict:
     """Every duplicate that joined two events or meetings happening at different times, taken back (85-03): one
     applied is undone with its own Undo, so the copy is an item of its own again with its date; one still
     waiting is rejected, so it is never proposed again. `apply` False only counts."""
+    return _separate_duplicates(ds, apart_in_time, BY_DATES, apply=apply)
+
+
+def separate_file_duplicates(ds: dict, *, apply: bool = False) -> dict:
+    """Every duplicate that joined two files whose contents differ or cannot be compared, taken back as the dated
+    ones are (85-05): files are the same only when their contents match."""
+    return _separate_duplicates(ds, contents_apart, BY_FILES, apply=apply)
+
+
+def _separate_duplicates(ds: dict, test, label: str, *, apply: bool = False) -> dict:
     rows = db.rows("SELECT * FROM synapse.dream_change WHERE dataset_id = %s AND kind = 'duplicate' "
                    "AND state IN ('applied', 'waiting', 'shown') ORDER BY id DESC", (ds["id"],))
     out = {"duplicates": len(rows), "applied": 0, "waiting": 0, "undone": 0, "rejected": 0, "undo_left": 0,
            "failed": 0, "examples": []}
     for c in rows:
         pair = _items(ds["id"], [c.get("old_item"), c.get("new_item")])
-        apart = apart_in_time(pair.get(str(c.get("old_item"))) or {}, pair.get(str(c.get("new_item"))) or {})
-        if not apart:
+        two = test(pair.get(str(c.get("old_item"))) or {}, pair.get(str(c.get("new_item"))) or {})
+        if not two:
             continue
         out["applied" if c["state"] == "applied" else "waiting"] += 1
         if len(out["examples"]) < 5:
-            out["examples"].append({"change": c["id"], "state": c["state"], "why": apart})
+            out["examples"].append({"change": c["id"], "state": c["state"], "why": two})
         if not apply:
             continue
         if c["state"] == "applied":
-            got = undo_change(ds, c, by=f"{BY_DATES}: {apart}")
+            got = undo_change(ds, c, by=f"{label}: {two}")
             if got.get("ok"):
                 out["undone"] += 1
                 out["undo_left"] += len(got.get("left") or [])
@@ -1107,7 +1224,7 @@ def separate_dated_duplicates(ds: dict, *, apply: bool = False) -> dict:
         else:
             out["rejected"] += db.run("UPDATE synapse.dream_change SET state = 'rejected', decided_at = now(), "
                                       "decided_by = %s WHERE id = %s AND state IN ('waiting', 'shown')",
-                                      (f"{BY_DATES}: {apart}", c["id"]))
+                                      (f"{label}: {two}", c["id"]))
     if apply:
         for d in {c["dream_id"] for c in rows if c.get("dream_id")}:
             _refresh_counts(ds, d)
