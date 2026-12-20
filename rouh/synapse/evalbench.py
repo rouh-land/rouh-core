@@ -280,6 +280,14 @@ def measures(result: dict) -> dict:
             out[k if part == "combined" else f"{part}.{k}"] = v
     out["_benchmark"] = f"{result['benchmark']} v{result['version']} ({result['fingerprint']})"
     out["_synapse_code"] = result.get("synapse_code") or ""
+    # Why questions failed, the commonest first, so a night that measured nothing says why (task 85, item 1:
+    # 96 of 103 failed on five nights in December and nothing kept the reason).
+    errs: dict[str, int] = {}
+    for r in result.get("rows") or []:
+        if r.get("error"):
+            errs[str(r["error"])[:160]] = errs.get(str(r["error"])[:160], 0) + 1
+    if errs:
+        out["_errors"] = sorted(errs.items(), key=lambda kv: -kv[1])[:5]
     return out
 
 

@@ -1788,6 +1788,26 @@ def _synapse_report(who, since: float) -> dict | None:
             "decision": None, "address": "/synapse/improvements"}
 
 
+def _memory(who, zone=None) -> dict | None:
+    """Memory's failures, from the newest half-hourly check (`job_watch`, `synapse/health.py`): what is failing
+    now, and what failed in the night and came right by itself. None when everything worked, so a good
+    morning says nothing (Petar, 20 December 2026: "If a night is missed, Rouh should say so the next
+    morning, not a month later")."""
+    from . import job_watch
+    from .synapse import health
+
+    result = job_watch.kept()
+    if not result:
+        return None
+    bad = [{"title": j["title"], "why": job_watch._plain_why(j)} for j in health.memory_failures(result)]
+    titles = {j["job"]: j["title"] for j in result.get("jobs") or []}
+    today = datetime.now(zone or clock.zone_of(who)).date()
+    recovered = [titles.get(j, j) for j in health.unsaid(today, {j["job"] for j in health.memory_failures(result)})]
+    if not bad and not recovered:
+        return None
+    return {"failing": bad, "recovered": recovered, "gate": health.gate()["human"], "address": "/clockwork"}
+
+
 def _report(who, since: float, zone=None) -> dict:
     """The Report: last night's Synapse attempt, then everything else scheduled that ran since the last brief.
 
@@ -1852,8 +1872,13 @@ def _report(who, since: float, zone=None) -> dict:
         log.exception("the Report's delegated decisions could not be read")
     # Mutations had a part here, the morning deck's size and the shelf, until the deck was taken
     # out on 19 October 2026 (fr_650809f11685). A trial's result is never brought here (N1).
+    try:
+        memory = _memory(who, zone)
+    except Exception:
+        log.exception("the Report's memory part could not be read")
+        memory = None
     return {"ok": True, "since": since, "synapse": synapse, "ran": ran[:20],
-            "delegated": delegated}
+            "delegated": delegated, "memory": memory}
 
 
 async def report_again(who, *, zone, brief: dict) -> dict:
@@ -2283,6 +2308,12 @@ def notice_lines(brief: dict) -> tuple[list[str], list[str]]:
     world = brief.get("world") or {}
     if world.get("ok") and world.get("stories"):
         more.append(f"📰 {world['stories'][0]['title']}")
+    mem = (brief.get("report") or {}).get("memory") or {}
+    if mem.get("failing") or mem.get("recovered"):
+        parts = [f"{one['title']}: {one['why']}" for one in mem.get("failing") or []]
+        if mem.get("recovered"):
+            parts.append("failed in the night and came right: " + ", ".join(mem["recovered"]))
+        more.insert(0, "⚠️ Memory: " + "; ".join(parts)[:300])
     synapse = (brief.get("report") or {}).get("synapse") or {}
     if synapse.get("outcome_words"):
         idea = synapse.get("idea") or ""

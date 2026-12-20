@@ -257,6 +257,14 @@ def _measure(org: str, user: str, attempt: dict) -> dict:
                      f"{_pct(c.get('recall'))}, answers {_pct(c.get('answer'))}, {c.get('stale_shown')} packs "
                      "handed a replaced fact as current.")
     report = "Last night Synapse measured itself in Rouh's core. " + " ".join(lines)
+    from .. import health
+
+    bad = health.measured_badly(before)
+    if bad:
+        # Not a measurement: said as a failed night, never as a baseline (task 85, item 1).
+        return {"outcome": "failed", "benchmark": before.get("_benchmark", ""), "before": before,
+                "experience": {"current_by_group": by_group, "frozen_judged": judged}, "spend_usd": round(spend, 4),
+                "conclusion": f"The self-test did not measure: {bad}.", "report": report}
     return {"outcome": "baseline", "benchmark": before.get("_benchmark", ""), "before": before,
             "experience": {"current_by_group": by_group, "frozen_judged": judged}, "spend_usd": round(spend, 4),
             "conclusion": CORE_ONLY, "report": report}

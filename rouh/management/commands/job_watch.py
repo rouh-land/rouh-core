@@ -37,3 +37,6 @@ class Command(BaseCommand):
             self.stdout.write(f"{mark} {j['title']}" + (f": {j['why']}" if j["why"] else "")
                               + (f" (last started {j['last_at']})" if j["last_at"] else ""))
         self.stdout.write(got["human"])
+        from rouh.synapse import health
+
+        self.stdout.write(health.gate()["human"])

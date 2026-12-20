@@ -173,8 +173,16 @@ def _base_patch(who, entry: dict) -> dict:
     return {**entry, "ok": None, "why": line}
 
 
+def _dream(who, entry: dict) -> dict:
+    """Synapse's nightly dream: the night itself finished, not only Clockwork's start (`synapse/health.py`)."""
+    from .synapse import health
+
+    return health.dream_record(who, entry)
+
+
 #: The job's own record, read after its Clockwork row, where it keeps one.
-OWN_RECORD = {"synapse_nightly": _synapse, "nightly_refactor": _refactor, "base_patch": _base_patch}
+OWN_RECORD = {"synapse_nightly": _synapse, "nightly_refactor": _refactor, "base_patch": _base_patch,
+              "synapse_dream": _dream}
 
 
 def _backups(now: float) -> list[dict]:
@@ -300,6 +308,15 @@ def check(who, now: float | None = None) -> dict:
                            f"it could not be checked: {type(exc).__name__}: {exc}")
         jobs.append(entry)
     try:
+        # Memory's own health (Petar, 20 December 2026): ingestion, failed items, the queue, the nightly
+        # measurement and its drift, from what each left behind (`synapse/health.py`).
+        from .synapse import health
+
+        jobs += health.checks(who, now)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("memory's health could not be checked")
+        jobs.append(_entry("memory", "Memory's health", False, f"it could not be checked: {type(exc).__name__}: {exc}"))
+    try:
         jobs += _backups(now)
     except Exception as exc:  # noqa: BLE001
         jobs.append(_entry("backup", "Backups", False, f"they could not be checked: {type(exc).__name__}: {exc}"))
@@ -394,13 +411,16 @@ def _plain_why(job: dict) -> str:
         ". The details are on Clockwork (Schedule)"
 
 
-def alarm_text(result: dict) -> str:
-    """The failures first, each with why, then the jobs that did work, by name, so the notice alone says
-    how the whole night went."""
+def alarm_text(result: dict, recovered: list[str] | None = None) -> str:
+    """The failures first, each with why, then what failed in the night and came right by itself, then the
+    jobs that did work, by name, so the notice alone says how the whole night went."""
     bad = [f"{j['title']}: {_plain_why(j)}" for j in result["jobs"] if j["ok"] is False]
-    good = [j["title"] for j in result["jobs"] if j["ok"] is True and not str(j.get("job", "")).startswith("secret.")]
+    good = [j["title"] for j in result["jobs"] if j["ok"] is True and not str(j.get("job", "")).startswith("secret.")
+            and not str(j.get("job", "")).startswith("memory.")]
     text = (f"Rouh's scheduled jobs: {len(bad)} did not work last time.\n"
             + "\n".join(f"- Did not work: {line}" for line in bad))
+    if recovered:
+        text += "\n- Failed in the night and came right by itself: " + ", ".join(recovered) + "."
     if good:
         text += "\n- Worked: " + ", ".join(good) + "."
     return text
@@ -412,27 +432,51 @@ async def tick(who) -> dict:
 
     from . import clock, notices
 
+    from .synapse import health
+
     result = await asyncio.to_thread(check, who)
     last = await asyncio.to_thread(kept)
     with clock.person(who):
         local = clock.now()
-    if alarm_due(result, local, last):
-        await notices.phone(alarm_text(result), kind="alarm", key=f"job-watch:{local.date().isoformat()}",
-                            who=who, title=alarm_title(result), link="/clockwork",
-                            at_once=False)
+    # A memory night that failed and came right before the morning is still said (task 85, item 1).
+    recovered = [] if local.hour < ALARM_HOUR else health.unsaid(local.date(), set(failing(result)))
+    titles = {j["job"]: j["title"] for j in result.get("jobs") or []}
+    said: list[str] = []
+    if alarm_due(result, local, last) or (recovered and last.get("alarmed_on") != local.date().isoformat()):
+        await notices.phone(alarm_text(result, [titles.get(j, j) for j in recovered]), kind="alarm",
+                            key=f"job-watch:{local.date().isoformat()}",
+                            who=who, title=alarm_title(result) if failing(result) else "Memory failed in the night",
+                            link="/clockwork", at_once=False)
+        said = failing(result) + recovered
         await asyncio.to_thread(keep, result, alarmed_on=local.date().isoformat(), alarmed_jobs=failing(result))
     else:
         await asyncio.to_thread(keep, result)
+        try:
+            recent = (local.date() - dt.date.fromisoformat(str(last.get("alarmed_on")))).days < SAME_AGAIN_DAYS
+        except ValueError:
+            recent = False
+        # Still failing and said on the phone this week: said, and said again only a week on.
+        said = [j for j in failing(result) if recent and j in (last.get("alarmed_jobs") or [])]
+    try:
+        await asyncio.to_thread(health.note, result, local.date(), said_jobs=said)
+    except Exception:  # noqa: BLE001 - the ledger never stops the check
+        log.exception("memory's ledger of days could not be written")
     return result
 
 
 def describe() -> dict:
-    """What server_health says: the newest check, as kept."""
+    """What server_health says: the newest check, as kept, and memory's 60-day gate."""
     got = kept()
     if not got:
         return {"human": "Rouh has not checked its scheduled jobs yet since it started.", "failed": None, "jobs": []}
+    try:
+        from .synapse import health
+
+        gate = health.gate()
+    except Exception:  # noqa: BLE001
+        gate = {}
     return {"at": got.get("at"), "failed": got.get("failed"), "jobs": got.get("jobs") or [],
-            "human": got.get("human", "")}
+            "human": got.get("human", ""), "memory_gate": gate}
 
 
 def failed_why(job: str) -> str:

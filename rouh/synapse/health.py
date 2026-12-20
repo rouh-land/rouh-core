@@ -1,0 +1,429 @@
+"""Memory's health: no silent maintenance failure (Petar, 20 December 2026, task 85).
+
+Petar: "If a night is missed, Rouh should say so the next morning, not a month later." Until this day
+the nightly self-test of Synapse had counted 96 of its 103 questions as failed for five nights in a
+row (16 to 20 December 2026) and still ended each night as a measured baseline, and four re-reading
+jobs had sat in the queue since 3 November with nothing saying so. So this checks, from what each part
+left behind and never from whether it is scheduled:
+
+- **Dreaming** (01:00): the newest scheduled night on Synapse Master finished, and did not fail or hang
+  (`dream_record`, read after Clockwork's own row in `job_watch`).
+- **The nightly measurement** (02:00): it measured, and measured enough: a pass in which more than a tenth
+  of the questions failed is a failed night (`lab/nightly._measure` writes it so), and a measurement older
+  than a day and a half means the nights stopped (`bench`).
+- **Benchmark drift**: recall or answers fell more than `DRIFT` from the median of the week before.
+- **Ingestion lag**: each enabled Gmail inbox, calendar, the meeting library and the workspace's tasks
+  read in the last few hours, with no growing run of errors.
+- **Failed items**: more than `FAILED_JUMP` items failed since the day before.
+- **The queue**: live work waiting longer than `LIVE_WAIT_H`, jobs stuck past their last try, and work
+  that gave up in the last day.
+
+Each is an entry of the same shape as `job_watch`'s, keyed `memory.*`, so the half-hourly check keeps it,
+server_health says it, Clockwork's card shows it, the morning alarm on the phone says it once (and the
+same failure again only a week on), and the morning brief's Report says it (`morning_brief._memory`).
+
+**The gate** (`gate`): 60 days in a row with no silent failure. A day counts when it was checked and
+every failure found that day was said, on the phone or in the brief. A day nobody checked (Rouh was
+down) is not counted as clean, and starts the count again. The first day checked is kept as the day the
+clock started (`days.json`'s `since`).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import os
+import statistics
+import time
+from typing import Any
+
+log = logging.getLogger("rouh.synapse.health")
+
+#: Ingestion: how long each source may go without a good read.
+MAIL_HOURS = 3
+CALENDAR_HOURS = 6
+MEETINGS_HOURS = 3
+#: A task changed longer ago than this and still missing from Master is a lag.
+TASK_HOURS = 2
+#: Sync errors in a row that count as a failure even while reads still succeed between them.
+ERRORS_IN_A_ROW = 5
+#: More newly failed items than this in a day is a failure.
+FAILED_JUMP = 10
+#: Live work may wait this long before it is a failure.
+LIVE_WAIT_H = 2
+#: Jobs that gave up in the last day beyond this many are a failure.
+GAVE_UP_DAY = 20
+#: A drop of recall or answers of more than this, from the median of the week before, is drift.
+DRIFT = 0.03
+#: A measurement older than this means the nightly measurement stopped.
+MEASURE_HOURS = 36
+#: The share of a pass's questions that may fail before the pass is not a measurement.
+ERRORS_SHARE = 0.10
+#: A scheduled dream still running after this long has hung.
+DREAM_HOURS = 6
+#: The gate: days in a row with no silent failure.
+GATE_DAYS = 60
+
+
+def _entry(job: str, title: str, ok: bool | None, why: str = "", *, last_at: float | None = None,
+           said: str = "") -> dict:
+    from rouh import job_watch
+
+    return job_watch._entry(job, title, ok, why, last_at=last_at, said=said)
+
+
+def _ts(value) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    return value.timestamp()
+
+
+def _ago(seconds: float) -> str:
+    h = seconds / 3600
+    if h < 1:
+        return f"{int(seconds // 60)} minutes"
+    if h < 48:
+        return f"{h:.0f} hours"
+    return f"{h / 24:.0f} days"
+
+
+def _master(who) -> dict | None:
+    from . import db, master
+
+    if not db.ready():
+        return None
+    return master.of(str(who.org_id), str(who.user_id))
+
+
+# --- dreaming -------------------------------------------------------------------------------------------
+
+def dream_record(who, entry: dict, now: float | None = None) -> dict:
+    """The newest scheduled night on Master, after Clockwork's row said it started: did it finish."""
+    from . import db
+
+    now = now or time.time()
+    ds = _master(who)
+    if ds is None:
+        return entry
+    row = db.row("SELECT number, status, started_at, finished_at, stopped_why, summary FROM synapse.dream "
+                 "WHERE dataset_id = %s AND by = 'schedule' ORDER BY started_at DESC LIMIT 1", (ds["id"],))
+    if not row:
+        return entry
+    started = _ts(row["started_at"]) or 0
+    status = str(row["status"] or "")
+    if status == "failed":
+        return {**entry, "ok": False, "why": f"night {row['number']} failed: {row['stopped_why'] or 'no reason written'}"}
+    if status in ("running", "queued") and now - started > DREAM_HOURS * 3600:
+        return {**entry, "ok": False, "why": f"night {row['number']} has been {status} for {_ago(now - started)}: it hung"}
+    if status == "done" and entry.get("ok") is not False:
+        return {**entry, "why": "", "said": (f"night {row['number']} done" + (f": {row['summary']}" if row["summary"] else ""))[:400]}
+    return entry
+
+
+# --- the nightly measurement and drift ---------------------------------------------------------------------
+
+def measured_badly(before: dict) -> str:
+    """Why a pass is not a measurement, or "": too many of its questions failed, or nothing was measured."""
+    qs = int(before.get("questions") or 0)
+    errs = int(before.get("errors") or 0)
+    if qs and errs > ERRORS_SHARE * qs:
+        why = before.get("_errors") or []
+        return (f"{errs} of {qs} questions failed"
+                + (": " + "; ".join(f"{n} x {w}" for w, n in why[:3]) if why else ""))
+    if qs and before.get("recall") is None:
+        return f"no recall was measured on {qs} questions"
+    return ""
+
+
+def bench(who, now: float | None = None) -> list[dict]:
+    """The newest measurement: there is one from the last day and a half, it measured, and it did not drift."""
+    from . import db
+
+    now = now or time.time()
+    org, user = str(who.org_id), str(who.user_id)
+    if not db.value("SELECT to_regclass('synapse.attempt') IS NOT NULL"):
+        return []
+    rows = db.rows("SELECT number, outcome, started_at, before, conclusion FROM synapse.attempt WHERE org_id = %s AND "
+                   "user_id = %s AND source <> 'backfilled' ORDER BY number DESC LIMIT 30", (org, user))
+    if not rows:
+        return []
+    out = []
+    title = "Memory's nightly measurement"
+    newest = rows[0]
+    at = _ts(newest["started_at"]) or 0
+    bad = measured_badly(newest.get("before") or {}) if newest["outcome"] != "running" else ""
+    if newest["outcome"] == "failed":
+        out.append(_entry("memory.measure", title, False,
+                          f"attempt {newest['number']} failed: {newest['conclusion'] or 'no reason written'}", last_at=at))
+    elif bad:
+        out.append(_entry("memory.measure", title, False, f"attempt {newest['number']} did not measure: {bad}", last_at=at))
+    elif now - at > MEASURE_HOURS * 3600:
+        out.append(_entry("memory.measure", title, False,
+                          f"nothing was measured for {_ago(now - at)}: the last was attempt {newest['number']}", last_at=at))
+    else:
+        b = newest.get("before") or {}
+        out.append(_entry("memory.measure", title, True, last_at=at,
+                          said=f"attempt {newest['number']}: recall {_pct(b.get('recall'))}, answers {_pct(b.get('answer'))}"))
+    # Drift: the newest good measure against the median of the week of good ones before it.
+    good = [r for r in rows if r["outcome"] in ("baseline", "kept", "discarded") and not measured_badly(r.get("before") or {})]
+    drift = []
+    for key, name in (("recall", "recall"), ("answer", "answers")):
+        series = [(r["number"], float((r.get("before") or {})[key])) for r in good
+                  if (r.get("before") or {}).get(key) is not None]
+        if len(series) < 3:
+            continue
+        latest, past = series[0], [v for _, v in series[1:8]]
+        mid = statistics.median(past)
+        if mid - latest[1] > DRIFT:
+            drift.append(f"{name} fell to {_pct(latest[1])} (attempt {latest[0]}) from a median of {_pct(mid)} the week before")
+    if drift:
+        out.append(_entry("memory.drift", "Memory's benchmark drift", False, "; ".join(drift)))
+    elif good:
+        out.append(_entry("memory.drift", "Memory's benchmark drift", True, said="within 3 points of the week before"))
+    return out
+
+
+def _pct(v) -> str:
+    return "n/a" if v is None else f"{100 * float(v):.1f}%"
+
+
+# --- ingestion -------------------------------------------------------------------------------------------
+
+def ingestion(ds: dict, now: float | None = None) -> list[dict]:
+    from . import db
+
+    now = now or time.time()
+    out = []
+    for r in db.rows("SELECT inbox, last_history_ok_at, history_failures, history_error, added_at FROM synapse.mail_sync "
+                     "WHERE dataset_id = %s AND enabled", (ds["id"],)):
+        ok_at = _ts(r["last_history_ok_at"]) or _ts(r["added_at"]) or now
+        lag = now - ok_at
+        title = f"Memory reading mail ({r['inbox']})"
+        if lag > MAIL_HOURS * 3600:
+            out.append(_entry(f"memory.mail.{r['inbox']}", title, False,
+                              f"no mail read for {_ago(lag)}" + (f": {r['history_error']}" if r["history_error"] else ""),
+                              last_at=ok_at))
+        elif int(r["history_failures"] or 0) >= ERRORS_IN_A_ROW:
+            out.append(_entry(f"memory.mail.{r['inbox']}", title, False,
+                              f"{r['history_failures']} reads in a row failed: {r['history_error']}", last_at=ok_at))
+        else:
+            out.append(_entry(f"memory.mail.{r['inbox']}", title, True, last_at=ok_at, said=f"read {_ago(lag)} ago"))
+    cals = db.rows("SELECT calendar_id, name, last_ok_at, failures, error, added_at FROM synapse.calendar_sync "
+                   "WHERE dataset_id = %s AND enabled AND on_list", (ds["id"],))
+    if cals:
+        late = []
+        for r in cals:
+            ok_at = _ts(r["last_ok_at"]) or _ts(r["added_at"]) or now
+            if now - ok_at > CALENDAR_HOURS * 3600 or int(r["failures"] or 0) >= ERRORS_IN_A_ROW:
+                late.append(f"{r['name'] or r['calendar_id']} not read for {_ago(now - ok_at)}"
+                            + (f" ({r['error'][:120]})" if r["error"] else ""))
+        oldest = min((_ts(r["last_ok_at"]) or now) for r in cals)
+        out.append(_entry("memory.calendar", "Memory reading calendars", not late, "; ".join(late),
+                          last_at=oldest, said=f"{len(cals)} calendars"))
+    m = db.row("SELECT enabled, last_poll_ok_at, failures, error, added_at FROM synapse.meeting_sync WHERE dataset_id = %s",
+               (ds["id"],))
+    if m and m["enabled"]:
+        ok_at = _ts(m["last_poll_ok_at"]) or _ts(m["added_at"]) or now
+        lag = now - ok_at
+        bad = lag > MEETINGS_HOURS * 3600 or int(m["failures"] or 0) >= ERRORS_IN_A_ROW
+        out.append(_entry("memory.meetings", "Memory reading meetings", not bad,
+                          (f"the meeting library not read for {_ago(lag)}" + (f": {m['error']}" if m["error"] else "")) if bad else "",
+                          last_at=ok_at, said="" if bad else f"read {_ago(lag)} ago"))
+    if db.value("SELECT to_regclass('public.task') IS NOT NULL"):
+        missing = db.value(
+            "SELECT count(*) FROM task t WHERE t.updated_at < extract(epoch FROM now()) - %s * 3600 AND NOT EXISTS ("
+            "SELECT 1 FROM synapse.item i WHERE i.dataset_id = %s AND i.source = 'rouh-task' "
+            "AND i.source_key = 'task:' || t.id::text)", (TASK_HOURS, ds["id"])) or 0
+        out.append(_entry("memory.tasks", "Memory reading tasks", not missing,
+                          f"{missing} tasks are not in memory {TASK_HOURS} hours after they changed" if missing else "",
+                          said="" if missing else "every task is in memory"))
+    return out
+
+
+# --- failed items and the queue -------------------------------------------------------------------------------
+
+def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
+    from . import db, worker
+
+    out = []
+    failed = int(db.value("SELECT count(*) FROM synapse.item WHERE dataset_id = %s AND status = 'failed' AND "
+                          "deleted_at IS NULL", (ds["id"],)) or 0)
+    grew = failed - last_failed if last_failed is not None else 0
+    out.append(_entry("memory.failed", "Memory's failed items", grew <= FAILED_JUMP,
+                      f"{grew} more items failed to be read since the day before ({failed} in all)" if grew > FAILED_JUMP else "",
+                      said=f"{failed} failed in all"))
+    q = db.row(
+        "SELECT count(*) FILTER (WHERE done_at IS NULL AND tries < %s) AS waiting, "
+        "count(*) FILTER (WHERE done_at IS NULL AND tries < %s AND lane = 'live') AS live, "
+        "min(not_before) FILTER (WHERE done_at IS NULL AND tries < %s AND lane = 'live' AND locked_by IS NULL) AS live_oldest, "
+        "count(*) FILTER (WHERE done_at IS NULL AND tries >= %s) AS stuck, "
+        "min(made_at) FILTER (WHERE done_at IS NULL AND tries >= %s) AS stuck_oldest, "
+        "count(*) FILTER (WHERE done_at > now() - interval '1 day' AND error <> '') AS gave_up "
+        "FROM synapse.job WHERE dataset_id = %s",
+        (worker.MAX_TRIES,) * 5 + (ds["id"],)) or {}
+    why = []
+    oldest = _ts(q.get("live_oldest"))
+    if oldest and time.time() - oldest > LIVE_WAIT_H * 3600:
+        why.append(f"live work has waited {_ago(time.time() - oldest)}")
+    if q.get("stuck"):
+        n = int(q["stuck"])
+        why.append(("1 job is" if n == 1 else f"{n} jobs are") + " stuck after its last try"
+                   + (f", the oldest since {q['stuck_oldest']:%d %b}" if q.get("stuck_oldest") else ""))
+    if int(q.get("gave_up") or 0) > GAVE_UP_DAY:
+        why.append(f"{q['gave_up']} jobs gave up in the last day")
+    out.append(_entry("memory.queue", "Memory's work queue", not why, "; ".join(why),
+                      said=f"{q.get('waiting') or 0} waiting ({q.get('live') or 0} live)"))
+    return out
+
+
+def failed_count(ds: dict) -> int:
+    from . import db
+
+    return int(db.value("SELECT count(*) FROM synapse.item WHERE dataset_id = %s AND status = 'failed' AND "
+                        "deleted_at IS NULL", (ds["id"],)) or 0)
+
+
+# --- every check together ----------------------------------------------------------------------------------
+
+def checks(who, now: float | None = None) -> list[dict]:
+    """Every memory check but dreaming's and the measurement's Clockwork rows (`job_watch` reads those)."""
+    from rouh import memory_lab
+
+    now = now or time.time()
+    ds = _master(who)
+    if ds is None:
+        return []
+    out: list[dict] = []
+    for name, part in (("ingestion", lambda: ingestion(ds, now)),
+                       ("queue", lambda: items_and_queue(ds, failed_a_day_ago(now))),
+                       ("measurement", lambda: bench(who, now) if memory_lab.allowed(str(who.org_id)) else [])):
+        try:
+            out += part()
+        except Exception as exc:  # noqa: BLE001 - a check that cannot be read is said, not hidden
+            log.exception("memory's %s could not be checked", name)
+            out.append(_entry(f"memory.{name}", f"Memory's {name}", False,
+                              f"it could not be checked: {type(exc).__name__}: {exc}"))
+    return out
+
+
+# --- the ledger of days, and the 60-day gate --------------------------------------------------------------------
+
+def _path() -> str:
+    from rouh.config import config
+
+    return os.path.join(config.data_dir, "memory-health-days.json")
+
+
+def ledger() -> dict:
+    try:
+        with open(_path(), encoding="utf-8") as fh:
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(doc: dict) -> None:
+    path = _path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh)
+    os.replace(tmp, path)
+
+
+def failed_a_day_ago(now: float) -> int | None:
+    """Master's failed items as counted about a day ago (the newest count at least 20 hours old)."""
+    marks = [m for m in ledger().get("failed_marks") or [] if now - float(m[0]) >= 20 * 3600]
+    return int(marks[-1][1]) if marks else None
+
+
+def is_memory(job: str) -> bool:
+    return job.startswith("memory.") or job in ("synapse_dream", "synapse_nightly")
+
+
+def note(result: dict, day: dt.date, *, said_jobs: list[str], now: float | None = None) -> dict:
+    """Write the day's line (the owner's day): checked once more, what failed, and what was said. What is said
+    this morning counts for yesterday too: a night that failed is said the next morning, which is the rule."""
+    now = now or time.time()
+    doc = ledger()
+    key = day.isoformat()
+    doc.setdefault("since", key)
+    days = doc.setdefault("days", {})
+    one = days.setdefault(key, {"checks": 0, "failing": [], "said": []})
+    one["checks"] = int(one.get("checks") or 0) + 1
+    failing = {j["job"] for j in result.get("jobs") or [] if j.get("ok") is False and is_memory(j["job"])}
+    one["failing"] = sorted(set(one.get("failing") or []) | failing)
+    said = {j for j in said_jobs if is_memory(j)}
+    for k in (key, (day - dt.timedelta(days=1)).isoformat()):
+        if k in days:
+            days[k]["said"] = sorted(set(days[k].get("said") or []) | (said & set(days[k].get("failing") or [])))
+    n = next((j for j in result.get("jobs") or [] if j.get("job") == "memory.failed"), None)
+    if n is not None:
+        try:
+            count = int(str(n.get("said") or "").split()[0])
+            marks = [m for m in doc.get("failed_marks") or [] if now - float(m[0]) < 3 * 86400]
+            if not marks or now - float(marks[-1][0]) >= 3600:
+                marks.append([now, count])
+            doc["failed_marks"] = marks
+        except (ValueError, IndexError):
+            pass
+    for old in sorted(days)[:-120]:
+        days.pop(old, None)
+    _save(doc)
+    return doc
+
+
+def unsaid(day: dt.date, failing_now: set[str]) -> list[str]:
+    """Memory's failures of today and yesterday not said yet and not failing any more: a night that failed and
+    came right by itself is still said the next morning."""
+    days = ledger().get("days") or {}
+    out = set()
+    for k in (day.isoformat(), (day - dt.timedelta(days=1)).isoformat()):
+        one = days.get(k) or {}
+        out |= set(one.get("failing") or []) - set(one.get("said") or [])
+    return sorted(out - failing_now)
+
+
+def gate(today: dt.date | None = None) -> dict:
+    """The 60-day gate: the run of clean days ending yesterday, and when it started."""
+    doc = ledger()
+    since = doc.get("since") or ""
+    days = doc.get("days") or {}
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    streak, d, silent = 0, today - dt.timedelta(days=1), []
+    while since and d.isoformat() >= since:
+        one = days.get(d.isoformat())
+        if not one or not one.get("checks"):
+            silent.append(f"{d.isoformat()}: nobody checked")
+            break
+        unsaid = sorted(set(one.get("failing") or []) - set(one.get("said") or []))
+        if unsaid:
+            silent.append(f"{d.isoformat()}: not said: {', '.join(unsaid)}")
+            break
+        streak += 1
+        d -= dt.timedelta(days=1)
+    passed = streak >= GATE_DAYS
+    first_pass = (dt.date.fromisoformat(since) + dt.timedelta(days=GATE_DAYS)).isoformat() if since else ""
+    human = (f"Memory has had {streak} days in a row with no silent failure, of the {GATE_DAYS} the gate asks; "
+             f"the clock started on {since or 'no day yet'}"
+             + (f", so the earliest pass is {first_pass}" if since and not passed else "")
+             + (f". It broke on {silent[0]}" if silent else "") + ".")
+    return {"since": since, "streak": streak, "days": GATE_DAYS, "passed": passed, "broke": silent[:1],
+            "earliest_pass": first_pass, "human": human}
+
+
+def memory_failures(result: dict) -> list[dict]:
+    return [j for j in result.get("jobs") or [] if j.get("ok") is False and is_memory(str(j.get("job") or ""))]
+
+
+def describe(result: dict | None = None) -> dict[str, Any]:
+    from rouh import job_watch
+
+    result = result or job_watch.kept()
+    bad = memory_failures(result)
+    return {"failing": bad, "gate": gate(),
+            "human": ("Memory's night jobs and syncs all worked last time." if not bad else
+                      f"{len(bad)} of memory's checks failed: " + "; ".join(f"{j['title']} ({j['why']})" for j in bad))}

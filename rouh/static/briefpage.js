@@ -4293,7 +4293,37 @@
   function drawReport(body, r) {
     var sec = section('report', 'Report', r);
     if (!r.ok) { body.appendChild(sec); return; }
-    var s = r.synapse, ran = r.ran || [];
+    var s = r.synapse, ran = r.ran || [], mem = r.memory;
+    // Memory's checks (task 85): only when one failed, or failed in the night and came right by itself,
+    // so a night that went wrong is said the next morning and a good one says nothing.
+    if (mem && ((mem.failing || []).length || (mem.recovered || []).length)) {
+      var mc = el('div', 'bf-rp-night bf-rp-memory');
+      var mh = el('p', 'bf-rp-head');
+      mh.appendChild(el('span', 'bf-rp-name', 'Memory, last night'));
+      mh.appendChild(el('span', 'bf-rp-outcome bad', (mem.failing || []).length
+        ? (mem.failing.length === 1 ? '1 check failed' : mem.failing.length + ' checks failed') : 'Came right by itself'));
+      mc.appendChild(mh);
+      if ((mem.failing || []).length) {
+        var ml = el('ul', 'bf-rp-opts');
+        mem.failing.forEach(function (f) {
+          var li = el('li');
+          li.appendChild(el('strong', null, f.title));
+          li.appendChild(document.createTextNode(': ' + f.why));
+          ml.appendChild(li);
+        });
+        mc.appendChild(ml);
+      }
+      if ((mem.recovered || []).length) {
+        mc.appendChild(el('p', 'bf-rp-text', 'Failed in the night and came right by itself: ' + mem.recovered.join(', ') + '.'));
+      }
+      if (mem.gate) mc.appendChild(el('p', 'bf-note', mem.gate));
+      if (mem.address && host().go) {
+        var mgo = goLink(el('a', 'bf-settings bf-rp-see', 'Open Clockwork'), mem.address);
+        mgo.addEventListener('click', function () { host().go(mem.address); });
+        mc.appendChild(mgo);
+      }
+      sec.appendChild(mc);
+    }
     if (s) {
       var card = el('div', 'bf-rp-night');
       var head = el('p', 'bf-rp-head');
@@ -4367,7 +4397,7 @@
       });
       sec.appendChild(dl);
     }
-    if (s || ran.length || given.length) body.appendChild(sec);
+    if (s || ran.length || given.length || sec.querySelector('.bf-rp-memory')) body.appendChild(sec);
   }
 
   // Last night's refactoring (`rouh/nightly_refactor.py`): each thing it refactored, and Undo,
