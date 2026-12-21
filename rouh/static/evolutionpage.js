@@ -536,6 +536,87 @@
      nightly run should be in the prompt box that we have"): what every night follows, shown whole and
      his to change. Until he saves his own they are the standard ones; Back to the standard puts those
      back. Below, read only, is everything else the next night is told (`nightly_feature.preview`). */
+  /* Go to a part of the instructions (night_parts, `rouh/first_settled.py`, problem 15873: "To change one rule,
+     I first have to find it"): a closed line over the box, shown only while the instructions have three parts
+     or more, that opens on the parts' own headings; a press puts the cursor at the start of that part and brings
+     it into view, so one rule is found without scrolling the whole text. Worked out from the box's words each
+     time it is opened, so a part just written is there too. */
+  function nightParts(ta) {
+    var S = window.RouhSettled;
+    if (!S || !S.on('night_parts')) { return null; }
+    var wrap = el('details', 'evo-night-parts');
+    var sum = el('summary', null, 'Go to a part');
+    wrap.appendChild(sum);
+    var list = el('div', 'evo-night-parts-list');
+    wrap.appendChild(list);
+    function heads() {
+      var out = [], at = 0;
+      ta.value.split('\n').forEach(function (line) {
+        var m = /^(#{1,4})\s+(.*\S)\s*$/.exec(line);
+        // A first-level heading is the instructions' own title, not a part anyone goes to.
+        if (m && m[1].length > 1) { out.push({ at: at, level: m[1].length, words: m[2].replace(/[*_`]/g, '') }); }
+        at += line.length + 1;
+      });
+      return out;
+    }
+    function show() {
+      var n = heads().length;
+      wrap.hidden = n < 3;
+    }
+    // Where a place in the box's words is drawn, measured on a copy of the box laid out the same way.
+    function drawnAt(pos) {
+      var cs = getComputedStyle(ta);
+      var copy = el('div');
+      ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingLeft',
+        'paddingRight', 'borderTopWidth', 'borderLeftWidth', 'borderRightWidth', 'boxSizing', 'tabSize'].forEach(function (k) {
+        copy.style[k] = cs[k];
+      });
+      copy.style.position = 'absolute'; copy.style.visibility = 'hidden'; copy.style.top = '0'; copy.style.left = '-9999px';
+      copy.style.width = ta.clientWidth + 'px';
+      copy.style.whiteSpace = 'pre-wrap'; copy.style.overflowWrap = 'break-word';
+      copy.textContent = ta.value.slice(0, pos);
+      var mark = el('span', null, '​');
+      copy.appendChild(mark);
+      document.body.appendChild(copy);
+      var y = mark.offsetTop;
+      copy.remove();
+      return y;
+    }
+    function scroller(n) {
+      for (var p = n.parentElement; p; p = p.parentElement) {
+        var o = getComputedStyle(p).overflowY;
+        if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 4) { return p; }
+      }
+      return document.scrollingElement || document.documentElement;
+    }
+    function go(h) {
+      wrap.open = false;
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(h.at, h.at);
+      var y = drawnAt(h.at);
+      var sc = scroller(ta);
+      var below = ta.getBoundingClientRect().top + y - (sc === document.scrollingElement || sc === document.documentElement
+        ? 0 : sc.getBoundingClientRect().top);
+      sc.scrollTop += below - 48;
+      // The box itself, where it scrolls inside (a phone's narrow box before it has grown).
+      if (ta.scrollHeight > ta.clientHeight + 4) { ta.scrollTop = Math.max(0, y - 40); }
+      S.used('night_parts', 'jumped', h.words.slice(0, 80));
+    }
+    wrap.addEventListener('toggle', function () {
+      if (!wrap.open) { return; }
+      list.textContent = '';
+      heads().forEach(function (h) {
+        var b = button('evo-night-part', h.words);
+        b.dataset.level = String(h.level);
+        b.addEventListener('click', function () { go(h); });
+        list.appendChild(b);
+      });
+    });
+    ta.addEventListener('input', show);
+    show();
+    return wrap;
+  }
+
   function drawNight(wrap, j) {
     if (!j.night) { return; }
     var box = el('fieldset', 'evo-params evo-drafts evo-guide evo-night');
@@ -558,6 +639,8 @@
     // Save and its state sit above the box, beside the heading, so a long text never hides them.
     var top = el('div', 'evo-night-top');
     box.appendChild(top);
+    var parts = nightParts(ta);
+    if (parts) { box.appendChild(parts); }
     box.appendChild(ta);
     // The box grows with its text, so the page scrolls and never a small window inside it.
     function fit() { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }

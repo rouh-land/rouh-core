@@ -1771,6 +1771,11 @@ function drawHistory(host) {
       return text.indexOf(needle) >= 0;
     });
     if (!rows.length) {
+      // With groups to find, the next step rather than a closed door (`rouh/first_settled.py`, history_empty_next).
+      var settledB = /** @type {any} */ (window).RouhSettledB;
+      if (inRoom + out > 0 && settledB && settledB.historyNone(list, HIST, function () {
+        HIST.show = 'all'; HIST.q = ''; drawHistory(host);
+      })) return;
       list.appendChild(el('li', 'crh-none', inRoom + out === 0
         ? 'Nothing yet. Make a chat or task active from its own page or its ⋯ menu. Or Option D.'
         : 'Nothing matches.'));

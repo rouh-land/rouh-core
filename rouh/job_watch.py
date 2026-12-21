@@ -411,6 +411,19 @@ def _plain_why(job: dict) -> str:
         ". The details are on Clockwork (Schedule)"
 
 
+def nothing_asked(who, result: dict, recovered: list[str]) -> bool:
+    """Whether every job that failed says itself there is nothing to do (a rule fetch from rouh.land that
+    mends itself): then the morning's notice waits under the bell rather than dropping in over the page
+    (`rouh/first_settled.py`, quiet_no_action, problem 21247: "its own last line says there's nothing to do.
+    Yet it takes the top of my screen")."""
+    from . import first_settled
+
+    bad = [j for j in result.get("jobs") or [] if j.get("ok") is False]
+    if recovered or not bad or not first_settled.on(who, "quiet_no_action"):
+        return False
+    return all(first_settled.nothing_asked("", _plain_why(j)) for j in bad)
+
+
 def alarm_text(result: dict, recovered: list[str] | None = None) -> str:
     """The failures first, each with why, then what failed in the night and came right by itself, then the
     jobs that did work, by name, so the notice alone says how the whole night went."""
@@ -446,7 +459,7 @@ async def tick(who) -> dict:
         await notices.phone(alarm_text(result, [titles.get(j, j) for j in recovered]), kind="alarm",
                             key=f"job-watch:{local.date().isoformat()}",
                             who=who, title=alarm_title(result) if failing(result) else "Memory failed in the night",
-                            link="/clockwork", at_once=False)
+                            link="/clockwork", at_once=False, quiet=nothing_asked(who, result, recovered))
         said = failing(result) + recovered
         await asyncio.to_thread(keep, result, alarmed_on=local.date().isoformat(), alarmed_jobs=failing(result))
     else:

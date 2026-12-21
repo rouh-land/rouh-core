@@ -7218,3 +7218,839 @@ if (knownOn('new_chat_key')) {
     }
   }, true);
 }
+
+
+/* ---------- Night 80: settling in during the first hours (`rouh/first_settled.py`) ----------
+
+   Told which are on in `#rouhFirstSettled`; each use is told to the server (`POST /api/first-settled`).
+   Other modules and pages ask through `window.RouhSettled` (on, used), so none of them imports this one. */
+
+/** @type {{on: string[]}} */
+var SETTLEDX = (function () {
+  try {
+    var node = document.getElementById('rouhFirstSettled');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function settledOn(name) { return SETTLEDX.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function settledUsed(name, event, detail) {
+  if (!settledOn(name)) return;
+  gentleFetch('/api/first-settled', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+window.RouhSettled = { on: settledOn, used: settledUsed };
+
+/* --- piece A: invisible --- */
+
+/* setup_room: on a phone the Chats list kept the room its floating head needs at its top even under the
+   chat setup card, which already stands below that head, so the first chat was cut under the card (problem
+   21088). The class lets app.css give the list only a little air there; told once a page, when it serves. */
+if (settledOn('setup_room')) {
+  document.documentElement.classList.add('settled-setup-room');
+  var settledRoomTold = false;
+  /* The list stands newest at the bottom, scrolled to its end; under the card a short list only overflowed
+     into its own empty room at the foot, so the end cut its first chat. When every chat fits once that empty
+     room is counted, it starts at its top instead. A long list keeps its end. */
+  var settledRoomLook = function () {
+    var card = $('chatSetup'), list = $('chomeList');
+    if (!card || card.hidden || !list || !list.offsetHeight) return;
+    if (!document.documentElement.classList.contains('chats-list')) return;
+    var foot = parseFloat(getComputedStyle(list).paddingBottom) || 0;
+    var over = list.scrollHeight - list.clientHeight;
+    if (over <= 0 || over > foot || list.scrollTop <= 0) return;
+    list.scrollTop = 0;
+    if (settledRoomTold) return;
+    settledRoomTold = true;
+    settledUsed('setup_room', 'opened', 'Chats under the setup card');
+  };
+  var settledRoomSoon = function () { window.requestAnimationFrame(settledRoomLook); };
+  var settledRoomList = $('chomeList');
+  if (settledRoomList && window.MutationObserver) {
+    new MutationObserver(settledRoomSoon).observe(settledRoomList, { childList: true });
+  }
+  window.addEventListener('resize', settledRoomSoon);
+  window.setTimeout(settledRoomLook, 1500);
+}
+
+/* setup_folds: the chat setup card folds to its one line by itself once it has been read in full on three
+   visits, as its own fold button would (setup_fold, night 64), unless the person ever chose themselves.
+   A visit is one sitting in a tab with the card on it (trial 2029: "the setup card shown in full on every visit"). */
+var SETTLED_FOLD_SEEN = 'rouh.setupSeenVisits', SETTLED_FOLD_BY = 'rouh.setupFoldedBy';
+if (settledOn('setup_folds')) {
+  window.setTimeout(function () {
+    var card = $('chatSetup');
+    if (!card || card.hidden || !card.querySelector('.ready-fold-btn')) return;
+    try {
+      var chosen = localStorage.getItem(READY_FOLD_KEY);
+      if (chosen === '1' && localStorage.getItem(SETTLED_FOLD_BY) === 'settled') {
+        // Folded by this gene on an earlier visit and left so: it is serving this one too.
+        settledUsed('setup_folds', 'opened', 'folded already');
+        return;
+      }
+      if (chosen !== null) return; // The person chose, one way or the other: theirs stands.
+      // A visit is one sitting: the pages and reloads of one tab count once.
+      if (sessionStorage.getItem(SETTLED_FOLD_SEEN)) return;
+      sessionStorage.setItem(SETTLED_FOLD_SEEN, '1');
+      var seen = (Number(localStorage.getItem(SETTLED_FOLD_SEEN)) || 0) + 1;
+      localStorage.setItem(SETTLED_FOLD_SEEN, String(seen));
+      if (seen <= 3) return;
+      localStorage.setItem(READY_FOLD_KEY, '1');
+      localStorage.setItem(SETTLED_FOLD_BY, 'settled');
+    } catch (err) { return; }
+    readySetupPaint();
+    settledUsed('setup_folds', 'opened', 'folded after three visits');
+  }, 1200);
+  // The person's own press on the fold button is theirs from then on.
+  document.addEventListener('click', function (e) {
+    var t = e.target instanceof Element ? e.target.closest('#chatSetup .ready-fold-btn') : null;
+    if (t) { try { localStorage.removeItem(SETTLED_FOLD_BY); } catch (err) { /* this visit only */ } }
+  }, true);
+}
+
+/* --- end piece A --- */
+
+
+/* --- piece B: shows up by itself ---
+   Each where it belongs, through `window.RouhSettledB` (asked for by app/controlslots.js, app/runs.js and
+   app/chathome.js, and by the Incubator's page, incubatorpage.js):
+   - history_empty_next: History's empty list says what this view holds and offers the next step.
+   - key_last_asked: each key on Models says when Rouh last asked it, and how that went.
+   - key_start_here: with no key yet, Models names the company to start with, and why, with its button.
+   - chat_active_tile: a chat in one of your Active groups carries the group's tile in Chats.
+   - score_runs_on: the Incubator's own page (incubatorpage.js) says what scores its ideas. */
+
+/** "4 min ago", "2 h ago", "3 days ago". @param {number} secs */
+function fsbAgo(secs) {
+  var min = Math.max(0, Math.round(secs / 60));
+  if (min < 1) return 'just now';
+  if (min < 60) return min + ' min ago';
+  var h = Math.round(min / 60);
+  if (h < 36) return h + ' h ago';
+  return Math.round(h / 24) + ' days ago';
+}
+
+/* history_empty_next */
+
+var FSB_HIST_SAID = /** @type {Record<string, string>} */ ({ room: 'in Active now', done: 'done', dropped: 'dropped' });
+
+/** History's list found nothing for its filter or its words: say what this view holds, and offer the next step.
+ * True when it drew; false to leave the list's own words. @param {HTMLElement} list @param {{show: string, q: string}} hist
+ * @param {() => void} showAll */
+function fsbHistoryNone(list, hist, showAll) {
+  if (!settledOn('history_empty_next')) return false;
+  var q = String(hist.q || '').trim();
+  var view = FSB_HIST_SAID[hist.show] || '';
+  var li = el('li', 'crh-none fsb-none');
+  var words = q && view ? 'No group ' + view + ' matches “' + q + '”.'
+    : q ? 'No group in History matches “' + q + '”. History holds only what you made active.'
+    : 'No group is ' + view + ' yet.';
+  li.appendChild(el('span', 'fsb-none-said', words));
+  var acts = el('span', 'fsb-none-acts');
+  if (view) {
+    var all = el('button', 'ctl small fsb-none-all', q ? 'Look in all of History' : 'Show all of History');
+    all.type = 'button';
+    all.addEventListener('click', function () { settledUsed('history_empty_next', 'next', 'all of History'); showAll(); });
+    acts.appendChild(all);
+  }
+  if (q) {
+    var find = el('button', 'ctl small fsb-none-find', 'Search all chats, tasks and runs');
+    find.type = 'button';
+    find.addEventListener('click', function () {
+      settledUsed('history_empty_next', 'next', 'search everything');
+      findShow(true);
+      var box = /** @type {HTMLInputElement | null} */ ($('findInput'));
+      if (!box) return;
+      box.value = q;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    acts.appendChild(find);
+  }
+  li.appendChild(acts);
+  list.appendChild(li);
+  return true;
+}
+
+/* key_last_asked and key_start_here, on the Models page's Providers (`providersDraw` in app/runs.js) */
+
+/** @param {HTMLElement} box the providers' box @param {any} d the Models page's answer */
+function fsbKeys(box, d) {
+  var asked = settledOn('key_last_asked') ? d.keys_asked : null;
+  var told = false;
+  (d.providers || []).forEach(function (/** @type {any} */ p) {
+    var row = /** @type {HTMLElement | null} */ (box.querySelector('[data-provider="' + p.id + '"]'));
+    if (!row) return;
+    var had = row.querySelector('.fsb-asked');
+    if (!asked || !p.has || p.pictures) { if (had) had.remove(); return; }
+    var got = asked[p.id];
+    var words = got ? 'Last asked ' + fsbAgo(Date.now() / 1000 - got.at) + ': ' + got.said + '.'
+      : 'Not asked in the last 30 days.';
+    var cls = 'fsb-asked' + (got ? (got.ok ? ' ok' : ' bad') : '');
+    if (had && had.textContent === words && had.className === cls) { told = true; return; }
+    if (had) had.remove();
+    var line = el('p', cls, words);
+    var state = row.querySelector('.prov-state');
+    if (state) state.after(line); else row.appendChild(line);
+    told = true;
+  });
+  if (told && !FSB_KEYS_TOLD && box.offsetParent) {
+    FSB_KEYS_TOLD = true;
+    settledUsed('key_last_asked', 'seen', 'Models');
+  }
+  fsbStartWith(box, d);
+}
+var FSB_KEYS_TOLD = false;
+
+/** @param {HTMLElement} box @param {any} d */
+function fsbStartWith(box, d) {
+  var sec = box.closest('section') || box.parentElement;
+  var had = sec ? sec.querySelector('.fsb-start') : null;
+  var s = settledOn('key_start_here') ? d.start_with : null;
+  if (!s || !sec) { if (had) had.remove(); return; }
+  if (had && had.getAttribute('data-for') === s.id) return;
+  if (had) had.remove();
+  var name = window.RouhKnown ? window.RouhKnown.name(s.id, s.name) : s.name;
+  var line = el('p', 'fsb-start');
+  line.setAttribute('data-for', s.id);
+  var go = el('button', 'fsb-start-go', 'Start with ' + name);
+  go.type = 'button';
+  go.addEventListener('click', function () {
+    var row = /** @type {HTMLElement | null} */ (box.querySelector('[data-provider="' + s.id + '"]'));
+    if (!row) return;
+    var how = /** @type {HTMLDetailsElement | null} */ (row.querySelector('details.prov-how'));
+    if (how) how.open = true;
+    row.scrollIntoView({ block: 'center' });
+    var input = /** @type {HTMLInputElement | null} */ (row.querySelector('input.prov-key'));
+    if (input) input.focus({ preventScroll: true });
+    settledUsed('key_start_here', 'started', s.name);
+  });
+  line.appendChild(go);
+  line.appendChild(document.createTextNode(': the chats here ask ' + s.model + ' first.'));
+  var after = $('readyKeyLine') || sec.querySelector('.models-head');
+  if (after && after.parentElement === sec) after.after(line); else box.before(line);
+}
+
+/* chat_active_tile, on each chat's card in Chats (`chRow` in app/chathome.js) */
+
+/** The Active group a chat is in, or null. @param {string} id */
+function fsbSlotOf(id) {
+  var room = /** @type {any} */ (window).RouhRoom;
+  var slots = room && room.slots ? room.slots() : [];
+  for (var i = 0; i < slots.length; i++) {
+    var items = slots[i].items || [];
+    for (var j = 0; j < items.length; j++) {
+      if (items[j].kind === 'chat' && String(items[j].ref) === String(id)) return slots[i];
+    }
+  }
+  return null;
+}
+
+/** @param {HTMLElement} top the card's first line @param {HTMLElement} press the card's button @param {string} id */
+function fsbChatTile(top, press, id) {
+  if (!settledOn('chat_active_tile')) return;
+  var slot = fsbSlotOf(id);
+  if (!slot) return;
+  var said = 'In Active' + (slot.word ? ': ' + slot.word : '');
+  var t = el('span', 'crr-tile small fsb-tile');
+  t.setAttribute('data-colour', slot.colour || 'blue');
+  t.setAttribute('role', 'img');
+  t.setAttribute('aria-label', said);
+  t.title = said;
+  t.appendChild(el('span', 'crr-emoji', slot.emoji || '📌'));
+  var when = top.querySelector('.chm-when');
+  if (when) top.insertBefore(t, when); else top.appendChild(t);
+  press.addEventListener('click', function () { settledUsed('chat_active_tile', 'opened', slot.word || slot.emoji || ''); });
+}
+
+/** @type {any} */ (window).RouhSettledB = { historyNone: fsbHistoryNone, keys: fsbKeys, chatTile: fsbChatTile, ago: fsbAgo };
+
+/* --- end piece B --- */
+
+
+/* --- piece C: you ask for it --- */
+
+/* chat_copy_all, chat_print and chat_cost are items of the chat's three dots; page_words is the Share menu's;
+   night_parts is the Tuning page's own (evolutionpage.js). Each is offered only where it applies and works
+   only when pressed. */
+
+/** @param {string} name */
+function setlOn(name) { return !!(window.RouhSettled && window.RouhSettled.on(name)); }
+/** @param {string} name @param {string} event @param {string} [detail] */
+function setlUsed(name, event, detail) { if (window.RouhSettled) window.RouhSettled.used(name, event, detail); }
+
+/** Every message of a chat, oldest first, read a page at a time from the server (`/api/transcript`), at most 40 pages.
+ * @param {string} id @returns {Promise<any[]>} */
+function setlWholeChat(id) {
+  /** @type {any[]} */
+  var out = [];
+  var pages = 0;
+  /** @param {string} before @returns {Promise<any[]>} */
+  var page = function (before) {
+    var url = '/api/transcript?chat=' + encodeURIComponent(id) +
+      (before ? '&before=' + encodeURIComponent(before) + '&limit=200' : '');
+    return fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('the chat could not be read just now'); return r.json(); })
+      .then(function (d) {
+        out = ((d && d.transcript) || []).concat(out);
+        pages += 1;
+        if (d && d.older && pages < 40) return page(d.older);
+        return out;
+      });
+  };
+  return page('');
+}
+
+/** When a message was written, in words. @param {any} ts */
+function setlWhen(ts) {
+  var d = typeof ts === 'number' ? new Date(ts < 1e12 ? ts * 1000 : ts) : new Date(String(ts || ''));
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Who wrote a message. @param {any} r */
+function setlWho(r) { return r.role === 'user' ? (r.room && r.room.name ? String(r.room.name) : 'You') : 'Rouh'; }
+
+/** The chat as plain words: its name, then each message with who wrote it and when.
+ * @param {string} title @param {any[]} rows */
+function setlChatWords(title, rows) {
+  var parts = [title];
+  rows.forEach(function (r) {
+    var text = String((r && r.text) || '').trim();
+    if (!text) return;
+    var when = setlWhen(r.ts);
+    parts.push(setlWho(r) + (when ? ', ' + when : '') + ':\n' + text);
+  });
+  return parts.join('\n\n') + '\n';
+}
+
+/** Words onto the clipboard, the browser's way and then the old way; false when neither would.
+ * @param {Promise<string>} words @returns {Promise<boolean>} */
+function setlCopy(words) {
+  var clip = /** @type {any} */ (navigator).clipboard;
+  var CI = /** @type {any} */ (window).ClipboardItem;
+  /** @param {string} text */
+  var old = function (text) {
+    var box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.style.position = 'fixed'; box.style.opacity = '0'; box.style.top = '0';
+    document.body.appendChild(box);
+    box.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    box.remove();
+    return ok;
+  };
+  /** @param {string} t */
+  var plain = function (t) {
+    if (clip && clip.writeText && window.isSecureContext) {
+      return clip.writeText(t).then(function () { return true; }, function () { return old(t); });
+    }
+    return Promise.resolve(old(t));
+  };
+  // Given while the press is still the browser's to honour, a promise of the words keeps Safari's permission
+  // through the reading (a ClipboardItem of a promise); elsewhere the words are written once read.
+  if (clip && clip.write && CI && window.isSecureContext) {
+    var blob = words.then(function (t) { return new Blob([t], { type: 'text/plain' }); });
+    return clip.write([new CI({ 'text/plain': blob })]).then(function () { return true; },
+      function () { return words.then(plain); });
+  }
+  return words.then(plain);
+}
+
+/** The words saved as a file, when the clipboard refused them. @param {string} name @param {string} text */
+function setlSave(name, text) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = (name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Rouh') + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/** What an item says for a moment after its press, then its own words again, as Copy link does.
+ * @param {HTMLElement} item @param {string} said @param {string} was @param {() => void} close */
+function setlSay(item, said, was, close) {
+  var RM = /** @type {any} */ (window).RouhMenu;
+  if (RM && RM.label) RM.label(item, said); else item.textContent = said;
+  window.setTimeout(function () {
+    close();
+    if (RM && RM.label) RM.label(item, was); else item.textContent = was;
+  }, 1600);
+}
+
+/** @param {string} s */
+function setlEsc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;';
+  });
+}
+
+(function setlChatMenu() {
+  var menu = $('chatMenu');
+  if (!menu) return;
+  var RM = /** @type {any} */ (window).RouhMenu;
+  var btn = $('chatMenuBtn');
+  var closeMenu = function () { if (menu && !menu.hidden && btn) btn.click(); };
+  /** @param {string} id @param {string} words @param {string} icon @param {string} tip @param {boolean} stay */
+  var item = function (id, words, icon, tip, stay) {
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'menu-item', words));
+    b.type = 'button';
+    b.id = id;
+    b.setAttribute('role', 'menuitem');
+    b.setAttribute('data-icon', icon);
+    if (stay) b.setAttribute('data-stay', '');
+    b.title = tip;
+    b.hidden = true;
+    return b;
+  };
+  var copyAll = setlOn('chat_copy_all') ? item('copyWholeChatBtn', 'Copy the whole chat', 'copy',
+    'Every message of this chat, with who wrote it and when, to paste into an email or a document', true) : null;
+  var print = setlOn('chat_print') ? item('printChatBtn', 'Print this chat', 'pdf',
+    'The whole chat laid out for paper; choose Save as PDF in the print window for a file', false) : null;
+  var cost = setlOn('chat_cost') ? item('chatCostBtn', 'What this chat cost', 'money',
+    'What the models cost for this chat over the last 30 days, split by what they did', false) : null;
+  if (!copyAll && !print && !cost) return;
+  var link = $('copyChatLinkBtn');
+  var after = link && link.parentNode === menu ? link.nextSibling : null;
+  if (copyAll) menu.insertBefore(copyAll, after);
+  if (print) menu.insertBefore(print, after);
+  var rule = $('deleteChatRule');
+  if (cost) menu.insertBefore(cost, rule && rule.parentNode === menu ? rule : null);
+  if (RM && RM.dress) RM.dress(menu);
+
+  /** The open chat, when it has been saved and has words in it. */
+  var here = function () {
+    var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
+    if (!chat || chat.draft) return null;
+    var tr = $('transcript');
+    return tr && tr.querySelector('.turn') ? chat : null;
+  };
+  var draw = function () {
+    var chat = here();
+    var answered = !!chat && !!document.querySelector('#transcript .turn:not(.user)');
+    if (copyAll) copyAll.hidden = !chat;
+    if (print) print.hidden = !chat;
+    if (cost) cost.hidden = !answered;
+  };
+  if (btn) btn.addEventListener('click', draw, true);
+  draw();
+
+  if (copyAll) {
+    var copyItem = copyAll;
+    copyItem.addEventListener('click', function () {
+      var chat = here();
+      if (!chat) { closeMenu(); return; }
+      var title = String(chat.title || 'Chat');
+      var was = 'Copy the whole chat';
+      var count = 0;
+      var words = setlWholeChat(chat.id).then(function (rows) {
+        count = rows.filter(function (r) { return String((r && r.text) || '').trim(); }).length;
+        return setlChatWords(title, rows);
+      });
+      if (RM && RM.label) RM.label(copyItem, 'Copying…');
+      setlCopy(words).then(function (ok) {
+        return words.then(function (text) {
+          if (!ok) {
+            // A phone that will not let the page write its clipboard: the words as a file instead.
+            setlSave(title, text);
+            setlSay(copyItem, 'Saved as a file instead', was, closeMenu);
+          } else {
+            setlSay(copyItem, 'Copied ' + count + (count === 1 ? ' message' : ' messages'), was, closeMenu);
+          }
+          setlUsed('chat_copy_all', 'copied', count + ' messages');
+        });
+      }).catch(function (err) {
+        setlSay(copyItem, 'Not copied: ' + String((err && err.message) || 'it could not be read'), was, closeMenu);
+      });
+    });
+  }
+
+  if (print) {
+    print.addEventListener('click', function () {
+      var chat = here();
+      if (!chat) return;
+      var title = String(chat.title || 'Chat');
+      // Opened on the press, so no browser takes it for a pop-up, and filled once the chat is read.
+      var w = window.open('', '_blank');
+      if (!w) { notify('The print window was not allowed to open. Allow pop-ups for Rouh, then press Print this chat again.', { tone: 'error' }); return; }
+      var win = w;
+      win.document.title = title;
+      win.document.body.textContent = 'Reading the chat…';
+      setlWholeChat(chat.id).then(function (rows) {
+        var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + setlEsc(title) + '</title>' +
+          '<meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
+          'body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#111;background:#fff;max-width:46rem;margin:2rem auto;padding:0 16px}' +
+          'h1{font-size:1.4rem;margin:0 0 .25rem}.made{color:#555;margin:0 0 1.5rem;font-size:.85rem}' +
+          '.m{margin:0 0 1.1rem;break-inside:avoid-page}.who{font-weight:600;font-size:.85rem;color:#333}.who span{font-weight:400;color:#666}' +
+          '.t{white-space:pre-wrap;margin:.2rem 0 0}.you .t{padding-left:.75rem;border-left:3px solid #ccc}' +
+          '@media print{body{margin:0 auto}}</style></head><body><h1>' + setlEsc(title) + '</h1>' +
+          '<p class="made">Printed from Rouh, ' + setlEsc(setlWhen(Date.now())) + '</p>';
+        var n = 0, day = '';
+        rows.forEach(function (r) {
+          var text = String((r && r.text) || '').trim();
+          if (!text) return;
+          n += 1;
+          // The date once, where it changes; each message after it only its time.
+          var d = typeof r.ts === 'number' ? new Date(r.ts < 1e12 ? r.ts * 1000 : r.ts) : new Date(String(r.ts || ''));
+          var on = isNaN(d.getTime()) ? '' : d.toDateString();
+          var at = on && on === day ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : setlWhen(r.ts);
+          day = on;
+          html += '<div class="m' + (r.role === 'user' ? ' you' : '') + '"><div class="who">' + setlEsc(setlWho(r)) +
+            ' <span>' + setlEsc(at) + '</span></div><p class="t">' + setlEsc(text) + '</p></div>';
+        });
+        html += '</body></html>';
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+        setlUsed('chat_print', 'printed', n + ' messages');
+        setTimeout(function () { try { win.focus(); win.print(); } catch (err) { /* the window stays, to print by hand */ } }, 300);
+      }).catch(function () {
+        win.document.body.textContent = 'The chat could not be read just now. Close this window and press Print this chat again.';
+      });
+    });
+  }
+
+  if (cost) {
+    cost.addEventListener('click', function () {
+      var chat = here();
+      if (!chat) return;
+      // What the models cost (app/orb_costs.js), gone straight down to this chat: the same screen the cost beside
+      // the circle opens, with this chat chosen and the whole of it one press up its trail.
+      window.dispatchEvent(new CustomEvent('rouh:costs', { detail: { filters: [['origin', 'chat:' + chat.id]] } }));
+      setlUsed('chat_cost', 'opened', String(chat.title || '').slice(0, 80));
+    });
+  }
+}());
+
+/* page_words: Copy the page's words, in the Share menu of a page on the canvas (`GET /api/first-settled/page-words`). */
+(function setlPageWords() {
+  if (!setlOn('page_words')) return;
+  var menu = $('shareMenu'), first = $('shareChatLink');
+  if (!menu || !first) return;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'menu-item', 'Copy the page’s words'));
+  b.type = 'button';
+  b.id = 'pageWordsBtn';
+  b.setAttribute('role', 'menuitem');
+  b.setAttribute('data-icon', 'copy');
+  b.setAttribute('data-stay', '');
+  b.title = 'The page’s words, its headings, lists and tables as plain lines, to paste into an email or a message';
+  b.hidden = true;
+  menu.insertBefore(b, first.nextSibling);
+  var RM = /** @type {any} */ (window).RouhMenu;
+  if (RM && RM.dress) RM.dress(menu);
+  // The page as Ask AI names it (`askDoc` in runs.js): a workspace page's path, and only an HTML page.
+  var doc = function () {
+    var at = String((CANVAS && CANVAS.at) || '').split('?')[0];
+    if (at.indexOf('/workspace/') !== 0 || at.indexOf('/workspace/_task/') === 0) return '';
+    // The file itself, when the address was its clean one, as Share and PDF read it (`shareRel`).
+    if (CANVAS.page) at = String(CANVAS.page);
+    var rel = at.slice('/workspace/'.length).split('?')[0];
+    if (!/\.html?$/i.test(rel)) return '';
+    try { return decodeURIComponent(rel); } catch (err) { return ''; }
+  };
+  var share = $('shareBtn');
+  var closeMenu = function () { if (!menu.hidden && share) share.click(); };
+  var draw = function () { b.hidden = !doc(); };
+  if (share) share.addEventListener('click', draw, true);
+  b.addEventListener('click', function () {
+    var at = doc();
+    if (!at) { closeMenu(); return; }
+    var was = 'Copy the page’s words';
+    var count = 0;
+    var words = fetch('/api/first-settled/page-words?doc=' + encodeURIComponent(at), { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.error) || 'it could not be read'); return j; });
+      })
+      .then(function (j) { count = Number(j.lines) || 0; return String(j.words || ''); });
+    if (RM && RM.label) RM.label(b, 'Copying…');
+    setlCopy(words).then(function (ok) {
+      return words.then(function (text) {
+        var parts = at.split('/').filter(Boolean);
+        var name = parts.length > 1 ? parts[parts.length - 2] : 'Page';
+        if (!ok) { setlSave(name, text); setlSay(b, 'Saved as a file instead', was, closeMenu); }
+        else setlSay(b, 'Copied the page’s words', was, closeMenu);
+        setlUsed('page_words', 'copied', at.slice(0, 90) + ' (' + count + ' lines)');
+      });
+    }).catch(function (err) {
+      setlSay(b, 'Not copied: ' + String((err && err.message) || 'it could not be read'), was, closeMenu);
+    });
+  });
+}());
+
+/* --- end piece C --- */
+
+
+/* --- piece D: changes how you work ---
+   - reply_down: the Down arrow in an empty message box goes to the newest answer's suggested replies; the
+     arrows move between them, Enter sends one as its press does, Up from the first or Escape goes back.
+   - chat_new_tab: Ctrl or Cmd and a press, or the middle button, on a chat in the list opens it in a new
+     browser tab, as a link does on any web page.
+   - text_drop: words or a link dragged onto the chat (from another tab, an app or an answer) go into the box.
+   - drop_on_chat: a file dropped on a chat in the list opens that chat and goes with its next message.
+   - page_keys: Page Up and Page Down move through the chat while the cursor is in the message box. */
+
+/** @param {string} name */
+function settledD(name) { return !!(window.RouhSettled && window.RouhSettled.on(name)); }
+/** @param {string} name @param {string} event @param {string} [detail] */
+function settledDUsed(name, event, detail) { if (window.RouhSettled) window.RouhSettled.used(name, event, detail); }
+
+/* reply_down */
+
+/** Whether the replies were reached with the keyboard, so Enter on one counts as this gene's. */
+var REPLY_DOWN = { armed: false };
+
+/** The buttons of the newest suggested replies still open on the screen. @returns {HTMLButtonElement[]} */
+function replyDownButtons() {
+  var t = $('transcript');
+  if (!t) return [];
+  var offers = t.querySelectorAll('.rp.is-open');
+  for (var i = offers.length - 1; i >= 0; i--) {
+    var b = Array.prototype.filter.call(offers[i].querySelectorAll('.rp-list .rp-opt'),
+      function (/** @type {HTMLElement} */ n) { return n.getClientRects().length > 0; });
+    if (b.length) return /** @type {HTMLButtonElement[]} */ (b);
+  }
+  return [];
+}
+
+if (settledD('reply_down')) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var t = $('transcript');
+    if (!box || !t) return;
+    box.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
+      if (!box || box.value) return;
+      var opts = replyDownButtons();
+      if (!opts.length) return;
+      e.preventDefault();
+      REPLY_DOWN.armed = true;
+      opts[0].focus({ preventScroll: true });
+      // Low in the chat, clear of a card pinned at its head; only the chat's own part scrolls (a scrollIntoView
+      // would move the parts around it too, on a phone the whole screen).
+      var scroller = t ? plainScroller(t) : null;
+      if (scroller) {
+        // Inside what shows of the chat's part (cards over the chat can leave it short): the replies' last line
+        // at its foot when they all fit, else the first reply at its head.
+        var sr = scroller.getBoundingClientRect();
+        var form = box.closest('.composer') || box;
+        var foot = Math.min(sr.bottom, window.innerHeight, form.getBoundingClientRect().top) - 8;
+        var first = opts[0].getBoundingClientRect(), last = opts[opts.length - 1].getBoundingClientRect();
+        var by = Math.round(last.bottom - first.top < foot - sr.top - 8 ? last.bottom - foot : first.top - (sr.top + 8));
+        if (by < 0) shared.stick = false;
+        scroller.scrollTop += by;
+      }
+      settledDUsed('reply_down', 'went', opts.length + (opts.length === 1 ? ' reply' : ' replies'));
+    });
+    t.addEventListener('keydown', function (e) {
+      var at = /** @type {HTMLElement} */ (e.target);
+      if (!at || !at.classList || !at.classList.contains('rp-opt') || e.altKey || e.ctrlKey || e.metaKey) return;
+      var list = Array.prototype.slice.call(/** @type {HTMLElement} */ (at.parentNode).querySelectorAll('.rp-opt'));
+      var i = list.indexOf(at);
+      if (e.key === 'Escape' || (e.key === 'ArrowUp' && i === 0)) {
+        e.preventDefault();
+        e.stopPropagation();
+        REPLY_DOWN.armed = false;
+        if (box) box.focus();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); if (i < list.length - 1) list[i + 1].focus(); return; }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); if (i > 0) list[i - 1].focus(); }
+    });
+    // Enter on a reply is the button's own click, with no pointer: counted only when the Down arrow led there.
+    t.addEventListener('click', function (e) {
+      var at = /** @type {HTMLElement} */ (e.target);
+      var b = at && at.closest ? at.closest('.rp-opt') : null;
+      if (!b || !REPLY_DOWN.armed) return;
+      REPLY_DOWN.armed = false;
+      if (/** @type {MouseEvent} */ (e).detail === 0) settledDUsed('reply_down', 'sent', String(b.textContent || '').slice(0, 80));
+    }, true);
+  }());
+}
+
+/* chat_new_tab */
+
+/** The chat a press landed on in the Chats list, or ''. @param {EventTarget | null} t */
+function chatNewTabId(t) {
+  var n = /** @type {HTMLElement | null} */ (t);
+  var row = n && n.closest ? n.closest('.chm-card[data-chat] .chm-row') : null;
+  var card = row ? /** @type {HTMLElement | null} */ (row.closest('.chm-card')) : null;
+  return card ? String(card.getAttribute('data-chat') || '') : '';
+}
+
+/** @param {string} id */
+function chatNewTabOpen(id) {
+  window.open(location.origin + '/chat/' + encodeURIComponent(id), '_blank', 'noopener');
+  settledDUsed('chat_new_tab', 'opened', 'a chat in a new tab');
+}
+
+if (settledD('chat_new_tab')) {
+  document.addEventListener('click', function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+    var id = chatNewTabId(e.target);
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    chatNewTabOpen(id);
+  }, true);
+  // The middle button: its press would start the browser's scrolling, and its click is an auxclick.
+  document.addEventListener('mousedown', function (e) { if (e.button === 1 && chatNewTabId(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('auxclick', function (e) {
+    if (e.button !== 1) return;
+    var id = chatNewTabId(e.target);
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    chatNewTabOpen(id);
+  }, true);
+}
+
+/* text_drop */
+
+/** Whether a drag carries words or a link and no file. @param {DragEvent} e */
+function textDropCarries(e) {
+  var dt = e.dataTransfer;
+  if (!dt) return false;
+  var types = Array.prototype.slice.call(dt.types || []);
+  if (types.indexOf('Files') >= 0) return false;
+  return types.indexOf('text/plain') >= 0 || types.indexOf('text/uri-list') >= 0;
+}
+
+/** A drag that began on something of Rouh's own that moves (a tab on the left, a row), not on words. */
+var TEXT_DROP = { inside: false, timer: 0 };
+
+if (settledD('text_drop')) {
+  (function () {
+    var col = $('chatCol');
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    if (!col || !box) return;
+    var form = box.closest('.composer');
+    var lit = function (/** @type {boolean} */ on) { if (form) form.classList.toggle('sd-drop-here', on); };
+    document.addEventListener('dragstart', function (e) {
+      var t = /** @type {HTMLElement} */ (e.target);
+      TEXT_DROP.inside = !!(t && t.closest && t.closest('[draggable="true"]'));
+    }, true);
+    document.addEventListener('dragend', function () { TEXT_DROP.inside = false; lit(false); }, true);
+    ['dragenter', 'dragover'].forEach(function (kind) {
+      col.addEventListener(kind, function (ev) {
+        var e = /** @type {DragEvent} */ (ev);
+        if (TEXT_DROP.inside || !textDropCarries(e) || e.target === box) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        lit(true);
+        window.clearTimeout(TEXT_DROP.timer);
+        TEXT_DROP.timer = window.setTimeout(function () { lit(false); }, 300);
+      });
+    });
+    col.addEventListener('drop', function (e) {
+      if (TEXT_DROP.inside || !textDropCarries(e) || e.target === box || !box) return;
+      e.preventDefault();
+      lit(false);
+      var dt = e.dataTransfer;
+      var link = String((dt && dt.getData('text/uri-list')) || '').split(/\r?\n/)
+        .filter(function (l) { return l && l.charAt(0) !== '#'; })[0] || '';
+      var words = String((dt && dt.getData('text/plain')) || '').trim() || link.trim();
+      if (!words) return;
+      var had = box.value;
+      box.value = had + (had && !/\s$/.test(had) ? ' ' : '') + words;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+      settledDUsed('text_drop', 'dropped', link && words === link.trim() ? 'a link' : words.length + ' characters');
+    });
+  }());
+}
+
+/* drop_on_chat */
+
+/** @type {{over: HTMLElement | null, timer: number}} */
+var DROP_ON = { over: null, timer: 0 };
+
+if (settledD('drop_on_chat')) {
+  (function () {
+    var list = $('chomeList');
+    if (!list) return;
+    var mark = function (/** @type {HTMLElement | null} */ card) {
+      if (DROP_ON.over && DROP_ON.over !== card) DROP_ON.over.classList.remove('sd-drop-on');
+      DROP_ON.over = card;
+      if (card) card.classList.add('sd-drop-on');
+    };
+    var cardOf = function (/** @type {EventTarget | null} */ t) {
+      var n = /** @type {HTMLElement | null} */ (t);
+      return n && n.closest ? /** @type {HTMLElement | null} */ (n.closest('.chm-card[data-chat]')) : null;
+    };
+    var over = function (/** @type {DragEvent} */ e) {
+      var card = cardOf(e.target);
+      if (!dropHasFiles(e) || !card) { mark(null); return; }
+      // Over a chat, the chat's own outline says where it goes: the column's "Drop files to attach", which
+      // means the chat that is open, stays away.
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      var zone = $('dropZone');
+      if (zone) zone.hidden = true;
+      mark(card);
+      window.clearTimeout(DROP_ON.timer);
+      DROP_ON.timer = window.setTimeout(function () { mark(null); }, 300);
+    };
+    list.addEventListener('dragenter', over);
+    list.addEventListener('dragover', over);
+    // Before the chat's column takes the drop for the chat that is open (app/attachments.js).
+    list.addEventListener('drop', function (e) {
+      var card = cardOf(e.target);
+      mark(null);
+      if (!dropHasFiles(e) || !card) return;
+      var id = String(card.getAttribute('data-chat') || '');
+      var files = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+      if (!id || !files.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var zone = $('dropZone');
+      if (zone) zone.hidden = true;
+      var title = card.querySelector('.chm-title');
+      var named = String(title ? title.textContent : 'a chat').slice(0, 60);
+      // Opened as a press on it opens it, the list put away; then the files go to its box.
+      var row = /** @type {HTMLElement | null} */ (card.querySelector('.chm-row'));
+      if (row) row.click(); else openChat(id);
+      // The chat is drawn a moment after it is opened; the files then go to its box, as a paste of files does.
+      window.setTimeout(function () {
+        if (dropInto(files)) settledDUsed('drop_on_chat', 'dropped', files.length + (files.length === 1 ? ' file on ' : ' files on ') + named);
+      }, 250);
+    });
+  }());
+}
+
+/* page_keys */
+
+var PAGE_KEYS = { told: 0 };
+
+if (settledD('page_keys')) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    if (!box) return;
+    box.addEventListener('keydown', function (e) {
+      if ((e.key !== 'PageUp' && e.key !== 'PageDown') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
+      // A box long enough to scroll keeps the keys for itself.
+      if (!box || box.scrollHeight > box.clientHeight + 2) return;
+      var t = $('transcript');
+      var scroller = t ? plainScroller(t) : null;
+      if (!scroller) return;
+      e.preventDefault();
+      var up = e.key === 'PageUp';
+      if (up) shared.stick = false;
+      // A screenful less a few lines, of what shows of the chat: the chat's own part can be drawn taller than
+      // its box says while its setup card is pinned over it, so the window's height is the measure.
+      var seen = Math.min(window.innerHeight, Math.max(scroller.clientHeight, scroller.parentElement ? scroller.parentElement.clientHeight : 0));
+      scroller.scrollTop += (up ? -1 : 1) * Math.max(80, Math.round(seen * 0.7));
+      if (Date.now() - PAGE_KEYS.told > 60000) { PAGE_KEYS.told = Date.now(); settledDUsed('page_keys', 'paged', up ? 'up' : 'down'); }
+    });
+  }());
+}
+
+/* --- end piece D --- */

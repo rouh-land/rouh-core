@@ -51,6 +51,7 @@ interface Window {
   RouhMusicHost: Record<string, any>;
   RouhIdeasHost: Record<string, any>;
   /** Night 79's genes (`rouh/first_known.py`), set by app/new_here.js. */
+  RouhSettled?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   RouhKnown?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; name(id: string, name: string): string; busySince(id: string, busy: boolean): number; answering(): boolean };
   RouhInstrHost: Record<string, any>;
   RouhApprovalsHost: Record<string, any>;

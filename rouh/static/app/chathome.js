@@ -316,6 +316,9 @@ function chRow(c, depth, subs, up, open) {
     b.appendChild(top);
   }
   b.addEventListener('click', function () { if (open) open(); else chOpen(c.id); });
+  // A chat in one of the Active groups carries the group's tile (`rouh/first_settled.py`, chat_active_tile).
+  var settledB = /** @type {any} */ (window).RouhSettledB;
+  if (settledB) settledB.chatTile(top, b, c.id);
   card.appendChild(b);
   return card;
 }

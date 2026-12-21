@@ -383,6 +383,8 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
     details = str(details or "").strip()
     if details and details == str(body or "").strip():
         details = ""
+    if not quiet and not decision_id:
+        quiet = _nothing_asked(who, title, body)
     from django.db import IntegrityError, transaction
 
     user_id, org_id = _ids(who)
@@ -408,6 +410,18 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
     except IntegrityError:
         return None
     return as_dict(row)
+
+
+def _nothing_asked(who, title: str, body: str) -> bool:
+    """A notice that says itself there is nothing to do is written put away, under the bell, never
+    dropped in over the page (`rouh/first_settled.py`, quiet_no_action, problems 21247 and 26082)."""
+    try:
+        from . import first_settled
+
+        return first_settled.on(who, "quiet_no_action") and first_settled.nothing_asked(title, body)
+    except Exception:  # noqa: BLE001 - a notice is never lost to this
+        log.warning("quiet_no_action: not read", exc_info=True)
+        return False
 
 
 def _has_phone(user_id, org_id) -> bool:
@@ -1304,7 +1318,8 @@ async def _phone_now(who, row_id: int, text: str, *, title: str = "", link: str 
 async def phone(text: str, *, kind: str = "", key: str = "", who=None,
                 title: str = "", link: str = "", phone_too: bool = True,
                 whole: str = "", deployed: str = "", links=(),
-                at_once: bool = False, summary: str = "", details: str = "") -> dict | None:
+                at_once: bool = False, summary: str = "", details: str = "",
+                quiet: bool = False) -> dict | None:
     """A note that was a Telegram message until 10 October 2026, as a notice first.
 
     The phone's own words are its title, body and link (`from_text`), and are what the phone
@@ -1326,7 +1341,7 @@ async def phone(text: str, *, kind: str = "", key: str = "", who=None,
         shaped["link"] = local_link(link)
         shaped["link_label"] = label_for(shaped["link"])
     return await notify(kind=kind, key=key, who=who, phone_text=text if phone_too else "",
-                        deployed=deployed, links=links, at_once=at_once,
+                        deployed=deployed, links=links, at_once=at_once, quiet=quiet,
                         details=details if summary else "", **shaped)
 
 

@@ -433,11 +433,22 @@
     bulk('read', { match: { show: 'unread', today: dayStart(Date.now()) }, n: n }, 'Marked read');
   }
 
+  /** One that waited under the bell because it says itself there is nothing to do, now read here, opened or
+   *  marked read (`rouh/first_settled.py`, quiet_no_action; the same test of its last sentence as
+   *  `nothing_asked`). @param {any} n */
+  function settledRead(n) {
+    if (n.state !== 'later' || !window.RouhSettled || !window.RouhSettled.on('quiet_no_action')) return;
+    var said = ((n.title || '') + '. ' + (n.body || '')).replace(/\s+/g, ' ').replace(/[ .]+$/, '').split(/(?<=[.!?])\s+/).pop() || '';
+    if (/^(?:nothing (?:for you )?to do(?! with)\b|no action (?:is )?needed\b)/i.test(said.trim())) {
+      window.RouhSettled.used('quiet_no_action', 'read', n.title || '');
+    }
+  }
   /** Opened in place, or closed. Opening one reads it. Opened from the address (a push's tap), the
    *  focus stays where the page put it. @param {any} n @param {boolean} [fromAddress] */
   function toggle(n, fromAddress) {
     if (!hasMore(n)) return;
     P.opened = P.opened === n.id ? 0 : n.id;
+    if (P.opened) settledRead(n);
     if (P.opened && (n.state === 'new' || n.state === 'later')) {
       n.state = 'read';
       postJSON('/api/notifications/act', { act: 'read', ids: [n.id] }).then(function () {
@@ -1272,6 +1283,7 @@
       var u = cardUnread(n);
       own.appendChild(ownBtn(u ? 'Mark read' : 'Mark unread', u ? GLYPH.read : GLYPH.unread, function () {
         if (!u && P.opened === n.id) P.opened = 0;
+        if (u && !st) settledRead(n);
         bulk(u ? 'read' : 'unread', on);
       }, (u ? 'Mark read' : 'Mark unread') + (st ? ' every one' + about : ''), (u ? 'Mark read' : 'Mark unread') + each + about + ': ' + n.title));
       own.appendChild(ownBtn('Dismiss' + each, GLYPH.x, function () {

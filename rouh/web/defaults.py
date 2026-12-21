@@ -68,7 +68,10 @@ async def settings_models(request: HttpRequest):
         return refuse("sign in", 401)
 
     def now():
-        return modeldefaults.shown(me.org_id, config, who=me)
+        # When each key was last asked, and the key to start with (`rouh/first_settled.py`, piece B).
+        from rouh import first_settled
+
+        return {**modeldefaults.shown(me.org_id, config, who=me), **first_settled.models_extra(me)}
 
     # Whether this Rouh's own Claude Code is on a Claude plan, which the page says beside each use that runs
     # there (`claude_plan`, task 182).
@@ -154,7 +157,10 @@ async def settings_models_keys(request: HttpRequest):
         return refuse("sign in", 401)
 
     def now():
-        return modeldefaults.shown(me.org_id, config, who=me)
+        # When each key was last asked, and the key to start with (`rouh/first_settled.py`, piece B).
+        from rouh import first_settled
+
+        return {**modeldefaults.shown(me.org_id, config, who=me), **first_settled.models_extra(me)}
 
     if not modeldefaults.may_change(me):
         return refuse(NOT_ADMIN, 403, **(await sync_to_async(now)()))

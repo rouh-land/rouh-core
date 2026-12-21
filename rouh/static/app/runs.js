@@ -11382,6 +11382,9 @@ function providersDraw(d, locked, into, list) {
       /** @type {HTMLElement} */ (f.querySelector('.prov-remove')).hidden = p.source !== 'settings';
     }
   });
+  // When each key was last asked, and the key to start with (`rouh/first_settled.py`, piece B).
+  var settledB = /** @type {any} */ (window).RouhSettledB;
+  if (settledB && !into) settledB.keys(box, d);
 }
 
 /* Pictures and video (`rouh/media.py`): fal's key, and one model for each thing Rouh makes,

@@ -8548,6 +8548,427 @@
    "files": [
     "rouh/suggested_replies.py"
    ]
+  },
+  "n80-quiet-no-action": {
+   "name": "A notice with nothing to do waits under the bell",
+   "what": "A notice whose own last words say there is nothing to do is filed under the bell instead of dropping in over the screen, and the phone stays quiet for it.",
+   "switch": "quiet_no_action",
+   "signals": {
+    "events": {
+     "read": "You opened or marked read a notice that had waited under the bell"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/notices.py",
+    "rouh/job_watch.py",
+    "rouh/static/app/notices.js",
+    "rouh/static/noticespage.js"
+   ]
+  },
+  "n80-setup-room": {
+   "name": "Your chats start right under the setup card",
+   "what": "On a phone, a short Chats list under the chat setup card starts at its top, so the first chat is never cut under the card.",
+   "switch": "setup_room",
+   "signals": {
+    "events": {
+     "opened": "You opened Chats under the setup card and the list started whole"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n80-home-waits": {
+   "name": "The home-screen offer waits for the screen to be clear",
+   "what": "The offer to put Rouh on the phone's home screen waits while another notice is on screen, so two never sit on top at once.",
+   "switch": "home_waits",
+   "signals": {
+    "events": {
+     "offered": "The home-screen offer came after waiting for another notice to go"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/easy_start.js"
+   ]
+  },
+  "n80-notice-here": {
+   "name": "No notice over the chat it is about",
+   "what": "A new notice that leads only to the chat already on the screen is marked read instead of dropping in over it.",
+   "switch": "notice_here",
+   "signals": {
+    "events": {
+     "spared": "A notice about the chat you were reading was kept off the screen"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/notices.js"
+   ]
+  },
+  "n80-setup-folds": {
+   "name": "The chat setup card folds itself once read",
+   "what": "After three sittings with the chat setup card shown in full, it folds to its one line with Set up chat; opened again by hand, it stays open.",
+   "switch": "setup_folds",
+   "signals": {
+    "events": {
+     "opened": "You opened Chats with the setup card folded by this gene"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n80-history-empty-next": {
+   "name": "History's empty list offers the next step",
+   "what": "When a filter or search in History finds nothing, it says so and offers to look in all of History or search every chat, task and run.",
+   "switch": "history_empty_next",
+   "signals": {
+    "events": {
+     "next": "You pressed Look in all of History or Search all chats, tasks and runs from History's empty list"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/controlslots.js"
+   ]
+  },
+  "n80-score-runs-on": {
+   "name": "The Incubator says what scores its ideas",
+   "what": "Where ideas wait to be scored, the Incubator says which model scores them, whether that is on the Claude plan or paid per use, and links to Models.",
+   "switch": "score_runs_on",
+   "signals": {
+    "events": {
+     "seen": "The scoring line was shown beside ideas waiting to be scored",
+     "models": "You pressed Models from the Incubator's scoring line"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/incubatorpage.js",
+    "rouh/web/incubator.py"
+   ]
+  },
+  "n80-key-last-asked": {
+   "name": "Each key says when Rouh last asked it",
+   "what": "Under each key on Models, one line says when Rouh last asked that company and how it went, in the warning colour when it failed.",
+   "switch": "key_last_asked",
+   "signals": {
+    "events": {
+     "seen": "You opened Models and saw when each key was last asked"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/web/defaults.py",
+    "rouh/static/app/runs.js"
+   ]
+  },
+  "n80-chat-active-tile": {
+   "name": "A chat in Active carries its group's tile in Chats",
+   "what": "In Chats, a chat that is in one of your Active groups shows that group's own small tile beside its time.",
+   "switch": "chat_active_tile",
+   "signals": {
+    "events": {
+     "opened": "You opened a chat whose row in Chats carried an Active tile"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/chathome.js"
+   ]
+  },
+  "n80-key-start-here": {
+   "name": "Models names the key to start with",
+   "what": "While no key is set, Models names the company to start with and why, and one press on its name opens that company's key box and steps.",
+   "switch": "key_start_here",
+   "signals": {
+    "events": {
+     "started": "You pressed the company Models said to start with"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/web/defaults.py",
+    "rouh/static/app/runs.js"
+   ]
+  },
+  "n80-chat-copy-all": {
+   "name": "Copy the whole chat, from its three dots",
+   "what": "A chat's three-dot menu has Copy the whole chat: every message, with who said it and when, onto the clipboard, or into a text file where the clipboard is refused.",
+   "switch": "chat_copy_all",
+   "signals": {
+    "events": {
+     "copied": "You pressed Copy the whole chat in a chat's three-dot menu"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/menu.js"
+   ]
+  },
+  "n80-chat-print": {
+   "name": "Print a chat, or save it as a PDF",
+   "what": "A chat's three-dot menu has Print this chat: a clean copy of the chat opens and the browser's print starts, where Save as PDF is one of the choices.",
+   "switch": "chat_print",
+   "signals": {
+    "events": {
+     "printed": "You pressed Print this chat in a chat's three-dot menu"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/menu.js"
+   ]
+  },
+  "n80-chat-cost": {
+   "name": "What a chat cost, from its three dots",
+   "what": "A chat's three-dot menu has What this chat cost: the cost breakdown opens narrowed to that chat over the last 30 days.",
+   "switch": "chat_cost",
+   "signals": {
+    "events": {
+     "opened": "You pressed What this chat cost in a chat's three-dot menu"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/orb_costs.js",
+    "rouh/static/menu.js"
+   ]
+  },
+  "n80-page-words": {
+   "name": "Copy a page's words from its Share menu",
+   "what": "A workspace page's Share menu has Copy the page's words: its headings, lists and tables as plain lines on the clipboard, ready to paste into an email.",
+   "switch": "page_words",
+   "signals": {
+    "events": {
+     "copied": "You pressed Copy the page's words in a page's Share menu"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n80-night-parts": {
+   "name": "Go to one part of the nightly instructions",
+   "what": "Above the nightly run's instructions on Tuning, a closed Go to a part lists their headings; pressing one puts the cursor on that heading.",
+   "switch": "night_parts",
+   "signals": {
+    "events": {
+     "jumped": "You pressed a part in Go to a part above the nightly instructions"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/evolutionpage.js"
+   ]
+  },
+  "n80-reply-down": {
+   "name": "Down arrow to the suggested replies",
+   "what": "With the message box empty, Down moves onto the newest suggested replies; the arrows move between them, Enter sends one, Escape goes back to the box.",
+   "switch": "reply_down",
+   "signals": {
+    "events": {
+     "went": "You pressed Down from the empty message box to the suggested replies",
+     "sent": "You sent a suggested reply you reached with Down, with Enter"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n80-chat-new-tab": {
+   "name": "Open a chat in a new browser tab",
+   "what": "Ctrl or Cmd with a press, or a middle press, on a chat in Chats opens it in a new browser tab, and the first tab stays where it was.",
+   "switch": "chat_new_tab",
+   "signals": {
+    "events": {
+     "opened": "You opened a chat in a new tab from Chats"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n80-text-drop": {
+   "name": "Drag words or a link into the chat",
+   "what": "Words or a link dragged from another tab or app onto the chat land at the end of the message box, with the cursor after them.",
+   "switch": "text_drop",
+   "signals": {
+    "events": {
+     "dropped": "You dropped words or a link into the message box"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n80-drop-on-chat": {
+   "name": "Drop a file on a chat to give it to that chat",
+   "what": "A file dropped on a chat in the Chats list opens that chat and attaches the file there, instead of to the chat that was open.",
+   "switch": "drop_on_chat",
+   "signals": {
+    "events": {
+     "dropped": "You dropped a file on a chat in the Chats list"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n80-page-keys": {
+   "name": "Page Up and Page Down read the chat while you type",
+   "what": "With the cursor in a short message box, Page Up and Page Down scroll the chat about a screenful and the cursor stays in the box.",
+   "switch": "page_keys",
+   "signals": {
+    "events": {
+     "paged": "You read back in the chat with Page Up or Page Down while typing"
+    }
+   },
+   "files": [
+    "rouh/first_settled.py",
+    "rouh/web/first_settled.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

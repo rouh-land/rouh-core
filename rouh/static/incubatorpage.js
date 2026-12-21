@@ -155,6 +155,26 @@
   function sizeOf(v) { return (v.gist && v.gist.size) || ''; }
   function isOpen(v) { return v.status === 'new' || v.status === 'triaged'; }
 
+  /* What scores the ideas, said where they wait to be scored (`rouh/first_settled.py`, score_runs_on):
+     the model the Models page has for it, whether it is asked on the Claude plan, and the way to change it. */
+  var SCORED_TOLD = false;
+  function scoredBySay(notes) {
+    var by = S.data && S.data.scored_by;
+    var settled = window.RouhSettled;
+    if (!by || !settled || !settled.on('score_runs_on')) { return; }
+    var line = el('span', 'inc-scored-by');
+    line.appendChild(document.createTextNode(!by.can
+      ? 'Nothing can score them yet. Set a key in '
+      : 'Scored by ' + by.name + (by.plan ? ' on your Claude plan, at no cost per idea. ' : ', paid per use on your ' + by.company + ' key. ') + 'Change it in '));
+    var to = el('a', 'inc-link inc-scored-to', 'Models');
+    to.setAttribute('href', (window.RouhNav && window.RouhNav.route('models')) || '/anatomy/behaviour/models');
+    to.addEventListener('click', function () { settled.used('score_runs_on', 'models', by.name || 'no model'); });
+    line.appendChild(to);
+    line.appendChild(document.createTextNode('.'));
+    notes.appendChild(line);
+    if (!SCORED_TOLD) { SCORED_TOLD = true; settled.used('score_runs_on', 'seen', by.name || 'no model'); }
+  }
+
   /* ---- the score (`rouh/incubator_score.py`) ---- */
 
   function partOf(v, key) {
@@ -680,6 +700,7 @@
         sw.appendChild(sb);
       }
       notes.appendChild(sw);
+      scoredBySay(notes);
     }
     if (notes.childNodes.length) { words.appendChild(notes); }
     var views = drawViews();

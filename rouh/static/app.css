@@ -15369,3 +15369,64 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 @media (max-width: 640px) {
   #chatCol .crumb-title[data-depth]::before { margin-left: 8px; margin-right: 4px; }
 }
+
+/* ---------- Night 80: settling in during the first hours (`rouh/first_settled.py`) ---------- */
+
+/* --- piece A: invisible --- */
+/* setup_room: under the chat setup card the Chats list needs no room for the floating head, which stands
+   above the card; its first chat starts right under the card instead of under its edge. */
+html.chats-list.settled-setup-room #chatCol #chatSetup:not([hidden]) + #chomeList {
+  padding-top: 12px;
+  scroll-padding-top: 12px;
+}
+
+/* --- end piece A --- */
+
+
+/* --- piece B: shows up by itself --- */
+/* history_empty_next: the words, then the next step under them. */
+.crh-none.fsb-none { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.fsb-none-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.fsb-none-acts .ctl { min-height: 44px; }
+/* key_last_asked: one quiet line under the key's state; a refusal in the bad colour, with its words. */
+.fsb-asked { flex-basis: 100%; margin: 2px 0 0; font-size: 12.5px; color: var(--dim); }
+.fsb-asked.bad { color: var(--bad); }
+/* key_start_here: a sentence whose button is the company's name. */
+.fsb-start { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: var(--text); }
+/* 44 px to press, drawn as a word in the sentence: the padding reaches out, the negative margin keeps the line. */
+.fsb-start-go {
+  padding: 12px 0; margin: -12px 0; vertical-align: baseline; border: 0; background: none; font: inherit; font-weight: 600;
+  color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.fsb-start-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* chat_active_tile: the Active group's own tile, small, before the time on the chat's first line. */
+.chm-top .fsb-tile { width: 20px; height: 20px; border-radius: 5px; align-self: center; flex: 0 0 auto; }
+.chm-top .fsb-tile .crr-emoji { font-size: 12px; }
+
+/* --- end piece B --- */
+
+
+/* --- piece C: you ask for it --- */
+/* night_parts: Go to a part, over the nightly run's instructions (evolutionpage.js) */
+.evo-night-parts { margin: 0 0 8px; }
+.evo-night-parts summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); }
+.evo-night-parts summary::-webkit-details-marker { display: none; }
+.evo-night-parts summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.evo-night-parts-list { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0 0 6px;
+  max-height: 50vh; overflow-y: auto; }
+.evo-night-part { text-align: left; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text); font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.evo-night-part[data-level="3"], .evo-night-part[data-level="4"] { padding-left: 26px; color: var(--dim); }
+.evo-night-part:hover { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+.evo-night-part:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* --- end piece C --- */
+
+
+/* --- piece D: changes how you work --- */
+/* text_drop: the box shows where dragged words will land. */
+.composer.sd-drop-here .composer-box { outline: 2px dashed var(--accent); outline-offset: 2px; }
+/* drop_on_chat: the chat a file is over is the one it will go to. */
+#chomeList .chm-card.sd-drop-on { outline: 2px dashed var(--accent); outline-offset: -2px; }
+
+/* --- end piece D --- */

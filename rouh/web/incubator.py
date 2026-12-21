@@ -58,7 +58,18 @@ def _everything(me) -> dict:
     incubator.follow(me)
     return {"ok": True, "ideas": incubator.listing(me, alike=True), "counts": incubator.counts(me),
             "facts": incubator.facts(), "prefs": incubator.prefs(me), "chat": incubator.chat_id_for(me),
-            "scoring": incubator_score.progress_of(me), "gists": incubator_gist.progress_of(me)}
+            "scoring": incubator_score.progress_of(me), "gists": incubator_gist.progress_of(me),
+            # What scores the ideas, said on the page (`rouh/first_settled.py`, score_runs_on).
+            "scored_by": _scored_by(me)}
+
+
+def _scored_by(me):
+    from rouh import first_settled
+
+    try:
+        return first_settled.scored_by(me)
+    except Exception:  # noqa: BLE001 - the page is drawn without it rather than not at all
+        return None
 
 
 @only("GET")

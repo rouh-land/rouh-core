@@ -29123,6 +29123,151 @@
    "first": {
     "say": "Opens History: every slot you marked Done or Dropped, which you can search and put back in Active."
    }
+  },
+  "n80-history-all": {
+   "at": [
+    ".fsb-none-all"
+   ],
+   "name": "Look in all of History",
+   "say": "Clears the filter and the words you typed, so every group in History shows again, newest first.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Show every group again",
+   "area": "pages",
+   "where": "in History, when a filter or search found nothing"
+  },
+  "n80-history-find": {
+   "at": [
+    ".fsb-none-find"
+   ],
+   "name": "Search all chats, tasks and runs",
+   "say": "Opens Search with the same words, over every chat, task and run, not only History.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Search everything for these words",
+   "area": "pages",
+   "where": "in History, when a search found nothing"
+  },
+  "n80-scored-models": {
+   "at": [
+    ".inc-scored-to"
+   ],
+   "name": "Models, from the Incubator",
+   "say": "Opens Models, where the model that scores the Incubator's ideas is chosen, and with it whether scoring costs per use.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Choose what scores the ideas",
+   "area": "pages",
+   "where": "in the Incubator's note about ideas waiting to be scored"
+  },
+  "n80-active-tile": {
+   "at": [
+    ".chm-card .fsb-tile"
+   ],
+   "name": "In an Active group",
+   "say": "This chat is in one of your Active groups: the tab on the left with the same small tile opens that group, with this chat in it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "This chat is in one of your Active groups",
+   "area": "chat",
+   "where": "on a chat's row in Chats",
+   "own_name": true
+  },
+  "n80-start-with": {
+   "at": [
+    ".fsb-start-go"
+   ],
+   "name": "The key to start with",
+   "say": "Opens this company's key box and its How to get one steps, with the cursor in the box. One key from it is all chat needs.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Start with this company's key",
+   "area": "pages",
+   "where": "on Models, while no key is set"
+  },
+  "n80-copy-chat": {
+   "at": [
+    "#copyWholeChatBtn"
+   ],
+   "name": "Copy the whole chat",
+   "say": "Puts every message of this chat on your clipboard, oldest first, each with who said it and when, ready to paste into an email or a note. If the browser will not let Rouh use the clipboard, it saves the chat as a text file instead.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Copy every message of this chat",
+   "area": "chat",
+   "where": "in a chat's three-dot menu"
+  },
+  "n80-print-chat": {
+   "at": [
+    "#printChatBtn"
+   ],
+   "name": "Print this chat",
+   "say": "Opens this chat as a plain page, with its title, the day, and each message with who said it and when, and starts printing. Choose Save as PDF there to keep it as a file.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Print the chat or save it as a PDF",
+   "area": "chat",
+   "where": "in a chat's three-dot menu"
+  },
+  "n80-chat-cost": {
+   "at": [
+    "#chatCostBtn"
+   ],
+   "name": "What this chat cost",
+   "say": "Opens what the models cost, narrowed to this chat over the last 30 days: the total, the calls, the day-by-day chart, and which uses spent it. Up one level shows everything again.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See what this chat cost",
+   "area": "chat",
+   "where": "in a chat's three-dot menu"
+  },
+  "n80-page-words": {
+   "at": [
+    "#pageWordsBtn"
+   ],
+   "name": "Copy the page's words",
+   "say": "Puts this page's words on your clipboard as plain lines, with its headings, lists and tables, to paste into an email or a message. If the clipboard is refused, it saves them as a text file named after the page.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Copy the page as plain text",
+   "area": "pages",
+   "where": "in a workspace page's Share menu"
+  },
+  "n80-night-parts": {
+   "at": [
+    ".evo-night-parts summary"
+   ],
+   "name": "Go to a part",
+   "say": "Lists the headings of the nightly instructions; press one to go straight to that part of the box, with the cursor on its heading.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Jump to one part of the instructions",
+   "area": "pages",
+   "where": "above the nightly run's instructions in Tuning"
+  },
+  "n80-night-part": {
+   "at": [
+    ".evo-night-part"
+   ],
+   "name": "A part of the instructions",
+   "say": "Goes to this part of the nightly instructions and puts the cursor on its heading, so it can be changed there.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Go to this part",
+   "area": "pages",
+   "where": "in Go to a part, above the nightly instructions",
+   "own_name": true
   }
  },
  "aside": {

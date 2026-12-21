@@ -237,6 +237,7 @@ function noticesHeard(m) {
     }
   });
   if (NT.open && !by[NT.open]) NT.open = 0;
+  settledSpare();
   if (NT.mode !== 'list') NT.mode = fresh().length ? 'stack' : 'off';
   draw();
   // The page of every one (`noticespage.js`) reads its view again.
@@ -679,10 +680,66 @@ function tap(n, where) {
     return;
   }
   NT.open = NT.open === n.id ? 0 : n.id;
+  // One that waited under the bell because it says there is nothing to do, now read (`rouh/first_settled.py`,
+  // quiet_no_action): the page's own test of its words, the server's (`nothing_asked`).
+  if (NT.open && n.state === 'later' && settledNothingAsked(n) && window.RouhSettled) {
+    window.RouhSettled.used('quiet_no_action', 'read', n.title);
+  }
   if (NT.open && n.state !== 'read') act([n.id], 'read');
   draw();
   var again = document.querySelector('#ntList .nt-card[data-id="' + n.id + '"]');
   if (again && again.scrollIntoView) again.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- night 80, piece A (`rouh/first_settled.py`) ---------- */
+
+/** quiet_no_action: whether a notice's last sentence says there is nothing to do, as the server tests it.
+ *  @param {Notice} n */
+function settledNothingAsked(n) {
+  var text = ((n.title || '') + '. ' + (n.body || '')).replace(/\s+/g, ' ').replace(/[ .]+$/, '');
+  var parts = text.split(/(?<=[.!?])\s+/);
+  var last = (parts[parts.length - 1] || '').trim();
+  return /^(?:nothing (?:for you )?to do(?! with)\b|no action (?:is )?needed\b)/i.test(last);
+}
+
+/** notice_here: the chat this screen shows now, or "": the chat's own address, or on a desk the chat column
+ *  beside a page (`?chat=`). Nothing while the tab is not in front of the person. */
+function settledChatShown() {
+  // The Chats list stands where the chat would be: no chat is on the screen then.
+  if (document.hidden || document.documentElement.classList.contains('chats-list')) return '';
+  var col = $('chatCol'), app = $('app');
+  if (!col || !col.offsetWidth) return '';
+  // On a phone the chat and the page take turns: only the chat's turn shows it.
+  if (app && app.getAttribute('data-pane') === 'canvas' && window.innerWidth < 900) return '';
+  var m = /^\/chat\/([^/?#]+)/.exec(location.pathname);
+  if (m) return decodeURIComponent(m[1]);
+  return new URLSearchParams(location.search).get('chat') || '';
+}
+
+/** The chat a notice leads to and nowhere else, or "". @param {Notice} n */
+function settledOnlyChat(n) {
+  if (n.decision || n.reload || n.run || n.also) return '';
+  var hrefs = places(n).map(function (p) { return p.href; });
+  if (n.link) hrefs.push(n.link);
+  if (!hrefs.length) return '';
+  var ids = hrefs.map(function (h) {
+    var m = /^\/chat\/([^/?#]+)/.exec(String(h));
+    return m ? decodeURIComponent(m[1]) : '';
+  });
+  return ids.every(function (id) { return id && id === ids[0]; }) ? ids[0] : '';
+}
+
+/** A new notice that only leads to the chat on the screen does not drop in over it: the chat shows what it
+ *  says as it happens, so it is read where it is (problems 27737 and 27733, "'Open the chat' points to the
+ *  chat I am already looking at"). Marked read, so it is not sent to the phone either. */
+function settledSpare() {
+  if (!window.RouhSettled || !window.RouhSettled.on('notice_here')) return;
+  var here = settledChatShown();
+  if (!here) return;
+  var spare = fresh().filter(function (n) { return n.id >= 0 && !NT.shown[n.id] && settledOnlyChat(n) === here; });
+  if (!spare.length) return;
+  act(spare.map(function (n) { return n.id; }), 'read');
+  window.RouhSettled.used('notice_here', 'spared', spare[0].title);
 }
 
 /** @param {Notice} n */

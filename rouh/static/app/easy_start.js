@@ -112,7 +112,7 @@ function onPhone() {
 /** An iPhone or an iPod, where only the steps can be offered. */
 function onIphone() { return /iPhone|iPod/i.test(navigator.userAgent || ''); }
 
-var HOME = { prompt: /** @type {any} */ (null), offered: false, pressed: 0, closed: 0, held: false, heldTold: false };
+var HOME = { prompt: /** @type {any} */ (null), offered: false, pressed: 0, closed: 0, held: false, heldTold: false, waitedNotice: false };
 
 /* A calm moment, not the middle of a choice (trials 1568 and 1571, 15 December 2026: the offer came
    over the page just after a privacy choice, and just after the window on how freely Rouh may act).
@@ -151,6 +151,12 @@ function homeCalm() {
     var answering = !!(CHATS && CHATS.active && CHATS.answering && CHATS.answering.indexOf(CHATS.active) >= 0);
     if (writing || answering) { HOME.held = true; return 5000; }
   }
+  // Never beside another notice on the screen (`rouh/first_settled.py`, home_waits, problems 16168 and 11418):
+  // one thing on top at a time, and the offer is the one that can wait.
+  if (window.RouhSettled && window.RouhSettled.on('home_waits')) {
+    var others = $('notices');
+    if (others && !others.hidden) { HOME.waitedNotice = true; return 5000; }
+  }
   var after = Math.max(HOME.closed + 60000, HOME.pressed + 20000) - now;
   return after > 0 ? after + 250 : 0;
 }
@@ -161,6 +167,7 @@ function homeOffer() {
   if (wait) { window.setTimeout(homeOffer, wait); return; }
   HOME.offered = true;
   keep('home', 'offered');
+  if (HOME.waitedNotice && window.RouhSettled) window.RouhSettled.used('home_waits', 'offered', 'after a notice');
   if (HOME.prompt) {
     notify('Put Rouh on your home screen?', {
       tone: 'info', kind: 'home_screen', lasting: true,

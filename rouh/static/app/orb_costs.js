@@ -1611,6 +1611,14 @@ function wireOrbUsage() {
     // Asked for a split (`detail.by`, such as "route" from Models' "See which plan answered"): the top level, split so.
     var by = e && e.detail && e.detail.by;
     if (by) { OU.filters = []; OU.by = String(by); OU.view = 'level'; OU.unpriced = false; }
+    // Asked for one thing already chosen (`detail.filters`, such as a chat from its three dots, chat_cost of
+    // `rouh/first_settled.py`): that level, split the next way down, over the last 30 days.
+    var chosen = e && e.detail && e.detail.filters;
+    if (Array.isArray(chosen) && chosen.length) {
+      OU.filters = chosen.map(function (f) { return [String(f[0]), String(f[1])]; });
+      OU.by = ''; OU.view = 'level'; OU.unpriced = false; OU.offset = 0;
+      OU.period = { kind: 'days30', at: '', start: '', end: '' };
+    }
     orbExpand(true);
     var tries = 0;
     var wait = function () {
