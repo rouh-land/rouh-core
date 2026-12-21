@@ -943,9 +943,12 @@ function findChanged(m) {
    place - chat or task."
 
    So there is one box for every chat, a side chat or not, on the chat's three dots as Move this chat…
-   (it replaced Unlink, Unfile and File in a task, which were three ways into two half-pickers). Its
-   first line is always Your Chats, on its own: no task, and hanging off no other chat. Under it, before
-   anything is typed, the tasks and steps last talked about and the latest chats, a handful each; typed
+   (it replaced Unlink, Unfile and File in a task, which were three ways into two half-pickers). Right
+   under the field is the button Move to your Chats, on its own: no task, and hanging off no other chat
+   (a button of its own since 21 December 2026, when it was the first row of the list: "movingg it to
+   chats should be a more prominent button"). Under it, two columns on a desk, tasks and steps beside
+   chats ("side by side, not under each other"), one under the other on a phone. Before anything is
+   typed, the tasks and steps last talked about and the latest chats, a handful each; typed
    words are asked of the server, which searches tasks, steps and chats as the search box does
    (`rouh/chatmove.py`), so a box over two thousand tasks still opens at once. Every task and step wears
    its number; a task made with New task has none yet, and its row says so.
@@ -972,7 +975,7 @@ function detachAsk(chat) {
   var dlg = $('detachDialog'), box = $('detachInput');
   if (!dlg || !box || !chat || !chat.id) return;
   var row = chatById(chat.id) || chat;
-  DETACH = { chat: chat.id, q: '', rows: [MOVE_ROOT], at: -1, gen: DETACH.gen, timer: 0,
+  DETACH = { chat: chat.id, q: '', rows: [], at: -1, gen: DETACH.gen, timer: 0,
              busy: false, where: moveWhereNow(row), wait: true, picked: null, keyed: false };
   $('detachHead').textContent = 'Move this chat';
   moveSayWhat(row);
@@ -1005,9 +1008,15 @@ function moveSayWhat(row) {
   else if (w.kind === 'task' && own.thread) now = 'is the chat of ' + where;
   else if (w.kind === 'task') now = 'is in ' + where;
   else now = 'is in your Chats, on its own';
-  $('detachWhat').textContent = (own.thread ? 'This chat' : '\u201c' + threadName(own) + '\u201d') + ' '
-    + now + '. Pick where it goes: your Chats, a task or step, or under another chat.'
-    + ' Every message goes with it.';
+  // Named always, a task's own chat too (trial 2071: "the move panel does not name the chat").
+  // By its name on the Chats list; a task's own chat with no name of its own would only repeat the task's.
+  var name = railName(own);
+  if (own.thread && name === threadName(own)) name = '';
+  $('detachWhat').textContent = (name ? '\u201c' + name + '\u201d' : 'This chat') + ' '
+    + now + '. Every message goes with it.';
+  // Already in your Chats: the button would move nothing, and the line above says where it is.
+  var wrap = $('moveRootWrap');
+  if (wrap) wrap.hidden = w.kind === 'root';
 }
 
 function detachClose() {
@@ -1044,13 +1053,15 @@ function detachAnswer(m) {
   var rows = (Array.isArray(m.rows) ? m.rows : []).filter(function (row) {
     return !(row.type === 'chat' && row.id === DETACH.chat);
   });
-  DETACH.rows = [MOVE_ROOT].concat(rows);
-  // The first place it is not in already, so Enter after a word picks what the word found.
+  // Tasks and steps first, then chats: the order the arrows walk them, left column then right.
+  DETACH.rows = rows.filter(function (row) { return row.type === 'task'; })
+    .concat(rows.filter(function (row) { return row.type !== 'task'; }));
+  // After a word, the first place it is not in already, so Enter picks what the word found. Before
+  // one, nothing: Enter on an untouched box moves nothing (the arrows or a press choose).
   DETACH.at = -1;
-  for (var i = 0; i < DETACH.rows.length; i++) {
-    if (!moveHere(DETACH.rows[i]) && (DETACH.q ? DETACH.rows[i].type !== 'root' : true)) { DETACH.at = i; break; }
+  for (var i = 0; DETACH.q && i < DETACH.rows.length; i++) {
+    if (!moveHere(DETACH.rows[i])) { DETACH.at = i; break; }
   }
-  if (DETACH.at < 0) DETACH.at = 0;
   detachDraw();
 }
 
@@ -1061,30 +1072,39 @@ function moveHere(row) {
   return w.kind === row.type && w.id === row.id;
 }
 
+/* Two groups of the one list: tasks and steps, and chats. Each has its heading and, with nothing in
+   it, says so in its own column, so the other column never slides across into its place. */
 function detachDraw() {
   var host = $('detachList');
   if (!host) return;
   var words = DETACH.q ? String(DETACH.q).split(/\s+/).filter(function (w) { return !!w; }) : [];
   host.textContent = '';
-  var lastType = '';
-  for (var i = 0; i < DETACH.rows.length; i++) {
-    var row = DETACH.rows[i];
-    if (row.type !== 'root' && row.type !== lastType) {
-      var head = el('p', 'find-head move-head', row.type === 'task'
-        ? (DETACH.q ? 'Tasks and steps' : 'Tasks and steps you talked about last')
-        : (DETACH.q ? 'Chats' : 'Latest chats') + ' · it goes under the one you pick');
-      head.setAttribute('role', 'presentation');
-      host.appendChild(head);
+  var cols = [
+    { type: 'task', id: 'moveColTasks',
+      head: DETACH.q ? 'Tasks and steps' : 'Tasks and steps you talked about last',
+      none: DETACH.q ? 'No task or step matches.' : 'No tasks yet.' },
+    { type: 'chat', id: 'moveColChats',
+      head: (DETACH.q ? 'Chats' : 'Latest chats') + ' \u00b7 it becomes a side chat of the one you pick',
+      none: DETACH.q ? 'No chat matches.' : 'No other chats yet.' }];
+  cols.forEach(function (c) {
+    var col = el('div', 'chmv-col');
+    col.setAttribute('role', 'group');
+    col.setAttribute('aria-labelledby', c.id);
+    var head = el('p', 'find-head move-head', c.head);
+    head.id = c.id;
+    col.appendChild(head);
+    var n = 0;
+    for (var i = 0; i < DETACH.rows.length; i++) {
+      var row = DETACH.rows[i];
+      if ((row.type === 'task') !== (c.type === 'task')) continue;
+      col.appendChild(detachRow(row, i, words));
+      n++;
     }
-    lastType = row.type;
-    host.appendChild(detachRow(row, i, words));
-  }
-  $('detachListHead').hidden = true;
+    if (!n) col.appendChild(el('p', 'chmv-none', DETACH.wait ? (DETACH.q ? 'Looking\u2026' : '') : c.none));
+    host.appendChild(col);
+  });
   if (DETACH.busy) return;
-  var found = DETACH.rows.length > 1;
-  detachSaid(DETACH.wait ? (DETACH.q ? 'Looking…' : '')
-    : found ? '' : DETACH.q ? 'No task, step or chat matches “' + DETACH.q + '”.'
-      : '', false);
+  detachSaid('', false);
   detachKeepOnScreen();
 }
 
@@ -1098,14 +1118,13 @@ function moveShowAt() {
    its name, and a few words after it. */
 function detachRow(row, i, words) {
   var here = moveHere(row);
-  var node = el('div', 'find-row move-row' + (i === DETACH.at && moveShowAt() ? ' on' : '') + (here ? ' is-here' : '')
-    + (row.type === 'root' ? ' is-root' : ''));
+  var node = el('div', 'find-row move-row' + (i === DETACH.at && moveShowAt() ? ' on' : '') + (here ? ' is-here' : ''));
   node.setAttribute('role', 'option');
   node.setAttribute('aria-selected', i === DETACH.at ? 'true' : 'false');
   if (here) node.setAttribute('aria-disabled', 'true');
   node.setAttribute('data-i', String(i));
   var icon = el('span', 'find-icon');
-  icon.appendChild(findIcon(row.type === 'root' ? 'chat' : row.type === 'chat' && row.side ? 'fork' : row.type));
+  icon.appendChild(findIcon(row.type === 'chat' && row.side ? 'fork' : row.type));
   node.appendChild(icon);
   var num = el('span', 'find-num');
   if (row.type === 'task') findMark(num, row.label || '', words);
@@ -1115,16 +1134,14 @@ function detachRow(row, i, words) {
   findMark(name, row.title || '', words);
   node.appendChild(name);
   var said = here ? 'It is here now'
-    : row.type === 'root' ? row.snippet
-      : row.type === 'task' && row.loose ? 'No number yet: made with New task'
+    : row.type === 'task' && row.loose ? 'No number yet: made with New task'
         : row.type === 'task' && row.step ? 'Step'
           : row.type === 'task' ? detachState(row.state)
             : row.side ? 'Side chat' : '';
   node.appendChild(el('span', 'find-snip', said || ''));
   node.appendChild(el('span', 'find-when', row.type === 'chat' ? findWhen(row.at) : ''));
   node.title = here ? 'It is here already'
-    : row.type === 'root' ? 'Move it to your Chats, in no task and under no other chat'
-      : row.type === 'task' ? 'Move it into ' + (row.step ? 'step ' : 'task ') + (row.label ? row.label + ' ' : '')
+    : row.type === 'task' ? 'Move it into ' + (row.step ? 'step ' : 'task ') + (row.label ? row.label + ' ' : '')
         + (row.title || '')
         : 'Move it under “' + (row.title || 'this chat') + '”, as a side chat';
   return node;
@@ -1142,7 +1159,8 @@ function detachMove(step) {
   if (!DETACH.rows.length) return;
   var host = $('detachList'), was = DETACH.at;
   DETACH.keyed = true;
-  DETACH.at = (DETACH.at + step + DETACH.rows.length) % DETACH.rows.length;
+  DETACH.at = DETACH.at < 0 ? (step > 0 ? 0 : DETACH.rows.length - 1)
+    : (DETACH.at + step + DETACH.rows.length) % DETACH.rows.length;
   detachPaint(host, was);
   detachKeepOnScreen();
 }
@@ -1169,7 +1187,11 @@ function detachSaid(words, bad) {
 /* Picked: the one message that moves it, and the box waits for the answer, so a second press cannot
    send it twice. The place it is in already moves nothing, and says so. */
 function detachPick(i) {
-  var row = DETACH.rows[i];
+  movePickRow(DETACH.rows[i]);
+}
+
+/** @param {any} row */
+function movePickRow(row) {
   if (!row || DETACH.busy || !DETACH.chat) return;
   if (moveHere(row)) { detachSaid('It is there already. Pick another place, or Escape to leave it.', false); return; }
   DETACH.busy = true;
@@ -1239,6 +1261,7 @@ function moveBehind(folder) {
   var dlg = $('detachDialog'), box = $('detachInput'), list = $('detachList');
   if (!dlg || !box || !list) return;
   $('detachClose').addEventListener('click', detachClose);
+  $('moveRootBtn').addEventListener('click', function () { movePickRow(MOVE_ROOT); });
   // Closed however it was closed, nothing moves: a pick still on its way is answered, and the answer
   // is put in the bar instead.
   dlg.addEventListener('close', function () {
@@ -1271,6 +1294,8 @@ function moveBehind(folder) {
     if (e.key === 'ArrowDown') { e.preventDefault(); detachMove(1); return; }
     if (e.key === 'ArrowUp') { e.preventDefault(); detachMove(-1); return; }
     if (e.key === 'Enter' && !e.isComposing) {
+      // Enter on a button (Move to your Chats, the cross) is that button's own press.
+      if (e.target && e.target !== box && e.target.tagName === 'BUTTON') return;
       e.preventDefault();
       // Words typed faster than the answer: Enter asks now and waits for what comes back.
       if (DETACH.timer || DETACH.wait) { if (DETACH.timer) detachSearch(true); return; }

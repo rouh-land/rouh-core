@@ -10191,19 +10191,50 @@ a.att-name:hover { text-decoration: underline; }
 }
 .detach .find-top { padding-top: 10px; }
 .detach.is-busy .find-list { opacity: 0.55; pointer-events: none; }
-/* Move this chat (`detachAsk`): the first line, your Chats, is set apart from the places under it; the
-   place the chat is in now says so and is quieter; a row is a touch target on a phone. */
-.move-row.is-root .find-name { font-weight: 600; }
-.move-row.is-root { margin-bottom: 2px; }
+/* Move this chat (`detachAsk`): Move to your Chats is a button of its own under the field, the one
+   filled thing in the box; under it tasks and steps beside chats on a desk, each column scrolling on
+   its own, one under the other on a phone. The place the chat is in now says so and is quieter; a
+   row is a touch target on a phone. */
+@media (min-width: 900px) { .detach.find { width: min(980px, calc(100vw - 24px)); max-height: min(78vh, 720px); } }
+.chmv-root { padding: 12px 12px 4px; }
+.chmv-root[hidden] { display: none; }
+.chmv-root-btn {
+  appearance: none; cursor: pointer; width: 100%; min-height: 48px;
+  display: flex; align-items: center; gap: 12px; padding: 9px 14px; text-align: left;
+  background: var(--accent-soft); color: var(--text); font: inherit;
+  border: 1px solid transparent; border-radius: 10px;
+}
+.chmv-root-btn svg { flex: 0 0 auto; color: var(--accent); }
+.chmv-root-btn:hover { background: var(--panel-2); }
+.chmv-root-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chmv-root-words { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.chmv-root-words b { font-size: 14px; font-weight: 600; }
+.chmv-root-words span { font-size: 12px; color: var(--dim); }
+.detach.is-busy .chmv-root-btn { opacity: 0.55; pointer-events: none; }
+.chmv-cols {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  gap: 0 10px;
+  overflow: hidden; padding: 0 5px;
+}
+.chmv-col { min-height: 0; overflow: auto; padding: 0 0 6px; }
+.chmv-col + .chmv-col { border-left: 1px solid var(--line-soft); padding-left: 10px; }
+.chmv-none { margin: 0; padding: 8px 9px; font-size: 12.5px; color: var(--dimmer); }
 .move-row.is-here { cursor: default; }
 .move-row.is-here .find-name, .move-row.is-here .find-icon { color: var(--dimmer); }
 .move-head { padding-top: 12px; }
 .move-row .find-snip { color: var(--dimmer); }
 .move-row .find-num { min-width: 7ch; }
 /* Where it is now says so in words at every width, not only by being dimmed (trial 2053). */
-.move-row.is-here .find-snip { display: inline; }
+/* ... and in full, the name giving way first (trial 2070 read "It is here …" on a phone). */
+.move-row.is-here .find-snip { display: inline; flex: 0 0 auto; }
 .move-row .find-num:empty { display: none; }
-@media (max-width: 899px) { .move-row { min-height: 44px; } }
+@media (max-width: 899px) {
+  .move-row { min-height: 44px; }
+  /* One under the other on a phone, in one scroll: the button, the tasks, then the chats. */
+  .chmv-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: max-content; overflow: auto; }
+  .chmv-col { overflow: visible; min-height: auto; }
+  .chmv-col + .chmv-col { border-left: 0; padding-left: 0; }
+}
 @media (max-width: 899px) {
   .detach-top { padding-top: max(14px, env(safe-area-inset-top)); }
   .detach .find-top { padding-top: 10px; }

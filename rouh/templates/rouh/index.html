@@ -6267,9 +6267,23 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         </svg>
       </button>
     </div>
-    {# Over the tasks last worked on, before anything is typed. #}
-    <p class="find-head" id="detachListHead" hidden>Latest tasks</p>
-    <div class="find-list" id="detachList" role="listbox" aria-label="Where it can go"></div>
+    {% comment %} Your Chats is a button of its own, not the first row of a list (Petar, 21 December
+         2026: "movingg it to chats should be a more prominent button"). Hidden while the chat is
+         there already: the line above says so. {% endcomment %}
+    <div class="chmv-root" id="moveRootWrap" hidden>
+      <button id="moveRootBtn" class="chmv-root-btn" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/>
+        </svg>
+        <span class="chmv-root-words"><b>Move to your Chats</b>
+          <span>On its own in your Chats list</span></span>
+      </button>
+    </div>
+    {% comment %} Tasks and steps beside chats on a desk, one under the other on a phone ("you can put
+         tasks and chats side by side, not under each other"): two groups of one list, so the
+         arrows still walk every place in turn. {% endcomment %}
+    <div class="find-list chmv-cols" id="detachList" role="listbox" aria-label="Where it can go"></div>
     <p class="find-said" id="detachSaid" hidden></p>
     <div class="find-foot">
       <span class="find-hint"><kbd class="sq">&#8593;</kbd><kbd class="sq">&#8595;</kbd> move</span>
