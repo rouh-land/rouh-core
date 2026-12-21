@@ -238,20 +238,28 @@ def _drive(s: Stack, why: str, limit: float = 1800) -> str:
     Next: Call update_step, until it says the update is over, then update_done. The run's id."""
     end = time.time() + limit
     run = ""
-    while time.time() < end and not run:
+
+    def going() -> str:
         try:
             got = _updates(s).get("run") or {}
-            # Only a run that is going: the card keeps showing the last one after it said it was over.
-            run = str(got.get("id") or "") if got.get("going") else ""
         except Failed:
-            pass
+            return ""
+        # Only a run that is going: the card keeps showing the last one after it said it was over.
+        return str(got.get("id") or "") if got.get("going") else ""
+
+    while time.time() < end and not run:
+        run = going()
         if not run:
             time.sleep(5)
     expect(run, f"{why}: no run was started for the update")
     said = ""
     while time.time() < end:
         said = _tool(s, run, "update_status")
-        if "Next: Call update_step" in said:
+        if "This run is not updating Rouh" in said:
+            # The card named another run for a moment (on arm64, 21 December 2026, the one before the update's
+            # own): look again for the update's run rather than ask this one until the time is up.
+            run = going() or run
+        elif "Next: Call update_step" in said:
             _tool(s, run, "update_step")
         elif "The update is over" in said:
             outcome = "updated" if "outcome updated" in said else "stopped"

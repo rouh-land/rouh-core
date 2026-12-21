@@ -573,7 +573,7 @@ def trials_page(s: Stack) -> None:
                      "print('OWNER', trials.owner_said(me, 'this is so confusing'))\n")
     expect("STEP done" in out and "STATE passed" in out and "OWNER [" in out and "OWNER []" not in out,
            f"a trial in the core, its tester on Claude Code: {out[-600:]}")
-    got = api(s, "/api/trials/problems?source=owner", "problems", "counts", "screens")
+    got = api(s, "/api/trials/problems?source=owner", "problems", "counts", "pages")
     expect(any(p["source"] == "owner" for p in got["problems"]), f"the owner's confusion is not listed: {got}")
     number = out.split("NUMBER ", 1)[1].split()[0]
     one = api(s, f"/api/trials/{number}", "trial")
