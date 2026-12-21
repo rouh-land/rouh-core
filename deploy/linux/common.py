@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -384,6 +385,51 @@ def core_exec(*args: str, timeout: float = 120) -> subprocess.CompletedProcess:
     """A command in the core, as Rouh's own user (10001), the way Rouh itself runs there: a file it
     writes (a new setup code) stays Rouh's, not root's."""
     return run(compose("exec", "-T", "--user", "10001:10001", "core", *args), timeout=timeout)
+
+
+def the_end() -> dict | None:
+    """Asked of the core BEFORE a deletion that keeps nothing: what tells rouh.land this Rouh is gone
+    ({url, body, name}), signed by the Rouh's own key, which goes with it. {} when rouh.land does not know
+    this Rouh, None when it could not be had (the core is stopped, or its code is from before). Asking
+    ends nothing; `tell_the_end` does."""
+    r = core_exec("python", "manage.py", "rouh_end", timeout=60)
+    try:
+        doc = json.loads((r.stdout or b"").decode(errors="replace").strip().splitlines()[-1])
+        end = doc["end"]
+    except (ValueError, KeyError, TypeError, IndexError):
+        return None
+    if end is None:
+        return {}
+    return end if isinstance(end, dict) and str(end.get("url") or "").startswith(("https://", "http://127.0.0.1")) else None
+
+
+def tell_the_end(end: dict | None, tries: int = 3) -> str:
+    """AFTER the deletion: tell rouh.land, and say in one sentence how it went. A rouh.land that cannot be
+    reached never undoes or fails a deletion: the person is told where to finish it."""
+    if end == {}:
+        return ""
+    who = str((end or {}).get("name") or "")
+    by_hand = (f"To let its address go, remove {who or 'this Rouh'} on rouh.land, under Your Rouhs. "
+               "If it had no rouh.land account, there is nothing to do.")
+    if end is None:
+        return f"rouh.land was not told, because Rouh was not running or is an older one. {by_hand}"
+    req = urllib.request.Request(end["url"], data=json.dumps(end["body"]).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "rouh-uninstall/1"})
+    for n in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                got = json.loads(r.read() or b"{}")
+            free = str(got.get("released") or "")
+            return (f"rouh.land knows {who} is gone: its address is off"
+                    + (f", and {free} is free for your other Rouhs" if free else "") + ".")
+        except urllib.error.HTTPError as e:
+            if e.code < 500:
+                break
+        except (OSError, ValueError):
+            pass
+        if n + 1 < tries:
+            time.sleep(2 * (n + 1))
+    return f"rouh.land could not be told that {who} is gone. {by_hand}"
 
 
 #: A Rouh's code is its own and no update overwrites it, so a Rouh installed before 11 November 2026

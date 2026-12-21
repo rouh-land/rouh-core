@@ -29344,6 +29344,20 @@
     "say": "Pick a new name for your Rouh's address. It counts toward your limit only once it works."
    }
   },
+  "yr-url-take": {
+   "name": "Move it here, on rouh.land",
+   "say": "Another of your own Rouhs has the name you typed. This opens rouh.land in a new tab, where you move the name here. The other Rouh keeps running at its backup address, and the name is set up here soon after.",
+   "guide": [
+    "settings-your-rouh"
+   ],
+   "area": "settings",
+   "at": [
+    "#phTake"
+   ],
+   "first": {
+    "say": "Another of your Rouhs has this name. Press to move the name here, on rouh.land."
+   }
+  },
   "yr-url-close": {
    "name": "Close my Rouh to the internet",
    "say": "For an emergency, such as a lost phone: asks first, then closes your Rouh's address at once, so no phone or link reaches it from outside. Rouh keeps working on its own computer, and Turn on URL opens it again.",

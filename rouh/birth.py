@@ -839,6 +839,9 @@ def check(org: str, *, force: bool = False) -> dict:
     for req in got.get("requests") or []:
         warnings.append(f"Something was asked about this Rouh on your rouh.land account, {str(req.get('requested_at') or '')[:10]}. "
                         f"It happens on {str(req.get('due_at') or '')[:10]} unless you cancel it there.")
+    if got.get("ended"):
+        # Removed from the account on rouh.land: said in its own words, with how to bring it back.
+        warnings.append(" ".join(str(got["ended"]).split())[:300])
     dead = _from_iso(got.get("dead_at")) if got.get("key") == "dead" else None
     card = got.get("card") or {}
     try:
@@ -1213,6 +1216,31 @@ def identity(org: str) -> dict | None:
     return {"name": row.name, "tag": row.tag, "public": row.daily_public, "seed": _seed_of(row),
             "registry_id": row.registry_id, "registry_url": row.registry_url, "registry_key": row.registry_key,
             "dead": bool(row.key_dead_at)}
+
+
+#: How long a signed end holds: a deletion can take hours, and it is sent only once that is done.
+END_HOURS = 24
+
+
+def signed_end(org: str) -> dict | None:
+    """What tells rouh.land this Rouh was deleted: {url, body, name}, signed now, while its key still
+    exists, and sent by the program that deletes it, once it has (`deploy/linux/rouh.py`, Rouh for Mac,
+    rouh-windows). Making it changes nothing here or there. None for a Rouh rouh.land does not know.
+
+    rouh.land then stops its address and lets its chosen name go to the owner's other Rouhs. Only a
+    deletion that keeps nothing sends it: never an update, a reinstall, a kept copy or a move."""
+    from . import relay
+
+    row = current(org)
+    if row is None or not row.registry_id or not row.daily_private or row.key_dead_at or not relay.enabled():
+        return None
+    now = _now()
+    statement_ = {"kind": "rouh-end", "v": 1, "rouh": row.registry_id, "at": _iso(now),
+                  "until": _iso(now + END_HOURS * 3600)}
+    signed = statement(statement_, {"daily": _seed_of(row)})
+    return {"url": relay.service_url() + "end", "name": row.name,
+            "body": {"v": 1, "public_key": row.daily_public, "statement": statement_,
+                     "signature": signed["signatures"]["daily"]}}
 
 
 def seed_for(org: str, public_b64: str) -> bytes | None:

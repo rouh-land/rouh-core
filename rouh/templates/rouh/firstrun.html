@@ -504,14 +504,16 @@
   // rouh.land through this Rouh (GET /api/settings/phone/name), a moment after the typing stops.
   (function () {
     var box = document.getElementById('access'), said = document.getElementById('accessSaid');
-    var wrap = box.parentNode, dom = '{{ relay_domain|escapejs }}', timer = 0, asked = '';
+    var wrap = box.parentNode, dom = '{{ relay_domain|escapejs }}', timer = 0, asked = '', held = false;
     function show(text, kind) {
       said.textContent = text;
       said.className = 'small' + (kind === 'bad' ? ' missing' : kind === 'ok' ? ' free' : '');
       wrap.classList.toggle('bad-box', kind === 'bad');
       if (kind === 'bad') box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
     }
+    window.addEventListener('focus', function () { if (held) box.dispatchEvent(new Event('input')); });
     box.addEventListener('input', function () {
+      held = false;
       var plain = box.value.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '');
       if (plain !== box.value) { box.value = plain; }
       clearTimeout(timer);
@@ -526,7 +528,14 @@
             if (asked !== box.value) return;
             var d = got.d || {};
             if (!got.ok) { show(d.error || 'The name could not be checked just now. Press Next to try it.', ''); return; }
-            if (d.available) show((d.address || plain + '.' + dom) + (d.yours ? ' is yours.' : ' is free.'), 'ok');
+            if (d.held_by && d.held_by.move) {
+              // Another of the person's own Rouhs has it: they move it here on rouh.land, and come back.
+              show(d.held_by.name + ', another of your Rouhs, has ' + plain + '. ', '');
+              var go = document.createElement('a');
+              go.href = d.held_by.move; go.target = '_blank'; go.rel = 'noopener'; go.textContent = 'Move it on rouh.land';
+              said.appendChild(go);
+              held = true;
+            } else if (d.available) show((d.address || plain + '.' + dom) + (d.yours ? ' is yours.' : ' is free.'), 'ok');
             else show(d.why || (plain + '.' + dom + ' is taken. Try another.'), 'bad');
           })
           .catch(function () { show('The name could not be checked just now. Press Next to try it.', ''); });

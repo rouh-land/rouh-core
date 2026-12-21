@@ -31,7 +31,7 @@
   var P = { open: false, data: null, busy: false, error: '', link: null, timer: 0, seq: 0, seen: '', info: false, confirmOff: false,
             land: /** @type {{kind: string, admin: boolean, owner: string} | null} */ (null),
             /* Change: the editor, while it is open. */
-            edit: /** @type {{value: string, verdict: string, why: string, seq: number, timer: number} | null} */ (null) };
+            edit: /** @type {{value: string, verdict: string, why: string, seq: number, timer: number, held?: any, gone?: boolean} | null} */ (null) };
   var EVERY = 3000;
 
   function $(id) { return document.getElementById(id); }
@@ -89,8 +89,9 @@
           // A sign-in code for an address the card no longer shows is put away.
           if (P.link && P.data && P.data.preferred && P.link.address !== P.data.preferred) P.link = null;
           P.error = error;
-          // The editor is never drawn over while the person types in it.
-          if (method === 'GET' && P.edit) return j;
+          // The editor is never drawn over while the person types in it, but for a name that is moving here
+          // from another of their Rouhs (moved on rouh.land): then the card follows the move.
+          if (method === 'GET' && P.edit && !(j && j.rename && j.rename.state === 'working')) return j;
           draw();
           return j;
         });
@@ -162,6 +163,10 @@
         page.appendChild(again);
         page.appendChild(help('Nothing is open to the internet until you then turn it on.'));
       }
+    } else if (d.removed) {
+      // Removed from the owner's account on rouh.land: no address answers, so none is shown.
+      P.edit = null;
+      page.appendChild(el('p', 'hb-say bad', d.removed));
     } else {
       var shown = d.preferred || d.address;
       var mv = d.rename && d.rename.state === 'working';
@@ -417,6 +422,8 @@
           if (!P.edit || seq !== P.edit.seq) return;
           var j = got[1] || {};
           if (!got[0]) { P.edit.verdict = 'error'; P.edit.why = 'Could not check it: ' + (j.error || 'rouh.land did not answer') ; }
+          else if (j.yours && j.name !== label(d.current || d.hostname)) { load(); return; }
+          else if (j.held_by) { P.edit.verdict = 'held'; P.edit.held = j.held_by; P.edit.why = j.why; }
           else if (j.available) { P.edit.verdict = 'ok'; P.edit.why = (j.name || n) + '.' + d.domain + ' is available.'; }
           else { P.edit.verdict = 'bad'; P.edit.why = j.why || 'That name is not available.'; }
           verdict();
@@ -436,6 +443,45 @@
     dot: '<span class="ph-hollow" aria-hidden="true"></span>'
   };
 
+  /** "3 days ago", "10 minutes ago". @param {number} at */
+  function ago(at) {
+    var m = Math.max(0, Math.round((Date.now() / 1000 - at) / 60));
+    var n = m < 60 ? m : m < 1440 ? Math.round(m / 60) : Math.round(m / 1440);
+    var unit = m < 60 ? 'minute' : m < 1440 ? 'hour' : 'day';
+    return m < 2 ? 'a moment ago' : n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
+  }
+
+  /* A name another of the owner's own Rouhs has (rouh.land says which only to their Rouhs): which one,
+     when it was last heard from, and the page on rouh.land that moves the name here. */
+  /** @param {any} h */
+  function heldLine(h) {
+    var E = /** @type {{gone?: boolean}} */ (P.edit || {});
+    var GONE = 'Finish in the rouh.land tab. The name then comes here by itself.';
+    var box = el('span', '', h.name + ', another of your Rouhs, has ' + plain(P.edit ? P.edit.value : '') + '. '
+      + (h.seen ? 'It was last heard from ' + ago(h.seen) + '.' : 'It has not been heard from.'));
+    if (h.move && !noneLeft()) {
+      box.appendChild(document.createTextNode(' '));
+      var a = el('a', 'ph-take', 'Move it here, on rouh.land');
+      a.id = 'phTake';
+      a.href = h.move;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.setAttribute('aria-label', 'Move it here, on rouh.land in a new tab');
+      // The press opens another tab, so this one says what goes on.
+      a.addEventListener('click', function () {
+        E.gone = true;
+        next.textContent = GONE;
+      });
+      box.appendChild(a);
+      var next = el('span', '', E.gone ? GONE : '');
+      next.setAttribute('role', 'status');
+      box.appendChild(next);
+    }
+    return box;
+  }
+  // Back from rouh.land: the name is looked at again, and set up here if it was moved.
+  window.addEventListener('focus', function () { if (P.open && P.edit && P.edit.verdict === 'held') judge(); });
+
   /** The line under the field, and Save on or off, changed in place so typing is never interrupted. */
   function verdict() {
     var E = P.edit, line = $('phVerdict'), save = /** @type {HTMLButtonElement | null} */ ($('phSave'));
@@ -452,8 +498,12 @@
     }
     line.className = 'ph-verdict ' + (v === 'ok' ? 'ok' : v === 'bad' || v === 'error' ? 'bad' : 'wait');
     line.innerHTML = v === 'ok' ? MARKS.ok : v === 'bad' || v === 'error' ? MARKS.bad : v === 'checking' ? MARKS.wait : '';
-    line.appendChild(el('span', '', E.why));
+    line.appendChild(v === 'held' && E.held ? heldLine(E.held) : el('span', '', E.why));
     if (save) save.disabled = P.busy || v !== 'ok' || noneLeft() || !confirmed();
+    // What a change does is said only for a name that can be taken here.
+    var other = v === 'held', limit = $('phLimit'), warn = $('phOld');
+    if (limit) limit.style.display = other && !noneLeft() ? 'none' : '';
+    if (warn) warn.style.display = other ? 'none' : '';
     // Why Change address is off when only the tick is missing.
     var need = $('phNeed');
     if (need) need.hidden = !(v === 'ok' && !noneLeft() && !confirmed());
@@ -510,7 +560,7 @@
 
   /** @param {any} d */
   function editor(d) {
-    var E = /** @type {{value: string, verdict: string, why: string, seq: number, timer: number}} */ (P.edit);
+    var E = /** @type {{value: string, verdict: string, why: string, seq: number, timer: number, gone?: boolean}} */ (P.edit);
     var f = el('form', 'ph-edit');
     f.setAttribute('novalidate', '');
     f.appendChild(el('label', 'ph-edit-l', 'New address')).setAttribute('for', 'phNewName');
@@ -529,6 +579,7 @@
       var low = before.toLowerCase().replace(/[\s_]/g, '-');
       if (low !== before) { input.value = low; try { input.setSelectionRange(at, at); } catch (err) { /* */ } }
       E.value = input.value;
+      E.gone = false;
       judge();
     });
     field.appendChild(input);

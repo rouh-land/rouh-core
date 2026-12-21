@@ -122,6 +122,10 @@ class Refused(ValueError):
     """Something the relay, or this Rouh, will not do, with the reason in words."""
 
 
+class NotThere(Refused):
+    """The service has no such address: a rouh.land from before it."""
+
+
 class Unreached(Refused):
     """rouh.land did not answer in time, or could not be reached: whether it did the thing is not known."""
 
@@ -619,7 +623,12 @@ def _shape_problem(name: str) -> str:
 
 def name_free(text: str) -> dict:
     """Whether a name is free on the relay's domain, as rouh.land says; this Rouh's own chosen
-    name is "yours". Only a Connected Rouh asks (the API checks before calling)."""
+    name is "yours". Only a Connected Rouh asks (the API checks before calling).
+
+    Asked signed, so rouh.land knows whose account asks: a name another of the owner's own Rouhs
+    has comes with ``held_by`` ({name, tag, seen, address, move}), and `move` is the page there that
+    moves it here. From then on rouh.land is asked often for a while (`Supervisor.move_soon`), so
+    the name is set up here soon after it is moved."""
     import httpx
 
     name = plain_name(text)
@@ -630,6 +639,24 @@ def name_free(text: str) -> dict:
         return {**out, "available": False, "why": bad}
     if f"{name}.{domain()}" in (held.get("chosen") or "", held.get("hostname") or ""):
         return {**out, "available": True, "yours": True, "why": ""}
+    try:
+        answer = _signed_post("name/look", {"name": name})
+    except Unreached:
+        raise
+    except NotThere:
+        answer = None
+    if answer is not None:
+        if answer.get("yours"):
+            # Moved here on rouh.land a moment ago: set up now, not at the next look.
+            SUPERVISOR.move_soon(name)
+            if resync_name():
+                SUPERVISOR.restart_wanted = SUPERVISOR.cert_now = True
+            return {**out, "available": True, "yours": True, "why": ""}
+        who = _held_by(answer.get("held_by"))
+        if who:
+            SUPERVISOR.move_soon(name)
+        return {**out, "available": bool(answer.get("available")), "why": str(answer.get("why") or ""),
+                **({"held_by": who} if who else {})}
     url = urljoin(service_url(), "name")
     try:
         got = httpx.get(url, params={"name": name}, timeout=TIMEOUT,
@@ -643,6 +670,17 @@ def name_free(text: str) -> dict:
     except ValueError:
         answer = {}
     return {**out, "available": bool(answer.get("available")), "why": str(answer.get("why") or "")}
+
+
+def _held_by(got) -> dict:
+    """Which of the owner's own Rouhs has a name, as rouh.land says it; {} for anything else. The link
+    is kept only when it goes to rouh.land itself."""
+    if not isinstance(got, dict) or not got.get("name"):
+        return {}
+    move, land = urlsplit(str(got.get("move") or "")), urlsplit(service_url())
+    return {"name": str(got["name"])[:80], "tag": str(got.get("tag") or "")[:8], "seen": int(got.get("seen") or 0),
+            "address": str(got.get("address") or "")[:120],
+            "move": move.geturl() if (move.scheme, move.netloc) == (land.scheme, land.netloc) else ""}
 
 
 def _signed_post(rest: str, payload: dict, user=None, timeout: float = TIMEOUT):
@@ -671,7 +709,8 @@ def _signed_post(rest: str, payload: dict, user=None, timeout: float = TIMEOUT):
     if isinstance(answer, dict):
         _keep_land_changes(answer, refused=got.status_code >= 400 and _too_many(_said(got)))
     if got.status_code >= 400:
-        raise Refused(_said(got) or f"{urlsplit(url).hostname} answered {got.status_code}.")
+        raise (NotThere if got.status_code in (404, 405) else Refused)(
+            _said(got) or f"{urlsplit(url).hostname} answered {got.status_code}.")
     return answer if isinstance(answer, dict) else {}
 
 
@@ -928,6 +967,13 @@ def _too_many(said: str) -> bool:
     return "changed its name" in said and "days" in said
 
 
+def removed_words(held: dict | None = None) -> str:
+    """rouh.land's sentence when this Rouh's owner removed it from their account there, else "" (its
+    address is off at the relay until they bring it back)."""
+    said = str((read() if held is None else held).get("claim_error") or "")
+    return said if "was removed from its rouh.land account" in said else ""
+
+
 def _keep_land_changes(answer: dict, refused: bool = False) -> None:
     """rouh.land's own count of this Rouh's name changes, from any answer that carries it
     (``changes``: {"made": [unix times]}), is the one the card shows: rouh.land is what refuses.
@@ -959,6 +1005,10 @@ def _what_land_holds(user=None) -> dict | None:
 #: every half hour, and every five minutes while the chosen name is not working.
 RESYNC_EVERY = 30 * 60.0
 RESYNC_FAILING = 5 * 60.0
+#: ... and this often, for this long, after its owner was shown that another of their Rouhs has the
+#: name they want: they are likely moving it here on rouh.land now (21 December 2026).
+RESYNC_MOVING = 20.0
+MOVING_FOR = 15 * 60.0
 
 
 def resync_name(user=None) -> bool:
@@ -975,7 +1025,12 @@ def resync_name(user=None) -> bool:
     if now_chosen == was:
         return False
     now = time.time()
+    before = current_host(held)
     _change(chosen_at=now, chosen_claimed_at=now if now_chosen else None, chosen_ok_at=None, name_said=None)
+    if now_chosen and SUPERVISOR.moving_name(now) == now_chosen.split(".")[0] and held.get("on"):
+        # The owner moved it here from another of their Rouhs: followed on the card like a change made there.
+        _change(rename={"from": before, "to": now_chosen, "back_to": was, "at": now, "state": "working", "said": ""})
+        _watch_rename_soon()
     allow_host()
     log.warning("relay: rouh.land holds %s as this Rouh's name, not %s: set up now",
                 now_chosen or "none", was or "none")
@@ -1718,6 +1773,8 @@ class Supervisor:
     renews the certificate, starts frpc again when it ends, and says what is happening."""
 
     def __init__(self):
+        #: (name, until): `move_soon`.
+        self._moving = ("", 0.0)
         self.task: asyncio.Task | None = None
         self.proc: asyncio.subprocess.Process | None = None
         self.admin_port = 0
@@ -1756,6 +1813,15 @@ class Supervisor:
                     log.info("relay: back after %s; frpc said meanwhile: %s",
                              _span(self.since - was_since), said_by_frpc)
         self.state, self.said = state, said
+
+    def move_soon(self, name: str) -> None:
+        """Its owner wants ``name``, which another of their Rouhs has: look often for it to be moved here."""
+        self._moving = (name, time.time() + MOVING_FOR)
+
+    def moving_name(self, now: float | None = None) -> str:
+        """The name being waited for, or ""."""
+        name, until = self._moving
+        return name if (time.time() if now is None else now) < until else ""
 
     def _heal(self, why: str) -> None:
         """This Rouh's side of the line healed: frpc started again, and written down for the owner."""
@@ -1882,7 +1948,11 @@ class Supervisor:
                         cert_backoff = 900.0
                         held = read()
                 failing = bool(held.get("chosen")) and name_progress(held)["state"] == "failed"
-                if time.time() - resync_look >= (RESYNC_FAILING if failing else RESYNC_EVERY):
+                # Down, or removed on rouh.land and off at the relay: asked every few minutes, so the card
+                # says so soon, and the address is back soon after the owner brings it back there.
+                failing = failing or self.state != "connected"
+                every = RESYNC_MOVING if self.moving_name() else RESYNC_FAILING if failing else RESYNC_EVERY
+                if time.time() - resync_look >= every:
                     resync_look = time.time()
                     if await asyncio.to_thread(resync_name):
                         self.restart_wanted = self.cert_now = True
@@ -2145,6 +2215,7 @@ def status() -> dict:
         if held.get("healed_at") else None,
         "pending": (held.get("pending") or {}).get("said") or "",
         "claim_error": held.get("claim_error") or "",
+        "removed": removed_words(held),
         "certificate": {"until": held.get("cert_until") or 0, "error": held.get("cert_error") or ""}
         if held.get("hostname") else None,
         "checked": {"at": held.get("checked_at") or 0, "ok": bool(held.get("checked_ok")),

@@ -736,7 +736,8 @@ KEEP_WORDS = ["Keep my data (recommended)",
               "Then removes Rouh. Install Rouh again and choose Bring back your Rouh: it comes back as itself."]
 WIPE_WORDS = ["Wipe my data",
               "Removes Rouh and everything it knows: its memory, your workspace in it, its code and its keys.",
-              "This cannot be undone. A Connected Rouh's rouh.land account and registration are not deleted."]
+              "This cannot be undone. rouh.land is told, so its address stops and its name is free for your other Rouhs.",
+              "Your rouh.land account and your other Rouhs stay as they are."]
 
 
 UNINSTALL_HELP = """Removes Rouh from this server. It asks first which of the two:
@@ -748,7 +749,9 @@ UNINSTALL_HELP = """Removes Rouh from this server. It asks first which of the tw
     comes back as itself. If the copy does not check out, nothing is removed.
 
   Wipe my data (--wipe)
-    Removes Rouh and everything it knows, for good: you type WIPE to confirm.
+    Removes Rouh and everything it knows, for good: you type WIPE to confirm. rouh.land is told, so
+    this Rouh's address stops and its name is free for your other Rouhs. If rouh.land cannot be
+    reached, Rouh is removed all the same, and you finish that on rouh.land, under Your Rouhs.
 
 Either way it removes:
   · Rouh's containers, networks and volumes (the database, files, keys and workspace inside them)
@@ -786,6 +789,9 @@ def cmd_uninstall(a) -> int:
             say(f"{NO} The copy did not check out: {e}", "Nothing was removed. Rouh is started again.")
             run(compose("up", "--detach"), timeout=1800)
             return 1
+    # Signed by the Rouh's own key, so asked for while it is still here; sent only once it is gone, and only
+    # when nothing is kept: a kept Rouh comes back as itself, with its address.
+    end = common.the_end() if how == "wipe" else {}
     removed = remove_everything()
     heading("Rouh is removed from this server")
     for line in removed:
@@ -794,7 +800,21 @@ def cmd_uninstall(a) -> int:
         say("", f"{OK} Kept, and checked: {folder}",
             "To bring it back: curl -fsSL https://rouh.land/install.sh | sh, and choose Bring back your Rouh.")
     else:
-        say("", "Rouh's data is wiped. A Connected Rouh's rouh.land account is still there; delete it on rouh.land if you want.")
+        say("", "Rouh's data is wiped.")
+        told = common.tell_the_end(end)
+        if told:
+            say(told)
+        say("Your rouh.land account is still there; delete it on rouh.land if you want.")
+    return 0
+
+
+def cmd_the_end(a) -> int:
+    """For Rouh for Windows, which removes this whole Linux from outside: what it sends to rouh.land once
+    it has, as one line of JSON ({url, name, text}, or {} when there is nobody to tell). Asking ends nothing."""
+    end = common.the_end()
+    if end is None:
+        return 1
+    print(json.dumps({"url": end["url"], "name": end.get("name") or "", "text": json.dumps(end["body"])} if end else {}))
     return 0
 
 
@@ -1108,10 +1128,11 @@ def main(argv: list[str] | None = None) -> int:
                                                                "bucket and the password")
     bb.add_argument("--bundle", default="", help="from a bundle already opened (export_rouh, or a copy opened with age)")
     sub.add_parser("fingerprint")
+    sub.add_parser("the-end")
     hp = sub.add_parser("help", help="this list, or one command's options: rouh help COMMAND")
     hp.add_argument("topic", nargs="?")
     # The two the installer and proofs use are not listed (argparse prints "==SUPPRESS==" for them otherwise).
-    sub._choices_actions = [c for c in sub._choices_actions if c.dest not in ("fingerprint", "install")]
+    sub._choices_actions = [c for c in sub._choices_actions if c.dest not in ("fingerprint", "install", "the-end")]
     ins = sub.add_parser("install")
     ins.add_argument("--yes", action="store_true")
     ins.add_argument("--no-setup", action="store_true")
@@ -1138,6 +1159,7 @@ def main(argv: list[str] | None = None) -> int:
         return {"status": cmd_status, "setup": cmd_setup, "open": cmd_open, "update": cmd_update, "back": cmd_back,
                 "logs": cmd_logs, "backup": cmd_backup, "domain": cmd_domain, "relay": cmd_relay, "doctor": cmd_doctor,
                 "uninstall": cmd_uninstall, "bring-back": cmd_bring_back, "fingerprint": cmd_fingerprint,
+                "the-end": cmd_the_end,
                 "install": cmd_install, "access": cmd_access,
                 "help": lambda a: (sub.choices[a.topic].print_help() if a.topic in sub.choices else ap.print_help()) or 0,
                 }[a.cmd](a)

@@ -38,6 +38,8 @@
 .ph-verdict svg, .ph-verdict .ph-spin { flex: none; margin-top: 2px; }
 .ph-verdict.ok { color: var(--good); }
 .ph-verdict.bad { color: var(--bad); }
+.ph-take { display: flex; align-items: center; min-height: 44px; width: fit-content; font-weight: 600; }
+.ph-take, .ph-take:visited { color: var(--accent); }
 .ph-old { margin: 0; font-size: 13px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
 .ph-shared { margin: 4px 0 0; overflow-wrap: anywhere; }
 .ph-shared b { color: var(--text); font-weight: 600; font-family: var(--mono); font-size: 12.5px; }

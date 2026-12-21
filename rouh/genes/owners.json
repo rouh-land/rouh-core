@@ -1693,6 +1693,7 @@
     "rouh/migrations/0211_rouh_birth.py",
     "rouh/migrations/0217_rouh_human_names.py",
     "rouh/management/commands/rouh_birth.py",
+    "rouh/management/commands/rouh_end.py",
     "rouh/migrations/0235_birth_advanced_recovery.py",
     "rouh/migrations/0236_birth_no_advanced_recovery.py"
    ]
