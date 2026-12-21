@@ -1,39 +1,23 @@
 {
- "level": "1.0.28",
+ "level": "1.0.29",
  "line": "1.0",
- "from_level": "1.0.27",
+ "from_level": "1.0.28",
  "changed": true,
- "changes": [
-  {
-   "what": "pyyaml",
-   "from": "6.0.4",
-   "to": "6.0.5"
-  },
-  {
-   "what": "s3transfer",
-   "from": "0.19.3",
-   "to": "0.19.4"
-  },
-  {
-   "what": "urllib3",
-   "from": "2.8.0",
-   "to": "2.8.1"
-  }
- ],
+ "changes": [],
  "security": [
   {
-   "package": "login.defs",
-   "from": "1:4.17.4-2+deb13u1",
-   "to": "1:4.17.5-0+deb13u1",
+   "package": "chromium",
+   "from": "156.0.8078.149-1~deb13u1",
+   "to": "156.0.8078.159-1~deb13u1",
    "arches": [
     "arm64",
     "amd64"
    ]
   },
   {
-   "package": "passwd",
-   "from": "1:4.17.4-2+deb13u1",
-   "to": "1:4.17.5-0+deb13u1",
+   "package": "chromium-common",
+   "from": "156.0.8078.149-1~deb13u1",
+   "to": "156.0.8078.159-1~deb13u1",
    "arches": [
     "arm64",
     "amd64"
@@ -56,13 +40,13 @@
   {
    "what": "@openai/codex",
    "from": "0.163.0",
-   "to": "0.178.0",
+   "to": "0.179.0",
    "kind": "minor"
   },
   {
    "what": "@playwright/mcp",
    "from": "0.0.83",
-   "to": "0.0.87",
+   "to": "0.0.88",
    "kind": "minor"
   },
   {
@@ -74,7 +58,7 @@
   {
    "what": "anthropic",
    "from": "0.116.0",
-   "to": "2.21.0",
+   "to": "2.23.0",
    "kind": "major"
   },
   {
@@ -92,13 +76,13 @@
   {
    "what": "boto3",
    "from": "1.43.127",
-   "to": "1.45.1",
+   "to": "1.45.5",
    "kind": "minor"
   },
   {
    "what": "botocore",
    "from": "1.43.127",
-   "to": "1.45.1",
+   "to": "1.45.5",
    "kind": "minor"
   },
   {
@@ -158,19 +142,19 @@
   {
    "what": "jiter",
    "from": "0.17.0",
-   "to": "0.19.0",
+   "to": "0.21.0",
    "kind": "minor"
   },
   {
    "what": "markdown-it-py",
    "from": "4.2.0",
-   "to": "4.3.0",
+   "to": "4.4.0",
    "kind": "minor"
   },
   {
    "what": "openai",
    "from": "3.19.2",
-   "to": "3.69.1",
+   "to": "3.74.1",
    "kind": "minor"
   },
   {
@@ -188,13 +172,13 @@
   {
    "what": "platformdirs",
    "from": "4.13.7",
-   "to": "4.15.1",
+   "to": "4.16.0",
    "kind": "minor"
   },
   {
    "what": "playwright",
    "from": "1.56.0",
-   "to": "1.66.0",
+   "to": "1.66.1",
    "kind": "minor"
   },
   {
@@ -218,13 +202,13 @@
   {
    "what": "pyee",
    "from": "13.0.1",
-   "to": "16.1.0",
+   "to": "16.1.1",
    "kind": "major"
   },
   {
    "what": "pypdf",
    "from": "6.19.0",
-   "to": "7.4.0",
+   "to": "7.4.2",
    "kind": "major"
   },
   {
@@ -260,7 +244,7 @@
   {
    "what": "uvicorn",
    "from": "0.34.3",
-   "to": "0.57.0",
+   "to": "0.58.0",
    "kind": "minor"
   },
   {
@@ -288,5 +272,5 @@
    "kind": "minor"
   }
  ],
- "looked_at": "2026-12-16T00:40:30Z"
+ "looked_at": "2026-12-21T00:40:27Z"
 }
