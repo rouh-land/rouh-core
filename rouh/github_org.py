@@ -37,9 +37,36 @@ def is_ours(remote: str, repo: str = "rouh-core") -> bool:
     return bool(re.search(rf"{ANY}/{re.escape(repo)}(\.git)?/?$", remote.strip()))
 
 
+def _token() -> str:
+    """The owner's own GitHub token, when one is kept in Settings (GitHub for your runs), else "".
+
+    GitHub gives reads without a login 60 an hour for one internet address, shared by everything on the
+    machine; a signed read has the owner's own 5,000. From 16 to 21 December 2026 the releases waited on
+    reads that were refused for that limit (`code_release.main_checks`)."""
+    try:
+        from . import service_keys
+
+        return service_keys.value("ROUH_RUNS_GITHUB_TOKEN")
+    except Exception:  # noqa: BLE001 - read unsigned
+        return ""
+
+
 def read_json(template: str, *, headers: dict | None = None, timeout: float = 30,
               most: int = 4 * 1024 * 1024):
-    """The JSON at template, {org} filled in. Any failure is raised as it is."""
-    req = urllib.request.Request(every(template)[0], headers=headers or {})
+    """The JSON at template, {org} filled in, signed with the owner's GitHub token when one is kept and the
+    address is GitHub's API (read again unsigned if GitHub refuses the token). Any other failure is raised."""
+    import urllib.error
+
+    url = every(template)[0]
+    token = _token() if url.startswith("https://api.github.com/") else ""
+    if token:
+        req = urllib.request.Request(url, headers={**(headers or {}), "Authorization": "Bearer " + token})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                return json.loads(response.read(most))
+        except urllib.error.HTTPError as exc:
+            if exc.code != 401:
+                raise
+    req = urllib.request.Request(url, headers=headers or {})
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.loads(response.read(most))
