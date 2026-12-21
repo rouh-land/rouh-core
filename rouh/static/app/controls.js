@@ -9,7 +9,7 @@ import { $, drawerLayout, el, safeParse } from 'app/helpers.js';
 import { cfg, DEFAULTS, load, saveCfg, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { S, send, tabChatWanted } from 'app/socket.js';
-import { A, acquireMic, beginUtterance, endUtterance, MIC, releaseMic } from 'app/voice.js';
+import { A, acquireMic, beginUtterance, endUtterance, MIC, micWhy, releaseMic } from 'app/voice.js';
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
 import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
@@ -193,6 +193,8 @@ function dictationIntoBox() {
 // which owns that decision for both of them.
 function toggleDictation() {
   if (S.dictating) { setDictation(false); return; }
+  // Pressed again while waiting for another app to let go: this press asks now, and waits afresh.
+  stopWaitingForMic();
   // The voice conversation already has the microphone: dictate on it, and it
   // stays the conversation's when Finish is pressed.
   if (S.micReady) { setDictation(true); return; }
@@ -202,15 +204,194 @@ function toggleDictation() {
   if (!S.voiceKey) { voiceNeedsKey(); return; }
   micTrouble = '';
   dictMic = true;
+  // Pressed again after it failed: the old card goes, and the button says it is asking, so the
+  // answer that comes back is plainly a new one (trial 2078: "I can't tell whether Dictate checked
+  // again and failed the same way, or whether it ignored me").
+  if (MICNOTE.card) { MICNOTE.card.remove(); MICNOTE.card = null; }
+  dictateAsking(true);
   acquireMic().then(function () {
+    dictateAsking(false);
     if (dictMic && S.micReady) setDictation(true);
   }, function (err) {
+    dictateAsking(false);
     if (!dictMic) return;
     dictMic = false;
     releaseMic();
     micSays();
+    if (micWhy(err) === 'busy') { waitForMic(); return; }
     dictationRefused(err);
   });
+}
+
+//: Dictate's last card about the microphone, taken away by the next press.
+var MICNOTE = { card: /** @type {{ remove: () => void } | null} */ (null), why: '', at: 0 };
+
+/** Dictate's button while the microphone is being asked for. @param {boolean} on */
+function dictateAsking(on) {
+  var label = $('dictateLabel');
+  if (label && !S.dictating) label.textContent = on ? 'Asking\u2026' : 'Dictate';
+  var b = $('dictateBtn');
+  if (b) b.classList.toggle('asking', on);
+}
+
+/* Dictate waiting for a microphone another app has. On an iPhone a dictation keyboard such as Wispr
+   Flow, a call or a recording holds the microphone and Safari is refused it (`micWhy`, 'busy'). The
+   press is not wasted: Dictate asks again by itself when the page is come back to, when it gets the
+   focus, and every few seconds for a minute and a half, and starts the moment the microphone is free.
+   Past that it says what to do. Nothing here opens a microphone the person did not press for: the
+   wait belongs to that one press, and Stop waiting, another press of Dictate or the time running out
+   ends it. */
+var WAIT = { until: 0, timer: 0, tries: 0, trying: false, notice: /** @type {{ remove: () => void } | null} */ (null) };
+var WAIT_FOR_MS = 90000;
+var WAIT_STEPS = [2000, 3000, 4000, 6000, 8000, 10000];
+
+function waitForMic() {
+  stopWaitingForMic();
+  WAIT.until = Date.now() + WAIT_FOR_MS;
+  WAIT.tries = 0;
+  WAIT.notice = notify('Another app is using the microphone.', {
+    tone: 'warning', lasting: true, now: true,
+    body: (onIPhone() ? 'A dictation keyboard such as Wispr Flow, a call or a recording may have it.'
+      : 'Another app or tab may have it.') + ' Dictate starts by itself once it lets go.',
+    action: { label: 'Stop waiting', run: function () { stopWaitingForMic(); } }
+  });
+  nextMicTry();
+}
+
+function nextMicTry() {
+  clearTimeout(WAIT.timer);
+  if (!WAIT.until) return;
+  var ms = WAIT_STEPS[Math.min(WAIT.tries, WAIT_STEPS.length - 1)];
+  WAIT.timer = window.setTimeout(tryMicAgain, ms);
+}
+
+/** One more ask, while Dictate waits. */
+function tryMicAgain() {
+  if (!WAIT.until || WAIT.trying || S.dictating) return;
+  if (Date.now() > WAIT.until) { gaveUpWaiting(); return; }
+  // In the background nothing is asked: the page come back to asks at once (below).
+  if (document.visibilityState === 'hidden') { nextMicTry(); return; }
+  WAIT.tries++;
+  WAIT.trying = true;
+  dictMic = true;
+  acquireMic().then(function () {
+    WAIT.trying = false;
+    if (!WAIT.until) return;
+    if (dictMic && S.micReady) {
+      endWait();
+      setDictation(true);
+    } else nextMicTry();
+  }, function (err) {
+    WAIT.trying = false;
+    if (!WAIT.until) return;
+    dictMic = false;
+    releaseMic();
+    micSays();
+    if (micWhy(err) !== 'busy') { endWait(); dictationRefused(err); return; }
+    nextMicTry();
+  });
+}
+
+/** The wait over, its notice gone with it. */
+function endWait() {
+  WAIT.until = 0;
+  clearTimeout(WAIT.timer);
+  if (WAIT.notice) { WAIT.notice.remove(); WAIT.notice = null; }
+}
+
+/** Stop waiting, from the notice or another press: an ask still on its way is thrown away. */
+function stopWaitingForMic() {
+  if (!WAIT.until && !WAIT.notice) return;
+  var asking = WAIT.trying;
+  endWait();
+  WAIT.trying = false;
+  if (asking && dictMic && !S.dictating) { dictMic = false; releaseMic(); micSays(); }
+}
+
+function gaveUpWaiting() {
+  endWait();
+  var e = new Error('another app kept the microphone for ' + Math.round(WAIT_FOR_MS / 1000) + ' seconds');
+  e.name = 'MicBusy';
+  dictationRefused(e, true);
+}
+
+function micAskNow() { if (WAIT.until && document.visibilityState === 'visible') { clearTimeout(WAIT.timer); tryMicAgain(); } }
+document.addEventListener('visibilitychange', micAskNow);
+window.addEventListener('pageshow', micAskNow);
+window.addEventListener('focus', micAskNow);
+
+/** The kind of phone, whose settings are the ones to name: 'ios' (an iPad says it is a Mac, with a
+    touch screen), 'android', or '' for anything else. @returns {'ios' | 'android' | ''} */
+function phoneKind() {
+  var ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  return '';
+}
+function onIPhone() { return phoneKind() === 'ios'; }
+
+/** Why the microphone could not be had, in plain words, for Dictate or the voice conversation.
+    @param {any} err @param {string} what 'Dictate' or 'The voice conversation'
+    @param {string} again what to press after @param {boolean} [waited] Dictate already waited for it
+    @returns {{ title: string, body: string }} */
+function micWords(err, what, again, waited) {
+  var why = micWhy(err);
+  var phone = onIPhone();
+  var kind = phoneKind();
+  // Dictate's card has Type instead to press, which says it already; the voice conversation's has not.
+  var tail = what === 'Dictate' ? '' : ' Typing still works.';
+  // Where to allow it. On a phone, a microphone that is not found may be missing, in another app's
+  // hands or not allowed, so both checks are named: one tester read it as surely permission (trial
+  // 2078: "plugging in a headset won't help"), the next as surely no device (trial 2079: "the headline
+  // blames permission").
+  var allow = kind === 'ios'
+    ? 'Allow it in Safari under aA, Website Settings, Microphone, or in Settings, Apps, Safari, Microphone.'
+    : kind === 'android'
+      ? 'Allow it in the browser: press the icon left of the address, then Permissions, and turn on Microphone.'
+      : 'Allow the microphone for this site in the browser\'s settings.';
+  if (why === 'none' && kind) return {
+    title: what + ' found no microphone it can use.',
+    body: (kind === 'ios' ? 'Close any app using it, and allow it in Safari under aA, Website Settings, Microphone.'
+      : 'Close any app using it, and allow it under the icon left of the address, Permissions.')
+      + ' Then press ' + again + ' again.' + tail
+  };
+  if (why === 'denied') return {
+    title: what + ' cannot use the microphone: it is not allowed for Rouh.',
+    body: allow + ' Then press ' + again + ' again.' + tail
+  };
+  if (why === 'none') return {
+    title: what + ' found no microphone on this device.',
+    body: 'Connect a microphone or headset, then press ' + again + ' again.' + tail
+  };
+  if (why === 'busy') return {
+    title: waited ? what + ' still cannot get the microphone: another app is using it.'
+      : what + ' cannot use the microphone: another app is using it.',
+    body: (phone
+      ? 'Stop it first, such as Wispr Flow\'s dictation, a call or a recording, then press ' + again + ' again.'
+      : 'Close the other app or tab using it, then press ' + again + ' again.') + tail
+  };
+  if (why === 'unanswered') return {
+    title: what + ' got no answer from the microphone.',
+    body: (phone ? 'If your iPhone asked whether Rouh may use the microphone, answer it.' : 'If the browser asked whether Rouh may use the microphone, answer it.')
+      + ' Another app holding the microphone can also cause this. Then press ' + again + ' again.' + tail
+  };
+  if (why === 'unsupported') return {
+    title: what + ' cannot reach a microphone in this browser.',
+    body: (phone ? 'Open Rouh in Safari or as a Home Screen app.' : 'Open Rouh in a current browser such as Safari, Chrome or Firefox.') + tail
+  };
+  return {
+    title: what + ' could not open the microphone.',
+    body: 'Press ' + again + ' to try again.' + tail
+  };
+}
+
+/** What the browser said, for Details and Copy for help. @param {any} err */
+function micSaid(err) {
+  if (!err) return '';
+  var name = err.name && err.name !== 'Error' ? String(err.name) : '';
+  var said = err.message ? String(err.message) : '';
+  var both = [name, said].filter(Boolean).join(': ');
+  return both ? 'What the browser said: ' + both : '';
 }
 
 /** Whether the page is inside Rouh for Mac, where a refused microphone is the Mac's to allow, not a browser's
@@ -252,32 +433,26 @@ function macMicWords(what, again) {
 /** Dictate could not open a microphone: said in plain words, on the screen, with the box to type in
     as the one thing to press. It says nothing on the voice conversation's button, which was never
     pressed: a retry offered there would look like starting the conversation the person did not want.
-    @param {any} err */
-function dictationRefused(err) {
-  var name = err && err.name;
-  var title = name === 'NotAllowedError' || name === 'SecurityError'
-    ? 'Dictate cannot use the microphone: this browser is blocking it for Rouh.'
-    : name === 'NotFoundError' || name === 'OverconstrainedError'
-      ? 'Dictate found no microphone on this device.'
-      : name === 'NotReadableError'
-        ? 'Dictate cannot use the microphone: another app is holding it.'
-        : 'Dictate could not open the microphone.';
-  var body = name === 'NotAllowedError' || name === 'SecurityError'
-    ? 'Allow the microphone for this site in the browser\'s settings, then press Dictate again. Typing still works.'
-    : name === 'NotFoundError' || name === 'OverconstrainedError'
-      ? 'Connect a microphone or headset, then press Dictate again. Typing still works.'
-      : name === 'NotReadableError'
-        ? 'Close the other app using it, then press Dictate again. Typing still works.'
-        : 'Press Dictate to try again. Typing still works.';
+    @param {any} err @param {boolean} [waited] it already waited for another app to let go */
+function dictationRefused(err, waited) {
+  var words = micWords(err, 'Dictate', 'Dictate', waited);
+  var title = words.title, body = words.body;
+  // The same answer to another press says so, or the card looks as if the press did nothing
+  // (trials 2078 and 2079: "I couldn't tell if the retry happened").
+  var why = micWhy(err);
+  if (MICNOTE.why === why && Date.now() - MICNOTE.at < 120000 && title.indexOf(' still ') < 0) {
+    title = title.replace(/^Dictate /, 'Dictate still ');
+  }
+  MICNOTE.why = why;
+  MICNOTE.at = Date.now();
   var typeInstead = { label: 'Type instead', run: function () { var box = $('input'); if (box) box.focus(); } };
-  var mac = name === 'NotAllowedError' || name === 'SecurityError' ? macMicWords('Dictate', 'Dictate') : null;
+  var mac = micWhy(err) === 'denied' ? macMicWords('Dictate', 'Dictate') : null;
   if (mac) {
-    notify(mac.title, { tone: 'error', body: mac.body, details: err && err.message ? String(err.message) : '',
+    MICNOTE.card = notify(mac.title, { tone: 'error', body: mac.body, tech: micSaid(err),
       action: mac.action || typeInstead, also: mac.action ? typeInstead : null });
     return;
   }
-  notify(title, { tone: 'error', body: body, details: err && err.message ? String(err.message) : '',
-    action: typeInstead });
+  MICNOTE.card = notify(title, { tone: 'error', body: body, tech: micSaid(err), action: typeInstead });
 }
 
 var dictateBtn = $('dictateBtn');
@@ -2017,18 +2192,15 @@ function micSays() {
 // the one failure a person cannot see for themselves: nothing happens, and
 // without this they would be left talking to a page that is not listening.
 function micRefused(err) {
-  var mac = err && err.name === 'NotAllowedError' ? macMicWords('The voice conversation', 'the microphone button') : null;
+  var mac = micWhy(err) === 'denied' ? macMicWords('The voice conversation', 'the microphone button') : null;
   if (mac) {
     notify(mac.title, { tone: 'error', body: mac.body, action: mac.action });
     micTrouble = 'The microphone did not open. Press to try again.';
     micSays();
     return;
   }
-  var why = err && err.name === 'NotAllowedError'
-    ? 'this browser is not allowing it. Turn the microphone back on for this'
-      + ' site in its settings, then press the microphone button again.'
-    : (err && err.message ? err.message : 'the browser refused.');
-  notify('The microphone did not open: ' + why + ' Typing still works.', { tone: 'error' });
+  var words = micWords(err, 'The voice conversation', 'the microphone button');
+  notify(words.title, { tone: 'error', body: words.body, tech: micSaid(err) });
   micTrouble = 'The microphone did not open. Press to try again.';
   micSays();
 }

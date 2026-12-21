@@ -342,7 +342,13 @@ function endUtterance(why, silent) {
 function withTimeout(p, ms, message) {
   return new Promise(function (resolve, reject) {
     var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; reject(new Error(message)); } }, ms);
+    var t = setTimeout(function () {
+      if (done) return;
+      done = true;
+      var err = new Error(message);
+      err.name = 'TimeoutError';
+      reject(err);
+    }, ms);
     p.then(function (v) { if (!done) { done = true; clearTimeout(t); resolve(v); } },
       function (e) { if (!done) { done = true; clearTimeout(t); reject(e); } });
   });
@@ -385,7 +391,9 @@ function acquireMic() {
   if (S.micReady) return Promise.resolve();
   if (MIC.opening) return MIC.opening;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return Promise.reject(new Error('this browser has no microphone access'));
+    var none = new Error('this browser has no microphone access');
+    none.name = 'NoMicApi';
+    return Promise.reject(none);
   }
   // Opening a microphone at the front door is somebody about to speak, so
   // the conversation to speak into is asked for now rather than when the
@@ -418,7 +426,7 @@ function acquireMic() {
     }, function () { /* a refusal is reported by the wait below */ });
     return withTimeout(asking, 12000, 'the microphone did not answer')
       .catch(function (err) { gaveUp = true; throw err; });
-  }).then(function (stream) {
+  }).then(heldElsewhere).then(function (stream) {
     if (!stream) return null;
     // Turned off again while the browser was still deciding: this stream is
     // nobody's, so it is ended here rather than installed.
@@ -439,6 +447,8 @@ function acquireMic() {
       A.track.addEventListener('ended', function () {
         if (A.stream === stream) setMic(true);
       });
+      // Another app had it for a while and gave it back: the sound may need waking too.
+      A.track.addEventListener('unmute', wakeAudio);
     }
     A.source = A.ctx.createMediaStreamSource(stream);
     A.node = new AudioWorkletNode(A.ctx, 'mic-processor', {
@@ -467,6 +477,10 @@ function acquireMic() {
     S.micReady = true;
     A.woken = true;
     $('meter').classList.add('armed');
+    // Opened after a wait (Dictate waiting for another app to let go) the press is long gone, and an
+    // iPhone may have left the context suspended or interrupted: ask it to run again. Refused, the next
+    // touch on the page does it (`wakeAudio`).
+    wakeAudio();
   });
 
   // A failure that belongs to an opening nobody wants any more is not worth
@@ -481,6 +495,71 @@ function acquireMic() {
   MIC.opening.then(settle, settle);
   return MIC.opening;
 }
+
+/* ---------- a microphone another app has ----------
+
+   On an iPhone only one app records at a time. While another one holds the microphone - a
+   dictation keyboard such as Wispr Flow recording, a call, a voice memo - Safari either refuses
+   getUserMedia (AbortError, NotReadableError, InvalidStateError), or hands back a track that is
+   muted from the start and never hears anything, and the AudioContext says `interrupted`. Asked
+   again once the other app lets go, it works (Petar, 21 December 2026: Dictate said only "could not
+   open the microphone" while Wispr Flow was recording). */
+
+/** A stream whose track arrives muted is one another app has: it is given a moment to come alive,
+    and if it does not, it is ended and refused as the other app's.
+    @param {MediaStream | null} stream @returns {Promise<MediaStream | null>} */
+function heldElsewhere(stream) {
+  var track = stream && stream.getAudioTracks()[0];
+  if (!track || !track.muted) return Promise.resolve(stream);
+  return new Promise(function (resolve, reject) {
+    var t = setTimeout(function () {
+      track.removeEventListener('unmute', alive);
+      if (!track.muted) { resolve(stream); return; }
+      stopStream(stream);
+      var err = new Error('the microphone opened muted: another app is holding it');
+      err.name = 'MicBusy';
+      reject(err);
+    }, 1500);
+    function alive() { clearTimeout(t); resolve(stream); }
+    track.addEventListener('unmute', alive, { once: true });
+  });
+}
+
+/** Why the microphone could not be had, in one word the page words its message by:
+    `denied` (not allowed for this site), `none` (no microphone), `busy` (another app has it),
+    `unanswered` (nothing came back, such as a permission prompt left open), `unsupported`, `other`.
+    @param {any} err @returns {'denied' | 'none' | 'busy' | 'unanswered' | 'unsupported' | 'other'} */
+function micWhy(err) {
+  var name = String((err && err.name) || '');
+  var said = String((err && err.message) || '');
+  if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') return 'denied';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') return 'none';
+  if (name === 'NoMicApi') return 'unsupported';
+  if (name === 'NotReadableError' || name === 'AbortError' || name === 'InvalidStateError'
+    || name === 'TrackStartError' || name === 'MicBusy') return 'busy';
+  if (A.ctx && String(A.ctx.state) === 'interrupted') return 'busy';
+  if (/AVAudioSession|in use|interrupt|capture/i.test(said)) return 'busy';
+  if (name === 'TimeoutError') return 'unanswered';
+  return 'other';
+}
+
+/** An open microphone's AudioContext asked to run again. An iPhone suspends or interrupts it while
+    the page is in the background or another app has the sound, and a page come back to it with the
+    microphone open would otherwise hear nothing. Outside a press the ask may be refused, which is why
+    a touch anywhere on the page asks again. */
+function wakeAudio() {
+  if (!S.micReady || !A.ctx) return;
+  var state = String(A.ctx.state);
+  if (state === 'running' || state === 'closed') return;
+  try { A.ctx.resume().catch(function () { /* the next touch asks again */ }); } catch (e) {}
+}
+
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') wakeAudio();
+});
+window.addEventListener('pageshow', wakeAudio);
+window.addEventListener('focus', wakeAudio);
+document.addEventListener('pointerdown', wakeAudio, true);
 
 function releaseMic() {
   // Anything still opening belongs to a generation nobody wants now.
@@ -509,4 +588,4 @@ function releaseMic() {
 window.addEventListener('pagehide', releaseMic);
 window.addEventListener('beforeunload', releaseMic);
 
-export { A, acquireMic, beginUtterance, debug, endUtterance, MIC, openThreshold, releaseMic };
+export { A, acquireMic, beginUtterance, debug, endUtterance, MIC, micWhy, openThreshold, releaseMic };
