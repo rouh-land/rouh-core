@@ -684,7 +684,8 @@ class Client:
         fields of ``claude_chat``, the session kept running after it, events pushed as
         ``claude_live_event``), ``warm`` (its process started before its message), ``steer`` (a message folded into
         the answer being written), ``btw`` (a side
-        question on a fork of the session), ``status``, ``list`` (the live sessions) or ``close`` (``chats``, or
+        question on a fork of the session), ``held`` (the chats whose work is not on main), ``land`` (one of them
+        landed again, its session merging what collides), ``status``, ``list`` (the live sessions) or ``close`` (``chats``, or
         every one of ``user``'s): what turning Rouh's switch off does, so they go at once."""
         from . import claude_live
 
@@ -713,7 +714,10 @@ class Client:
             return await pool.warm(chat_id=chat, user=user, connection=str(m.get("connection") or "own"),
                                    session=str(m.get("session") or ""), options=options, job=str(m.get("job") or ""),
                                    system=str(m.get("system") or ""), why=str(m.get("why") or "open"))
-        if do not in ("turn", "btw"):
+        if do == "held":
+            # The chats whose committed work is not on main, for the core to land again (`rouh/chat_landings.py`).
+            return {"held": await pool.held()}
+        if do not in ("turn", "btw", "land"):
             raise rules.Refused(f"claude_live has no step called {do!r}")
         rid = m.get("id")
 
@@ -721,6 +725,10 @@ class Client:
             self.push({"t": "claude_live_event", "for": rid, **event})
 
         options = m.get("options") if isinstance(m.get("options"), dict) else {}
+        if do == "land":
+            return await pool.land_held(chat_id=chat, user=user, session=str(m.get("session") or ""), options=options,
+                                        job=str(m.get("job") or ""), system=str(m.get("system") or ""), push=push,
+                                        timeout=float(m.get("timeout") or 1800))
         if do == "btw":
             return await pool.btw(chat_id=chat, user=user, connection=str(m.get("connection") or "own"),
                                   message=m.get("message"), session=str(m.get("session") or ""), options=options,

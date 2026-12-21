@@ -228,3 +228,62 @@ def run_card() -> None:
     expect(cc.run_of_call("read_card", answer, True) == "", "a call that starts nothing named a run")
     expect(cc.run_of_call("assistant_job", '{"title": "x", "nested": {"id": "not-the-run"}}', True) == "",
            "an id far inside an answer was taken for the run")
+
+
+@check("code_run_chat", "a chat's work that collides is handed to its session, merged and landed, or said to be not live",
+       "work a chat committed that collides with main is told to the chat's own session in the same answer, merged "
+       "there and landed again; with a session that does not merge it, the chat keeps it after two tries; the words after an answer's suggested replies are shown, and work that is "
+       "not live is said so in plain words")
+def work_that_collides() -> None:
+    from one import claude_chat, claude_live
+    from rouh import freechat, suggested_replies
+
+    tail = suggested_replies.Tail()
+    shown = tail.take("Done.\n<replies mode=\"one\">\nShow it\n</rep") + tail.take("lies>\n\n**Not live yet.** x") + tail.flush()
+    expect("Not live yet" in shown and "Show it" not in shown, f"the words after the replies were not shown: {shown!r}")
+    said = freechat.landed_words({"landed": False, "clash": True, "reason": "land/pre/cc-x/1"})
+    expect(said.startswith("**Not live yet.**") and "land/pre" not in said, f"held work was said as {said!r}")
+
+    landings = [{"landed": False, "clash": True, "reason": "x"}, {"landed": True, "sha": "abc"}]
+    told: list[str] = []
+
+    class Checkout:
+        async def land(self, words, *, commits_only=False, merged=False):
+            expect(merged == bool(told), "a landing after a merge is not checked for conflict markers")
+            return landings.pop(0) if len(landings) > 1 else landings[0]
+
+        async def merge_words(self, before=False):
+            return "merge it"
+
+        async def tidy(self):
+            return True
+
+    async def go() -> None:
+        pool = _pool()
+        events: list[dict] = []
+
+        async def ask(one, words, got, push, wait):
+            told.append(words)
+            return True
+
+        pool._ask_more = ask
+        one = claude_live.Live("c-clash", "u-one", "rouh", "cc-c-clash")
+        one.alive = lambda: True
+        one.checkout, got = Checkout(), {}
+        await pool._land(one, "x", got, events.append, 30)
+        expect(told == ["merge it"] and got["landed"]["landed"] and one.checkout is None,
+               f"a clash was not merged and landed: told {told}, {got}")
+        expect(any(e.get("k") == "merging" for e in events), "the person was not told it is merging")
+        landings[:] = [{"landed": False, "clash": True, "reason": "x"}]
+        told.clear()
+        one.checkout, got = Checkout(), {}
+        Checkout.land = lambda self, words, **k: _soon(landings[0])
+        await pool._land(one, "x", got, events.append, 30)
+        expect(len(told) == claude_chat.MERGES and got["landed"]["landed"] is False and one.checkout is not None,
+               f"a clash nobody merges was tried {len(told)} times and left as {got}")
+
+    asyncio.run(asyncio.wait_for(go(), 30))
+
+
+async def _soon(value):
+    return value

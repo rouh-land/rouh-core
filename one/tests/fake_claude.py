@@ -161,6 +161,9 @@ def free_chat(args):
     keeps the session; ``/compact`` shortens the session; and every ``result`` counts the tokens and list price
     of the whole process so far, with the model's ``contextWindow``.
 
+    Told by the program that its work collides with main (`one/claude_chat.py` `merge_words`), it merges it as
+    asked, keeping both sides of every clash; a file ``.fake-no-merge`` in its Claude Code folder makes it leave it.
+
     What a message does, by the words in it: "SLOW" streams its answer a word a second (for Stop and for
     talking while it answers); "RUN: <command>" runs the command; "SETUP" says how it was started; "EXTRA"
     and "LIMIT" say the subscription draws on extra usage or is at its limit; "SIGNEDOUT" says the sign-in
@@ -313,7 +316,13 @@ def free_chat(args):
         # it printed; "SETUP" says how the session was started (its permission mode, settings, MCP servers and
         # the job its environment names). Anything else is the old canned "ls -la".
         command = words.split("RUN:", 1)[1].strip() if "RUN:" in words else "ls -la"
-        if "RUN:" in words:
+        clash = re.search(r"in (\S+) is NOT on the live workspace.*?git rebase --autostash (\S+?)`", words, re.S)
+        if clash and not os.path.exists(os.path.join(home, ".fake-no-merge")):
+            command = (f"cd {clash.group(1)} && git fetch -q origin; git rebase -q --autostash {clash.group(2)}; "
+                       "while git ls-files -u | grep -q .; do for f in $(git diff --name-only --diff-filter=U); do "
+                       "sed -i -E '/^\\|{7}/,/^=======/d; /^(<<<<<<<|=======|>>>>>>>)/d' \"$f\"; git add \"$f\"; done; "
+                       "GIT_EDITOR=true git rebase --continue; done; git log --oneline -3")
+        if "RUN:" in words or clash:
             import subprocess
 
             ran = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=60)
@@ -326,6 +335,8 @@ def free_chat(args):
         out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake_1",
                                                       "content": ran_out, "is_error": False}]}})
         said = f"You said: {words[:200]}."
+        if clash:
+            said = "I merged it with the other change."
         if "RUN:" in words:
             said += " It printed: " + " | ".join(ran_out.splitlines()[:12])[:900] + " ."
         if "SETUP" in words:
@@ -339,7 +350,7 @@ def free_chat(args):
                      f" settings from {arg_value(args, '--setting-sources') or 'every source'};"
                      f" MCP servers {', '.join(servers) or 'none'}; job {os.environ.get('ONE_RUN') or 'none'};"
                      f" folder {os.getcwd()} .")
-        mine = [t for t in told if not t.startswith("[context]")]
+        mine = [t for t in told if not t.startswith(("[context]", "[Rouh's software"))]
         said += f" Before that you said: {mine[-2][:200]}." if len(mine) > 1 else " This is the start of our session."
         said += f" This session has been told {len(mine)} message{'s' if len(mine) != 1 else ''}."
         if any(t.startswith("[context]") and "conversation so far" in t for t in told[-2:]):

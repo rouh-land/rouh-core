@@ -527,9 +527,9 @@ def _parse(text):
     return text
 
 
-def landed_words(got) -> str:
+def landed_words(got, again: str = "It is merged and tried again after your next message.") -> str:
     """One line on what a turn in the workspace changed there (`one/claude_chat.py` `Checkout.land`), or ""
-    when it changed nothing."""
+    when it changed nothing. ``again`` says when work that is not live is tried again."""
     if not isinstance(got, dict) or not got:
         return ""
     if got.get("landed"):
@@ -537,14 +537,38 @@ def landed_words(got) -> str:
         files = got.get("files") or []
         what = f"{len(files)} file{'' if len(files) == 1 else 's'}" if files else "its changes"
         if got.get("deployed") is False:
-            return (f"_Saved {what} to the workspace's main at {sha}, but it is not live yet: "
-                    f"{str(got.get('deploy_reason') or got.get('reason') or 'no reason given')[:300]}_")
+            log.warning("a chat's work is on main and not live: %s", got.get("deploy_reason") or got.get("reason"))
+            return (f"**Not live yet.** The change to {named(files)} is saved, but the last step, showing it on the live "
+                    "workspace, did not work. You need do nothing: Rouh tries that step again by itself.")
         return f"_Saved {what} to the live workspace ({sha})._"
     if got.get("reason") in ("", None, "nothing new to land"):
         return ""
-    return ("_What this answer changed in the workspace is not saved yet: "
-            f"{str(got.get('reason'))[:300]}. It stays in this chat's checkout and is tried again after the "
-            "next answer._")
+    # Bold and first, in plain words: until 21 December 2026 this was one grey line in the landing's own words
+    # ("Claude Code is not on this machine for this user", "land/pre/..."), under an answer that said it was done.
+    return (f"**Not live yet.** The change to {named(got.get('files'))} is safe in this chat, but {not_live_why(got)}. "
+            f"You need do nothing. {again}")
+
+
+def named(files) -> str:
+    """Changed files as a person knows them: a page by its folder, at most two, then how many more."""
+    out: list[str] = []
+    for f in files or []:
+        parts = str(f).split("/")
+        name = f"the page in {parts[-2]}" if parts[-1] == "index.html" and len(parts) > 1 else parts[-1]
+        if name not in out:
+            out.append(name)
+    if not out:
+        return "the workspace"
+    more = len(out) - 2
+    return " and ".join(out[:2]) if more <= 0 else f"{', '.join(out[:2])} and {more} more"
+
+
+def not_live_why(got: dict) -> str:
+    """Why a chat's work is not on the live workspace, in the person's words."""
+    if got.get("clash"):
+        return ("something else changed the same place first, and the two could not be put together just now")
+    why = str(got.get("reason") or "it did not say why").split(" This is a technical failure")[0].strip().rstrip(".")
+    return f"it could not be put on the live workspace ({why[:200]})"
 
 
 async def turn(brain, session_id: str, question, user_content, emit, stop) -> str:
@@ -617,6 +641,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
             note = ("" if not said or "".join(said).endswith("\n\n") else "\n\n") + "*" + str(m.get("text") or "") + "*\n\n"
             said.append(note)
             await emit({"type": "assistant_delta", "text": note})
+        elif k == "merging":
+            from .claude_code_chats import merging_line
+
+            for line in merging_line():
+                await emit(line)
         elif k == "lost":
             note = ("The earlier session could not be carried on, so this answer starts a fresh one: it does not "
                     "remember the messages above.\n\n")

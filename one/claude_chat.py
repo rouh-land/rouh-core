@@ -532,6 +532,16 @@ def checkout_failed(words: str) -> str:
 JOB_ID = re.compile(r"^free-chat-[A-Za-z0-9_.-]{1,70}$")
 
 
+#: How many times one answer's work goes back to its session to be merged before the person is told it waits.
+MERGES = 2
+
+
+def clashed(got) -> bool:
+    """Whether a landing did not go through because the work collides with main, which its session can merge."""
+    return isinstance(got, dict) and got.get("landed") is False and bool(got.get("clash")) \
+        and not got.get("needs_person")
+
+
 class Checkout:
     """An administrator's free chat's own checkout of the live workspace, as a run's is (Petar, 3 December
     2026: "the free chat doesn't have access to everything. is it in another workspace?").
@@ -541,7 +551,14 @@ class Checkout:
     nothing it changed reached the live workspace. Now it is a worktree of its own, made the way a run's
     is (`Documents.make_checkout`), at ``<runs>/<job>`` so its Claude Code session is found there turn
     after turn; brought up to main before every turn (`sync`); and landed after every turn through
-    ``land.sh`` (`land`), which moves the live workspace Rouh serves."""
+    ``land.sh`` (`land`), which moves the live workspace Rouh serves.
+
+    A landing that collides with what reached main meanwhile goes back to the chat's own session, which wrote
+    the work and knows what it is for: it is told (`merge_words`), merges in this checkout, and the landing is
+    tried again, in the same turn (`one/claude_live.py` `Pool._land`). Until 21 December 2026 it was asked of
+    Rouh's merge pass, which runs where the landing does, the core, which has no Claude Code: every collision
+    of a chat came back "not on this machine", its session was never told, and a page the person had been told
+    was restored stayed off the live workspace for five hours."""
 
     def __init__(self, settings, docs, job: str, title: str = "") -> None:
         self.s, self.docs, self.job = settings, docs, job
@@ -551,8 +568,24 @@ class Checkout:
         #: The checkout's head and main's when a landing last did not go through, and what it said: the same
         #: two again are not handed to ``land.sh`` again (a turn that settles first and lands after, `sync`).
         self.refused: tuple[str, str, dict] | None = None
-        #: The checkout's own commit its last landing took, so only what came after it can be unsaved (`tidy`).
-        self.landed_head = ""
+        #: What the session is told when what it holds could not be brought up to main (`sync`), or "".
+        self.unmerged = ""
+
+    #: The checkout's own commit its last landing took, so only what came after it can be unsaved (`tidy`,
+    #: `unlanded`): kept beside the checkout, in its ``.one`` folder, since a landing that merged a file changes
+    #: its patch, and a program started again since would otherwise take landed work for unlanded.
+    @property
+    def landed_head(self) -> str:
+        with contextlib.suppress(OSError):
+            return (self.path / ".one" / "landed-head").read_text(encoding="utf-8").strip()
+        return ""
+
+    @landed_head.setter
+    def landed_head(self, sha: str) -> None:
+        with contextlib.suppress(OSError):
+            folder = self.path / ".one"
+            folder.mkdir(exist_ok=True)
+            (folder / "landed-head").write_text(sha, encoding="utf-8")
 
     def _target(self) -> str:
         sp = self.s.space("assistant")
@@ -619,12 +652,10 @@ class Checkout:
         if code:
             await self._git("rebase", "--abort")
             # What an earlier answer left unlanded collides with what reached main since (another chat or a
-            # job changed the same task): settled now, before this message is answered, the way a run's
-            # collision is (``land.sh --merge``, Rouh's merge pass keeping both sides), so the session reads
-            # main as it is rather than its own stale copy. Until 4 December 2026 it went on behind main.
-            log.warning("free chat %s collides with main (%s); landing it with the merge pass first",
-                        self.job, said[:300])
-            got = await self.land("")
+            # job changed the same task). A landing settles some of it by itself (notes, a clash merged before);
+            # what is left is the session's to merge, told to it with this message (`unmerged`).
+            log.warning("free chat %s collides with main (%s); landing it first", self.job, said[:300])
+            got = await self.land("", commits_only=True)
             log.info("free chat %s: its unlanded work settled before the turn: %s", self.job,
                      {k: got.get(k) for k in ("landed", "sha", "reason") if k in got})
             await self._git("fetch", "-q", "origin", target)
@@ -632,17 +663,84 @@ class Checkout:
             if code:
                 await self._git("rebase", "--abort")
                 log.warning("free chat %s could not be brought up to main: %s", self.job, said[:300])
+        self.unmerged = await self.merge_words(before=True) if code else ""
         self.base = (await self._git("rev-parse", f"origin/{target}"))[1]
 
-    async def land(self, words: str) -> dict[str, Any]:
+    async def half_merged(self) -> bool:
+        """Whether a replay is half done here, or a file still holds both sides: never committed or landed."""
+        gitdir = (await self._git("rev-parse", "--absolute-git-dir"))[1]
+        if any(os.path.exists(os.path.join(gitdir, n)) for n in ("rebase-merge", "rebase-apply", "MERGE_HEAD")):
+            return True
+        return bool((await self._git("ls-files", "-u"))[1].strip())
+
+    async def marked(self) -> list[str]:
+        """The files whose committed text still opens a conflict that main's does not: a merge not finished."""
+        _, said = await self._git("diff", "--name-only", "-G", "^<<<<<<< ", f"origin/{self._target()}...HEAD")
+        return [f for f in said.splitlines() if f.strip()]
+
+    async def unlanded(self) -> list[str]:
+        """The commits here that main does not have: by patch, and none a landing took already."""
+        target = self._target()
+        code, said = await self._git("cherry", f"origin/{target}", "HEAD", *([self.landed_head] if self.landed_head
+                                                                               else []))
+        return [] if code else [line[2:].strip() for line in said.splitlines() if line.startswith("+ ")]
+
+    async def clashing(self) -> tuple[list[str], list[str]]:
+        """The files that collide with main as it is now, and what landed there in them (newest first)."""
+        there = f"origin/{self._target()}"
+        await self._git("fetch", "-q", "origin", self._target())
+        _, said = await self._git("merge-tree", "--write-tree", "--name-only", "--no-messages", there, "HEAD")
+        files = [f for f in said.splitlines()[1:] if f.strip()]
+        base = (await self._git("merge-base", there, "HEAD"))[1]
+        code, log_ = await self._git("log", "--format=%h %s", "-6", f"{base}..{there}", "--", *files) if files else (1, "")
+        return files, [] if code else [line for line in log_.splitlines() if line.strip()]
+
+    async def merge_words(self, *, before: bool = False) -> str:
+        """What the chat's session is told so it merges its own work: what collided, with what, and what to do.
+        ``before`` is said with the person's next message, for work an earlier answer left."""
+        there = f"origin/{self._target()}"
+        marked = [] if before else await self.marked()
+        if marked:
+            return (f"[Rouh's software, not the person] Your merge in {self.path} still holds conflict markers, so it "
+                    "was not landed, in:\n" + "\n".join(f"- {f}" for f in marked[:20]) + "\n\nWrite what both sides "
+                    "meant in their place and commit it. Never push. Then say one short sentence for the person.")
+        files, landed = await self.clashing()
+        some = "\n".join(f"- {f}" for f in files[:20]) or "- (git names none; the rebase will)"
+        if len(files) > 20:
+            some += f"\n- and {len(files) - 20} more"
+        since = "\n".join(f"- {line[:200]}" for line in landed) or "- (see the log)"
+        return (
+            "[Rouh's software, not the person] " +
+            ("What an earlier answer of yours committed" if before else "What you just committed") +
+            f" in {self.path} is NOT on the live workspace: something else landed on main first and changed the "
+            f"same files, so the person cannot see your change yet.\n\nThese files collide:\n{some}\n\n"
+            f"This landed in them meanwhile:\n{since}\n\n"
+            + ("Settle this first, then answer the message. " if before else "") +
+            f"In that folder run `git fetch origin && git rebase --autostash {there}`. Where it stops, keep what both sides meant to do, not "
+            "one side's text; a file a script builds is built again from the merged sources, never merged by hand; "
+            "a commit main already holds in substance is skipped (`git rebase --skip`). `git add` each file and "
+            "`git rebase --continue` until it is finished, then check that no conflict marker is left and that both "
+            "changes are really there. Never push: it is landed again by itself as soon as you finish. "
+            + ("Say in one short sentence that the earlier change had not gone live and is merged now."
+               if before else
+               "Then say one short sentence for the person: what you merged it with. Do not repeat your answer, do "
+               "not say it is live, and offer no replies."))
+
+    async def land(self, words: str, *, commits_only: bool = False, merged: bool = False) -> dict[str, Any]:
         """What the turn changed, committed with the person's words as its title and landed through
-        ``land.sh``, which moves the live workspace: its answer as a run's landing gives it."""
+        ``land.sh``, which moves the live workspace: its answer as a run's landing gives it. With
+        ``commits_only`` what is not committed is left as it is: work of a turn that never ended. ``merged`` is
+        said of a landing after its session merged a clash: one that left a conflict marker is not landed."""
+        if await self.half_merged():
+            return {"landed": False, "clash": True, "reason": "the merge with what landed first is half done"}
         code, changed = await self._git("status", "--porcelain")
-        if code == 0 and changed.strip():
+        if code == 0 and changed.strip() and not commits_only:
             first = " ".join(words.split())[:72] or "an answer"
             await self._git("add", "-A")
             await self._git("commit", "-q", "-m", f"{self.title}: {first}\n\nWhat the answer to this message "
                             f"changed, in {self.title.lower()} {self.job}.")
+        if merged and await self.marked():
+            return {"landed": False, "clash": True, "reason": "its merge still holds conflict markers"}
         target = self._target()
         code, ahead = await self._git("rev-list", "--count", f"origin/{target}..HEAD")
         if code or ahead.strip() in ("", "0"):
@@ -652,11 +750,16 @@ class Checkout:
             return dict(self.refused[2])
         try:
             got = await self.docs.land(str(self.path), run_id=self.job, space="assistant", target=target,
-                                       title=self.title, base=self.base, merge=True)
+                                       title=self.title, base=self.base, commits_only=commits_only)
         except Exception as exc:  # noqa: BLE001 - said in the chat, never lost: it stays in the checkout
             log.exception("free chat %s could not be landed", self.job)
             got = {"landed": False, "reason": f"the landing could not run: {exc}"}
-        self.refused = (both[0], both[1], dict(got)) if isinstance(got, dict) and got.get("landed") is False else None
+        # Only a collision is not asked again of the same two commits; a landing that failed for another reason
+        # (Rouh starting again, a full disk) may well go through the next time.
+        if clashed(got) and not got.get("files"):
+            # What the person is told is not live yet, by name (`rouh/freechat.py` `landed_words`).
+            got["files"] = (await self.clashing())[0]
+        self.refused = (both[0], both[1], dict(got)) if clashed(got) else None
         if isinstance(got, dict) and got.get("landed_head"):
             self.landed_head = str(got["landed_head"])
         return got
@@ -688,7 +791,7 @@ class Checkout:
             return False
         if gone.get("removed"):
             log.info("chat checkout %s removed: everything in it is on main", self.job)
-            self.base, self.refused, self.landed_head = "", None, ""
+            self.base, self.refused, self.unmerged = "", None, ""
             return True
         return False
 
@@ -874,6 +977,8 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, connection: s
     if job and where == "workspace" and docs is not None:
         checkout = Checkout(settings, docs, job)
         folder = await checkout.ready()
+        if checkout.unmerged:
+            content = content_of(checkout.unmerged) + content
     else:
         folder = folder_for(settings, chat_id, "own" if job else where, user)
     session = session if SESSION_ID.match(session or "") else ""
@@ -933,6 +1038,25 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, connection: s
     if checkout is not None:
         words = " ".join(str(b.get("text") or "") for b in content if b.get("type") == "text")
         got["landed"] = await checkout.land(words)
+        for _ in range(MERGES):
+            if not clashed(got["landed"]):
+                break
+            # The session merges its own work, as a live chat's does (`claude_live.Pool._land`).
+            await _maybe(push({"k": "merging"}))
+            told = content_of(await checkout.merge_words())
+            argv = argv_for(binary, model=model, effort=effort, may=may, system=system, session=reading.session,
+                            browser={"on": True} if browser else None, mcp_file=mcp_file, as_job=bool(job))
+            reading, _, _ = await _one_try(argv, folder, told, push, wait, env, own=connection == "own", job=job,
+                                           holders=holders)
+            more = reading.answer()
+            got["text"] = "\n\n".join(t for t in (got["text"], more["text"]) if t)
+            got["list_usd"] = float(got.get("list_usd") or 0) + more["list_usd"]
+            for k in ("input_tokens", "output_tokens"):
+                got["usage"][k] += more["usage"][k]
+            got["session"] = more["session"] or got["session"]
+            got["landed"] = await checkout.land(words, merged=True)
+            if more["error"]:
+                break
     return got
 
 

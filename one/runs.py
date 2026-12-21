@@ -1858,8 +1858,10 @@ class Runs(_RunInteraction):
     #: is gone, so everything waiting is tried again at once (``_landing_works``).
     STRANDED_WAIT = 600.0
     STRANDED_WAIT_MOST = 2 * 3600.0
-    #: Only runs that ended within this long are looked at.
-    STRANDED_WITHIN = 14 * 24 * 3600.0
+    #: Only runs that ended within this long are looked at. Two days, fourteen until 21 December 2026: this pass
+    #: had failed at its first ended run since the day it was written (it read ``ended_at``, which is words, as a
+    #: number), and the first pass that works must not put weeks-old changes on main unasked.
+    STRANDED_WITHIN = 2 * 24 * 3600.0
 
     def _stranded_wait(self, tries: int) -> float:
         """How long after its ``tries``-th failed try stranded work is tried again."""
@@ -2000,11 +2002,13 @@ class Runs(_RunInteraction):
 
     async def land_stranded(self) -> None:
         """Land again the finished work of ended runs that a technical failure kept off main."""
+        from .listfile import epoch
+
         now_wall, now = time.time(), time.monotonic()
         for run in list(self.views.runs.values()):
             if run["state"] not in ENDED or run.get("kind") != "agent":
                 continue
-            if now_wall - float(run.get("ended_at") or 0) > self.STRANDED_WITHIN:
+            if not run.get("ended_at") or now_wall - epoch(run["ended_at"]) > self.STRANDED_WITHIN:
                 continue
             beside = self._beside(run)
             if beside:

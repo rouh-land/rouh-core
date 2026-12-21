@@ -51,6 +51,7 @@ LONGEST = 120
 _BLOCK = re.compile(r"\s*<replies(?:\s+mode\s*=\s*[\"']?(?P<mode>[a-z]+)[\"']?)?\s*>(?P<body>.*?)(?:</replies\s*>|\Z)",
                     re.S | re.I)
 _OPEN = "<replies"
+_CLOSE = "</replies"
 _BULLET = re.compile(r"^\s*(?:[-*+•]|\d{1,2}[.)])\s+")
 
 
@@ -71,14 +72,14 @@ def split(text: str) -> tuple[str, dict | None]:
     text = text if isinstance(text, str) else ""
     if _OPEN not in text.lower():
         return text, None
-    found = None
-    for m in _BLOCK.finditer(text):
-        found = m
-    if found is None:
+    blocks = list(_BLOCK.finditer(text))
+    if not blocks:
         return text, None
-    words = (text[:found.start()] + text[found.end():]).rstrip()
-    mode = (found.group("mode") or "one").lower()
-    options = _options(found.group("body"))
+    # Every block is taken out, and the last one is the offer: an answer carried on after its first (a merge its
+    # chat was asked for, `one/claude_live.py`) may have written another.
+    words = _BLOCK.sub("", text).rstrip()
+    mode = (blocks[-1].group("mode") or "one").lower()
+    options = _options(blocks[-1].group("body"))
     if not options:
         return words, None
     return words, {"mode": mode if mode in MODES else "one", "options": options}
@@ -107,39 +108,64 @@ class Tail:
     """Holds the block back from an answer's words while they stream, and from what is spoken.
 
     `take` is given each piece as it arrives and hands back what may be shown now: everything before the
-    block, held back only while the end of what came so far could still be its first letters. Once the block
-    starts nothing more is shown (`seen`). `speakable` cuts a sentence the same way."""
+    block, held back only while the end of what came so far could still be its first letters, and everything
+    after its closing tag. Until 21 December 2026 nothing after the block was shown at all, so what Rouh adds
+    under a finished answer ("Not live yet", what was saved to the workspace) never reached the screen of an
+    answer that offered replies. `seen` is whether there was a block. `speakable` cuts a sentence the same way."""
 
     def __init__(self) -> None:
         self.seen = False
+        self._inside = False
         self._held = ""
+        #: The same for what is spoken, which comes a sentence at a time, behind the words shown.
+        self._unsaid = False
 
     def take(self, piece: str) -> str:
-        if self.seen:
-            return ""
         now = self._held + (piece or "")
         self._held = ""
-        at = now.lower().find(_OPEN)
-        if at >= 0:
-            self.seen = True
-            return now[:at].rstrip(" \t") if at else ""
-        # The end might be the start of the block: wait for the next piece before showing it.
-        for k in range(min(len(_OPEN) - 1, len(now)), 0, -1):
-            if _OPEN.startswith(now[-k:].lower()):
-                self._held = now[-k:]
-                return now[:-k]
-        return now
+        out = ""
+        while now:
+            if self._inside:
+                at = now.lower().find(_CLOSE)
+                end = now.find(">", at) if at >= 0 else -1
+                if end < 0:
+                    # Its closing tag may be cut between two pieces: only what could be its start is kept.
+                    self._held = now[at:] if at >= 0 else now[-(len(_CLOSE) - 1):]
+                    break
+                self._inside, now = False, now[end + 1:]
+                continue
+            at = now.lower().find(_OPEN)
+            if at >= 0:
+                self.seen = self._inside = True
+                out, now = out + now[:at].rstrip(" \t"), now[at + len(_OPEN):]
+                continue
+            # The end might be the start of the block: wait for the next piece before showing it.
+            for k in range(min(len(_OPEN) - 1, len(now)), 0, -1):
+                if _OPEN.startswith(now[-k:].lower()):
+                    self._held, now = now[-k:], now[:-k]
+                    break
+            out += now
+            break
+        return out
 
     def flush(self) -> str:
         """What was held back at the very end, which was not the block after all."""
         held, self._held = self._held, ""
-        return "" if self.seen else held
+        return "" if self._inside else held
 
     def speakable(self, sentence: str) -> str:
-        at = (sentence or "").lower().find(_OPEN)
-        if at >= 0:
-            return sentence[:at].strip()
-        return "" if self.seen else sentence
+        rest, said = sentence or "", ""
+        while rest:
+            tag = _CLOSE if self._unsaid else _OPEN
+            at = rest.lower().find(tag)
+            if not self._unsaid:
+                said += rest if at < 0 else rest[:at]
+            if at < 0:
+                break
+            end = rest.find(">", at) if self._unsaid else at + len(tag) - 1
+            self._unsaid = not self._unsaid
+            rest = rest[end + 1:] if end >= 0 else ""
+        return said.strip()
 
 
 # --- kept ------------------------------------------------------------------------------------------------

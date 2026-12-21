@@ -105,7 +105,7 @@ import re
 import threading
 import time
 
-from . import error_details, plain_failure
+from . import chat_landings, error_details, plain_failure
 
 log = logging.getLogger("rouh.claude_code_chats")
 
@@ -487,6 +487,8 @@ LIVE_WORKSPACE_WHERE = (
     "none. Make every change there, by its full path (or `cd` into it in the shell), and follow its AGENTS.md as "
     "a job does. Whatever you change there is committed and landed on the live workspace after your answer, the "
     "way a job's work is, so commit as you go with a message that says what changed, and never push yourself. "
+    "It is not live while you write, so say it goes live right after your answer, never that it already is. When "
+    "something else landed in the same files first, Rouh's software tells you at once and you merge the two there. "
     "Once it is all on main the checkout is removed, so run `rouh-checkout` again before you change anything in "
     "a later answer, and use the folder it prints then. ")
 #: Rouh's tools a chat's session has loaded from the start, never behind its tool search (Petar, 4 December 2026:
@@ -913,7 +915,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     spoken = {"buffer": ""}
     starting = {"id": "", "at": 0.0, "resuming": False}
     #: Whether the process has the message (`sent`), the session it is in, and the compaction line open.
-    state = {"sent": False, "session": session, "compacting": ""}
+    state = {"sent": False, "session": session, "compacting": "", "merging": False}
 
     def write_question() -> None:
         # Written the moment the answer is under way, as on the API, where it is written once the model says the
@@ -1024,6 +1026,10 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             note = ("" if not said or "".join(said).endswith("\n\n") else "\n\n") + "*" + str(m.get("text") or "") + "*\n\n"
             said.append(note)
             await emit({"type": "assistant_delta", "text": note})
+        elif k == "merging":
+            state["merging"] = True
+            for line in merging_line():
+                await emit(line)
         elif k in ("limit", "lost"):
             write_question()
             note = ("Claude Code could not carry on this chat's earlier session, so it started a fresh one and was "
@@ -1112,6 +1118,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             await end_starting(False)
             ended = "stopped"
             write_question()
+            if state["merging"]:
+                # Stopped while its finished work was being merged: the answer never says it is live.
+                note = "\n\n" + freechat.landed_words({"landed": False, "clash": True})
+                said.append(note)
+                await emit({"type": "assistant_delta", "text": note})
             return await brain._abandon(session_id, said, said, emit, question.slot)
         try:
             got = asking.result()
@@ -1151,12 +1162,18 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             # message never sends this exchange again (gap 2 of task 216). Shielded: a turn talked over is
             # cancelled, and this must still be written.
             with contextlib.suppress(BaseException):
+                if job:
+                    # Work it committed before it was cut off is landed by itself later; work of an answer the
+                    # person stopped waits for their next message (`rouh/chat_landings.py`).
+                    await asyncio.shield(asyncio.to_thread(chat_landings.ended, who, session_id, ended == "stopped"))
                 await asyncio.shield(asyncio.to_thread(_seen, who, session_id, record, state["session"], now_applied,
                                                          parents=parents_now))
     if on_sentence is not None and spoken["buffer"].strip():
         await on_sentence(spoken["buffer"].strip())
     text = "".join(said).strip() or str(got.get("text") or "").strip()
-    landed = freechat.landed_words(got.get("landed"))
+    landed = freechat.landed_words(got.get("landed"), chat_landings.AGAIN)
+    if job:
+        await asyncio.to_thread(chat_landings.answered, who, session_id, got.get("landed"))
     if landed:
         landed = ("\n\n" if text else "") + landed
         text += landed
@@ -1277,6 +1294,45 @@ def _prune_warm() -> None:
             _WARMED.pop(key, None)
 
 
+async def _process_for(brain, chat: str, who) -> dict:
+    """What the chat's process is started with when no message of the person's starts it: opened (`warm`), or its
+    work landed again (`land_again`). The same as its next message would send. Called as the chat, by its speaker."""
+    from . import freechat
+    from .brain import _reads
+
+    record = await asyncio.to_thread(_record, who, chat)
+    opts = await asyncio.to_thread(options_for, chat, str(who.user_id), brain.cfg, "", record)
+    if opts["where"] == "workspace" and not await asyncio.to_thread(freechat.may_use_workspace, str(who.user_id)):
+        opts["where"] = "own"
+    connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
+    reads = await asyncio.to_thread(_reads, chat)
+    system, _ = await _system_now(brain, connection, opts)
+    return {"connection": connection, "session": str(record.get("session") or ""),
+            "job": job_of(chat) if connection == "rouh" else "",
+            "options": _process_options(opts, reads, applied(reads, opts)), "system": system}
+
+
+async def land_again(brain, chat: str, who) -> dict:
+    """What this chat's checkout holds landed now, with no message of the person's (`rouh/chat_landings.py`): its
+    own session is started to merge it when it collides (`one/claude_live.py` `Pool.land_held`)."""
+    from . import memory as memory_mod, replymode, rules as rules_mod
+    from .one_client import OneClient
+    from .tenancy import speaking
+
+    with speaking(who):
+        memory_mod.ANSWERING.set(chat)
+        replymode.NOW.set(replymode.of(replymode.heard_as("typed", note=False), spoken_reply=False, answer_now=False))
+        rules_mod.TURN_WORDS.set("")
+        asking = await _process_for(brain, chat, who)
+        if not asking["job"] or asking["options"].get("where") != "workspace":
+            return {"skipped": "it does not work in the workspace"}
+        asking.pop("connection")
+        _WARM[chat] = (time.monotonic(), WarmBridge(brain, chat, _noop, None))
+        return await OneClient(timeout=TURN_SECONDS + 120).stream(
+            "claude_live", lambda _event: None, do="land", chat=chat, user=str(who.user_id), timeout=TURN_SECONDS,
+            **asking)
+
+
 async def warm(brain, chat: str, who, why: str = "open") -> dict:
     """Start this chat's Claude Code process now, before its message: `why` "open" (the person opened it) or
     "spare" (the person's next new chat, `spare_id`). Answers what the one program did, or ``skipped`` with the reason.
@@ -1304,23 +1360,11 @@ async def warm(brain, chat: str, who, why: str = "open") -> dict:
             if _CONNECTION[1] is False:
                 return {"skipped": "not signed in"}
             _WARMED[key] = time.monotonic()
-            record = await asyncio.to_thread(_record, who, chat)
-            opts = await asyncio.to_thread(options_for, chat, str(who.user_id), brain.cfg, "", record)
-            if opts["where"] == "workspace" and not await asyncio.to_thread(freechat.may_use_workspace, str(who.user_id)):
-                opts["where"] = "own"
-            connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
-            job = job_of(chat) if connection == "rouh" else ""
-            from .brain import _reads
-
-            reads = await asyncio.to_thread(_reads, chat)
-            now_applied = applied(reads, opts)
-            system, _ = await _system_now(brain, connection, opts)
+            asking = await _process_for(brain, chat, who)
             # Its tools, listed the moment its MCP server starts, as the chat's (`bridge_for_job`).
             _WARM[chat] = (time.monotonic(), WarmBridge(brain, chat, _noop, None))
             got = await OneClient(timeout=120).ask(
-                "claude_live", do="warm", chat=chat, user=str(who.user_id), connection=connection,
-                session=str(record.get("session") or ""), job=job, why=why,
-                options=_process_options(opts, reads, now_applied), system=system)
+                "claude_live", do="warm", chat=chat, user=str(who.user_id), why=why, **asking)
         except Exception as exc:  # noqa: BLE001 - its message starts it, as it always did
             log.info("chat %s could not be started ahead of its message (%s): %s", chat, why, exc)
             return {"skipped": f"{type(exc).__name__}: {exc}"[:200]}
@@ -1362,6 +1406,16 @@ async def warm_spare(brain, who) -> dict:
     if who is None:
         return {"skipped": "nobody"}
     return await warm(brain, spare_id(who), who, "spare")
+
+
+def merging_line() -> list[dict]:
+    """The one line said while an answer's session merges its work with a change that went live first."""
+    line = f"cc-merge-{time.time_ns()}"
+    return [{"type": "tool_start", "id": line, "name": "Claude Code", "input": "",
+             "what": "Not live yet: merging with another change", "plain": "Merging with another change",
+             "detail": "", "where": "claude_code"},
+            {"type": "tool_end", "id": line, "name": "Claude Code", "ok": True,
+             "summary": "Something else changed the same files first", "where": "claude_code"}]
 
 
 def compacted_words(m: dict) -> str:
@@ -1846,6 +1900,7 @@ async def forget_chats(who, chats: list[str]) -> None:
     if not chats:
         return
     await asyncio.to_thread(lambda: UserSetting.objects.filter(name__in=[RECORD + c for c in chats]).delete())
+    await asyncio.to_thread(chat_landings.forget, chats)
     with contextlib.suppress(Exception):
         await OneClient(timeout=30).ask("claude_live", do="close", user=str(getattr(who, "user_id", "") or ""),
                                         chats=chats, forget=True, now=True, why="the chat was deleted")

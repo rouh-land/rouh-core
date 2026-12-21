@@ -1715,6 +1715,28 @@ class ChatWindowSweep:
             cls.task = None
 
 
+class ChatLandingSweep:
+    """Every two minutes, the work of the chats on Claude Code that did not reach the live workspace is landed
+    again, and the chat told when it is live (`rouh/chat_landings.py`)."""
+
+    task: asyncio.Task | None = None
+
+    @classmethod
+    def start(cls) -> None:
+        from . import chat_landings
+
+        if cls.task is None or cls.task.done():
+            cls.task = asyncio.create_task(chat_landings.sweeping(brain, _say_in_chat))
+
+    @classmethod
+    async def stop(cls) -> None:
+        if cls.task is not None:
+            cls.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await cls.task
+            cls.task = None
+
+
 class GeneTherapySweep:
     """The converter's beat, as something that can be stopped.
 
@@ -8957,6 +8979,8 @@ async def startup() -> None:
         code_update.wire(_say_in_chat)
         code_updates.start()
         return
+    # Work a chat on Claude Code committed that main does not have, landed again (`rouh/chat_landings.py`).
+    ChatLandingSweep.start()
     timekeeper.start()
     # The heartbeat, for the install's owner, with its default duties the first time.
     pulse.start()
@@ -9496,6 +9520,7 @@ async def shutdown() -> None:
     await ConflictFeed.stop()
     await GeneTherapySweep.stop()
     await ChatWindowSweep.stop()
+    await ChatLandingSweep.stop()
     await timekeeper.stop()
     await pulse.stop()
     await desk.stop()
