@@ -695,7 +695,7 @@ class Busy(Refused):
 
 
 def choose_name(text: str, user=None) -> dict:
-    """Take a name of the owner's own (petar.rouh.page) beside the born one, or give it back with
+    """Take a name of the owner's own (petar.rouh.is) beside the born one, or give it back with
     "". rouh.land checks and keeps it; this Rouh then answers on both, gets one certificate for
     both, and opens the chosen one from then on. The born name keeps working for good.
 
