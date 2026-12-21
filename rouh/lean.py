@@ -219,6 +219,11 @@ ITEMS: tuple[Item, ...] = (
     Item("mutations", "job", "Mutations upkeep",
          "Every 15 minutes brings in the genes the nightly feature run built, starts and decides their trials.",
          ("off", "follow", "on"), wave=3, money="none"),
+    Item("version_report", "job", "Tell rouh.land this Rouh's version",
+         "A Connected Rouh says its version, when it last updated and whether an update is stuck, so Rouh's "
+         "makers see how many are behind. Not anonymous: it is tied to your rouh.land "
+         "account. An Independent Rouh sends nothing.",
+         ("off", "on"), money="none", link="/anatomy/your-rouh", link_said="Your Rouh"),
     # ---- records ----
     Item("model_words", "record", "Model calls: their full words",
          "Every word sent to a model and back, with its reasoning. Cost and tokens are kept apart, below.",
@@ -368,7 +373,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "synapse_nightly": ("off", None), "synapse_tests": ("off", None), "memory_judge": ("off", None),
         "nightly_refactor": ("off", None), "nightly_feature": ("on", None), "gene_log": ("trigger", None),
         "trial_stage": ("off", None), "tester_problems": ("off", None), "gap_tracker": ("off", None),
-        "dreaming": ("on", None), "mutations": ("follow", None),
+        "dreaming": ("on", None), "mutations": ("follow", None), "version_report": ("on", None),
         "model_words": ("keep", 14), "synapse_working": ("keep", 14), "synapse_steps": ("keep", 14),
         "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 1), "turn_records": ("keep", 30), "model_outcome": ("keep", 90),
@@ -383,7 +388,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "synapse_nightly": ("on", None), "synapse_tests": ("lab", None), "memory_judge": ("lab", None),
         "nightly_refactor": ("off", None), "nightly_feature": ("on", None), "gene_log": ("trigger", None),
         "trial_stage": ("on", None), "tester_problems": ("on", None), "gap_tracker": ("on", None),
-        "dreaming": ("on", None), "mutations": ("follow", None),
+        "dreaming": ("on", None), "mutations": ("follow", None), "version_report": ("on", None),
         "model_words": ("keep", 30), "synapse_working": ("keep", 30), "synapse_steps": ("keep", 30),
         "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 3), "turn_records": ("keep", 90), "model_outcome": ("keep", 90),

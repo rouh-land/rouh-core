@@ -465,11 +465,13 @@ def claim(user=None, *, rotate: bool = False) -> dict:
         user = hosted.stand_in()
     if not getattr(user, "hosted_stand_in", False) and chose_connected(user) is False:
         raise Refused("This Rouh is on its own: it asks nobody for an address.")
+    from . import version_report
+
     me, row = _identity(user)
     url = urljoin(service_url(), "claim")
     payload = {"v": 1, "public_key": me["public"], "name": me["name"], "tag": me["tag"],
                "birth": row.birth_statement, "changes": row.key_changes or [],
-               "owner_email": (user.email or "").strip(), "rouh_version": _version()}
+               "owner_email": (user.email or "").strip(), "rouh_version": _version() if version_report.on(str(user.org_id)) else ""}
     if rotate:
         payload["rotate"] = True
     body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()

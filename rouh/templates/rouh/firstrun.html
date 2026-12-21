@@ -270,8 +270,8 @@
   </div>
 {% endif %}
  </div>
- {% if hosted %}<p class="either">Your files, chats and every call to a model stay on your Rouh. {{ service }} runs the server it is on and never sees inside it.</p>
- {% else %}<p class="either">{% if independent_open %}Either way your{% else %}Your{% endif %} files, chats and every call to a model stay on your Rouh. A Connected Rouh sends {{ service }} only its birth and your email, for your account.</p>{% endif %}
+ {% if hosted %}<p class="either">Your files, chats and every call to a model stay on your Rouh. {{ service }} runs the server it is on and never sees inside it. Under its own name, your Rouh tells {{ service }} its version, when it last updated and whether an update is stuck, unless you switch that off in Your Rouh.</p>
+ {% else %}<p class="either">{% if independent_open %}Either way your{% else %}Your{% endif %} files, chats and every call to a model stay on your Rouh. A Connected Rouh sends {{ service }} its birth and your email, for your account. Under its own name, it also says its version, when it last updated and whether an update is stuck, unless you switch that off in Your Rouh.</p>{% endif %}
 
 {% elif screen == "restore" %}{% with st=restore.state %}
 {% if st == "fetching" or st == "opening" %}

@@ -6,6 +6,7 @@ Rouh profile (Meta, Birthday until 4 November 2026).
     POST /api/birth/nickname            {nickname, first?, last?}: what this person calls it, its
                                         human names, for them only
     POST /api/birth/connect             {code, url?, key?}: registered on rouh.land; a free Rouh's birth
+    POST /api/birth/version-report      {on}: whether rouh.land is told this Rouh's version
     POST /api/birth/check               ask rouh.land now how its keys stand
     POST /api/birth/rotate              {words, stolen?, since?}: a new daily key, signed for by the
                                         recovery key; stolen marks the old one dead
@@ -135,6 +136,17 @@ async def recover_started(request: HttpRequest):
 async def end(request: HttpRequest):
     async def act(me, body):
         return await sync_to_async(birth.end)(me, _text(body, "name", 80))
+    return await _post(request, act)
+
+
+async def version_report(request: HttpRequest):
+    """The switch on Your Rouh: whether rouh.land is told this Rouh's version (`rouh/version_report.py`)."""
+    from rouh import version_report as report
+
+    async def act(me, body):
+        if not isinstance(body.get("on"), bool):
+            raise birth.Refused("Say on or off.")
+        return await sync_to_async(report.switch)(me, body["on"])
     return await _post(request, act)
 
 

@@ -158,6 +158,7 @@
       if (d.claim_error) page.appendChild(el('p', 'hb-say bad', d.claim_error));
       if (admin) {
         var again = el('div', 'hb-actions');
+        again.id = 'phoneAskUrl';
         again.appendChild(button(d.connected_choice ? 'Ask for it again' : 'Get its URL',
           d.connected_choice ? '' : 'primary', function () { call('POST', '/api/settings/phone/claim'); }));
         page.appendChild(again);

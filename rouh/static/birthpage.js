@@ -432,6 +432,43 @@
     s.appendChild(p);
   }
 
+  /* Whether rouh.land is told this Rouh's version, with exactly what is sent (`rouh/version_report.py`). */
+  function versionLine(s) {
+    var d = G.data;
+    var v = d.version_report;
+    if (!v) return;
+    var row = el('div', 'yr-tell');
+    var words = el('div');
+    var name = el(d.admin ? 'label' : 'p', 'yr-tell-name', 'Tell rouh.land its version');
+    words.appendChild(name);
+    var three = 'its version' + (v.version ? ' (' + v.version + ')' : '') + ', when it last updated' +
+      (v.updated_words ? ' (' + v.updated_words + ')' : '') + ' and whether an update is stuck' + (v.stuck ? ' (yes)' : '');
+    var sub = el('p', 'yr-tell-say', v.on
+      ? 'It says ' + three + ', so the people who make Rouh see how many Rouhs are behind. Not anonymous: it is tied to ' +
+        (d.owner && d.owner.you ? 'your' : 'the owner\u2019s') + ' rouh.land account.'
+      : 'Off: ' + three + ' are not sent. What rouh.land was told before is deleted at the next check, in about six hours at most.');
+    sub.id = 'yrTellSay';
+    words.appendChild(sub);
+    row.appendChild(words);
+    var box = el('input', 'yr-switch');
+    box.type = 'checkbox';
+    box.id = 'yrTell';
+    box.checked = v.on;
+    box.disabled = !d.admin || G.busy;
+    box.setAttribute('role', 'switch');
+    box.setAttribute('aria-describedby', 'yrTellSay');
+    if (d.admin) name.setAttribute('for', 'yrTell'); else box.setAttribute('aria-label', 'Tell rouh.land its version');
+    box.addEventListener('change', function () {
+      var on = box.checked;
+      act('/api/birth/version-report', { on: on }).then(function () {
+        var again = $('yrTell');
+        if (again) again.focus({ preventScroll: true });
+      });
+    });
+    row.appendChild(box);
+    s.appendChild(row);
+  }
+
   function landCard(k) {
     var d = G.data;
     var r = d.rouh || {};
@@ -467,11 +504,12 @@
           : ['Its official name, for good', 'Its own URL, to reach it from your phone'])
           .concat(['Sharing pages and tasks, like Google Drive: by email, read or edit, or by link',
             'The Gene Pool (Shared abilities), sharing only what you choose', 'Security fixes and the model price list'])],
-        ['It sends rouh.land', ['A new key that proves it is this Rouh', 'Your email, to sign you in']],
+        ['It sends rouh.land', ['A new key that proves it is this Rouh', 'Your email, to sign you in',
+          'Its version, when it last updated and whether an update is stuck; you can switch this off']],
         ['It stays private', ['Your files, mail and chats', 'Every call to a model', 'What you call it, and your name']],
       ]));
     }
-    if (k === 'connected' || k === 'unreachable') poolLine(s);
+    if (k === 'connected' || k === 'unreachable') { poolLine(s); versionLine(s); }
     if (!d.admin) { memberLine(s); return s; }
 
     var acts = el('div', 'hb-actions');

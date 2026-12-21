@@ -226,7 +226,7 @@ def _recovery_from(words: str) -> tuple[bytes, str]:
 
 
 def _call(url: str, key_pem: str, method: str, rest: str, body: dict | None, *, seed: bytes,
-          public: str = "", rouh_id: str = "", timeout: float = TIMEOUT) -> dict:
+          public: str = "", rouh_id: str = "", timeout: float = TIMEOUT, extra: dict | None = None) -> dict:
     """One signed request to rouh.land's birth service and its signed answer's payload. Signed the
     way the Gene Pool's requests are (`genepool._sign`), with this key; the answer must be signed
     by the registry's pinned key. Refused, in words, for anything else."""
@@ -241,6 +241,7 @@ def _call(url: str, key_pem: str, method: str, rest: str, body: dict | None, *, 
         headers["X-Rouh-Id"] = rouh_id
     if public:
         headers["X-Rouh-Key"] = public
+    headers.update(extra or {})
     if body is not None:
         headers["Content-Type"] = "application/json"
     try:
@@ -524,6 +525,10 @@ def page(who) -> dict:
                     for h in reversed(row.history or [])][:40],
         "error": row.error,
     }
+    if row.registry_id:
+        from . import version_report
+
+        out["version_report"] = version_report.page(org, who)
     out["life"] = _life(org)
     return out
 
@@ -823,7 +828,11 @@ def connect(who, *, code: str = "", url: str = "", key_pem: str = "", email_tick
 
 def check(org: str, *, force: bool = False) -> dict:
     """Ask rouh.land how this Rouh's keys stand: alive, dead since a moment (revoked there), and
-    any new key asked for on the owner's account, which this key is told of before it happens."""
+    any new key asked for on the owner's account, which this key is told of before it happens. This is
+    the regular check-in; it also says this Rouh's version, unless its owner switched that off
+    (`version_report`)."""
+    from . import version_report
+
     row = current(org)
     if row is None or not row.registry_id:
         return {"checked": False}
@@ -831,7 +840,7 @@ def check(org: str, *, force: bool = False) -> dict:
         return {"checked": False}
     try:
         got = _call(row.registry_url, row.registry_key, "GET", "api/status", None, seed=_seed_of(row),
-                    public=row.daily_public, rouh_id=row.registry_id)
+                    public=row.daily_public, rouh_id=row.registry_id, extra=version_report.headers(org))
     except Refused as exc:
         _m().RouhBirth.objects.filter(id=row.id).update(error=_cut(exc, 400), checked_at=_now(), updated_at=_now())
         return {"checked": True, "error": str(exc)}

@@ -25475,6 +25475,24 @@
     "line": "Do not connect; nothing is sent"
    }
   },
+  "d-yr-tell-version": {
+   "at": [
+    "#yrTell"
+   ],
+   "name": "Tell rouh.land its version",
+   "say": "A switch. On, this Rouh tells rouh.land its version, when it last updated and whether an update is stuck, about every six hours, so Rouh's makers see how many are behind. Tied to your account, so not anonymous. Off, none of the three is sent.",
+   "guide": [
+    "settings-your-rouh",
+    "privacy"
+   ],
+   "line": "Let rouh.land know which version runs here",
+   "area": "settings",
+   "where": "on the Your Rouh page, rouh.land card",
+   "first": {
+    "say": "When on, this Rouh tells rouh.land its version, when it last updated and whether an update is stuck, so its makers see how many Rouhs are behind. Nothing else is sent. Press to switch it.",
+    "line": "Let rouh.land know which version runs here"
+   }
+  },
   "d-yr-disconnect": {
    "name": "Disconnect",
    "say": "Opens a sheet saying what disconnecting from rouh.land keeps and what stops, such as its URL, Gene Pool sharing and security fixes, with the button that does it. It keeps working here either way.",
@@ -29371,6 +29389,34 @@
    ],
    "first": {
     "say": "Puts away the note about how the address change ended. Nothing else changes."
+   }
+  },
+  "yr-url-ask": {
+   "name": "Ask for its URL",
+   "say": "Asks rouh.land now for this Rouh's own web address, the one that opens it from your phone. Rouh also asks again by itself. Nothing opens to the internet until you turn the address on.",
+   "guide": [
+    "settings-your-rouh"
+   ],
+   "area": "settings",
+   "at": [
+    "#phoneAskUrl button"
+   ],
+   "first": {
+    "say": "Asks rouh.land for this Rouh's web address again. Nothing opens to the internet until you turn it on."
+   }
+  },
+  "la-delete-account": {
+   "name": "Delete my rouh.land account",
+   "say": "First asks rouh.land what it holds, then shows what would go and what would stay. Nothing is deleted until you press Delete in that sheet. This Rouh keeps working here afterwards, on its own.",
+   "guide": [
+    "privacy"
+   ],
+   "area": "settings",
+   "at": [
+    "#laDelete"
+   ],
+   "first": {
+    "say": "Shows what deleting your rouh.land account removes and what stays. Nothing goes until you confirm there."
    }
   },
   "yr-url-move-open": {

@@ -186,3 +186,19 @@
 
 /* The Rouh's own name, orange as on every screen (task 176): the tile's value, not its dot. */
 .yr-tile.rouh-named .yr-tile-v { color: var(--rouh-name, #ff9a4d); }
+
+/* Whether rouh.land is told this Rouh's version: the words on the left, the switch on the right. */
+.yr-tell { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.yr-tell-name { display: block; margin: 0; font-size: 14px; font-weight: 600; }
+label.yr-tell-name { cursor: pointer; }
+.yr-tell-say { margin: 4px 0 0; max-width: 70ch; color: var(--text); font-size: 13.5px; line-height: 1.5; }
+.yr-switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; margin: 0; border-radius: 14px;
+  background: var(--panel-2); border: 1px solid var(--line); position: relative; cursor: pointer; transition: background-color .15s ease; }
+.yr-switch::before { content: ""; position: absolute; inset: -9px 0; }
+.yr-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--dim); transition: transform .15s ease, background-color .15s ease; }
+.yr-switch:checked { background: var(--accent); border-color: var(--accent); }
+.yr-switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.yr-switch:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.yr-switch:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .yr-switch, .yr-switch::after { transition: none; } }

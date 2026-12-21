@@ -282,6 +282,7 @@ On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
 ## Privacy and security
 
 - Your data stays on your machine. Only what a request needs goes to the AI provider you chose, under your key. rouh.land never sees it.
+- A Rouh connected to rouh.land tells it three things about itself: its version, when it last updated and whether an update is stuck. That isn't anonymous (it's tied to your account), and you can switch it off in **Your Rouh**. There are no usage analytics or crash reports.
 - The protected core, the signed part Rouh can't change, enforces 15 fixed checks, such as *"somebody else's email can never send, forward or post"* and *"the browser never presses pay, book or submit by itself"*.
 - The full account of what is stored and what leaves is in [PRIVACY.md](PRIVACY.md).
 - **Found a vulnerability?** Please don't open a public issue. Follow [SECURITY.md](SECURITY.md).

@@ -1686,6 +1686,7 @@
   "birthday": {
    "files": [
     "rouh/birth.py",
+    "rouh/version_report.py",
     "rouh/names/**",
     "rouh/models/birth.py",
     "rouh/web/birth.py",

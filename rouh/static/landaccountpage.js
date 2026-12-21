@@ -183,7 +183,7 @@
     }
     s.appendChild(lede);
     s.appendChild(rows([
-      ['rouh.land keeps', d.connected ? 'Your email, your passkeys for rouh.land, and your Rouhs’ official names and URLs'
+      ['rouh.land keeps', d.connected ? 'Your email, your passkeys for rouh.land, your Rouhs’ official names and URLs, and the version each says it runs'
         : 'Nothing about you'],
       ['Public', d.connected ? 'Nothing about you. Only your Rouh’s public card, which Your Rouh shows' : 'Nothing'],
     ]));
