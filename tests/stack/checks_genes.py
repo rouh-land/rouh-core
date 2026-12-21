@@ -558,7 +558,8 @@ def trials_page(s: Stack) -> None:
     and the list of problems with the owner's own confusion on it."""
     page(s, "/evolution/trials")
     page(s, "/evolution/trials/problems")
-    got = api(s, "/api/trials", "trials", "counts", "personas", "default")
+    # Since 20 December 2026 the Dashboard reads a page of its data, not every try (`trials.reading.dashboard`).
+    got = api(s, "/api/trials", "counts", "personas", "default")
     expect({p["id"] for p in got["personas"]} >= {"vesela", "boris"} and got["default"] == "vesela",
            f"its personas: {got['personas']}, default {got['default']}")
     out = core_py(s, "import asyncio\nfrom rouh import trials\nfrom rouh.tenancy import Tenancy\n"
@@ -568,12 +569,14 @@ def trials_page(s: Stack) -> None:
                      "    print('STEP', got['do']['action'], got['model'])\n"
                      "except Exception as exc:\n    print('STEP', type(exc).__name__, str(exc)[:300])\n"
                      "print('STATE', trials.one(me, t['number'])['state'])\n"
+                     "print('NUMBER', t['number'])\n"
                      "print('OWNER', trials.owner_said(me, 'this is so confusing'))\n")
     expect("STEP done" in out and "STATE passed" in out and "OWNER [" in out and "OWNER []" not in out,
            f"a trial in the core, its tester on Claude Code: {out[-600:]}")
     got = api(s, "/api/trials/problems?source=owner", "problems", "counts", "screens")
     expect(any(p["source"] == "owner" for p in got["problems"]), f"the owner's confusion is not listed: {got}")
-    one = api(s, f"/api/trials/{api(s, '/api/trials', 'trials')['trials'][0]['number']}", "trial")
+    number = out.split("NUMBER ", 1)[1].split()[0]
+    one = api(s, f"/api/trials/{number}", "trial")
     expect(one["trial"]["state"] == "passed", f"the trial: {one['trial']}")
 
 
