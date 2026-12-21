@@ -2184,6 +2184,8 @@ function addTurnFromElsewhere(m) {
   }
   drawTurnFiles(turn, files);
   drawWords(turn.body, text);
+  // A job's report that ended with suggested replies: buttons under it, as under an answer.
+  if (!mine && m.replies) repliesDraw(turn.turn, m.replies);
   // Which exchange it is arrives a moment later, with `exchange`, and the row
   // under it grows its arrows then. See onExchange.
   fitActs(turn.turn);

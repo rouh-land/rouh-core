@@ -142,8 +142,31 @@ var CODE_COPY = '<button type="button" class="act act-copy code-copy" title="Cop
   '<path class="ico-copy" d="M5 15V5a2 2 0 0 1 2-2h10"></path>' +
   '<path class="ico-copied" d="M5 13l4.5 4.5L19 7"></path></svg></button>';
 
+/* The suggested replies an answer or a job's report ends with (`rouh/suggested_replies.py`) are buttons, never
+   words: a `<replies mode="one">` block left in text anywhere is taken out before it is drawn, so its tags never
+   show (Petar, 21 December 2026: "on the bottom of the reply I see some raw html"). Only a block that starts
+   on a line of its own outside a code fence, so a message that quotes the tag in code keeps it.
+   @param {any} src @returns {string} */
+function withoutReplies(src) {
+  var text = String(src == null ? '' : src);
+  if (!/<replies\b/i.test(text)) return text;
+  var lines = text.split('\n'), out = [], fence = false, inBlock = false;
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    if (inBlock) { if (/^\s*<\/replies\s*>\s*$/i.test(line)) inBlock = false; continue; }
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (!fence && /^\s*<replies(\s+mode\s*=\s*["']?[a-z]+["']?)?\s*>/i.test(line)) {
+      var rest = line.replace(/^\s*<replies[^>]*>/i, '');
+      if (!/<\/replies\s*>/i.test(rest)) inBlock = true;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n').replace(/\s+$/, '');
+}
+
 function renderMarkdown(src) {
-  var lines = String(src == null ? '' : src).replace(/\r/g, '').split('\n');
+  var lines = withoutReplies(src).replace(/\r/g, '').split('\n');
   var out = [], para = [];
   // Somebody who typed three lines meant three lines, so every newline
   // inside a paragraph is written out as the break it was. It has to be a
@@ -920,6 +943,6 @@ function drawBlock(b) {
   }
 }
 
-export { blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
+export { withoutReplies, blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
   htmlFrameHeight, IMAGE_PROXY, imageBlock, labelled, mdCells, mdInline, mdIsRule, pictureSrc, renderMarkdown, sourcesBlock,
   sourcesLast, svgEl, worthProxying };

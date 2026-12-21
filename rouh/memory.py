@@ -1134,9 +1134,10 @@ class Memory:
         # is taken out here, whichever chat wrote the answer, and kept as an offer against its exchange
         # (`rouh/suggested_replies.py`).
         offer = None
-        if role == "assistant" and not notice:
+        if role == "assistant":
             from . import suggested_replies
 
+            # A notice's too (`add_notice`): a job's report that ended with replies offers them the same way.
             content, offer = suggested_replies.strip_blocks(content)
         new_id = self._write_transcript_message(
             session_id, role, content, spoken, root=root, version=version,
@@ -1621,7 +1622,7 @@ class Memory:
     # past (`runtime.Turn.emit`), and the page is handed each line in the place
     # it had among the words.
 
-    def add_notice(self, session_id: str, text: str) -> int | None:
+    def add_notice(self, session_id: str, text: str, replies: dict | None = None) -> int | None:
         """Keep a notice's words in the chat it leads to, as one of Rouh's messages.
 
         Petar, 12 October 2026 (fr_c8fb46a5a132): "when a run completes and
@@ -1637,12 +1638,21 @@ class Memory:
         answered: twice would be a whole report said again in every request.
         Nor answered again, edited or forked from, because nobody asked it.
         The row's id, or None when there was nothing to keep.
+
+        `replies` are the suggested replies its job ended with (`suggested_replies.split`), kept as buttons
+        under it; a replies block still in `text` is taken out and kept the same way (`add_message`).
         """
         text = str(text or "").strip()
         if not session_id or not text:
             return None
-        return self.add_message(session_id, "assistant", [{"type": "text", "text": text}],
-                                notice=True)
+        row = self.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                               notice=True)
+        if replies and replies.get("options") and row is not None:
+            from . import suggested_replies
+
+            if not suggested_replies.of_chat(session_id, [row]):
+                suggested_replies.record(session_id, row, row, replies)
+        return row
 
     def note_tool(self, session_id: str, message: dict) -> None:
         """Keep what one `tool_start`, `tool_update` or `tool_end` told the page.

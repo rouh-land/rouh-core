@@ -583,6 +583,7 @@ class OneLander(Lander):
 
             final = await asyncio.to_thread(boxes.redact_run, run_id, final)
         said = fingerprint(final)
+        final = self.take_replies(run_id, final)
         if kind in ("agent.stopped", "work.nothing-new") and run_id in self._reported and (
                 self._reported[run_id] == said or not final):
             return {"kind": "silent"}

@@ -7,6 +7,7 @@ import { subscriptionsLoad } from "app/subscriptions.js";
 import { ago, byStart, JOBVIEW, jobViewing, markSeen, railPaint, renderTasks, runsShowing,
   SHOW_ARCHIVED, since, taskCard, taskRecs } from 'app/tasks.js';
 import { shared } from 'app/shared.js';
+import { withoutReplies } from 'app/cardblocks.js';
 import { newHereOn, newHereUsed, plainKeyBox, plainKeyRefused } from 'app/new_here.js';
 import { $, browserTakes, el, esc, linkTo, safeParse, siloChip, expectedWords } from 'app/helpers.js';
 import { anatomyGroups, anatomyMoved, navNowCount } from 'app/navgroups.js';
@@ -1025,7 +1026,7 @@ function runReport(run) {
   if (files.length) {
     lines.push('- Files changed (' + files.length + '): ' + files.slice(0, 30).join(', ') + (files.length > 30 ? ', ...' : ''));
   }
-  var said = String(run.land_reason && !run.landed ? run.land_reason : run.last_message || '');
+  var said = String(run.land_reason && !run.landed ? run.land_reason : withoutReplies(run.last_message || ''));
   if (said.trim()) lines.push('- It said: ' + said.split(/\s+/).join(' ').trim().slice(0, 1500));
   return lines.join('\n');
 }
@@ -1151,7 +1152,7 @@ function oneRenderHead() {
 
   var said = $('oneSaid');
   var failed = run.land_reason && !run.landed;
-  var words = failed ? 'Could not save to main: ' + run.land_reason : run.last_message;
+  var words = failed ? 'Could not save to main: ' + run.land_reason : withoutReplies(run.last_message || '');
   said.textContent = '';
   // The terminal shows what the run said. Its last words stand in for it
   // when there is none, and work that could not be saved is always said (D48).

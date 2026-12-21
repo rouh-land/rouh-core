@@ -52,6 +52,8 @@ export interface ServerMessages {
   /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
   claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
   transcript_add: { role: any; text: any; attachments?: any; ts: any; chat: any; id?: number; notice?: boolean;
+    /** The suggested replies a job's report ended with, drawn as buttons under it (`Lander._keep`). */
+    replies?: any;
     /** Said from the phone, on no screen: not drawn in demo mode (`rouh/demo.py`). */
     from_phone?: boolean;
     /** Sent while an answer is being written and not read yet: the page's name for it (`Session.typed`). */

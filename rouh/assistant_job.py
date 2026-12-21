@@ -605,6 +605,9 @@ class Lander:
         #: A report's card that is not drawn, by job, because its words go into the job's one
         #: result instead (`_card`, `_phone`): drawn after all only if that result is not kept.
         self._folded: dict[str, dict] = {}
+        # The suggested replies a job's closing words ended with (`rouh/suggested_replies.py`), by job: taken
+        # out of its words before they go anywhere, and drawn as buttons under its message in the chat (`_keep`).
+        self._replies: dict[str, dict] = {}
         self._tasks: set[asyncio.Task] = set()
         #: What a goal step's run is handed to when it ends, instead of being
         #: reported on its own (`timekeeper.Timekeeper.run_finished`). None
@@ -719,6 +722,7 @@ class Lander:
         reported = meta.get("reported")
         final = last_assistant_text((payload or {}).get("transcript_path"))
         said = fingerprint(final)
+        final = self.take_replies(crew_id, final)
         # A step it stopped at and handed to the live browser, kept on the job
         # for as long as it sits on it, which is what makes its row wait on the
         # person (`runs.crew_run`). Every stop writes it, so the next stop
@@ -1222,6 +1226,19 @@ class Lander:
         details = details_from(final, spec.get("blocks") or (), overview)
         return overview, details
 
+    def take_replies(self, job_id: str, final: str) -> str:
+        """A job's closing words without the suggested replies they end with, which are kept for its message in
+        the chat to draw as buttons (`_keep`). Raw, the block was on the screen as tags, on every surface its
+        words reach (Petar, 21 December 2026: "on the bottom of the reply I see some raw html")."""
+        from . import suggested_replies
+
+        words, offer = suggested_replies.split(final or "")
+        if offer:
+            self._replies[job_id] = offer
+        else:
+            self._replies.pop(job_id, None)
+        return words
+
     async def _keep(self, chat: str, said: dict, job_id: str = "") -> bool:
         """The notice just said, kept in the chat it leads to as one of Rouh's messages.
 
@@ -1239,18 +1256,29 @@ class Lander:
         its details under it (`kept_text`), so the chat holds one message about it and not three.
         True when it was kept.
         """
-        text = kept_text(said, job_id)
+        from . import suggested_replies
+
+        # Never a raw replies block in the chat: whatever is left in the words is taken out, and the job's
+        # replies are buttons under its message, as under an answer of Rouh's own.
+        text, left = suggested_replies.split(kept_text(said, job_id))
+        offer = self._replies.pop(job_id, None) or left
         try:
-            row = await asyncio.to_thread(self.memory.add_notice, chat, text)
+            row = await asyncio.to_thread(self.memory.add_notice, chat, text, offer)
         except Exception:
             log.exception("the notice for chat %s could not be kept in it", chat)
             return False
         if row is None:
             return False
+        replies = None
+        if offer:
+            with contextlib.suppress(Exception):
+                replies = (await asyncio.to_thread(suggested_replies.of_chat, chat, [row])).get(row)
         with contextlib.suppress(Exception):
-            await self.broadcast({"type": "transcript_add", "role": "assistant", "text": text,
-                                  "ts": time.time(), "chat": chat, "id": row,
-                                  "notice": True})
+            sent = {"type": "transcript_add", "role": "assistant", "text": text,
+                    "ts": time.time(), "chat": chat, "id": row, "notice": True}
+            if replies:
+                sent["replies"] = replies
+            await self.broadcast(sent)
         return True
 
     async def _show_handoff(self, job_id, title, handoff, result, *, saved: str = "") -> None:

@@ -329,6 +329,12 @@
 
   function dotClass(run) { return cutOff(run) ? "unfinished" : run.state; }
 
+  // The suggested replies a run's last message may end with are buttons in Rouh's chat, never words here: the
+  // block is taken out so its tags never show (rouh/suggested_replies.py).
+  function withoutReplies(text) {
+    return String(text || "").replace(/\n?[ \t]*<replies\b[^>]*>[\s\S]*?(?:<\/replies\s*>|$)/gi, "").replace(/\s+$/, "");
+  }
+
   function stateWords(run) {
     if (cutOff(run)) {
       const api = run.api_error;
@@ -394,7 +400,7 @@
     }
     if (run.state === "working" && run.doing) return run.doing;
     if (run.driver) return driverNote(run.driver);
-    if (run.last_message) return run.last_message;
+    if (run.last_message) return withoutReplies(run.last_message);
     return stateWords(run);
   }
 
@@ -961,7 +967,7 @@
     bits.push(el("span", "", ENDED.has(run.state) ? `Ended ${ago(run.ended_at)}` : `Started ${ago(run.started_at || run.requested_at)}`));
     meta.replaceChildren(...bits);
     const said = $("run-said");
-    const words = run.land_reason && !run.landed ? `Could not save to main: ${run.land_reason}` : run.last_message;
+    const words = run.land_reason && !run.landed ? `Could not save to main: ${run.land_reason}` : withoutReplies(run.last_message);
     said.hidden = !words;
     if (words) {
       said.replaceChildren(el("strong", "", run.land_reason && !run.landed ? "Needs you" : "It said"), document.createTextNode(words));
