@@ -18,6 +18,8 @@ morning, at what each job left behind, not at whether it is on Clockwork:
 - **Rouh's shared rules** (task 140, step 140-17): the daily fetch of https://rouh.land/rules/defaults.json
   (`rouh/ruledefaults.py`) must have worked in the last two days. From 30 October to 11 November 2026 it
   answered 404 and nothing said so, and every Rouh born then started without the rules that send work to a job.
+- **Releases**, on the Rouh that makes them: a change on rouh-core's main left more than a day without a
+  release (`code_release.held_back`). From 16 to 21 December 2026 none went out and nothing said so.
 
 `check(who)` says it all, one entry a job, and `human` is it in a sentence or two. The core runs
 it every half hour (`runtime._job_watch_loop`), keeps the newest answer in the data directory for
@@ -242,6 +244,30 @@ def _rule_defaults(now: float) -> dict:
                   last_at=ok_at or None, said=str(said.get("error") or ""))
 
 
+def _releases(now: float) -> dict | None:
+    """On the Rouh that makes the releases every other Rouh takes (`code_update.makes_releases`): whether a
+    change on rouh-core's main has waited more than a day with no release (`code_release.held_back`). From 16 to
+    21 December 2026 no release went out, every look said only "master's check result could not be read", and
+    nothing told anyone for five days; Maria's Rouh said it had the newest release, 1.15, while a hundred changes
+    waited. None on every other Rouh."""
+    from . import code_release, code_update
+
+    if not code_update.makes_releases():
+        return None
+    title = "Releases for every other Rouh"
+    rel = code_release._state().get("released") or {}
+    held = code_release.held_back(now)
+    if not held:
+        return _entry("releases", title, True, last_at=float(rel.get("at") or 0) or None,
+                      said="the newest changes on main are released, or have waited less than a day")
+    n = held["waiting"]
+    said = held["said"].removeprefix("No new release: ").rstrip(".")
+    why = (f"{n} change{'s' if n != 1 else ''} on main {'have' if n != 1 else 'has'} waited since "
+           f"{_stamp(held['since'])} with no release, so no other Rouh gets {'them' if n != 1 else 'it'}"
+           + (f". The last look said: {said}" if said else ""))
+    return _entry("releases", title, False, why, last_at=float(rel.get("at") or 0) or None, said=held["said"])
+
+
 def _where(path: str, env: str) -> str:
     """Where a secret comes from: Settings, Keys, its file, the settings file's environment, or nowhere."""
     from . import service_keys
@@ -325,6 +351,13 @@ def check(who, now: float | None = None) -> dict:
     except Exception as exc:  # noqa: BLE001
         jobs.append(_entry("rules.defaults", "Rouh's shared rules from rouh.land", False,
                            f"it could not be checked: {type(exc).__name__}: {exc}"))
+    try:
+        got = _releases(now)
+        if got:
+            jobs.append(got)
+    except Exception as exc:  # noqa: BLE001
+        jobs.append(_entry("releases", "Releases for every other Rouh", False,
+                           f"they could not be checked: {type(exc).__name__}: {exc}"))
     try:
         jobs += secrets()
     except Exception as exc:  # noqa: BLE001

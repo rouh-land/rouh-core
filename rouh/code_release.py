@@ -214,10 +214,10 @@ def master_checked(commit: str) -> tuple[bool, str]:
     pass. A later green commit does not bless an earlier broken one. This public read needs no
     person's GitHub credential; a failed read keeps the release waiting.
     """
-    if passed_on_site(commit):
+    if passed_on_site(commit) or commit in set(_state().get("main_checks", {}).get("passed") or []):
         return True, ""
     query = urllib.parse.urlencode({"head_sha": commit, "status": "success", "per_page": 10})
-    url = "https://api.github.com/repos/{org}/rouh-core/actions/workflows/main-tests.yml/runs?" + query
+    url = MAIN_RUNS + query
     try:
         doc = github_org.read_json(url, headers=GITHUB_HEADERS, most=2 * 1024 * 1024)
         if any(r.get("head_sha") == commit and r.get("head_branch") == "main"
@@ -225,8 +225,125 @@ def master_checked(commit: str) -> tuple[bool, str]:
                for r in doc.get("workflow_runs", [])):
             return True, ""
         return False, f"{commit[:12]} has not passed master's Tests on main"
-    except Exception as exc:
-        return False, "master's check result could not be read (" + type(exc).__name__ + ")"
+    except Exception as exc:  # noqa: BLE001 - said in words
+        return False, "master's check result could not be read: " + unread_why(exc)
+
+
+# --- what Tests on main said, read once a look (21 December 2026) ---------------------------------
+#
+# From 16 to 21 December 2026 no release was made, and every look said only "master's check result
+# could not be read (HTTPError)". Two things were behind it. Tests on main had failed on every change
+# since the release (a stack check that a change to the Trials page broke), and the look asked GitHub
+# once for every change waiting since the release: with more than a hundred waiting, the 60 unsigned
+# reads an hour GitHub gives this machine's address were gone in the first minutes of every hour, so
+# the look never even said the tests were failing. Now one look reads Tests on main once (two reads
+# at most), keeps every commit that passed (a pass never stops being one), says why it could not read
+# in words, and a release held back for more than a day is said by the morning's watch (`held_back`,
+# `job_watch`).
+
+MAIN_RUNS = (os.environ.get("ROUH_RELEASE_MAIN_RUNS")
+             or "https://api.github.com/repos/{org}/rouh-core/actions/workflows/main-tests.yml/runs?")
+#: Tests on main are read again no sooner than this.
+READ_EVERY = 5 * 60
+#: The passing runs alone are read again no sooner than this (a pass older than the newest 100 runs).
+READ_PASSES_EVERY = 3600
+#: How many passed commits are kept.
+KEEP_PASSES = 400
+#: A change on main left without a release for longer than this is said by the morning's watch.
+HELD_FOR = float(os.environ.get("ROUH_RELEASE_HELD_FOR", str(24 * 3600)))
+
+
+def unread_why(exc: BaseException) -> str:
+    """Why GitHub could not be read, in words a person reads."""
+    code = getattr(exc, "code", None)
+    headers = getattr(exc, "headers", None)
+    left = headers.get("x-ratelimit-remaining") if headers is not None else None
+    if code == 429 or (code == 403 and left == "0"):
+        return "GitHub's limit of 60 reads an hour from this machine's address was used up"
+    if code:
+        return f"GitHub refused to answer (it said {code})"
+    return "GitHub did not answer"
+
+
+def _runs(**query) -> list[dict]:
+    q = urllib.parse.urlencode({"branch": "main", **query})
+    doc = github_org.read_json(MAIN_RUNS + q, headers=GITHUB_HEADERS, most=4 * 1024 * 1024)
+    return [r for r in doc.get("workflow_runs") or [] if isinstance(r, dict) and r.get("head_branch") == "main"
+            and r.get("event") in ("push", "workflow_dispatch")]
+
+
+def main_checks(now: float | None = None, *, read: bool = True) -> dict:
+    """What Tests on main said, kept in the state: {"passed": [commits], "newest": {"commit", "status",
+    "conclusion", "at"}, "last_pass_at", "read_at", "error"}. Read from GitHub at most every
+    ``READ_EVERY``, in one read (and the passing runs alone at most hourly); when GitHub cannot be read
+    the kept answer stands, with why it could not be read."""
+    now = now or time.time()
+    kept = dict(_state().get("main_checks") or {})
+    if not read or now - float(kept.get("read_at") or 0) < READ_EVERY:
+        return kept
+    passed = list(kept.get("passed") or [])
+    try:
+        runs = _runs(per_page=100)
+        got = [r for r in runs if r.get("conclusion") == "success"]
+        if not got and now - float(kept.get("passes_read_at") or 0) >= READ_PASSES_EVERY:
+            got = _runs(status="success", per_page=100)
+            kept["passes_read_at"] = now
+        for r in sorted(got, key=lambda r: str(r.get("created_at") or "")):
+            sha = str(r.get("head_sha") or "")
+            if sha and sha not in passed:
+                passed.append(sha)
+            kept["last_pass_at"] = max(str(kept.get("last_pass_at") or ""), str(r.get("created_at") or ""))
+        top = runs[0] if runs else {}
+        kept.update(passed=passed[-KEEP_PASSES:], read_at=now, error="",
+                    newest={"commit": str(top.get("head_sha") or ""), "status": str(top.get("status") or ""),
+                            "conclusion": str(top.get("conclusion") or ""), "at": str(top.get("created_at") or "")})
+    except Exception as exc:  # noqa: BLE001 - the kept answer stands, and why is said
+        log.info("Tests on main could not be read: %s", exc)
+        kept.update(read_at=now, error=unread_why(exc))
+    _save(main_checks=kept)
+    return kept
+
+
+def _day(stamp: str) -> str:
+    try:
+        d = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    return f"{d.day} {d.strftime('%B %Y')}"
+
+
+def not_passed_why(commit: str, checks: dict) -> str:
+    """Why `commit` is not released for want of a pass, in words."""
+    if checks.get("error"):
+        return f"master's check result could not be read: {checks['error']}"
+    newest = checks.get("newest") or {}
+    since = _day(str(checks.get("last_pass_at") or ""))
+    if newest.get("conclusion") in ("failure", "timed_out", "startup_failure") or (
+            newest.get("status") == "completed" and newest.get("conclusion") != "success"):
+        return (f"{commit[:12]} has not passed master's Tests on main, which have failed on every change"
+                + (f" since {since}" if since else "") + f" (the newest, {str(newest.get('commit'))[:12]}, too)")
+    if newest.get("status") and newest.get("status") != "completed":
+        return f"{commit[:12]} has not passed master's Tests on main; they are running on {str(newest.get('commit'))[:12]} now"
+    return f"{commit[:12]} has not passed master's Tests on main"
+
+
+def held_back(now: float | None = None) -> dict:
+    """{"since": when the oldest change waiting on main landed, "waiting": how many, "said": the last
+    look's words, "release": the release's commit} when a change on rouh-core's main has waited longer
+    than ``HELD_FOR`` without a release, else {}."""
+    now = now or time.time()
+    s = _state()
+    rel = str((s.get("released") or {}).get("commit") or "")
+    up = _git("rev-parse", "--verify", "-q", UPSTREAM).stdout.strip()
+    if not rel or not up or not _contains(up, rel):
+        return {}
+    waiting = _git("rev-list", "--first-parent", "--reverse", f"{rel}..{up}").stdout.split()
+    if not waiting:
+        return {}
+    first = float(_git("show", "-s", "--format=%ct", waiting[0]).stdout.strip() or now)
+    if now - first < HELD_FOR:
+        return {}
+    return {"since": first, "waiting": len(waiting), "said": str(s.get("said") or ""), "release": rel}
 
 
 def candidate(points: list[dict], published: str, now: float | None = None,
@@ -238,6 +355,10 @@ def candidate(points: list[dict], published: str, now: float | None = None,
     if not up:
         return None, "rouh-core's main is not fetched here"
     why = f"nothing newer than the release has run here {waited()} yet"
+    # Read once for the whole look, and only when a change is otherwise ready (one read of GitHub, not one
+    # a change: see "what Tests on main said" below).
+    site: str | None = None
+    checks: dict | None = None
     for p in sorted(points, key=lambda p: -float(p.get("at") or 0)):
         commit = str(p.get("commit") or "")
         if published and (commit == published or _contains(published, commit)):
@@ -256,10 +377,14 @@ def candidate(points: list[dict], published: str, now: float | None = None,
         if said:
             why = f"{commit[:12]} was {said}"
             continue
-        passed, said = master_checked(commit)
-        if not passed:
-            why = said
-            continue
+        if site is None:
+            site = passed_on_site_commit()
+        if commit != site:
+            if checks is None:
+                checks = main_checks(now)
+            if commit not in set(checks.get("passed") or []):
+                why = not_passed_why(commit, checks)
+                continue
         return p, ""
     return None, why
 
@@ -488,8 +613,7 @@ def public() -> dict:
 def _passed_on_main(most: int = 100) -> set[str]:
     """The commits of rouh-core's main whose Tests on main succeeded, in one read of GitHub."""
     query = urllib.parse.urlencode({"branch": "main", "status": "success", "per_page": most})
-    url = "https://api.github.com/repos/{org}/rouh-core/actions/workflows/main-tests.yml/runs?" + query
-    doc = github_org.read_json(url, headers=GITHUB_HEADERS)
+    doc = github_org.read_json(MAIN_RUNS + query, headers=GITHUB_HEADERS)
     return {str(r.get("head_sha")) for r in doc.get("workflow_runs", [])
             if r.get("head_branch") == "main" and r.get("event") in ("push", "workflow_dispatch")
             and r.get("conclusion") == "success"}
@@ -513,12 +637,13 @@ def newest_checked(since: str = "", points: list[dict] | None = None, now: float
     # the Creator's unsigned reads of GitHub were refused (HTTPError, its 60 an hour shared with every
     # run on the machine), so a release by hand could not be made even once main passed.
     site = passed_on_site_commit()
+    kept = set(main_checks(read=False).get("passed") or [])
     try:
-        passed = _passed_on_main() | ({site} if site else set())
-    except Exception as exc:  # noqa: BLE001 - said, unless the signed record names one
-        if not site:
-            return "", f"master's check results could not be read ({type(exc).__name__})"
-        passed = {site}
+        passed = _passed_on_main() | ({site} if site else set()) | kept
+    except Exception as exc:  # noqa: BLE001 - said, unless the signed record or the kept passes name one
+        if not site and not kept:
+            return "", f"master's check results could not be read: {unread_why(exc)}"
+        passed = ({site} if site else set()) | kept
     why = "no commit on rouh-core's main newer than the release has passed master's Tests on main"
     for commit in _git("rev-list", "--first-parent", "--max-count=200", up).stdout.split():
         if since and not _contains(commit, since):
