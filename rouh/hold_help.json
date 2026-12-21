@@ -5467,6 +5467,22 @@
    },
    "area": "chat"
   },
+  "s5-move-root": {
+   "at": [
+    "#moveRootBtn"
+   ],
+   "name": "Move to your Chats",
+   "say": "Takes this chat out of the task or step it is in, or out from under the chat it hangs off, and puts it back in your Chats list on its own. Every message goes with it. It is not shown when the chat is already there.",
+   "guide": [
+    "projects#Moving and renaming",
+    "chat-threads"
+   ],
+   "first": {
+    "say": "Puts this chat back in your Chats list, on its own, in one press."
+   },
+   "area": "chat",
+   "where": "in the Move this chat box"
+  },
   "s5-feedback-attach": {
    "at": [
     "#gtAttach"
