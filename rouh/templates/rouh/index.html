@@ -3777,6 +3777,21 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           </div>
 
           <div class="settings-section" data-section="models" hidden>
+            {% comment %} Fetch now and Sync, one pair for the whole page, first and always in sight
+                 (Petar, 21 December 2026, when they were behind Customise: "I don't see either of
+                 the two buttons"). With Auto on in both boxes Sync stays, and says there is
+                 nothing to copy. {% endcomment %}
+            <section class="setting-card" aria-labelledby="modelsServiceHead">
+              <h4 id="modelsServiceHead">Model choices from rouh.land</h4>
+              <p class="settings-help" id="modelsStandard"></p>
+              <p class="settings-help models-got" id="modelsGot" role="status"></p>
+              <div class="models-service-acts">
+                <button type="button" id="modelsFetch" class="ctl"
+                        title="Get the newest model choices from rouh.land">Fetch now</button>
+                <button type="button" id="modelsSync" class="ctl"
+                        title="Copy the choices from rouh.land into what you set by hand, except what is locked">Sync</button>
+              </div>
+            </section>
             {% comment %} Petar, 23 October 2026 (card 1842): the mode is the one choice most
                  people see - Best, Balanced or Saver - and everything else is behind
                  Customise, closed until pressed: the router's bar, which models fill the two
@@ -3925,8 +3940,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  from rouh.land once a day while on Auto, or the organisation's manual set.
                  Each box, the tiers and Each use, has its own Auto switch right of its
                  title: on, that box follows the Rouh model service and its selections are
-                 shown but cannot be changed; off, the manual settings apply, and Sync, shown
-                 only then, is a one-time press that makes them the service's (with Undo).
+                 shown but cannot be changed; off, the manual settings apply, and Sync, at
+                 the top of the page, is a one-time press that makes them the service's (with Undo).
                  Drawn from GET /api/settings/models, and a change is saved the moment it
                  is pressed. The same markup at every width (V1): each use is one line,
                  on a phone too. {% endcomment %}
@@ -3941,15 +3956,10 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 <button type="button" class="tc-info" id="modelsInfoTiers" aria-expanded="false"
                         aria-controls="modelsMoreTiers" aria-label="What Auto does for the tiers">i</button>
                 <span class="models-acts">
-                  <button type="button" id="modelsFetchTiers" class="ctl small" data-box="tiers"
-                          title="Get the newest model choices from rouh.land">Fetch now</button>
-                  <button type="button" id="modelsSyncTiers" class="ctl small" data-box="tiers" hidden
-                          title="Make the two tiers what the Rouh model service says now, except what is locked">Sync</button>
                   <button type="button" id="modelsResetTiers" class="ctl small" data-box="tiers" hidden
                           aria-label="Reset to defaults">Reset<span class="models-wide"> to defaults</span></button>
                 </span>
               </div>
-              <p class="settings-help models-got" id="modelsGotTiers" hidden></p>
               <div class="settings-help models-more" id="modelsMoreTiers" hidden>
                 <p>On, the two tiers follow the Rouh model service on rouh.land and cannot be changed here; off, your own lists apply, and they come back exactly whenever you turn Auto off again.</p>
                 <details class="brown-toggle">
@@ -3957,10 +3967,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                   <div class="brown-toggle-body">
                     <p>Each tier is a list of models from several providers, first asked first. Each use asks the first model on its list that has a key here; a use that can only ask one provider, such as a Claude Code run, asks that provider's, and its (i) says why and what it does without one.</p>
                     <p><b>Double calls:</b> only with blind comparisons on, <span id="poolRate"></span> of the answers nobody is there to compare, such as a chat's title or a run's summary, are asked of a second model too, after the answer is given, and a judge on the Cheaper tier says which was better. Only that is counted: the use, both models, which won, the cost and the time. <span class="models-spend"></span></p>
-                    <p><b>Fetch now</b> gets the service's newest choices from rouh.land straight away; otherwise this Rouh does it once a day. A box on Auto follows them at once.</p>
-                    <p><b>Sync</b>, with Auto off, makes a box's settings what the service says now, once. <b>Reset to defaults</b> puts them back to what this Rouh came with. Both leave a locked tier or use as it is, and both can be undone right after. The mode moves only what is not locked: Best puts the chats on Smart, Saver puts the chats and every use paid per token on Cheaper.</p>
+                    <p><b>Fetch now</b>, at the top of this page, gets the service's newest choices from rouh.land straight away; otherwise this Rouh does it once a day. A box on Auto follows them at once.</p>
+                    <p><b>Sync</b>, beside it, makes every box with Auto off what the service says now, once. <b>Reset to defaults</b> puts a box back to what this Rouh came with. Both leave a locked tier or use as it is, and both can be undone right after. The mode moves only what is not locked: Best puts the chats on Smart, Saver puts the chats and every use paid per token on Cheaper.</p>
                     <p>The dot marks the service's choice.</p>
-                    <p id="modelsStandard"></p>
                     <details class="share-preview">
                       <summary>What would be sent now</summary>
                       <pre id="sharePreview" class="share-json"></pre>
@@ -3983,15 +3992,10 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 <button type="button" class="tc-info" id="modelsInfoUses" aria-expanded="false"
                         aria-controls="modelsMoreUses" aria-label="What Auto does for each use">i</button>
                 <span class="models-acts">
-                  <button type="button" id="modelsFetchUses" class="ctl small" data-box="uses"
-                          title="Get the newest model choices from rouh.land">Fetch now</button>
-                  <button type="button" id="modelsSyncUses" class="ctl small" data-box="uses" hidden
-                          title="Put every use where the Rouh model service says now, except what is locked">Sync</button>
                   <button type="button" id="modelsResetUses" class="ctl small" data-box="uses" hidden
                           aria-label="Reset to defaults">Reset<span class="models-wide"> to defaults</span></button>
                 </span>
               </div>
-              <p class="settings-help models-got" id="modelsGotUses" hidden></p>
               <div class="settings-help models-more" id="modelsMoreUses" hidden>
                 <p>On, every use is on the tier the Rouh model service picks, and asks its models in the order the service sets for it; off, your own choices apply, and they come back exactly whenever you turn Auto off again.</p>
               </div>

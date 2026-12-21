@@ -9857,11 +9857,12 @@ var TGBOT = { data: null, changing: false };
 var MAIL = { data: null, editingTopic: false, guide: false, timer: null };
 
 // The Models card's (GET /api/settings/models), and the one save in flight.
-// `fetching` is while Fetch now runs, and `got` what it came to: the box pressed, and whether
-// anything was new, or the error.
+// `fetching` is while Fetch now runs, and `got` what the last press of it
+// or of Sync came to, in words, or the error.
 var MODELS = { data: null, saving: false, fetching: false,
-  got: /** @type {{ box: string, fresh?: boolean, error?: string } | null} */ (null) };
-/* The two boxes, each with its own Auto, Fetch now, Sync and Reset to defaults. */
+  got: /** @type {{ said?: string, fresh?: boolean, error?: string } | null} */ (null) };
+/* The two boxes, each with its own Auto and Reset to defaults; Fetch now and Sync are one pair
+   for both, at the top of the page. */
 var MODELS_BOXES = [{ id: 'tiers', key: 'Tiers' }, { id: 'uses', key: 'Uses' }];
 
 function settingsViewing() { return !!(SETTINGS && SETTINGS.open); }
@@ -10999,34 +11000,20 @@ function modelsDraw() {
       '. Change the list');
     modelsLockDraw(/** @type {HTMLButtonElement} */ (card.querySelector('.models-lock')), t.locked, locked);
   });
-  // Each box's Auto, and its Sync and Reset, which are for the manual settings: so
-  // only with that box's Auto off.
+  // Each box's Auto, and its Reset, which is for the manual settings: so only with that
+  // box's Auto off.
   MODELS_BOXES.forEach(function (box) {
     var auto = $('modelsAuto' + box.key);
     auto.setAttribute('aria-checked', String(!!d.auto[box.id]));
     /** @type {HTMLButtonElement} */ (auto).disabled = locked || MODELS.saving;
-    var get = /** @type {HTMLButtonElement} */ ($('modelsFetch' + box.key));
-    get.textContent = MODELS.fetching ? 'Fetching…' : 'Fetch now';
-    get.disabled = locked || MODELS.saving;
-    var sync = /** @type {HTMLButtonElement} */ ($('modelsSync' + box.key));
-    sync.hidden = !!d.auto[box.id];
-    sync.disabled = locked || MODELS.saving;
     var reset = /** @type {HTMLButtonElement} */ ($('modelsReset' + box.key));
     reset.hidden = !!d.auto[box.id] || !d.differs[box.id];
     reset.disabled = locked || MODELS.saving;
   });
-  modelsGotDraw(d);
+  modelsServiceDraw(d, locked);
   providersDraw(d, locked);
   mediaDraw(d, locked);
   sharingDraw(d, locked);
-  var st = d.standard || {};
-  // The public site it is fetched from, by its own name (`rouh/site.py`). 'rouh.it' as the
-  // source is only the word the server marks a fetched standard with, not an address.
-  var site = String(st.url || '').split('/')[2] || 'rouh.land';
-  $('modelsStandard').textContent = 'The standard now is ' + (st.revision || '') +
-    (st.source === 'rouh.it' ? ', from ' + site : ', built into this Rouh') +
-    (st.checked_at ? ' (' + site + ' last checked ' + whenWords(st.checked_at) +
-      (st.checked_ok ? '' : ', and it did not answer') + ')' : '') + '.';
   $('poolRate').textContent = Math.round((d.double_rate || 0) * 1000) / 10 + '%';
   modelUsesDraw(d, locked);
   $('modelsLocked').hidden = !locked;
@@ -11810,39 +11797,64 @@ function modelsAfterCopy(what) {
   };
 }
 
-/* What the last Fetch now came to, said in both boxes, as one press covers both, and kept there
-   until the next change: a notice was gone before it was read (trial 2083). Each box says whether
-   it follows the new choices by itself or waits for its Sync. */
-function modelsGotDraw(d) {
-  MODELS_BOXES.forEach(function (box) {
-    var line = $('modelsGot' + box.key);
-    var got = MODELS.got;
-    // Whether Sync would change anything here: what differs from the service's and is not locked.
-    var waits = d[box.id].some(function (/** @type {any} */ item) { return item.changed && !item.locked; });
-    line.hidden = !got;
-    line.classList.toggle('bad', !!got && !!got.error);
-    // Read aloud once, from the box that was pressed.
-    line.setAttribute('aria-live', got && got.box === box.id ? 'polite' : 'off');
-    line.textContent = !got ? '' : got.error ? got.error
-      : !got.fresh ? 'Checked with rouh.land: already up to date.'
-        : 'New choices fetched from rouh.land. ' + (d.auto[box.id] ? 'In use now.'
-          : waits ? 'Press Sync to use them.' : 'The settings here already match.');
-  });
+/* The top of the page: which of rouh.land's model choices this Rouh has and when it last looked,
+   Fetch now and Sync, and one line that says where that leaves this Rouh, with what the last
+   press came to before it. It stays until the next change: a notice was gone before it was read
+   (trial 2083). Sync is for what is set by hand, a box with Auto off; with Auto on in both it
+   stays in sight and says there is nothing to copy.
+   @param {any} d @param {boolean} locked */
+function modelsServiceDraw(d, locked) {
+  var st = d.standard || {}, got = MODELS.got;
+  $('modelsStandard').textContent = 'Revision ' + (st.revision || 'not known') +
+    (!st.checked_at ? '. Not checked yet.'
+      : (st.checked_ok ? ', last checked ' : '. The last check failed, ') + whenWords(st.checked_at) + '.');
+  var get = /** @type {HTMLButtonElement} */ ($('modelsFetch'));
+  get.textContent = MODELS.fetching ? 'Fetching…' : 'Fetch now';
+  get.disabled = locked || MODELS.saving;
+  /** @type {HTMLButtonElement} */ ($('modelsSync')).disabled = locked || MODELS.saving;
+  var line = $('modelsGot');
+  line.classList.toggle('bad', !!got && !!got.error);
+  line.textContent = got && got.error ? got.error
+    // Fetch now with Auto on is answered whole: what Sync would do is not what was asked.
+    : got && got.fresh != null && d.auto.tiers && d.auto.uses
+      ? (got.fresh ? 'New choices fetched, and in use now.' : 'Already up to date.')
+    : (got && got.said ? got.said + ' ' : '') + modelsFollowWords(d);
 }
+
+/** Whether this Rouh follows rouh.land by itself or waits for Sync. @param {any} d */
+function modelsFollowWords(d) {
+  var byHand = MODELS_BOXES.filter(function (box) { return !d.auto[box.id]; });
+  if (!byHand.length) {
+    return 'This Rouh already follows rouh.land by itself, so Sync has nothing to copy.' +
+      ((d.locked || []).length ? ' What you locked stays as it is.' : '');
+  }
+  // Whether Sync would change anything: what differs from rouh.land's and is not locked.
+  var waits = byHand.some(function (box) {
+    return d[box.id].some(function (/** @type {any} */ item) { return item.changed && !item.locked; });
+  });
+  var names = byHand.map(function (box) { return box.id === 'tiers' ? 'Models' : 'Each use'; }).join(' and ');
+  return waits ? 'Auto is off for ' + names + ' under Customise. Press Sync to copy these choices there.'
+    : 'Everything not locked already matches rouh.land.';
+}
+
+$('modelsFetch').addEventListener('click', function () {
+  modelsSave({ which: 'fetch' }, function (out) {
+    MODELS.got = { fresh: !!out.fetched_new, said: out.fetched_new ? 'New choices fetched.' : 'Already up to date.' };
+    modelsDraw();
+  }, function (error) { MODELS.got = { error: error }; modelsDraw(); });
+});
+$('modelsSync').addEventListener('click', function () {
+  var d = MODELS.data;
+  if (!d || MODELS.saving) return;
+  // Auto on in both boxes: there is nothing set by hand, so nothing is asked of the server.
+  if (d.auto.tiers && d.auto.uses) { MODELS.got = { said: 'Nothing changed.' }; modelsDraw(); return; }
+  modelsSave({ which: 'sync' }, modelsAfterCopy('Synced with rouh.land'));
+});
 
 MODELS_BOXES.forEach(function (box) {
   $('modelsAuto' + box.key).addEventListener('click', function () {
     modelsSave({ which: 'auto', box: box.id,
       on: $('modelsAuto' + box.key).getAttribute('aria-checked') !== 'true' });
-  });
-  $('modelsFetch' + box.key).addEventListener('click', function () {
-    /** @param {{ fresh?: boolean, error?: string }} got */
-    function say(got) { MODELS.got = Object.assign({ box: box.id }, got); modelsDraw(); }
-    modelsSave({ which: 'fetch' }, function (out) { say({ fresh: !!out.fetched_new }); },
-      function (error) { say({ error: error }); });
-  });
-  $('modelsSync' + box.key).addEventListener('click', function () {
-    modelsSave({ which: 'sync', box: box.id }, modelsAfterCopy('Synced with the Rouh model service'));
   });
   $('modelsReset' + box.key).addEventListener('click', function () {
     modelsSave({ which: 'reset', box: box.id }, modelsAfterCopy('Reset to defaults'));

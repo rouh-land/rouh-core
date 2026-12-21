@@ -3366,7 +3366,7 @@
     "#modelsAutoTiers"
    ],
    "name": "Auto for the two tiers",
-   "say": "A switch. Rouh keeps two lists of models, Cheaper and Smart. On, Rouh's model service picks the models on both lists every day and you cannot change them here. Off, your own lists apply, and Sync and Reset appear.",
+   "say": "A switch. Rouh keeps two lists of models, Cheaper and Smart. On, Rouh's model service picks the models on both lists every day and you cannot change them here. Off, your own lists apply, and Reset appears.",
    "guide": [
     "models"
    ],
@@ -3380,7 +3380,7 @@
     "#modelsAutoUses"
    ],
    "name": "Auto for each use",
-   "say": "A switch for every job Rouh asks a model to do, such as chat answers or naming a chat. On, Rouh's model service chooses Cheaper or Smart for each job. Off, you choose for each job yourself, and Sync and Reset appear.",
+   "say": "A switch for every job Rouh asks a model to do, such as chat answers or naming a chat. On, Rouh's model service chooses Cheaper or Smart for each job. Off, you choose for each job yourself, and Reset appears.",
    "guide": [
     "models"
    ],
@@ -3403,31 +3403,17 @@
    },
    "area": "settings"
   },
-  "s3-models-fetch-tiers": {
+  "s3-models-fetch": {
    "at": [
-    "#modelsFetchTiers"
+    "#modelsFetch"
    ],
-   "name": "Fetch the tiers now",
-   "say": "Asks Rouh's model service on rouh.land for its newest choice of models. One press covers both boxes, and Rouh does it by itself once a day. With Auto on, the Cheaper and Smart lists follow it at once; with Auto off, press Sync after it.",
+   "name": "Fetch now",
+   "say": "Asks rouh.land for its newest choice of which models Rouh uses. Rouh does this by itself once a day. With Auto on, they are in use at once; what you set by hand waits for Sync.",
    "guide": [
     "models"
    ],
    "first": {
-    "say": "Gets the newest choice of models from rouh.land straight away. With Auto on, the two tiers follow it at once; with Auto off, your own lists stay until you press Sync."
-   },
-   "area": "settings"
-  },
-  "s3-models-fetch-uses": {
-   "at": [
-    "#modelsFetchUses"
-   ],
-   "name": "Fetch each use now",
-   "say": "Asks Rouh's model service on rouh.land for its newest choice for every job. One press covers both boxes, and Rouh does it by itself once a day. With Auto on, each job follows it at once; with Auto off, press Sync after it.",
-   "guide": [
-    "models"
-   ],
-   "first": {
-    "say": "Gets the newest choice for every use from rouh.land straight away. With Auto on, every use follows it at once; with Auto off, your own choices stay until you press Sync."
+    "say": "Gets the newest model choices from rouh.land straight away. With Auto on they are in use at once; what you set by hand waits for Sync."
    },
    "area": "settings"
   },
@@ -3487,31 +3473,17 @@
    },
    "area": "settings"
   },
-  "s3-models-sync-tiers": {
+  "s3-models-sync": {
    "at": [
-    "#modelsSyncTiers"
+    "#modelsSync"
    ],
-   "name": "Sync the tiers",
-   "say": "Copies today's picks from Rouh's model service into the Cheaper and Smart lists, once, without turning Auto on. Models you pinned with the lock stay. A notice says how many changed, with Undo.",
+   "name": "Sync",
+   "say": "Copies the model choices from rouh.land into what you set by hand, once. Models and jobs you locked stay, and Auto stays as it is. With Auto on there is nothing to copy. A notice says how many changed, with Undo.",
    "guide": [
     "models"
    ],
    "first": {
-    "say": "Makes the two tiers what the Rouh model service says now, once, while Auto is off. Locked tiers stay as they are, and you can undo it right after."
-   },
-   "area": "settings"
-  },
-  "s3-models-sync-uses": {
-   "at": [
-    "#modelsSyncUses"
-   ],
-   "name": "Sync each use",
-   "say": "Copies the model service's choice for every job, once, without turning Auto on. Jobs you pinned with the lock stay as they are. A notice says how many changed, with Undo.",
-   "guide": [
-    "models"
-   ],
-   "first": {
-    "say": "Puts every use where the Rouh model service says now, once, while Auto is off. Locked uses stay as they are, and you can undo it right after."
+    "say": "Copies the model choices from rouh.land into what you set by hand, once. What you locked stays, and you can undo it right after."
    },
    "area": "settings"
   },
