@@ -493,7 +493,8 @@
       item(['Every link Rouh makes from now on uses the new address.']);
       item(['Links you’ve already sent on ', el('b', '', cur), ' keep working: it stays as backup and emergency access.']);
     }
-    item(['It counts toward your limit of ' + (c.limit || 2) + ' changes in any ' + (c.days || 15) + ' days, below.']);
+    // The limit's numbers are the line under the form (`changesLine`); this says only when a change counts.
+    item(['It counts toward the limit above only once the new address is working.']);
     box.appendChild(list);
     if (breaks) {
       var ok = el('label', 'ph-confirm');
@@ -522,7 +523,7 @@
     input.spellcheck = false;
     input.setAttribute('autocapitalize', 'none');
     input.setAttribute('maxlength', '40');
-    input.setAttribute('aria-describedby', 'phVerdict phOld');
+    input.setAttribute('aria-describedby', 'phVerdict phLimit phOld');
     input.addEventListener('input', function () {
       var at = input.selectionStart, before = input.value;
       var low = before.toLowerCase().replace(/[\s_]/g, '-');
@@ -537,8 +538,10 @@
     line.id = 'phVerdict';
     line.setAttribute('aria-live', 'polite');
     f.appendChild(line);
-    f.appendChild(warning(d));
+    // How many changes are left, right under the name and above the warning, so it is seen
+    // before anything else (a phone's tester found it below the fold, 21 December 2026).
     f.appendChild(changesLine(d));
+    f.appendChild(warning(d));
     var need = el('p', 'ph-need');
     need.id = 'phNeed';
     need.hidden = true;
@@ -602,8 +605,13 @@
         list.appendChild(li);
       });
       box.appendChild(list);
+      // What the move will cost, said while it moves: only a name that works is counted (21 December 2026).
+      var c = d.changes || { left: 2, limit: 2 };
+      var after = Math.max(0, (c.left || 0) - 1);
       box.appendChild(el('p', 'hb-note', 'Usually under a minute. If it is not working by ' + clock(R.until) + ', '
-        + (R.back_to || d.hostname) + ' is put back by itself, so you always have an address that works.'));
+        + (R.back_to || d.hostname) + ' is put back by itself, so you always have an address that works. '
+        + 'It counts as one of your ' + c.limit + ' changes only once it works, which leaves '
+        + (after === 0 ? 'none' : after === 1 ? 'one' : String(after)) + '.'));
       if (R.detail) {
         var more = el('details', 'info ph-info');
         more.appendChild(el('summary', '', 'Show details'));
@@ -616,6 +624,7 @@
     said.appendChild(el('span', 'ph-mark', '')).innerHTML = R.state === 'done' ? MARKS.ok : MARKS.bad;
     said.appendChild(el('span', '', R.said));
     box.appendChild(said);
+    if (R.state === 'done') box.appendChild(changesLine(d));
     if (R.state === 'done' && R.from && (d.addresses || []).indexOf(R.from) < 0) {
       box.appendChild(el('p', 'hb-note', R.from + ' no longer works, and nothing forwards from it. Send the links you shared on it again, '
         + 'with ' + R.from + ' changed to ' + R.to + ' in each. Show sign-in code signs a phone in on the new address.'));

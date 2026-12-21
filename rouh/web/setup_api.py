@@ -143,7 +143,9 @@ def _relay_part() -> dict:
         return {"relay": False}
     held = relay.read()
     st = relay.SUPERVISOR.snapshot()
-    return {"relay": True, "hostname": held.get("hostname") or "", "chosen": held.get("chosen") or "",
+    # ``domain``: what goes after a chosen name (rouh.is since 11 December 2026), so the app never
+    # shows a domain of its own (on 21 December 2026 it still said .rouh.page, which answers nothing).
+    return {"relay": True, "domain": relay.domain(), "hostname": held.get("hostname") or "", "chosen": held.get("chosen") or "",
             "addresses": relay.hostnames(held), "address": relay.preferred_address(held),
             "relay_state": st["state"] if held.get("on") else "off", "relay_said": st["said"] if held.get("on") else "",
             # Only when the address really opens from outside (`relay.reachable`): Rouh for Mac says

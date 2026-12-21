@@ -29301,6 +29301,77 @@
    "area": "pages",
    "where": "in Go to a part, above the nightly instructions",
    "own_name": true
+  },
+  "yr-url-change": {
+   "name": "Change your Rouh's address",
+   "say": "Opens a field to pick a new name for your Rouh's address on rouh.is, says whether it is free, and what changes for links you already sent. A change counts toward your limit of 2 in any 15 days only once the new name works.",
+   "guide": [
+    "settings-your-rouh"
+   ],
+   "area": "settings",
+   "at": [
+    "#phChange"
+   ],
+   "first": {
+    "say": "Pick a new name for your Rouh's address. It counts toward your limit only once it works."
+   }
+  },
+  "yr-url-close": {
+   "name": "Close my Rouh to the internet",
+   "say": "For an emergency, such as a lost phone: asks first, then closes your Rouh's address at once, so no phone or link reaches it from outside. Rouh keeps working on its own computer, and Turn on URL opens it again.",
+   "guide": [
+    "settings-your-rouh"
+   ],
+   "area": "settings",
+   "at": [
+    "#phoneClose button.yr-quiet"
+   ],
+   "first": {
+    "say": "Closes your Rouh's address to the internet at once, after asking. For an emergency, such as a lost phone."
+   }
+  },
+  "yr-url-move-details": {
+   "name": "Show details of the address change",
+   "say": "Opens the technical account of your Rouh's address change on its way: what the relay, the certificate and the check from outside are doing, and the last thing that went wrong. Nothing changes when you open it.",
+   "guide": [
+    "relay",
+    "settings-your-rouh"
+   ],
+   "area": "settings",
+   "at": [
+    "#phoneBody .ph-move summary"
+   ],
+   "first": {
+    "say": "The technical side of the address change on its way, for when it is slow or stuck."
+   }
+  },
+  "yr-url-move-ok": {
+   "name": "Close the result of the address change",
+   "say": "Puts away the note that says how your Rouh's address change ended, whether it worked or the old address was put back. Your address stays as the note says; it also goes by itself after a while.",
+   "guide": [
+    "settings-your-rouh"
+   ],
+   "area": "settings",
+   "at": [
+    "#phoneBody .ph-move button.yr-quiet"
+   ],
+   "first": {
+    "say": "Puts away the note about how the address change ended. Nothing else changes."
+   }
+  },
+  "yr-url-move-open": {
+   "name": "Open your Rouh at its new address",
+   "say": "Takes this page to your Rouh's new address, signed in, once the change has worked, so you can check it opens and use it from there. The address you were on before no longer works.",
+   "guide": [
+    "settings-your-rouh"
+   ],
+   "area": "settings",
+   "at": [
+    "#phoneBody .ph-move button.primary"
+   ],
+   "first": {
+    "say": "Goes to your Rouh's new address, signed in, once the change has worked."
+   }
   }
  },
  "aside": {

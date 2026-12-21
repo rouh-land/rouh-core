@@ -92,6 +92,9 @@ MARK_HEADER = "x-rouh-relay"
 #: Addresses a request through the relay never reaches.
 LOCAL_ONLY = ("/setup", "/internal/")
 TIMEOUT = 20.0
+#: A name taken on rouh.land is waited for longer than other requests: on 21 December 2026 a Rouh gave
+#: up on one that rouh.land went on to take, and never learned it had (`choose_name`).
+NAME_TIMEOUT = 45.0
 #: How long a sign-in code shown as a QR code lasts.
 SIGNIN_SECONDS = 600
 SIGNIN_PATH = "/phone/in"
@@ -117,6 +120,10 @@ RENEW_LOOK_EVERY = 6 * 3600.0
 
 class Refused(ValueError):
     """Something the relay, or this Rouh, will not do, with the reason in words."""
+
+
+class Unreached(Refused):
+    """rouh.land did not answer in time, or could not be reached: whether it did the thing is not known."""
 
 
 # --- settings ------------------------------------------------------------------------------------
@@ -493,6 +500,7 @@ def claim(user=None, *, rotate: bool = False) -> dict:
     if state != "granted" or not all(needed):
         _change(claim_error="the relay's answer was not one this Rouh understands", claim_tried_at=time.time())
         raise Refused("The relay's answer was not one this Rouh understands, so nothing was kept.")
+    _keep_land_changes(answer)
     chosen = str(answer.get("chosen") or "").strip().lower().rstrip(".")
     aliases = [str(a).strip().lower().rstrip(".") for a in answer.get("aliases") or [] if str(a).strip()]
     held = _change(
@@ -637,7 +645,7 @@ def name_free(text: str) -> dict:
     return {**out, "available": bool(answer.get("available")), "why": str(answer.get("why") or "")}
 
 
-def _signed_post(rest: str, payload: dict, user=None):
+def _signed_post(rest: str, payload: dict, user=None, timeout: float = TIMEOUT):
     """A request to the relay's service signed with this Rouh's daily key, as the claim is."""
     import httpx
 
@@ -653,15 +661,18 @@ def _signed_post(rest: str, payload: dict, user=None):
     headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Rouh relay",
                **_signed(me["seed"], "POST", url, body)}
     try:
-        got = httpx.post(url, content=body, headers=headers, timeout=TIMEOUT)
+        got = httpx.post(url, content=body, headers=headers, timeout=timeout)
     except httpx.HTTPError as exc:
-        raise Refused(f"{urlsplit(url).hostname} could not be reached ({type(exc).__name__}). Try again in a moment.") from None
+        raise Unreached(f"{urlsplit(url).hostname} could not be reached ({type(exc).__name__}). Try again in a moment.") from None
+    try:
+        answer = got.json() or {}
+    except ValueError:
+        answer = {}
+    if isinstance(answer, dict):
+        _keep_land_changes(answer, refused=got.status_code >= 400 and _too_many(_said(got)))
     if got.status_code >= 400:
         raise Refused(_said(got) or f"{urlsplit(url).hostname} answered {got.status_code}.")
-    try:
-        return got.json() or {}
-    except ValueError:
-        return {}
+    return answer if isinstance(answer, dict) else {}
 
 
 #: Choosing a name is one claim at a time: a second press while one is on its way is not a second
@@ -701,12 +712,31 @@ def choose_name(text: str, user=None) -> dict:
         held = read()
         if name and str(held.get("chosen") or "") == f"{name}.{domain()}":
             return retry_name()
-        answer = _signed_post("name", {"name": name}, user)
+        had = str(held.get("chosen") or "")
+        try:
+            answer = _signed_post("name", {"name": name}, user, timeout=NAME_TIMEOUT)
+        except Unreached:
+            # rouh.land may have taken it all the same, after this Rouh stopped waiting (21 December
+            # 2026: a name taken there and never here, so it never came up, and counted). What rouh.land
+            # holds is read back with a claim, whose answer names the chosen name, and kept.
+            answer = _what_land_holds(user)
+            if answer is None:
+                raise Refused("rouh.land did not answer in time, and Rouh could not ask it again. "
+                              "Rouh checks by itself in a few minutes which name rouh.land holds; "
+                              "you can try again then.") from None
+            if str(answer.get("chosen") or "").split(".")[0] != name:
+                raise Refused("rouh.land did not answer in time, and it has not taken the name. "
+                              "Nothing changed: try again.") from None
+            log.warning("relay: rouh.land took %s although its answer did not arrive in time", name or "the born name")
         chosen = str(answer.get("chosen") or "").strip().lower().rstrip(".")
         aliases = [str(a).strip().lower().rstrip(".") for a in answer.get("aliases") or [] if str(a).strip()]
         host = read().get("hostname") or str(answer.get("hostname") or "").strip().lower()
-        _change(chosen=chosen or None, aliases=[a for a in aliases if a != host] or None, chosen_at=time.time(),
-                chosen_ok_at=None, name_said=None)
+        now = time.time()
+        _change(chosen=chosen or None, aliases=[a for a in aliases if a != host] or None, chosen_at=now,
+                chosen_claimed_at=now if chosen else None, chosen_ok_at=None, name_said=None)
+        if not chosen and had:
+            # Back to the born name only: that works at once, so it is a change made now.
+            _count_change(now, "")
         allow_host()
         SUPERVISOR.restart_wanted = True
         SUPERVISOR.cert_now = True
@@ -792,7 +822,9 @@ def address_letter(user=None, welcome: dict | None = None) -> dict:
 
 #: How many changes of the name a Rouh may make in any `CHANGES_DAYS` days, a rolling window (Petar,
 #: 19 November 2026: at most 2 name changes, "so it is not 24h it is 15 days"). Going back to the born
-#: name is a change too; a change that did not come up and was put back is not counted (`_count_change`).
+#: name is a change too. Only a change that worked counts: a name counts once it answers from outside,
+#: never when it is asked for (Petar, 21 December 2026, `_count_change`). rouh.land keeps the count that
+#: refuses; when it sends it, it is the one shown (`_keep_land_changes`).
 CHANGES_ALLOWED = 2
 CHANGES_DAYS = 15
 CHANGES_WINDOW = CHANGES_DAYS * 24 * 3600.0
@@ -818,7 +850,9 @@ def changes_made(held: dict | None = None, now: float | None = None) -> list[flo
     held = read() if held is None else held
     now = time.time() if now is None else now
     out = []
-    for at in held.get("name_changes") or []:
+    # rouh.land's count, when it sent one, is the one that refuses; else this Rouh's own.
+    kept = held.get("land_changes") if held.get("land_changes") is not None else held.get("name_changes")
+    for at in kept or []:
         try:
             at = float(at)
         except (TypeError, ValueError):
@@ -828,14 +862,23 @@ def changes_made(held: dict | None = None, now: float | None = None) -> list[flo
     return sorted(out)
 
 
+#: How long a refusal for too many changes, from a rouh.land that sends no count, holds the card at none left.
+LAND_REFUSED_FOR = 3600.0
+
+
 def changes_left(held: dict | None = None, now: float | None = None) -> dict:
     """{left, limit, days, next_at, back_at}: how many changes may still be made now; when the next
     one is allowed once none are left (0 while one is); and when the oldest change counted stops
     counting, which gives one back (0 when none is counted)."""
+    held = read() if held is None else held
     now = time.time() if now is None else now
     made = changes_made(held, now)
     left = max(0, CHANGES_ALLOWED - len(made))
     next_at = 0.0 if left else made[len(made) - CHANGES_ALLOWED] + CHANGES_WINDOW
+    refused_at = float(held.get("land_refused_at") or 0)
+    if left and held.get("land_changes") is None and now - refused_at < LAND_REFUSED_FOR:
+        # rouh.land said no change is left and sent no count: the card says the same, never "Both are left".
+        left, next_at = 0, refused_at + LAND_REFUSED_FOR
     return {"left": left, "limit": CHANGES_ALLOWED, "days": CHANGES_DAYS, "next_at": next_at,
             "back_at": made[0] + CHANGES_WINDOW if made else 0.0, "held_days": NAME_HELD_DAYS}
 
@@ -857,20 +900,86 @@ def _when(at: float, zone=None) -> str:
     return f"{day} at {then.strftime('%H:%M')}"
 
 
-def _count_change(at: float) -> None:
-    """Write a change down as made, at the time it was asked for (`change_name`)."""
+def _count_change(at: float, name: str) -> None:
+    """Write a change down as made, once it works: the chosen name answering from outside, or the
+    born name alone again (Petar, 21 December 2026: an attempt that never worked counted). rouh.land
+    is told the same, so its count is of names that went live too (`_tell_land_live`)."""
     with _LOCK:
         held = read()
         kept = [a for a in changes_made(held) if a != at] + [at]
-        _change(name_changes=kept[-(CHANGES_ALLOWED * 4):])
+        _change(name_changes=kept[-(CHANGES_ALLOWED * 4):], land_refused_at=None)
+    _tell_land_live(name)
 
 
-def _uncount_change(at: float) -> None:
-    """A change that did not come up and was put back is not a change."""
-    with _LOCK:
-        held = read()
-        kept = [a for a in held.get("name_changes") or [] if a != at]
-        _change(name_changes=kept or None)
+def _tell_land_live(name: str) -> None:
+    """Tell rouh.land that ``name`` ("" for the born one alone) works now, so it counts that change
+    and only changes that went live. A rouh.land from before it answers 404, and is let be."""
+    def tell():
+        try:
+            _signed_post("name/live", {"name": name})
+        except Exception as exc:  # noqa: BLE001 - only rouh.land's count is behind until it can be told
+            log.info("relay: rouh.land was not told %s works: %s", name or "the born name", exc)
+
+    threading.Thread(target=tell, name="relay-name-live", daemon=True).start()
+
+
+def _too_many(said: str) -> bool:
+    """Whether rouh.land refused a name because this Rouh changed it too often."""
+    return "changed its name" in said and "days" in said
+
+
+def _keep_land_changes(answer: dict, refused: bool = False) -> None:
+    """rouh.land's own count of this Rouh's name changes, from any answer that carries it
+    (``changes``: {"made": [unix times]}), is the one the card shows: rouh.land is what refuses.
+    A refusal for too many changes from a rouh.land that sends no count is kept as such, for an hour."""
+    got = answer.get("changes")
+    if isinstance(got, dict) and isinstance(got.get("made"), list):
+        made = []
+        for at in got["made"]:
+            with contextlib.suppress(TypeError, ValueError):
+                made.append(float(at))
+        _change(land_changes=sorted(made), land_changes_at=time.time(), land_refused_at=None)
+    elif refused:
+        _change(land_refused_at=time.time())
+
+
+def _what_land_holds(user=None) -> dict | None:
+    """What rouh.land holds for this Rouh now ({chosen, aliases, ...}, as a claim answers), kept
+    here; None when it could not be asked."""
+    try:
+        claim(user)
+    except Refused as exc:
+        log.info("relay: could not ask rouh.land which name it holds: %s", exc)
+        return None
+    held = read()
+    return {"chosen": held.get("chosen") or "", "aliases": held.get("aliases") or [], "hostname": held.get("hostname")}
+
+
+#: How often a Rouh asks rouh.land which name it holds, so a name taken there and not here is found:
+#: every half hour, and every five minutes while the chosen name is not working.
+RESYNC_EVERY = 30 * 60.0
+RESYNC_FAILING = 5 * 60.0
+
+
+def resync_name(user=None) -> bool:
+    """Ask rouh.land which chosen name it holds for this Rouh; when it is not the one held here, take
+    it and set it up from now. True when it changed."""
+    held = read()
+    if (held.get("rename") or {}).get("state") == "working" or _NAME_LOCK.locked():
+        return False
+    was = str(held.get("chosen") or "")
+    got = _what_land_holds(user)
+    if got is None:
+        return False
+    now_chosen = str(got.get("chosen") or "")
+    if now_chosen == was:
+        return False
+    now = time.time()
+    _change(chosen_at=now, chosen_claimed_at=now if now_chosen else None, chosen_ok_at=None, name_said=None)
+    allow_host()
+    log.warning("relay: rouh.land holds %s as this Rouh's name, not %s: set up now",
+                now_chosen or "none", was or "none")
+    return True
 
 
 def change_name(text: str, user=None, zone=None) -> dict:
@@ -910,8 +1019,7 @@ def change_name(text: str, user=None, zone=None) -> dict:
     except Refused as exc:
         _change(rename=None)
         raise Refused(str(exc)) from None
-    # rouh.land took it: it counts from now, and stops counting only if it is put back (`_roll_back`).
-    _count_change(at)
+    # Counted only once it works (`_count_change`, from `check_chosen_from_outside`), never at the claim.
     if to_born:
         _rename_end("done", f"{host} is your address again.")
     else:
@@ -937,8 +1045,6 @@ def _roll_back(r: dict, why: str) -> None:
     """The new name did not come up: take the old chosen name back (or none, for the born one).
     rouh.land lets a Rouh take back a name it gave up, at once. If even that is refused, the
     chosen name is given up, which leaves the born name, which always answers."""
-    with contextlib.suppress(Exception):
-        _uncount_change(float(r.get("at") or 0))
     back = str(r.get("back_to") or "")
     label = back[: -len(domain()) - 1] if back.endswith("." + domain()) else ""
     born = str(read().get("hostname") or "")
@@ -1435,6 +1541,11 @@ def check_chosen_from_outside(held: dict | None = None) -> bool:
     if ok:
         _change(chosen_ok_at=time.time(), name_said=None)
         log.info("relay: %s answers from outside", chosen)
+        claimed = float(held.get("chosen_claimed_at") or 0)
+        if claimed and float(read().get("chosen_counted_at") or 0) != claimed:
+            # The first time this choice works: now it is a change (`_count_change`).
+            _change(chosen_counted_at=claimed)
+            _count_change(time.time(), chosen.split(".")[0])
     else:
         _change(name_said=said)
     return ok
@@ -1731,6 +1842,8 @@ class Supervisor:
         cert_backoff = 900.0
         name_tries = probe_misses = 0
         chosen_look = down_look = move_look = 0.0
+        # rouh.land is asked which name it holds a minute after the start, then every `RESYNC_EVERY`.
+        resync_look = time.time() - RESYNC_EVERY + 60.0
         while True:
             try:
                 held = read()
@@ -1763,6 +1876,12 @@ class Supervisor:
                         self.restart_wanted = True
                         cert_wait_until = 0.0
                         cert_backoff = 900.0
+                        held = read()
+                failing = bool(held.get("chosen")) and name_progress(held)["state"] == "failed"
+                if time.time() - resync_look >= (RESYNC_FAILING if failing else RESYNC_EVERY):
+                    resync_look = time.time()
+                    if await asyncio.to_thread(resync_name):
+                        self.restart_wanted = self.cert_now = True
                         held = read()
                 if self.proc is None or self.proc.returncode is not None or self.restart_wanted:
                     if self.proc is not None and self.proc.returncode is not None:
