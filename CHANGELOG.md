@@ -6,6 +6,30 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.16.1 - 21 December 2026
+
+Commit `d1f373251b2b`.
+
+- Rouh: a chat or a task pressed in Active or Chats is on the screen at once
+
+## Rouh 1.16.0 - 21 December 2026
+
+Commit `300e386b2ee0`. Changes the database: a Rouh saves a copy of it first. Changes an installation's settings.
+
+- Stack test: page.trials reads the Fix list's pages, and an update's drive looks again for its own run
+- Github reads are signed with the owner's GitHub token when one is kept
+- Rouh: Move to your Chats says what it is when held
+- Rouh: Move this chat puts tasks and chats side by side, and Your Chats is a button of its own
+- Rouh: a job's report never shows its suggested replies as raw tags; they are buttons under it
+- Stack test: page.trials reads the trial it started, not a list the Trials page no longer sends
+- Releases: Tests on main read once a look, passes kept, why said in words, and a release held back a day is alarmed
+- Rouh: twenty settling-in genes for a newcomer's first hour and first ten hours
+- Base 1.0.29: 2 Debian security updates
+- Rouh: the slow pages Petar uses most answer in well under a second, and every page's real load time is kept
+- Rouh: the Active bar's open slot stands out and its ⋯ is seen at rest, after the trial
+- Rouh: the Active bar's four fixes - no spinner, the ⋯ clear of the tile, one hover tip, the open slot as a tab joined to the page
+- And 150 smaller changes
+
 ## Rouh 1.15.0 - 16 December 2026
 
 Commit `5900cf13ff4d`. Changes the database: a Rouh saves a copy of it first. Changes an installation's settings.
