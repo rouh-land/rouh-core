@@ -3587,7 +3587,7 @@ function onToolEnd(m) {
 
 export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
-  closeEmptyAssistant, copyFrom, drawWords, dropEmpty, editTurn, endTurnOnScreen,
+  closeEmptyAssistant, copyFrom, drawWords, dropEmpty, dropPartial, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,
   onSteerTaken, onTrace,
   onPermissionAsk, onPermissionDone, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,

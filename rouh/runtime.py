@@ -7525,7 +7525,13 @@ class Session:
                 # instead would throw away the first words of the sentence,
                 # which is how a Bulgarian question became a Russian one.
                 self.live = LiveEars(config, heard=_heard_names)
-                self.live_open = asyncio.create_task(self.live.open(self._on_partial))
+                # The callback carries this utterance's own `into_box`: `speech_end` clears the
+                # tab's flag before the transcriber has finished, and its last "still being said"
+                # words used to arrive after that and be drawn in the chat as a dashed preview of
+                # a dictation that only ever went into the box (Petar, 21 December 2026: "But I
+                # see it double on the screen").
+                self.live_open = asyncio.create_task(self.live.open(
+                    self._no_partial if self.into_box else self._on_partial))
 
         elif kind == "speech_end":
             self.turn_times = {"speech_end": time.monotonic()}
@@ -8395,6 +8401,10 @@ class Session:
         if self.into_box:
             return
         await self.emit({"type": "stt", "text": text, "final": False})
+
+    async def _no_partial(self, text: str) -> None:
+        # A dictated utterance's words as they are heard: for the box alone, so never said.
+        return
 
     async def _transcribe_batch(self, pcm: bytes) -> str:
         try:

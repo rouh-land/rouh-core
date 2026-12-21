@@ -12,7 +12,7 @@ import { S, send, tabChatWanted } from 'app/socket.js';
 import { A, acquireMic, beginUtterance, endUtterance, MIC, micWhy, releaseMic } from 'app/voice.js';
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
-import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
+import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPartial, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
   emptyWords, markChosenReply, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
@@ -131,6 +131,8 @@ var DICT = { pieces: /** @type {string[]} */ ([]), drop: 0 };
     the last one back after Stop puts the whole of it into the box.
     @param {string} text */
 function dictated(text) {
+  // Dictated words are never in the chat, not even half heard: a preview of them there is a stray.
+  dropPartial();
   A.boxWaiting = Math.max(0, A.boxWaiting - 1);
   if (DICT.drop > 0) { DICT.drop--; return; }
   text = String(text || '').trim();
@@ -2798,6 +2800,9 @@ function earlyFlush() {
 // A message this tab typed, on the screen as it was sent, and the turn it
 // starts.
 function drawTyped(text, files) {
+  // A preview of words still being said is not this message, and never stays beside it
+  // (Petar, 21 December 2026, a dictated message shown twice: "But I see it double on the screen").
+  dropPartial();
   T.typed = newTurn('You', 'user');
   drawTurnFiles(T.typed, files);
   drawWords(T.typed.body, text);
