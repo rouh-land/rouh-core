@@ -469,8 +469,11 @@ def _number_here() -> str:
 
         b = base()
         here = code_evolution.shown().get("through") or b.get("release") or ""
-        if here or b.get("how") != "history":
-            return number_of(here)
+        found = number_of(here)
+        if found or b.get("how") != "history":
+            return found
+        # A whole copy of the history also keeps a recorded start (`record_start`), which is no release:
+        # the releases its code contains say the number (21 December 2026, the Creator Rouh had none).
         rel = state().get("release") or {}
         for r in [rel, *(rel.get("recent") or [])]:
             c = str(r.get("commit") or "")
