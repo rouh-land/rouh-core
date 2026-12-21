@@ -194,7 +194,8 @@ class Settings:
     #: `~/.claude/settings.json`, and a run names the model on the command
     #: line rather than inheriting it, so the two are only ever the same model
     #: because this line says so. It moves when that one does.
-    model: str = field(default_factory=lambda: _env("ONE_MODEL", "claude-opus-5-5"))
+    #: Opus 5.6 since 21 December 2026, with the Smart tier.
+    model: str = field(default_factory=lambda: _env("ONE_MODEL", "claude-opus-5-6"))
     #: How hard a run thinks, as `claude --effort`. A run is a background
     #: worker: nobody is sitting with their mouth open waiting for it, so it is
     #: worth the thinking. Rouh's own jobs - delegate_task, assistant jobs

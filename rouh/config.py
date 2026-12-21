@@ -209,7 +209,7 @@ def takes_system_messages(model: str) -> bool:
 
 #: The models on the list (`MODEL_CHOICES`), and those to come, that take a
 #: system message inside `messages` (`takes_system_messages`).
-_SYSTEM_MESSAGES = ("claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-fable-5-1",
+_SYSTEM_MESSAGES = ("claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-opus-5", "claude-opus-4-8", "claude-fable-5-1",
                     "claude-fable-5", "claude-sonnet-5-5", "claude-haiku-5-5")
 
 
@@ -301,7 +301,12 @@ LUNA = "gpt-6-luna"
 #: not here because it is read as Opus 5.5 (`REPLACED`). A use that can only
 #: ask one company is offered only that company's (`modeldefaults.USES`).
 ANTHROPIC_CHOICES = (
+    # Opus 5.6 and Sonnet 5.6, since 21 December 2026, the day Anthropic's API first listed
+    # them for Rouh's key; Petar that day: "add 5.6 to rouh land list of models and set it
+    # as the default for smart model".
+    ("claude-opus-5-6", "Opus 5.6"),
     ("claude-opus-5-5", "Opus 5.5"),
+    ("claude-sonnet-5-6", "Sonnet 5.6"),
     ("claude-sonnet-5", "Sonnet 5"),
     ("claude-haiku-4-5", "Haiku 4.5"),
     ("claude-fable-5-1", "Fable 5.1"),

@@ -412,7 +412,9 @@ def window_tokens(usage) -> int:
 #: `costs.PRICES`. A model not named here is taken to be the smaller size,
 #: because the only cost of guessing low is a cache written again.
 WINDOWS = {
+    "claude-opus-5-6": 1_000_000,
     "claude-opus-5-5": 1_000_000,
+    "claude-sonnet-5-6": 1_000_000,
     "claude-opus-5": 1_000_000,
     "claude-opus-4-8": 1_000_000,
     "claude-opus-4-7": 1_000_000,

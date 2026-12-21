@@ -62,7 +62,9 @@ log = logging.getLogger("rouh.costs")
 #: The fallback, used only for a model no standard prices (`rates_of`). Dollars per million
 #: tokens: (input, output). From Anthropic's list prices.
 PRICES = {
+    "claude-opus-5-6": (4.00, 20.00),
     "claude-opus-5-5": (4.00, 20.00),
+    "claude-sonnet-5-6": (2.00, 10.00),
     "claude-opus-5": (5.00, 25.00),
     "claude-opus-4-8": (5.00, 25.00),
     "claude-opus-4-7": (5.00, 25.00),
@@ -148,6 +150,7 @@ CACHE_WRITE_HOUR = 2.0
 #: model before it charged, so a cached turn on it is cheaper than the
 #: constant would say. Keyed like `PRICES` and matched the same way.
 CACHE_READS = {
+    "claude-opus-5-6": 0.05,
     "claude-opus-5-5": 0.05,
     # $0.25 against $10.00: a quarter of what the tenth above would charge.
     "claude-fable-5-1": 0.025,
