@@ -1729,6 +1729,9 @@ class Supervisor:
         self.restart_wanted = False
         # A name was just chosen: its certificate is asked for now, not after a backoff.
         self.cert_now = False
+        # The names frpc was started with on its https side (`frpc_config`: only those the certificate
+        # covered then), so a name the certificate covers since is never left off it.
+        self.locked: list[str] = []
 
     # what the page sees
 
@@ -1794,6 +1797,7 @@ class Supervisor:
         local = f"127.0.0.1:{config.port}"
         cfg = os.path.join(folder(), "frpc.toml")
         text = frpc_config(held, self.admin_port, local)
+        self.locked = [n for n in hostnames(held) if n in _cert_names(held)]
         with open(cfg, "w", encoding="utf-8") as fh:
             fh.write(text)
         os.chmod(cfg, 0o600)
@@ -1883,6 +1887,14 @@ class Supervisor:
                     if await asyncio.to_thread(resync_name):
                         self.restart_wanted = self.cert_now = True
                         held = read()
+                if (self.proc is not None and self.proc.returncode is None and not self.restart_wanted
+                        and any(n in _cert_names(held) and n not in self.locked for n in hostnames(held))):
+                    # The certificate covers a name frpc's https side does not carry: on 21 December 2026
+                    # a Mac's chosen name got its certificate and then no restart, so it never answered
+                    # from outside. Whatever the cause, frpc is started again with it.
+                    log.warning("relay: the certificate covers %s, which frpc does not carry yet: starting it again",
+                                ", ".join(n for n in hostnames(held) if n in _cert_names(held) and n not in self.locked))
+                    self.restart_wanted = True
                 if self.proc is None or self.proc.returncode is not None or self.restart_wanted:
                     if self.proc is not None and self.proc.returncode is not None:
                         log.warning("relay: frpc ended (%s); starting it again", self.proc.returncode)
