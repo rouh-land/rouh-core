@@ -6,6 +6,34 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.17.0 - 21 December 2026
+
+Commit `bd2dc334ef72`. Changes an installation's settings.
+
+- Models: Opus 5.6 (and Sonnet 5.6) on the list, and Opus 5.6 first on the Smart tier
+
+## Rouh 1.16.4 - 21 December 2026
+
+Commit `8ac2a9938742`.
+
+- Voice: a dictated message shows once, never beside a leftover dashed preview of it
+- Voice: Dictate and the voice conversation open the microphone on an iPhone again
+- Voice: Dictate waits for a microphone another app holds, and says why when it cannot get one
+
+## Rouh 1.16.3 - 21 December 2026
+
+Commit `890027cf81a5`.
+
+- Designs, relay: made-up addresses and the choose_name example on rouh.is, the relay's domain
+
+## Rouh 1.16.2 - 21 December 2026
+
+Commit `0d0a5834d182`.
+
+- Relay: frpc is started again whenever the certificate covers a name its https side does not carry
+- Relay: a name counts only once it works, a late answer from rouh.land is not lost, and the card agrees with rouh.land's refusal
+- Changelog: Rouh 1.16.1 [skip ci]
+
 ## Rouh 1.16.1 - 21 December 2026
 
 Commit `d1f373251b2b`.
