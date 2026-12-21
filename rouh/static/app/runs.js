@@ -19,7 +19,7 @@ import { scrollDown } from 'app/transcript.js';
 import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, FILING,
   footnotes, frameLoad, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, newChatSaying, renderBlock,
   renderMarkdown, showLayer, sourcesLast, standingDown, svgEl, taskPageFolder, WORKSPACE_ROUTE } from 'app/cards.js';
-import { chatById, chatMenuShow, CHATS, FORKS, isSendKey, keysPlaceholder, openChat, sendKeys, showCrumb, withSendKeys } from 'app/chats.js';
+import { chatById, chatMenuShow, CHATS, FORKS, quickThread, isSendKey, keysPlaceholder, openChat, sendKeys, showCrumb, withSendKeys } from 'app/chats.js';
 import { detachAsk } from 'app/search.js';
 import { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrIsTasksOwn, addrOf, addrOfFolder, addrPlaceLink, addrRead,
   addrTouch, navRename } from 'app/address.js';
@@ -6344,7 +6344,11 @@ function pickThread(task) {
   // "I change between pages of the same content ... and if I have nested
   // conversations it takes me out of the nested conversation").
   if (forkLineHere(task)) return;
-  if (send({ type: 'open_thread', task: task })) { ADDR.thread = task; ADDR.half = ''; }
+  // Asked as always, and on the screen at once when the page knows which chat that is (`quickThread`).
+  // Noted after the drawing, which settles the move before it.
+  var sent = send({ type: 'open_thread', task: task });
+  if (sent) quickThread(task);
+  if (sent) { ADDR.thread = task; ADDR.half = ''; }
 }
 
 /* One step. A step built the old way has a page and is framed; a step Rouh

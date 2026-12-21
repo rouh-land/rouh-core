@@ -450,7 +450,7 @@ function tasksHold(on) {
   }
   TASKS_FULL = on && !CHAT_KEPT;
   sbApply();
-  growInput();
+  growSoon();
 }
 
 /* The tasks take the conversation back.
@@ -477,7 +477,7 @@ function chatIsWanted() {
   // over too. They are opening a conversation; they get one they can see.
   cols.chat = true;
   sbApply();
-  growInput();
+  growSoon();
 }
 
 /* The conversation put away, from the cross over it or a second press of
@@ -1152,7 +1152,7 @@ function panelsForChat(chat) {
     if (!shown.canvas && typeof pane !== 'undefined' && pane === 'canvas') cols.canvas = true;
   }
   sbApply(Date.now() < PANELS.quietUntil);
-  growInput();
+  growSoon();
 }
 
 // The person left this chat with the canvas alone on the screen.
@@ -2160,6 +2160,16 @@ var composerControls = $('composerControls');
 // and the transcript above it gives up the height. Fifteen lines, or nearly
 // half the window, whichever comes first, and then it scrolls instead of
 // growing (`growToLines`).
+/* The box measured once, just before the next frame is drawn, for the moves that change the columns
+   while a chat or a page is being put on the screen. Measured there and then, it made the browser lay
+   the whole page out in the middle of the move, and again after it: a third of a press's 150 ms (21
+   December 2026, "chats and tasks load blazingly fast"). */
+var GROW_SOON = 0;
+function growSoon() {
+  if (GROW_SOON) return;
+  GROW_SOON = window.requestAnimationFrame(function () { GROW_SOON = 0; growInput(); });
+}
+
 function growInput() {
   if (!input) return;
   // The meter and the controls under the text are part of the block the

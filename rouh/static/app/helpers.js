@@ -256,7 +256,18 @@ function holdHelpLive() {
   } catch (err) { return false; }
 }
 
-export { $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
+/* `go` once the browser has drawn what was just changed: a press's own mark is seen at once, and the
+   heavier work after it does not hold that frame back (21 December 2026, "chats and tasks load
+   blazingly fast"). A browser that draws no frame (a tab in the background) does not hold `go`
+   either: it runs within a tenth of a second whatever happens. @param {() => void} go */
+function afterPaint(go) {
+  var done = false;
+  var run = function () { if (!done) { done = true; go(); } };
+  window.requestAnimationFrame(function () { window.setTimeout(run, 0); });
+  window.setTimeout(run, 100);
+}
+
+export { afterPaint, $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
 
 /** How long a build is expected to take, as a run's head says it, or "" for no number. The number is
  * `expected_min` on a build's row (`rouh/build_time.py`, task 232, problem S6): the model's guess from

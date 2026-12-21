@@ -3710,7 +3710,64 @@ function frameLoad(frame, href) {
   // Only the newest load of this frame is ever shown: a reader who clicks
   // twice sees the second page, not whichever answered last.
   var mine = frame.rouhLoad = (frame.rouhLoad || 0) + 1;
-  return fetch(u.href, { credentials: 'same-origin' })
+  var key = frame === tasksFrame() ? pageKey(u) : '';
+  var kept = key ? PAGES.kept[key] : null;
+  var fresh = pageRead(u, key);
+  if (kept) {
+    // The page as this tab last read it, on the screen at once; the page as it is now, when it comes
+    // and only if it is not the same, in its place (`PAGES`).
+    var shown = frameShow(frame, u, kept);
+    fresh.then(function (got) {
+      if (frame.rouhLoad !== mine || !got.ok || got.text === kept.text) return;
+      frameShow(frame, u, got);
+    });
+    return Promise.resolve(shown);
+  }
+  return fresh.then(function (got) {
+    if (frame.rouhLoad !== mine) return { ok: got.ok, title: '' };
+    return frameShow(frame, u, got);
+  });
+}
+
+/* The pages of tasks this tab has read, kept to be shown the moment one is opened again.
+
+   Petar, 21 December 2026: "the most important thing is that chats and tasks load blazingly fast".
+   A task's page is drawn by the server from every step under it, a third of a second and more for a
+   big one (task 197, 79 steps, 650 KB), and then it crosses the relay. So the canvas keeps the last
+   copy of each it read, shows that at once when the task is opened again, and reads it anew behind
+   it: a page that has not changed, which is nearly always, stays exactly as it is; one that has is
+   put in its place when it comes. A task is also read ahead while the pointer rests on it in Active
+   (`pageAhead`), and a press while that reading is on its way waits for that one rather than asking
+   again. Only the canvas's own pages, by their whole address; a page opened at a comment or an old
+   version is read fresh every time. */
+var PAGES = {
+  /** @type {Record<string, {ok: boolean, status: number, text: string, landed?: string, page?: string, why?: string}>} */
+  kept: {},
+  /** @type {string[]} */
+  order: [],
+  /** The readings on their way, by address. @type {Record<string, Promise<any>>} */
+  going: {}
+};
+//: The most pages kept, and the largest kept: a page past it is read fresh every time.
+var PAGES_KEEP = 8;
+var PAGE_KEEP_MOST = 3 * 1024 * 1024;
+
+/** @param {URL} u */
+function pageKey(u) {
+  if (u.searchParams.has('comment') || u.searchParams.has('version') || u.searchParams.has('y')) return '';
+  return u.pathname + u.search;
+}
+
+/** One reading of a page, shared by whoever asks for it while it is on its way, and kept once it came.
+    @param {URL} u @param {string} key */
+function pageRead(u, key, later) {
+  if (key && PAGES.going[key]) return PAGES.going[key];
+  /** @type {RequestInit} */
+  var how = { credentials: 'same-origin' };
+  // Read ahead, nobody waiting on it yet: in the server's own lane for that (`X-Rouh-Later`), and never
+  // said as a slow screen (app/build_more.js).
+  if (later) how.headers = { 'X-Rouh-Later': later };
+  var going = fetch(u.href, how)
     .then(function (r) {
       var landed = '';
       // Where the fetch ended up, which is not where it was sent when Rouh
@@ -3738,34 +3795,66 @@ function frameLoad(frame, href) {
       return { ok: false, status: 0, text: '', why: String(err && err.message || err) };
     })
     .then(function (/** @type {{ok: boolean, status: number, text: string, landed?: string, page?: string, why?: string}} */ got) {
-      if (frame.rouhLoad !== mine) return { ok: got.ok, title: '' };
-      if (got.ok) {
-        frameWrite(frame, got.text);
-        // A link that named a place in the page (`other.html#part`): the
-        // fetch carried no fragment, so the page is asked to go there once
-        // it has loaded (`pages.HASH_MESSAGE`).
-        if (u.hash && u.hash !== '#') {
-          frame.addEventListener('load', function () {
-            try { frame.contentWindow.postMessage({ type: 'rouh-frame-hash', hash: u.hash }, '*'); }
-            catch (err) {}
-          }, { once: true });
+      if (key) {
+        delete PAGES.going[key];
+        if (got.ok && got.text.length <= PAGE_KEEP_MOST) {
+          PAGES.kept[key] = got;
+          var at = PAGES.order.indexOf(key);
+          if (at >= 0) PAGES.order.splice(at, 1);
+          PAGES.order.push(key);
+          while (PAGES.order.length > PAGES_KEEP) delete PAGES.kept[PAGES.order.shift() || ''];
         }
-        // Which workspace page this frame is showing. The Ask AI relay below
-        // reads it from here rather than from anything the page inside says:
-        // the page runs its own scripts, and what it may ask about is the
-        // page it already is.
-        frame.rouhAt = (got.page && got.page.indexOf(WORKSPACE_ROUTE) === 0 && got.page)
-          || got.landed || u.pathname;
       }
-      else if (got.status === 401 || got.status === 403)
-        frameWrite(frame, frameSays('Your sign-in has run out. Reload Rouh to read this page.'));
-      else if (got.status)
-        frameWrite(frame, frameSays('That page could not be read: the server said ' + got.status + '.'));
-      else frameWrite(frame, frameSays('That page could not be read: ' + (got.why || 'no answer')));
-      return { ok: got.ok, status: got.status, landed: got.landed || '', why: got.why || '',
-               page: got.ok ? got.page || '' : '',
-               title: got.ok ? frameTitle(got.text) : '' };
+      return got;
     });
+  if (key) PAGES.going[key] = going;
+  return going;
+}
+
+/** A task's own page read ahead of the press that opens it, unless it is kept or on its way already.
+    `quiet` is a reading nobody may want for a while (the page idle), after everything else.
+    @param {string} url the page's workspace address (`taskUrl`) @param {boolean} [quiet] */
+function pageAhead(url, quiet) {
+  if (!url) return;
+  var u;
+  try { u = new URL(url, location.href); } catch (err) { return; }
+  if (u.origin !== location.origin || u.pathname.indexOf(WORKSPACE_ROUTE) !== 0) return;
+  u.searchParams.set('framed', '1');
+  u.searchParams.set('hosted', '1');
+  var key = pageKey(u);
+  if (!key || PAGES.kept[key] || PAGES.going[key]) return;
+  pageRead(u, key, quiet ? '1' : 'now');
+}
+
+/** What a reading of a page became, put into the frame. @param {HTMLIFrameElement} frame @param {URL} u
+    @param {{ok: boolean, status: number, text: string, landed?: string, page?: string, why?: string}} got */
+function frameShow(frame, u, got) {
+  if (got.ok) {
+    frameWrite(frame, got.text);
+    // A link that named a place in the page (`other.html#part`): the
+    // fetch carried no fragment, so the page is asked to go there once
+    // it has loaded (`pages.HASH_MESSAGE`).
+    if (u.hash && u.hash !== '#') {
+      frame.addEventListener('load', function () {
+        try { frame.contentWindow.postMessage({ type: 'rouh-frame-hash', hash: u.hash }, '*'); }
+        catch (err) {}
+      }, { once: true });
+    }
+    // Which workspace page this frame is showing. The Ask AI relay below
+    // reads it from here rather than from anything the page inside says:
+    // the page runs its own scripts, and what it may ask about is the
+    // page it already is.
+    frame.rouhAt = (got.page && got.page.indexOf(WORKSPACE_ROUTE) === 0 && got.page)
+      || got.landed || u.pathname;
+  }
+  else if (got.status === 401 || got.status === 403)
+    frameWrite(frame, frameSays('Your sign-in has run out. Reload Rouh to read this page.'));
+  else if (got.status)
+    frameWrite(frame, frameSays('That page could not be read: the server said ' + got.status + '.'));
+  else frameWrite(frame, frameSays('That page could not be read: ' + (got.why || 'no answer')));
+  return { ok: got.ok, status: got.status, landed: got.landed || '', why: got.why || '',
+           page: got.ok ? got.page || '' : '',
+           title: got.ok ? frameTitle(got.text) : '' };
 }
 
 /* Where a frame is to be taken next, and by whom: this page.
@@ -7065,7 +7154,10 @@ function loadOlderCards() {
   // pushed the whole conversation down a line and back up just after the
   // snap. Petar, 15 October 2026 (fr_60918f90d0bb): "There is a snap and
   // after the snap some refresh happens. Can we not have it?"
-  if (note && !(opening && CARDS.keepCanvas)) noteShown(note, true);
+  // Nor for the first page of any chat being opened (21 December 2026): a chat now opens the moment it is
+  // pressed, and the note put up and taken down under its name was the screen jumping a line on every
+  // press. It is said only while the reader scrolls up for what came before.
+  if (note && !opening) noteShown(note, true);
   // Which chat's cards. Said rather than left to the server, so a switch
   // that crosses with a request already in flight cannot fill this chat's
   // conversation with the other one's cards.
@@ -7671,7 +7763,7 @@ document.addEventListener('keydown', function (e) {
   stopTheTurn();
 });
 
-export { newChatSaying, ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
+export { newChatSaying, pageAhead, ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
   cardsAdriftSay, cardsSettle, cardsUncover, CARDVIEW, cardViewClose,
   cardViewing, cardWaysSay, clearTheCards, clockOf, composeKept, composeSaid, contactNoteSaid,
   contentOpen, drawnClose, drawnOpen, FILING, footnotes, frameLoad, goalMapTell, goalShown, goToAddress,

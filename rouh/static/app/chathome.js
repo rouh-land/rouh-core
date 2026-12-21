@@ -31,10 +31,10 @@
  * Opening any chat, here or anywhere else, puts the list away (`rouh:chat-opened`); the Chats strip at the
  * left of a chat (`chatsStrip` in app/chats.js) brings it back.
  */
-import { $, el } from 'app/helpers.js';
+import { $, afterPaint, el } from 'app/helpers.js';
 import { shared } from 'app/shared.js';
 import { narrow, setPane } from 'app/controls.js';
-import { CHATS, chatShow, hintPut } from 'app/chats.js';
+import { CHATS, chatShow, hintPut, quickGlance } from 'app/chats.js';
 import { findShow } from 'app/search.js';
 import { addrTouch, navRename } from 'app/address.js';
 
@@ -315,7 +315,21 @@ function chRow(c, depth, subs, up, open) {
     card.classList.add('chm-one');
     b.appendChild(top);
   }
-  b.addEventListener('click', function () { if (open) open(); else chOpen(c.id); });
+  b.addEventListener('click', function () {
+    if (open) { open(); return; }
+    // The row stays pressed while the chat comes, and the browser draws that before the chat is put on
+    // the screen, so the press is seen the moment it lands (21 December 2026).
+    b.classList.add('chm-opening');
+    afterPaint(function () { chOpen(c.id); });
+  });
+  // Read ahead while the pointer rests on it, or as a finger lands, so the press draws it at once
+  // (`quickGlance`, app/chats.js).
+  if (!open) {
+    var rest = 0;
+    b.addEventListener('pointerenter', function () { rest = window.setTimeout(function () { quickGlance(c.id); }, 60); });
+    b.addEventListener('pointerleave', function () { window.clearTimeout(rest); });
+    b.addEventListener('pointerdown', function () { quickGlance(c.id); });
+  }
   // A chat in one of the Active groups carries the group's tile (`rouh/first_settled.py`, chat_active_tile).
   var settledB = /** @type {any} */ (window).RouhSettledB;
   if (settledB) settledB.chatTile(top, b, c.id);

@@ -12492,6 +12492,23 @@
     "line": "Copies the words to paste somewhere else"
    }
   },
+  "b2-code-copy": {
+   "at": [
+    ".code-copy"
+   ],
+   "name": "Copy this code",
+   "say": "Copies the code in this box, exactly as it is written, so you can paste it into a terminal, a file or another app. The icon turns into a tick for a moment once it is copied.",
+   "guide": [
+    "chat-actions"
+   ],
+   "line": "Copies the code to paste somewhere else",
+   "area": "chat",
+   "where": "on a code box in a message",
+   "first": {
+    "say": "Copies the code in this box, exactly as it is written, so you can paste it into a terminal, a file or another app. The icon turns into a tick for a moment once it is copied.",
+    "line": "Copies the code to paste somewhere else"
+   }
+  },
   "b2-act-edit": {
    "at": [
     ".turn > .turn-acts > .act-edit"

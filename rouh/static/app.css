@@ -6146,6 +6146,18 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   grid-template-columns: minmax(0, 1fr);
 }
 .empty { color: var(--dimmer); font-size: 13px; margin: 0; }
+/* A chat pressed with nothing kept of it yet: three quiet lines where its messages will be, until
+   the server's answer draws them (`quickOpening` in app/chats.js). Shapes, not words: the chat's
+   name above already says what is opening. At the foot of the conversation, where its newest
+   messages land, and clear of the chat's name floating over its top on a phone. */
+.transcript-opening { display: grid; gap: 10px; padding: 6px 0; min-height: 55vh; align-content: end; }
+.transcript-opening .opening-line { display: block; height: 12px; border-radius: 6px; background: var(--line);
+  animation: opening-breathe 1.2s ease-in-out infinite alternate; }
+.transcript-opening .opening-line:nth-child(1) { width: 62%; }
+.transcript-opening .opening-line:nth-child(2) { width: 88%; margin-left: auto; }
+.transcript-opening .opening-line:nth-child(3) { width: 46%; }
+@keyframes opening-breathe { from { opacity: 0.45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .transcript-opening .opening-line { animation: none; } }
 /* The chat's own name, at the top of its own conversation and inside the
    scroller, so it goes up with the first message and is there again at the
    beginning. It used to be in the row above, where it cost the scarcest line
@@ -12130,6 +12142,8 @@ html:not(.demo) .demo-dot:not(.keep) { display: none; }
   font: inherit; font-size: 12.5px; line-height: 18px; color: var(--dim); text-align: left;
 }
 .reading-strip[hidden] { display: none; }
+/* The chat before's figures while this chat's are on their way: their place kept, nothing said. */
+.reading-strip.reading-stale { visibility: hidden; }
 .reading-strip:hover { color: var(--text); }
 .reading-strip:focus-visible, .reading-btn:focus-visible, .reading-row:focus-visible,
 .reading-seg button:focus-visible, .reading-more:focus-visible {

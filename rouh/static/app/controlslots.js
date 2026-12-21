@@ -19,11 +19,11 @@
  *   dot, and "(2) word".
  * - Every change goes to the server and comes back to every open tab (`control_slots`).
  */
-import { $, el } from 'app/helpers.js';
-import { goToAddress, taskPageFolder } from 'app/cards.js';
-import { chatById, CHATS } from 'app/chats.js';
+import { $, afterPaint, el } from 'app/helpers.js';
+import { goToAddress, pageAhead, taskPageFolder } from 'app/cards.js';
+import { chatById, CHATS, quickGlance, quickKnown, quickRow } from 'app/chats.js';
 import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
-import { OBJ, tasksFrame, threadName } from 'app/runs.js';
+import { OBJ, taskUrl, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
 import { dotsRoll, navGroupShow } from 'app/navgroups.js';
 import { runCard, runStage } from 'app/build_wait.js';
@@ -533,6 +533,7 @@ function draw() {
   try { drawNow(); } catch (err) { console.warn('Control room: not drawn', err); }
   try { menuCopy(); } catch (err) { console.warn('Control room: the menu not fitted to the bar', err); }
   try { drawHere(); } catch (err) { console.warn('Control room: its buttons not drawn', err); }
+  try { aheadWarm(); } catch (err) { console.warn('Control room: nothing read ahead', err); }
 }
 
 /* The Control room button where the work is: on a task's
@@ -1203,23 +1204,141 @@ function slotById(id) {
   return null;
 }
 
+/** The thing a press on the slot opens: the one that needs him, else the one opened last. */
+function slotPick(slot) {
+  var now = slotNow(slot);
+  var waiting = now.items.filter(function (x) { return x.now.turn; })[0];
+  if (waiting) return waiting.it;
+  return (slot.items || []).slice().sort(function (a, b) { return (b.opened_at || 0) - (a.opened_at || 0); })[0] || null;
+}
+
 /** Opens the slot: on the item that needs him, else the one opened last. */
 function openSlot(slot, item) {
   if (!slot) return;
-  var now = slotNow(slot);
-  var pick = item || null;
-  if (!pick) {
-    var waiting = now.items.filter(function (x) { return x.now.turn; })[0];
-    if (waiting) pick = waiting.it;
-  }
-  if (!pick) {
-    pick = (slot.items || []).slice().sort(function (a, b) { return (b.opened_at || 0) - (a.opened_at || 0); })[0];
-  }
+  var pick = item || slotPick(slot);
   if (!pick) return;
   var address = itemNow(pick).address;
-  goToAddress(address);
-  sidebarDone();
+  // The tile is the open one the moment it is pressed, before anything has been read: the press is
+  // seen to have landed (Petar, 21 December 2026: "sometimes it feels like it is not working at all
+  // and you have a sense of urge to press again and again"). The bar is drawn again from the page as
+  // it then is, which says the same.
+  stripHereNow(slot.id);
+  if (pick.kind === 'chat') quickKnown(pick.ref);
+  // The rest once the browser has drawn that mark: putting a big chat or a task's page on the screen
+  // takes the page a tenth of a second and more, and the mark is not to wait for it.
+  afterPaint(function () {
+    goToAddress(address);
+    sidebarDone();
+  });
   post({ do: 'opened', slot: slot.id, item: pick.id }).catch(function () {});
+}
+
+/** The bar's tile of this slot marked as the open one, at once. @param {number} id */
+function stripHereNow(id) {
+  var strip = $('crRoomStrip');
+  if (!strip || strip.hidden) return;
+  Array.prototype.forEach.call(strip.querySelectorAll('.crr-sslot'), function (/** @type {HTMLElement} */ li) {
+    var mine = Number(li.getAttribute('data-id')) === id;
+    li.classList.toggle('here', mine);
+    var tileBtn = li.querySelector(':scope > .crr-srow > .crr-stile');
+    if (tileBtn) { if (mine) tileBtn.setAttribute('aria-current', 'page'); else tileBtn.removeAttribute('aria-current'); }
+  });
+}
+
+/* What a slot opens, read ahead of the press: the moment the pointer rests on its tile, and on the
+   press itself on a touch screen, where nothing rests first. A chat is asked for as the switch would
+   send it (`quickGlance`), and a task's page, or the page of the task a chat belongs to, is read into
+   the canvas's keeping (`pageAhead`); the press then draws from what came. Anything kept and current
+   is not asked for again. */
+function slotAhead(slot, item) {
+  var pick = item || slotPick(slot);
+  if (!pick) return;
+  if (pick.kind === 'chat') {
+    quickGlance(pick.ref);
+    var chat = chatById(pick.ref) || quickRow(pick.ref);
+    if (chat && chat.task) pageAhead(taskUrl(String(chat.task)));
+  } else if (pick.kind === 'task') {
+    var row = taskRow(pick.ref);
+    var folder = String((row ? row.folder : /** @type {any} */ (pick).folder) || '').replace(/^\/+|\/+$/g, '');
+    if (folder) pageAhead(taskUrl(folder));
+  }
+}
+
+/** The thing a pointer is over in the bar or the menu's list, with its slot. @param {Event} e */
+function aheadAt(e) {
+  var t = /** @type {HTMLElement} */ (e.target);
+  var act = t && t.closest ? t.closest('[data-act="open"], [data-act="opensub"], [data-act="fold"]') : null;
+  if (!act) return null;
+  var slot = slotOf(act);
+  if (!slot) return null;
+  var line = act.closest('.crr-sub, .crr-ssub');
+  var id = line ? Number(line.getAttribute('data-item')) : 0;
+  var thing = id ? (slot.items || []).filter(function (it) { return it.id === id; })[0] || null : null;
+  return { slot: slot, item: thing };
+}
+
+var AHEAD = { timer: 0, warmed: false };
+/** @param {HTMLElement|null} box the bar or the menu's list */
+function aheadWire(box) {
+  if (!box) return;
+  // A pointer passing over the bar on its way somewhere else reads nothing: it has to rest a moment.
+  box.addEventListener('pointerover', function (e) {
+    window.clearTimeout(AHEAD.timer);
+    var at = aheadAt(e);
+    if (at) AHEAD.timer = window.setTimeout(function () { slotAhead(at.slot, at.item); }, AHEAD_REST_MS);
+  });
+  box.addEventListener('pointerout', function () { window.clearTimeout(AHEAD.timer); });
+  box.addEventListener('pointerdown', function (e) {
+    var at = aheadAt(e);
+    if (at) slotAhead(at.slot, at.item);
+  });
+}
+//: How long the pointer rests on a tile before what it opens is read ahead.
+var AHEAD_REST_MS = 60;
+//: The most chats in Active read ahead once the page is idle, and how far apart.
+var AHEAD_WARM = 12;
+var AHEAD_WARM_GAP_MS = 250;
+//: The most task pages read ahead once the page is idle.
+var AHEAD_PAGES = 6;
+
+/* Once Active has come and the page is idle, the chat each slot opens is read ahead, one at a time,
+   so the first press on any of them is as quick as the second. Once a page, at a desk, where the bar
+   stands: a phone reads ahead only what is pressed. */
+function aheadWarm() {
+  if (AHEAD.warmed || !deskBar() || !CHATS || !CHATS.active) return;
+  AHEAD.warmed = true;
+  var ids = [], pages = [];
+  ROOM.slots.forEach(function (slot) {
+    var pick = slotPick(slot);
+    if (!pick) return;
+    if (pick.kind === 'chat' && ids.indexOf(pick.ref) < 0) ids.push(pick.ref);
+    var folder = '';
+    if (pick.kind === 'task') {
+      var row = taskRow(pick.ref);
+      folder = String((row ? row.folder : /** @type {any} */ (pick).folder) || '');
+    } else if (pick.kind === 'chat') {
+      var chat = chatById(pick.ref) || quickRow(pick.ref);
+      folder = chat && chat.task ? String(chat.task) : '';
+    }
+    folder = folder.replace(/^\/+|\/+$/g, '');
+    if (folder && pages.indexOf(folder) < 0) pages.push(folder);
+  });
+  ids = ids.slice(0, AHEAD_WARM);
+  // The tasks' pages after the chats, each in the server's quiet lane: a big task's page is a third of a
+  // second of the server's work, and whatever the person does meanwhile goes first.
+  pages = pages.slice(0, AHEAD_PAGES);
+  var next = function () {
+    var id = ids.shift();
+    if (id) quickGlance(id);
+    else {
+      var folder = pages.shift();
+      if (!folder) return;
+      pageAhead(taskUrl(folder), true);
+    }
+    window.setTimeout(next, AHEAD_WARM_GAP_MS);
+  };
+  var idle = /** @type {any} */ (window).requestIdleCallback;
+  if (typeof idle === 'function') idle(next, { timeout: 3000 }); else window.setTimeout(next, 1500);
 }
 
 /* ------------------------------------------------------------ putting something in */
@@ -1914,6 +2033,8 @@ function slotOf(node) {
     });
     list.addEventListener('scroll', moreBelow, { passive: true });
   }
+  aheadWire(list);
+  aheadWire(strip);
   if (strip) {
     strip.addEventListener('click', onPress);
     strip.addEventListener('contextmenu', function (e) {

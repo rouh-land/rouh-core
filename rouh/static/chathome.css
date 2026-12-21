@@ -131,7 +131,7 @@ button.chm-side:hover .chm-count { color: var(--dim); }
   padding: 10px 12px 10px 2px; border: 0; background: transparent; color: var(--text);
   text-align: left; font: inherit; font-size: 12.5px; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.chm-row:active { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.chm-row:active, .chm-row.chm-opening { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .chm-row:focus-visible, button.chm-side:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chm-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .chm-title { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14.5px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

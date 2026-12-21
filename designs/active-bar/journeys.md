@@ -27,3 +27,17 @@ Petar looked at it live and asked for four things only: "remove the spinner. 4 d
 | How far has each thing got? | read from the 4 dashes under the tile | yes: the dashes alone, now centred under the tile; no spinner |
 
 Must keep, untouched: quick switching by a press or Option 1 to 9, the 4 dashes, the name card on hover with no delay, one red number per tile, groups that open.
+
+## Small change, 21 December 2026: a press shows at once
+
+Petar, 21 December 2026, 06:22: "the most important thing is that chats and tasks load blazingly fast. I don't want to be clicking the active buttons on the side and waiting few seconds before I see changes on the screen. sometimes it feels like it is not working at all and you have a sense of urge to press again and again".
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Switch to a chat in Active (journey 1) | the press is seen in under 100 ms; the chat's messages readable in well under 1 s, cold or warm, through the relay | measured in the test world, see the run's report |
+| Switch to a task in Active (journey 1) | the press is seen in under 100 ms; the task's page usable in well under 1 s, task 197 included | measured in the test world |
+| Know which is open now (journey 7) | the tab moves to the pressed tile the moment it is pressed, not when the server answers | yes: the tile is marked at the press (`stripHereNow`) |
+| Press it again, impatient | nothing queues and nothing jumps | yes: a press on the chat or task on the screen does nothing; the server's answer to a press finds the chat already drawn |
+| Open a chat from Chats, the list | the same as from Active | yes: the list's rows read ahead on hover and on the press |
+
+Must keep, untouched: everything above; the chat opens on its newest messages with older ones read as the reader scrolls up; a chat that changed since it was kept is drawn again from the server's answer, never left stale.

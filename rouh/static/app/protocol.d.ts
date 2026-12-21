@@ -132,6 +132,8 @@ export interface ServerMessages {
     /** With `redraw`: the exchange the branch was taken at, which the page scrolls back to. */ focus?: number;
     /** The line over the box when Claude Code answers the chat (`claude_code_chats.status_of`). */ claude_code?: ClaudeCodeLine; };
   chat_peek: { id: string; messages: number; transcript: any[]; marks: any[]; };
+  /** A chat as `chat_switched` would carry it, read ahead of the press that opens it (`glance_chat`). */
+  chat_glance: { id: string; chat: any; transcript: any[]; older: string; last_id: number | null; marks: any[]; bare: boolean; };
   answer_chat: { chat: any; };
   note_sent: { ok: any; parent?: any; note?: any; why?: any; };
   fork_refused: { text: any; why: any; root?: any; };
@@ -251,6 +253,8 @@ export interface ClientMessages {
   new_chat: { folder?: any; task?: any; };
   open_chat: { id: any; /** The end of the strip of forks to lay out with it; left out, a chat on the tab's strip keeps it and any other opens alone. */ strip?: string; };
   peek_chat: { id: string; };
+  /** Read a chat ahead of the press that opens it; moves nobody (`chat_glance`). */
+  glance_chat: { id: string; };
   answer_chat: { task: any; };
   note_to_parent: { chat: any; text: any; };
   fork: { from: any; text: any; attachments?: any; /** The exchange to fork after, from a message's own Fork. */ root?: any;

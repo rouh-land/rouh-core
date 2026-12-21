@@ -23,9 +23,9 @@ import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, control
   crumbLevels, goalsOpen, goalsViewing, goNow, MEMORY, memoryAddress, memoryOpen, memoryViewing, ONE, remindersOpen,
   remindersViewing, renderThreads, runsOpen, RUNSVIEW, runsViewing, SETTINGS, settingsAddress, settingsGroupName, anatomyOnly,
   settingsOpen, settingsRead, settingsViewing, SYNAPSE, synapseOpen, synapseViewing, TASK_PREFIX, tasksOpen,
-  TASKS_VIEW, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects,
+  TASKS_VIEW, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects, OBJ, taskUrl,
   WS, crumbStepRow, projectById, railName } from 'app/runs.js';
-import { chatById, CHATS, chatShow, chatWanted, forkTip, showCrumb } from 'app/chats.js';
+import { chatById, CHATS, chatShow, chatWanted, forkTip, quickKnows, showCrumb } from 'app/chats.js';
 import { offlineOpen, offlineViewing } from 'app/offlineview.js';
 import { canvasShown, chatIsWanted, panelsChoseCanvas, cols, drawerEntryTaken, drawerPopped, drawerUnwinding, narrow, setPane, TASKS_FULL,
   tasksTakeChat } from 'app/controls.js';
@@ -1972,6 +1972,21 @@ function addrAsk() {
     return;
   }
   if (!want.kind) { ADDR.wanted = null; ADDR.asked = false; addrTouch(); return; }
+  // A task's page pressed while it is the page on the canvas already: nothing is read again, and the
+  // page the person is reading stays where they are in it (Petar, 21 December 2026: pressing again
+  // "must never ... make the screen jump").
+  if ((want.kind === 'task' || want.kind === 'project') && !want.hash && !want.chat && tasksViewing()
+      && CANVAS.at === taskUrl(want.id)) {
+    ADDR.wanted = null;
+    ADDR.asked = false;
+    if (want.kind !== 'project') chatIsWanted();
+    addrTouch();
+    return;
+  }
+  // A chat in the lists, or a task or project this page holds, is opened at once, the way the server
+  // would answer for it, rather than after asking it where the thing is (`addrKnown`).
+  var known = addrKnown(want);
+  if (known) { addrOpen({ type: 'object_found', ok: true, row: known }); return; }
   ADDR.asked = send({ type: 'find_object', kind: want.kind, id: want.id });
   // With no connection a task or a project is its own address: its page is opened from this
   // device's copy, which says so plainly when the page is not in it (`canvasLost`).
@@ -1979,6 +1994,59 @@ function addrAsk() {
       && window.RouhOffline && !window.RouhOffline.online()) {
     addrOffline(want);
   }
+}
+
+/* What the server's `find_object` would answer for an address this page can answer itself, or null.
+
+   Petar, 21 December 2026: "I don't want to be clicking the active buttons on the side and waiting
+   few seconds before I see changes on the screen." Every press on a chat or a task in Active, in the
+   lists or on a page's link went through an address, and every address was first asked of the server
+   (`searching.find_one`), a trip through the relay before anything else could start. For the two
+   things pressed most it is the same answer every time and the page has it already: a chat the
+   lists hold is opened as a chat (`chatShow`), and a task's or project's own folder, as the rows of
+   tasks and projects name it, is that page (`canvasTask`). Anything else - a number, a note inside a
+   task, a place in a page, a chat in no list - is still the server's to find. */
+/** @param {any} want @returns {any} */
+function addrKnown(want) {
+  if (!want || want.hash || !want.id) return null;
+  var id = String(want.id);
+  if (want.kind === 'chat') {
+    var chat = chatById(id);
+    if (chat && chat.draft) return null;
+    return quickKnows(id) ? { type: 'chat', title: chat ? chat.title || '' : '', open: { how: 'chat', id: id } } : null;
+  }
+  if (want.kind !== 'task' && want.kind !== 'project') return null;
+  if (/^\d+$/.test(id)) return null;
+  var kind = addrFolderKind(id);
+  if (!kind) return null;
+  ADDR.kinds[id] = kind;
+  return { type: kind, open: { how: 'task', task: id } };
+}
+
+/* Whether a folder is a task (or a step) or a project this page holds the row of, by the folder its
+   row names; '' when it holds none. The rows are walked once for each list that arrives. */
+var KNOWN_FOLDERS = { tasks: /** @type {any} */ (null), projects: /** @type {any} */ (null),
+                      kinds: /** @type {Record<string, string>} */ ({}) };
+/** @param {string} folder */
+function addrFolderKind(folder) {
+  var folders = CHATS ? CHATS.folders : null;
+  if (KNOWN_FOLDERS.tasks !== OBJ.tasks || KNOWN_FOLDERS.projects !== folders) {
+    var projects = wsProjects();
+    /** @type {Record<string, string>} */
+    var kinds = {};
+    (function walk(/** @type {any[]} */ list) {
+      (list || []).forEach(function (t) {
+        if (!t) return;
+        if (t.folder) kinds[String(t.folder).replace(/^\/+|\/+$/g, '')] = 'task';
+        walk(t.steps);
+      });
+    }(OBJ.tasks));
+    (projects || []).forEach(function (/** @type {any} */ p) {
+      if (p && p.folder) kinds[String(p.folder).replace(/^\/+|\/+$/g, '')] = 'project';
+    });
+    KNOWN_FOLDERS = { tasks: OBJ.tasks, projects: folders, kinds: kinds };
+  }
+  return KNOWN_FOLDERS.kinds[String(folder || '').replace(/^\/+|\/+$/g, '')] || '';
 }
 
 /* An address of a task, a project or what is inside one, answered on this device with no

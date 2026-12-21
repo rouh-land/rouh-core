@@ -3712,6 +3712,30 @@ def chat_peek(chat_id: str, beside) -> dict | None:
             "marks": forks.children(chat_id)}
 
 
+def chat_glance(chat_id: str) -> dict | None:
+    """A chat as `switch_chat` would hand it to a tab, read ahead of the press that opens it.
+
+    Petar, 21 December 2026: "the most important thing is that chats and tasks load blazingly fast.
+    I don't want to be clicking the active buttons on the side and waiting few seconds before I see
+    changes on the screen." The page asks for this while the pointer rests on a chat in Active or a
+    list, and for the chats in Active once it is idle, and keeps it: the press then draws the chat at
+    once from what it kept, and the server's own answer to the press finds it already on the screen
+    (`quickOpen` in app/chats.js). Read only: nobody is moved, nothing is marked read, and a chat
+    that is not there is nothing, as `open_chat` would refuse it. The newest page of the chat, the
+    same `TRANSCRIPT_PAGE` rows the switch sends, so what is drawn first is what the switch confirms.
+    """
+    from . import incognito
+
+    if not chat_is_there(chat_id) or incognito.quiet(chat_id):
+        # An incognito chat is not read ahead: it ends once nobody is in it, so nothing of it is kept.
+        return None
+    row = memory.chat(chat_id) or {"id": chat_id}
+    transcript, older = memory.transcript_page(chat_id, TRANSCRIPT_PAGE)
+    return {"type": "chat_glance", "id": chat_id, "chat": row, "transcript": transcript,
+            "older": older, "last_id": memory.last_message_id(chat_id),
+            "marks": forks.children(chat_id), "bare": forks.bare(chat_id)}
+
+
 def strip_ids(laid: dict) -> frozenset[str]:
     """The chats of a strip, from what `fork_snapshot` said of it."""
     return frozenset(c["id"] for c in (laid or {}).get("strip") or [] if c.get("id"))
@@ -3812,11 +3836,16 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
     def opened() -> tuple[str, dict, list, str, bool] | None:
         if not chat_is_there(chat_id):
             return None
+        from . import incognito
+
         unread = bool((memory.chat(chat_id) or {}).get("unread"))
         active = memory.set_active_chat(chat_id)
         transcript, older = memory.transcript_page(active, TRANSCRIPT_PAGE)
-        return (active, memory.chat(active) or {"id": active}, transcript, older, unread,
-                memory.last_message_id(active))
+        row = memory.chat(active) or {"id": active}
+        # Said on the row, so the page keeps no copy of it to draw the next time (`quickKeep`).
+        if incognito.quiet(active):
+            row = dict(row, incognito=True)
+        return (active, row, transcript, older, unread, memory.last_message_id(active))
 
     got = await asyncio.to_thread(opened)
     if got is None:
@@ -3828,11 +3857,29 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
     turn = Turns.of(active)
     running = turn.picture() if turn is not None else None
     strips: dict[str, dict] = {}
+
+    # Where each tab's strip ends now, the forks laid along it and the line under its box, in one trip
+    # to a thread: they were three, one after another, and each waited its turn for a thread and for
+    # Python's lock, which made a switch of 50 ms of reading answer in 200 to 300 (Petar, 21 December
+    # 2026: "chats and tasks load blazingly fast").
+    def laid_out(tab) -> tuple[str, dict, dict]:
+        from . import claude_code_chats
+
+        end = tip_after(tab, active, tip)
+        laid = strips.get(end)
+        if laid is None:
+            laid = fork_snapshot(active, end)
+        try:
+            line = claude_code_chats.status_of(getattr(tab, "me", None), active, config)
+        except Exception:  # noqa: BLE001 - a chat opens without its line
+            log.exception("the Claude Code line of %s could not be read", active)
+            line = {"on": False}
+        return end, laid, line
+
     for tab in tabs:
-        tab.tip = await asyncio.to_thread(tip_after, tab, active, tip)
-        if tab.tip not in strips:
-            strips[tab.tip] = await asyncio.to_thread(fork_snapshot, active, tab.tip)
-        laid = strips[tab.tip]
+        end, laid, line = await asyncio.to_thread(laid_out, tab)
+        strips.setdefault(end, laid)
+        tab.tip = end
         tab.session_id = active
         # In the same breath, before anything can be sent: a turn in the chat
         # being left goes on reaching this tab while it is on the same strip.
@@ -3847,7 +3894,7 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
                     "transcript": transcript, "older": older, "running": running,
                     "last_id": last_id, "forks": laid, "asked": tab.asked,
                     # The line under the message box when Claude Code answers the chat (`claude_code_chats`).
-                    "claude_code": await _claude_code_line(tab, active)}
+                    "claude_code": line}
             if redraw:
                 said["redraw"] = True
                 if focus:
@@ -6879,6 +6926,14 @@ class Session:
             peek = await asyncio.to_thread(chat_peek, str(msg.get("id") or ""), self.beside)
             if peek:
                 await self.emit(peek)
+
+        elif kind == "glance_chat":
+            # A chat read ahead of the press that opens it, to this tab only (`chat_glance`).
+            # In the lane after the person's own work: a press, a message, a page come first.
+            with dbwork.later(wait=False):
+                glance = await asyncio.to_thread(chat_glance, str(msg.get("id") or "")[:200])
+            if glance:
+                await self.emit(glance)
 
         # --- threads ---------------------------------------------------------
         #

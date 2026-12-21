@@ -23,7 +23,7 @@ import { applyObjects, applyWorkspace, browserZone, canvasLeftBehind, canvasMess
   cardWasFiled, clockHeard, clockLoad, clockShown, decisionsHeard, delPlanned, drawUnder, memoryHeard,
   thoughtsHeard, thoughtsShown, incubatorHeard, settingsShown, boxShown, boxesHeard, watchHeard,
   modelsLoad, movedTell, runsOpen } from 'app/runs.js';
-import { applyChats, chatById, CHATS, forkHold, forkKeptStale, forkPark, forkRefused,
+import { applyChats, chatById, CHATS, quickConfirms, quickGlanced, quickKeep, QUICK, forkHold, forkKeptStale, forkPark, forkRefused,
   forkBehind, forkPeeked, forkReplay, forkResume, FORKS, forkTip, forkWithin, onChatSwitched,
   onNoteSent } from 'app/chats.js';
 import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
@@ -974,6 +974,16 @@ function handleMessage(m) {
       // Unless the server asks for it to be drawn again: a branch of its
       // conversation is the one being read now (`branch_redraw`).
       if (m.redraw) FORKS.same = false;
+      // The answer to a press this page drew itself (`quickOpen`): the chat is on the screen as it
+      // stands, unless it moved on since it was kept, when it is drawn again from this.
+      if (!m.local && !quickConfirms(m)) FORKS.same = false;
+      // The chat the server opened beside a task's page, for the next time it is opened (`quickThread`).
+      if (!m.local && ADDR.thread && m.chat && m.chat.id && m.chat.task === ADDR.thread) QUICK.threads[ADDR.thread] = m.chat.id;
+      // And kept as it is now, for the next press on it.
+      if (!m.local && m.chat && m.chat.id) {
+        quickKeep(m.chat.id, { chat: m.chat, transcript: m.transcript, older: m.older, last_id: m.last_id,
+                               marks: m.forks && m.forks.marks, bare: m.forks && m.forks.bare });
+      }
       if (FORKS.within) {
         forkPark(CHATS.active);
         FORKS.resumed = forkResume(m);
@@ -996,6 +1006,10 @@ function handleMessage(m) {
       if (m.redraw && m.focus) branchFocus(m.focus);
       // And what was sent before this conversation was on the screen.
       earlyFlush();
+      break;
+    case 'chat_glance':
+      // A chat read ahead of the press that opens it (`quickGlance`).
+      quickGlanced(m);
       break;
     case 'chat_peek':
       // A chat beside this one, whole, for its card (`forkPeeked`).

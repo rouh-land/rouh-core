@@ -432,6 +432,10 @@ function dropEmpty() {
   if (HOST.el) return;
   var e = $('transcriptEmpty');
   if (e) e.remove();
+  // And the quiet lines standing in for a chat on its way (`quickOpening`), however it then arrives: the
+  // answer to the press, or a socket opened again that brings the chat with it.
+  var t = transcriptEl(), coming = t ? t.querySelector(':scope > .transcript-opening') : null;
+  if (coming) coming.remove();
 }
 
 /* What somebody said, in a bubble.

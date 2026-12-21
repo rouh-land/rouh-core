@@ -216,6 +216,7 @@ function paintBtn(d) {
 
 /** The strip, from the server's words. @param {ReadView | null} d */
 function paintStrip(d) {
+  if (strip) strip.classList.remove('reading-stale');
   paintBtn(d);
   document.body.classList.toggle('chat-incognito', !!(d && d.incognito));
   var mark = $('incogMark');
@@ -1224,6 +1225,9 @@ function openPop(on) {
 function load(chat) {
   READ.chat = chat;
   if (!chat) { paint(null); return; }
+  // Another chat's figures, while this one's are on their way: not said as this chat's. The strip keeps
+  // its place, so nothing under it moves (21 December 2026, a chat now opens the moment it is pressed).
+  if (strip && READ.data && READ.data.chat && READ.data.chat !== chat) strip.classList.add('reading-stale');
   var asked = ++READ.asked;
   fetch('/api/reading?chat=' + encodeURIComponent(chat), { credentials: 'same-origin' })
     .then(function (r) { return r.ok ? r.json() : null; })
@@ -1711,6 +1715,11 @@ if (btn && pop) {
   }, 400);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) READ.chat = ''; });
   window.addEventListener('rouh:reading-again', function () { READ.chat = ''; });
+  // A chat opened is asked about at once, not at the next look (a chat opens the moment it is pressed).
+  document.addEventListener('rouh:chat-opened', function (e) {
+    var id = String((/** @type {CustomEvent} */ (e)).detail && (/** @type {CustomEvent} */ (e)).detail.id || '');
+    if (id && id !== READ.chat) { READ.more = false; load(id); }
+  });
   window.addEventListener('resize', place);
   window.addEventListener('resize', contentPlace);
 }
