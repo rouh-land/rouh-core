@@ -120,6 +120,17 @@
   details.change{border-top:1px solid #232a33;padding-top:4px}
   details.change summary{cursor:pointer;color:#8fb8ff;font-size:14px;min-height:44px;display:flex;align-items:center}
   details.change form{margin-top:4px}
+  details.elsewhere{margin:0 0 14px;border-top:0;padding-top:0}
+  #accessSaid{margin:6px 0 14px;line-height:1.5}
+  #accessSaid p{margin:4px 0 0;font-size:inherit}
+  .elsewhere p{margin:0 0 6px}
+  .elsewhere #elsewhereSaid:empty{margin:0}
+  .elsewhere ul{list-style:none;margin:0;padding:0}
+  .elsewhere li{display:flex;align-items:center;gap:12px;padding:8px 0;}
+  .elsewhere li+li{border-top:1px solid #232a33}
+  .elsewhere li div{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+  .elsewhere li b,.elsewhere li span{display:block}
+  .elsewhere li a{flex:none;min-height:44px;display:flex;align-items:center;font-size:14px;color:#8fb8ff}
   .out-ind{border-top:1px solid #232a33;padding-top:4px;gap:2px}
   .out-ind button{background:none;color:#8fb8ff;font-weight:500;font-size:14px;padding:8px 0;margin:0;text-align:left;min-height:44px}
   .out-ind button:hover{background:none;text-decoration:underline}
@@ -489,8 +500,17 @@
     <input id="access" name="access" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
            maxlength="30" placeholder="your-name" value="{{ access }}" aria-describedby="accessDomain accessSaid"{% if access_problem %} aria-invalid="true"{% endif %}><span class="dom" id="accessDomain">.{{ relay_domain }}</span>
    </div>
-   <p class="small{% if access_problem %} missing{% endif %}" id="accessSaid" role="status" data-empty="3 to 30 letters, digits or dashes. Leave it empty to use {{ rouh_id }}.{{ relay_domain }}.">{% if access_problem %}{{ access_problem }}{% elif access %}{{ access }}.{{ relay_domain }} is yours.{% else %}3 to 30 letters, digits or dashes. Leave it empty to use {{ rouh_id }}.{{ relay_domain }}.{% endif %}</p>
-  </div>{% endif %}
+   <div class="small{% if access_problem %} missing{% endif %}" id="accessSaid" role="status" data-empty="3 to 30 letters, digits or dashes. Leave it empty to use {{ rouh_id }}.{{ relay_domain }}.">{% if access_problem %}{{ access_problem }}{% elif access %}{{ access }}.{{ relay_domain }} is yours.{% else %}3 to 30 letters, digits or dashes. Leave it empty to use {{ rouh_id }}.{{ relay_domain }}.{% endif %}</div>
+  </div>
+  {% comment %} The names the owner's other Rouhs have, one of which may move here (Petar, 21 December
+       2026: "people may have multiple rouhs"). Optional and closed: the default is a new address, with
+       every other Rouh left as it is. Drawn only when there is one (`relay.names_elsewhere`). {% endcomment %}
+  <details class="change elsewhere" id="elsewhere" hidden>
+   <summary>Or move an address here from another of your Rouhs</summary>
+   <p class="small">You confirm it on rouh.land. The other Rouh isn&rsquo;t removed, and keeps its first address.</p>
+   <ul id="elsewhereList"></ul>
+   <p class="small" id="elsewhereSaid" role="status"></p>
+  </details>{% endif %}
   <p class="lead"><strong>It always answers to “Rouh”.</strong> Want to call it something else too? Give it a nickname. You can change it any time.</p>
   <div class="field">
    <label for="hNick">Nickname (optional)</label>
@@ -511,9 +531,9 @@
       wrap.classList.toggle('bad-box', kind === 'bad');
       if (kind === 'bad') box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
     }
-    window.addEventListener('focus', function () { if (held) box.dispatchEvent(new Event('input')); });
+    window.addEventListener('focus', function () { if (held && !coming) box.dispatchEvent(new Event('input')); });
     box.addEventListener('input', function () {
-      held = false;
+      held = false; coming = null;
       var plain = box.value.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '');
       if (plain !== box.value) { box.value = plain; }
       clearTimeout(timer);
@@ -529,11 +549,12 @@
             var d = got.d || {};
             if (!got.ok) { show(d.error || 'The name could not be checked just now. Press Next to try it.', ''); return; }
             if (d.held_by && d.held_by.move) {
-              // Another of the person's own Rouhs has it: they move it here on rouh.land, and come back.
-              show(d.held_by.name + ', another of your Rouhs, has ' + plain + '. ', '');
-              var go = document.createElement('a');
-              go.href = d.held_by.move; go.target = '_blank'; go.rel = 'noopener'; go.textContent = 'Move it on rouh.land';
-              said.appendChild(go);
+              // Another of the person's own Rouhs has it: they move it here on rouh.land, and it comes.
+              var h = d.held_by, next = document.createElement('p'), go = document.createElement('a');
+              show(h.name + ', another of your Rouhs, has ' + plain + '. If you move it here, that Rouh keeps running, at ' + h.address + '. ', '');
+              go.href = h.move; go.target = '_blank'; go.rel = 'noopener'; go.textContent = 'Move it on rouh.land';
+              go.addEventListener('click', function () { fetchIt({ name: plain, host: plain + '.' + dom, rouh: h.name, address: h.address }, next); });
+              said.appendChild(go); said.appendChild(next);
               held = true;
             } else if (d.available) show((d.address || plain + '.' + dom) + (d.yours ? ' is yours.' : ' is free.'), 'ok');
             else show(d.why || (plain + '.' + dom + ' is taken. Try another.'), 'bad');
@@ -541,6 +562,62 @@
           .catch(function () { show('The name could not be checked just now. Press Next to try it.', ''); });
       }, 450);
     });
+    // Moving a name here is done on rouh.land, in its own tab; this page looks until it has come.
+    var more = document.getElementById('elsewhere'), list = document.getElementById('elsewhereList');
+    var tell = document.getElementById('elsewhereSaid'), coming = null, look = 0, until = 0;
+    function ago(t) {
+      var s = Math.max(0, Date.now() / 1000 - t), n;
+      if (!t) return 'not heard from yet';
+      if (s < 120) return 'last heard from just now';
+      n = s < 7200 ? [s / 60, 'minute'] : s < 172800 ? [s / 3600, 'hour'] : [s / 86400, 'day'];
+      return 'last heard from ' + Math.floor(n[0]) + ' ' + n[1] + 's ago';
+    }
+    function fetchIt(n, where) {
+      coming = n; until = Date.now() + 20 * 60000;
+      where.textContent = 'Finish in the rouh.land tab. ' + n.host + ' then comes here by itself.';
+      clearTimeout(look); look = setTimeout(came, 5000);
+    }
+    function came() {
+      clearTimeout(look);
+      if (!coming || Date.now() > until) return;
+      var want = coming;
+      fetch('/api/settings/phone/name?name=' + encodeURIComponent(want.name), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (coming !== want) return;
+          if (!d.yours) { look = setTimeout(came, 5000); return; }
+          coming = null;
+          asked = '';
+          clearTimeout(timer);
+          box.value = want.name;
+          more.hidden = true;
+          show(want.host + ' is yours. ' + want.rouh + ' keeps ' + want.address + '.', 'ok');
+        })
+        .catch(function () { if (coming === want) look = setTimeout(came, 5000); });
+    }
+    window.addEventListener('focus', came);
+    // Refused by Next: looked up again, so a name another of their Rouhs has gets its link back.
+    if (box.getAttribute('aria-invalid') === 'true') box.dispatchEvent(new Event('input'));
+    fetch('/api/settings/phone/names', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (d) {
+        (d.names || []).forEach(function (n) {
+          var li = document.createElement('li'), t = document.createElement('div');
+          var b = document.createElement('b'), who = document.createElement('span'), go = document.createElement('a');
+          b.textContent = n.host;
+          who.className = 'small';
+          who.textContent = n.rouh + ', ' + ago(n.seen);
+          go.href = n.move; go.target = '_blank'; go.rel = 'noopener'; go.textContent = 'Move';
+          go.setAttribute('aria-label', 'Move ' + n.host + ' here from ' + n.rouh + ', on rouh.land in a new tab');
+          go.addEventListener('click', function () {
+            fetchIt(n, tell);
+            tell.textContent += ' ' + n.rouh + ' keeps ' + n.address + '.';
+          });
+          t.appendChild(b); t.appendChild(who); li.appendChild(t); li.appendChild(go); list.appendChild(li);
+        });
+        more.hidden = !list.children.length;
+      })
+      .catch(function () {});
   }());
  </script>{% endif %}
 

@@ -9,6 +9,7 @@
                                         birth did not get through)
     POST /api/settings/phone/signin     a one-time sign-in link for the phone, with its QR code
     GET  /api/settings/phone/name?name= whether that name is free on rouh.is, as rouh.land says
+    GET  /api/settings/phone/names      the names the owner's other Rouhs have, which setup offers to move here
     POST /api/settings/phone/name       {"name"}: Change, the address moves to that name (and back
                                         to the old one if the new one never comes up);
                                         {"do": "seen"}: the result of a change is closed
@@ -124,6 +125,19 @@ async def signin(request: HttpRequest) -> HttpResponse:
         return await asyncio.to_thread(relay.signin_link, user, purpose)
 
     return await _admin_do(request, work)
+
+
+@only("GET")
+async def names(request: HttpRequest) -> HttpResponse:
+    """The names the owner's other Rouhs have, for the address step of setup (`relay.names_elsewhere`)."""
+    from rouh import relay
+
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    if not getattr(me, "is_admin", False):
+        return refuse("Only an administrator of this Rouh does that.", 403)
+    return answer({"names": await asyncio.to_thread(relay.names_elsewhere)}, headers=NO_STORE)
 
 
 @only("GET", "POST")

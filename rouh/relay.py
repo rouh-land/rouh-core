@@ -674,6 +674,26 @@ def name_free(text: str) -> dict:
     return {**out, "available": bool(answer.get("available")), "why": str(answer.get("why") or "")}
 
 
+def names_elsewhere() -> list[dict]:
+    """The names the owner's other Rouhs have, for the address step of setup, where one may be moved here:
+    [{name, host, rouh, tag, seen, address, move}], `move` the page of rouh.land that does it. [] when there
+    is none, when this Rouh has a name of its own already, and when rouh.land can't say: it is an extra,
+    never a reason to hold the setup up."""
+    if read().get("chosen"):
+        return []
+    try:
+        got = _signed_post("names", {}).get("names")
+    except Refused:
+        return []
+    out = []
+    for n in got if isinstance(got, list) else []:
+        name = plain_name(str(n.get("name") or "")) if isinstance(n, dict) else ""
+        who = _held_by({**n, "name": n.get("rouh")}) if name else {}
+        if who and who["move"]:
+            out.append({**who, "rouh": who["name"], "name": name, "host": f"{name}.{domain()}"})
+    return out[:20]
+
+
 def _held_by(got) -> dict:
     """Which of the owner's own Rouhs has a name, as rouh.land says it; {} for anything else. The link
     is kept only when it goes to rouh.land itself."""

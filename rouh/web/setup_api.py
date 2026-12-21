@@ -534,6 +534,17 @@ async def name(request: HttpRequest) -> JsonResponse:
     return _answer({**await _full_state(request, plan=False), "chosen_now": got.get("chosen", "")})
 
 
+@endpoint("GET")
+async def names(request: HttpRequest) -> JsonResponse:
+    """The names the owner's other Rouhs have, each with the page of rouh.land that moves it here
+    (`relay.names_elsewhere`); none is the usual answer, and the screen then shows nothing."""
+    from rouh import relay
+
+    if await asyncio.to_thread(_connected_owner) is None:
+        return _answer({"names": []})
+    return _answer({"names": await asyncio.to_thread(relay.names_elsewhere)})
+
+
 @endpoint("POST")
 async def address_email(request: HttpRequest) -> JsonResponse:
     """Email it to me: rouh.land emails the owner's account this Rouh's addresses."""

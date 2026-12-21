@@ -376,24 +376,55 @@ def step_plan(api: Api, doc: dict) -> dict:
     return api.state()
 
 
+def _heard(seen: int) -> str:
+    """When a Rouh was last heard from, for the list of the owner's other Rouhs."""
+    if not seen:
+        return "not heard from yet"
+    away = max(0, int(time.time()) - seen)
+    if away < 120:
+        return "last heard from just now"
+    n, unit = (away // 60, "minutes") if away < 7200 else (away // 3600, "hours") if away < 172800 else (away // 86400, "days")
+    return f"last heard from {n} {unit} ago"
+
+
 def step_address(api: Api, doc: dict) -> None:
-    """Connected: a name of the owner's own on the relay's domain (rouh.is), beside the born one, if they want one."""
+    """Connected: a name of the owner's own on the relay's domain (rouh.is), beside the born one, if they
+    want one: a new one, or one moved here from another of their Rouhs, which is never assumed."""
     if doc.get("kind") != "connected" or doc.get("chosen"):
         return
-    dom = str(doc.get("relay_domain") or "rouh.is")
-    if not yes(f"Choose your own address on {dom} too, such as yourname.{dom}?", default=False):
+    dom = str(doc.get("domain") or "rouh.is")
+    status, got = api.call("names")  # a Rouh from before 22 December 2026 has no such answer
+    others = [n for n in (got.get("names") or []) if isinstance(n, dict) and n.get("move")] if status == 200 else []
+    if others:
+        say("", "Your other Rouhs have these addresses. Leave them as they are, or move one here:",
+            "you confirm it on rouh.land, and the other Rouh isn't removed and keeps its first address.")
+        for n in others:
+            say(f"  {BOLD}{n['host']}{RESET}: {n['rouh']}, {_heard(int(n.get('seen') or 0))}", f"    To move it here, open {n['move']}")
+    if not yes(f"Choose a new address of your own on {dom}, such as yourname.{dom}?", default=False):
+        if others and yes("Did you move one here?", default=False):
+            for n in others:
+                status, got = api.call(f"name?name={n['name']}")
+                if status == 200 and got.get("yours"):
+                    say(f"{OK} {n['host']} is yours. {n['rouh']} keeps {n['address']}.")
+                    return
+            say(f"{WARN} None has come yet. Once you move it on rouh.land, this Rouh sets it up by itself.")
         return
     while True:
         want = ask("Your own address (letters, digits and dashes; Enter to skip): ").lower().removesuffix("." + dom)
         if not want:
             return
         status, got = api.call(f"name?name={want}")
-        if status == 200 and got.get("free"):
+        if status == 200 and got.get("yours"):
+            say(f"{OK} {want}.{dom} is yours.")
+            return
+        if status == 200 and got.get("available"):
             status, got = api.call("name", {"name": want})
             if status == 200:
                 say(f"{OK} {want}.{dom} is yours too. Your born address keeps working for good.")
                 return
-        say(f"{WARN} {got.get('said') or got.get('problem') or 'That name is taken. Try another.'}")
+        say(f"{WARN} {got.get('why') or got.get('problem') or 'That name is taken. Try another.'}")
+        if (got.get("held_by") or {}).get("move"):
+            say(f"  To move it here, open {got['held_by']['move']}")
 
 
 def finish(api: Api) -> None:
