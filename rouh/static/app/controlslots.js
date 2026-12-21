@@ -39,8 +39,8 @@ var UNDO_MS = 8000;
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
   'September', 'October', 'November', 'December'];
 
-/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripTimer: number}} */
-var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripTimer: 0 };
+/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripTimer: number, stripHere: number}} */
+var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripTimer: 0, stripHere: 0 };
 
 (function read() {
   try {
@@ -980,7 +980,6 @@ function drawStrip() {
     list.appendChild(li);
   });
   strip.appendChild(list);
-  list.scrollTop = top;
   list.addEventListener('scroll', function () { cardHide(); window.clearTimeout(ROOM.stripTimer); ROOM.stripTimer = window.setTimeout(stripMore, 120); }, { passive: true });
   var foot = el('div', 'crr-sfoot');
   // History, the one link Active had in the menu, which a desk leaves Active out of (`menuCopy`).
@@ -997,41 +996,65 @@ function drawStrip() {
   foot.appendChild(hist);
   strip.appendChild(foot);
   stripMore();
+  // Where it stood, once the foot has taken its room; and the slot just opened is in view, wherever it
+  // was opened from.
+  list.scrollTop = top;
+  var opened = here ? here.id : 0;
+  if (opened && opened !== ROOM.stripHere) {
+    var mark = list.querySelector('.crr-sslot.here .crr-stile');
+    if (mark) mark.scrollIntoView({ block: 'nearest' });
+  }
+  ROOM.stripHere = opened;
+  if (list.scrollTop) stripMore();
 }
 
-/* "+6 ●2" at the foot of the bar when some slots are below its edge, so a slot that needs him
-   is never hidden without a sign. Pressed, the list scrolls. */
+/* "+6 ●2" at the foot of the bar while some slots are out of view, and how many of them need him, so
+   one that does is never hidden without a sign. Pressed, the list moves on to what is below, and from
+   its end back to the top. Never an arrow (Petar, 21 December 2026: "there is an arrow that appears
+   when all slots are filled ... I don't like it. Can we remove it?"). */
 function stripMore() {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
   var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist')), foot = strip.querySelector('.crr-sfoot');
   if (!list || !foot) return;
-  var old = strip.querySelector('.crr-smore');
+  var old = strip.querySelector('.crr-smore'), had = !!old && old === document.activeElement;
   if (old) old.remove();
-  if (list.scrollHeight <= list.clientHeight + 1) return;
+  if (list.scrollHeight <= list.clientHeight + 1) { list.classList.remove('more-above', 'more-below'); return; }
+  // It takes room from the list, so it is put in before what is out of view is counted.
+  var more = el('button', 'crr-smore', '+1');
+  more.type = 'button';
+  foot.insertBefore(more, foot.firstChild);
   var box = list.getBoundingClientRect(), hidden = 0, turn = 0;
-  var below = list.scrollTop + list.clientHeight < list.scrollHeight - 4;
-  Array.prototype.forEach.call(list.querySelectorAll('.crr-sslot'), function (li) {
-    var r = li.getBoundingClientRect();
-    if (r.top + Math.min(r.height, 44) / 2 > box.bottom) {
+  var out = function (/** @type {Element|null} */ node) {
+    if (!node) return false;
+    var r = node.getBoundingClientRect(), mid = r.top + r.height / 2;
+    return mid > box.bottom || mid < box.top;
+  };
+  Array.prototype.forEach.call(list.querySelectorAll('.crr-sslot'), function (/** @type {HTMLElement} */ li) {
+    if (out(li.querySelector('.crr-stile'))) {
       hidden++;
       turn += Number(li.getAttribute('data-turns')) || 0;
+      return;
     }
+    // A group opened past the edge: the things in it that are out of view, one by one.
+    Array.prototype.forEach.call(li.querySelectorAll('.crr-ssub'), function (sub) {
+      if (!out(sub)) return;
+      hidden++;
+      if (sub.querySelector('.crr-reddot')) turn++;
+    });
   });
-  // A whole slot below the edge is counted; an opened group running past it is an arrow; at the
-  // end of a list scrolled down, an arrow back up, so the sign never counts slots above as more.
-  var up = !hidden && !below && list.scrollTop > 4;
-  if (!hidden && !below && !up) return;
-  var more = el('button', 'crr-smore', hidden ? '+' + hidden : up ? '↑' : '↓');
-  more.type = 'button';
+  if (!hidden) more.remove();
+  list.classList.toggle('more-above', list.scrollTop > 4);
+  list.classList.toggle('more-below', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
+  if (!hidden) return;
+  more.textContent = '+' + hidden;
   if (turn) { more.appendChild(document.createTextNode(' ')); more.appendChild(el('b', null, '●' + turn)); }
-  more.setAttribute('aria-label', hidden ? hidden + ' more slots below' + (turn ? ', ' + turn + ' need you' : '') + '. Press to see them.'
-    : up ? 'Back to the top of Active.' : 'More below. Press to see it.');
+  more.setAttribute('aria-label', hidden + ' more in Active' + (turn ? ', ' + turn + ' need you' : '') + '. Press to see them.');
   more.addEventListener('click', function () {
     var atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
     list.scrollTo({ top: atEnd ? 0 : list.scrollTop + list.clientHeight * 0.8, behavior: 'smooth' });
   });
-  foot.insertBefore(more, foot.firstChild);
+  if (had) more.focus({ preventScroll: true });
 }
 
 /* The card beside the bar with a tile's name, the thing in it opened last and each thing's
@@ -1061,12 +1084,14 @@ function cardShow(target) {
     card.appendChild(el('div', 'crr-scard-under', 'In ' + (now.name || 'this slot')));
   } else {
     card.appendChild(el('div', 'crr-scard-name', now.name || 'Slot'));
+    // A slot with one thing in it of the slot's own name says that name once.
+    var same = !now.others && !!now.under && bareTitle(now.under) === bareTitle(now.name || '');
     var under = el('div', 'crr-scard-under');
     if (now.face) under.appendChild(el('span', 'crr-scard-face', now.face));
     under.appendChild(el('span', null, now.under || ''));
     if (now.others) under.appendChild(el('span', 'crr-scard-more', now.others));
     if (now.ended || !now.items.length) under.setAttribute('data-state', 'ended');
-    card.appendChild(under);
+    if (!same) card.appendChild(under);
   }
   var shown = one ? [one] : now.items.slice(0, 6);
   if (shown.length) {
@@ -2208,7 +2233,7 @@ function slotOf(node) {
       }
     }).observe(app, { attributes: true, attributeFilter: ['data-sb'] });
   }
-  window.addEventListener('resize', function () { draw(); moreBelow(); });
+  window.addEventListener('resize', function () { draw(); moreBelow(); stripMore(); });
   // The chats and runs move by themselves (an answer arrives, a run stops): the state follows,
   // read from what the page already holds, and drawn only when something changed.
   window.setInterval(draw, 1500);

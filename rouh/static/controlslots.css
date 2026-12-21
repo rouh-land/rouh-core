@@ -30,7 +30,10 @@
   --crr-stone: oklch(0.62 0.02 80);
   --crr-row: 44px;
   --crr-tile: 30px;
-  --crr-strip: 88px;
+  /* The Active bar on a desk: the page's own gap, a circle as wide as every other bar (`--bar-w`,
+     app.css), and the room of the ⋯, which stands in the middle of it, 20 px clear on both sides. */
+  --crr-dots-room: 44px;
+  --crr-strip: calc(var(--gutter) + var(--bar-w) + var(--crr-dots-room));
 }
 /* Rouh is dark only today; the light values are in designs/control-room/HANDOFF.md for when it has one. */
 
@@ -224,16 +227,16 @@
    `drawStrip`), as Petar shaped it on 20 December 2026 (designs/active-bar/): a > on the left of a
    group, the tile, the ⋯ on the right; under the tile one line of the four stages per thing; one red
    number on its corner; the name and status beside the bar the moment it is pointed at.
-   Petar, later that evening: no spinner ("4 dashes are good enough"), the ⋯ about 20 px from the icon,
-   and the slot open here as a tab joined to the page on its right ("something that tells you I am
-   connected physically to this content"), not a ringed tile in a rounded box. */
+   Petar, later that evening: no spinner ("4 dashes are good enough"), the ⋯ about 20 px from the icon.
+   Petar, 21 December 2026: circles as wide as the bars and the title bar, even gaps, and the open slot
+   marked on its own circle, joined to nothing ("maybe independently selected without feeling
+   connection?"): no line down the bar, no tab, since the bar beside it can be several chats deep. */
 
 .app.cr-strip-on[data-sb="shut"] { --sb-track: var(--crr-strip); }
 .crr-strip {
   position: fixed; z-index: 40;
   left: 0; top: 0;
-  /* One pixel past the page's edge, so the open slot's tab covers the page's own border there. */
-  width: calc(var(--crr-strip) + 1px);
+  width: var(--crr-strip);
   /* It ends above the orb, which stays in its corner. */
   max-height: calc(100vh - var(--orb-btn, 66px) - var(--fold-air, 79px) - 40px);
   box-sizing: border-box;
@@ -242,58 +245,75 @@
 .crr-strip[hidden] { display: none; }
 .crr-slist {
   flex: 0 1 auto; min-height: 0;
-  list-style: none; margin: 0; padding: 10px 0 4px;
-  display: flex; flex-direction: column; gap: 6px;
+  /* The first circle's top is the title bar's top. */
+  list-style: none; margin: 0; padding: var(--gutter) 0 4px;
+  display: flex; flex-direction: column; gap: var(--gutter);
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }
 .crr-slist::-webkit-scrollbar { display: none; }
-/* The bar's edge with the page: a thin line the open slot's tab breaks through. */
-.crr-slist { --crr-edge: color-mix(in srgb, var(--text) 20%, transparent); box-shadow: inset -1px 0 0 var(--crr-edge); }
-.crr-sslot {
-  position: relative; margin: 0 0 0 4px; padding: 6px 0;
-  border: 1px solid transparent; border-right: 0; border-radius: 8px 0 0 8px;
+/* Where more is out of view, the circles fade at that end rather than being cut across. */
+.crr-slist { --crr-fade-top: 0px; --crr-fade-foot: 0px; }
+.crr-slist.more-above { --crr-fade-top: 28px; }
+.crr-slist.more-below { --crr-fade-foot: 28px; }
+.crr-slist:is(.more-above, .more-below) {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--crr-fade-top), #000 calc(100% - var(--crr-fade-foot)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--crr-fade-top), #000 calc(100% - var(--crr-fade-foot)), transparent);
 }
-/* The slot open here: a tab in the page's own panel colour and border, open on its right, where it
-   runs into the page. */
-.crr-sslot.here { background: var(--panel); border-color: color-mix(in srgb, var(--text) 50%, transparent); }
+.crr-sslot { position: relative; margin: 0; padding: 0; }
 .crr-sslot.dragging { opacity: 0.45; }
 .crr-sslot.drop-over { box-shadow: inset 0 2px 0 var(--accent); }
-/* The ⋯ is 8 px clear of the tile, so its dots sit about 20 px from it, in a 24 px wide target. */
-.crr-srow { display: grid; grid-template-columns: 16px 36px 32px; align-items: center; justify-content: start; }
-.crr-srow > .crr-sdots { justify-self: end; }
+.crr-srow, .crr-ssub { display: grid; grid-template-columns: var(--gutter) var(--bar-w) var(--crr-dots-room); align-items: center; }
 .crr-schev, .crr-sdots {
-  width: 16px; height: 36px; padding: 0;
+  height: var(--bar-w); padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 5px; background: transparent; color: var(--dim);
+  border: 0; background: transparent; color: var(--dim);
   cursor: pointer;
 }
-.crr-schev { color: var(--text); }
-.crr-sdots { width: 24px; border-radius: 6px; opacity: .75; }
-.crr-schev:hover, .crr-sdots:hover { color: var(--text); background: var(--panel-2); }
-.crr-schev svg { transition: transform 160ms ease; }
+/* The > stands in the gap at the window's edge; its target reaches 4 px over the circle's side. */
+.crr-schev { position: relative; z-index: 1; width: calc(var(--gutter) + 4px); padding-right: 4px; border-radius: 6px; color: var(--text); }
+.crr-schev svg { flex: 0 0 auto; width: 11px; height: 11px; transition: transform 160ms ease; }
 .crr-schev[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* The whole of the room between the circle and the next bar presses the ⋯; what lights up is a
+   smaller pill round the dots. */
+.crr-sdots { position: relative; width: 100%; opacity: .75; }
+.crr-sdots::before {
+  content: ""; position: absolute; z-index: -1; top: 6px; bottom: 6px; left: 50%; width: 24px; margin-left: -12px;
+  border-radius: 12px;
+}
+.crr-sdots { z-index: 0; }
+.crr-schev:hover, .crr-sdots:hover { color: var(--text); }
+.crr-sdots:hover::before, .crr-sdots[aria-expanded="true"]::before { background: var(--panel-2); }
 .crr-sslot:hover > .crr-srow > .crr-sdots, .crr-sslot.here > .crr-srow > .crr-sdots,
 .crr-ssub:hover > .crr-sdots, .crr-sdots:focus-visible, .crr-sdots[aria-expanded="true"] { opacity: 1; }
 .crr-stile {
   position: relative;
-  width: 36px; height: 36px; padding: 0;
+  width: var(--bar-w); height: var(--bar-w); padding: 0;
+  scroll-margin: 30px 0 38px;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
-.crr-stile .crr-tile { width: 36px; height: 36px; border-radius: 10px; }
-.crr-stile .crr-emoji { font-size: 18px; }
+.crr-stile .crr-tile {
+  width: var(--bar-w); height: var(--bar-w); border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 20%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+}
+.crr-stile .crr-emoji { font-size: 25px; }
 .crr-stile:hover .crr-tile { background: color-mix(in srgb, var(--c) 38%, var(--panel)); }
-:is(.crr-stile, .crr-schev, .crr-sdots, .crr-ssub-open, .crr-shist, .crr-smore):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* One red number on the corner: how many things in it need him. */
+/* The slot open here: its circle filled with its own colour, inside a ring of the text's colour, both
+   within the circle's own footprint. */
+.crr-sslot.here .crr-stile .crr-tile { background: var(--c); box-shadow: inset 0 0 0 2.5px var(--text), inset 0 0 0 4.5px var(--sb-bg); }
+:is(.crr-stile, .crr-ssub-open, .crr-shist, .crr-smore):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.crr-schev, .crr-sdots):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+/* One red number on the circle's shoulder: how many things in it need him. */
 .crr-sbadge {
-  position: absolute; top: -5px; right: -6px;
-  min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box;
+  position: absolute; top: -2px; right: -3px;
+  min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
   border-radius: 9px; background: var(--bad); color: #1a0503;
-  font-size: 10.5px; font-weight: 750; line-height: 17px; text-align: center;
+  font-size: 11px; font-weight: 750; line-height: 18px; text-align: center;
   box-shadow: 0 0 0 2px var(--sb-bg);
 }
-/* Under the tile, its status: the four stages per thing (`stageLine`), as wide as the tile. */
-.crr-slines { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 6px 0 0 16px; width: 36px; }
+/* Under the circle, its status: the four stages per thing (`stageLine`). */
+.crr-slines { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 6px 0 0 var(--gutter); width: var(--bar-w); }
 .crr-slines .crr-line, .crr-scard-said .crr-line { grid-template-columns: repeat(4, 7px); }
 .crr-strip .crr-line i, .crr-scard .crr-line i { background: color-mix(in srgb, var(--dim) 60%, transparent); }
 .crr-strip .crr-line[data-how="going"] i.on, .crr-scard .crr-line[data-how="going"] i.on { background: var(--accent); opacity: .55; }
@@ -303,38 +323,45 @@
 .crr-strip .crr-line[data-how="stopped"] i.on, .crr-scard .crr-line[data-how="stopped"] i.on { background: var(--bad); opacity: .45; }
 .crr-strip .crr-line[data-how="stopped"] i.now, .crr-scard .crr-line[data-how="stopped"] i.now { background: var(--bad); }
 .crr-slines-more { font-size: 10.5px; line-height: 12px; font-weight: 700; color: var(--dim); }
-/* A group opened under its tile: each thing, its face, its own line, its own red dot. */
-.crr-ssubs { list-style: none; margin: 6px 0 0; padding: 0 0 0 10px; display: flex; flex-direction: column; gap: 4px; }
-.crr-ssub {
-  position: relative;
-  display: grid; grid-template-columns: 30px 24px; column-gap: 6px; align-items: center; justify-content: start;
-  margin-left: 8px; padding-left: 4px; border-left: 1px solid var(--line);
+/* A group opened under its circle: a bar of the same width and ends as the others, each thing in it with
+   its face, its own line and its own red dot, and its ⋯ under the slot's own. */
+.crr-ssubs { position: relative; list-style: none; margin: 6px 0 0; padding: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.crr-ssubs::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: var(--gutter); width: var(--bar-w); box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: var(--bar-round); background: var(--panel);
 }
+.crr-ssub { position: relative; }
 .crr-ssub-open {
-  position: relative; width: 30px; padding: 3px 0;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer;
+  grid-column: 2; justify-self: center;
+  position: relative; width: 40px; padding: 2px 0 5px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  border: 0; border-radius: 14px; background: transparent; color: var(--text); cursor: pointer;
 }
 .crr-ssub-open:hover { background: var(--panel-2); }
-.crr-ssub.here .crr-ssub-open { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
-.crr-ssub-face { position: relative; font-size: 15px; line-height: 1; }
+.crr-ssub-face {
+  position: relative; width: 30px; height: 30px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1;
+}
+/* The thing open here, inside a group: the ring is on its own face, and the group keeps only its fill. */
+.crr-ssub.here .crr-ssub-face { box-shadow: inset 0 0 0 2px var(--text); }
+.crr-sslot.here:has(.crr-ssub.here) .crr-stile .crr-tile { box-shadow: none; }
 .crr-ssub .crr-line { grid-template-columns: repeat(4, 5px); }
-.crr-ssub .crr-sdots { height: 30px; }
-.crr-ssub-face .crr-reddot { top: -3px; right: -5px; width: 8px; height: 8px; }
-/* At the foot: "+N ●M" (or an arrow) when some are below the edge, and History. */
-.crr-sfoot { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 4px; }
+.crr-ssub .crr-sdots { height: 40px; }
+.crr-ssub-face .crr-reddot { top: 0; right: 0; width: 8px; height: 8px; }
+/* At the foot, under the circles: "+N ●M" while some are out of view, and History. */
+.crr-sfoot { flex: 0 0 auto; width: var(--bar-w); margin-left: var(--gutter); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 4px; }
 .crr-smore {
   flex: 0 0 auto;
-  min-width: 44px; min-height: 30px; padding: 0 6px;
+  min-width: 44px; min-height: 30px; padding: 0 6px; white-space: nowrap;
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--panel); color: var(--text);
   font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer;
 }
 .crr-smore b { color: var(--bad); }
 .crr-shist {
-  width: 44px; height: 32px;
+  width: 44px; height: 36px;
   display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 10px; color: var(--dim);
+  border-radius: 999px; color: var(--dim);
 }
 .crr-shist:hover { background: var(--panel-2); color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .crr-strip .crr-line i.now { animation: none; } }

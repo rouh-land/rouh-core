@@ -8,7 +8,7 @@ All eight in journeys.md, each met in the real page (proved over Playwright on a
 
 ## Navigation
 
-- The bar: desk (900 px and wider), menu shut, at least one slot. 88 px wide (56 before, 68 on the first build; 20 more for the ⋯'s room, 20 December 2026 later).
+- The bar: desk (900 px and wider), menu shut, at least one slot. 104 px wide since 21 December 2026: the page's gap (12), a circle (48), the ⋯'s room (44). 88 before.
 - The menu on a desk while the bar can show (desk, one slot or more): Active's box and panel are hidden (`hidden`), so its red dots do not roll up into the menu button; another group is shown if Active was. On a phone, or with no slots, Active is in the menu as before.
 - To undo point 5: make `menuCopy()` in `controlslots.js` return without hiding (or delete its call in `draw()`). Nothing else depends on it.
 - History: the clock at the bar's foot (`#crStripHistory`, to /control); Search still finds it.
@@ -24,7 +24,7 @@ All eight in journeys.md, each met in the real page (proved over Playwright on a
 | No stage dashes | Under each tile, one line of four per thing, three at most, then "+N" |
 | ⋯ only in the menu's list | ⋯ on the right of each tile and each opened thing; same menu (`menuOpen`), opening beside the bar |
 | Groups only in the menu's list | > on the left opens the group under the tile; fold state shared with the list |
-| Selected: a slightly lighter square | First build: a filled box with a text-coloured ring. **Replaced (20 December 2026, later, Petar: "the selection box is horrible ... something that tells you I am connected physically to this content"):** the slot is a tab in the page's panel colour and border, 8 px corners on the left, open on its right where it breaks the bar's thin edge line and runs into the page; the open thing inside an opened group sits in a quiet box |
+| Selected: a slightly lighter square | First build: a filled box with a text-coloured ring. **Replaced (20 December 2026, later, Petar: "the selection box is horrible ... something that tells you I am connected physically to this content"):** the slot is a tab in the page's panel colour and border, 8 px corners on the left, open on its right where it breaks the bar's thin edge line and runs into the page; the open thing inside an opened group sits in a quiet box. **Replaced (21 December 2026, Petar: "that vertical line should disappear ... maybe independently selected without feeling connection"):** no line, no tab; the open circle is filled with its own colour inside a ring of the text's colour, within its own footprint |
 | Reordering by dragging the menu's rows | Drag a slot on the bar, or Option Up/Down with a tile focused |
 
 ## Views and states
@@ -34,6 +34,10 @@ MUST states 1 to 8 handled (states.md). Reduced motion stops the moving dash and
 ## Data
 
 Nothing new from the server: everything is read from what the page already holds (`slotNow`, `itemNow`, `lineOf`, `runStage`).
+
+## One thickness and one end (21 December 2026)
+
+`--bar-w` (48 px) and `--bar-round` (half of it), in app.css: the title bar's height, the width of Chats, of each chat above and of the Canvas put away, and the Active bar's circles. The emoji is 25 px. The ⋯ stands in the middle of `--crr-dots-room` (44 px), 20 px clear on both sides. Slots are one page gap (12 px) apart, and the first circle's top is the title bar's top.
 
 ## Tokens
 

@@ -310,7 +310,13 @@ button { font: inherit; color: inherit; }
    name, which brings it back (`.panel-rail`). The one panel left open has
    no Hide. Petar's mockups of 24 October 2026 (fr_5b66b98dfb63); until then
    it was a notch of two glyphs on the line between the panels. */
-:root { --rail-w: 40px; --chat-tabs-h: 41px; --head-air: calc(var(--top-air) + 1px); }
+/* One thickness and one end for every bar at a desk (Petar, 21 December 2026: "the size of the squares
+   should be the same size as the vertical bars which should be the same size as the title bar", and
+   of their ends, "a definite inconsistency that needs to be resolved"): the title bar's height, the
+   width of Chats, of every chat above and of the Canvas put away, and the Active bar's circles
+   (controlslots.css) are all `--bar-w`, with half of it as their radius. */
+:root { --bar-w: 48px; --bar-round: calc(var(--bar-w) / 2); }
+:root { --rail-w: var(--bar-w); --chat-tabs-h: 41px; --head-air: calc(var(--top-air) + 1px); }
 .panel-rail, .crumb-act.panel-hide { display: none; }
 @media (min-width: 900px) {
   .app.no-canvas .col-chat { margin-right: var(--gutter); }
@@ -344,7 +350,7 @@ button { font: inherit; color: inherit; }
   /* The glyph's middle level with the glyphs in the open panel's head. */
   padding: calc(var(--top-air) + var(--top-chip) / 2 - 9px) 0 12px;
   flex-direction: column; align-items: center; gap: 12px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--bar-round);
   color: var(--dim);
   transition: color 140ms ease, background 140ms ease;
   animation: rail-in 200ms ease both;
@@ -10676,7 +10682,7 @@ a.att-name:hover { text-decoration: underline; }
   /* How much of a chat beside this one shows, and the gap between two. A
      strip at a desk (`forkStrip`); on a phone, two and a half times the
      sixteen pixel edge Petar asked to see "two or three times more" of. */
-  --strip-peek: 44px;
+  --strip-peek: var(--bar-w);
   --strip-gap: 8px;
 }
 /* No boxes of their own until there is a strip: the column is what it was. */
@@ -10782,7 +10788,8 @@ a.att-name:hover { text-decoration: underline; }
 .chat-head-lift[hidden] { display: none; }
 .chat-head-lift {
   flex: 0 0 auto; min-width: 0;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-sizing: border-box; min-height: var(--bar-w);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--bar-round);
 }
 /* On the grid of the strips under it (Petar, 17 December 2026: "Top X right is not aligned with the
    vertical line going down"): the cross is centred over the right-hand strip and the count's back arrow
@@ -11850,6 +11857,8 @@ button.tc-fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 7p
   transition: transform 250ms cubic-bezier(0.32, 0, 0.67, 0), visibility 0s linear 250ms;
 }
 .app[data-sb="shut"] .sidebar { opacity: 1; visibility: hidden; pointer-events: none; }
+/* Nothing in the shut menu scrolls, so a Mac draws no scroll handle for it over the Active bar. */
+.app[data-sb="shut"] .sidebar .sb-body { overflow: hidden; }
 .app[data-sb="over"] .sidebar {
   width: min(78vw, 340px);
   transform: none;

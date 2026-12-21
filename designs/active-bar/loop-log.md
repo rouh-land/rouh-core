@@ -24,3 +24,9 @@ Trial round 1 (trial 2058, desktop): failed, though the tester reached the name 
 Trial round 2 (trial 2060): failed, the tester got there partly. Its two problems about this change were fixed: the open slot's outline is now the text colour at 50%, clearly heavier than any panel border, while the bar's long edge line stays at 20%; the ⋯ rests at 75% instead of 50%, so it is seen before it is looked for.
 
 Trial round 3 (trial 2061): failed, landed by the rule. Left open on the list: names only on hover (his choice), the dashes' meaning, the menu's and dialog's words, and "the current job is shown by a faint frame only, and its name appears far away", which now asks mainly for the name on the bar.
+
+## Small change (21 December 2026)
+
+One thickness (48 px) and one end (fully round) for the title bar, Chats, each chat above, the Canvas put away and the Active circles; even gaps; the open slot marked on its own circle; no arrow at the foot. Small tier, no critic loop. Subtraction round: 8 found, 2 removed (a name said twice in the hover card; a second ring on a group whose open thing is already ringed). Found while proving it and fixed: the bar lost its place at the end of a long list each time it was drawn again, which cut the open circle off, and a slot opened from elsewhere could be out of view.
+
+Trial rounds 1 and 2 (trials 2086, 2089, desktop): the tester did it both times in 2 steps, sure of the open chat from the ring; both failed on things outside this change (names only on hover and the dashes, both his choice; the test world's own notices). The one problem about the bar he had not decided, the name twice in the card, is fixed. No third round: nothing within the request was left to fix.

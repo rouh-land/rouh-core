@@ -41,3 +41,16 @@ Petar, 21 December 2026, 06:22: "the most important thing is that chats and task
 | Open a chat from Chats, the list | the same as from Active | yes: the list's rows read ahead on hover and on the press |
 
 Must keep, untouched: everything above; the chat opens on its newest messages with older ones read as the reader scrolls up; a chat that changed since it was kept is drawn again from the server's answer, never left stale.
+
+## Small change, 21 December 2026: one thickness, one end, even gaps
+
+Petar, after seeing round two live: "the size of the squares should be the same size as the vertical bars which should be the same size as the title bar"; the gaps on the left "should be designerishly aligned"; "that vertical line should disappear"; the round, half-round and flat ends are "a definite inconsistency that needs to be resolved"; "there is an arrow that appears when all slots are filled ... Can we remove it? ... I do like the +4 items hidden and how many red dots".
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Which slot is the screen I am on? (journey 7) | under 1 s, without hovering, at any depth of sub-chats | yes: the open circle alone is filled with its own colour, inside a ring of the text's colour; joined to nothing |
+| Rename or finish a slot, the ⋯ (journey 5) | hit first time with a mouse | yes: dots 20 px from the circle and 20 px from the next bar, the whole 44 x 48 px between them presses |
+| See the slots that do not fit | how many, how many need him, 1 press to reach them | yes: "+N ●M" at both ends of the list, never an arrow; wheel, press, Tab and Enter all reach them |
+| Open a group and see each thing (journey 6) | 1 click | yes: its things stand in a bar of the same width and ends |
+
+Must keep, untouched: the 4 dashes, no spinner, one red number, the name card at once with no second tip, the ⋯ menu, quick switching, groups that open, the gap between the title bar, the content, the Canvas and the window's edge; the phone.

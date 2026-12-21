@@ -7,7 +7,7 @@
 3. A run stopped with an error: red dashes up to where it stopped, red number on the tile.
 4. A slot that needs him AND has something working: one red number only; the dashes still show the working one moving.
 5. The selected slot is a group, opened, and the open thing inside it is marked too.
-6. Twenty slots: the bar scrolls, "+N" at the foot says how many are below and how many of them need him.
+6. Twenty slots: the bar scrolls, "+N ●M" at the foot says how many are out of view, above or below, and how many of them need him; the circles fade at an end with more.
 7. A long slot name (50 letters) in the hover card: wraps to two lines, never cut mid-word without an ellipsis, never past the screen.
 8. The ⋯ menu near the bottom of the window opens upwards, inside the window.
 
