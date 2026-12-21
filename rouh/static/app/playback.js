@@ -103,7 +103,10 @@ var SPK = {
   unlocked: false,
   //: The silent element that holds an audio session open on iOS. See
   //: `holdAudioSession`.
-  session: null
+  session: null,
+  //: A microphone is open or being opened (`recordingSession`): the session is then
+  //: 'play-and-record', never 'playback', which may not record.
+  recording: false
 };
 
 var NEEDS_A_PRESS =
@@ -188,7 +191,10 @@ function holdAudioSession() {
   if (!anIPhone()) return;
   var api = sessionApi();
   if (api) {
-    try { if (api.type !== 'playback') api.type = 'playback'; } catch (e) {}
+    // With a microphone open, 'play-and-record': the switch does not silence it either, and
+    // 'playback' would take the microphone away (`recordingSession`).
+    var want = SPK.recording ? 'play-and-record' : 'playback';
+    try { if (api.type !== want) api.type = want; } catch (e) {}
     audioIdleSoon();
     return;
   }
@@ -214,6 +220,33 @@ function holdAudioSession() {
   // Taken by a press that may play nothing at all: let go again unless
   // something starts sounding.
   audioIdleSoon();
+}
+
+/* The session while the microphone is wanted.
+
+   A page whose audio session is 'playback' may not record: Safari refuses getUserMedia. And
+   every press on the page takes 'playback' first, when the voice replies are on (`unlockAudio`,
+   in capture, before the press's own handler), so pressing Dictate or the microphone button set
+   the session that then refused the microphone they asked for (Petar, 21 December 2026, on an
+   iPhone: "Dictate could not open the microphone", with Read aloud on, since the session took
+   the place of the silent element on 15 December). So from the moment a microphone is asked for
+   until it is closed the session is 'play-and-record', which WebKit wants while capturing and
+   which the Ring/Silent switch does not silence either.
+   @param {boolean} on */
+function recordingSession(on) {
+  SPK.recording = !!on;
+  var api = sessionApi();
+  if (!api) return;
+  try {
+    if (on) { if (api.type !== 'play-and-record') api.type = 'play-and-record'; }
+    else if (api.type === 'play-and-record') api.type = anIPhone() && anythingSounding() ? 'playback' : 'auto';
+  } catch (e) {}
+}
+
+/** The session's type now, for the words said when the microphone is refused. @returns {string} */
+function sessionType() {
+  var api = sessionApi();
+  try { return api ? String(api.type || '') : ''; } catch (e) { return ''; }
 }
 
 //: Let the session go once nothing has sounded for RELEASE_MS.
@@ -666,5 +699,5 @@ function readAloud(b, text) {
   });
 }
 
-export { anythingSounding, audioIdleSoon, holdAudioSession, makeSpeaker, releaseAudioSession, soundsBy, onAudioChunk, onAudioEnd, onAudioStart, PB, pbEnsure,
+export { anythingSounding, audioIdleSoon, holdAudioSession, makeSpeaker, recordingSession, releaseAudioSession, sessionType, soundsBy, onAudioChunk, onAudioEnd, onAudioStart, PB, pbEnsure,
   pbFlush, pbLevel, readAloud, readAloudStop, silentTick, speakerReady, SPK, stopPlayback };

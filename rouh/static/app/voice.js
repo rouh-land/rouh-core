@@ -7,7 +7,7 @@ import { S, send, sendBinary } from 'app/socket.js';
 import { $, now } from 'app/helpers.js';
 import { BARGE_MULTIPLIER, cfg, FRAME_MS, FRAME_SAMPLES, MAX_UTTERANCE_MS, MIN_FLOOR,
   OPEN_FRAMES } from 'app/settings.js';
-import { pbEnsure, pbFlush, speakerReady, stopPlayback } from 'app/playback.js';
+import { pbEnsure, pbFlush, recordingSession, sessionType, speakerReady, stopPlayback } from 'app/playback.js';
 import { setState } from 'app/orb.js';
 import { closeAssistant, T } from 'app/transcript.js';
 import { freshChatFirst } from 'app/address.js';
@@ -406,9 +406,17 @@ function acquireMic() {
   var stale = function () { return gen !== MIC.gen; };
   var gaveUp = false;
 
-  MIC.opening = audioUnlock().then(function () {
-    if (stale()) return null;
-    var asking = navigator.mediaDevices.getUserMedia({
+  // The session that may record, before anything asks (`recordingSession`): the press that
+  // got here has just set 'playback', which Safari will not record in.
+  recordingSession(true);
+  // Both inside the press: the context made and resumed, and the microphone asked for. The ask
+  // used to wait for the context's resume, and a resume that never settles (an iPhone's context
+  // left interrupted) would have held it back, past the press, for ever.
+  var unlocking = audioUnlock();
+  /** @type {Promise<MediaStream>} */
+  var asking;
+  try {
+    asking = navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
@@ -416,6 +424,10 @@ function acquireMic() {
         channelCount: 1
       }
     });
+  } catch (err) { asking = Promise.reject(err); }
+
+  MIC.opening = Promise.resolve().then(function () {
+    unlocking.catch(function () { /* the microphone's answer below is what is reported */ });
     // A permission prompt the operating system never answers leaves
     // getUserMedia pending for ever, which would look like the page had
     // simply stopped. So the wait gives up - and then, if the prompt is
@@ -425,7 +437,20 @@ function acquireMic() {
       if (gaveUp || stale()) stopStream(late);
     }, function () { /* a refusal is reported by the wait below */ });
     return withTimeout(asking, 12000, 'the microphone did not answer')
-      .catch(function (err) { gaveUp = true; throw err; });
+      .catch(function (err) {
+        gaveUp = true;
+        // What the session was when it was refused, for Details.
+        try { if (err && typeof err === 'object') err.rouhSession = sessionType(); } catch (e) {}
+        throw err;
+      });
+  }).then(function (stream) {
+    // The context is made inside the press; anything after it waits for it, briefly.
+    return withTimeout(unlocking, 3000, 'the sound did not start').then(function () { return stream; },
+      function (err) {
+        if (A.ctx) return stream;
+        stopStream(stream);
+        throw err;
+      });
   }).then(heldElsewhere).then(function (stream) {
     if (!stream) return null;
     // Turned off again while the browser was still deciding: this stream is
@@ -499,11 +524,11 @@ function acquireMic() {
 /* ---------- a microphone another app has ----------
 
    On an iPhone only one app records at a time. While another one holds the microphone - a
-   dictation keyboard such as Wispr Flow recording, a call, a voice memo - Safari either refuses
-   getUserMedia (AbortError, NotReadableError, InvalidStateError), or hands back a track that is
-   muted from the start and never hears anything, and the AudioContext says `interrupted`. Asked
-   again once the other app lets go, it works (Petar, 21 December 2026: Dictate said only "could not
-   open the microphone" while Wispr Flow was recording). */
+   dictation keyboard recording, a call, a voice memo - Safari either refuses getUserMedia
+   (AbortError, NotReadableError), or hands back a track that is muted from the start and never
+   hears anything, and the AudioContext says `interrupted`. Asked again once the other app lets
+   go, it works. (Rouh's own 'playback' audio session refused it too, which was the failure of
+   21 December 2026: `recordingSession` in app/playback.js.) */
 
 /** A stream whose track arrives muted is one another app has: it is given a moment to come alive,
     and if it does not, it is ended and refused as the other app's.
@@ -535,8 +560,7 @@ function micWhy(err) {
   if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') return 'denied';
   if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') return 'none';
   if (name === 'NoMicApi') return 'unsupported';
-  if (name === 'NotReadableError' || name === 'AbortError' || name === 'InvalidStateError'
-    || name === 'TrackStartError' || name === 'MicBusy') return 'busy';
+  if (name === 'NotReadableError' || name === 'AbortError' || name === 'TrackStartError' || name === 'MicBusy') return 'busy';
   if (A.ctx && String(A.ctx.state) === 'interrupted') return 'busy';
   if (/AVAudioSession|in use|interrupt|capture/i.test(said)) return 'busy';
   if (name === 'TimeoutError') return 'unanswered';
@@ -564,6 +588,7 @@ document.addEventListener('pointerdown', wakeAudio, true);
 function releaseMic() {
   // Anything still opening belongs to a generation nobody wants now.
   MIC.gen++;
+  recordingSession(false);
   MIC.opening = null;
   S.micReady = false;
   // Dictation is what holds a turn open, and a turn cannot be held open on

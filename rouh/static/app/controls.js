@@ -251,7 +251,7 @@ function waitForMic() {
   WAIT.tries = 0;
   WAIT.notice = notify('Another app is using the microphone.', {
     tone: 'warning', lasting: true, now: true,
-    body: (onIPhone() ? 'A dictation keyboard such as Wispr Flow, a call or a recording may have it.'
+    body: (onIPhone() ? 'A dictation keyboard, a call or a recording may have it.'
       : 'Another app or tab may have it.') + ' Dictate starts by itself once it lets go.',
     action: { label: 'Stop waiting', run: function () { stopWaitingForMic(); } }
   });
@@ -367,7 +367,7 @@ function micWords(err, what, again, waited) {
     title: waited ? what + ' still cannot get the microphone: another app is using it.'
       : what + ' cannot use the microphone: another app is using it.',
     body: (phone
-      ? 'Stop it first, such as Wispr Flow\'s dictation, a call or a recording, then press ' + again + ' again.'
+      ? 'Stop it first, such as a dictation keyboard, a call or a recording, then press ' + again + ' again.'
       : 'Close the other app or tab using it, then press ' + again + ' again.') + tail
   };
   if (why === 'unanswered') return {
@@ -391,7 +391,8 @@ function micSaid(err) {
   var name = err.name && err.name !== 'Error' ? String(err.name) : '';
   var said = err.message ? String(err.message) : '';
   var both = [name, said].filter(Boolean).join(': ');
-  return both ? 'What the browser said: ' + both : '';
+  var session = err.rouhSession ? 'Audio session: ' + String(err.rouhSession) : '';
+  return [both ? 'What the browser said: ' + both : '', session].filter(Boolean).join('\n');
 }
 
 /** Whether the page is inside Rouh for Mac, where a refused microphone is the Mac's to allow, not a browser's
