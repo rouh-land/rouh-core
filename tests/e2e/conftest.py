@@ -156,7 +156,9 @@ def clean_env(*prefixes: str) -> dict[str, str]:
     # And rouh.land, where the model standard is fetched from and the day's counts of how each
     # model did would go (`rouh/modelstandard.py`, `rouh/modeloutcomes.py`): nothing a world
     # does reaches it. A world that wants a standard points this at a stand-in of its own.
-    env["ROUH_MODEL_STANDARD_URL"] = "http://127.0.0.1:1/no-rouh-land/standard.json"
+    # Unless ROUH_TEST_MODEL_STANDARD_URL points it at a stand-in of its own, for Fetch now.
+    env["ROUH_MODEL_STANDARD_URL"] = os.environ.get("ROUH_TEST_MODEL_STANDARD_URL",
+                                                    "http://127.0.0.1:1/no-rouh-land/standard.json")
     env["ROUH_MODEL_OUTCOMES_URL"] = "http://127.0.0.1:1/no-rouh-land/outcomes"
     env["ROUH_MODEL_OUTCOMES_SEND"] = "0"
     # And the rule defaults a new Rouh takes in from rouh.land (`rouh/ruledefaults.py`): a world starts with the

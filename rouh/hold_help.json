@@ -3403,6 +3403,34 @@
    },
    "area": "settings"
   },
+  "s3-models-fetch-tiers": {
+   "at": [
+    "#modelsFetchTiers"
+   ],
+   "name": "Fetch the tiers now",
+   "say": "Asks Rouh's model service on rouh.land for its newest choice of models. One press covers both boxes, and Rouh does it by itself once a day. With Auto on, the Cheaper and Smart lists follow it at once; with Auto off, press Sync after it.",
+   "guide": [
+    "models"
+   ],
+   "first": {
+    "say": "Gets the newest choice of models from rouh.land straight away. With Auto on, the two tiers follow it at once; with Auto off, your own lists stay until you press Sync."
+   },
+   "area": "settings"
+  },
+  "s3-models-fetch-uses": {
+   "at": [
+    "#modelsFetchUses"
+   ],
+   "name": "Fetch each use now",
+   "say": "Asks Rouh's model service on rouh.land for its newest choice for every job. One press covers both boxes, and Rouh does it by itself once a day. With Auto on, each job follows it at once; with Auto off, press Sync after it.",
+   "guide": [
+    "models"
+   ],
+   "first": {
+    "say": "Gets the newest choice for every use from rouh.land straight away. With Auto on, every use follows it at once; with Auto off, your own choices stay until you press Sync."
+   },
+   "area": "settings"
+  },
   "s3-models-info-tiers": {
    "at": [
     "#modelsInfoTiers"

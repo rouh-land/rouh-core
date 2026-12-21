@@ -1,7 +1,7 @@
 {
   "id": "models",
   "name": "Models",
-  "title": "Models: four providers (Anthropic, OpenAI, Google, xAI), two tiers of ordered model lists, Custom, locks, Auto and Sync per box, the anonymous totals and blind comparisons",
+  "title": "Models: four providers (Anthropic, OpenAI, Google, xAI), two tiers of ordered model lists, Custom, locks, Auto, Fetch now and Sync per box, the anonymous totals and blind comparisons",
   "aliases": [
     "model",
     "llm",
@@ -27,6 +27,7 @@
     "custom",
     "lock",
     "sync",
+    "fetch now",
     "manual",
     "gemini",
     "grok",

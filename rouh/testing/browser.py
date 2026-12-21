@@ -486,7 +486,9 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         CLOUDFLARE_ROUH_IS_TOKEN="",
         # rouh.land, for the model standard and the counts of how each model did: never
         # reached from a world (`rouh/modelstandard.py`, `rouh/modeloutcomes.py`).
-        ROUH_MODEL_STANDARD_URL="http://127.0.0.1:1/no-rouh-land/standard.json",
+        # Unless ROUH_TEST_MODEL_STANDARD_URL points the world at a stand-in, for Fetch now.
+        ROUH_MODEL_STANDARD_URL=os.environ.get("ROUH_TEST_MODEL_STANDARD_URL",
+                                               "http://127.0.0.1:1/no-rouh-land/standard.json"),
         ROUH_MODEL_OUTCOMES_URL="http://127.0.0.1:1/no-rouh-land/outcomes",
         ROUH_MODEL_OUTCOMES_SEND="0",
         # And the rule defaults (`rouh/ruledefaults.py`): the two a Rouh starts with offline, unless

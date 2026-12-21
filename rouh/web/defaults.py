@@ -19,6 +19,9 @@ use, locks, and the Auto toggle and Sync of each box.
                                            calls) or off (the manual settings)
          {"which": "sync", "box"}          Sync: the box's manual settings made the
                                            service's, once; "changed" says how many
+         {"which": "fetch"}                Fetch now: the service's standard fetched from
+                                           rouh.land this moment; "fetched_new" says
+                                           whether it said anything new
          {"which": "undo_sync"}            what the last Sync or Reset changed, put back
          {"which": "reset", "box"}         the box's manual settings not locked back to the
                                            defaults
@@ -97,6 +100,16 @@ async def settings_models(request: HttpRequest):
 
         await runtime.announce_model_defaults()
         return answer({"ok": True, **(await sync_to_async(now)())})
+    if str(sent.get("which") or "") == "fetch":
+        new = await sync_to_async(modeldefaults.fetch_now)(config)
+        if new is None:
+            return refuse("The newest model choices could not be fetched from rouh.land. "
+                          "Try again in a few minutes.", 502,
+                          **(await sync_to_async(now)()))
+        from rouh import runtime
+
+        await runtime.announce_model_defaults()
+        return answer({"ok": True, "fetched_new": new, **(await sync_to_async(now)())})
     try:
         changed = await sync_to_async(modeldefaults.put)(
             me.org_id, str(sent.get("which") or ""),

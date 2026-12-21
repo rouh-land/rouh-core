@@ -9857,8 +9857,11 @@ var TGBOT = { data: null, changing: false };
 var MAIL = { data: null, editingTopic: false, guide: false, timer: null };
 
 // The Models card's (GET /api/settings/models), and the one save in flight.
-var MODELS = { data: null, saving: false };
-/* The two boxes, each with its own Auto, Sync and Reset to defaults. */
+// `fetching` is while Fetch now runs, and `got` what it came to: the box pressed, and whether
+// anything was new, or the error.
+var MODELS = { data: null, saving: false, fetching: false,
+  got: /** @type {{ box: string, fresh?: boolean, error?: string } | null} */ (null) };
+/* The two boxes, each with its own Auto, Fetch now, Sync and Reset to defaults. */
 var MODELS_BOXES = [{ id: 'tiers', key: 'Tiers' }, { id: 'uses', key: 'Uses' }];
 
 function settingsViewing() { return !!(SETTINGS && SETTINGS.open); }
@@ -11002,6 +11005,9 @@ function modelsDraw() {
     var auto = $('modelsAuto' + box.key);
     auto.setAttribute('aria-checked', String(!!d.auto[box.id]));
     /** @type {HTMLButtonElement} */ (auto).disabled = locked || MODELS.saving;
+    var get = /** @type {HTMLButtonElement} */ ($('modelsFetch' + box.key));
+    get.textContent = MODELS.fetching ? 'Fetching…' : 'Fetch now';
+    get.disabled = locked || MODELS.saving;
     var sync = /** @type {HTMLButtonElement} */ ($('modelsSync' + box.key));
     sync.hidden = !!d.auto[box.id];
     sync.disabled = locked || MODELS.saving;
@@ -11009,6 +11015,7 @@ function modelsDraw() {
     reset.hidden = !!d.auto[box.id] || !d.differs[box.id];
     reset.disabled = locked || MODELS.saving;
   });
+  modelsGotDraw(d);
   providersDraw(d, locked);
   mediaDraw(d, locked);
   sharingDraw(d, locked);
@@ -11795,17 +11802,44 @@ function modelsShareShow() {
 function modelsAfterCopy(what) {
   return function (out) {
     var n = out.changed || 0;
-    if (!n) { notify(what + ': nothing changed. Everything not locked was already the same.'); return; }
+    if (!n) { notify(what + ': nothing changed. Everything not locked was already the same.', { now: true }); return; }
+    // At once, as the answer to the press: held back, it came seconds later.
     notify(what + ': ' + n + ' setting' + (n === 1 ? '' : 's') + ' changed.', {
-      tone: 'success', for: 9000,
+      tone: 'success', for: 9000, now: true,
       action: { label: 'Undo', run: function () { modelsSave({ which: 'undo_sync' }); } } });
   };
+}
+
+/* What the last Fetch now came to, said in both boxes, as one press covers both, and kept there
+   until the next change: a notice was gone before it was read (trial 2083). Each box says whether
+   it follows the new choices by itself or waits for its Sync. */
+function modelsGotDraw(d) {
+  MODELS_BOXES.forEach(function (box) {
+    var line = $('modelsGot' + box.key);
+    var got = MODELS.got;
+    // Whether Sync would change anything here: what differs from the service's and is not locked.
+    var waits = d[box.id].some(function (/** @type {any} */ item) { return item.changed && !item.locked; });
+    line.hidden = !got;
+    line.classList.toggle('bad', !!got && !!got.error);
+    // Read aloud once, from the box that was pressed.
+    line.setAttribute('aria-live', got && got.box === box.id ? 'polite' : 'off');
+    line.textContent = !got ? '' : got.error ? got.error
+      : !got.fresh ? 'Checked with rouh.land: already up to date.'
+        : 'New choices fetched from rouh.land. ' + (d.auto[box.id] ? 'In use now.'
+          : waits ? 'Press Sync to use them.' : 'The settings here already match.');
+  });
 }
 
 MODELS_BOXES.forEach(function (box) {
   $('modelsAuto' + box.key).addEventListener('click', function () {
     modelsSave({ which: 'auto', box: box.id,
       on: $('modelsAuto' + box.key).getAttribute('aria-checked') !== 'true' });
+  });
+  $('modelsFetch' + box.key).addEventListener('click', function () {
+    /** @param {{ fresh?: boolean, error?: string }} got */
+    function say(got) { MODELS.got = Object.assign({ box: box.id }, got); modelsDraw(); }
+    modelsSave({ which: 'fetch' }, function (out) { say({ fresh: !!out.fetched_new }); },
+      function (error) { say({ error: error }); });
   });
   $('modelsSync' + box.key).addEventListener('click', function () {
     modelsSave({ which: 'sync', box: box.id }, modelsAfterCopy('Synced with the Rouh model service'));
@@ -11815,10 +11849,15 @@ MODELS_BOXES.forEach(function (box) {
   });
 });
 
-function modelsSave(sent, then) {
+/** @param {Record<string, any>} sent @param {(out: any) => void} [then]
+    @param {(error: string) => void} [refused] says a failure, instead of the page's own line */
+function modelsSave(sent, then, refused) {
   var d = MODELS.data;
   if (!d || MODELS.saving) return;
+  var fail = refused || function (/** @type {string} */ words) { settingsSay(words, 'bad'); };
   MODELS.saving = true;
+  MODELS.fetching = sent.which === 'fetch';
+  MODELS.got = null;
   modelsDraw();
   fetch('/api/settings/models', {
     method: 'POST', credentials: 'same-origin',
@@ -11827,9 +11866,10 @@ function modelsSave(sent, then) {
     return r.json().then(function (out) { return { ok: r.ok, out: out }; });
   }).then(function (answer) {
     MODELS.saving = false;
+    MODELS.fetching = false;
     if (answer.out && answer.out.tiers) MODELS.data = answer.out;
     modelsDraw();
-    if (!answer.ok) settingsSay(answer.out.error || 'That was not saved.', 'bad');
+    if (!answer.ok) fail(answer.out.error || 'That was not saved.');
     else {
       if (then) then(answer.out);
       if (!$('modelsMoreTiers').hidden || !$('modelsMoreUses').hidden || !$('shareTotalsMore').hidden) {
@@ -11838,8 +11878,9 @@ function modelsSave(sent, then) {
     }
   }).catch(function () {
     MODELS.saving = false;
+    MODELS.fetching = false;
     modelsDraw();
-    settingsSay('That could not be saved. Try again in a moment.', 'bad');
+    fail(refused ? 'Rouh could not be reached. Try again in a moment.' : 'That could not be saved. Try again in a moment.');
   });
 }
 

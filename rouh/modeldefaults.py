@@ -1893,6 +1893,26 @@ def put(org_id: str, which: str, *, model: str | None = None, tier: str | None =
     return got
 
 
+def fetch_now(cfg=None) -> bool | None:
+    """Fetch now on the Models page: the standard fetched from rouh.land this moment, not at
+    the next daily beat, so every box on Auto follows it at once. True when it says something
+    this Rouh did not have, False when it is the same, None when it could not be fetched (the
+    last good one is kept, and why is in the log).
+
+    The standard is the install's, not an organisation's. It is the person's own press, so an
+    Independent Rouh, which asks rouh.land for nothing by itself, may do it too."""
+    def says() -> dict:
+        return {k: v for k, v in standard.current().items() if k not in ("source", "published")}
+
+    before = says()
+    if not standard.fetch(cfg or _config).get("ok"):
+        return None
+    if says() == before:
+        return False
+    publish_merge_pick(None, cfg)
+    return True
+
+
 def publish_merge_pick(org_id: str | None = None, cfg=None) -> bool:
     """Write the merge pass's model and level where `land.sh` reads them. Never raises.
 
