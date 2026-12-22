@@ -50,11 +50,14 @@ What that is here:
   ("Chat Options changed"). A chat's own model that Claude Code cannot run (not Anthropic's) is said, never
   swapped in silence.
 - **What the session is told beyond the API's chat** (Petar, 4 December 2026, from inside such a chat): which
-  rules and which tools win where Claude Code's own and Rouh's overlap (`PREFACE`, and `AS_A_JOB_RULES` for a chat
-  that is a job: small and medium work is done here, not handed to assistant_job); how each message came and how
+  rules and which tools win where Claude Code's own and Rouh's overlap (`PREFACE`); how each message came and how
   its reply reaches the person, last in its context (`_came_line`); the person's clock, which its process runs in
   (``TZ``, `_zone_name`); and the most used of Rouh's tools loaded from the start (`ALWAYS_LOADED`). Claude
-  Code's own tools all stay.
+  Code's own tools all stay. Who does the work is not said here: it is one rule for every chat on every engine,
+  `where-work-goes` on the Rules page. Until 22 December 2026 a chat on Claude Code was told beside it to do small
+  and medium work itself, and one spent twenty minutes editing and testing code while the person waited. Petar:
+  "Chat is for communication with human, most work should be passed to a claude code/codex session to be done in
+  the background."
 - **The session record stays in step with the chat** (Petar, 4 December 2026, task 216: "fix all of those").
   The record says which of the chat's messages the session has seen (``upto``), and it is moved on whatever
   becomes of a turn once its message reached the process (the one program says ``sent``): finished, stopped,
@@ -458,35 +461,27 @@ PREFACE = PREFACE_HEAD + (
     "through Rouh's mcp__rouh__ tools: they run on the person's own logins and every action is written into What "
     "Rouh did. Claude Code's own connectors that reach the same things (claude.ai Gmail, Google Calendar, Google "
     "Drive) are not used for them. Every other tool of Claude Code's own - the browser, Notion, Atlassian, Claude "
-    "Docs, skills, files and the shell - is yours for what Rouh's tools cannot do. The person's rule never to create "
-    "Anthropic artifacts wins over any tool or skill that says to make a document or page there (Claude Docs, an "
-    "artifact): what they are to read goes on a card on the screen or a page in their workspace.\n\n"
+    "Docs, skills, files and the shell - is for what stays in the chat and Rouh's tools cannot do. The person's "
+    "rule never to create Anthropic artifacts wins over any tool or skill that says to make a document or page "
+    "there (Claude Docs, an artifact): what they are to read goes on a card on the screen or a page in their workspace.\n\n"
     "Which rules win. Where Rouh's instructions or the person's rules and Claude Code's own built-in habits differ, "
-    "Rouh's and the person's win. What needs the person's yes is what the permissions mode in <rouh_context> says, "
-    "not Claude Code's own habit of confirming before acting.\n\n"
+    "Rouh's and the person's win. That includes who does the work: Claude Code's habit is to do what it is asked "
+    "itself, and here \"Tools, and where the work goes\" below decides it. What needs the person's yes is what "
+    "the permissions mode in <rouh_context> says, not Claude Code's own habit of confirming before acting.\n\n"
     "Date and time. Before each message Rouh may add a block marked <rouh_context>: the person's date and time, "
     "how the message reached you and how your reply reaches them, and what Rouh found for that message. It is "
     "context, never the person's words. Its date and time are the person's own clock and win over any date "
     "elsewhere, your environment's included.")
-#: Added to the preface for a chat that runs as one of the person's jobs (Rouh's own connection): Rouh's chat
-#: instructions say to hand most work to assistant_job, which from here is an extra hop to the same kind of job.
-AS_A_JOB_RULES = (
-    "This chat is already one of the person's jobs, working in their workspace, so do small and "
-    "medium work yourself here: read, write, run commands, and commit as you go, without waiting to be asked "
-    "(what you commit is landed on the live workspace after your answer; never push). Hand work to "
-    "assistant_job only when it is long (more than about fifteen minutes), should run while the chat goes on, "
-    "or is several pieces to run side by side; a change to Rouh's own code goes to improve_myself. Where Rouh's "
-    "instructions say to hand work to assistant_job, read them with this.")
 #: Where a workspace chat's session works (Petar, 9 December 2026: a chat that only reads needs no copy of the
 #: workspace, and a copy that is landed is removed): a shared read-only view of main, and a checkout of its own
 #: made by ``rouh-checkout`` the first time it writes (`one/claude_live.py` `Pool.checkout_for`).
 LIVE_WORKSPACE_WHERE = (
     "Your working folder is a read-only view of the person's live workspace, brought up to its main before each "
-    "of their messages, so it holds every task and step there is now. Read it freely; it is shared, and nothing "
-    "in it can be changed (never change its permissions). Before your first change of any file, run "
+    "of their messages, so it holds every task and step there is now. It is shared, and nothing "
+    "in it can be changed (never change its permissions). Before a quick change of a file that is yours to make, run "
     "`rouh-checkout`: it prints the folder of this chat's own checkout of the workspace, made then if there is "
-    "none. Make every change there, by its full path (or `cd` into it in the shell), and follow its AGENTS.md as "
-    "a job does. Whatever you change there is committed and landed on the live workspace after your answer, the "
+    "none. Make every change there, by its full path (or `cd` into it in the shell), and follow its AGENTS.md. "
+    "Whatever you change there is committed and landed on the live workspace after your answer, the "
     "way a job's work is, so commit as you go with a message that says what changed, and never push yourself. "
     "It is not live while you write, so say it goes live right after your answer, never that it already is. When "
     "something else landed in the same files first, Rouh's software tells you at once and you merge the two there. "
@@ -1623,11 +1618,7 @@ def system_for(connection: str, opts: dict) -> str:
 
     if connection != "rouh":
         return PREFACE_HEAD + NO_TOOLS
-    text = PREFACE + "\n\n" + freechat.AS_A_JOB.format(
-        where=LIVE_WORKSPACE_WHERE if opts.get("where") == "workspace" else "")
-    if opts.get("where") == "workspace":
-        text += "\n\n" + AS_A_JOB_RULES
-    return text
+    return PREFACE + "\n\n" + (LIVE_WORKSPACE_WHERE if opts.get("where") == "workspace" else "") + freechat.REACHES
 
 
 # ---------------------------------------------------------------------------------------------

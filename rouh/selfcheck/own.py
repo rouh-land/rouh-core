@@ -1221,6 +1221,20 @@ def hand_over_at_once() -> None:
     flat = " ".join(rule["text"].split())
     expect("The only lookup allowed before handing over is one that decides where the work goes" in flat,
            "where-work-goes does not keep the one lookup that decides where the work goes")
+    # Petar, 22 December 2026, of a chat that edited code and ran tests for twenty minutes: "Chat is for
+    # communication with human, most work should be passed to a claude code/codex session". A chat on Claude
+    # Code was told beside this rule to do small and medium work itself; one rule decides for every engine.
+    expect("This holds in every chat, whatever answers it" in flat and "Stop there and hand it over" in flat,
+           "where-work-goes does not hold in every chat, or keeps work that turned out bigger")
+    from rouh import claude_code_chats
+
+    for where in ("workspace", "folder"):
+        top = claude_code_chats.system_for("rouh", {"where": where})
+        expect("\"Tools, and where the work goes\" below decides it" in top and "work yourself" not in top
+               and "one of the person's own jobs" not in top,
+               "a chat on Claude Code is told something other than the rule about who does the work")
+    expect("work goes to a job" in source and "rather than offering to or starting a job" not in source,
+           "run_command tells a chat to do the work with it")
     expect("before you say how a job stands, still look at it first" in flat,
            "where-work-goes no longer keeps looking at a job before reporting on it")
 

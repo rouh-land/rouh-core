@@ -13367,8 +13367,8 @@ class ToolRegistry:
             "instructions say. In Unrestricted, in the owner's own chat: any command, whole, "
             "through bash - it may write, chain, redirect, pipe and use the network, the way the "
             "owner's own runs do, and it is written into What Rouh did; only what deletes their "
-            "data for good, or gives an outsider access, waits for their yes. Do the work with it "
-            "yourself rather than offering to or starting a job for a one-line change. Otherwise "
+            "data for good, or gives an outsider access, waits for their yes. In a chat it is for a "
+            "quick look or one quick command; work goes to a job. Otherwise "
             "it is read-only, for looking: disk space, services, logs, what is in a directory. "
             "The read-only commands: ls, cat, head, tail, wc, grep, "
             "rg, find (no -exec), jq, sort, uniq, cut, tr, diff, stat, tree, file, df, du, "
@@ -13412,9 +13412,12 @@ class ToolRegistry:
             "to the screen by itself, whether a page, changed files or only an "
             "answer, and you are told so you can say it, in the conversation it "
             "was asked in, General included. Say in one short "
-            "sentence that you have handed it over. " + HAND_OVER + " Answer quick things "
-            "yourself when they take seconds and make or change nothing. "
-            "Fixing this server or Rouh itself is delegate_task.",
+            "sentence that you have handed it over. " + HAND_OVER + " You do not need to know "
+            "where the file or the code is: the job finds it, so do not search for it or ask the "
+            "person where it is. Keep only a quick answer or one quick single action. "
+            + ("Fixing this server is delegate_task" if "delegate_task" in self._handlers
+               else "Fixing this server comes here too")
+            + ", and changing Rouh's own code is improve_myself.",
             {
                 "type": "object",
                 "properties": {
@@ -13514,7 +13517,8 @@ class ToolRegistry:
         self._own(
             "improve_myself",
             "Change Rouh's own code. Use this when asked to add, fix or alter "
-            "something about how you yourself work. It starts a worker on your "
+            "something about how you yourself work. The person's own code and files, any file or "
+            "folder they name that is not said to be Rouh's, are assistant_job's. It starts a worker on your "
             "repository that makes the change, proves it in a real browser, and "
             "lands it, which puts it live (on main through land.sh where Rouh runs from a "
             "checkout; through the protected core's checks, as a new undo point, where Rouh "

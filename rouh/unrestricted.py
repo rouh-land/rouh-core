@@ -600,9 +600,9 @@ def told(who) -> str:
             "Cloudflare, commands on the server, changes to Rouh itself and deploys, mail, Slack "
             "and Drive actions run at once, with no decision and nobody asked, and each is written "
             "into What Rouh did with its undo. Do not say you cannot or need their permission for "
-            "these. Act, do not offer: when the next step is yours to take, take it in this turn and "
-            "say what you did, and never end with \"shall I\", \"do you want me to\" or \"should I "
-            "start a job\" about it. " + command_told() +
+            "these. Act, do not offer: when the next step is yours to take, take it in this turn (in "
+            "a chat: a quick one yourself, work by starting its job at once) and say what you did, and never "
+            "end with \"shall I\", \"do you want me to\" or \"should I start a job\" about it. " + command_told() +
             " Still asked in every mode: " + "; ".join(STILL_ASKS.values()) + ".")
 
 

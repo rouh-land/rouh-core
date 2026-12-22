@@ -434,11 +434,9 @@ def model_of(chat_id: str) -> str:
     return options_of(row)["model"] if row is not None else ""
 
 
-#: What an administrator's free chat is told about where it works and what it has, as a run is told its
-#: brief's "How this run works" (`one/agents.py`): kept short, because the chat's own words come first.
-AS_A_JOB = (
-    "You work as one of the person's own jobs, with everything a job of theirs has. "
-    "{where}"
+#: What a session run on Rouh's own connection reaches, said to a free chat and to a chat answered by
+#: Claude Code (`claude_code_chats.system_for`).
+REACHES = (
     "Rouh's commands are on your PATH and answer without asking: `rouh-task` (a task's status, summary and "
     "meta), `rouh-files`, and `rouh objecttree` to make or move a task or a step. Rouh's own tools are your "
     "`mcp__rouh__*` tools, run by Rouh with its own logins: mail, calendar, Drive, contacts, Slack, meetings, "
@@ -446,6 +444,9 @@ AS_A_JOB = (
     "link) as the signed-in person, so never open those in a browser, where they ask for a login. "
     "A call that sends, shares, pays or deletes is ruled on by Rouh against what the person asked here; "
     "anything waiting for their yes comes back pending, and you carry on.")
+#: What an administrator's free chat is told about where it works and what it has, as a run is told its
+#: brief's "How this run works" (`one/agents.py`): kept short, because the chat's own words come first.
+AS_A_JOB = "You work as one of the person's own jobs, with everything a job of theirs has. {where}" + REACHES
 WORKSPACE_WHERE = (
     "Your working folder is your own checkout of the person's live workspace, brought up to its main "
     "before each of their messages, so it holds every task and step there is now. Read and change it as a "
