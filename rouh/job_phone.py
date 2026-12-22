@@ -41,10 +41,12 @@ reply to it on the phone goes on in that chat (`telegram_chat._CHAT_LINK`), and
 its notice on the screen opens that chat (`Lander._phone`).
 
 **Once per result, whatever happens.** The claim is a row in ``app_state``
-written before anything is sent, keyed on the job and its result (the page,
-the commit, or its words), so a second report of the same stop or a restart of
-Rouh part way cannot send it twice. A follow-up that ends with something new
-is a new result and sends again.
+written before anything is sent, keyed on the job and its result (the commit, or
+what it was and the job's closing words), so a second report of the same stop or a
+restart of Rouh part way cannot send it twice. A follow-up that ends with something
+new is a new result and sends again. Until 22 December 2026 "it needs you" was keyed
+on the job alone: run 5e75b4bc, carried on twice after one, had both later reports
+dropped, and Petar had to ask in the chat what had become of it.
 
 **The screen first.** Since 10 October 2026 (fr_8f09d161935f) each of these is a
 notice on his screen before it is a message (`rouh/notices.py`), and goes to the
@@ -179,7 +181,8 @@ def _said(text: str) -> str:
 
 def message_for(job_id: str, title: str, summary: str, result: dict,
                 public_url: str, *, done: bool = False,
-                whole: bool = False, chat: str = "") -> tuple[str, str] | None:
+                whole: bool = False, chat: str = "",
+                words: str = "") -> tuple[str, str] | None:
     """What goes to the phone for this report: ``(what, text)``, or None.
 
     ``what`` names the result, for the once-only claim; ``text`` is the
@@ -190,8 +193,11 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
     `whole` is the same message with every word of the job's own kept, for the
     notice on the screen. `chat` is the conversation the run was started from
     (`runs.report_chat`), whose address goes at the foot of every message, so
-    the report it put there is a press away.
+    the report it put there is a press away. `words` is everything the job closed
+    with, which is what tells one report of a job from its next; `summary` when
+    not given.
     """
+    turn = _said(words or summary)
     kind = str(result.get("kind") or "")
     run = run_link(public_url, job_id)
     talk = chat_link(public_url, chat)
@@ -199,17 +205,27 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
         if not done:
             return None
         page = str(result["page"])
-        return f"page:{page}", page_text(title, summary, page_link(public_url, page) or run, whole=whole,
+        return f"page:{turn}:{page}", page_text(title, summary, page_link(public_url, page) or run, whole=whole,
                                          chat=talk)
     if kind in ("needs_you", "unfinished"):
         why = str(result.get("reason") or "")
-        return "stuck", stuck_text(title, why or summary, run, whole=whole, chat=talk)
+        return f"stuck:{turn}", stuck_text(title, why or summary, run, whole=whole, chat=talk)
     if kind == "saving_again":
-        return "saving", waiting_text(title, str(result.get("reason") or summary), run, whole=whole,
+        return f"saving:{turn}", waiting_text(title, str(result.get("reason") or summary), run, whole=whole,
                                       chat=talk, head="Not saved yet")
     if kind == "cut_short":
-        return "stopped", stopped_text(title, str(result.get("reason") or summary), run,
+        return f"stopped:{turn}", stopped_text(title, str(result.get("reason") or summary), run,
                                        whole=whole, chat=talk)
+    if kind == "stalled" and done:
+        # In its chat like any other report, and never on the phone, as before.
+        return f"stalled:{turn}", stopped_text(title, str(result.get("reason") or summary), run,
+                                               whole=whole, chat=talk)
+    if kind == "conflict" and done and talk and summary:
+        # The collision is asked of the person in one place (`ConflictFeed` in runtime.py), and that
+        # is not the job's report: what it did still goes into the chat it was asked in.
+        lines = [f"⏳ Finished, not saved yet: {_short(title, 120) or 'a job'}",
+                 _short(summary, None if whole else SUMMARY)]
+        return f"conflict:{turn}", "\n".join(lines + _links(run, talk))
     if kind == "change":
         sha = str(result.get("sha") or "")[:7]
         if not result.get("live"):
@@ -226,7 +242,7 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
     if kind in ("files", "answer"):
         if not done:
             return None
-        which = str(result.get("sha") or "")[:12] or _said(summary)
+        which = str(result.get("sha") or "")[:12] or turn
         return f"{kind}:{which}", page_text(title, summary, run, whole=whole, chat=talk)
     return None
 

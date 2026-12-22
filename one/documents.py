@@ -225,7 +225,10 @@ class Documents:
             # A run carried on after its checkout was removed: its old folder,
             # or its branch, may still be taken. A fresh one.
             extra = secrets.token_hex(2)
-            path = f"{path}-{extra}"
+            if resume or "a branch named" not in str(got.get("reason")):
+                # Only when the folder is what is taken: the conversation is kept under the
+                # folder it was held in, and is found again only there.
+                path = f"{path}-{extra}"
             if not resume:
                 branch = f"{branch}-{extra}"
             got = await self._worktree(sp, path, branch, base)
@@ -387,6 +390,7 @@ class Documents:
         # so it is given longer than the fifteen minutes the lock waits.
         return await self.call("land", "--path", path, "--runs", sp.runs,
                                "--target", self._target(sp, target), "--run", run_id,
+                               "--repo", sp.repo or "",
                                "--leftover-message", f"Run {run_id}: work left uncommitted when it stopped",
                                *extra, user=sp.user, timeout=1900.0)
 
@@ -403,6 +407,7 @@ class Documents:
         if landed_head:
             also += ["--landed-head", landed_head]
         return await self.call("status", "--path", path, "--target", self._target(sp, target),
+                               "--repo", sp.repo or "",
                                *also, user=sp.user)
 
     async def remove(self, path: str, branch: str | None, *, space: str) -> dict[str, Any]:

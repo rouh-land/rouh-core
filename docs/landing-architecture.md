@@ -193,3 +193,16 @@ Each step is safe alone and proves itself before the next.
 - **Phone messages about landing per real loss:** today 7 from the program alone (and Rouh's "Needs you" beside them) for 0 losses in four days. Target: exactly one message per run whose work is truly not on main after the sweep, and none otherwise.
 - **Clashes asked of Petar:** target 0, except `his_words`.
 - **A check of its own for steps 1 to 3**, on a scratch remote: a commit with a file main already has; a commit made after the turn's landing and before the run ends; a real clash settled by the worker; a genuinely lost commit. Only the last may come out unfinished.
+
+## A run carried on after its checkout was taken away (22 December 2026)
+
+Run 5e75b4bc landed, ended, and had its checkout tidied away.
+It was carried on with a screenshot; writing the picture made its folder again, empty, and `Runs._checkout` took any folder for the checkout.
+The run made a worktree beside it (`<folder>-code`) and landed from there three times, while each turn's end asked the empty folder and wrote "its branch shares no history with main".
+The first of those false notices reached the chat; the reports after it did not, because Rouh kept "it needs you" once for the whole run (`phone_told:<run>:stuck`).
+
+So since then:
+
+- A run with a repository has its checkout only when the folder holds a `.git`. Otherwise a fresh one is made in the same folder, where its conversation is kept, with the files already sent to it put back (`asuser._step_aside`), and the run is told it is a fresh one.
+- `land` and `status` look where the run's work is (`asuser._work_folder`): its own checkout, or a worktree of the same repository beside it and named after it. With neither, the answer is "its folder holds no checkout of the repository", reported like any failure.
+- A report is claimed by what it was and the job's closing words (`job_phone.message_for`), so every turn's report reaches the chat that asked, whatever the landing said, a collision the person decides included.

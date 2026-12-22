@@ -1163,9 +1163,10 @@ class Lander:
             files=result.get("files") or () if result.get("kind") in LANDED else ())
         try:
             shown = job_phone.message_for(job_id, title, summary, result,
-                                          self.public_url, done=True, chat=chat)
+                                          self.public_url, done=True, chat=chat, words=final)
             phoned = job_phone.message_for(job_id, title, summary, result,
-                                           self.public_url, done=self.phone_done, chat=chat)
+                                           self.public_url, done=self.phone_done, chat=chat,
+                                           words=final)
             # Opened on the screen, the notice says every word the job closed with: the
             # phone's line or two cut with "..." was the whole of it until 10 October 2026,
             # and Petar's words were "in full with ellipsis ... that is not in full".
@@ -1202,9 +1203,12 @@ class Lander:
                                    deployed=str(result.get("sha") or "")[:7] if live else "",
                                    links=places, summary=overview, details=details)
         result["phoned"] = "on the screen" if said is not None else "failed"
-        if said is not None and chat:
-            return await self._keep(chat, said, job_id)
-        return False
+        if not chat:
+            return False
+        if said is None:
+            # The notice could not be given. The report still belongs in the chat that asked for it.
+            said = {"title": notices.from_text(text)["title"], "body": overview, "details": details}
+        return await self._keep(chat, said, job_id)
 
     def _result_words(self, job_id, final, result, needs_him: bool) -> tuple[str, str]:
         """A result's overview, and its details: the job's closing words whole, with what its
@@ -1220,6 +1224,11 @@ class Lander:
         elif result.get("kind") == "saving_again":
             # Not saved yet for a technical reason, landed again by itself (`one_jobs._show_saving_again`).
             why = "Needs you: nothing. " + " ".join(str(result.get("reason") or "").split())
+        elif result.get("kind") == "conflict":
+            why = ("Its work is finished and not saved yet: it collides with newer work, and what to "
+                   "keep is asked of you on its own.")
+        elif result.get("kind") == "stalled":
+            why = f"It stopped waiting: {str(result.get('reason') or '').rstrip('.')}."
         elif needs_him:
             why = " ".join(str(result.get("reason") or "").split())
         overview = why or overview_from(final) or summary_from(final, limit=OVERVIEW)

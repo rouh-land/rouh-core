@@ -91,6 +91,9 @@ FIXES: list[tuple[str, str, str]] = [
      "Finish it or give it up (git rebase --continue or git rebase --abort), then land again with ./land.sh."),
     ("shares no history", "The branch shares no history with main.",
      "Make a branch from main, bring the work onto it (cherry-pick its commits), and land again with ./land.sh."),
+    ("holds no checkout", "Its folder is no longer a checkout of the repository.",
+     "Make a worktree of the repository from main beside your folder, bring the work into it, commit, and land it "
+     "with ./land.sh from there."),
     ("the push was refused", "The push to main was refused.",
      "Read the refusal it gives, fetch main, and land again with ./land.sh."),
     ("collides", "Your work collides with something that landed on main while you worked.",

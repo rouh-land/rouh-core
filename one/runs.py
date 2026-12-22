@@ -773,7 +773,12 @@ class Runs(_RunInteraction):
         """The run's folder: the one it has, or a fresh one in its space."""
         cwd = run.get("cwd")
         own = run.get("own") or (f"{cwd}/.one" if cwd else None)
-        if cwd and os.path.isdir(cwd) and own and os.path.isdir(os.path.dirname(own)):
+        # A folder is not enough for a run with a repository. On 22 December 2026 run 5e75b4bc was
+        # carried on with a screenshot after its checkout had been taken away: writing the picture
+        # made its folder again, the folder was taken for the checkout, and it worked, and was
+        # landed, where there was no repository.
+        whole = not run.get("repo") or (cwd and os.path.lexists(os.path.join(cwd, ".git")))
+        if cwd and whole and os.path.isdir(cwd) and own and os.path.isdir(os.path.dirname(own)):
             return {"cwd": cwd, "branch": run.get("branch"), "repo": run.get("repo"),
                     "target": run.get("target"), "flow": run.get("flow"), "own": own,
                     "base_sha": run.get("base_sha")}
@@ -785,6 +790,7 @@ class Runs(_RunInteraction):
             # conversation is Claude Code's own and carries on; the files
             # start again from where its work was saved.
             self.list.append("run.checkout", run=run["id"], body=where)
+            return {**where, "again": True}
         return where
 
     async def _launch_agent(self, run: dict[str, Any], *, resume: bool, prompt: str | None,
@@ -824,6 +830,7 @@ class Runs(_RunInteraction):
                 subscriptions.release(self._home(run))
         where = await self._checkout(run)
         cwd, branch = where["cwd"], where["branch"]
+        remade = bool(where.pop("again", False))
         if not resume:
             await self._hand_boxes(run, cwd)
         key = self._key_for(run_id)
@@ -848,6 +855,13 @@ class Runs(_RunInteraction):
         # The agent instructions first, before anything else the run is told:
         # read from Rouh's database as it starts (`_instructions`).
         append = await self._instructions(run) or None
+        if resume and remade and branch:
+            # Its conversation remembers the checkout it had, which is gone.
+            fresh = (f"# Your checkout is a new one\n\nYour earlier checkout was taken away once its work was "
+                     f"saved. {cwd} is a fresh checkout of the repository, on the branch {branch}, made from "
+                     f"what is on {where['target']} now, your earlier work included. Work and commit there; "
+                     f"make no other checkout for it.")
+            append = f"{append}\n\n---\n\n{fresh}" if append else fresh
         if run.get("interactive"):
             # The person's own session: they type every prompt, so how the run
             # works is added to Claude Code's own instructions instead.
@@ -1952,7 +1966,7 @@ class Runs(_RunInteraction):
             # "Nothing was pushed" from land.sh, "Nothing was handed on" from rouh-land) and a missing
             # design record are the change's own. Landing it again would change nothing.
             return False
-        if "half done" in reason or "shares no history" in reason:
+        if "half done" in reason or "shares no history" in reason or "holds no checkout" in reason:
             return False
         return True
 
@@ -2272,7 +2286,12 @@ class Runs(_RunInteraction):
         except Exception:
             log.exception("could not read what run %s left in %s", run["id"], cwd)
             return {}
-        if not got.get("ok") or not got.get("exists", True):
+        if got.get("ok") and got.get("exists") is False:
+            # Its folder is there and holds no checkout of the repository, nor does any beside it:
+            # known to hold nothing, which is not the same as not knowing. Until 22 December 2026
+            # this read as "could not be read", and such a run was never closed.
+            return {"dirty": False, "unsaved": 0}
+        if not got.get("ok"):
             return {}
         out = {"dirty": bool(got.get("dirty")), "unsaved": int(got.get("unsaved") or 0)}
         if out["dirty"] and got.get("left_files"):

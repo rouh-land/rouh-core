@@ -277,6 +277,10 @@ def worktree_add(args) -> int:
         base = f"origin/{target}"
     else:
         target, flow, base = args.base.split("/", 1)[-1], "main", args.base
+    # A folder already there that is no checkout: what the program kept for a run whose checkout was
+    # taken away, such as a picture sent with the message that carries it on. Git makes no checkout
+    # over it, so it steps aside and comes back inside the checkout.
+    aside = _step_aside(args.path, args.runs)
     with _repo_lock(args.repo):
         had = _git("rev-parse", "--verify", "-q", f"refs/heads/{args.branch}", cwd=args.repo)[0] == 0
         rc, _, err = _git("worktree", "add", "-q", "-b", args.branch, args.path, base, cwd=args.repo)
@@ -289,11 +293,39 @@ def worktree_add(args) -> int:
                 shutil.rmtree(args.path, ignore_errors=True)
             _git("worktree", "prune", cwd=args.repo)
             _git("branch", "-D", args.branch, cwd=args.repo)
+    if aside:
+        _bring_back(aside, args.path)
     if rc != 0:
         return _out({"ok": False, "reason": _said(err)})
     rc, sha, _ = _git("rev-parse", "HEAD", cwd=args.path)
     return _out({"ok": True, "path": args.path, "branch": args.branch, "base_sha": sha.strip(),
                  "target": target, "flow": flow})
+
+
+def _step_aside(path: str, runs: str) -> str:
+    """Move a run's folder that is not a checkout out of the way. Where it went, or ""."""
+    if not os.path.isdir(path) or os.path.lexists(os.path.join(path, ".git")) \
+            or not _a_run_folder(path, runs):
+        return ""
+    aside = tempfile.mkdtemp(prefix=f"{os.path.basename(path)}-aside-", dir=os.path.dirname(path))
+    os.rmdir(aside)
+    os.rename(path, aside)
+    return aside
+
+
+def _bring_back(aside: str, path: str) -> None:
+    """Put back what ``_step_aside`` moved: each file the checkout does not have itself."""
+    if not os.path.lexists(path):
+        os.rename(aside, path)
+        return
+    for name in os.listdir(aside):
+        source, there = os.path.join(aside, name), os.path.join(path, name)
+        if not os.path.lexists(there):
+            os.rename(source, there)
+        elif (os.path.isdir(source) and os.path.isdir(there)
+              and not os.path.islink(source) and not os.path.islink(there)):
+            _bring_back(source, there)
+    shutil.rmtree(aside, ignore_errors=True)
 
 
 def _a_run_folder(path: str, runs: str) -> bool:
@@ -341,6 +373,12 @@ def status(args) -> int:
     """
     if not os.path.isdir(args.path):
         return _out({"ok": True, "exists": False})
+    args.path = _work_folder(args.path, args.repo)
+    if not args.path:
+        # The folder is there and holds no checkout, nor is there another of the run's: no git
+        # work is kept in it, which is an answer. Read as "could not be read", it kept a run open
+        # for good.
+        return _out({"ok": True, "exists": False})
     rc, left = left_files(args.path)
     branches = [args.target] + ([args.also] if args.also else [])
     for name in branches:
@@ -367,6 +405,26 @@ def status(args) -> int:
                  # Which files, for the words said about them (`views.work_left`).
                  "left_files": left[:20], "left_count": len(left),
                  "head": head.strip(), "target_sha": tip.strip()})
+
+
+def _work_folder(path: str, repo: str) -> str:
+    """Where a run's work is: its own checkout, or the one it made beside it. "" when neither is there.
+
+    Run 5e75b4bc, 22 December 2026: carried on in a folder that was no checkout any more, it made
+    ``<its folder>-code`` itself and landed from there twice, and both times its landing was asked of
+    the empty folder and answered "its branch shares no history with main". Only a worktree of the
+    run's own repository counts, and only one named after the run's folder: ``<folder>-code``, the
+    name its brief gives, or else the single one there is.
+    """
+    if os.path.lexists(os.path.join(path, ".git")) or not repo:
+        return path
+    rc, listed, _ = _git("worktree", "list", "--porcelain", cwd=repo)
+    beside = [line[len("worktree "):] for line in listed.splitlines()
+              if line.startswith("worktree ")] if rc == 0 else []
+    start = os.path.realpath(path) + "-"
+    beside = [one for one in beside if os.path.realpath(one).startswith(start) and os.path.isdir(one)]
+    named = [one for one in beside if os.path.realpath(one) == start + "code"]
+    return named[0] if named else beside[0] if len(beside) == 1 else ""
 
 
 def _unsaved(path: str, against: str, landed_head: str) -> int | None:
@@ -641,7 +699,10 @@ def land(args) -> int:
     path, target = args.path, args.target
     if not _inside(path, args.runs):
         return _out({"ok": False, "landed": False, "reason": f"{path} is not inside {args.runs}"})
-    own = [f":(exclude){name}" for name in OWN_FILES]
+    path = _work_folder(path, args.repo)
+    if not path:
+        return _out({"ok": True, "landed": False,
+                     "reason": f"{NO_CHECKOUT}, so nothing of it could be saved to {target}"})
     rc, gitdir, _ = _git("rev-parse", "--absolute-git-dir", cwd=path)
     mid_rebase = rc == 0 and any(
         os.path.isdir(os.path.join(gitdir.strip(), name))
@@ -728,6 +789,10 @@ def land(args) -> int:
     got.setdefault("commits", commits)
     got["committed_leftovers"] = left
     return _out(_with_head(got, path))
+
+
+#: Said when there is no checkout to land from; `runs.technical` reads it (landing again cannot help).
+NO_CHECKOUT = "its folder holds no checkout of the repository"
 
 
 def _with_head(got: dict, path: str) -> dict:
@@ -1262,6 +1327,7 @@ def main(argv: list[str] | None = None) -> int:
     # Passed straight through to land.sh: which run this is, what it is called,
     # what its branch was made from, and where the lock and the records live.
     p.add_argument("--run", default="")
+    p.add_argument("--repo", default="")
     p.add_argument("--title", default="")
     p.add_argument("--base", default="")
     p.add_argument("--land-dir", default="")
@@ -1275,6 +1341,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--target", default="main")
     p.add_argument("--also", default="")
     p.add_argument("--landed-head", default="")
+    p.add_argument("--repo", default="")
     p.set_defaults(fn=status)
 
     p = sub.add_parser("clone")

@@ -874,6 +874,9 @@ class Views:
             run.update(cwd=b.get("cwd"), branch=b.get("branch"), repo=b.get("repo"),
                        target=b.get("target") or run.get("target"),
                        flow=b.get("flow") or run.get("flow"), own=b.get("own") or run.get("own"),
+                       # What the fresh one was made from: from the first one's base, everything
+                       # that landed since would read as this run's own (`asuser._own_commits_on_target`).
+                       base_sha=b.get("base_sha") or run.get("base_sha"),
                        checkout=None, checkout_why=None)
 
     def _on_checkout_removed(self, e, b) -> None:
