@@ -1960,7 +1960,7 @@ function screenMetrics() {
      often still the short one; settled and quiet, it is read afresh. A keyboard is two hundred pixels and
      more: a hardware keyboard's own bar of suggestions is under 120, and a desk's window made shorter has no
      finger on it. */
-  var KB = { full: 0, wide: 0, left: 0 };
+  var KB = { full: 0, wide: 0, left: 0, tall: 0, room: 0, until: 0, none: false };
   var touch = window.matchMedia ? window.matchMedia('(any-pointer: coarse)') : null;
   /** @param {number} seen what can be seen now */
   function keyboardUp(seen) {
@@ -2002,6 +2002,18 @@ function screenMetrics() {
        left it behind when it was not, which is a value that can stick; this
        cannot, because every event that could change it rewrites it. */
     var m = screenMetrics();
+    // Slid down its own page after all: put back where it belongs, and only what will not go back is followed.
+    if (m.top > 0 && window.scrollY > 0) {
+      window.scrollTo(0, 0);
+      m = screenMetrics();
+    }
+    // The keyboard is on its way (`makeRoom`): the page is already as tall as it will leave.
+    if (KB.until) {
+      if (KB.full - m.seen > 120 || Date.now() > KB.until) {
+        KB.none = KB.full - m.seen <= 120 && typingHere();
+        KB.until = 0;
+      } else m.seen = KB.room;
+    }
     root.style.setProperty('--screen-h', m.seen + 'px');
     root.style.setProperty('--screen-top', m.top + 'px');
     /* Whether an on-screen keyboard is up, for the stylesheet: the foot of
@@ -2013,7 +2025,8 @@ function screenMetrics() {
        nobody typing is the yardstick, because with
        `interactive-widget=resizes-content` (and in an app whose web view is
        resized for the keyboard) the layout viewport shrinks too. */
-    var up = keyboardUp(Math.min(m.seen, Math.round(vv.height) || m.seen));
+    var up = !!KB.until || keyboardUp(Math.min(m.seen, Math.round(vv.height) || m.seen));
+    if (up && !KB.until && KB.full - m.seen > 120) { KB.tall = KB.full - m.seen; KB.none = false; }
     if (root.classList.contains('kb-up') !== up) root.classList.toggle('kb-up', up);
     // How tall the text box is allowed to grow is a share of the screen, and
     // the screen has just changed size.
@@ -2112,7 +2125,7 @@ function screenMetrics() {
   window.addEventListener('focus', measureAndSettle);
   window.addEventListener('blur', measureAndSettle);
   window.addEventListener('pageshow', function () { measureAndSettle(); refreshOnceSettled(); });
-  document.addEventListener('focusout', function () { measureAndSettle(); setTimeout(setScreenHeight, 160); });
+  document.addEventListener('focusout', function () { KB.until = 0; measureAndSettle(); setTimeout(setScreenHeight, 160); });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) { measureAndSettle(); refreshOnceSettled(); }
   });
@@ -2121,6 +2134,61 @@ function screenMetrics() {
     // different width now, so the width is worth pinning again.
     setTimeout(function () { pinTheViewport(); setScreenHeight(); refreshOnceSettled(); }, 120);
   });
+  /* Room for the keyboard before it comes, so the window has no reason to move.
+
+     Petar, 22 December 2026, on his iPhone: the title row "goes up when the keyboard slides and another
+     instance of the title covers it ... We should have only one instance with the title row and it should not
+     budge". Measured in the app on an iOS 26 simulator: the box takes the focus at the foot of the glass, under
+     where the keys will be, so iOS slides the whole window up with the keyboard (345 pixels) to show it, the
+     title with it, and the page is then put back under the window (`--screen-top`), title and all: that is
+     the second title. So a tap on the box first makes the page as tall as the keyboard will leave it - its
+     height is remembered from the last time, or taken as two fifths of the glass - and only then gives the box
+     the focus: it is above the keys already, and nothing slides. If no keyboard comes (one is attached), the
+     page is tall again in a moment, and the next tap does not make room. */
+  function makeRoom() {
+    if (KB.none || !KB.full || root.classList.contains('kb-up')) return;
+    KB.room = KB.full - (KB.tall || Math.round(KB.full * 0.4));
+    KB.until = Date.now() + 1100;
+    setScreenHeight();
+    setTimeout(setScreenHeight, 1120);
+  }
+  /** Where in the box's words a finger is, for the cursor: the words laid out again exactly over the box.
+      @param {HTMLTextAreaElement} box @param {number} x @param {number} y @returns {number} -1 when it cannot be told */
+  function wordAt(box, x, y) {
+    if (!box.value || !document.caretRangeFromPoint) return box.value ? -1 : 0;
+    var b = box.getBoundingClientRect(), cs = getComputedStyle(box), twin = document.createElement('div');
+    ['font', 'letterSpacing', 'lineHeight', 'padding', 'border', 'boxSizing', 'textAlign'].forEach(function (k) {
+      /** @type {any} */ (twin.style)[k] = /** @type {any} */ (cs)[k];
+    });
+    twin.style.cssText += ';position:fixed;z-index:2147483647;margin:0;opacity:0.01;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;'
+      + 'left:' + b.left + 'px;top:' + b.top + 'px;width:' + b.width + 'px;height:' + b.height + 'px';
+    twin.textContent = box.value;
+    document.body.appendChild(twin);
+    twin.scrollTop = box.scrollTop;
+    var at = document.caretRangeFromPoint(x, y);
+    var got = at && at.startContainer === twin.firstChild ? at.startOffset : -1;
+    twin.remove();
+    return got;
+  }
+  /** @type {{x: number, y: number, at: number} | null} */
+  var tap = null;
+  document.addEventListener('touchstart', function (e) {
+    tap = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() } : null;
+  }, { passive: true, capture: true });
+  document.addEventListener('touchend', function (e) {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input')), was = tap, up = e.changedTouches[0];
+    var t = e.target instanceof Element ? e.target : null;
+    tap = null;
+    if (!box || !was || !up || !t || !t.closest('#composerBox') || t.closest('button, a, select, input, .reading-pop, .tool-pop, .cc-edge')) return;
+    if (document.activeElement === box || box.disabled || box.readOnly || !e.cancelable || e.defaultPrevented) return;
+    if (Date.now() - was.at > 450 || Math.abs(up.clientX - was.x) > 10 || Math.abs(up.clientY - was.y) > 10) return;
+    if (!window.matchMedia('(max-width: 899px)').matches || !touch || !touch.matches || root.classList.contains('zoomed')) return;
+    e.preventDefault();
+    var word = t === box ? wordAt(box, up.clientX, up.clientY) : -1;
+    makeRoom();
+    box.focus({ preventScroll: true });
+    if (word >= 0) box.setSelectionRange(word, word);
+  }, { passive: false, capture: true });
   /* A field taking focus is the moment the browser does the shoving, and it
      does it after the focus event rather than during it - sometimes twice,
      once for the scroll into view and once when the keyboard has finished
@@ -2912,7 +2980,48 @@ if (window.rouhSendPressed) {
    conversation is still growing when it lands: a picture coming in, the
    last of a card being drawn. The reader scrolling away ends that at once,
    and a reply still being written is followed by scrollDown() as ever. */
-if ($('liveStopBtn')) $('liveStopBtn').addEventListener('click', function () { stopTheTurn(); });
+/* A finger moving on the box moves nothing but the box (Petar, 22 December 2026: "my finger sliding in the input
+   should have 0 influence on the content underneath"). On an iPhone a drag that nothing under it can take
+   slides the whole window over the page, and the page being put back under it (`setScreenHeight`) is what
+   fought the finger. So a drag is the browser's only where something in the box can scroll that way - a long
+   text, a panel, the picture's settings - and is dropped anywhere else. The same holds for the whole page while
+   the keyboard is up, the title row included. A finger that rested first is placing the cursor or selecting,
+   and is left alone. */
+(function () {
+  /** @type {{x: number, y: number, at: number, take: '' | 'browser' | 'drop'}} */
+  var F = { x: 0, y: 0, at: 0, take: '' };
+  /** Whether anything from `t` up can scroll the way the finger goes. @param {EventTarget | null} t @param {number} dx @param {number} dy @param {boolean} box */
+  function scrolls(t, dx, dy, box) {
+    var across = Math.abs(dx) > Math.abs(dy);
+    for (var n = t instanceof Element ? t : null; n && n !== document.body; n = n.parentElement) {
+      var room = across ? n.scrollWidth - n.clientWidth : n.scrollHeight - n.clientHeight;
+      if (room < 2) continue;
+      var how = getComputedStyle(n)[across ? 'overflowX' : 'overflowY'];
+      if (how !== 'auto' && how !== 'scroll') continue;
+      // Under the box a scroller at its end hands nothing on; in the conversation its own bounce is right.
+      if (!box) return true;
+      var at = across ? n.scrollLeft : n.scrollTop, d = across ? dx : dy;
+      if (d > 0 ? at > 0 : at < room - 1) return true;
+    }
+    return false;
+  }
+  document.addEventListener('touchstart', function (e) {
+    F.x = e.touches[0].clientX; F.y = e.touches[0].clientY; F.at = Date.now();
+    F.take = e.touches.length > 1 ? 'browser' : '';
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches.length > 1 || document.documentElement.classList.contains('zoomed')) return;
+    if (!F.take) {
+      var t = /** @type {Element | null} */ (e.target instanceof Element ? e.target : null);
+      var box = !!(t && t.closest('#composer'));
+      if (!box && !document.documentElement.classList.contains('kb-up')) { F.take = 'browser'; return; }
+      var dx = e.touches[0].clientX - F.x, dy = e.touches[0].clientY - F.y;
+      if (!dx && !dy) return;
+      F.take = (t && t.closest('input, textarea') && Date.now() - F.at > 350) || scrolls(t, dx, dy, box) ? 'browser' : 'drop';
+    }
+    if (F.take === 'drop' && e.cancelable) e.preventDefault();
+  }, { passive: false, capture: true });
+}());
 /* A press on the box's own buttons leaves the words' focus where it is while the keyboard is up, so Settings
    or + never puts the keyboard away under the finger. */
 composerControls.addEventListener('mousedown', function (e) {

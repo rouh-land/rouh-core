@@ -8621,19 +8621,23 @@ a.att-name:hover { text-decoration: underline; }
 .panel-transcript > .transcript .turn-body.dots { border: 0; background: none; box-shadow: none; padding-left: 4px; }
 
 /* Whenever the reader has scrolled up from the end of the conversation. */
-/* A round down arrow and no word (Petar, 22 December 2026: "Latest button should turn only in a down arrow
-   without word in it"), at the right, clear of the menu's circle and the day's cost at the left. */
 .jump {
-  position: absolute; right: 14px; bottom: 10px;
-  z-index: 5; width: 34px; height: 34px; padding: 0;
-  appearance: none; cursor: pointer; display: grid; place-items: center;
-  background: var(--panel-2); color: var(--text);
-  border: 1px solid var(--line); border-radius: 50%;
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  z-index: 5;
+  appearance: none; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink);
+  border: 0; border-radius: 999px;
+  font-size: 12px; font-weight: 600;
+  padding: 5px 13px;
   box-shadow: var(--shadow);
 }
-.jump::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
-.jump:hover { border-color: var(--dim); }
-.jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Latest is the arrow alone, round, in the same place and colour (Petar, 22 December 2026: "the down arrow
+   should be in the middle and blue as it was"). */
+#jumpLatest { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+#jumpLatest::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+#jumpLatest[hidden] { display: none; }
+/* On the smallest phone the day's cost reaches the middle: the arrow stands just above it. */
+@media (max-width: 374px) { #jumpLatest { bottom: 44px; } }
 .jump[hidden] { display: none; }
 
 /* ---------- phone and narrow tablet: one pane at a time ---------- */
@@ -14191,12 +14195,12 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 /* Send only once there is something to send; the wave holds that spot until then, and stays while it is on. */
 #composerBox:not(.has-text) #sendBtn { display: none; }
 /* The last spot, the only one that changes: the wave while the box is empty, Send with something in it, Stop
-   while an answer is written. While the voice conversation is on its wave stands in the microphone's place, so
-   it stays put as answers come and go, and the last spot is Send's or Stop's. */
+   while an answer is written. With the voice conversation on and Send or Stop there, its wave takes the microphone's
+   place, so the conversation can still be turned off. */
 #composerBox.has-text #micBtn.off:not(.needs-press):not(.opening),
 #composerEnd:has(> #stopBtn:not([hidden])) #micBtn.off:not(.needs-press):not(.opening) { display: none; }
-#composerEnd .voice-wrap:has(#micBtn:not(.off)) #dictateBtn { display: none; }
-#composerBox:not(.has-text):has(#micBtn:not(.off)) #sendBtn:not([hidden]) { display: flex; opacity: 0.45; }
+#composerBox.has-text #dictateBtn:has(~ #micBtn:not(.off)),
+#composerEnd:has(> #stopBtn:not([hidden])) #dictateBtn:has(~ #micBtn:not(.off)) { display: none; }
 
 /* The idle line. The controls' two rows open up into the box's own row, in the order Attach, the words, the end. */
 #composerBox.idle { flex-flow: row wrap; align-items: center; gap: 6px; padding: var(--ctl-pad);
@@ -15495,9 +15499,12 @@ a.hd-link { text-decoration: none; }
 /* The box's row is one line at every width: five circles, and they never wrap or shrink. */
 #composerControls .composer-tools { flex-wrap: nowrap; }
 #composerControls .tog, #composerControls :is(.send-btn, .stop-btn) { flex: 0 0 auto; }
-.tog.fork-btn:disabled { opacity: 0.5; color: var(--dim); }
-/* The bar that shows what the microphone hears is there while it hears something, not as an empty line. */
-#composerBox:not(.dictating):has(#micBtn.off) .meter { display: none; }
+/* Air between the words and what is under them, so a long text scrolling in the box is never cut off against
+   the level bar or the buttons (Petar, 22 December 2026: "the text I write touches them"). */
+#composerBox:not(.idle) .composer-input { margin-bottom: 6px; overscroll-behavior: contain; }
+#composerBox:not(.idle) .meter { margin-bottom: 7px; }
+/* The idle line's own words end in dots where they do not fit, rather than being cut through a letter. */
+#composerBox.idle .composer-input::placeholder { overflow: hidden; text-overflow: ellipsis; }
 /* Idle and too narrow for the words between five buttons, as between two side bars on a small phone: the words
    go on a line of their own, and the buttons keep their places. */
 @container composer (max-width: 264px) {
@@ -15511,13 +15518,6 @@ a.hd-link { text-decoration: none; }
   /* The box holds the query, so its own gap is taken back by what stands in it. */
   #composerBox.idle :is(.attach-wrap, .reading-wrap) { margin-right: -6px; }
 }
-/* Nobody types while dictating. */
-#composerBox.dictating .composer-input::placeholder { color: transparent; }
-/* Stop at the end of the live line, while there are words in the box. */
-.live-line .live-stop { margin: 0 0 0 auto; width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto; position: relative; }
-.live-line .live-stop::after { content: ""; position: absolute; inset: -5px; }
-.live-line .live-stop[hidden] { display: none; }
-
 /* Under a message: one line, one order everywhere, and More for what does not fit (`actsFit`, app/transcript.js). */
 .turn-acts { --act: 26px; --act-sw: 34px; flex-wrap: wrap; align-content: flex-start; position: relative; box-sizing: content-box;
   height: var(--act); padding: 5px 0; margin: -4px 0 -5px; overflow: hidden; }
@@ -15529,8 +15529,8 @@ a.hd-link { text-decoration: none; }
 @media (max-width: 899px) {
   .turn-acts { --act: 34px; --act-sw: 38px; gap: 5px; }
   .turn-acts > .act { width: var(--act); height: var(--act); }
-  /* Between two bars on the smallest phone (`actsFit`): closer, so the first four still stand on the line. */
-  .turn-acts.is-tight { --act: 30px; --act-sw: 32px; gap: 0; }
+  /* Between two bars on the smallest phone (`actsFit`): closer, so read aloud and say it more simply still stand on the line. */
+  .turn-acts.is-tight { --act: 30px; --act-sw: 32px; gap: 10px 0; }
   .turn-acts.is-tight.is-over { padding-right: var(--act); }
 }
 .turn-acts > .turn-steps { order: 0; }
@@ -15539,11 +15539,11 @@ a.hd-link { text-decoration: none; }
 .turn-acts > .act-edit { order: 3; }
 .turn-acts > .act-say { order: 4; }
 .turn-acts > .act-sayall { order: 5; }
-.turn-acts > .act-reply { order: 6; }
-.turn-acts > .act-keep { order: 7; }
-.turn-acts > .act-share { order: 8; }
-.turn-acts > .act-when { order: 9; }
-.turn-acts > .act-plain { order: 10; }
+.turn-acts > .act-plain { order: 6; }
+.turn-acts > .act-reply { order: 7; }
+.turn-acts > .act-keep { order: 8; }
+.turn-acts > .act-share { order: 9; }
+.turn-acts > .act-when { order: 10; }
 .turn-acts > .act-reader { order: 11; }
 .turn-acts > .act-contents { order: 13; }
 /* The switch for every answer, beside Stop: there while the answer is read, and after that only while it is on. */
@@ -15560,9 +15560,6 @@ a.hd-link { text-decoration: none; }
 }
 
 @media (max-width: 899px) {
-  /* A chat with no icon of its own, a task's: its words keep off the pill's edge. */
-  #chatCol .crumb-title:not(:has(> .chat-icon)):not([data-depth]) { padding-left: 14px; }
-
   /* The keyboard is up: the title stays exactly where it is, and what stands round the words steps aside. The
      second row goes, the bars at the sides leave their room to the chat at once and slide off their own
      edges, and all of it comes back when the keyboard goes. */

@@ -29503,21 +29503,6 @@
     "say": "Opens the switches of this chat alone: who answers it, and whether it uses what Rouh remembers, your rules and its tools. Reset to defaults puts them back."
    }
   },
-  "s1-live-stop": {
-   "at": [
-    "#liveStopBtn"
-   ],
-   "name": "Stop this answer",
-   "say": "Stops the answer Rouh is writing now and keeps the words you have typed, so you can still send them. Shown only while an answer is written and there are words in the box.",
-   "guide": [
-    "chat-actions"
-   ],
-   "area": "chat",
-   "where": "above the message box",
-   "first": {
-    "say": "Stops the answer Rouh is writing now and keeps the words you have typed, so you can still send them. Shown only while an answer is written and there are words in the box."
-   }
-  },
   "s1-act-more": {
    "at": [
     ".turn > .turn-acts > .act-more"

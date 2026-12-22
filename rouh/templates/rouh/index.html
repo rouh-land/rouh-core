@@ -1510,9 +1510,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            (`liveLineFit` in app/transcript.js): tool rows and the answer grow above it and never move it, and
            nothing floats over it there. Petar, 20 December
            2026: "Moves and jumps and you can't see it and there are tool calls." {% endcomment %}
-      <div id="liveLine" class="live-line" hidden><span class="dot" aria-hidden="true"></span><span class="live-line-said" role="status" aria-live="polite">Sending</span><button id="liveStopBtn" class="tog stop-btn live-stop" type="button" hidden aria-label="Stop this answer and keep what is typed" title="Stop this answer and keep what is typed"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button></div>
-      {% comment %} Stop, at the end of that line, only while words are typed during an answer: Send has the box's
-           last spot then, and the words are kept (Petar, 22 December 2026; `showStop`). {% endcomment %}
+      <p id="liveLine" class="live-line" role="status" aria-live="polite" hidden><span class="dot" aria-hidden="true"></span><span class="live-line-said">Sending</span></p>
       <div id="dictationNote" class="dictation-note" role="status" hidden>
         Dictating. Pauses are fine.
         Press <b>Stop</b> when you are done and it goes into the box for you to read and send, or <b>Cancel</b> to throw it away.
@@ -1535,7 +1533,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 
       {# Which model answers, opened by its row in Settings (app/composer_extras.js). #}
       <div class="reading-pop model-pop" id="modelPop" hidden>
-        <p class="sr-only" id="modelPopHead">Which model answers in this chat</p>
+        <p class="model-pop-head" id="modelPopHead">Which model answers in this chat</p>
         <div class="model-opts" id="modelOpts" role="radiogroup" aria-labelledby="modelPopHead"></div>
         <p class="model-pop-foot" id="modelFoot"></p>
       </div>

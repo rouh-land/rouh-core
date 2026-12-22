@@ -505,9 +505,12 @@ function gapTold(hit) {
 /** Beside the thing at a desk, above it when it is low on the screen; just above the message box on a
     phone. @param {HTMLElement} box @param {HTMLElement} by */
 function place(box, by) {
-  box.style.left = box.style.top = box.style.bottom = '';
+  box.style.left = box.style.top = box.style.bottom = box.style.maxHeight = '';
   if (phone()) {
-    box.style.bottom = aboveComposer() + 'px';
+    var up = aboveComposer();
+    box.style.bottom = up + 'px';
+    // Never past the top of what can be seen, under the clock and the chat's name.
+    box.style.maxHeight = Math.max(150, window.innerHeight - up - 60) + 'px';
     return;
   }
   var r = by.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
@@ -525,11 +528,16 @@ function place(box, by) {
 }
 /** How far from the foot of the window the message box's top is, or 8 when it is not on screen. */
 function aboveComposer() {
+  // Measured against what can be seen: with a phone's keyboard up the window is still as tall as the glass,
+  // and its foot, where the card stood until 22 December 2026, is behind the keys.
+  var vv = window.visualViewport;
+  var foot = vv ? Math.min(window.innerHeight, vv.offsetTop + vv.height) : window.innerHeight;
+  var low = Math.max(0, Math.round(window.innerHeight - foot)) + 8;
   var box = $('composer');
-  if (!box || !box.getClientRects().length) return 8;
+  if (!box || !box.getClientRects().length) return low;
   var r = box.getBoundingClientRect();
-  if (r.top < window.innerHeight / 2 || r.top > window.innerHeight) return 8;
-  return Math.max(8, Math.round(window.innerHeight - r.top + 8));
+  if (r.top < 230 || r.top > foot) return low;
+  return Math.max(low, Math.round(window.innerHeight - r.top + 8));
 }
 
 /** @param {boolean} [back] put the focus back on the thing explained */

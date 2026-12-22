@@ -8,7 +8,7 @@ The owner, 22 December 2026, in short and in their order: with the keyboard up t
 Where a button stands, which are folded behind another, what hides while typing.
 
 ## Must keep
-Attach in as few presses as now. Make a picture. Which model answers. This chat's settings. New sub-chat. Dictate. Voice conversation. Send. Stop, also with words typed. Cancel and Stop while dictating. Read one answer aloud, read every answer aloud, stop. Retry, copy, reply, keep, share, contents, when, simpler words, full screen, steps. The way to the parent, the sub-chat and Chats. Printing a whole chat from its three dots.
+Attach in as few presses as now. Make a picture. Which model answers. This chat's settings. New sub-chat. Dictate. Voice conversation. Send. Stop. Cancel and Stop while dictating. Read one answer aloud, read every answer aloud, stop. Retry, copy, reply, keep, share, contents, when, simpler words, full screen, steps. The way to the parent, the sub-chat and Chats. Printing a whole chat from its three dots.
 
 ## Style
 The page's own tokens, circles of 34 with a 44 target, one accent, both themes. Nothing restyled that is not moved.

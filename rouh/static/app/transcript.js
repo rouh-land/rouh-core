@@ -879,7 +879,7 @@ function fitActs(turn) {
       say.addEventListener('click', function () {
         // The switch for every answer comes with the first press, and only then (Petar, 22 December 2026:
         // "When you press read aloud once, it turns into a duplex of stop button and small toggle switch").
-        if (!askai && !notice && !row.querySelector('.act-sayall')) { say.after(speakAllBtn()); speakAllTold(); }
+        if (!askai && !notice && !row.querySelector('.act-sayall')) say.after(speakAllBtn());
         readAloud(say, turnWords(turn));
       });
       row.appendChild(say);
@@ -1063,17 +1063,6 @@ function speakAllSays(b, on) {
   if (b.dataset.tip !== undefined) b.dataset.tip = said; else b.title = said;
 }
 
-/** Said once on this device, the first time the switch comes up: it has no word on it (trials 2952 and 2953). */
-function speakAllTold() {
-  try {
-    if (localStorage.getItem('rouh.sayAllTold') === '1') return;
-    localStorage.setItem('rouh.sayAllTold', '1');
-  } catch (err) { return; }
-  notify('The switch beside Stop is for every answer.', { now: true,
-    body: speakAllOn() ? 'It is on: each new answer is read aloud. Turn it off to hear only the ones you press.'
-      : 'Turn it on and each new answer is read aloud too.' });
-}
-
 function speakAllBtn() {
   var b = el('button', 'act act-sayall');
   b.type = 'button';
@@ -1087,9 +1076,6 @@ function speakAllBtn() {
   b.addEventListener('click', function () {
     var v = $('voiceBtn');
     if (v) v.click();
-    // The switch has no word on it, so what it did is said once pressed (trial 2952).
-    notify(speakAllOn() ? 'Every answer is read aloud from now on.' : 'Answers stay silent from now on.',
-      { tone: 'success', now: true, body: speakAllOn() ? 'In every chat, until you turn this switch off.' : 'Press the speaker under one to hear it.' });
   });
   return b;
 }
@@ -2537,12 +2523,11 @@ function dotsSay(words) {
 function liveLineFit() {
   var line = $('liveLine');
   if (!line) return;
-  var also = $('liveStopBtn');
-  var on = !!S.busy || !!(also && !also.hidden);
+  var on = !!S.busy;
   if (line.hidden !== !on) line.hidden = !on;
   if (!on) return;
   var said = line.querySelector('.live-line-said');
-  var words = S.busy ? TRACE.now || 'Sending' : 'Speaking';
+  var words = TRACE.now || 'Sending';
   if (said && said.textContent !== words) said.textContent = words;
 }
 
@@ -2858,10 +2843,6 @@ function showStop() {
   // watcher of the page (17 December 2026).
   if (b && b.hidden !== !stop) b.hidden = !stop;
   if (go && go.hidden !== stop) go.hidden = stop;
-  // With words typed the last spot is Send's, so Stop stands at the end of the live line instead, and the
-  // words are kept (Petar, 22 December 2026: one last button that changes, and Stop never out of reach).
-  var beside = $('liveStopBtn'), also = turnIsRunning() && typed;
-  if (beside && beside.hidden !== !also) beside.hidden = !also;
   liveLineFit();
   composerShape();
 }
