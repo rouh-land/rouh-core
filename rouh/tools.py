@@ -13356,7 +13356,7 @@ class ToolRegistry:
         self._declare_check_tasks()
         from . import guardface
 
-        if guardface.here():
+        if guardface.expected():
             self._declare_improve_myself()
 
     def _declare_run_command(self) -> None:

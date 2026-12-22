@@ -795,7 +795,8 @@
    "what": "A background job queues an email it wants sent to the person, and Rouh sends it from the outbox table.",
    "files": [
     "rouh/outbox.py",
-    "rouh/worker_mcp.py"
+    "rouh/worker_mcp.py",
+    "rouh/selfcheck/chat_tools.py"
    ]
   },
   "job-gateway": {

@@ -1061,6 +1061,9 @@ def rouh_with_one(tmp_path_factory, one_app, one_repo) -> App:
         # (3 December 2026: a world's session asked the live Rouh for its tools).
         ROUH_WORKER_KEY_FILE=str(Path(one_app.data) / "rouh-worker.json"),
         ROUH_INTERNAL_URL=f"http://127.0.0.1:{port}",
+        # A Rouh with a protected core offers improve_myself (`rouh/guardface.py`): a check of yours that needs
+        # the tool there names any socket path in E2E_GUARD_SOCKET.
+        **({"ROUH_GUARD_SOCKET": os.environ["E2E_GUARD_SOCKET"]} if os.environ.get("E2E_GUARD_SOCKET") else {}),
     )
     if os.environ.get("E2E_CLAUDE_SIGNIN") == "1":
         # The page's Sign in with Claude (`rouh/web/claude_signin.py`), on the one program's stand-in.

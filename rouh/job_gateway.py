@@ -927,7 +927,7 @@ async def act(job: str, action: str, tool: str = "", args=None, run_token: str =
                                          "it. Rouh's tools come with the token in a run the one "
                                          "program started: start the work as a new run."}
         if checked == "unchecked":
-            return {"ok": False, "text": "Rouh could not check this job's run token with the one "
+            return {"ok": False, "again": True, "text": "Rouh could not check this job's run token with the one "
                                          "program just now. Try again in a minute."}
         if checked == "ok" and action in ("list", "call"):
             # A chat answered by Claude Code, while its turn runs: its session's tools are the chat's own,

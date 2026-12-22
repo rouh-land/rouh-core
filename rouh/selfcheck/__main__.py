@@ -36,6 +36,9 @@ def _environment() -> None:
         "ROUH_ONE_SOCKET": str(data / "one.sock"),
         "ROUH_ONE_TOKEN": str(data / "voice.json"),
         "ROUH_KEYS_DIR": str(data / "keys"),
+        # Never the live Rouh's key file, which every run is handed: the server one of these checks starts
+        # wrote its own address into it on 22 December 2026, and no chat had a tool for 80 minutes.
+        "ROUH_WORKER_KEY_FILE": str(data / "rouh-worker.json"),
         "ROUH_DELEGATE": "0",
         "ROUH_BROWSER": "0",
         "ROUH_SHELL": "0",

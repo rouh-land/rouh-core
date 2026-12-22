@@ -45,6 +45,13 @@ def here() -> bool:
     return os.path.exists(socket_path())
 
 
+def expected() -> bool:
+    """Whether this Rouh is one that has a protected core, though it may be starting again this second:
+    the stack names its socket to the core alone. What Rouh declares once at its start asks this, never
+    `here`, so a core away for that moment does not leave Rouh without a tool until its next start."""
+    return bool(os.environ.get("ROUH_GUARD_SOCKET", "").strip()) or here()
+
+
 def ask(op: str, *, timeout: float = 30.0, **fields) -> dict:
     """One request over the socket; the reply, or Refused / Unavailable."""
     path = socket_path()

@@ -8606,6 +8606,7 @@ async def startup() -> None:
         from rouh import workerkey
 
         workerkey.ensure()
+        workerkey.keep()
     except OSError:
         log.warning("the key for the worker could not be made", exc_info=True)
     # The event log's writer, from the start, so its rollups are filled in every

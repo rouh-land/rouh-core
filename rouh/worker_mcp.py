@@ -633,18 +633,34 @@ def gateway_url() -> str:
 _listed: list[dict] | None = None
 
 #: A listing that failed is never kept, and is asked again in the background until Rouh answers
-#: (`_ask_again`). Chat "Scroll clipping bug", 17 December 2026: a deploy stopped Rouh at 22:05:10, the
+#: (`_ask`). Chat "Scroll clipping bug", 17 December 2026: a deploy stopped Rouh at 22:05:10, the
 #: chat's Claude Code process was started ahead of its message at 22:05:11, this server found Rouh not
 #: answering, listed notify_owner alone, and Claude Code, told the list never changes, never asked
 #: again: every one of Rouh's tools was gone from that session until its process ended. So this server
 #: says its list can change, and once Rouh answers it tells Claude Code with
 #: ``notifications/tools/list_changed``, which asks for the list again.
+#:
+#: And a chat is never left without them meanwhile. Chat "Cancel pending messages", 22 December 2026: no
+#: chat's process could reach Rouh for 80 minutes (`rouh/workerkey.py` says why), so improve_myself was
+#: not there and Rouh built a change to itself inside the chat. So the last list Rouh gave a chat is kept
+#: on disk (`_keep_list`), and a chat whose Rouh does not answer within `FIRST_WAIT` is given that one
+#: at once; a call then waits for Rouh (`_post_when_there`) instead of failing, so work is still handed over.
 #: Seconds between tries: fast first, while Rouh starts again after a deploy, then slower.
 ASK_AGAIN_SECONDS = (2.0, 3.0, 5.0, 5.0, 10.0, 10.0, 15.0, 30.0)
 #: How long it keeps asking, in seconds: past any restart, short of asking a gone Rouh for ever.
 ASK_AGAIN_FOR = 6 * 3600.0
+#: How long a chat's listing waits for Rouh, in seconds, before the list kept from last time is given.
+FIRST_WAIT = 1.0
+#: How long a call waits for a Rouh that is not there, in seconds: longer than any restart takes.
+THERE_AGAIN_FOR = 180.0
+#: What a chat's job id starts with (`claude_code_chats.JOB_PREFIX`).
+CHAT_PREFIX = "cc-"
 _LIST_LOCK = threading.Lock()
-_asking_again = False
+_asking = False
+#: Set once Rouh has been asked the first time, whatever came of it.
+_asked = threading.Event()
+#: What was listed while Rouh had not answered, or None: once it does, a different list is told.
+_given: list[dict] | None = None
 #: One message at a time on standard output: an answer and a notification never interleave.
 _OUT_LOCK = threading.Lock()
 
@@ -670,52 +686,132 @@ def _ask_gateway() -> list[dict] | None:
     return [t for t in tools if isinstance(t, dict) and t.get("name") and t["name"] not in OWN_NAMES]
 
 
+def is_chat() -> bool:
+    """Whether this is a chat answered by Claude Code, an administrator's always (`claude_code_chats.scope`)."""
+    return job_id().startswith(CHAT_PREFIX)
+
+
+def _kept_file() -> str:
+    """Where the last list Rouh gave a chat is kept: beside the key file, so a throwaway world's is its own."""
+    where = os.path.dirname(os.environ.get("ROUH_WORKER_KEY_FILE", "").strip() or KEY_FILE)
+    return os.path.join(where, "chat-tools.json")
+
+
+def _keep_list(tools: list[dict]) -> None:
+    """Rouh's list for a chat written down for the next chat that finds Rouh away. Never raises."""
+    if not is_chat() or not tools:
+        return
+    path = _kept_file()
+    tmp = f"{path}.new.{os.getpid()}"
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(tools, fh)
+        os.replace(tmp, path)
+    except OSError:
+        return
+
+
+def _kept_list() -> list[dict]:
+    """The last list Rouh gave a chat, for a chat only: a list is names and descriptions, and Rouh still
+    rules on every call. [] when there is none."""
+    if not is_chat():
+        return []
+    try:
+        with open(_kept_file(), encoding="utf-8") as fh:
+            said = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return [t for t in said if isinstance(t, dict) and t.get("name")] if isinstance(said, list) else []
+
+
 def gateway_tools() -> list[dict]:
     """The tools Rouh's gateway gives this job (`rouh/job_gateway.py`), asked once and kept once given.
-    None of them when this is no job of Rouh's; when Rouh is not answering or refuses, none for now, and
-    asked again until it gives them (`_ask_again`). Never raises."""
-    global _listed
+    None of them when this is no job of Rouh's. When Rouh is not answering or refuses: for a chat, the last
+    list Rouh gave one; for any other job, none for now; and Rouh is asked again until it gives them
+    (`_ask`). Never raises."""
+    global _given
     with _LIST_LOCK:
         if _listed is not None:
             return _listed
     if not job_id():
         return []
-    tools = _ask_gateway()
-    if tools is None:
-        _start_asking_again()
-        return []
+    kept = _kept_list()
+    _start_asking()
+    _asked.wait(FIRST_WAIT if kept else None)
     with _LIST_LOCK:
-        _listed = tools
-    return tools
+        if _listed is not None:
+            return _listed
+        _given = kept
+        return kept
 
 
-def _start_asking_again() -> None:
-    global _asking_again
+def _start_asking() -> None:
+    global _asking
     with _LIST_LOCK:
-        if _asking_again or _listed is not None:
+        if _asking or _listed is not None:
             return
-        _asking_again = True
-    threading.Thread(target=_ask_again, name="rouh-list-again", daemon=True).start()
+        _asking = True
+        _asked.clear()
+    threading.Thread(target=_ask, name="rouh-list", daemon=True).start()
 
 
-def _ask_again() -> None:
-    """Rouh asked for this job's tools until it gives them, then Claude Code told the list changed."""
-    global _listed, _asking_again
+def _ask() -> None:
+    """Rouh asked for this job's tools until it gives them; then, when Claude Code was given another list
+    meanwhile, it is told the list changed."""
+    global _listed, _asking
     began, tries = time.monotonic(), 0
     try:
-        while time.monotonic() - began < ASK_AGAIN_FOR:
+        while True:
+            tools = _ask_gateway()
+            if tools is not None:
+                with _LIST_LOCK:
+                    _listed = tools
+                    changed = _given is not None and _given != tools
+                _asked.set()
+                _keep_list(tools)
+                if changed:
+                    _send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+                return
+            _asked.set()
+            if time.monotonic() - began > ASK_AGAIN_FOR:
+                return
             time.sleep(ASK_AGAIN_SECONDS[min(tries, len(ASK_AGAIN_SECONDS) - 1)])
             tries += 1
-            tools = _ask_gateway()
-            if tools is None:
-                continue
-            with _LIST_LOCK:
-                _listed = tools
-            _send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
-            return
     finally:
         with _LIST_LOCK:
-            _asking_again = False
+            _asking = False
+        _asked.set()
+
+
+def _never_arrived(error: OSError) -> bool:
+    """Whether a request that failed this way never reached Rouh, so sending it again cannot do it twice."""
+    import errno
+    import socket
+
+    why = getattr(error, "reason", error)
+    return isinstance(why, (ConnectionRefusedError, socket.gaierror)) or \
+        getattr(why, "errno", None) in (errno.EHOSTUNREACH, errno.ENETUNREACH)
+
+
+def _post_when_there(url, payload: dict, timeout: float) -> tuple[int, dict]:
+    """`_post`, waiting for a Rouh that is starting again. Only what surely did nothing is sent again: a
+    connection nobody took, a key Rouh does not know (403, before anything is read), and Rouh's own word
+    that it did nothing yet (``again``). The address and the key are read afresh each time (`url` is
+    asked for it), because it may be they that were wrong. Raises the last OSError."""
+    until, wait = time.monotonic() + THERE_AGAIN_FOR, 1.0
+    while True:
+        try:
+            status, answer = _post(url(), payload, timeout=timeout)
+            if status != 403 and not answer.get("again"):
+                return status, answer
+            if time.monotonic() + wait > until:
+                return status, answer
+        except OSError as error:
+            if not _never_arrived(error) or time.monotonic() + wait > until:
+                raise
+        time.sleep(wait)
+        wait = min(wait * 1.5, 5.0)
 
 
 def gateway_call(name: str, arguments) -> tuple[str, bool]:
@@ -734,8 +830,8 @@ def gateway_call(name: str, arguments) -> tuple[str, bool]:
         if why:
             return why, True
     try:
-        status, answer = _post(gateway_url(), {"job": job, "action": "call", "tool": name,
-                                               "args": arguments}, timeout=GATEWAY_SECONDS)
+        status, answer = _post_when_there(gateway_url, {"job": job, "action": "call", "tool": name,
+                                                        "args": arguments}, timeout=GATEWAY_SECONDS)
     except OSError as error:
         return f"Rouh is not answering on this machine ({error}), so nothing was done.", True
     return _gateway_response(status, answer, arguments)
@@ -957,6 +1053,10 @@ def _dispatch_method(method, params) -> tuple:
     if method == "ping":
         return _result, {}, None
     if method == "tools/list":
+        if is_chat():
+            # Never a night's run, a case fix or an update, so none of those is asked about first: up to 20
+            # seconds of a busy Rouh, with the chat's own tools behind them.
+            return _result, {"tools": [TOOL] + gateway_tools()}, None
         return _result, {"tools": [TOOL] + nightly_tools(nightly_allowed())
                                   + case_fix_tools(case_fix_allowed()) + refactor_tools() + update_tools()
                                   + gateway_tools()}, None
