@@ -125,7 +125,8 @@
     "rouh/static/app/protocol.d.ts",
     "rouh/reddit.py",
     "rouh/trade_marks.py",
-    "rouh/own_words.py"
+    "rouh/own_words.py",
+    "rouh/toolsets/**"
    ],
    "needed_by": [
     "account",
@@ -215,7 +216,9 @@
     "rouh/web/views.py",
     "rouh/worklabel.py",
     "rouh/sharedlist.py",
-    "rouh/web/sharedlist.py"
+    "rouh/web/sharedlist.py",
+    "rouh/static/app/contactcard.js",
+    "rouh/static/app/inboxcard.js"
    ],
    "needed_by": [
     "brief",
@@ -595,7 +598,8 @@
     "rouh/model_standard.json",
     "rouh/model_standard.schema.json",
     "rouh/management/commands/model_defaults.py",
-    "rouh/migrations/0210_model_modes.py"
+    "rouh/migrations/0210_model_modes.py",
+    "rouh/models/modelchoice.py"
    ]
   },
   "synapse": {
@@ -704,7 +708,9 @@
     "rouh/templates/rouh/google_mark.html",
     "GOOGLE.md",
     "rouh/management/commands/read_doc.py",
-    "rouh/management/commands/attachments_access.py"
+    "rouh/management/commands/attachments_access.py",
+    "rouh/models/google.py",
+    "rouh/models/mailboxes.py"
    ],
    "needed_by": [
     "account",
@@ -733,7 +739,8 @@
    "what": "Watches Gmail via Pub/Sub push and sends a Telegram note when a new message is judged worth attention.",
    "files": [
     "rouh/mail_alerts.py",
-    "rouh/web/mail_alerts.py"
+    "rouh/web/mail_alerts.py",
+    "rouh/models/mailalerts.py"
    ]
   },
   "trusted-contacts": {
@@ -828,7 +835,8 @@
     "rouh/crew.py",
     "rouh/crew_launch.py",
     "rouh/assistant_job.py",
-    "WORK_TREE.md"
+    "WORK_TREE.md",
+    "rouh/models/crew.py"
    ],
    "needed_by": [
     "decisions",
@@ -983,7 +991,8 @@
     "rouh/trialshare.py",
     "rouh/templates/rouh/shared.html",
     "rouh/landshare.py",
-    "rouh/templates/rouh/shared_in.html"
+    "rouh/templates/rouh/shared_in.html",
+    "rouh/models/pages.py"
    ]
   },
   "ask-ai-page-editing": {
@@ -991,7 +1000,8 @@
    "what": "Rouh lets you point at part of a shared or public page and ask AI to edit it directly, with undo, and lets guests sign up by email to view shared pages.",
    "files": [
     "rouh/askai.py",
-    "rouh/static/askai/askai.*"
+    "rouh/static/askai/askai.*",
+    "rouh/models/askai.py"
    ]
   },
   "shared-rooms": {
@@ -1014,7 +1024,8 @@
     "rouh/commentpass.py",
     "rouh/page_comments.py",
     "rouh/static/askai/comments.*",
-    "rouh/web/comments.py"
+    "rouh/web/comments.py",
+    "rouh/models/pagecomments.py"
    ]
   },
   "page-highlights": {
@@ -1063,7 +1074,9 @@
     "rouh/static/decision.*",
     "rouh/static/decisionspage.*",
     "DECISIONS.md",
-    "rouh/management/commands/decisions_migrate.py"
+    "rouh/management/commands/decisions_migrate.py",
+    "rouh/models/decisions.py",
+    "rouh/sources/**"
    ],
    "needed_by": [
     "answered-in-chat",
@@ -1115,7 +1128,8 @@
     "rouh/sidebar_counts.py",
     "rouh/job_watch.py",
     "rouh/management/commands/job_watch.py",
-    "rouh/selfcheck/clockwork_notices.py"
+    "rouh/selfcheck/clockwork_notices.py",
+    "rouh/models/reminders.py"
    ],
    "needed_by": [
     "brief",
@@ -1136,7 +1150,8 @@
     "rouh/migrations/0261_heartbeat_beats_are_jobs.py",
     "rouh/provider_check.py",
     "rouh/web/heartbeat.py",
-    "rouh/static/heartbeatpage.*"
+    "rouh/static/heartbeatpage.*",
+    "rouh/models/heartbeat.py"
    ]
   },
   "beats": {
@@ -1183,7 +1198,10 @@
     "rouh/web/brief.py",
     "rouh/static/briefpage.*",
     "rouh/static/briefdoodle.js",
-    "rouh/static/app/focus.js"
+    "rouh/static/app/focus.js",
+    "rouh/models/brief.py",
+    "rouh/brief_sources/**",
+    "rouh/brief_days.py"
    ]
   },
   "thoughts": {
@@ -1262,7 +1280,8 @@
     "rouh/payments.py",
     "rouh/purchase_cards.py",
     "rouh/web/payments.py",
-    "rouh/static/paymentspage.*"
+    "rouh/static/paymentspage.*",
+    "rouh/models/payments.py"
    ]
   },
   "services": {
@@ -1304,7 +1323,8 @@
     "rouh/settings.py",
     "rouh/anatomy.py",
     "rouh/web/anatomy.py",
-    "rouh/static/app/settings.js"
+    "rouh/static/app/settings.js",
+    "rouh/models/settings.py"
    ]
   },
   "location": {
@@ -1386,7 +1406,8 @@
     "rouh/static/sw.js",
     "rouh/static/offline.css",
     "rouh/static/app/offline.js",
-    "rouh/static/app/offlineview.js"
+    "rouh/static/app/offlineview.js",
+    "rouh/models/offline.py"
    ]
   },
   "telegram": {
@@ -1397,7 +1418,8 @@
     "rouh/telegram_bot.py",
     "rouh/telegram_chat.py",
     "rouh/telegram_forks.py",
-    "rouh/web/telegram_account.py"
+    "rouh/web/telegram_account.py",
+    "rouh/models/telegram.py"
    ]
   },
   "discord": {
@@ -1457,7 +1479,8 @@
     "rouh/vcard.py",
     "rouh/web/apple.py",
     "APPLE.md",
-    "rouh/management/commands/apple.py"
+    "rouh/management/commands/apple.py",
+    "rouh/models/applecontacts.py"
    ]
   },
   "cloudflare": {
@@ -1554,7 +1577,11 @@
     "rouh/replymode.py",
     "rouh/static/app/voice.js",
     "rouh/static/app/playback.js",
-    "rouh/static/mic-worklet.js"
+    "rouh/static/mic-worklet.js",
+    "rouh/speech_common.py",
+    "rouh/speech_output.py",
+    "rouh/speech_input.py",
+    "rouh/speech_live.py"
    ]
   },
   "orb-sound-feedback": {
@@ -1590,7 +1617,10 @@
    "name": "Video assembly",
    "what": "Rouh puts clips, pictures, music and a voice-over in its own voice together into one finished MP4 in the chat, with ffmpeg it installs into its extra environment the first time.",
    "files": [
-    "rouh/video_assembly.py"
+    "rouh/video_assembly.py",
+    "rouh/video_assembly_types.py",
+    "rouh/video_assembly_command.py",
+    "rouh/video_assembly_ffmpeg.py"
    ]
   },
   "video-clips": {
@@ -1659,7 +1689,8 @@
    "what": "Gene therapy's board, kept as history since 23 November 2026: its tables, and the beat that settles a run already going. It reads and starts nothing any more.",
    "files": [
     "rouh/triage.py",
-    "rouh/gene_therapy.py"
+    "rouh/gene_therapy.py",
+    "rouh/models/feedback.py"
    ]
   },
   "mutations": {
@@ -1721,7 +1752,8 @@
    "files": [
     "rouh/genelab.py",
     "rouh/genedraft.py",
-    "rouh/static/genespage.*"
+    "rouh/static/genespage.*",
+    "rouh/models/genelab.py"
    ]
   },
   "evolution-parameters": {},
@@ -2523,7 +2555,8 @@
     "rouh/web/nightly_run.py",
     "rouh/static/nightlyrunpage.js",
     "rouh/static/app/nightly_first.js",
-    "designs/builds-you-can-see/**"
+    "designs/builds-you-can-see/**",
+    "rouh/models/nightly.py"
    ]
   },
   "n32-inside-files": {
