@@ -34,13 +34,21 @@ def _turn_over(page) -> None:
         timeout=20_000)
 
 
+def _guide_drawn(page) -> None:
+    """The Guide a new account opens on, whole: its Contents button is put in the
+    head after the rest and moves everything under it down on a phone."""
+    page.locator("#handholdingView .steady-parts").wait_for()
+
+
 def test_idle(screen):
+    _guide_drawn(screen)
     # Connected is earlier than the new-account Guide's final header controls.
     # Photograph the ready desktop, not whichever startup frame won the race.
     if screen.screen_width == "desk":
         screen.locator("#readingStripWords").get_by_text("Included content", exact=True).wait_for()
-        screen.get_by_role("button", name="QR code: open this chat on your phone", exact=True).wait_for()
-        screen.locator("#handholdingView .steady-parts").wait_for()
+        # The QR code went into the chat's three dots menu on 20 December 2026: the
+        # head's last control on a chat nobody has written in is Add to Active.
+        screen.get_by_role("button", name="Add to Active", exact=True).wait_for()
     settle(screen)
     shoot(screen, "idle")
 
@@ -70,7 +78,9 @@ def test_task_list_toggled(screen):
     """The navigation the other way from how the page opens: open, at both
     widths, since the orb's circle is the menu button at a desk too
     (12 October 2026) and grows into the row at its foot."""
+    _guide_drawn(screen)
     screen.get_by_role("button", name="Open menu").click()
+    screen.get_by_placeholder("Find a screen").wait_for()
     settle(screen, 900)
     shoot(screen, "task-list-toggled")
 
@@ -88,7 +98,8 @@ def test_transcript_with_canvas(screen):
     settle(screen, 900)
     shoot(screen, "transcript")
     if screen.screen_width == "phone":
-        screen.locator("#canvasToggle").click()
+        # The bottom bar's right half is what is open beside the chats.
+        screen.get_by_role("button", name=re.compile("^Show what is open")).click()
         settle(screen, 900)
         shoot(screen, "transcript-closed")
     else:
@@ -101,19 +112,21 @@ def test_transcript_with_canvas(screen):
 
 
 def test_orb_full_screen(screen):
-    # The circle is the menu button at both widths, and held it is the orb.
+    # The circle is the menu button at both widths, and held it is the orb. It
+    # opens while it is still held, so it is let go once it has: on a busy
+    # machine a fixed wait can end first, which is a press, the menu's.
+    _guide_drawn(screen)
     circle = screen.get_by_role("button", name="Open menu").bounding_box()
     screen.mouse.move(circle["x"] + circle["width"] / 2, circle["y"] + circle["height"] / 2)
     screen.mouse.down()
-    screen.wait_for_timeout(700)
-    screen.mouse.up()
     screen.get_by_role("button", name="Put the orb back in its corner").wait_for()
+    screen.mouse.up()
     settle(screen, 900)
     shoot(screen, "orb-open")
 
 
 def test_synapse(screen):
-    _nav(screen, "Knowledge", "Memory")
+    _nav(screen, "Memory", "Memory")
     # Synapse Master is made in the background on the first visit; the card
     # with its name is the screen finished.
     screen.locator(".syn-ds-name", has_text="Synapse Master").filter(visible=True) \
@@ -128,7 +141,7 @@ def test_synapse(screen):
 
 
 def test_brief(screen):
-    _nav(screen, "Now", "Morning brief")
+    _nav(screen, "Work", "Morning brief")
     # Opening it never makes one (fr_e7c51081dc50): the first of the two widths
     # finds none in the world, and makes it with Update, as the person would.
     none = screen.get_by_text("No morning brief has been made yet").filter(visible=True).first
@@ -185,23 +198,20 @@ def _nav(page, group: str, name: str) -> None:
 
 
 def _conversation(page) -> None:
-    """The fixed General chat, rather than a draft named in the background."""
-    from tests.e2e import conftest as harness
-
-    page.goto(_base(page) + "/chat/conversation")
-    page.wait_for_selector("#input")
-    harness.wait_until_live(page)
+    """The chat a person writes their first message in. There is no General
+    since 17 December 2026 (`conversations.GENERAL`): signing in stands them in
+    a new chat already, beside the Guide at a desk, and on a phone behind it,
+    where Chats in the bottom bar brings the message box."""
+    box = page.get_by_role("textbox", name="Message")
+    if page.screen_width == "phone":
+        page.get_by_role("button", name=re.compile("^Chats, ")).click()
+        box.wait_for()
+        return
+    box.wait_for()
     # A new account opens the Guide now. Close it and put the canvas away,
     # as a person would, before photographing the chat-only starting state.
-    guide = page.locator("#handholdingClose")
-    if guide.is_visible():
-        guide.click()
-    hide = page.get_by_role("button", name="Hide the canvas", exact=True)
-    if hide.is_visible():
-        hide.click()
-    back = page.get_by_role("button", name=re.compile("^Show the conversation"))
-    if back.is_visible():
-        back.click()
+    page.locator("#handholdingClose").click()
+    page.get_by_role("button", name="Hide the canvas", exact=True).click()
 
 
 def _base(page) -> str:
