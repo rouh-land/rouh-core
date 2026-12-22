@@ -14,7 +14,7 @@ the raw body>` and a timestamp. It is read with the library's own key, `Authoriz
 
 **Settings** are `MEETING_LIBRARY_URL`, `MEETING_LIBRARY_KEY` and `MEETING_LIBRARY_WEBHOOK_SECRET`, from
 `/etc/rouh/meeting-library.env` or Rouh's environment, read again on every beat. Until the address and
-the key are there the sync is on and waiting, and the lab says why; without the secret every webhook is
+the key are there no sync runs and nothing speaks of a library (`in_use`); once it was read, missing ones are said; without the secret every webhook is
 refused and polling alone keeps it in step. In the containers they are the stack's settings file, and
 `MEETING_LIBRARY_URL` is the library's public HTTPS address, which the core reaches directly (its `edge`
 network). Rouh never reads the library's database, only this API, so the library can run on any server:
@@ -167,10 +167,25 @@ def settings() -> dict:
             "missing": [n for n in NAMES if not got[n]], "file": path, "file_exists": os.path.exists(path)}
 
 
+def set_up(cfg: dict | None = None) -> bool:
+    """Whether this Rouh has a meeting library: its address and key are there."""
+    cfg = cfg or settings()
+    return bool(cfg["url"] and cfg["key"])
+
+
+def in_use(row: dict | None = None, cfg: dict | None = None) -> bool:
+    """Whether a meeting library is part of this Rouh: set up now, or read before, by the Master's sync `row`, so
+    settings that go missing are still said. A meeting library is its owner's own software and no part of Rouh
+    (Petar, 22 December 2026): a Rouh without one never tries it, reports on it, or asks for it to be set up."""
+    if row and (row.get("last_poll_ok_at") or row.get("backfill_state") == "done"):
+        return True
+    return set_up(cfg)
+
+
 def off_words(cfg: dict | None = None) -> str:
     """Why the sync is waiting, in a sentence, or "" when it can run."""
     cfg = cfg or settings()
-    if cfg["url"] and cfg["key"]:
+    if set_up(cfg):
         return ""
     where = (f"{cfg['file']} does not exist yet" if not cfg["file_exists"] else
              f"{cfg['file']} does not have {' or '.join(n for n in cfg['missing'] if n != NAMES[2])}")
@@ -242,14 +257,16 @@ def ready() -> bool:
 
 
 def ensure() -> list[dict]:
-    """The Masters that keep the library: the owner's (`OWNER_USER`), given its row the first time it is wanted."""
+    """The Masters that keep the library: the owner's (`OWNER_USER`), given its row once a library is set up.
+    None on a Rouh with no library, whatever row an earlier version made there."""
     if not ready():
         return []
-    if db.value("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'synapse' "
+    cfg = settings()
+    if set_up(cfg) and db.value("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'synapse' "
                 "AND table_name = 'dataset' AND column_name = 'master')"):
         db.run("INSERT INTO synapse.meeting_sync (dataset_id) SELECT id FROM synapse.dataset WHERE master "
                "AND user_id = %s ON CONFLICT DO NOTHING", (OWNER_USER,))
-    return db.rows("SELECT * FROM synapse.meeting_sync WHERE enabled ORDER BY added_at")
+    return [r for r in db.rows("SELECT * FROM synapse.meeting_sync WHERE enabled ORDER BY added_at") if in_use(r, cfg)]
 
 
 def row_of(ds_id: str) -> dict | None:
@@ -1493,9 +1510,9 @@ def health(ds_id: str) -> dict | None:
     if not ready():
         return None
     row = row_of(ds_id)
-    if row is None:
-        return None
     cfg = settings()
+    if row is None or not in_use(row, cfg):
+        return None
     kept = db.row("SELECT count(*) AS meetings, count(*) FILTER (WHERE xray IS NOT NULL) AS read FROM synapse.item "
                   "WHERE dataset_id = %s AND source = %s AND deleted_at IS NULL", (str(ds_id), SOURCE)) or {}
     passages = db.row("SELECT count(*) AS n, count(vec) AS embedded FROM synapse.passage WHERE dataset_id = %s "
@@ -1548,8 +1565,34 @@ def _datasets_for(who) -> list[dict]:
     """The Masters keeping the library, in the asker's own organisation."""
     if who is None or not ready():
         return []
-    return db.rows("SELECT d.* FROM synapse.meeting_sync s JOIN synapse.dataset d ON d.id = s.dataset_id WHERE "
-                   "s.enabled AND d.org_id = %s ORDER BY s.added_at", (str(who.org_id),))
+    cfg = settings()
+    rows = db.rows("SELECT s.last_poll_ok_at, s.backfill_state, d.* FROM synapse.meeting_sync s JOIN synapse.dataset d "
+                   "ON d.id = s.dataset_id WHERE s.enabled AND d.org_id = %s ORDER BY s.added_at", (str(who.org_id),))
+    return [r for r in rows if in_use(r, cfg)]
+
+
+#: The library's two tools, offered only to somebody whose organisation keeps one (`visible`).
+TOOLS = ("meeting_search", "meeting_read")
+_visible_seen: dict[str, tuple[float, bool]] = {}
+
+
+def visible(name: str) -> bool:
+    """Whether a turn is offered this tool: always, unless it is one of the library's where there is none.
+    Looked up at most every 30 s."""
+    if name not in TOOLS:
+        return True
+    who = _who()
+    org = str(getattr(who, "org_id", "") or "")
+    seen = _visible_seen.get(org)
+    if seen and time.time() - seen[0] < 30:
+        return seen[1]
+    try:
+        got = bool(_datasets_for(who))
+    except Exception:  # noqa: BLE001 - offered as before; the tool itself says when there is nothing to read
+        log.exception("whether this Rouh has a meeting library could not be told")
+        return True
+    _visible_seen[org] = (time.time(), got)
+    return got
 
 
 def principals_for(ds: dict, who) -> list[str]:
@@ -1760,4 +1803,4 @@ def prompt_line() -> str:
 
 __all__ = ["SOURCE", "PART", "beat", "beat_one", "check", "declare", "fetch", "health", "hear", "key_of",
            "links_for", "normalise", "poll", "process_due", "process_one", "prompt_line", "receive", "relink",
-           "settings", "start", "transcript_passages", "verify", "wake", "write_transcript"]
+           "set_up", "settings", "start", "in_use", "transcript_passages", "verify", "visible", "wake", "write_transcript"]

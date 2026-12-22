@@ -90,9 +90,19 @@ def on_start(who) -> bool:
     return True
 
 
+def shown() -> dict:
+    """`content`, without the lessons about something only a Rouh that already has it uses (`only_if_connected`
+    in the data file: the meeting library, one owner's own software), where it is not set up."""
+    data = content()
+    if _key_set("MEETING_LIBRARY_KEY") and _key_set("MEETING_LIBRARY_URL"):
+        return data
+    return {**data, "stages": [{**s, "lessons": [les for les in s.get("lessons", []) if not les.get("only_if_connected")]}
+                               for s in data.get("stages", [])]}
+
+
 def lessons(data: dict | None = None) -> list[dict]:
-    """Every lesson, in the order of the path."""
-    data = data if data is not None else content()
+    """Every lesson shown here, in the order of the path (or every one in `data`)."""
+    data = data if data is not None else shown()
     return [les for stage in data.get("stages", []) for les in stage.get("lessons", []) if les.get("id")]
 
 
@@ -431,7 +441,7 @@ def page(who) -> dict:
     ticks = progress(who)
     # A tip the person marked not done is not done, whatever Rouh sees (a 0 in their ticks).
     seen = {k: v for k, v in seen.items() if ticks.get(k) != 0 or str(_detector(k)).startswith("connection:")}
-    return {"content": content(), "progress": ticks, "detected": seen, "already": there,
+    return {"content": shown(), "progress": ticks, "detected": seen, "already": there,
             "status": conns, "remembers": remembers(who), "chat": _chat_setup(who)}
 
 

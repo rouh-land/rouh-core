@@ -1776,7 +1776,7 @@ def _synapse_report(who, since: float) -> dict | None:
     from .synapse import db as synapse_db, improvements, nightly
 
     if not memory_lab.allowed_for(who):
-        return None  # the memory lab's nights are the Creator Rouh's alone (`rouh/memory_lab.py`)
+        return None  # the memory lab is for the Creator Rouh and contributors (`rouh/memory_lab.py`)
     if not synapse_db.ready() or not improvements.ready():
         return None
     org, user = str(who.org_id), str(who.user_id)
@@ -1822,7 +1822,8 @@ def _memory(who, zone=None) -> dict | None:
            for j in health.memory_failures(result)]
     titles = {j["job"]: health.PLAIN_TITLES.get(j["job"], j["title"]) for j in result.get("jobs") or []}
     today = datetime.now(zone or clock.zone_of(who)).date()
-    recovered = [titles.get(j, j) for j in health.unsaid(today, {j["job"] for j in health.memory_failures(result)})]
+    recovered = [titles[j] for j in health.unsaid(today, {j["job"] for j in health.memory_failures(result)})
+                 if j in titles]
     if not bad and not recovered:
         return None
     worked = [health.PLAIN_TITLES.get(j["job"], j["title"]) for j in result.get("jobs") or []

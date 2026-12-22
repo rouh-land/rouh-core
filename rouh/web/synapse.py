@@ -97,7 +97,7 @@ async def api(request: HttpRequest, rest: str = ""):
         lab = await asyncio.to_thread(_lab, person)
         if not lab and (parts in (["datasets"], ["examples"]) and request.method == "POST"
                         or parts[:1] == ["improvements"]):
-            # The memory lab is the Creator Rouh's alone (`rouh/memory_lab.py`).
+            # The memory lab is for the Creator Rouh and contributors (`rouh/memory_lab.py`).
             from rouh import memory_lab
             return refuse(memory_lab.SAID, 403)
         if parts == ["datasets"] and request.method == "POST":
@@ -149,7 +149,7 @@ async def api(request: HttpRequest, rest: str = ""):
 
 
 def _lab(person) -> bool:
-    """Whether this person has the memory lab: on the Creator Rouh, its owner (`rouh/memory_lab.py`)."""
+    """Whether this person has the memory lab: on the Creator Rouh or a contributor's, its owner (`rouh/memory_lab.py`)."""
     from rouh import memory_lab
 
     return memory_lab.allowed_for(person)
@@ -236,14 +236,15 @@ def _side_by_side(*calls) -> list:
 
 
 def _home(person) -> dict:
-    from rouh import modeldefaults
+    from rouh import memory_lab, modeldefaults
     from rouh.config import model_name
     from rouh.synapse import ai, datasets, kinds, localembed, numbers, seeds, worker
 
     worker.start()
     lab = _lab(person)
-    if lab:
-        # The example datasets are made up to experiment on: the memory lab's (`rouh/memory_lab.py`).
+    if lab and memory_lab.creator(str(person.org_id)):
+        # The example datasets are made up to experiment on: the memory lab's (`rouh/memory_lab.py`), and made
+        # by themselves only on the Creator Rouh; a contributor adds one with its button.
         seeds.seed_on_first_visit(person)
     status = ai.decisions_status(str(person.org_id))
     sets = datasets.listing(person)
@@ -276,7 +277,8 @@ def _home(person) -> dict:
             "store": "PostgreSQL with pgvector (halfvec, HNSW) and full text (English, Bulgarian Hunspell, simple), "
                      "in the synapse schema of Rouh's own database",
         },
-        "not_built": NOT_BUILT,
+        "not_built": NOT_BUILT if meetings.get("id") else
+        [{**n, "why": n["why"].replace("the meeting library, ", "")} for n in NOT_BUILT],
     }
 
 

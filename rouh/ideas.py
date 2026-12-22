@@ -171,7 +171,8 @@ def problems(data: dict | None = None) -> list[str]:
     try:
         from . import handholding
 
-        lessons = handholding.step_ids()
+        # Every lesson in the file, those only some Rouhs are shown included.
+        lessons = handholding.step_ids(handholding.content())
     except Exception:  # noqa: BLE001 - checked without the Guide when it cannot be read
         lessons = None
     if lessons is not None:

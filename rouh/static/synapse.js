@@ -1058,7 +1058,7 @@
       add(card, title, d.about ? el('p', 'syn-ds-about', d.about) : null, counts, filling, actions);
       grid.appendChild(card);
     });
-    // Without the memory lab (only on the Creator Rouh, `rouh/memory_lab.py`) Synapse is the person's memory
+    // Without the memory lab (the Creator Rouh's and contributors', `rouh/memory_lab.py`) Synapse is the person's memory
     // alone: no made-up datasets, no examples, no Improvements.
     var lab = h.lab !== false;
     if (!(h.datasets || []).length) grid.appendChild(el('p', 'syn-note', lab ? 'No datasets yet. Make one below, or add an example.'
@@ -1069,7 +1069,8 @@
     var peopleCard = homePeople(h.people || {});
     var mailCard = homeMail(h.mail || {});
     var calendarCard = homeCalendar(h.calendar || {});
-    var meetingsCard = homeMeetings(h.meetings || {});
+    // Only where a meeting library is set up: it is one owner's own software, not a part of Rouh.
+    var meetingsCard = (h.meetings || {}).id ? homeMeetings(h.meetings) : null;
     var improveCard = lab ? homeImprovements(h.improvements || {}) : null;
     renderHomeRest(body, wrap, sets, improveCard, peopleCard, mailCard, calendarCard, meetingsCard, h);
   }
@@ -1249,7 +1250,6 @@
       ' minutes with no further change, a new one at once. The library\'s changes are read every ' +
       Math.round((m.poll_seconds || 600) / 60) + ' minutes too, and every revision is checked each night at ' +
       (m.check_at || '03:30') + '. You read every meeting; anyone else only those listing their address as a reader.'));
-    if (!m.id) { card.appendChild(say('There is no Synapse (Memory) Master yet.', 'note')); return card; }
     var badge = !m.on ? el('span', 'syn-badge', 'waiting for its settings') :
       m.error ? el('span', 'syn-badge badc', 'trouble') :
       m.behind ? el('span', 'syn-badge', m.behind + ' behind') : el('span', 'syn-badge good', 'in step');

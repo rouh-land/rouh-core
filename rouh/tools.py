@@ -13593,7 +13593,9 @@ class ToolRegistry:
             defs = [d for d in defs if self._mcp_theirs(d.get("name", ""))]
         # Synapse's tools only in a Synapse dataset's own chat.
         from .synapse import chat as synapse_chat
-        defs = [d for d in defs if synapse_chat.visible(d.get("name", ""))]
+        # And the meeting library's two only where this Rouh has a library (`synapse/sources/meetings.py`).
+        from .synapse.sources import meetings as library
+        defs = [d for d in defs if synapse_chat.visible(d.get("name", "")) and library.visible(d.get("name", ""))]
         if protected.away():
             # A turn time started, with nobody watching: the tools of the two
             # groups it may never use are not offered, and `call` refuses them

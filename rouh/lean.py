@@ -57,7 +57,7 @@ PRESET_ABOUT = {
     "installed": "Every new install: the nightly feature run on, the creator's other night jobs and test tools off, "
                  "records kept for a while.",
     "developer": "Someone who builds Rouh: test tools and the nightly feature run on, records kept longer. "
-                 "The memory lab stays the Creator Rouh's.",
+                 "The memory lab is there too, its nightly try off until you turn it on.",
     "creator": "The Rouh that makes Rouh's releases: everything on and every record kept.",
 }
 #: The days a kept record offers, besides its preset's own value (a value set another way, 1 to
@@ -385,7 +385,8 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
     },
     "developer": {
         "heartbeat": ("off", None),
-        "synapse_nightly": ("on", None), "synapse_tests": ("lab", None), "memory_judge": ("lab", None),
+        # The lab is there for a contributor, and its nights start only once they turn them on (22 December 2026).
+        "synapse_nightly": ("off", None), "synapse_tests": ("lab", None), "memory_judge": ("lab", None),
         "nightly_refactor": ("off", None), "nightly_feature": ("on", None), "gene_log": ("trigger", None),
         "trial_stage": ("on", None), "tester_problems": ("on", None), "gap_tracker": ("on", None),
         "dreaming": ("on", None), "mutations": ("follow", None), "version_report": ("on", None),
@@ -415,6 +416,8 @@ _seen: dict[tuple, tuple[float, Any]] = {}
 _last: dict[tuple[str, str], str] = {}
 _lock = threading.Lock()
 _detect: list = []
+#: True once the protected core itself said this Rouh does not make releases (`surely_not_creator`).
+_told_not: list = []
 
 
 class Refused(ValueError):
@@ -471,7 +474,13 @@ def _detected() -> str | None:
             if guardface.here():
                 try:
                     answer = guardface.ask("upstream", timeout=30)
-                except (guardface.Refused, guardface.Unavailable):
+                except guardface.Refused:
+                    # An answer: the core of every Rouh but the Creator refuses this. The kind is still not
+                    # stored from it, because Installed keeps some records for less, which its owner has not
+                    # been asked about; `surely_not_creator` is what reads it.
+                    _told_not[:] = [True]
+                    return None
+                except guardface.Unavailable:
                     return None
                 got = "creator" if (answer.get("on") and answer.get("ready")) else "installed"
             else:
@@ -525,6 +534,13 @@ def preset(org_id=None) -> str | None:
         value = None
     _keep(key, value)
     return value
+
+
+def surely_not_creator(org_id=None) -> bool:
+    """Whether this is surely not the Creator Rouh: its preset is told and is another, or its protected core
+    answered that this Rouh pushes nowhere. False while neither has answered."""
+    got = preset(org_id)
+    return got != "creator" if got is not None else bool(_told_not)
 
 
 _MISS = object()
@@ -587,7 +603,7 @@ def choice(item_id: str, org_id=None) -> dict:
         if row is not None and row.mode in item.modes:
             value = {"mode": row.mode, "days": row.days, "from": "yours", "by": row.by or ""}
     if item_id in _lab_jobs() and name not in _lab_roles():
-        # The memory lab's jobs are the Creator Rouh's alone (`rouh/memory_lab.py`), whatever was chosen.
+        # The memory lab's jobs are the Creator Rouh's and contributors' (`rouh/memory_lab.py`), whatever was chosen.
         value = {"mode": "off", "days": None, "from": "creator", "by": ""}
     _keep(key, value)
     with _lock:
@@ -1288,7 +1304,7 @@ def set_preset(name: str, *, by: str, org_id=None, confirm: bool = False) -> dic
         raise Refused("There is no such preset.")
     org = _org(org_id)
     old = preset(org)
-    if old is None:
+    if old is None and not surely_not_creator(org):
         raise Refused("Rouh cannot tell yet which kind of Rouh this is, so nothing can be changed. Try again in a minute.")
     if name not in offered_presets(old):
         raise Refused("The Creator Rouh preset is only for the Rouh that makes Rouh's releases. "
@@ -1306,7 +1322,8 @@ def set_preset(name: str, *, by: str, org_id=None, confirm: bool = False) -> dic
             would.append({"item": item.id, "name": item.name, **got})
     if would and not confirm:
         return {"needs_confirm": True, "preset": name, "would": would}
-    M.LeanState.objects.filter(org_id=org).update(preset=name, changed_by=by[:120], updated_at=_now())
+    M.LeanState.objects.update_or_create(
+        org_id=org, defaults={"preset": name, "changed_by": by[:120], "updated_at": _now()})
     forget()
     for item in ITEMS:
         if _removes(item) and item.id not in mine:

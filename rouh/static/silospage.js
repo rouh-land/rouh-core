@@ -392,7 +392,7 @@
   function calendarsCard(d) {
     var s = card('Calendars', '', 'sl-calendars');
     s.appendChild(el('p', 'settings-help', 'Every calendar Rouh can see, and the silo its events are in. A ' +
-      'meeting from your meeting library is in its calendar event’s silo.'));
+      'recorded meeting is in its calendar event’s silo.'));
     var list = el('ul', 'sl-srcs');
     (d.calendars || []).forEach(function (c) {
       list.appendChild(sourceRow(c.name, c.name !== c.id ? c.id : '', siloSelect(d, rule(d, 'calendar', c.id), 'In no silo',

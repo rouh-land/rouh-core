@@ -40,7 +40,7 @@ PROJECTS = {"work": "Work", "private": "Personal", "private/misc": "Miscellaneou
 #: What a fresh installation has no connection to until its owner makes one, in Settings.
 NOT_CONNECTED = ("Google (Rouh's own mailbox, calendar and Drive)", "the owner's own mailboxes",
                  "Telegram", "Slack", "Apple contacts", "Philips Hue", "Dreame", "Stripe",
-                 "payment cards", "shipping addresses", "Cloudflare", "the meeting library")
+                 "payment cards", "shipping addresses", "Cloudflare")
 
 
 class Command(BaseCommand):

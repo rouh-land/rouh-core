@@ -226,9 +226,12 @@ def ingestion(ds: dict, now: float | None = None) -> list[dict]:
         oldest = min((_ts(r["last_ok_at"]) or now) for r in cals)
         out.append(_entry("memory.calendar", "Memory reading calendars", not late, "; ".join(late),
                           last_at=oldest, said=f"{len(cals)} calendars"))
-    m = db.row("SELECT enabled, last_poll_ok_at, failures, error, added_at FROM synapse.meeting_sync WHERE dataset_id = %s",
+    m = db.row("SELECT enabled, last_poll_ok_at, backfill_state, failures, error, added_at FROM synapse.meeting_sync WHERE dataset_id = %s",
                (ds["id"],))
-    if m and m["enabled"]:
+    from .sources import meetings
+
+    # Only where a meeting library is set up, or was read before: most Rouhs have none, and nothing is late there.
+    if m and m["enabled"] and meetings.in_use(m):
         ok_at = _ts(m["last_poll_ok_at"]) or _ts(m["added_at"]) or now
         lag = now - ok_at
         bad = lag > MEETINGS_HOURS * 3600 or int(m["failures"] or 0) >= ERRORS_IN_A_ROW
@@ -344,7 +347,7 @@ def checks(who, now: float | None = None) -> list[dict]:
     out: list[dict] = []
     for name, part in (("ingestion", lambda: ingestion(ds, now)),
                        ("queue", lambda: items_and_queue(ds, failed_a_day_ago(now))),
-                       ("measurement", lambda: bench(who, now) if memory_lab.allowed(str(who.org_id)) else []),
+                       ("measurement", lambda: bench(who, now) if memory_lab.nights(str(who.org_id)) else []),
                        ("cost", lambda: [cost(now)])):
         try:
             out += part()

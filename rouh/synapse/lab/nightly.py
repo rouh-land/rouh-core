@@ -57,11 +57,11 @@ def ensure(who) -> Any | None:
         return None
     got = reminders.server_row(who, JOB)
     if not memory_lab.allowed(str(who.org_id)):
-        # The memory lab is the Creator Rouh's alone (Petar, 17 December 2026): on any other Rouh the row
-        # made before is taken off Clockwork, and none is made.
+        # The memory lab is for the Creator Rouh and contributors (Petar, 17 and 22 December 2026): on any other
+        # Rouh the row made before is taken off Clockwork, and none is made.
         if got is not None and memory_lab.surely_not(str(who.org_id)):
             reminders._mine(who).filter(id=got.id).delete()
-            log.info("the nightly Synapse run's row %s is taken off %s: the memory lab is the Creator Rouh's",
+            log.info("the nightly Synapse run's row %s is taken off %s: the memory lab is not for this Rouh",
                      got.id, who.org_id)
         return None
     if got is not None or not lean.runs("synapse_nightly", str(who.org_id)):

@@ -142,7 +142,7 @@ REGISTRY: dict[str, Kind] = {
                 "an event cannot end before it starts"),),
     ),
     "meeting": Kind(
-        "meeting", "A meeting from the meeting library: its summary, decisions and action items as the library wrote "
+        "meeting", "A recorded meeting: its summary, decisions and action items as its library wrote "
                    "them, and its transcript as passages of their own (synapse/meetings.py).",
         required=(F("meeting", lambda v: isinstance(v, dict) and bool(v.get("id")),
                     "the library's own facts: {id, revision, state, participants, readers, speakers, ...}"),),

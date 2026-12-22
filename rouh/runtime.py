@@ -914,7 +914,7 @@ async def _synapse_nightly_ready() -> None:
             if who is None or str(who.org_id) != str(row["org_id"]):
                 continue
             from . import memory_lab
-            if memory_lab.allowed(str(row["org_id"])):
+            if memory_lab.creator(str(row["org_id"])):
                 improvements.backfill(row["org_id"], row["user_id"])
             if nightly.ensure(who) is not None:
                 made += 1

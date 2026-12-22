@@ -301,7 +301,7 @@ def write(who, *, per_kind: int = PER_KIND, seed: int | None = None, say=print) 
 
     org, user = str(who.org_id), str(who.user_id)
     if not memory_lab.allowed(org):
-        raise Refused("the held-out set is the Creator Rouh's alone: it is made of its owner's own memory")
+        raise Refused("the held-out set is only in the memory lab, for the Creator Rouh and contributors")
     plan_model(org)
     ds = master.of(org, user)
     if ds is None:
@@ -411,7 +411,7 @@ def run(who, *, judge: bool = True, only_kinds: tuple[str, ...] = (), say=print)
 
     org, user = str(who.org_id), str(who.user_id)
     if not memory_lab.allowed(org):
-        raise Refused("the held-out set is the Creator Rouh's alone")
+        raise Refused("the held-out set is only in the memory lab, for the Creator Rouh and contributors")
     doc = load()
     if not doc.get("questions"):
         raise Refused("there is no held-out set yet: write one first (manage.py synapse_heldout write)")
@@ -574,13 +574,13 @@ AT = "03:30"
 
 
 def ensure(who):
-    """The Creator Rouh's weekly row (Sundays 03:30 on the owner's clock), made once. Nowhere else: the set is
-    made of the owner's own memory, and answered only on their plan."""
+    """The memory lab's weekly row (Sundays 03:30 on the owner's clock), made once, where the lab's nights run
+    (`memory_lab.nights`): the set is made of the owner's own memory, and answered only on their plan."""
     from rouh import clock, memory_lab, reminders
 
     from . import master
 
-    if not db.ready() or not memory_lab.allowed(str(who.org_id)) or not master.of(str(who.org_id), str(who.user_id)):
+    if not db.ready() or not memory_lab.nights(str(who.org_id)) or not master.of(str(who.org_id), str(who.user_id)):
         return None
     got = reminders.server_row(who, JOB)
     if got is not None:
@@ -593,6 +593,10 @@ def ensure(who):
 def start_scheduled(who) -> str:
     """The job's turn: a sealed set when there is none (written here, by this job alone), then one pass. What
     it says is numbers only, never a question's words."""
+    from rouh import memory_lab
+
+    if not memory_lab.nights(str(who.org_id)):
+        return "skipped: the memory lab's nights do not run on this Rouh"
     try:
         if not load().get("questions"):
             made = write(who, say=lambda line: None)

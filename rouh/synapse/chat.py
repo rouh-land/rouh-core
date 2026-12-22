@@ -151,6 +151,13 @@ def _counts(ds: dict) -> str:
     return f"{counts.get('items', 0)} items, {counts.get('layers', 0)} layers"
 
 
+def _library_words() -> str:
+    """The meeting library's part of what Master holds, where there is one (`sources/meetings.in_use`)."""
+    from .sources import meetings
+
+    return "every meeting in the meeting library with its transcript, " if meetings.visible("meeting_search") else ""
+
+
 def master_block() -> str:
     """For every chat that is not Synapse's: what Synapse Master is and how Rouh uses it."""
     ds = master_for_turn()
@@ -160,8 +167,8 @@ def master_block() -> str:
         f"Synapse Master: your own memory in Synapse, the dataset \"{ds['name']}\": every task "
         "of the person's, with its state, project, the step's ask and outcome and its notes, kept in step with "
         "the tasks every ten minutes, with what is inside them (files, chats, cards), every chat, Rouh's email, every "
-        "event on every calendar Rouh can read (past and future, kept in step every minute), every meeting in the "
-        "meeting library with its transcript, and everyone the person knows. Use it to remember: when the person asks about past work, a task, a decision, who someone "
+        "event on every calendar Rouh can read (past and future, kept in step every minute), " + _library_words() +
+        "and everyone the person knows. Use it to remember: when the person asks about past work, a task, a decision, who someone "
         "is, when they last met someone or what happened, call synapse_query with the "
         "question and read what it brings back (it answers with the memory itself, cited by number; quote it, "
         "never invent past it), or synapse_find for an item by its words. synapse_add stores something worth "

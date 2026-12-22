@@ -4511,6 +4511,7 @@
     },
     {
      "id": "meetings",
+     "only_if_connected": true,
      "title": "Connect your meeting library",
      "minutes": 3,
      "cover": {
@@ -4984,7 +4985,7 @@
      ]
     }
    ],
-   "topics": "Rouh's memory up close, your team's tools: meetings, Slack and Teams, payments, domains, new skills, models on your own computer, changing Rouh itself; all optional"
+   "topics": "Rouh's memory up close, your team's tools: Slack and Teams, payments, domains, new skills, models on your own computer, changing Rouh itself; all optional"
   },
   {
    "id": "settings",

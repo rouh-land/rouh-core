@@ -182,6 +182,10 @@ def _dream(who, entry: dict) -> dict:
     return health.dream_record(who, entry)
 
 
+#: The memory lab's jobs on Clockwork: checked only where its nights run (`memory_lab.nights`). On any other Rouh a
+#: row or an attempt left from before the lab was gated is nothing its owner should hear of (Petar, 22 December 2026).
+LAB_JOBS = ("synapse_nightly", "synapse_heldout")
+
 #: The job's own record, read after its Clockwork row, where it keeps one.
 OWN_RECORD = {"synapse_nightly": _synapse, "nightly_refactor": _refactor, "base_patch": _base_patch,
               "synapse_dream": _dream}
@@ -307,13 +311,16 @@ def secrets() -> list[dict]:
 
 def check(who, now: float | None = None) -> dict:
     """Every scheduled job of this person's Rouh: whether it ran at its last time and worked."""
-    from . import reminders
+    from . import memory_lab, reminders
 
     now = now or time.time()
     jobs: list[dict] = []
     rows = reminders._model().objects.filter(user_id=who.user_id, org_id=who.org_id,
                                              kind=reminders.SERVER).order_by("id")
+    nights = memory_lab.nights(str(who.org_id))
     for row in rows:
+        if str(row.job or "") in LAB_JOBS and not nights:
+            continue
         try:
             entry = _clockwork(row, now)
             own = OWN_RECORD.get(str(row.job or ""))
@@ -487,6 +494,8 @@ async def tick(who) -> dict:
     # A memory night that failed and came right before the morning is still said (task 85, item 1).
     recovered = [] if local.hour < ALARM_HOUR else health.unsaid(local.date(), set(failing(result)))
     titles = {j["job"]: j["title"] for j in result.get("jobs") or []}
+    # A job this Rouh no longer checks did not come right: it is gone.
+    recovered = [j for j in recovered if j in titles]
     said: list[str] = []
     if alarm_due(result, local, last) or (recovered and last.get("alarmed_on") != local.date().isoformat()):
         await notices.phone(alarm_text(result, [titles.get(j, j) for j in recovered]), kind="alarm",

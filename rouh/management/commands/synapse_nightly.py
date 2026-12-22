@@ -56,7 +56,9 @@ class Command(BaseCommand):
             self.stdout.write(f"Settled: {', '.join(map(str, got)) or 'nothing'}.")
             return
         if o["action"] == "ensure":
-            made = improvements.backfill(org, user)
+            from rouh import memory_lab
+
+            made = improvements.backfill(org, user) if memory_lab.creator(org) else 0
             row = nightly.ensure(who)
             self.stdout.write(f"Backfilled {made} attempts; " + (f"scheduled as reminder {row.id}." if row is not None
                                                                  else "not scheduled: no Synapse Master."))
@@ -95,6 +97,10 @@ class Command(BaseCommand):
         from rouh.config import config
         from rouh.one_client import OneClient
 
+        from rouh import memory_lab
+
+        if not memory_lab.allowed(org):
+            raise CommandError(memory_lab.SAID)
         nightly.ensure(who)
         got = asyncio.run(nightly.start(who, mode=o["mode"], cfg=config, crew=None, one=OneClient(),
                                         run_state=nightly.run_state))
