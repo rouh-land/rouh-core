@@ -17,10 +17,9 @@
  * - answer_reader: Read it full screen under each of Rouh's longer answers.
  * - step_ticks: a box to tick beside each of an answer's numbered steps, kept on this device.
  *
- * And night 59's four (`rouh/first_way.py`), told which are on in `#rouhFirstWay`:
+ * And night 59's three (`rouh/first_way.py`), told which are on in `#rouhFirstWay`:
  * - ways_plain works on Other ways in (rouh/static/new_here_signin.js); counted here once signed in.
  * - rouh_words: the first of each of Rouh's own words in an answer is marked; a press says what it is.
- * - steps_one: One at a time under an answer with numbered steps walks them, Back and Next.
  * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
 import { goToAddress, newChatSaying } from 'app/cards.js';
@@ -537,106 +536,6 @@ if (wayOn('rouh_words')) {
   window.addEventListener('resize', wordPopClose);
 }
 
-/* steps_one */
-
-/** The first list of numbered steps in an answer, as one at a time walks them. @param {Element} turn @returns {Element[]} */
-function stepsOf(turn) {
-  var found = /** @type {Element[]} */ ([]);
-  answerBodies(turn).some(function (b) {
-    return Array.prototype.some.call(b.querySelectorAll('ol'), function (/** @type {Element} */ list) {
-      var items = Array.prototype.filter.call(list.children, function (/** @type {Element} */ c) { return c.tagName === 'LI'; });
-      if (items.length < STEPS_FEWEST || asksWhich(list)) return false;
-      if (items.some(function (/** @type {Element} */ li) { return String(li.textContent || '').trim().length > STEP_LONGEST; })) return false;
-      found = items;
-      return true;
-    });
-  });
-  return found;
-}
-
-/** @param {Element[]} items */
-function stepsKey(items) {
-  return listKey(items.map(function (li) { return String(li.textContent || '').replace(/\s+/g, ' ').trim(); }).join('|')).replace('rouh.ticks.', 'rouh.onestep.');
-}
-
-/** @param {Element} turn */
-function stepsOneOpen(turn) {
-  var items = stepsOf(turn);
-  if (!items.length) return;
-  var key = stepsKey(items);
-  var at = 0;
-  try { at = Math.max(0, Math.min(items.length - 1, parseInt(localStorage.getItem(key) || '0', 10) || 0)); } catch (err) { at = 0; }
-  var old = $('stepsOne');
-  if (old) old.remove();
-  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'answer-reader steps-one'));
-  dlg.id = 'stepsOne';
-  dlg.setAttribute('aria-labelledby', 'stepsOneHead');
-  var bar = el('div', 'answer-reader-bar');
-  var head = el('h2', null, '');
-  head.id = 'stepsOneHead';
-  head.setAttribute('aria-live', 'polite');
-  var close = el('button', 'ctl small', 'Close');
-  close.type = 'button';
-  close.addEventListener('click', function () { dlg.close(); });
-  bar.append(head, close);
-  var page = el('div', 'answer-reader-page');
-  var step = el('div', 'steps-one-step b-text');
-  page.appendChild(step);
-  var foot = el('div', 'steps-one-foot');
-  var back = el('button', 'ctl small', 'Back');
-  back.type = 'button';
-  var next = el('button', 'ctl small primary', 'Next');
-  next.type = 'button';
-  foot.append(back, next);
-  function draw() {
-    head.textContent = 'Step ' + (at + 1) + ' of ' + items.length;
-    var copy = /** @type {Element} */ (items[at].cloneNode(true));
-    copy.querySelectorAll('button, .step-tick, input, .tap-choices').forEach(function (n) { n.remove(); });
-    copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
-    var p = el('div', 'steps-one-words');
-    while (copy.firstChild) p.appendChild(copy.firstChild);
-    step.replaceChildren(p);
-    back.disabled = at === 0;
-    next.textContent = at === items.length - 1 ? 'Done' : 'Next';
-    try { localStorage.setItem(key, String(at)); } catch (err) { /* kept for this visit only */ }
-  }
-  back.addEventListener('click', function () { if (at > 0) { at -= 1; draw(); } });
-  next.addEventListener('click', function () {
-    if (at === items.length - 1) { try { localStorage.removeItem(key); } catch (err) { /* nothing kept */ } dlg.close(); return; }
-    at += 1;
-    draw();
-  });
-  dlg.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight' && at < items.length - 1) { at += 1; draw(); }
-    if (e.key === 'ArrowLeft' && at > 0) { at -= 1; draw(); }
-  });
-  dlg.append(bar, page, foot);
-  dlg.addEventListener('close', function () { dlg.remove(); });
-  document.body.appendChild(dlg);
-  draw();
-  dlg.showModal();
-  next.focus();
-  wayUsed('steps_one', 'opened', items.length + ' steps, from step ' + (at + 1));
-}
-
-var STEPS_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
-  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/><path d="M17 9l3 3-3 3"/></svg>';
-
-function stepsOneDraw() {
-  answersDone().forEach(function (turn) {
-    var row = turn.querySelector(':scope > .turn-acts');
-    if (!row || row.querySelector('.act-steps-one') || !stepsOf(turn).length) return;
-    var b = el('button', 'act act-steps-one');
-    b.type = 'button';
-    b.title = 'One step at a time';
-    b.setAttribute('aria-label', 'One step at a time');
-    b.innerHTML = STEPS_ICON;
-    b.addEventListener('click', function () { stepsOneOpen(turn); });
-    var copy = row.querySelector('.act-reader') || row.querySelector('.act-copy');
-    row.insertBefore(b, copy ? copy.nextSibling : row.firstChild);
-  });
-}
-
 /* answer_reply */
 
 var REPLY = { quote: '' };
@@ -721,20 +620,19 @@ if (wayOn('answer_reply')) {
   }());
 }
 
-if (wayOn('rouh_words') || wayOn('steps_one') || wayOn('answer_reply')) {
+if (wayOn('rouh_words') || wayOn('answer_reply')) {
   var way = { timer: 0 };
   var wayTr = $('transcript');
   if (wayTr) {
     var drawWay = function () {
       if (wayOn('rouh_words')) wordsDraw();
-      if (wayOn('steps_one')) stepsOneDraw();
       if (wayOn('answer_reply')) replyButtonsDraw();
     };
     new MutationObserver(function (changes) {
       var ours = changes.every(function (c) {
         var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
         return all.length > 0 && all.every(function (/** @type {Node} */ n) {
-          return n instanceof Text || n instanceof Element && (n.classList.contains('rouh-word') || n.classList.contains('act-steps-one')
+          return n instanceof Text || n instanceof Element && (n.classList.contains('rouh-word')
             || n.classList.contains('act-reply') || n.classList.contains('act-reader') || n.classList.contains('step-tick'));
         });
       });
@@ -1108,7 +1006,7 @@ if (easeOn('dates_plain') || easeOn('answer_keep')) {
         var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
         return all.length > 0 && all.every(function (/** @type {Node} */ n) {
           return n instanceof Text || n instanceof Element && (n.classList.contains('plain-date') || n.classList.contains('act-keep')
-            || n.classList.contains('rouh-word') || n.classList.contains('act-steps-one') || n.classList.contains('act-reply')
+            || n.classList.contains('rouh-word') || n.classList.contains('act-reply')
             || n.classList.contains('act-reader') || n.classList.contains('step-tick'));
         });
       });
@@ -1480,7 +1378,7 @@ if (calmOn('links_press')) {
         var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
         return all.length > 0 && all.every(function (/** @type {Node} */ n) {
           return n instanceof Text || n instanceof Element && (n.classList.contains('calm-link') || n.classList.contains('plain-date')
-            || n.classList.contains('act-keep') || n.classList.contains('rouh-word') || n.classList.contains('act-steps-one')
+            || n.classList.contains('act-keep') || n.classList.contains('rouh-word')
             || n.classList.contains('act-reply') || n.classList.contains('act-reader') || n.classList.contains('step-tick'));
         });
       });

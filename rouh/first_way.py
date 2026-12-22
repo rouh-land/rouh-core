@@ -1,4 +1,4 @@
-"""Four genes for somebody new to Rouh (night 59 of the ledger, 30 November 2026).
+"""Three genes for somebody new to Rouh (night 59 of the ledger, 30 November 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance that half of what is built
 makes Rouh easier for a first-time user, technical or not. Each has its own switch:
@@ -11,9 +11,6 @@ makes Rouh easier for a first-time user, technical or not. Each has its own swit
   Synapse, Metabolism, Anatomy, Clockwork, Evolution or the canvas in an answer and does not know
   what they are. Now the first time each of Rouh's own words is in an answer it is marked, and a
   press says in one plain line what it is, with Open it where it is a page (`WORDS`).
-- **One step at a time** (`steps_one`, you ask for it). Under an answer with three or more numbered
-  steps, One at a time shows step 1 of N alone in large type, with Back and Next, and keeps the
-  step reached on this device.
 - **Reply to this answer** (`answer_reply`, changes how you work). Reply under an answer puts a
   short quote of it above the chat's box, with Take it off; the message is sent with the quote at
   its head, so Rouh knows which answer it follows.
@@ -33,7 +30,6 @@ log = logging.getLogger("rouh.first_way")
 GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "ways_plain": ("Other ways in, in plain words", ("signed_in",)),
     "rouh_words": ("Rouh's own words explained in an answer", ("opened",)),
-    "steps_one": ("One step at a time", ("opened",)),
     "answer_reply": ("Reply to this answer", ("sent",)),
 }
 
@@ -98,7 +94,7 @@ def for_signin() -> list[str]:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the four used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the three used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution, switches
 
@@ -111,8 +107,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("ways_plain", "signed_in", who=who, detail=detail)
     elif switch == "rouh_words":
         evolution.used("rouh_words", "opened", who=who, detail=detail)
-    elif switch == "steps_one":
-        evolution.used("steps_one", "opened", who=who, detail=detail)
     else:
         evolution.used("answer_reply", "sent", who=who, detail=detail)
     return True

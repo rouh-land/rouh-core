@@ -4313,10 +4313,10 @@ from rouh import first_way
 page = first_way.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "words": len(page["words"]) > 5,
     "signin": sorted(first_way.for_signin()),
-    "counted": first_way.used(who, "steps_one", "opened", "3 steps"),
+    "counted": first_way.used(who, "rouh_words", "opened", "Synapse"),
     "refused": first_way.used(who, "answer_reply", "opened", "x")}))
 """))
-    expect('"answer_reply", "rouh_words", "steps_one", "ways_plain"' in out and '"words": true' in out
+    expect('"answer_reply", "rouh_words", "ways_plain"' in out and '"words": true' in out
            and '"signin": ["ways_plain"]' in out and '"counted": true' in out and '"refused": false' in out,
            f"the first way genes did not do what they should: {out[-600:]}")
     code, body, _ = s.get("/login/help", cookie=False)

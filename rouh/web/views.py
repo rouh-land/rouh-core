@@ -1220,7 +1220,7 @@ def _build_swift(request: HttpRequest) -> dict:
 
 
 def _first_way(request: HttpRequest) -> dict:
-    """Which of night 59's four genes for somebody new are on here (`rouh/first_way.py`)."""
+    """Which of night 59's three genes for somebody new are on here (`rouh/first_way.py`)."""
     from rouh import first_way
 
     try:

@@ -5274,25 +5274,6 @@
     "rouh/project/urls.py"
    ]
   },
-  "n59-steps-one": {
-   "name": "One step at a time",
-   "what": "Under an answer with three or more numbered steps, One step at a time shows each step alone in large type, with Back and Next, and keeps the step reached on this device.",
-   "switch": "steps_one",
-   "signals": {
-    "events": {
-     "opened": "You pressed One step at a time under an answer with steps"
-    }
-   },
-   "files": [
-    "rouh/first_way.py",
-    "rouh/web/first_way.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app.css",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py"
-   ]
-  },
   "n59-answer-reply": {
    "name": "Reply to this answer",
    "what": "Reply under an answer puts a short quote of it above the chat's box, with a cross to take it off, and the message is sent with the quote at its head.",

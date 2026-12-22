@@ -10363,52 +10363,6 @@
     "say": "Leaves the full screen reading view of Rouh's answer and returns you to the chat, at the same place you were before you opened it."
    }
   },
-  "b1-steps-close": {
-   "name": "Close",
-   "say": "Puts away the step by step view of the answer. The step you were on is remembered on this device, so opening it again starts there.",
-   "guide": [
-    "chat-actions"
-   ],
-   "area": "chat",
-   "at": [
-    "#stepsOne .answer-reader-bar button"
-   ],
-   "where": "One step at a time",
-   "first": {
-    "say": "Puts away the step by step view of the answer. The step you were on is remembered on this device, so opening it again starts there."
-   }
-  },
-  "b1-steps-back": {
-   "name": "Back",
-   "say": "Goes to the step before this one in the answer's numbered list. The left arrow key on a keyboard does the same thing.",
-   "guide": [
-    "chat-actions"
-   ],
-   "area": "chat",
-   "at": [
-    "#stepsOne .steps-one-foot button:not(.primary)"
-   ],
-   "where": "One step at a time",
-   "first": {
-    "say": "Goes to the step before this one in the answer's numbered list. The left arrow key on a keyboard does the same thing."
-   }
-  },
-  "b1-steps-next": {
-   "name": "Next",
-   "say": "Shows the next step of the answer's numbered list. On the last step it reads Done and closes the view, forgetting where you were. The right arrow key also moves on.",
-   "guide": [
-    "chat-actions"
-   ],
-   "area": "chat",
-   "at": [
-    "#stepsOne .steps-one-foot button.primary"
-   ],
-   "where": "One step at a time",
-   "own_name": true,
-   "first": {
-    "say": "Shows the next step of the answer's numbered list. On the last step it reads Done and closes the view, forgetting where you were. The right arrow key also moves on."
-   }
-  },
   "b1-contents-go": {
    "name": "A part of this answer",
    "say": "One heading of the answer above. Pressing it scrolls to that part of the answer and highlights it for a moment, so you can start reading there.",
@@ -12664,23 +12618,6 @@
    "first": {
     "say": "Hands the words of this answer to your device's own Share sheet, so you can send it in a message or a mail, or keep it in your notes.",
     "line": "Share this answer through your phone"
-   }
-  },
-  "b2-act-steps-one": {
-   "at": [
-    ".turn > .turn-acts > .act-steps-one"
-   ],
-   "name": "One step at a time",
-   "say": "This answer has numbered steps. It opens them one by one in a window of their own, with Back and Next, and remembers the step you reached on this device.",
-   "guide": [
-    "chat-actions"
-   ],
-   "line": "Walk through the steps with Back and Next",
-   "area": "chat",
-   "where": "under an answer with steps",
-   "first": {
-    "say": "This answer has numbered steps. It opens them one by one in a window of their own, with Back and Next, and remembers the step you reached on this device.",
-    "line": "Walk through the steps with Back and Next"
    }
   },
   "b2-act-reply": {

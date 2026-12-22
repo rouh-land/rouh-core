@@ -13343,7 +13343,6 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
 .answer-reader-bar .ctl { flex: none; min-height: 44px; min-width: 88px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; color: var(--text); }
 .answer-reader-page { flex: 1 1 auto; overflow: auto; overscroll-behavior: contain;
   padding: 24px max(16px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-.steps-one .answer-reader-page { padding-bottom: 32px; }
 .answer-reader-page > .turn-body { max-width: 36em; margin: 0 auto; padding: 0; border: 0; background: none; box-shadow: none; }
 .answer-reader-page .turn-body, .answer-reader-page .b-text, .answer-reader-page .b-text p,
 .answer-reader-page .b-text li { font-size: 21px; line-height: 1.65; }
@@ -13385,13 +13384,6 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
 .rouh-word-say { margin: 0; font-size: 14px; line-height: 1.5; }
 .rouh-word-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .rouh-word-acts .ctl { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
-/* One step at a time (`rouh/first_way.py`, steps_one), in Read it full screen's frame. */
-.steps-one-step { max-width: 36em; margin: 0 auto; }
-.steps-one-words { font-size: 24px; line-height: 1.6; }
-.steps-one-foot { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  border-top: 1px solid var(--line); background: var(--bg-2); }
-.steps-one-foot .ctl { min-height: 48px; min-width: 120px; font-size: 16px; justify-content: center; text-align: center; }
-@media (max-width: 600px) { .steps-one-words { font-size: 21px; } .steps-one-foot .ctl { flex: 1 1 0; } }
 /* Reply to this answer (`rouh/first_way.py`, answer_reply): the quote above the chat's box. */
 .answer-reply .ask-quote-x { min-width: 44px; min-height: 44px; margin: -12px -8px -12px 0; }
 /* On a phone the orb's menu button floats over the left of the box's top edge: the quote starts after it. */
@@ -15553,7 +15545,6 @@ a.hd-link { text-decoration: none; }
 .turn-acts > .act-when { order: 9; }
 .turn-acts > .act-plain { order: 10; }
 .turn-acts > .act-reader { order: 11; }
-.turn-acts > .act-steps-one { order: 12; }
 .turn-acts > .act-contents { order: 13; }
 /* The switch for every answer, beside Stop: there while the answer is read, and after that only while it is on. */
 .turn-acts > .act-say:not(.reading) + .act-sayall[aria-checked="false"] { display: none; }

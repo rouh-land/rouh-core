@@ -1,4 +1,4 @@
-"""Four genes for somebody new to Rouh, over the web (`rouh/first_way.py`, night 59).
+"""Three genes for somebody new to Rouh, over the web (`rouh/first_way.py`, night 59).
 
 ``POST /api/first-way`` ``{switch, event, detail}``: one of them was used, as the page saw it.
 """
