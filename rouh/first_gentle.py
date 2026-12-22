@@ -1,4 +1,4 @@
-"""Four genes for somebody new to Rouh (night 69 of the ledger, 11 December 2026).
+"""Three genes for somebody new to Rouh (night 69 of the ledger, 11 December 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance that half of what is built
 makes Rouh easier for first-time users, technical or not. Each has its own switch, and each lives
@@ -13,11 +13,12 @@ in the page (the night 69 part of `rouh/static/app/new_here.js`):
   first time the day's cost shows beside the orb, one line beside it says in plain words what it is
   and who pays it, with See what it is made of and Got it; once put away it is put away on every
   device (`rouh/seen_once.py`).
-- **Print this answer** (`print_answer`, you ask for it). Under a long answer, Print lays out only
-  that answer, its words, lists and tables, with the chat's name and the day, for paper.
 - **Send an answer on with your phone's Share** (`answer_share`, changes how you work). Under an
   answer, where the device has a share sheet, Share hands its words to the phone's own Share (a
   message, a mail, notes), in place of copying and pasting.
+
+Print this answer was the fourth: Petar took its icon off on 22 December 2026 (a chat's own Print, on its
+three dots, stays).
 
 The page is told which are on in `#rouhFirstGentle` (`for_page`) and reports each use through
 ``POST /api/first-gentle`` (`rouh/web/first_gentle.py`). No model is asked, and nothing is kept in
@@ -29,7 +30,6 @@ from __future__ import annotations
 GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "press_busy": ("A pressed button shows it is working", ("waited",)),
     "cost_told": ("What the cost beside Rouh means, said the first time", ("opened", "understood")),
-    "print_answer": ("Print this answer", ("printed",)),
     "answer_share": ("Send an answer on with your phone's Share", ("shared",)),
 }
 
@@ -39,7 +39,7 @@ def _org(who) -> str | None:
 
 
 def on_for(who) -> list[str]:
-    """The switches of the four that are on for this person's organisation, for the page."""
+    """The switches of the three that are on for this person's organisation, for the page."""
     from . import switches
 
     if who is None:
@@ -53,7 +53,7 @@ def for_page(who) -> dict:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the four used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the three used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution, switches
 
@@ -68,8 +68,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("cost_told", "opened", who=who, detail=detail)
     elif switch == "cost_told":
         evolution.used("cost_told", "understood", who=who, detail=detail)
-    elif switch == "print_answer":
-        evolution.used("print_answer", "printed", who=who, detail=detail)
     else:
         evolution.used("answer_share", "shared", who=who, detail=detail)
     return True

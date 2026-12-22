@@ -28,7 +28,7 @@
  * back, a swipe in from the left edge goes back, unless that edge already opens the menu (`edge_swipe`).
  */
 import { $ } from 'app/helpers.js';
-import { narrow, SB, setPane, typingHere } from 'app/controls.js';
+import { narrow, SB, setPane } from 'app/controls.js';
 import { addrFolder, addrName, FACE_STATE, navCan, navGo, navList } from 'app/address.js';
 import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
 import { chShow } from 'app/chathome.js';
@@ -78,13 +78,6 @@ function bbPaint() {
   open.title = name;
 }
 
-/* The keyboard: while it is up and the person is typing, the bar steps aside. */
-function bbKeyboard() {
-  var vv = window.visualViewport;
-  var up = !!vv && typingHere() && vv.height < window.innerHeight - 120;
-  document.body.classList.toggle('bbar-kb', up);
-}
-
 (function () {
   var bar = $('bottomBar');
   if (!bar) return;
@@ -126,10 +119,7 @@ function bbKeyboard() {
   if (window.MutationObserver && $('app')) {
     new MutationObserver(bbPaint).observe($('app'), { attributes: true, attributeFilter: ['data-pane'] });
   }
-  window.addEventListener('resize', bbKeyboard);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', bbKeyboard);
-  document.addEventListener('focusin', function () { setTimeout(bbKeyboard, 300); });
-  document.addEventListener('focusout', function () { setTimeout(bbKeyboard, 50); });
+  // While the keyboard is up the bar steps aside: `html.kb-up`, app/controls.js, and app.css.
   bbPaint();
 }());
 

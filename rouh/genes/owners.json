@@ -567,7 +567,8 @@
     "rouh/static/app/composer_extras.js",
     "rouh/static/app/reading.js",
     "rouh/static/app/tips.js",
-    "rouh/migrations/0245_chat_model_choice.py"
+    "rouh/migrations/0245_chat_model_choice.py",
+    "designs/phone-chat-room/**"
    ]
   },
   "conversation-forks": {
@@ -6796,25 +6797,6 @@
     "rouh/static/seen_once.js"
    ]
   },
-  "n69-print-answer": {
-   "name": "Print this answer",
-   "what": "Under a long answer, Print lays out only that answer, with the chat's name and the day, for paper.",
-   "switch": "print_answer",
-   "signals": {
-    "events": {
-     "printed": "You pressed Print under an answer"
-    }
-   },
-   "files": [
-    "rouh/first_gentle.py",
-    "rouh/web/first_gentle.py",
-    "rouh/static/app/new_here.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n69-answer-share": {
    "name": "Send an answer on with your phone's Share",
    "what": "Under an answer, where the device has a share sheet, Share hands its words to the phone's own Share.",
@@ -7663,7 +7645,7 @@
   },
   "n76-earlier-when": {
    "name": "Everything above is from earlier says when",
-   "what": "The line under a chat's earlier messages says the day and time of the last of them, such as from yesterday at 22:14, in a calm grey rather than a warning orange.",
+   "what": "Off until you turn it on. The line under a chat's earlier messages says the day and time of the last of them, such as from yesterday at 22:14, in a calm grey rather than a warning orange.",
    "switch": "earlier_when",
    "signals": {
     "events": {

@@ -30,6 +30,7 @@
  */
 import { CHATS, chatById, chatShow, showCrumb } from 'app/chats.js';
 import { canvasIsWanted, narrow, sidebarDone } from 'app/controls.js';
+import { composerPopsClose } from 'app/composer_extras.js';
 import { $, el } from 'app/helpers.js';
 
 /** @typedef {{ id: string, name: string, hint?: string }} Choice */
@@ -59,6 +60,7 @@ var list = $('freeList');
 var rows = $('freeRows');
 var pop = $('freePop');
 var optsBtn = $('readingBtn');
+var optsRow = $('chatSetBtn');
 var input = /** @type {HTMLTextAreaElement | null} */ ($('input'));
 var connectBtn = $('freeConnectBtn');
 
@@ -529,8 +531,9 @@ function place() {
 function openPop(on) {
   if (!pop) return;
   pop.hidden = !on;
-  if (optsBtn) optsBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (optsRow) optsRow.setAttribute('aria-expanded', on ? 'true' : 'false');
   if (on) {
+    composerPopsClose();
     openList(false);
     paintPop();
     place();
@@ -558,7 +561,8 @@ if (connectBtn) connectBtn.addEventListener('click', function () { openPop(true)
 document.addEventListener('click', function (e) {
   var t = /** @type {Element | null} */ (e.target);
   if (!t || !t.closest) return;
-  if (FREE.data && t.closest('#readingBtn')) {
+  if (FREE.data && t.closest('#chatSetBtn')) {
+    composerPopsClose();
     e.preventDefault();
     e.stopPropagation();
     openPop(!!(pop && pop.hidden));
@@ -566,7 +570,7 @@ document.addEventListener('click', function (e) {
   }
   // A press anywhere else closes the list and the panel.
   if (list && !list.hidden && !t.closest('#freeList') && !t.closest('#freeListBtn')) openList(false);
-  if (pop && !pop.hidden && !t.closest('#freePop') && !t.closest('#readingBtn')) openPop(false);
+  if (pop && !pop.hidden && !t.closest('#freePop') && !t.closest('#readingWrap')) openPop(false);
 }, true);
 
 document.addEventListener('keydown', function (e) {
@@ -592,10 +596,6 @@ if (link || strip) {
   setInterval(function () {
     var chat = currentChat();
     if (chat !== FREE.chat) load(chat);
-    // Chat Options' name is app/reading.js's to write, and in a free chat it is the free chat's options.
-    if (FREE.data && optsBtn && optsBtn.getAttribute('aria-label') !== 'Free Chat options') {
-      optsBtn.setAttribute('aria-label', 'Free Chat options');
-    }
   }, 400);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && FREE.data) { var c = FREE.chat; FREE.chat = ''; FREE.known[c] = true; load(c); }

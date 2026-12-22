@@ -9,7 +9,8 @@ the person, through what is already there.
 
 - **Everything above is from earlier says when** (`earlier_when`, invisible). The line under a chat's
   old messages says the day and time of the last of them ("from yesterday at 22:14"), in a calm grey
-  rather than a warning orange (problem 11406, seen 26 times).
+  rather than a warning orange (problem 11406, seen 26 times). Off, line and all, until a person turns it
+  on, since Petar asked for the line to go on 22 December 2026 (`switches.OFF_UNTIL_CHOSEN`).
 - **Ask Rouh in the Guide says when chat is not set up** (`guide_ask_unset`, invisible). Under a Guide
   search that found no tip, Ask Rouh no longer leads to a chat that cannot answer: it says chat is not
   set up yet and leads to setting it up (problems 20185 and 20186).

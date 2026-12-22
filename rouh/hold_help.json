@@ -548,13 +548,13 @@
    "at": [
     "#attachBtn"
    ],
-   "name": "Attach files",
-   "say": "Opens your device's file picker to add files or photos to the message you are writing, for Rouh to read when you send it. You can also drop files on the conversation or paste a screenshot.",
+   "name": "Add to your message",
+   "say": "Opens your device's own choices for adding files and photos to the message you are writing, and beside them Make a picture, for when you want Rouh to draw one. You can also drop files on the conversation or paste a screenshot.",
    "guide": [
     "chat-files"
    ],
    "first": {
-    "say": "Adds files, photos or a screenshot to your message for Rouh to read. You can also drop files on the conversation or paste a screenshot."
+    "say": "Adds files, photos or a screenshot to your message for Rouh to read, or lets you ask for a picture."
    },
    "area": "chat"
   },
@@ -755,16 +755,17 @@
    "at": [
     "#readingBtn"
    ],
-   "name": "Chat Settings",
-   "say": "Opens Chat Options for this chat: choose Simple chat, Full capabilities or Custom, where switches turn memory, your rules and tools on or off. Changes apply to this chat only; Reset to defaults puts them back.",
+   "name": "Settings",
+   "say": "Opens two choices for this chat: which model answers it, and its own settings, where switches turn memory, your rules and tools on or off. The button is the same in every chat.",
    "guide": [
     "chat-options",
     "chat-threads"
    ],
    "first": {
-    "say": "This chat's settings: who answers it, and how much of Rouh it uses, such as memory, your rules and its tools. Press to change them with sliders."
+    "say": "Opens two choices for this chat: which model answers, and the chat's own settings."
    },
-   "area": "chat"
+   "area": "chat",
+   "where": "in the message box, beside +"
   },
   "s1-chat-setup-go": {
    "at": [
@@ -1155,7 +1156,7 @@
     "#jumpLatest"
    ],
    "name": "Latest",
-   "say": "Appears once you have scrolled up in the conversation. Press it to scroll straight down to the newest message, where new answers keep arriving.",
+   "say": "The round down arrow shows once you have scrolled up in the conversation. Press it to go straight down to the newest message, where new answers keep arriving.",
    "guide": [
     "talk"
    ],
@@ -1169,13 +1170,13 @@
    "at": [
     "#modelBtn"
    ],
-   "name": "Model for this chat",
-   "say": "Opens a small list to choose who answers in this chat: Cheap (a faster, low-cost model), Smart (a stronger one) or Auto, where Rouh picks per message. Only there when the chat answers through the API.",
+   "name": "Which model answers",
+   "say": "Choose who answers in this chat: Cheap (a faster, low-cost model), Smart (a stronger one) or Auto, where Rouh picks for each message. When Claude Code answers the chat there is nothing to pick, and the row says so.",
    "guide": [
     "chat-model"
    ],
    "first": {
-    "say": "Picks which AI model answers in this chat: Cheap, Smart or Auto, where Rouh chooses for each message. Shown only when the chat is answered through the API."
+    "say": "Picks which AI model answers in this chat: Cheap, Smart or Auto, where Rouh chooses for each message."
    },
    "area": "chat"
   },
@@ -10466,7 +10467,7 @@
    "at": [
     "#printAnswerSaid button"
    ],
-   "where": "after Print this answer",
+   "where": "beside Copy, under an answer",
    "first": {
     "say": "Saves this answer as a web page file in your downloads, for when the browser cannot print directly. Open that file and print it from there."
    }
@@ -12550,7 +12551,7 @@
     ".turn > .turn-acts > .act-say"
    ],
    "name": "Read this aloud",
-   "say": "Rouh reads this one answer out loud in its own voice. While it is speaking the button stops it instead.",
+   "say": "Rouh reads this one answer out loud in its own voice. While it speaks the button is Stop, and a small switch beside it reads every later answer out loud too.",
    "guide": [
     "chat-actions"
    ],
@@ -12559,7 +12560,7 @@
    "where": "the speaker under an answer",
    "own_name": true,
    "first": {
-    "say": "Rouh reads this one answer out loud in its own voice. While it is speaking the button stops it instead.",
+    "say": "Rouh reads this one answer out loud in its own voice. While it speaks the button is Stop.",
     "line": "Hear this answer spoken in Rouh's voice"
    }
   },
@@ -12567,16 +12568,16 @@
    "at": [
     ".turn > .turn-acts > .act-sayall"
    ],
-   "name": "Read answers aloud",
-   "say": "A switch for every chat: while it says On, Rouh speaks each new answer out loud as it arrives. Off keeps answers silent unless you press the speaker beside it. The same switch is in Chat Settings.",
+   "name": "Read every answer aloud",
+   "say": "A switch for every chat, shown once you have pressed the speaker: on, Rouh speaks each new answer out loud as it arrives; off, it stays silent unless you press the speaker. The same switch is in this chat's settings.",
    "guide": [
     "chat-actions"
    ],
    "line": "Turns spoken answers on or off everywhere",
    "area": "chat",
-   "where": "the switch under an answer",
+   "where": "beside Stop, under an answer",
    "first": {
-    "say": "A switch for every chat: while it says On, Rouh speaks each new answer out loud as it arrives. Off keeps answers silent unless you press the speaker beside it. The same switch is in Chat Settings.",
+    "say": "A switch for every chat, shown once you have pressed the speaker: on, Rouh speaks each new answer out loud as it arrives; off, it stays silent unless you press the speaker. The same switch is in this chat's settings.",
     "line": "Turns spoken answers on or off everywhere"
    }
   },
@@ -12646,23 +12647,6 @@
    "first": {
     "say": "Opens this long answer alone in a large reading window over the chat, without the buttons and the rest of the conversation around it. Close puts you back where you were.",
     "line": "Read a long answer in a big window"
-   }
-  },
-  "b2-act-print": {
-   "at": [
-    ".turn > .turn-acts > .act-print"
-   ],
-   "name": "Print this answer",
-   "say": "Puts only this answer on paper, headed with the chat's name and the day, through your browser's Print window; Save as PDF works there too. If no print window opens, a button under the answer saves it as a file to print.",
-   "guide": [
-    "chat-actions"
-   ],
-   "line": "Print or save just this answer as PDF",
-   "area": "chat",
-   "where": "under a long answer",
-   "first": {
-    "say": "Puts only this answer on paper, headed with the chat's name and the day, through your browser's Print window; Save as PDF works there too. If no print window opens, a button under the answer saves it as a file to print.",
-    "line": "Print or save just this answer as PDF"
    }
   },
   "b2-act-share": {
@@ -29565,6 +29549,67 @@
    ],
    "first": {
     "say": "Goes to your Rouh's new address, signed in, once the change has worked."
+   }
+  },
+  "s1-chat-own-settings": {
+   "at": [
+    "#chatSetBtn"
+   ],
+   "name": "This chat's settings",
+   "say": "Opens the switches of this chat alone: who answers it, and whether it uses what Rouh remembers, your rules and its tools. Reset to defaults puts them back.",
+   "guide": [
+    "chat-options"
+   ],
+   "area": "chat",
+   "where": "in Settings, in the message box",
+   "first": {
+    "say": "Opens the switches of this chat alone: who answers it, and whether it uses what Rouh remembers, your rules and its tools. Reset to defaults puts them back."
+   }
+  },
+  "s1-live-stop": {
+   "at": [
+    "#liveStopBtn"
+   ],
+   "name": "Stop this answer",
+   "say": "Stops the answer Rouh is writing now and keeps the words you have typed, so you can still send them. Shown only while an answer is written and there are words in the box.",
+   "guide": [
+    "chat-actions"
+   ],
+   "area": "chat",
+   "where": "above the message box",
+   "first": {
+    "say": "Stops the answer Rouh is writing now and keeps the words you have typed, so you can still send them. Shown only while an answer is written and there are words in the box."
+   }
+  },
+  "s1-act-more": {
+   "at": [
+    ".turn > .turn-acts > .act-more"
+   ],
+   "name": "More for this message",
+   "say": "Lists the buttons for this message that did not fit on its one line, each by name, such as when it was written or the same in simpler words.",
+   "guide": [
+    "chat-actions"
+   ],
+   "area": "chat",
+   "where": "at the end of the buttons under a message",
+   "first": {
+    "say": "Lists the buttons for this message that did not fit on its one line, each by name, such as when it was written or the same in simpler words."
+   }
+  },
+  "s1-act-more-row": {
+   "at": [
+    ".acts-menu-row"
+   ],
+   "name": "More for this message",
+   "say": "Presses that button for the message whose More you opened, just as pressing its small icon would. The list closes as you press it.",
+   "guide": [
+    "chat-actions"
+   ],
+   "area": "chat",
+   "own_name": true,
+   "where": "in More, under a message",
+   "first": {
+    "say": "Presses that button for the message whose More you opened, just as pressing its small icon would. The list closes as you press it."
    }
   }
  },

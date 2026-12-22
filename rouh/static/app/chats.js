@@ -3282,8 +3282,8 @@ var SLASH_SAID = '/ for more';
 var FORK_SAID = 'Asks in a new sub-chat';
 //: The idle one-line box's own words (`composerShape`, app/transcript.js): the keys and "/ for more" wait until
 //: it is opened, so the line stays one line (Petar, 7 December 2026).
-var IDLE_SAID = 'Message Rouh';
-var IDLE_FORK_SAID = 'Ask in a new sub-chat';
+var IDLE_SAID = 'Message';
+var IDLE_FORK_SAID = 'Sub-chat\u2026';
 //: On Chats, the list of every chat, the box starts a new chat (`data-new-chat`, app/chathome.js).
 var NEW_SAID = 'New chat\u2026';
 /** @param {HTMLTextAreaElement} box */

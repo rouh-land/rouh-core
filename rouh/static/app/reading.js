@@ -91,7 +91,8 @@ import { send as wsSend } from 'app/socket.js';
                forms?: {id: string, name: string, tokens: number}[] }} SentRow */
 /** @typedef {{ rows: SentRow[], reads: number, parents?: number, total: number, request: number | null, own: boolean }} SentView */
 
-var btn = /** @type {HTMLButtonElement | null} */ ($('readingBtn'));
+// This chat's settings: the second row of Settings (app/composer_extras.js) since 22 December 2026.
+var btn = /** @type {HTMLButtonElement | null} */ ($('chatSetBtn'));
 var pop = $('readingPop');
 var strip = /** @type {HTMLButtonElement | null} */ ($('readingStrip'));
 /** The strip's own panel: what this chat is about. On the page itself, like the full list. */
@@ -205,13 +206,12 @@ function paintBtn(d) {
   // Claude code run where everything is free and you want quality"). While a chat's answer is still being read the
   // button keeps what it was, so moving between two chats on the API does not flicker it.
   if (d && d.chat) document.body.classList.toggle('chat-api', !cc);
-  // The button is "Settings" whichever answers (Petar, 3 December 2026: "The button for options should be
-  // called settings no matter if claude code or api is selected"); who answers is said on its tip and label.
-  btnWord.textContent = 'Settings';
+  // Its row says the mode in a few words ("Full what?", trial 2952); who answers is the row above it.
+  btnWord.textContent = mode === 'full' ? 'Uses memory, your rules and tools'
+    : mode === 'simple' ? 'Plain chat, no memory or tools' : mode === 'custom' ? 'Your own choice of memory and tools' : '';
   btn.dataset.mode = mode;
   var who = cc ? 'answered by Claude Code' : (SHORT[mode] ? SHORT[mode] + ', answered by the API' : 'loading');
-  btn.dataset.tip = 'Chat Settings: ' + who + '. Memory, your rules, Rouh Tools and LLM Tools';
-  btn.setAttribute('aria-label', 'Chat Settings, ' + who);
+  btn.title = 'Chat Settings: ' + who + '. Memory, your rules, Rouh Tools and LLM Tools';
 }
 
 /** The strip, from the server's words. @param {ReadView | null} d */
@@ -1706,7 +1706,7 @@ if (btn && pop) {
     e.stopPropagation();
     var inside = pop.contains(document.activeElement);
     openPop(false);
-    if (inside && btn) btn.focus();
+    if (inside && $('readingBtn')) $('readingBtn').focus();
   }, true);
   // The chat on screen changes in many places; its id is looked at a few times a second, and the
   // server asked only when it changed, and again when the page comes back into view.

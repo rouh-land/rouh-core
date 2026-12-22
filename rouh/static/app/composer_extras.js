@@ -14,10 +14,11 @@
  * The model: Cheap, Smart or Auto for the chat on screen, read from the server and kept there
  * (the socket's `chat_model`, `chatkinds.choice_of`), never in this browser, so a reload, a restart and
  * another device all see the same. A chat nobody set follows the Models page. Shown only while the chat is
- * answered by the API (Petar, 7 December 2026): a chat on Claude Code always runs on the Smart model, so the
- * style sheet hides the button there (`body.chat-api`, set by app/reading.js).
+ * answered by the API (Petar, 7 December 2026): a chat on Claude Code always runs on the Smart model. Since
+ * 22 December 2026 it is the first row of Settings, the same in every chat, and there the row says that
+ * Claude Code answers instead (`modelRowPaint`; `body.chat-api`, set by app/reading.js).
  *
- * Both panels close on Escape (before Escape stops a turn), on a press anywhere else, and on
+ * The panels close on Escape (before Escape stops a turn), on a press anywhere else, and on
  * their button again. Outside the chain, like app/focus.js: imported by app.js once the chain
  * has run.
  */
@@ -35,6 +36,10 @@ var MODES = /** @type {Record<string, string>} */ ({ best: 'Best', balanced: 'Ba
 
 var voicePop = $('voicePop');
 var modelBtn = /** @type {HTMLButtonElement | null} */ ($('modelBtn'));
+var setBtn = /** @type {HTMLButtonElement | null} */ ($('readingBtn'));
+var setPop = $('settingsPop');
+var plusBtn = /** @type {HTMLButtonElement | null} */ ($('attachBtn'));
+var plusPop = $('plusPop');
 var modelPop = $('modelPop');
 var modelWord = $('modelWord');
 var modelOpts = $('modelOpts');
@@ -49,6 +54,9 @@ function showPop(btn, pop, on) {
   btn.setAttribute('aria-expanded', on ? 'true' : 'false');
   if (on) keepInside(pop);
 }
+
+/** Whether a phone's keyboard is up: the words keep the focus then, or it would go down. */
+function kbUp() { return document.documentElement.classList.contains('kb-up'); }
 
 /** A panel opens from its button's left edge and is moved back in if it would leave the window:
     the button sits anywhere on the line, from the left of a desk's wide box to the middle of a
@@ -65,21 +73,51 @@ function keepInside(pop) {
 function closeAll() {
   if (voicePop) voicePop.hidden = true;
   showPop(modelBtn, modelPop, false);
+  showPop(setBtn, setPop, false);
+  showPop(plusBtn, plusPop, false);
 }
 
 function anyOpen() {
-  return !!((voicePop && !voicePop.hidden) || (modelPop && !modelPop.hidden));
+  return [voicePop, modelPop, setPop, plusPop].some(function (p) { return !!p && !p.hidden; });
+}
+
+/* Settings: one button in every chat, and its two rows, which model answers and this chat's settings
+   (Petar, 22 December 2026: "combined under one settings button and then it gives two options and then you
+   get the actual settings"). The second row's own press is app/reading.js's, or app/freechat.js's in a free
+   chat. */
+if (setBtn && setPop) {
+  setBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var on = setPop.hidden;
+    closeAll();
+    modelRowPaint();
+    showPop(setBtn, setPop, on);
+    if (on && e.detail === 0 && !kbUp()) /** @type {HTMLElement} */ (setPop.querySelector('.tool-row:not(:disabled)')).focus();
+  });
+}
+
+/* The + 's small panel, opened beside the device's own file choices (app/attachments.js), which a web page
+   cannot add a row to. It stays until something in it, or anywhere else, is pressed, so it is still there when
+   the phone's own menu is put away. */
+if (plusBtn && plusPop) {
+  plusBtn.addEventListener('click', function () {
+    closeAll();
+    // On Chats, the list, there is no chat yet to draw a picture in: + is the file choices alone.
+    if (!document.documentElement.classList.contains('chats-list')) showPop(plusBtn, plusPop, true);
+  });
+  // Files chosen, or Make a picture pressed: it has done what it was opened for.
+  if ($('fileInput')) $('fileInput').addEventListener('change', closeAll);
+  if ($('pictureBtn')) $('pictureBtn').addEventListener('click', closeAll);
 }
 
 if (modelBtn && modelPop) {
   modelBtn.addEventListener('click', function (e) {
     e.stopPropagation();
-    var on = modelPop.hidden;
     closeAll();
-    showPop(modelBtn, modelPop, on);
-    if (on) {
+    showPop(modelBtn, modelPop, true);
+    {
       var picked = /** @type {HTMLElement | null} */ (modelPop.querySelector('[aria-checked="true"]'));
-      if (picked && e.detail === 0) picked.focus();
+      if (picked && e.detail === 0 && !kbUp()) picked.focus();
     }
   });
 }
@@ -90,7 +128,7 @@ if (modelBtn && modelPop) {
 document.addEventListener('pointerdown', function (e) {
   if (!anyOpen()) return;
   var t = /** @type {Node} */ (e.target);
-  var wraps = [$('voiceWrap'), $('modelWrap')];
+  var wraps = [$('voiceWrap'), modelPop, $('readingWrap'), $('attachWrap')];
   for (var i = 0; i < wraps.length; i++) if (wraps[i] && wraps[i].contains(t)) return;
   closeAll();
 }, true);
@@ -98,12 +136,13 @@ document.addEventListener('pointerdown', function (e) {
 // Escape closes the panel first, and only the press after it stops a turn (app/cards.js).
 window.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || !anyOpen()) return;
-  var back = modelPop && !modelPop.hidden ? modelBtn : $('micBtn');
+  var back = plusPop && !plusPop.hidden ? plusBtn : voicePop && !voicePop.hidden ? $('micBtn') : setBtn;
+  var at = document.activeElement;
+  var inside = [voicePop, modelPop, setPop, plusPop].some(function (p) { return !!p && p.contains(at); });
   e.preventDefault();
   e.stopPropagation();
   closeAll();
-  if (back && document.activeElement && (voicePop && voicePop.contains(document.activeElement)
-      || modelPop && modelPop.contains(document.activeElement))) back.focus();
+  if (back && inside) back.focus();
 }, true);
 
 /* ------------------------------------------------------------- the model */
@@ -122,23 +161,24 @@ function autoWords(d) {
   return by.cheap && by.smart ? by.cheap + ' or ' + by.smart : '';
 }
 
+/** The first row of Settings. Where the choice counts for nothing the row stays, and says who answers
+    instead, so the menu is the same in every chat. */
+function modelRowPaint() {
+  if (!modelBtn || !modelWord) return;
+  var body = document.body.classList, d = MODEL.data;
+  var why = body.contains('chat-free') ? "Picked in this chat's settings"
+    : !body.contains('chat-api') ? 'Claude Code answers this chat'
+    : d && !d.chooses ? 'Set for this kind of chat, on the Models page' : '';
+  var said = why || (d ? NAMES[d.choice] || 'Custom' : 'Auto');
+  if (modelWord.textContent !== said) modelWord.textContent = said;
+  if (modelBtn.disabled !== !!why) modelBtn.disabled = !!why;
+}
+
 /** @param {ModelChoice | null} d */
 function draw(d) {
   if (!modelBtn || !modelWord || !modelOpts || !modelFoot) return;
-  if (!d) {
-    modelWord.textContent = 'Model';
-    modelBtn.classList.add('follows');
-    return;
-  }
-  var name = NAMES[d.choice] || 'Custom';
-  modelWord.textContent = name;
-  modelBtn.classList.toggle('follows', !d.own);
-  modelBtn.disabled = !d.chooses;
-  var says = d.chooses
-    ? 'Model for this chat: ' + name + (d.own ? '' : d.remembered ? ', your last pick' : ', the default')
-    : 'This chat answers on what it is for, set on the Models page';
-  modelBtn.title = says;
-  modelBtn.setAttribute('aria-label', says);
+  modelRowPaint();
+  if (!d) return;
   modelOpts.textContent = '';
   d.options.forEach(function (o) {
     var b = el('button', 'model-opt');
@@ -210,7 +250,7 @@ function pick(choice) {
   var chat = MODEL.chat || currentChat();
   if (!chat) return;
   showPop(modelBtn, modelPop, false);
-  if (modelBtn) modelBtn.focus();
+  if (setBtn && !kbUp()) setBtn.focus();
   if (!send({ type: 'chat_model', chat: chat, choice: choice })) {
     notify('The model for this chat could not be set: Rouh is not connected. Try again in a moment.', { tone: 'error' });
     return;

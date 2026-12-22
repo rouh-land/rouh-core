@@ -8224,10 +8224,6 @@ a.pf-co:hover { color: var(--accent); text-decoration: underline; }
   display: flex; align-items: center; gap: inherit;
 }
 .composer-end > * { flex-shrink: 0; }
-/* A long model name gives up its own letters before it can push the line wider than the box. */
-.composer-tools .model-wrap { min-width: 0; flex-shrink: 1; max-width: 100%; }
-.composer-tools .model-btn { min-width: 0; max-width: 100%; }
-.composer-tools .model-btn-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Stop and Send take turns in one spot, so they are the same size and nothing beside them moves. */
 .composer-end > :is(.send-btn, .stop-btn) { width: 44px; padding: 0; }
 
@@ -8336,7 +8332,7 @@ a.pf-co:hover { color: var(--accent); text-decoration: underline; }
    the line (app/composer_extras.js). Both open a small panel above the line,
    in the panel colours every menu here uses, and close on Escape, on a press
    anywhere else, and on the button again. */
-.voice-wrap, .model-wrap, .reading-wrap { position: relative; flex: 0 0 auto; display: flex; }
+.voice-wrap, .reading-wrap { position: relative; flex: 0 0 auto; display: flex; }
 .voice-menu-btn { color: var(--dim); }
 .voice-menu-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
 /* The microphone live, while the panel is closed: the person in the accent and
@@ -8352,13 +8348,13 @@ a.pf-co:hover { color: var(--accent); text-decoration: underline; }
 
 /* Above the navigation's fixed menu button (z-index 99), which sits over the composer's left end
    when the navigation is folded: an open panel is short-lived and closes on any press outside it. */
-.voice-pop, .model-pop {
+.voice-pop {
   position: absolute; bottom: calc(100% + 8px); z-index: 100;
   background: var(--panel-2); border: 1px solid var(--line);
   border-radius: var(--radius-s); box-shadow: var(--shadow);
   padding: 6px; cursor: default;
 }
-.voice-pop[hidden], .model-pop[hidden] { display: none; }
+.voice-pop[hidden], .reading-pop.model-pop[hidden] { display: none; }
 .voice-pop { left: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 272px; }
 /* Each control is a row in the panel, its own button still, with the words its
    label always held now on the screen beside the icon. */
@@ -8387,23 +8383,12 @@ a.pf-co:hover { color: var(--accent); text-decoration: underline; }
 .voice-menu-btn.no-key .wave { opacity: 0.3; }
 .voice-pop .tog.off::after { position: static; margin-left: auto; font-size: 10px; padding: 2px 4px; }
 .voice-pop .tog.off .sr-only { color: var(--dim); }
-.voice-pop .tog:focus-visible, .voice-menu-btn:focus-visible, .model-btn:focus-visible,
+.voice-pop .tog:focus-visible, .voice-menu-btn:focus-visible,
 .model-opt:focus-visible, .model-guide:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
-.model-btn {
-  appearance: none; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600;
-  height: 34px; padding: 0 9px 0 11px; display: flex; align-items: center; gap: 6px;
-  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s);
-  color: var(--text); white-space: nowrap;
-}
-.model-btn:hover { border-color: var(--dim); }
-.model-btn[aria-expanded="true"] { border-color: var(--accent); }
-.model-btn-chev { color: var(--dim); }
-/* Not set in this chat, only started on its default: the word is quieter. */
-.model-btn.follows .model-btn-word { color: var(--dim); font-weight: 500; }
-.model-pop { left: 0; width: 272px; display: grid; gap: 4px; }
+.reading-pop.model-pop { right: auto; width: 272px; padding: 6px; display: grid; gap: 4px; z-index: 100; }
 .voice-pop, .model-pop { max-width: calc(100vw - 16px); box-sizing: border-box; }
 .model-pop-head { margin: 4px 8px 2px; font-size: 12px; color: var(--dim); }
 .model-opts { display: grid; gap: 2px; }
@@ -8432,12 +8417,10 @@ a.pf-co:hover { color: var(--accent); text-decoration: underline; }
 }
 @media (pointer: coarse) { .model-guide { padding: 12px 0; } }
 @container composer (max-width: 408px) {
-  .model-btn { height: 30px; padding: 0 7px 0 9px; }
   .voice-pop .tog { width: 100%; height: 44px; }
 }
 @media (max-width: 899px) {
   /* A phone's text is 16 pixels, or iOS zooms in. */
-  .model-btn { font-size: 14px; }
   .model-opt-name, .voice-pop .tog { font-size: 15px; }
   .voice-setup-said, .voice-setup-cost { font-size: 15px; }
   .model-opt-hint { font-size: 13px; }
@@ -8638,16 +8621,19 @@ a.att-name:hover { text-decoration: underline; }
 .panel-transcript > .transcript .turn-body.dots { border: 0; background: none; box-shadow: none; padding-left: 4px; }
 
 /* Whenever the reader has scrolled up from the end of the conversation. */
+/* A round down arrow and no word (Petar, 22 December 2026: "Latest button should turn only in a down arrow
+   without word in it"), at the right, clear of the menu's circle and the day's cost at the left. */
 .jump {
-  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
-  z-index: 5;
-  appearance: none; cursor: pointer;
-  background: var(--accent); color: var(--accent-ink);
-  border: 0; border-radius: 999px;
-  font-size: 12px; font-weight: 600;
-  padding: 5px 13px;
+  position: absolute; right: 14px; bottom: 10px;
+  z-index: 5; width: 34px; height: 34px; padding: 0;
+  appearance: none; cursor: pointer; display: grid; place-items: center;
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 50%;
   box-shadow: var(--shadow);
 }
+.jump::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+.jump:hover { border-color: var(--dim); }
+.jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .jump[hidden] { display: none; }
 
 /* ---------- phone and narrow tablet: one pane at a time ---------- */
@@ -12133,21 +12119,7 @@ html:not(.demo) .demo-dot:not(.keep) { display: none; }
    chat's head that says it in plain words. Toggles, never tick boxes. The panel opens above the box,
    the full width of the composer, and scrolls inside itself. */
 #composer { position: relative; }
-/* The button: the sliders and the chat's mode in one word, drawn as the model's button is (`.model-btn`). */
-.reading-btn svg { flex: 0 0 auto; color: var(--dim); }
-.reading-btn { gap: 5px; padding: 0 10px 0 8px; }
-.reading-btn[aria-expanded="true"] svg { color: var(--accent); }
-@container composer (max-width: 408px) {
-  .reading-btn { padding: 0 8px 0 6px; gap: 4px; }
-}
-/* A phone's line with Fork on it as well is short of room: the sliders beside the mode's word go, as the
-   model's word stays, so the tools keep to one line where they can. */
-@container composer (max-width: 368px) {
-  /* Replaced (7 December 2026): the sliders came off here to keep the line on one row. Incognito left the line
-     for General's head that day, so there is room, and Petar asked to keep them: "I would keep the settings
-     icon on the settings button." */
-  #composerControls:has(.fork-btn:not([hidden])) .reading-btn { padding: 0 9px 0 7px; font-size: 13px; }
-}
+#readingBtn[aria-expanded="true"], #attachBtn[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
 .reading-strip {
   appearance: none; display: flex; align-items: flex-start; gap: 6px; width: 100%;
   margin: 0; padding: 4px 14px 6px; border: 0; background: none; cursor: pointer;
@@ -12329,7 +12301,6 @@ body.chat-incognito .content-pop { --accent: var(--incog); --accent-ink: var(--i
 body.chat-cc #chatSetup { display: none !important; }
 /* Cheap, Smart or Auto is for a chat answered by the API only: on Claude Code it counts for nothing (Petar, 7
    December 2026), so it is not drawn until the chat is known to be on the API (app/reading.js, `chat-api`). */
-body:not(.chat-api) #modelWrap { display: none !important; }
 .reading-sec > p.reading-cc-line { margin: 2px 10px 6px; font-size: 12.5px; font-weight: 400; line-height: 1.4;
   overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .reading-row {
@@ -12767,15 +12738,7 @@ body.cot-open { overflow: hidden; }
   #composerControls { --ctl-h: 32px; gap: 4px; align-items: center; }
   #composerControls .composer-tools { flex-wrap: nowrap; align-items: center; }
   #composerControls .tog:not(.voice-pop .tog) { width: var(--ctl-h); height: var(--ctl-h); }
-  #composerControls .model-btn,
-  #composerControls:has(.fork-btn:not([hidden])) .reading-btn { height: var(--ctl-h); padding: 0 10px 0 8px; font-size: 13.5px; }
-  /* The model's word, whole: its chevron goes, as the mode's button beside it has none. */
-  #composerControls .model-btn-chev { display: none; }
   #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 40px; height: var(--ctl-h); padding: 0; }
-  #composerControls .model-wrap { margin-left: 4px; }
-  /* With no model button (a chat on Claude Code), the gap before the chat's group goes to Settings. */
-  body:not(.chat-api) #composerControls .reading-wrap { margin-left: 4px; }
-  #composerControls .composer-end { padding-left: 4px; }
   #composerControls .incog-btn { flex: 0 0 auto; }
   /* Fork with nothing typed yet cannot be pressed, and says so the way the tools beside it are drawn,
      quiet but whole, rather than faded as if it were broken. Typed, it is in the accent. */
@@ -12788,19 +12751,6 @@ body.cot-open { overflow: hidden; }
   .composer:has(:is(#voicePop, #modelPop):not([hidden])) { position: relative; z-index: 50; }
 }
 .attach-wrap { position: relative; flex: 0 0 auto; display: flex; }
-/* A narrow phone box (under 360 pixels: a fork's card on any phone, General on a small one). The picture button
-   used to fold into Attach here; since Petar, 10 December 2026 ("Keep attach icon and generate image separately"),
-   both stay, so the room comes from Settings, which keeps its icon and gives up its word, a circle like the tools
-   beside it. The model's word is never squeezed to nothing: if the line is still short of room, the tools wrap, and Fork and Send stay on the first line. */
-@media (max-width: 899px) {
-  @container composer (max-width: 359px) {
-    #composerControls { align-items: flex-start; }
-    #composerControls .composer-tools { flex-wrap: wrap; row-gap: 6px; }
-    #composerControls .composer-tools .model-wrap { flex-shrink: 0; }
-    #composerControls .reading-btn { width: var(--ctl-h); padding: 0; justify-content: center; }
-    #composerControls .reading-btn .model-btn-word { display: none; }
-  }
-}
 
 /* ---------- a phone's head has no ground of its own (Petar, 19 November 2026) ----------
 
@@ -13577,9 +13527,8 @@ html.pointing-at, html.pointing-at * { cursor: crosshair !important; }
 .fc-pop-foot .fc-btn { margin-left: auto; }
 .fc-more { display: none; margin-left: -6px; }
 .fc-field + .fc-field { margin-top: 4px; }
-/* Chat Options' word in a free chat: the free chat's own Options, whatever app/reading.js last wrote. */
+/* A free chat's own options have no mode to say on their row in Settings. */
 body.chat-free #readingWord { display: none; }
-body.chat-free #readingBtn::after { content: "Options"; }
 .fc-field { border: 0; margin: 0; padding: 8px 0 4px; min-width: 0; }
 .fc-field legend { padding: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--dim); }
 .fc-seg { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -13636,7 +13585,7 @@ body.chat-free #readingBtn::after { content: "Options"; }
 
 /* In a free chat, what does not apply to a Claude Code session is not drawn. */
 body.chat-free #readingStrip, body.chat-free #contentPop, body.chat-free #chatSetup,
-body.chat-free #modelWrap, body.chat-free #pictureBtn, body.chat-free #incogBtn { display: none !important; }
+body.chat-free #plusPop, body.chat-free #incogBtn { display: none !important; }
 
 @media (max-width: 599px) {
   .fc-acts { margin-left: 0; }
@@ -14230,11 +14179,6 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 @media (max-width: 899px) { #composerBox { --ctl-h: 34px; } }
 #composerBox .tog, #composerBox .send-btn, #composerBox .stop-btn { border-radius: 50%; }
 #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 34px; height: 34px; }
-#composerBox .model-btn { border-radius: 999px; }
-#composerBox .reading-btn {
-  border-radius: 999px; font-weight: 600; color: var(--text);
-  background: color-mix(in srgb, var(--panel-2) 86%, transparent); border: 1px solid var(--line);
-}
 @container composer (max-width: 408px) {
   #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 30px; height: 30px; }
 }
@@ -14254,18 +14198,25 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 #sendBtn:focus-visible, #stopBtn:focus-visible, #composerBox .tog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Send only once there is something to send; the wave holds that spot until then, and stays while it is on. */
 #composerBox:not(.has-text) #sendBtn { display: none; }
-#composerBox.has-text #micBtn.off:not(.needs-press):not(.opening) { display: none; }
+/* The last spot, the only one that changes: the wave while the box is empty, Send with something in it, Stop
+   while an answer is written. While the voice conversation is on its wave stands in the microphone's place, so
+   it stays put as answers come and go, and the last spot is Send's or Stop's. */
+#composerBox.has-text #micBtn.off:not(.needs-press):not(.opening),
+#composerEnd:has(> #stopBtn:not([hidden])) #micBtn.off:not(.needs-press):not(.opening) { display: none; }
+#composerEnd .voice-wrap:has(#micBtn:not(.off)) #dictateBtn { display: none; }
+#composerBox:not(.has-text):has(#micBtn:not(.off)) #sendBtn:not([hidden]) { display: flex; opacity: 0.45; }
 
 /* The idle line. The controls' two rows open up into the box's own row, in the order Attach, the words, the end. */
-#composerBox.idle { flex-direction: row; align-items: center; gap: 6px; padding: var(--ctl-pad); border-radius: 999px; }
+#composerBox.idle { flex-flow: row wrap; align-items: center; gap: 6px; padding: var(--ctl-pad);
+  border-radius: calc(var(--ctl-h, 34px) / 2 + var(--ctl-pad)); }
 #composerBox.idle .composer-controls, #composerBox.idle .composer-tools { display: contents; }
 #composerBox.idle .attach-wrap { order: 0; }
 #composerBox.idle .composer-input {
-  order: 1; flex: 1 1 auto; min-width: 0; width: auto; padding-left: 6px; padding-right: 6px;
+  order: 1; flex: 1 1 0; min-width: 0; width: auto; padding-left: 6px; padding-right: 6px;
 }
 #composerBox.idle .composer-end { order: 2; margin-left: 0; }
-#composerBox.idle .composer-tools > :not(.attach-wrap),
-#composerBox.idle #forkBtn, #composerBox.idle .meter { display: none; }
+#composerBox.idle .reading-wrap { order: 0; }
+#composerBox.idle .page-point-btn, #composerBox.idle .meter { display: none; }
 
 /* Dictating: the line is Cancel at its left, where Attach and Make a picture stand, and Stop at its right, and
    nothing else, so nothing moves or swaps while the person talks (Petar, 10 December 2026: "buttons change,
@@ -14291,27 +14242,15 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 @media (max-width: 899px) {
   #composerControls { --ctl-h: 34px; gap: 6px; }
   #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: var(--ctl-h); height: var(--ctl-h); }
-  #composerBox .tog, #composerBox .send-btn, #composerBox .model-btn, #composerBox .reading-btn { position: relative; }
-  #composerBox :is(.tog, .send-btn, .model-btn, .reading-btn)::before {
+  #composerBox .tog, #composerBox .send-btn { position: relative; }
+  #composerBox :is(.tog, .send-btn)::before {
     content: ""; position: absolute; inset: -5px; border-radius: 999px;
   }
 }
 @media (pointer: coarse), (max-width: 899px) {
-  .turn-acts .act { width: 34px; height: 34px; position: relative; }
-  .turn-acts .act::after { content: ""; position: absolute; inset: -5px; border-radius: 999px; }
-  .turn-acts { gap: 6px; }
 }
 .act { border-radius: 999px; color: var(--dim); }
 
-/* Read answers aloud, beside Read this aloud under every answer (Petar, 7 December 2026: "The button for
-   speaking out results should be moved to under the conversation. We already have an icon for speaking it
-   once. We can have a toggle next to it"). A speaker with a turning arrow and its state in words, "Read aloud: On",
-   so it is told apart from the speaker that reads once; the one setting for every answer, the same as the row
-   in Chat Settings (`speakAllPaint`). */
-.turn-acts { flex-wrap: wrap; }
-.act.act-sayall { width: auto; padding: 0 9px 0 7px; white-space: nowrap; gap: 4px; display: inline-flex; align-items: center; font-size: 12px; }
-.act-sayall .act-state { font-weight: 600; }
-.act-sayall[aria-checked="true"] { color: var(--accent); }
 /* The fullness line of a Claude Code chat is on the box's top edge whatever the box holds: placed against the box
    rather than in its column, so neither the idle line's row nor the picture settings above the words can put it
    through the middle of something (Petar, 7 December 2026: the "Any background" row cut in half by it). */
@@ -14530,12 +14469,6 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .gentle-cost-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .gentle-cost-acts .ctl { min-height: 36px; }
 @media (max-width: 600px) { .gentle-cost-acts .ctl { min-height: 44px; } }
-.gentle-print-said { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 8px; padding: 10px 12px;
-  border: 1px solid var(--line); border-radius: var(--radius-s, 10px); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.45; }
-.gentle-print-said p { margin: 0; flex: 1 1 220px; }
-@media (max-width: 600px) { .gentle-print-said .ctl { min-height: 44px; } }
-.gentle-print-frame { position: fixed; width: 0; height: 0; border: 0; left: -10px; top: -10px; visibility: hidden; }
-
 /* Night 70 (`rouh/first_bright.py`): the line under a card of Settings (unsaved_kept, setting_undo).
    On a touch screen the button in it is a 44 px target. */
 .bright-line { margin: 8px 0 0; }
@@ -14866,9 +14799,10 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
      (the home indicator) is the bar's to keep clear, not theirs. */
   body { padding-bottom: var(--bbar-h); }
   .app { --sa-b: 0px; }
-  /* While the keyboard is up the bar steps aside, so the text box sits on the keyboard. */
-  body.bbar-kb { padding-bottom: 0; }
-  body.bbar-kb .bbar { display: none; }
+  /* While the keyboard is up the bar steps aside, so the text box sits on the keyboard: always, and only
+     then (Petar, 22 December 2026; `keyboardUp` in app/controls.js). */
+  html.kb-up body { padding-bottom: 0; }
+  html.kb-up .bbar { display: none; }
   /* The corner glyph it replaces. */
   #canvasToggle { display: none !important; }
   /* The open orb is a picture over everything, and has its own way out. */
@@ -15534,3 +15468,136 @@ a.hd-link { text-decoration: none; }
 .lightbox.hd-zoomed img { cursor: zoom-out; transform: scale(2.5); touch-action: none; }
 .lightbox.hd-zoomed .lightbox-foot, .lightbox.hd-zoomed .lightbox-step { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .lightbox.hd-zooms img { transition: none; } }
+
+/* ---------- one box row, one line under an answer, and room to type on a phone ----------
+
+   Petar, 22 December 2026, on the largest iPhone: "when I type with keyboard, there is almost no space left on
+   the top", and of the box, the tabs and the icons under an answer, "every time in every chat I have a different
+   set". designs/phone-chat-room has the design. */
+
+/* The small panels + and Settings open over their own button. */
+.tool-pop {
+  position: absolute; left: -6px; bottom: calc(100% + 12px); z-index: 100;
+  width: 252px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+}
+.tool-pop[hidden] { display: none; }
+.tool-row, .acts-menu-row {
+  appearance: none; cursor: pointer; width: 100%; min-height: 44px; box-sizing: border-box; padding: 6px 10px;
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 14px;
+}
+.tool-row:hover:not(:disabled), .acts-menu-row:hover:not(:disabled) { background: var(--accent-soft); }
+.tool-row:focus-visible, .acts-menu-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tool-row:disabled, .acts-menu-row:disabled { cursor: default; color: var(--dim); }
+.tool-row svg, .acts-menu-row svg { flex: 0 0 auto; color: var(--dim); }
+.acts-menu-row svg { width: 17px; height: 17px; }
+.acts-menu-row .ico-copied, .acts-menu-row .ico-stop { display: none; }
+.tool-row-t { min-width: 0; display: grid; gap: 1px; }
+.tool-row-t b { font-weight: 600; }
+.tool-row-t small { font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+.tool-row-t small:empty, .tool-row-t small[hidden] { display: none; }
+#pictureBtn[aria-pressed="true"] { background: var(--accent-soft); border: 0; color: var(--text); }
+.composer:has(:is(#plusPop, #settingsPop):not([hidden])) { position: relative; z-index: 50; }
+
+/* The box's row is one line at every width: five circles, and they never wrap or shrink. */
+#composerControls .composer-tools { flex-wrap: nowrap; }
+#composerControls .tog, #composerControls :is(.send-btn, .stop-btn) { flex: 0 0 auto; }
+.tog.fork-btn:disabled { opacity: 0.5; color: var(--dim); }
+/* The bar that shows what the microphone hears is there while it hears something, not as an empty line. */
+#composerBox:not(.dictating):has(#micBtn.off) .meter { display: none; }
+/* Idle and too narrow for the words between five buttons, as between two side bars on a small phone: the words
+   go on a line of their own, and the buttons keep their places. */
+@container composer (max-width: 264px) {
+  #composerControls { gap: 4px; }
+  #composerBox.idle .composer-input { order: -1; flex: 1 0 100%; padding-left: 12px; padding-right: 12px; }
+  #composerBox.idle .composer-end { margin-left: auto; }
+}
+/* The narrowest there is, 320 pixels with a bar at each side: the five circles touch, and are still one line. */
+@container composer (max-width: 196px) {
+  #composerControls, #composerControls .composer-tools, #composerControls .composer-end { gap: 0; padding: 0; }
+  /* The box holds the query, so its own gap is taken back by what stands in it. */
+  #composerBox.idle :is(.attach-wrap, .reading-wrap) { margin-right: -6px; }
+}
+/* Nobody types while dictating. */
+#composerBox.dictating .composer-input::placeholder { color: transparent; }
+/* Stop at the end of the live line, while there are words in the box. */
+.live-line .live-stop { margin: 0 0 0 auto; width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto; position: relative; }
+.live-line .live-stop::after { content: ""; position: absolute; inset: -5px; }
+.live-line .live-stop[hidden] { display: none; }
+
+/* Under a message: one line, one order everywhere, and More for what does not fit (`actsFit`, app/transcript.js). */
+.turn-acts { --act: 26px; --act-sw: 34px; flex-wrap: wrap; align-content: flex-start; position: relative; box-sizing: content-box;
+  height: var(--act); padding: 5px 0; margin: -4px 0 -5px; overflow: hidden; }
+.turn-acts > .act { position: relative; flex: 0 0 auto; order: 60; }
+.turn-acts > .act::after { content: ""; position: absolute; inset: -5px -2px; border-radius: 999px; }
+.turn-acts.is-over { padding-right: calc(var(--act) + 5px); }
+.turn-acts > .act-more { display: none; }
+.turn-acts.is-over > .act-more { display: grid; position: absolute; right: 0; top: 5px; }
+@media (max-width: 899px) {
+  .turn-acts { --act: 34px; --act-sw: 38px; gap: 5px; }
+  .turn-acts > .act { width: var(--act); height: var(--act); }
+  /* Between two bars on the smallest phone (`actsFit`): closer, so the first four still stand on the line. */
+  .turn-acts.is-tight { --act: 30px; --act-sw: 32px; gap: 0; }
+  .turn-acts.is-tight.is-over { padding-right: var(--act); }
+}
+.turn-acts > .turn-steps { order: 0; }
+.turn-acts > .act-retry { order: 1; }
+.turn-acts > .act-copy { order: 2; }
+.turn-acts > .act-edit { order: 3; }
+.turn-acts > .act-say { order: 4; }
+.turn-acts > .act-sayall { order: 5; }
+.turn-acts > .act-reply { order: 6; }
+.turn-acts > .act-keep { order: 7; }
+.turn-acts > .act-share { order: 8; }
+.turn-acts > .act-when { order: 9; }
+.turn-acts > .act-plain { order: 10; }
+.turn-acts > .act-reader { order: 11; }
+.turn-acts > .act-steps-one { order: 12; }
+.turn-acts > .act-contents { order: 13; }
+/* The switch for every answer, beside Stop: there while the answer is read, and after that only while it is on. */
+.turn-acts > .act-say:not(.reading) + .act-sayall[aria-checked="false"] { display: none; }
+.turn-acts > .act.act-sayall { width: var(--act-sw); }
+.act-sw { width: 28px; height: 16px; border-radius: 999px; background: var(--line); position: relative; display: block; transition: background .15s; }
+.act-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); transition: left .15s; }
+.act-sayall[aria-checked="true"] .act-sw { background: var(--accent); }
+.act-sayall[aria-checked="true"] .act-sw::after { left: 14px; background: var(--accent-ink); }
+.acts-menu {
+  position: fixed; z-index: 120; width: 250px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px;
+  overflow: auto; overscroll-behavior: contain;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+}
+
+@media (max-width: 899px) {
+  /* A chat with no icon of its own, a task's: its words keep off the pill's edge. */
+  #chatCol .crumb-title:not(:has(> .chat-icon)):not([data-depth]) { padding-left: 14px; }
+
+  /* The keyboard is up: the title stays exactly where it is, and what stands round the words steps aside. The
+     second row goes, the bars at the sides leave their room to the chat at once and slide off their own
+     edges, and all of it comes back when the keyboard goes. */
+  html.kb-up #chatCol :is(.reading-strip, .calm-myq, #freeStrip, #chatActiveBar) { display: none !important; }
+  html.kb-up #chatCol:has(#chatTabs[hidden]) .transcript.transcript.transcript {
+    padding-top: calc(var(--top-air) * 2 + var(--top-chip) + 4px); }
+  .col-chat.stripped > .fork-row { overflow-x: clip; }
+  .col-chat.stripped .fork-side > :is(.fork-strip, .fork-stack) {
+    transition: transform 220ms ease, opacity 220ms ease, visibility 0s; }
+  html.kb-up .col-chat.stripped .fork-side > :is(.fork-strip, .fork-stack) {
+    position: absolute; top: 0; bottom: 0; width: var(--strip-peek); z-index: 2;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform 220ms ease, opacity 220ms ease, visibility 0s 220ms;
+  }
+  html.kb-up .col-chat.stripped #forkLeft > * { left: var(--sb-pad); transform: translateX(calc(-100% - var(--sb-pad))); }
+  html.kb-up .col-chat.stripped #forkRight > * { right: var(--sb-pad); transform: translateX(calc(100% + var(--sb-pad))); }
+  html.kb-up .live-line { margin-bottom: 4px; }
+}
+@media (max-width: 899px) and (any-pointer: coarse) {
+  /* An iPhone slides the whole window down to lift a pressed field over the keyboard, and the title with it,
+     and the page can only follow a moment later (`--screen-top`): that is why the title still moved. It does
+     so only for a field it can see at that moment, so the box is unseen for the first frame of its focus and
+     the window stays where it is. */
+  #input:focus { animation: rouh-no-pan 0.01s; }
+}
+@keyframes rouh-no-pan { 0% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .col-chat.stripped .fork-side > :is(.fork-strip, .fork-stack), .act-sw, .act-sw::after { transition: none !important; }
+}

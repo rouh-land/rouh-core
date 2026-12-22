@@ -1198,7 +1198,7 @@
      ],
      "how": [
       {
-       "text": "Press Settings, the button with the sliders under the message box. Under Who answers, the switch Answer with API is off while Claude Code answers.",
+       "text": "Press Settings, the button with the sliders in the message box, then This chat's settings. Under Who answers, the switch Answer with API is off while Claude Code answers.",
        "image": {
         "src": "handholding/chat-who-answers.webp",
         "alt": "A chat's Settings, numbered: the switch Answer with API under Who answers, and the Settings button under the message box.",
@@ -1547,7 +1547,7 @@
       },
       "On the canvas the same button is a speech bubble, Show the conversation. Press it to go back.",
       "On a phone, cards stay in the conversation; Open on a card shows it full screen, and the cross brings you back to the same place.",
-      "The return key starts a new line; send with the blue arrow. Until you press into the message box it is one short line, with only the paperclip on its left; Make a picture and the chat's settings show once it opens."
+      "The return key starts a new line; send with the blue arrow. The message box has the same five buttons in every chat: + and Settings, then a new sub-chat, Dictate and one last button that is Send once you type. While you type, the tabs at the foot and the bars at the sides step aside, and they come back when the keyboard goes."
      ],
      "glyph": "phone"
     },
@@ -1583,7 +1583,8 @@
         ]
        }
       },
-      "Under an answer: Answer this again, Copy this answer, Read this aloud, Say it more simply, and When this was written.",
+      "Under an answer, always in the same order on one line: Answer this again, Copy this answer, Read this aloud, then more. What does not fit is behind the three dots at the end of the line.",
+      "Read this aloud turns into Stop with a small switch beside it. Turn the switch on and Rouh reads every later answer out loud too, until you turn it off.",
       "Edit opens your words in place with Cancel, Sub-chat and Send. Send asks again with the new words.",
       "Once an answer has been asked again, arrows and a count such as 2 of 3 move between its versions."
      ],
@@ -1601,7 +1602,7 @@
       "Rouh reads what you give it: pictures, PDFs, documents, spreadsheets, slides, text and code."
      ],
      "how": [
-      "Press the paperclip, Attach files, under the message box, and pick one file or several.",
+      "Press + in the message box and pick one file or several.",
       "Or drop files anywhere on the conversation, or paste a screenshot straight into the message box.",
       "Each file shows as a chip above the box and uploads at once. Type your question, or send the file alone.",
       "Almost any file up to 512 MB works; programs cannot be attached. A zip or a video reaches Rouh by name, for background work to open."
@@ -1621,7 +1622,7 @@
       "Rouh can draw a picture from a description, and change part of a picture you already have."
      ],
      "how": [
-      "Press into the message box, then press Make a picture, the picture button right of the paperclip. The box now asks for a picture, and a Picture bar lets you choose the model, the shape, the quality, how many and the background.",
+      "Press + in the message box, then Make a picture. On a phone your phone's own file choices open at the same time: tap beside them first. The box now asks for a picture, and a Picture bar lets you choose the model, the shape, the quality, how many and the background.",
       "Describe the picture and send it. The x on the Picture bar, Stop making a picture, goes back to talking.",
       "Or just ask for a picture in words, typed or spoken.",
       "To change part of one, open the picture full size and press Change an area. Paint over the part, say what should be there instead, and press Change it. The original is kept.",
@@ -1687,8 +1688,8 @@
       "h": 625
      },
      "summary": [
-      "Usually you do not have to choose anything. To check, press Settings under the message box. If Answer with API is off, your chats are answered by Claude Code (Anthropic's assistant, on your Claude plan), always with the Smart model, the strongest one, and there is no model button.",
-      "If Answer with API is on (each message paid through your own key), a button under the message box says Auto, Smart or Cheap, as in the picture. It chooses which model answers that chat. A new chat starts on Auto, and once you pick, your new chats start on your pick."
+      "Usually you do not have to choose anything. To check, press Settings in the message box. If it says Claude Code answers this chat, your chats are answered by Claude Code (Anthropic's assistant, on your Claude plan), always with the Smart model, the strongest one, and there is nothing to pick.",
+      "If Answer with API is on (each message paid through your own key), Settings has a row, Which model answers, that says Auto, Smart or Cheap. It chooses which model answers that chat. A new chat starts on Auto, and once you pick, your new chats start on your pick."
      ],
      "how": [
       "With Answer with API on, press the button that says Auto, Smart or Cheap. Its menu, Which model answers in this chat, lists the three, each with the model it uses.",
@@ -1748,7 +1749,7 @@
       "h": 625
      },
      "summary": [
-      "Each chat uses as much of Rouh as you let it. The Settings button under the message box, with the sliders, sets that for this chat, and who answers it.",
+      "Each chat uses as much of Rouh as you let it. Settings in the message box, the button with the sliders, then This chat's settings, sets that for this chat, and who answers it.",
       "A long chat is read as its newest messages, with a running summary of what came before. A short one is read whole; if one grows longer than its model can read, Rouh says so and asks you to carry on in a new chat. Every chat is also told a short summary of your earlier messages, so a new chat still knows you."
      ],
      "how": [

@@ -403,7 +403,7 @@ function uploadFile(a, file) {
   }
 }
 
-/* --- the paperclip --- */
+/* --- the + : the device's own file choices at once; its panel is app/composer_extras.js --- */
 
 if ($('attachBtn') && $('fileInput')) {
   $('attachBtn').addEventListener('click', function () {
@@ -891,8 +891,11 @@ function picturesReady(o) {
   var p = picProvider();
   var first = o && o.providers && o.providers[0];
   btn.disabled = !p;
-  btn.title = p ? 'Make a picture: describe it, then send' :
-    ((first && first.why_not) || 'Pictures are not set up on this server.');
+  var why = p ? '' : (first && first.why_not) || 'Pictures are not set up on this server.';
+  btn.title = why || 'Make a picture: describe it, then send';
+  // Said on the row itself too: a phone has no pointer to hover with.
+  var said = $('pictureWhy');
+  if (said) { said.textContent = why; said.hidden = !why; }
   if (!p && PICS.on) pictureMode(false);
   if (p && PICS.on) picFill();
 }

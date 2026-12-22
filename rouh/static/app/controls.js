@@ -1949,8 +1949,34 @@ function screenMetrics() {
   var vv = window.visualViewport;
   if (!vv) return;
   var root = document.documentElement;
-  // The visible height with no keyboard up, read whenever nobody is typing.
-  var fullHeight = 0;
+  /* Whether an on-screen keyboard is up. The one place that decides it, for everything that steps aside while
+     somebody types (`html.kb-up`): the bar at the foot, the bars at the sides and the row under the title.
+
+     `full` is the tallest the window has been seen at this width with no keyboard, which is the only honest
+     yardstick: the bar at the foot measured against `window.innerHeight` until 22 December 2026, which on an
+     iPhone shrinks with the keyboard a moment after the visible part does, so whether the bar went or stayed
+     was a race (Petar: "Those disappear and appear ... it becomes a different layout for the same thing").
+     It only grows while somebody types or has just stopped, because the first reading after a field is left is
+     often still the short one; settled and quiet, it is read afresh. A keyboard is two hundred pixels and
+     more: a hardware keyboard's own bar of suggestions is under 120, and a desk's window made shorter has no
+     finger on it. */
+  var KB = { full: 0, wide: 0, left: 0 };
+  var touch = window.matchMedia ? window.matchMedia('(any-pointer: coarse)') : null;
+  /** @param {number} seen what can be seen now */
+  function keyboardUp(seen) {
+    var typing = typingHere(), wide = window.innerWidth, at = Date.now();
+    if (wide !== KB.wide) {
+      KB.wide = wide;
+      // Turned on its side with the keyboard up: the glass itself, less a browser's own bars.
+      KB.full = typing ? Math.min(window.innerHeight > wide ? Math.max(screen.width, screen.height)
+        : Math.min(screen.width, screen.height), window.outerHeight || Infinity) - 100 : seen;
+    }
+    if (typing) KB.left = 0; else if (!KB.left) KB.left = at;
+    if (seen > KB.full || (!typing && at - KB.left > 800 && document.activeElement === document.body)) KB.full = seen;
+    if (!touch || !touch.matches || KB.full - seen <= 120) return false;
+    // Left for a moment and taken up again, as when the chat changes under it, it never flickers.
+    return typing || (root.classList.contains('kb-up') && at - KB.left < 150);
+  }
 
   function setScreenHeight() {
     /* Zoomed in, by a pinch or by Safari deciding a field wanted a closer
@@ -1987,9 +2013,8 @@ function screenMetrics() {
        nobody typing is the yardstick, because with
        `interactive-widget=resizes-content` (and in an app whose web view is
        resized for the keyboard) the layout viewport shrinks too. */
-    var typing = typingHere();
-    if (!typing) fullHeight = m.seen;
-    root.classList.toggle('kb-up', typing && fullHeight - m.seen > 120);
+    var up = keyboardUp(Math.min(m.seen, Math.round(vv.height) || m.seen));
+    if (root.classList.contains('kb-up') !== up) root.classList.toggle('kb-up', up);
     // How tall the text box is allowed to grow is a share of the screen, and
     // the screen has just changed size.
     growInput();
@@ -2087,7 +2112,7 @@ function screenMetrics() {
   window.addEventListener('focus', measureAndSettle);
   window.addEventListener('blur', measureAndSettle);
   window.addEventListener('pageshow', function () { measureAndSettle(); refreshOnceSettled(); });
-  document.addEventListener('focusout', measureAndSettle);
+  document.addEventListener('focusout', function () { measureAndSettle(); setTimeout(setScreenHeight, 160); });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) { measureAndSettle(); refreshOnceSettled(); }
   });
@@ -2887,6 +2912,12 @@ if (window.rouhSendPressed) {
    conversation is still growing when it lands: a picture coming in, the
    last of a card being drawn. The reader scrolling away ends that at once,
    and a reply still being written is followed by scrollDown() as ever. */
+if ($('liveStopBtn')) $('liveStopBtn').addEventListener('click', function () { stopTheTurn(); });
+/* A press on the box's own buttons leaves the words' focus where it is while the keyboard is up, so Settings
+   or + never puts the keyboard away under the finger. */
+composerControls.addEventListener('mousedown', function (e) {
+  if (document.documentElement.classList.contains('kb-up')) e.preventDefault();
+});
 var jumpBtn = $('jumpLatest');
 var jumpHold = 0;
 function toLatest() {

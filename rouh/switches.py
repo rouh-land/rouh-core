@@ -126,7 +126,10 @@ def on(name: str, org_id: str | None = None) -> bool:
         return True
     state, by = (row if row is not None else (None, ""))
     value = True if state is None else bool(state)
-    if state is None and key[1] in creator_only():
+    if key[1] in OFF_UNTIL_CHOSEN:
+        # Rouh's own hand put it on, or nobody did: off until a person turns it on.
+        value = bool(state) and not str(by or "").startswith(ROUHS_OWN)
+    elif state is None and key[1] in creator_only():
         value = _creator_default(key[0], key[1])
     elif state and by == "registered" and key[1] in _trial():
         value = _trial_written_on(key[0], key[1])
@@ -136,6 +139,13 @@ def on(name: str, org_id: str | None = None) -> bool:
         _seen[key] = (now, value)
     return value
 
+
+#: Switches that are off until a person turns them on, whatever Rouh itself wrote: Petar, 22 December 2026, of
+#: the line under a chat's earlier messages: "Remove the 'everything above is from earlier' line. If that's a
+#: gene toggle it off without deleting."
+OFF_UNTIL_CHOSEN = frozenset({"earlier_when"})
+#: How `changed_by` begins when Rouh, and no person, wrote a switch.
+ROUHS_OWN = ("night ", "registered", "Mutations: on by default", "on by itself", "off by itself", "on again:")
 
 #: What a switch of the Creator Rouh's own says it was made by, on any other Rouh.
 CREATOR_ONLY_BY = "off by itself: only the Creator Rouh has this on"

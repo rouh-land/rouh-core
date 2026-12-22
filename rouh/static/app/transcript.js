@@ -714,14 +714,11 @@ function actIcon(kind) {
   } else if (kind === 'when') {
     svg.appendChild(svgEl('circle', { cx: '12', cy: '12', r: '9' }));
     svg.appendChild(svgEl('path', { d: 'M12 7.5V12l3 2' }));
+  } else if (kind === 'more') {
+    svg.appendChild(svgEl('path', { d: 'M5 12h.01M12 12h.01M19 12h.01', 'stroke-width': '2.6' }));
   } else if (kind === 'plain') {
     // Three lines growing shorter: the same said in fewer, plainer words (`rouh/say_plainer.py`).
     svg.appendChild(svgEl('path', { d: 'M4 7h16M4 12h11M4 17h6' }));
-  } else if (kind === 'sayall') {
-    // The speaker with a turning arrow: every answer, not this one (Read answers aloud, `speakAllPaint`).
-    svg.appendChild(svgEl('path', { d: 'M3 9.5h3L10 6v12l-4-3.5H3z' }));
-    svg.appendChild(svgEl('path', { d: 'M14 8.5a5 5 0 0 1 6.5 1.2M20.5 6.8v3h-3' }));
-    svg.appendChild(svgEl('path', { d: 'M20.5 14.3A5 5 0 0 1 14 15.5M14 18.2v-3h3' }));
   } else if (kind === 'say') {
     // A speaker with its sound, and while it reads, a square to stop it.
     svg.appendChild(svgEl('path', { class: 'ico-say', d: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4z' }));
@@ -879,11 +876,13 @@ function fitActs(turn) {
     if (!mine) {
       var say = actBtn('say', 'Read this aloud');
       say.setAttribute('aria-pressed', 'false');
-      say.addEventListener('click', function () { readAloud(say, turnWords(turn)); });
+      say.addEventListener('click', function () {
+        // The switch for every answer comes with the first press, and only then (Petar, 22 December 2026:
+        // "When you press read aloud once, it turns into a duplex of stop button and small toggle switch").
+        if (!askai && !notice && !row.querySelector('.act-sayall')) { say.after(speakAllBtn()); speakAllTold(); }
+        readAloud(say, turnWords(turn));
+      });
       row.appendChild(say);
-      // And beside it the switch for every answer (Petar, 7 December 2026: "We already have an icon for
-      // speaking it once. We can have a toggle next to it"): Voice replies, which was on the box.
-      if (!askai && !notice) row.appendChild(speakAllBtn());
     }
     // Say it more simply, on an answer, while its switch is on (`rouh/say_plainer.py`).
     if (!mine && !askai && !notice && plainerOn()) {
@@ -892,6 +891,8 @@ function fitActs(turn) {
       row.appendChild(plain);
     }
     row.__steps = steps;
+    ACTS_KIDS.observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-pressed', 'aria-checked'] });
+    if (ACTS_WIDTH) ACTS_WIDTH.observe(row); else actsFitSoon(row);
   }
   // When it was: the stored message's own time, and for one drawn live, the
   // moment it was finished here.
@@ -914,11 +915,142 @@ function fitActs(turn) {
   return row;
 }
 
+/* ---------- one line of buttons under a message, whatever it holds ----------
+
+   Petar, 22 December 2026: "Answer options ... Those icons should never overflow to two lines." A long answer
+   has up to a dozen, some put there by other features. Their order is the style sheet's (`.turn-acts .act-*`),
+   the same under every answer; the row is one line tall, and what does not fit is reached from More at its
+   right end, which lists those buttons by name and presses the very ones that are out of sight. Whether More
+   is needed is measured when a row changes or its width does, all rows in one pass before the next frame. */
+var ACTS = { rows: /** @type {Set<HTMLElement>} */ (new Set()), queued: false };
+
+function actsFit() {
+  ACTS.queued = false;
+  var rows = Array.from(ACTS.rows), over = [], i;
+  ACTS.rows.clear();
+  var wide = rows.map(function (row) { return row.offsetWidth; });
+  for (i = 0; i < rows.length; i++) rows[i].classList.toggle('is-tight', wide[i] > 0 && wide[i] < 215);
+  for (i = 0; i < rows.length; i++) {
+    // What More takes at the end is given back first: the question is whether all fits without it.
+    var room = wide[i], need = 0, gap = parseFloat(getComputedStyle(rows[i]).columnGap) || 0;
+    for (var c = rows[i].firstElementChild; c; c = c.nextElementSibling) {
+      var w = /** @type {HTMLElement} */ (c).offsetWidth;
+      if (w && !c.classList.contains('act-more')) need += w + gap;
+    }
+    // Not on the screen: nothing to measure, and the watch on its width asks again when it is.
+    over.push(room ? need - gap > room + 0.5 : null);
+  }
+  for (i = 0; i < rows.length; i++) {
+    if (over[i] === null || rows[i].classList.contains('is-over') === over[i]) continue;
+    if (over[i] && !rows[i].querySelector(':scope > .act-more')) {
+      var more = actBtn('more', 'More for this message');
+      more.setAttribute('aria-haspopup', 'menu');
+      more.setAttribute('aria-expanded', 'false');
+      more.addEventListener('click', actsMore);
+      rows[i].appendChild(more);
+    }
+    rows[i].classList.toggle('is-over', !!over[i]);
+  }
+}
+
+/** @param {HTMLElement} row */
+function actsFitSoon(row) {
+  ACTS.rows.add(row);
+  if (ACTS.queued) return;
+  ACTS.queued = true;
+  requestAnimationFrame(actsFit);
+}
+var ACTS_WIDTH = window.ResizeObserver ? new ResizeObserver(function (seen) {
+  seen.forEach(function (s) { actsFitSoon(/** @type {HTMLElement} */ (s.target)); });
+}) : null;
+var ACTS_KIDS = new MutationObserver(function (seen) {
+  seen.forEach(function (s) { actsFitSoon(/** @type {HTMLElement} */ (s.target)); });
+});
+
+/** The buttons of a row that did not fit on its line. @param {HTMLElement} row */
+function actsHidden(row) {
+  var foot = row.getBoundingClientRect().bottom;
+  return /** @type {HTMLButtonElement[]} */ (Array.from(row.querySelectorAll('.act:not(.act-more)'))).filter(function (b) {
+    return b.offsetWidth > 0 && b.getBoundingClientRect().top >= foot - 4;
+  }).sort(function (a, b) { return Number(getComputedStyle(a).order) - Number(getComputedStyle(b).order); });
+}
+
+/** @this {HTMLElement} */
+function actsMore() {
+  var more = this, row = /** @type {HTMLElement} */ (more.parentElement);
+  if (more.getAttribute('aria-expanded') === 'true') { actsMoreShut(); return; }
+  actsMoreShut();
+  var menu = el('div', 'acts-menu');
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'More for this message');
+  actsHidden(row).forEach(function (b) {
+    var it = el('button', 'acts-menu-row');
+    it.type = 'button';
+    it.setAttribute('role', 'menuitem');
+    it.disabled = b.disabled;
+    var ico = b.querySelector('svg');
+    if (ico) it.appendChild(ico.cloneNode(true));
+    it.appendChild(el('span', '', b.dataset.firstName || b.getAttribute('aria-label') || b.title));
+    it.addEventListener('click', function () { actsMoreShut(); b.click(); });
+    menu.appendChild(it);
+  });
+  if (!menu.firstChild) return;
+  document.body.appendChild(menu);
+  more.setAttribute('aria-expanded', 'true');
+  // Over the row when there is room there, else under it, and always inside what can be seen.
+  var r = more.getBoundingClientRect(), seen = window.visualViewport;
+  var top = seen ? seen.offsetTop : 0, foot = top + (seen ? seen.height : window.innerHeight);
+  var above = r.top - top - 16, below = foot - r.bottom - 16, up = above >= menu.offsetHeight || above >= below;
+  menu.style.maxHeight = Math.max(100, up ? above : below) + 'px';
+  menu.style.top = Math.round(up ? r.top - Math.min(menu.offsetHeight, above) - 6 : r.bottom + 6) + 'px';
+  menu.style.left = Math.round(Math.max(8, Math.min(r.right, document.documentElement.clientWidth - 8) - menu.offsetWidth)) + 'px';
+  ACTS_OPEN = { menu: menu, more: more };
+  /** @type {HTMLElement} */ (menu.firstChild).focus({ preventScroll: true });
+}
+
+var ACTS_OPEN = /** @type {{ menu: HTMLElement, more: HTMLElement } | null} */ (null);
+/** @param {boolean} [back] put the focus back on More */
+function actsMoreShut(back) {
+  var o = ACTS_OPEN;
+  if (!o) return;
+  ACTS_OPEN = null;
+  o.menu.remove();
+  o.more.setAttribute('aria-expanded', 'false');
+  if (back) o.more.focus({ preventScroll: true });
+}
+document.addEventListener('pointerdown', function (e) {
+  var t = /** @type {Node} */ (e.target);
+  if (ACTS_OPEN && !ACTS_OPEN.menu.contains(t) && !ACTS_OPEN.more.contains(t)) actsMoreShut();
+}, true);
+document.addEventListener('scroll', function (e) {
+  if (ACTS_OPEN && e.target !== ACTS_OPEN.menu) actsMoreShut();
+}, true);
+window.addEventListener('keydown', function (e) {
+  if (!ACTS_OPEN) return;
+  if (e.key === 'Escape') {
+    e.preventDefault(); e.stopPropagation();
+    actsMoreShut(true);
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    var all = Array.from(ACTS_OPEN.menu.querySelectorAll('.acts-menu-row:not(:disabled)'));
+    var at = all.indexOf(/** @type {Element} */ (document.activeElement));
+    /** @type {HTMLElement} */ (all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]).focus();
+  }
+}, true);
+// A button out of sight on the row, reached with Tab: More stands for it.
+document.addEventListener('focusin', function (e) {
+  var b = /** @type {HTMLElement} */ (e.target), row = b.parentElement;
+  if (!row || !row.classList.contains('is-over') || b.classList.contains('act-more')) return;
+  if (b.getBoundingClientRect().top < row.getBoundingClientRect().bottom - 4) return;
+  var more = /** @type {HTMLElement | null} */ (row.querySelector(':scope > .act-more'));
+  if (more) more.focus({ preventScroll: true });
+});
+
 /* Read answers aloud: the one setting for every answer (Voice replies, `setVoice` in app/controls.js), as a
-   switch under each answer beside the speaker that reads that one, saying what it is in words, "Read aloud: On"
-   (the trial of 7 December 2026: "The 'On' switch doesn't say what it turns on"). It presses the setting's own button, so
-   the press is the one a browser waits for before it will play sound, and every copy of it is repainted from
-   the setting when it changes (`rouh:voice-replies`). */
+   small switch beside Stop, on an answer whose Read this aloud was pressed (Petar, 22 December 2026: "If I turn
+   the toggle switch it stays on. But this switch appears only if we pressed the read aloud once"). It presses
+   the setting's own button, so the press is the one a browser waits for before it will play sound, and every
+   copy of it is repainted from the setting when it changes (`rouh:voice-replies`). */
 function speakAllOn() {
   var b = $('voiceBtn');
   return !!b && b.getAttribute('aria-pressed') === 'true';
@@ -927,23 +1059,37 @@ function speakAllOn() {
 /** @param {HTMLElement} b @param {boolean} on */
 function speakAllSays(b, on) {
   b.setAttribute('aria-checked', on ? 'true' : 'false');
-  var said = 'Read answers aloud: ' + (on ? 'on' : 'off');
+  var said = 'Read every answer aloud: ' + (on ? 'on' : 'off');
   if (b.dataset.tip !== undefined) b.dataset.tip = said; else b.title = said;
-  var state = b.querySelector('.act-state');
-  if (state) state.textContent = on ? 'Read aloud: On' : 'Read aloud: Off';
+}
+
+/** Said once on this device, the first time the switch comes up: it has no word on it (trials 2952 and 2953). */
+function speakAllTold() {
+  try {
+    if (localStorage.getItem('rouh.sayAllTold') === '1') return;
+    localStorage.setItem('rouh.sayAllTold', '1');
+  } catch (err) { return; }
+  notify('The switch beside Stop is for every answer.', { now: true,
+    body: speakAllOn() ? 'It is on: each new answer is read aloud. Turn it off to hear only the ones you press.'
+      : 'Turn it on and each new answer is read aloud too.' });
 }
 
 function speakAllBtn() {
-  var b = actBtn('sayall', 'Read answers aloud');
+  var b = el('button', 'act act-sayall');
+  b.type = 'button';
   b.setAttribute('role', 'switch');
+  b.setAttribute('aria-label', 'Read every answer aloud');
   b.dataset.first = 'act-sayall';
-  b.dataset.firstName = 'Read answers aloud';
+  b.dataset.firstName = 'Read every answer aloud';
   b.dataset.firstTip = 'On, Rouh reads every answer out loud as it arrives, in every chat. The same switch is in Chat Settings.';
-  b.appendChild(el('span', 'act-state', ''));
+  b.appendChild(el('span', 'act-sw'));
   speakAllSays(b, speakAllOn());
   b.addEventListener('click', function () {
     var v = $('voiceBtn');
     if (v) v.click();
+    // The switch has no word on it, so what it did is said once pressed (trial 2952).
+    notify(speakAllOn() ? 'Every answer is read aloud from now on.' : 'Answers stay silent from now on.',
+      { tone: 'success', now: true, body: speakAllOn() ? 'In every chat, until you turn this switch off.' : 'Press the speaker under one to hear it.' });
   });
   return b;
 }
@@ -1920,12 +2066,25 @@ function restoreTranscript(entries) {
   // reads them, and no longer a notice; what is asked is whether anybody talked.
   var talked = entries.some(function (e) { return e && !e.notice && e.role === 'user'; });
   if (last && talked) {
-    noteUnder(last.turn, el('div', 'turn-note from-earlier', 'Everything above is from earlier.'));
+    earlierNote(last.turn);
   }
   // And where each fork of it came off, among the messages it came off.
   forkMarksDraw();
   scrollDown(true);
   return !!last;
+}
+
+/* "Everything above is from earlier", under the last message a chat was opened with. Off unless its switch in
+   Mutations is turned on (`earlier_when`, rouh/first_sure.py): Petar, 22 December 2026: "Remove the "everything
+   above is from earlier" line. If that's a gene toggle it off without deleting." */
+/** @param {HTMLElement} turn */
+function earlierNote(turn) {
+  var on = false;
+  try {
+    var told = document.getElementById('rouhFirstSure');
+    on = !!told && (JSON.parse(told.textContent || '{}').on || []).indexOf('earlier_when') >= 0;
+  } catch (err) { /* not told: off */ }
+  if (on) noteUnder(turn, el('div', 'turn-note from-earlier', 'Everything above is from earlier.'));
 }
 
 /* A chat beside this one on its strip of forks, drawn into `host` - the
@@ -1952,7 +2111,6 @@ function drawTranscriptInto(host, entries, marks) {
       var drew = drawStored(entries[i], null, last);
       if (drew) last = drew;
     }
-    if (last) noteUnder(last.turn, el('div', 'turn-note', 'Everything above is from earlier.'));
     forkMarksDraw();
   } finally {
     HOST.el = null;
@@ -2379,11 +2537,12 @@ function dotsSay(words) {
 function liveLineFit() {
   var line = $('liveLine');
   if (!line) return;
-  var on = !!S.busy;
+  var also = $('liveStopBtn');
+  var on = !!S.busy || !!(also && !also.hidden);
   if (line.hidden !== !on) line.hidden = !on;
   if (!on) return;
   var said = line.querySelector('.live-line-said');
-  var words = TRACE.now || 'Sending';
+  var words = S.busy ? TRACE.now || 'Sending' : 'Speaking';
   if (said && said.textContent !== words) said.textContent = words;
 }
 
@@ -2699,13 +2858,18 @@ function showStop() {
   // watcher of the page (17 December 2026).
   if (b && b.hidden !== !stop) b.hidden = !stop;
   if (go && go.hidden !== stop) go.hidden = stop;
+  // With words typed the last spot is Send's, so Stop stands at the end of the live line instead, and the
+  // words are kept (Petar, 22 December 2026: one last button that changes, and Stop never out of reach).
+  var beside = $('liveStopBtn'), also = turnIsRunning() && typed;
+  if (beside && beside.hidden !== !also) beside.hidden = !also;
   liveLineFit();
   composerShape();
 }
 
-/* The box's shape (Petar, 7 December 2026: "I liked that both companies bring input to a single line, without
-   many options when you are not typing. Just microphone and attach file"). Idle, it is one line - Attach, the
-   words, Dictate and the wave (and Stop while an answer is written) - and the style sheet does the rest
+/* The box's shape (Petar, 7 December 2026: "I liked that both companies bring input to a single line"). Idle,
+   it is one line - its five buttons with the words between them, the same five in the same places as when it
+   is open (Petar, 22 December 2026: "Every time in every chat I have a different set of options ... be able
+   to fit always in one line of buttons") - and the style sheet does the rest
    (`#composerBox.idle`, "the chat's buttons are circles" in app.css). It opens once the words are pressed or
    anything is in it, and stays open while it is being used: a press inside it keeps it open, so a tool under
    the words is never pulled away from under the pointer; a press anywhere else, or the focus leaving it, lets
@@ -2723,7 +2887,7 @@ function composerShape() {
   var shown = function (/** @type {string} */ id) { var n = $(id); return !!n && !n.hidden; };
   var busy = typed || (document.activeElement === input && !input.dataset.loadFocus) || SHAPE.kept
     || shown('attachRow') || shown('pictureBar') || shown('dictationNote') || shown('pageAbout') || shown('readingPop')
-    || shown('modelPop') || shown('voicePop');
+    || shown('modelPop');
   box.classList.toggle('has-text', typed);
   if (box.classList.contains('idle') === !busy && SHAPE.painted) return;
   SHAPE.painted = true;
