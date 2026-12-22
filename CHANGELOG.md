@@ -6,6 +6,25 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.17.2 - 22 December 2026
+
+Commit `af795a2baecf`.
+
+- Setup: at the address step a name can move here from another of your Rouhs
+- Changelog: Rouh 1.17.0 [skip ci]
+- Updates: the Creator Rouh knows its release number again
+- Rouh tells rouh.land its version, so we can see how many Rouhs are behind
+
+## Rouh 1.17.1 - 21 December 2026
+
+Commit `67523dfc931d`.
+
+- Models: Fetch now and Sync in sight at the top of the Models page, one pair
+- Relay: a deleted Rouh lets its address go, and a name another of your Rouhs has is named and moved
+- Claude code chats: work that collides is merged by the chat's own session, said to be not live, and landed again by itself
+- Rouh: the Active bar, the title bar, Chats, the chats above and the Canvas share one thickness and one round end
+- Models: Fetch now beside Sync gets rouh.land's model standard this moment
+
 ## Rouh 1.17.0 - 21 December 2026
 
 Commit `bd2dc334ef72`. Changes an installation's settings.
