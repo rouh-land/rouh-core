@@ -730,6 +730,8 @@ function findAct(what, i) {
 function findGo(row) {
   if (!row) return;
   var how = (row.open && row.open.how) || 'none';
+  // Found by its name in the other alphabet, or past an accent (`rouh/first_handy.py`, find_alphabet).
+  if (row.alphabet && window.RouhHandy) window.RouhHandy.used('find_alphabet', 'opened', row.type);
   findShow(false);
   // What the server just said this folder is. A task and a project are both
   // a page on the canvas and both are addressed by their folder, so the

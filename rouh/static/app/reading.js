@@ -522,6 +522,8 @@ function contentPaint(d) {
   }
   var sent = sentPaint(d);
   if (sent) cpop.appendChild(sent);
+  // And what the chat has cost in money (`rouh/first_handy.py`, chat_money).
+  if (sent && window.RouhHandy) window.RouhHandy.money(sent, currentChat());
 }
 
 /** What else goes with every message, and the total at the foot (rouh/reading.py `sent_now`; Petar, 25 November

@@ -333,6 +333,8 @@ function chRow(c, depth, subs, up, open) {
   // A chat in one of the Active groups carries the group's tile (`rouh/first_settled.py`, chat_active_tile).
   var settledB = /** @type {any} */ (window).RouhSettledB;
   if (settledB) settledB.chatTile(top, b, c.id);
+  // A chat whose box still holds words not sent says Draft (`rouh/first_handy.py`, draft_mark).
+  if (window.RouhHandy) window.RouhHandy.draftMark(top, b, c.id);
   card.appendChild(b);
   return card;
 }

@@ -216,6 +216,20 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
         files = []
     if files:
         found = objects.ranked(found + files)[:limit * 8]
+    # No name found, only words inside things or nothing: the names once more, in one spelling for both
+    # alphabets and with the accents off (`rouh/first_handy.py`, find_alphabet).
+    alphabet: set[tuple[str, str]] = set()
+    if (places is not None and not found_places and not any(h.get("matched") == "title" for h in found)
+            and places("find_alphabet")):
+        from . import first_handy
+
+        try:
+            had = {(h["type"], h["id"]) for h in found}
+            more = [h for h in first_handy.other_alphabet(store, words) if (h["type"], h["id"]) not in had]
+            alphabet = {(h["type"], h["id"]) for h in more}
+            found = objects.ranked(more + found)[:limit * 8]
+        except Exception:
+            log.exception("the names could not be searched in the other alphabet for %r", query)
     asked = number_asked(query)
     if asked:
         try:
@@ -249,7 +263,11 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
               and (not only or hit["type"] in only)]
     wanted = wanted[:max(0, limit - len(out["results"]))]
     _label(store, wanted)
-    out["results"] = out["results"] + [_line(store, hit, words) for hit in wanted]
+    lines = [_line(store, hit, words) for hit in wanted]
+    for line in lines:
+        if (line["type"], line["id"]) in alphabet:
+            line["alphabet"] = True
+    out["results"] = out["results"] + lines
     return out
 
 

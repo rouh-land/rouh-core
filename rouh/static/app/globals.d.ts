@@ -51,6 +51,10 @@ interface Window {
   RouhMusicHost: Record<string, any>;
   RouhIdeasHost: Record<string, any>;
   /** Night 79's genes (`rouh/first_known.py`), set by app/new_here.js. */
+  /** Night 81's genes (`rouh/first_handy.py`), set by app/new_here.js. */
+  RouhHandy?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void;
+    fileOnce(list: File[], had: any[], then: (keep: File[]) => void): boolean;
+    draftMark(top: HTMLElement, row: HTMLElement, id: string): void; money(box: HTMLElement, chat: string): void };
   RouhSettled?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   RouhKnown?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; name(id: string, name: string): string; busySince(id: string, busy: boolean): number; answering(): boolean };
   RouhInstrHost: Record<string, any>;

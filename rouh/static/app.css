@@ -14054,7 +14054,7 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 }
 .warm-find-clear:hover > span { background: var(--dim); color: var(--bg); }
 /* List messages: the box, the count and the steps make way for the list, which scrolls inside the sheet. */
-.warm-find:is([data-tab="list"], [data-tab="days"], [data-tab="files"]) > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) { display: none; }
+.warm-find:is([data-tab="list"], [data-tab="days"], [data-tab="files"], [data-tab="links"]) > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) { display: none; }
 /* Files, Find's tab where the Files pill was (13 December 2026): its list scrolls inside the sheet. */
 .warm-find > .fond-files { padding: 4px 0 0; }
 .warm-find > .fond-files .fond-files-ul { max-height: min(60vh, calc(var(--screen-h, 100dvh) - 240px)); overflow-y: auto; overscroll-behavior: contain; }
@@ -14090,7 +14090,7 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 .warm-find-list-say { margin: 2px 10px 4px; font-size: 12.5px; color: var(--dim); }
 /* Side chats whose names hold the words, under the count (Petar, 9 December 2026). */
 .warm-find-forks { flex: 1 1 100%; min-width: 0; padding-bottom: 4px; }
-.warm-find-forks[hidden], .warm-find:is([data-tab="list"], [data-tab="days"], [data-tab="files"]) > .warm-find-forks { display: none; }
+.warm-find-forks[hidden], .warm-find:is([data-tab="list"], [data-tab="days"], [data-tab="files"], [data-tab="links"]) > .warm-find-forks { display: none; }
 /* Days, Find's third tab (Petar, 10 December 2026): each day with how many messages under it. */
 .warm-find-tab[hidden] { display: none; }
 .warm-find-day { display: grid; gap: 2px; }
@@ -15494,3 +15494,50 @@ html.chats-list.settled-setup-room #chatCol #chatSetup:not([hidden]) + #chomeLis
 #chomeList .chm-card.sd-drop-on { outline: 2px dashed var(--accent); outline-offset: -2px; }
 
 /* --- end piece D --- */
+
+
+/* ---------- night 81: rouh/first_handy.py (app/new_here.js) ---------- */
+.att.hd-twin { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hd-draft { flex: none; font-size: 12px; font-weight: 600; color: var(--accent); }
+.hd-forgot { flex-wrap: nowrap; padding-left: 14px; min-height: 56px; }
+.hd-since { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; font-size: 12.5px; color: var(--dim); }
+.hd-since::before, .hd-since::after { content: ""; flex: 1 1 0; border-top: 1px solid var(--line); }
+.hd-money { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 10px;
+  border: 0; border-radius: var(--radius-s); background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.hd-money:hover { background: var(--accent-soft); }
+.hd-money b { color: var(--accent); font-variant-numeric: tabular-nums; }
+.hd-sort { display: inline-flex; align-items: baseline; gap: 4px; margin: -6px -10px; padding: 6px 10px; min-width: calc(100% + 20px); border: 0; background: none;
+  color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+@media (hover: hover) { .hd-sort:hover { background: var(--accent-soft); } }
+/* What can be pressed shows it: faint where a finger is, on pointing at a desk. */
+.hd-sort::after { content: "\2195"; color: var(--dim); opacity: 0; }
+@media (hover: none) { .hd-sort::after { opacity: 1; } }
+.hd-sort:hover::after, .hd-sort:focus-visible::after { opacity: 1; }
+th[aria-sort] > .hd-sort::after { color: inherit; opacity: 1; }
+th[aria-sort="ascending"] > .hd-sort::after { content: "\2191"; }
+th[aria-sort="descending"] > .hd-sort::after { content: "\2193"; }
+.hd-filter { flex: none; margin: 12px 16px 0; min-height: 44px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.hd-totals:not([hidden]) + .kn-table-foot { border-top: 0; padding-top: 0; }
+.hd-totals { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 6px 16px; border-top: 1px solid var(--line); font-size: 13px; }
+.hd-totals[hidden] { display: none; }
+.hd-totals-say { color: var(--dim); }
+@media (max-width: 700px) { .hd-totals-say { flex: 1 0 100%; margin-top: 6px; } .hd-total { padding: 0 12px 0 0; } }
+.hd-total { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: var(--radius-s); background: none;
+  color: var(--text); font: inherit; cursor: pointer; }
+.hd-total:hover { background: var(--accent-soft); }
+.hd-total b { font-variant-numeric: tabular-nums; }
+.hd-code-save { position: absolute; top: 4px; right: 32px; background: var(--bg); box-shadow: 0 0 0 3px var(--bg); }
+@media (max-width: 700px) { .code-box:has(> .hd-code-save) > pre { padding-top: 38px; } }
+.hd-code-save:hover { background: var(--panel-2); }
+.hd-files-all { margin: 0 4px 6px; min-height: 44px; }
+/* One tab more: on a narrow chat the tabs go onto a second line, and Done keeps its corner. */
+.warm-find-tabs:has(#chatFindTabLinks:not([hidden])) { flex-wrap: wrap; position: relative; padding-right: 64px; }
+.warm-find-tabs:has(#chatFindTabLinks:not([hidden])) > .warm-find-done { position: absolute; top: 0; right: 0; }
+a.hd-link { text-decoration: none; }
+.hd-money:focus-visible, .hd-sort:focus-visible, .hd-filter:focus-visible, .hd-total:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lightbox.hd-zooms { overflow: hidden; }
+.lightbox.hd-zooms img { cursor: zoom-in; transition: transform 0.18s ease; }
+.lightbox.hd-zoomed img { cursor: zoom-out; transform: scale(2.5); touch-action: none; }
+.lightbox.hd-zoomed .lightbox-foot, .lightbox.hd-zoomed .lightbox-step { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .lightbox.hd-zooms img { transition: none; } }

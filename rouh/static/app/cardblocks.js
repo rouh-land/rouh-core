@@ -188,7 +188,9 @@ function renderMarkdown(src) {
       flushPara();
       var code = [];
       for (i++; i < lines.length && lines[i].trim().indexOf(fence[1]) !== 0; i++) code.push(lines[i]);
-      out.push('<div class="code-box"><pre class="md-code"><code>' + esc(code.join('\n')) +
+      // What it is written in, where the fence says, for saving it as a file (`rouh/first_handy.py`, code_save).
+      var written = /^\s*[`~]{3,}\s*([\w+#.-]{1,20})/.exec(line);
+      out.push('<div class="code-box"' + (written ? ' data-lang="' + esc(written[1].toLowerCase()) + '"' : '') + '><pre class="md-code"><code>' + esc(code.join('\n')) +
         '</code></pre>' + CODE_COPY + '</div>');
       continue;
     }

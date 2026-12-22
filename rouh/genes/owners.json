@@ -8552,6 +8552,407 @@
     "rouh/suggested_replies.py"
    ]
   },
+  "n81-find-alphabet": {
+   "name": "Search finds a name in the other alphabet",
+   "what": "A name typed in Latin letters finds what is written in Cyrillic, and the other way round, and a missing accent no longer hides a name.",
+   "switch": "find_alphabet",
+   "signals": {
+    "events": {
+     "opened": "You opened something Search found only because it reads both alphabets and ignores accents"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/searching.py",
+    "rouh/static/app/search.js"
+   ]
+  },
+  "n81-paste-table": {
+   "name": "A pasted table keeps its rows and columns",
+   "what": "Cells copied from a spreadsheet or a web page and pasted into the message box arrive as a table, not as run-together words or a picture.",
+   "switch": "paste_table",
+   "signals": {
+    "events": {
+     "pasted": "You pasted a table into the message box and it kept its rows and columns"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n81-screen-awake": {
+   "name": "The screen stays on while Rouh works or listens",
+   "what": "While an answer is being written or spoken, or the microphone is open, the phone or computer does not dim and lock, and it may again half a minute after.",
+   "switch": "screen_awake",
+   "signals": {
+    "events": {
+     "kept": "Your screen stayed on through an answer or a spoken message that took half a minute or more"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n81-file-once": {
+   "name": "The same file is attached once",
+   "what": "A file chosen, pasted or dropped twice for one message is kept once; its chip lights up instead of a second copy going up.",
+   "switch": "file_once",
+   "signals": {
+    "events": {
+     "spared": "You attached a file that was already with the message, and it was kept once"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/attachments.js"
+   ]
+  },
+  "n81-link-clean": {
+   "name": "A pasted link loses its tracking tail",
+   "what": "A web address pasted into the message box loses the parts that only track where it was copied from (utm_, fbclid, gclid); Undo brings them back.",
+   "switch": "link_clean",
+   "signals": {
+    "events": {
+     "cleaned": "You pasted a link and its tracking tail was left off"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n81-draft-mark": {
+   "name": "A chat with unsent words says Draft",
+   "what": "In the list of chats, a chat whose box still holds words you had not sent says Draft beside its time.",
+   "switch": "draft_mark",
+   "signals": {
+    "events": {
+     "opened": "You opened a chat marked Draft from the list"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/chathome.js"
+   ]
+  },
+  "n81-forgot-file": {
+   "name": "Said attached, but nothing is",
+   "what": "When a message says a file is attached and none is, one line over the box says so, with Attach a file.",
+   "switch": "forgot_file",
+   "signals": {
+    "events": {
+     "attached": "You pressed Attach a file on the line that said none was with the message"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n81-new-since": {
+   "name": "Where the new part of a chat starts",
+   "what": "A chat that went on while you were elsewhere shows a thin line, New since 14:05, above the first message you have not seen.",
+   "switch": "new_since",
+   "signals": {
+    "events": {
+     "seen": "You came back to a chat and the line showed where the new part starts"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n81-chat-money": {
+   "name": "What a chat has cost, where its size is said",
+   "what": "The panel that opens from a chat's 1.9k tokens a message also says what the chat has cost in money, with a press to what it went on.",
+   "switch": "chat_money",
+   "signals": {
+    "events": {
+     "opened": "You pressed what this chat has cost in the Included content panel"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/reading.js"
+   ]
+  },
+  "n81-table-total": {
+   "name": "A table's number columns are added up",
+   "what": "A table opened at full size says under it what each column of amounts adds up to; columns of years, percentages or mixed units are left out.",
+   "switch": "table_total",
+   "signals": {
+    "events": {
+     "copied": "You pressed a column's total to copy it"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n81-table-sort": {
+   "name": "Sort a table by a column",
+   "what": "Press a column's heading in a table Rouh wrote to sort by it, again for the other way, and once more for the order it came in.",
+   "switch": "table_sort",
+   "signals": {
+    "events": {
+     "sorted": "You pressed a column's heading to sort a table"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n81-table-filter": {
+   "name": "Keep only the rows you look for",
+   "what": "A long table opened at full size has a box that keeps only the rows holding the words typed in it.",
+   "switch": "table_filter",
+   "signals": {
+    "events": {
+     "filtered": "You typed in a long table's box to keep only some rows"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n81-files-all": {
+   "name": "All of a chat's files in one download",
+   "what": "The Files tab of Find in this chat has Download all: every file and picture of the chat in one zip.",
+   "switch": "files_all",
+   "signals": {
+    "events": {
+     "saved": "You pressed Download all in a chat's Files"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n81-code-save": {
+   "name": "Save a block of code as a file",
+   "what": "A block of code in an answer has a save button beside Copy, which gives a file with the right ending for what it is.",
+   "switch": "code_save",
+   "signals": {
+    "events": {
+     "saved": "You saved a block of code from an answer as a file"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n81-chat-links": {
+   "name": "The links in this chat",
+   "what": "Find in this chat has a Links tab beside Files: every web address in the chat, newest first, each with who gave it.",
+   "switch": "chat_links",
+   "signals": {
+    "events": {
+     "opened": "You opened a link from a chat's Links tab"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n81-link-over": {
+   "name": "Paste a link over words",
+   "what": "Select words in the message box and paste an address: the words become the link instead of being replaced by it.",
+   "switch": "link_over",
+   "signals": {
+    "events": {
+     "linked": "You pasted an address over selected words and they became a link"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n81-mark-keys": {
+   "name": "Ctrl+B and Ctrl+I in the message box",
+   "what": "Ctrl or Cmd with B or I makes the selected words bold or italic in the message box, and again takes it off.",
+   "switch": "mark_keys",
+   "signals": {
+    "events": {
+     "marked": "You made words bold or italic with the keyboard in the message box"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/newcomer.js"
+   ]
+  },
+  "n81-copy-key": {
+   "name": "Alt+C copies the newest answer",
+   "what": "Alt+C copies Rouh's newest answer, from the empty message box or anywhere on the chat.",
+   "switch": "copy_key",
+   "signals": {
+    "events": {
+     "copied": "You pressed Alt+C and the newest answer was copied"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/newcomer.js"
+   ]
+  },
+  "n81-chat-step": {
+   "name": "Alt with Page Up or Page Down goes to the next chat",
+   "what": "Alt+Page Down opens the chat below in the list and Alt+Page Up the one above, without going back to the list.",
+   "switch": "chat_step",
+   "signals": {
+    "events": {
+     "stepped": "You went from one chat to the next with Alt and Page Up or Page Down"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/newcomer.js"
+   ]
+  },
+  "n81-picture-zoom": {
+   "name": "Press a picture to look closer",
+   "what": "A picture open at full size zooms in where the mouse is pressed, follows the pointer, and zooms out on the next press; pressing beside it still closes it.",
+   "switch": "picture_zoom",
+   "signals": {
+    "events": {
+     "zoomed": "You pressed a picture to look closer"
+    }
+   },
+   "files": [
+    "rouh/first_handy.py",
+    "rouh/web/first_handy.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
   "n80-quiet-no-action": {
    "name": "A notice with nothing to do waits under the bell",
    "what": "A notice whose own last words say there is nothing to do is filed under the bell instead of dropping in over the screen, and the phone stays quiet for it.",

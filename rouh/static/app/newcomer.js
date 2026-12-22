@@ -88,6 +88,10 @@ function knownKeys() {
     ['Alt+1 to Alt+9', 'Open what is in that place of Active'],
   ];
   if (known.on('new_chat_key')) more.push(['Alt+N', 'A new chat, ready to type in, from any screen']);
+  var handy = window.RouhHandy;
+  if (handy && handy.on('copy_key')) more.push(['Alt+C', 'Copy Rouh’s newest answer']);
+  if (handy && handy.on('chat_step')) more.push(['Alt+Page Up, Alt+Page Down', 'The chat above or below in your list']);
+  if (handy && handy.on('mark_keys')) more.push([CMD + 'B, ' + CMD + 'I', 'Bold or italic, for words selected in the message box']);
   if (known.on('escape_notice')) more.push(['Escape', 'With nothing open, put the newest notice away']);
   return more;
 }

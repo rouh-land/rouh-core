@@ -2493,12 +2493,14 @@ function findTab(which) {
   if (which === 'days' && (!dt || dt.hidden)) which = 'find';
   var ft = $('chatFindTabFiles');
   if (which === 'files' && (!ft || ft.hidden)) which = 'find';
-  var list = which === 'list', days = which === 'days', files = which === 'files';
-  panel.setAttribute('data-tab', list || days || files ? which : 'find');
-  [['chatFindTabFind', 'find'], ['chatFindTabList', 'list'], ['chatFindTabDays', 'days'], ['chatFindTabFiles', 'files']].forEach(function (pair) {
+  var kt = $('chatFindTabLinks');
+  if (which === 'links' && (!kt || kt.hidden)) which = 'find';
+  var list = which === 'list', days = which === 'days', files = which === 'files', links = which === 'links';
+  panel.setAttribute('data-tab', list || days || files || links ? which : 'find');
+  [['chatFindTabFind', 'find'], ['chatFindTabList', 'list'], ['chatFindTabDays', 'days'], ['chatFindTabFiles', 'files'], ['chatFindTabLinks', 'links']].forEach(function (pair) {
     var t = $(pair[0]);
     if (!t) return;
-    var on = (pair[1] === which) || (pair[1] === 'find' && !list && !days && !files);
+    var on = (pair[1] === which) || (pair[1] === 'find' && !list && !days && !files && !links);
     t.setAttribute('aria-selected', String(on));
     t.tabIndex = on ? 0 : -1;
   });
@@ -2511,7 +2513,10 @@ function findTab(which) {
   if (list) findListDraw();
   if (days) daysDraw();
   if (files) filesDraw();
-  if (list || days || files) {
+  var pk = $('chatLinksList');
+  if (pk) pk.hidden = !links;
+  if (links) handyLinksDraw();
+  if (list || days || files || links) {
     var q = /** @type {HTMLInputElement | null} */ ($('chatFindQ'));
     if (q && document.activeElement === q) q.blur();
   }
@@ -3117,6 +3122,7 @@ function filesDraw() {
     li.appendChild(b);
     ul.appendChild(li);
   });
+  handyFilesAll(list, files.length);
   list.appendChild(ul);
 }
 
@@ -7134,6 +7140,7 @@ function knownTableOpen(table) {
     foot.appendChild(save);
     dlg.appendChild(foot);
   }
+  handyTableDress(dlg, body, copy);
   dlg.addEventListener('close', function () { dlg.remove(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   document.body.appendChild(dlg);
@@ -8054,3 +8061,845 @@ if (settledD('page_keys')) {
 }
 
 /* --- end piece D --- */
+
+
+/* ---------- Night 81: handy in the first hours (`rouh/first_handy.py`) ----------
+
+   Told which are on in `#rouhFirstHandy`; each use is told to the server (`POST /api/first-handy`).
+   app/attachments.js, app/chathome.js, app/reading.js and app/search.js ask through `window.RouhHandy`. */
+
+/** @type {{on: string[]}} */
+var HANDY = (function () {
+  try {
+    var node = document.getElementById('rouhFirstHandy');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function handyOn(name) { return HANDY.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function handyUsed(name, event, detail) {
+  if (!handyOn(name)) return;
+  gentleFetch('/api/first-handy', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** The chat's message box. @returns {HTMLTextAreaElement | null} */
+function handyBox() { return /** @type {HTMLTextAreaElement | null} */ ($('input')); }
+
+/* --- invisible, and what a paste does: paste_table, link_clean, link_over --- */
+
+/** What only says where an address was copied from; "si" only where it is known to be that. */
+var HANDY_TAIL = /^(?:utm_\w+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|igshid|igsh|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|vero_id)$/i;
+var HANDY_SI = /^https?:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|spotify\.com)\//i;
+
+/** An address without its tracking tail, every other character as it was. @param {string} url */
+function handyClean(url) {
+  var hash = url.indexOf('#'), end = hash < 0 ? '' : url.slice(hash), head = hash < 0 ? url : url.slice(0, hash);
+  var q = head.indexOf('?');
+  if (q < 0) return url;
+  var kept = head.slice(q + 1).split('&').filter(function (part) {
+    var key = part.split('=')[0];
+    return !(HANDY_TAIL.test(key) || (key === 'si' && HANDY_SI.test(url)));
+  });
+  return head.slice(0, q) + (kept.length ? '?' + kept.join('&') : '') + end;
+}
+
+/** The cells of the one table a copy holds, or null when it is not one: at least two rows and two columns.
+ * @param {string} html @returns {string[][] | null} */
+function handyCells(html) {
+  if (!/<table[\s>]/i.test(html)) return null;
+  var doc = new DOMParser().parseFromString(html, 'text/html');
+  var tables = doc.querySelectorAll('table');
+  if (tables.length !== 1) return null;
+  var table = tables[0], all = (doc.body.textContent || '').replace(/\s+/g, ''), mine = (table.textContent || '').replace(/\s+/g, '');
+  // Words round the table make it a page with a table in it, which is pasted as it always was.
+  if (!mine || mine.length < all.length * 0.9) return null;
+  /** @type {string[][]} */
+  var rows = [];
+  Array.prototype.forEach.call(table.rows, function (/** @type {HTMLTableRowElement} */ tr) {
+    /** @type {string[]} */
+    var row = [];
+    Array.prototype.forEach.call(tr.cells, function (/** @type {HTMLTableCellElement} */ c) {
+      row.push((c.textContent || '').replace(/\s+/g, ' ').trim().replace(/\|/g, '¦'));
+      for (var i = 1; i < Math.min(c.colSpan || 1, 50); i++) row.push('');
+    });
+    if (row.some(Boolean)) rows.push(row);
+  });
+  var wide = Math.max.apply(null, [0].concat(rows.map(function (r) { return r.length; })));
+  if (rows.length < 2 || wide < 2 || rows.length > 300) return null;
+  rows.forEach(function (r) { while (r.length < wide) r.push(''); });
+  return rows;
+}
+
+if (handyOn('paste_table') || handyOn('link_clean') || handyOn('link_over')) {
+  window.addEventListener('paste', function (e) {
+    var box = handyBox();
+    if (!box || e.target !== box || !e.clipboardData) return;
+    var text = e.clipboardData.getData('text/plain') || '';
+    var from = box.selectionStart, to = box.selectionEnd;
+    var one = text.trim();
+    if (/^https?:\/\/\S+$/i.test(one)) {
+      var clean = handyOn('link_clean') ? handyClean(one) : one;
+      var picked = box.value.slice(from, to), words = picked.trim();
+      if (handyOn('link_over') && words && !/[\n\[\]]/.test(words) && !/^https?:\/\//i.test(words)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var lead = picked.slice(0, picked.indexOf(words)), tail = picked.slice(lead.length + words.length);
+        // A bracket in the address would end the link early.
+        warmPut(box, from, to, lead + '[' + words + '](' + clean.replace(/\(/g, '%28').replace(/\)/g, '%29') + ')' + tail);
+        handyUsed('link_over', 'linked', words.slice(0, 60));
+        if (clean !== one) handyUsed('link_clean', 'cleaned', one.length - clean.length + ' characters off');
+        return;
+      }
+      if (clean === one) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      // The whole address first, then the clean one over it: one Undo gives the whole address back.
+      warmPut(box, from, to, one);
+      warmPut(box, from, from + one.length, clean);
+      handyUsed('link_clean', 'cleaned', one.length - clean.length + ' characters off');
+      return;
+    }
+    if (!handyOn('paste_table')) return;
+    var rows = handyCells(e.clipboardData.getData('text/html') || '');
+    if (!rows) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var line = function (/** @type {string[]} */ r) { return '| ' + r.join(' | ') + ' |'; };
+    var before = box.value.slice(0, from), after = box.value.slice(to);
+    warmPut(box, from, to, (before && !/\n\n$/.test(before) ? (/\n$/.test(before) ? '\n' : '\n\n') : '')
+      + [line(rows[0]), line(rows[0].map(function () { return '---'; }))].concat(rows.slice(1).map(line)).join('\n')
+      + (/^\n/.test(after) ? '\n' : '\n\n'));
+    handyUsed('paste_table', 'pasted', rows.length + ' rows, ' + rows[0].length + ' columns');
+  }, true);
+}
+
+/* screen_awake: the screen's own wait before it dims is held off while an answer is written or spoken or the
+   microphone hears somebody, and half a minute after. The browser lets go by itself when the page is hidden. */
+
+if (handyOn('screen_awake') && /** @type {any} */ (navigator).wakeLock) {
+  (function () {
+    /** @type {any} */
+    var held = null;
+    var asking = false, last = 0, began = 0, told = false;
+    var look = function () {
+      var now_ = Date.now();
+      var busy = S.busy || S.dictating || S.state === 'speaking' || S.state === 'thinking';
+      if (busy) {
+        if (!began) { began = now_; told = false; }
+        last = now_;
+        if (!told && held && now_ - began >= 30000) { told = true; handyUsed('screen_awake', 'kept', S.dictating ? 'dictating' : S.state); }
+      } else began = 0;
+      var want = document.visibilityState === 'visible' && now_ - last < 30000;
+      if (want && !held && !asking) {
+        asking = true;
+        /** @type {any} */ (navigator).wakeLock.request('screen').then(function (/** @type {any} */ lock) {
+          asking = false;
+          held = lock;
+          lock.addEventListener('release', function () { if (held === lock) held = null; });
+        }, function () { asking = false; });
+      } else if (!want && held) { var was = held; held = null; was.release().catch(function () {}); }
+    };
+    window.setInterval(look, 2000);
+    document.addEventListener('visibilitychange', look);
+  }());
+}
+
+/* file_once */
+
+/** Whether these files wait to be compared with what is attached: true when `then` is given the ones to keep
+ * a moment later, false when nothing here could be a second copy.
+ * @param {File[]} list @param {any[]} had @param {(keep: File[]) => void} then */
+function handyFileOnce(list, had, then) {
+  if (!handyOn('file_once')) return false;
+  /** @type {{file: File, rec: any}[]} */
+  var there = had.filter(function (a) { return a.file && a.status !== 'failed'; }).map(function (a) { return { file: a.file, rec: a }; });
+  var alike = function (/** @type {File} */ f, /** @type {number} */ i) {
+    return !!f.size && (there.some(function (h) { return h.file.size === f.size; })
+      || list.some(function (o, n) { return n < i && o.size === f.size; }));
+  };
+  if (!list.some(alike)) return false;
+  var bytes = function (/** @type {File} */ f) { return f.arrayBuffer().then(function (b) { return new Uint8Array(b); }); };
+  /** @param {File} a @param {File} b @returns {Promise<boolean>} */
+  var same = function (a, b) {
+    if (a.size !== b.size) return Promise.resolve(false);
+    // A very big one by its name and its last change, never read whole twice.
+    if (a.size > 64 * 1024 * 1024) return Promise.resolve(a.name === b.name && a.lastModified === b.lastModified);
+    return Promise.all([bytes(a), bytes(b)]).then(function (two) {
+      for (var i = 0; i < two[0].length; i++) if (two[0][i] !== two[1][i]) return false;
+      return true;
+    }).catch(function () { return false; });
+  };
+  /** @type {File[]} */
+  var keep = [];
+  var spared = 0;
+  var step = function (/** @type {number} */ i) {
+    if (i >= list.length) {
+      then(keep);
+      if (spared) handyUsed('file_once', 'spared', spared + (spared === 1 ? ' file' : ' files'));
+      return;
+    }
+    var f = list[i];
+    var others = there.concat(keep.map(function (k) { return { file: k, rec: null }; }));
+    Promise.all(others.map(function (o) { return same(o.file, f); })).then(function (are) {
+      var at = are.indexOf(true);
+      if (at < 0) keep.push(f);
+      else {
+        spared += 1;
+        var chip = others[at].rec && others[at].rec.chip;
+        // After the row is drawn again, on the chip as it then is.
+        if (chip) window.setTimeout(function () {
+          var now_ = others[at].rec.chip;
+          if (!now_) return;
+          now_.classList.add('hd-twin');
+          window.setTimeout(function () { now_.classList.remove('hd-twin'); }, 1600);
+        }, 60);
+      }
+      step(i + 1);
+    });
+  };
+  step(0);
+  return true;
+}
+
+/* --- shows up by itself --- */
+
+/** draft_mark: a chat whose box still holds unsent words (kept by app/first_week.js) says Draft.
+ * @param {HTMLElement} top @param {HTMLElement} row @param {string} id */
+function handyDraft(top, row, id) {
+  if (!handyOn('draft_mark') || !id) return;
+  var words = '';
+  try { words = window.localStorage.getItem('rouh.fw.unsent.' + id) || ''; } catch (err) { return; }
+  if (!words.trim()) return;
+  var mark = el('span', 'hd-draft', 'Draft');
+  mark.title = 'Not sent yet: ' + words.trim().replace(/\s+/g, ' ').slice(0, 120);
+  top.insertBefore(mark, top.querySelector('.chm-when'));
+  row.addEventListener('click', function () { handyUsed('draft_mark', 'opened', ''); });
+}
+
+/* forgot_file */
+
+var HANDY_SAID = new RegExp('\\bi(?:\\u2019ve|\'ve| have| am|\\u2019m|\'m)? (?:just |also )?attach(?:ed|ing)\\b'
+  + '|\\b(?:see|find|read|check|open|use|summari[sz]e|translate|review) (?:the |this |my )?attach(?:ed|ment)\\b'
+  + '|\\battached (?:is|are|here|files?|photos?|pictures?|images?|pdf|documents?|docs?|sheets?|spreadsheets?|screenshots?|contracts?|invoices?|letters?|csv|lists?|reports?)\\b'
+  + '|\\bin the attachment\\b|(?:^|\\s)(?:прикачен[аои]?|прикачвам|прикачих|прилагам)(?=\\s|[.,:;!]|$)', 'i');
+
+if (handyOn('forgot_file')) {
+  (function () {
+    var box = handyBox(), form = $('composer'), inBox = $('composerBox');
+    if (!box || !form || !inBox) return;
+    var t = box, timer = 0, off = false;
+    var row = el('div', 'page-about kind-before warm-paste hd-forgot');
+    row.hidden = true;
+    row.setAttribute('role', 'status');
+    row.appendChild(el('p', null, 'No file is attached yet.'));
+    var go = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hd-forgot-go', 'Attach a file'));
+    go.type = 'button';
+    var x = /** @type {HTMLButtonElement} */ (el('button', 'ask-quote-x hd-forgot-x', '×'));
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Put this line away');
+    x.title = 'Put this line away';
+    row.append(go, x);
+    form.insertBefore(row, inBox);
+    var draw = function () {
+      var words = t.value;
+      if (!words.trim()) off = false;
+      row.hidden = off || !!(shared.attached && shared.attached.length) || !HANDY_SAID.test(words)
+        || /https?:\/\//i.test(words) || filesHere().length > 0;
+    };
+    var soon = function () { window.clearTimeout(timer); timer = window.setTimeout(draw, 500); };
+    t.addEventListener('input', soon);
+    form.addEventListener('submit', function () { row.hidden = true; off = false; soon(); });
+    var chips = $('attachRow');
+    if (chips) new MutationObserver(soon).observe(chips, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+    x.addEventListener('click', function () { off = true; row.hidden = true; t.focus(); });
+    go.addEventListener('click', function () {
+      var pick = $('fileInput');
+      if (!pick) return;
+      handyUsed('forgot_file', 'attached', '');
+      pick.click();
+    });
+  }());
+}
+
+/* new_since: when this browser last had each chat in front of the person, and the line over what came after. */
+
+/** The time today, the day and the time before that, and the year only when it is another. @param {number} sec */
+function handyWhen(sec) {
+  var d = new Date(sec * 1000), n = new Date();
+  var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  if (d.toDateString() === n.toDateString()) return hm;
+  return d.getDate() + ' ' + SURE_MONTHS[d.getMonth()] + (d.getFullYear() === n.getFullYear() ? '' : ' ' + d.getFullYear()) + ', ' + hm;
+}
+
+if (handyOn('new_since')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    var KEY = 'rouh.hd.seen';
+    /** @type {Record<string, number>} */
+    var seen = {};
+    try { seen = JSON.parse(window.localStorage.getItem(KEY) || '{}') || {}; } catch (err) { seen = {}; }
+    var here = { chat: '', from: 0, until: 0, put: false };
+    var timer = 0, touched = 0;
+    // A person already moving the chat is not moved again.
+    ['wheel', 'touchmove'].forEach(function (k) { tr && tr.addEventListener(k, function () { touched = Date.now(); }, { passive: true }); });
+    var showing = function () {
+      return document.visibilityState === 'visible' && !S.switching && chatOnScreen() && CHATS.active
+        && String(S.sessionId || '') === String(CHATS.active);
+    };
+    var draw = function () {
+      if (!here.from || tr && tr.querySelector('.hd-since')) return;
+      var turns = Array.prototype.slice.call(/** @type {HTMLElement} */ (tr).querySelectorAll(':scope > .turn'));
+      var first = -1, answered = false;
+      turns.forEach(function (/** @type {HTMLElement} */ n, /** @type {number} */ i) {
+        var at = Number(n.getAttribute('data-at') || n.getAttribute('data-hd-at') || 0);
+        if (!at || at <= here.from || at > here.until) return;
+        if (first < 0) first = i;
+        if (n.classList.contains('assistant')) answered = true;
+      });
+      // Nothing above it, or nothing Rouh said: there is no old part to tell it from.
+      if (first < 1 || !answered) return;
+      var line = el('p', 'hd-since', 'New since ' + handyWhen(here.from));
+      turns[first].before(line);
+      // The chat opens at its end: when the new part is taller than the screen, it opens where that part starts.
+      if (!here.put && Date.now() - touched > 2000 && line.getBoundingClientRect().top < tr.getBoundingClientRect().top + 48) {
+        here.put = true;   // once each time it is opened: a chat drawn again does not move under the reader
+        shared.stick = false;
+        // Only the chat's own scroller moves; scrollIntoView moves every box around it too.
+        tr.scrollTop += line.getBoundingClientRect().top - tr.getBoundingClientRect().top - 52;
+      }
+      if (window.IntersectionObserver) {
+        var watch = new IntersectionObserver(function (rows) {
+          if (!rows.some(function (r) { return r.isIntersecting; })) return;
+          watch.disconnect();
+          handyUsed('new_since', 'seen', (turns.length - first) + ' messages');
+        });
+        watch.observe(line);
+      }
+    };
+    var look = function () {
+      if (!showing()) { here.chat = ''; return; }
+      var chat = String(CHATS.active), now_ = Date.now() / 1000;
+      if (here.chat !== chat) {
+        var from = Number(seen[chat]) || 0;
+        // Away under a minute is not away; and what comes after these first seconds is watched as it comes.
+        here = { chat: chat, from: from && now_ - from > 60 ? from : 0, until: now_ + 8, put: false };
+      }
+      draw();
+      seen[chat] = now_;
+      var ids = Object.keys(seen);
+      if (ids.length > 200) ids.sort(function (a, b) { return seen[a] - seen[b]; }).slice(0, ids.length - 200).forEach(function (id) { delete seen[id]; });
+      try { window.localStorage.setItem(KEY, JSON.stringify(seen)); } catch (err) { /* kept for this page only */ }
+    };
+    new MutationObserver(function (changes) {
+      changes.forEach(function (c) {
+        c.addedNodes.forEach(function (n) {
+          if (n instanceof HTMLElement && n.classList.contains('turn') && !n.hasAttribute('data-at')) n.setAttribute('data-hd-at', String(Date.now() / 1000));
+        });
+      });
+      window.clearTimeout(timer);
+      timer = window.setTimeout(look, 250);
+    }).observe(tr, { childList: true });
+    document.addEventListener('visibilitychange', look);
+    window.setInterval(look, 5000);
+  }());
+}
+
+/* chat_money */
+
+/** @type {Record<string, {at: number, said: string}>} */
+var HANDY_COST = {};
+
+/** Over what goes with each message, what this chat has cost. @param {HTMLElement} box @param {string} chat */
+function handyMoney(box, chat) {
+  if (!handyOn('chat_money') || !chat) return;
+  var put = function (/** @type {string} */ said) {
+    if (!said || !box.isConnected || (box.previousElementSibling && box.previousElementSibling.classList.contains('hd-money'))) return;
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'hd-money'));
+    b.type = 'button';
+    b.appendChild(el('span', null, 'This chat, last 30 days'));
+    b.appendChild(el('b', null, said));
+    b.title = 'See what it went on';
+    b.addEventListener('click', function () {
+      handyUsed('chat_money', 'opened', said);
+      window.dispatchEvent(new CustomEvent('rouh:costs', { detail: { filters: [['origin', 'chat:' + chat]] } }));
+    });
+    box.before(b);
+  };
+  var had = HANDY_COST[chat];
+  if (had && Date.now() - had.at < 60000) { window.setTimeout(function () { put(had.said); }, 0); return; }
+  fetch('/api/usage/level?period=days30&origin=' + encodeURIComponent('chat:' + chat), { credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      var said = d && d.total && d.total.calls ? String(d.total.said || '') : '';
+      // Cents are enough from ten cents up.
+      if (/^\D*0\.0/.test(said) === false) said = said.replace(/(\d+\.\d{3,})/, function (m) { return Number(m).toFixed(2); });
+      HANDY_COST[chat] = { at: Date.now(), said: said };
+      put(said);
+    }).catch(function () { /* the panel says the rest without it */ });
+}
+
+/* --- tables: table_sort, table_filter, table_total --- */
+
+/** A cell's amount and the unit written with it, or null when it is not one number.
+ * @param {string} s @returns {{n: number, unit: string} | null} */
+function handyNumber(s) {
+  var m = /^([^\d\s(+−-]{0,4})\s*([(+−-]?)\s*([^\d\s(+−-]{0,4})\s*(\d[\d.,'   ]*)\)?\s*([^\d]{0,12})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  var d = m[4].replace(/['   ]/g, '').replace(/[.,]$/, '');
+  var dot = d.lastIndexOf('.'), comma = d.lastIndexOf(',');
+  if (dot >= 0 && comma >= 0) d = dot > comma ? d.replace(/,/g, '') : d.replace(/\./g, '').replace(',', '.');
+  else if (comma >= 0) d = /^\d{1,3}(,\d{3})+$/.test(d) ? d.replace(/,/g, '') : d.replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3}){2,}$/.test(d)) d = d.replace(/\./g, '');
+  if (!/^\d+(\.\d+)?$/.test(d)) return null;
+  return { n: (/[(−-]/.test(m[2]) ? -1 : 1) * Number(d), unit: (m[1] + m[3] + m[5]).trim() };
+}
+
+/** @param {HTMLTableCellElement | undefined} c */
+function handyCell(c) { return c ? (c.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+
+/** The rows under a table's heading. @param {HTMLTableElement} table @returns {HTMLTableRowElement[]} */
+function handyRows(table) {
+  return Array.prototype.filter.call(table.rows, function (/** @type {HTMLTableRowElement} */ r) { return !r.closest('thead'); });
+}
+
+/** A row that adds the others up stays last. @param {HTMLTableRowElement} r */
+function handyTotalRow(r) { return /^(?:grand |sub)?(?:total|sum|общо|всичко|сума)\b|^(?:общо|всичко|сума)/i.test(handyCell(r.cells[0])); }
+
+/** Sorts a table by a column: up, then down, then the order it came in. @param {HTMLButtonElement} b */
+function handySort(b) {
+  var th = /** @type {HTMLTableCellElement | null} */ (b.closest('th'));
+  var table = /** @type {HTMLTableElement | null} */ (b.closest('table'));
+  var body = table && table.tBodies[0];
+  if (!th || !table || !body) return;
+  var col = th.cellIndex, was = th.getAttribute('aria-sort') || 'none';
+  var next = was === 'none' ? 'ascending' : was === 'ascending' ? 'descending' : 'none';
+  var rows = handyRows(table);
+  rows.forEach(function (r, i) { if (!r.dataset.hdAt) r.dataset.hdAt = String(i + 1); });
+  table.querySelectorAll('th[aria-sort]').forEach(function (h) { h.removeAttribute('aria-sort'); });
+  if (next !== 'none') th.setAttribute('aria-sort', next);
+  var words = rows.map(function (r) { return handyCell(r.cells[col]); }).filter(Boolean);
+  var most = function (/** @type {(s: string) => boolean} */ is) { return words.length > 0 && words.filter(is).length >= words.length * 0.7; };
+  var day = function (/** @type {string} */ s) { return /\d{4}|\d{1,2} [a-z]{3}|[a-z]{3,9} \d{1,2}/i.test(s) && /[-\/ ]/.test(s) ? Date.parse(s) : NaN; };
+  /** @type {(s: string) => number} */
+  var num = most(function (s) { return handyNumber(s) !== null; }) ? function (s) { var g = handyNumber(s); return g ? g.n : NaN; }
+    : most(function (s) { return !isNaN(day(s)); }) ? day : function () { return NaN; };
+  var way = next === 'descending' ? -1 : 1;
+  rows.sort(function (a, z) {
+    var ta = handyTotalRow(a), tz = handyTotalRow(z);
+    if (ta !== tz) return ta ? 1 : -1;
+    var back = Number(a.dataset.hdAt) - Number(z.dataset.hdAt);
+    if (next === 'none' || ta) return back;
+    var sa = handyCell(a.cells[col]), sz = handyCell(z.cells[col]), na = num(sa), nz = num(sz);
+    // An empty cell, or a word among numbers, goes last whichever way it is sorted.
+    if (!sa || !sz) return sa ? -1 : sz ? 1 : back;
+    if (isNaN(na) !== isNaN(nz)) return isNaN(na) ? 1 : -1;
+    var by = isNaN(na) ? sa.localeCompare(sz, undefined, { numeric: true, sensitivity: 'base' }) : na - nz;
+    return by ? by * way : back;
+  });
+  rows.forEach(function (r) { body.appendChild(r); });
+  handyUsed('table_sort', 'sorted', next);
+}
+
+/** Each heading of a finished table a press. @param {HTMLTableElement} table */
+function handyHeads(table) {
+  if (!table.tHead || !table.tHead.rows[0] || handyRows(table).length < 2 || table.dataset.hdHeads) return;
+  table.dataset.hdHeads = '1';
+  Array.prototype.forEach.call(table.tHead.rows[0].cells, function (/** @type {HTMLTableCellElement} */ th) {
+    if (!handyCell(th) || th.querySelector('a, button')) return;
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'hd-sort'));
+    b.type = 'button';
+    while (th.firstChild) b.appendChild(th.firstChild);
+    th.appendChild(b);
+  });
+}
+
+/** Whether a column's heading says its numbers are not to be added up. @param {string} s */
+function handyNoSum(s) {
+  return /%|\b(?:years?|dates?|day|month|rate|avg|average|mean|median|per|each|rank|no|nr|id|code|score|rating|age|share|ratio|version|phone|size|unit|step|priority)\b|^#|(?:година|дата|ден|месец|средно|номер|рейтинг)/i.test(s);
+}
+
+/** The full-size table's own help: a box that keeps some rows, and what each column of amounts comes to.
+ * @param {HTMLElement} dlg @param {HTMLElement} body @param {HTMLTableElement} table */
+function handyTableDress(dlg, body, table) {
+  var rows = handyRows(table), heads = table.tHead ? table.tHead.rows[0] : null;
+  var size = dlg.querySelector('.kn-table-size'), whole = size ? size.textContent || '' : '';
+  /** @type {() => void} */
+  var sums = function () {};
+  if (handyOn('table_total') && heads && rows.length > 1 && !rows.some(handyTotalRow)) {
+    var foot = el('p', 'hd-totals');
+    var titles = heads;
+    sums = function () {
+      foot.textContent = '';
+      Array.prototype.forEach.call(titles.cells, function (/** @type {HTMLTableCellElement} */ h, /** @type {number} */ col) {
+        var name = handyCell(h);
+        if (!name || handyNoSum(name)) return;
+        var shown = rows.filter(function (r) { return !r.hidden; });
+        var cells = rows.map(function (r) { return handyCell(r.cells[col]); }).filter(Boolean);
+        var got = cells.map(handyNumber);
+        var unit = got[0] ? got[0].unit : '';
+        // Every cell one amount in one unit, none a percentage or a year; else its sum would say nothing.
+        if (cells.length < 2 || unit.indexOf('%') >= 0 || got.some(function (g) { return !g || g.unit !== unit; })) return;
+        if (!unit && got.every(function (g) { return !!g && g.n % 1 === 0 && g.n >= 1900 && g.n <= 2100; })) return;
+        var places = 0, sum = 0, sample = '';
+        shown.forEach(function (r) {
+          var g = handyNumber(handyCell(r.cells[col]));
+          if (!g) return;
+          sample = sample || handyCell(r.cells[col]);
+          sum += g.n;
+          places = Math.max(places, (String(g.n).split('.')[1] || '').length);
+        });
+        if (!sample) return;
+        var number = sum.toLocaleString(undefined, { minimumFractionDigits: places && Math.max(2, places), maximumFractionDigits: Math.max(places && 2, places) });
+        var said = !unit ? number : /^\d|^[(+−-]\s*\d/.test(sample) ? number + ' ' + unit : unit + (unit.length > 1 ? ' ' : '') + number;
+        var b = /** @type {HTMLButtonElement} */ (el('button', 'hd-total'));
+        b.type = 'button';
+        b.appendChild(el('span', null, name));
+        var value = el('b', null, said);
+        b.appendChild(value);
+        b.title = 'Copy this total';
+        b.addEventListener('click', function () {
+          setlCopy(Promise.resolve(said)).then(function (ok) {
+            value.textContent = ok ? 'Copied' : said;
+            window.setTimeout(function () { value.textContent = said; }, 1400);
+            if (ok) handyUsed('table_total', 'copied', '');
+          });
+        });
+        foot.appendChild(b);
+      });
+      if (foot.firstChild) foot.insertBefore(el('span', 'hd-totals-say', 'Each column added up'), foot.firstChild);
+      foot.hidden = !foot.firstChild;
+    };
+    sums();
+    if (foot.firstChild) body.after(foot);
+  }
+  if (handyOn('table_filter') && rows.length >= 8) {
+    var q = /** @type {HTMLInputElement} */ (el('input', 'hd-filter'));
+    q.type = 'search';
+    q.placeholder = 'Keep rows with…';
+    q.setAttribute('aria-label', 'Keep only the rows with these words');
+    q.autocomplete = 'off';
+    var told = false;
+    q.addEventListener('input', function () {
+      var words = q.value.toLowerCase().split(/\s+/).filter(Boolean), left = 0;
+      rows.forEach(function (r) {
+        var text = (r.textContent || '').toLowerCase();
+        r.hidden = !words.every(function (w) { return text.indexOf(w) >= 0; });
+        if (!r.hidden) left += 1;
+      });
+      if (size) size.textContent = words.length ? left + ' of ' + rows.length + ' rows' : whole;
+      sums();
+      if (words.length && !told) { told = true; handyUsed('table_filter', 'filtered', rows.length + ' rows'); }
+    });
+    // Escape empties the box first, and only then closes the table.
+    q.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !q.value) return;
+      e.preventDefault();
+      e.stopPropagation();
+      q.value = '';
+      q.dispatchEvent(new Event('input'));
+    });
+    body.before(q);
+  }
+}
+
+/* --- code_save, and what is put on an answer once it is finished --- */
+
+var HANDY_EXT = /** @type {Record<string, string>} */ ({ python: 'py', py: 'py', javascript: 'js', js: 'js', jsx: 'jsx', typescript: 'ts',
+  ts: 'ts', tsx: 'tsx', html: 'html', css: 'css', json: 'json', yaml: 'yaml', yml: 'yml', bash: 'sh', sh: 'sh', shell: 'sh', zsh: 'sh',
+  powershell: 'ps1', sql: 'sql', csv: 'csv', xml: 'xml', svg: 'svg', markdown: 'md', md: 'md', java: 'java', kotlin: 'kt', swift: 'swift',
+  c: 'c', cpp: 'cpp', 'c++': 'cpp', 'c#': 'cs', csharp: 'cs', go: 'go', rust: 'rs', ruby: 'rb', php: 'php', r: 'r', toml: 'toml', ini: 'ini', ics: 'ics' });
+
+/** @param {Element} box */
+function handyCodeSave(box) {
+  var code = box.querySelector('code');
+  if (!code) return;
+  var ext = HANDY_EXT[box.getAttribute('data-lang') || ''] || 'txt';
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([(code.textContent || '').replace(/\n+$/, '') + '\n'], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'code from Rouh.' + ext;
+  document.body.appendChild(a);
+  a.click();
+  window.setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  handyUsed('code_save', 'saved', ext);
+}
+
+if (handyOn('table_sort') || handyOn('code_save')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    var t = tr, timer = 0;
+    var dress = function () {
+      if (handyOn('table_sort')) kindTables().forEach(handyHeads);
+      if (handyOn('code_save')) t.querySelectorAll('.turn.assistant .code-box').forEach(function (box) {
+        if (box.querySelector('.hd-code-save') || !box.querySelector('.code-copy')) return;
+        var b = /** @type {HTMLButtonElement} */ (el('button', 'act hd-code-save'));
+        b.type = 'button';
+        b.title = 'Save as a file';
+        b.setAttribute('aria-label', 'Save as a file');
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+          + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+        box.appendChild(b);
+      });
+    };
+    new MutationObserver(function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(dress, 700);
+    }).observe(t, { childList: true, subtree: true });
+    // One listener for both, so a table opened at full size, which is a copy, sorts too.
+    document.addEventListener('click', function (e) {
+      var at = e.target instanceof Element ? e.target : null;
+      var head = at && /** @type {HTMLButtonElement | null} */ (at.closest('.hd-sort'));
+      if (head) { handySort(head); return; }
+      var save = at && at.closest('.hd-code-save');
+      if (save && save.parentElement) handyCodeSave(save.parentElement);
+    });
+    window.setTimeout(dress, 1200);
+  }());
+}
+
+/* files_all */
+
+/** Download all, over the list of a chat's files. @param {HTMLElement} pane @param {number} many */
+function handyFilesAll(pane, many) {
+  if (!handyOn('files_all') || many < 2) return;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hd-files-all', 'Download all'));
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    var chat = CHATS.active;
+    if (!chat || b.disabled) return;
+    b.disabled = true;
+    b.textContent = 'Getting them…';
+    var back = function (/** @type {string} */ said) {
+      b.textContent = said;
+      window.setTimeout(function () { b.disabled = false; b.textContent = 'Download all'; }, 2500);
+    };
+    fetch('/api/first-handy/files?chat=' + encodeURIComponent(chat), { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) return r.json().then(function (d) { throw new Error(String((d && (d.error || d.why)) || '')); });
+      return r.blob();
+    }).then(function (blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'files from Rouh.zip';
+      document.body.appendChild(a);
+      a.click();
+      window.setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      back('Downloaded');
+      handyUsed('files_all', 'saved', many + ' files');
+    }).catch(function (err) {
+      back('Not downloaded');
+      notify((err && err.message) || 'The files could not be read just now. Try again in a moment.', { tone: 'error' });
+    });
+  });
+  pane.appendChild(b);
+}
+
+/* chat_links */
+
+/** @type {{chat: string, seq: number}} */
+var HANDY_LINKS = { chat: '', seq: 0 };
+
+/** The web addresses in a chat's messages, newest first, each once. @param {any[]} rows
+ * @returns {{url: string, said: string, who: string, when: string}[]} */
+function handyLinks(rows) {
+  /** @type {{url: string, said: string, who: string, when: string}[]} */
+  var out = [];
+  /** @type {Record<string, boolean>} */
+  var had = {};
+  rows.slice().reverse().forEach(function (r) {
+    var text = String((r && r.text) || '');
+    var re = /\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`|\]]+)/gi, m;
+    while ((m = re.exec(text))) {
+      var url = (m[2] || m[3] || '').replace(/[.,;:!?*_]+$/, '');
+      if (m[3] && url.slice(-1) === ')' && url.indexOf('(') < 0) url = url.slice(0, -1);
+      if (!url || had[url]) continue;
+      had[url] = true;
+      out.push({ url: url, said: m[1] ? m[1].replace(/[*_`]/g, '') : '', who: setlWho(r), when: handyLinkWhen(r.ts) });
+    }
+  });
+  return out;
+}
+
+/** @param {any} ts seconds, or a date's words */
+function handyLinkWhen(ts) {
+  var sec = typeof ts === 'number' ? (ts < 1e12 ? ts : ts / 1000) : Date.parse(String(ts || '')) / 1000;
+  return sec > 0 ? handyWhen(sec) : '';
+}
+
+function handyLinksDraw() {
+  var pane = $('chatLinksList'), chat = CHATS.active;
+  if (!pane || !chat) return;
+  var box = pane, seq = ++HANDY_LINKS.seq;
+  if (HANDY_LINKS.chat !== chat) box.replaceChildren(el('p', 'fond-files-say', 'Reading the chat…'));
+  setlWholeChat(chat).then(function (rows) {
+    if (seq !== HANDY_LINKS.seq || chat !== CHATS.active) return;
+    HANDY_LINKS.chat = chat;
+    var links = handyLinks(rows), ul = el('ul', 'fond-files-ul');
+    links.slice(0, 300).forEach(function (k) {
+      var li = el('li'), a = /** @type {HTMLAnchorElement} */ (el('a', 'fond-file hd-link'));
+      a.href = k.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      var bare = k.url.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '');
+      var words = el('span', 'fond-file-words');
+      words.appendChild(el('span', 'fond-file-name', k.said && k.said !== k.url ? k.said : bare));
+      words.appendChild(el('span', 'fond-file-who', (k.said && k.said !== k.url ? bare.split('/')[0] + ', ' : '') + k.who + (k.when ? ', ' + k.when : '')));
+      a.appendChild(words);
+      a.addEventListener('click', function () { handyUsed('chat_links', 'opened', bare.split('/')[0]); });
+      li.appendChild(a);
+      ul.appendChild(li);
+    });
+    if (links.length) box.replaceChildren(ul);
+    else box.replaceChildren(el('p', 'fond-files-say', 'No links in this chat.'));
+  }).catch(function () {
+    if (seq === HANDY_LINKS.seq) box.replaceChildren(el('p', 'fond-files-say', 'The chat could not be read just now. Press Links again.'));
+  });
+}
+
+if (handyOn('chat_links') && $('chatFind')) {
+  (function () {
+    var tr = $('transcript');
+    var tabs = /** @type {HTMLElement | null} */ (document.querySelector('#chatFind .warm-find-tabs'));
+    var done = tabs ? tabs.querySelector('.warm-find-done') : null;
+    if (!tr || !tabs || !done) return;
+    var chat = tr;
+    var t = /** @type {HTMLButtonElement} */ (el('button', 'warm-find-tab', 'Links'));
+    t.type = 'button';
+    t.id = 'chatFindTabLinks';
+    t.setAttribute('role', 'tab');
+    t.setAttribute('aria-selected', 'false');
+    t.setAttribute('aria-controls', 'chatLinksList');
+    t.tabIndex = -1;
+    t.hidden = true;
+    tabs.insertBefore(t, done);
+    var pane = el('div', 'warm-find-listpane fond-files');
+    pane.id = 'chatLinksList';
+    pane.setAttribute('role', 'tabpanel');
+    pane.setAttribute('aria-labelledby', 'chatFindTabLinks');
+    pane.hidden = true;
+    /** @type {HTMLElement} */ ($('chatFind')).appendChild(pane);
+    t.addEventListener('click', function () { findTab('links'); });
+    var timer = 0;
+    var count = function () {
+      t.hidden = !chat.querySelector('.turn .turn-body a[href^="http"], .turn .turn-body a[href^="//"]');
+      if (t.hidden && !pane.hidden) findTab('find');
+    };
+    new MutationObserver(function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(count, 400);
+    }).observe(chat, { childList: true, subtree: true });
+    count();
+  }());
+}
+
+/* --- changes how you work: mark_keys, copy_key, chat_step, picture_zoom --- */
+
+if (handyOn('mark_keys')) {
+  window.addEventListener('keydown', function (e) {
+    var box = handyBox();
+    if (!box || e.target !== box || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.isComposing) return;
+    var mark = e.code === 'KeyB' ? '**' : e.code === 'KeyI' ? '*' : '';
+    var from = box.selectionStart, to = box.selectionEnd, v = box.value;
+    // Only over selected words: with none, the keys do what they did.
+    if (!mark || from === to || !v.slice(from, to).trim()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    while (/\s/.test(v[from])) from++;
+    while (/\s/.test(v[to - 1])) to--;
+    var words = v.slice(from, to), n = mark.length;
+    /** How many stars stand on each side: one is italic, two bold, three both. */
+    var starsIn = Math.min((/^\**/.exec(words) || [''])[0].length, (/\**$/.exec(words) || [''])[0].length);
+    var starsOut = Math.min((/\**$/.exec(v.slice(0, from)) || [''])[0].length, (/^\**/.exec(v.slice(to)) || [''])[0].length);
+    var has = function (/** @type {number} */ s) { return n === 2 ? s >= 2 : s === 1 || s === 3; };
+    if (words.length > 2 * n && has(starsIn)) {
+      warmPut(box, from, to, words.slice(n, -n));
+      box.setSelectionRange(from, to - 2 * n);
+    } else if (has(starsOut)) {
+      warmPut(box, from - n, to + n, words);
+      box.setSelectionRange(from - n, to - n);
+    } else {
+      warmPut(box, from, to, mark + words + mark);
+      box.setSelectionRange(from + n, to + n);
+    }
+    handyUsed('mark_keys', 'marked', n === 2 ? 'bold' : 'italic');
+  }, true);
+}
+
+/** Whether Alt with a key is free to be Rouh's: not in a box being typed in but the chat's own, empty when the
+ * key also types a letter. @param {KeyboardEvent} e @param {boolean} types */
+function handyAlt(e, types) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return false;
+  var at = /** @type {HTMLElement | null} */ (document.activeElement);
+  if (at && at.id !== 'input' && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return false;
+  var box = handyBox();
+  if (types && at && at.id === 'input' && box && box.value.trim()) return false;
+  return !document.querySelector('dialog[open]');
+}
+
+if (handyOn('copy_key')) {
+  document.addEventListener('keydown', function (e) {
+    if (e.code !== 'KeyC' || !handyAlt(e, true) || !chatOnScreen()) return;
+    var all = document.querySelectorAll('#transcript > .turn.assistant');
+    for (var i = all.length - 1; i >= 0; i--) {
+      var copy = /** @type {HTMLButtonElement | null} */ (all[i].querySelector('.turn-acts .act-copy'));
+      if (!copy || copy.disabled) continue;
+      e.preventDefault();
+      // Its own copy button does it, and shows its tick; out of sight, a line says so.
+      copy.click();
+      var r = copy.getBoundingClientRect();
+      if (!r.width || r.bottom < 0 || r.top > window.innerHeight) notify('Copied Rouh’s newest answer.');
+      handyUsed('copy_key', 'copied', '');
+      return;
+    }
+  });
+}
+
+if (handyOn('chat_step')) {
+  document.addEventListener('keydown', function (e) {
+    if ((e.key !== 'PageDown' && e.key !== 'PageUp') || !handyAlt(e, false) || !chatOnScreen()) return;
+    // The list as it is drawn, top to bottom; before it has been drawn, the chats the page holds, newest last.
+    var ids = Array.prototype.map.call(document.querySelectorAll('#chomeList .chm-card[data-chat]:not(.chm-sub)'),
+      function (/** @type {HTMLElement} */ c) { return c.getAttribute('data-chat') || ''; });
+    if (ids.length < 2) ids = CHATS.list.map(function (/** @type {any} */ c) { return c.id; }).reverse();
+    var at = ids.indexOf(String(CHATS.active || ''));
+    var next = at < 0 ? -1 : at + (e.key === 'PageDown' ? 1 : -1);
+    e.preventDefault();
+    if (next < 0 || next >= ids.length) return;
+    openChat(ids[next]);
+    handyUsed('chat_step', 'stepped', e.key === 'PageDown' ? 'down' : 'up');
+  });
+}
+
+if (handyOn('picture_zoom') && $('lightbox') && $('lightboxImg')) {
+  (function () {
+    var box = /** @type {HTMLElement} */ ($('lightbox')), img = /** @type {HTMLImageElement} */ ($('lightboxImg'));
+    box.classList.add('hd-zooms');
+    /** @type {DOMRect | null} */
+    var flat = null;
+    var at = function (/** @type {MouseEvent} */ e) {
+      if (!flat) return;
+      var x = Math.max(0, Math.min(1, (e.clientX - flat.left) / flat.width)), y = Math.max(0, Math.min(1, (e.clientY - flat.top) / flat.height));
+      img.style.transformOrigin = (x * 100).toFixed(2) + '% ' + (y * 100).toFixed(2) + '%';
+    };
+    var out = function () { flat = null; box.classList.remove('hd-zoomed'); img.style.transformOrigin = ''; };
+    img.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (flat) { out(); return; }
+      flat = img.getBoundingClientRect();
+      at(e);
+      box.classList.add('hd-zoomed');
+      handyUsed('picture_zoom', 'zoomed', '');
+    });
+    box.addEventListener('pointermove', at);
+    // Another picture, or the viewer closed, starts flat.
+    new MutationObserver(out).observe(img, { attributes: true, attributeFilter: ['src'] });
+  }());
+}
+
+window.RouhHandy = { on: handyOn, used: handyUsed, fileOnce: handyFileOnce, draftMark: handyDraft, money: handyMoney };

@@ -252,9 +252,17 @@ function clearAttachments() {
 
 function addFiles(list) {
   if (!list || !list.length) return;
-  for (var i = 0; i < list.length; i++) queueFile(list[i]);
-  drawAttachments();
-  if (input) input.focus();
+  /** @param {ArrayLike<File>} files */
+  var take = function (files) {
+    for (var i = 0; i < files.length; i++) queueFile(files[i]);
+    drawAttachments();
+    if (input) input.focus();
+  };
+  // The same file twice for one message goes once (`rouh/first_handy.py`, file_once): asked only when one of
+  // these is the size of another, so nothing else waits.
+  var handy = window.RouhHandy;
+  if (handy && handy.fileOnce(Array.prototype.slice.call(list), shared.attached, take)) return;
+  take(list);
 }
 
 function queueFile(file) {
@@ -270,7 +278,8 @@ function queueFile(file) {
     thumb: null,
     error: '',
     xhr: null,
-    session: ''
+    session: '',
+    file: file
   };
   shared.attached.push(a);
 

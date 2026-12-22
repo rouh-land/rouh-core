@@ -1527,6 +1527,17 @@ def _first_settled(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _first_handy(request: HttpRequest) -> dict:
+    """Which of night 81's twenty handy genes are on here (`rouh/first_handy.py`)."""
+    from rouh import first_handy
+
+    try:
+        return first_handy.for_page(who(request))
+    except Exception:
+        log.warning("first_handy: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _first_plain(request: HttpRequest) -> dict:
     """Which of night 78's eight genes for plain going in the first hours are on here (`rouh/first_plain.py`)."""
     from rouh import first_plain
@@ -1766,6 +1777,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         # Knowing where you are in the first hours: keys, chats, Search, the Guide, notices (`rouh/first_known.py`).
         "FIRST_KNOWN": _first_known(request),
         "FIRST_SETTLED": _first_settled(request),
+        "FIRST_HANDY": _first_handy(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

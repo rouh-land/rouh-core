@@ -29175,6 +29175,139 @@
     "say": "Opens History: every slot you marked Done or Dropped, which you can search and put back in Active."
    }
   },
+  "n81-forgot-go": {
+   "at": [
+    ".hd-forgot-go"
+   ],
+   "name": "Attach a file",
+   "say": "Your message says a file is attached and none is with it yet. This opens the file picker, and what you choose goes up with the message.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Choose the file your message speaks of",
+   "area": "chat",
+   "where": "over the message box, when a message says attached and nothing is"
+  },
+  "n81-forgot-x": {
+   "at": [
+    ".hd-forgot-x"
+   ],
+   "name": "Put this line away",
+   "say": "Takes the line away until your next message. Your words stay as they are and can be sent without a file.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Hide the line about the missing file",
+   "area": "chat",
+   "where": "over the message box, on the line about a file"
+  },
+  "n81-chat-money": {
+   "at": [
+    ".hd-money"
+   ],
+   "name": "What this chat cost",
+   "say": "What the models asked in this chat have cost in the last 30 days. Press it to see which models and which messages it went on.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See what this chat's money went on",
+   "area": "chat",
+   "where": "in the Included content panel"
+  },
+  "n81-table-sort": {
+   "at": [
+    ".hd-sort"
+   ],
+   "name": "Sort by this column",
+   "say": "Puts the table's rows in the order of this column, smallest or first letter on top. Press again for the other way round, and once more for the order Rouh wrote them in.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Sort the table by this column",
+   "area": "chat",
+   "where": "on a table's headings, in an answer",
+   "own_name": true
+  },
+  "n81-table-total": {
+   "at": [
+    ".hd-total"
+   ],
+   "name": "This column added up",
+   "say": "Every amount in this column added together, of the rows you see now. Press it to copy the number.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Copy this column's total",
+   "area": "chat",
+   "where": "under a table opened at full size",
+   "own_name": true
+  },
+  "n81-table-filter": {
+   "at": [
+    ".hd-filter"
+   ],
+   "name": "Keep only some rows",
+   "say": "Type a word or two and only the rows that hold them stay, with the totals counted again over those. Empty the box and every row is back.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Keep the rows with these words",
+   "area": "chat",
+   "where": "over a long table opened at full size"
+  },
+  "n81-files-all": {
+   "at": [
+    ".hd-files-all"
+   ],
+   "name": "Download all",
+   "say": "Every file and picture of this chat, yours and Rouh's, in one zip file in your downloads.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Get this chat's files as one zip",
+   "area": "chat",
+   "where": "in Find, on Files"
+  },
+  "n81-code-save": {
+   "at": [
+    ".hd-code-save"
+   ],
+   "name": "Save as a file",
+   "say": "Saves this block of code to your downloads as a file, with the ending for what it is written in, such as .py or .html.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Save this code as a file",
+   "area": "chat",
+   "where": "on a block of code in an answer"
+  },
+  "n81-links-tab": {
+   "at": [
+    "#chatFindTabLinks"
+   ],
+   "name": "Links in this chat",
+   "say": "Every web address in this chat, from the first message on, newest first, each with who gave it and when.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Every address this chat has given",
+   "area": "chat",
+   "where": "in Find in this chat, beside Files"
+  },
+  "n81-link": {
+   "at": [
+    ".hd-link"
+   ],
+   "name": "A link from this chat",
+   "say": "Opens this address in a new tab. It was given in this chat, by whoever is named under it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open this link in a new tab",
+   "area": "chat",
+   "where": "in Find, on Links",
+   "own_name": true
+  },
   "n80-history-all": {
    "at": [
     ".fsb-none-all"
