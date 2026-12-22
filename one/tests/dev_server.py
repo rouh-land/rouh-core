@@ -28,9 +28,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from one.config import Settings
-from one.phone import FakePhone
-from one.program import serve
+from rouh.testing import scratchenv
+
+# Before anything of the program is imported: this world inherits nothing of the live one, whoever starts it.
+scratchenv.enter()
+# The run that started it is kept in what this process was started with, which is where the live program
+# looks for a run's left-overs; what this world starts belongs to the world's own runs.
+os.environ.pop("ONE_RUN", None)
+
+from one.config import Settings  # noqa: E402
+from one.phone import FakePhone  # noqa: E402
+from one.program import serve  # noqa: E402
 
 FAKE = Path(__file__).resolve().parent / "fake_claude.py"
 FAKE_CODEX = Path(__file__).resolve().parent / "fake_codex.py"
@@ -98,6 +106,8 @@ def world(folder: Path, port: int) -> Settings:
     os.environ["ROUH_WORKER_KEY_FILE"] = str(folder / "rouh-worker.json")
     s = Settings()
     s.data, s.socket = folder / "data", str(folder / "s.sock")
+    # And the socket every run it starts is told to ask (`agent_environment.PASSED_ON`).
+    os.environ["ONE_SOCKET"] = s.socket
     s.http_host, s.http_port, s.base_path = "127.0.0.1", port, "/one"
     s.public_url = f"http://127.0.0.1:{port}/one"
     s.run_as, s.asuser_python = "", sys.executable

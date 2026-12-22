@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 
-from . import accounts, postgres
+from . import accounts, postgres, scratchenv
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -311,15 +311,12 @@ def _workspace_copy(root) -> str:
     made a git checkout of its own, the way `rouh_with_tree` in
     tests/e2e/conftest.py does it and for the same reasons: Rouh writes into a
     workspace, and moves folders in it with `git mv`."""
-    import shutil
-
-    from .workspace_source import source
+    from .workspace_source import copy
 
     target = os.path.join(str(root), "workspace")
     if os.path.isdir(target):
         return target
-    shutil.copytree(source(), target, symlinks=True,
-                    ignore=shutil.ignore_patterns(".git", "node_modules", "temp", "*.sqlite3*"))
+    copy(target)
     for argv in (["git", "init", "-q"], ["git", "add", "-A"],
                  ["git", "-c", "user.email=world@example.invalid", "-c", "user.name=The harness",
                   "commit", "-qm", "the workspace, as this checkout has it"]):
@@ -374,7 +371,8 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
     model_port, app_port = free_port(), free_port()
     model_log, app_log = str(root / "model.log"), str(root / "app.log")
 
-    env = dict(os.environ)
+    # Only what a world needs, and a throwaway value for every live default (`scratchenv.py`).
+    env = scratchenv.settings(root)
     env.update(
         PYTHONPATH=REPO,
         ROUH_DATA_DIR=data_dir,
@@ -385,9 +383,7 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         ROUH_ASSISTANT_REPO=workspace,
         ROUH_PORT=str(app_port),
         # The key a worker in another container shows Rouh (`rouh/workerkey.py`), in this
-        # world's own folder. Inherited, it is the container's shared /run/one/rouh-worker.json,
-        # and a world started there (2 November 2026) wrote its own address and key into it, so
-        # every other run's rouh tools and rouh-task talked to the world instead of to Rouh.
+        # world's own folder.
         ROUH_WORKER_KEY_FILE=str(root / "rouh-worker.json"),
         # The address this world is reached at, so a link Rouh makes to
         # itself for somebody else to open - a public page's, from

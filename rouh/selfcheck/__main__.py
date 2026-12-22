@@ -14,40 +14,38 @@ import tempfile
 import time
 from pathlib import Path
 
+from rouh.testing import scratchenv
+
 from . import GROUPS
 
 
 def _environment() -> None:
-    """Nothing of the person's: no keys, no live services, a data folder of its own."""
+    """Nothing of the person's: no keys, no live services, a data folder of its own.
+
+    Everything inherited is left behind but what `scratchenv.KEEP` names, so a live setting added later is
+    not here either (22 December 2026: naming the ones to replace had missed the live key file, and the
+    server one of these checks starts wrote its own address into it)."""
     data = Path(os.environ.get("ROUH_CHECK_DATA") or tempfile.mkdtemp(prefix="rouh-check-"))
     data.mkdir(parents=True, exist_ok=True)
-    for key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ELEVENLABS_API_KEY", "VOYAGE_API_KEY",
-                "YOUTUBE_API_KEY", "ROUH_TELEGRAM_TOKEN"):
-        os.environ.pop(key, None)
+    scratchenv.enter(data, database=True)
+    # What these checks need besides, all of it in the same folder.
     os.environ.update({
         "DJANGO_SETTINGS_MODULE": "rouh.project.settings",
         "ROUH_DATA_DIR": str(data / "data"),
         "ROUH_LOG_DIR": str(data / "logs"),
         "ROUH_WORKSPACE": str(data / "workspace"),
-        "ROUH_DB_PASSWORD_FILE": str(data / "no-password-file.json"),
-        "ROUH_TELEGRAM_FILE": str(data / "no-telegram.json"),
-        "ROUH_BREVO_FILE": str(data / "no-brevo.json"),
-        "ROUH_TELEGRAM_API_BASE": "http://127.0.0.1:1/no-telegram",
         "ROUH_ONE_SOCKET": str(data / "one.sock"),
-        "ROUH_ONE_TOKEN": str(data / "voice.json"),
         "ROUH_KEYS_DIR": str(data / "keys"),
-        # Never the live Rouh's key file, which every run is handed: the server one of these checks starts
-        # wrote its own address into it on 22 December 2026, and no chat had a tool for 80 minutes.
         "ROUH_WORKER_KEY_FILE": str(data / "rouh-worker.json"),
         "ROUH_DELEGATE": "0",
         "ROUH_BROWSER": "0",
         "ROUH_SHELL": "0",
         "ROUH_SELF_UPDATE": "0",
         "ROUH_ALLOWED_HOSTS": "localhost,127.0.0.1",
+        "ROUH_ENCRYPTION_KEY": base64.urlsafe_b64encode(os.urandom(32)).decode(),
+        "ROUH_SECRET_KEY": base64.urlsafe_b64encode(os.urandom(32)).decode(),
         "PYTHONDONTWRITEBYTECODE": "1",
     })
-    os.environ.setdefault("ROUH_ENCRYPTION_KEY", base64.urlsafe_b64encode(os.urandom(32)).decode())
-    os.environ.setdefault("ROUH_SECRET_KEY", base64.urlsafe_b64encode(os.urandom(32)).decode())
     for d in ("data", "logs", "workspace", "keys"):
         (data / d).mkdir(exist_ok=True)
 

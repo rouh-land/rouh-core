@@ -24,7 +24,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from one.tests import strays  # noqa: E402  (needs ROOT on the path first)
+from rouh.testing import scratchenv  # noqa: E402  (needs ROOT on the path first)
+
+# Nothing of the live program or Rouh is inherited: a landing in a test is the test's own, never the server's.
+scratchenv.enter()
+
+from one.tests import strays  # noqa: E402
 
 
 @pytest.fixture
@@ -64,11 +69,3 @@ def _nothing_is_left_running(tmp_path_factory):
 
 def pytest_configure(config):
     os.environ.setdefault("ONE_TESTING", "1")
-    # A landing of its own, never the server's. A run in a test lands through
-    # land.sh like any other, and a conflict record it writes into
-    # /srv/rouh-land is a question read out to the owner: on 18 October 2026 six
-    # were. The program passes this on to land.sh (`Settings.land_dir`).
-    said = os.environ.get("ROUH_LAND_DIR") or os.environ.get("JARVIS_LAND_DIR") or ""
-    if not said or os.path.realpath(said) == os.path.realpath("/srv/rouh-land"):
-        os.environ["ROUH_LAND_DIR"] = tempfile.mkdtemp(prefix="one-land-", dir="/tmp")
-        os.environ["JARVIS_LAND_DIR"] = os.environ["ROUH_LAND_DIR"]

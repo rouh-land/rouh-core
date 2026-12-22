@@ -78,7 +78,7 @@ def references(request, browser):
     if path == BASELINES.resolve() or BASELINES.resolve() in path.parents:
         raise pytest.UsageError("refactor references belong in scratch, outside the committed baselines")
     source = {"worktree": str(ROOT.resolve()),
-              "run": os.environ.get("ONE_RUN") or os.environ.get("ROUH_JOB") or "",
+              "run": harness.scratchenv.outside("ONE_RUN") or harness.scratchenv.outside("ROUH_JOB"),
               "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()}
     environment = json.loads(json.dumps({
         "browser": browser.version, "widths": WIDTHS, "clock": FROZEN_AT,

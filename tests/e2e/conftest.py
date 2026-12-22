@@ -44,7 +44,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import signal
 import socket
 import subprocess
@@ -61,7 +60,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from one.tests import strays  # noqa: E402  (needs ROOT on the path first)
+from rouh.testing import scratchenv  # noqa: E402  (needs ROOT on the path first)
+
+# Before anything of Rouh's is imported, and for every process a world starts: nothing live is inherited.
+SCRATCH = scratchenv.enter()
+
+from one.tests import strays  # noqa: E402
 from rouh.testing import postgres  # noqa: E402
 from rouh.testing.browser import INSTALLATION, name_the_owner  # noqa: E402
 
@@ -84,32 +88,25 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def clean_env(*prefixes: str) -> dict[str, str]:
-    """The environment with this machine's own settings and keys taken out.
+def clean_env() -> dict[str, str]:
+    """The environment a world's program starts from: what `rouh/testing/scratchenv.py` lets through and
+    gives, and every outside service at an address that answers nothing.
 
-    A test must not depend on what the person running it happens to have
-    exported, and must never pick up a real API key by accident.
+    A test must not depend on what the person running it happens to have exported, must never pick up a real
+    API key by accident, and must never reach the live Rouh's files, socket or key. Until 22 December 2026
+    this took out the names it was given and passed on the rest, so a one program in a world still had the
+    live Rouh's landing command (ROUH_LAND_THROUGH) and a Rouh in one fell back to the live defaults of what
+    had been taken out. Now nothing is inherited unless it is named there.
 
-    Telegram is the one that is put somewhere rather than taken away. Its
-    settings are a file path, and taking the path out leaves the default, which
-    on this server is the real bot's real key: a suite that reached it would
-    text the owner on their own phone every time somebody ran it. So every server a
-    test starts is pointed at a file that is not there and at an address that
-    answers nothing, and a test that wants to watch a message go out says so.
+    The network is off as well, unless E2E_NETWORK=1 (or a real agent is asked for). The services below are
+    still named one by one, for a machine that needs no proxy to get out and for a world with the network on.
     """
-    drop = ("ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL",
-            "APIFY_API_TOKEN", "VOYAGE_API_KEY", "VOYAGE_ENDPOINT")
-    env = {
-        k: v for k, v in os.environ.items()
-        if k not in drop and not any(k.startswith(p) for p in prefixes)
-    }
-    env["ROUH_TELEGRAM_FILE"] = "/nonexistent/no-telegram.json"
+    env = scratchenv.settings(SCRATCH)
     # The kind of Rouh a world is (`rouh/lean.py`): Installed unless ROUH_TEST_LEAN_PRESET says
     # developer or creator. Since 15 December 2026 the Creator Rouh preset cannot be picked on
     # Anatomy in a Rouh that does not make releases, so a world that needs it is started as one.
     if os.environ.get("ROUH_TEST_LEAN_PRESET"):
         env["ROUH_LEAN_PRESET"] = os.environ["ROUH_TEST_LEAN_PRESET"]
-    env["ROUH_TELEGRAM_API_BASE"] = "http://127.0.0.1:1/no-telegram"
     # And a person's own Telegram account, which makes a group for each fork
     # (`rouh/telegram_account.py`), at the stand-in's address that answers
     # nothing, so no world ever signs anybody in at Telegram.
@@ -120,7 +117,6 @@ def clean_env(*prefixes: str) -> dict[str, str]:
     # And Cloudflare, likewise, with no token carried over from the environment, so a
     # token typed into Settings, Cloudflare in a world never reaches Cloudflare.
     env["ROUH_CLOUDFLARE_API"] = "http://127.0.0.1:1/no-cloudflare"
-    env.pop("CLOUDFLARE_ROUH_IS_TOKEN", None)
     # And Slack and the Philips Hue cloud, at addresses that answer nothing, so a token typed into
     # Settings in a world never reaches Slack, and Connect never sends anybody to Hue's sign-in.
     env["ROUH_SLACK_API"] = "http://127.0.0.1:1/no-slack"
@@ -557,7 +553,7 @@ def rouh_app(tmp_path_factory) -> App:
     port = free_port()
     data = folder / "data"
     data.mkdir()
-    env = clean_env("ROUH_", "JARVIS_")
+    env = clean_env()
     workspace = folder / "workspace"
     build_workspace(workspace)
     env.update(
@@ -669,11 +665,9 @@ def rouh_with_tree(tmp_path_factory) -> App:
     """
     folder = tmp_path_factory.mktemp("rouh-tree")
     workspace = folder / "workspace"
-    from rouh.testing.workspace_source import source as workspace_source
+    from rouh.testing.workspace_source import copy as copy_workspace
 
-    shutil.copytree(workspace_source(), workspace, symlinks=True,
-                    ignore=shutil.ignore_patterns(".git", "node_modules", "temp",
-                                                  "*.sqlite3*"))
+    copy_workspace(workspace)
     for argv in (["git", "init", "-q"], ["git", "add", "-A"],
                  ["git", "-c", "user.email=world@example.invalid",
                   "-c", "user.name=The harness", "commit", "-qm",
@@ -684,7 +678,7 @@ def rouh_with_tree(tmp_path_factory) -> App:
     data.mkdir()
     requests = folder / "model-requests"
     requests.mkdir()
-    env = clean_env("ROUH_", "JARVIS_")
+    env = clean_env()
     env.update(
         ROUH_DATA_DIR=str(data),
         # The address this world is opened at, so a link Rouh writes to itself opens here.
@@ -848,7 +842,7 @@ def one_app(tmp_path_factory) -> App:
     folder = tmp_path_factory.mktemp("one")
     port = free_port()
     world = folder / "world"
-    env = clean_env("ONE_")
+    env = clean_env()
     env["PYTHONUNBUFFERED"] = "1"
     if os.environ.get("E2E_CLAUDE_SIGNIN") == "1":
         # Rouh's page signs this program's Claude Code in (`one/claude_signin.py`), on the stand-in in a folder
@@ -873,7 +867,7 @@ def one_app(tmp_path_factory) -> App:
 
 def one_env(app: App) -> dict[str, str]:
     """The environment the `one` command needs to reach this program."""
-    return {**clean_env("ONE_"), "ONE_SOCKET": app.socket_path or ""}
+    return {**clean_env(), "ONE_SOCKET": app.socket_path or ""}
 
 
 # ---------------------------------------------------------------------------
@@ -1019,7 +1013,7 @@ def rouh_with_one(tmp_path_factory, one_app, one_repo) -> App:
     workspace = folder / "workspace"
     build_workspace(workspace)
     port = free_port()
-    env = clean_env("ROUH_", "JARVIS_", "ONE_")
+    env = clean_env()
     env.update(
         ROUH_DATA_DIR=str(data),
         # The address this world is opened at, so a link Rouh writes to itself opens here.
@@ -1135,7 +1129,7 @@ def two_chip_world(tmp_path_factory, one_app) -> TwoChipWorld:
     workspace = folder / "workspace"
     build_workspace(workspace)
     port = free_port()
-    env = clean_env("ROUH_", "JARVIS_", "ONE_")
+    env = clean_env()
     env.update(
         ROUH_DATA_DIR=str(data),
         # The address this world is opened at, so a link Rouh writes to itself opens here.
@@ -1197,7 +1191,7 @@ def pairing_code(app: App) -> str:
     out = subprocess.run(
         [sys.executable, "-m", "one.cli", "pair", "browser"],
         cwd=str(ROOT), capture_output=True, text=True, timeout=30,
-        env={**clean_env("ONE_"), "ONE_SOCKET": app.socket_path or ""},
+        env={**clean_env(), "ONE_SOCKET": app.socket_path or ""},
     )
     found = re.search(r"\b(\d{6})\b", out.stdout)
     if not found:
@@ -1282,7 +1276,7 @@ def one_deploy_world(tmp_path_factory) -> OneWorld:
     log = folder / "one.log"
     plan = folder / "systemctl.json"
     pidfile = folder / "one.pid"
-    env = {**clean_env("ONE_"), "PYTHONUNBUFFERED": "1", "PYTHONPATH": str(checkout)}
+    env = {**clean_env(), "PYTHONUNBUFFERED": "1", "PYTHONPATH": str(checkout)}
     argv = [sys.executable, "-m", "one.tests.dev_server", str(world), str(port)]
 
     # What "restart one.service" means here, written down for the stand-in.
@@ -1310,7 +1304,7 @@ def one_deploy_world(tmp_path_factory) -> OneWorld:
     subprocess.run(
         [sys.executable, "-m", "one.cli", "pair", "voice", "--save", str(token)],
         cwd=str(ROOT), check=True, capture_output=True, text=True, timeout=30,
-        env={**clean_env("ONE_"), "ONE_SOCKET": one_app.socket_path or ""},
+        env={**clean_env(), "ONE_SOCKET": one_app.socket_path or ""},
     )
 
     data = folder / "data"
@@ -1318,7 +1312,7 @@ def one_deploy_world(tmp_path_factory) -> OneWorld:
     workspace = folder / "workspace"
     build_workspace(workspace)
     rouh_port = free_port()
-    rouh_env = clean_env("ROUH_", "JARVIS_", "ONE_")
+    rouh_env = clean_env()
     rouh_env.update(
         ROUH_DATA_DIR=str(data),
         # The address this world is opened at, so a link Rouh writes to itself opens here.
@@ -1417,7 +1411,7 @@ def codex_signin_world(tmp_path_factory) -> CodexSignInWorld:
     codex_home.mkdir(mode=0o700)
     one_port = free_port()
     world = folder / "one-world"
-    one_env_ = clean_env("ONE_")
+    one_env_ = clean_env()
     one_env_.update(PYTHONUNBUFFERED="1", ONE_CLAUDE_SIGNIN="1", CODEX_HOME=str(codex_home))
     if real:
         one_env_["ONE_TEST_CODEX"] = real
@@ -1441,7 +1435,7 @@ def codex_signin_world(tmp_path_factory) -> CodexSignInWorld:
     keys = folder / "keys"
     keys.mkdir()
     port = free_port()
-    env = clean_env("ROUH_", "JARVIS_", "ONE_")
+    env = clean_env()
     env.update(
         ROUH_DATA_DIR=str(data),
         ROUH_PUBLIC_URL=f"http://127.0.0.1:{port}",

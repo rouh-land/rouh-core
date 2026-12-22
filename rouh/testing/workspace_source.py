@@ -23,18 +23,21 @@ plain error that says what to set, never a world with nothing in it.
 from __future__ import annotations
 
 import os
+import shutil
+
+from . import scratchenv
 
 MAP = "_migration-map.json"
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def candidates() -> list[str]:
-    said = [os.environ.get(name, "").strip()
+    said = [scratchenv.outside(name)
             for name in ("ROUH_TEST_WORKSPACE", "ROUH_WORKSPACE", "ROUH_ASSISTANT_REPO",
                          "JARVIS_ASSISTANT_REPO")]
     return [p for p in (*said, os.path.join(REPO, "workspace"),
-                        os.environ.get("ONE_WORKSPACE", "").strip(), "/srv/spaces/workspace",
-                        os.path.expanduser("~/workspace")) if p]
+                        scratchenv.outside("ONE_WORKSPACE"), "/srv/spaces/workspace",
+                        os.path.join(scratchenv.outside("HOME"), "workspace")) if p]
 
 
 def source() -> str:
@@ -43,3 +46,21 @@ def source() -> str:
             return path
     raise RuntimeError("there is no workspace to copy into this world: set ROUH_TEST_WORKSPACE "
                        "to a checkout of one (a folder with _migration-map.json in it)")
+
+
+def copy(target) -> None:
+    """The workspace copied to `target`, with nothing in it that leads back out.
+
+    A task's `files` is a link to its folder in the live file store (`filestore.link_task_folder`), so until
+    22 December 2026 a world that saved a file in a task's folder wrote it beside the person's real ones. A link
+    to anywhere outside the workspace is left out, and the world's Rouh makes its own to its own store."""
+    root = source()
+    inside = os.path.realpath(root) + os.sep
+    named = shutil.ignore_patterns(".git", "node_modules", "temp", "*.sqlite3*")
+
+    def left_out(folder, names):
+        paths = {name: os.path.join(folder, name) for name in names}
+        return named(folder, names) | {name for name, path in paths.items() if os.path.islink(path) and not (
+            os.path.realpath(path) + os.sep).startswith(inside)}
+
+    shutil.copytree(root, target, symlinks=True, ignore=left_out)

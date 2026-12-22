@@ -15,24 +15,15 @@ deliberately undoing this.
 from __future__ import annotations
 
 import os
-import tempfile
 
-os.environ["ROUH_DATA_DIR"] = tempfile.mkdtemp(prefix="rouh-test-data-")
+from rouh.testing import scratchenv
+
+# Nothing of the live Rouh is inherited: not its data, its keys, the one program's socket, the Telegram bot
+# or anything added since. A throwaway database is reached by its socket's folder (`rouh/testing/postgres.py`),
+# so only one named that way is let through, never a live one's address.
+_folder = scratchenv.enter(database=os.environ.get("ROUH_DB_HOST", "").startswith("/"))
+(_folder / "data").mkdir(exist_ok=True)
 os.environ.setdefault("ROUH_DELEGATE", "0")
-# The one program's socket and Rouh's token for it, pointed where no test
-# machine has either, so a test can only reach a program it started itself.
-os.environ["ROUH_ONE_SOCKET"] = os.path.join(os.environ["ROUH_DATA_DIR"], "no-one.sock")
-os.environ["ROUH_ONE_TOKEN"] = os.path.join(os.environ["ROUH_DATA_DIR"], "no-one-token.json")
-# And the key file every run in the worker is handed, which is the live Rouh's (`rouh/workerkey.py`): a
-# Rouh started by a test wrote its own address into it, and every chat lost Rouh's tools (22 December 2026).
-os.environ["ROUH_WORKER_KEY_FILE"] = os.path.join(os.environ["ROUH_DATA_DIR"], "rouh-worker.json")
-# And the Telegram bot, for a harder reason than tidiness: the file this points
-# away from is the real one on the server, and a suite that found it would send
-# the owner a real message on their real phone every time somebody ran the tests. A
-# test that wants to send something points this at a file it wrote itself.
-os.environ["ROUH_TELEGRAM_FILE"] = os.path.join(
-    os.environ["ROUH_DATA_DIR"], "no-telegram.json")
-os.environ.setdefault("ROUH_TELEGRAM_API_BASE", "http://127.0.0.1:1/no-telegram")
 
 
 def pytest_configure(config):

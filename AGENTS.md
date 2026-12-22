@@ -183,6 +183,10 @@ Stop it when you are finished, by that process id and no other way.
 | `talking` | Rouh with stand-ins for the model and the voice in front of it, so it really answers and really speaks. Not a fixture: it comes out of `rouh/testing/browser.py`. |
 | `talking_luna` | `talking` with the key the stand-in for OpenAI takes (`rouh/testing/fake_openai.py`), so Luna can be picked and General, whose own model it is, answers with it (`rouh/luna.py`). `talking` has no OpenAI key at all, which is the server as it is until Petar adds one. |
 
+**Nothing live is inherited.** Rouh's checks, tests and worlds start from `rouh/testing/scratchenv.py`: only the settings on its short list come through, every setting whose built-in default is live gets a throwaway value, and the home folder is their own (22 December 2026, after a check wrote over the live key file).
+So a setting you export for a world does nothing unless its name starts with `ROUH_TEST_` or `E2E_`, and a world has no network: `E2E_NETWORK=1 ./e2e.sh serve` gives it the machine's own.
+A new setting whose default is a live path or address gets its throwaway value there in the same commit; `rouh/selfcheck/scratch.py` fails until it does, and when an entrance lets a live setting in.
+
 `conftest.py` is the harness and it is not to be trimmed, tidied or simplified.
 Every fixture in it is kept, whether or not anything is using it this week.
 `tests/e2e/serve.py` asks it for the same fixture functions pytest used to ask it for, so a world can never drift away from the one the fixture builds.
