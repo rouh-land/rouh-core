@@ -12432,22 +12432,23 @@ $('settingsView').addEventListener('click', function (e) {
  *
  * The very first card (fr_ed03633d613c): where the person is, and the time
  * zone it gives, from GET /api/settings/location (`rouh/location.py`). The
- * point comes from the browser's location permission here; a phone app will
- * post the same thing to the same route. Nothing asks the browser for a
- * location until Share my location is pressed; once permission is granted,
- * every visit reads it again quietly (`locQuiet`), so a person who travels
- * is where they are, and on their clock, without doing anything.
+ * point comes from the browser's location permission here, and from the iPhone
+ * app by its own route. Nothing asks the browser for a location until Share my
+ * location is pressed; once permission is granted, every opening and return
+ * reads it again quietly (`locFollow`), so a person who travels is where they
+ * are, and on their clock, without doing anything, unless they set a place by hand.
  *
  * The zone is a name and the offset is the server's reading of it now, with
  * the next change of the clocks, so summer and winter time are always right.
  */
 
 /** @type {{data: any, busy: boolean, trouble: string, perm: string, still?: boolean,
- *            typing?: boolean, stop?: ?function(): void, secondBusy?: boolean}} */
+ *            typing?: boolean, stop?: ?function(): void, secondBusy?: boolean, sentAt?: number,
+ *            zone?: string, reading?: boolean, given?: boolean}} */
 var LOC = { data: null, busy: false, trouble: '', perm: '' };
 
 function locHeaders(json) {
-  var h = { 'X-Time-Zone': browserZone() };
+  var h = { 'X-Time-Zone': LOC.zone = browserZone() };
   if (json) h['Content-Type'] = 'application/json';
   return h;
 }
@@ -12567,7 +12568,7 @@ function locDraw() {
   forget.disabled = LOC.busy;
   if (data) {
     briefWeatherFor(kept ? kept.place || (Number(kept.lat).toFixed(2) + ', ' +
-                                          Number(kept.lon).toFixed(2)) : '');
+                                          Number(kept.lon).toFixed(2)) : '', !!kept && !kept.current);
   }
   forget.hidden = !kept;
 
@@ -12587,6 +12588,7 @@ function locDraw() {
   }
   $('locReadout').hidden = !z;
   $('locPlace').parentNode.hidden = !kept;
+  $('locPlaceIs').textContent = kept && !kept.current ? 'Place ' + since(kept.at * 1000) : 'Place';
   if (kept) {
     $('locPlace').textContent = kept.place ||
       (kept.lat.toFixed(4) + ', ' + kept.lon.toFixed(4));
@@ -12594,13 +12596,14 @@ function locDraw() {
   }
 
   var zoneWords = '';
+  // The time zone row says which zone is kept; words only for why it is not the place's.
   if (data && data.zone_from === 'location') {
-    zoneWords = 'Rouh keeps time by the zone of this place, so summer and winter time change on their own.';
+    zoneWords = '';
+  } else if (kept && !kept.current) {
+    zoneWords = 'Rouh does not know where you are now.';
   } else if (kept) {
     zoneWords = 'The time zone of this place could not be worked out just now, so your device’s is used.';
-  } else if (data && data.zone_from === 'device') {
-    zoneWords = 'Until then Rouh keeps time by the zone your device is on.';
-  } else if (data) {
+  } else if (data && data.zone_from !== 'device') {
     zoneWords = data.default_place
       ? 'Until then Rouh keeps ' + data.default_place + ' time.'
       : 'Until then Rouh keeps the installation’s own time.';
@@ -12628,13 +12631,22 @@ function locDraw() {
   }
 
   var parts = [];
-  if (kept && kept.source === 'typed') {
-    parts.push('Typed in by you ' + since(kept.at * 1000) + '. Rouh keeps it until you change it.');
+  // The phone app reports for itself, so with it nothing is asked of this browser.
+  var may = LOC.perm === 'granted' || LOC.given || /RouhMobile\//.test(navigator.userAgent) ||
+    (kept && kept.current && kept.source === 'phone');
+  if (kept && kept.by_hand) {
+    parts.push('Set by you ' + since(kept.at * 1000) + '.');
   } else if (kept) {
-    parts.push('Shared from ' + (kept.source === 'phone' ? 'your phone' : 'this browser') + ' ' +
+    if (kept.current) parts.push('Found from ' + (kept.source === 'typed' ? 'what you typed' : kept.source === 'phone' ? 'your phone' : 'your browser') + ' ' +
       since(kept.at * 1000) + (kept.accuracy ? ', to within about ' + locMetres(kept.accuracy) : '') + '.');
+    if (zoneWords) parts.push(zoneWords);
+    zoneWords = '';
+    if (may) parts.push('It updates by itself each time you open or come back to Rouh.');
+    else if (navigator.geolocation && !LOC.trouble) {
+      parts.push('Press Update now once and allow it, and this browser then updates it by itself.');
+    }
   } else if (data && navigator.geolocation && !LOC.trouble) {
-    parts.push('Share your location and Rouh will know where you are and keep time by the zone there.');
+    parts.push('Share your location once, and Rouh then finds where you are by itself and keeps time by the zone there.');
   }
   if (zoneWords) parts.push(zoneWords);
   help.textContent = parts.join(' ');
@@ -12642,12 +12654,24 @@ function locDraw() {
 
   share.hidden = !navigator.geolocation || !data;
   share.textContent = LOC.trouble ? 'Try again'
-    : kept && kept.source === 'typed' ? 'Use my device’s position'
+    : kept && kept.by_hand ? 'Find me automatically'
     : kept ? 'Update now' : 'Share my location';
+  locMain();
   $('locTyped').hidden = !data;
   $('locTypedGo').disabled = !!LOC.typing;
   locSecondDraw();
 }
+
+// The one bright button is the next step: the box's once a place is typed in it, and
+// none once a place is set by hand, which finding the person would only undo.
+function locMain() {
+  var typed = !!/** @type {HTMLInputElement} */ ($('locTypedIn')).value.trim();
+  var kept = LOC.data && LOC.data.location;
+  $('locTypedGo').classList.toggle('primary', typed);
+  $('locShare').classList.toggle('primary', !typed && !(kept && kept.by_hand));
+}
+
+$('locTypedIn').addEventListener('input', locMain);
 
 /* The second time zone (fr_1da7cddc045b): a clock to read times on beside
  * the one Rouh keeps, picked here and kept as the person's
@@ -12737,7 +12761,7 @@ function locLoad() {
       LOC.perm = got[1];
       locDraw();
       // Already allowed: read it again, quietly, so it is where they are now.
-      if (LOC.perm === 'granted' && !LOC.busy) locRead(false);
+      if (LOC.perm === 'granted' && !LOC.busy) locFollow(true);
     })
     .catch(function () {
       $('locSaid').hidden = false;
@@ -12746,32 +12770,27 @@ function locLoad() {
     });
 }
 
-// Ask the browser where it is and keep it. `loud` is a press of the button,
-// which watches for a while (`locFind`) and says on the card why it found
-// nothing; a quiet read asks once, and if it fails says nothing and leaves
-// what was kept.
-function locRead(loud) {
+// Ask the browser where it is and keep it, on a press of the button: watched for
+// a while (`locFind`), and the card says why when nothing was found.
+function locRead() {
   if (!navigator.geolocation || LOC.busy) return;
   /** @param {GeolocationPosition} pos */
   function keep(pos) {
+    LOC.given = true;
     locAsk('/api/settings/location', {
       lat: pos.coords.latitude, lon: pos.coords.longitude,
-      accuracy: pos.coords.accuracy, source: 'browser', asked: !!loud,
+      accuracy: pos.coords.accuracy, source: 'browser', asked: true,
     }).then(function (out) {
       LOC.busy = false;
       LOC.trouble = '';
+      LOC.sentAt = Date.now();
       if (out) LOC.data = out;
       locDraw();
     }).catch(function (err) {
       LOC.busy = false;
-      if (loud) LOC.trouble = 'Your location could not be kept: ' + (err.message || 'the server did not answer') + '.';
+      LOC.trouble = 'Your location could not be kept: ' + (err.message || 'the server did not answer') + '.';
       locDraw();
     });
-  }
-  if (!loud) {
-    navigator.geolocation.getCurrentPosition(keep, function () {},
-      { enableHighAccuracy: false, timeout: 20000, maximumAge: 5 * 60000 });
-    return;
   }
   if (LOC.stop) { LOC.stop(); LOC.stop = null; }
   LOC.busy = true;
@@ -12797,7 +12816,22 @@ function locRead(loud) {
   });
 }
 
-$('locShare').addEventListener('click', function () { locRead(true); });
+// Find me automatically lets go of a place set by hand first, so that even if this
+// device cannot say just now, the next one that can is believed.
+$('locShare').addEventListener('click', function () {
+  var kept = LOC.data && LOC.data.location;
+  if (kept && kept.by_hand) {
+    locAsk('/api/settings/location/automatic', {}).then(function (out) {
+      if (out) LOC.data = out;
+      locRead();
+    }, function () {
+      LOC.trouble = 'That could not be changed just now. Try again in a moment.';
+      locDraw();
+    });
+    return;
+  }
+  locRead();
+});
 
 // A place typed by hand, for when the device cannot say (fr_89af9a2376cf).
 // It wins over a watch still going: the person has said where they are.
@@ -12847,22 +12881,72 @@ $('locForget').addEventListener('click', function () {
   });
 });
 
-// Every visit, when the browser has already said yes: where the person is
-// now, without opening Settings. Never asks: a browser that has not said
-// yes is left alone until the button is pressed.
-setTimeout(function () {
-  if (!navigator.geolocation || typeof fetch !== 'function') return;
+/* Every opening and every return, when the browser has already said yes: where
+ * the person is now, with nothing pressed (Petar, 22 December 2026: "should
+ * update on each opening/resuming, no?"). A return is the page shown again, its
+ * window coming to the front, or the computer waking with it there. It never
+ * asks: a browser that has not said yes is left alone until the button is
+ * pressed. The iPhone app reports for itself, over its own signed route, so
+ * nothing here is needed in it. A place set by hand stays; the server holds it.
+ * Not a clock that reports while nobody is there: a computer left open at home
+ * would then keep saying home for somebody who is away.
+ */
+var LOC_AGAIN = 5 * 60000;
+
+/** @param {any} [now] true: read it however lately it was sent (the Location card was opened) */
+function locFollow(now) {
+  if (!navigator.geolocation || typeof fetch !== 'function' || document.hidden || LOC.reading) return;
+  var zone = browserZone();
+  if (now !== true && Date.now() - (LOC.sentAt || 0) < LOC_AGAIN && LOC.zone === zone) return;
+  LOC.reading = true;
+  var over = function () { LOC.reading = false; };
   locPermission().then(function (state) {
-    if (state !== 'granted') return;
+    if (state !== 'granted' && !(LOC.given && state !== 'denied')) {
+      over();
+      // No position from here, but the clock this device is on may have changed.
+      if (LOC.zone && LOC.zone !== zone) locAsk('/api/settings/location').then(locHave, function () {});
+      return;
+    }
     navigator.geolocation.getCurrentPosition(function (pos) {
       locAsk('/api/settings/location', {
         lat: pos.coords.latitude, lon: pos.coords.longitude,
         accuracy: pos.coords.accuracy, source: 'browser',
       }).then(function (out) {
-        if (out) { LOC.data = out; if (settingsViewing() && !LOC.busy) locDraw(); }
-      }).catch(function () {});
-    }, function () {}, { enableHighAccuracy: false, timeout: 20000, maximumAge: 5 * 60000 });
+        over();
+        LOC.sentAt = Date.now();
+        locHave(out);
+      }).catch(over);
+    }, over, { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 });
   });
+}
+
+/** What the server now keeps, drawn if Settings is what is on screen. */
+function locHave(out) {
+  if (!out) return;
+  LOC.data = out;
+  if (settingsViewing() && !LOC.busy) locDraw();
+}
+
+/** Another device, or this one, changed where the person is (`rouh/web/location.py`, `tell`). */
+function locationHeard() {
+  LOC.trouble = '';
+  if (settingsViewing()) locAsk('/api/settings/location').then(locHave, function () {});
+  if (window.RouhBrief && window.RouhBrief.zonesChanged) window.RouhBrief.zonesChanged();
+}
+
+setTimeout(function () {
+  LOC.zone = LOC.zone || browserZone();
+  locFollow();
+  document.addEventListener('visibilitychange', locFollow);
+  window.addEventListener('pageshow', locFollow);
+  window.addEventListener('focus', locFollow);
+  // A computer that slept with the page in front says none of those: its clock jumps.
+  var last = Date.now();
+  setInterval(function () {
+    var now = Date.now(), slept = now - last > 3 * 60000;
+    last = now;
+    if (slept && document.hasFocus()) locFollow();
+  }, 60000);
 }, 1500);
 
 /* ---------- Settings: Read-only mailboxes ----------
@@ -13233,8 +13317,10 @@ function briefSettingsDraw(data) {
 
 // Said again whenever Location changes (`locDraw`), so it is never the
 // place from before the person pressed Share or Forget.
-function briefWeatherFor(place) {
-  $('briefWeatherFor').textContent = place
+function briefWeatherFor(place, old) {
+  $('briefWeatherFor').textContent = place && old
+    ? 'Rouh does not know where you are now. Share your location, under Location, for the weather.'
+    : place
     ? 'The weather is for where you are: ' + place + ', from Location.'
     : 'There is no weather until you share your location, under Location.';
 }
@@ -21228,7 +21314,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,
   NOTIFS, notificationsClose, notificationsOpen, notificationsViewing,
-  BOX, boxClose, boxesHeard, boxOpen, boxShown, boxViewing,
+  locationHeard, BOX, boxClose, boxesHeard, boxOpen, boxShown, boxViewing,
   WATCH, watchClose, watchHeard, watchOpen, watchViewing,
   briefViewing, BROWSE_ROOT, browseGo, browserZone, CANVAS, canvasChatsFollow, canvasDoc,
   canvasLeftBehind, canvasLoad, canvasMessage, canvasOn, canvasStep, canvasStepPage, canvasTask,

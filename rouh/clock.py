@@ -26,7 +26,10 @@ give you timezone". Once the person shares a location (the Location card at
 the top of Settings, `rouh/location.py`), the zone at that point is theirs
 (`locate`), above the one their device reports, until they forget it. Either
 way it is a zone's name and never an offset, so summer and winter time follow
-by themselves.
+by themselves. A location the person set by hand holds until they change it; one
+a device reported holds only while it is recent (`until`), because on 22 December
+2026 a week-old report still outranked devices that had been saying another zone
+for days.
 
 `zone()` is the one answer to "whose clock", read for whoever the turn or the
 request is for (`tenancy.speaker`, or `person(who)` around a request). With
@@ -72,9 +75,9 @@ SETTING = "zone"
 _ZONES: dict[str, ZoneInfo] = {}
 _LOCK = threading.Lock()
 
-#: The zone at each person's shared location, by user id (`rouh/location.py`),
-#: which outranks the one their device reports.
-_LOCATED: dict[str, ZoneInfo] = {}
+#: The zone at each person's shared location, by user id (`rouh/location.py`), and
+#: when it stops outranking the one their device reports (None: never, set by hand).
+_LOCATED: dict[str, tuple[ZoneInfo, float | None]] = {}
 
 #: Set around a request or a job that knows whose clock it is on (`person`).
 _HERE: contextvars.ContextVar[ZoneInfo | None] = contextvars.ContextVar(
@@ -97,8 +100,15 @@ def zone_of(who) -> ZoneInfo:
     user = getattr(who, "user_id", None)
     if not user:
         return DEFAULT
-    user = str(user)
-    return _LOCATED.get(user) or _ZONES.get(user, DEFAULT)
+    return _zone_for(str(user))
+
+
+def _zone_for(user: str) -> ZoneInfo:
+    """The location's zone while it holds, else the device's, else the last location's."""
+    found, until = _LOCATED.get(user) or (None, None)
+    if found is not None and (until is None or time.time() < until):
+        return found
+    return _ZONES.get(user) or found or DEFAULT
 
 
 def reported(who) -> bool:
@@ -106,8 +116,11 @@ def reported(who) -> bool:
     return str(getattr(who, "user_id", "") or "") in _ZONES
 
 
-def locate(who, name) -> ZoneInfo | None:
-    """The zone at this person's shared location is their clock; None puts the device's back."""
+def locate(who, name, until: float | None = None) -> ZoneInfo | None:
+    """The zone at this person's shared location is their clock; None puts the device's back.
+
+    `until` is when it stops outranking the device's own zone; None is never.
+    """
     user = str(getattr(who, "user_id", "") or "")
     if not user:
         return None
@@ -116,13 +129,13 @@ def locate(who, name) -> ZoneInfo | None:
         if z is None:
             _LOCATED.pop(user, None)
         else:
-            _LOCATED[user] = z
+            _LOCATED[user] = (z, until)
     return z
 
 
 def located(zones: dict) -> None:
-    """Every person's location zone at once, as `location.load` reads them."""
-    found = {str(user): z for user, name in zones.items() if (z := zone_named(name))}
+    """Every person's location zone at once, {user: (name, until)}, as `location.load` reads them."""
+    found = {str(user): (z, until) for user, (name, until) in zones.items() if (z := zone_named(name))}
     with _LOCK:
         _LOCATED.update(found)
 
@@ -144,8 +157,7 @@ def zone() -> ZoneInfo:
     # that person's clock, as `Tenancy.only_person` answers whose it is.
     people = set(_ZONES) | set(_LOCATED)
     if len(people) == 1:
-        only = next(iter(people))
-        return _LOCATED.get(only) or _ZONES[only]
+        return _zone_for(next(iter(people)))
     return DEFAULT
 
 

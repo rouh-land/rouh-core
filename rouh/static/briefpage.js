@@ -1671,7 +1671,7 @@
   }
 
   function drawWeather(body, w) {
-    var sec = section('weather', 'Weather', w, w.ok ? w.place : '');
+    var sec = section('weather', 'Weather', w, w.ok ? w.place + (w.as_of ? ', as of ' + w.as_of : '') : '');
     body.appendChild(sec);
     if (!w.ok) return;
     var row = el('div', 'bf-wx');
@@ -6230,7 +6230,9 @@
       ? 'Made by itself every morning at ' + s.time + (d.sent_at ? ', and this one at ' +
         clock(d.sent_at) : '') + '. '
       : 'Not made by itself: press Update to make it. ';
-    f.appendChild(el('span', null, said + (s.place
+    var w = d.weather || {};
+    // An old place is said by the weather itself, with its day, and not here again.
+    f.appendChild(el('span', null, said + (w.as_of || w.old ? '' : s.place
       ? 'The weather is for ' + s.place + ', your location. '
       : 'No location is set, so there is no weather. ')));
     if (keptOnly()) {
@@ -6522,10 +6524,10 @@
     shown: shownNow,
     hidden: hiddenNow,
     reload: function () { if (!B.view) load(); },
-    // The second time zone changed in Settings: read the brief again, which
-    // is quick, since it is kept, and says the new zone.
+    // The second time zone changed in Settings, or where the person is did: read the
+    // brief again, which is quick, since it is kept, and says the new zone and weather.
     zonesChanged: function () {
-      if (!B.open || B.view === 'past') return;
+      if (!B.open || B.view === 'past' || (B.busy && B.making)) return;
       ask('GET', B.view ? '/api/brief/day/' + encodeURIComponent(B.view) : '/api/brief');
     },
     // A new time or channels: the brief is made again the next time it is

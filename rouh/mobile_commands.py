@@ -1145,9 +1145,27 @@ def _keep_location(rec: dict, data: dict) -> None:
 
         p = data.get("place") or {}
         location.keep(_who(rec), float(p["lat"]), float(p["lon"]), float(p.get("accuracy") or 100),
-                      source="phone", place=str(p.get("name") or ""))
+                      source="phone", place=str(p.get("name") or ""), asked=False)
     except Exception:  # noqa: BLE001 - the command's answer is kept either way
         log.debug("the phone's place was not kept as the location", exc_info=True)
+
+
+def location_report(rec: dict, body: dict) -> tuple[dict, object]:
+    """Where the phone is, sent by the app itself each time it is opened or returned to:
+    (the answer, the person when their place changed). Not when "Where the phone is now"
+    is off for this phone, and never over a place the person set by hand (`location.keep`)."""
+    from . import clock, location
+
+    if mode_of(rec, "location.get") == OFF:
+        raise Refused("Location is off for this phone on the Devices page.", 403)
+    who = _who(rec)
+    clock.remember(who, body.get("zone"))
+    before = location.get(who)
+    kept = location.keep(who, body.get("lat"), body.get("lon"), body.get("accuracy"), source="phone",
+                         device_zone=str(body.get("zone") or ""), asked=False)
+    if kept is None:
+        raise Refused("That is not a place on Earth.", 400)
+    return {"ok": True}, who if location.moved(before, kept) else None
 
 
 def watch_places(who, device_id: str = "") -> dict:

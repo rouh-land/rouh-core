@@ -2883,7 +2883,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               <h4 id="locHead">Location</h4>
               <p class="settings-note" id="locSaid" role="status">Reading your location...</p>
               <dl class="readout loc-readout" id="locReadout" hidden>
-                <div><dt>Place</dt><dd id="locPlace"></dd></div>
+                <div><dt id="locPlaceIs">Place</dt><dd id="locPlace"></dd></div>
                 <div><dt>Time zone</dt><dd id="locZone"></dd></div>
                 <div><dt>Now</dt><dd id="locNow"></dd></div>
                 <div id="locChangeRow"><dt>Next change</dt><dd id="locChange"></dd></div>
@@ -2897,7 +2897,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                    a place typed by hand, found on OpenStreetMap
                    (`location.find`), kept like a shared one. {% endcomment %}
               <form class="loc-typed" id="locTyped" hidden>
-                <label class="models-field" for="locTypedIn">Or type where you are
+                <label class="models-field" for="locTypedIn">Or set a place by hand, and Rouh keeps it until you change it
                   <span class="loc-typed-row">
                     <input id="locTypedIn" type="text" autocomplete="off" enterkeyhint="go"
                            placeholder="A town or an airport" maxlength="200">

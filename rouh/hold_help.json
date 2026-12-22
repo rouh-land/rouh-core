@@ -2111,13 +2111,13 @@
     "#locShare"
    ],
    "name": "Share my location",
-   "say": "Asks your browser for your location; once you allow it, Rouh shows your place and works out your time zone from it, so times shown are your local ones.",
+   "say": "Asks your browser for your location. Once you allow it, Rouh finds your place and time zone by itself each time you open or come back to Rouh. If you set a place by hand, this lets go of it.",
    "guide": [
     "settings-you#Location and time"
    ],
    "line": "Let your browser give Rouh your place and time zone",
    "first": {
-    "say": "Lets Rouh read where you are from your browser. Rouh uses it for your time zone, so times are right where you are. Your browser asks first.",
+    "say": "Lets Rouh find where you are, now and each time you open or come back to Rouh. Rouh uses it for your time zone and the weather. Your browser asks first.",
     "line": "Let Rouh know where you are, for your time zone"
    },
    "area": "settings"
@@ -3182,12 +3182,12 @@
     "#locTypedGo"
    ],
    "name": "Use this place",
-   "say": "Looks up the town or airport you typed on a map and saves it as your location, which also sets your time zone. Use it when your device cannot share its location.",
+   "say": "Looks up the town or airport you typed on a map and saves it as your location, which also sets your time zone. It stays until you change it or press Find me automatically.",
    "guide": [
     "settings-you#Location and time"
    ],
    "first": {
-    "say": "Saves the town or airport you typed as where you are, when your device cannot share its location. Rouh finds the place on a map and sets your time zone from it. Type a place in the box first, then press this."
+    "say": "Saves the town or airport you typed as where you are, until you change it. Rouh finds the place on a map and sets your time zone from it. Type a place in the box first, then press this."
    },
    "area": "settings"
   },

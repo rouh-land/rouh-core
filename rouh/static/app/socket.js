@@ -21,7 +21,7 @@ import { askSaid, cardFiled, cardsEarly, composeKept, composeSaid, contactNoteSa
 import { applyTaskList, forgetTasks, upsertTask, webFrame, webState, webViewing, webWatch } from 'app/tasks.js';
 import { applyObjects, applyWorkspace, browserZone, canvasLeftBehind, canvasMessage,
   cardWasFiled, clockHeard, clockLoad, clockShown, decisionsHeard, delPlanned, drawUnder, memoryHeard,
-  thoughtsHeard, thoughtsShown, incubatorHeard, settingsShown, boxShown, boxesHeard, watchHeard,
+  thoughtsHeard, thoughtsShown, incubatorHeard, settingsShown, boxShown, boxesHeard, locationHeard, watchHeard,
   modelsLoad, movedTell, runsOpen } from 'app/runs.js';
 import { applyChats, chatById, CHATS, quickConfirms, quickGlanced, quickKeep, QUICK, forkHold, forkKeptStale, forkPark, forkRefused,
   forkBehind, forkPeeked, forkReplay, forkResume, FORKS, forkTip, forkWithin, onChatSwitched,
@@ -810,6 +810,10 @@ function handleMessage(m) {
     case 'box_open':
       // He asked for a box: the Box page opens with an empty one ready (`rouh/boxes.py`).
       boxShown(m);
+      break;
+    case 'location':
+      // Where the person is changed (`rouh/web/location.py`).
+      locationHeard();
       break;
     case 'boxes':
       // A box was saved, changed, deleted or given to Rouh (`rouh/boxes.py`).

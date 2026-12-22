@@ -119,6 +119,10 @@ SETTING = "morning_brief"
 #: for their location or it says there is none (`weather_place`).
 DEFAULTS = {"on": True, "time": "07:00", "place": "", "lat": None, "lon": None}
 
+#: What the weather says when the last place Rouh knew is too old to go by.
+OLD_PLACE = ("Rouh last knew where you were on {day}, so there is no weather. Allow location when you "
+             "open Rouh, or type where you are in Settings, under Location.")
+
 #: What the weather says when nobody has said where they are.
 NO_PLACE = ("No location is set, so there is no weather. Share your location in Settings, "
             "under Location, and the next brief has it.")
@@ -312,17 +316,30 @@ def weather_place(who) -> dict:
     and whatever an old row still holds under "place" is not read. With no
     location kept, the place is empty and the weather says so (`NO_PLACE`),
     rather than being quietly for somewhere else.
+
+    A report that has grown old (`location.current`) is not where they are:
+    on 22 December 2026 the brief gave a place's weather a week after the
+    person had left. While their device still keeps that place's time it is
+    used, with the day it is from (`as_of`); on another clock it is not used,
+    and `old` is the day it was last known.
     """
     from . import location
 
     kept = location.get(who)
     if kept is None or _number(kept.get("lat")) is None or _number(kept.get("lon")) is None:
-        return {"place": "", "lat": None, "lon": None}
+        return {"place": "", "lat": None, "lon": None, "as_of": "", "old": ""}
     lat, lon = float(kept["lat"]), float(kept["lon"])
     # The place is worked out from the point and can be missing; then the
     # point is what it is for, as the Location card itself shows it.
     place = str(kept.get("place") or "").strip()[:120] or f"{lat:.2f}, {lon:.2f}"
-    return {"place": place, "lat": lat, "lon": lon}
+    if location.current(kept):
+        return {"place": place, "lat": lat, "lon": lon, "as_of": "", "old": ""}
+    zone = clock.zone_of(who)
+    at = datetime.fromtimestamp(float(kept.get("at") or 0), zone)
+    day = f"{at.day} {at.strftime('%B')}"
+    if kept.get("zone") != zone.key:
+        return {"place": "", "lat": None, "lon": None, "as_of": "", "old": day}
+    return {"place": place, "lat": lat, "lon": lon, "as_of": day, "old": ""}
 
 
 def channel_lines(channels) -> str:
@@ -895,7 +912,9 @@ def _google_trouble(exc, what: str) -> str:
 async def _weather(http, settings: dict, zone) -> dict:
     """Today where the person is: now, the high and low, rain, and the light."""
     if settings.get("lat") is None or settings.get("lon") is None:
-        return {"ok": False, "no_place": True, "note": NO_PLACE}
+        old = settings.get("old") or ""
+        return {"ok": False, "no_place": True, "old": old,
+                "note": OLD_PLACE.format(day=old) if old else NO_PLACE}
     try:
         got = await http.get(WEATHER_URL, params={
             "latitude": settings["lat"], "longitude": settings["lon"],
@@ -928,7 +947,7 @@ async def _weather(http, settings: dict, zone) -> dict:
     def whole(value):
         return round(value) if isinstance(value, (int, float)) else None
 
-    return {"ok": True, "place": settings["place"],
+    return {"ok": True, "place": settings["place"], "as_of": settings.get("as_of") or "",
             "at": [settings["lat"], settings["lon"]], "words": words, "picture": picture,
             "high": whole(daily["temperature_2m_max"][0]),
             "low": whole(daily["temperature_2m_min"][0]),
@@ -2153,9 +2172,10 @@ def weather_moved(brief: dict, settings: dict) -> bool:
     weather = brief.get("weather") or {}
     now = [settings.get("lat"), settings.get("lon")]
     if weather.get("ok"):
-        return weather.get("at") != now
+        return weather.get("at") != now or (weather.get("as_of") or "") != (settings.get("as_of") or "")
     # One that said there was no place, now that there is one, and the other way.
-    return bool(weather.get("no_place")) != (now[0] is None)
+    return (bool(weather.get("no_place")) != (now[0] is None)
+            or bool(weather.get("no_place")) and (weather.get("old") or "") != (settings.get("old") or ""))
 
 
 async def weather_again(who, *, zone, brief: dict) -> dict:
@@ -2293,12 +2313,13 @@ def notice_lines(brief: dict) -> tuple[list[str], list[str]]:
     more: list[str] = []
     weather = brief.get("weather") or {}
     if weather.get("ok"):
-        place = weather["place"].split(",")[0]
+        place = weather["place"].split(",")[0] + (f" (as of {weather['as_of']})" if weather.get("as_of") else "")
         rain = f", rain likely from {weather['rain_from']}" if weather.get("rain_from") else ""
         short.append(f"{weather['picture']} {place} {weather['low']}-{weather['high']}°, "
                      f"{weather['words'].lower()}{rain}")
     elif weather.get("no_place"):
-        short.append("🌡️ No weather: no location is set in Settings.")
+        short.append("🌡️ No weather: Rouh does not know where you are today." if weather.get("old")
+                     else "🌡️ No weather: no location is set in Settings.")
     cal = brief.get("calendar") or {}
     if cal.get("ok"):
         timed = [one for one in cal.get("today") or [] if not one["all_day"]]

@@ -393,6 +393,8 @@ async def enter(request: HttpRequest):
 #     POST /api/mobile/commands/revoke           signed: {command, scope?}: off on both sides
 #     GET  /api/mobile/activity                  signed: the activity list, as the app shows it
 #     POST /api/mobile/places/event              signed: {place, event: arrive|leave, at}
+#     POST /api/mobile/location                  signed: {lat, lon, accuracy, zone}: where the phone
+#                                                is, sent by the app itself on each opening and return
 
 
 @only("GET")
@@ -601,3 +603,25 @@ async def place_event(request: HttpRequest):
 
     body = body_of(request)
     return await _phone(request, lambda rec: mc.place_event(rec, body))
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def location_report(request: HttpRequest):
+    from rouh import mobile_commands as mc
+
+    from .location import tell
+
+    body, changed = body_of(request), []
+
+    def go(rec):
+        out, who = mc.location_report(rec, body)
+        if who is not None:
+            changed.append(who)
+        return out
+
+    sent = await _phone(request, go)
+    for one in changed:
+        await tell(one)
+    return sent

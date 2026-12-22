@@ -30,6 +30,16 @@ Both are asked again only when the point has moved more than `MOVED` metres or
 the one kept is older than `STALE` seconds, so a page that reports on every
 visit costs nobody anything.
 
+**Automatic, unless the person set it by hand.** Petar, 22 December 2026, home
+for days with a brief still where he had been: "should update on each opening/resuming,
+no? ... It should stay only if my location is set to manually set to something".
+Every page that already has the browser's permission, and the iPhone app by
+itself, report the point on each opening and each return (`keep`, not `asked`).
+A place typed on the card is set by hand (`by_hand`) and no report moves it until
+the person presses Find me automatically (`automatic`). And a report grows old:
+after `CURRENT` seconds it is where the person was, not where they are (`current`),
+so their device's zone is their clock again and nothing states the place as theirs.
+
 Kept in `user_settings` under `NAME`, like the time zone and the signatures,
 with both ids in every query as `tenancy.py` requires. It is the person's own
 and nobody else's.
@@ -63,6 +73,10 @@ MOVED = 1000.0
 
 #: Kept this long (seconds), and they are worked out again even without moving.
 STALE = 24 * 3600
+
+#: A device's report is where the person is for this long (seconds): a day and a
+#: half, so somebody who opens Rouh once a day, at any hour, is never without one.
+CURRENT = 36 * 3600
 
 ZONE_URL = os.environ.get("ROUH_LOCATION_ZONE_URL", "https://api.open-meteo.com/v1/forecast")
 PLACE_URL = os.environ.get("ROUH_LOCATION_PLACE_URL",
@@ -142,6 +156,32 @@ def said_place(body) -> str:
     return out[:120]
 
 
+def by_hand(row) -> bool:
+    """Whether this place was set by the person, and stays until they change it."""
+    return bool(row) and row.get("source") == "typed" and not row.get("auto")
+
+
+def _until(row: dict) -> float | None:
+    """When this row stops being where the person is; None is never."""
+    return None if by_hand(row) else float(row.get("at") or 0) + CURRENT
+
+
+def current(row, now: float | None = None) -> bool:
+    """Whether this row is where the person is now, rather than where they once were."""
+    if not row or "lat" not in row:
+        return False
+    until = _until(row)
+    return until is None or (time.time() if now is None else now) < until
+
+
+def moved(before, after) -> bool:
+    """Whether what Rouh takes for the person's place changed between these two rows."""
+    if not after or "lat" not in after:
+        return False
+    return (not current(before) or before.get("zone") != after.get("zone")
+            or distance((before["lat"], before["lon"]), (after["lat"], after["lon"])) >= MOVED)
+
+
 def _row(who) -> dict | None:
     from .models import UserSetting
 
@@ -180,9 +220,8 @@ def keep(who, lat, lon, accuracy=None, *, source="browser", device_zone="",
     `asked` is the person sharing it (Share my location); a page reporting by
     itself is not, and is not kept once they have pressed Forget, because the
     browser's permission outlives the Forget and would bring it straight back.
-    A page reporting by itself does not replace a place the person typed
-    either: they typed it because the device could not say, or said wrong,
-    and only their own press of Update now puts the device's back.
+    A device reporting by itself does not replace a place the person set by
+    hand either (`by_hand`): only their own press puts the device's back.
     The place and the zone are asked for only when the point moved or the one
     kept is old; otherwise the new point is kept with the old answers. A
     `place` given is the name the point was found by, and is kept as it is.
@@ -194,7 +233,7 @@ def keep(who, lat, lon, accuracy=None, *, source="browser", device_zone="",
     source = source if source in SOURCES else "browser"
     now = time.time() if now is None else now
     row = _row(who)
-    if not asked and row and (row.get("forgotten") or row.get("source") == "typed"):
+    if not asked and row and (row.get("forgotten") or by_hand(row)):
         return row
     before = row if row and "lat" in row else None
     fresh = (not place and before is not None and before.get("zone") and before.get("place")
@@ -223,8 +262,24 @@ def keep(who, lat, lon, accuracy=None, *, source="browser", device_zone="",
         _HELD[str(who.user_id)] = kept
     # Only a zone the location gave outranks the device's; one that stood in
     # for it is the device's own anyway.
-    clock.locate(who, zone_name if zone_from == "location" else None)
+    clock.locate(who, zone_name if zone_from == "location" else None, _until(kept))
     return kept
+
+
+def automatic(who) -> None:
+    """Stop holding the place the person set by hand: the next report from a device replaces it.
+
+    The place stays until then, as a report from when it was typed, so it grows
+    old like any other (`current`) should no device ever say.
+    """
+    row = _row(who)
+    if not by_hand(row):
+        return
+    row["auto"] = True
+    _write(who, row)
+    with _LOCK:
+        _HELD[str(who.user_id)] = row
+    clock.locate(who, row.get("zone") if row.get("zone_from") == "location" else None, _until(row))
 
 
 def find(text: str):
@@ -295,7 +350,7 @@ def load() -> int:
             found[str(user)] = held_one
     with _LOCK:
         _HELD.update(found)
-    clock.located({user: one.get("zone") for user, one in found.items()
+    clock.located({user: (one.get("zone"), _until(one)) for user, one in found.items()
                    if one.get("zone_from") == "location"})
     return len(found)
 
@@ -408,7 +463,11 @@ def card(who, device_zone: str = "") -> dict:
     if kept is not None:
         out["location"] = {k: kept.get(k) for k in ("lat", "lon", "accuracy", "place",
                                                     "source", "at")}
-        out["zone_from"] = kept.get("zone_from") or "device"
+        out["location"]["by_hand"] = by_hand(kept)
+        out["location"]["current"] = current(kept)
+        # An old report's zone is in use only where no device has ever said its own.
+        out["zone_from"] = ((kept.get("zone_from") or "device")
+                            if current(kept) or not clock.reported(who) else "device")
     elif not clock.reported(who):
         out["zone_from"] = "default"
     return out
@@ -432,8 +491,12 @@ def prompt_line() -> str:
     if not kept:
         return ""
     where = kept.get("place") or f"{kept.get('lat')}, {kept.get('lon')}"
-    if kept.get("source") == "typed":
-        return (f"The person is in {where}, as they typed it in Settings "
+    if not current(kept):
+        return (f"Rouh does not know where the person is now. Their last known place was {where}, "
+                f"{clock.ago(kept.get('at'))}, which is too old to go by: never say or assume they are "
+                "there, and ask if the answer needs their place.")
+    if by_hand(kept):
+        return (f"The person is in {where}, as they set it by hand in Settings "
                 f"{clock.ago(kept.get('at'))}.")
     source = "their phone's" if kept.get("source") == "phone" else "their browser's"
     return (f"The person is in {where}, by {source} location, "
@@ -471,10 +534,10 @@ RECENT = 15 * 60
 
 
 def recent(who, now: float | None = None) -> dict | None:
-    """This person's kept location, if it was reported in the last `RECENT` seconds."""
+    """This person's kept location, if set by hand or reported in the last `RECENT` seconds."""
     kept = get(who)
     now = time.time() if now is None else now
-    if kept and now - float(kept.get("at") or 0) < RECENT:
+    if by_hand(kept) or kept and now - float(kept.get("at") or 0) < RECENT:
         return kept
     return None
 

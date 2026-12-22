@@ -120,6 +120,8 @@ export interface ServerMessages {
   box_open: { chat?: string; };
   /** A box of theirs was saved, changed, deleted or given to Rouh: how many they keep now (`rouh/boxes.py`). */
   boxes: { count: number; };
+  /** Where the person is changed, by any device of theirs: read it again (`rouh/web/location.py`). */
+  location: {};
   /** The watch list changed: its counts, the title that changed, and with `open` the page shown at it in `chat`'s tab (`rouh/watchlist.py`). */
   /** Since step 202-10 also `away`: a list another person's Rouh shares with this one changed (`gone`: it is not shared any more); then no counts. */
   watchlist: { counts?: { to_watch: number; watching: number; watched: number; all: number; }; number?: number; open?: boolean; chat?: string; away?: number; gone?: boolean; };
