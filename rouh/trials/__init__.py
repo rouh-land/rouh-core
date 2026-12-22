@@ -127,6 +127,39 @@ NEWCOMER = "New to Rouh."
 NEW_BRIEF = ("You have never used Rouh before. Unless what you want to do says otherwise, you have not heard of it "
              "before what you are about to see: judge it as someone meeting it for the first time.")
 
+#: For a blind try (`rouh-trial run --blind`): something is put in front of the tester and nothing around it says
+#: what it is, so neither Rouh nor an app is named anywhere but in what they are shown. Petar, 22 December 2026,
+#: on the headline tests: "none of the people have ever heard of Rouh to begin with". NEW_BRIEF names Rouh.
+BLIND = "Shown cold."
+BLIND_GUIDANCE = """\
+## How to do this
+
+- Answer as yourself, in your own words, in English, the way you really talk, with your own patience, attention and skills.
+- You know what is written about you above, what any person like you knows, and what is on the screen. Nothing else.
+- Say when you are unsure, and say "I don't know" when you do not. Never guess what a word means. A short answer is fine, and so is not caring.
+- Nobody is hoping for a particular answer.
+
+## What you are shown
+
+Each time, you are shown a picture of your screen, the words on it, and a list of the things that can be tapped or typed into. Each of those has a small yellow number beside it in the picture. The yellow numbers are not part of the page: ignore them.
+
+## How to answer
+
+Answer with one JSON object and nothing else:
+
+{
+  "step_name": "a short name for this step, 2 to 6 words",
+  "mind": "one short sentence: what is in your mind right now",
+  "doing": "what you do now, in a few words",
+  "do": {"action": "tap, type, scroll_down, scroll_up, back, wait, done or give_up", "number": the yellow number for tap and type, "text": "what you type, whole", "enter": true to press Enter after typing}
+}
+
+Use "done" when the screen says you have finished, and "give_up" when you would really stop. With either one, add:
+"ending": {"managed": "yes, partly or no", "nearly_gave_up": "", "how_it_went": "one sentence, in your words", "answers": ""}
+"""
+#: What a tester types, kept whole on a blind try, where the typed words are the answers; elsewhere it fills a form.
+TYPED_KEPT, BLIND_TYPED_KEPT = 500, 8000
+
 #: The three screens a try is made on: a phone's and a tablet's (by touch) and a desktop's (by mouse), and their
 #: names (a tablet since Petar, 2 December 2026). Each tester has one as their usual screen (`TrialTester.device`),
 #: which a try uses unless the one who starts it picks another.
@@ -968,6 +1001,9 @@ def system_for(who, pid: str, goal: str, page: str = "") -> str:
     "as someone who already has Rouh" (try 479), and Hades as a beginner "whose friend set it up" (478),
     because only a goal beginning "New to Rouh." kept BRIEF's two weeks and the friend from them."""
     goal = goal.strip()
+    if goal.startswith(BLIND):
+        return "\n\n".join([persona_text(who, pid), "## What is happening now\n\n" + goal[len(BLIND):].strip(),
+                            BLIND_GUIDANCE])
     new = goal.startswith(NEWCOMER)
     if new:
         goal = goal[len(NEWCOMER):].strip()
@@ -1332,6 +1368,8 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: d
         walk = _m().TrialStep.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id).order_by("n")
         out["walk"] = [{"n": s.n, "at": s.at, "url": s.url, "screen": s.screen, "title": screen_name(s.title, s.screen),
                         "name": s.name,
+                        # Said only for a blind try: elsewhere it can be a password typed at a sign-in.
+                        **({"typed": (s.action or {}).get("text") or ""} if str(t.goal or "").startswith(BLIND) else {}),
                         "shot": bool(s.shot), "see": s.see, "think": s.think, "does": s.does,
                         "model": s.model, "refused": s.refused or [], "refusals": s.refusals or [],
                         "answers": s.answers or None, "found": s.found or []} for s in walk]
@@ -2893,7 +2931,13 @@ def _history(t, most: int = 12) -> str:
     if not rows:
         return ""
     lines = ["What you have done so far, in your own words:"]
+    blind = str(t.goal or "").startswith(BLIND)
     for s in reversed(rows):
+        if blind:
+            # Only what they wrote: never what the screen showed, so a question about what they remember is one.
+            wrote = _cut((s.action or {}).get("text"), BLIND_TYPED_KEPT)
+            lines.append(f"Step {s.n} ({s.title or 'a screen'}): " + (f"you wrote: {wrote}" if wrote else f"you did: {s.does}"))
+            continue
         lines.append(f"Step {s.n} ({s.title or 'a screen'}): you saw: {s.see} You thought: {_cut(s.think, 2000)} "
                      f"You did: {s.does}")
     return "\n".join(lines) + "\n\n"
@@ -2988,7 +3032,7 @@ async def step(who, number, obs: dict) -> dict:
     action = str(do.get("action") or "").strip().lower().replace(" ", "_")
     if action not in ("tap", "type", "scroll_down", "scroll_up", "back", "wait", "done", "give_up"):
         action = "give_up" if n >= MOST_STEPS else "wait"
-    do = {"action": action, "number": do.get("number"), "text": _cut(do.get("text"), 500),
+    do = {"action": action, "number": do.get("number"), "text": _cut(do.get("text"), BLIND_TYPED_KEPT if str(t.goal or "").startswith(BLIND) else TYPED_KEPT),
           "enter": bool(do.get("enter"))}
     answers = got.get("answers") if isinstance(got.get("answers"), dict) else {}
     if answers:

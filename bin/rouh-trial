@@ -458,8 +458,10 @@ def run(a) -> int:
     with_playwright()
     from playwright.sync_api import sync_playwright
 
-    # "New to Rouh." is rouh.trials.NEWCOMER: the tester meets Rouh for the first time.
-    goal = ("New to Rouh. " + a.goal) if getattr(a, "newcomer", False) and a.goal else a.goal
+    # "New to Rouh." is rouh.trials.NEWCOMER: the tester meets Rouh for the first time. "Shown cold." is
+    # rouh.trials.BLIND: nothing the tester is told names Rouh or says what they are looking at.
+    first = "Shown cold. " if getattr(a, "blind", False) else "New to Rouh. " if getattr(a, "newcomer", False) else ""
+    goal = first + a.goal if a.goal else a.goal
     started = call({"action": "start", "persona": a.persona, "goal": goal, "subject": a.subject, "gene": a.gene,
                     "page": where(a.url), "job": a.job, "job_no": a.job_number, "journey": a.journey,
                     "mode": "review" if a.review else "auto", "device": device_asked(a),
@@ -631,6 +633,9 @@ def main(argv=None) -> None:
     r.add_argument("--goal", default="", help="one sentence, as the person would put it")
     r.add_argument("--newcomer", action="store_true",
                    help="the tester has never used Rouh (an email, a post), not two weeks in; a try beginning on a site that is not Rouh is always one")
+    r.add_argument("--blind", action="store_true",
+                   help="nothing the tester is told names Rouh, an app or what is being tested: only their own profile, "
+                        "the goal as you write it, and the screen; what they type is kept whole (a line or a picture shown cold)")
     r.add_argument("--user", default="")
     r.add_argument("--password", default="")
     r.add_argument("--persona", default="")
@@ -860,6 +865,8 @@ def story(t: dict) -> int:
         print(f"{s['n']}. [{s.get('title') or s.get('screen')}] saw: {s['see']}" + answered_by(s))
         print(f"   thought: {s['think']}")
         print(f"   did: {s['does']}")
+        if s.get("typed"):
+            print(f"   typed: {s['typed']}")
         a = s.get("answers") or {}
         if a:
             clear = a.get("clear") or [True, True, True]
