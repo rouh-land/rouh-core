@@ -980,7 +980,8 @@ function handleMessage(m) {
       if (m.redraw) FORKS.same = false;
       // The answer to a press this page drew itself (`quickOpen`): the chat is on the screen as it
       // stands, unless it moved on since it was kept, when it is drawn again from this.
-      if (!m.local && !quickConfirms(m)) FORKS.same = false;
+      FORKS.again = !m.local && !quickConfirms(m) && FORKS.same;
+      if (FORKS.again) FORKS.same = false;
       // The chat the server opened beside a task's page, for the next time it is opened (`quickThread`).
       if (!m.local && ADDR.thread && m.chat && m.chat.id && m.chat.task === ADDR.thread) QUICK.threads[ADDR.thread] = m.chat.id;
       // And kept as it is now, for the next press on it.

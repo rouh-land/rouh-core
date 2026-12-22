@@ -7,7 +7,7 @@ import { askDelete, CANVAS, canvasChatsFollow, chatHome, canvasOn, canvasTask, C
   openTaskThread, openUnder, ownerWords, projectById, projectParts, renderThreads, tasksFrame,
   settingsViewing, startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName, copyChatLink } from 'app/runs.js';
 import { shared } from 'app/shared.js';
-import { $, el, linkFresh, linkTo, now } from 'app/helpers.js';
+import { $, chatCanvas, el, linkFresh, linkTo, now } from 'app/helpers.js';
 import { tabChatKeep } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { handleMessage, heldMoved, holdMessages, moveAsked, S, send } from 'app/socket.js';
@@ -15,7 +15,7 @@ import { stopPlayback } from 'app/playback.js';
 import { setState } from 'app/orb.js';
 import { drawTranscriptInto, drawWords, editTurn, hideTyping, endTurnOnScreen, pickUpRunningTurn, restoreTranscript, setBusy,
   catchUp, emptyWords, olderBack, olderFrom, olderLearn, olderMoved, putBack, seenSet, showStop, T, transcriptEl, turnIsRunning, updateJump, wipeTranscript } from 'app/transcript.js';
-import { CARDS, cardsAdriftSay, cardWaysSay, frameLoad, projectSaidIt, resetCanvas,
+import { CARDS, cardsAdriftSay, cardWaysSay, frameLoad, layerOpen, projectSaidIt, resetCanvas,
   resetStreamCards, taskSaidIt, WORKSPACE_ROUTE } from 'app/cards.js';
 import { FIND, findAsk, findShow } from 'app/search.js';
 import { ADDR, addrIsTasksOwn, addrLeftSaid, addrOf, addrTouch, FRESH, freshChatOpened, navRename } from 'app/address.js';
@@ -81,6 +81,8 @@ var FORKS = {
   // Whether the chat on screen may be forked before anything is said in it:
   // a Synapse chat, whose fork keeps the dataset it was made over.
   bare: false,
+  // The server's answer draws again a chat this page drew on the press (`quickOpen`), which moved on since.
+  again: false,
   // A fork's own row, by id.
   rows: {},
   // Each chat beside the one on screen as the server would read it back on
@@ -977,8 +979,9 @@ function ownerFollow() {
 // is changed here: the server decides which chat is active and tells every
 // tab, this one included, so there is one answer rather than a guess here
 // and a correction a moment later.
-/** @param {string} id @param {string} [strip] the end of the strip to lay out with it, when an address names one */
-function openChat(id, strip) {
+/** @param {string} id @param {string} [strip] the end of the strip to lay out with it, when an address names one
+    @param {boolean} [along] a slide along the strip of sub-chats, which leaves the canvas as it is */
+function openChat(id, strip, along) {
   if (!id) return;
   var asked = OPEN_ASKED;
   OPEN_ASKED = false;
@@ -990,6 +993,7 @@ function openChat(id, strip) {
   // Opened on purpose, even the chat already open behind Chats, the list of every chat: the list gives
   // way to it (app/chathome.js).
   chatWanted(id, asked);
+  if (along) OPENED.id = ''; else chatOpened(id);
   /** @type {import('./protocol').ToServer<'open_chat'>} */
   var ask = { type: 'open_chat', id: id };
   if (typeof strip === 'string') ask.strip = strip;
@@ -1000,6 +1004,42 @@ function openChat(id, strip) {
   quickOpen(id, strip, from);
   // Watched until it is open, so a press into a socket a phone left dead is not lost (`moveAsked`).
   moveAsked(id);
+}
+
+/* The chat the person has just opened, until its task is on the canvas (`chatCanvas`, app/helpers.js).
+   A press on the chat that is open already, behind Chats or beside the Guide, switches nothing, so its task
+   is put there now; for any other chat it is done as the chat arrives (`onChatSwitched`). This page may not
+   know the chat's task yet, its lists being read only while they are open, and then the server's answer,
+   which says it, does it. */
+var OPENED = { id: '', at: 0 };
+/** @param {string} id */
+function chatOpened(id) {
+  OPENED.id = id;
+  OPENED.at = Date.now();
+  if (id === CHATS.active && !ADDR.front) canvasForChat(id, chatHome(id), { stayed: true, shown: true });
+}
+
+/** Put on the canvas what belongs beside a chat. `shown` keeps the conversation in front of it.
+    @param {string} id @param {string} home @param {{ stayed?: boolean, shown?: boolean, addressed?: boolean, local?: boolean }} how */
+function canvasForChat(id, home, how) {
+  var opened = !!id && OPENED.id === id && Date.now() - OPENED.at < 20000;
+  // A goal's chat, opened from the Goals page, beside it (`clockToChat`).
+  var goals = !!CLOCK.keepFor && CLOCK.keepFor === id && goalsViewing();
+  var does = chatCanvas({ home: home, opened: opened, stayed: !!how.stayed, addressed: !!how.addressed, goals: goals,
+    on: tasksViewing() && canvasOn(home), front: layerOpen() === 'tasksView',
+    left: !!shared.LEFT_UP && Date.now() - shared.LEFT_UP < 10000, tasks: tasksViewing() });
+  // Once, so the server's answer to the same press never takes back a page opened since.
+  if (opened && (home || goals)) OPENED.id = '';
+  if (goals && !how.stayed) { CLOCK.keepFor = ''; chatIsWanted(); }
+  if (does === 'bare') goNow();
+  if (does !== 'task') return;
+  // Put on the canvas behind the conversation, not in front of it, when the conversation is what was
+  // pressed (`chatShow`).
+  CANVAS.redraw = !!how.shown;
+  try { canvasTask(home); } finally { CANVAS.redraw = false; }
+  // And the conversation with it, in that order: loading a page folds this column away by itself, and
+  // somebody whose conversation has just changed is somebody who wants to see it.
+  chatIsWanted();
 }
 
 /* ---------- a chat on the screen the moment it is pressed ----------
@@ -1303,6 +1343,8 @@ function onChatSwitched(m) {
   // again is what threw the reader back to its end.
   var same = FORKS.same;
   FORKS.same = false;
+  var again = FORKS.again;
+  FORKS.again = false;
   var resumed = !!FORKS.resumed || same;
   if (!resumed) {
     wipeTranscript();
@@ -1374,36 +1416,13 @@ function onChatSwitched(m) {
      task's page leaves the fork open: the conversation on screen is already that task's
      (`chatInCanvasTask`). */
   var home = chat.task ? String(chat.task) : (chat.fork_of && chat.id ? chatHome(chat.id) : '');
-  if (within || same) {
-    // Moving along the strip of forks, or the chat on screen with its strip
-    // changed. Whatever the canvas holds - a card, a task's page, a run - is
-    // what the person is asking about, and it stays put.
-  } else if (addressed || ADDR.wanted) {
-    // An address named this conversation, and named what is beside it too.
-    // The canvas is that address's to set, not this switch's.
-  } else if (CLOCK.keepFor && CLOCK.keepFor === chat.id && goalsViewing()) {
-    // A goal's chat, opened from the Goals page, beside it (`clockToChat`).
-    CLOCK.keepFor = '';
-    chatIsWanted();
-  } else if (home) {
-    // A subtask's chat is beside the subtask's page, which is the canvas
-    // already when that is where it was started.
-    if (!tasksViewing() || !canvasOn(home)) {
-      // Put on the canvas behind the conversation, not in front of it, when
-      // the conversation is what was pressed (`chatShow`).
-      CANVAS.redraw = shown;
-      try { canvasTask(home); } finally { CANVAS.redraw = false; }
-      // And the conversation with it, in that order: loading a page folds
-      // this column away by itself, and somebody whose conversation has
-      // just changed is somebody who wants to see it.
-      chatIsWanted();
-    }
-  } else if (shared.LEFT_UP && Date.now() - shared.LEFT_UP < 10000) {
-    // Moved here because the chat that was open went with what was just
-    // deleted; the canvas is on the level above it (`canvasLeftBehind`).
-  } else if (tasksViewing()) {
-    goNow();
-  }
+  // `stayed`: a move along the strip of forks, the chat on screen with its strip changed, or the server's
+  // answer drawing again a chat this page drew on the press (`quickOpen`), which was placed then. Whatever
+  // the canvas holds - a card, a task's page, a run - stays put, unless the person opened this chat.
+  // `addressed`: an address named this conversation, and what is beside it too, so the canvas is the
+  // address's to set. A subtask's chat is beside the subtask's page.
+  canvasForChat(String(chat.id || ''), home, { stayed: !!within || same || again,
+    shown: shown || !!within || same || again, addressed: addressed || !!ADDR.wanted });
   shared.LEFT_UP = 0;
   panelsHold(false);
   // The conversation is the thing the address falls back to when the canvas
@@ -1449,7 +1468,9 @@ function onChatSwitched(m) {
   // pressed "switches me to the content tab, instead of keeping at chat
   // and just going to parent chat", because the parent is the task's own
   // chat and the task's page was on the canvas.
-  if (within || same) return;
+  // The same for a chat drawn on the press and drawn again from the server's answer: the press chose the
+  // pane, and the answer used to put a phone on the task's page instead of the chat that was pressed.
+  if (within || same || again) return;
   // Chats still on the screen after this chat came (Back onto an entry with the list over a task's page,
   // app/chathome.js `chHolding`) is the chat side's, so that side stays.
   var list = document.documentElement.classList.contains('chats-list');
@@ -1893,7 +1914,7 @@ function stripGo(id, strip) {
 function stripHere(id) {
   if (!id || id === CHATS.active) return;
   if (stripGo(id)) send({ type: 'open_chat', id: id, strip: forkTip() });
-  else openChat(id);
+  else openChat(id, undefined, true);
 }
 
 /* A chat of the strip pressed - its card, the name of the chat a fork came
@@ -3063,7 +3084,7 @@ function forkMarkOpen(mk) {
   if (mk.detached) { openChat(mk.id); return; }
   if (forkAt(mk.id) >= 0) { stripTo(mk.id); return; }
   forkComeNow({ mark: mk });
-  openChat(mk.id);
+  openChat(mk.id, undefined, true);
 }
 
 /* The side chats around the chat on screen whose names hold these words, for Find in this chat. Petar,
@@ -3561,7 +3582,7 @@ $('deleteChatBtn').addEventListener('click', function () {
   askDelete('chat', chat.id, threadName(chat));
 });
 
-export { hintPut, applyChats, chatById, chatIsTask, chatMenuShow, CHATS, chatShow, quickConfirms, quickGlance, quickGlanced, quickKeep, quickKnown, quickKnows, quickRow, quickThread, QUICK, forkBehind, forkBtnPaint, forkTip,
+export { hintPut, applyChats, chatById, chatOpened, chatIsTask, chatMenuShow, CHATS, chatShow, quickConfirms, quickGlance, quickGlanced, quickKeep, quickKnown, quickKnows, quickRow, quickThread, QUICK, forkBehind, forkBtnPaint, forkTip,
   composerKey, forkComeNow, forkHold, forkKeptStale, forkPeeked, forkKeys, keysHintPaint, touchTyping, forkMarksDraw, forkPark, forkRefused, forkReplay,
   forkResume, FORKS, forksNamed, forkWithin, isSendKey, keysPlaceholder, onChatSwitched, onNoteSent, openChat, sendKeys, sendTip,
   chatIconButton, chatIconParts, chatWanted, pageChatShow, showCrumb, withSendKeys };

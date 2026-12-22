@@ -25,7 +25,7 @@ import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, control
   settingsOpen, settingsRead, settingsViewing, SYNAPSE, synapseOpen, synapseViewing, TASK_PREFIX, tasksOpen,
   TASKS_VIEW, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects, OBJ, taskUrl,
   WS, crumbStepRow, projectById, railName } from 'app/runs.js';
-import { chatById, CHATS, chatShow, chatWanted, forkTip, quickKnows, showCrumb } from 'app/chats.js';
+import { chatById, chatOpened, CHATS, chatShow, chatWanted, forkTip, quickKnows, showCrumb } from 'app/chats.js';
 import { offlineOpen, offlineViewing } from 'app/offlineview.js';
 import { canvasShown, chatIsWanted, panelsChoseCanvas, cols, drawerEntryTaken, drawerPopped, drawerUnwinding, narrow, setPane, TASKS_FULL,
   tasksTakeChat } from 'app/controls.js';
@@ -108,6 +108,8 @@ var ADDR = {
   // And so does the one after Back or Forward, for the same reason: the
   // person moved through the history, they did not add to it.
   replace: false,
+  // Back or Forward is asking for the address now (`popstate`).
+  back: false,
   // What the server has said a workspace folder is, for the moment before
   // the rail's own list of projects has arrived (`findGo`).
   kinds: Object.create(null),
@@ -1718,6 +1720,9 @@ function addrAsk() {
       // On the screen means the chat itself, never Chats, the list, left standing over it (`chatWanted`).
       chatWanted(want.id, true);
     }
+    // And its task beside it, as for any chat opened - but not on Back or Forward, which would put a page
+    // back where the person had none, so that Back seemed to do nothing.
+    if (!ADDR.back) chatOpened(want.id);
     addrTouch();
     return;
   }
@@ -2236,7 +2241,11 @@ window.addEventListener('popstate', function () {
   document.dispatchEvent(new CustomEvent(list ? 'rouh:chats-show' : 'rouh:chats-hide', { detail: { back: true, hold: list } }));
   ADDR.wanted = addrRead(location.pathname, location.search) || frontDoorShut();
   if (list && ADDR.wanted) ADDR.paneChat = narrow();
-  if (ADDR.wanted) { addrAsk(); return; }
+  if (ADDR.wanted) {
+    ADDR.back = true;
+    try { addrAsk(); } finally { ADDR.back = false; }
+    return;
+  }
   frontDoorGo();
 });
 

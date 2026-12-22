@@ -283,3 +283,44 @@ export function expectedWords(m, sofar) {
   if (left >= 2) return 'about ' + span(left) + ' left of ' + span(m);
   return 'about ' + span(m) + ' expected';
 }
+
+/* ---------- the canvas beside a chat ----------
+ *
+ * What goes on the canvas - a phone's Content tab - when a chat comes on the screen: the one answer, for
+ * every way a chat is opened.
+ *
+ * Petar, 18 December 2026: "If a chat is related to a task, the task needs to open in the Content tab when I
+ * open the chat, no matter whether the chat is the main chat for the task or a subchat of another chat for
+ * that task." And on 22 December, from Chats with the Guide in the Content tab: "When I tap on Dancho, it
+ * takes me to the chat. And this chat is associated with a task. By the content tab does not change to the
+ * task and stays 'Guide'". The chat he pressed was the one open already behind the list, which the page took
+ * for a chat that had not moved, so it left the canvas alone; so it did for a sub-chat of the chat open
+ * behind the list, and for that sub-chat's parent. A chat the person opens now brings its task whichever
+ * chat was open before; only moves the page makes by itself, and a slide along the strip of sub-chats in the
+ * conversation, leave the canvas as it is.
+ *
+ * It decides and touches nothing, so Rouh's own checks hold it on every change (`rouh/selfcheck/chat_canvas.py`).
+ */
+
+/** @typedef {object} ChatCanvasState
+ *  @property {string} home the task or step the chat belongs to, up the line of chats it came off; '' for none
+ *  @property {boolean} opened the person opened this chat: its row, a link, a search result, its address
+ *  @property {boolean} stayed the chat was on the screen already, or is a slide along the strip it is on
+ *  @property {boolean} addressed an address named what goes beside the chat
+ *  @property {boolean} goals the chat was opened from the Goals page, to be read beside it
+ *  @property {boolean} on the canvas is on that task, whatever may lie over it
+ *  @property {boolean} front the task pages are what is in front on the canvas
+ *  @property {boolean} left the chat replaces one just deleted, and the canvas is on the level above it
+ *  @property {boolean} tasks the canvas holds a page of the workspace
+ */
+
+/** `task` puts the chat's task on the canvas, `bare` clears another task's page off it, `keep` leaves it.
+ *  @param {ChatCanvasState} s @returns {'task' | 'bare' | 'keep'} */
+export function chatCanvas(s) {
+  if (s.addressed || s.goals) return 'keep';
+  if (s.home && s.opened) return s.on && s.front ? 'keep' : 'task';
+  if (s.stayed) return 'keep';
+  if (s.home) return s.on ? 'keep' : 'task';
+  if (s.left) return 'keep';
+  return s.tasks ? 'bare' : 'keep';
+}

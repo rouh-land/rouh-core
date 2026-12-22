@@ -1609,7 +1609,7 @@ if (btn && pop) {
       if (t.dataset.close) { openContent(false); return; }
       if (t.dataset.more) { READ.more = !READ.more; paint(READ.data); return; }
       // A parent chat's name goes to that chat, as the fork's mark above the chat does.
-      if (t.dataset.open) { openContent(false); openChat(t.dataset.open); return; }
+      if (t.dataset.open) { openContent(false); openChat(t.dataset.open, undefined, true); return; }
       pressed(t);
     });
     if (cback) cback.addEventListener('click', function () { openContent(false); });

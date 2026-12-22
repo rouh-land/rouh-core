@@ -547,6 +547,7 @@
    "files": [
     "rouh/chats.py",
     "rouh/emptychats.py",
+    "rouh/selfcheck/chat_canvas.py",
     "rouh/static/app/chats.js",
     "rouh/management/commands/empty_chats.py"
    ]

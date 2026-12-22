@@ -3601,7 +3601,7 @@ if (cosyOn('fork_told') && !forkToldSeen() && !holdHelpLive()) {
       var parent = chat && chat.fork_of ? String(chat.fork_of) : '';
       cosyUsed('fork_told', 'back', shownFor);
       finish();
-      if (parent) openChat(parent);
+      if (parent) openChat(parent, undefined, true);
     });
     var draw = function () {
       if (done) return;
