@@ -6,6 +6,28 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.18.3 - 22 December 2026
+
+Commit `bcc9490b8b53`.
+
+- Chat on a phone: it no longer shakes at its end with the keyboard up, and a tip keeps the keyboard
+- Chat on a phone: the + menu, and the voice conversation and sub-chat buttons in their places
+- Changelog: Rouh 1.18.0 [skip ci]
+
+## Rouh 1.18.2 - 22 December 2026
+
+Commit `10d88de58993`.
+
+- Chat on a phone: the owner's corrections after trying it on the iPhone
+- Rouh's checks, tests and test worlds start from only what they need, never from the live environment
+- Memory lab and meeting library: nothing of either on a Rouh that has neither
+
+## Rouh 1.18.1 - 22 December 2026
+
+Commit `02b2e435b724`.
+
+- Rouh: take out "One step at a time" (steps_one), rejected by the owner
+
 ## Rouh 1.18.0 - 22 December 2026
 
 Commit `e1b26c856e33`. Changes the database: a Rouh saves a copy of it first.
