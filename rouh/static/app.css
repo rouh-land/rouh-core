@@ -6142,6 +6142,9 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    is always under the question and never beside it. */
 .transcript {
   flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px;
+  /* Pulled past its end it bounces by itself: handed on, the pull slid an iPhone's whole window while the
+     keyboard was up (Petar, 22 December 2026: "it makes this jumping tens and hundreds of times a second"). */
+  overscroll-behavior-y: contain;
   display: grid; gap: 12px; align-content: start;
   grid-template-columns: minmax(0, 1fr);
 }

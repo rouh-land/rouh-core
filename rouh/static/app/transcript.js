@@ -111,6 +111,37 @@ var judging = 0;        // a move up with no hand behind it, waiting to be judge
 var toldAt = 0;         // when the browser last told of a size change (`keepEnd`), as against a change drawn
 var handHeld = false;   // a press on the scrollbar, not yet let go
 var touchY = null;      // where a finger on it started
+/* A finger on the conversation, or the glide it left: nothing in the page puts the conversation anywhere then,
+   the end included (Petar, 22 December 2026, of a chat that shook at its end). What was owed is put once it
+   rests. A glide is told by its scroll events, so it is over when none has come for a moment. */
+var FINGER = { down: false, moved: false, last: 0, owed: false, timer: 0 };
+var GLIDE_MS = 160;
+function fingerMoves() { return FINGER.down || Date.now() - FINGER.last < GLIDE_MS; }
+function fingerRests() {
+  clearTimeout(FINGER.timer);
+  FINGER.timer = window.setTimeout(function () {
+    if (fingerMoves()) { fingerRests(); return; }
+    if (FINGER.owed) { FINGER.owed = false; keepEnd(); }
+  }, GLIDE_MS + 20);
+}
+/** @param {TouchEvent} e */
+function fingerOn(e) {
+  if (e.type === 'touchstart') {
+    FINGER.down = true;
+    FINGER.moved = false;
+    // What is pressed may be drawn again and gone before the finger lifts, and only it is told then.
+    if (e.target) ['touchend', 'touchcancel'].forEach(function (kind) { e.target.addEventListener(kind, fingerOff, { once: true, passive: true }); });
+    return;
+  }
+  if (e.type === 'touchmove') { FINGER.moved = true; return; }
+}
+/** @param {Event} e */
+function fingerOff(e) {
+  if (!FINGER.down || /** @type {TouchEvent} */ (e).touches.length) return;
+  FINGER.down = false;
+  FINGER.last = FINGER.moved ? Date.now() : 0;
+  fingerRests();
+}
 var HAND_MS = 600;
 var SIZE_MS = 300;
 
@@ -120,6 +151,8 @@ function onTranscriptScroll() {
   // Back on the screen with the place it had dropped: that is not the
   // reader going up to the top, and it is put back first (`keepEnd`).
   if (unseen) { keepEnd(); return; }
+  // Still gliding from the finger that let it go: each move of it says so.
+  if (!FINGER.down && FINGER.last && Date.now() - FINGER.last < GLIDE_MS) { FINGER.last = Date.now(); fingerRests(); }
   var up = t.scrollTop < lastTop - 1;
   lastTop = t.scrollTop;
   // Nobody scrolls a conversation that is folded away or still unfolding,
@@ -393,7 +426,7 @@ function keepEnd() {
   // Nor while it has no height of its own yet (`scrollerUnsettled`): a place
   // put then is cut to the top, and the next measure takes the top for it.
   if (scrollerUnsettled(t)) { unseen = true; return; }
-  if (shared.stick) t.scrollTop = t.scrollHeight;
+  if (shared.stick) { if (fingerMoves()) FINGER.owed = true; else t.scrollTop = t.scrollHeight; }
   else if (unseen) t.scrollTop = t.scrollHeight - t.clientHeight - fromEnd;
   unseen = false;
   lastTop = t.scrollTop;
@@ -3306,7 +3339,8 @@ function updateJump() {
   var j = $('jumpLatest');
   if (!j) return;
   var t = $('transcript');
-  if (shared.stick && t && t.clientHeight && !atBottomOf(t, 28)) {
+  if (shared.stick && t && t.clientHeight && !atBottomOf(t, 28) && fingerMoves()) FINGER.owed = true;
+  else if (shared.stick && t && t.clientHeight && !atBottomOf(t, 28)) {
     t.scrollTop = t.scrollHeight;
     lastTop = t.scrollTop;
     fromEnd = t.scrollHeight - t.scrollTop - t.clientHeight;
@@ -3756,7 +3790,7 @@ function onToolEnd(m) {
   scrollDown();
 }
 
-export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
+export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerOn, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, dropPartial, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,

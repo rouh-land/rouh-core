@@ -690,11 +690,24 @@ window.addEventListener('contextmenu', function (e) {
 }, true);
 // Nor does a link held by a finger or a pen start being dragged away.
 window.addEventListener('dragstart', function (e) { if (H.type !== 'mouse' && (H.timer || H.shown)) e.preventDefault(); }, true);
+/* With a phone's keyboard up, it stays up: letting go after a hold, and any press on the card or that puts it
+   away, leaves the words' focus where it is, so nothing in the layout moves (Petar, 22 December 2026: "I would
+   have preferred not to change layout and thus keep keyboard open"). With the keyboard down nothing here opens it. */
+var AWAY = 0;
+function kbUp() { return document.documentElement.classList.contains('kb-up'); }
+window.addEventListener('touchend', function (e) {
+  if (H.shown && kbUp() && e.cancelable) e.preventDefault();
+}, { capture: true, passive: false });
+window.addEventListener('mousedown', function (e) {
+  if (!kbUp()) return;
+  var t = e.target instanceof Element ? e.target : null;
+  if ((t && t.closest('.hl-card')) || Date.now() - AWAY < 700) e.preventDefault();
+}, true);
 // A press outside an open card or Help closes it.
 document.addEventListener('pointerdown', function (e) {
   var t = /** @type {Element} */ (e.target);
   if (!t || !t.closest) return;
-  if (!card.hidden && !t.closest('.hl-card') && !(H.hit && OPEN.hit && H.hit.key === OPEN.hit.key)) closeCard();
+  if (!card.hidden && !t.closest('.hl-card') && !(H.hit && OPEN.hit && H.hit.key === OPEN.hit.key)) { AWAY = Date.now(); closeCard(); }
   if (!help.hidden && !t.closest('.hl-help, #helpBtn')) helpShow(false);
 }, true);
 

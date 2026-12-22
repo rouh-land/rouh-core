@@ -12,7 +12,7 @@ import { S, send, tabChatWanted } from 'app/socket.js';
 import { A, acquireMic, beginUtterance, endUtterance, MIC, micWhy, releaseMic } from 'app/voice.js';
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
-import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPartial, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
+import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPartial, fitActs, keepEnd, newTurn, onTranscriptScroll, fingerOn, readerHand,
   emptyWords, markChosenReply, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
@@ -1963,7 +1963,7 @@ var footRoom = function () { return 0; };
      often still the short one; settled and quiet, it is read afresh. A keyboard is two hundred pixels and
      more: a hardware keyboard's own bar of suggestions is under 120, and a desk's window made shorter has no
      finger on it. */
-  var KB = { full: 0, wide: 0, left: 0, tall: 0, room: 0, until: 0, none: false, foot: 0 };
+  var KB = { full: 0, wide: 0, left: 0, tall: 0, room: 0, until: 0, none: false, foot: 0, dragAt: 0 };
   var touch = window.matchMedia ? window.matchMedia('(any-pointer: coarse)') : null;
   /** @param {number} seen what can be seen now */
   function keyboardUp(seen) {
@@ -2006,7 +2006,9 @@ var footRoom = function () { return 0; };
        cannot, because every event that could change it rewrites it. */
     var m = screenMetrics();
     // Slid down its own page after all: put back where it belongs, and only what will not go back is followed.
-    if (m.top > 0 && window.scrollY > 0) {
+    // Never while a finger is moving the page or has just let it go: the two would pull against each other at
+    // every frame, which is how the chat shook at its end on 22 December 2026.
+    if (m.top > 0 && window.scrollY > 0 && Date.now() - KB.dragAt > 500) {
       window.scrollTo(0, 0);
       m = screenMetrics();
     }
@@ -2181,9 +2183,23 @@ var footRoom = function () { return 0; };
     twin.remove();
     return got;
   }
+  // When a finger last moved anything (`setScreenHeight`), and one more reading once it has let go.
+  var from = { x: 0, y: 0 };
+  document.addEventListener('touchmove', function (e) {
+    var t = e.touches[0];
+    if (Math.abs(t.clientX - from.x) + Math.abs(t.clientY - from.y) > 8) KB.dragAt = Date.now();
+  }, { passive: true, capture: true });
+  ['touchend', 'touchcancel'].forEach(function (kind) {
+    document.addEventListener(kind, function () {
+      if (Date.now() - KB.dragAt > 500) return;
+      KB.dragAt = Date.now();
+      setTimeout(setScreenHeight, 560);
+    }, { passive: true, capture: true });
+  });
   /** @type {{x: number, y: number, at: number} | null} */
   var tap = null;
   document.addEventListener('touchstart', function (e) {
+    from = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     tap = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() } : null;
   }, { passive: true, capture: true });
   document.addEventListener('touchend', function (e) {
@@ -3069,6 +3085,9 @@ if (jumpBtn) {
 transcriptEl().addEventListener('scroll', onTranscriptScroll, { passive: true });
 ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(function (kind) {
   transcriptEl().addEventListener(kind, readerHand, { passive: true });
+['touchstart', 'touchmove'].forEach(function (kind) {
+  transcriptEl().addEventListener(kind, fingerOn, { passive: true });
+});
 });
 ['pointerup', 'pointercancel'].forEach(function (kind) {
   window.addEventListener(kind, readerHand, { passive: true });
