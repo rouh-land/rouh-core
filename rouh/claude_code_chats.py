@@ -104,6 +104,7 @@ import logging
 import re
 import threading
 import time
+import uuid
 
 from . import chat_landings, error_details, plain_failure
 
@@ -916,6 +917,10 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     starting = {"id": "", "at": 0.0, "resuming": False}
     #: Whether the process has the message (`sent`), the session it is in, and the compaction line open.
     state = {"sent": False, "session": session, "compacting": "", "merging": False}
+    #: What the person sent during this answer that is in the process and not read by it yet, by the name it was
+    #: written under. Kept on the turn, so the page still shows each waiting and can take it back.
+    owner = getattr(steer, "__self__", None)
+    flying: dict[str, dict] = owner.flying if isinstance(getattr(owner, "flying", None), dict) else {}
 
     def write_question() -> None:
         # Written the moment the answer is under way, as on the API, where it is written once the model says the
@@ -945,6 +950,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                         "where": "claude_code"})
         elif k == "sent":
             state["sent"] = True
+        elif k == "took":
+            await took(str(m.get("uuid") or ""))
         elif k == "text":
             await end_starting()
             write_question()
@@ -1045,28 +1052,45 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         if steer is None or not state["sent"]:
             return
         waiting = steer()
-        if not waiting:
-            return
-        owner = getattr(steer, "__self__", None)
-        for i, one in enumerate(waiting):
+        while waiting:
+            one, rest = waiting[0], waiting[1:]
             if command_of(one.get("content")) is not None or bare_of(one.get("content")):
                 # A command waits for the answer to end, and is answered then, as a message of its own.
-                if owner is not None and isinstance(getattr(owner, "waiting", None), list):
-                    owner.waiting[0:0] = list(waiting[i:])
+                put_back(waiting)
                 return
+            # The others stay on the turn while this one is handed over, so each can still be taken back.
+            put_back(rest)
             content = attachments.hydrate([{"role": "user", "content": one["content"]}], brain.files)[0]["content"]
             if isinstance(content, str):
                 content = [{"type": "text", "text": content}]
+            uid = str(uuid.uuid4())
+            one.pop("handed", None)
+            one["user"] = str(who.user_id)
+            flying[uid] = one
             got = {}
-            with contextlib.suppress(Exception):
-                got = await OneClient(timeout=30).ask("claude_live", do="steer", chat=session_id,
-                                                      user=str(who.user_id), message=content)
+            try:
+                with contextlib.suppress(Exception):
+                    got = await OneClient(timeout=30).ask("claude_live", do="steer", chat=session_id,
+                                                          user=str(who.user_id), message=content, uid=uid)
+            finally:
+                one["handed"] = bool(got.get("taken"))
             if not got.get("taken"):
-                if owner is not None and isinstance(getattr(owner, "waiting", None), list):
-                    owner.waiting[0:0] = list(waiting[i:])
+                if flying.pop(uid, None) is not None:
+                    put_back([one])
                 return
+            waiting = steer()
+
+    def put_back(some: list) -> None:
+        if isinstance(getattr(owner, "waiting", None), list):
+            owner.waiting[0:0] = list(some)
+
+    async def took(uid: str) -> None:
+        """Claude Code has read one of them now: only from here is it part of the conversation, so until here the
+        person can take it back (`runtime.Turn.take_back`)."""
+        one = flying.pop(uid, None)
+        if one is not None:
             write_question()
-            await brain._take_steer(session_id, question, lambda one=one: [one], emit)
+            await brain._take_steer(session_id, question, lambda: [one], emit)
 
     if changed:
         # A change in Chat Options since the last answer: the session is carried on in a new process told the
@@ -1150,7 +1174,13 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                 return await _done(brain, session_id, emit, text, {}, opts)
             return await _say(brain, session_id, question, emit, note)
         ended = "finished"
+        for uid in list(flying):
+            await took(uid)
     finally:
+        if flying:
+            # The answer was cut off before these were read: they wait again, and are the next message.
+            put_back(list(flying.values()))
+            flying.clear()
         freechat._ANSWERING.discard(session_id)
         if _BRIDGES.get(session_id) is bridge:
             _BRIDGES.pop(session_id, None)

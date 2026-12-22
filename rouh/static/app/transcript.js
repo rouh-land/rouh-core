@@ -3067,9 +3067,35 @@ function drawWaiting(text, files, id) {
   t.appendChild(w.turn);
   drawTurnFiles(w, files);
   drawWords(w.body, text);
-  w.turn.appendChild(el('div', 'turn-note waiting-note', WAITING_SAID));
+  var foot = el('div', 'waiting-foot');
+  foot.appendChild(el('div', 'turn-note waiting-note', WAITING_SAID));
+  var cancel = /** @type {HTMLButtonElement} */ (el('button', 'waiting-cancel', 'Cancel'));
+  cancel.type = 'button';
+  cancel.setAttribute('aria-label', 'Cancel this message');
+  cancel.addEventListener('click', function () {
+    if (send({ type: 'steer_cancel', id: id })) cancel.disabled = true;
+    else notify('Not connected, so that message was not cancelled.', { tone: 'error' });
+  });
+  foot.appendChild(cancel);
+  w.turn.appendChild(foot);
   forkBtnPaint();
   scrollDown(true);
+}
+
+/* Cancel was pressed, here or on another device. Gone, the message leaves the
+   conversation as if it was never sent. Not gone, the model had read it. */
+/** @param {import('./protocol').FromServer<'steer_cancelled'>} m */
+function onSteerCancelled(m) {
+  var host = transcriptEl();
+  var b = host && host.querySelector('.turn[data-steer="' + m.id + '"]');
+  if (m.ok) {
+    if (b) b.remove();
+    forkBtnPaint();
+    return;
+  }
+  var cancel = /** @type {HTMLButtonElement | null} */ (b && b.querySelector('.waiting-cancel'));
+  if (cancel) cancel.disabled = false;
+  notify('Rouh is already reading that message, so it could not be cancelled.', { tone: 'warning' });
 }
 
 /* The model has read them. Mid-answer, the answer so far is closed where it
@@ -3096,7 +3122,7 @@ function onSteerTaken(m) {
     // will read it back with the conversation.
     if (!b) continue;
     b.classList.remove('waiting');
-    var mark = b.querySelector(':scope > .waiting-note');
+    var mark = b.querySelector(':scope > .waiting-foot');
     if (mark) mark.remove();
     if (!m.question) {
       b.classList.add('steered');
@@ -3589,7 +3615,7 @@ export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, branchF
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, dropPartial, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,
-  onSteerTaken, onTrace,
+  onSteerCancelled, onSteerTaken, onTrace,
   onPermissionAsk, onPermissionDone, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,
   onToolUpdate, onTranscriptScroll, onTurnEnd, onVersionPicked, openTheStream,
   composerShape, keepEnd, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, setBusy, showStop,

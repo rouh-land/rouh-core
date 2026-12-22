@@ -13,7 +13,7 @@ import { onAudioChunk, onAudioEnd, onAudioStart, PB, stopPlayback } from 'app/pl
 import { applyTree, noteServerClock, ORB_SOUND, orbExpand, orbFromServer, setState } from 'app/orb.js';
 import { addTurnFromElsewhere, askaiSaid, closeEmptyAssistant, endTurnOnScreen, markStopped,
   deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onRetract, onTrace, repliesState,
-  onRetryStart, onStt, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
+  onRetryStart, onStt, onSteerCancelled, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
   catchUp, olderFrom, openTheStream, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
 import { askSaid, cardFiled, cardsEarly, composeKept, composeSaid, contactNoteSaid, inboxChanged, inboxLost,
   inboxSaid, notedConflicts, onConflictDone, pickSaid, renderCard, taskAnswerHere,
@@ -1181,6 +1181,9 @@ function handleMessage(m) {
       // now: the mark comes off and they move to where they were read.
       noteTurnSign(m.turn_id);
       onSteerTaken(m);
+      break;
+    case 'steer_cancelled':
+      onSteerCancelled(m);
       break;
     case 'assistant_retract':
       // The person carried on talking before the answer was finished, so it

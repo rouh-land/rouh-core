@@ -1371,7 +1371,7 @@
      "title": "Add to your message while Rouh answers",
      "minutes": 1,
      "summary": [
-      "You do not have to wait for an answer to finish. A message you send while Rouh is answering does not stop it: Rouh reads it at its next step and takes it into account."
+      "You do not have to wait for an answer to finish. A message you send while Rouh is answering does not stop it: Rouh reads it at its next step and takes it into account. Until then, Cancel under the message takes it back as if you never sent it."
      ],
      "how": [
       "While Rouh is answering, type in the message box. Send comes back in place of Stop.",

@@ -4745,6 +4745,9 @@ class Turn:
         #: it in at its next step (`brain.Brain._take_steer`); what it has not
         #: taken when the answer ends is the next turn (`follow_on`).
         self.waiting: list[dict] = []
+        #: Those already handed to Claude Code, which has not read them yet, by the name each was
+        #: written under (`claude_code_chats.steer_in`). Still waiting, as far as the person sees.
+        self.flying: dict[str, dict] = {}
         #: Whether a message sent now can still be read by this turn. False
         #: from the moment the model is done, even while the answer is still
         #: being spoken: a message then is the next question, as it always was.
@@ -4875,7 +4878,7 @@ class Turn:
                 # And what the person sent since that the model has not read
                 # yet, drawn waiting at the bottom as it was where it was sent.
                 "waiting": [{"id": w["id"], "text": w["text"], "attachments": w["files"]}
-                            for w in self.waiting]}
+                            for w in [*self.flying.values(), *self.waiting]]}
 
     def wait_in(self, content, *, sid: str, text: str, files: list[dict],
                 by: "Session | None") -> bool:
@@ -4898,6 +4901,48 @@ class Turn:
         """Everything waiting, handed to the model and off the queue."""
         taken, self.waiting = self.waiting, []
         return taken
+
+    async def take_back(self, sid: str) -> bool:
+        """Cancel, pressed on a message that is still waiting: it goes as if it was never sent.
+        False when the model has read it, or may have: it is never said to be gone unless it is.
+
+        One already handed to Claude Code is asked back from its queue, which says whether it was
+        still there (`one/claude_live.py` `Pool.unsteer`).
+        """
+        def held() -> bool:
+            for i, w in enumerate(self.waiting):
+                if w["id"] == sid:
+                    self._unsent(self.waiting.pop(i))
+                    return True
+            return False
+
+        if held():
+            return True
+        for _ in range(20):
+            uid = next((u for u, w in self.flying.items() if w["id"] == sid), "")
+            if not uid or "handed" in self.flying[uid]:
+                break
+            await asyncio.sleep(0.1)    # being written into the process at this moment
+        if not uid:
+            return held()
+        from .one_client import OneClient
+
+        got = {}
+        with contextlib.suppress(Exception):
+            got = await OneClient(timeout=10).ask("claude_live", do="unsteer", chat=self.chat,
+                                                  user=self.flying[uid]["user"], uid=uid)
+        gone = self.flying.pop(uid, None) if got.get("gone") else None
+        if gone is not None:
+            self._unsent(gone)
+            return True
+        # Dropped, or the answer was cut off meanwhile and it is on the queue again.
+        return held()
+
+    def _unsent(self, one: dict) -> None:
+        """Its files are not searchable as given, as before it was sent."""
+        for f in one.get("files") or []:
+            with contextlib.suppress(Exception):
+                uploads.forget(f.get("session_id") or self.chat, str(f.get("id") or ""))
 
     async def follow_on(self) -> None:
         """Answer what was sent while this turn ran and was never read, as the
@@ -7707,6 +7752,15 @@ class Session:
             finally:
                 fix_context.WHERE.reset(screen)
                 page_in_chat.NOW.reset(beside)
+
+        elif kind == "steer_cancel":
+            # Cancel, under a message sent during an answer and not read yet (`Turn.take_back`).
+            sid = str(msg.get("id") or "")[:64]
+            turn = Turns.of(self.session_id)
+            if sid and turn is not None and await turn.take_back(sid):
+                await turn.emit({"type": "steer_cancelled", "id": sid, "ok": True})
+            else:
+                await self.emit({"type": "steer_cancelled", "id": sid, "ok": False})
 
         elif kind == "dismiss_question":
             # Dismiss, on the question box at the top of a task's page: the

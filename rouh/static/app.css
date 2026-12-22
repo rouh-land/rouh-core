@@ -6355,7 +6355,16 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    with the quiet line under it saying when it is read. */
 .turn.user.waiting .turn-body { border-style: dashed; background: transparent; }
 .turn.user.waiting .turn-files { opacity: 0.7; }
-.turn-note.waiting-note { margin-top: 2px; color: var(--dim); text-align: right; }
+.waiting-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+.turn-note.waiting-note { margin-top: 0; color: var(--dim); text-align: right; }
+.waiting-cancel {
+  min-height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.waiting-cancel:hover { border-color: var(--accent); }
+.waiting-cancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.waiting-cancel:disabled { opacity: .55; cursor: progress; }
+@media (pointer: coarse) { .waiting-cancel { min-height: 44px; font-size: 14px; } }
 /* Sent before the conversation it is for was on the screen, and held until it
    is (`earlyHold` in app/controls.js): the person's own words, outlined like
    one waiting, with "Sending..." under them. */

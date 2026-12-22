@@ -61,6 +61,8 @@ export interface ServerMessages {
   /** Messages sent while an answer was being written, read by the model now (`Brain._take_steer`). `question` is true when the answer had ended first and the first of them is the next turn's question. */
   steer_taken: { taken: { id: string; message_id: number | null; text: string; attachments: any[]; }[];
     root: number | null; question?: boolean; turn_id?: any; chat?: any; };
+  /** Cancel on a waiting message: `ok` when it is gone unread, on every tab in the chat; else the model had read it, to the tab that asked (`Turn.take_back`). */
+  steer_cancelled: { id: string; ok: boolean; turn_id?: any; chat?: any; };
   assistant_retract: { turn_id: any; };
   exchange: { root: any; version: any; versions: any; edited: any; turn_id: any; chat: any; note?: any; route?: any; };
   retry: { root: any; version: any; text: any; turn_id: any; chat: any; };
@@ -228,6 +230,8 @@ export interface ClientMessages {
     steer?: string;
     /** A suggested reply pressed under the last answer: which offer, and which of its replies (`rouh/suggested_replies.py`). */
     reply_pick?: { offer: number; option: number; }; };
+  /** Cancel on a message still waiting for the answer being written, by the page's name for it (`text.steer`). */
+  steer_cancel: { id: string; };
   dismiss_question: { task: any; asked: any; };
   retry: { root: any; text?: any; tier?: 'cheaper' | 'smart'; };
   pick_version: { root: any; version: any; };

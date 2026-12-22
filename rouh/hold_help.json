@@ -2769,6 +2769,23 @@
    "area": "canvas",
    "where": "in the list of public pages"
   },
+  "s2-waiting-cancel": {
+   "at": [
+    ".waiting-foot > .waiting-cancel"
+   ],
+   "name": "Cancel this message",
+   "say": "Takes back a message you sent while Rouh was still answering, as if you never sent it. It is there only until Rouh reads the message; after that the message stays.",
+   "guide": [
+    "talk"
+   ],
+   "line": "Take back a message Rouh has not read yet",
+   "area": "chat",
+   "where": "under a message that is waiting",
+   "first": {
+    "say": "Takes back a message you sent while Rouh was still answering, as if you never sent it. It is there only until Rouh reads the message; after that the message stays.",
+    "line": "Take back a message Rouh has not read yet"
+   }
+  },
   "s2-stop": {
    "at": [
     "#stopBtn"

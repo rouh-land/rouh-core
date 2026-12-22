@@ -214,7 +214,7 @@ def free_chat(args):
         """A message taken into the session: said back, as --replay-user-messages does, and remembered."""
         if replay:
             out({"type": "user", "message": message.get("message"), "session_id": session, "isReplay": True,
-                 "uuid": str(uuid.uuid4())})
+                 "uuid": message.get("uuid") or str(uuid.uuid4())})
         words = words_of(message)
         # What Rouh adds before the person's words is remembered apart, so a test can count the person's own.
         if "</rouh_context>" in words:
@@ -243,6 +243,15 @@ def free_chat(args):
                 out({"type": "control_response", "response": {"subtype": "success",
                                                               "request_id": got.get("request_id")}})
                 return "interrupt"
+            if got.get("type") == "control_request" and (got.get("request") or {}).get("subtype") == "cancel_async_message":
+                # A message not taken yet, dropped from the queue, as Claude Code does it.
+                name = got["request"].get("message_uuid")
+                left_in = [w for w in waiting if w.get("uuid") != name]
+                gone = len(left_in) < len(waiting)
+                waiting[:] = left_in
+                out({"type": "control_response", "response": {
+                    "subtype": "success", "request_id": got.get("request_id"),
+                    "response": {"cancelled": gone, "message_uuid": name}}})
             if got.get("type") == "user":
                 waiting.append(got)
             if left <= 0:

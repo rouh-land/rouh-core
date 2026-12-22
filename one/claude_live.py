@@ -105,6 +105,10 @@ class LiveReading(Reading):
         #: The tokens the last request read: how full the conversation is now.
         self.context = 0
         self.window = 0
+        #: Messages Claude Code said it dropped unread since the last line (`Pool.unsteer`), and who is waiting to
+        #: hear of each, by the request's id.
+        self.withdrawn = 0
+        self.asked: dict[str, asyncio.Future] = {}
 
     async def line(self, raw: str) -> None:
         text = raw.strip()
@@ -116,7 +120,18 @@ class LiveReading(Reading):
             kind, sub = event.get("type"), event.get("subtype")
             if kind == "user" and event.get("isReplay"):
                 self.echoed += 1
+                # Read by the model now, not only written to the process: the core takes its waiting mark off.
+                await self._send({"k": "took", "uuid": str(event.get("uuid") or "")})
                 return
+            if kind == "control_response":
+                said = event.get("response") or {}
+                answer = self.asked.pop(str(said.get("request_id") or ""), None)
+                if answer is not None:
+                    gone = bool((said.get("response") or {}).get("cancelled"))
+                    self.withdrawn += int(gone)
+                    if not answer.done():
+                        answer.set_result(gone)
+                    return
             if kind == "assistant":
                 u = (event.get("message") or {}).get("usage") or {}
                 used = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",
@@ -260,8 +275,10 @@ class Live:
     async def read_turn(self, reading: Reading) -> bool:
         """Claude Code's lines for one turn, until its ``result``: True, or False when the process ended first.
         A ``result`` that comes before every message written for the turn was taken is not its end: a message
-        steered in just after an answer ended is answered next, and is read as part of the same turn."""
+        steered in just after an answer ended is answered next, and is read as part of the same turn. One taken
+        back unread (`Pool.unsteer`) is no longer waited for: a ``result`` kept back for it alone is the end."""
         assert self.proc is not None and self.proc.stdout is not None
+        kept, kept_at = {}, -1
         while True:
             raw = await self.proc.stdout.readline()
             if not raw:
@@ -269,10 +286,16 @@ class Live:
             await reading.line(raw.decode("utf-8", "replace"))
             if reading.foreign:
                 return True
+            if isinstance(reading, LiveReading) and reading.withdrawn:
+                self.written -= reading.withdrawn
+                reading.withdrawn = 0
+                if kept and kept_at == reading.echoed >= self.written:
+                    reading.result = kept
+                    return True
             if reading.result:
                 if isinstance(reading, LiveReading) and reading.echoed < self.written and not reading.result.get(
                         "is_error"):
-                    reading.result = {}
+                    kept, kept_at, reading.result = reading.result, reading.echoed, {}
                     continue
                 return True
 
@@ -367,21 +390,42 @@ class Pool:
                         (Path(self.s.data) / "free-chat" / "prompts" / f"{chat}.txt").unlink()
         return gone
 
-    async def steer(self, *, chat_id: str, user: str, message: Any) -> bool:
+    async def steer(self, *, chat_id: str, user: str, message: Any, uid: str = "") -> bool:
         """A message the person sent while this chat's answer is being written, written into its process at
         once: Claude Code folds it into that answer. False when no answer of the chat is being read now (it
-        has ended, or not begun), and the core answers it as the next message."""
+        has ended, or not begun), and the core answers it as the next message. ``uid`` names it, so it can be
+        taken back until Claude Code reads it (`unsteer`), and so its echo says which was read."""
         one = self.live.get(f"{user}/{chat_id}")
         if one is None or one.reading is None or not one.alive():
             return False
         content = content_of(message)
         try:
-            await one.write({"type": "user", "message": {"role": "user", "content": content}})
+            await one.write({"type": "user", **({"uuid": uid} if uid else {}),
+                             "message": {"role": "user", "content": content}})
         except Exception:  # noqa: BLE001 - a process that went away takes nothing
             return False
         one.written += 1
         log.info("chat %s: a message was steered into its answer", one.chat)
         return True
+
+    async def unsteer(self, *, chat_id: str, user: str, uid: str) -> bool:
+        """A steered message taken back before Claude Code read it: its own ``cancel_async_message``. True only
+        when it says the message was dropped; one already read, or a process that does not answer, is False."""
+        one = self.live.get(f"{user}/{chat_id}")
+        reading = one.reading if one is not None else None
+        if one is None or reading is None or not uid or not one.alive():
+            return False
+        rid = f"drop-{uid}"
+        answer = reading.asked[rid] = asyncio.get_running_loop().create_future()
+        try:
+            await one.write({"type": "control_request", "request_id": rid,
+                             "request": {"subtype": "cancel_async_message", "message_uuid": uid}})
+            gone = await asyncio.wait_for(asyncio.shield(answer), 5)
+        except Exception:  # noqa: BLE001 - not known to be dropped, so not said to be
+            return False
+        if gone:
+            log.info("chat %s: a message steered in was taken back unread", one.chat)
+        return gone
 
     def status_of(self, *, chat_id: str, user: str) -> dict:
         """What ``/status`` says of a chat's process: whether it is running, answering, and how full it is."""
