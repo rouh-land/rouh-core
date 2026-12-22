@@ -3118,7 +3118,9 @@ function forkBtnPaint() {
   var turns = !!(t && t.querySelector('.turn'));
   var can = !ADDR.front && !!chat && (chat.draft ? FORKS.bare && !turns
     : FORKS.bare || turns);
-  b.hidden = !can;
+  // Always in its place, right of Dictate (Petar, 22 December 2026), and dim where there is nothing to branch from.
+  b.hidden = false;
+  b.toggleAttribute('data-cannot', !can);
   // Never fork only any more. From 5 December 2026 the main chat only forked, because it was the one
   // long chat everything began in. Chats first (Petar, 17 December 2026: task chats "currently behave in
   // fork-only mode, but something there also needs to be rethought") makes every chat an ordinary one:
@@ -3126,7 +3128,7 @@ function forkBtnPaint() {
   forkOnlyPaint(false);
   keysHintPaint();
   var typed = !!(input && input.value.trim()) || (shared.attached && shared.attached.length > 0);
-  b.disabled = !typed || !!S.busy;
+  b.disabled = !can || !typed || !!S.busy;
   // The same two buttons on every message being edited, by the same rule:
   // Fork where there is something above the message to fork from, and
   // pressable once there are words in the box; neither while an answer is

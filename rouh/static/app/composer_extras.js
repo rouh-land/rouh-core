@@ -22,7 +22,9 @@
  * their button again. Outside the chain, like app/focus.js: imported by app.js once the chain
  * has run.
  */
+import { addFiles } from 'app/attachments.js';
 import { CHATS } from 'app/chats.js';
+import { footRoom } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
 import { send } from 'app/socket.js';
@@ -96,18 +98,181 @@ if (setBtn && setPop) {
   });
 }
 
-/* The + 's small panel, opened beside the device's own file choices (app/attachments.js), which a web page
-   cannot add a row to. It stays until something in it, or anywhere else, is pressed, so it is still there when
-   the phone's own menu is put away. */
+/* The + menu (Petar, 22 December 2026: "Can you make it like Anthropic's Claude setup for this context menu"):
+   Camera, Photos, Files, a line, Make a picture, each going straight to its own thing.
+
+   What a phone allows, tried in Rouh's app on an iOS 26 simulator: a file button that takes no pictures opens
+   Files at once; one that takes pictures always asks Photo Library or Choose Files first, whatever it accepts,
+   and no web page can read the photo library to draw its photos itself. So Rouh's own iPhone app (rouh-mobile)
+   opens the photos itself, in the keyboard's place, when the page tells it to (`rouhPick`), and anywhere else
+   Photos is the phone's own chooser. */
+var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var phoneSized = function () { return window.matchMedia('(max-width: 899px)').matches; };
+
+/** Tell Rouh's own app which chooser the next file button is for. @param {string} kind @param {number} height
+    @returns {boolean} whether there is an app that opens it itself */
+function tellApp(kind, height) {
+  var app = /** @type {any} */ (window).webkit;
+  app = app && app.messageHandlers && app.messageHandlers.rouhPick;
+  if (!app) return false;
+  try { app.postMessage({ kind: kind, height: height }); return true; } catch (err) { return false; }
+}
+
+/** @param {string} id @param {string} kind */
+function choose(id, kind) {
+  var pick = /** @type {HTMLInputElement | null} */ ($(id));
+  if (!pick) return;
+  var app = /** @type {any} */ (window).webkit;
+  if (kind === 'photos' && phoneSized() && app && app.messageHandlers && app.messageHandlers.rouhPick) {
+    // The app draws the photos in the keyboard's place: the box stands above them until they are chosen or closed.
+    // The room is taken before the keyboard goes, so the page is never tall in between and the chat stays put.
+    var tall = footRoom(true), at = document.activeElement;
+    if (at instanceof HTMLElement && at.closest('#composer')) at.blur();
+    tellApp(kind, tall);
+    var typing = function (/** @type {FocusEvent} */ e) { if (e.target === $('input')) tellApp('close', 0); };
+    var over = function () {
+      footRoom(false);
+      pick.removeEventListener('change', over);
+      pick.removeEventListener('cancel', over);
+      document.removeEventListener('focusin', typing);
+      window.removeEventListener('rouh:picked', over);
+    };
+    pick.addEventListener('change', over);
+    pick.addEventListener('cancel', over);
+    // The app says so itself: closed with nothing chosen, the file button hears nothing.
+    window.addEventListener('rouh:picked', over);
+    // Pressing into the words puts the photos away for the keyboard.
+    document.addEventListener('focusin', typing);
+  } else tellApp(kind, 0);
+  pick.click();
+}
+
 if (plusBtn && plusPop) {
-  plusBtn.addEventListener('click', function () {
+  plusBtn.addEventListener('click', function (e) {
+    var on = !!plusPop.hidden;
     closeAll();
-    // On Chats, the list, there is no chat yet to draw a picture in: + is the file choices alone.
-    if (!document.documentElement.classList.contains('chats-list')) showPop(plusBtn, plusPop, true);
+    showPop(plusBtn, plusPop, on);
+    if (on && e.detail === 0 && !kbUp()) {
+      var first = /** @type {HTMLElement | null} */ (plusPop.querySelector('.tool-row:not([hidden]):not(:disabled)'));
+      if (first) first.focus();
+    }
   });
-  // Files chosen, or Make a picture pressed: it has done what it was opened for.
-  if ($('fileInput')) $('fileInput').addEventListener('change', closeAll);
-  if ($('pictureBtn')) $('pictureBtn').addEventListener('click', closeAll);
+  plusPop.addEventListener('click', function (e) {
+    var row = e.target instanceof Element ? e.target.closest('.tool-row') : null;
+    if (!row) return;
+    closeAll();
+    if (row.id === 'plusPhotos') choose('photoInput', 'photos');
+    else if (row.id === 'plusFiles') {
+      var pick = /** @type {HTMLInputElement | null} */ ($('fileInput'));
+      if (!pick) return;
+      // On an iPhone "any file" opens Files at once; a list with pictures in it would ask first.
+      var takes = pick.accept;
+      if (IOS) pick.accept = 'application/octet-stream';
+      choose('fileInput', 'files');
+      pick.accept = takes;
+    } else if (row.id === 'plusCamera') camOpen();
+  });
+  plusPop.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    var all = Array.from(plusPop.querySelectorAll('.tool-row:not([hidden]):not(:disabled)'));
+    var at = all.indexOf(/** @type {Element} */ (document.activeElement));
+    /** @type {HTMLElement} */ (all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]).focus();
+  });
+  // At a desk with no camera there is no Camera.
+  var md = navigator.mediaDevices, camRow = $('plusCamera');
+  if (camRow && !window.matchMedia('(any-pointer: coarse)').matches) {
+    camRow.hidden = true;
+    if (md && md.enumerateDevices) md.enumerateDevices().then(function (all) {
+      if (camRow) camRow.hidden = !all.some(function (d) { return d.kind === 'videoinput'; });
+    }).catch(function () { /* none to offer */ });
+  }
+}
+
+/* ------------------------------------------------------------- the camera */
+
+/* Live, in the keyboard's place under the box, with a cross and a shutter. `camOpen` and `camShut` are the only two
+   functions that touch the camera's stream, and closing ends its track, so the green dot of a phone goes out
+   with it; the microphone is app/voice.js's alone. Where a page may not have the camera live, the phone's own is
+   one press away. */
+var CAM = { stream: /** @type {MediaStream | null} */ (null), ask: 0 };
+
+function camShut() {
+  CAM.ask += 1;
+  if (CAM.stream) CAM.stream.getTracks().forEach(function (t) { t.stop(); });
+  CAM.stream = null;
+  var panel = $('cam'), video = /** @type {HTMLVideoElement | null} */ ($('camVideo'));
+  if (video) video.srcObject = null;
+  if (panel && !panel.hidden) { panel.hidden = true; footRoom(false); }
+}
+
+/** @param {string} words */
+function camSay(words) {
+  var said = $('camSaid'), own = $('camOwn');
+  if (said) said.hidden = !words;
+  if ($('camWords')) $('camWords').textContent = words;
+  if (own) own.hidden = !phoneSized();
+}
+
+function camOpen() {
+  var panel = $('cam'), video = /** @type {HTMLVideoElement | null} */ ($('camVideo')), shot = /** @type {HTMLButtonElement | null} */ ($('camShot'));
+  if (!panel || !video || !shot) return;
+  camShut();
+  if (phoneSized()) panel.style.setProperty('--cam-h', footRoom(true) + 'px');
+  var at = document.activeElement;
+  if (at instanceof HTMLElement && at.closest('#composer')) at.blur();
+  panel.hidden = false;
+  shot.disabled = true;
+  camSay('');
+  var mine = CAM.ask, md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) { camSay('This browser does not let a page show the camera.'); return; }
+  md.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (stream) {
+    if (mine !== CAM.ask) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+    CAM.stream = stream;
+    video.srcObject = stream;
+    video.onloadeddata = function () { shot.disabled = false; };
+    var plays = video.play();
+    if (plays) plays.catch(function () { if (mine === CAM.ask) camSay('The camera did not start.'); });
+  }).catch(function (err) {
+    if (mine !== CAM.ask) return;
+    camSay(err && err.name === 'NotAllowedError' ? 'Rouh may not use the camera. Allow it in this device\'s settings, for this app or this page.'
+      : err && err.name === 'NotFoundError' ? 'No camera was found on this device.' : 'The camera did not start.');
+  });
+}
+
+function camTake() {
+  var video = /** @type {HTMLVideoElement | null} */ ($('camVideo'));
+  if (!video || !video.videoWidth) return;
+  var c = document.createElement('canvas');
+  c.width = video.videoWidth;
+  c.height = video.videoHeight;
+  var pen = c.getContext('2d');
+  if (!pen) return;
+  pen.drawImage(video, 0, 0);
+  c.toBlob(function (blob) {
+    camShut();
+    if (!blob) { notify('The photo could not be kept. Try again.', { tone: 'error' }); return; }
+    var d = new Date(), two = function (/** @type {number} */ n) { return ('0' + n).slice(-2); };
+    addFiles([new File([blob], 'photo-' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + '.jpg', { type: 'image/jpeg' })]);
+  }, 'image/jpeg', 0.9);
+}
+
+if ($('cam')) {
+  $('camX').addEventListener('click', camShut);
+  $('camShot').addEventListener('click', camTake);
+  $('camOwn').addEventListener('click', function () { camShut(); choose('cameraInput', 'camera'); });
+  // Typing again, leaving the chat or the app: the camera goes off.
+  document.addEventListener('focusin', function (e) { if (e.target === $('input')) camShut(); });
+  window.addEventListener('pagehide', camShut);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) camShut(); });
+  window.addEventListener('popstate', camShut);
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !$('cam') || $('cam').hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    camShut();
+    if (plusBtn) plusBtn.focus();
+  }, true);
 }
 
 if (modelBtn && modelPop) {
@@ -128,8 +293,12 @@ if (modelBtn && modelPop) {
 document.addEventListener('pointerdown', function (e) {
   if (!anyOpen()) return;
   var t = /** @type {Node} */ (e.target);
-  var wraps = [$('voiceWrap'), modelPop, $('readingWrap'), $('attachWrap')];
-  for (var i = 0; i < wraps.length; i++) if (wraps[i] && wraps[i].contains(t)) return;
+  // Only the open panel's own part of the line keeps it: the microphone closes the + menu.
+  var parts = [[voicePop, $('voiceWrap')], [modelPop, modelPop], [setPop, $('readingWrap')], [plusPop, $('attachWrap')]];
+  for (var i = 0; i < parts.length; i++) {
+    var pop = parts[i][0], part = parts[i][1];
+    if (pop && !pop.hidden && part && part.contains(t)) return;
+  }
   closeAll();
 }, true);
 

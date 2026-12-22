@@ -1547,7 +1547,7 @@
       },
       "On the canvas the same button is a speech bubble, Show the conversation. Press it to go back.",
       "On a phone, cards stay in the conversation; Open on a card shows it full screen, and the cross brings you back to the same place.",
-      "The return key starts a new line; send with the blue arrow. The message box has the same five buttons in every chat: + and Settings, then a new sub-chat, Dictate and one last button that is Send once you type. While you type, the tabs at the foot and the bars at the sides step aside, and they come back when the keyboard goes."
+      "The return key starts a new line; send with the blue arrow. The message box has the same buttons in every chat: + and Settings, then Voice conversation, Dictate and a new sub-chat, with Send at the end once you type. While you type, the tabs at the foot and the bars at the sides step aside, and they come back when the keyboard goes."
      ],
      "glyph": "phone"
     },
@@ -1602,7 +1602,7 @@
       "Rouh reads what you give it: pictures, PDFs, documents, spreadsheets, slides, text and code."
      ],
      "how": [
-      "Press + in the message box and pick one file or several.",
+      "Press + in the message box, then Camera, Photos or Files, and pick one or several.",
       "Or drop files anywhere on the conversation, or paste a screenshot straight into the message box.",
       "Each file shows as a chip above the box and uploads at once. Type your question, or send the file alone.",
       "Almost any file up to 512 MB works; programs cannot be attached. A zip or a video reaches Rouh by name, for background work to open."
@@ -1622,7 +1622,7 @@
       "Rouh can draw a picture from a description, and change part of a picture you already have."
      ],
      "how": [
-      "Press + in the message box, then Make a picture. On a phone your phone's own file choices open at the same time: tap beside them first. The box now asks for a picture, and a Picture bar lets you choose the model, the shape, the quality, how many and the background.",
+      "Press + in the message box, then Make a picture. The box now asks for a picture, and a Picture bar lets you choose the model, the shape, the quality, how many and the background.",
       "Describe the picture and send it. The x on the Picture bar, Stop making a picture, goes back to talking.",
       "Or just ask for a picture in words, typed or spoken.",
       "To change part of one, open the picture full size and press Change an area. Paint over the part, say what should be there instead, and press Change it. The original is kept.",

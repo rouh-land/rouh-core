@@ -1530,7 +1530,24 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </div>
       <input type="file" id="fileInput" class="sr-only" multiple
              accept="{{ATTACH_ACCEPT}}" data-max="{{ATTACH_MAX}}" data-inline="{{ATTACH_INLINE}}" aria-hidden="true" tabindex="-1">
+      {# Photos and Camera in the + menu: a chooser of their own each (app/composer_extras.js). #}
+      <input type="file" id="photoInput" class="sr-only" multiple accept="image/*,video/*" aria-hidden="true" tabindex="-1">
+      <input type="file" id="cameraInput" class="sr-only" accept="image/*" capture="environment" aria-hidden="true" tabindex="-1">
 
+      {# The camera, live (app/composer_extras.js, camOpen). #}
+      <div class="cam" id="cam" role="group" aria-label="Camera" hidden>
+        <div class="cam-in">
+          <video id="camVideo" autoplay muted playsinline aria-label="What the camera sees"></video>
+          <div class="cam-said" id="camSaid" role="status" hidden>
+            <span id="camWords"></span>
+            <button type="button" class="ctl small" id="camOwn">Open the phone's camera</button>
+          </div>
+          <button type="button" class="cam-x" id="camX" aria-label="Close the camera" title="Close the camera">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <button type="button" class="cam-shot" id="camShot" aria-label="Take the photo" title="Take the photo" disabled></button>
+        </div>
+      </div>
       {# Which model answers, opened by its row in Settings (app/composer_extras.js). #}
       <div class="reading-pop model-pop" id="modelPop" hidden>
         <p class="model-pop-head" id="modelPopHead">Which model answers in this chat</p>
@@ -1641,22 +1658,37 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                small panel with Make a picture beside it: a web page cannot put a row of its own into the phone's
                menu (app/attachments.js, `plusOpen`). The same place in every chat and on Chats. {% endcomment %}
           <div class="attach-wrap" id="attachWrap">
-            <button id="attachBtn" data-first="attach" data-first-name="Attach, or make a picture"
-                    data-first-tip="Add files, photos or a screenshot to your message, or ask for a picture."
+            <button id="attachBtn" data-first="attach" data-first-name="Add to your message"
+                    data-first-tip="Take a photo, add photos or files, or ask for a picture."
                     class="tog attach-btn" type="button"
-                    title="Attach files, or make a picture. You can also drop files on the conversation, or paste a screenshot."
-                    aria-label="Attach files, or make a picture" aria-expanded="false" aria-controls="plusPop">
+                    title="Add a photo or a file, or make a picture. You can also drop files on the conversation, or paste a screenshot."
+                    aria-label="Add a photo or a file, or make a picture" aria-haspopup="menu" aria-expanded="false" aria-controls="plusPop">
               <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             </button>
-            <div class="tool-pop" id="plusPop" role="group" aria-label="More to add" hidden>
-              {% comment %} Make a picture: the box asks for a picture rather than a reply until it is pressed
-                   again, with the settings above the text (`#pictureBar`). Asking in words works as well: the
-                   model has the same drawing as a tool (`make_picture`). Greyed out, saying why, on a server
-                   with no provider set up. {% endcomment %}
-              <button id="pictureBtn" class="tool-row" type="button" aria-pressed="false"
+            {% comment %} What + opens (Petar, 22 December 2026: "make it like Anthropic's Claude setup for this
+                 context menu"): Camera, Photos and Files each go straight to their own thing
+                 (app/composer_extras.js, app/camera in app/attachments.js), then Make a picture: the box asks for a
+                 picture rather than a reply until it is pressed again, with the settings above the text
+                 (`#pictureBar`). Asking in words works as well: the model has the same drawing as a tool
+                 (`make_picture`). Greyed out, saying why, on a server with no provider set up. {% endcomment %}
+            <div class="tool-pop plus-pop" id="plusPop" role="menu" aria-label="Add to your message" hidden>
+              <button id="plusCamera" class="tool-row" type="button" role="menuitem">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3.2l1.6-2.5h6.4L16.800 8H20a1.500 1.500 0 0 1 1.500 1.500V17.500A1.500 1.500 0 0 1 20 19H4a1.500 1.500 0 0 1-1.500-1.500V9.500A1.500 1.500 0 0 1 4 8z"/><circle cx="12" cy="13" r="3.4"/></svg>
+                <span class="tool-row-t"><b>Camera</b></span>
+              </button>
+              <button id="plusPhotos" class="tool-row" type="button" role="menuitem">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M20.500 15.500l-4.500-4.500L7 19.500"/></svg>
+                <span class="tool-row-t"><b>Photos</b></span>
+              </button>
+              <button id="plusFiles" class="tool-row" type="button" role="menuitem">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.500 3H7.500A1.500 1.500 0 0 0 6 4.500v15A1.500 1.500 0 0 0 7.500 21h9a1.500 1.500 0 0 0 1.500-1.500V7.500z"/><path d="M13.500 3v4.500H18"/></svg>
+                <span class="tool-row-t"><b>Files</b></span>
+              </button>
+              <hr class="plus-line" id="plusLine">
+              <button id="pictureBtn" class="tool-row" type="button" role="menuitemcheckbox" aria-checked="false"
                       title="Make a picture: describe it, then send">
-                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="5" width="15" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M18 15l-4.5-4.5L5 19"/><path d="M20.5 2.5v4M18.5 4.5h4"/>
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3.500l1.900 5.100 5.100 1.900-5.100 1.900L12 17.500l-1.900-5.100L5 10.500l5.100-1.900z"/><path d="M18.500 16v4M16.500 18h4"/>
                 </svg>
                 <span class="tool-row-t"><b>Make a picture</b><small id="pictureWhy" hidden></small></span>
               </button>
@@ -1691,6 +1723,62 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 
           </div>
           <div class="composer-end" id="composerEnd">
+          {% comment %} The voice, on the line itself (Petar, 7 December 2026: "Take the dictate button and put it
+               on the left of fork button. Should always be visible and its icon should be a microphone", and "The
+               old chat voice conversation should change icon from microphone to vertical lines that look like a
+               wave ... Maybe you can even try a wavy horizontal line"). Dictate is the microphone and the voice
+               conversation is a wavy line, its own and no other app's. Since 22 December 2026 the order never changes: the
+               voice conversation, Dictate, New sub-chat (Petar: "That should always be on the right of dictate"),
+               and one last place, which is Send once there is something to send, Stop while an answer is written
+               and the box is empty, and nothing otherwise (`showStop`, app/transcript.js).
+               Reading answers aloud went under each answer and into Chat Settings (`speakAllPaint`). With no
+               ElevenLabs key both are still drawn, and a press opens what voice needs (`voiceNeedsKey`). Before,
+               all three sat in a panel behind a speaking person (8 November 2026). {% endcomment %}
+          <div class="voice-wrap" id="voiceWrap">
+            {% comment %} The voice conversation: the microphone open, a turn at every pause, answers spoken.
+                 Off means off: pressing it again ends every track rather than muting a track that stays
+                 open, because a track that stays open keeps the orange dot lit in an iPhone's status bar. {% endcomment %}
+            <button id="micBtn" class="tog off voice-talk" type="button" aria-pressed="true"
+                    data-first="voice" data-first-name="Voice conversation"
+                    data-first-tip="Talk with Rouh out loud: it listens, answers at each pause and speaks back. Nothing listens until you press it."
+                    title="Voice conversation">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12C3.3 12 3.6 10 4.5 10C5.6 10 5.9 14 7 14C8.1 14 8.4 6.5 9.5 6.5C10.7 6.5 10.8 17.5 12 17.5C13.2 17.5 13.3 6.5 14.5 6.5C15.6 6.5 15.9 14 17 14C18.1 14 18.4 10 19.5 10C20.4 10 20.7 12 22 12"/>
+              </svg>
+              <span id="micLabel" class="sr-only">Voice conversation</span>
+            </button>
+            <button id="dictateBtn" class="tog dictate" type="button" aria-pressed="false"
+                    data-first="dictate" data-first-name="Dictate"
+                    data-first-tip="Press, say the whole message, press again: Rouh writes it into the box. Pauses never end your turn."
+                    title="Dictate (Ctrl+Shift+Space): press, say it all, press again: Rouh writes it into the box. Pauses never end it.">
+              <svg class="dictate-mic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>
+              </svg>
+              {% comment %} While dictating it is Stop: a square and the word (`#composerBox.dictating`). {% endcomment %}
+              <svg class="dictate-stop" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="currentColor">
+                <rect x="5" y="5" width="14" height="14" rx="3"/>
+              </svg>
+              <span id="dictateLabel" class="sr-only">Dictate</span>
+            </button>
+            <div class="voice-pop" id="voicePop" role="group" aria-label="Voice" hidden>
+              {% comment %} No ElevenLabs key: what voice needs and what it costs, with the one button that
+                   sets it up (task 98, gap G13; the words are `speech.SETUP_WORDS`, the setup's voice step says the
+                   same). Opened by Dictate or the wave while there is no key (`voiceNeedsKey`). {% endcomment %}
+              <div class="voice-setup" id="voiceSetup"{% if VOICE_READY %} hidden{% endif %}>
+                <p class="voice-setup-head">{{ VOICE_SETUP.head }}</p>
+                <p class="voice-setup-said">{{ VOICE_SETUP.said }}</p>
+                <p class="voice-setup-cost">{{ VOICE_SETUP.cost }}</p>
+                <a class="ctl small primary voice-setup-go" id="voiceSetupGo" href="{{ VOICE_SETUP.href }}">{{ VOICE_SETUP.button }}</a>
+              </div>
+            </div>
+            {% comment %} Voice replies, the one setting for reading every answer aloud. Never drawn here: it is
+                 pressed for the person by the switch under each answer and by the row in Chat Settings
+                 (`speakAllPaint`, app/transcript.js; app/reading.js), and keeps the state app/controls.js
+                 has always kept on it (`setVoice`). {% endcomment %}
+            <button id="voiceBtn" class="tog" type="button" aria-pressed="true" hidden tabindex="-1" title="Voice replies on">
+              <span id="voiceLabel" class="sr-only">Voice replies on</span>
+            </button>
+          </div>
           {% comment %} Fork: send what is typed into a new side chat instead of this
                one (`rouh/forks.py`). The fork opens to the right of this
                conversation, which stays where it is as a sliver on the left,
@@ -1717,62 +1805,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               <path d="M7 3v18"/><path d="M7 9c0 5 4 8 11 8"/><path d="m15 20 3-3-3-3"/>
             </svg>
           </button>
-          {% comment %} The voice, on the line itself (Petar, 7 December 2026: "Take the dictate button and put it
-               on the left of fork button. Should always be visible and its icon should be a microphone", and "The
-               old chat voice conversation should change icon from microphone to vertical lines that look like a
-               wave ... Maybe you can even try a wavy horizontal line"). Dictate is the microphone and the voice
-               conversation is a wavy line, its own and no other app's. Since 22 December 2026 the order never changes: New sub-chat, the microphone, and
-               one last spot, the only one that changes: the wave while the box is empty, Send once there is
-               something to send, Stop while an answer is written (`showStop`, app/transcript.js). While the voice
-               conversation is on, its wave stands in the microphone's place, so it never moves as answers come.
-               Reading answers aloud went under each answer and into Chat Settings (`speakAllPaint`). With no
-               ElevenLabs key both are still drawn, and a press opens what voice needs (`voiceNeedsKey`). Before,
-               all three sat in a panel behind a speaking person (8 November 2026). {% endcomment %}
-          <div class="voice-wrap" id="voiceWrap">
-            <button id="dictateBtn" class="tog dictate" type="button" aria-pressed="false"
-                    data-first="dictate" data-first-name="Dictate"
-                    data-first-tip="Press, say the whole message, press again: Rouh writes it into the box. Pauses never end your turn."
-                    title="Dictate (Ctrl+Shift+Space): press, say it all, press again: Rouh writes it into the box. Pauses never end it.">
-              <svg class="dictate-mic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>
-              </svg>
-              {% comment %} While dictating it is Stop: a square and the word (`#composerBox.dictating`). {% endcomment %}
-              <svg class="dictate-stop" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="currentColor">
-                <rect x="5" y="5" width="14" height="14" rx="3"/>
-              </svg>
-              <span id="dictateLabel" class="sr-only">Dictate</span>
-            </button>
-            {% comment %} The voice conversation: the microphone open, a turn at every pause, answers spoken.
-                 Off means off: pressing it again ends every track rather than muting a track that stays
-                 open, because a track that stays open keeps the orange dot lit in an iPhone's status bar. {% endcomment %}
-            <button id="micBtn" class="tog off voice-talk" type="button" aria-pressed="true"
-                    data-first="voice" data-first-name="Voice conversation"
-                    data-first-tip="Talk with Rouh out loud: it listens, answers at each pause and speaks back. Nothing listens until you press it."
-                    title="Voice conversation">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 12C3.3 12 3.6 10 4.5 10C5.6 10 5.9 14 7 14C8.1 14 8.4 6.5 9.5 6.5C10.7 6.5 10.8 17.5 12 17.5C13.2 17.5 13.3 6.5 14.5 6.5C15.6 6.5 15.9 14 17 14C18.1 14 18.4 10 19.5 10C20.4 10 20.7 12 22 12"/>
-              </svg>
-              <span id="micLabel" class="sr-only">Voice conversation</span>
-            </button>
-            <div class="voice-pop" id="voicePop" role="group" aria-label="Voice" hidden>
-              {% comment %} No ElevenLabs key: what voice needs and what it costs, with the one button that
-                   sets it up (task 98, gap G13; the words are `speech.SETUP_WORDS`, the setup's voice step says the
-                   same). Opened by Dictate or the wave while there is no key (`voiceNeedsKey`). {% endcomment %}
-              <div class="voice-setup" id="voiceSetup"{% if VOICE_READY %} hidden{% endif %}>
-                <p class="voice-setup-head">{{ VOICE_SETUP.head }}</p>
-                <p class="voice-setup-said">{{ VOICE_SETUP.said }}</p>
-                <p class="voice-setup-cost">{{ VOICE_SETUP.cost }}</p>
-                <a class="ctl small primary voice-setup-go" id="voiceSetupGo" href="{{ VOICE_SETUP.href }}">{{ VOICE_SETUP.button }}</a>
-              </div>
-            </div>
-            {% comment %} Voice replies, the one setting for reading every answer aloud. Never drawn here: it is
-                 pressed for the person by the switch under each answer and by the row in Chat Settings
-                 (`speakAllPaint`, app/transcript.js; app/reading.js), and keeps the state app/controls.js
-                 has always kept on it (`setVoice`). {% endcomment %}
-            <button id="voiceBtn" class="tog" type="button" aria-pressed="true" hidden tabindex="-1" title="Voice replies on">
-              <span id="voiceLabel" class="sr-only">Voice replies on</span>
-            </button>
-          </div>
           {% comment %} Stop. On screen only while a turn is running, and the same
                thing the Escape key does. It ends Rouh's own turn: the model
                call, the tools it was about to run and the voice. It does not

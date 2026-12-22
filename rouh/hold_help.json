@@ -549,12 +549,12 @@
     "#attachBtn"
    ],
    "name": "Add to your message",
-   "say": "Opens your device's own choices for adding files and photos to the message you are writing, and beside them Make a picture, for when you want Rouh to draw one. You can also drop files on the conversation or paste a screenshot.",
+   "say": "Opens a menu for adding to the message you are writing: take a photo, choose photos or files, or ask Rouh to make a picture. You can also drop files on the conversation or paste a screenshot.",
    "guide": [
     "chat-files"
    ],
    "first": {
-    "say": "Adds files, photos or a screenshot to your message for Rouh to read, or lets you ask for a picture."
+    "say": "Take a photo, add photos or files, or ask for a picture."
    },
    "area": "chat"
   },
@@ -1423,7 +1423,8 @@
    "first": {
     "say": "Switches the box to picture mode: describe the picture and send, and Rouh draws it. Press again to go back to talking."
    },
-   "area": "chat"
+   "area": "chat",
+   "where": "in the + menu"
   },
   "s1-picture-off": {
    "at": [
@@ -29532,6 +29533,96 @@
    "where": "in More, under a message",
    "first": {
     "say": "Presses that button for the message whose More you opened, just as pressing its small icon would. The list closes as you press it."
+   }
+  },
+  "s1-plus-camera": {
+   "at": [
+    "#plusCamera"
+   ],
+   "name": "Camera",
+   "say": "Shows what the camera sees under the message box. Press the round button to take the photo; it joins your message, and nothing is sent until you send it.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "where": "in the + menu",
+   "first": {
+    "say": "Shows what the camera sees under the message box. Press the round button to take the photo; it joins your message, and nothing is sent until you send it."
+   }
+  },
+  "s1-plus-photos": {
+   "at": [
+    "#plusPhotos"
+   ],
+   "name": "Photos",
+   "say": "Opens the pictures and videos on this device, so you can choose one or several for Rouh to look at with your message.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "where": "in the + menu",
+   "first": {
+    "say": "Opens the pictures and videos on this device, so you can choose one or several for Rouh to look at with your message."
+   }
+  },
+  "s1-plus-files": {
+   "at": [
+    "#plusFiles"
+   ],
+   "name": "Files",
+   "say": "Opens the files on this device: documents, spreadsheets, recordings or anything else. Choose one or several and they join your message.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "where": "in the + menu",
+   "first": {
+    "say": "Opens the files on this device: documents, spreadsheets, recordings or anything else. Choose one or several and they join your message."
+   }
+  },
+  "s1-cam-shot": {
+   "at": [
+    "#camShot"
+   ],
+   "name": "Take the photo",
+   "say": "Takes a photo of what you see, adds it to the message you are writing and closes the camera. You can still remove it before you send.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "where": "under the live picture",
+   "first": {
+    "say": "Takes a photo of what you see, adds it to the message you are writing and closes the camera. You can still remove it before you send."
+   }
+  },
+  "s1-cam-x": {
+   "at": [
+    "#camX"
+   ],
+   "name": "Close the camera",
+   "say": "Turns the camera off without taking anything and gives its room back to the chat.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "where": "over the live picture",
+   "first": {
+    "say": "Turns the camera off without taking anything and gives its room back to the chat."
+   }
+  },
+  "s1-cam-own": {
+   "at": [
+    "#camOwn"
+   ],
+   "name": "Open the phone's camera",
+   "say": "Uses the phone's own camera app instead, for when a page is not allowed to show the camera itself. The photo comes back into your message.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "where": "where the live picture would be",
+   "first": {
+    "say": "Uses the phone's own camera app instead, for when a page is not allowed to show the camera itself. The photo comes back into your message."
    }
   }
  },

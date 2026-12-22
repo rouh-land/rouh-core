@@ -1945,6 +1945,9 @@ function screenMetrics() {
   return { page: page, seen: seen, top: top };
 }
 
+/** Takes the keyboard's room at the foot of a phone's screen for something else of the box's, or gives it back.
+    @type {(on: boolean) => number} the height taken, in pixels */
+var footRoom = function () { return 0; };
 (function () {
   var vv = window.visualViewport;
   if (!vv) return;
@@ -1960,7 +1963,7 @@ function screenMetrics() {
      often still the short one; settled and quiet, it is read afresh. A keyboard is two hundred pixels and
      more: a hardware keyboard's own bar of suggestions is under 120, and a desk's window made shorter has no
      finger on it. */
-  var KB = { full: 0, wide: 0, left: 0, tall: 0, room: 0, until: 0, none: false };
+  var KB = { full: 0, wide: 0, left: 0, tall: 0, room: 0, until: 0, none: false, foot: 0 };
   var touch = window.matchMedia ? window.matchMedia('(any-pointer: coarse)') : null;
   /** @param {number} seen what can be seen now */
   function keyboardUp(seen) {
@@ -2014,6 +2017,9 @@ function screenMetrics() {
         KB.until = 0;
       } else m.seen = KB.room;
     }
+    // The camera or the photos stand where the keyboard would (`footRoom`).
+    var foot = KB.foot && !typingHere() && !KB.until ? KB.foot : 0;
+    if (foot) m.seen = Math.max(200, m.page - foot);
     root.style.setProperty('--screen-h', m.seen + 'px');
     root.style.setProperty('--screen-top', m.top + 'px');
     /* Whether an on-screen keyboard is up, for the stylesheet: the foot of
@@ -2025,8 +2031,8 @@ function screenMetrics() {
        nobody typing is the yardstick, because with
        `interactive-widget=resizes-content` (and in an app whose web view is
        resized for the keyboard) the layout viewport shrinks too. */
-    var up = !!KB.until || keyboardUp(Math.min(m.seen, Math.round(vv.height) || m.seen));
-    if (up && !KB.until && KB.full - m.seen > 120) { KB.tall = KB.full - m.seen; KB.none = false; }
+    var up = !!KB.until || !!foot || keyboardUp(Math.min(m.seen, Math.round(vv.height) || m.seen));
+    if (up && !foot && !KB.until && KB.full - m.seen > 120) { KB.tall = KB.full - m.seen; KB.none = false; }
     if (root.classList.contains('kb-up') !== up) root.classList.toggle('kb-up', up);
     // How tall the text box is allowed to grow is a share of the screen, and
     // the screen has just changed size.
@@ -2152,6 +2158,11 @@ function screenMetrics() {
     setScreenHeight();
     setTimeout(setScreenHeight, 1120);
   }
+  footRoom = function (on) {
+    KB.foot = on ? KB.tall || Math.round((KB.full || window.innerHeight) * 0.38) : 0;
+    setScreenHeight();
+    return KB.foot;
+  };
   /** Where in the box's words a finger is, for the cursor: the words laid out again exactly over the box.
       @param {HTMLTextAreaElement} box @param {number} x @param {number} y @returns {number} -1 when it cannot be told */
   function wordAt(box, x, y) {
@@ -2693,7 +2704,7 @@ function sendTyped(asFork) {
   // A fork is of a chat with something in it, and Fork is only drawn in one.
   // The keys can still be pressed in an empty one, and a press that does
   // nothing has to say why.
-  if (asFork && ($('forkBtn').hidden || ADDR.front)) {
+  if (asFork && ($('forkBtn').hasAttribute('data-cannot') || ADDR.front)) {
     notify('There is nothing in this chat to fork yet. Send it as it is, and fork from the answer.',
       { tone: 'warning' });
     return;
@@ -3092,7 +3103,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { replyPickSend, foldBox, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

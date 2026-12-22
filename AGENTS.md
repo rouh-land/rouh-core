@@ -387,6 +387,7 @@ A browser will not start a speaker outside a real press, so nothing is audible u
 The microphone is a separate thing and is never open unless somebody opens it.
 Nothing on the page asks for one until the microphone button is pressed, hold-to-talk is held, or dictation is started, and turning it off ends every track rather than muting one that stays open, because a track that stays open keeps the orange dot lit in an iPhone's status bar.
 `acquireMic` and `releaseMic` in `rouh/static/app/voice.js` are the only two functions anywhere that may touch a `MediaStream`, and that is the whole of the rule.
+The camera has its own two, `camOpen` and `camShut` in `rouh/static/app/composer_extras.js`, by the same rule: closed, its track is ended.
 The orb has nothing to do with any of it: it is the picture of what the machine is doing, in both its places, and is never a control for a microphone.
 
 ## Everything a person sees follows the design standard

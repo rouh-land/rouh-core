@@ -403,18 +403,16 @@ function uploadFile(a, file) {
   }
 }
 
-/* --- the + : the device's own file choices at once; its panel is app/composer_extras.js --- */
+/* --- what + brings: files, photos and a photo just taken. The menu itself is app/composer_extras.js --- */
 
-if ($('attachBtn') && $('fileInput')) {
-  $('attachBtn').addEventListener('click', function () {
-    $('fileInput').click();
-  });
-  $('fileInput').addEventListener('change', /** @this {HTMLInputElement} */ function () {
+['fileInput', 'photoInput', 'cameraInput'].forEach(function (id) {
+  var pick = $(id);
+  if (pick) pick.addEventListener('change', /** @this {HTMLInputElement} */ function () {
     addFiles(this.files);
     // Cleared so choosing the same file twice in a row is still a change.
     this.value = '';
   });
-}
+});
 
 /* --- dropping files on the conversation --- */
 
@@ -991,7 +989,7 @@ function pictureMode(on) {
   var bar = $('pictureBar'), btn = $('pictureBtn');
   if (bar) bar.hidden = !on;
   if (btn) {
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
     btn.classList.toggle('on', on);
   }
   $('composer').classList.toggle('picture-mode', on);
@@ -2179,7 +2177,7 @@ window.addEventListener('pageshow', speakerBackFromAway);
   document.addEventListener(kind, unlockAudio, true);
 });
 
-export { ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn,
+export { addFiles, ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn,
   attUploading,
   clearAttachments, dragHasFiles, drawAttachments, drawTurnFiles, droppedFiles, dropTypes,
   editorOpen, isDrawn, onClip, onPicturePartial, onPictures, openImage, PICS, picturesReady, sendPicture,

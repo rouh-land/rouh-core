@@ -11198,7 +11198,7 @@ a.att-name:hover { text-decoration: underline; }
    More like this and Download under it; the two small buttons on a frame are
    the quick way to the first and the last of those. */
 
-#pictureBtn[aria-pressed="true"] {
+#pictureBtn[aria-checked="true"] {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
   background: var(--accent-soft);
@@ -13581,7 +13581,7 @@ body.chat-free #readingWord { display: none; }
 
 /* In a free chat, what does not apply to a Claude Code session is not drawn. */
 body.chat-free #readingStrip, body.chat-free #contentPop, body.chat-free #chatSetup,
-body.chat-free #plusPop, body.chat-free #incogBtn { display: none !important; }
+body.chat-free #incogBtn { display: none !important; }
 
 @media (max-width: 599px) {
   .fc-acts { margin-left: 0; }
@@ -14194,13 +14194,11 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 #sendBtn:focus-visible, #stopBtn:focus-visible, #composerBox .tog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Send only once there is something to send; the wave holds that spot until then, and stays while it is on. */
 #composerBox:not(.has-text) #sendBtn { display: none; }
-/* The last spot, the only one that changes: the wave while the box is empty, Send with something in it, Stop
-   while an answer is written. With the voice conversation on and Send or Stop there, its wave takes the microphone's
-   place, so the conversation can still be turned off. */
-#composerBox.has-text #micBtn.off:not(.needs-press):not(.opening),
-#composerEnd:has(> #stopBtn:not([hidden])) #micBtn.off:not(.needs-press):not(.opening) { display: none; }
-#composerBox.has-text #dictateBtn:has(~ #micBtn:not(.off)),
-#composerEnd:has(> #stopBtn:not([hidden])) #dictateBtn:has(~ #micBtn:not(.off)) { display: none; }
+/* The last place, the only one that changes: Send with something in the box, Stop while an answer is written
+   and it is empty, nothing otherwise. Voice conversation, Dictate and New sub-chat are always there. Open, the
+   box keeps the place while it holds nothing, so the first letter moves no button. */
+#composerBox:not(.idle):not(.has-text):not(.dictating) #composerEnd:has(> #stopBtn[hidden])::after { content: ""; flex: 0 0 auto;
+  width: var(--ctl-h, 34px); }
 
 /* The idle line. The controls' two rows open up into the box's own row, in the order Attach, the words, the end. */
 #composerBox.idle { flex-flow: row wrap; align-items: center; gap: 6px; padding: var(--ctl-pad);
@@ -15477,7 +15475,7 @@ a.hd-link { text-decoration: none; }
   width: 252px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px;
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
 }
-.tool-pop[hidden] { display: none; }
+.tool-pop[hidden], .tool-row[hidden] { display: none; }
 .tool-row, .acts-menu-row {
   appearance: none; cursor: pointer; width: 100%; min-height: 44px; box-sizing: border-box; padding: 6px 10px;
   display: flex; align-items: center; gap: 10px; text-align: left;
@@ -15493,7 +15491,7 @@ a.hd-link { text-decoration: none; }
 .tool-row-t b { font-weight: 600; }
 .tool-row-t small { font-size: 12.5px; line-height: 1.35; color: var(--dim); }
 .tool-row-t small:empty, .tool-row-t small[hidden] { display: none; }
-#pictureBtn[aria-pressed="true"] { background: var(--accent-soft); border: 0; color: var(--text); }
+#pictureBtn[aria-checked="true"] { background: var(--accent-soft); border: 0; color: var(--text); }
 .composer:has(:is(#plusPop, #settingsPop):not([hidden])) { position: relative; z-index: 50; }
 
 /* The box's row is one line at every width: five circles, and they never wrap or shrink. */
@@ -15508,16 +15506,48 @@ a.hd-link { text-decoration: none; }
 /* Idle and too narrow for the words between five buttons, as between two side bars on a small phone: the words
    go on a line of their own, and the buttons keep their places. */
 @container composer (max-width: 264px) {
-  #composerControls { gap: 4px; }
+  #composerControls { gap: 2px; }
   #composerBox.idle .composer-input { order: -1; flex: 1 0 100%; padding-left: 12px; padding-right: 12px; }
   #composerBox.idle .composer-end { margin-left: auto; }
 }
-/* The narrowest there is, 320 pixels with a bar at each side: the five circles touch, and are still one line. */
+/* The narrowest there is, 320 pixels with a bar at each side: six circles, smaller and touching, on one line. */
 @container composer (max-width: 196px) {
+  #composerControls { --ctl-h: 28px; }
   #composerControls, #composerControls .composer-tools, #composerControls .composer-end { gap: 0; padding: 0; }
-  /* The box holds the query, so its own gap is taken back by what stands in it. */
-  #composerBox.idle :is(.attach-wrap, .reading-wrap) { margin-right: -6px; }
+  #composerControls .tog:not(.voice-pop .tog), #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 28px; height: 28px; }
 }
+
+/* What + opens: one menu, growing from the button over the box. */
+.plus-pop { left: -6px; bottom: -6px; width: 224px; border-radius: 22px; padding: 8px; transform-origin: 23px calc(100% - 23px); }
+.plus-pop .tool-row { min-height: 46px; gap: 14px; font-size: 16px; border-radius: 14px; }
+.plus-pop .tool-row b { font-weight: 500; }
+.plus-pop .tool-row svg { color: var(--text); }
+.plus-pop .tool-row:disabled svg { color: var(--dim); }
+.plus-line { border: 0; border-top: 1px solid var(--line); margin: 6px 10px; }
+@media (prefers-reduced-motion: no-preference) { .plus-pop:not([hidden]) { animation: plus-grow 160ms ease-out; } }
+@keyframes plus-grow { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free #plusLine, body.chat-free #pictureBtn { display: none; }
+
+/* The camera, live, in the keyboard's own place at the foot of the screen (app/composer_extras.js); at a desk
+   a panel over the box. */
+.cam { position: fixed; left: 0; right: 0; bottom: 0; height: var(--cam-h, 340px); z-index: 60; box-sizing: border-box;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
+.cam[hidden] { display: none; }
+.cam-in { position: relative; height: 100%; border-radius: 26px; overflow: hidden; background: #000; }
+.cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam-x, .cam-shot { position: absolute; appearance: none; cursor: pointer; display: grid; place-items: center; border-radius: 50%; }
+.cam-x { left: 12px; top: 12px; width: 44px; height: 44px; border: 0; background: rgb(0 0 0 / 0.55); color: #fff; }
+.cam-shot { left: 50%; bottom: 16px; width: 66px; height: 66px; margin-left: -33px; border: 4px solid rgb(255 255 255 / 0.55);
+  background: #fff; background-clip: padding-box; }
+.cam-shot:disabled { opacity: 0.4; }
+.cam-x:focus-visible, .cam-shot:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cam-said { position: absolute; inset: 60px 20px 96px; display: grid; place-content: center; justify-items: center; gap: 12px; margin: 0;
+  color: #fff; font-size: 15px; line-height: 1.4; text-align: center; }
+.cam-said[hidden] { display: none; }
+@media (min-width: 900px) {
+  .cam { position: absolute; bottom: calc(100% + 8px); left: 0; right: auto; width: min(560px, 100%); height: 380px; padding: 0; background: none; }
+}
+
 /* Under a message: one line, one order everywhere, and More for what does not fit (`actsFit`, app/transcript.js). */
 .turn-acts { --act: 26px; --act-sw: 34px; flex-wrap: wrap; align-content: flex-start; position: relative; box-sizing: content-box;
   height: var(--act); padding: 5px 0; margin: -4px 0 -5px; overflow: hidden; }

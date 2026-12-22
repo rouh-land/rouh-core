@@ -5,7 +5,7 @@ One screen, two states.
 - **Keyboard down**: title row, second row (what it reads, Add to Active), side bars, conversation, box, bar at the foot.
 - **Keyboard up**: title row, conversation at full width, box. Nothing else.
 
-The box's line, everywhere: `+` `Settings` | `New sub-chat` `Dictate` `last`. Last is Voice conversation, Send or Stop.
+The box's line, everywhere: `+` `Settings` | `Voice conversation` `Dictate` `New sub-chat` `last`. Last is Send, Stop or nothing.
 
 | Was | Now |
 |---|---|
