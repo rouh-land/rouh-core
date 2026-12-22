@@ -6856,7 +6856,6 @@ function askShows() {
   if (!col || !tabs) return;
   var doc = askDoc();
   if (doc !== ASK.doc) askStartOver(doc);
-  seenTouch(doc);
   // One chat, no tabs (Petar, 15 November 2026, Chat Change Planning): the conversation column is
   // Rouh's, with the page beside it in the turn (`rouh/page_in_chat.py`). The This page side's own
   // panel and box stay in the page, unused by the owner: a reader the page was shared with is
@@ -7413,15 +7412,13 @@ function askFromPage(frame, m) {
 
 /* ---------- asking ---------- */
 
-/** @param {string} [said] a question a button asks, instead of the box's
- *  @param {Object<string, any>} [more] what that button sends with it */
-function askAsk(said, more) {
+function askAsk() {
   var box = $('askInput');
   var doc = askDoc();
   if (!box || !doc || ASK.busy) return;
-  var question = said || box.value.trim();
+  var question = box.value.trim();
   if (!question) return;
-  if (!said) box.value = '';
+  box.value = '';
   askGrow();
   askBubble('you', question);
   var spinner = askDots();
@@ -7435,7 +7432,7 @@ function askAsk(said, more) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: control ? control.signal : undefined,
-      body: JSON.stringify(Object.assign({
+      body: JSON.stringify({
         doc: doc,
         threadId: ASK.thread || null,
         selectedText: ASK.quote,
@@ -7446,7 +7443,7 @@ function askAsk(said, more) {
         // as well: the one the orb talks in (`runtime.askai_said`).
         chat: S.sessionId || '',
         title: askName(doc)
-      }, more || {}))
+      })
     });
   }).then(function (r) {
     if (!r.ok || !r.body) {
@@ -8040,65 +8037,6 @@ window.addEventListener('rouh:workspace-moved', function (e) {
 
 /* ---------- the controls ---------- */
 
-/* What changed (gene since_read, version 2, `rouh/since_read.py`).
-
-   Petar, 27 October 2026, of version 1, a question Ask AI could answer: "I
-   would never think of writing that, I am blind. What maybe would work is to
-   track if anything has changed since I last saw it, and if yes, then show me
-   a button that would generate those changes. I done want this generation of
-   summary to happen in advance."
-
-   So, as Google Docs says "See new changes": every time a page is opened on
-   the canvas the server keeps the visit with the page's words, and says
-   whether they changed since the visit before. Only then is What changed on
-   the bar, and only pressing it asks - this page's Ask AI, beside it, with
-   what was added and taken out since. Pressed, it goes: that visit has been
-   told. Nothing is asked of a model before the press. */
-var SEEN = { doc: '', asked: 0, /** @type {any} */ state: null };
-
-function seenTouch(doc) {
-  if (doc === SEEN.doc) return;
-  SEEN.doc = doc;
-  SEEN.state = null;
-  seenDraw();
-  if (!doc) return;
-  var n = ++SEEN.asked;
-  fetch('/api/since-read?doc=' + encodeURIComponent(doc), { credentials: 'same-origin', cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .catch(function () { return null; })
-    .then(function (got) {
-      if (n !== SEEN.asked || doc !== SEEN.doc) return;
-      SEEN.state = got;
-      seenDraw();
-    });
-}
-
-function seenDraw() {
-  var button = $('whatChangedBtn');
-  if (!button) return;
-  var s = SEEN.state || {};
-  button.hidden = !(s.on && s.changed && SEEN.doc && SEEN.doc === askDoc());
-  if (!button.hidden) {
-    button.title = 'This page changed since you last saw it' + (s.when ? ', on ' + s.when : '') +
-      '. Press to hear what changed.';
-  }
-}
-
-function seenPress() {
-  var doc = askDoc();
-  if (!doc || doc !== SEEN.doc || ASK.busy) return;
-  SEEN.state = null;
-  seenDraw();
-  askAbort();
-  ASK.thread = 0;
-  ASK.quote = '';
-  askDrawQuote();
-  askClear();
-  askSources(null);
-  askTab('page');
-  askAsk('What changed since I last saw this page?', { since_read: true });
-}
-
 function askInit() {
   var page = $('chatTabPage'), rouh = $('chatTabRouh'), form = $('askComposer');
   if (!page || !rouh || !form) return;
@@ -8126,7 +8064,6 @@ function askInit() {
     if (Date.now() - Number($('askStop').dataset.since || 0) < 500) return;
     askAbort();
   });
-  $('whatChangedBtn').addEventListener('click', seenPress);
   $('askPoint').addEventListener('click', askPoint);
   // The one box's own: Point while a page is open, the cross on what it is about, and the page drawn
   // again when Rouh changed it in the conversation.

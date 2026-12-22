@@ -307,7 +307,6 @@ Every gene in `rouh/genes/owners.json` and every page Rouh serves that no row ab
 | `gene.page-definitions` | Define, beside Ask | untested | works | a passage defined by the model is kept and listed | not checked |
 | `gene.x-ray` | The X-ray layer over a report | untested | works | an X-ray beside the page is laid over it as it opens on the canvas | not checked |
 | `gene.self-link` | Links to Rouh's own pages read inside Rouh | untested | works | `read_rouh_link` on the page's own address reads it as the owner | not checked |
-| `gene.since-read` | Since you last read it | untested | works | `/api/since-read` for the page | not checked |
 | `gene.page-pdf` | A page as a PDF for paper (Printable PDF), from the page's Share | untested | works | `/api/page-pdf` on a page of a task starts it, and the PDF is made, laid out in the browser container as `tool.print-page` is, and kept | not checked |
 | `gene.page-listen` | Listen to this page | untested | works | the model writes the narration and the stand-in voice reads its first part | not checked |
 | `gene.forks` | Conversation forks | untested | works | a fork of a chat answers in a new chat that knows its parent | not checked |

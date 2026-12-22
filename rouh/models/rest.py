@@ -1066,14 +1066,9 @@ class PageSourceCheck(models.Model):
 
 
 class PageRead(models.Model):
-    """One visit of the owner to one page of the workspace, with the page's words as they were
-    (`rouh/since_read.py`, Since you last read it, version 2).
-
-    A visit is every open of the page closer together than `since_read.VISIT_GAP`: the row is
-    made at the first and kept up to date at each open after it, so ``text`` is the page as
-    it was the last time they had it in front of them. ``text`` is the page's words, one block a
-    line (`since_read.text_of`), and ``fp`` their digest, so a change to the page's look alone
-    is not a change. ``told_at`` is when they pressed What changed during this visit.
+    """One visit of the owner to one page of the workspace, with the page's words as they were, kept
+    by the gene Since you last read it from 27 October 2026 until Petar rejected it on 22 December
+    2026. Nothing reads or writes these rows now: the table stays so that what was kept is not lost.
     """
 
     id = models.BigAutoField(primary_key=True)

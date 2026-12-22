@@ -113,7 +113,6 @@ WHAT: list[tuple[re.Pattern, str]] = [
         (r"^/api/highlights", "highlights"),
         (r"^/api/notifications", "the notifications"),
         (r"^/api/page-pdf|^/api/page-gdoc", "a copy of a page"),
-        (r"^/api/since-read", "what changed on a page since you read it"),
         (r"^/api/incubator/\d", "an idea in the Incubator"),
         (r"^/api/incubator", "the Incubator"),
         (r"^/api/evolution", "Evolution"),

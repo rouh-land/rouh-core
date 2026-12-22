@@ -2933,22 +2933,6 @@
    },
    "area": "live"
   },
-  "s2-what-changed": {
-   "at": [
-    "#whatChangedBtn"
-   ],
-   "name": "What changed",
-   "say": "Shows up only when this page's text changed since you last viewed it. Pressing it opens the page's Ask AI side panel and Rouh writes a summary of what is different.",
-   "guide": [
-    "canvas#Ask AI on a page"
-   ],
-   "line": "Get a summary of changes since your last visit",
-   "first": {
-    "say": "Appears only when this page changed since you last saw it. Press it and Rouh tells you, beside the page, what is different.",
-    "line": "This page changed since you last saw it"
-   },
-   "area": "canvas"
-  },
   "s3-agent-codex-open": {
    "at": [
     "#agentCodexOpen"

@@ -965,12 +965,6 @@ def self_link(s: Stack) -> None:
     expect("Read inside Rouh" in got and "four boxes" in got, f"read_rouh_link: {got[:400]}")
 
 
-@check("gene.since-read")
-def since_read(s: Stack) -> None:
-    got = api(s, f"/api/since-read?doc={q(the_page(s))}", "on", "changed")
-    expect(got["on"] is True, f"Since you last read it is off: {got}")
-
-
 @check("gene.page-pdf")
 def page_pdf(s: Stack) -> None:
     """A page laid out as a PDF for paper and kept in its task."""

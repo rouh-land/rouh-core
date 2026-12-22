@@ -328,8 +328,7 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
 
 def page_words(page) -> tuple[str, int]:
     """A workspace page's words as plain lines, one block (heading, paragraph, item, cell) a line, for
-    page_words: read from its file, the way What changed reads it (`since_read.text_of`), and its
-    number of lines."""
+    page_words: read from its file (`since_read.text_of`), and its number of lines."""
     from . import since_read
 
     # A line with no letter or digit in it is a control's mark (a menu's three bars, an arrow), not words.

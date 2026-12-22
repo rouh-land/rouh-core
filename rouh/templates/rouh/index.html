@@ -2047,13 +2047,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            menu was. The PDF section is hidden where there is nothing to
            print (`pdfDraw`), and on a task or a subtask, whose items each
            have their own menu with PDF in it (fr_4c075039223f). {% endcomment %}
-      {% comment %} What changed: on a page whose words changed since its owner last saw it,
-           and only then (gene since_read, version 2, `seenTouch` in runs.js). Petar,
-           27 October 2026: "track if anything has changed since I last saw it, and if yes,
-           then show me a button that would generate those changes". {% endcomment %}
-      <button id="whatChangedBtn" class="tcrumb-changed" type="button" hidden>
-        <span class="tcrumb-changed-dot" aria-hidden="true"></span>What changed
-      </button>
       <button id="shareBtn" class="tcrumb-share" type="button" hidden
               aria-haspopup="menu" aria-expanded="false" aria-controls="shareMenu"
               title="Share, a PDF or a Google Doc of this page" aria-label="Share, a PDF or a Google Doc of this page">

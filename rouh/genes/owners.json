@@ -1934,24 +1934,6 @@
     "rouh/newest_first.py"
    ]
   },
-  "n18-since-read": {
-   "name": "Since you last read it",
-   "what": "When a page you open on the canvas has changed since you last saw it, the bar over it shows What changed, and pressing it has Ask AI say what changed: each visit keeps the page's words, and nothing is asked of a model before the press.",
-   "switch": "since_read",
-   "signals": {
-    "events": {
-     "pressed": "You pressed What changed on a page that had changed since you last saw it"
-    },
-    "runs": {
-     "offered": "A page you opened had changed since you last saw it, so What changed was on its bar"
-    }
-   },
-   "files": [
-    "rouh/since_read.py",
-    "rouh/web/since_read.py",
-    "rouh/migrations/0216_page_reads.py"
-   ]
-  },
   "n18-share-opens": {
    "files": [
     "rouh/share_opens.py"
@@ -2022,6 +2004,7 @@
   },
   "n20-task-docs": {
    "files": [
+    "rouh/since_read.py",
     "rouh/task_docs.py",
     "rouh/web/task_docs.py"
    ]
@@ -2042,6 +2025,7 @@
   },
   "n21-others-changed": {
    "files": [
+    "rouh/since_read.py",
     "rouh/others_changed.py"
    ]
   },
@@ -9275,6 +9259,7 @@
     }
    },
    "files": [
+    "rouh/since_read.py",
     "rouh/first_settled.py",
     "rouh/web/first_settled.py",
     "rouh/web/views.py",
