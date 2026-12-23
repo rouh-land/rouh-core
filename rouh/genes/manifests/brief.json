@@ -43,7 +43,7 @@
     "jobs": [
       "the morning brief, made each morning at the time set in Settings, Morning brief (rouh/morning_brief.py, Mornings)"
     ],
-    "remove": "Remove the Mornings loop from rouh/runtime.py, then rouh/morning_brief.py, rouh/slack_brief.py, rouh/web/brief.py, briefpage.js/.css and this manifest. Old briefs stay in morning_briefs until dropped."
+    "remove": "Remove the Mornings loop from rouh/runtime.py, then rouh/morning_brief.py, rouh/brief_sources/, rouh/slack_brief.py, rouh/web/brief.py, briefpage.js/.css and this manifest. Old briefs stay in morning_briefs until dropped."
   },
   "uses": {
     "jobs": [
