@@ -2341,7 +2341,9 @@ function loadAsk() {
   // interval should not be given a queue of questions about it.
   if (LOAD.asking || document.hidden || !LOAD.fns.length) return;
   LOAD.asking = true;
-  fetch('/api/machine/load', { credentials: 'same-origin', headers: { 'X-Rouh-Later': '1' } })
+  // `now`, not `1`: the rings are on the screen, and `1` kept them still for up to 30 s behind every
+  // answer, just while Rouh was at work. The reading itself takes about 60 ms.
+  fetch('/api/machine/load', { credentials: 'same-origin', headers: { 'X-Rouh-Later': 'now' } })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (v) {
       LOAD.asking = false;
@@ -3143,6 +3145,10 @@ ORBX.side = load(KEY_ORB_SIDE) === 'right' ? 'right' : 'left';
 // How far a press may wander before it is a drag and not a tap: the usual
 // slop of a finger on glass.
 var ORB_FLICK_SLOP = 10;
+// A finger's own: the 16 px every other button's tap may wander (`MOVE` in
+// press.js). With one slop of 10, a tap that slid 13 px was a tap to the page
+// and a drag to the orb, and so did nothing at all (23 December 2026).
+var ORB_FINGER_SLOP = 17;
 // A throw at least this fast (px per ms) goes the way it was thrown, from
 // wherever it is let go. Slower, it goes to the side it would have coasted
 // nearer to in this many milliseconds, the way a page thrown on a phone does.
@@ -3517,7 +3523,8 @@ wireOrbPanel();
     if (!f || e.pointerId !== f.id) return;
     var dx = e.clientX - f.x0, dy = e.clientY - f.y0;
     if (!f.moved) {
-      if (Math.abs(dx) < ORB_FLICK_SLOP && Math.abs(dy) < ORB_FLICK_SLOP) return;
+      var slop = e.pointerType === 'touch' ? ORB_FINGER_SLOP : ORB_FLICK_SLOP;
+      if (Math.abs(dx) < slop && Math.abs(dy) < slop) return;
       // Gone too far to be a tap, or a hold: it is a drag, in any direction.
       letGo();
       f.wandered = true;

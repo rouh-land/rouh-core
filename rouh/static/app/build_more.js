@@ -34,7 +34,7 @@
  * - brief_steps: Start a run on Rouh's code carries the last screens opened and buttons pressed.
  */
 import { sbSet } from 'app/controls.js';
-import { $, el } from 'app/helpers.js';
+import { $, el, laterOf } from 'app/helpers.js';
 import { notify, ON_SAID } from 'app/notices.js';
 import { ONE, oneOpen, oneStartOpen } from 'app/runs.js';
 import { S } from 'app/socket.js';
@@ -725,21 +725,6 @@ function slowSay(path, ms, status, timing, later, asked) {
         for: 20000
       });
     });
-}
-
-/** The `X-Rouh-Later` a reading was asked with, or "". @param {any} input @param {any} init */
-function laterOf(input, init) {
-  try {
-    var h = (init && init.headers) || (typeof input === 'object' && input && input.headers) || null;
-    if (!h) return '';
-    if (typeof h.get === 'function') return h.get('X-Rouh-Later') || '';
-    if (Array.isArray(h)) {
-      var row = h.find(function (kv) { return String(kv[0]).toLowerCase() === 'x-rouh-later'; });
-      return row ? String(row[1]) : '';
-    }
-    for (var k in h) if (k.toLowerCase() === 'x-rouh-later') return String(h[k]);
-  } catch (err) { /* a header we cannot read is not one */ }
-  return '';
 }
 
 if (quickOn('request_slow') && !FRAMED) {

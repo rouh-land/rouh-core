@@ -267,7 +267,22 @@ function afterPaint(go) {
   window.setTimeout(run, 100);
 }
 
-export { afterPaint, $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
+/** The `X-Rouh-Later` a reading was asked with, or "". @param {any} input @param {any} init */
+function laterOf(input, init) {
+  try {
+    var h = (init && init.headers) || (typeof input === 'object' && input && input.headers) || null;
+    if (!h) return '';
+    if (typeof h.get === 'function') return h.get('X-Rouh-Later') || '';
+    if (Array.isArray(h)) {
+      var row = h.find(function (kv) { return String(kv[0]).toLowerCase() === 'x-rouh-later'; });
+      return row ? String(row[1]) : '';
+    }
+    for (var k in h) if (k.toLowerCase() === 'x-rouh-later') return String(h[k]);
+  } catch (err) { /* a header we cannot read is not one */ }
+  return '';
+}
+
+export { laterOf, afterPaint, $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
 
 /** How long a build is expected to take, as a run's head says it, or "" for no number. The number is
  * `expected_min` on a build's row (`rouh/build_time.py`, task 232, problem S6): the model's guess from

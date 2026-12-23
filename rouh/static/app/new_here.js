@@ -24,7 +24,7 @@
  */
 import { goToAddress, newChatSaying } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
-import { $, el, holdHelpLive } from 'app/helpers.js';
+import { $, el, holdHelpLive, laterOf } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
 import { addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE, findShow } from 'app/search.js';
@@ -3935,10 +3935,14 @@ var BUSY_MOST = 20000;
 /** @type {{btn: HTMLElement | null, at: number, said: number}} */
 var PRESSED = { btn: null, at: 0, said: 0 };
 
-/** Presses that go somewhere at once and only read fresh words behind them: the switch in the bar at the foot,
-    a row of Chats and its fold. They never wait on what they ask, so they never wear the ring, and are never
-    held from a second press. */
-var BUSY_NEVER = '.bbar-side, .chm-row, .chm-side, [data-no-busy]';
+/** Presses that go somewhere, or open or close something, at once, and only read fresh words behind it: the
+    orb and everything on its circle, the menu's links and boxes, the bar at the foot, Back and Forward, the
+    way back to Chats and its rows, the canvas's button, a tab, and whatever folds or opens a menu. They
+    never wait on what is asked, so they never wear the ring, and are never held from a second press. Until
+    23 December 2026 the orb was not among them, and Open menu was held at least 15 times in two weeks. */
+var BUSY_NEVER = '.orb-box > button, #orbPlug, #orbCost, .bbar button, .nav-btn, #sidebarToggle, #canvasToggle, '
+  + '#jumpLatest, .sb-tab, .sb-tool, .sb-row, [data-nav], [data-inapp], .chats-strip, .fork-pane, .chm-row, .chm-side, '
+  + '[role="tab"], [aria-expanded], [aria-haspopup], [data-no-busy]';
 
 /** The button waits on this request until it is answered. @param {HTMLElement} b @param {Promise<any>} p */
 function busyHold(b, p) {
@@ -3994,6 +3998,10 @@ if (gentleOn('press_busy')) {
     window.fetch = function (input, init) {
       var p = before.apply(window, /** @type {any} */ (arguments));
       var b = PRESSED.btn;
+      // One the page says nobody is waiting on (`X-Rouh-Later`: the orb's own poll, the offline copy, the
+      // event log) is never the press's, however close behind it: the server may keep it back for half a
+      // minute on purpose, and the button pressed just before it was held all that time.
+      if (b && laterOf(input, init)) b = null;
       if (b && b.isConnected && Date.now() - PRESSED.at < BUSY_ASKED && !(/** @type {any} */ (b)).disabled) {
         try { busyHold(b, p); } catch (err) { /* the request goes on all the same */ }
       }

@@ -8,7 +8,9 @@ in the page (the night 69 part of `rouh/static/app/new_here.js`):
   the server for something and has no answer within half a second turns busy, with a small turning
   ring and "Working" to a screen reader, until the answer comes, so a press is never left looking as
   if it did nothing (the testers' "Tapping Attach files gives no visible response", seen again and
-  again).
+  again). A control that goes somewhere or opens something at once (the orb, the menu, Back, Chats)
+  never wears it and is never held, and a reading the page says nobody is waiting on
+  (`X-Rouh-Later`) is never taken for the press's (`BUSY_NEVER`, 23 December 2026).
 - **What the cost beside Rouh means, said the first time** (`cost_told`, shows up by itself). The
   first time the day's cost shows beside the orb, one line beside it says in plain words what it is
   and who pays it, with See what it is made of and Got it; once put away it is put away on every
