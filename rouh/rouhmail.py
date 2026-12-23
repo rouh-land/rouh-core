@@ -236,16 +236,10 @@ def _keep_missed(user, row, got) -> None:
     _kept(row, missed={"total": int(got.get("total") or 0), "newest": newest})
     if not new:
         return
-    try:
-        from . import notices
-
-        notices.post(user, title=f"{new} {'email' if new == 1 else 'emails'} to Rouh's own address "
-                                 f"{'was' if new == 1 else 'were'} never collected",
-                     body=f"Mail waits {row.hold_days} days at rouh.land and is then deleted. See who wrote.",
-                     link="/?settings=rouh-address", link_label="Rouh's own address", kind="mail",
-                     key=f"rouhmail-missed:{newest[0]['id']}")
-    except Exception:  # noqa: BLE001 - it is on the card whether or not it is told
-        log.debug("rouhmail: the notice could not be added", exc_info=True)
+    one = new == 1
+    _notice(user, title=f"{new} {'email' if one else 'emails'} to Rouh's own address {'was' if one else 'were'} never collected",
+            body=f"Mail waits {row.hold_days} days at rouh.land and is then deleted. See who wrote.",
+            key=f"rouhmail-missed:{newest[0]['id']}")
 
 
 # --- the mail recovery key ----------------------------------------------------------------------------------
@@ -351,6 +345,7 @@ def _restore_all(user, key, page: dict) -> None:
         while True:
             rows = [c for c in page.get("copies") or [] if isinstance(c, dict) and c.get("id")]
             ids = [str(c["id"])[:40] for c in rows]
+            # bounded: one page of what rouh.land lists, 100 ids at most
             here = set(Msg.objects.filter(org_id=str(user.org_id), direction="in", remote_id__in=ids)
                        .values_list("remote_id", flat=True))
             for c, cid in zip(rows, ids):
@@ -557,20 +552,24 @@ def _follow_sent(user) -> None:
 
 def _tell(user, new: int) -> None:
     """New mail at Rouh's own address is told as a notice on the screen, like other news (`rouh/notices.py`)."""
-    try:
-        from . import notices
+    latest = _models()[1].objects.filter(org_id=str(user.org_id), direction="in").order_by("-made_at").first()
+    if latest is None:
+        return
+    who = latest.from_name or latest.from_addr or "somebody"
+    _notice(user, title=f"New mail from {who}" if new == 1 else f"{new} new emails to {box(user).address}",
+            body=(latest.subject or "(no subject)") if new == 1 else "", key=f"rouhmail:{latest.remote_id}")
 
-        latest = _models()[1].objects.filter(org_id=str(user.org_id), direction="in").order_by("-made_at").first()
-        if latest is None:
-            return
-        address = box(user).address
-        who = latest.from_name or latest.from_addr or "somebody"
-        title = f"New mail from {who}" if new == 1 else f"{new} new emails to {address}"
-        notices.post(user, title=title, body=(latest.subject or "(no subject)") if new == 1 else "",
-                     link="/?settings=rouh-address", link_label="Rouh's own address", kind="mail",
-                     key=f"rouhmail:{latest.remote_id}")
-    except Exception:  # noqa: BLE001 - the mail is kept whether or not it is told
-        log.debug("rouhmail: the notice could not be added", exc_info=True)
+
+def _notice(user, *, title: str, body: str, key: str) -> None:
+    """A notice to the owner that opens this card. The mail is kept whether or not it is told, so a fault
+    here stops nothing, but it is logged: until 24 December 2026 every one failed, silently."""
+    try:
+        from . import notices, runtime
+
+        notices.post(runtime.tenancy.current(user), title=title, body=body, link="/?settings=rouh-address",
+                     link_label="Rouh's own address", kind="mail", key=key)
+    except Exception:  # noqa: BLE001
+        log.warning("rouhmail: a notice could not be added", exc_info=True)
 
 
 # --- the nudge ---------------------------------------------------------------------------------------------------
@@ -888,7 +887,7 @@ def run(who, args: dict) -> str:
                 return _said_state(s)
             return (f"Rouh's own address is {s['address']}. Standing: {s['standing']}. "
                     f"{'Replies are on' if s['sending'] else 'Replies are off'}: {s['sent_today']} of {s['cap']} sent "
-                    f"today. {s['said']} {_said_safe(s)}").strip()
+                    f"today. {s['said'] + ' ' if s['said'] else ''}{_said_safe(s)}").strip()
     except Refused as exc:
         return str(exc)
     return "Say which: check, list, read, reply, write or status."
