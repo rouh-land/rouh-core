@@ -6,6 +6,13 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.18.9 - 23 December 2026
+
+Commit `dbb2572c0b2f`.
+
+- Relay: a name chosen while a certificate is on its way waits for the relay before Let's Encrypt is asked
+- Updates: a run Rouh wrote off while it was still at work may say how its update ended
+
 ## Rouh 1.18.8 - 23 December 2026
 
 Commit `3c1e0b373105`.
