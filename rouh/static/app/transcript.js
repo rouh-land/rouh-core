@@ -488,7 +488,8 @@ function drawWords(node, text) {
   node.__raw = words;
   node.textContent = '';
   var block = null;
-  try { block = renderBlock({ block: 'text', text: words }); } catch (err) { block = null; }
+  var by = node.closest && node.closest('.turn');
+  try { block = renderBlock(/** @type {any} */ ({ block: 'text', text: words, own: !!by && by.classList.contains('user') })); } catch (err) { block = null; }
   if (block) { node.appendChild(block); node.classList.add('rendered'); }
   else { node.textContent = words; node.classList.remove('rendered'); }
   // Over the whole message and not only this piece of it: an answer written
@@ -833,7 +834,9 @@ function copied(b, said) {
 
 function copyFrom(b, text, said) {
   if (!text) return;
-  copyText(text).then(function () { copied(b, said); })
+  // An answer's own Copy also puts its look on the clipboard (`rouh/first_smooth.py`, copy_rich).
+  var rich = window.RouhSmooth ? window.RouhSmooth.rich(b, text) : null;
+  (rich || copyText(text)).then(function () { copied(b, said); })
     .catch(function (err) { notify(err.message, { tone: 'error' }); });
 }
 
@@ -3137,6 +3140,14 @@ function markStopped() {
     var t = transcriptEl();
     var turns = t ? t.querySelectorAll('.turn.assistant') : null;
     host = turns && turns.length ? turns[turns.length - 1] : null;
+    // Stopped before a word of it came: the line goes under the message it was for, not under the answer
+    // before it, where nobody looks (`rouh/first_smooth.py`, stop_there).
+    if (host && window.RouhSmooth && window.RouhSmooth.on('stop_there')) {
+      // A message still waiting its turn was not what was stopped.
+      var asked = t ? t.querySelectorAll('.turn.user:not(.waiting):not(.steered)') : null;
+      var newest = asked && asked.length ? asked[asked.length - 1] : null;
+      if (newest && (host.compareDocumentPosition(newest) & Node.DOCUMENT_POSITION_FOLLOWING)) host = null;
+    }
   }
   if (!host) {
     var turn = newTurn('Rouh', 'assistant');

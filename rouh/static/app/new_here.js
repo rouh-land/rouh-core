@@ -6891,8 +6891,9 @@ function knownCsv(cells) {
   }).join('\r\n');
 }
 
-/** @param {HTMLTableElement} table */
-function knownTableOpen(table) {
+/** @param {HTMLTableElement} table
+ * @param {{name: string, file: string, all: number}} [from] the file it was read from (csv_table, `rouh/first_smooth.py`) */
+function knownTableOpen(table, from) {
   var old = document.getElementById('knTableDlg');
   if (old) old.remove();
   var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'kn-table-dlg'));
@@ -6900,10 +6901,11 @@ function knownTableOpen(table) {
   dlg.setAttribute('aria-labelledby', 'knTableHead');
   var head = el('div', 'kn-table-head');
   var cells = tableCells(table);
-  var h = el('h2', 'kn-table-title', 'The table, at full size');
+  var h = el('h2', 'kn-table-title', from ? from.name : 'The table, at full size');
   h.id = 'knTableHead';
   head.appendChild(h);
-  head.appendChild(el('span', 'kn-table-size', (cells.length - 1) + (cells.length === 2 ? ' row, ' : ' rows, ')
+  head.appendChild(el('span', 'kn-table-size', (from && from.all > cells.length - 1 ? 'the first ' : '') + (cells.length - 1).toLocaleString()
+    + (from && from.all > cells.length - 1 ? ' of ' + from.all.toLocaleString() : '') + (cells.length === 2 ? ' row, ' : ' rows, ')
     + (cells[0] ? cells[0].length : 0) + ' columns'));
   var close = /** @type {HTMLButtonElement} */ (el('button', 'ctl small kn-table-close', 'Close'));
   close.type = 'button';
@@ -6915,7 +6917,14 @@ function knownTableOpen(table) {
   copy.removeAttribute('id');
   body.appendChild(copy);
   dlg.appendChild(body);
-  if (knownOn('table_csv')) {
+  if (from) {
+    // It is a file already: what is saved is the file itself.
+    var whole = el('div', 'kn-table-foot'), down = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small smo-csv-down', 'Download'));
+    down.href = from.file;
+    down.setAttribute('download', from.name);
+    whole.appendChild(down);
+    dlg.appendChild(whole);
+  } else if (knownOn('table_csv')) {
     var foot = el('div', 'kn-table-foot');
     var save = /** @type {HTMLButtonElement} */ (el('button', 'ctl small kn-table-csv', 'Download as a spreadsheet'));
     save.type = 'button';
@@ -6944,7 +6953,7 @@ function knownTableOpen(table) {
   document.body.appendChild(dlg);
   dlg.showModal();
   close.focus();
-  knownUsed('table_open', 'opened', (cells.length - 1) + ' rows, ' + (cells[0] ? cells[0].length : 0) + ' columns');
+  if (!from) knownUsed('table_open', 'opened', (cells.length - 1) + ' rows, ' + (cells[0] ? cells[0].length : 0) + ' columns');
 }
 
 function knownTablesDraw() {
@@ -8701,3 +8710,1052 @@ if (handyOn('picture_zoom') && $('lightbox') && $('lightboxImg')) {
 }
 
 window.RouhHandy = { on: handyOn, used: handyUsed, fileOnce: handyFileOnce, draftMark: handyDraft, money: handyMoney };
+
+
+/* ---------- Night 82: reading, copying and writing in a chat (`rouh/first_smooth.py`) ----------
+
+   Told which are on in `#rouhFirstSmooth`; each use is told to the server (`POST /api/first-smooth`).
+   How an answer is drawn (quote_look, marks_look, code_prose) is app/cardblocks.js, which asks
+   `window.RouhSmooth`, as app/transcript.js does for Copy and for a stopped answer. */
+
+/** @type {{on: string[]}} */
+var SMOOTH = (function () {
+  try {
+    var node = document.getElementById('rouhFirstSmooth');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function smoOn(name) { return SMOOTH.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function smoUsed(name, event, detail) {
+  if (!smoOn(name)) return;
+  gentleFetch('/api/first-smooth', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* --- what is drawn in a finished answer --- */
+
+/** What is counted as read, once a visit each: it stayed on the screen for two seconds. */
+var SMO_READ = /** @type {Record<string, string>} */ ({ quote_look: '.smo-quote', marks_look: '.smo-mark', code_prose: '.smo-words',
+  your_time: '.smo-yours-time', your_units: '.smo-yours-unit', colour_dot: '.smo-colour' });
+
+/** @type {IntersectionObserver | null} */
+var SMO_EYE = null;
+var SMO_TOLD = /** @type {Record<string, boolean>} */ ({});
+
+function smoWatch() {
+  var tr = $('transcript');
+  if (!tr || !window.IntersectionObserver) return;
+  if (!SMO_EYE) SMO_EYE = new IntersectionObserver(function (rows) {
+    rows.forEach(function (r) {
+      var n = /** @type {any} */ (r.target);
+      window.clearTimeout(n.__smoRead);
+      if (!r.isIntersecting) return;
+      n.__smoRead = window.setTimeout(function () {
+        var name = n.__smoName;
+        if (SMO_TOLD[name] || !n.isConnected || document.visibilityState !== 'visible') return;
+        SMO_TOLD[name] = true;
+        smoUsed(name, 'read', '');
+      }, 2000);
+    });
+  });
+  var eye = SMO_EYE;
+  Object.keys(SMO_READ).forEach(function (name) {
+    if (!smoOn(name) || SMO_TOLD[name]) return;
+    tr && tr.querySelectorAll('.turn.assistant ' + SMO_READ[name]).forEach(function (x) {
+      var n = /** @type {any} */ (x);
+      if (n.__smoName) return;
+      n.__smoName = name;
+      eye.observe(n);
+    });
+  });
+}
+
+/** The pieces of text of an answer that these may touch, never inside what is skipped.
+ * @param {Element} body @param {string} skip @param {RegExp} like @returns {Text[]} */
+function smoTexts(body, skip, like) {
+  var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  /** @type {Text[]} */
+  var out = [];
+  for (var t = walk.nextNode(); t; t = walk.nextNode()) {
+    var up = t.parentElement;
+    if (up && like.test(String(t.nodeValue || '')) && !up.closest(skip)) out.push(/** @type {Text} */ (t));
+  }
+  return out;
+}
+
+var SMO_SKIP = 'code, pre, a, button, kbd, samp, textarea, .smo-yours, .smo-colour, .tap-choices, .cites, sup, .card-head, .tool';
+
+/* your_time */
+
+/** A zone as it is written: how many minutes it is from UTC, or the place whose clock it follows. */
+var SMO_ZONES = /** @type {Record<string, number | string>} */ ({ UTC: 0, GMT: 0, ET: 'America/New_York', EST: 'America/New_York', EDT: 'America/New_York',
+  Eastern: 'America/New_York', CT: 'America/Chicago', CST: 'America/Chicago', CDT: 'America/Chicago', Central: 'America/Chicago',
+  MT: 'America/Denver', MST: 'America/Denver', MDT: 'America/Denver', Mountain: 'America/Denver', PT: 'America/Los_Angeles',
+  PST: 'America/Los_Angeles', PDT: 'America/Los_Angeles', Pacific: 'America/Los_Angeles', BST: 'Europe/London', CET: 'Europe/Paris',
+  CEST: 'Europe/Paris', EET: 'Europe/Athens', EEST: 'Europe/Athens', JST: 540, SGT: 480, HKT: 480, AEST: 600, AEDT: 660 });
+var SMO_ZONE = '(?:(UTC|GMT|E[SD]?T|C[SD]T|CT|M[SD]?T|P[SD]?T|BST|CES?T|EES?T|JST|SGT|HKT|AE[SD]T)\\b(?:([+-]\\d{1,2})(?::?(\\d{2}))?)?|(Eastern|Central|Mountain|Pacific)(?: [Tt]ime)?\\b)';
+var SMO_CLOCK = '(\\d{1,2})(?:[:.](\\d{2}))?\\s?([AaPp]\\.?[Mm]\\.?)?';
+var SMO_TIME = new RegExp('(?<![\\d:.,])(?:' + SMO_CLOCK + '\\s?[-–]\\s?)?' + SMO_CLOCK + '\\s?\\(?' + SMO_ZONE + '\\)?', 'g');
+
+var SMO_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+var SMO_MONTH = '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+/** A day as it is written: 8 January 2027, January 8th, 2027. */
+var SMO_DAY = '(?:(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?,? )?(?:the )?(?:(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ' + SMO_MONTH
+  + '|' + SMO_MONTH + ' (\\d{1,2})(?:st|nd|rd|th)?)(?!\\d)(?:,? (\\d{4}))?';
+
+/** The year, month and day a match says, the next one where no year is said; null for no real day.
+ * @param {string | undefined} d @param {string | undefined} mo @param {string | undefined} y */
+function smoDay(d, mo, y) {
+  var month = SMO_MONTHS.findIndex(function (m) { return !!mo && m.indexOf(mo.toLowerCase().slice(0, 3)) === 0; });
+  var day = Number(d), now_ = new Date();
+  if (month < 0 || !(day >= 1 && day <= 31)) return null;
+  var year = y ? Number(y) : now_.getFullYear();
+  var at = new Date(year, month, day);
+  // "8 January", said in December, is the one to come.
+  if (!y && at.getTime() < now_.getTime() - 60 * 86400000) at = new Date(++year, month, day);
+  return at.getMonth() === month && at.getDate() === day ? { y: year, m: month, d: day } : null;
+}
+
+/** Minutes a place's clock is ahead of UTC at a moment. @param {string} place @param {number} at */
+function smoAhead(place, at) {
+  /** @type {Record<string, string>} */
+  var p = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: place, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date(at)).forEach(function (x) { p[x.type] = x.value; });
+  return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(at / 60000) * 60000) / 60000);
+}
+
+/** The moment a clock time in a zone is, on a day. @param {{y: number, m: number, d: number}} day @param {number} mins
+ * @param {number | string} zone */
+function smoMoment(day, mins, zone) {
+  var wall = Date.UTC(day.y, day.m, day.d, 0, mins);
+  if (typeof zone === 'number') return wall - zone * 60000;
+  // Asked twice, so a day the clocks change comes out right.
+  return wall - smoAhead(zone, wall - smoAhead(zone, wall) * 60000) * 60000;
+}
+
+/** Minutes past midnight, or -1 for no real time. @param {string | undefined} h @param {string | undefined} mi @param {string | undefined} half */
+function smoMinutes(h, mi, half) {
+  var hour = Number(h), min = Number(mi || 0);
+  if (!(hour >= 0) || min > 59) return -1;
+  if (half) {
+    if (hour < 1 || hour > 12) return -1;
+    hour = hour % 12 + (/^p/i.test(half) ? 12 : 0);
+  }
+  return hour > 23 ? -1 : hour * 60 + min;
+}
+
+/** A moment on the person's own clock, written as the time beside it is: 8 pm, or 20:00. @param {number} at @param {boolean} half */
+function smoClock(at, half) {
+  var d = new Date(at), h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+  return half ? (h % 12 || 12) + (m === '00' ? '' : ':' + m) + (h < 12 ? ' am' : ' pm') : String(h).padStart(2, '0') + ':' + m;
+}
+
+/** The zone a match of SMO_ZONE names. @param {string | undefined} short @param {string | undefined} hours @param {string | undefined} mins
+ * @param {string | undefined} long @returns {number | string | null} */
+function smoZone(short, hours, mins, long) {
+  var z = SMO_ZONES[short || long || ''];
+  if (z == null) return null;
+  if (!hours) return z;
+  if (typeof z !== 'number') return z;
+  return z + Number(hours) * 60 + (/^-/.test(hours) ? -1 : 1) * Number(mins || 0);
+}
+
+/** Your own time after one said in another zone. @param {Element} body */
+function smoTimes(body) {
+  smoTexts(body, SMO_SKIP, /\d.*(?:[A-Z]{2,4}|Eastern|Central|Mountain|Pacific)/).forEach(function (text) {
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    var around = ((text.parentElement && text.parentElement.textContent) || data).slice(0, 2000);
+    var said = new RegExp(SMO_DAY, 'i').exec(around), today = new Date();
+    var day = (said && smoDay(said[1] || said[4], said[2] || said[3], said[5]))
+      || { y: today.getFullYear(), m: today.getMonth(), d: today.getDate() };
+    SMO_TIME.lastIndex = 0;
+    while ((m = SMO_TIME.exec(data))) {
+      // A bare number is a time only with its minutes or its half of the day: "3 PT" is not one.
+      if (!m[5] && !m[6]) continue;
+      var zone = smoZone(m[7], m[8], m[9], m[10]);
+      var to = smoMinutes(m[4], m[5], m[6]), from = m[1] ? smoMinutes(m[1], m[2], m[3] || m[6]) : -1;
+      var after = data.slice(m.index + m[0].length);
+      // Said both ways already.
+      if (zone == null || to < 0 || /^\s*[(,/=]\s*(?:which is |that is |i\.e\. )?~?\d{1,2}(?:[:.]\d{2}|\s?[ap]\.?m)/i.test(after) || /^\s*\([^)]*\btime\b/i.test(after)) continue;
+      // "11 - 1 pm": the first is in the morning.
+      if (from > to && m[3] == null && m[6]) from -= 720;
+      var at = smoMoment(day, to, zone), start = from >= 0 ? smoMoment(day, from, zone) : 0;
+      var here = -new Date(at).getTimezoneOffset();
+      if (here === (typeof zone === 'number' ? zone : smoAhead(zone, at))) continue;
+      var first = start || at, mine = new Date(first), theirs = Date.UTC(day.y, day.m, day.d);
+      var off = Math.round((Date.UTC(mine.getFullYear(), mine.getMonth(), mine.getDate()) - theirs) / 86400000);
+      frag.appendChild(document.createTextNode(data.slice(last, m.index + m[0].length)));
+      frag.appendChild(el('span', 'smo-yours smo-yours-time', ' (' + (start ? smoClock(start, !!m[6]) + '–' : '') + smoClock(at, !!m[6])
+        + (off > 0 ? ' the next day' : off < 0 ? ' the day before' : '') + ' your time)'));
+      last = m.index + m[0].length;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+}
+
+/* your_units */
+
+/** Whether the person measures in miles and Fahrenheit: where their clock is, since a browser is often in American English anywhere. */
+var SMO_IMPERIAL = (function () {
+  try { return /^(?:America\/(?:New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana|Kentucky|North_Dakota|Juneau|Sitka|Nome|Adak|Menominee)|Pacific\/Honolulu|US\/)/
+    .test(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch (err) { return false; }
+}());
+
+/** Each measure: how it is written, and what it is in the other. @type {[RegExp, (n: number) => [number, string]][]} */
+var SMO_UNITS = SMO_IMPERIAL ? [
+  [/^(?:km\/h|kph)$/i, function (n) { return [n * 0.621371, 'mph']; }],
+  [/^(?:km|kilomet(?:er|re)s?)$/i, function (n) { return [n * 0.621371, 'miles']; }],
+  [/^(?:met(?:er|re)s?)$/i, function (n) { return [n * 3.28084, 'ft']; }],
+  [/^(?:cm|centimet(?:er|re)s?)$/i, function (n) { return [n / 2.54, 'in']; }],
+  [/^(?:kg|kilos?|kilograms?)$/i, function (n) { return [n * 2.20462, 'lb']; }],
+  [/^(?:°\s?C|degrees Celsius|Celsius)$/i, function (n) { return [n * 9 / 5 + 32, '°F']; }]
+] : [
+  [/^mph$/i, function (n) { return [n * 1.609344, 'km/h']; }],
+  [/^miles?$/i, function (n) { return [n * 1.609344, 'km']; }],
+  [/^(?:feet|foot|ft)$/i, function (n) { return [n * 0.3048, 'm']; }],
+  [/^(?:yards?)$/i, function (n) { return [n * 0.9144, 'm']; }],
+  [/^(?:inch(?:es)?)$/i, function (n) { return [n * 2.54, 'cm']; }],
+  [/^(?:lbs?)$/i, function (n) { return [n * 0.45359237, 'kg']; }],
+  [/^(?:oz|ounces?)$/i, function (n) { return [n * 28.349523, 'g']; }],
+  [/^(?:gallons?)$/i, function (n) { return [n * 3.785412, 'L']; }],
+  [/^(?:°\s?F|degrees Fahrenheit|Fahrenheit)$/i, function (n) { return [(n - 32) * 5 / 9, '°C']; }]
+];
+var SMO_UNIT = SMO_IMPERIAL ? 'km\\/h|kph|km|kilomet(?:er|re)s?|met(?:er|re)s?|cm|centimet(?:er|re)s?|kg|kilos?|kilograms?|°\\s?C|degrees Celsius|Celsius'
+  : 'mph|miles?|feet|foot|ft|yards?|inch(?:es)?|lbs?|oz|ounces?|gallons?|°\\s?F|degrees Fahrenheit|Fahrenheit';
+var SMO_MEASURE = new RegExp('(?<![\\d.,/$€£])([-−]?\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|[-−]?\\d+(?:\\.\\d+)?)(?:\\s?(?:[-–]|to)\\s?(\\d+(?:\\.\\d+)?))?\\s?(' + SMO_UNIT + ')(?![\\p{L}\\d/])', 'giu');
+/** One of the other measures already said beside it. */
+var SMO_BOTH = SMO_IMPERIAL ? /\d\s?(?:mph|miles?|ft|feet|in|inch(?:es)?|lbs?|°\s?F)(?![\p{L}])/iu : /\d\s?(?:km|km\/h|m|cm|kg|g|l|ml|lit(?:er|re)s?|°\s?C)(?![\p{L}])/iu;
+
+/** @param {number} n */
+function smoRound(n) {
+  var size = Math.abs(n);
+  return (size >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+
+/** @param {Element} body */
+function smoMeasures(body) {
+  // A table's cells stay as they are, so its columns still sort and add up.
+  smoTexts(body, SMO_SKIP + ', table', /\d/).forEach(function (text) {
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    SMO_MEASURE.lastIndex = 0;
+    while ((m = SMO_MEASURE.exec(data))) {
+      var unit = m[3], end = m.index + m[0].length;
+      var way = SMO_UNITS.filter(function (u) { return u[0].test(unit); })[0];
+      if (!way || SMO_BOTH.test(data.slice(end, end + 24)) || /\(\s*$/.test(data.slice(0, m.index)) && SMO_BOTH.test(data.slice(Math.max(0, m.index - 24), m.index))) continue;
+      var low = way[1](Number(m[1].replace(/,/g, '').replace('−', '-'))), high = m[2] ? way[1](Number(m[2])) : null;
+      frag.appendChild(document.createTextNode(data.slice(last, end)));
+      frag.appendChild(el('span', 'smo-yours smo-yours-unit', ' (' + smoRound(low[0]) + (high ? '–' + smoRound(high[0]) : '') + (/^°/.test(low[1]) ? low[1] : ' ' + low[1]) + ')'));
+      last = end;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+}
+
+/* colour_dot */
+
+var SMO_HEX = /(?<![\w&/#-])#(?=[0-9a-f]*[a-f])(?:[0-9a-f]{8}|[0-9a-f]{6})(?![\w-])/gi;
+
+/** @param {string} colour */
+function smoDot(colour) {
+  var dot = el('span', 'smo-colour');
+  dot.setAttribute('aria-hidden', 'true');
+  dot.style.backgroundColor = colour;
+  return dot;
+}
+
+/** @param {Element} body */
+function smoColours(body) {
+  body.querySelectorAll('code').forEach(function (c) {
+    var said = (c.textContent || '').trim();
+    if (c.closest('pre, a, button') || c.querySelector('.smo-colour')) return;
+    if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(said) || /^(?:rgb|hsl|oklch)a?\([\d\s.,%/deg-]+\)$/i.test(said)) c.prepend(smoDot(said));
+  });
+  smoTexts(body, SMO_SKIP, /#[0-9a-f]{6}/i).forEach(function (text) {
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    SMO_HEX.lastIndex = 0;
+    while ((m = SMO_HEX.exec(data))) {
+      frag.appendChild(document.createTextNode(data.slice(last, m.index)));
+      frag.appendChild(smoDot(m[0]));
+      last = m.index;
+    }
+    if (!frag.childNodes.length) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+}
+
+/* date_ics */
+
+var SMO_AT = new RegExp(SMO_DAY + '(?:,? at|,|:| -| –| from)? (?:' + SMO_CLOCK + '\\s?[-–]\\s?)?' + SMO_CLOCK + '(?:\\s?\\(?' + SMO_ZONE + '\\)?)?(?![\\d:%])', 'gi');
+
+/** A line of a calendar file: its own signs kept, and folded where the format asks. @param {string} name @param {string} words */
+function smoIcsLine(name, words) {
+  var line = name + ':' + words.replace(/\\/g, '\\\\').replace(/([;,])/g, '\\$1').replace(/\n/g, '\\n'), out = '', wide = 0;
+  var bytes = new TextEncoder();
+  Array.from(line).forEach(function (ch) {
+    var n = bytes.encode(ch).length;
+    if (wide + n > 73) { out += '\r\n '; wide = 1; }
+    out += ch;
+    wide += n;
+  });
+  return out;
+}
+
+/** @param {number} at */
+function smoIcsTime(at) { return new Date(at).toISOString().replace(/[-:]|\.\d{3}/g, ''); }
+
+/** What a date in an answer is for: the bold words of its line, else its line without the date.
+ * @param {Element} from @param {string} date */
+function smoWhat(from, date) {
+  var line = from.closest('tr, li, p, h3, h4, h5, h6, blockquote') || from;
+  var bold = line.querySelector('strong, b'), whole = '';
+  if (line.tagName === 'TR') {
+    whole = Array.prototype.map.call(/** @type {HTMLTableRowElement} */ (line).cells, function (/** @type {Element} */ c) { return handyCell(/** @type {HTMLTableCellElement} */ (c)); })
+      .filter(function (/** @type {string} */ c) { return c && c.indexOf(date) < 0; }).join(', ');
+  } else whole = Array.prototype.filter.call(line.childNodes, function (/** @type {Node} */ n) { return !(n instanceof Element && n.matches('ul, ol')); })
+    .map(function (/** @type {Node} */ n) { return n.textContent || ''; }).join('').replace(/\s+/g, ' ').trim();
+  var said = bold ? (bold.textContent || '').replace(/[:\s]+$/, '') : '';
+  // Bold words that are the date itself name nothing.
+  if (!said || /\d/.test(said) && said.indexOf(date.slice(0, 6)) >= 0) {
+    said = whole;
+    var at = said.indexOf(date);
+    if (at >= 0) {
+      // The one sentence the date is in, and in it the words round the date.
+      var stop = said.indexOf('. ', at + date.length);
+      var before = said.slice(Math.max(0, said.lastIndexOf('. ', at) + 1), at).replace(/[\s,.:;(–-]*(?:\b(?:is|are|will be))?(?:\s+(?:on|at|from|by|for))?\s*$/i, '');
+      said = before + ' ' + said.slice(at + date.length, stop < 0 ? said.length : stop).replace(/^\s*\([^()]* your time\)/, '').replace(/^[\s,:;]+/, '');
+    }
+    said = said.replace(/\s*\([^()]* your time\)/g, '').replace(/[\s,.:;-]+$/, '').replace(/^[\s,.:;–-]+/, '').replace(/\s+([,.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  }
+  return { title: (said || 'From Rouh').slice(0, 90), line: whole };
+}
+
+/** A date's own calendar file, on its link: from then on the press is the browser's. @param {HTMLAnchorElement} a */
+function smoDateFile(a) {
+  var from = Number(a.dataset.from), to = Number(a.dataset.to), what = smoWhat(a, a.textContent || '');
+  var file = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rouh//Chat//EN', 'BEGIN:VEVENT', 'UID:' + from + '-' + Math.random().toString(36).slice(2) + '@rouh',
+    'DTSTAMP:' + smoIcsTime(Date.now()), 'DTSTART:' + smoIcsTime(from), 'DTEND:' + smoIcsTime(to), smoIcsLine('SUMMARY', what.title),
+    smoIcsLine('DESCRIPTION', what.line), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(file);
+  a.download = (what.title.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'From Rouh') + '.ics';
+}
+
+/** Each coming date with a time, made a press. @param {Element} body */
+function smoDates(body) {
+  smoTexts(body, SMO_SKIP, /\d.*\d/).forEach(function (text) {
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    SMO_AT.lastIndex = 0;
+    while ((m = SMO_AT.exec(data))) {
+      // 1-5 the day; 6-8 the first clock; 9-11 the clock; 12-15 its zone.
+      if (!m[10] && !m[11]) continue;
+      var day = smoDay(m[1] || m[4], m[2] || m[3], m[5]);
+      var end = smoMinutes(m[9], m[10], m[11]), start = m[6] ? smoMinutes(m[6], m[7], m[8] || m[11]) : end;
+      if (!day || end < 0 || start < 0) continue;
+      if (start > end && m[8] == null && m[11]) start -= 720;
+      var zone = smoZone(m[12], m[13], m[14], m[15]);
+      var from = zone == null ? new Date(day.y, day.m, day.d, 0, start).getTime() : smoMoment(day, start, zone);
+      var to = from + (end > start ? end - start : 60) * 60000;
+      if (from < Date.now()) continue;
+      var words = m[0].replace(/\s+$/, '');
+      frag.appendChild(document.createTextNode(data.slice(last, m.index)));
+      // A link, which breaks over two lines as the words round it do.
+      var b = /** @type {HTMLAnchorElement} */ (el('a', 'smo-date', words));
+      b.title = 'Save it for your calendar';
+      b.dataset.from = String(from);
+      b.dataset.to = String(to);
+      frag.appendChild(b);
+      last = m.index + words.length;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+  // Once all of them stand in their lines, which is what each is named after.
+  body.querySelectorAll('a.smo-date').forEach(function (a) { smoDateFile(/** @type {HTMLAnchorElement} */ (a)); });
+}
+
+/* quote_copy */
+
+/** @param {Element} body */
+function smoQuotes(body) {
+  body.querySelectorAll('.smo-quote').forEach(function (box) {
+    if (box.querySelector(':scope > .smo-quote-copy') || box.parentElement && box.parentElement.closest('.smo-quote')) return;
+    var like = document.createElement('div');
+    like.innerHTML = '<button type="button" class="act act-copy smo-quote-copy" title="Copy" aria-label="Copy this quote">'
+      + '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<rect class="ico-copy" x="9" y="9" width="11" height="11" rx="2"></rect><path class="ico-copy" d="M5 15V5a2 2 0 0 1 2-2h10"></path>'
+      + '<path class="ico-copied" d="M5 13l4.5 4.5L19 7"></path></svg></button>';
+    if (like.firstChild) box.appendChild(like.firstChild);
+  });
+}
+
+/* mail_open */
+
+var SMO_SUBJECT = /^\s*(?:Subject|Subject line|Тема|Относно)\s*:\s*(\S.*)$/im;
+var SMO_ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+var SMO_BYE = /^(?:(?:best|kind|warm|many)(?: regards| wishes| thanks)?|regards|thanks(?: again)?|thank you|cheers|sincerely|yours(?: truly| sincerely)?|поздрави|с уважение|благодаря)[,.!]?\s*$/im;
+
+/** The words of a part of an answer, as they read. @param {Element} n */
+function smoSaid(n) {
+  if (n.tagName === 'UL' || n.tagName === 'OL') {
+    return Array.prototype.map.call(n.children, function (/** @type {Element} */ li, /** @type {number} */ i) {
+      return (n.tagName === 'OL' ? i + 1 + '. ' : '- ') + (/** @type {HTMLElement} */ (li).innerText || '').trim();
+    }).join('\n');
+  }
+  return String(/** @type {HTMLElement} */ (n).innerText || n.textContent || '').trim();
+}
+
+/** The email an answer drafts: to whom, its subject, its words, and what it ends with; or null.
+ * @param {Element} body @returns {{to: string, subject: string, words: string, last: Element} | null} */
+function smoMail(body) {
+  var block = body.querySelector('.b-text') || body;
+  /** @type {Element | null} */
+  var home = null;
+  block.querySelectorAll('pre code, blockquote').forEach(function (x) { if (!home && SMO_SUBJECT.test(smoSaid(x))) home = x; });
+  /** @type {Element[]} */
+  var parts;
+  var whole = false;
+  if (home) {
+    var at = /** @type {Element} */ (home);
+    whole = true;
+    parts = at.tagName === 'CODE' ? [at] : Array.prototype.slice.call(at.children);
+    if (!parts.length) parts = [at];
+  } else {
+    parts = Array.prototype.slice.call(block.children);
+    var first = parts.findIndex(function (p) { return p.tagName === 'P' && SMO_SUBJECT.test(smoSaid(p)); });
+    if (first < 0) return null;
+    // Who it is to may be a line of its own over the subject.
+    if (first > 0 && /^\s*(?:To|До)\s*:/i.test(smoSaid(parts[first - 1]))) first -= 1;
+    parts = parts.slice(first);
+  }
+  /** @type {string[]} */
+  var said = [];
+  var last = parts[0], bye = false;
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i], words = smoSaid(p);
+    if (!whole && i > 0 && /^(?:HR|H[1-6])$/.test(p.tagName)) break;
+    // After the goodbye only the name is still the email's.
+    if (bye && !whole) { if (words.length <= 60 && !/[?:]/.test(words)) { said.push(words); last = p; } break; }
+    if (words) said.push(words);
+    last = p;
+    var close = SMO_BYE.exec(words);
+    if (close) { if (words.slice(close.index + close[0].length).trim()) { if (!whole) break; } else bye = true; }
+  }
+  var all = said.join('\n\n'), subject = SMO_SUBJECT.exec(all);
+  if (!subject) return null;
+  var head = all.slice(0, subject.index), rest = all.slice(subject.index + subject[0].length).trim();
+  if (rest.length < 20) return null;
+  var to = /(?:To|До)\s*:[^\n]*/i.exec(head), address = to ? SMO_ADDRESS.exec(to[0]) : null;
+  var end = home ? /** @type {Element} */ (home).closest('.code-box, .smo-quote') || last : last;
+  return { to: address ? address[0] : '', subject: subject[1].replace(/[*_]+/g, '').trim(), words: rest, last: end };
+}
+
+/** @param {Element} body */
+function smoMailDraw(body) {
+  if (body.querySelector('.smo-mail')) return;
+  var mail = smoMail(body);
+  if (!mail) return;
+  var m = mail, words = m.words.replace(/\r?\n/g, '\r\n');
+  var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small smo-mail', 'Open in my mail'));
+  var start = 'mailto:' + encodeURIComponent(m.to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(m.subject);
+  var full = start + '&body=' + encodeURIComponent(words);
+  // Mail apps cut a longer address: then the words go by the clipboard.
+  var long = full.length > 7000;
+  a.href = long ? start : full;
+  a.title = 'Opens your own mail app with this email filled in. Nothing is sent until you send it there.';
+  a.addEventListener('click', function () {
+    if (long) setlCopy(Promise.resolve(m.words)).then(function (ok) {
+      notify(ok ? 'This email is long, so its words are copied. Paste them into the message.' : 'This email is too long to hand over. Copy its words from the answer.', { tone: ok ? 'info' : 'warning' });
+    });
+    smoUsed('mail_open', 'opened', long ? 'by the clipboard' : '');
+  });
+  m.last.after(a);
+}
+
+/* stop_there */
+
+function smoStopped() {
+  document.querySelectorAll('#transcript .turn-note.stopped').forEach(function (n) {
+    var note = /** @type {HTMLElement} */ (n), turn = note.closest('.turn');
+    if (note.dataset.smo || !turn) return;
+    note.dataset.smo = '1';
+    /** The message that was stopped: this one, or the last of the person's before it. @type {Element | null} */
+    var mine = turn;
+    while (mine && !(mine.classList.contains('user') && !mine.classList.contains('steered'))) mine = mine.previousElementSibling;
+    if (!mine) return;
+    note.textContent = 'You stopped this. Work it had already started carries on.';
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small smo-again', 'Answer it after all'));
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      // The message's own Ask this again does it.
+      var again = /** @type {HTMLButtonElement | null} */ (mine && mine.querySelector('.turn-acts .act-retry'));
+      if (!again || again.disabled) { notify('This message cannot be asked again. Send it again from the box.', { tone: 'warning' }); return; }
+      smoUsed('stop_there', 'again', '');
+      again.click();
+    });
+    note.appendChild(b);
+  });
+}
+
+/* --- each finished answer dressed once --- */
+
+/** @type {WeakSet<Element>} */
+var SMO_DONE = new WeakSet();
+
+function smoDress() {
+  answersDone().forEach(function (turn) {
+    answerBodies(turn).forEach(function (body) {
+      // An answer drawn again is a new element, and is dressed again.
+      var at = body.querySelector(':scope > .b-text') || body;
+      if (SMO_DONE.has(at) || !at.textContent) return;
+      SMO_DONE.add(at);
+      if (smoOn('quote_copy')) smoQuotes(at);
+      if (smoOn('mail_open')) smoMailDraw(body);
+      // Before the dates, whose words are in a button of their own afterwards.
+      if (smoOn('your_time')) smoTimes(at);
+      if (smoOn('date_ics')) smoDates(at);
+      if (smoOn('your_units')) smoMeasures(at);
+      if (smoOn('colour_dot')) smoColours(at);
+    });
+  });
+  if (smoOn('drag_out')) document.querySelectorAll('#transcript .turn-files .att:not([draggable])').forEach(function (chip) {
+    if (chip.querySelector('a.att-name')) chip.setAttribute('draggable', 'true');
+  });
+  if (smoOn('stop_there')) smoStopped();
+  smoWatch();
+}
+
+if (SMOOTH.on.length && $('transcript')) {
+  (function () {
+    var timer = 0;
+    new MutationObserver(function () {
+      window.clearTimeout(timer);
+      // After dates_plain has said its dates, so they can be pressed too.
+      timer = window.setTimeout(smoDress, 900);
+    }).observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+    document.addEventListener('click', function (e) {
+      var at = e.target instanceof Element ? e.target : null;
+      var date = at && /** @type {HTMLElement | null} */ (at.closest('a.smo-date'));
+      if (date) {
+        // Said at the end of the date's own line, where the press was.
+        var line = date.closest('li, p, td, th, h3, h4, h5, h6') || date.parentElement || date, was = line.querySelector('.smo-saved');
+        if (was) was.remove();
+        var told = el('span', 'smo-saved', ' Saved in your downloads as a calendar file. Open it to add it to your calendar.');
+        told.setAttribute('role', 'status');
+        line.appendChild(told);
+        window.setTimeout(function () { told.remove(); }, 8000);
+        smoUsed('date_ics', 'saved', '');
+        return;
+      }
+      var copy = at && at.closest('.smo-quote-copy');
+      var quote = copy && copy.parentElement ? copy.parentElement.querySelector('blockquote') : null;
+      if (!copy || !quote) return;
+      var said = Array.prototype.map.call(quote.children, smoSaid).filter(Boolean).join('\n\n') || smoSaid(quote);
+      setlCopy(Promise.resolve(said)).then(function (ok) {
+        if (!ok) { notify('The browser did not allow the copy.', { tone: 'warning' }); return; }
+        copy.classList.add('copied');
+        window.setTimeout(function () { copy.classList.remove('copied'); }, 1600);
+        smoUsed('quote_copy', 'copied', said.length + ' characters');
+      });
+    });
+    window.setTimeout(smoDress, 1200);
+  }());
+}
+
+/* --- day_float --- */
+
+if (smoOn('day_float')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr || !tr.parentElement) return;
+    var t = tr, float = el('div', 'smo-day'), asked = 0, frame = 0, gone = 0, said = '', told = false, was = t.scrollTop;
+    float.hidden = true;
+    float.setAttribute('aria-hidden', 'true');   // each message says its own time to a screen reader
+    document.body.appendChild(float);
+    ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(function (k) {
+      window.addEventListener(k, function () { asked = Date.now(); }, { passive: true, capture: true });
+    });
+    var look = function () {
+      frame = 0;
+      var up = t.scrollTop < was - 1;
+      was = t.scrollTop;
+      // Only while the person themselves goes back; what the page moves by itself says nothing.
+      if ((!up && float.hidden) || Date.now() - asked > 1500 || !chatOnScreen() || document.querySelector('dialog[open]')) return;
+      var turns = t.querySelectorAll(':scope > .turn'), box = t.getBoundingClientRect(), lo = 0, hi = turns.length - 1;
+      // On a phone the chat runs under its own head, which its first message is kept clear of.
+      var top = box.top + Math.max(8, parseFloat(getComputedStyle(t).paddingTop) || 0);
+      if (hi < 1) return;
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (turns[mid].getBoundingClientRect().bottom > top + 40) hi = mid; else lo = mid + 1;
+      }
+      var at = Number(/** @type {any} */ (turns[lo]).__at || turns[lo].getAttribute('data-at') || 0);
+      var day = at ? dayOf(at).words : '';
+      if (!day || day === 'Today') { float.hidden = true; said = ''; return; }
+      if (day !== said) {
+        float.textContent = day;
+        if (said && !told) { told = true; smoUsed('day_float', 'seen', ''); }
+        said = day;
+      }
+      float.style.top = Math.round(top) + 'px';
+      float.style.left = Math.round(box.left + box.width / 2) + 'px';
+      float.hidden = false;
+      window.clearTimeout(gone);
+      gone = window.setTimeout(function () { float.hidden = true; }, 1200);
+    };
+    t.addEventListener('scroll', function () { if (!frame) frame = window.requestAnimationFrame(look); }, { passive: true });
+  }());
+}
+
+/* --- copy_rich --- */
+
+/** An answer as a document would hold it: its own words and their look, none of the page's buttons or marks.
+ * @param {Element} turn */
+function smoHtml(turn) {
+  var out = document.createElement('div');
+  answerBodies(turn).forEach(function (body) {
+    var copy = /** @type {Element} */ (body.cloneNode(true));
+    copy.querySelectorAll('.act, .ctl, .smo-saved, .kind-copy, .kn-table-open, .hd-code-save, .step-tick, .smo-colour, .task-ref-icon, .tap-choices, svg, script, style, img').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('.smo-tick').forEach(function (n) { n.replaceWith(n.classList.contains('done') ? '☑ ' : '☐ '); });
+    out.append.apply(out, Array.prototype.slice.call(copy.childNodes));
+  });
+  var keep = /^(?:P|H[1-6]|UL|OL|LI|STRONG|EM|DEL|A|CODE|PRE|TABLE|THEAD|TBODY|TR|TH|TD|BLOCKQUOTE|BR|HR)$/;
+  Array.prototype.slice.call(out.querySelectorAll('*')).reverse().forEach(function (/** @type {Element} */ n) {
+    if (!keep.test(n.tagName)) { n.replaceWith.apply(n, Array.prototype.slice.call(n.childNodes)); return; }
+    var href = n.tagName === 'A' ? /** @type {HTMLAnchorElement} */ (n).href : '';
+    // Only an address that works anywhere is still a link there.
+    if (n.tagName === 'A' && !/^(?:https?|mailto|tel):/i.test(href)) { n.replaceWith.apply(n, Array.prototype.slice.call(n.childNodes)); return; }
+    var from = n.tagName === 'OL' ? n.getAttribute('start') : '';
+    Array.prototype.slice.call(n.attributes).forEach(function (/** @type {Attr} */ a) { n.removeAttribute(a.name); });
+    if (href) n.setAttribute('href', href);
+    if (from) n.setAttribute('start', from);
+    if (n.tagName === 'TABLE') { n.setAttribute('border', '1'); n.setAttribute('style', 'border-collapse:collapse'); }
+    if (/^T[HD]$/.test(n.tagName)) n.setAttribute('style', 'padding:4px 8px;text-align:left');
+  });
+  return out.innerHTML;
+}
+
+/** Copy under an answer, with its look: null where it is not one, or the browser cannot. @param {HTMLElement} b @param {string} text */
+function smoRich(b, text) {
+  var turn = smoOn('copy_rich') && b && b.closest ? b.closest('.turn-acts') && b.closest('.turn.assistant') : null;
+  var clip = /** @type {any} */ (navigator).clipboard, CI = /** @type {any} */ (window).ClipboardItem;
+  if (!turn || !CI || !clip || !clip.write || !window.isSecureContext) return null;
+  var html = '';
+  try { html = smoHtml(turn); } catch (err) { return null; }
+  // Words with no look are copied as they always were.
+  if (!/<(?:strong|em|ul|ol|table|h\d|a|pre|blockquote)\b/i.test(html)) return null;
+  return clip.write([new CI({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })])
+    .then(function () { SMO_COPIED = text; smoUsed('copy_rich', 'copied', ''); },
+      function () { return setlCopy(Promise.resolve(text)).then(function (ok) { if (!ok) throw new Error('The browser did not allow the copy.'); }); });
+}
+
+/** The last answer copied: pasted back into the box it is its own words, not made over again. */
+var SMO_COPIED = '';
+
+/* --- csv_table --- */
+
+/** The cells of a file of values, whichever mark is between them. @param {string} text @param {boolean} tabs @returns {string[][]} */
+function smoCsv(text, tabs) {
+  var t = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n'), top = t.slice(0, 4000).split('\n')[0];
+  var count = function (/** @type {string} */ c) { return top.split(c).length; };
+  var mark = tabs ? '\t' : [',', ';', '\t', '|'].sort(function (a, b) { return count(b) - count(a); })[0];
+  /** @type {string[][]} */
+  var rows = [];
+  /** @type {string[]} */
+  var row = [];
+  var cell = '', quoted = false;
+  for (var i = 0; i <= t.length; i++) {
+    var c = i < t.length ? t[i] : '\n';
+    if (quoted && i < t.length) {
+      if (c !== '"') cell += c;
+      else if (t[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && !cell) quoted = true;
+    else if (c === mark) { row.push(cell.trim()); cell = ''; }
+    else if (c === '\n') {
+      row.push(cell.trim());
+      if (row.some(Boolean)) rows.push(row);
+      row = []; cell = '';
+    } else cell += c;
+  }
+  var wide = Math.max.apply(null, [0].concat(rows.slice(0, 2000).map(function (r) { return r.length; })));
+  rows.forEach(function (r) { while (r.length < wide) r.push(''); });
+  return rows;
+}
+
+/** The most rows drawn: past it the file itself is the better way. */
+var SMO_ROWS = 2000;
+
+/** @param {string} url @param {string} name @param {() => void} other what a press did before */
+function smoCsvOpen(url, name, other) {
+  fetch(url, { credentials: 'same-origin' }).then(function (r) {
+    if (!r.ok) throw new Error(String(r.status));
+    return r.text();
+  }).then(function (text) {
+    var rows = smoCsv(text, /\.tsv$/i.test(name));
+    if (rows.length < 2 || rows[0].length < 2) { other(); return; }
+    var table = /** @type {HTMLTableElement} */ (el('table', 'md-table')), head = table.createTHead().insertRow(), body = table.createTBody();
+    rows[0].forEach(function (c) { head.appendChild(el('th', null, c)); });
+    rows.slice(1, SMO_ROWS + 1).forEach(function (r) { var tr = body.insertRow(); r.forEach(function (c) { tr.insertCell().textContent = c; }); });
+    if (handyOn('table_sort')) handyHeads(table);
+    knownTableOpen(table, { name: name, file: url + (url.indexOf('?') >= 0 ? '&' : '?') + 'download=1', all: rows.length - 1 });
+    smoUsed('csv_table', 'opened', rows.length - 1 + ' rows, ' + rows[0].length + ' columns');
+  }).catch(other);
+}
+
+if (smoOn('csv_table')) {
+  // On the window, so it is asked before the file's own opening (file_in_place), which it falls back to.
+  window.addEventListener('click', function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    var chip = t ? t.closest('#transcript .turn-files .att') : null;
+    if (!chip || e.metaKey || e.ctrlKey || e.shiftKey || /** @type {any} */ (chip).__smoPlain) return;
+    var a = /** @type {HTMLAnchorElement | null} */ (chip.querySelector('a.att-name'));
+    var name = a ? (a.textContent || '').trim() : '';
+    if (!a || !/\.(?:csv|tsv)$/i.test(name)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var link = a, box = /** @type {any} */ (chip);
+    smoCsvOpen(a.href, name, function () { box.__smoPlain = true; link.click(); box.__smoPlain = false; });
+  }, true);
+}
+
+/* --- what a paste does: paste_rich, paste_unwrap --- */
+
+/** Copied words with their links and lists, as they are written in a message; '' where there are none to keep.
+ * @param {string} html */
+function smoFromHtml(html) {
+  var doc = new DOMParser().parseFromString(html, 'text/html'), kept = 0, links = 0;
+  if (doc.querySelector('table')) return '';
+  /** @param {Node} n @param {string} pad @returns {string} */
+  var read = function (n, pad) {
+    if (n instanceof Text || n.nodeType === 3) return (n.nodeValue || '').replace(/[\s ]+/g, ' ');
+    if (n.nodeType !== 1) return '';
+    var e = /** @type {Element} */ (n), tag = e.tagName;
+    if (/^(?:STYLE|SCRIPT|HEAD|TITLE|META|NOSCRIPT|TEMPLATE|SVG|BUTTON)$/i.test(tag)) return '';
+    if (tag === 'BR') return '\n';
+    if (tag === 'PRE') return '\n\n' + (e.textContent || '') + '\n\n';
+    if (tag === 'UL' || tag === 'OL') {
+      var no = Number(e.getAttribute('start') || 1);
+      var items = Array.prototype.map.call(e.children, function (/** @type {Element} */ li) {
+        if (li.tagName !== 'LI') return read(li, pad);
+        kept += 1;
+        var mark = tag === 'OL' ? no++ + '. ' : '- ';
+        return pad + mark + read(li, pad + '   ').trim().replace(/\n{2,}/g, '\n');
+      }).filter(function (/** @type {string} */ s) { return s.trim(); });
+      return (pad ? '\n' : '\n\n') + items.join('\n') + (pad ? '' : '\n\n');
+    }
+    var said = Array.prototype.map.call(e.childNodes, function (/** @type {Node} */ c) { return read(c, pad); }).join('');
+    if (tag === 'A') {
+      var to = e.getAttribute('href') || '', words = said.replace(/\s+/g, ' ').trim();
+      if (!/^https?:\/\//i.test(to) || !words) return said;
+      links += 1;
+      if (handyOn('link_clean')) to = handyClean(to);
+      var bare = function (/** @type {string} */ s) { return s.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, ''); };
+      if (bare(words) === bare(to)) return to;
+      kept += 1;
+      return (/^\s/.test(said) ? ' ' : '') + '[' + words.replace(/[[\]]/g, '') + '](' + to.replace(/\(/g, '%28').replace(/\)/g, '%29') + ')' + (/\s$/.test(said) ? ' ' : '');
+    }
+    if (/^(?:P|H[1-6]|BLOCKQUOTE)$/.test(tag)) return '\n\n' + said.trim() + '\n\n';
+    if (/^(?:DIV|SECTION|ARTICLE|HEADER|FOOTER|MAIN|LI|DT|DD|DL|FIGURE|FIGCAPTION)$/.test(tag)) return '\n' + said.trim() + '\n';
+    return said;
+  };
+  var out = read(doc.body, '').replace(/[ \t]+\n/g, '\n').replace(/\n +(?![ ]*(?:[-*]|\d+\.) )/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  // A page's whole menu of links is not what anybody meant to copy.
+  return kept && links <= 20 ? out : '';
+}
+
+/** Text whose lines a PDF broke in the middle of a sentence, joined; '' when it is not that. @param {string} text */
+function smoUnwrap(text) {
+  var lines = text.replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\s+$/, ''); });
+  var full = lines.filter(Boolean);
+  if (full.length < 4) return '';
+  var widths = full.map(function (l) { return l.length; }).sort(function (a, b) { return a - b; });
+  var wide = widths[Math.floor(widths.length * 0.8)];
+  if (wide < 45 || wide > 130) return '';
+  var item = /^\s*(?:[-*•–▪◦]|\d{1,3}[.)]|[a-z][.)])\s/, code = /[{};]\s*$|^\s{4,}|^\s*(?:[$#>]|\/\/)|\|.*\||\t|=>/;
+  if (full.filter(function (l) { return code.test(l); }).length > full.length * 0.1) return '';
+  // Broken where the line was full, not where the thought ended.
+  var cut = full.slice(0, -1).filter(function (l) { return l.length >= wide * 0.75 && !/[.!?:;"”)]$/.test(l); }).length;
+  if (cut < (full.length - 1) * 0.5) return '';
+  var out = '', joined = 0;
+  lines.forEach(function (l, i) {
+    var before = i ? lines[i - 1] : '';
+    if (!i) { out = l; return; }
+    var goes = before && l && before.length >= wide * 0.75 && !item.test(l) && !(/[.!?:]$/.test(before) && before.length < wide * 0.9);
+    if (!goes) { out += '\n' + l; return; }
+    joined += 1;
+    // A word split over two lines is one word again.
+    if (/\p{Ll}[-­‐]$/u.test(out) && /^\p{Ll}/u.test(l)) out = out.slice(0, -1) + l;
+    else out += ' ' + l.replace(/^\s+/, '');
+  });
+  return joined >= 2 ? out : '';
+}
+
+if (smoOn('paste_rich') || smoOn('paste_unwrap')) {
+  window.addEventListener('paste', function (e) {
+    var box = handyBox();
+    if (!box || e.target !== box || !e.clipboardData || e.defaultPrevented) return;
+    var dt = e.clipboardData, plain = dt.getData('text/plain') || '', html = dt.getData('text/html') || '';
+    // One address is a link's business, and a long paste is offered as a file.
+    if (!plain.trim() || plain.length >= LONG_PASTE || /^\s*\S+\s*$/.test(plain) || (dt.files && dt.files.length)) return;
+    if (SMO_COPIED && SMO_COPIED.trim() === plain.replace(/\r\n/g, '\n').trim()) return;
+    // Inside a block of code everything stays as it is.
+    if ((box.value.slice(0, box.selectionStart).match(/^```/gm) || []).length % 2) return;
+    var name = '', made = '';
+    if (html && smoOn('paste_rich')) { name = 'paste_rich'; made = smoFromHtml(html); }
+    if (!html && smoOn('paste_unwrap')) { name = 'paste_unwrap'; made = smoUnwrap(plain); }
+    if (!made || made === plain.trim()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var from = box.selectionStart, as = plain.replace(/\r\n?/g, '\n');
+    // As it was copied first, then made over: one Undo gives it back as it was.
+    warmPut(box, from, box.selectionEnd, as);
+    warmPut(box, from, from + as.length, made);
+    growInput();
+    smoUsed(name, 'pasted', plain.length + ' characters');
+  }, true);
+}
+
+/* --- box_sum --- */
+
+/** A sum worked out, or null when it is not one: + - * / ^ ( ) and %, with what follows + or - in per cent taken of
+ * what stands before it. @param {string} words @returns {number | null} */
+function smoSum(words) {
+  var s = words.replace(/[×xх]/gi, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/(\d)[  ](?=\d{3}(?!\d))/g, '$1');
+  // 1,240.50 and 1.240,50 and 12,5
+  s = s.replace(/\d[\d.,]*/g, function (n) {
+    var end = /[.,]$/.test(n) ? ' ' : '';
+    n = n.replace(/[.,]$/, '');
+    var dot = n.lastIndexOf('.'), comma = n.lastIndexOf(',');
+    if (dot >= 0 && comma >= 0) n = dot > comma ? n.replace(/,/g, '') : n.replace(/\./g, '').replace(',', '.');
+    else if (comma >= 0) n = /^\d{1,3}(?:,\d{3})+$/.test(n) ? n.replace(/,/g, '') : n.replace(',', '.');
+    return n + end;
+  });
+  var at = 0, bad = false, did = 0;
+  var skip = function () { while (s[at] === ' ') at++; };
+  /** @returns {{n: number, part: boolean}} */
+  var atom = function () {
+    skip();
+    if (s[at] === '-') { at++; var a = atom(); return { n: -a.n, part: a.part }; }
+    var n = NaN;
+    if (s[at] === '(') { at++; n = plus(); skip(); if (s[at] !== ')') bad = true; at++; }
+    else { var m = /^\d+(?:\.\d+)?/.exec(s.slice(at)); if (!m) { bad = true; return { n: NaN, part: false }; } at += m[0].length; n = Number(m[0]); }
+    skip();
+    if (s[at] === '^') { at++; did++; n = Math.pow(n, atom().n); skip(); }
+    if (s[at] === '%') { at++; return { n: n / 100, part: true }; }
+    return { n: n, part: false };
+  };
+  /** @returns {{n: number, part: boolean}} */
+  var times = function () {
+    var a = atom();
+    for (skip(); s[at] === '*' || s[at] === '/'; skip()) {
+      var by = s[at++], b = atom();
+      did++;
+      a = { n: by === '*' ? a.n * b.n : a.n / b.n, part: false };
+    }
+    return a;
+  };
+  /** @returns {number} */
+  var plus = function () {
+    var a = times().n;
+    for (skip(); s[at] === '+' || s[at] === '-'; skip()) {
+      var by = s[at++] === '+' ? 1 : -1, b = times();
+      did++;
+      a += by * (b.part ? a * b.n : b.n);
+    }
+    return a;
+  };
+  var out = plus();
+  skip();
+  return bad || at < s.length || !did || !isFinite(out) ? null : Number(out.toPrecision(12));
+}
+
+if (smoOn('box_sum')) {
+  (function () {
+    var box = handyBox(), form = $('composer'), inBox = $('composerBox');
+    if (!box || !form || !inBox) return;
+    var t = box, row = el('div', 'page-about kind-before warm-paste smo-sum');
+    row.hidden = true;
+    row.setAttribute('role', 'status');
+    var says = el('p'), go = /** @type {HTMLButtonElement} */ (el('button', 'ctl small smo-sum-go', 'Write it in'));
+    go.type = 'button';
+    row.append(says, go);
+    form.insertBefore(row, inBox);
+    var written = '';
+    var look = function () {
+      written = '';
+      row.hidden = true;
+      var at = t.selectionStart;
+      if (at !== t.selectionEnd || t.value[at - 1] !== '=' && t.value.slice(at - 2, at) !== '= ') return;
+      var line = t.value.slice(t.value.lastIndexOf('\n', at - 1) + 1, at).replace(/=\s?$/, '');
+      var m = /(?:^|[\s:([€$£])(\(*-?\d[\d\s.,()+\-−–*x×х\/÷%^]*)$/i.exec(line);
+      // A day, a phone number or a part of an address is not a sum.
+      if (!m || /^\s*\d{1,4}([-\/.])\d{1,2}\1\d{1,4}\s*$/.test(m[1])) return;
+      var n = smoSum(m[1].trim());
+      if (n == null) return;
+      // Written the way its numbers are: no marks between thousands, which a next sum would trip on.
+      written = String(Math.round(n * 1e6) / 1e6);
+      // The sum itself is right under it, in the box.
+      says.textContent = '= ';
+      says.appendChild(el('b', null, Number(written).toLocaleString(undefined, { maximumFractionDigits: 6 })));
+      row.hidden = false;
+    };
+    var write = function () {
+      if (row.hidden || !written) return false;
+      var at = t.selectionStart, words = (t.value[at - 1] === ' ' ? '' : ' ') + written;
+      row.hidden = true;
+      warmPut(t, at, at, words);
+      smoUsed('box_sum', 'written', '');
+      return true;
+    };
+    t.addEventListener('input', look);
+    form.addEventListener('submit', function () { row.hidden = true; });
+    ['keyup', 'click'].forEach(function (k) { t.addEventListener(k, function () { if (!row.hidden) look(); }); });
+    go.title = 'Or press Tab';
+    go.addEventListener('click', function () { write(); });
+    window.addEventListener('keydown', function (e) {
+      if (e.target !== t || row.hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); row.hidden = true; return; }
+      if (e.key === 'Tab' && write()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  }());
+}
+
+/* --- wrap_pick and list_tab --- */
+
+if (smoOn('wrap_pick') && handyBox()) {
+  /** @type {HTMLTextAreaElement} */ (handyBox()).addEventListener('beforeinput', function (e) {
+    var t = /** @type {HTMLTextAreaElement} */ (e.target), ev = /** @type {InputEvent} */ (e);
+    var other = /** @type {Record<string, string>} */ ({ '(': ')', '[': ']', '{': '}', '"': '"', '`': '`', '“': '”', '„': '“', '«': '»' })[ev.data || ''];
+    var from = t.selectionStart, to = t.selectionEnd, words = t.value.slice(from, to);
+    if (ev.inputType !== 'insertText' || !other || ev.isComposing || !words.trim()) return;
+    e.preventDefault();
+    warmPut(t, from, to, ev.data + words + other);
+    // The same words stay selected, so a second mark goes round the first.
+    t.setSelectionRange(from + 1, to + 1);
+    smoUsed('wrap_pick', 'wrapped', ev.data || '');
+  });
+}
+
+if (smoOn('list_tab')) {
+  document.addEventListener('keydown', function (e) {
+    var t = handyBox();
+    if (!t || e.target !== t || e.key !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    var ITEM = /^(\s*)([-*•]|\d{1,3}[.)])(\s+)/, v = t.value, from = t.selectionStart, to = t.selectionEnd;
+    var start = v.lastIndexOf('\n', from - 1) + 1, end = v.indexOf('\n', Math.max(from, to - 1));
+    if (end < 0) end = v.length;
+    var lines = v.slice(start, end).split('\n'), first = ITEM.exec(lines[0]);
+    if (!first || !lines.every(function (l) { return ITEM.test(l); })) return;
+    var over = v.slice(0, Math.max(0, start - 1)).split('\n'), above = start ? ITEM.exec(over[over.length - 1]) : null;
+    // With nothing above to go under, or already at the edge, Tab goes on to the next control as it does anywhere.
+    if (e.shiftKey ? !first[1].length : !above || above[1].length < first[1].length) return;
+    e.preventDefault();
+    var by = e.shiftKey ? -Math.min(3, first[1].length) : 3;
+    var made = lines.map(function (l, i) {
+      var m = /** @type {RegExpExecArray} */ (ITEM.exec(l)), pad = Math.max(0, m[1].length + by), mark = m[2];
+      if (!i && /\d/.test(mark)) {
+        // It counts on from the last number at its new depth, or from 1.
+        var no = 1;
+        for (var k = over.length - 1; start && k >= 0; k--) {
+          var o = ITEM.exec(over[k]);
+          if (!o || o[1].length < pad) break;
+          if (o[1].length === pad) { no = /\d/.test(o[2]) ? parseInt(o[2], 10) + 1 : 1; break; }
+        }
+        mark = no + mark.slice(-1);
+      }
+      return ' '.repeat(pad) + mark + m[3] + l.slice(m[0].length);
+    });
+    var out = made.join('\n'), shift = made[0].length - lines[0].length;
+    warmPut(t, start, end, out);
+    if (from === to) t.setSelectionRange(Math.max(start, from + shift), Math.max(start, from + shift));
+    else t.setSelectionRange(start, start + out.length);
+    smoUsed('list_tab', 'moved', e.shiftKey ? 'out' : 'in');
+  });
+}
+
+/* --- folder_drop and drag_out --- */
+
+/** The most files of a folder that go with one message. */
+var SMO_FILES = 30;
+
+/** Every file in a dropped folder and the folders in it, but what a computer keeps for itself.
+ * @param {any[]} entries @returns {Promise<File[]>} */
+function smoInside(entries) {
+  /** @type {File[]} */
+  var out = [];
+  /** @param {any} en @param {number} deep @returns {Promise<any>} */
+  var walk = function (en, deep) {
+    if (!en || out.length > 2000 || /^(?:\.|__MACOSX$|node_modules$|Thumbs\.db$|desktop\.ini$)/i.test(en.name)) return Promise.resolve();
+    if (en.isFile) return new Promise(function (ok) { en.file(function (/** @type {File} */ f) { out.push(f); ok(null); }, function () { ok(null); }); });
+    if (!en.isDirectory || deep > 8) return Promise.resolve();
+    var reader = en.createReader();
+    // A folder is handed over a hundred at a time, until there are none.
+    var more = function () {
+      return new Promise(function (/** @type {(got: any[]) => void} */ ok) { reader.readEntries(ok, function () { ok([]); }); }).then(function (got) {
+        if (!got.length) return null;
+        return got.reduce(function (/** @type {Promise<any>} */ p, /** @type {any} */ x) { return p.then(function () { return walk(x, deep + 1); }); }, Promise.resolve()).then(more);
+      });
+    };
+    return more();
+  };
+  return entries.reduce(function (/** @type {Promise<any>} */ p, x) { return p.then(function () { return walk(x, 0); }); }, Promise.resolve()).then(function () { return out; });
+}
+
+if (smoOn('folder_drop')) {
+  window.addEventListener('drop', function (e) {
+    var at = e.target instanceof Element ? e.target : null;
+    if (!e.dataTransfer || at && at.closest('dialog, #oneTermWrap, #oneSay')) return;
+    // Asked for now: a browser lets go of what was dropped once the drop is over.
+    var entries = Array.prototype.map.call(e.dataTransfer.items || [], function (/** @type {any} */ i) {
+      return i.kind === 'file' && i.webkitGetAsEntry ? i.webkitGetAsEntry() : null;
+    }).filter(Boolean);
+    var folder = /** @type {any} */ (entries.filter(function (/** @type {any} */ x) { return x.isDirectory; })[0]);
+    if (!folder) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!chatOnScreen()) { if (narrow()) setPane('chat'); else chatIsWanted(); }
+    smoInside(entries).then(function (files) {
+      if (!files.length) { notify('There is no file in the folder “' + folder.name + '”.', { tone: 'warning' }); return; }
+      files.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+      dropInto(files.slice(0, SMO_FILES));
+      if (files.length > SMO_FILES) notify('The first ' + SMO_FILES + ' of the ' + files.length + ' files in “' + folder.name + '” are attached. To send them all, make the folder a .zip.', { tone: 'info' });
+      smoUsed('folder_drop', 'dropped', Math.min(files.length, SMO_FILES) + ' files');
+    });
+  }, true);
+}
+
+if (smoOn('drag_out')) {
+  (function () {
+    var out = false;
+    document.addEventListener('dragstart', function (e) {
+      var at = e.target instanceof Element ? e.target : null;
+      var chip = at ? at.closest('#transcript .turn-files .att') : null;
+      var a = chip ? /** @type {HTMLAnchorElement | null} */ (chip.querySelector('a.att-name')) : null;
+      out = !!(a && e.dataTransfer);
+      if (!a || !e.dataTransfer) return;
+      var name = (a.textContent || 'file').trim().replace(/[:\\/]/g, ' ');
+      e.dataTransfer.setData('DownloadURL', 'application/octet-stream:' + name + ':' + a.href + (a.href.indexOf('?') >= 0 ? '&' : '?') + 'download=1');
+      e.dataTransfer.setData('text/uri-list', a.href);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+    document.addEventListener('dragend', function (e) {
+      // Let go outside this window, and taken there.
+      var past = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight;
+      if (out && past && e.dataTransfer && e.dataTransfer.dropEffect !== 'none') smoUsed('drag_out', 'dragged', '');
+      out = false;
+    });
+  }());
+}
+
+window.RouhSmooth = { on: smoOn, used: smoUsed, rich: smoRich };

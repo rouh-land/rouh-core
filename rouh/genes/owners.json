@@ -9356,6 +9356,419 @@
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
+  },
+  "n82-quote-look": {
+   "name": "A quote in an answer looks like a quote",
+   "what": "Lines Rouh writes as a quote are drawn as one, instead of with a > in front of each line.",
+   "switch": "quote_look",
+   "signals": {
+    "events": {
+     "read": "An answer's quote was on your screen, drawn as one"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n82-marks-look": {
+   "name": "No stray signs in an answer",
+   "what": "Signs a model writes for looks (~~, __, \\*, <br>, [x]) are drawn as what they mean: struck out, bold, a new line, a ticked box.",
+   "switch": "marks_look",
+   "signals": {
+    "events": {
+     "read": "An answer was on your screen without the signs it was written with"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js",
+    "rouh/static/app/transcript.js"
+   ]
+  },
+  "n82-code-prose": {
+   "name": "Words in a code box fit the screen",
+   "what": "A letter or a message Rouh wrote inside a code box wraps to the screen, instead of running off to the right. Real code keeps its lines.",
+   "switch": "code_prose",
+   "signals": {
+    "events": {
+     "read": "A box of words was on your screen, wrapped to fit"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n82-paste-rich": {
+   "name": "Pasted words keep their links and lists",
+   "what": "Words copied from a web page or a document arrive in the message box with their links and list marks; Ctrl+Z gives the bare words.",
+   "switch": "paste_rich",
+   "signals": {
+    "events": {
+     "pasted": "You pasted words and their links or lists came with them"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-paste-unwrap": {
+   "name": "Text pasted from a PDF loses its broken lines",
+   "what": "Lines a PDF breaks in the middle of a sentence are joined again as they are pasted, and split words made whole; Ctrl+Z gives the text as it was copied.",
+   "switch": "paste_unwrap",
+   "signals": {
+    "events": {
+     "pasted": "You pasted text and its broken lines were joined"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-stop-there": {
+   "name": "A stopped answer says so, with a way back",
+   "what": "When you stop an answer before it began, the line that says so is under your message, and one press has it answered after all.",
+   "switch": "stop_there",
+   "signals": {
+    "events": {
+     "again": "You pressed Answer it after all on a stopped message"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/transcript.js",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n82-your-time": {
+   "name": "A time in another zone says yours",
+   "what": "A time an answer gives in another time zone, such as 3 pm ET, has your own time beside it.",
+   "switch": "your_time",
+   "signals": {
+    "events": {
+     "read": "A time with yours beside it was on your screen"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-your-units": {
+   "name": "Miles, pounds and Fahrenheit in your measures",
+   "what": "A distance, weight, length or temperature in the measures you do not use has yours beside it; the other way round in America.",
+   "switch": "your_units",
+   "signals": {
+    "events": {
+     "read": "A measure with yours beside it was on your screen"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-colour-dot": {
+   "name": "A colour's code shows its colour",
+   "what": "A colour code in an answer, such as #1a73e8, has a small square of that colour in front of it.",
+   "switch": "colour_dot",
+   "signals": {
+    "events": {
+     "read": "A colour was on your screen beside its code"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-day-float": {
+   "name": "The day you are reading, while you scroll back",
+   "what": "While you scroll back in a chat, the day of the messages on the screen is said at its top, and goes when you stop.",
+   "switch": "day_float",
+   "signals": {
+    "events": {
+     "seen": "You scrolled back to another day and saw which"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-copy-rich": {
+   "name": "A copied answer keeps its look where you paste it",
+   "what": "Copy under an answer also puts its look on the clipboard, so its bold words, lists and tables arrive as such in an email or a document.",
+   "switch": "copy_rich",
+   "signals": {
+    "events": {
+     "copied": "You copied an answer with its look"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/transcript.js"
+   ]
+  },
+  "n82-quote-copy": {
+   "name": "Copy a quote by itself",
+   "what": "A quote or a draft inside an answer has its own Copy, as a block of code has.",
+   "switch": "quote_copy",
+   "signals": {
+    "events": {
+     "copied": "You pressed Copy on a quote"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n82-mail-open": {
+   "name": "Open a drafted email in your own mail",
+   "what": "An email Rouh drafted in a chat opens in your own mail app with its subject and words filled in.",
+   "switch": "mail_open",
+   "signals": {
+    "events": {
+     "opened": "You opened a drafted email in your mail"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n82-date-ics": {
+   "name": "Put a date from an answer in your calendar",
+   "what": "A coming date with a time can be pressed in an answer, and is saved as a calendar file any calendar opens.",
+   "switch": "date_ics",
+   "signals": {
+    "events": {
+     "saved": "You pressed a date to save it for your calendar"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n82-csv-table": {
+   "name": "A spreadsheet file opens as a table",
+   "what": "A CSV file in a chat opens as a table you can sort, search and add up, instead of as raw text.",
+   "switch": "csv_table",
+   "signals": {
+    "events": {
+     "opened": "You opened a CSV file from the chat as a table"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n82-box-sum": {
+   "name": "Sums worked out in the message box",
+   "what": "Type a sum and = in the message box: the answer shows above it, and Tab writes it in. No model is asked.",
+   "switch": "box_sum",
+   "signals": {
+    "events": {
+     "written": "You had a sum worked out in the message box"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n82-wrap-pick": {
+   "name": "Brackets and quotes go round selected words",
+   "what": "With words selected in the message box, typing (, [, a quote or ` puts it on both sides instead of replacing them.",
+   "switch": "wrap_pick",
+   "signals": {
+    "events": {
+     "wrapped": "You typed a bracket or a quote round selected words"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-list-tab": {
+   "name": "Tab moves a list line in and out",
+   "what": "On a list line in the message box, Tab puts it under the one above and Shift+Tab brings it back.",
+   "switch": "list_tab",
+   "signals": {
+    "events": {
+     "moved": "You moved a list line with Tab"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-folder-drop": {
+   "name": "Drop a whole folder on the chat",
+   "what": "A folder dropped on the page attaches the files in it, instead of failing.",
+   "switch": "folder_drop",
+   "signals": {
+    "events": {
+     "dropped": "You dropped a folder and its files came with it"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n82-drag-out": {
+   "name": "Drag a file out of the chat to your computer",
+   "what": "A file in a chat can be dragged onto the desktop or into a folder, and keeps its name. In Chrome and Edge.",
+   "switch": "drag_out",
+   "signals": {
+    "events": {
+     "dragged": "You dragged a file out of the chat"
+    }
+   },
+   "files": [
+    "rouh/first_smooth.py",
+    "rouh/web/first_smooth.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

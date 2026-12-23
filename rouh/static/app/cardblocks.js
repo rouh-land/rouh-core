@@ -33,8 +33,34 @@ function blocksUse(hooks) {
   Object.keys(hooks || {}).forEach(function (k) { if (k in HOOKS) /** @type {any} */ (HOOKS)[k] = /** @type {any} */ (hooks)[k]; });
 }
 
+/** Whether one of night 82's ways of reading an answer is on (`rouh/first_smooth.py`); never on the wall, which
+ * is not told. @param {string} name */
+function readsAs(name) { var more = window.RouhSmooth; return !!more && more.on(name); }
+
+//: The words being drawn are the person's own, which stay as they typed them (`marks_look` leaves them alone).
+var OWN_WORDS = false;
+
+/** The signs a model writes for looks, as what they mean; code between backticks is left as it is (marks_look).
+ * @param {string} s already escaped */
+function mdMarks(s) {
+  /** @type {string[]} */
+  var kept = [];
+  var keep = function (/** @type {string} */ what) { kept.push(what); return '\uE000' + (kept.length - 1) + '\uE001'; };
+  return s.replace(/`[^`]+`/g, keep)
+    // An address keeps its own underscores and stars.
+    .replace(/\]\([^\s)]+\)|https?:\/\/[^\s<)]+/g, keep)
+    .replace(/\\([*_~`#\[\]()>.!+|-])/g, function (_, c) { return keep(c); })
+    .replace(/~~(?=\S)([^~\n]*[^~\s])~~/g, '<del class="smo-mark">$1</del>')
+    .replace(/(^|[\s("“*])__(?=\S)([^_\n]*[^_\s])__(?=$|[\s.,;:!?)"”*])/g, '$1<strong class="smo-mark">$2</strong>')
+    .replace(/(^|[\s("“*])_(?=\S)([^_\n]*[^_\s])_(?=$|[\s.,;:!?)"”*])/g, '$1<em class="smo-mark">$2</em>')
+    .replace(/&lt;br\s*\/?&gt;/gi, '<br class="smo-mark">')
+    .replace(/&amp;nbsp;/g, '\u00a0')
+    .replace(/\uE000(\d+)\uE001/g, function (_, n) { return kept[Number(n)]; });
+}
+
 function mdInline(s) {
-  return esc(s)
+  var safe = esc(s);
+  return (!OWN_WORDS && readsAs('marks_look') ? mdMarks(safe) : safe)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
@@ -122,6 +148,10 @@ function mdList(lines, i, out) {
       it.rest.forEach(function (l) { if (l.trim()) cut = Math.min(cut, mdLead(l)); });
       var inner = cut === Infinity ? ''
         : renderMarkdown(it.rest.map(function (l) { return l.slice(cut); }).join('\n'));
+      // A thing to do, done or not: its box, drawn (marks_look).
+      var box = !OWN_WORDS && readsAs('marks_look') ? /^\[([ xX])\]\s+(?=\S)/.exec(it.head) : null;
+      if (box) return '<li class="smo-todo"><span class="smo-mark smo-tick' + (box[1] === ' ' ? '' : ' done') + '" role="img" aria-label="'
+        + (box[1] === ' ' ? 'Not done' : 'Done') + '"></span>' + mdInline(it.head.slice(box[0].length)) + inner + '</li>';
       return '<li>' + mdInline(it.head) + inner + '</li>';
     }).join('') + '</' + tag + '>');
   return i;
@@ -165,7 +195,30 @@ function withoutReplies(src) {
   return out.join('\n').replace(/\s+$/, '');
 }
 
-function renderMarkdown(src) {
+//: What a box of code may say it is written in and still be words.
+var WORDS_LANG = /^(?:|text|txt|plain|plaintext|markdown|md|email|mail|message|letter)$/i;
+
+/** Whether a box of code holds words, such as a letter, whose lines run off the screen: long lines, nearly all
+ * letters, none laid out by hand (code_prose). @param {string[]} code @param {string} lang */
+function codeIsWords(code, lang) {
+  if (!WORDS_LANG.test(lang)) return false;
+  var all = code.join('\n');
+  if (!code.some(function (l) { return l.length > 60; })) return false;
+  if (/[{}<>;=|\\\u2500-\u257f]|^\s{2,}\S|\t|\S {3,}\S|^\s*[$#]\s|\/\w+\/\w/m.test(all)) return false;
+  var plain = (all.match(/[\p{L}\s.,'’!?]/gu) || []).length;
+  return plain >= all.length * 0.88;
+}
+
+/** @param {any} src @param {boolean} [own] the person's own words @returns {string} */
+function renderMarkdown(src, own) {
+  // Said by the outermost call and kept for the lists and quotes drawn inside it.
+  if (own == null) return markdownOf(src);
+  var was = OWN_WORDS;
+  OWN_WORDS = !!own;
+  try { return markdownOf(src); } finally { OWN_WORDS = was; }
+}
+
+function markdownOf(src) {
   var lines = withoutReplies(src).replace(/\r/g, '').split('\n');
   var out = [], para = [];
   // Somebody who typed three lines meant three lines, so every newline
@@ -190,13 +243,23 @@ function renderMarkdown(src) {
       for (i++; i < lines.length && lines[i].trim().indexOf(fence[1]) !== 0; i++) code.push(lines[i]);
       // What it is written in, where the fence says, for saving it as a file (`rouh/first_handy.py`, code_save).
       var written = /^\s*[`~]{3,}\s*([\w+#.-]{1,20})/.exec(line);
-      out.push('<div class="code-box"' + (written ? ' data-lang="' + esc(written[1].toLowerCase()) + '"' : '') + '><pre class="md-code"><code>' + esc(code.join('\n')) +
+      var words = readsAs('code_prose') && codeIsWords(code, written ? written[1] : '');
+      out.push('<div class="code-box' + (words ? ' smo-words' : '') + '"' + (written ? ' data-lang="' + esc(written[1].toLowerCase()) + '"' : '') + '><pre class="md-code"><code>' + esc(code.join('\n')) +
         '</code></pre>' + CODE_COPY + '</div>');
       continue;
     }
     // A rule between two parts (`---`), as a line rather than three dashes: a notice's overview
     // over its details is written so (`notices.js`), and so is a model's answer now and then.
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line) && !para.length) { out.push('<hr>'); continue; }
+    /* A quote: every line that starts with >, drawn as one block with what is in it (quote_look). */
+    if (/^\s*>/.test(line) && (readsAs('quote_look') || readsAs('quote_copy'))) {
+      flushPara();
+      var said = [];
+      for (; i < lines.length && /^\s*>/.test(lines[i]); i++) said.push(lines[i].replace(/^\s*> ?/, ''));
+      i--;
+      out.push('<div class="smo-quote"><blockquote>' + renderMarkdown(said.join('\n')) + '</blockquote></div>');
+      continue;
+    }
     var h = /^(#{1,6})\s+(.*)$/.exec(line);
     if (h) { flushPara(); var lvl = Math.min(6, h[1].length + 2); out.push('<h' + lvl + '>' + mdInline(h[2]) + '</h' + lvl + '>'); continue; }
     /* A table, as a model writes one: a header row, a row of dashes under
@@ -916,7 +979,7 @@ function drawBlock(b) {
 
     case 'text':
       node = el('div', 'b-text');
-      node.innerHTML = renderMarkdown(b.text);
+      node.innerHTML = renderMarkdown(b.text, !!(/** @type {any} */ (b).own));
       return labelled(b, node);
 
     case 'code':

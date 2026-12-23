@@ -15622,3 +15622,42 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
 @media (prefers-reduced-motion: reduce) {
   .col-chat.stripped .fork-side > :is(.fork-strip, .fork-stack), .act-sw, .act-sw::after { transition: none !important; }
 }
+
+
+/* ---------- night 82: rouh/first_smooth.py (app/new_here.js, app/cardblocks.js) ---------- */
+.smo-quote { position: relative; margin: 0 0 8px; }
+.smo-quote > blockquote { margin: 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.smo-quote:has(> .smo-quote-copy) > blockquote { padding-right: 40px; }
+.smo-quote > blockquote > :last-child { margin-bottom: 0; }
+.smo-quote-copy { position: absolute; top: 4px; right: 4px; }
+.b-text .smo-words > pre.md-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.smo-todo { list-style: none; }
+.smo-tick { display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; margin: 0 0.45em 0 -1.5em; vertical-align: -0.17em;
+  border: 1.5px solid var(--dim); border-radius: 4px; }
+.smo-tick.done { border-color: var(--accent); background: var(--accent); }
+.smo-tick.done::after { content: ""; width: 0.28em; height: 0.56em; margin-top: -0.12em; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.smo-saved { color: var(--dim); font-weight: 400; }
+.b-text a.smo-date::before { content: ""; display: inline-block; width: 0.95em; height: 0.95em; margin-right: 0.3em; vertical-align: -0.1em; background: var(--accent);
+  -webkit-mask: var(--smo-cal) center / contain no-repeat; mask: var(--smo-cal) center / contain no-repeat;
+  --smo-cal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 2.5v4M16 2.5v4'/%3E%3C/svg%3E"); }
+.smo-yours { color: var(--dim); font-weight: 400; }
+/* The time the reader lives by is no fainter than the one it was said in. */
+.smo-yours-time { color: inherit; }
+.smo-colour { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.35em; vertical-align: -0.06em; border-radius: 3px; border: 1px solid var(--dim); }
+.b-text code:has(> .smo-colour) { white-space: nowrap; }
+.b-text a.smo-date { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.b-text a.smo-date:hover { color: var(--accent); }
+.smo-mail { display: inline-flex; align-items: center; min-height: 44px; margin: 2px 0 10px; text-decoration: none; }
+.turn-note.stopped:has(> .smo-again) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.smo-again { min-height: 44px; }
+/* Nothing was said, so nobody's name stands over it. */
+.turn.assistant:has(> .turn-note.stopped > .smo-again):not(:has(> .turn-body)) > .turn-who { display: none; }
+/* Once something else was said, the way back is the message's own Ask this again. */
+.turn:has(~ .turn.user) .smo-again { display: none; }
+.smo-day { position: fixed; z-index: 30; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; pointer-events: none;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font-size: 12.5px; white-space: nowrap; }
+.smo-day[hidden] { display: none; }
+.smo-sum { align-items: center; padding-left: 14px; min-height: 56px; }
+.smo-sum-go { min-height: 44px; }
+.smo-csv-down { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.smo-date:focus-visible, .smo-mail:focus-visible, .smo-again:focus-visible, .smo-quote-copy:focus-visible, .smo-csv-down:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

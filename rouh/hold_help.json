@@ -29624,6 +29624,84 @@
    "first": {
     "say": "Uses the phone's own camera app instead, for when a page is not allowed to show the camera itself. The photo comes back into your message."
    }
+  },
+  "n82-again": {
+   "at": [
+    ".smo-again"
+   ],
+   "name": "Answer it after all",
+   "say": "Sends the message you stopped to Rouh again, as you wrote it, and the answer comes under it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Have the stopped message answered",
+   "area": "chat",
+   "where": "Under a message whose answer you stopped"
+  },
+  "n82-quote-copy": {
+   "at": [
+    ".smo-quote-copy"
+   ],
+   "name": "Copy this quote",
+   "say": "Copies the words inside this box and nothing of the answer around it, ready to paste where you need them.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Copy only the quoted words",
+   "area": "chat",
+   "where": "At the corner of a quote in an answer"
+  },
+  "n82-mail": {
+   "at": [
+    ".smo-mail"
+   ],
+   "name": "Open in my mail",
+   "say": "Opens your own mail app with the subject and the words of this draft filled in. You add who it goes to and send it from there; Rouh sends nothing.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open this draft in your own mail",
+   "area": "chat",
+   "where": "Under an email drafted in an answer"
+  },
+  "n82-date": {
+   "at": [
+    ".smo-date"
+   ],
+   "name": "A date for your calendar",
+   "say": "Saves this date and time as a small calendar file, named after what it is for. Open the file and your calendar offers to add it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Save this date for your calendar",
+   "area": "chat",
+   "where": "On a coming date with a time, in an answer"
+  },
+  "n82-sum": {
+   "at": [
+    ".smo-sum-go"
+   ],
+   "name": "Write the sum in",
+   "say": "Writes the result after the = in your message. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Write the result into your message",
+   "area": "chat",
+   "where": "Over the message box, after a sum and ="
+  },
+  "n82-csv-down": {
+   "at": [
+    ".smo-csv-down"
+   ],
+   "name": "Download this file",
+   "say": "Saves the file itself to your computer, whole and unchanged, however you have sorted or searched it here.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Save the file as it is",
+   "area": "chat",
+   "where": "Under a spreadsheet file opened from a chat"
   }
  },
  "aside": {
