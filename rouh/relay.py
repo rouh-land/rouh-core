@@ -1544,9 +1544,13 @@ def needs_cert(held: dict | None = None) -> bool:
         return True
 
 
-def get_cert() -> dict:
+def get_cert(names: list[str] | None = None) -> dict:
     """A certificate for the claimed name, from Let's Encrypt (or ``ROUH_ACME_DIRECTORY``), its
-    HTTP-01 check answered through the relay's port 80. Blocking: run it in a thread."""
+    HTTP-01 check answered through the relay's port 80. Blocking: run it in a thread.
+
+    ``names``: the ones the relay was just seen to carry here; all of this Rouh's unless said. A name
+    chosen since then is not asked for yet: Let's Encrypt would find nothing there and count a failed
+    check, of which it allows only a few an hour (a fresh Rouh, 23 December 2026)."""
     from . import acme
 
     held = read()
@@ -1563,7 +1567,7 @@ def get_cert() -> dict:
         kid = client.account()
         _change(acme_account=_box().seal(account), acme_kid=kid, acme_directory=directory)
         key_pem = acme.new_key_pem()
-        names = hostnames(held)
+        names = [n for n in names or hostnames(held) if n in hostnames(held)] or [host]
         chain = client.certificate(names, key_pem, publish=CHALLENGES.__setitem__,
                                    unpublish=lambda t: CHALLENGES.pop(t, None))
     except acme.AcmeError as exc:
@@ -2081,7 +2085,7 @@ class Supervisor:
                         else:
                             probe_misses = 0
                             try:
-                                await asyncio.to_thread(get_cert)
+                                await asyncio.to_thread(get_cert, hostnames(held))
                                 cert_backoff = 900.0
                                 name_tries = 0
                                 self.restart_wanted = True
