@@ -6,6 +6,24 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.18.8 - 23 December 2026
+
+Commit `3c1e0b373105`.
+
+- Relay: a name just chosen is never lost, and the setup screen says what it waits for
+- Refactor: rouh/trials/__init__.py into nineteen modules of rouh/trials/, with the package as their door
+- Refactor: the morning brief's sources, settings and kept days each in a module of their own, in rouh/brief_sources/
+- Refactor: decision_sources.py split into one module per kind of source, in rouh/sources/
+- Refactor: dreaming's rules, changes and views move out of dreaming.py into dream_rules.py, dream_changes.py and dream_views.py
+- Refactor: the Telegram stand-in's state and route families in modules of their own, no behaviour change
+
+## Rouh 1.18.7 - 23 December 2026
+
+Commit `37347e9a8767`.
+
+- Night 82: twenty genes for reading, copying and writing in a chat
+- Changelog: Rouh 1.18.6 [skip ci]
+
 ## Rouh 1.18.6 - 22 December 2026
 
 Commit `1ec0d099bfec`.
