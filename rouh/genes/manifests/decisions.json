@@ -53,7 +53,7 @@
       "decision_gate"
     ],
     "jobs": [],
-    "remove": "Delete rouh/decisions.py, rouh/decision_gate.py, rouh/decision_sources.py, rouh/decision_desk.py, rouh/decision_numbers.py, rouh/web/decisions.py, decisionspage.js/.css and this manifest; every source still asks in its own place. Drop decisions, decision_events and decision_gate with a migration."
+    "remove": "Delete rouh/decisions.py, rouh/decision_gate.py, rouh/decision_sources.py, rouh/sources/, rouh/decision_desk.py, rouh/decision_numbers.py, rouh/web/decisions.py, decisionspage.js/.css and this manifest; every source still asks in its own place. Drop decisions, decision_events and decision_gate with a migration."
   },
   "uses": {
     "tools": [

@@ -63,7 +63,7 @@ TYPED_PATHS = ("rouh/static/app.js", "rouh/static/app", "rouh/static/vad.d.ts", 
 MAIL_PATHS = ("rouh/mail_cases.py", "rouh/mail_ledger.py", "rouh/mail_outbox.py", "rouh/mail_replay.py",
               "rouh/mail_turn.py", "rouh/mail_alerts.py", "rouh/grants.py", "rouh/trusted.py", "rouh/reminders.py",
               "rouh/telegram_guests.py", "rouh/telegram_chat.py", "rouh/case_dry_run.py", "rouh/case_fixes.py",
-              "rouh/case_trace.py", "rouh/decision_sources.py", "rouh/testing/mail_replay.json",
+              "rouh/case_trace.py", "rouh/decision_sources.py", "rouh/sources", "rouh/testing/mail_replay.json",
               "rouh/management/commands/case_follow_up.py", "rouh/clockwork_grants.py", "rouh/timekeeper.py",
               "rouh/case_actions.py", "rouh/capabilities.py", "rouh/capabilities.lock.json",
               "rouh/capability_grants.py", "rouh/genes/manifests")

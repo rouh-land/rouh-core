@@ -64,7 +64,9 @@ FIXTURES = HERE / "testing" / "mail_replay.json"
 GUARDED = ("mail_cases.py", "telegram_guests.py", "mail_alerts.py", "mail_ledger.py",
            "case_dry_run.py", "case_fixes.py", "case_trace.py", "decision_sources.py",
            "mail_turn.py", "management/commands/case_follow_up.py", "timekeeper.py",
-           "reminders.py", "clockwork_grants.py", "slack_listen.py")
+           "reminders.py", "clockwork_grants.py", "slack_listen.py",
+           # What `decision_sources.py` lists: every module of its folder, a new one too.
+           *(f"sources/{path.name}" for path in sorted((HERE / "sources").glob("*.py"))))
 #: The calls that put a message in front of somebody, by their name.
 SENDS = {"send_to_contact", "send", "send_parts", "send_draft", "send_draft_as_it_is", "forward",
          "forward_thread", "send_message", "post_message"}
