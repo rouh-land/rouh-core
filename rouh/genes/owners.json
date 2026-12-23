@@ -5449,12 +5449,14 @@
   },
   "rouhmail": {
    "name": "Rouh's own address",
-   "what": "Rouh's own email address on rouhmail.com, given by rouh.land from the Rouh's name: its mail taken from rouh.land and kept in its own database, read in Settings and with the rouh_mail tool, and replies to whoever wrote first, sent through rouh.land.",
+   "what": "Rouh's own email address on rouhmail.com, given by rouh.land from the Rouh's name: its mail taken from rouh.land and kept in its own database, read in Settings and with the rouh_mail tool, replies to whoever wrote first, sent through rouh.land, and a mail recovery key that brings the last 30 days of mail back after a lost machine.",
    "files": [
     "rouh/rouhmail.py",
+    "rouh/rouhmail_key.py",
     "rouh/web/rouhmail.py",
     "rouh/models/rouhmail.py",
     "rouh/migrations/0292_rouhmail.py",
+    "rouh/migrations/0325_rouhmail_recovery.py",
     "rouh/genes/manifests/rouhmail.json"
    ]
   },

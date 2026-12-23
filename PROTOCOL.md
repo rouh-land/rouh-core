@@ -806,18 +806,40 @@ Both set `X-Rouh-Relay` (a mark of this installation's) and the forwarding heade
 ## Rouh's own email address
 
 Not the page's socket: what a Rouh says to rouh.land's mail service for its own address on rouhmail.com, such as `dignified.cumulus@rouhmail.com` (the name's words with dots between them, while its rouh.is address keeps dashes) (`rouh/rouhmail.py`, since 1 December 2026).
-The service's side (the addresses, the short queue, the checks before sending, the Cloudflare Email Worker, and who sends: Cloudflare Email Sending by default, Amazon SES as the second provider) is rouh.land's, in rouh-land's `rouhmail/`, whose README has the whole design.
+The service's side (the addresses, the 30-day queue, the locked copies, the notice to a sender whose mail was never collected, the checks before sending, the Cloudflare Email Worker, and who sends: Cloudflare Email Sending by default, Amazon SES as the second provider) is rouh.land's, in rouh-land's `rouhmail/`, whose README has the whole design.
 Every address below is under `ROUH_MAIL_URL`, rouh.land's `/mail/` unless an installation names its own; `ROUH_MAIL=0` turns it off. A Rouh On its own never asks.
 
 Each call is `POST`, signed as the relay's claim is (`X-Rouh-Time`, `X-Rouh-Nonce`, `X-Rouh-Signature` over `POST\n<path>\n<time>\n<nonce>\n<sha256 hex of the body>`), with `{"v": 1, "public_key": "<base64 daily key>", ...}` in the body.
 While rouh.land's service is off, every one answers 200 `{"v": 1, "state": "off", "said": "<one sentence>"}`.
 A refusal is 4xx `{"v": 1, "error": "<one plain sentence>"}`, shown to the owner as it is.
 
-- `address` `{wake_token}`: the address, made from the Rouh's name the first time (with its tag when the name is taken), and how it stands: `{"v": 1, "state": "ready", "address", "standing": "active"|"paused"|"cut", "said", "sending", "send_new", "cap", "sent_today", "held", "hold_days", "most_bytes", "send_most_bytes"}`. `wake_token` is a fresh random token each time; rouh.land sends it back with its nudge, and the Rouh keeps only its hash.
+- `address` `{wake_token, mail_key?}`: the address, made from the Rouh's name the first time (with its tag when the name is taken), and how it stands: `{"v": 1, "state": "ready", "address", "standing": "active"|"paused"|"cut", "said", "sending", "send_new", "cap", "sent_today", "held", "hold_days", "copy_days", "copies", "earlier", "missed", "most_bytes", "send_most_bytes"}`. `hold_days` is how long mail waits for a Rouh that is away (30 since 24 December 2026, five before). `mail_key` and the three fields after it are under "The mail recovery key"; `missed` is `{"total", "newest": [{"id", "from", "subject", "received_at", "gone_at", "told": "waiting"|"told"|"not", "why"}]}`: mail that waited longer than that and was deleted unread, and whether its sender was told, kept 30 days. `why` is `unconfirmed`, `list`, `automatic`, `no-sender`, `unreadable` or `failed`. `wake_token` is a fresh random token each time; rouh.land sends it back with its nudge, and the Rouh keeps only its hash.
 - `held`: what waits for it, `{"v": 1, "held": [{"id", "size", "received_at", "expires_at", "from", "verified"}], "more"}`, oldest first, 50 at a time.
 - `held/raw` `{id}`: one waiting message, whole, as `message/rfc822`.
-- `held/done` `{ids}`: the Rouh has these; rouh.land deletes them. `{"v": 1, "removed": n}`.
+- `held/done` `{ids}`: the Rouh has these; rouh.land deletes them, and keeps only a locked copy of each for a Rouh that gave its `mail_key`. `{"v": 1, "removed": n}`.
+- `copies`, `copies/raw`, `copies/done`, `copies/forget`: the locked copies, below.
 - `send` `{to, subject, text, html?, in_reply_to?, references?, attachments?: [{name, type, data (base64)}]}`: one message, to one address. rouh.land checks it (only to somebody who wrote first and whose own domain confirmed it, the daily cap, the spam check, the address's standing) and queues it for Amazon SES: `{"v": 1, "state": "queued", "id", "message_id", "to", "sent_today", "cap"}`. Attachments come to 10 MB at most.
 - `outcomes` `{ids}`: how queued messages went, `{"v": 1, "outcomes": [{"id", "state": "queued"|"sent"|"failed"|"refused", "why", "message_id"}]}`. Once sent, `message_id` is the Message-ID the reply went out with, which the provider may have written in place of the one `send` answered; the Rouh keeps that one.
 
 The nudge, the other way: when a message waits for a Connected Rouh, rouh.land's worker sends `POST https://<its born label>.<the relay's domain>/api/rouhmail/wake` with `Authorization: Bearer <wake_token>` and an empty body; the Rouh answers 202 and takes its mail at once, or 404 to any other token. It carries nothing, so a Rouh that misses it loses nothing: it looks by itself every five minutes.
+
+### The mail recovery key
+
+Since 24 December 2026, so that a dead machine can get its recent mail back (`rouh/rouhmail_key.py` here, `rouhmail/locked.py` in rouh-land).
+The key is 20 random bytes, made by the Rouh when rouh.land first answers `copy_days`, kept sealed in its database, and shown to its owner as `RMAIL-` and nine groups of four from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`: the bytes as 32 of them, then 4 of a check (the top 20 bits of SHA-256 over `rouhmail key check\n` and the bytes).
+HKDF-SHA256 (salt `rouhmail recovery key v1`) gives two private keys from it: info `seal`, X25519, what copies are locked to; info `sign`, Ed25519, what proves it is held.
+rouh.land only ever has the public halves.
+
+`mail_key` in a body is `{"seal", "sign", "at", "proof"}`: both public keys in base64, the Unix time, and the Ed25519 signature over `rouhmail-<what>\n<public_key>\n<seal>\n<sign>\n<at>`, where `public_key` is the daily key in the same body.
+`<what>` is `key` in `address`, `open` in `copies`, `copies/raw` and `copies/done`, and `forget` in `copies/forget`; a proof is good for five minutes, for that ask and that Rouh.
+In `address` a proof that does not hold is ignored; elsewhere it is refused.
+
+A locked copy is `RMC1`, a one-time X25519 public key (32 bytes), a nonce (12) and ChaCha20-Poly1305 with the message's id as additional data; its key is HKDF-SHA256 of the exchange, salt the one-time key then `seal`, info `rouhmail locked copy v1`.
+Inside: four bytes of length, that many of JSON `{"received_at", "from", "verified"}`, and the message whole.
+
+- `copies` `{mail_key, after?}`: what the key's holder can have, in order of id, 100 at a time after `after`: `{"v": 1, "copies": [{"id", "size", "received_at", "waiting"}], "more", "total"}`. It holds the copies locked to that key and, with `waiting`, what a dead machine never took. The Rouh asking may be another one than the mail came to.
+- `copies/raw` `{mail_key, id}`: one of them, locked, as `application/octet-stream`; one still waiting is locked on its way out.
+- `copies/done` `{mail_key, ids}`: the Rouh has these: the ones that still waited are collected now. `{"v": 1, "collected": n}`.
+- `copies/forget` `{mail_key}`: deletes this Rouh's own copies under a key it is giving up. `{"v": 1, "removed": n}`.
+
+`earlier` in the answer to `address` lists the ids of copies that do not open with the key it now has; the Rouh counts those it lacks, and tells its owner that mail from before this machine can come back.

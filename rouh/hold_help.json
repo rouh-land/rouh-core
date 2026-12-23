@@ -3504,6 +3504,104 @@
    },
    "area": "settings"
   },
+  "s3-rmail-back-no": {
+   "at": [
+    "#rmailBackNo"
+   ],
+   "name": "Cancel bringing mail back",
+   "say": "Closes the box for the saved key and clears what you typed. No mail is fetched and nothing at rouh.land changes, so you can bring the mail back later.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Closes the box without fetching any mail. You can bring it back later."
+   },
+   "area": "people"
+  },
+  "s3-rmail-back": {
+   "at": [
+    "#rmailBack"
+   ],
+   "name": "Bring mail back",
+   "say": "Opens a box for the mail recovery key you saved. Use it when Rouh is on a new or reinstalled machine: the emails rouh.land keeps locked with that key come back into the list.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "For a new or reinstalled machine: enter the key you saved, and the last 30 days of mail to Rouh's own address come back."
+   },
+   "area": "people"
+  },
+  "s3-rmail-back-go": {
+   "at": [
+    "#rmailBackGo"
+   ],
+   "name": "Bring it back",
+   "say": "Checks the key you typed and fetches every email rouh.land keeps locked with it. A wrong key changes nothing, and emails already here are not added twice.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Uses the key you typed to fetch your earlier mail. If the key is wrong, Rouh says so and nothing changes."
+   },
+   "area": "people"
+  },
+  "s3-rmail-key-copy": {
+   "at": [
+    "#rmailKeyCopy"
+   ],
+   "name": "Copy key",
+   "say": "Puts the mail recovery key on your clipboard, to paste into a password manager. Anyone with this key and a Rouh can open the last 30 days of this mail, so do not send it to anyone.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Copies the key so you can paste it into a password manager. Keep it to yourself."
+   },
+   "area": "people"
+  },
+  "s3-rmail-key-file": {
+   "at": [
+    "#rmailKeyFile"
+   ],
+   "name": "Download as a file",
+   "say": "Saves the mail recovery key as a small text file that also says what it is for and how to use it. Move the file off this machine: a key lost together with the machine opens nothing.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Saves the key as a small text file with instructions. Move it somewhere other than this machine."
+   },
+   "area": "people"
+  },
+  "s3-rmail-key-saved": {
+   "at": [
+    "#rmailKeySaved"
+   ],
+   "name": "I saved it",
+   "say": "Notes that you keep the key somewhere else, and hides it. The reminder goes away; you can show the key again at any time.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Tells Rouh you have put the key somewhere safe, so it stops reminding you."
+   },
+   "area": "people"
+  },
+  "s3-rmail-key-show": {
+   "at": [
+    "#rmailKeyShow"
+   ],
+   "name": "Show my key",
+   "say": "Shows or hides the mail recovery key on this screen, to copy, download or write down. It opens the copies of your mail that rouh.land keeps locked for 30 days.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Shows the key that gets your recent mail back if this machine is ever lost, so you can save it somewhere else."
+   },
+   "area": "people"
+  },
   "s3-rmail-check": {
    "at": [
     "#rmailCheck"

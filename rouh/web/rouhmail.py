@@ -4,6 +4,10 @@
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
     GET  /api/settings/rouh-address/message?id=   one message, its words (marked read)
     POST /api/settings/rouh-address/reply     {id, text}: a reply to its sender, through rouh.land
+    POST /api/settings/rouh-address/key       the mail recovery key, for the owner's screen; {saved: true}
+                                              says they saved it
+    POST /api/settings/rouh-address/restore   {key}: bring back the mail kept locked with that key; how far
+                                              it is comes with GET /api/settings/rouh-address
     POST /api/rouhmail/wake                   rouh.land's nudge that mail waits, on the token this
                                               Rouh gave it (`Authorization: Bearer`); it carries nothing
 
@@ -104,6 +108,38 @@ async def reply(request: HttpRequest):
     except rouhmail.Refused as exc:
         return refuse(str(exc), 409)
     return answer({**out, "summary": await asyncio.to_thread(rouhmail.summary, me)}, headers=NO_STORE)
+
+
+@only("POST")
+async def key(request: HttpRequest):
+    from rouh import rouhmail
+
+    me, no = await _owner(request)
+    if no:
+        return no
+    if asks.too_many("key:" + str(me.user_id)):
+        return refuse(TOO_MANY, 429)
+    go = rouhmail.key_saved if body_of(request).get("saved") is True else rouhmail.key_text
+    try:
+        return answer(await asyncio.to_thread(go, me), headers=NO_STORE)
+    except rouhmail.Refused as exc:
+        return refuse(str(exc), 409)
+
+
+@only("POST")
+async def restore(request: HttpRequest):
+    from rouh import rouhmail
+
+    me, no = await _owner(request)
+    if no:
+        return no
+    if asks.too_many("restore:" + str(me.user_id)):
+        return refuse(TOO_MANY, 429)
+    try:
+        return answer(await asyncio.to_thread(rouhmail.restore, me, str(body_of(request).get("key") or "")[:400]),
+                      headers=NO_STORE)
+    except rouhmail.Refused as exc:
+        return refuse(str(exc), 409)
 
 
 @csrf_exempt

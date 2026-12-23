@@ -3090,6 +3090,42 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 <button type="button" id="rmailCheck" class="ctl small">Check for mail now</button>
               </div>
               <p class="settings-help" id="rmailSaid" role="status"></p>
+              <div id="rmailSafe" class="rmail-safe" hidden>
+                <h5>If this machine is lost</h5>
+                <p id="rmailSafeSaid" class="settings-help"></p>
+                <p id="rmailOlder" class="settings-help">Mail older than that comes back only with a <a href="/anatomy/meta/backups">copy of the whole Rouh</a>.</p>
+                <p id="rmailSaved" class="settings-note"></p>
+                <div id="rmailActs" class="setting-actions">
+                  <button type="button" id="rmailKeyShow" class="ctl small" aria-expanded="false" aria-controls="rmailKey">Show my key</button>
+                  <button type="button" id="rmailBack" class="ctl small">Bring mail back</button>
+                </div>
+                <div id="rmailKey" class="rmail-key" hidden>
+                  <p id="rmailKeyText" class="mono" tabindex="-1" aria-label="Your mail recovery key"></p>
+                  <p class="settings-help">On the new machine, set up Rouh, open this same page and press Bring mail back. The key has no letter O or I, only the digits 0 and 1.</p>
+                  <div class="setting-actions">
+                    <button type="button" id="rmailKeyCopy" class="ctl small primary">Copy key</button>
+                    <button type="button" id="rmailKeyFile" class="ctl small">Download as a file</button>
+                    <button type="button" id="rmailKeySaved" class="ctl small">I saved it</button>
+                  </div>
+                </div>
+                <form id="rmailBackForm" class="setting-form" autocomplete="off" hidden>
+                  <div class="field">
+                    <label for="rmailBackKey">The mail recovery key you saved</label>
+                    <input type="text" id="rmailBackKey" class="mono" placeholder="RMAIL-" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="rmailBackHelp">
+                    <p id="rmailBackHelp" class="settings-help">You can also type it here just to check it: emails already here stay as they are.</p>
+                  </div>
+                  <div class="setting-actions">
+                    <button type="submit" id="rmailBackGo" class="ctl small primary">Bring it back</button>
+                    <button type="button" id="rmailBackNo" class="ctl small">Cancel</button>
+                  </div>
+                </form>
+                <p id="rmailSafeNote" class="settings-help" role="status"></p>
+              </div>
+              <div id="rmailMissed" hidden>
+                <h5 id="rmailMissedHead">Never collected</h5>
+                <p id="rmailMissedSaid" class="settings-help"></p>
+                <ul id="rmailMissedList" class="mbox-list" aria-labelledby="rmailMissedHead"></ul>
+              </div>
             </section>
 
             {% comment %} The person's own mailboxes, each connected read-only, which the

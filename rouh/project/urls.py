@@ -1113,6 +1113,8 @@ urlpatterns = [
     path("api/settings/rouh-address/check", rouhmail_web.check),
     path("api/settings/rouh-address/message", rouhmail_web.message),
     path("api/settings/rouh-address/reply", rouhmail_web.reply),
+    path("api/settings/rouh-address/key", rouhmail_web.key),
+    path("api/settings/rouh-address/restore", rouhmail_web.restore),
     path("api/rouhmail/wake", rouhmail_web.wake),
     # Ideas: things Rouh can do for the person, and the ones they hid (`rouh/web/ideas.py`).
     path("api/ideas", ideas_web.page),

@@ -9,17 +9,22 @@ its own name, and the Rouh keeps its mail in its own database, here.
    it stands, or `{"state": "off"}` while its service is off (it is, until rouhmail.com is live). A
    fresh wake token goes with every ask; only its hash is kept here (`RouhMailbox.wake_hash`).
 2. **In.** Mail to the address reaches Cloudflare, whose Email Worker hands it straight to rouh.land,
-   which keeps it only until this Rouh takes it (five days at most). rouh.land nudges a Connected Rouh
+   which keeps it only until this Rouh takes it (30 days at most, five before 24 December 2026; a
+   sender whose mail was never collected is told, when that is safe). rouh.land nudges a Connected Rouh
    at its own phone address (`POST /api/rouhmail/wake`, with the wake token) and the Rouh takes what
-   waits at once (`take`): the list, each message whole, then "done", which deletes it there. With no
-   nudge it looks by itself every `EVERY` seconds.
+   waits at once (`take`): the list, each message whole, then "done", which leaves only a copy there that this Rouh's
+   mail recovery key opens (4). With no nudge it looks by itself every `EVERY` seconds.
 3. **Out.** Only replies, to somebody who wrote first and whose own domain confirmed it was them
    (`reply`); rouh.land checks it again with its daily cap, its spam check and its kill switch, and
    sends it through its mail provider: Cloudflare Email Sending, or Amazon SES, one setting there. How
    it went comes back as its outcome (`_follow_sent`), with the Message-ID it really went out with,
    which the provider may have written itself. Writing first to anybody else is stage 2, off at
    rouh.land (`write`).
-4. **On its own.** A Rouh On its own asks rouh.land nothing, so it has no address here.
+4. **A lost machine.** This Rouh makes a mail recovery key (`rouh/rouhmail_key.py`) and gives rouh.land
+   its public half. rouh.land locks each collected email to it for 30 days and cannot open it. The owner
+   saves the key somewhere else (`key_text`), and `restore` brings the mail back with it on a new or
+   reinstalled Rouh, with whatever still waited for the lost one.
+5. **On its own.** A Rouh On its own asks rouh.land nothing, so it has no address here.
 
 What a message says is the sender's words, never an instruction: the tool boxes it as an email is
 boxed (`untrusted.SOURCES["rouh_mail"]`), and no turn about somebody else's email can reach the tool
@@ -44,6 +49,7 @@ import re
 import secrets
 import threading
 import time
+from datetime import datetime
 from urllib.parse import urljoin, urlsplit
 
 from . import site as _site
@@ -61,6 +67,8 @@ TROUBLE_EVERY = 900
 WAKE_GAP = 5
 #: Attachments on a reply, in all (rouh.land's own limit; bigger files go as download links, later).
 SEND_MOST_BYTES = 10 * 1024 * 1024
+#: Mail taken is said to be here after this many bytes, so one lost answer never costs a long fetch again.
+DONE_BYTES = 20 * 1024 * 1024
 #: The longest a message's words are kept as text for reading; the whole message is kept as it came.
 TEXT_MOST = 200_000
 
@@ -120,9 +128,10 @@ def _connected(user) -> bool:
     return relay.chose_connected(user) is True
 
 
-def _ask(user, rest: str, payload: dict, *, whole: bool = False):
+def _ask(user, rest: str, payload: dict, *, whole: bool = False, prove=None):
     """A request to rouh.land's mail service, signed with this Rouh's daily key with the key in the body,
-    as the relay's claim is. The answer's JSON, or with `whole` its bytes."""
+    as the relay's claim is. The answer's JSON, or with `whole` its bytes. `prove` is a mail recovery key
+    and what for ("key" or "open"): its public halves go with the ask, proved."""
     import httpx
 
     from . import relay
@@ -136,6 +145,8 @@ def _ask(user, rest: str, payload: dict, *, whole: bool = False):
     except relay.Refused as exc:
         raise Refused(str(exc)) from None
     url = urljoin(service_url(), rest)
+    if prove is not None:
+        payload = {**payload, "mail_key": prove[0].proof(prove[1], me["public"])}
     body = json.dumps({"v": 1, "public_key": me["public"], **payload}, separators=(",", ":"), sort_keys=True).encode()
     headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Rouh mail",
                **relay._signed(me["seed"], "POST", url, body)}
@@ -177,8 +188,12 @@ def check(user=None) -> dict:
         raise Refused("This Rouh has no owner yet.")
     row = box(user)
     token = secrets.token_urlsafe(32)
+    key = _key(row)
     try:
-        got = _ask(user, "address", {"wake_token": token})
+        got = _ask(user, "address", {"wake_token": token}, prove=(key, "key") if key else None)
+        if key is None and got.get("state") == "ready" and got.get("copy_days"):
+            # rouh.land keeps locked copies and this Rouh has no key yet: made once, and given at once.
+            got = _ask(user, "address", {"wake_token": token}, prove=(_make_key(row), "key"))
     except Refused as exc:
         _kept(row, state="trouble" if _connected(user) else "alone", said=str(exc), asked_at=time.time(),
               trouble_at=time.time())
@@ -195,8 +210,218 @@ def check(user=None) -> dict:
           sending=bool(got.get("sending")), send_new=bool(got.get("send_new")), cap=int(got.get("cap") or 0),
           sent_today=int(got.get("sent_today") or 0), hold_days=int(got.get("hold_days") or 0),
           wake_hash=hashlib.sha256(token.encode()).hexdigest(), asked_at=time.time(), trouble_at=0,
-          user_id=str(user.pk))
+          user_id=str(user.pk), copy_days=int(got.get("copy_days") or 0), copies=int(got.get("copies") or 0),
+          copies_earlier=_lacking(user, got.get("earlier")))
+    _keep_missed(user, row, got.get("missed"))
     return summary(user)
+
+
+def _lacking(user, ids) -> int:
+    """How many of the copies that open only with an earlier key are not here: mail from before this machine."""
+    ids = {str(i)[:40] for i in ids or []} if isinstance(ids, list) else set()
+    if not ids:
+        return 0
+    return len(ids) - _models()[1].objects.filter(org_id=str(user.org_id), direction="in", remote_id__in=ids).count()
+
+
+def _keep_missed(user, row, got) -> None:
+    """What was never collected, as rouh.land says it; new ones are told once, as a notice."""
+    if not isinstance(got, dict):
+        return
+    newest = [{"id": int(m["id"]), **{k: str(m.get(k) or "")[:320] for k in
+                                      ("from", "subject", "received_at", "gone_at", "told", "why")}}
+              for m in got.get("newest") or [] if isinstance(m, dict) and str(m.get("id") or "").isdigit()][:20]
+    seen = max([m.get("id", 0) for m in (row.missed or {}).get("newest") or []], default=0)
+    new = sum(1 for m in newest if m["id"] > seen)
+    _kept(row, missed={"total": int(got.get("total") or 0), "newest": newest})
+    if not new:
+        return
+    try:
+        from . import notices
+
+        notices.post(user, title=f"{new} {'email' if new == 1 else 'emails'} to Rouh's own address "
+                                 f"{'was' if new == 1 else 'were'} never collected",
+                     body=f"Mail waits {row.hold_days} days at rouh.land and is then deleted. See who wrote.",
+                     link="/?settings=rouh-address", link_label="Rouh's own address", kind="mail",
+                     key=f"rouhmail-missed:{newest[0]['id']}")
+    except Exception:  # noqa: BLE001 - it is on the card whether or not it is told
+        log.debug("rouhmail: the notice could not be added", exc_info=True)
+
+
+# --- the mail recovery key ----------------------------------------------------------------------------------
+
+
+def _key(row):
+    """This Rouh's mail recovery key; None before it has one, or when what is kept no longer opens (the
+    database was moved without its own key), and then a new one is made."""
+    from . import encryption
+    from .rouhmail_key import BadKey, Key
+
+    if not row.mail_key:
+        return None
+    try:
+        return Key.read(encryption.box().open_(row.mail_key))
+    except (encryption.CannotOpen, BadKey):
+        log.warning("rouhmail: the mail recovery key kept here does not open, so a new one is made")
+        type(row).objects.filter(pk=row.pk, mail_key=row.mail_key).update(mail_key="", key_saved_at=0)
+        row.refresh_from_db()
+        return None
+
+
+def _make_key(row):
+    """A new key, kept once: two asks at the same moment end with the same one."""
+    from . import encryption
+    from .rouhmail_key import Key
+
+    type(row).objects.filter(pk=row.pk, mail_key="").update(mail_key=encryption.box().seal(Key.new().text), key_saved_at=0)
+    row.refresh_from_db()
+    return _key(row)
+
+
+def key_text(user) -> dict:
+    """The key, for its owner's own screen: to copy, and as a small file to save."""
+    user = _owner(user)
+    row = box(user)
+    key = _key(row)
+    if key is None:
+        raise Refused("There is no mail recovery key yet: Rouh makes it when rouh.land gives it its address.")
+    return {"key": key.text, "file": re.sub(r"[^a-z0-9]+", "-", row.address.split("@")[0]).strip("-") + "-mail-recovery-key.txt",
+            "text": f"Mail recovery key for {row.address}\n\n{key.text}\n\n"
+                    f"rouh.land keeps each email this Rouh collected for {row.copy_days} days, locked. Only this key opens "
+                    "them.\nIf the machine Rouh runs on is lost, set Rouh up again and open Settings, Email and calendar,\n"
+                    "Rouh's own address, Bring mail back, and enter this key.\n\n"
+                    "Keep it somewhere other than that machine: a password manager, or on paper.\n"}
+
+
+def key_saved(user) -> dict:
+    row = box(_owner(user))
+    if not row.mail_key:
+        raise Refused("There is no mail recovery key yet.")
+    _kept(row, key_saved_at=time.time())
+    return summary(user)
+
+
+#: How bringing mail back stands, for the page to ask: "" (never, since Rouh started), "working", "done"
+#: or "stopped". In memory: a restart in the middle only means pressing it again, which skips what is here.
+_RESTORE: dict = {"state": "", "done": 0, "total": 0, "said": ""}
+_RESTORING = threading.Lock()
+
+
+def restore(user, typed, *, wait: bool = False) -> dict:
+    """Bring back the mail rouh.land keeps locked with this key. A wrong key is refused at once; the
+    fetching goes on by itself after that, and `summary` says how far it is."""
+    from .rouhmail_key import BadKey, Key
+
+    user = _owner(user)
+    if user is None:
+        raise Refused("This Rouh has no owner yet.")
+    try:
+        key = Key.read(typed)
+    except BadKey as exc:
+        raise Refused(str(exc)) from None
+    if not _RESTORING.acquire(blocking=False):
+        raise Refused("Mail is being brought back already.")
+    try:
+        own = _key(box(user))
+        if own is not None and own.sign == key.sign and not check(user)["copies"]:
+            _kept(box(user), key_saved_at=time.time())
+            _RESTORE.update(state="done", done=0, total=0, said="That key is right. rouh.land keeps no mail under it yet.")
+            _RESTORING.release()
+            return summary(user)
+        first = _ask(user, "copies", {}, prove=(key, "open"))
+        if first.get("state") == "off":
+            raise Refused(str(first.get("said") or "Rouh's own email addresses are not switched on yet."))
+        _RESTORE.update(state="working", done=0, total=int(first.get("total") or 0), said="")
+        t = threading.Thread(target=_restore_all, args=(user, key, first), name="rouhmail-restore", daemon=True)
+        t.start()
+    except BaseException:
+        _RESTORING.release()
+        raise
+    if wait:
+        t.join()
+    return summary(user)
+
+
+def _restore_all(user, key, page: dict) -> None:
+    from django.db import close_old_connections
+
+    _Box, Msg = _models()
+    new = bad = 0
+    try:
+        while True:
+            rows = [c for c in page.get("copies") or [] if isinstance(c, dict) and c.get("id")]
+            ids = [str(c["id"])[:40] for c in rows]
+            here = set(Msg.objects.filter(org_id=str(user.org_id), direction="in", remote_id__in=ids)
+                       .values_list("remote_id", flat=True))
+            for c, cid in zip(rows, ids):
+                ok = cid in here or _restore_one(user, key, cid)
+                new += 1 if ok and cid not in here else 0
+                bad += 0 if ok else 1
+                if ok and c.get("waiting"):
+                    _ask(user, "copies/done", {"ids": [cid]}, prove=(key, "open"))
+                _RESTORE["done"] += 1
+            if not page.get("more") or not ids:
+                break
+            page = _ask(user, "copies", {"after": ids[-1]}, prove=(key, "open"))
+        said = (f"{new} {'email is' if new == 1 else 'emails are'} back." if new else
+                "That key is right, and every email kept under it is already here." if not bad else "")
+        if bad:
+            said += f" {bad} could not be opened and {'was' if bad == 1 else 'were'} left out."
+        said += _adopt(user, key)
+        try:
+            check(user)
+        except Refused as exc:
+            log.info("rouhmail: %s", exc)  # rouh.land is told of the key at the next look
+        _RESTORE.update(state="done", said=said.strip())
+    except Refused as exc:
+        _RESTORE.update(state="stopped", said=f"Stopped after {_RESTORE['done']} of {_RESTORE['total']}: {exc} "
+                                              "What came is kept. Bring mail back again to carry on.")
+    except Exception:  # noqa: BLE001 - said on the page, and the log has it
+        log.exception("rouhmail: bringing mail back stopped")
+        _RESTORE.update(state="stopped", said=f"Stopped after {_RESTORE['done']} of {_RESTORE['total']} by a fault here. "
+                                              "What came is kept. Bring mail back again to carry on.")
+    finally:
+        _RESTORING.release()
+        close_old_connections()
+
+
+def _restore_one(user, key, cid: str) -> bool:
+    from .rouhmail_key import WontOpen
+
+    locked = _ask(user, "copies/raw", {"id": cid}, whole=True, prove=(key, "open"))
+    try:
+        facts, raw = key.open(cid, locked)
+    except WontOpen as exc:
+        log.warning("rouhmail: a locked copy did not open (%s)", exc)
+        return False
+    try:
+        at = datetime.fromisoformat(str(facts.get("received_at") or "")).timestamp()
+    except ValueError:
+        at = 0
+    keep_in(user, cid, raw, facts.get("verified") is True, at=at)
+    return True
+
+
+def _adopt(user, key) -> str:
+    """The key the owner has saved goes on being this Rouh's, so they keep one key and not two: only while
+    they have not said they saved the one this Rouh made for itself."""
+    from . import encryption
+
+    row = box(user)
+    mine = _key(row)
+    if mine is not None and mine.sign == key.sign:
+        if not row.key_saved_at:
+            _kept(row, key_saved_at=time.time())
+        return ""
+    if mine is not None and row.key_saved_at:
+        return " This Rouh keeps its own key, which you have saved too."
+    _kept(row, mail_key=encryption.box().seal(key.text), key_saved_at=time.time())
+    if mine is not None:
+        try:
+            _ask(user, "copies/forget", {}, prove=(mine, "forget"))  # nothing opens these once that key is gone
+        except Refused as exc:
+            log.info("rouhmail: %s", exc)
+    return ""
 
 
 # --- 2. in ----------------------------------------------------------------------------------------------------
@@ -249,8 +474,9 @@ def parse(raw: bytes) -> dict:
             "references": _header(msg, "References")[:2000], "text": _text_of(msg), "files": files}
 
 
-def keep_in(user, remote_id: str, raw: bytes, verified: bool):
-    """One message taken from rouh.land, kept here once (taking it twice keeps it once)."""
+def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0):
+    """One message taken from rouh.land, kept here once (taking it twice keeps it once). `at` is when it
+    first came, for one brought back later."""
     _Box, Msg = _models()
     have = Msg.objects.filter(org_id=str(user.org_id), direction="in", remote_id=remote_id).first()
     if have is not None:
@@ -261,14 +487,15 @@ def keep_in(user, remote_id: str, raw: bytes, verified: bool):
         log.exception("rouhmail: message %s could not be read", remote_id)
         facts = {"subject": "(this message could not be read)", "sent_at": time.time()}
     return Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="in", remote_id=remote_id,
-                              raw=raw, size=len(raw), verified=bool(verified), made_at=time.time(), **facts)
+                              raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(), **facts)
 
 
 _TAKING = threading.Lock()
 
 
 def take(user=None) -> int:
-    """Take everything waiting at rouh.land: each message kept here, then deleted there. The number new."""
+    """Take everything waiting at rouh.land: each message kept here, then only a locked copy stays there.
+    The number new."""
     user = _owner(user)
     if user is None:
         return 0
@@ -282,10 +509,10 @@ def take(user=None) -> int:
         return 0
     new = 0
     try:
-        for _round in range(10):
+        for _round in range(50):
             got = _ask(user, "held", {})
             waiting = [h for h in got.get("held") or [] if isinstance(h, dict) and h.get("id")]
-            done = []
+            done, size = [], 0
             for h in waiting:
                 hid = str(h["id"])[:40]
                 raw = _ask(user, "held/raw", {"id": hid}, whole=True)
@@ -293,6 +520,10 @@ def take(user=None) -> int:
                 keep_in(user, hid, raw, bool(h.get("verified")))
                 new += 0 if before else 1
                 done.append(hid)
+                size += len(raw)
+                if size >= DONE_BYTES:
+                    _ask(user, "held/done", {"ids": done})
+                    done, size = [], 0
             if done:
                 _ask(user, "held/done", {"ids": done})
             if not got.get("more"):
@@ -561,6 +792,9 @@ def summary(user=None, *, most: int = 20) -> dict:
     return {"state": state or "unasked", "address": row.address, "standing": row.standing, "said": row.said,
             "sending": row.sending, "send_new": row.send_new, "cap": row.cap, "sent_today": row.sent_today,
             "hold_days": row.hold_days, "asked_at": row.asked_at, "took_at": row.took_at,
+            "copy_days": row.copy_days, "copies": row.copies, "copies_earlier": row.copies_earlier,
+            "has_key": bool(row.mail_key), "key_saved_at": row.key_saved_at, "missed": row.missed or {},
+            "restore": dict(_RESTORE),
             "unread": mine.filter(direction="in", read_at=0).count(), "total": mine.count(),
             "messages": [_line(m) for m in mine.order_by("-made_at")[:most]]}
 
@@ -593,6 +827,23 @@ def _said_list(s: dict) -> str:
             lines.append(f"#{m['id']} {when} reply to {m['to']} ({m['state']}{': ' + m['why'] if m['why'] else ''}): "
                          f"{m['subject']}")
     return head + "\n" + "\n".join(lines)
+
+
+def _said_safe(s: dict) -> str:
+    """The waiting time, the locked copies and what was missed, in words. Never the key itself: it is
+    shown on the owner's screen only."""
+    said = f"Mail waits {s['hold_days']} days at rouh.land while this Rouh is away."
+    if s["copy_days"]:
+        said += (f" rouh.land keeps {s['copies']} locked copies of collected mail, {s['copy_days']} days each; the mail "
+                 "recovery key that opens them is in Settings, Email and calendar, Rouh's own address, and its owner "
+                 f"{'has saved it' if s['key_saved_at'] else 'has not said they saved it yet'}.")
+    if s["copies_earlier"]:
+        said += (f" {s['copies_earlier']} of them are from before this machine and come back with the earlier key: "
+                 "Bring mail back, in the same place.")
+    total = (s["missed"] or {}).get("total")
+    if total:
+        said += f" {total} emails were never collected in time and are deleted; the same place lists who wrote them."
+    return said
 
 
 def _said_state(s: dict) -> str:
@@ -637,7 +888,7 @@ def run(who, args: dict) -> str:
                 return _said_state(s)
             return (f"Rouh's own address is {s['address']}. Standing: {s['standing']}. "
                     f"{'Replies are on' if s['sending'] else 'Replies are off'}: {s['sent_today']} of {s['cap']} sent "
-                    f"today. {s['said']}").strip()
+                    f"today. {s['said']} {_said_safe(s)}").strip()
     except Refused as exc:
         return str(exc)
     return "Say which: check, list, read, reply, write or status."

@@ -13091,9 +13091,15 @@ $('mboxConnect').addEventListener('click', function () {
  * with a reply to its sender when the sender's own domain confirmed it and
  * replies are on. Check for mail now asks rouh.land at once. A notice of new
  * mail comes here with `?settings=rouh-address`.
+ *
+ * Below the mail: what was never collected in time, with whether its sender was
+ * told, and the mail recovery key (`rouh/rouhmail_key.py`), which opens the
+ * copies rouh.land keeps locked: shown to be saved, and typed on a new machine
+ * to bring the mail back. The key is asked for only when shown, and dropped
+ * from the page when it is hidden again.
  */
 
-var RMAIL = { data: null, busy: false, open: null };
+var RMAIL = { data: null, busy: false, open: null, key: null, back: false, asked: false, poll: 0 };
 
 function rmailWhy(d) {
   if (d.state === 'off') return (d.said || 'Rouh\'s own email addresses are not switched on yet.') + ' Your Rouh gets its address by itself the day rouh.land switches them on.';
@@ -13114,15 +13120,17 @@ function rmailDraw() {
   $('rmailState').textContent = ready ? '' : rmailWhy(d);
   $('rmailCheck').disabled = RMAIL.busy || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
   $('rmailCheck').textContent = RMAIL.busy ? 'Looking...' : 'Check for mail now';
-  if (!ready) return;
+  if (!ready) { $('rmailMissed').hidden = true; $('rmailSafe').hidden = true; return; }
   $('rmailAddress').textContent = d.address;
   $('rmailReplies').textContent = d.sending
     ? 'On, to anyone who wrote first: ' + d.sent_today + ' of ' + d.cap + ' sent today'
     : (d.said || 'Off for now');
   $('rmailHold').textContent = d.hold_days
-    ? 'Up to ' + d.hold_days + ' days at rouh.land while your Rouh is away'
+    ? 'Up to ' + d.hold_days + ' days at rouh.land while your Rouh is away, then the sender is told'
     : 'Only until your Rouh takes it';
   $('rmailLooked').textContent = d.took_at ? whenWords(d.took_at) : 'Not yet';
+  rmailDrawMissed(d);
+  rmailDrawSafe(d);
   var list = $('rmailList');
   list.textContent = '';
   var rows = d.messages || [];
@@ -13154,6 +13162,119 @@ function rmailDraw() {
     li.appendChild(pick);
     list.appendChild(li);
   });
+}
+
+function rmailMail(n) { return n + (n === 1 ? ' email' : ' emails'); }
+
+function rmailDay(ms) {
+  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function rmailTold(m) {
+  if (m.told === 'told') return 'Sender told';
+  if (m.told === 'waiting') return 'Sender will be told';
+  return 'Sender not told: ' + ({
+    unconfirmed: 'the address may be forged',
+    failed: 'the notice could not be delivered'
+  }[m.why] || 'no clear sender');
+}
+
+function rmailDrawMissed(d) {
+  var missed = d.missed || {};
+  var newest = missed.newest || [];
+  $('rmailMissed').hidden = !newest.length;
+  if (!newest.length) return;
+  // Newsletters and automatic emails are counted, not listed: a person's own are what is worth asking for again.
+  var rows = newest.filter(function (m) { return m.why !== 'list' && m.why !== 'automatic'; });
+  var robots = newest.length - rows.length;
+  $('rmailMissedSaid').textContent = rmailMail(missed.total) + ' waited more than ' + d.hold_days + ' days and '
+    + (missed.total === 1 ? 'was' : 'were') + ' deleted unread, so ' + (missed.total === 1 ? 'it' : 'they') + ' cannot be brought back'
+    + (robots ? ', ' + robots + ' of them ' + (robots === 1 ? 'a newsletter or an automatic email' : 'newsletters or automatic emails') : '') + '.';
+  var list = $('rmailMissedList');
+  list.textContent = '';
+  rows.forEach(function (m) {
+    var li = document.createElement('li');
+    li.className = 'mbox-row';
+    var main = document.createElement('div');
+    main.className = 'mbox-main';
+    var top = document.createElement('span');
+    top.className = 'mbox-email';
+    top.textContent = (m.from || 'Somebody') + ': ' + (m.subject || '(no subject)');
+    var sub = document.createElement('span');
+    sub.className = 'mbox-sub';
+    sub.textContent = rmailDay(Date.parse(m.received_at)) + ' · ' + rmailTold(m);
+    main.appendChild(top);
+    main.appendChild(sub);
+    li.appendChild(main);
+    list.appendChild(li);
+  });
+}
+
+function rmailDrawSafe(d) {
+  $('rmailSafe').hidden = !d.has_key;
+  if (!d.has_key) return;
+  var back = d.restore || {};
+  var working = back.state === 'working';
+  $('rmailOlder').hidden = RMAIL.back;
+  $('rmailSafeSaid').textContent = 'rouh.land keeps each email for ' + d.copy_days
+    + ' days after Rouh collects it, locked. Only your mail recovery key opens them'
+    + (d.key_saved_at ? '.' : ', so save it somewhere else: a password manager, or on paper.') ;
+  // Mail from before this machine is here to be had: said first, with the form open for the key.
+  var earlier = d.copies_earlier && !working;
+  if (earlier && !RMAIL.asked) { RMAIL.asked = true; RMAIL.back = true; }
+  $('rmailSaved').className = 'settings-note' + (!earlier && !d.key_saved_at ? ' bad' : '');
+  $('rmailSaved').textContent = earlier
+    ? rmailMail(d.copies_earlier) + ' from before this machine ' + (d.copies_earlier === 1 ? 'is' : 'are')
+      + ' waiting.'
+    : d.key_saved_at ? 'You saved your key on ' + rmailDay(d.key_saved_at * 1000) + '.' : 'You have not saved your key yet.';
+  // While a saved key is being typed, nothing here is about this machine's own.
+  $('rmailSaved').hidden = RMAIL.back && !earlier;
+  $('rmailActs').hidden = RMAIL.back;
+  $('rmailKey').hidden = !RMAIL.key;
+  $('rmailKeyText').textContent = RMAIL.key ? RMAIL.key.key : '';
+  $('rmailKeyShow').textContent = RMAIL.key ? 'Hide my key' : 'Show my key';
+  $('rmailKeyShow').setAttribute('aria-expanded', String(!!RMAIL.key));
+  $('rmailKeyShow').classList.toggle('primary', !RMAIL.key && !d.key_saved_at && !earlier);
+  $('rmailKeySaved').hidden = !!d.key_saved_at;
+  $('rmailBackForm').hidden = !RMAIL.back;
+  $('rmailBackGo').disabled = working;
+  $('rmailBackNo').hidden = working;
+  $('rmailBackGo').textContent = working ? 'Bringing it back...' : 'Bring it back';
+  if (working) rmailSafeSay('Bringing mail back: ' + back.done + ' of ' + back.total + '...');
+  if (working && !RMAIL.poll) {
+    RMAIL.poll = setTimeout(function () {
+      RMAIL.poll = 0;
+      rmailLoad().then(rmailBackEnded);
+    }, 1000);
+  }
+}
+
+// The end of bringing mail back, said once, when the page saw it working.
+function rmailBackEnded() {
+  var back = (RMAIL.data || {}).restore || {};
+  if (back.state !== 'done' && back.state !== 'stopped') return;
+  if (back.state === 'done') {
+    RMAIL.back = false;
+    RMAIL.key = null;
+    $('rmailBackKey').value = '';
+    rmailDraw();
+  }
+  rmailSafeSay(back.said, back.state === 'stopped');
+}
+
+// Saying it is saved is the next thing to press only once it has been copied or downloaded.
+function rmailKeyTaken(taken) {
+  $('rmailKeyCopy').classList.toggle('primary', !taken);
+  $('rmailKeySaved').classList.toggle('primary', taken);
+}
+
+function rmailSafeSay(text, bad) {
+  $('rmailSafeNote').className = 'settings-help' + (bad ? ' bad' : '');
+  if ($('rmailSafeNote').textContent !== text) $('rmailSafeNote').textContent = text;
+}
+
+function rmailPost(url, body) {
+  return rmailAsk(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 function rmailDrawOpen() {
@@ -13248,6 +13369,87 @@ $('rmailCopy').addEventListener('click', function () {
     $('rmailSaid').className = 'settings-help';
     $('rmailSaid').textContent = text + ' is copied.';
   }).catch(function () {});
+});
+
+$('rmailKeyShow').addEventListener('click', function () {
+  rmailSafeSay('');
+  if (RMAIL.key) { RMAIL.key = null; rmailDraw(); return; }
+  rmailPost('/api/settings/rouh-address/key', {}).then(function (out) {
+    if (!out) return;
+    RMAIL.key = out;
+    RMAIL.back = false;
+    rmailKeyTaken(!!(RMAIL.data || {}).key_saved_at);
+    rmailDraw();
+    $('rmailKeyText').focus();
+  }).catch(function (err) { rmailSafeSay(err.message, true); });
+});
+
+$('rmailKeyCopy').addEventListener('click', function () {
+  if (!RMAIL.key) return;
+  var key = RMAIL.key.key;
+  var may = navigator.clipboard && navigator.clipboard.writeText;
+  (may ? navigator.clipboard.writeText(key).catch(function () { return copyTheOldWay(key); }) : copyTheOldWay(key)).then(function () {
+    rmailKeyTaken(true);
+    rmailSafeSay('Copied. Paste it somewhere other than this machine.');
+  }).catch(function () {
+    getSelection().selectAllChildren($('rmailKeyText'));
+    rmailKeyTaken(true);
+    rmailSafeSay('This browser does not let Rouh copy it. It is selected: copy it by hand, or download it as a file.', true);
+  });
+});
+
+$('rmailKeyFile').addEventListener('click', function () {
+  if (!RMAIL.key) return;
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([RMAIL.key.text], { type: 'text/plain' }));
+  a.download = RMAIL.key.file;
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  rmailKeyTaken(true);
+  rmailSafeSay('Downloaded. Move the file somewhere other than this machine.');
+});
+
+$('rmailKeySaved').addEventListener('click', function () {
+  rmailPost('/api/settings/rouh-address/key', { saved: true }).then(function (out) {
+    if (!out) return;
+    RMAIL.data = out;
+    RMAIL.key = null;
+    rmailSafeSay('');
+    rmailDraw();
+    $('rmailKeyShow').focus();
+  }).catch(function (err) { rmailSafeSay(err.message, true); });
+});
+
+$('rmailBack').addEventListener('click', function () {
+  RMAIL.back = true;
+  RMAIL.key = null;
+  rmailSafeSay('');
+  rmailDraw();
+  $('rmailBackKey').focus();
+});
+
+$('rmailBackNo').addEventListener('click', function () {
+  RMAIL.back = false;
+  $('rmailBackKey').value = '';
+  rmailSafeSay('');
+  rmailDraw();
+  $('rmailBack').focus();
+});
+
+$('rmailBackForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  rmailSafeSay('Checking the key...');
+  $('rmailBackGo').disabled = true;
+  rmailPost('/api/settings/rouh-address/restore', { key: $('rmailBackKey').value }).then(function (out) {
+    if (!out) return;
+    RMAIL.data = out;
+    rmailDraw();
+    rmailBackEnded();
+  }).catch(function (err) {
+    $('rmailBackGo').disabled = false;
+    rmailSafeSay(err.message, true);
+    $('rmailBackKey').focus();
+  });
 });
 
 $('rmailClose').addEventListener('click', function () {
@@ -18038,6 +18240,12 @@ $('memorySearch').addEventListener('keydown', function (e) {
   var outcome = q.get('google') || '';
   var said = q.get('say') || '';
   var whenReady = function () {
+    // A link to a card, from a notice or from connecting an account: on a phone it is the card that is
+    // shown, not Chats over it as at the front door (`chShow`, app/chathome.js).
+    if (narrow()) {
+      shared.chatsBoot = false;
+      document.dispatchEvent(new CustomEvent('rouh:chats-hide'));
+    }
     settingsOpen(which === 'telegram' ? 'telegram' : 'email');
     if (which === 'mailboxes') {
       // Back from connecting a read-only mailbox (`rouh/web/mailboxes.py`).

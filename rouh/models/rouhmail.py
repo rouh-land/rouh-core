@@ -1,8 +1,9 @@
 """This Rouh's own email address on rouhmail.com, and the mail in it (`rouh/rouhmail.py`).
 
 Petar, 1 December 2026: "we are going with @rouhmail.com - build that". rouh.land gives every Connected
-Rouh an address from its own name and keeps a message only until the Rouh takes it; the Rouh keeps its
-mail here, in its own database. Every row names the organisation, and the owner it belongs to
+Rouh an address from its own name and keeps a message until the Rouh takes it (30 days at most), then a
+copy locked with the Rouh's own key for 30 days more; the Rouh keeps its mail for good
+here, in its own database. Every row names the organisation, and the owner it belongs to
 (`AGENTS.md`, "Whose data is it").
 """
 from django.db import models
@@ -32,6 +33,18 @@ class RouhMailbox(models.Model):
     asked_at = models.FloatField(default=0)
     took_at = models.FloatField(default=0)
     trouble_at = models.FloatField(default=0)
+    #: The mail recovery key (`rouh/rouhmail_key.py`), sealed with this Rouh's own key (`encryption`), and
+    #: when its owner said they saved it somewhere else (0: not yet).
+    mail_key = models.TextField(blank=True, default="")
+    key_saved_at = models.FloatField(default=0)
+    #: What rouh.land last said it keeps: how many days a locked copy stays, how many there are, and how
+    #: many this Rouh does not have, which open only with an earlier key (it was put back on a new machine).
+    copy_days = models.IntegerField(default=0)
+    copies = models.IntegerField(default=0)
+    copies_earlier = models.IntegerField(default=0)
+    #: Mail that waited too long and was deleted there: {"total", "newest": [{"id", "from", "subject",
+    #: "received_at", "gone_at", "told", "why"}]}, never its words.
+    missed = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "rouhmail_boxes"

@@ -11512,6 +11512,17 @@ a.att-name:hover { text-decoration: underline; }
   border-radius: var(--radius-s); background: var(--bg);
 }
 .rmail-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The mail recovery key, large enough to copy onto paper: its groups break only at their dashes. */
+.rmail-safe > * { margin-top: 0; margin-bottom: 10px; }
+.rmail-safe .settings-help:not(.bad) { color: var(--dim); }
+.rmail-key { display: grid; gap: 10px; }
+.rmail-key[hidden], .rmail-safe > .setting-actions[hidden] { display: none; }
+@media (pointer: coarse), (max-width: 700px) { .rmail-safe .ctl, .rmail-safe input { min-height: 44px; } }
+.rmail-key .mono {
+  margin: 0; padding: 10px 12px; font-size: 15px; line-height: 1.6; color: var(--text); user-select: all;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg);
+}
+.rmail-key .mono:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* The Location card, first in Settings: its values are sentences ("Europe/Lisbon
    · UTC+01:00, summer time (WEST)"), so they wrap rather than being cut off. */
