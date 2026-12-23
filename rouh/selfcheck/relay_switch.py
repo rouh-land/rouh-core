@@ -13,7 +13,9 @@ These hold it, on a relay state in a folder of the check's own:
 - making a sign-in code, of either kind, and using it, leaves the address on, its names, its pass and
   its certificate's names exactly as they were;
 - turning the address off keeps who did it, when and from where, and says so in what Your Rouh's card
-  and Rouh for Mac read (`status()["off"]`, the setup API's ``off_said``).
+  and Rouh for Mac read (`status()["off"]`, the setup API's ``off_said``);
+- a name just chosen stays chosen, however coarse the machine's file times are (23 December 2026: a
+  Mac's name was given by rouh.land and lost here, two writes having got the same file time).
 """
 from __future__ import annotations
 
@@ -83,3 +85,38 @@ def turn_off_is_said() -> None:
         expect("turned off by Maria" in (part.get("off_said") or ""),
                f"Rouh for Mac is not told the address is off: {part.get('off_said')!r}")
         expect(not part.get("reachable"), "an address that is off is said to be reachable")
+
+
+@check("relay_switch", "a chosen name is never lost to two quick writes",
+       "with every write of the relay's state carrying the same file time, as on Rouh for Mac's Linux, a name "
+       "just chosen is still held, by this process and in the file")
+def chosen_name_is_kept() -> None:
+    import json
+    import os
+
+    with _own_relay_state({**HELD, "chosen": "", "cert_for": "still-heron.rouh.is"}) as relay:
+        replace = os.replace
+
+        def same_time(src, dst):
+            os.utime(src, ns=(10**18, 10**18))
+            replace(src, dst)
+
+        os.replace = same_time
+        try:
+            relay._change(checked_at=1.0)
+            relay.read()
+            relay._change(land_changes=[])
+            relay._change(chosen="maria-home.rouh.is", chosen_at=2.0)
+            expect(relay.read().get("chosen") == "maria-home.rouh.is", "a name just chosen is not read back")
+            relay._change(checked_at=3.0)
+            with open(relay._state_file(), encoding="utf-8") as fh:
+                kept = json.load(fh)
+            expect(kept.get("chosen") == "maria-home.rouh.is", "the write after a chosen name put the older state back")
+            # Another process writing the file at the very same time is seen too.
+            other = relay._state_file() + ".other"
+            with open(other, "w", encoding="utf-8") as fh:
+                json.dump({**kept, "chosen": "thor.rouh.is"}, fh)
+            os.replace(other, relay._state_file())
+            expect(relay.read().get("chosen") == "thor.rouh.is", "a write of another process is not seen")
+        finally:
+            os.replace = replace

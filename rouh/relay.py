@@ -185,23 +185,32 @@ def _state_file() -> str:
 _READ: dict = {"at": None, "held": {}}
 
 
+def _stamp(st: os.stat_result) -> tuple:
+    return st.st_ino, st.st_mtime_ns, st.st_size
+
+
 def read() -> dict:
-    """The state, read again only when the file changed: every request asks `through`."""
+    """The state, read again only when the file changed: every request asks `through`.
+
+    The time alone does not say so. Before Linux 6.13 (Rouh for Mac's own Linux is 6.8) two writes
+    a few milliseconds apart get the same time, so the second was not seen here, and the next
+    `_change` wrote the older state back over it. On 23 December 2026 that lost a Mac's name just
+    chosen: rouh.land had given it, and the Rouh waited for nothing. So this process keeps what it
+    wrote itself (`_write`), and tells files apart by their inode and size too."""
     path = _state_file()
     try:
-        at = os.stat(path).st_mtime_ns
-    except OSError:
-        return {}
-    if _READ["at"] == at:
-        return dict(_READ["held"])
-    try:
-        with open(path, encoding="utf-8") as fh:
-            held = json.load(fh)
+        if _READ["at"] == _stamp(os.stat(path)):
+            return dict(_READ["held"])
+        # Under the lock, so an older state is never kept here over one just written.
+        with _LOCK:
+            with open(path, encoding="utf-8") as fh:
+                at = _stamp(os.fstat(fh.fileno()))
+                held = json.load(fh)
+            held = held if isinstance(held, dict) else {}
+            _READ.update(at=at, held=held)
+            return dict(held)
     except (OSError, ValueError):
         return {}
-    held = held if isinstance(held, dict) else {}
-    _READ.update(at=at, held=held)
-    return dict(held)
 
 
 def _write(held: dict) -> None:
@@ -210,7 +219,9 @@ def _write(held: dict) -> None:
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(held, fh, indent=1, sort_keys=True)
     os.chmod(tmp, 0o600)
+    at = _stamp(os.stat(tmp))
     os.replace(tmp, path)
+    _READ.update(at=at, held=dict(held))
 
 
 def _change(**changes) -> dict:
@@ -468,6 +479,7 @@ def claim(user=None, *, rotate: bool = False) -> dict:
     from . import version_report
 
     me, row = _identity(user)
+    chosen_before = read().get("chosen_at")
     url = urljoin(service_url(), "claim")
     payload = {"v": 1, "public_key": me["public"], "name": me["name"], "tag": me["tag"],
                "birth": row.birth_statement, "changes": row.key_changes or [],
@@ -509,15 +521,19 @@ def claim(user=None, *, rotate: bool = False) -> dict:
     _keep_land_changes(answer)
     chosen = str(answer.get("chosen") or "").strip().lower().rstrip(".")
     aliases = [str(a).strip().lower().rstrip(".") for a in answer.get("aliases") or [] if str(a).strip()]
-    held = _change(
-        hostname=host, https_port=int(answer.get("https_port") or 443),
-        chosen=chosen or None, aliases=[a for a in aliases if a != host] or None,
-        server_addr=str(relay["server_addr"]), server_port=int(relay["server_port"]), user=user_name,
-        server_name=str(relay.get("server_name") or "") or None, ca=str(relay.get("ca") or "") or None,
-        auth_token=_box().seal(str(relay.get("auth_token") or "")), secret=_box().seal(token),
-        limit_bytes=int(answer.get("limit_bytes") or 0) or None, usage_url=str(answer.get("usage_url") or "") or None,
-        public_key=me["public"], claimed_at=time.time(), pending=None, claim_error=None,
-        mark=read().get("mark") or secrets.token_urlsafe(24))
+    with _LOCK:
+        names = {"chosen": chosen or None, "aliases": [a for a in aliases if a != host] or None}
+        if read().get("chosen_at") != chosen_before:
+            # A name was chosen here while this claim was on its way: its answer may be from before that.
+            names = {}
+        held = _change(
+            hostname=host, https_port=int(answer.get("https_port") or 443), **names,
+            server_addr=str(relay["server_addr"]), server_port=int(relay["server_port"]), user=user_name,
+            server_name=str(relay.get("server_name") or "") or None, ca=str(relay.get("ca") or "") or None,
+            auth_token=_box().seal(str(relay.get("auth_token") or "")), secret=_box().seal(token),
+            limit_bytes=int(answer.get("limit_bytes") or 0) or None, usage_url=str(answer.get("usage_url") or "") or None,
+            public_key=me["public"], claimed_at=time.time(), pending=None, claim_error=None,
+            mark=read().get("mark") or secrets.token_urlsafe(24))
     allow_host()
     log.info("relay: %s claimed %s", me["name"], host)
     try:
@@ -743,6 +759,8 @@ _NAME_LOCK = threading.Lock()
 #: How long a newly chosen name may take to answer before the screen says so and offers Try again.
 #: The supervisor goes on trying after it, more slowly.
 NAME_PATIENCE = 180.0
+#: ... and after this long the screen says what it is still waiting for.
+NAME_SLOW = 60.0
 #: How soon the certificate of a newly chosen name is asked for again after a try that failed:
 #: 10 s, 20 s, 40 s, then every minute while the name is fresh (`NAME_FRESH`), never 15 minutes.
 NAME_RETRY = (10.0, 20.0, 40.0, 60.0)
@@ -814,7 +832,13 @@ def retry_name() -> dict:
     for at once), and the screen's three minutes start again."""
     held = read()
     if not held.get("chosen"):
-        return {"chosen": "", "addresses": hostnames(held)}
+        # The screen waits on a name this Rouh does not hold (23 December 2026): rouh.land knows it.
+        if _what_land_holds() is None:
+            raise Refused("rouh.land could not be asked which name is yours just now. Try again in a moment.")
+        held = read()
+        if not held.get("chosen"):
+            raise Refused("rouh.land has no name for this Rouh yet, so there is nothing to set up. Choose it again.")
+        _change(chosen_claimed_at=time.time())
     _change(chosen_at=time.time(), chosen_ok_at=None, name_said=None)
     SUPERVISOR.restart_wanted = True
     SUPERVISOR.cert_now = True
@@ -840,10 +864,29 @@ def name_progress(held: dict | None = None, now: float | None = None) -> dict:
            "detail": _name_detail(held)}
     if chosen in _cert_names(held) and float(held.get("chosen_ok_at") or 0) >= since:
         return {**out, "state": "ready", "said": f"{chosen} is ready.", "detail": ""}
+    if held.get("on") is False:  # turned off by its owner; missing only means nobody chose yet
+        return {**out, "state": "failed",
+                "said": f"{chosen} is yours, but this Rouh's address is turned off, so it can't open yet. "
+                        "Turn it on in Rouh, under Your Rouh."}
     if now - since > NAME_PATIENCE:
         return {**out, "state": "failed",
-                "said": "Your new address isn't working yet. Rouh keeps trying; press Try Again to start over."}
+                "said": f"{chosen} is yours, but it isn't working yet: {_name_waits_on(held)}. "
+                        "Rouh keeps trying; press Try Again to start over."}
+    if now - since > NAME_SLOW:
+        return {**out, "state": "working",
+                "said": f"This is taking longer than usual: {_name_waits_on(held)}. Rouh keeps trying."}
     return {**out, "state": "working", "said": "Setting up your address… this can take a minute."}
+
+
+def _name_waits_on(held: dict) -> str:
+    """The one thing a chosen name is still waiting for, in plain words."""
+    if held.get("chosen") in _cert_names(held):
+        return "it doesn't open from the internet yet"
+    if not SUPERVISOR.carried_up:
+        return f"this Rouh has no connection to {domain()} right now"
+    if float(held.get("name_routed_at") or 0) >= float(held.get("chosen_at") or 0):
+        return "its security certificate hasn't come yet"
+    return f"{domain()} doesn't send it to this Rouh yet"
 
 
 def _name_detail(held: dict) -> str:
@@ -1811,6 +1854,9 @@ class Supervisor:
         # The names frpc was started with on its https side (`frpc_config`: only those the certificate
         # covered then), so a name the certificate covers since is never left off it.
         self.locked: list[str] = []
+        # Every name frpc was started with, and whether its line to the relay was up at the last look.
+        self.carried: list[str] = []
+        self.carried_up = False
 
     # what the page sees
 
@@ -1886,6 +1932,7 @@ class Supervisor:
         cfg = os.path.join(folder(), "frpc.toml")
         text = frpc_config(held, self.admin_port, local)
         self.locked = [n for n in hostnames(held) if n in _cert_names(held)]
+        self.carried = hostnames(held)
         with open(cfg, "w", encoding="utf-8") as fh:
             fh.write(text)
         os.chmod(cfg, 0o600)
@@ -1987,14 +2034,22 @@ class Supervisor:
                     log.warning("relay: the certificate covers %s, which frpc does not carry yet: starting it again",
                                 ", ".join(n for n in hostnames(held) if n in _cert_names(held) and n not in self.locked))
                     self.restart_wanted = True
+                if (self.proc is not None and self.proc.returncode is None and not self.restart_wanted
+                        and set(hostnames(held)) - set(self.carried)):
+                    log.warning("relay: frpc does not carry %s yet: starting it again",
+                                ", ".join(n for n in hostnames(held) if n not in self.carried))
+                    self.restart_wanted = True
                 if self.proc is None or self.proc.returncode is not None or self.restart_wanted:
                     if self.proc is not None and self.proc.returncode is not None:
                         log.warning("relay: frpc ended (%s); starting it again", self.proc.returncode)
                     self.restart_wanted = False
                     await self._end()
+                    # Read after the wish is taken: a name chosen since the top of this look goes with it.
+                    held = read()
                     await self._spawn(held)
                     await asyncio.sleep(1.5)
                 proxies = await self._proxies()
+                self.carried_up = proxies.get("http") == "running"
                 now = time.time()
                 if self.cert_now:
                     self.cert_now = False
