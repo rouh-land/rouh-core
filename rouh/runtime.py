@@ -1146,11 +1146,14 @@ async def _heartbeat_changed() -> None:
         await timekeeper.tell(await asyncio.to_thread(telegram.phone_owner, tenancy))
 
 
-async def _decision_to_task(folder: str, text: str) -> tuple[str, str]:
+async def _decision_to_task(folder: str, text: str, theirs: str = "") -> tuple[str, str]:
     """The owner's answer to a task's question, given anywhere but the task's own page: said in the
     chat the task's answers go into (`conversations.answer_for_task`) as his own words, the
     way a message from his phone is (`_phone_turn`), and answered there. Waits for a turn
-    already running in that chat to end rather than talk over it."""
+    already running in that chat to end rather than talk over it.
+
+    `theirs` is the answer alone, when the owner gave it himself: kept as his words with a job the
+    turn starts, and never the question around it, which Rouh or a job wrote."""
     chat = await asyncio.to_thread(conversations.answer_for_task, folder)
     if not chat:
         return "", ""
@@ -1159,7 +1162,7 @@ async def _decision_to_task(folder: str, text: str) -> tuple[str, str]:
             break
         await asyncio.sleep(2.0)
     await Hub.mirror(None, "user", text, chat=chat)
-    await Turns.start(chat, text, asked_by=None, speak=False, answer_now=True)
+    await Turns.start(chat, text, asked_by=None, speak=False, answer_now=True, theirs=theirs)
     with contextlib.suppress(Exception):
         await announce_chats()
     row = await asyncio.to_thread(memory.chat, chat) or {}
@@ -1219,7 +1222,8 @@ async def _push_reply(who, chat: str, text: str) -> None:
     speaker_was = SPEAKER.set(who)
     how_was = thoughts.HOW.set("phone_push")
     try:
-        turn = await Turns.start(chat, text, asked_by=None, speak=False, answer_now=True, also=heard)
+        turn = await Turns.start(chat, text, asked_by=None, speak=False, answer_now=True, also=heard,
+                                 person=True)
     finally:
         thoughts.HOW.reset(how_was)
         SPEAKER.reset(speaker_was)
@@ -4651,9 +4655,15 @@ class Turn:
     def __init__(self, chat: str, turn_id: int, asked_by: "Session | None",
                  model: str, speak: bool, asked=None,
                  slot: "memory_mod.Slot | None" = None, note: bool = False,
-                 also=None, heard: str = ""):
+                 also=None, heard: str = "", person: bool = False, theirs: str = ""):
         self.chat = chat
         self.turn_id = turn_id
+        #: The person's own words though no tab of theirs asked it: what they typed before a
+        #: restart (`_answer_held`), or a reply from their phone's push (`_push_reply`).
+        self.person = person
+        #: The person's own words inside a turn that is not theirs whole: their answer to a
+        #: task's question, said in its chat (`his_word.GIVEN`).
+        self.theirs = theirs
         #: How the person's words came: said into the microphone, a Telegram
         #: voice note, typed, a Telegram text, or a note of Rouh's own
         #: (`rouh/replymode.py`). Given by the doorway they came in at, or read
@@ -4957,9 +4967,12 @@ class Turn:
             return
         first = self.waiting[0]
         tab = first.get("by")
-        if tab is not None and tab.closed:
-            tab = None
-        speak = bool(tab is not None and tab.voice_replies and voice.ready)
+        # The tab may have closed meanwhile (a phone locked, a connection dropped): the message is
+        # still theirs, so the turn keeps the tab it was typed in and only does not speak. Until
+        # 24 December 2026 it was dropped here, so the turn was nobody's (`signups.PERSON_TURN`),
+        # and a build asked for in it had none of the owner's words behind it: refused rouh.land,
+        # it asked them for what they had just asked for (Decision 581).
+        speak = bool(tab is not None and not tab.closed and tab.voice_replies and voice.ready)
         await Turns.start(self.chat, first["content"], asked_by=tab, speak=speak,
                           answer_now=True, follows=self, heard="typed")
 
@@ -5018,17 +5031,23 @@ class Turn:
         # screen of theirs, or written from their own Telegram. Only those words can
         # authorize a sign-up, and only in such a turn (`rouh/signups.py`); a note of
         # Rouh's software - a job's report, a hand-back, an email, a reminder - never.
-        person = not self.note and (self.asked_by is not None
+        person = not self.note and (self.asked_by is not None or self.person
                                     or telegram_chat.FROM_PHONE.get() is not None)
         signups.PERSON_TURN.set(person)
+        # What the person says inside this turn besides its question, kept with a run it starts
+        # (`his_word.words_now`): an answer of theirs it carries, and what they send while it runs.
+        from . import his_word
+
+        his_word.GIVEN.set([self.theirs] if self.theirs else [])
         # Asked at a tab while demo mode is on: the turn is on the stage, in front of an
         # audience. It is drawn as it is, told nothing of the person's memory, rules or
         # words, and offered only tools that see nothing of theirs (`rouh/demo.py`).
-        if person and self.asked_by is not None and telegram_chat.FROM_PHONE.get() is None:
+        if person and telegram_chat.FROM_PHONE.get() is None:
             try:
                 from . import demo
+                from .tenancy import speaker
 
-                me = getattr(self.asked_by, "me", None)
+                me = getattr(self.asked_by, "me", None) if self.asked_by is not None else speaker()
                 preview = bool(getattr(self.asked_by, "demo_preview", False))
                 if me is not None and (preview or await asyncio.to_thread(demo.is_on, me)):
                     demo.stage_turn(self.turn_id, self.chat)
@@ -5692,7 +5711,7 @@ class Turns:
                     slot: "memory_mod.Slot | None" = None,
                     note: bool = False, also=None,
                     follows: "Turn | None" = None, heard: str = "",
-                    tier: str = "") -> "Turn":
+                    tier: str = "", person: bool = False, theirs: str = "") -> "Turn":
         """Every turn starts here, so a deploy about to restart Rouh holds new ones back here
         (`rouh/answers_now.py`): the turn waits, and what the person asked on a screen is
         kept on disk too, so a restart that comes first does not lose it. A turn that carries
@@ -5713,7 +5732,8 @@ class Turns:
         try:
             return await cls._start(chat, user_content, asked_by=asked_by, speak=speak,
                                     answer_now=answer_now, slot=slot, note=note, also=also,
-                                    follows=follows, heard=heard, tier=tier)
+                                    follows=follows, heard=heard, tier=tier, person=person,
+                                    theirs=theirs)
         finally:
             answers_now.end(starting)
 
@@ -5723,7 +5743,7 @@ class Turns:
                      slot: "memory_mod.Slot | None" = None,
                      note: bool = False, also=None,
                      follows: "Turn | None" = None, heard: str = "",
-                     tier: str = "") -> "Turn":
+                     tier: str = "", person: bool = False, theirs: str = "") -> "Turn":
         """Answer this, in this thread, and hand the turn back.
 
         The thread may be a draft - a task opened, or New chat pressed, with
@@ -5798,7 +5818,8 @@ class Turns:
             user_content = question_of["content"]
         cls._last += 1
         turn = Turn(chat, cls._last, asked_by, model=model, speak=speak,
-                    asked=user_content, slot=slot, note=note, also=also, heard=heard)
+                    asked=user_content, slot=slot, note=note, also=also, heard=heard,
+                    person=person, theirs=theirs)
         turn.picked_tier = tier
         turn.chat_choice = own
         turn.waiting = carried
@@ -8532,7 +8553,8 @@ async def _answer_held() -> None:
                  chat, time.time() - float(row.get("at") or time.time()))
         try:
             with speaking(me):
-                await Turns.start(chat, row["content"], asked_by=None, speak=False,
+                # Kept only for a turn a tab of theirs asked (`Turns.start`), so it is theirs still.
+                await Turns.start(chat, row["content"], asked_by=None, speak=False, person=me is not None,
                                   note=bool(row.get("note")), heard=str(row.get("heard") or ""))
         except Exception:
             log.exception("a turn held over the restart could not be started in %s", chat)

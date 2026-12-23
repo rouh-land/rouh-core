@@ -1140,7 +1140,11 @@ Where a standing rule already lets it go - mail from Rouh's own inbox to the peo
 A tool that is in no table is risky: it fails closed.
 
 **"Rouh, I need X."** For what no tool gives, a job calls `request_from_rouh` with what it needs, why, and what it does meanwhile, and carries on.
-That alone asks a model, on its own pick on the Models page ("What a job asks Rouh for", Cheaper), through the LLM service: whether a tool the job already has does it, whether only the owner can give it (one decision, shared by every job that asks the same gap), or neither.
+That alone asks a model, on its own pick on the Models page ("What a job asks Rouh for", Cheaper), through the LLM service: whether a tool the job already has does it, whether it is access the job reaches already, whether only the owner can give it (one decision, shared by every job that asks the same gap), or neither.
+What the owner asked for already is never asked again (24 December 2026, Decision 581: a build the owner asked for asked to change and deploy rouh.land).
+What the run reaches is worked out as it asks (`run_access.reaches`) and shown to the model, so access it has is said to it rather than asked for; and what is left for the owner is first judged against his own words for the job and his standing rules (`his_word.judge_need`), and settled as "word" when they cover it.
+Neither hands the job anything: money, deleting for good, access for an outsider, sending or publishing in his name and Rouh's own rules are asked whatever the judge says, as is all a contact's, a process's or a wordless run asks, all in Restricted, and whatever cannot be judged.
+**His words reach the job however they came in**: a message whose tab closed before its turn began, one kept over a restart, one from a phone's push, one sent while an answer was being written, and his own answer to a task's question all count as his (`runtime.Turn.person`, `his_word.GIVEN`); the note, email or report a turn answers never does.
 Every such ask, and every call that waited on the owner, is a row of `job_requests` with its job, scope, outcome and cost, and Metabolism lists them by gap, the most asked first, in a brown toggle, "What jobs asked Rouh for".
 
 **Files out of mail** are two of the gateway's tools (`rouh/job_mail.py`).

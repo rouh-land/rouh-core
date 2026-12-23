@@ -304,6 +304,22 @@ def _alias(server: dict) -> str:
     return "rouh-host" if name == "host" else name
 
 
+async def reaches(run: str) -> tuple[list[str], str]:
+    """([the five items this run reaches right now], why it reaches none) for `job_gateway.request`:
+    what is standing here and what the owner's switch hands this run, worked out as it asks and not
+    as it started. Fails closed."""
+    try:
+        _kind, free, why = await free_now(run)
+        if not free:
+            return [], why
+        have = standing()
+    except Exception:  # noqa: BLE001 - it reaches nothing that is known
+        log.exception("what run %s reaches could not be read", run)
+        return [], "it could not be read"
+    return (["internet"] + (["github"] if have["github"] else [])
+            + [k for k in ("rouh-land", "relay", "host") if k in have["servers"]]), ""
+
+
 async def reach_text(run: str) -> str:
     """What this run reaches, for the end of its agent instructions: the owner's Unrestricted run is
     told each thing and to use it to take an obstacle away; every other run is told in one line
@@ -777,5 +793,5 @@ def last() -> dict:
 
 
 __all__ = ["GPU", "HARDWARE", "ITEMS", "NAMES", "entries", "free_now", "hardware_for", "hardware_state",
-           "reach_text", "items", "last", "now", "proxy_state", "seal", "seal_ok",
+           "reach_text", "reaches", "items", "last", "now", "proxy_state", "seal", "seal_ok",
            "standing", "start", "sync_once", "trip", "verify", "write_runs"]

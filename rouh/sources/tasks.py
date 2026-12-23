@@ -202,7 +202,11 @@ class TaskSource(Source):
             if by:
                 # Not his words: the answer of somebody he gave authority over this task.
                 text = f"{number}{head}{row.question}\n{by}"
-        chat, title = await hooks.deliver_task(task.folder, text)
+        # His answer alone goes with it as his words, only when he gave it himself: not a
+        # delegate's, Rouh's, or one a timer gave.
+        his = said if (row.answer or {}).get("choice") != ["find"] \
+            and str(row.answered_by or "") == str(who.user_id) else ""
+        chat, title = await hooks.deliver_task(task.folder, text, his)
         if not chat:
             return Applied(False, "Its chat could not be opened.")
         if (row.answer or {}).get("choice") != ["find"]:

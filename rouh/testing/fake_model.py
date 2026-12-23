@@ -1926,6 +1926,10 @@ def a_job_request(body: dict) -> str:
     if tool:
         return json.dumps({"outcome": "tool", "tool": tool.group(1), "gap": gap,
                            "how": "Call it with what the work needs."})
+    # `HAS REACH <item>` says it is access the job reaches already (`run_access.ITEMS`).
+    reach = re.search(r"HAS REACH ([a-z-]+)", said)
+    if reach:
+        return json.dumps({"outcome": "reach", "reach": reach.group(1), "gap": gap})
     if "NEEDS OWNER" in said:
         # `HANDS ON` makes it something the owner does with their own hands: an action.
         hands = "HANDS ON" in said

@@ -494,7 +494,7 @@ USES: tuple[Use, ...] = (
     # done". A job's call that would wait on his yes is first read against his own words for
     # the job and his standing rules (`rouh/his_word.py`); covered, it runs.
     Use("his_word", "Runs and helpers", "Whether you already asked for this",
-        "Reads a background job's call that would otherwise wait on your yes against your own "
+        "Reads a background job's call or request that would otherwise wait on your yes against your own "
         "words for that job and your standing rules: when they already ask for it, it runs and is "
         "listed under Done on your word on the Metabolism page.", purposes=("his_word",), claude_code_on_plan=True),
     Use("subagent", "Runs and helpers", "Helpers",

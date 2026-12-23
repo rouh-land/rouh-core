@@ -333,6 +333,7 @@ In Unrestricted a risky call of the owner's own live run runs at once through th
 Each such call is a row of What Rouh did, on the same page, with Undo where the service keeps what was there (Cloudflare does).
 Still asked in every mode (`unrestricted.STILL_ASKS`): money not checked in code against the owner's caps, deleting their data for good, and giving credentials or access to somebody outside.
 A run a trusted contact's mail or one of Rouh's processes started never gets it, nor an ended run, nor one with no words of the owner's behind it.
+A job's request_from_rouh for what such a run reaches already, or for leave the owner's own words cover, is no decision either (24 December 2026, `docs/design-notes.md` under "Rouh, I need X").
 
 A bundle of one job's calls is now named by its own calls only, and each call in it is an item of its own, answered yes or no one by one or all at once (`ApprovalSource._job_calls`, `apply`).
 

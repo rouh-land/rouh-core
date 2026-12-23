@@ -617,7 +617,8 @@ async def after_applied(who, row, got) -> str:
     elif verb == ANOTHER:
         lines.append("So carry the work on that way.")
     try:
-        chat, _title = await hook(task.folder, "\n".join(lines))
+        his = said if str(row.answered_by or "") == str(who.user_id) else ""
+        chat, _title = await hook(task.folder, "\n".join(lines), his)
     except Exception:  # noqa: BLE001 - what the job was told stands
         log.exception("actions: %s could not be said in task %s's chat", row.id, task_id)
         return ""

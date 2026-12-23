@@ -18,7 +18,8 @@ log = logging.getLogger("rouh.decision_sources")
 class Hooks:
     """What the runtime lends the adapters. None until the runtime sets it."""
 
-    #: async (folder, text) -> (chat id, chat title): his answer said in the task's chat.
+    #: async (folder, text, his own words in it or "") -> (chat id, chat title): his answer said
+    #: in the task's chat.
     deliver_task = None
     #: The live heartbeat (`heartbeat.LIVE`).
     heartbeat = None

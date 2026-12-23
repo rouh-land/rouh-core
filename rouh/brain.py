@@ -2558,6 +2558,8 @@ class Brain:
         Handed back as the messages to add to this turn's request, files and
         all (`attachments.hydrate`).
         """
+        from . import his_word
+
         waiting = steer() if steer is not None else []
         if not waiting:
             return []
@@ -2572,6 +2574,8 @@ class Brain:
                           "text": one.get("text") or "",
                           "attachments": one.get("files") or []})
             out.append({"role": "user", "content": one["content"]})
+            # Theirs, whatever woke this turn: a build asked for here keeps it (`his_word.words_now`).
+            his_word.heard(one.get("text"))
         log.info("took in %d message(s) the person sent during the turn in %s",
                  len(taken), session_id)
         await emit({"type": "steer_taken", "taken": taken, "root": question.slot.root})
