@@ -1158,8 +1158,12 @@ async def finish_run(s: dict, args: dict) -> str:
     got = progress(s)
     _change(run={**run, "done": {"outcome": outcome, "said": said, "at": time.time(), "phase": got["phase"]}})
     last = s.get("last") or {}
-    if float(last.get("at") or 0) < float(run.get("at") or 0):
-        # The run ended before the walk said anything: what it saw is the outcome.
+    guessed = last.get("id") == f"run-ended-{run['id']}"
+    if guessed and outcome == "updated":
+        _change(retry_release=None, retry_at=None)
+    if guessed or float(last.get("at") or 0) < float(run.get("at") or 0):
+        # The run ended before the walk said anything, or Rouh only guessed that it had ended: what
+        # it saw is the outcome.
         last = {"ok": outcome == "updated", "at": time.time(), "release": (run.get("release") or {}).get("commit"),
                 "label": label((run.get("release") or {}).get("commit", ""), run.get("release")),
                 "said": said or got["said"], "by": run.get("by") or "", "id": f"run-{run['id']}",
@@ -1184,6 +1188,13 @@ async def act(job: str, action: str, args: dict) -> dict:
             # Rouh wrote the finished update down a moment before its run said so (`check_run`).
             return {"ok": True, "text": "Kept. Rouh had already written this update down as "
                                         f"{done['outcome']}, and says it in its Rouh updates chat. You can end now."}
+        if action == "done" and done.get("by_rouh"):
+            # Rouh took this run for ended while it was still at work (`check_run`), and wrote the update
+            # down as failed. Its own word replaces that guess (the stack test, 23 December 2026).
+            try:
+                return {"ok": True, "text": await finish_run(state(), args if isinstance(args, dict) else {})}
+            except Refused as exc:
+                return {"ok": False, "text": str(exc)}
         return {"ok": False, "text": "This update has already been said to be over."}
     if not run.get("done"):
         _change(run={**run, "tool_at": time.time()})
