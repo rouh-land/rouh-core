@@ -246,11 +246,11 @@ def agent_instructions_page(s: Stack) -> None:
 
 @check("page.anatomy")
 def anatomy_page(s: Stack) -> None:
-    """Anatomy, its six groups' pages, each drawn from the genes."""
+    """Anatomy, its seven groups' pages, each drawn from the genes."""
     page(s, "/anatomy")
     groups = api(s, "/api/anatomy", "groups")["groups"]
-    expect(len(groups) == 6, f"Anatomy has {len(groups)} groups, not six")
-    for g in ("you", "your-rouh", "connections", "behaviour", "money", "meta"):
+    expect(len(groups) == 7, f"Anatomy has {len(groups)} groups, not seven")
+    for g in ("you", "your-rouh", "rouh-mail", "connections", "behaviour", "money", "meta"):
         page(s, f"/anatomy/{g}")
     # What moved on 4 November 2026 left nothing behind: its old addresses are not found, and
     # rouh.land's own return address answers only a return with a code (`addressing.ROUH_LAND_RETURN`).
