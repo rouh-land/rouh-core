@@ -30100,7 +30100,7 @@
     "#rmlView [data-decide]"
    ],
    "name": "Let in or keep out",
-   "say": "Settles this sender. Each Let in takes their mail from now on, with everything they already wrote, and says which box it goes to. Keep out hides it all without telling them. Undo follows, and you can change it later on their page.",
+   "say": "Settles this sender. Let in sends their mail to your Inbox, with everything they already wrote; Reading and Receipts let them in too, to those boxes. Keep out hides it all without telling them. Undo follows, and you can change it later on their page.",
    "guide": [
     "settings-connections#Rouh's own address"
    ],

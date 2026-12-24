@@ -132,7 +132,8 @@ button.rml-face:hover > span { box-shadow: 0 0 0 2px var(--accent); }
 .rml-first > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .rml-first i { font-style: normal; font-size: 13px; }
 .rml-doors { display: flex; flex-wrap: wrap; gap: 8px; }
-.rml-doors .out { margin-left: auto; }
+.rml-doors .rml-btn { min-width: 128px; }
+.rml-or { margin: 0; min-height: 44px; gap: 16px 14px; }
 .rml-kept { padding: 12px 0; border-bottom: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .rml-kept > div { min-width: 0; display: grid; font-size: 13.5px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
 .rml-kept b { font-weight: 600; font-size: 15px; color: var(--text); }
@@ -284,8 +285,7 @@ a.rml-file:hover { border-color: var(--dim); }
   .rml-letter .rml-words { margin-left: 0; }
   .rml-letter > .rml-btn { margin-left: -16px; }
   .rml-doors { display: grid; grid-template-columns: 1fr 1fr; }
-  .rml-doors .out { margin-left: 0; }
-  .rml-doors .rml-btn { padding: 0 8px; }
+  .rml-doors .rml-btn { min-width: 0; }
   .rml-msg.mine { margin-left: 16px; }
   .rml-msg time { margin-left: 0; }
   .rml-files li { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 12px; }

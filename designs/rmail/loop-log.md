@@ -22,3 +22,11 @@ Kept, and why: the sender's name between several read in one go (it opens their 
 
 Bring back is Remind me; each Let in says the box; Keep out is first and strongest for somebody who may be pretending; the reply box says the address it goes from; "3 messages" in words; the day on every message; About <name> for the sender's page; Close says the words are kept; Reply is quiet once answered.
 Left: the round menu button, its rings, the cost and Contents over the page are every page's, not Rmail's; an Undo after sending (rouh.land sends within a minute, so it would need a wait there); pictures shown inside a message (a file is only ever saved, on purpose).
+
+## After the second (3150, managed it in 9 steps)
+
+Let in and Keep out are two buttons in the same places on every card, the safer one the stronger; Reading and Receipts come under them with what each is for; "Your note:" on a note in the list; "From Rouh's address" on the reply box, and no address on the sent reply.
+
+## After the third (3151, managed it in 9 steps)
+
+No accent on Let in, which read as advice; "On its way" alone. Landed by the rule after three rounds; what is left on the list: whose name the person sees, an Undo after sending, pictures shown in a message, three ways of "not now" told apart, and what floats over every page of Rouh.

@@ -149,7 +149,8 @@ button.rml-face:hover > span { box-shadow: 0 0 0 2px var(--accent); }
 .rml-first > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .rml-first i { font-style: normal; font-size: 13px; }
 .rml-doors { display: flex; flex-wrap: wrap; gap: 8px; }
-.rml-doors .out { margin-left: auto; }
+.rml-doors .rml-btn { min-width: 128px; }
+.rml-or { margin: 0; min-height: 44px; gap: 16px 14px; }
 .rml-kept { padding: 12px 0; border-bottom: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .rml-kept > div { min-width: 0; display: grid; font-size: 13.5px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
 .rml-kept b { font-weight: 600; font-size: 15px; color: var(--text); }
@@ -301,8 +302,7 @@ a.rml-file:hover { border-color: var(--dim); }
   .rml-letter .rml-words { margin-left: 0; }
   .rml-letter > .rml-btn { margin-left: -16px; }
   .rml-doors { display: grid; grid-template-columns: 1fr 1fr; }
-  .rml-doors .out { margin-left: 0; }
-  .rml-doors .rml-btn { padding: 0 8px; }
+  .rml-doors .rml-btn { min-width: 0; }
   .rml-msg.mine { margin-left: 16px; }
   .rml-msg time { margin-left: 0; }
   .rml-files li { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 12px; }
@@ -790,7 +790,7 @@ window.fetch = function (path, o) {
       (at().view === 'from' && r.count < 2 ? '' : '<span class="rml-who">' + (at().view === 'from' ? '' : '<b>' + esc(r.who) + '</b>') + (b ? '<i>' + (b.new ? many(b.new, 'new', 'new') + ' of ' + b.n : many(b.n, 'conversation', 'conversations')) + '</i>' : r.count > 1 ? '<i>' + r.count + ' messages</i>' : '') + '</span>') +
       '<span class="rml-title">' + esc(r.title) + '</span>' +
       '<span class="rml-preview">' + (r.answered && !r.unsent ? 'Replied: ' : '') + esc(r.preview) + '</span>' +
-      (r.note ? '<span class="rml-note">' + svg('note') + '<span>' + esc(r.note) + '</span></span>' : '') +
+      (r.note ? '<span class="rml-note">' + svg('note') + '<span>Your note: ' + esc(r.note) + '</span></span>' : '') +
       (r.unsent ? '<span class="rml-flag">' + svg('warn') + 'Your reply was not sent</span>' : '') +
       (!r.confirmed ? '<span class="rml-flag">' + svg('warn') + 'Sender not confirmed</span>' : '') + '</button>' +
       '<span class="rml-end"><time>' + (r.back_at && r.back_at * 1000 > Date.now() ? when(r.back_at, true) : when(r.at)) + '</time><span>' + (r.muted ? '<span role="img" aria-label="Muted">' + svg('mute') + '</span>' : '') +
@@ -900,12 +900,11 @@ window.fetch = function (path, o) {
   function unsure(addr, open) {
     return '<p class="rml-flag">' + svg('warn') + '<span>' + esc(String(addr).split('@')[1] || 'Their domain') + ' did not confirm this came from them. It may be somebody pretending' + (open ? ', so Rouh does not answer it' : '') + '.</span></p>';
   }
-  /** Let in to a box, or keep out. */
+  /** Yes or no, always in the same places; the safer one stands out for somebody who may be pretending. Then the two quieter boxes. */
   function doors(p) {
-    function b(v, words, cls) { return '<button type="button" class="rml-btn' + cls + '" data-decide="' + p.id + ':' + v + '" data-name="' + esc(p.name) + '">' + words + '</button>'; }
-    var ins = b('yes:inbox', 'Let in, to Inbox', p.confirmed ? ' strong' : '') + b('yes:reading', 'Let in, to Reading', '') + b('yes:receipts', 'Let in, to Receipts', '');
-    // Somebody who may be pretending: keeping them out comes first.
-    return '<div class="rml-doors">' + (p.confirmed ? ins + b('no:', 'Keep out', ' out') : b('no:', 'Keep out', ' strong') + ins) + '</div>';
+    function b(v, words, cls) { return '<button type="button" class="' + cls + '" data-decide="' + p.id + ':' + v + '" data-name="' + esc(p.name) + '">' + words + '</button>'; }
+    return '<div class="rml-doors">' + b('yes:inbox', 'Let in', 'rml-btn') + b('no:', 'Keep out', 'rml-btn' + (p.confirmed ? '' : ' strong')) + '</div>' +
+      '<p class="rml-sub rml-or">Or let them in to ' + b('yes:reading', 'Reading, for newsletters', 'rml-name') + b('yes:receipts', 'Receipts, for orders', 'rml-name') + '</p>';
   }
 
   /* ---- conversations ---- */
@@ -935,12 +934,12 @@ window.fetch = function (path, o) {
     var n = t.messages.length, theirs = t.messages.map(function (m) { return !m.out; }).lastIndexOf(true);
     var from = S.whole[t.id] || n + t.earlier < 7 ? 0 : Math.min(n - 3, theirs < 0 ? n : theirs), before = from + t.earlier;
     if (before) h += '<div><button type="button" class="rml-btn quiet" data-whole="' + t.id + '">Show ' + many(before, 'earlier message', 'earlier messages') + '</button></div>';
-    var last = '', mine = false;
+    var last = '';
     h += t.messages.map(function (m, i) {
       if (i < from) return '';
       // An address is said once, and again only when somebody else writes.
-      var known = m.out ? mine : m.from === last;
-      if (m.out) mine = true; else last = m.from;
+      var known = m.out || m.from === last;
+      if (!m.out) last = m.from;
       return message(m, i === n - 1 || i === theirs, t, known);
     }).join('');
     if (t.trackers) h += '<p class="rml-sub rml-eye">' + svg('eye') + '<span>' + many(t.trackers, 'hidden picture', 'hidden pictures') + ' in here would have told the sender you read it. Rouh did not load ' + (t.trackers === 1 ? 'it' : 'them') + '.</span></p>';
@@ -952,8 +951,8 @@ window.fetch = function (path, o) {
     return h + '</article>';
   }
   function message(m, open, t, known) {
-    var top = '<b>' + (m.out ? 'Your reply' : esc(m.name)) + '</b>' + (!known && (m.out ? m.from : m.name !== m.from) ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
-    var state = !m.out ? '' : m.state === 'queued' ? '<p class="rml-sub">On its way, within a minute.</p>' : m.state === 'failed' || m.state === 'refused' ? '<p class="rml-flag">' + svg('warn') + '<span>Not sent. ' + esc(m.why || 'rouh.land gave no reason.') + '</span></p>' + (t && !t.no_reply ? '<div><button type="button" class="rml-btn" data-again="' + m.id + '" data-id="' + t.id + '">Write it again</button></div>' : '') : '';
+    var top = '<b>' + (m.out ? 'Your reply' : esc(m.name)) + '</b>' + (!known && !m.out && m.name !== m.from ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
+    var state = !m.out ? '' : m.state === 'queued' ? '<p class="rml-sub">On its way.</p>' : m.state === 'failed' || m.state === 'refused' ? '<p class="rml-flag">' + svg('warn') + '<span>Not sent. ' + esc(m.why || 'rouh.land gave no reason.') + '</span></p>' + (t && !t.no_reply ? '<div><button type="button" class="rml-btn" data-again="' + m.id + '" data-id="' + t.id + '">Write it again</button></div>' : '') : '';
     var inside = '<div class="rml-words">' + (m.text ? linked(m.text) : m.files.length ? '' : '<span class="rml-sub">No words.</span>') + '</div>' +
       (m.quoted ? '<details class="rml-quoted"><summary>What they answered to</summary><div class="rml-words">' + linked(m.quoted) + '</div></details>' : '') +
       (m.files.length ? '<div class="rml-got">' + m.files.map(function (f) {
@@ -966,8 +965,8 @@ window.fetch = function (path, o) {
   function box(t) {
     if (t.no_reply) return '<p class="rml-sub">' + esc(t.no_reply) + '</p>';
     var d = S.data[S.place];
-    return '<form class="rml-reply" data-form="reply" data-id="' + t.id + '"><label for="rmlR' + t.id + '">From ' + esc(d.address) + (t.reply_to === t.who ? '' : ', to ' + esc(t.reply_to)) + '</label><textarea id="rmlR' + t.id + '" rows="4" data-draft="' + t.id + '" placeholder="Write your answer">' + esc(S.drafts[t.id] || '') + '</textarea>' +
-      '<div><button type="submit" class="rml-btn primary"' + (S.sending ? ' disabled' : '') + '>' + (S.sending === t.id ? 'Sending...' : 'Send reply') + '</button>' + (S.replying === t.id ? '<button type="button" class="rml-btn quiet" data-do="unreply">Close, keep the words</button>' : '') +
+    return '<form class="rml-reply" data-form="reply" data-id="' + t.id + '"><label for="rmlR' + t.id + '">From Rouh\'s address, ' + esc(d.address) + (t.reply_to === t.who ? '' : ', to ' + esc(t.reply_to)) + '</label><textarea id="rmlR' + t.id + '" rows="4" data-draft="' + t.id + '" placeholder="Write your answer">' + esc(S.drafts[t.id] || '') + '</textarea>' +
+      '<div><button type="submit" class="rml-btn primary"' + (S.sending ? ' disabled' : '') + '>' + (S.sending === t.id ? 'Sending...' : 'Send reply') + '</button>' + (S.replying === t.id ? '<button type="button" class="rml-btn quiet" data-do="unreply">Close, keep draft</button>' : '') +
       (S.empty === t.id ? '<span role="alert">Write your answer first.</span>' : '') + '</div></form>';
   }
 
