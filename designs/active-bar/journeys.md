@@ -54,3 +54,7 @@ Petar, after seeing round two live: "the size of the squares should be the same 
 | Open a group and see each thing (journey 6) | 1 click | yes: its things stand in a bar of the same width and ends |
 
 Must keep, untouched: the 4 dashes, no spinner, one red number, the name card at once with no second tip, the ⋯ menu, quick switching, groups that open, the gap between the title bar, the content, the Canvas and the window's edge; the phone.
+
+## Where I scroll it is where it stays (24 December 2026)
+
+"I scrolled to the end to reach the last ones: they stay in front of me." Target: 1 scroll, the last slot whole above the count, and nothing moves by itself afterwards, whatever changes in the list. Must keep: the count of what is out of view with its red number, History at the foot, the open slot shown when it is opened from elsewhere.

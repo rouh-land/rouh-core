@@ -39,8 +39,9 @@ var UNDO_MS = 8000;
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
   'September', 'October', 'November', 'December'];
 
-/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripTimer: number, stripHere: number}} */
-var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripTimer: 0, stripHere: 0 };
+/** Where the Active bar stands (`stripPlaceNow`). @typedef {{top: number, end: boolean, slots: {id: string, top: number, seen: boolean}[]}} StripPlace */
+/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripTimer: number, stripHere: number, stripPlace: StripPlace|null, stripHold: number}} */
+var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripTimer: 0, stripHere: 0, stripPlace: null, stripHold: 0 };
 
 (function read() {
   try {
@@ -509,10 +510,12 @@ function foldToggle(id) {
   if (at >= 0) list.splice(at, 1); else list.push(id);
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(list.slice(-60))); } catch (err) {}
   ROOM.sig = '';
+  ROOM.stripHold = id;
   draw();
+  ROOM.stripHold = 0;
   var b = /** @type {HTMLElement|null} */ (document.querySelector(stripOn()
     ? '#crRoomStrip [data-id="' + id + '"] .crr-schev' : '#crRoomSlots [data-id="' + id + '"] .crr-open'));
-  if (b) b.focus();
+  if (b) b.focus({ preventScroll: true });
 }
 
 /** The emoji a thing in a slot is known by: a chat's own, a task's icon, else one for its kind. */
@@ -882,20 +885,94 @@ function cornerMarks(tileBtn, count) {
   }
 }
 
+/* Where the bar stands stays the person's (Petar, 24 December 2026: "after the scroll it jumps to a
+   different place and is covered again"). So a redraw changes only the slots: the list that scrolls,
+   the count and History are made once and kept, and nothing that holds room beside the list comes and
+   goes while it is read. Then what was on screen is put back where it was, whatever changed above it. */
+
+/** @param {HTMLElement} list @returns {StripPlace} */
+function stripPlaceNow(list) {
+  var box = list.getBoundingClientRect();
+  return {
+    top: list.scrollTop,
+    end: list.scrollTop > 4 && list.scrollTop + list.clientHeight >= list.scrollHeight - 4,
+    slots: Array.prototype.map.call(list.children, function (/** @type {HTMLElement} */ li) {
+      var r = li.getBoundingClientRect();
+      return { id: String(li.getAttribute('data-id')), top: r.top - box.top, seen: r.bottom > box.top };
+    })
+  };
+}
+
+/** @param {HTMLElement} list @param {StripPlace|null} was @param {number} hold the slot just folded or opened, which stays under the pointer */
+function stripPlaceBack(list, was, hold) {
+  if (!was) return;
+  /** @type {Record<string, HTMLElement>} */
+  var by = {};
+  var ids = Array.prototype.map.call(list.children, function (/** @type {HTMLElement} */ li) {
+    var id = String(li.getAttribute('data-id'));
+    by[id] = li;
+    return id;
+  });
+  var kept = was.slots.filter(function (s) { return !!by[s.id]; });
+  var moved = kept.some(function (s, i) { return i > 0 && ids.indexOf(s.id) < ids.indexOf(kept[i - 1].id); });
+  var last = was.slots[was.slots.length - 1];
+  var want = was.top;
+  // At its very end with the same slot last: still at its end, even where that slot grew a line.
+  if (was.end && !hold && last && ids[ids.length - 1] === last.id) want = list.scrollHeight - list.clientHeight;
+  else if (was.top > 4 && !moved) {
+    var at = kept.filter(function (s) { return hold ? s.id === String(hold) : s.seen; })[0];
+    if (at) want = list.scrollTop + by[at.id].getBoundingClientRect().top - list.getBoundingClientRect().top - at.top;
+  }
+  // Set only when it is off, so a scroll still under way is not cut short.
+  if (Math.abs(list.scrollTop - want) >= 1) list.scrollTop = want;
+}
+
+/** The bar's own parts, made once. @param {HTMLElement} strip */
+function stripParts(strip) {
+  var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
+  if (list) return list;
+  list = el('ol', 'crr-slist');
+  list.setAttribute('aria-label', 'Active slots');
+  list.addEventListener('scroll', function () { cardHide(); window.clearTimeout(ROOM.stripTimer); ROOM.stripTimer = window.setTimeout(stripMore, 120); }, { passive: true });
+  strip.appendChild(list);
+  var foot = el('div', 'crr-sfoot');
+  var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore'));
+  more.type = 'button';
+  more.hidden = true;
+  more.addEventListener('click', function () {
+    var ol = /** @type {HTMLElement} */ (list);
+    ol.scrollTo({ top: more.getAttribute('data-to') === 'top' ? 0 : ol.scrollTop + ol.clientHeight * 0.8, behavior: 'smooth' });
+  });
+  foot.appendChild(more);
+  // History, the one link Active had in the menu, which a desk leaves Active out of (`menuCopy`).
+  var hist = /** @type {HTMLAnchorElement} */ (el('a', 'crr-shist'));
+  hist.id = 'crStripHistory';
+  hist.href = '/control';
+  hist.setAttribute('aria-label', 'History of Active');
+  hist.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+  hist.addEventListener('click', function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    goToAddress('/control');
+  });
+  foot.appendChild(hist);
+  strip.appendChild(foot);
+  return list;
+}
+
 function drawStrip() {
   var strip = $('crRoomStrip'), app = $('app');
   if (!strip || !app) return;
   var on = stripOn();
+  // Read before anything moves, and kept while the bar is away, so it comes back where it was.
+  var stood = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
+  if (stood && !strip.hidden && stood.clientHeight) ROOM.stripPlace = stripPlaceNow(stood);
   app.classList.toggle('cr-strip-on', on);
   strip.hidden = !on;
   cardHide();
-  var keep = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
-  var top = keep ? keep.scrollTop : 0;
-  strip.textContent = '';
-  if (!on) return;
+  if (!on) { if (stood) stood.replaceChildren(); return; }
   var here = slotHere(), at = openHere();
-  var list = el('ol', 'crr-slist');
-  list.setAttribute('aria-label', 'Active slots');
+  var list = stripParts(strip), rows = document.createDocumentFragment();
   ROOM.slots.forEach(function (slot, n) {
     var now = slotNow(slot);
     var several = now.items.length > 1, open1 = several && unfolded(slot.id);
@@ -977,84 +1054,74 @@ function drawStrip() {
       });
       li.appendChild(subs);
     }
-    list.appendChild(li);
+    rows.appendChild(li);
   });
-  strip.appendChild(list);
-  list.addEventListener('scroll', function () { cardHide(); window.clearTimeout(ROOM.stripTimer); ROOM.stripTimer = window.setTimeout(stripMore, 120); }, { passive: true });
-  var foot = el('div', 'crr-sfoot');
-  // History, the one link Active had in the menu, which a desk leaves Active out of (`menuCopy`).
-  var hist = /** @type {HTMLAnchorElement} */ (el('a', 'crr-shist'));
-  hist.id = 'crStripHistory';
-  hist.href = '/control';
-  hist.setAttribute('aria-label', 'History of Active');
-  hist.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
-  hist.addEventListener('click', function (e) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-    e.preventDefault();
-    goToAddress('/control');
-  });
-  foot.appendChild(hist);
-  strip.appendChild(foot);
-  stripMore();
-  // Where it stood, once the foot has taken its room; and the slot just opened is in view, wherever it
-  // was opened from.
-  list.scrollTop = top;
+  list.replaceChildren(rows);
+  stripRoom(strip);
+  stripPlaceBack(list, ROOM.stripPlace, ROOM.stripHold);
+  // The slot just opened is in view, wherever it was opened from.
   var opened = here ? here.id : 0;
   if (opened && opened !== ROOM.stripHere) {
     var mark = list.querySelector('.crr-sslot.here .crr-stile');
     if (mark) mark.scrollIntoView({ block: 'nearest' });
   }
   ROOM.stripHere = opened;
-  if (list.scrollTop) stripMore();
+  stripMore();
 }
 
-/* "+6 ●2" at the foot of the bar while some slots are out of view, and how many of them need him, so
-   one that does is never hidden without a sign. Pressed, the list moves on to what is below, and from
-   its end back to the top. Never an arrow (Petar, 21 December 2026: "there is an arrow that appears
-   when all slots are filled ... I don't like it. Can we remove it?"). */
+/* "+6 ●2" at the foot of the bar: how many slots are below what is on screen, and how many out of view
+   need him, above or below, so one that does is never hidden without a sign. Pressed, the list moves on
+   to what is below. With nothing below it says "Top" and goes there: until 24 December 2026 it counted
+   what was above too, and so said "+3" under the very last slot. Never an arrow (Petar, 21 December 2026:
+   "there is an arrow that appears when all slots are filled ... I don't like it. Can we remove it?"). */
 function stripMore() {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
-  var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist')), foot = strip.querySelector('.crr-sfoot');
-  if (!list || !foot) return;
-  var old = strip.querySelector('.crr-smore'), had = !!old && old === document.activeElement;
-  if (old) old.remove();
-  if (list.scrollHeight <= list.clientHeight + 1) { list.classList.remove('more-above', 'more-below'); return; }
-  // It takes room from the list, so it is put in before what is out of view is counted.
-  var more = el('button', 'crr-smore', '+1');
-  more.type = 'button';
-  foot.insertBefore(more, foot.firstChild);
-  var box = list.getBoundingClientRect(), hidden = 0, turn = 0;
+  var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
+  var more = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-smore'));
+  if (!list || !more) return;
+  if (!stripRoom(strip)) { list.classList.remove('more-above', 'more-below'); return; }
+  var box = list.getBoundingClientRect(), above = 0, below = 0, turn = 0;
   var out = function (/** @type {Element|null} */ node) {
     if (!node) return false;
     var r = node.getBoundingClientRect(), mid = r.top + r.height / 2;
-    return mid > box.bottom || mid < box.top;
+    if (mid > box.bottom) below++;
+    else if (mid < box.top) above++;
+    else return false;
+    return true;
   };
   Array.prototype.forEach.call(list.querySelectorAll('.crr-sslot'), function (/** @type {HTMLElement} */ li) {
     if (out(li.querySelector('.crr-stile'))) {
-      hidden++;
       turn += Number(li.getAttribute('data-turns')) || 0;
       return;
     }
     // A group opened past the edge: the things in it that are out of view, one by one.
     Array.prototype.forEach.call(li.querySelectorAll('.crr-ssub'), function (sub) {
-      if (!out(sub)) return;
-      hidden++;
-      if (sub.querySelector('.crr-reddot')) turn++;
+      if (out(sub) && sub.querySelector('.crr-reddot')) turn++;
     });
   });
-  if (!hidden) more.remove();
   list.classList.toggle('more-above', list.scrollTop > 4);
   list.classList.toggle('more-below', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
-  if (!hidden) return;
-  more.textContent = '+' + hidden;
+  // With only a slot's edge out of view there is nothing to say: its room is kept, empty.
+  more.classList.toggle('none', !above && !below);
+  more.setAttribute('data-to', below ? 'down' : 'top');
+  more.textContent = below ? '+' + below : 'Top';
   if (turn) { more.appendChild(document.createTextNode(' ')); more.appendChild(el('b', null, '●' + turn)); }
-  more.setAttribute('aria-label', hidden + ' more in Active' + (turn ? ', ' + turn + ' need you' : '') + '. Press to see them.');
-  more.addEventListener('click', function () {
-    var atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
-    list.scrollTo({ top: atEnd ? 0 : list.scrollTop + list.clientHeight * 0.8, behavior: 'smooth' });
-  });
-  if (had) more.focus({ preventScroll: true });
+  more.setAttribute('aria-label', (below ? below + ' more below in Active' : 'Back to the top of Active')
+    + (turn ? ', ' + turn + ' out of view need' + (turn === 1 ? 's' : '') + ' you' : ''));
+}
+
+/** The count's room at the foot: there while the slots do not all fit without it, and never taken away
+    and put back in between. Safari moves a list standing at its end up by that much, and leaves it
+    there with the last slot covered. True while they do not fit. @param {HTMLElement} strip */
+function stripRoom(strip) {
+  var list = /** @type {HTMLElement} */ (strip.querySelector('.crr-slist'));
+  var more = /** @type {HTMLElement} */ (strip.querySelector('.crr-smore'));
+  // What it takes from the list: itself, and the foot's gap under it.
+  var room = more.hidden ? 0 : more.offsetHeight + (parseFloat(getComputedStyle(/** @type {HTMLElement} */ (more.parentNode)).rowGap) || 0);
+  var over = list.scrollHeight > list.clientHeight + room + 1;
+  if (more.hidden === over) more.hidden = !over;
+  return over;
 }
 
 /* The card beside the bar with a tile's name, the thing in it opened last and each thing's

@@ -15050,14 +15050,14 @@
     "#crRoomStrip .crr-smore"
    ],
    "name": "More slots out of view",
-   "say": "How many Active slots do not fit on the bar just now; the red number counts the ones waiting on you. Press it to scroll to them, and at the end back to the top.",
+   "say": "How many Active slots are below the ones you see; the red number counts the ones out of view, above or below, that wait on you. Press it to scroll down to them. At the end it says Top, and takes you back up.",
    "guide": [
     "active#Slots"
    ],
    "area": "runs",
    "where": "at the foot of the Active bar",
    "first": {
-    "say": "Some Active slots are below the edge of the bar; the red number counts the ones waiting on you, and an arrow means an opened group runs on below. Press it to scroll down to them."
+    "say": "Some Active slots are below the edge of the bar; the red number counts the ones out of view that wait on you. Press it to scroll down to them."
    }
   },
   "b2-crr-into": {

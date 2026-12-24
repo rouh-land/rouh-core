@@ -47,3 +47,10 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 
 - The menu's "Edit" is now "Rename or edit" in both places, so renaming is found by its word.
 - Open: the hover card is for a pointer and a keyboard; the bar is desk-only, so there is no touch version.
+
+## It stays where it is scrolled (24 December 2026)
+
+- The scrolling list, the count and History are made once (`stripParts`); a redraw changes only the slots in the list.
+- The count's room is there for as long as the slots do not fit without it (`stripRoom`), at either end too. It used to be taken out and put back on every look, and Safari then moved a list standing at its end up by 36 px, under the count.
+- After a redraw the first slot on screen is where it was, whatever came or went above it; at the end, the bar stays at the end (`stripPlaceNow`, `stripPlaceBack`). A slot folded or opened stays under the pointer.
+- The count says how many are below, and at the end, where nothing is, "Top", which is where a press there goes. **Replaced:** it counted what was above as well, so "+3" stood under the very last slot. The red number still counts everything out of view that needs the person, above or below.
