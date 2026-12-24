@@ -17,7 +17,8 @@ has picked the name, and the Rouh keeps its mail in its own database, here.
    sender whose mail was never collected is told, when that is safe). rouh.land nudges a Connected Rouh
    at its own phone address (`POST /api/rouhmail/wake`, with the wake token) and the Rouh takes what
    waits at once (`take`): the list, each message whole, then "done", which leaves only a copy there that this Rouh's
-   mail recovery key opens (4). With no nudge it looks by itself every `EVERY` seconds.
+   mail recovery key opens (4). With no nudge it looks by itself every `EVERY` seconds. Each message is then
+   filed in its conversation in Rmail, the inbox under Work (`rouh/rmail.py`).
 3. **Out.** Who Rouh may write to from here, and when, is the one set of rules its other address has
    (`rouh/mail_sends.py`; Petar, 24 December 2026: "Those same rules should apply to rmail"): the tool's
    `reply` and `write` pass `send_mail`'s gate and checks first. rouh.land then has its own: a reply to
@@ -594,6 +595,8 @@ def _header(msg, name: str) -> str:
 
 def parse(raw: bytes) -> dict:
     """What a message is, from its bytes: who, to, subject, when, its ids, its words and its files."""
+    from . import rmail
+
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     name, addr = email.utils.parseaddr(_header(msg, "From"))
     _n, to = email.utils.parseaddr(_header(msg, "To"))
@@ -611,7 +614,8 @@ def parse(raw: bytes) -> dict:
     return {"from_addr": addr.strip().lower(), "from_name": name.strip()[:200], "to_addr": to.strip().lower(),
             "subject": _header(msg, "Subject")[:500], "sent_at": when,
             "message_id": _header(msg, "Message-ID")[:300], "in_reply_to": _header(msg, "In-Reply-To")[:300],
-            "references": _header(msg, "References")[:2000], "text": _text_of(msg), "files": files}
+            "references": _header(msg, "References")[:2000], "text": _text_of(msg), "files": files,
+            "trackers": rmail.trackers_in(msg)}
 
 
 def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0):
@@ -626,8 +630,21 @@ def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0):
     except Exception:  # noqa: BLE001 - a message that will not parse is still kept whole
         log.exception("rouhmail: message %s could not be read", remote_id)
         facts = {"subject": "(this message could not be read)", "sent_at": time.time()}
-    return Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="in", remote_id=remote_id,
-                              raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(), **facts)
+    m = Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="in", remote_id=remote_id,
+                           raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(), **facts)
+    _file(m)
+    return m
+
+
+def _file(m) -> None:
+    """Into its conversation in Rmail (`rouh/rmail.py`). One that cannot be filed now is still kept, and
+    is filed when the page is next opened (`rmail.file_rest`)."""
+    from . import rmail
+
+    try:
+        rmail.file(m)
+    except Exception:  # noqa: BLE001 - the mail is kept, and its filing tried again
+        log.exception("rouhmail: message %s was not filed in Rmail", m.pk)
 
 
 _TAKING = threading.Lock()
@@ -647,7 +664,7 @@ def take(user=None) -> int:
         return 0
     if not _TAKING.acquire(blocking=False):
         return 0
-    new = 0
+    new: list = []
     try:
         for _round in range(50):
             got = _ask(user, "held", {})
@@ -657,8 +674,10 @@ def take(user=None) -> int:
                 hid = str(h["id"])[:40]
                 raw = _ask(user, "held/raw", {"id": hid}, whole=True)
                 before = _models()[1].objects.filter(org_id=str(user.org_id), direction="in", remote_id=hid).exists()
-                keep_in(user, hid, raw, bool(h.get("verified")))
-                new += 0 if before else 1
+                m = keep_in(user, hid, raw, bool(h.get("verified")))
+                if not before:
+                    m.raw = None  # kept already; a round may bring many
+                    new.append(m)
                 done.append(hid)
                 size += len(raw)
                 if size >= DONE_BYTES:
@@ -673,8 +692,11 @@ def take(user=None) -> int:
     finally:
         _TAKING.release()
     if new:
-        _tell(user, new)
-    return new
+        from . import rmail
+
+        # Quiet: a notice only for a sender the owner asked to be told about, on that sender's page in Rmail.
+        rmail.tell(user, new)
+    return len(new)
 
 
 def _follow_sent(user) -> None:
@@ -685,6 +707,7 @@ def _follow_sent(user) -> None:
     if not queued:
         return
     got = _ask(user, "outcomes", {"ids": queued})
+    lost = []
     for o in got.get("outcomes") or []:
         if isinstance(o, dict) and o.get("id") and o.get("state") in ("sent", "failed", "refused"):
             done = {"state": o["state"], "why": str(o.get("why") or "")[:400]}
@@ -693,26 +716,23 @@ def _follow_sent(user) -> None:
                 # the Message-ID it went out with: the provider (Cloudflare) may have written its own
                 done["message_id"] = mid
             Msg.objects.filter(org_id=str(user.org_id), direction="out", remote_id=str(o["id"])).update(**done)
+            if o["state"] != "sent":
+                lost.append(str(o["id"]))
+    if lost:
+        from . import rmail
+
+        rmail.not_sent(user, lost)
 
 
-def _tell(user, new: int) -> None:
-    """New mail at Rouh's own address is told as a notice on the screen, like other news (`rouh/notices.py`)."""
-    latest = _models()[1].objects.filter(org_id=str(user.org_id), direction="in").order_by("-made_at").first()
-    if latest is None:
-        return
-    who = latest.from_name or latest.from_addr or "somebody"
-    _notice(user, title=f"New mail from {who}" if new == 1 else f"{new} new emails to {box(user).address}",
-            body=(latest.subject or "(no subject)") if new == 1 else "", key=f"rouhmail:{latest.remote_id}")
-
-
-def _notice(user, *, title: str, body: str, key: str) -> None:
-    """A notice to the owner that opens this card. The mail is kept whether or not it is told, so a fault
+def _notice(user, *, title: str, body: str, key: str, link: str = "/?settings=rouh-address",
+            link_label: str = "Rouh's own address") -> None:
+    """A notice to the owner that opens this card, or the conversation in Rmail. The mail is kept whether or not it is told, so a fault
     here stops nothing, but it is logged: until 24 December 2026 every one failed, silently."""
     try:
         from . import notices, runtime
 
-        notices.post(runtime.tenancy.current(user), title=title, body=body, link="/?settings=rouh-address",
-                     link_label="Rouh's own address", kind="mail", key=key)
+        notices.post(runtime.tenancy.current(user), title=title, body=body, link=link,
+                     link_label=link_label, kind="mail", key=key)
     except Exception:  # noqa: BLE001
         log.warning("rouhmail: a notice could not be added", exc_info=True)
 
@@ -831,11 +851,13 @@ def _store_out(user, got: dict, to: str, subject: str, text: str, in_reply_to: s
                files=()):
     _Box, Msg = _models()
     row = box(user)
-    return Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="out",
-                              remote_id=str(got.get("id") or "")[:40], message_id=str(got.get("message_id") or "")[:300],
-                              in_reply_to=in_reply_to, references=references, from_addr=row.address,
-                              to_addr=to, subject=subject, text=text, files=list(files), sent_at=time.time(),
-                              made_at=time.time(), state=str(got.get("state") or "queued"))
+    m = Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="out",
+                           remote_id=str(got.get("id") or "")[:40], message_id=str(got.get("message_id") or "")[:300],
+                           in_reply_to=in_reply_to, references=references, from_addr=row.address,
+                           to_addr=to, subject=subject, text=text, files=list(files), sent_at=time.time(),
+                           made_at=time.time(), state=str(got.get("state") or "queued"))
+    _file(m)
+    return m
 
 
 def _attachments(files) -> tuple[list[dict], list[dict]]:
@@ -859,7 +881,7 @@ def find(user, ref):
         pk = int(str(ref).strip().lstrip("#"))
     except (TypeError, ValueError):
         return None
-    return Msg.objects.filter(org_id=str(user.org_id), user_id=str(user.pk), pk=pk).first()
+    return Msg.objects.filter(org_id=str(user.org_id), user_id=str(user.pk), pk=pk).defer("raw").first()
 
 
 def _ready(user):
@@ -978,7 +1000,14 @@ def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
         return {"state": "none"}
     row = box(user)
     _Box, Msg = _models()
-    mine = Msg.objects.filter(org_id=str(user.org_id), user_id=str(user.pk))
+    mine = Msg.objects.filter(org_id=str(user.org_id), user_id=str(user.pk)).defer("raw")
+    from .models import RmailThread
+
+    # Whoever the owner keeps out in Rmail is kept out of here, and of what Rouh is told, too.
+    kept_out = RmailThread.objects.filter(org_id=str(user.org_id), user_id=str(user.pk), box="out")
+    mine = mine.exclude(thread_id__in=kept_out.values("pk"))
+    newest = list(mine.order_by("-made_at")[:most])
+    waits = set(RmailThread.objects.filter(pk__in={m.thread_id for m in newest}, box="people").values_list("pk", flat=True))
     state = row.state
     if not enabled():
         state = "disabled"
@@ -991,7 +1020,7 @@ def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
             "has_key": bool(row.mail_key), "key_saved_at": row.key_saved_at, "missed": row.missed or {},
             "restore": dict(_RESTORE), **(suggestions(who, host) if host is not None and state == "choose" else {}),
             "unread": mine.filter(direction="in", read_at=0).count(), "total": mine.count(),
-            "messages": [_line(m) for m in mine.order_by("-made_at")[:most]]}
+            "messages": [{**_line(m), "waits": m.thread_id in waits} for m in newest]}
 
 
 def message(user, ref) -> dict:
@@ -1017,7 +1046,8 @@ def _said_list(s: dict) -> str:
         if m["direction"] == "in":
             lines.append(f"#{m['id']} {when} from {m['from_name'] or m['from']} <{m['from']}>"
                          f"{' (unread)' if m['unread'] else ''}: {m['subject'] or '(no subject)'}"
-                         f"{'' if m['verified'] else ' [sender not confirmed' + ('' if s['send_new'] else ': no reply possible') + ']'}")
+                         f"{'' if m['verified'] else ' [sender not confirmed' + ('' if s['send_new'] else ': no reply possible') + ']'}"
+                         f"{' [somebody new: the owner has not let them in yet, in Rmail]' if m['waits'] else ''}")
         else:
             lines.append(f"#{m['id']} {when} sent to {m['to']} ({m['state']}{': ' + m['why'] if m['why'] else ''}): "
                          f"{m['subject']}")

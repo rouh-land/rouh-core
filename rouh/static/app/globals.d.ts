@@ -50,6 +50,7 @@ interface Window {
   RouhHomeHost: Record<string, any>;
   RouhMusicHost: Record<string, any>;
   RouhIdeasHost: Record<string, any>;
+  RouhRmailHost: Record<string, any>;
   /** Night 79's genes (`rouh/first_known.py`), set by app/new_here.js. */
   /** Night 81's genes (`rouh/first_handy.py`), set by app/new_here.js. */
   RouhHandy?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void;
@@ -155,6 +156,8 @@ interface Window {
   RouhMusic?: any;
   /** The Ideas page (ideaspage.js). */
   RouhIdeas?: any;
+  /** Rmail (rmailpage.js). */
+  RouhRmail?: any;
   RouhHomeSections?: any[];
   RouhInstr?: any;
   /** The Mail approvals page, under Now (approvalspage.js). */

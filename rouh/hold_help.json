@@ -29986,6 +29986,310 @@
    "line": "Go to the next blank in your message",
    "area": "chat",
    "where": "Over the message box, when your message holds blanks"
+  },
+  "nav:rmail": {
+   "name": "Rmail",
+   "say": "Opens the inbox of Rouh's own email address. Somebody who writes for the first time waits there until you let them in, and you choose whether each sender's mail goes to the Inbox, Reading or Receipts. The number is what is new or waiting for your yes.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "The inbox of Rouh's own email address. Nobody new gets in without your yes, newsletters and receipts have boxes of their own, and it stays quiet unless you ask to be told."
+   },
+   "area": "menu",
+   "where": "in the menu's list of pages, under Work"
+  },
+  "rml-close": {
+   "at": [
+    "#rmlClose"
+   ],
+   "name": "Close Rmail",
+   "say": "Hides the inbox and takes you back to the canvas, the wide panel where pages appear. Nothing you did with your mail is undone, and words you were writing stay until you reload.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Hide the inbox and go back",
+   "area": "pages",
+   "where": "at the top of Rmail"
+  },
+  "rml-settings-link": {
+   "at": [
+    ".setting-card a[href=\"/rmail\"]"
+   ],
+   "name": "Rmail, from Settings",
+   "say": "Opens the full inbox of this address, where you let new people in, answer mail and put it away. The list here in Settings only shows the newest few.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Open the full inbox",
+   "area": "pages",
+   "where": "on the Rouh's own address card in Settings"
+  },
+  "rml-tab": {
+   "at": [
+    "#rmlView .rml-tab"
+   ],
+   "name": "A box of your mail",
+   "say": "Shows one of the three boxes: Inbox for people, Reading for newsletters you read one after another, Receipts for orders and confirmations. You choose the box for each sender, on their page.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Switch between Inbox, Reading and Receipts",
+   "area": "pages",
+   "where": "at the top of Rmail",
+   "own_name": true
+  },
+  "rml-door": {
+   "at": [
+    "#rmlView .rml-door"
+   ],
+   "name": "New people",
+   "say": "Opens the list of people who wrote for the first time, each with their first email. Until you let them in, their mail stays out of your boxes and Rouh does not tell you about it.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Decide who may write to you",
+   "area": "pages",
+   "where": "at the top of the Inbox in Rmail"
+  },
+  "rml-face": {
+   "at": [
+    "#rmlView button.rml-face"
+   ],
+   "name": "Pick this conversation",
+   "say": "Picks this conversation, so the buttons at the foot act on it. Pick several to put them away, read them on one page or merge them. Press again to let it go.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Pick one or several to act on",
+   "area": "pages",
+   "where": "at the start of each line in Rmail"
+  },
+  "rml-line": {
+   "at": [
+    "#rmlView .rml-open",
+    "#rmlView .rml-letter-title",
+    "#rmlView .rml-first"
+   ],
+   "name": "Open this email",
+   "say": "Opens the whole conversation at its newest message, with your replies in it. In the Inbox it then moves from New to Seen; its sender is not told that you read it.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Read all of it",
+   "area": "pages",
+   "where": "in the lists of Rmail",
+   "own_name": true
+  },
+  "rml-name": {
+   "at": [
+    "#rmlView .rml-name"
+   ],
+   "name": "Its sender or conversation",
+   "say": "Opens what it names: a sender's page, where you choose where their mail goes and whether Rouh tells you when they write, or the conversation a file came with.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Open the sender, or where a file came from",
+   "area": "pages",
+   "where": "beside a title in Rmail",
+   "own_name": true
+  },
+  "rml-decide": {
+   "at": [
+    "#rmlView [data-decide]"
+   ],
+   "name": "Let in or keep out",
+   "say": "Settles this sender. Let in, To Reading and To Receipts take their mail from now on, with everything they already wrote. Keep out hides it all without telling them. Undo follows, and you can change it later on their page.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Choose what happens to this sender's mail",
+   "area": "pages",
+   "where": "on a sender in Rmail",
+   "own_name": true
+  },
+  "rml-pile": {
+   "at": [
+    "#rmlView .rml-pile"
+   ],
+   "name": "A pile of mail",
+   "say": "Opens the emails you put here: Reply later holds those you still have to answer, Set aside those you want close by, such as a booking. The number is how many wait.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Open what you put here",
+   "area": "pages",
+   "where": "at the foot of Rmail",
+   "own_name": true
+  },
+  "rml-act": {
+   "at": [
+    "#rmlView .rml-act[data-do]"
+   ],
+   "name": "Do this with the email",
+   "say": "Acts on the open conversation, or on every line you picked: answer it, put it on a pile, have it come back at a time you choose, or take it off again. A word with Undo follows.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Act on this conversation or your picks",
+   "area": "pages",
+   "where": "at the foot of Rmail",
+   "own_name": true
+  },
+  "rml-more": {
+   "at": [
+    "#rmlView .rml-act[data-menu]"
+   ],
+   "name": "More actions",
+   "say": "Opens the rest of what can be done with this conversation or your picks: rename it for yourself, add a private note, move it to another box, mute it, mark it new, or put it in the trash.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "See the other actions",
+   "area": "pages",
+   "where": "at the foot of Rmail"
+  },
+  "rml-menu": {
+   "at": [
+    "#rmlView .rml-menu button"
+   ],
+   "name": "A choice in this menu",
+   "say": "Does what it says at once, or opens that list. Moving, muting and the trash can be undone from the word that follows; merging asks you first, because it cannot.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Pick one of the menu's choices",
+   "area": "pages",
+   "where": "in the menus of Rmail",
+   "own_name": true
+  },
+  "rml-page-menu": {
+   "at": [
+    "#rmlView .rml-round[data-menu]"
+   ],
+   "name": "More of Rmail",
+   "say": "Opens the other lists: what is coming back, files, senders you keep out and the trash. It also checks for mail now and shows the keyboard keys.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Files, trash, kept out and more",
+   "area": "pages",
+   "where": "at the top right of Rmail"
+  },
+  "rml-round": {
+   "at": [
+    "#rmlView .rml-round[data-do]"
+   ],
+   "name": "Rmail's small button",
+   "say": "Does one thing for the page: goes back to the list you came from, finds mail by a word or a name, copies Rouh's address, or lets go of everything you picked.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Back, find, copy or let go",
+   "area": "pages",
+   "where": "in the heads and bars of Rmail",
+   "own_name": true
+  },
+  "rml-btn-do": {
+   "at": [
+    "#rmlView .rml-btn[data-do]",
+    "#rmlView .rml-btn[type=\"submit\"]"
+   ],
+   "name": "A step in Rmail",
+   "say": "Does what it says: sends the answer you wrote to this one person, shows older lines, asks rouh.land again, or undoes the last thing you did. Only Send reply lets anything leave Rouh.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Send, show more, ask again or undo",
+   "area": "pages",
+   "where": "on the pages of Rmail",
+   "own_name": true
+  },
+  "rml-btn-go": {
+   "at": [
+    "#rmlView .rml-btn[data-go]",
+    "#rmlView .rml-btn[data-whole]"
+   ],
+   "name": "Read or answer in one go",
+   "say": "Opens the emails it names on one page, one under another, so you read or answer them without going back to the list between them. Opened ones count as seen.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Go through several without the list",
+   "area": "pages",
+   "where": "on the lists of Rmail",
+   "own_name": true
+  },
+  "rml-note": {
+   "at": [
+    "#rmlView .rml-note.big"
+   ],
+   "name": "Your note",
+   "say": "Your private note on this conversation. Press it to change or remove it. Nobody you write with sees it, and it also stands on the line in the list.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Change your private note",
+   "area": "pages",
+   "where": "at the top of a conversation in Rmail"
+  },
+  "rml-switch": {
+   "at": [
+    "#rmlView .rml-switch"
+   ],
+   "name": "A choice for this sender",
+   "say": "Turns this on or off for this sender alone. Tell me when they write gives a notice for each of their emails; Keep them on one line gathers all their mail behind one line of the list.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Notices and one line, per sender",
+   "area": "pages",
+   "where": "on a sender's page in Rmail",
+   "own_name": true
+  },
+  "rml-chip": {
+   "at": [
+    "#rmlView .rml-chip[data-go]"
+   ],
+   "name": "Kind of file",
+   "say": "Shows only the files of this kind that people sent you, such as pictures or sheets, or all of them. The number says how many there are.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Show one kind of file",
+   "area": "pages",
+   "where": "on the Files list in Rmail",
+   "own_name": true
+  },
+  "rml-quoted": {
+   "at": [
+    "#rmlView .rml-quoted summary",
+    "#rmlView .rml-msg > summary"
+   ],
+   "name": "Folded words",
+   "say": "Unfolds what is kept short here: an older message of the conversation, or the earlier words this email was answering. Press again to fold it back.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Unfold the older words",
+   "area": "pages",
+   "where": "inside a conversation in Rmail",
+   "own_name": true
+  },
+  "rml-dialog": {
+   "at": [
+    "#rmlView .rml-dialog button"
+   ],
+   "name": "A choice in this window",
+   "say": "Settles what the window asks and closes it: the time an email should come back, its new name, your note, or merging. The cross closes it and changes nothing.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "line": "Choose, or close without a change",
+   "area": "pages",
+   "where": "in the small windows of Rmail",
+   "own_name": true
   }
  },
  "aside": {

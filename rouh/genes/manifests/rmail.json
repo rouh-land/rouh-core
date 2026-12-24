@@ -1,0 +1,50 @@
+{
+  "id": "rmail",
+  "name": "Rmail",
+  "title": "Rmail: the inbox of Rouh's own email address, where nobody new gets in without your yes",
+  "aliases": [
+    "inbox",
+    "rouh mail inbox",
+    "mail inbox",
+    "my rouhmail",
+    "new senders",
+    "reply later",
+    "newsletters"
+  ],
+  "group": "work",
+  "route": "/rmail",
+  "icon": "<path d=\"M4 13.5 6.5 5h11L20 13.5V19H4z\"/><path d=\"M4 13.5h4.5l1.2 2.5h4.6l1.2-2.5H20\"/>",
+  "attaches_to": [
+    "email"
+  ],
+  "maturity": "accepted",
+  "origin": "requested",
+  "nav": {
+    "place": "list",
+    "order": 15,
+    "opens": "address",
+    "controls": "rmlView",
+    "marks": [
+      {
+        "id": "rmlHint",
+        "class": "sb-row-hint"
+      }
+    ]
+  },
+  "touches": {
+    "permissions": [
+      "shows the mail of Rouh's own rouhmail.com address to its owner, as plain text, with no picture in it loaded",
+      "keeps who the owner let in or kept out, where each sender's mail goes, and what they did with each conversation",
+      "sends a reply, through rouh.land, only when the owner presses Send reply, and only to a sender whose own domain confirmed them",
+      "says a notice about new mail only for a sender the owner asked to be told about"
+    ],
+    "accounts": [],
+    "tables": [
+      "rmail_senders",
+      "rmail_threads",
+      "rmail_files"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/rmail.py, rouh/web/rmail.py and its routes in rouh/project/urls.py, rouh/models/rmail.py and its import, addressing.RMAIL, rmailpage.js and rmailpage.css with their lines and the rmlView layer in rouh/templates/rouh/index.html, the Rmail layer in app/runs.js and its places in app/address.js, app/cards.js, app/socket.js, app/globals.d.ts and app/protocol.d.ts, the rmail message in PROTOCOL.md, its count in rouh/sidebar_counts.py, its entries in rouh/hold_help.json, the calls to rmail in rouh/rouhmail.py (filing, telling, the hidden pictures, whoever is kept out), designs/rmail/, its row in CONTAINERS.md and this manifest; drop rmail_files, rmail_threads and rmail_senders, and the columns thread_id and trackers of rouhmail_messages, with a migration. The mail itself is the rouhmail gene's and stays."
+  }
+}

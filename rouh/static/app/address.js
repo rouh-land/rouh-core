@@ -15,7 +15,7 @@ import { CARDVIEW, cardViewing, clearTheCards, standingDown, WORKSPACE_ROUTE } f
 import { JOBVIEW, jobViewing, taskRecs, webOpen, webViewing } from 'app/tasks.js';
 import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, controlViewing, CRUMB_HOME,
   WORK, workOpen, workViewing, DECIDE, decisionsOpen, decisionsViewing, ACTS, actionsOpen, actionsViewing, HOLD, handholdingAddress, handholdingOpen, handholdingViewing, receiptsOpen, appsAddress, appsOpen, appsViewing,
-  receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, ideasAddress, ideasOpen, ideasViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
+  receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, ideasAddress, ideasOpen, ideasViewing, rmlAddress, rmlOpen, rmlViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
   NOTIFS, notificationsOpen, notificationsViewing,
   EVO, evolutionOpen, evolutionViewing,
   BOX, boxOpen, boxViewing,
@@ -236,6 +236,8 @@ var ADDR_HOME = '/home';
 var ADDR_MUSIC = '/music';
 //: Ideas, things Rouh can do for the person, and one idea's sheet (`addressing.IDEAS`).
 var ADDR_IDEAS = '/ideas';
+//: Rmail, the inbox of Rouh's own address, and every place in it (`addressing.RMAIL`).
+var ADDR_RMAIL = '/rmail';
 //: Agent instructions, what every agent Rouh starts is told first (`addressing.AGENT_INSTRUCTIONS`): rules since
 //: 30 October 2026, so the address opens the Rules page on those with their Agent switch on, `/rules?label=agent`.
 var ADDR_INSTR = '/agent-instructions';
@@ -421,6 +423,9 @@ function addrReadPlace(path, query) {
   }
   if (parts.length <= 2 && '/' + parts[0] === ADDR_IDEAS && (parts.length === 1 || /^[a-z0-9-]{1,60}$/.test(parts[1]))) {
     return { kind: '', id: '', chat: chat, ideas: true, idea: parts[1] || '' };
+  }
+  if ('/' + parts[0] === ADDR_RMAIL) {
+    return { kind: '', id: '', chat: chat, rmail: parts.slice(1).join('/') };
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_INSTR) {
     return { kind: '', id: '', chat: chat, rules: '', from: 'agent' };
@@ -666,6 +671,7 @@ function addrOnCanvas() {
   if (homeViewing()) return ADDR_HOME;
   if (musicViewing()) return ADDR_MUSIC;
   if (ideasViewing()) return ideasAddress();
+  if (rmlViewing()) return rmlAddress();
   if (memoryViewing()) return memoryAddress();
   if (approvalsViewing()) return APPROVALS.key ? ADDR_CASE + '/' + encodeURIComponent(APPROVALS.key) : ADDR_APPROVALS;
   if (sourcesViewing()) return ADDR_SOURCES + '/' + SOURCES.folder.split('/').map(encodeURIComponent).join('/');
@@ -901,6 +907,7 @@ function addrName() {
   if (homeViewing()) return 'Home';
   if (musicViewing()) return 'Music';
   if (ideasViewing()) return 'Ideas';
+  if (rmlViewing()) return 'Rmail';
   if (memoryViewing()) {
     if (MEMORY.group === 'told') return 'What context/rules were included - Rules';
     if (MEMORY.group === 'agents') return 'What agents start with - Rules';
@@ -972,7 +979,7 @@ var FACE_STATE = /** @type {Record<string, string>} */ ({ working: 'Working', ne
 var FACE_ICON = /** @type {Record<string, string>} */ ({ chat: '💬', task: '📋', step: '📄', project: '📁',
   tasks: '🗂️', run: '⚙️', artifact: '🗒️', browser: '🌐', clockwork: '⏰', goals: '🎯', control: '🕘',
   synapse: '🧠', metabolism: '🏃', brief: '☀️', quests: '🗺️', decisions: '⚖️', actions: '🙋', guide: '🧭',
-  receipts: '🧾', apps: '🧩', home: '🏠', music: '🎵', ideas: '💡', rules: '📜', 'agent-instructions': '📜', mail: '✉️',
+  receipts: '🧾', apps: '🧩', home: '🏠', music: '🎵', ideas: '💡', rmail: '📬', rules: '📜', 'agent-instructions': '📜', mail: '✉️',
   sources: '📚', evolution: '🧬', live: '📡', link: '📡', thoughts: '💭', notifications: '🔔', box: '🔐',
   watch: '👀', offline: '📴', settings: '⚙️', anatomy: '⚙️' });
 
@@ -1866,6 +1873,14 @@ function addrAsk() {
     ADDR.wanted = null;
     ADDR.asked = false;
     ideasOpen(want.idea || '');
+    if (want.chat) chatIsWanted();
+    return;
+  }
+  // And Rmail, at one of its lists, a conversation or a sender.
+  if (want.rmail !== undefined) {
+    ADDR.wanted = null;
+    ADDR.asked = false;
+    rmlOpen(want.rmail);
     if (want.chat) chatIsWanted();
     return;
   }

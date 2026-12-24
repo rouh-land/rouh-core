@@ -49,6 +49,7 @@ from rouh.web import calls as calls_web
 from rouh.web import music as music_web
 from rouh.web import ideas as ideas_web
 from rouh.web import shop as shop_web
+from rouh.web import rmail as rmail_web
 from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
 from rouh.web import mac_companion as mac_web
@@ -1119,6 +1120,13 @@ urlpatterns = [
     path("api/settings/rouh-address/key", rouhmail_web.key),
     path("api/settings/rouh-address/restore", rouhmail_web.restore),
     path("api/rouhmail/wake", rouhmail_web.wake),
+    # Rmail, the inbox of that address (`rouh/web/rmail.py`).
+    path("api/rmail", rmail_web.listing),
+    path("api/rmail/threads", rmail_web.threads),
+    path("api/rmail/act", rmail_web.act),
+    path("api/rmail/sender", rmail_web.sender),
+    path("api/rmail/reply", rmail_web.reply),
+    path("api/rmail/file/<int:message>/<int:part>", rmail_web.file),
     # Ideas: things Rouh can do for the person, and the ones they hid (`rouh/web/ideas.py`).
     path("api/ideas", ideas_web.page),
     path("api/ideas/hidden", ideas_web.hidden),
@@ -1285,6 +1293,8 @@ urlpatterns = [
     re_path(r"^" + addressing.APPS.lstrip("/") + r"/(?P<rest>[a-z0-9-]{1,40})$", views.index),
     path(addressing.HOME.lstrip("/"), views.index),
     path(addressing.MUSIC.lstrip("/"), views.index),
+    # Rmail, and every list, conversation and sender in it, which its page reads out of the address.
+    re_path(r"^" + addressing.RMAIL.lstrip("/") + r"(?:/(?P<rest>[a-z-]{1,20}(?:/.{0,400})?))?$", views.index),
     # Ideas, and the page with one idea's sheet open (`rouh/web/ideas.py`).
     path(addressing.IDEAS.lstrip("/"), views.index),
     re_path(r"^" + addressing.IDEAS.lstrip("/") + r"/(?P<idea>[a-z0-9-]{1,60})$", ideas_web.address),

@@ -68,6 +68,7 @@ from .teams import TeamsApp, TeamsConnection
 from .calls import PhoneCall, PhoneSetup
 from .spotify import SpotifyApp, SpotifyConnection
 from .shop import ShopConnection
+from .rmail import RmailFile, RmailSender, RmailThread
 from .rouhmail import RouhMailbox, RouhMailMessage
 from .connections import ConnectionIncident, ConnectionTrouble
 from .mcp import McpServer
@@ -127,7 +128,7 @@ __all__ = [
     "Silo", "SiloRule",
     "LinkGrant", "LinkInvite", "LinkLog", "LinkMessage", "LinkOp", "LinkPeer", "LinkSelf", "LinkSpace",
     "DreameConnection",
-    "HueApp", "HueConnection", "TeamsApp", "TeamsConnection", "PhoneCall", "PhoneSetup", "SpotifyApp", "SpotifyConnection", "RouhMailbox", "RouhMailMessage", "McpServer",
+    "HueApp", "HueConnection", "TeamsApp", "TeamsConnection", "PhoneCall", "PhoneSetup", "SpotifyApp", "SpotifyConnection", "RouhMailbox", "RouhMailMessage", "RmailFile", "RmailSender", "RmailThread", "McpServer",
     "YouTubeTranscript",
     "SlackConnection", "SlackConversation", "SlackMessage", "SlackPerson", "SlackPromise",
     "SlackTaskDecision", "SlackTaskLink",

@@ -84,9 +84,15 @@ class RouhMailMessage(models.Model):
     #: For "out": queued, sent, failed or refused, and why.
     state = models.TextField(blank=True, default="")
     why = models.TextField(blank=True, default="")
+    #: The conversation it is in, in Rmail (`RmailThread`, `rouh/rmail.py`); 0 until it is filed there.
+    thread_id = models.BigIntegerField(default=0, db_default=0)
+    #: Hidden pictures in it that would have told its sender it was read. Rouh loads none of them.
+    trackers = models.IntegerField(default=0, db_default=0)
 
     class Meta:
         db_table = "rouhmail_messages"
-        indexes = [models.Index(fields=["org_id", "user_id", "made_at"], name="rouhmail_messages_when")]
+        indexes = [models.Index(fields=["org_id", "user_id", "made_at"], name="rouhmail_messages_when"),
+                   models.Index(fields=["org_id", "user_id", "thread_id"], name="rouhmail_messages_thread"),
+                   models.Index(fields=["org_id", "message_id"], name="rouhmail_messages_mid")]
         constraints = [models.UniqueConstraint(fields=["org_id", "direction", "remote_id"],
                                                name="rouhmail_messages_once")]

@@ -58,11 +58,19 @@ def _quests(who) -> dict:
                        "on": sum(1 for r in rows if quests.state_of(r, now) == "on")}}
 
 
+def _rmail(who) -> dict:
+    """The Rmail row: what is new, what came back, and who waits to be let in, for the owner."""
+    from . import rmail
+
+    return rmail.sidebar(who)
+
+
 #: Every sidebar row's number, by what it is called in the answer. Each is cheap: its rows
 #: counted, no page drawn. One that fails leaves its row as it was, and the others still come.
 COUNTS: dict[str, Callable] = {
     "clock": _clock,
     "quests": _quests,
+    "rmail": _rmail,
 }
 
 
@@ -94,6 +102,7 @@ WHOLE_LISTS: dict[str, tuple[str, ...]] = {
     "/api/settings/genes": ("genespage.js",),
     "/api/watch": ("watchlistpage.js",),
     "/api/notifications": ("noticespage.js",),
+    "/api/rmail": ("rmailpage.js",),
     # The Chats screen, the home: read while it is on the screen (Petar, 17 December 2026).
     "/api/chathome": ("app/chathome.js",),
 }

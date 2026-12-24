@@ -287,6 +287,10 @@ MUSIC = "/music"
 #: Ideas (`rouh/ideas.py`, `ideaspage.js`): things Rouh can do for the person, each one press from a chat
 #: that does it. Since 19 December 2026 (task 239).
 IDEAS = "/ideas"
+#: Rmail (`rouh/rmail.py`, `rmailpage.js`): the inbox of Rouh's own address on rouhmail.com, its lists at
+#: `/rmail/<list>`, one conversation at `/rmail/t/<number>` and a sender at `/rmail/from/<number>`. Since 24
+#: December 2026.
+RMAIL = "/rmail"
 #: Agent instructions (`rouh/agent_instructions.py`): what every agent Rouh starts is told before
 #: anything else, kept in the database and edited here. Since 15 October 2026, when they replaced
 #: `workspace/AGENTS.md` and `workspace/AGENTS_ASSISTANT.md`.

@@ -237,6 +237,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "homepage.css" %}">
 <link rel="stylesheet" href="{% asset "musicpage.css" %}">
 <link rel="stylesheet" href="{% asset "ideaspage.css" %}">
+<link rel="stylesheet" href="{% asset "rmailpage.css" %}">
 <link rel="stylesheet" href="{% asset "homevacuum.css" %}">
 <link rel="stylesheet" href="{% asset "approvalspage.css" %}">
 <link rel="stylesheet" href="{% asset "sourcespage.css" %}">
@@ -3055,7 +3056,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  @rouhmail.com - build that". {% endcomment %}
             <section class="setting-card" aria-labelledby="rmailHead">
               <h4 id="rmailHead">Rouh's own address</h4>
-              <p class="settings-help">An email address of Rouh's own on rouhmail.com that people can write to. New mail shows here, and Rouh tells you about it. As with all its email, it sends only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it. It needs no Google account.</p>
+              <p class="settings-help">An email address of Rouh's own on rouhmail.com that people can write to. Its inbox is <a href="/rmail" data-inapp>Rmail</a>, under Work: somebody new waits there until you let them in, and Rouh tells you about new mail only from the people you choose. As with all its email, it sends only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it. It needs no Google account.</p>
               <p id="rmailState" class="settings-note" role="status">Looking...</p>
               <form id="rmailName" class="rmail-name" autocomplete="off" novalidate hidden>
                 <p id="rmailNameAsk" class="settings-note">Typing only checks if a name is free. Once created, the address can't be changed.</p>
@@ -5008,6 +5009,23 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </div>
     </article>
 
+    {% comment %} Rmail (`rmailpage.js`, `rouh/web/rmail.py`): the inbox of Rouh's own address, at `/rmail`, under
+         Work. rmailpage.js draws everything under the heading; its styles are all in rmailpage.css. {% endcomment %}
+    <article id="rmlView" class="canvas-layer settings-view clock-view rml-view" hidden
+             tabindex="-1" aria-label="Rmail">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3>Rmail</h3>
+        </div>
+        <button id="rmlClose" class="layer-x" type="button"
+                title="Close (Esc)" aria-label="Close and go back to the canvas">&times;</button>
+      </div>
+      <div class="rml-wrap">
+        <div id="rmlBody" class="rml-body" tabindex="-1"></div>
+        <div id="rmlFoot" class="rml-foot" hidden></div>
+      </div>
+    </article>
+
     {% comment %} Approvals (`rouh/mail_cases.py`, `approvalspage.js`): every email
          and message Rouh stopped on for the person's decision, in its group's
          queue, and the latest after them, at `/mail/approvals`, under Now, and
@@ -6699,6 +6717,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "homepage.js" %}"></script>
 <script defer src="{% asset "musicpage.js" %}"></script>
 <script defer src="{% asset "ideaspage.js" %}"></script>
+<script defer src="{% asset "rmailpage.js" %}"></script>
 <script defer src="{% asset "homevacuum.js" %}"></script>
 <script defer src="{% asset "approvalspage.js" %}"></script>
 <script defer src="{% asset "sourcespage.js" %}"></script>

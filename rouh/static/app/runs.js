@@ -18922,6 +18922,7 @@ function countsLoad() {
       clockRows();
     }
     if (data.quests && window.RouhQuests && window.RouhQuests.counted) window.RouhQuests.counted(data.quests.on);
+    if (data.rmail !== undefined && window.RouhRmail) window.RouhRmail.counted(data.rmail);
   }).catch(function () { /* the rows keep what they said */ });
 }
 // For a page module that changed a number while its page is closed (questspage.js).
@@ -20867,6 +20868,61 @@ window.RouhIdeasHost = {
   if (x) x.addEventListener('click', function () { ideasClose(); });
 })();
 
+/* ------------------------------------------------------------------ Rmail
+
+   The inbox of Rouh's own address, at `/rmail`, drawn by `rmailpage.js` (`rouh/rmail.py`). Petar, 24 December
+   2026: "we now need an inbox ... should be accessible through WORK>Rmail". This is the layer's side: opening
+   and closing it, its link in the navigation (`nav-rmail`, from its gene), and where in it the page is, for the
+   address. */
+
+var RMAILVIEW = { open: false, place: '' };
+
+function rmlViewing() { return RMAILVIEW.open; }
+
+/** @param {string} [place] what follows /rmail/ in the address, as it is written there */
+function rmlOpen(place) {
+  if (ORBX.open) orbExpand(false);
+  sidebarDone();
+  RMAILVIEW.place = place || '';
+  var was = RMAILVIEW.open;
+  RMAILVIEW.open = true;
+  showLayer('rmlView');
+  rmlMark();
+  if (window.RouhRmail) window.RouhRmail.shown(RMAILVIEW.place);
+  if (!was && !narrow()) $('rmlView').focus({ preventScroll: true });
+}
+
+function rmlClose() {
+  if (!RMAILVIEW.open) return;
+  RMAILVIEW.open = false;
+  RMAILVIEW.place = '';
+  if (window.RouhRmail) window.RouhRmail.hidden();
+  showLayer(null);
+  rmlMark();
+}
+
+function rmlMark() {
+  var b = $('nav-rmail');
+  if (!b) return;
+  b.classList.toggle('on', RMAILVIEW.open);
+  if (RMAILVIEW.open) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+}
+
+function rmlAddress() { return '/rmail' + (RMAILVIEW.place ? '/' + RMAILVIEW.place : ''); }
+
+// What `rmailpage.js` is handed.
+window.RouhRmailHost = {
+  /** The page moved to another place in Rmail: the address bar follows, as a step of its own or, with
+      `same`, in place of the last one. @param {string} place @param {boolean} [same] */
+  address: function (place, same) { RMAILVIEW.place = place || ''; if (same) ADDR.replace = true; addrTouch(); },
+  /** Where Rouh's address is picked, in Settings. */
+  settings: function () { goToAddress('/anatomy/connections/email'); }
+};
+(function () {
+  var x = $('rmlClose');
+  if (x) x.addEventListener('click', function () { rmlClose(); });
+})();
+
 /* ------------------------------------------------------------------ mail approvals
 
    Every email and message Rouh stopped on for the person's decision, in its
@@ -21722,7 +21778,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,
-  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
+  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
   APPROVALS, approvalsClose, approvalsOpen, approvalsViewing,
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,

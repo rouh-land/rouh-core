@@ -5462,6 +5462,19 @@
     "rouh/genes/manifests/rouhmail.json"
    ]
   },
+  "rmail": {
+   "name": "Rmail",
+   "what": "The inbox of Rouh's own email address, under Work: somebody new waits for the owner's yes, each sender's mail goes to the Inbox, Reading or Receipts, and conversations wait under Reply later, Set aside or until a time.",
+   "files": [
+    "rouh/rmail.py",
+    "rouh/web/rmail.py",
+    "rouh/models/rmail.py",
+    "rouh/migrations/0326_rmail.py",
+    "rouh/static/rmailpage.*",
+    "designs/rmail/**",
+    "rouh/genes/manifests/rmail.json"
+   ]
+  },
   "built-for-you": {
    "files": [
     "rouh/builtforyou.py",

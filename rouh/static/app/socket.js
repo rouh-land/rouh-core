@@ -823,6 +823,10 @@ function handleMessage(m) {
       // The watch list changed, or Rouh was asked to show it (`rouh/watchlist.py`).
       watchHeard(m);
       break;
+    case 'rmail':
+      // The mail at Rouh's own address changed (`rouh/rmail.py`): the number in the menu, and an open Rmail.
+      if (window.RouhRmail) window.RouhRmail.moved(m.count);
+      break;
     case 'clock':
       // A reminder or a goal changed, here or on another screen of the
       // person's, or one was said (`rouh/timekeeper.py`).

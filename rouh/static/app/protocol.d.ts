@@ -125,6 +125,8 @@ export interface ServerMessages {
   /** The watch list changed: its counts, the title that changed, and with `open` the page shown at it in `chat`'s tab (`rouh/watchlist.py`). */
   /** Since step 202-10 also `away`: a list another person's Rouh shares with this one changed (`gone`: it is not shared any more); then no counts. */
   watchlist: { counts?: { to_watch: number; watching: number; watched: number; all: number; }; number?: number; open?: boolean; chat?: string; away?: number; gone?: boolean; };
+  /** The mail at Rouh's own address changed: how many are new, came back or wait to be let in (`rouh/rmail.py`). To the owner's tabs only. */
+  rmail: { count: number; };
   tree: { tree: any; now: any; };
   chats: { chats: any[]; folders: any[]; active_chat: any; draft: any; forks: any; /** General's chat id. */ general?: string; /** The chats with a turn running. */ answering?: string[];
     /** The newest `ask` of this tab's the tab's chat and strip in this message were worked out after; older than the page's newest, they are behind it. */ asked?: number; };
