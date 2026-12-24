@@ -5076,8 +5076,11 @@
       {
        "title": "The limits, and the upgrade",
        "text": [
-        "Three bars show how much you use: addresses, replies in 24 hours, and the locked copies rouh.land keeps in case your machine is lost. The replies an address may send grow by themselves while it is used well.",
-        "“Upgrade” opens rouh.land, where you pick how to pay and pay. It gives up to five addresses, a higher ceiling for replies, and copies kept for 90 days. “Change plan” and “Cancel” open rouh.land too, which says what changes, and when, before you confirm, and brings you back here. Your first address and all your mail stay. “Billing and invoices” opens Billing in your rouh.land account, where every plan you pay for is, with its invoices."
+        "Three bars show how much you use: addresses, replies in 24 hours, and what is held on rouh.land. The replies an address may send grow by themselves while it is used well, from 10 to 20 a day.",
+        "Your mail lives on your Rouh, with no storage limit from rouh.land. rouh.land holds up to 250 MB, several thousand ordinary emails, for up to 30 days, in case your Rouh is off or lost: mail that waits for it, and locked copies of what it has collected.",
+        "When it is full, the oldest copies make room. If waiting mail alone fills it, new mail is refused and the sender is told. No email on your Rouh is touched.",
+        "If your Rouh is off for months: each new email waits 30 days, then it is deleted and its sender is told. After 90 days the address takes no new mail until your Rouh is back; its name stays yours. Two weeks before, a letter goes to the email of your rouh.land account.",
+        "“Upgrade” opens rouh.land, where you pick how to pay and pay. It gives up to five addresses, a higher ceiling for replies, and 6 GB held for up to 90 days, and its addresses never sleep. “Change plan” and “Cancel” open rouh.land too, which says what changes, and when, before you confirm, and brings you back here. Your first address and all your mail stay. “Billing and invoices” opens Billing in your rouh.land account, where every plan you pay for is, with its invoices."
        ]
       },
       {

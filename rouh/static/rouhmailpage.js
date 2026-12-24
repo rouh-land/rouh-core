@@ -82,6 +82,26 @@ function planHead(p, extra) {
   return ['Your plan: free', 'Rouh and one address are free, and stay free.'];
 }
 
+/** What rouh.land holds, waiting mail and locked copies together: how many emails, and how much of its room. An older
+    answer of rouh.land's, kept while it is away, has the copies alone. @param {any} p */
+function planHeld(p) {
+  var bytes = p.used.bytes == null ? p.used.copy_bytes : p.used.bytes;
+  var most = p.room || p.limits.copy_bytes;
+  var share = 100 * bytes / most;
+  // Rounded down, so it never says full while there is room.
+  var said = !bytes ? 'Nothing of ' : (p.used.emails ? rmailMail(p.used.emails) + ', ' : '') + (share < 1 ? 'under 1' : Math.min(100, Math.floor(share))) + '% of ';
+  return { bytes: bytes, most: most, share: share, said: said + planSize(most) };
+}
+
+/** What a Rouh that is off means for its mail, in the order it happens. */
+function planOffline(d, p, buys) {
+  var line = rmailEl('p', 'rmail-up');
+  line.appendChild(rmailEl('b', '', 'If your Rouh is off: '));
+  line.appendChild(document.createTextNode('new mail waits up to ' + d.hold_days + ' days, then it is deleted and the sender is told.'
+    + (p.sleep_days ? ' After ' + p.sleep_days + ' days off, the address takes no new mail until Rouh is back.' + (buys ? ' With the upgrade it goes on taking it.' : '') : '')));
+  return line;
+}
+
 /* Three limits: what is used of what is allowed, and what the upgrade makes of it. */
 function planLimits(d, p, more) {
   var on = d.addresses.filter(function (a) { return a.awake === 'on'; });
@@ -91,16 +111,19 @@ function planLimits(d, p, more) {
   var next = first.next;
   // Of the addresses that count here: one that only receives, or sleeps, sends nothing.
   var sent = on.reduce(function (n, a) { return n + a.sent_today; }, 0);
+  var held = planHeld(p);
   var rows = [
     { name: 'Addresses', used: on.length, most: p.limits.addresses, said: on.length + ' of ' + p.limits.addresses,
       up: 'up to ' + p.paid.addresses },
     { name: 'Replies in 24 hours', used: sent, most: most, said: sent + ' of ' + most,
       note: most && sent >= most ? 'All used. More can go as they turn a day old.' : on.length === 1 && next ? next.cap + ' a day from ' + planDay(next.at) + '.' : '',
       up: 'up to ' + p.paid.replies + ', earned over 60 days: paying does not raise it at once' },
-    { name: 'Locked copies', used: p.used.copy_bytes, most: p.limits.copy_bytes,
-      said: planSize(p.used.copy_bytes) + ' of ' + planSize(p.limits.copy_bytes), 
-      note: (more ? 'Copies of recent mail that only your key opens, in case this machine is lost. ' : '') + 'Kept ' + p.limits.copy_days + ' days.' + (p.state === 'grace' ? ' Yours from before stay until ' + planDay(p.until, true) + '.' : ''),
-      up: planSize(p.paid.copy_bytes) + ', kept ' + p.paid.copy_days + ' days' }
+    { name: 'Held on rouh.land', used: held.bytes, most: held.most, said: held.said,
+      note: 'Your mail lives on your Rouh, with no storage limit from us. We hold up to ' + planSize(held.most) + ' for up to '
+        + p.limits.copy_days + ' days, in case your Rouh is off or lost: safety copies, and mail still waiting for it.'
+        + (p.state === 'grace' ? ' From ' + planDay(p.until, true) + ' it is ' + planSize(p.free.total_bytes || p.free.copy_bytes) + ', and the oldest copies go first.'
+          : ' When it is full the oldest copies make room. New mail is refused only if ' + planSize(p.limits.held_bytes || held.most) + ' is still waiting for your Rouh, and the sender is told.'),
+      up: planSize(p.paid.total_bytes || p.paid.copy_bytes) + ', each email for up to ' + p.paid.copy_days + ' days' }
   ];
   var ul = rmailEl('ul', 'rmail-limits');
   rows.forEach(function (r) {
@@ -109,7 +132,7 @@ function planLimits(d, p, more) {
     top.appendChild(rmailEl('span', '', r.name));
     top.appendChild(rmailEl('span', 'rmail-num', r.said));
     li.appendChild(top);
-    var bar = rmailEl('div', 'rmail-bar' + (r.used >= r.most && r.name !== 'Addresses' ? ' full' : ''));
+    var bar = rmailEl('div', 'rmail-bar' + (r.used >= r.most && r.name === 'Replies in 24 hours' ? ' full' : ''));
     bar.setAttribute('aria-hidden', 'true');
     var fill = rmailEl('span');
     fill.style.width = (r.used ? Math.max(1, Math.min(100, 100 * r.used / (r.most || 1))) : 0) + '%';
@@ -205,6 +228,7 @@ function planDraw() {
   }
   var buys = p.can_buy && !planInApp() && !PLAN.until && d.state === 'ready';
   box.appendChild(planLimits(d, p, buys));
+  if (d.hold_days) box.appendChild(planOffline(d, p, buys));
   if (PLAN.until || d.state !== 'ready') ; // Nothing to press until rouh.land has answered.
   else if (paying && planInApp()) box.appendChild(rmailEl('p', 'rmail-fine', 'To change or cancel it, open Rouh in a web browser.'));
   else if (paying) {
@@ -399,7 +423,7 @@ function rmailDraw() {
   }
   $('rmailLook').hidden = !on;
   $('rmailLook').textContent = (d.took_at ? 'Rouh last looked ' + rmailWhen(d.took_at) + '.' : 'Rouh looks every few minutes.')
-    + (d.hold_days ? ' While it is switched off or offline, mail waits up to ' + d.hold_days + ' days, then the sender is told.' : '');
+    + (d.hold_days && !d.plan ? ' While it is switched off or offline, mail waits up to ' + d.hold_days + ' days, then the sender is told.' : '');
   rmailDrawMissed(d);
   rmailDrawSafe(d);
 }
@@ -596,7 +620,7 @@ $('rmailNameTake').addEventListener('click', function () {
   });
 });
 
-function rmailMail(n) { return n + (n === 1 ? ' email' : ' emails'); }
+function rmailMail(n) { return n.toLocaleString() + (n === 1 ? ' email' : ' emails'); }
 
 function rmailDay(ms) {
   return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });

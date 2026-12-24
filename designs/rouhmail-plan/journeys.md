@@ -11,3 +11,13 @@
 | 7 | A letter, a notice or Settings: the payment failed | "Is my mail broken?" | What still works and until when | Press Update your card | 1 click, 10 s |
 | 8 | Changed their mind within 14 days | "Can I have my money back?" | Withdraw from contract here, with the sum and the last day | Press it, press Confirm withdrawal on rouh.land | 2 clicks, 15 s |
 | 9 | Settings, or a letter | "My accountant wants the invoice"; "my card is replaced" | Billing and invoices, which opens Billing in the rouh.land account | Press it, then Open, PDF or Change the card there | 2 clicks, 15 s |
+
+## The smaller free plan (24 December 2026, small tier)
+
+| # | Where it starts | The question in the person's head | What answers it | What they do | Target |
+|---|---|---|---|---|---|
+| 10 | Settings, Rmail | "How much mail is held for me, and how close am I to the limit?" | Held on rouh.land: how many emails, and the share of the room, over its bar | Nothing | 0 clicks, 5 s |
+| 11 | The same row | "Is that where my mail is? Do I lose it when it is full?" | The sentences under the bar: where the mail lives, what is held, what makes room | Nothing | 0 clicks, 10 s |
+| 12 | Settings, Rmail | "What if my Rouh is off for months?" | "If your Rouh is off", under the three limits: what happens to new mail, in order | Nothing | 0 clicks, 15 s |
+
+Must keep: the three limits, the upgrade's own figures under each, the price, Upgrade, and no way to buy in the phone app.

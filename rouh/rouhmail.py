@@ -245,6 +245,7 @@ def check(user=None) -> dict:
           user_id=str(user.pk), copy_days=int(got.get("copy_days") or 0), copies=int(got.get("copies") or 0),
           copies_earlier=_lacking(user, got.get("earlier")), addresses=_addresses(got), plan=_plan(got))
     _tell_late(user, row)
+    _tell_room(user, row, got.get("away"))
     _keep_missed(user, row, got.get("missed"))
     if told(row) and row.said != before:
         # A warning, a pause or a switch-off, with rouh.land's reason and where to object: told once.
@@ -286,6 +287,50 @@ def _tell_late(user, row) -> None:
         notices.settle_link(runtime.tenancy.current(user), kind="mail", link=LATE)  # paid, or over: nothing to do now
     except Exception:  # noqa: BLE001 - a notice left up stops nothing
         log.warning("rouhmail: the notice of a late payment could not be settled", exc_info=True)
+
+
+#: Days offline after which rouh.land lets a free address sleep.
+SLEEP_DAYS = 90
+#: The room at rouh.land is said to be filling from here, in percent.
+SPACE_WARN = 80
+
+
+def _tell_room(user, row, away) -> None:
+    """What rouh.land holds nearly fills its room: said once for each size of room, because from then on the oldest
+    copies simply make way for new ones. And, once, what happened while this Rouh was away: its addresses slept, or mail was
+    refused because what waited had filled the room (`away`)."""
+    plan = row.plan or {}
+    used, room = plan.get("used") or {}, int(plan.get("room") or 0)
+    if room and int(used.get("bytes") or 0) * 100 >= room * SPACE_WARN:
+        _notice(user, title=f"The space for Rouh's mail on rouh.land is {SPACE_WARN}% full",
+                body="No email is lost: your mail is on this Rouh. Once the space is full, the oldest copies on rouh.land make room.",
+                key=f"rouhmail:space:{room}")
+    away = away if isinstance(away, dict) else {}
+    start, end = _day(away.get("slept_from")), _day(away.get("slept_to"))
+    if start and end:
+        _notice(user, title="Rouh's email address is awake again",
+                body=f"After {SLEEP_DAYS} days offline its address stops taking mail, so it took none from {start} to {end}. "
+                     "Whoever wrote then was told.",
+                key=f"rouhmail:slept:{away['slept_to']}")
+    full = _day(away.get("full_at"))
+    if full:
+        _notice(user, title="Some mail to Rouh was refused",
+                body=f"The mail waiting on rouh.land had filled its space on {full}, so new emails were refused and their "
+                     "senders were told. Everything that waited is kept.", key=f"rouhmail:full:{away['full_at']}")
+
+
+def _day(iso) -> str:
+    try:
+        at = datetime.fromisoformat(str(iso or ""))
+    except ValueError:
+        return ""
+    return f"{at.day} {at:%B %Y}"
+
+
+def _size(n) -> str:
+    """250 MB, 5 GB."""
+    mb = int(n or 0) // 1024 ** 2
+    return f"{mb // 1024} GB" if mb >= 1024 and mb % 1024 == 0 else f"{mb} MB"
 
 
 # --- the plan: an optional upgrade, for email only ---------------------------------------------------------------
@@ -1167,16 +1212,22 @@ def _said_plan(s: dict) -> str:
     p = s["plan"]
     if not p:
         return ""
-    lim, used, gb = p["limits"], p["used"], 1024 ** 3
+    lim, used = p["limits"], p["used"]
+    # An answer of rouh.land's from before 24 December 2026's smaller free plan has the copies alone.
+    room = p.get("room") or lim["copy_bytes"]
+    held = used.get("bytes", used["copy_bytes"])
     now = {"free": "Rmail is free", "grace": "Rmail is free again, the upgrade is over", "included": "The upgrade is included with this Rouh",
            "paid": f"Upgraded, renews {p['period_end'][:10]}", "ending": f"Upgraded until {p['period_end'][:10]}, then free",
            "late": f"Upgraded, but the last payment failed: it works until {p['until'][:10]}, then it is free"}.get(p["state"], "")
     said = (f" {now}. Limits: {used['addresses']} of {lim['addresses']} addresses, {used['replies']} replies in the last 24 hours (up to "
-            f"{lim['replies']} a day once an address has earned it), locked copies {lim['copy_days']} days and {lim['copy_bytes'] // gb} GB.")
+            f"{lim['replies']} a day once an address has earned it), {used.get('emails', 0)} emails held on rouh.land, {held * 100 // room}% of "
+            f"{_size(room)}, for up to {lim['copy_days']} days. The mail itself is on this Rouh, with no limit from rouh.land.")
+    if p.get("sleep_days"):
+        said += f" After {p['sleep_days']} days offline the address takes no mail until this Rouh is back; its name stays."
     if p.get("can_buy"):
         up = p["paid"]
-        said += (f" The optional upgrade: {up['addresses']} addresses, up to {up['replies']} replies a day, copies {up['copy_days']} days and "
-                 f"{up['copy_bytes'] // gb} GB, for {p['prices']['month'] / 100:g} euros a month or {p['prices']['year'] / 100:g} a year, VAT included; its owner "
+        said += (f" The optional upgrade: {up['addresses']} addresses, up to {up['replies']} replies a day, {_size(up.get('total_bytes') or up['copy_bytes'])} "
+                 f"held for up to {up['copy_days']} days, never asleep, for {p['prices']['month'] / 100:g} euros a month or {p['prices']['year'] / 100:g} a year, VAT included; its owner "
                  "presses Upgrade in Settings, Rmail.")
     return said
 
