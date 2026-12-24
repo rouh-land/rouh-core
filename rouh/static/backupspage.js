@@ -622,10 +622,11 @@
       page.appendChild(passwordCard());
     } else if (!d.set_up || S.changing) {
       lead.textContent = S.changing ? 'Change where the copy goes. The copies already in the old bucket stay there.'
-        : 'Rouh sends no copy off this machine.';
+        : 'You have no backup: Rouh sends no copy off this machine.';
       page.appendChild(lead);
       if (!S.changing) page.appendChild(el('p', 'settings-help bk-why', 'If this machine is lost, stolen or its disk fails, '
-        + 'everything on it goes too. A locked copy each day, to a bucket of yours, takes a few minutes to set up.'));
+        + 'everything on it goes too, all its mail included. A locked copy each day, to a bucket of yours, takes a few minutes to set up. '
+        + 'Then this page shows what to keep, and how to bring it all back on a new computer.'));
       if (d.problem) page.appendChild(say(d.problem[0].toUpperCase() + d.problem.slice(1) + '.', 'bad'));
       if (d.admin) page.appendChild(setupCard(d));
       else page.appendChild(el('p', 'settings-help', 'Only this Rouh’s administrator sets up where the copy goes.'));

@@ -1,7 +1,7 @@
 """The mail recovery key of a Rouh's own address: what opens its locked mail at rouh.land.
 
 Petar, 24 December 2026: "Build the three fixes", so that a dead machine can get its recent mail back.
-rouh.land keeps each email a Rouh collected for 30 days more, locked to this key's public half
+With the upgrade rouh.land keeps each email a Rouh collected for 90 days more, locked to this key's public half
 (rouh-land's `rouhmail/locked.py`); the key itself never leaves the Rouh but as the text its owner saves
 somewhere else. PROTOCOL.md, "The mail recovery key", is the format.
 

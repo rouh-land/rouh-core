@@ -16,8 +16,9 @@ has picked the name, and the Rouh keeps its mail in its own database, here.
    which keeps it only until this Rouh takes it (30 days at most, five before 24 December 2026; a
    sender whose mail was never collected is told, when that is safe). rouh.land nudges a Connected Rouh
    at its own phone address (`POST /api/rouhmail/wake`, with the wake token) and the Rouh takes what
-   waits at once (`take`): the list, each message whole, then "done", which leaves only a copy there that this Rouh's
-   mail recovery key opens (4). With no nudge it looks by itself every `EVERY` seconds. Each message is then
+   waits at once (`take`): the list, each message whole, then "done" with the SHA-256 of what this database now holds,
+   and rouh.land deletes its own. Free, nothing is left there then; with the upgrade a copy that this Rouh's mail
+   recovery key opens (4). A message that could not be saved whole is never said done: it goes on waiting there. With no nudge it looks by itself every `EVERY` seconds. Each message is then
    filed in its conversation in Rmail, the inbox under Work (`rouh/rmail.py`).
 3. **Out.** Who Rouh may write to from here, and when, is the one set of rules its other address has
    (`rouh/mail_sends.py`; Petar, 24 December 2026: "Those same rules should apply to rmail"): the tool's
@@ -27,9 +28,10 @@ has picked the name, and the Rouh keeps its mail in its own database, here.
    spam check and its kill switch. It sends through its mail provider: Cloudflare Email Sending, or
    Amazon SES, one setting there. How it went comes back as its outcome (`_follow_sent`), with the
    Message-ID it really went out with, which the provider may have written itself.
-4. **A lost machine.** This Rouh makes a mail recovery key (`rouh/rouhmail_key.py`) and gives rouh.land
-   its public half. rouh.land locks each collected email to it for 30 days and cannot open it. The owner
-   saves the key somewhere else (`key_text`), and `restore` brings the mail back with it on a new or
+4. **A lost machine.** Free, its mail comes back only from the owner's own backup of Rouh (Petar, 24 December 2026:
+   "yes, delete after receiving on free"). With the upgrade this Rouh makes a mail recovery key (`rouh/rouhmail_key.py`)
+   and gives rouh.land its public half; rouh.land locks each email collected from then on to it for 90 days and cannot
+   open it. The owner saves the key somewhere else (`key_text`), and `restore` brings the mail back with it on a new or
    reinstalled Rouh, with whatever still waited for the lost one.
 5. **On its own.** A Rouh On its own asks rouh.land nothing, so it has no address here.
 
@@ -93,6 +95,8 @@ SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, R
 #: Where the page is: the notices open it, and Stripe's page comes back to it.
 PAGE = "/anatomy/rouh-mail"
 LATE = PAGE + "/rouh-address"  # the same page: a link of its own, so that notice alone goes when the payment is made
+#: The page again, for an email that could not be saved here: a link of its own, so that notice goes once it is.
+NOT_KEPT = f"{PAGE}?saved=no"
 
 
 class Refused(ValueError):
@@ -291,12 +295,17 @@ def _tell_late(user, row) -> None:
         _notice(user, title="The Rmail payment did not go through", body="Everything still works. Update your card.",
                 key=f"rouhmail:late:{plan.get('until')}", link=LATE)
         return
+    _settle(user, LATE)  # paid, or over: nothing to do now
+
+
+def _settle(user, link: str) -> None:
+    """The notices that lead there have nothing to say any more, so they go from the screen."""
     from . import notices, runtime
 
     try:
-        notices.settle_link(runtime.tenancy.current(user), kind="mail", link=LATE)  # paid, or over: nothing to do now
+        notices.settle_link(runtime.tenancy.current(user), kind="mail", link=link)
     except Exception:  # noqa: BLE001 - a notice left up stops nothing
-        log.warning("rouhmail: the notice of a late payment could not be settled", exc_info=True)
+        log.warning("rouhmail: a notice could not be settled", exc_info=True)
 
 
 #: Days offline after which rouh.land lets a free address sleep.
@@ -306,12 +315,12 @@ SPACE_WARN = 80
 
 
 def _tell_room(user, row, away) -> None:
-    """What rouh.land holds nearly fills its room: said once for each size of room, because from then on the oldest
-    copies simply make way for new ones. And, once, what happened while this Rouh was away: its addresses slept, or mail was
+    """What rouh.land holds for an upgraded Rouh nearly fills its room: said once for each size of room, because from
+    then on the oldest copies simply make way for new ones. Free, only waiting mail is held, and rouh.land writes about that. And, once, what happened while this Rouh was away: its addresses slept, or mail was
     refused because what waited had filled the room (`away`)."""
     plan = row.plan or {}
     used, room = plan.get("used") or {}, int(plan.get("room") or 0)
-    if room and int(used.get("bytes") or 0) * 100 >= room * SPACE_WARN:
+    if room and row.copy_days and int(used.get("bytes") or 0) * 100 >= room * SPACE_WARN:
         _notice(user, title=f"The space for Rouh's mail on rouh.land is {SPACE_WARN}% full",
                 body="No email is lost: your mail is on this Rouh. Once the space is full, the oldest copies on rouh.land make room.",
                 key=f"rouhmail:space:{room}")
@@ -568,12 +577,13 @@ def key_text(user) -> dict:
     row = box(user)
     key = _key(row)
     if key is None:
-        raise Refused("There is no mail recovery key yet: Rouh makes it when rouh.land gives it its address.")
+        raise Refused("There is no mail recovery key: Rouh makes one once Rmail is upgraded.")
     return {"key": key.text, "file": re.sub(r"[^a-z0-9]+", "-", row.address.split("@")[0]).strip("-") + "-mail-recovery-key.txt",
             "text": f"Mail recovery key for {row.address}\n\n{key.text}\n\n"
-                    f"rouh.land keeps each email this Rouh collected for {row.copy_days} days, locked. Only this key opens "
-                    "them.\nIf the machine Rouh runs on is lost, set Rouh up again and open Settings, Rmail,\n"
-                    "Bring mail back, and enter this key.\n\n"
+                    "While Rmail is upgraded, rouh.land keeps a locked copy of each email this Rouh collects, for "
+                    f"{((row.plan or {}).get('paid') or {}).get('copy_days') or row.copy_days or 90} days.\nOnly this key opens them. "
+                    "Mail from before the upgrade is not among them.\nIf the machine Rouh runs on is lost, set Rouh up again and open Settings, Rmail,\n"
+                    "and enter this key there, under If this machine is lost.\n\n"
                     "Keep it somewhere other than that machine: a password manager, or on paper.\n"}
 
 
@@ -609,7 +619,7 @@ def restore(user, typed, *, wait: bool = False) -> dict:
         own = _key(box(user))
         if own is not None and own.sign == key.sign and not check(user)["copies"]:
             _kept(box(user), key_saved_at=time.time())
-            _RESTORE.update(state="done", done=0, total=0, said="That key is right. rouh.land keeps no mail under it yet.")
+            _RESTORE.update(state="done", done=0, total=0, said="That key is right. rouh.land keeps no mail under it.")
             _RESTORING.release()
             return summary(user)
         first = _ask(user, "copies", {}, prove=(key, "open"))
@@ -643,7 +653,7 @@ def _restore_all(user, key, page: dict) -> None:
                 new += 1 if ok and cid not in here else 0
                 bad += 0 if ok else 1
                 if ok and c.get("waiting"):
-                    _ask(user, "copies/done", {"ids": [cid]}, prove=(key, "open"))
+                    _ask(user, "copies/done", {"ids": [cid], "sums": {cid: _sum_kept(user, cid)}}, prove=(key, "open"))
                 _RESTORE["done"] += 1
             if not page.get("more") or not ids:
                 break
@@ -766,9 +776,11 @@ def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0, 
     """One message taken from rouh.land, kept here once (taking it twice keeps it once). `at` is when it
     first came, for one brought back later; `to` the address of this Rouh's it came to, which its own header need
     not say (a copy, a list). `handle`: new mail Rouh works through by itself (`rouhmail_cases`)."""
+    from django.db import transaction
+
     _Box, Msg = _models()
-    have = Msg.objects.filter(org_id=str(user.org_id), direction="in", remote_id=remote_id).first()
-    if have is not None:
+    have = Msg.objects.defer("raw").filter(org_id=str(user.org_id), direction="in", remote_id=remote_id).first()
+    if have is not None and _sum_kept(user, remote_id) == hashlib.sha256(raw).hexdigest():
         return have
     try:
         facts = parse(raw)
@@ -777,11 +789,41 @@ def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0, 
         facts = {"subject": "(this message could not be read)", "sent_at": time.time()}
     if to:
         facts["to_addr"] = to.strip().lower()[:200]
-    m = Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="in", remote_id=remote_id,
-                           raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(),
-                           to_handle=handle, **facts)
+    facts = _storable(facts)
+    if have is not None:
+        # What is here is not what rouh.land holds, so it is put right before rouh.land is told that it may go.
+        log.warning("rouhmail: message %s was not kept whole, so it is kept again", remote_id)
+        _kept(have, raw=raw, size=len(raw), **facts)
+        return have
+    # Durable: this returns only once the database has the whole message for good, because rouh.land then deletes its own.
+    with transaction.atomic(durable=True):
+        m = Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="in", remote_id=remote_id,
+                               raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(),
+                               to_handle=handle, **facts)
     _file(m)
     return m
+
+
+def _storable(v):
+    """A sender may write a NUL or half a character, which PostgreSQL takes in no text: left out of what is shown, so the
+    message is kept, and still there in its whole bytes (`raw`)."""
+    if isinstance(v, str):
+        return v.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
+    if isinstance(v, list):
+        return [_storable(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _storable(x) for k, x in v.items()}
+    return v
+
+
+def _sum_kept(user, remote_id: str) -> str:
+    """The SHA-256 of a message as this database holds it, worked out there: what rouh.land compares with its own
+    before it deletes it."""
+    from django.db.models import F, Func, TextField, Value
+
+    return _models()[1].objects.filter(org_id=str(user.org_id), direction="in", remote_id=remote_id).values_list(
+        Func(Func(F("raw"), function="sha256"), Value("hex"), function="encode", output_field=TextField()),
+        flat=True).first() or ""
 
 
 def _file(m) -> None:
@@ -799,8 +841,8 @@ _TAKING = threading.Lock()
 
 
 def take(user=None) -> int:
-    """Take everything waiting at rouh.land: each message kept here, then only a locked copy stays there.
-    The number new."""
+    """Take everything waiting at rouh.land: each message is kept here whole, and only then said done, when rouh.land
+    deletes its own. One that cannot be kept goes on waiting there and never holds up the rest. The number new."""
     user = _owner(user)
     if user is None:
         return 0
@@ -814,32 +856,52 @@ def take(user=None) -> int:
         return 0
     new: list = []
     handle = _handled(user)
+    not_kept: set = set()
+
+    def done_with(sums: dict) -> None:
+        said = _ask(user, "held/done", {"ids": list(sums), "sums": sums})
+        not_kept.update(str(i) for i in said.get("kept") or [])
+
     try:
         for _round in range(50):
             got = _ask(user, "held", {})
-            waiting = [h for h in got.get("held") or [] if isinstance(h, dict) and h.get("id")]
-            done, size = [], 0
+            waiting = [h for h in got.get("held") or [] if isinstance(h, dict) and h.get("id")
+                       and str(h["id"])[:40] not in not_kept]
+            sums, size = {}, 0
             for h in waiting:
                 hid = str(h["id"])[:40]
                 raw = _ask(user, "held/raw", {"id": hid}, whole=True)
                 before = _models()[1].objects.filter(org_id=str(user.org_id), direction="in", remote_id=hid).exists()
-                m = keep_in(user, hid, raw, bool(h.get("verified")), to=str(h.get("to") or ""), handle=handle)
+                try:
+                    m = keep_in(user, hid, raw, bool(h.get("verified")), to=str(h.get("to") or ""), handle=handle)
+                    sums[hid] = _sum_kept(user, hid)
+                except Exception:  # noqa: BLE001 - never said done, so it is still at rouh.land; the rest go on
+                    log.exception("rouhmail: message %s could not be kept, so it goes on waiting at rouh.land", hid)
+                    not_kept.add(hid)
+                    continue
                 if not before:
                     m.raw = None  # kept already; a round may bring many
                     new.append(m)
-                done.append(hid)
                 size += len(raw)
                 if size >= DONE_BYTES:
-                    _ask(user, "held/done", {"ids": done})
-                    done, size = [], 0
-            if done:
-                _ask(user, "held/done", {"ids": done})
-            if not got.get("more"):
+                    done_with(sums)
+                    sums, size = {}, 0
+            if sums:
+                done_with(sums)
+            if not got.get("more") or not waiting:
                 break
         _follow_sent(user)
         _kept(row, took_at=time.time(), trouble_at=0)
+        if new:
+            _plan_answer(user, _ask(user, "plan", {}))  # what rouh.land holds now, without what was just taken
+        if not not_kept:
+            _settle(user, NOT_KEPT)
     finally:
         _TAKING.release()
+        for hid in not_kept:
+            _notice(user, title="An email to Rouh could not be saved",
+                    body="It is still waiting on rouh.land, and Rouh tries again every few minutes. If this machine's disk is "
+                         "full, make room on it.", key=f"rouhmail:notkept:{hid}", link=NOT_KEPT)
     if new:
         from . import rmail
 
@@ -1193,6 +1255,16 @@ def _all(row) -> list:
     return _addresses({k: getattr(row, k) for k in ("address", "standing", "said", "sending", "send_new", "cap", "sent_today")})
 
 
+def _backup_at() -> float:
+    """When the owner's own copy of the whole Rouh, mail included, last went off this machine; 0 without one."""
+    from . import offsite
+
+    try:
+        return float((offsite.status().get("last_good") or {}).get("ts") or 0) if offsite.set_up() else 0.0
+    except Exception:  # noqa: BLE001 - what cannot be read is not promised
+        return 0.0
+
+
 def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
     """How the address stands and its newest mail, for Settings and the tool. With `host`, the web address the
     page is open at, a Rouh with no address yet has its `suggestions` too."""
@@ -1222,7 +1294,7 @@ def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
             "hold_days": row.hold_days, "asked_at": row.asked_at, "took_at": row.took_at,
             "copy_days": row.copy_days, "copies": row.copies, "copies_earlier": row.copies_earlier,
             "has_key": bool(row.mail_key), "key_saved_at": row.key_saved_at, "missed": row.missed or {},
-            "restore": dict(_RESTORE), "addresses": _all(row), "plan": row.plan or None,
+            "backup_at": _backup_at(), "restore": dict(_RESTORE), "addresses": _all(row), "plan": row.plan or None,
             **(suggestions(who, host) if host is not None and state == "choose" else {}),
             "unread": mine.filter(direction="in", read_at=0).count(), "total": mine.count(),
             "messages": [{**_line(m), "waits": m.thread_id in waits} for m in newest]}
@@ -1257,18 +1329,19 @@ def _said_plan(s: dict) -> str:
     # An answer of rouh.land's from before 24 December 2026's smaller free plan has the copies alone.
     room = p.get("room") or lim["copy_bytes"]
     held = used.get("bytes", used["copy_bytes"])
+    keeps = f", with locked copies kept {lim['copy_days']} days" if lim["copy_days"] else ""
     now = {"free": "Rmail is free", "grace": "Rmail is free again, the upgrade is over", "included": "The upgrade is included with this Rouh",
            "paid": f"Upgraded, renews {p['period_end'][:10]}", "ending": f"Upgraded until {p['period_end'][:10]}, then free",
            "late": f"Upgraded, but the last payment failed: it works until {p['until'][:10]}, then it is free"}.get(p["state"], "")
     said = (f" {now}. Limits: {used['addresses']} of {lim['addresses']} addresses, {used['replies']} replies in the last 24 hours (up to "
             f"{lim['replies']} a day once an address has earned it), {used.get('emails', 0)} emails held on rouh.land, {held * 100 // room}% of "
-            f"{_size(room)}, for up to {lim['copy_days']} days. The mail itself is on this Rouh, with no limit from rouh.land.")
+            f"{_size(room)}{keeps}. The mail itself is on this Rouh, with no limit from rouh.land.")
     if p.get("sleep_days"):
         said += f" After {p['sleep_days']} days offline the address takes no mail until this Rouh is back; its name stays."
     if p.get("can_buy"):
         up = p["paid"]
-        said += (f" The optional upgrade: {up['addresses']} addresses, up to {up['replies']} replies a day, {_size(up.get('total_bytes') or up['copy_bytes'])} "
-                 f"held for up to {up['copy_days']} days, never asleep, for {p['prices']['month'] / 100:g} euros a month or {p['prices']['year'] / 100:g} a year, VAT included; its owner "
+        said += (f" The optional upgrade: {up['addresses']} addresses, up to {up['replies']} replies a day, {_size(up.get('held_bytes') or up['copy_bytes'])} "
+                 f"of waiting mail, a locked copy of each email that comes after the upgrade kept {up['copy_days']} days, never asleep, for {p['prices']['month'] / 100:g} euros a month or {p['prices']['year'] / 100:g} a year, VAT included; its owner "
                  "presses Upgrade in Settings, Rmail.")
     return said
 
@@ -1297,8 +1370,12 @@ def _said_safe(s: dict) -> str:
     """The waiting time, the locked copies and what was missed, in words. Never the key itself: it is
     shown on the owner's screen only."""
     said = f"Mail waits {s['hold_days']} days at rouh.land while this Rouh is away."
-    if s["copy_days"]:
-        said += (f" rouh.land keeps {s['copies']} locked copies of collected mail, {s['copy_days']} days each; the mail "
+    if not s["copy_days"]:
+        said += (" rouh.land deletes each email once this Rouh has it, so if this machine is lost, mail that is not in the "
+                 "owner's own backup of Rouh (Settings, Meta, Copy off this machine) is lost too; the upgrade keeps locked copies.")
+    if s["copy_days"] or s["copies"]:
+        said += (f" rouh.land keeps {s['copies']} locked copies of collected mail"
+                 f"{', ' + str(s['copy_days']) + ' days each' if s['copy_days'] else ' from the upgrade, for the days after it'}; the mail "
                  "recovery key that opens them is in Settings, Rmail, and its owner "
                  f"{'has saved it' if s['key_saved_at'] else 'has not said they saved it yet'}.")
     if s["copies_earlier"]:

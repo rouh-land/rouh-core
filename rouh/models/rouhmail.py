@@ -1,8 +1,8 @@
 """This Rouh's own email address on rouhmail.com, and the mail in it (`rouh/rouhmail.py`).
 
 Petar, 1 December 2026: "we are going with @rouhmail.com - build that". rouh.land gives a Connected
-Rouh the address its owner picks and keeps a message until the Rouh takes it (30 days at most), then a
-copy locked with the Rouh's own key for 30 days more; the Rouh keeps its mail for good
+Rouh the address its owner picks and keeps a message until the Rouh has it (30 days at most), and with the
+upgrade then a copy locked with the Rouh's own key for 90 days more; the Rouh keeps its mail for good
 here, in its own database. Every row names the organisation, and the owner it belongs to
 (`AGENTS.md`, "Whose data is it").
 """
@@ -38,7 +38,7 @@ class RouhMailbox(models.Model):
     #: when its owner said they saved it somewhere else (0: not yet).
     mail_key = models.TextField(blank=True, default="")
     key_saved_at = models.FloatField(default=0)
-    #: What rouh.land last said it keeps: how many days a locked copy stays, how many there are, and how
+    #: What rouh.land last said it keeps: how many days a locked copy stays (0 while free: none is made), how many there are, and how
     #: many this Rouh does not have, which open only with an earlier key (it was put back on a new machine).
     copy_days = models.IntegerField(default=0)
     copies = models.IntegerField(default=0)

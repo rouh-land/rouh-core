@@ -5076,18 +5076,19 @@
       {
        "title": "The limits, and the upgrade",
        "text": [
-        "Three bars show how much you use: addresses, replies in 24 hours, and what is held on rouh.land. The replies an address may send grow by themselves while it is used well, from 10 to 20 a day.",
-        "Your mail lives on your Rouh, with no storage limit from rouh.land. rouh.land holds up to 250 MB, several thousand ordinary emails, for up to 30 days, in case your Rouh is off or lost: mail that waits for it, and locked copies of what it has collected.",
-        "When it is full, the oldest copies make room. If waiting mail alone fills it, new mail is refused and the sender is told. No email on your Rouh is touched.",
+        "Three bars show how much you use: addresses, replies in 24 hours, and how much mail waits on rouh.land. The replies an address may send grow by themselves while it is used well, from 10 to 20 a day.",
+        "Your mail lives on your Rouh, with no storage limit from rouh.land. rouh.land only holds an email until your Rouh has saved it, files and all, and then deletes it. Up to 250 MB, several thousand ordinary emails, can wait.",
+        "If waiting mail fills that, new mail is refused and the sender is told. No email on your Rouh is touched.",
         "If your Rouh is off for months: each new email waits 30 days, then it is deleted and its sender is told. After 90 days the address takes no new mail until your Rouh is back; its name stays yours. Two weeks before, a letter goes to the email of your rouh.land account.",
-        "“Upgrade” opens rouh.land, where you pick how to pay and pay. It gives up to five addresses, a higher ceiling for replies, and 6 GB held for up to 90 days, and its addresses never sleep. “Change plan” and “Cancel” open rouh.land too, which says what changes, and when, before you confirm, and brings you back here. Your first address and all your mail stay. “Billing and invoices” opens Billing in your rouh.land account, where every plan you pay for is, with its invoices."
+        "“Upgrade” opens rouh.land, where you pick how to pay and pay. It gives up to five addresses, a higher ceiling for replies, 1 GB of waiting mail, and a locked copy on rouh.land of each email that comes after you upgrade, kept for 90 days; its addresses never sleep. “Change plan” and “Cancel” open rouh.land too, which says what changes, and when, before you confirm, and brings you back here. Your first address and all the mail in Rouh stay; the copies on rouh.land are deleted 30 days after the upgrade ends. “Billing and invoices” opens Billing in your rouh.land account, where every plan you pay for is, with its invoices."
        ]
       },
       {
        "title": "The mail, and a lost machine",
        "text": [
         "Its inbox is Rmail, in the menu under Work. The first email from anybody waits there until you press “Let in” or “Keep out”, and you choose whether their mail goes to the Inbox, Reading or Receipts. “Reply later” and “Set aside” put an email on a pile at the foot of the page, and “Remind me” shows it again at a time you pick. Rouh tells you about new mail only from senders you turn “Tell me when they write” on for. “Check for mail now” fetches new mail at once.",
-        "If the machine Rouh runs on is lost, its recent mail can come back. “Show my key” shows your mail recovery key: save it somewhere else, such as a password manager. On the new machine, “Bring mail back” asks for that key and fetches the mail."
+        "If the machine Rouh runs on is lost, mail that is not in your own backup of Rouh is lost with it. To make one, open Settings, Meta, “Copy off this machine”: it copies the whole Rouh, mail included, to storage of yours.",
+    "With the upgrade, recent mail can also come back from the copies on rouh.land. “Show my key” shows your mail recovery key: save it somewhere else, such as a password manager. On the new machine, “Bring mail back” (“Bring back mail from an upgraded Rouh” while Rmail is free there) on the same page asks for that key and fetches the mail."
        ]
       }
      ],

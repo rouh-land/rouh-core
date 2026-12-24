@@ -117,7 +117,7 @@ def _rouh_mail(me) -> list[tuple[str, str]]:
     if row is None:
         return []
     out = [("rouh-address", "The Rmail payment did not go through")] if (row.plan or {}).get("state") == "late" else []
-    if row.mail_key and not row.key_saved_at:
+    if row.mail_key and not row.key_saved_at and (row.copy_days or row.copies):  # free, there is nothing it opens
         out.append(("rouh-address", "Mail recovery key not saved"))
     for a in row.addresses or []:
         if a.get("standing") in ("paused", "cut"):

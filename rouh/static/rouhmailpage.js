@@ -3,8 +3,8 @@
    Petar, 24 December 2026: "rmai becomes its own section the settings, outside of email and connections. in there it says
    the settings, the limits, the upgrade, the downgrade etc." Four cards: the addresses, with picking a name; the plan,
    which is three limits used against allowed, the optional upgrade and the way back to free; the way to the mail, which is
-   read in Rmail (`rmailpage.js`), and what was never collected; and the mail recovery key (`rouh/rouhmail_key.py`), which opens the copies rouh.land
-   keeps locked. The key is asked for only when shown, and dropped from the page when it is hidden again.
+   read in Rmail (`rmailpage.js`), and what was never collected; and what a lost machine means: free, mail that is not in the owner's
+   backup is lost; upgraded, the mail recovery key (`rouh/rouhmail_key.py`) opens the copies rouh.land keeps locked. The key is asked for only when shown, and dropped from the page when it is hidden again.
 
    Everything true comes from GET /api/settings/rouh-address. rouh.land holds the limits, the prices and the plan: Upgrade,
    Change plan, Cancel and the rest open its page, where they are done, and it leads back here. Anatomy says when this page shows and
@@ -82,7 +82,7 @@ function planHead(p, extra) {
   return ['Your plan: free', 'Rouh and one address are free, and stay free.'];
 }
 
-/** What rouh.land holds, waiting mail and locked copies together: how many emails, and how much of its room. An older
+/** What rouh.land holds, waiting mail and, upgraded, locked copies too: how many emails, and how much of its room. An older
     answer of rouh.land's, kept while it is away, has the copies alone. @param {any} p */
 function planHeld(p) {
   var bytes = p.used.bytes == null ? p.used.copy_bytes : p.used.bytes;
@@ -91,6 +91,16 @@ function planHeld(p) {
   // Rounded down, so it never says full while there is room.
   var said = !bytes ? 'Nothing of ' : (p.used.emails ? rmailMail(p.used.emails) + ', ' : '') + (share < 1 ? 'under 1' : Math.min(100, Math.floor(share))) + '% of ';
   return { bytes: bytes, most: most, share: share, said: said + planSize(most) };
+}
+
+/** What rouh.land holds and for how long. Free it deletes each email once Rouh has it. @param {any} p @param {any} held */
+function planHolds(p, held) {
+  var mine = 'Your mail lives on your Rouh, with no storage limit from us. ';
+  var full = 'New mail is refused only if ' + planSize(p.limits.held_bytes || held.most) + ' is still waiting for your Rouh, and the sender is told.';
+  if (p.state === 'grace' && p.used.copies) return mine + 'We make no new copies. The ones we have are deleted on ' + planDay(p.until, true) + '.';
+  if (!p.limits.copy_days) return mine + 'Once Rouh has an email, we delete ours. ' + full;
+  return mine + 'We hold mail that waits for it, and a locked copy of each email it collects while upgraded, for ' + p.limits.copy_days
+    + ' days. When it is full the oldest copies make room. ' + full;
 }
 
 /** What a Rouh that is off means for its mail, in the order it happens. */
@@ -118,12 +128,10 @@ function planLimits(d, p, more) {
     { name: 'Replies in 24 hours', used: sent, most: most, said: sent + ' of ' + most,
       note: most && sent >= most ? 'All used. More can go as they turn a day old.' : on.length === 1 && next ? next.cap + ' a day from ' + planDay(next.at) + '.' : '',
       up: 'up to ' + p.paid.replies + ', earned over 60 days: paying does not raise it at once' },
-    { name: 'Held on rouh.land', used: held.bytes, most: held.most, said: held.said,
-      note: 'Your mail lives on your Rouh, with no storage limit from us. We hold up to ' + planSize(held.most) + ' for up to '
-        + p.limits.copy_days + ' days, in case your Rouh is off or lost: safety copies, and mail still waiting for it.'
-        + (p.state === 'grace' ? ' From ' + planDay(p.until, true) + ' it is ' + planSize(p.free.total_bytes || p.free.copy_bytes) + ', and the oldest copies go first.'
-          : ' When it is full the oldest copies make room. New mail is refused only if ' + planSize(p.limits.held_bytes || held.most) + ' is still waiting for your Rouh, and the sender is told.'),
-      up: planSize(p.paid.total_bytes || p.paid.copy_bytes) + ', each email for up to ' + p.paid.copy_days + ' days' }
+    { name: p.limits.copy_days || p.used.copies ? 'Held on rouh.land' : 'Waiting on rouh.land', used: held.bytes, most: held.most, said: held.said,
+      note: planHolds(p, held),
+      up: planSize(p.paid.held_bytes || p.paid.copy_bytes) + ' can wait, and we keep a locked copy of each email that comes after you upgrade, for '
+        + p.paid.copy_days + ' days' }
   ];
   var ul = rmailEl('ul', 'rmail-limits');
   rows.forEach(function (r) {
@@ -668,17 +676,30 @@ function rmailDrawMissed(d) {
 
 function rmailDrawSafe(d) {
   var choose = d.state === 'choose';
-  $('rmailSafe').hidden = !d.has_key && !choose;
-  if (!d.has_key && !choose) return;
+  // Copies, and the key that opens them, come with the upgrade; free, the owner's own backup is the way back.
+  var copies = d.copy_days > 0 || d.copies > 0;
+  var free = !choose && !copies;
+  $('rmailSafe').hidden = !choose && !(d.plan && d.address) && !d.has_key;
+  if ($('rmailSafe').hidden) return;
   var back = d.restore || {};
   var working = back.state === 'working';
-  $('rmailOlder').hidden = RMAIL.back || choose;
-  $('rmailKeyShow').hidden = choose;
+  // One thing at a time: with the key on the screen, or being typed, only what that needs is there.
+  $('rmailSafeSaid').hidden = free && RMAIL.back;
+  $('rmailBack').hidden = !!RMAIL.key;
+  $('rmailOlder').hidden = RMAIL.back || choose || free || !!RMAIL.key;
+  $('rmailBackup').hidden = RMAIL.back || !free;
+  $('rmailBackupLink').textContent = d.backup_at ? 'See your backup of Rouh' : 'Set up a backup of Rouh, mail included';
+  $('rmailKeyShow').hidden = !d.has_key || !copies;
+  $('rmailBack').textContent = free || choose ? 'Bring back mail from an upgraded Rouh' : 'Bring mail back';
+  $('rmailSafeSaid').className = free ? 'settings-note' : 'settings-help';
   $('rmailSafeHead').textContent = choose ? 'Only if you lost a machine with an earlier Rouh' : 'If this machine is lost';
   $('rmailSafeSaid').textContent = choose
-    ? 'Its recent mail can come back here.'
+    ? 'If its Rmail was upgraded, its recent mail can come back here.'
+    : free ? (d.backup_at
+        ? 'Your mail comes back with your own backup of Rouh, last made on ' + rmailDay(d.backup_at * 1000) + '. Only newer mail is lost.'
+        : 'You have no backup of Rouh away from this machine, so all your mail is lost with it.')
     : 'Only your mail recovery key opens the locked copies of recent mail that rouh.land keeps for you'
-    + (d.key_saved_at ? '.' : ', so save it somewhere else: a password manager, or on paper.') ;
+    + (d.key_saved_at || !d.has_key ? '.' : ', so save it somewhere else: a password manager, or on paper.');
   // Mail from before this machine is here to be had: said first, with the form open for the key.
   var earlier = d.copies_earlier && !working;
   if (earlier && !RMAIL.asked) { RMAIL.asked = true; RMAIL.back = true; }
@@ -688,7 +709,7 @@ function rmailDrawSafe(d) {
       + ' waiting.'
     : d.key_saved_at ? 'You saved your key on ' + rmailDay(d.key_saved_at * 1000) + '.' : 'You have not saved your key yet.';
   // While a saved key is being typed, nothing here is about this machine's own.
-  $('rmailSaved').hidden = choose || (RMAIL.back && !earlier);
+  $('rmailSaved').hidden = choose || free || (!d.has_key && !earlier) || ((RMAIL.back || RMAIL.key) && !earlier);
   $('rmailActs').hidden = RMAIL.back;
   $('rmailKey').hidden = !RMAIL.key;
   $('rmailKeyText').textContent = RMAIL.key ? RMAIL.key.key : '';

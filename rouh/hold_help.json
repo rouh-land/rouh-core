@@ -3528,7 +3528,7 @@
     "settings-rouh-mail"
    ],
    "first": {
-    "say": "For a new or reinstalled machine: enter the key you saved, and the last 30 days of mail to Rouh's own address come back."
+    "say": "For a new or reinstalled machine: enter the key you saved, and the copies of its recent mail that rouh.land kept while Rmail was upgraded come back."
    },
    "area": "people"
   },
@@ -3551,7 +3551,7 @@
     "#rmailKeyCopy"
    ],
    "name": "Copy key",
-   "say": "Puts the mail recovery key on your clipboard, to paste into a password manager. Anyone with this key and a Rouh can open the last 30 days of this mail, so do not send it to anyone.",
+   "say": "Puts the mail recovery key on your clipboard, to paste into a password manager. Anyone with this key and a Rouh can open the copies of this mail, so do not send it to anyone.",
    "guide": [
     "settings-rouh-mail"
    ],
@@ -3588,12 +3588,23 @@
    },
    "area": "people"
   },
+  "s3-rmail-backup": {
+   "at": [
+    "#rmailBackupLink"
+   ],
+   "name": "Backup of Rouh",
+   "say": "Opens the page where a full copy of Rouh, its mail included, is sent every night to storage of your own, such as Cloudflare R2 or Amazon S3. While Rmail is free, that copy is the only way to get mail back if this machine is lost.",
+   "guide": [
+    "topic:settings"
+   ],
+   "area": "people"
+  },
   "s3-rmail-key-show": {
    "at": [
     "#rmailKeyShow"
    ],
    "name": "Show my key",
-   "say": "Shows or hides the mail recovery key on this screen, to copy, download or write down. It opens the copies of your mail that rouh.land keeps locked for 30 days.",
+   "say": "Shows or hides the mail recovery key on this screen, to copy, download or write down. It opens the copies of your mail that rouh.land keeps locked for 90 days while Rmail is upgraded.",
    "guide": [
     "settings-rouh-mail"
    ],
@@ -29979,7 +29990,7 @@
    ],
    "name": "Rmail settings",
    "area": "settings",
-   "say": "Everything about Rouh's own email address on rouhmail.com: the address, how much of each limit is used, the optional upgrade and going back to free, and the key that brings mail back after a lost machine.",
+   "say": "Everything about Rouh's own email address on rouhmail.com: the address, how much of each limit is used, the optional upgrade and going back to free, and what happens to its mail if this machine is lost.",
    "guide": [
     "settings-rouh-mail",
     "topic:settings"
@@ -30036,7 +30047,7 @@
     "#rmailUpgrade"
    ],
    "name": "Upgrade Rmail",
-   "say": "Opens rouh.land, where you pick paying by the month or the year and then pay: up to five addresses, a higher ceiling for replies, and copies kept longer. Nothing is charged until you confirm there, and it brings you back here. Rouh itself stays free.",
+   "say": "Opens rouh.land, where you pick paying by the month or the year and then pay: up to five addresses, a higher ceiling for replies, and a locked copy of each new email for 90 days. Nothing is charged until you confirm there, and it brings you back here. Rouh itself stays free.",
    "guide": [
     "settings-rouh-mail"
    ],

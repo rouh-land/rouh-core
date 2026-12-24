@@ -2990,7 +2990,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <section id="rmailSafe" class="setting-card rmail-card rmail-safe" aria-labelledby="rmailSafeHead" hidden>
               <h4 id="rmailSafeHead">If this machine is lost</h4>
               <p id="rmailSafeSaid" class="settings-help"></p>
-              <p id="rmailOlder" class="settings-help">Older mail comes back only with a <a href="/anatomy/meta/backups">copy of the whole Rouh</a>.</p>
+              <p id="rmailOlder" class="settings-help">Any other mail comes back only with a <a href="/anatomy/meta/backups">copy of the whole Rouh</a>.</p>
+              <div id="rmailBackup" hidden>
+                <div class="setting-actions"><a id="rmailBackupLink" class="ctl small rmail-btn" href="/anatomy/meta/backups">Set up a backup of Rouh, mail included</a></div>
+                <p class="settings-help">The upgrade saves only mail that comes after you upgrade, for 90 days. It does not replace a backup.</p>
+              </div>
               <p id="rmailSaved" class="settings-note"></p>
               <div id="rmailActs" class="setting-actions">
                 <button type="button" id="rmailKeyShow" class="ctl small rmail-btn" aria-expanded="false" aria-controls="rmailKey">Show my key</button>
@@ -2998,7 +3002,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </div>
               <div id="rmailKey" class="rmail-key" hidden>
                 <p id="rmailKeyText" class="mono" tabindex="-1" aria-label="Your mail recovery key"></p>
-                <p class="settings-help">On the new machine, set up Rouh, open this same page and press Bring mail back.</p>
+                <p class="settings-help">On the new machine, set up Rouh, open this same page and enter this key.</p>
                 <div class="setting-actions">
                   <button type="button" id="rmailKeyCopy" class="ctl small rmail-btn primary">Copy key</button>
                   <button type="button" id="rmailKeyFile" class="ctl small rmail-btn">Download as a file</button>
@@ -3009,7 +3013,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 <div class="field">
                   <label for="rmailBackKey">The mail recovery key you saved</label>
                   <input type="text" id="rmailBackKey" class="mono" placeholder="RMAIL-" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="rmailBackHelp">
-                  <p id="rmailBackHelp" class="settings-help">You can also type it here just to check it: emails already here stay as they are. It has no letter O or I, only the digits 0 and 1.</p>
+                  <p id="rmailBackHelp" class="settings-help">Emails already here stay as they are. It has no letter O or I, only the digits 0 and 1.</p>
                 </div>
                 <div class="setting-actions">
                   <button type="submit" id="rmailBackGo" class="ctl small rmail-btn primary">Bring it back</button>
