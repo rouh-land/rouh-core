@@ -114,7 +114,7 @@ function planOffline(d, p, buys) {
 
 /* Three limits: what is used of what is allowed, and what the upgrade makes of it. */
 function planLimits(d, p, more) {
-  var on = d.addresses.filter(function (a) { return a.awake === 'on'; });
+  var on = d.addresses.filter(function (a) { return a.awake === 'on' || a.awake === 'apart'; });
   var first = d.addresses[0] || {};
   var caps = on.reduce(function (n, a) { return n + a.cap; }, 0);
   var most = Math.min(caps, p.limits.replies);
@@ -234,7 +234,7 @@ function planDraw() {
     news.setAttribute('role', 'status');
     box.appendChild(news);
   }
-  var buys = p.can_buy && !planInApp() && !PLAN.until && d.state === 'ready';
+  var buys = p.can_buy && !d.link && !planInApp() && !PLAN.until && d.state === 'ready';
   box.appendChild(planLimits(d, p, buys));
   if (d.hold_days) box.appendChild(planOffline(d, p, buys));
   if (PLAN.until || d.state !== 'ready') ; // Nothing to press until rouh.land has answered.
@@ -248,7 +248,7 @@ function planDraw() {
     old.appendChild(planBilling(p));
     box.appendChild(old);
   }
-  if (!paying && !buys && p.why_not && p.state !== 'included' && !planInApp()) box.appendChild(rmailEl('p', 'rmail-fine', p.why_not));
+  if (!paying && !buys && !d.link && p.why_not && p.state !== 'included' && !planInApp()) box.appendChild(rmailEl('p', 'rmail-fine', p.why_not));
   var said = rmailEl('p', 'settings-help' + (PLAN.bad ? ' bad' : ''), PLAN.said);
   said.id = 'rmailPlanSaid';
   said.setAttribute('role', 'status');
@@ -283,23 +283,117 @@ function addressesDraw() {
     li.appendChild(line);
     // One address alone has its replies in the plan's limits, right below.
     // rouh.land's sentence names the address, for its letters: here it stands right above.
-    var told = (a.said || '').replace(a.address, 'It');
+    // That it needs an account is said once, for all of them, under the list.
+    var told = (d.link && a.about === 'account' ? '' : a.said || '').replace(a.address, 'It');
     if (planInApp()) told = told.replace(/ Upgrade again and it works in full\./, '').replace(/: upgrade again and it works/, '');
-    var said = told || (!a.sending ? 'Replies are off for now.' : all.length > 1 ? a.sent_today + ' of ' + a.cap + ' replies in 24 hours' + (a.sent_today >= a.cap ? '. More can go as they turn a day old.' : '') : '');
+    var said = told || (d.link && d.link.asleep ? '' : !a.sending ? 'Replies are off for now.' : all.length > 1 ? a.sent_today + ' of ' + a.cap + ' replies in 24 hours' + (a.sent_today >= a.cap ? '. More can go as they turn a day old.' : '') : '');
     if (said) li.appendChild(rmailEl('p', 'rmail-fine' + ((a.said && a.standing !== 'active') || (!told && a.sending && all.length > 1 && a.sent_today >= a.cap) ? ' warn' : ''), said));
     list.appendChild(li);
   });
   var p = d.plan;
   var room = !!p && d.state === 'ready' && all.length < p.limits.addresses;
-  var well = all.every(function (a) { return a.standing === 'active'; });
+  var well = !d.link && all.every(function (a) { return a.standing === 'active'; });
   // One address, free: what a second takes is in the plan below. Not in the app, where nothing leads to buying.
   var sells = !!p && d.state === 'ready' && !room && p.can_buy && !planInApp() && well;
   $('rmailAdd').textContent = sells ? 'Add an address with the upgrade' : 'Add an address';
   $('rmailAdd').hidden = !sells && (!room || !well || PLAN.adding);
-  $('rmailAddWhy').hidden = !room || well;
+  $('rmailAddWhy').hidden = !room || well || !!d.link;
   $('rmailAddNo').hidden = !PLAN.adding;
   $('rmailHead').textContent = all.length > 1 ? 'Rouh\'s addresses' : 'Rouh\'s address';
 }
+
+/* An address needs a rouh.land account (Petar, 25 December 2026: "rmail should not be possible without rouh.land account").
+   LINK: what this page is doing about it. Connecting goes to rouh.land and back through Your Rouh, which returns here
+   (`rouh-rmail-connect`, birthpage.js); an account that only waits for its owner's email is made from a link in it, and this
+   page looks until it is. */
+var LINK = { busy: false, looking: false, timer: 0, until: 0, note: '', bad: false };
+
+function linkSaid(d, l) {
+  var many = (d.addresses || []).length > 1;
+  var asked = l.need === 'confirm' && l.asked;
+  var how = l.need === 'connect' ? 'Connect it' : asked ? 'Press the link we emailed to ' + l.asked : 'Confirm your email, ' + l.email + ',';
+  if (!(d.addresses || []).length) {
+    if (asked) return 'We emailed a link to ' + l.asked + '. Press it there: this page then changes by itself, and you pick Rouh\'s address.';
+    return 'Rouh can have its own email address, such as name@rouhmail.com, once it has a free account on rouh.land, the home of Rouh.'
+      + (l.need === 'connect' ? '' : ' Confirm your email, ' + l.email + ', to make the account.');
+  }
+  var stays = many ? ' The names stay yours.' : ' The name stays yours.';
+  if (l.asleep) return 'No new mail comes in, because this Rouh is not connected to a rouh.land account.' + (l.need === 'connect' ? '' : ' ' + how + (asked ? '.' : ' to make the account.')) + stays;
+  return 'This Rouh is not connected to a rouh.land account. ' + how + (l.until ? ' by ' + planDay(l.until, true) : '') + (l.need === 'confirm' && !asked ? ' to make the account' : '') + ', or ' + (many ? 'these addresses take' : 'this address takes')
+    + ' no new mail.' + stays;
+}
+
+function linkDraw() {
+  var d = RMAIL.data || {}, l = d.link;
+  $('rmailLink').hidden = !l;
+  $('rmailLede').hidden = !!l && !(d.addresses || []).length;
+  if (!l) { clearTimeout(LINK.timer); LINK.timer = LINK.until = 0; LINK.note = ''; return; }
+  // Connected a moment ago: rouh.land is being asked, and nothing is asked of the owner meanwhile.
+  var sure = l.need || !LINK.looking;
+  $('rmailLinkSaid').textContent = sure ? linkSaid(d, l) : 'Asking rouh.land about your account...';
+  var connect = $('rmailConnect');
+  connect.hidden = l.need !== 'connect';
+  connect.href = l.door + (l.door.indexOf('?') < 0 ? '?' : '&') + 'rouh=' + encodeURIComponent(location.origin) + (l.email ? '&email=' + encodeURIComponent(l.email) : '');
+  var confirm = $('rmailConfirm');
+  confirm.hidden = l.need === 'connect' || !sure;
+  confirm.disabled = LINK.busy;
+  confirm.classList.toggle('primary', !l.asked);
+  confirm.textContent = LINK.busy ? 'Sending the link...' : l.asked ? 'Send it again' : 'Email me a link';
+  $('rmailLinkNote').className = 'settings-help' + (LINK.bad ? ' bad' : '');
+  $('rmailLinkNote').textContent = LINK.note;
+  if (l.need === 'confirm' && l.asked && PLAN.shown && !LINK.timer) {
+    LINK.until = LINK.until || Date.now() + 30 * 60000;
+    if (Date.now() < LINK.until) LINK.timer = setTimeout(function () { LINK.timer = 0; linkLook(); }, 10000);
+  }
+}
+
+/** Is it in an account now? rouh.land is asked, quietly: once it is, the box for the name is here by itself. */
+function linkLook() {
+  var d = RMAIL.data || {};
+  if (LINK.looking || LINK.busy || !PLAN.shown || !(d.link || d.state === 'choose')) return;
+  LINK.looking = true;
+  linkDraw();
+  rmailPost('/api/settings/rouh-address/check', {}).then(function (out) {
+    LINK.looking = false;
+    if (!out) return;
+    var had = !!RMAIL.data.link;
+    RMAIL.data = out;
+    rmailDraw();
+    if (had && !out.link && out.state === 'choose') $('rmailNameIn').focus({ preventScroll: true });
+  }).catch(function () {
+    LINK.looking = false;
+    linkDraw();
+  });
+}
+
+$('rmailConnect').addEventListener('click', function () {
+  try { localStorage.setItem('rouh-rmail-connect', String(Date.now())); } catch (err) { /* then Your Rouh is where it ends */ }
+});
+
+$('rmailConfirm').addEventListener('click', function () {
+  if (LINK.busy) return;
+  LINK.busy = true;
+  LINK.note = '';
+  LINK.bad = false;
+  linkDraw();
+  rmailPost('/api/rouh-land/account/confirm', {}).then(function (out) {
+    LINK.busy = false;
+    if (!out) return;
+    if (out.connected) { linkLook(); return; }
+    var again = !!RMAIL.data.link.asked;
+    RMAIL.data.link.asked = out.waiting_email || RMAIL.data.link.email;
+    if (again) LINK.note = 'Not there after a minute? Look in spam.';
+    LINK.until = 0;
+    linkDraw();
+  }).catch(function (err) {
+    LINK.busy = false;
+    LINK.note = err.message;
+    LINK.bad = true;
+    linkDraw();
+  });
+});
+
+document.addEventListener('visibilitychange', function () { if (!document.hidden) linkLook(); });
 
 // --- asking rouh.land ---------------------------------------------------------------------------------------------
 
@@ -363,10 +457,11 @@ function planBack() {
 
 /** What changed at rouh.land since this Rouh last looked, such as a card that was put right on Stripe's page. */
 function planFresh() {
-  var before = JSON.stringify((RMAIL.data || {}).plan);
+  var now = function () { var d = RMAIL.data || {}; return JSON.stringify([d.plan, d.link]); };
+  var before = now();
   if ((RMAIL.data || {}).state !== 'ready') return;
   planLook().then(function () {
-    if (PLAN.shown && !PLAN.busy && JSON.stringify((RMAIL.data || {}).plan) !== before) rmailDraw();
+    if (PLAN.shown && !PLAN.busy && now() !== before) rmailDraw();
   }).catch(function () {});
 }
 
@@ -394,7 +489,6 @@ var RMAIL = { data: null, busy: false, key: null, back: false, asked: false, pol
 
 function rmailWhy(d) {
   if (d.state === 'off') return (d.said || 'Rouh\'s own email addresses are not switched on yet.') + ' Once rouh.land switches them on, you pick Rouh\'s address here.';
-  if (d.state === 'alone') return 'Your Rouh is on its own, so it has no rouhmail.com address: that comes with a Connected Rouh.';
   if (d.state === 'disabled') return 'This installation has no rouhmail.com address.';
   if (d.state === 'trouble') return (d.said || 'rouh.land did not answer.') + (/by itself/.test(d.said || '') ? '' : ' Rouh asks again by itself.');
   if (d.state === 'none') return 'This Rouh has no owner yet.';
@@ -408,20 +502,21 @@ function rmailDraw() {
   var ready = d.state === 'ready' || (d.state === 'trouble' && !!(d.addresses || []).length);
   var choose = d.state === 'choose';
   if (d.state !== 'ready') PLAN.adding = false;
-  $('rmailState').hidden = d.state === 'ready' || choose;
+  linkDraw();
+  $('rmailState').hidden = d.state === 'ready' || choose || d.state === 'account';
   $('rmailState').className = 'settings-note' + (d.state === 'trouble' ? ' bad' : '');
-  $('rmailState').textContent = d.state === 'ready' || choose ? '' : rmailWhy(d);
+  $('rmailState').textContent = $('rmailState').hidden ? '' : rmailWhy(d);
   addressesDraw();
   planDraw();
   rnameDraw();
   rnameLooks();
   // An address that is off has nothing to wait for or look for.
   var on = ready && (d.addresses || []).some(function (a) { return a.standing !== 'cut'; });
-  $('rmailCheck').disabled = RMAIL.busy || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
+  $('rmailCheck').disabled = RMAIL.busy || d.state === 'account' || d.state === 'disabled' || d.state === 'none';
   $('rmailCheck').textContent = RMAIL.busy ? 'Looking...' : 'Check for mail now';
   $('rmailCheck').hidden = !on && (ready || choose);
   $('rmailInbox').hidden = !ready;
-  $('rmailMail').hidden = choose || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
+  $('rmailMail').hidden = choose || d.state === 'account' || d.state === 'disabled' || d.state === 'none';
   if (!ready) {
     $('rmailMissed').hidden = true;
     $('rmailSafe').hidden = !choose;
@@ -920,7 +1015,12 @@ $('rmailBackForm').addEventListener('submit', function (e) {
 
 function shown() {
   PLAN.shown = true;
-  rmailLoad().then(function () { if (!planBack()) planFresh(); });
+  rmailLoad().then(function () {
+    if (planBack()) return;
+    var d = RMAIL.data || {};
+    if (d.link || d.state === 'choose') linkLook();
+    else planFresh();
+  });
 }
 
 function hidden() {
@@ -929,6 +1029,9 @@ function hidden() {
   PLAN.back = '';
   PLAN.until = 0;
   clearTimeout(PLAN.timer);
+  clearTimeout(LINK.timer);
+  LINK.timer = LINK.until = 0;
+  LINK.note = '';
   RMAIL.key = null;
   rmailDraw();
 }

@@ -92,6 +92,14 @@ def problem(row) -> dict | None:
     return {"kind": "refused", "do": "retry", "said": "rouh.land did not accept this Rouh's last check: " + error}
 
 
+def _mail(who) -> list[str]:
+    from . import rouhmail
+    from .models import RouhMailbox
+
+    row = RouhMailbox.objects.filter(org_id=str(who.org_id)).first() if rouhmail.is_owner(who) else None
+    return [a["address"] for a in rouhmail._all(row) if a.get("standing") != "cut"] if row is not None else []
+
+
 def page(who) -> dict:
     """Everything Your profile draws, for this person: only this organisation's birth row
     (AGENTS.md, "Whose data is it")."""
@@ -111,10 +119,12 @@ def page(who) -> dict:
            "rouh_name": "", "owner": birth._owner_of(org)["name"],
            # A Connected Rouh in no account yet: the email rouh.land was asked to confirm, and
            # whether it may be asked again from here (step 176-16).
-           "waiting_email": "", "can_confirm": False}
+           "waiting_email": "", "can_confirm": False,
+           # Its addresses on rouhmail.com, which need the account: said before one disconnects.
+           "mail": []}
     if row is None:
         return out
-    out["rouh_name"] = row.name
+    out["rouh_name"], out["mail"] = row.name, _mail(who)
     payload = row.card.get("payload") if isinstance(row.card, dict) else None
     payload = payload if isinstance(payload, dict) else {}
     connected = bool(row.registry_id)

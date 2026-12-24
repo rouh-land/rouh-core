@@ -399,8 +399,10 @@ def _joined_pool(org: str, row) -> None:
 def _in_account(row) -> bool:
     """Whether its registration on rouh.land is in its owner's account there: born there with a code,
     or registered or linked with one later (its own history, as `be_born` and `connect` write it)."""
-    for h in row.history or []:
+    for h in reversed(row.history or []):
         said = str(h.get("said") or "")
+        if h.get("what") == "left-account":
+            return False
         # ", on rouh.it" as a birth said it before the move to rouh.land (task 165).
         if h.get("what") == "born" and (", on rouh.land" in said or ", on rouh.it" in said) and "no account" not in said:
             return True
@@ -896,6 +898,9 @@ def check(org: str, *, force: bool = False) -> dict:
         card = {**card, "account": account}
     _m().RouhBirth.objects.filter(id=row.id).update(
         card={"payload": card, "warnings": warnings}, checked_at=_now(), key_dead_at=dead, error="", updated_at=_now())
+    if "account" in got and got["account"] is None and not dead and in_account(row):
+        # Deleted on rouh.land itself, which this Rouh hears of only here.
+        _event(row, "left-account", f"{row.name} is in no rouh.land account any more: rouh.land has none for it.")
     if dead and not row.key_dead_at:
         _event(row, "revoked", "rouh.land no longer recognises this Rouh (stopped there).")
     followed = False
@@ -969,7 +974,7 @@ def account_asked(row) -> str:
         if h.get("what") == "account-asked":
             m = re.search(r"emailed (\S+@\S+) a link", str(h.get("said") or ""))
             return m.group(1) if m else ""
-        if h.get("what") in ("born", "connected", "disconnected"):
+        if h.get("what") in ("born", "connected", "disconnected", "left-account"):
             return ""
     return ""
 
@@ -1029,6 +1034,7 @@ def account_deletion(who) -> dict:
                 public=row.daily_public, rouh_id=row.registry_id)
     rouhs = [str(n)[:80] for n in (got.get("rouhs") or []) if isinstance(n, str)][:50]
     return {"email": _cut(got.get("email") or "", 254), "rouhs": rouhs, "others": [n for n in rouhs if n != row.name],
+            "mail": [str(m)[:200] for m in (got.get("mail") or []) if isinstance(m, str)][:20], "mail_days": int(got.get("mail_days") or 0),
             "passkeys": int(got.get("passkeys") or 0), "shared": int(got.get("shared") or 0),
             "admin": bool(got.get("admin")), "rouh_name": row.name}
 

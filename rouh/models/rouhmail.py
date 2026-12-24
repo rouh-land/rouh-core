@@ -15,7 +15,8 @@ class RouhMailbox(models.Model):
     id = models.BigAutoField(primary_key=True)
     org_id = models.TextField()
     user_id = models.TextField(blank=True, default="")
-    #: "" until asked; "off" while rouh.land's service is off; "choose" until its owner has
+    #: "" until asked; "off" while rouh.land's service is off; "account" while this Rouh is in no
+    #: rouh.land account, which an address needs; "choose" until its owner has
     #: picked the name; "ready" once it has an address;
     #: "trouble" when rouh.land could not be reached or refused (`said` says why).
     state = models.TextField(blank=True, default="")
@@ -53,6 +54,9 @@ class RouhMailbox(models.Model):
     #: The plan and its limits, as rouh.land said them (its `rouhmail/plan.py`, `said`). Nothing here is decided by
     #: this Rouh: rouh.land holds the limits, whatever is kept here.
     plan = models.JSONField(default=dict, blank=True)
+    #: Whether this Rouh is in a rouh.land account, which an address needs, as rouh.land last said it: {"ok", "until"
+    #: (the day the addresses sleep without one), "asleep"}. Empty from before 25 December 2026: nothing is wrong.
+    account = models.JSONField(default=dict, blank=True, db_default={})
 
     class Meta:
         db_table = "rouhmail_boxes"

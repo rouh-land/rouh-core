@@ -266,14 +266,10 @@ def sidebar(who) -> dict:
 
 def standing(user) -> dict:
     """The address and how it stands, as rouh.land last said; nothing is asked of it here."""
-    from . import relay, rouhmail
+    from . import rouhmail
 
     row = rouhmail.box(rouhmail._owner(user))
-    state = row.state or "unasked"
-    if not rouhmail.enabled():
-        state = "disabled"
-    elif relay.chose_connected(rouhmail._owner(user)) is not True:
-        state = "alone"
+    state = rouhmail.state_of(rouhmail._owner(user), row)
     return {"state": state, "address": row.address, "said": row.said, "told": rouhmail.told(row), "standing": row.standing,
             "sending": row.sending and row.standing not in ("paused", "cut"),
             "writing": row.sending and row.send_new and row.standing not in ("paused", "cut")}

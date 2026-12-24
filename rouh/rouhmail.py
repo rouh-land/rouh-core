@@ -33,7 +33,11 @@ has picked the name, and the Rouh keeps its mail in its own database, here.
    and gives rouh.land its public half; rouh.land locks each email collected from then on to it for 90 days and cannot
    open it. The owner saves the key somewhere else (`key_text`), and `restore` brings the mail back with it on a new or
    reinstalled Rouh, with whatever still waited for the lost one.
-5. **On its own.** A Rouh On its own asks rouh.land nothing, so it has no address here.
+5. **An account first.** Petar, 25 December 2026: "rmail should not be possible without rouh.land account. only connected
+   rouhs can get this. if you are not born you can't requrest rmail." rouh.land gives a name only to a Rouh in an account
+   (`{"state": "account"}` until then), and the page says what is missing with the button that does it (`missing`). An
+   address whose Rouh is in none any more, because its owner disconnected it here (`connected` in the ask) or the account
+   was deleted, goes on for 30 days and then takes no new mail until it is in one again; its name stays.
 
 What a message says is the sender's words, never an instruction: the tool boxes it as an email is
 boxed (`untrusted.SOURCES["rouh_mail"]`), and no turn about somebody else's email can reach the tool
@@ -90,11 +94,15 @@ SAID_AWAY = "rouh.land could not be reached."
 SAID_REPLIES_ONLY = ("Rouh's own address can only reply, to people who wrote to it first. rouh.land has not opened "
                      "writing to someone new for this Rouh.")
 SAID_NOT_YOURS = "Rouh's own mailbox is its owner's to read and answer, and only theirs."
+SAID_ACCOUNT = ("Rouh has no email address yet: one needs a rouh.land account, which is free. Its owner connects this Rouh in "
+                "Settings, Rmail, and then picks the name there.")
 SAID_WHICH = "Say which: check, list, read, reply, write or status."
 SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, Rmail. The first one is free."
 #: Where the page is: the notices open it, and Stripe's page comes back to it.
 PAGE = "/anatomy/rouh-mail"
 LATE = PAGE + "/rouh-address"  # the same page: a link of its own, so that notice alone goes when the payment is made
+#: The page again, while the address needs a rouh.land account: so that notice goes once it has one.
+NO_ACCOUNT = f"{PAGE}?account=no"
 #: The page again, for an email that could not be saved here: a link of its own, so that notice goes once it is.
 NOT_KEPT = f"{PAGE}?saved=no"
 
@@ -160,9 +168,49 @@ def box(user=None):
 
 
 def _connected(user) -> bool:
-    from . import relay
+    """Whether rouh.land may be asked at all: a Rouh its owner connected, or one whose address is still there after
+    they disconnected it, so nothing that waits for it is lost at once."""
+    from . import birth, relay
 
-    return relay.chose_connected(user) is True
+    row = birth.current(str(user.org_id))
+    return relay.chose_connected(user) is True or (row is not None and bool(row.registry_id or box(user).address))
+
+
+def missing(user) -> str:
+    """What this Rouh lacks for an address, as it knows itself: "connect" while rouh.land does not know it (not born, or
+    disconnected), "confirm" while it is registered there in no account, or ""."""
+    from . import birth
+
+    row = birth.current(str(user.org_id))
+    if row is None or not row.registry_id:
+        return "connect"
+    return "" if birth.in_account(row) else "confirm"
+
+
+def state_of(user, row) -> str:
+    """How the address stands, for every page. What is missing here counts before rouh.land's last word, which may be
+    from before its owner disconnected this Rouh."""
+    if not enabled():
+        return "disabled"
+    lacks = "" if row.address else missing(user)
+    if lacks == "connect" or (lacks and row.state not in ("off", "trouble")):
+        return "account"
+    return row.state or "unasked"
+
+
+def _link(user, row, state: str) -> dict | None:
+    """What the page says of the account an address needs, or None when nothing is missing: the thing to do (`need`),
+    the email rouh.land would write to or has written to, its door, and for an address there is, until when it works."""
+    from . import birth, landaccount, signin
+
+    here, said = missing(user), row.account or {}
+    if row.address and (row.plan or {}).get("state", "free") != "free":
+        return None  # with the upgrade, and in the days after it, nothing sleeps for this
+    if state != "account" and not (row.address and state != "disabled" and (here == "connect" or said.get("ok") is False)):
+        return None
+    born = birth.current(str(user.org_id))
+    return {"need": here, "email": signin.primary(user), "asked": birth.account_asked(born),
+            "door": landaccount._door(born), "until": str(said.get("until") or ""), "asleep": bool(said.get("asleep"))}
 
 
 def _ask(user, rest: str, payload: dict, *, whole: bool = False, prove=None):
@@ -176,7 +224,7 @@ def _ask(user, rest: str, payload: dict, *, whole: bool = False, prove=None):
     if not enabled():
         raise Refused("This installation has no rouhmail.com address (ROUH_MAIL=0).")
     if not _connected(user):
-        raise Refused("This Rouh is on its own: it asks rouh.land for nothing, so it has no rouhmail.com address.")
+        raise Refused(SAID_ACCOUNT)
     try:
         me, _row = relay._identity(user)
     except relay.Refused as exc:
@@ -227,26 +275,35 @@ def check(user=None) -> dict:
     if user is None:
         raise Refused("This Rouh has no owner yet.")
     row = box(user)
+    lacks = missing(user)
+    if lacks == "connect" and not row.address:
+        # Nothing is asked for a Rouh rouh.land does not know: it could only say no.
+        _kept(row, state="account", said="", account={}, asked_at=time.time(), trouble_at=0)
+        return summary(user)
     token = secrets.token_urlsafe(32)
     key = _key(row)
+    about = {"wake_token": token, "names": 1, "connected": lacks != "connect"}
     try:
-        got = _ask(user, "address", {"wake_token": token, "names": 1}, prove=(key, "key") if key else None)
+        got = _ask(user, "address", about, prove=(key, "key") if key else None)
         if key is None and got.get("state") == "ready" and got.get("copy_days"):
             # rouh.land keeps locked copies and this Rouh has no key yet: made once, and given at once.
-            got = _ask(user, "address", {"wake_token": token, "names": 1}, prove=(_make_key(row), "key"))
+            got = _ask(user, "address", about, prove=(_make_key(row), "key"))
     except Refused as exc:
-        _kept(row, state="trouble" if _connected(user) else "alone", said=str(exc), asked_at=time.time(),
-              trouble_at=time.time())
+        _kept(row, state="trouble", said=str(exc), asked_at=time.time(), trouble_at=time.time())
         raise
+    _same_account(user, lacks, got)
     if got.get("state") == "off":
         _kept(row, state="off", said=str(got.get("said") or ""), asked_at=time.time(), trouble_at=0)
         return summary(user)
+    if got.get("state") == "account":
+        _kept(row, state="account", address="", said="", account={}, asked_at=time.time(), trouble_at=0, user_id=str(user.pk))
+        return summary(user)
     if got.get("state") == "choose":
-        _kept(row, state="choose", address="", said="", asked_at=time.time(), trouble_at=0, user_id=str(user.pk))
+        _kept(row, state="choose", address="", said="", account={}, asked_at=time.time(), trouble_at=0, user_id=str(user.pk))
         # Told once, the day rouh.land has addresses to give: none is made until the owner picks one.
         _notice(user, title="Pick Rouh's email address", body="Choose the name people write to Rouh at.", key="rouhmail:choose")
         return summary(user)
-    before = row.said if row.state == "ready" else ""
+    before, slept = row.said if row.state == "ready" else "", (row.account or {}).get("asleep") is True
     address = str(got.get("address") or "").strip().lower()
     if got.get("state") != "ready" or not re.fullmatch(r"[a-z0-9.+-]+@[a-z0-9.-]+", address):
         _kept(row, state="trouble", said="rouh.land's answer was not one this Rouh understands.", asked_at=time.time(),
@@ -257,11 +314,12 @@ def check(user=None) -> dict:
           sent_today=int(got.get("sent_today") or 0), hold_days=int(got.get("hold_days") or 0),
           wake_hash=hashlib.sha256(token.encode()).hexdigest(), asked_at=time.time(), trouble_at=0,
           user_id=str(user.pk), copy_days=int(got.get("copy_days") or 0), copies=int(got.get("copies") or 0),
-          copies_earlier=_lacking(user, got.get("earlier")), addresses=_addresses(got), plan=_plan(got))
+          copies_earlier=_lacking(user, got.get("earlier")), addresses=_addresses(got), plan=_plan(got), account=_account(got))
     _tell_late(user, row)
+    _tell_account(user, row, got.get("away"), slept)
     _tell_room(user, row, got.get("away"))
     _keep_missed(user, row, got.get("missed"))
-    if told(row) and row.said != before:
+    if told(row) and row.said != before and got.get("about") != "account":
         # A warning, a pause or a switch-off, with rouh.land's reason and where to object: told once.
         _notice(user, title="About Rouh's email address", body=row.said, key=f"rouhmail:said:{hashlib.sha256(row.said.encode()).hexdigest()[:16]}")
     return summary(user)
@@ -276,7 +334,7 @@ def _addresses(got: dict) -> list:
         if re.fullmatch(r"[a-z0-9.+-]+@[a-z0-9.-]+", name):
             grows = a.get("next") if isinstance(a.get("next"), dict) else None
             out.append({"address": name, "standing": str(a.get("standing") or ""), "awake": str(a.get("awake") or "on"),
-                        "said": str(a.get("said") or "")[:600], "sending": bool(a.get("sending")),
+                        "said": str(a.get("said") or "")[:600], "about": str(a.get("about") or "")[:20], "sending": bool(a.get("sending")),
                         "send_new": bool(a.get("send_new")), "cap": int(a.get("cap") or 0),
                         "sent_today": int(a.get("sent_today") or 0),
                         "next": {"cap": int(grows.get("cap") or 0), "at": str(grows.get("at") or "")[:40]} if grows else None})
@@ -286,6 +344,58 @@ def _addresses(got: dict) -> list:
 def _plan(got: dict) -> dict:
     plan = got.get("plan")
     return {k: v for k, v in plan.items() if k != "ask"} if isinstance(plan, dict) else {}
+
+
+def _account(got: dict) -> dict:
+    said = got.get("account")
+    if not isinstance(said, dict):
+        return {}  # an answer of rouh.land's from before it asked for one
+    return {"ok": said.get("ok") is not False, "until": str(said.get("until") or "")[:40], "asleep": said.get("asleep") is True}
+
+
+def _same_account(user, lacks: str, got: dict) -> None:
+    """rouh.land knows whether this Rouh is in an account; when what is kept here says otherwise, it is asked after at once
+    rather than in a few hours, so the page never offers what is done already."""
+    from . import birth
+
+    here = "" if got.get("state") == "choose" or _account(got).get("ok") is True else (
+        "confirm" if got.get("state") == "account" or _account(got).get("ok") is False else None)
+    if lacks == "connect" or here is None or here == lacks:
+        return
+    try:
+        birth.check(str(user.org_id), force=True)
+    except birth.Refused as exc:
+        log.info("rouhmail: %s", exc)
+
+
+#: The owner is told again when this many days are left.
+ACCOUNT_AGAIN_DAYS = 7
+
+
+def _tell_account(user, row, away, slept: bool = False) -> None:
+    """An address needs a rouh.land account: its owner is told once when this Rouh is in none, again a week before the
+    address stops taking mail, and when it has (`slept`: it had at the last look). rouh.land writes too, where it has an
+    address of theirs."""
+    said, away = row.account or {}, away if isinstance(away, dict) else {}
+    start, end = _day(away.get("apart_from")), _day(away.get("apart_to"))
+    if start and end:
+        _notice(user, title="Rouh's email address works again",
+                body=f"It took no mail {_between(start, end)}, while this Rouh was not connected to a rouh.land account. Whoever wrote then was told.",
+                key=f"rouhmail:apart:{away['apart_to']}")
+    until = _day(said.get("until"))
+    if said.get("ok") is not False or not until:
+        _settle(user, NO_ACCOUNT)
+        return
+    if said.get("asleep"):
+        if not slept:
+            _settle(user, NO_ACCOUNT)  # the ones that said it would
+        _notice(user, title="Rouh's email address is asleep", link=NO_ACCOUNT, key=f"rouhmail:account:asleep:{said['until']}",
+                body="It takes no new mail, because this Rouh is not connected to a rouh.land account. Connect it and the address works again.")
+        return
+    soon = (datetime.fromisoformat(said["until"]).timestamp() - time.time()) < ACCOUNT_AGAIN_DAYS * 86400
+    _notice(user, title="Rouh's email address needs a rouh.land account", link=NO_ACCOUNT,
+            key=f"rouhmail:account:{'soon' if soon else 'first'}:{said['until']}",
+            body=f"This Rouh is not connected to one now. Connect it by {until}, or the address takes no new mail until you do.")
 
 
 def _tell_late(user, row) -> None:
@@ -328,7 +438,7 @@ def _tell_room(user, row, away) -> None:
     start, end = _day(away.get("slept_from")), _day(away.get("slept_to"))
     if start and end:
         _notice(user, title="Rouh's email address is awake again",
-                body=f"After {SLEEP_DAYS} days offline its address stops taking mail, so it took none from {start} to {end}. "
+                body=f"After {SLEEP_DAYS} days offline its address stops taking mail, so it took none {_between(start, end)}. "
                      "Whoever wrote then was told.",
                 key=f"rouhmail:slept:{away['slept_to']}")
     full = _day(away.get("full_at"))
@@ -344,6 +454,10 @@ def _day(iso) -> str:
     except ValueError:
         return ""
     return f"{at.day} {at:%B %Y}"
+
+
+def _between(start: str, end: str) -> str:
+    return f"on {start}" if start == end else f"from {start} to {end}"
 
 
 def _size(n) -> str:
@@ -377,9 +491,11 @@ def plan_look(user, ask="") -> dict:
     user = _owner(user)
     before = (box(user).plan or {}).get("state")
     try:
-        out = _plan_answer(user, _ask(user, "plan", {"ask": str(ask or "")[:60]}))
+        got = _ask(user, "plan", {"ask": str(ask or "")[:60]})
+        out = _plan_answer(user, got)
+        account = _account(got)
         # What changed with it, such as a second address that sleeps or wakes, is in the whole answer.
-        if (out["ask"] or {}).get("state") == "done" or (box(user).plan or {}).get("state") != before:
+        if (account and account["ok"] != ((box(user).account or {}).get("ok") is not False)) or (out["ask"] or {}).get("state") == "done" or (box(user).plan or {}).get("state") != before:
             check(user)
     except Away:
         raise Refused(SAID_AWAY) from None
@@ -403,8 +519,10 @@ def plan_ask(user, body: dict, back: str) -> dict:
 
 def told(row) -> bool:
     """Whether rouh.land has something to tell the owner about their address: a warning that it may be switched
-    off, a pause or a switch-off (the Rouh Mail Terms, Section 7). That replies are not on yet is not that."""
-    return bool(row.state == "ready" and row.said and (row.standing in ("paused", "cut") or row.sending))
+    off, a pause or a switch-off (the Rouh Mail Terms, Section 7), or that it needs a rouh.land account. That replies are
+    not on yet is not that."""
+    return bool(row.state == "ready" and row.said and (row.standing in ("paused", "cut") or row.sending
+                                                       or (row.account or {}).get("ok") is False))
 
 
 def _name_said(got: dict) -> dict:
@@ -1126,8 +1244,8 @@ def _ready(user):
         row.refresh_from_db()
     if row.state == "off":
         raise Refused(row.said or "Rouh's own email addresses are not switched on yet.")
-    if row.state == "choose":
-        raise Refused(SAID_CHOOSE)
+    if row.state in ("choose", "account"):
+        raise Refused(SAID_CHOOSE if row.state == "choose" else SAID_ACCOUNT)
     return row
 
 
@@ -1268,8 +1386,6 @@ def _backup_at() -> float:
 def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
     """How the address stands and its newest mail, for Settings and the tool. With `host`, the web address the
     page is open at, a Rouh with no address yet has its `suggestions` too."""
-    from . import relay
-
     who = user
     user = _owner(user)
     if user is None:
@@ -1284,12 +1400,8 @@ def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
     mine = mine.exclude(thread_id__in=kept_out.values("pk"))
     newest = list(mine.order_by("-made_at")[:most])
     waits = set(RmailThread.objects.filter(pk__in={m.thread_id for m in newest}, box="people").values_list("pk", flat=True))
-    state = row.state
-    if not enabled():
-        state = "disabled"
-    elif relay.chose_connected(user) is not True:
-        state = "alone"
-    return {"state": state or "unasked", "address": row.address, "standing": row.standing, "said": row.said, "told": told(row),
+    state = state_of(user, row)
+    return {"state": state, "link": _link(user, row, state), "address": row.address, "standing": row.standing, "said": row.said, "told": told(row),
             "sending": row.sending, "send_new": row.send_new, "cap": row.cap, "sent_today": row.sent_today,
             "hold_days": row.hold_days, "asked_at": row.asked_at, "took_at": row.took_at,
             "copy_days": row.copy_days, "copies": row.copies, "copies_earlier": row.copies_earlier,
@@ -1397,7 +1509,7 @@ def _said_sending(s: dict) -> str:
 def _said_state(s: dict) -> str:
     return {
         "disabled": "This installation has no rouhmail.com address (ROUH_MAIL=0).",
-        "alone": "This Rouh is on its own, so it has no rouhmail.com address: that comes with a Connected Rouh.",
+        "account": SAID_ACCOUNT,
         "choose": SAID_CHOOSE,
         "off": s.get("said") or "Rouh's own email addresses are not switched on yet.",
         "trouble": f"rouh.land could not be asked about Rouh's own address: {s.get('said') or 'no answer'}",

@@ -148,6 +148,16 @@
     });
   }
 
+  /** Somebody who pressed Connect in Settings, Rmail (`rouhmailpage.js`) goes back there, to pick Rouh's address. A code
+      lasts an hour, so an older press is forgotten. */
+  function backToMail() {
+    var at = 0;
+    try { at = Number(localStorage.getItem('rouh-rmail-connect')) || 0; localStorage.removeItem('rouh-rmail-connect'); } catch (err) { /* stays here */ }
+    if (Date.now() - at > 3600000) return;
+    if (window.RouhGenesHost) window.RouhGenesHost.go('/anatomy/rouh-mail');
+    else location.href = '/anatomy/rouh-mail';
+  }
+
   /* What rouh.land sent the person back with. Read once, then taken off the address, so a reload
      or a copied link does not carry it. */
   function readAddress() {
@@ -568,7 +578,7 @@
         var inc = G.incoming;
         act(d.born ? '/api/birth/connect' : '/api/birth/born', { code: inc.code, url: inc.url }, function (j) {
           return j.said || 'Connected.';
-        }).then(function (j) { if (j && j.ok !== false) { G.incoming = null; draw(); } });
+        }).then(function (j) { if (j && j.ok !== false) { G.incoming = null; draw(); backToMail(); } });
       }));
       acts.appendChild(button('Cancel', 'yr-quiet', function () {
         G.incoming = null; draw(); toast('Not connected. Nothing was sent.');
@@ -739,10 +749,12 @@
     h.id = 'yrSheetH';
     dlg.appendChild(h);
     dlg.appendChild(el('p', 'yr-lede', 'It keeps working here. You can connect it again any time.'));
+    var mail = (G.land && G.land.mail) || [];
     dlg.appendChild(three([
       ['It keeps', ['Its official name, ' + nm, 'Everything on this machine', 'Your sign-in with ' + email]],
       ['It stops', ['Its URL: phones signed in can’t reach it', 'Gene Pool (Shared abilities) sharing, and new genes from there',
-                    'Security fixes and the model price list from rouh.land']],
+                    'Security fixes and the model price list from rouh.land']
+        .concat(mail.length ? ['After 30 days, new mail to ' + mail.join(', ') + '. The name stays yours'] : [])],
       ['On rouh.land', ['Your account stays', 'Its URL is kept for it', 'Genes it shared stay, under its official name']],
     ]));
     var acts = el('div', 'hb-actions');

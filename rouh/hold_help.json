@@ -30078,6 +30078,35 @@
    },
    "area": "people"
   },
+  "s3-rmail-connect": {
+   "at": [
+    "#rmailConnect"
+   ],
+   "name": "Connect to rouh.land",
+   "say": "Opens rouh.land, where you sign in or make a free account with your email. It sends you back to Your Rouh, where Connect now finishes it and brings you to this page again.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Rouh's email address needs a free rouh.land account. This takes you there to make one or sign in, and then back here."
+   },
+   "area": "people",
+   "where": "in Settings, Rmail"
+  },
+  "s3-rmail-confirm": {
+   "at": [
+    "#rmailConfirm"
+   ],
+   "name": "Email me a link",
+   "say": "rouh.land sends a link to the email you sign in to this Rouh with. Pressing it in that email makes your free rouh.land account with this Rouh in it, and this page then goes on by itself.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Sends you an email with one link. Press it there to make your free rouh.land account, then come back here."
+   },
+   "area": "people"
+  },
   "s3-rmail-add": {
    "at": [
     "#rmailAdd"

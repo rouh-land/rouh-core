@@ -8,7 +8,10 @@
 /* Picking Rouh's address, once and for good (Petar, 24 December 2026: people register names they like;
    "No changing ever for now"): the name with @rouhmail.com fixed after it in one frame, how the name stands
    under it, and "Some suggestions", a table with each address on the left and free or not on the right. */
-.rmail-name { display: grid; gap: 10px; margin: 0; }
+.rmail-name, .rmail-link { display: grid; gap: 10px; margin: 0; }
+.rmail-link[hidden], .rmail-link [hidden], .rmail-link p:empty { display: none; }
+.rmail-link p { margin: 0; overflow-wrap: anywhere; }
+.rmail-link .ctl { min-height: 44px; padding: 6px 16px; font-size: 13px; display: inline-flex; align-items: center; }
 .rmail-name[hidden], .rmail-name [hidden] { display: none; }
 .rmail-name-in {
   display: flex; align-items: center; min-width: 0;

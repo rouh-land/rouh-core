@@ -5064,12 +5064,14 @@
      "title": "Rmail: Rouh's own email address",
      "minutes": 2,
      "summary": [
-      "Rouh has an email address of its own, on rouhmail.com, which works without a Google account. One address is free. An optional upgrade gives more room, for email only."
+      "Rouh has an email address of its own, on rouhmail.com, which works without a Google account. It needs a rouh.land account, which is free. One address is free. An optional upgrade gives more room, for email only."
      ],
      "sections": [
       {
        "title": "The address",
        "text": [
+        "The address is for a Rouh connected to a rouh.land account. If yours is not, this page says what is missing: “Connect to rouh.land” takes you there and back, and “Email me a link” sends the link that makes your account.",
+        "If this Rouh is disconnected later, or the account is deleted, the address goes on for 30 days. After that it takes no new mail until this Rouh is in an account again; its name stays yours.",
         "You pick the name before the @ once, and it can't be changed later: Rouh says as you type whether it is free. Under the box, “Some suggestions” lists Rouh's nickname, the name in the web address you open Rouh at, and Rouh's first and last name, each marked free or not free: press a free one to put it in the box. Official-looking names, such as support or billing, are never free. “Copy” copies it so you can give it out. Your rules for Rouh's email, such as when it asks you first, hold for this address too."
        ]
       },

@@ -242,7 +242,7 @@
   /** Something rouh.land has to say about the address, over the mail. */
   function bannerOf(d) {
     var said = d.told ? d.said : d.state === 'off' ? 'The address is switched off at rouh.land, so no new mail comes in. What came is here.'
-      : d.state === 'alone' || d.state === 'disabled' ? 'This Rouh has no address now, so no new mail comes in. What came is here.' : '';
+      : d.state === 'account' || d.state === 'disabled' ? 'This Rouh has no address now, so no new mail comes in. What came is here.' : '';
     return said ? '<p class="rml-said" role="status">' + svg('warn') + '<span>' + esc(said) + '</span></p>' : '';
   }
 
@@ -250,11 +250,11 @@
   function notOn(d) {
     var choose = d.state === 'choose', off = d.state === 'off' || d.state === 'unasked';
     if (!choose && !off) {
-      var why = { alone: ['This Rouh has no email address.', 'It is on its own, and the address comes with a Rouh connected to rouh.land.'],
+      var why = { account: ['Rmail needs a rouh.land account.', 'It is free. Connect this Rouh to one, then pick Rouh\'s email address.'],
         disabled: ['Rouh\'s address is turned off here.', 'Whoever runs this installation turned it off (ROUH_MAIL=0).'],
         trouble: ['Rouh\'s address could not be checked.', d.said || 'Rouh asks again by itself.'] }[d.state] || ['There is no mail here yet.', ''];
       return '<div class="rml-page rml-off"><header><h2 class="rml-lede" data-top tabindex="-1">' + esc(why[0]) + '</h2><p class="rml-sub">' + esc(why[1]) + '</p></header>' +
-        (d.state === 'trouble' ? checkBtn() : '') + '</div>';
+        (d.state === 'trouble' ? checkBtn() : d.state === 'account' ? '<div><button type="button" class="rml-btn primary" data-do="pickaddress">Set it up in Settings</button></div>' : '') + '</div>';
     }
     function step(state, title, line, extra) {
       return '<li class="rml-step ' + state + '"><span class="rml-step-mark">' + (state === 'done' ? svg('check') : '') + '</span><div><strong>' + title +

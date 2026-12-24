@@ -2976,11 +2976,19 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  plan's card is drawn whole by rouhmailpage.js (`rouh/rouhmail.py`). {% endcomment %}
             <section class="setting-card rmail-card" aria-labelledby="rmailHead">
               <h4 id="rmailHead">Rouh's address</h4>
-              <p class="settings-help">People write to Rouh here. It answers only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it.</p>
+              <p id="rmailLede" class="settings-help">People write to Rouh here. It answers only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it.</p>
               <p id="rmailState" class="settings-note" role="status">Looking...</p>
               <ul id="rmailAddresses" class="rmail-all" aria-labelledby="rmailHead" hidden></ul>
               <div class="setting-actions"><button type="button" id="rmailAdd" class="ctl small rmail-btn" hidden>Add an address</button></div>
               <p id="rmailAddWhy" class="rmail-fine" hidden>You can add another once each of these works again.</p>
+              <div id="rmailLink" class="rmail-link" hidden>
+                <p id="rmailLinkSaid" class="settings-note"></p>
+                <div class="setting-actions">
+                  <a id="rmailConnect" class="ctl small primary" href="/anatomy/your-rouh">Connect to rouh.land</a>
+                  <button type="button" id="rmailConfirm" class="ctl small rmail-btn primary">Email me a link</button>
+                </div>
+                <p id="rmailLinkNote" class="settings-help" role="status"></p>
+              </div>
               <form id="rmailName" class="rmail-name" autocomplete="off" novalidate hidden>
                 <p id="rmailNameAsk" class="settings-note">Once created, the address can't be changed.</p>
                 <label class="rmail-name-in" for="rmailNameIn">
