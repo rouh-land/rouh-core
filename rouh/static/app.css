@@ -15683,3 +15683,12 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
 .exa-day-go, .exa-next-go { min-height: 44px; }
 @media (max-width: 480px) { .exa-bars > li { grid-template-columns: 1fr max-content; gap: 2px 12px; } .exa-track { grid-column: 1 / -1; grid-row: 2; } }
 .exa-blank:focus-visible, .exa-place:focus-visible, .exa-note a:focus-visible, .exa-back:focus-visible, .exa-fix:focus-visible, .exa-try:focus-visible, .exa-as:focus-visible, .exa-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The page whose code never ran, after it was opened again once by itself (the head of index.html). */
+#notOpened { position: fixed; z-index: 10000; left: 50%; bottom: calc(112px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--text); font-size: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); }
+#notOpened button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+  font: inherit; font-weight: 600; cursor: pointer; }
+#notOpened button:hover { filter: brightness(1.08); }
+#notOpened button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

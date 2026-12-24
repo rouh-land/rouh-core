@@ -553,7 +553,7 @@ def answer_of(rec: dict, got: dict) -> dict:
             return {"words": "The person declined it in their browser. Nothing was pressed or sent.", "ours": True}
         if state == mobile_commands.ASKED:
             return {"words": "Waiting for the person in their browser; nothing was done yet. Do not say it was.", "ours": True}
-        return {"words": mobile_commands.said_for_tool(got).replace("The phone", "The browser")
+        return {"words": mobile_commands.said_for_tool(got)
                 .replace("the phone", "the browser")}
     cmd = mobile_commands._get(got["id"]) or {}
     data = cmd.get("data") if isinstance(cmd.get("data"), dict) else {}

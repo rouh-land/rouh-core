@@ -156,6 +156,9 @@
     }
     if (phones.length === 1 && !isPhone(phones[0])) {
       const p = phones[0];
+      if (p.platform === "macos") return p.online
+        ? [`${p.name} is connected. `, "Rouh reaches the folders you connect in Rouh for Mac and the apps you allow below."]
+        : [`Rouh can't reach ${p.name} right now. `, "It is still paired, and connects by itself once it is awake."];
       return [`${p.name} is paired. `, p.platform === "chrome"
         ? `Rouh works only in its own tab group there, and asks before it submits or pays. ${p.online ? "Online now." : `Last seen ${ago(p.last_seen_at)}.`}`
         : `Rouh reaches the folders you connect in Rouh for Mac and the apps you allow below. ${p.online ? "Connected now." : `Last seen ${ago(p.last_seen_at)}.`}`];
@@ -363,7 +366,7 @@
         p.platform === "macos" ? el("dt", { text: "Now" }) : null,
         p.platform === "macos" ? el("dd", {}, p.online ? state("good", "Connected: Rouh can reach this Mac")
           : [state("warn", "Not connected: the Mac is asleep or off, or Rouh for Mac is not running"),
-             el("p", { class: "dv-perm-note", text: "Wake it or turn it on, then open Rouh for Mac if it is not running. It connects by itself within a few seconds." })]) : null,
+             el("p", { class: "dv-perm-note", text: "Wake it or turn it on, then open Rouh for Mac if it is not running. It connects by itself within a few seconds, with no need to pair it again." })]) : null,
         p.platform === "chrome" ? el("dt", { text: "Now" }) : null,
         p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open")
           : [state("warn", "Offline: the browser is closed or the extension is off"),

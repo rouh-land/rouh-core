@@ -91,7 +91,7 @@ def _me(request: HttpRequest):
 
 
 def _refused(exc) -> object:
-    return refuse(exc.words, exc.status)
+    return refuse(exc.words, exc.status, **({"code": exc.code} if exc.code else {}))
 
 
 # --- the Devices page ----------------------------------------------------------------------------
@@ -188,8 +188,10 @@ def _signed(request: HttpRequest, *, waiting_ok: bool = False) -> dict:
                                 waiting_ok=waiting_ok)
 
 
-async def _phone(request: HttpRequest, fn, *, waiting_ok: bool = False):
-    """Check the signature, then do `fn(rec)`, both off the event loop."""
+async def _phone(request: HttpRequest, fn, *, waiting_ok: bool = False, soft: bool = False):
+    """Check the signature, then do `fn(rec)`, both off the event loop.
+
+    `soft` answers 409 for every refusal that passes, and keeps 403 for a device the person removed."""
     from rouh import mobile
 
     def go():
@@ -199,7 +201,10 @@ async def _phone(request: HttpRequest, fn, *, waiting_ok: bool = False):
         return answer(await asyncio.to_thread(go), headers=NO_STORE)
     except mobile.Refused as exc:
         if exc.status == 401:
-            log.info("phone request refused from %s: %s", client_ip(request), exc.words)
+            log.info("device request refused from %s (%s, %s): %s", client_ip(request), exc.code or exc.status,
+                     str(request.headers.get("Rouh-Device") or "")[:24], exc.words)
+        if soft and exc.code and exc.code != "removed":
+            exc.status = 409
         return _refused(exc)
 
 

@@ -253,7 +253,7 @@ class DeviceSocket(AsyncWebsocketConsumer):
         try:
             rec = await _off(mobile.check_request, "WS", PATH, headers, b"")
         except mobile.Refused as exc:
-            await self.send(text_data=json.dumps({"type": "refused", "words": exc.words}))
+            await self.send(text_data=json.dumps({"type": "refused", "words": exc.words, "code": exc.code}))
             await self.close(code=NOT_SIGNED)
             return
         self._hello_timer.cancel()

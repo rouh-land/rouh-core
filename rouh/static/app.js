@@ -136,6 +136,10 @@ import 'app/bottombar.js';
 import 'app/chathome.js';
 import { addrEarly } from 'app/address.js';
 
+// The page's code has run, every module of it: what the page's own watch on its opening waits for
+// (the head of index.html).
+window.rouhStarted = true;
+
 // A page opened at the task browser opens it now, once every module above
 // has run and before the socket has said anything (`addrEarly`).
 addrEarly();

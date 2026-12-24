@@ -186,6 +186,36 @@ with {% asset %}, which gives it its hashed address.
   }, true);
 }());
 </script>
+{% comment %} The page looks after its own opening (24 December 2026). If the page's code has not run
+     (`rouhStarted`, the last line of app.js) a few seconds after everything arrived, the screen is
+     drawn and nothing on it answers: Cmd+R in Rouh for Mac left it so when a new version came in at
+     the same moment (sw.js, `oldIsQuiet`). It is opened again once by itself, unless words are in
+     the box, and if that did not help, a bar says so with a button. {% endcomment %}
+<script>
+(function () {
+  var GIVE = 5000, LONGEST = 60000, KEY = 'rouh.reopened', shown = false;
+  function check() {
+    if (window.rouhStarted || shown) return;
+    if (navigator.onLine === false) { window.addEventListener('online', check, { once: true }); return; }
+    var box = document.getElementById('input'), last = 0, kept = true;
+    try { last = Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { kept = false; }
+    if (kept && Date.now() - last > 120000 && !(box && box.value.trim())) {
+      try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) { kept = false; }
+      if (kept) { location.reload(); return; }
+    }
+    shown = true;
+    var bar = document.createElement('div');
+    bar.id = 'notOpened';
+    bar.setAttribute('role', 'alert');
+    bar.innerHTML = '<span>Rouh did not finish opening.</span><button type="button">Try again</button>';
+    bar.querySelector('button').addEventListener('click', function () { location.reload(); });
+    document.body.appendChild(bar);
+    var gone = setInterval(function () { if (window.rouhStarted) { clearInterval(gone); bar.remove(); } }, 500);
+  }
+  window.addEventListener('load', function () { setTimeout(check, GIVE); });
+  setTimeout(check, LONGEST);
+}());
+</script>
 <link rel="stylesheet" href="{% asset "xterm.css" %}">
 <link rel="stylesheet" href="{% asset "menu.css" %}">
 <link rel="stylesheet" href="{% asset "app.css" %}">

@@ -82,12 +82,28 @@ SALT = b"rouh-mobile-v1"
 
 
 class Refused(Exception):
-    """A request a phone made that is not done, with the status and the words to answer."""
+    """A request a phone made that is not done, with the status and the words to answer.
 
-    def __init__(self, words: str, status: int = 400):
+    `code` says why in a word a device reads (`CODES`, PROTOCOL.md): only `removed` means the person
+    took the device off, so only that may end a pairing on the device's side."""
+
+    def __init__(self, words: str, status: int = 400, code: str = ""):
         super().__init__(words)
         self.words = words
         self.status = status
+        self.code = code
+
+
+#: Why a signed request was refused. Everything but `removed` and `refused` passes: a late request, one
+#: sent twice, a clock that is off. A Mac that took one of those for a removal lost its Rouh until it was
+#: paired again (24 December 2026).
+CODES = ("removed", "refused", "waiting", "clock", "used", "unsigned", "unknown", "signature")
+
+
+def noun(rec: dict | None) -> str:
+    """What to call this device in words the person reads: a Mac and a browser are not phones."""
+    return {"macos": "Mac", "chrome": "browser", "ios": "phone", "android": "phone"}.get(
+        str((rec or {}).get("platform") or ""), "device")
 
 
 # --- encodings -----------------------------------------------------------------------------------
@@ -553,26 +569,27 @@ def check_request(method: str, path: str, headers, body: bytes, *, waiting_ok: b
     nonce = str(headers.get("Rouh-Nonce") or "")
     signature = str(headers.get("Rouh-Signature") or "")
     if not (device_id and when and nonce and signature):
-        raise Refused("This request is not signed by a phone.", 401)
+        raise Refused("This request is not signed by a paired device.", 401, "unsigned")
     if not re.fullmatch(r"\d{9,11}", when) or abs(now - int(when)) > SKEW_S:
-        raise Refused("The phone's clock is too far from Rouh's. Check the phone's time.", 401)
+        raise Refused("This request came too late, or the device's clock is far from Rouh's. Check its date and time "
+                      "if this keeps happening.", 401, "clock")
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", nonce):
-        raise Refused("This request is not signed by a phone.", 401)
+        raise Refused("This request is not signed by a paired device.", 401, "unsigned")
     rec = _device(device_id)
     if rec is None:
-        raise Refused("This phone is not paired with this Rouh.", 401)
+        raise Refused("This device is not paired with this Rouh.", 401, "unknown")
     if not verify(rec.get("device_key") or "", signature, request_text(method, path, when, nonce, body)):
-        raise Refused("This phone's signature did not check out.", 401)
+        raise Refused(f"This {noun(rec)}'s signature did not check out.", 401, "signature")
     rec = _expire(rec, now)
     state = rec.get("state")
     if state == REVOKED:
-        raise Refused("This phone was removed from Rouh. Pair it again on the Devices page.", 403)
+        raise Refused(f"This {noun(rec)} was removed from Rouh. Pair it again on the Devices page.", 403, "removed")
     if state == REFUSED:
-        raise Refused("This pairing was refused or ran out. Pair again on the Devices page.", 403)
+        raise Refused("This pairing was refused or ran out. Pair again on the Devices page.", 403, "refused")
     if state == WAITING and not waiting_ok:
-        raise Refused("Confirm this phone on your computer first.", 403)
+        raise Refused(f"Confirm this {noun(rec)} on the Devices page first.", 403, "waiting")
     if not _fresh_nonce(device_id, nonce, now):
-        raise Refused("This request was already used.", 401)
+        raise Refused("This request was already used.", 401, "used")
     # The app's version and build, which Rouh Mobile says on every signed request (`Rouh-App`, not
     # signed: only shown), so the Devices page and the log say which build a phone really runs.
     app = _short(headers.get("Rouh-App"), 20)

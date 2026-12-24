@@ -320,7 +320,7 @@
           x.why && x.why !== FROM_HERE ? el("p", { class: "dv-act-why", text: x.why }) : null,
           (x.summary || x.error) ? el("p", { class: `dv-act-got${x.error ? " dv-bad-text" : ""}`, text: x.summary || x.error }) : null,
           x.extra && (x.extra.site || x.extra.title) ? el("p", { class: "dv-dim", text: [x.extra.title, x.extra.site].filter(Boolean).join(" - ") }) : null,
-          x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: `Decision ${x.decision}: approve it in the notification on your phone, with Face ID.` }) : null,
+          x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: p.platform === "macos" ? `Decision ${x.decision}: approve it with Touch ID on the Mac, or Face ID on your phone.` : `Decision ${x.decision}: approve it in the notification on your phone, with Face ID.` }) : null,
           (x.chat_path || x.task_path || on) ? el("div", { class: "dv-act-do" },
             // The chat it was asked from first: the work happens in the chat, and reaches a task through it.
             x.chat_path ? el("a", { class: "dv-act-task", href: x.chat_path }, `In the chat ${x.chat_title || ""}`.trim() + (x.task ? `, task ${x.task}` : "")) : null,

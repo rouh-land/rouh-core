@@ -32,7 +32,9 @@ except Exception:  # noqa: BLE001 - the routes still answer; register() is calle
 async def glance(request: HttpRequest):
     from rouh import mac_companion
 
-    return await _phone(request, mac_companion.glance)
+    # Rouh for Mac before 0.5.20 took any 401 or 403 here for "this Mac was removed" and never came back: one
+    # look signed before the Mac slept and sent after it woke cost the person their pairing (24 December 2026).
+    return await _phone(request, mac_companion.glance, soft=True)
 
 
 @csrf_exempt

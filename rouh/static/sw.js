@@ -47,8 +47,53 @@ self.addEventListener('install', function (event) {
     return Promise.all((Array.isArray(SHELL) ? SHELL : []).map(function (url) {
       return cache.add(new Request(url, { credentials: 'same-origin' })).catch(function () {});
     }));
-  }).then(function () { return self.skipWaiting(); }));
+  }).then(oldIsQuiet).then(function () { return self.skipWaiting(); }));
 });
+
+/* A new worker takes over only when the old one has nothing in hand. WebKit (Safari, every
+   browser on an iPhone, and Rouh for Mac's window) ends the old worker the moment it is
+   replaced, and whatever it was fetching for the page is then never answered. Cmd+R after a
+   deploy looks for a new worker and loads the page together, so the swap came down in the
+   middle of the page's own files and the page's code never ran: the screen stood there, dead,
+   until its window was closed (24 December 2026). So the new worker asks the old one, which
+   answers once it has answered everything. A worker from before this never answers, and is
+   given SWAP_UNHEARD ms, longer than a page takes to load; a busy one is waited for SWAP_MOST.
+   Only in WebKit: Chrome lets the old worker finish by itself. */
+var WEBKIT = /AppleWebKit\//.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);
+var QUIET = 800, SWAP_UNHEARD = 6000, SWAP_MOST = 30000;
+var inHand = 0, quietSince = Date.now();
+
+/** Answer a page's request with `answer`, counted while it is on its way. */
+function respond(event, answer) {
+  inHand += 1;
+  var over = function () { inHand -= 1; quietSince = Date.now(); };
+  answer.then(over, over);
+  event.respondWith(answer);
+}
+
+function whenQuiet() {
+  return new Promise(function (resolve) {
+    (function look() {
+      if (!inHand && Date.now() - quietSince >= QUIET) resolve();
+      else setTimeout(look, 100);
+    }());
+  });
+}
+
+function oldIsQuiet() {
+  var old = self.registration.active;
+  if (!old || !WEBKIT) return Promise.resolve();
+  return new Promise(function (resolve) {
+    var line = new MessageChannel();
+    var unheard = setTimeout(resolve, SWAP_UNHEARD);
+    setTimeout(resolve, SWAP_MOST);
+    line.port1.onmessage = function (e) {
+      if (e.data === 'heard') clearTimeout(unheard);
+      else resolve();
+    };
+    try { old.postMessage({ type: 'rouh-quiet' }, [line.port2]); } catch (e) { /* unheard: the time runs out */ }
+  });
+}
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(caches.keys().then(function (names) {
@@ -130,6 +175,10 @@ self.addEventListener('message', function (event) {
   var m = event.data || {};
   if (m.type === 'rouh-owner' && typeof m.owner === 'string') {
     event.waitUntil(takeOwner(m.owner));
+  } else if (m.type === 'rouh-quiet' && event.ports[0]) {
+    // The next worker, ready to take over: told when nothing is on its way to a page.
+    event.ports[0].postMessage('heard');
+    event.waitUntil(whenQuiet().then(function () { event.ports[0].postMessage('quiet'); }));
   } else if (m.type === 'rouh-keep-page') {
     // The page as it is now, kept for opening with no connection. Asked for by the page
     // itself, because the visit that installed this worker was not one it answered.
@@ -246,7 +295,7 @@ self.addEventListener('fetch', function (event) {
   // cards among them - waited in line behind those scans: a second and a half for an answer
   // the server gave in ten milliseconds (23 October 2026).
   if (path.indexOf('/a/') === 0) {
-    event.respondWith(caches.open(STATIC).then(function (c) {
+    respond(event, caches.open(STATIC).then(function (c) {
       return c.match(req, { ignoreSearch: true });
     }).then(function (hit) {
       if (hit) return hit;
@@ -264,7 +313,7 @@ self.addEventListener('fetch', function (event) {
   // The page, at any of its addresses: the network first, and the person's own copy of it
   // when there is none.
   if (req.mode === 'navigate' && !NEVER.test(path)) {
-    event.respondWith(fetch(req).then(function (res) {
+    respond(event, fetch(req).then(function (res) {
       var who = res.headers.get('X-Rouh-Owner') || '';
       if (res.ok && who && !res.redirected) {
         var copy = res.clone();
@@ -285,7 +334,7 @@ self.addEventListener('fetch', function (event) {
   // browser says it is a tab's own load (`_opened_in_a_tab` in rouh/web/views.py), which a
   // fetch from here does not, so the tab was left on the bare page (fr_7407619a2fbc).
   if (KEPT.test(path) && !(req.mode === 'navigate' && req.destination === 'document')) {
-    event.respondWith(fetch(req).then(function (res) {
+    respond(event, fetch(req).then(function (res) {
       if (res.ok && res.status === 200 && !res.redirected) {
         var copy = res.clone();
         // A page on the canvas that names its pictures by their own addresses

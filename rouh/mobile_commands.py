@@ -387,7 +387,7 @@ def pick_phone(user_id: str, org_id: str, device_id: str = "") -> dict:
     if device_id:
         rec = mobile._mine(user_id, org_id, device_id)
         if rec.get("state") != mobile.PAIRED:
-            raise Refused("That phone is not paired.", 409)
+            raise Refused(f"That {mobile.noun(rec)} is not paired.", 409)
         return rec
     phones = []
     for i in mobile._ids(user_id, org_id):
@@ -425,6 +425,7 @@ def shown(cmd: dict, platform: str = "") -> dict:
                      if isinstance(cmd.get("file"), dict) else None),
             "understood": cmd.get("understood") or None, "decision": cmd.get("decision_id"),
             "channel": cmd.get("channel") or "", "unreached": bool(cmd.get("push_failed")),
+            "device": thing,
             # What another device kind wants shown under the summary (a site, a page title).
             "extra": ({k: _short(v, 200) for k, v in (cmd.get("data") or {}).get("show", {}).items()}
                       if isinstance((cmd.get("data") or {}).get("show"), dict) else None)}
@@ -501,19 +502,25 @@ def _body_of(rec: dict, cmd: dict) -> dict:
     return {"body": text, "sig": _sign(rec, "rouh-cmd-v1", text)}
 
 
+def _ask_words(cmd: dict) -> str:
+    """What the command asks for, naming the device it went to: "your Mac's status"."""
+    words = str(COMMANDS.get(cmd.get("name") or "", {}).get("ask") or "something")
+    return words.replace("your phone", f"your {thing_of(cmd.get('platform'))}")
+
+
 def _words_of(cmd: dict) -> tuple[str, str]:
     """The notification's words when the person is asked: what Rouh wants, and why."""
     c = COMMANDS.get(cmd["name"], {})
     if cmd["name"] in ("camera.snap", "camera.scan", "photos.pick", "camera.clip"):
-        title = cmd.get("why") or f"Rouh asks for {c.get('ask')}"
+        title = cmd.get("why") or f"Rouh asks for {_ask_words(cmd)}"
         title = title if title.endswith("?") else title.rstrip(".") + "?"
         body = (f"For {cmd['task_title']}." if cmd.get("task_title") else f"For task {cmd['task']}."
                 if cmd.get("task") else "Take it now, choose one, or say not now.")
         return title[:200], body
     if cmd.get("state") == TIMEOUT:
-        return (f"Rouh asked for {c.get('ask')}", "Your phone did not answer in the background. "
+        return (f"Rouh asked for {_ask_words(cmd)}", f"Your {thing_of(cmd.get('platform'))} did not answer in the background. "
                 "Tap to answer it now." + (f" Why: {cmd['why']}" if cmd.get("why") else ""))
-    return (f"Rouh asks for {c.get('ask')}", (cmd.get("why") or "Allow it once, or say not now.")[:600])
+    return (f"Rouh asks for {_ask_words(cmd)}", (cmd.get("why") or "Allow it once, or say not now.")[:600])
 
 
 def _push(rec: dict, cmd: dict, *, wake: bool) -> bool:
@@ -542,7 +549,7 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
         raise Refused(f"There is no phone command {name!r}.", 400)
     rec = pick_phone(str(who.user_id), str(who.org_id), device_id)
     if name not in catalog_of(rec):
-        raise Refused(f"A {rec.get('platform') or 'phone'} does not take {name}.", 400)
+        raise Refused(f"A {mobile.noun(rec)} does not take {name}.", 400)
     mode = mode_of(rec, name, scope)
     c = catalog_of(rec)[name]
     now = time.time()
@@ -774,8 +781,8 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
                        "Approve it in the notification on your iPhone.")
     rec = mobile._device(cmd["device_id"])
     if rec is None or rec.get("state") != mobile.PAIRED:
-        _update(cmd_id, state=FAILED, done_at=time.time(), error="The phone is not paired any more.")
-        return False, "The phone is not paired any more."
+        _update(cmd_id, state=FAILED, done_at=time.time(), error=f"The {mobile.noun(rec)} is not paired any more.")
+        return False, f"The {mobile.noun(rec)} is not paired any more."
     signer = mobile._device(str(a.get("device_id") or rec["id"]))
     if (signer is None or signer.get("state") != mobile.PAIRED or signer.get("user_id") != rec["user_id"]
             or signer.get("org_id") != rec["org_id"]
@@ -796,6 +803,9 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
     if not went:
         went = _push(rec, cmd, wake=True)
     _event(cmd, "approved")
+    if (noun := mobile.noun(rec)) != "phone":
+        return True, (f"Approved: sent to your {noun}." if went else
+                      f"Approved: your {noun} does it the next time it is connected.")
     return True, ("Approved with Face ID: sent to your phone to add." if went else
                   "Approved with Face ID: your phone adds it the next time Rouh opens on it.")
 
@@ -817,7 +827,7 @@ def pending(rec: dict) -> list[dict]:
 def _mine(rec: dict, cmd_id: str) -> dict:
     cmd = _get(cmd_id)
     if cmd is None or cmd.get("device_id") != rec["id"]:
-        raise Refused("There is no such request for this phone.", 404)
+        raise Refused(f"There is no such request for this {mobile.noun(rec)}.", 404)
     return _expire(cmd)
 
 
@@ -830,7 +840,7 @@ def result(rec: dict, cmd_id: str, body: dict) -> dict:
         raise Refused("A write needs your Face ID approval first.", 403)
     now = time.time()
     if not body.get("ok"):
-        err = _short(body.get("error"), 300) or "The phone could not do it."
+        err = _short(body.get("error"), 300) or f"The {mobile.noun(rec)} could not do it."
         code = _short(body.get("code"), 40)
         state = DECLINED if code in ("declined", "cancelled") else FAILED
         cmd = _update(cmd["id"], state=state, done_at=now, error=err, code=code, channel=_channel(body)) or cmd
@@ -1225,27 +1235,30 @@ def said_for_tool(got: dict) -> str:
     """One command's state in the words Rouh's tool answers with: never a result that did not come."""
     name = got.get("name")
     st = got.get("state")
-    words = COMMANDS.get(name, {}).get("ask", name)
+    noun = got.get("device") or "phone"
+    words = str(COMMANDS.get(name, {}).get("ask", name)).replace("your phone", f"your {noun}")
     if st == DONE:
-        out = f"The phone sent {words}: {got.get('summary') or 'done'}."
+        out = f"The {noun} sent {words}: {got.get('summary') or 'done'}."
         if got.get("understood"):
             out += f" Rouh read it as: {json.dumps(got['understood'], ensure_ascii=False)}."
         return out
     if st == REFUSED:
         return f"Not asked: {got.get('error')}"
     if st == TIMEOUT and got.get("unreached"):
-        return ("Rouh could not reach the phone: its push did not go out. The person was told on their "
+        return (f"Rouh could not reach the {noun}. {"Its push did not go out." if noun == "phone" else "It is asleep or off, or Rouh is not running on it."} The person was told on their "
                 "usual channel instead. No result.")
     if st == TIMEOUT:
-        return (f"The phone did not answer in {int(WAIT_S)} seconds (iPhone sometimes holds back a "
-                "background wake). The person was asked with a normal notification instead. No result yet.")
+        return (f"The {noun} did not answer in {int(WAIT_S)} seconds"
+                + (" (iPhone sometimes holds back a background wake). The person was asked with a normal "
+                   "notification instead." if noun == "phone" else ".") + " No result yet.")
     if st == ASKED:
-        return f"Asked on the phone for {words}; it waits for the person's tap. No result yet (request {got['id']})."
+        return f"Asked on the {noun} for {words}; it waits for the person's tap. No result yet (request {got['id']})."
     if st == APPROVAL:
-        return (f"Asked for approval on the phone (Decision {got.get('decision') or ''}). Nothing is added "
-                "until the person approves it with Face ID on the phone.")
+        return (f"Asked for approval (Decision {got.get('decision') or ''}). Nothing is changed "
+                + ("until the person approves it with Touch ID on the Mac, or Face ID on the phone." if noun == "Mac"
+                   else "until the person approves it with Face ID on the phone."))
     if st == FAILED:
-        return f"The phone could not: {got.get('error') or 'it failed'}."
+        return f"The {noun} could not: {got.get('error') or 'it failed'}."
     if st == DECLINED:
         return "The person said not now."
     return f"{STATE_WORDS.get(st, st)} (request {got.get('id')})."
