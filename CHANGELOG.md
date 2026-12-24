@@ -6,6 +6,25 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.19.0 - 24 December 2026
+
+Commit `776a39aca588`. Changes the database: a Rouh saves a copy of it first.
+
+- Chat: an answer checked and ready to use, twenty genes
+- Rouh's own address: a taken name is only said to be taken, and nothing is suggested
+- Rouh's own address: its owner picks the name, once and for good
+- Rouh's own address: its notices are really written - they failed silently since 1 December
+- Rouh's own address: a lost machine gets its recent mail back, and mail nobody collected is shown
+
+## Rouh 1.18.10 - 24 December 2026
+
+Commit `2f8e5bb4b170`.
+
+- Decisions: a build the owner asked for is never asked about again
+- Changelog: Rouh 1.18.9 [skip ci]
+- Orb: never held by the waiting ring, and a tap that slides a little is still a press
+- Changelog: Rouh 1.18.8 [skip ci]
+
 ## Rouh 1.18.9 - 23 December 2026
 
 Commit `dbb2572c0b2f`.
