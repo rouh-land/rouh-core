@@ -3217,11 +3217,13 @@ def _reply_sent(case, e: dict, sent_rows: list[dict]) -> list[dict]:
 def step_text(case, s: dict) -> str:
     """One step of a case's trace as text: for the Ask box, and for a link to the step read
     inside Rouh (`rouh/rouhlinks.py`)."""
+    from .mail_alerts import checker
+
     out = [f"## {s['id']}: {s['title']} at {s['when']} [{s.get('run')}, "
            f"{s.get('status') or 'no verdict'}]"
            + (f" verdict {s['verdict']}" if s.get("verdict") else "")]
     if s["kind"] == "received":
-        out.append(f"From {case.sender_name} <{case.sender}>. Gmail's check: "
+        out.append(f"From {case.sender_name} <{case.sender}>. {checker(case.message_id)}'s check: "
                    f"{s.get('identity_line')} ({s.get('identity_said') or '?'}).")
     if s.get("summary"):
         out.append(f"Summary: {s['summary']}")

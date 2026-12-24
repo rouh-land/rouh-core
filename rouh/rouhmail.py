@@ -100,7 +100,14 @@ class Refused(ValueError):
 
 
 class Away(Refused):
-    """rouh.land did not answer at all. The round asks again by itself; a page that waits says so itself."""
+    """rouh.land did not answer at all. The round asks again by itself; a page that waits says so itself. `asked` is
+    whether the ask may have reached it, so that what was asked for may be done."""
+
+    asked = False
+
+
+class Limit(Refused):
+    """A daily limit of rouh.land's is reached: the same message may go tomorrow."""
 
 
 def enabled() -> bool:
@@ -179,14 +186,17 @@ def _ask(user, rest: str, payload: dict, *, whole: bool = False, prove=None):
     try:
         got = httpx.post(url, content=body, headers=headers, timeout=TIMEOUT)
     except httpx.HTTPError as exc:
-        raise Away(f"{urlsplit(url).hostname} could not be reached ({type(exc).__name__}). "
-                   "It is asked again by itself.") from None
+        away = Away(f"{urlsplit(url).hostname} could not be reached ({type(exc).__name__}). "
+                    "It is asked again by itself.")
+        away.asked = not isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+        raise away from None
     if got.status_code >= 400:
         try:
-            said = str((got.json() or {}).get("error") or "")
+            no = got.json() or {}
         except ValueError:
-            said = ""
-        raise Refused(" ".join(said.split())[:300] or f"{urlsplit(url).hostname} answered {got.status_code}.")
+            no = {}
+        said = str(no.get("error") or "")
+        raise (Limit if no.get("limit") is True else Refused)(" ".join(said.split())[:300] or f"{urlsplit(url).hostname} answered {got.status_code}.")
     if whole:
         return got.content
     try:
@@ -752,10 +762,10 @@ def parse(raw: bytes) -> dict:
             "trackers": rmail.trackers_in(msg)}
 
 
-def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0, to: str = ""):
+def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0, to: str = "", handle: bool = False):
     """One message taken from rouh.land, kept here once (taking it twice keeps it once). `at` is when it
     first came, for one brought back later; `to` the address of this Rouh's it came to, which its own header need
-    not say (a copy, a list)."""
+    not say (a copy, a list). `handle`: new mail Rouh works through by itself (`rouhmail_cases`)."""
     _Box, Msg = _models()
     have = Msg.objects.filter(org_id=str(user.org_id), direction="in", remote_id=remote_id).first()
     if have is not None:
@@ -768,7 +778,8 @@ def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0, 
     if to:
         facts["to_addr"] = to.strip().lower()[:200]
     m = Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="in", remote_id=remote_id,
-                           raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(), **facts)
+                           raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(),
+                           to_handle=handle, **facts)
     _file(m)
     return m
 
@@ -802,6 +813,7 @@ def take(user=None) -> int:
     if not _TAKING.acquire(blocking=False):
         return 0
     new: list = []
+    handle = _handled(user)
     try:
         for _round in range(50):
             got = _ask(user, "held", {})
@@ -811,7 +823,7 @@ def take(user=None) -> int:
                 hid = str(h["id"])[:40]
                 raw = _ask(user, "held/raw", {"id": hid}, whole=True)
                 before = _models()[1].objects.filter(org_id=str(user.org_id), direction="in", remote_id=hid).exists()
-                m = keep_in(user, hid, raw, bool(h.get("verified")), to=str(h.get("to") or ""))
+                m = keep_in(user, hid, raw, bool(h.get("verified")), to=str(h.get("to") or ""), handle=handle)
                 if not before:
                     m.raw = None  # kept already; a round may bring many
                     new.append(m)
@@ -833,7 +845,28 @@ def take(user=None) -> int:
 
         # Quiet: a notice only for a sender the owner asked to be told about, on that sender's page in Rmail.
         rmail.tell(user, new)
+    _hand_over(user)
     return len(new)
+
+
+def _handled(user) -> bool:
+    """Whether new mail is worked through by itself (`rouhmail_cases.handles`). A fault only leaves it to be read."""
+    from . import rouhmail_cases, runtime
+
+    try:
+        return rouhmail_cases.handles(runtime.tenancy.current(user))
+    except Exception:  # noqa: BLE001
+        log.exception("rouhmail: whether new mail is handled could not be told")
+        return False
+
+
+def _hand_over(user) -> None:
+    from . import rouhmail_cases
+
+    try:
+        rouhmail_cases.hand_over(user)
+    except Exception:  # noqa: BLE001 - the mail is kept, and handed on at the next look
+        log.exception("rouhmail: new mail could not be handed on")
 
 
 def _follow_sent(user) -> None:
@@ -856,9 +889,13 @@ def _follow_sent(user) -> None:
             if o["state"] != "sent":
                 lost.append(str(o["id"]))
     if lost:
-        from . import rmail
+        from . import rmail, rouhmail_cases
 
         rmail.not_sent(user, lost)
+        try:
+            rouhmail_cases.lost(user, lost)
+        except Exception:  # noqa: BLE001 - Rmail shows it all the same
+            log.exception("rouhmail: an email that did not go could not be told")
 
 
 def _notice(user, *, title: str, body: str, key: str, link: str = "", link_label: str = "Rmail settings") -> None:
@@ -1077,10 +1114,14 @@ def _may_write(user):
 
 def _send(user, row, to: str, subject: str, text: str, files, answering=None) -> dict:
     """Queued at rouh.land and kept here, signed as Rouh's mail from its other address is."""
-    from . import runtime, signatures
+    from . import outside_links, runtime, signatures
     from .google_api.signature import with_signature
 
     signature = signatures.for_mail(runtime.tenancy.current(user), answering=answering is not None)
+    try:
+        text = outside_links.guard(text, strict=False)
+    except outside_links.LocalAddress as exc:
+        raise Refused(str(exc)) from None
     text = with_signature(text, "", signature)[0]
     sent_files, kept = _attachments(files)
     thread = {}

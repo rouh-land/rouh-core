@@ -501,7 +501,8 @@ class MailOutbox(models.Model):
     #: The ledger as this message said it: [[ident, status], ...] (`mail_ledger.said_state`).
     ledger = models.JSONField(default=list, blank=True)
     #: "claimed", "sent", "failed", "refused" or "unknown" (claimed, and a restart came
-    #: before it was known to have gone).
+    #: before it was known to have gone), or "held": kept, and sent by itself when a daily limit
+    #: has room (`mail_outbox.release`).
     state = models.TextField(default="claimed")
     message_id = models.TextField(blank=True, default="")
     error = models.TextField(blank=True, default="")

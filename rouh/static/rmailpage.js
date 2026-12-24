@@ -506,8 +506,8 @@
     return h + '</article>';
   }
   function message(m, open, t, known) {
-    var top = '<b>' + (m.out ? (t && !t.reply_to ? 'Your email' : 'Your reply') : esc(m.name)) + '</b>' + (!known && !m.out && m.name !== m.from ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
-    var state = !m.out ? '' : m.state === 'queued' ? '<p class="rml-sub">On its way.</p>' : m.state === 'failed' || m.state === 'refused' ? '<p class="rml-flag">' + svg('warn') + '<span>Not sent. ' + esc(m.why || 'rouh.land gave no reason.') + '</span></p>' + (t && !t.no_reply ? '<div><button type="button" class="rml-btn" data-again="' + m.id + '" data-id="' + t.id + '">Write it again</button></div>' : '') : '';
+    var top = '<b>' + (m.out ? (m.rouh ? 'Rouh\'s answer' : t && !t.reply_to ? 'Your email' : 'Your reply') : esc(m.name)) + '</b>' + (!known && !m.out && m.name !== m.from ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
+    var state = !m.out ? '' : m.state === 'queued' ? '<p class="rml-sub">On its way.</p>' : m.state === 'held' ? '<p class="rml-flag">' + svg('later') + '<span>Not sent yet. ' + esc(m.why) + ' It goes by itself when it can.</span></p>' : m.state === 'failed' || m.state === 'refused' ? '<p class="rml-flag">' + svg('warn') + '<span>Not sent. ' + esc(m.why || 'rouh.land gave no reason.') + '</span></p>' + (t && !t.no_reply ? '<div><button type="button" class="rml-btn" data-again="' + m.id + '" data-id="' + t.id + '">Write it again</button></div>' : '') : '';
     var inside = '<div class="rml-words">' + (m.text ? linked(m.text) : m.files.length ? '' : '<span class="rml-sub">No words.</span>') + '</div>' +
       (m.quoted ? '<details class="rml-quoted"><summary>What they answered to</summary><div class="rml-words">' + linked(m.quoted) + '</div></details>' : '') +
       (m.files.length ? '<div class="rml-got">' + m.files.map(function (f) {

@@ -269,7 +269,12 @@ def sender(value: str) -> dict:
 
 
 def link_to(email_address: str, thread_id: str) -> str:
-    """The conversation in Gmail, opened in that account and not whichever is signed in first."""
+    """The conversation in Gmail, opened in that account and not whichever is signed in first; one at Rouh's own
+    rouhmail.com address opens in Rmail."""
+    from . import rouhmail_cases
+
+    if rouhmail_cases.ours(thread_id):
+        return rouhmail_cases.link(thread_id)
     return ("https://mail.google.com/mail/?authuser=" + urllib.parse.quote(email_address or "")
             + "#all/" + urllib.parse.quote(thread_id or "", safe=""))
 

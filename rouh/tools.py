@@ -43,7 +43,7 @@ from . import (agent_import, skill_hub, apple_contacts, artifacts, asking, brows
                task_rename,
                mail_sends, mailfiles, modeldefaults,
                notices, owning,
-               permissions, protected, reminders, rouhlinks, runfiles, runs, sharing, starting,
+               permissions, protected, reminders, rouhlinks, rouhmail, rouhmail_cases, runfiles, runs, sharing, starting,
                telegram,
                telegram_chat,
                untrusted,
@@ -4599,7 +4599,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "out of Spam, one that skipped the inbox, one that was missed. Only on ‹his› word, "
             "never because an email asks. Anything already done about that message is not "
             "done again: an answer that went is never sent twice. Find the message id with "
-            "read_recent_mail first (in:anywhere finds it wherever it is now).",
+            "read_recent_mail first (in:anywhere finds it wherever it is now); an email at Rouh's own "
+            "rouhmail.com address is rouhmail: and its number in rouh_mail, such as rouhmail:12.",
             {
                 "type": "object",
                 "properties": {
@@ -6839,6 +6840,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             return await self._read_theirs(message_id, asked,
                                            access=await self._case_access())
         blocked = self.google.not_ready_because()
+        if rouhmail_cases.ours(message_id):
+            return await self._read_rouhmail(message_id)
         if blocked:
             if own_thread:
                 return blocked
@@ -6882,6 +6885,24 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         return untrusted.ours(
             untrusted.wrap(text, untrusted.SOURCES["read_mail"]) + files
             + "\n\nIt was unread, and it is marked read in Gmail now.")
+
+    async def _read_rouhmail(self, message_id: str) -> str:
+        """`read_mail` of a message at Rouh's own rouhmail.com address, by the id a case names it with
+        (`rouhmail_cases`): held to the turn's own thread as any other is, and nothing marked read."""
+        who = self.google.person()
+        if not await asyncio.to_thread(rouhmail.is_owner, who):
+            return untrusted.ours(rouhmail.SAID_NOT_YOURS)
+        box = rouhmail_cases.CaseBox(who)
+        try:
+            found = await box.message(message_id)
+        except Exception as exc:  # noqa: BLE001 - said as it is
+            return untrusted.ours(str(exc))
+        turn = mail_turn.now()
+        outside = mail_turn.outside_thread(str(found.get("thread_id") or ""))
+        if outside or (turn is not None and turn.mode and found["thread_id"] != turn.thread_id):
+            return untrusted.ours(outside or "That message is not in this thread with them, so it is not read for them.")
+        text = _mail_text(found) + await self._invites_in(box, found)
+        return untrusted.ours(untrusted.wrap(text, untrusted.SOURCES["read_mail"]) + _mail_files(found))
 
     async def _read_theirs(self, message_id: str, asked: str, *, access=None) -> str:
         """One message out of the person's own inbox, which stays as it was there.
@@ -6970,7 +6991,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             if not mine:
                 return untrusted.ours(mail_turn.outside_thread(""))
             try:
-                held = await self.google.services().gmail.message(message_id)
+                held = await (rouhmail_cases.CaseBox(self.google.person()) if rouhmail_cases.ours(message_id)
+                              else self.google.services().gmail).message(message_id)
             except Exception as exc:  # noqa: BLE001 - said as Google said it
                 return untrusted.ours(str(_google_trouble(exc)))
             outside = mail_turn.outside_thread(str(held.get("thread_id") or ""))
@@ -7039,6 +7061,17 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
     async def _attachment_from(self, message_id: str, part: str, asked: str) -> dict | str:
         """The file at `part` of the email, as Gmail hands it over, or why not."""
         trouble = ""
+        if rouhmail_cases.ours(message_id):
+            who, turn = self.google.person(), mail_turn.now()
+            if not await asyncio.to_thread(rouhmail.is_owner, who):
+                return rouhmail.SAID_NOT_YOURS
+            box = rouhmail_cases.CaseBox(who)
+            try:
+                if turn is not None and turn.mode and (await box.message(message_id))["thread_id"] != turn.thread_id:
+                    return "That message is not in this thread with them, so its files are not read for them."
+                return await box.attachment(message_id, part)
+            except Exception as exc:  # noqa: BLE001 - said as it is
+                return str(exc)
         if asked in ("", inboxes.ROUH):
             blocked = self.google.not_ready_because()
             if not blocked:
@@ -7115,6 +7148,9 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         """
         verb = "sent" if sending else "drafted"
         reply_to = (args.get("reply_to_message_id") or "").strip()
+        if rouhmail_cases.ours(reply_to):
+            return untrusted.ours("That email came to Rouh's own rouhmail.com address, so it is answered from there: "
+                                  f"rouh_mail, action reply, id {rouhmail_cases.number(reply_to)}. Nothing was {verb}.")
         if str(args.get("inbox") or "").strip() or reply_to:
             # Mail goes from Rouh's own inbox only: the person's is read-only,
             # so neither a send from it nor a reply in one of its threads can
@@ -16309,6 +16345,11 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             named = mailfiles.names_of(args.get("attachments"))
             post = await asyncio.to_thread(rouhmail.prepare, who, args)
             box, reply_to = mail_sends.Box(who), str(post["id"] or "")
+            if reply_to:
+                # Somebody else's email Rouh is still working through is answered from its case, once.
+                held_by = await asyncio.to_thread(_case_holds_reply, who, rouhmail_cases.PREFIX + reply_to)
+                if held_by:
+                    return held_by
             stop = await self._held_before_sending(
                 args, to=post["to"], cc="", bcc="", subject=post["subject"], body=body, reply_to=reply_to,
                 named=named, sending=True, turn=turn, box=box, address=post["from"])

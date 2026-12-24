@@ -709,9 +709,9 @@ html:not(.js) .hp-panel[hidden] { display: block; }
       <ol class="outbox" id="outbox">
         {% for m in messages %}
         <li class="out-msg" data-kind="{{ m.kind }}" data-state="{{ m.state }}">
-          <div class="reply-meta"><span class="pill {% if m.state == 'sent' %}good{% elif m.state == 'refused' %}{% elif m.state == 'unknown' %}warn{% else %}bad{% endif %}">{% if m.state == "sent" %}Sent{% elif m.state == "refused" %}Not sent{% elif m.state == "unknown" %}May have gone{% elif m.state == "claimed" %}Sending{% else %}Did not go{% endif %}</span>
-            <span class="small"><strong>{{ m.kind_said }}</strong> by {{ m.channel }} to <span class="mono">{{ m.to }}</span>{% if m.message_id %}, <span class="mono">{{ m.message_id }}</span>{% endif %}{% if m.attempt %}, attempt {{ m.attempt }}{% endif %}</span></div>
-          {% if m.error and m.state != "sent" %}<p class="small muted" style="margin:4px 0">{{ m.error }}</p>{% endif %}
+          <div class="reply-meta"><span class="pill {% if m.state == 'sent' %}good{% elif m.state == 'refused' %}{% elif m.state == 'unknown' or m.state == 'held' %}warn{% else %}bad{% endif %}">{% if m.state == "sent" %}Sent{% elif m.state == "refused" %}Not sent{% elif m.state == "unknown" %}May have gone{% elif m.state == "held" %}Waits to go{% elif m.state == "claimed" %}Sending{% else %}Did not go{% endif %}</span>
+            <span class="small"><strong>{{ m.kind_said }}</strong> by {{ m.channel }} to <span class="mono">{{ m.to }}</span>{% if m.message_id %}, <span class="mono">{{ m.message_id }}</span>{% endif %}{% if m.attempt > 1 %}, attempt {{ m.attempt }}{% endif %}</span></div>
+          {% if m.error and m.state != "sent" %}<p class="small muted" style="margin:4px 0">{{ m.error }}{% if m.state == "held" %} It goes by itself when it can.{% endif %}</p>{% endif %}
           <div class="msg-body">{{ m.text }}</div>
         </li>
         {% endfor %}

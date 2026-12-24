@@ -336,6 +336,15 @@ So in what is sent to the model, never in what is stored, each entry of a case a
 A case at one of the steps of a run (`case_state.IN_FLIGHT`) goes whole, so its own turns read exactly as before; the line is made only of what never changes, so the prompt cache still reads the chat back.
 The strip's panel counts the cases as they are sent ("Cases handled in this chat", `reading._case_items`); the screen still shows the chat as it was.
 
+**D38, mail to Rouh's own rouhmail.com address is worked through by itself, by this same code.**
+Petar, 24 December 2026, told that Rouh answered mail to creator@rouhmail.com only when asked while mail to its Google inbox is worked through by itself: "so why don't you fix the other two issues. terms and handling mail?"
+1. **One handling, two mailboxes.** A message taken from rouh.land goes on the new-mail list under an id of its own, `rouhmail:<number>` (`rouhmail_cases.hand_over`), and is handled as a Gmail message is: the owner's own confirmed email is their instruction; a trusted contact's is a case held to their grants (D1 to D35); a stranger's is left for the owner, read by no model and not answered (D36). `MailAlerts.box` picks the mailbox by the id, and every answer goes through the one outbox (D5), from the address the message came to, in its thread.
+2. **Who wrote is confirmed twice.** rouh.land must say the sender's own domain confirmed them, and Rouh reads the receiving server's check again itself, strictly (`rouhmail_cases.confirmed`): the envelope address stands in that header and can be written to look like a result. An unconfirmed message that names a trusted contact or the owner waits for the owner, read by nobody; it is never handled as theirs.
+3. **Never answered**, whoever it is from: mail from either of Rouh's own addresses (at the Google inbox too), automatic mail, newsletters, reports and bounces. Every email from the address says it is automatic (`Auto-Submitted`). A sender answered 5 times within the hour waits for the owner. A message that also went to the Google inbox is handled there, once.
+4. **A daily limit loses nothing.** rouh.land's caps stand (`"limit": true` in its refusal). An answer it stops is kept whole, state "held" in the outbox, "Waits to go" on the case page, told in a notice, and goes by itself when there is room, for up to 3 days (`mail_outbox.release`, from the sweep); it is not a run of the case (D6), whose words and decisions were made already. One that cannot go, or comes back, is told too.
+5. **Only what comes in from now on.** A message is marked to be handled as it is taken, while this is on (`RouhMailMessage.to_handle`); nothing from before, and nothing brought back with the recovery key, ever is.
+6. **Whose.** On for the owner of the Creator Rouh alone (`switches.CREATOR_OWN`, `rouhmail_handling`, turned in Mutations, Other switches), and only while new mail is handled at all.
+
 ## What was removed
 
 - `rouh/word_review.py`, the word review, and its model use.
@@ -383,6 +392,7 @@ Old cases still read as they were: Step by step draws their old checks from froz
 | What a contact may do with each task, from everywhere | `rouh/task_access.py` |
 | Test grants and the full Test | `rouh/case_dry_run.py` |
 | The decision | `rouh/decision_sources.py`, `MailSource` |
+| Mail to Rouh's own rouhmail.com address: who wrote, what is passed over, answers that wait | `rouh/rouhmail_cases.py` |
 | The replay, the states and the outbox guard | `rouh/mail_replay.py`, `rouh/testing/mail_replay.json` |
 | Every waiting case and decision has something to press | `manage.py waiting_check` |
 | The case page | `rouh/web/trusted.py`, `rouh/templates/rouh/mail_case.html` |

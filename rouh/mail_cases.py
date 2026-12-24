@@ -69,6 +69,7 @@ from . import owner as owner_marks
 from . import task_access
 from . import mail_ledger as ledger
 from . import mail_outbox as outbox
+from . import rouhmail_cases
 from . import telegram_guests as tgg
 from .chat_apps import APPS, NAMES as APP_NAMES
 from . import trusted as trust
@@ -402,6 +403,11 @@ def by_message(case) -> bool:
 def _noun(case) -> str:
     """A case's item in a sentence: the email, or the message."""
     return CHANNELS.get(channel_of(case), ("", "message"))[1]
+
+
+def where_kept(case) -> str:
+    """Which mailbox an email case's message is in, by name."""
+    return "Rmail" if rouhmail_cases.ours(case.message_id) else "Gmail"
 
 
 def _what(case) -> str:
@@ -1074,6 +1080,7 @@ def brief_assess(case, contact: trust.Trusted, *, mailbox: str, owner: str,
     """
     from . import case_actions
     from . import grants as grant_rows
+    from .mail_alerts import checker
     from .turnmarks import NOTE
     from .untrusted import wrap
 
@@ -1088,7 +1095,7 @@ def brief_assess(case, contact: trust.Trusted, *, mailbox: str, owner: str,
         f"now. {owner} is not at the screen: this conversation is for this message alone, and "
         "it is on the screen at the head of it.]",
         "",
-        f"Who wrote it: {case.sender_name} <{case.sender}>. Gmail's check: "
+        f"Who wrote it: {case.sender_name} <{case.sender}>. {checker(case.message_id)}'s check: "
         + (f"confirmed ({case.identity_said})." if case.identity_ok else
            f"NOT confirmed ({case.identity_said}); who it is from is uncertain."),
     ]
@@ -1462,7 +1469,9 @@ class CaseDesk:
 
         return owner_first(self.alerts._tenancy, who.user_id)
 
-    def _mailbox(self, who) -> str:
+    def _mailbox(self, who, case) -> str:
+        if rouhmail_cases.ours(case.message_id):
+            return rouhmail_cases.came_to(who, case.message_id)
         return (self.alerts.store.alert(who.user_id, who.org_id).get("mailbox") or "the inbox")
 
     def _relationship(self, who, contact: trust.Trusted) -> str:
@@ -1585,7 +1594,8 @@ class CaseDesk:
             self.store.open_case, who.user_id, who.org_id, message, contact=contact,
             chat_id=chat, identity_ok=identity_ok, identity_said=identity_said,
             sender=sender, sender_name=sender_name,
-            said=("it claims to be one of your own addresses" if refuse else ""))
+            said=("" if not refuse else "it claims to be one of your own addresses"
+                  if refuse.startswith("It claims") else "and it waits for you unread"))
         if made and refuse:
             await self._refused(who, case_id, refuse)
             return case_id
@@ -1669,9 +1679,10 @@ class CaseDesk:
             created_at__gte=case.created_at - SAME_REQUEST_MINUTES * 60,
             created_at__lte=case.created_at).exclude(id=case.id)
             .exclude(stage__in=(*JUNKED, MERGED, DONE, BLOCKED)).order_by("-id")[:5])
+        # bounded: the messages of at most 5 cases
         answered = set(outbox._model().objects.filter(
             user_id=who.user_id, org_id=who.org_id, case_id__in=[r.id for r in rows],
-            kind__in=(outbox.REPLY, outbox.STATUS), state__in=("sent", "unknown"))
+            kind__in=(outbox.REPLY, outbox.STATUS), state__in=outbox.GONE)
             .values_list("case_id", flat=True))
         return [r for r in rows if r.id not in answered]
 
@@ -1893,7 +1904,7 @@ class CaseDesk:
             candidates = await self._db(self._same_candidates, who, case)
             same_as = [f"{c.key}: {request_named(c)} ({channel_of(c)}, "
                        f"{STAGE_WORDS.get(c.stage, c.stage).lower()})" for c in candidates]
-            text = brief_assess(case, contact, mailbox=await self._db(self._mailbox, who),
+            text = brief_assess(case, contact, mailbox=await self._db(self._mailbox, who, case),
                                 owner=owner, relationship=relationship, retry=retry,
                                 instruction=case.instruction, tree=tree,
                                 ledger_now=[a for a in asks if a.source != "whole"],
@@ -1903,15 +1914,15 @@ class CaseDesk:
                                 zone=getattr(contact, "zone", "") or "",
                                 tasks=await self._db(task_access.for_judge, who, contact))
             if not retry and not case.instruction and case.attempt_no == 1:
-                from .mail_alerts import email_card, sender_face
+                from .mail_alerts import checker, email_card, sender_face
 
                 card = email_card({**case.email, "labels": []}, confirmed=(
                     f"Telegram vouches for the account: {case.identity_said}."
                     if tgg.on_telegram(case) else
                     f"{case.identity_said}." if channel_of(case) in ("slack", *APPS) else
-                    f"Gmail confirmed it came from {case.sender}: {case.identity_said}."
+                    f"{checker(case.message_id)} confirmed it came from {case.sender}: {case.identity_said}."
                     if case.identity_ok else
-                    f"Gmail could not confirm it came from {case.sender}: "
+                    f"{checker(case.message_id)} could not confirm it came from {case.sender}: "
                     f"{case.identity_said}."))
                 face = await self._db(sender_face, who, case.email.get("from") or "")
                 if face:
@@ -2023,7 +2034,7 @@ class CaseDesk:
         if "attachments" in (case.email or {}) or by_message(case):
             return case
         try:
-            message = await self.alerts._clients.for_user(who).gmail.message(case.message_id)
+            message = await self.alerts.box(who, case.message_id).message(case.message_id)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - the turn still reads the email it has
@@ -2044,12 +2055,11 @@ class CaseDesk:
         if by_message(case) or not part or part not in named:
             return None, "That email has no such file."
         try:
-            got = await self.alerts._clients.for_user(who).gmail.attachment(case.message_id,
-                                                                             part)
+            got = await self.alerts.box(who, case.message_id).attachment(case.message_id, part)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - said on the page, never as a file
-            return None, f"Gmail would not give the file: {exc}"
+            return None, f"{where_kept(case)} would not give the file: {exc}"
         return {**got, "name": named[part]["name"] or got.get("name") or "attachment"}, ""
 
     def _outcome_taker(self, who, case_id: int, mode: str, attempt: int, attempt_no: int = 1):
@@ -2571,6 +2581,7 @@ class CaseDesk:
             await self._db(self.store.event, who.user_id, who.org_id, case_id, case.stage,
                            (f"Told them what more waits for you ({one.channel}, "
                             f"{one.message_id})." if one.ok else
+                            f"Waits to go on {one.channel}: {one.error}" if one.state == "held" else
                             f"Not told on {one.channel}: {one.error}")[:MAX_TEXT])
 
     # --- what the work sends back (D18, 3 and 6) --------------------------------------------
@@ -2700,6 +2711,8 @@ class CaseDesk:
                             f"{'s' if len(taken) != 1 else ''}, from "
                             + ", ".join(f"job {r.get('job')}" for r in taken)
                             + f") on {one.channel} ({one.message_id})." if one.ok else
+                            f"What the work sent back waits to go on {one.channel}: {one.error}"
+                            if one.state == "held" else
                             f"What the work sent back did not go on {one.channel}: "
                             f"{one.error}")[:MAX_TEXT])
         return 1 if any(s.ok for s in sent) else 0
@@ -2796,7 +2809,8 @@ class CaseDesk:
         sent = await outbox.send(
             self, who, case, kind=kind, text=text, asks=asks, files=files, contact=contact,
             by_email=by_email(case, contact), started_by_owner=bool(case.instruction))
-        went = [s for s in sent if s.state in ("sent", "unknown")]
+        went = [s for s in sent if s.state in outbox.GONE]
+        waits = bool(went) and all(s.state == "held" for s in went)
         held = [s for s in sent if s.state == "refused" and "never sent" in s.error]
         for one in sent:
             await self._db(self.store.event, who.user_id, who.org_id, case.id, REPLYING,
@@ -2805,6 +2819,8 @@ class CaseDesk:
                                one.channel == "email" else "") + "." if one.ok else
                             f"May have gone on {one.channel} before a restart; not sent again."
                             if one.state == "unknown" else
+                            f"Written, and it waits to go on {one.channel}: {one.error}"
+                            if one.state == "held" else
                             f"Not sent on {one.channel}: {one.error}"))
         if held:
             answers = [ledger.failed_as(a, held[0].error, attempt=case.attempt_no)
@@ -2816,14 +2832,16 @@ class CaseDesk:
         if went or (sent and all(s.state == "refused" for s in sent)):
             ids = [s.message_id for s in went if s.message_id]
             for a in answers:
-                a.why = "Answered." if went else "Answered before; nothing new to say."
+                a.why = "Answered; the answer waits to go." if waits else "Answered." if went else "Answered before; nothing new to say."
                 a.evidence = [*a.evidence, ledger.evidence_line(
+                    "The answer is written and waits to go" if waits else
                     "Answered in the gate's message" if went else "The same answer went before",
                     ids=ids, attempt=case.attempt_no)]
             await self._db(ledger.write, who.user_id, who.org_id, case.id, answers)
             await self._db(self.store.move, who.user_id, who.org_id, case.id, NOTIFYING,
+                           "Their answer is written and goes when it can." if waits else
                            "Told them." if went else "Nothing new to say, so nothing was sent.",
-                           replied_at=time.time() if went else case.replied_at,
+                           replied_at=time.time() if went and not waits else case.replied_at,
                            reply_message_id=(ids[0] if ids else case.reply_message_id),
                            sent_reply=text[:MAX_REPLY] if went else case.sent_reply)
             return True
@@ -2860,6 +2878,9 @@ class CaseDesk:
         tree = await self._db(grants.tree, who.org_id)
         line = ledger.why_line(asks, tree=tree,
                                contact_name=contact.name if contact is not None else "")
+        waits = await self._db(outbox.held, who.user_id, who.org_id, case_id)
+        if waits:
+            line = outbox.HELD_SAID + ("" if stage == DONE else f" {line}")
         await self._db(self.store.move, who.user_id, who.org_id, case_id, stage,
                        (said + " " if said else "") + line, outcome=line[:MAX_TEXT],
                        turn_started_at=0)
@@ -2884,10 +2905,10 @@ class CaseDesk:
             await self._db(self.store.event, who.user_id, who.org_id, case.id, case.stage, said)
             return said, False
         try:
-            await self.alerts._clients.for_user(who).gmail.modify_thread(
+            await self.alerts.box(who, case.message_id).modify_thread(
                 case.thread_id, remove=["INBOX", "UNREAD"])
         except Exception as exc:  # noqa: BLE001 - the answer went all the same
-            said = f"Gmail would not archive the thread: {str(exc) or type(exc).__name__}"
+            said = f"{where_kept(case)} would not archive the thread: {str(exc) or type(exc).__name__}"
             await self._db(self.store.event, who.user_id, who.org_id, case.id, case.stage,
                            said[:MAX_TEXT])
             return said, True
@@ -2917,6 +2938,9 @@ class CaseDesk:
                    f"so it was left where it is: {trouble}.")
             outcome = (f"Junk - not moved: Gmail would not mark it as spam ({trouble}). Nothing "
                        "was sent.")
+            if rouhmail_cases.ours(case.message_id):
+                why = f"Rouh read it and it is junk{about}. It stays in Rmail."
+                outcome = "Junk - left in Rmail. Nothing was sent."
         self._live.pop(case.id, None)
         await self._db(self.store.put, who.user_id, who.org_id, case.id, route="junk",
                        outcome=outcome[:MAX_TEXT])
@@ -2928,7 +2952,7 @@ class CaseDesk:
     async def _to_spam(self, who, case) -> str:
         """Mark a case's email as spam in Gmail: never trash, never delete."""
         try:
-            gmail = self.alerts._clients.for_user(who).gmail
+            gmail = self.alerts.box(who, case.message_id)
             await gmail.modify(case.message_id, add=["SPAM"], remove=["INBOX"])
         except asyncio.CancelledError:
             raise
@@ -3538,14 +3562,16 @@ class CaseDesk:
             contact = await self._db(self.contact_of, who, case)
             sent = await outbox.send(self, who, case, kind=outbox.FOLLOW_UP, text=text,
                                      contact=contact)
-            went = [s for s in sent if s.ok]
+            went = [s for s in sent if s.ok or s.state == "held"]
             if not went:
                 trouble = "; ".join(s.error for s in sent) or "no channel to send it on"
                 await self._db(self.store.event, who.user_id, who.org_id, case.id, case.stage,
                                f"{FOLLOW_UP_FAILED_SAID} ({why}): {trouble}")
                 raise ValueError(f"It did not go: {trouble}.")
             await self._db(self.store.event, who.user_id, who.org_id, case.id, case.stage,
-                           f"{FOLLOW_UP_SENT_SAID} {why} It went as {went[0].message_id}: "
+                           f"{FOLLOW_UP_SENT_SAID} {why} "
+                           + (f"It went as {went[0].message_id}: " if went[0].ok else
+                              f"It waits to go: {went[0].error} ") +
                            f"\"{text}\""[:MAX_TEXT])
         return went[0].message_id
 
@@ -3578,6 +3604,13 @@ class CaseDesk:
                 raise
             except Exception:  # the cases are carried on whatever the chores did
                 log.exception("the mail log's chores stumbled; carrying on with the cases")
+        try:
+            # Answers a daily limit stopped, sent when there is room (MAIL.md, D38).
+            await outbox.release(self)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - they wait for the next sweep
+            log.exception("the answers waiting to go could not be sent")
         rows = await self._db(self.store.unfinished)
         for user_id, org_id, case_id in rows:
             self.advance_soon(Identity(user_id=user_id, org_id=org_id), case_id)

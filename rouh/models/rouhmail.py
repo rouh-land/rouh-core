@@ -95,6 +95,9 @@ class RouhMailMessage(models.Model):
     thread_id = models.BigIntegerField(default=0, db_default=0)
     #: Hidden pictures in it that would have told its sender it was read. Rouh loads none of them.
     trackers = models.IntegerField(default=0, db_default=0)
+    #: Came in while Rouh works through new mail here by itself, and not handed on yet (`rouh/rouhmail_cases.py`).
+    #: False on everything from before, and on mail brought back, so neither is ever answered by itself.
+    to_handle = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "rouhmail_messages"

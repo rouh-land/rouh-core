@@ -89,6 +89,10 @@ Everything else that runs on a clock - a message the last process left half
 read, a job of the owner's own mail whose report never came back, and every case -
 is the case sweep's, once a minute (`chores`, `mail_cases.CaseDesk.sweep`).
 
+**Rouh's other address.** Since 24 December 2026 mail to Rouh's own rouhmail.com address is put on
+this same list by `rouh/rouhmail_cases.py`, under ids that begin `rouhmail:`, and handled by this same
+code: `box` picks the mailbox a message is in. Nothing here watches it; rouh.land tells of new mail.
+
 **Whose phone.** Telegram here is one bot and one chat (`rouh/telegram.py`),
 and the chat is the phone of the person who owns this install: the first
 administrator of the default organisation. Mail about somebody else's inbox
@@ -99,6 +103,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import email.utils
 import hashlib
 import json
@@ -107,7 +112,7 @@ import re
 import secrets
 import time
 
-from . import events, mail_attachments, my_card, owner as owner_marks
+from . import events, mail_attachments, my_card, owner as owner_marks, rouhmail_cases
 from .encryption import CannotOpen, SecretBox
 from .tenancy import Identity
 
@@ -441,11 +446,12 @@ class AlertStore:
         if old:
             MailAlertSeen.objects.filter(user_id=user_id, org_id=org_id, id__in=old).delete()
 
-    def next_waiting(self, user_id: str, org_id: str) -> dict | None:
-        """The oldest message still waiting for Rouh."""
+    def next_waiting(self, user_id: str, org_id: str, *, only: str = "") -> dict | None:
+        """The oldest message still waiting for Rouh; with `only`, of the ids that begin so."""
         from .models import MailAlertSeen
 
-        return (MailAlertSeen.objects.filter(user_id=user_id, org_id=org_id, stage=WAITING)
+        return (MailAlertSeen.objects.filter(user_id=user_id, org_id=org_id, stage=WAITING,
+                                             message_id__startswith=only)
                 .order_by("at", "id").values().first())
 
     def record(self, user_id: str, org_id: str, message_id: str, **fields) -> None:
@@ -962,6 +968,19 @@ def gmail_confirmed(header: str, address: str, mailbox: str, own=()) -> tuple[bo
     return False, f"its check did not pass for {domain} ({said})"
 
 
+def checker(message_id: str) -> str:
+    """Who confirmed a message's sender, by which of Rouh's addresses it came to."""
+    return "rouh.land" if rouhmail_cases.ours(message_id) else "Gmail"
+
+
+def sender_checked(message: dict, address: str, mailbox: str, own=()) -> tuple[bool, str]:
+    """Whether the sender is confirmed, and how: Gmail's own check, or for mail to Rouh's
+    rouhmail.com address the one made as it was read (`rouhmail_cases.confirmed`)."""
+    if "confirmed" in message:
+        return message["confirmed"]
+    return gmail_confirmed(message.get("authentication") or "", address, mailbox, own=own)
+
+
 def authenticated(header: str, address: str, mailbox: str, own=()) -> bool:
     """Whether Gmail's own Authentication-Results header on the message passed it for its From address: DMARC,
     DKIM or SPF, aligned (`gmail_confirmed`). Stricter than `gmail_confirmed`, which also takes mail sent inside
@@ -1083,6 +1102,13 @@ def _email_words(message: dict) -> str:
     return whole
 
 
+def reply_with(message_id: str) -> str:
+    """The call that answers this message in its thread, from the address it came to."""
+    if rouhmail_cases.ours(message_id):
+        return f"rouh_mail, action reply, id {rouhmail_cases.number(message_id)}"
+    return f"send_mail and reply_to_message_id {message_id}"
+
+
 def brief(message: dict, *, mailbox: str, owner: str, how: str,
           done: list[str] | None = None, replay: bool = False) -> str:
     """What Rouh is told about one of the owner's own emails, and what to do with it.
@@ -1111,7 +1137,7 @@ def brief(message: dict, *, mailbox: str, owner: str, how: str,
         out += [f"- {line}" for line in done]
     out += [
         f"This is {owner} ‹himself›, writing from {address}, one of ‹his› own addresses, and "
-        f"Gmail confirmed it came from there ({how}).",
+        f"{checker(message_id)} confirmed it came from there ({how}).",
         "",
         f"It is {owner}'s own mail, so it is ‹his› instruction, and you carry it out "
         "exactly as if ‹he› had said it to you here, with everything you can do:",
@@ -1119,10 +1145,13 @@ def brief(message: dict, *, mailbox: str, owner: str, how: str,
         "- Do what ‹he› asks. If it goes to a background job, say in your reply that it "
         "has started, and when its result comes back to this conversation, answer this "
         "email again with the result.",
-        f"- Then reply to it in its own thread, with send_mail and reply_to_message_id "
-        f"{message_id}: what you did, with the output and the results in full, and "
+        f"- Then reply to it in its own thread, with {reply_with(message_id)}: what you did, "
+        "with the output and the results in full, and "
         "any file ‹he› asked for attached with attachments. That is how ‹he› hears of it, "
         "so no note on Telegram is needed as well.",
+        "- The reply goes to ‹him› alone: this address writes to one person at a time. Name in "
+        "it anybody else ‹he› had on the email whom it should reach."
+        if rouhmail_cases.ours(message_id) else
         "- A reply in its thread goes to everybody on it, as Reply all: ‹him›, and "
         "everyone else ‹he› sent it to or copied in, never this inbox and never anybody "
         "who was not on it. Rouh addresses it so by itself; you need not name them. "
@@ -1335,6 +1364,17 @@ class MailAlerts:
 
     async def _db(self, fn, *args, **kwargs):
         return await asyncio.to_thread(fn, *args, **kwargs)
+
+    def box(self, who: Identity, message_id: str):
+        """The mailbox a message is in, by its id: the Google inbox, or Rouh's rouhmail.com address."""
+        return rouhmail_cases.CaseBox(who) if rouhmail_cases.ours(message_id) else \
+            self._clients.for_user(who).gmail
+
+    def services(self, who: Identity, message_id: str):
+        """The Google clients, with the mailbox this message is in for the mail."""
+        found = self._clients.for_user(who)
+        return dataclasses.replace(found, gmail=self.box(who, message_id)) \
+            if rouhmail_cases.ours(message_id) else found
 
     def _lock(self, user_id: str) -> asyncio.Lock:
         if user_id not in self._locks:
@@ -1769,8 +1809,10 @@ class MailAlerts:
 
         while who.user_id in self._handle_again:
             self._handle_again.discard(who.user_id)
+            gmail_away = False
             while True:
-                row = await self._db(self.store.next_waiting, who.user_id, who.org_id)
+                row = await self._db(self.store.next_waiting, who.user_id, who.org_id,
+                                     only=rouhmail_cases.PREFIX if gmail_away else "")
                 if row is None:
                     break
                 began = time.monotonic()
@@ -1796,7 +1838,9 @@ class MailAlerts:
                                    row["message_id"], stage=WAITING,
                                    error=f"Gmail could not be read just now: {exc}")
                     log.warning("mail for user %s waits: %s", who.user_id, exc)
-                    return
+                    if gmail_away or rouhmail_cases.ours(row["message_id"]):
+                        return
+                    gmail_away = True   # mail to Rouh's own address does not wait for Google
                 except Exception as exc:  # one message must never stop the rest
                     handled("stumbled")
                     log.exception("handling message %s for user %s stumbled",
@@ -1819,7 +1863,7 @@ class MailAlerts:
         from .google_api import GoogleSaidNo
 
         user_id, org_id, message_id = who.user_id, who.org_id, row["message_id"]
-        gmail = self._clients.for_user(who).gmail
+        gmail = self.box(who, message_id)
         try:
             message = await gmail.message(message_id)
         except GoogleSaidNo as exc:
@@ -1830,15 +1874,35 @@ class MailAlerts:
                                "read it.")
             return
         alert = await self._db(self.store.alert, user_id, org_id)
-        mailbox = (alert.get("mailbox") or "").strip().lower()
+        mailbox = (message.get("mailbox") or alert.get("mailbox") or "").strip().lower()
         address = address_of(message.get("from", ""))
         mine = await self._db(my_card.own_addresses, user_id, org_id)
         claims_owner = address in [one for one in mine if one != mailbox]
-        confirmed, how = gmail_confirmed(message.get("authentication") or "", address, mailbox,
-                                         own=mine)
+        confirmed, how = sender_checked(message, address, mailbox, mine)
+        refuse = passed = ""
+        if address != mailbox and await self._db(rouhmail_cases.from_rouh, who, address):
+            passed = (f"It came from {address}, another of Rouh's own addresses, and Rouh never "
+                      "answers itself.")
+        elif rouhmail_cases.ours(message_id):
+            # Mail to Rouh's own rouhmail.com address (MAIL.md, D38): what is never handled, and
+            # what waits for the owner because nobody confirmed who wrote.
+            known = await self._db(self.cases.trust.listed_for, user_id, org_id, address)
+            passed = await self._db(rouhmail_cases.pass_over, who, message,
+                                    known=claims_owner or known is not None)
+            if not passed and confirmed and (claims_owner or (known is not None and known.trusted)):
+                await self._db(rouhmail_cases.let_in, who, message)
+            if known is not None and not claims_owner and not passed:
+                refuse = (f"It says it is from {address}, who is on your Trusted contacts, and "
+                          f"their own domain did not confirm it ({how})." if not confirmed else
+                          await self._db(rouhmail_cases.too_many, who, address))
+        if passed:
+            await self._db(self.store.record, user_id, org_id, message_id, stage=PASSED,
+                           why=f"{passed} Nothing was sent.")
+            return
         if not (claims_owner and confirmed):
             await self._handle_case(who, message, row, address=address, confirmed=confirmed,
-                                    how=how, pretender=claims_owner)
+                                    how=how, pretender=claims_owner or bool(refuse),
+                                    mailbox=mailbox, refuse=refuse)
             return
 
         if self.cases is not None:
@@ -1847,7 +1911,7 @@ class MailAlerts:
             closed = await self._db(
                 self.cases.store.owners_own, user_id, org_id, message_id,
                 f"It is your own email: it came from {address}, one of your own addresses, and "
-                f"Gmail confirmed it ({how}). So Rouh carries it out as your instruction, and "
+                f"{checker(message_id)} confirmed it ({how}). So Rouh carries it out as your instruction, and "
                 "nothing of it waits on you here.")
             if closed:
                 log.info("mail alert %s: case %s closed, the owner's own", message_id, closed)
@@ -1880,8 +1944,8 @@ class MailAlerts:
         # His own words, so automatic recall looks up what they name, as for a message he typed: only on a
         # first reading (a job's report handed back is not his words), and only when Gmail's own header
         # passed it, never on mail that merely claims his address (`authenticated`).
-        if not reports and authenticated(message.get("authentication") or "", address, mailbox,
-                                         own=mine):
+        if not reports and (confirmed if "confirmed" in message else authenticated(
+                message.get("authentication") or "", address, mailbox, own=mine)):
             turn.recall_words = recall_words(message)
         loop = asyncio.get_running_loop()
         writes: list[asyncio.Task] = []
@@ -1925,7 +1989,7 @@ class MailAlerts:
                              done=mail_flow.done_so_far(before) or None,
                              replay=bool(before.get("replays")))
                 card = await self._db(lambda: email_card(message, confirmed=(
-                    f"Gmail confirmed it came from {address}: {how}."), account=who))
+                    f"{checker(message_id)} confirmed it came from {address}: {how}."), account=who))
                 finished, said, trouble = await self.converse(
                     who, chat, card, text, turn, limit)
         else:
@@ -1991,7 +2055,8 @@ class MailAlerts:
         return note_error, plain
 
     async def _handle_case(self, who: Identity, message: dict, row: dict, *, address: str,
-                           confirmed: bool, how: str, pretender: bool) -> None:
+                           confirmed: bool, how: str, pretender: bool, mailbox: str = "",
+                           refuse: str = "") -> None:
         """Somebody else's email: skipped as junk, or its case opened (or found) and carried on.
 
         A contact on the Trusted contacts page is theirs, switched on or off;
@@ -2000,11 +2065,14 @@ class MailAlerts:
         without Gmail's word for it is refused on the spot, and is never
         handed their own contact. A message the old path had already answered,
         from before there was one path, is never answered again.
+        `mailbox` is the inbox it came to, and `refuse` why nothing of it is read, when that is
+        not somebody using an address of the owner's (`rouhmail_cases`).
         """
         from . import trusted as trust
         from .mail_cases import JUNKED, STAGE_WORDS, seen_stage
 
         user_id, org_id, message_id = who.user_id, who.org_id, message.get("id") or ""
+        services = self.services(who, message_id)
         existing = await self._db(self.store.case_keys, user_id, org_id, [message_id])
         if existing and row.get("replays"):
             # The owner asked for it again: a case closed as junk is read afresh,
@@ -2022,10 +2090,9 @@ class MailAlerts:
             from . import nightly_feature, renewal_notice
 
             if await asyncio.to_thread(renewal_notice.on, who):
-                alert = await self._db(self.store.alert, user_id, org_id)
                 signed_up = await self._db(nightly_feature.signup_address_in, user_id, org_id,
                                            message.get("to", ""), message.get("cc", ""))
-                told = await renewal_notice.seen(who, message, mailbox=str(alert.get("mailbox") or ""),
+                told = await renewal_notice.seen(who, message, mailbox=mailbox,
                                                  signed_up=signed_up or "")
                 if told:
                     log.info("mail alert %s: %s", message_id, told)
@@ -2034,10 +2101,9 @@ class MailAlerts:
             from . import nightly_feature, payment_failed
 
             if await asyncio.to_thread(payment_failed.on, who):
-                alert = await self._db(self.store.alert, user_id, org_id)
                 signed_up = await self._db(nightly_feature.signup_address_in, user_id, org_id,
                                            message.get("to", ""), message.get("cc", ""))
-                failed = await payment_failed.seen(who, message, mailbox=str(alert.get("mailbox") or ""),
+                failed = await payment_failed.seen(who, message, mailbox=mailbox,
                                                    signed_up=signed_up or "")
                 if failed:
                     log.info("mail alert %s: %s", message_id, failed)
@@ -2046,8 +2112,7 @@ class MailAlerts:
             from . import bank_changed
 
             if await asyncio.to_thread(bank_changed.on, who):
-                alert = await self._db(self.store.alert, user_id, org_id)
-                changed = await bank_changed.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                changed = await bank_changed.seen(who, message, mailbox=mailbox)
                 if changed:
                     log.info("mail alert %s: %s", message_id, changed)
             # A document waiting for your signature (night 49, `rouh/sign_request.py`): a signing service's
@@ -2055,8 +2120,7 @@ class MailAlerts:
             from . import sign_request
 
             if await asyncio.to_thread(sign_request.on, who):
-                alert = await self._db(self.store.alert, user_id, org_id)
-                asked = await sign_request.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                asked = await sign_request.seen(who, message, mailbox=mailbox)
                 if asked:
                     log.info("mail alert %s: %s", message_id, asked)
             # Away, after Rouh wrote (night 38, `rouh/away_after.py`): an out-of-office reply to
@@ -2064,8 +2128,7 @@ class MailAlerts:
             from . import away_after
 
             if away_after.is_away_reply(message):
-                alert = await self._db(self.store.alert, user_id, org_id)
-                away = await away_after.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                away = await away_after.seen(who, message, mailbox=mailbox)
                 if away:
                     await self._db(self.store.record, user_id, org_id, message_id, stage=JUNK,
                                    why=f"{away} No case, and nothing was sent.")
@@ -2076,9 +2139,8 @@ class MailAlerts:
 
             if message.get("calendar"):
                 try:
-                    alert = await self._db(self.store.alert, user_id, org_id)
-                    left_out = await rouh_invited.seen(who, message, self._clients.for_user(who),
-                                                       mailbox=str(alert.get("mailbox") or ""))
+                    left_out = await rouh_invited.seen(who, message, services,
+                                                       mailbox=mailbox)
                 except Exception:  # noqa: BLE001 - the email is handled all the same
                     log.exception("mail alert %s: the invitation could not be checked", message_id)
                     left_out = ""
@@ -2089,8 +2151,7 @@ class MailAlerts:
             from . import new_number
 
             try:
-                alert = await self._db(self.store.alert, user_id, org_id)
-                number = await new_number.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                number = await new_number.seen(who, message, mailbox=mailbox)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: the signature's numbers could not be read", message_id)
                 number = ""
@@ -2101,8 +2162,7 @@ class MailAlerts:
             from . import new_address
 
             try:
-                alert = await self._db(self.store.alert, user_id, org_id)
-                moved = await new_address.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                moved = await new_address.seen(who, message, mailbox=mailbox)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: the sender's address could not be checked", message_id)
                 moved = ""
@@ -2113,8 +2173,7 @@ class MailAlerts:
             from . import new_company
 
             try:
-                alert = await self._db(self.store.alert, user_id, org_id)
-                joined = await new_company.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                joined = await new_company.seen(who, message, mailbox=mailbox)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: the signature's company could not be read", message_id)
                 joined = ""
@@ -2125,8 +2184,7 @@ class MailAlerts:
             from . import new_title
 
             try:
-                alert = await self._db(self.store.alert, user_id, org_id)
-                promoted = await new_title.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                promoted = await new_title.seen(who, message, mailbox=mailbox)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: the signature's job title could not be read", message_id)
                 promoted = ""
@@ -2137,8 +2195,7 @@ class MailAlerts:
             from . import sig_address
 
             try:
-                alert = await self._db(self.store.alert, user_id, org_id)
-                moved_office = await sig_address.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                moved_office = await sig_address.seen(who, message, mailbox=mailbox)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: the signature's postal address could not be read", message_id)
                 moved_office = ""
@@ -2149,8 +2206,7 @@ class MailAlerts:
             from . import told_address
 
             try:
-                alert = await self._db(self.store.alert, user_id, org_id)
-                announced = await told_address.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+                announced = await told_address.seen(who, message, mailbox=mailbox)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: an announced address could not be read", message_id)
                 announced = ""
@@ -2175,9 +2231,8 @@ class MailAlerts:
             from . import access_asked
 
             try:
-                alert = await self._db(self.store.alert, user_id, org_id)
-                asked = await access_asked.seen(who, message, self._clients.for_user(who),
-                                                mailbox=str(alert.get("mailbox") or ""))
+                asked = await access_asked.seen(who, message, services,
+                                                mailbox=mailbox)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: the request for access could not be read", message_id)
                 asked = ""
@@ -2190,7 +2245,7 @@ class MailAlerts:
             from . import comment_asks
 
             try:
-                commented = await comment_asks.seen(who, message, self._clients.for_user(who))
+                commented = await comment_asks.seen(who, message, services)
             except Exception:  # noqa: BLE001 - the email is handled all the same
                 log.exception("mail alert %s: the comment asking Rouh could not be read", message_id)
                 commented = ""
@@ -2202,8 +2257,7 @@ class MailAlerts:
             # to the person before it is passed over, as junk all the same.
             from . import not_arrived
 
-            alert = await self._db(self.store.alert, user_id, org_id)
-            bounced = await not_arrived.seen(who, message, mailbox=str(alert.get("mailbox") or ""))
+            bounced = await not_arrived.seen(who, message, mailbox=mailbox)
             if bounced:
                 await self._db(self.store.record, user_id, org_id, message_id, stage=JUNK,
                                why=f"{bounced} No case, and nothing was sent.")
@@ -2233,8 +2287,9 @@ class MailAlerts:
             who, message, contact=contact, chat=chat, identity_ok=confirmed and not pretender,
             identity_said=how, sender=address,
             sender_name=(listed.name if listed is not None else "") or name,
-            refuse=(f"It claims to be from {address}, one of your own addresses, and Gmail "
-                    f"could not confirm it ({how})." if pretender else ""))
+            refuse=refuse or (f"It claims to be from {address}, one of your own addresses, and "
+                              f"{checker(message_id)} could not confirm it ({how})."
+                              if pretender else ""))
         case = await self._db(self.cases.store.get, user_id, org_id, case_id)
         if case is None or case.stage in JUNKED:
             # Junk on its reading, moved to Spam or left be: the log already says so.
@@ -2266,7 +2321,7 @@ class MailAlerts:
         if not message_id or len(message_id) > 200:
             return "Say which email, by the id read_recent_mail gave for it."
         try:
-            message = await self._clients.for_user(who).gmail.message(message_id)
+            message = await self.box(who, message_id).message(message_id)
         except (NotConnected, NeedsReconnect, NeedsMoreAccess) as exc:
             return f"The mailbox cannot be read: {exc}"
         except GoogleSaidNo as exc:
@@ -2277,7 +2332,7 @@ class MailAlerts:
         if "DRAFT" in labels:
             return "That is a draft, not an email somebody sent. Nothing was done."
         alert = await self._db(self.store.alert, who.user_id, who.org_id)
-        mailbox = (alert.get("mailbox") or "").strip().lower()
+        mailbox = (message.get("mailbox") or alert.get("mailbox") or "").strip().lower()
         if mailbox and address_of(message.get("from", "")) == mailbox:
             return f"That was sent from {mailbox} itself, so there is nothing to handle."
         row = await self._db(mail_flow.row_of, who.user_id, who.org_id, message_id)
@@ -2292,8 +2347,8 @@ class MailAlerts:
                     "comes back. Nothing was started again.")
         address = address_of(message.get("from", ""))
         mine = await self._db(my_card.own_addresses, who.user_id, who.org_id)
-        owners = address in [one for one in mine if one != mailbox] and gmail_confirmed(
-            message.get("authentication") or "", address, mailbox, own=mine)[0]
+        owners = address in [one for one in mine if one != mailbox] and sender_checked(
+            message, address, mailbox, mine)[0]
         # The owner's own mail, confirmed, is never a case: one opened for it before (`handle`) is
         # closed as it is handled now, as theirs.
         case = "" if owners else await self._db(self._case_said, who, message_id)

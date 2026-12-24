@@ -150,6 +150,7 @@ def done_so_far(row: dict | None) -> list[str]:
 
 def resume_note(row: dict, reports: list[dict], *, owner: str) -> str:
     """What Rouh is told when the owner's email, whose job has reported, comes back to it."""
+    from .mail_alerts import reply_with
     from .turnmarks import NOTE
     from .untrusted import wrap
 
@@ -165,8 +166,8 @@ def resume_note(row: dict, reports: list[dict], *, owner: str) -> str:
         out.append(wrap(one.get("said") or "(it said nothing that could be read)",
                         "a background job's report of what it did and saw"))
         out.append("")
-    out += [f"It is {owner}'s own email. Answer it again in its own thread with send_mail "
-            f"and reply_to_message_id {row['message_id']}, with what the job did and "
+    out += [f"It is {owner}'s own email. Answer it again in its own thread with "
+            f"{reply_with(row['message_id'])}, with what the job did and "
             "found, in full.", "", "Then say here, in one or two sentences, what you did."]
     return "\n".join(out)
 

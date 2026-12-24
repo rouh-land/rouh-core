@@ -48,7 +48,7 @@ import time
 
 from . import chat_apps
 from . import mail_ledger as ledger
-from . import owner
+from . import owner, rouhmail_cases
 
 log = logging.getLogger("rouh.mail_outbox")
 
@@ -65,6 +65,14 @@ CASE_KINDS = (ACK, REPLY, STATUS, FOLLOW_UP, GATE, DECIDED, RESULT)
 STATED = (REPLY, STATUS, GATE, DECIDED)
 #: Anything that answered them: no acknowledgement after one.
 ANSWERED = (REPLY, STATUS, FOLLOW_UP, GATE, DECIDED, RESULT)
+
+#: Gone, gone perhaps, or kept to go by itself (`release`): never made a second time.
+GONE = ("sent", "unknown", "held")
+#: How long an answer that waits for a daily limit is kept, and how long between tries.
+HELD_DAYS = 3
+RETRY_SECONDS = 15 * 60
+#: What a case with one says of itself.
+HELD_SAID = "The answer is written and waits to go: it goes by itself when it can."
 
 #: What each kind is called on the case page.
 KIND_WORDS = {ACK: "Acknowledgement", REPLY: "Reply", STATUS: "Where their requests stand",
@@ -217,10 +225,16 @@ def rows(user_id: str, org_id: str, case_id: int) -> list:
 def went(user_id: str, org_id: str, case_id: int, *kinds: str) -> list:
     """The messages of a case that went (or may have), of these kinds."""
     found = _model().objects.filter(user_id=str(user_id), org_id=str(org_id), case_id=case_id,
-                                    state__in=("sent", "unknown"))
+                                    state__in=GONE)
     if kinds:
         found = found.filter(kind__in=kinds)
     return list(found.order_by("claimed_at", "id"))
+
+
+def held(user_id: str, org_id: str, case_id: int) -> bool:
+    """Whether an answer of this case waits to go (`release`)."""
+    return _model().objects.filter(user_id=str(user_id), org_id=str(org_id), case_id=case_id,
+                                   state="held").exists()
 
 
 def _claim(user_id: str, org_id: str, case_id, *, key: str, attempt: int, kind: str,
@@ -292,7 +306,7 @@ async def send(desk, who, case, *, kind: str, text: str, asks: list | None = Non
     held = secrets_in(text, theirs)
     out: list[Sent] = []
     every = await asyncio.to_thread(rows, who.user_id, who.org_id, case.id)
-    answered = [r for r in every if r.kind in ANSWERED and r.state in ("sent", "unknown")]
+    answered = [r for r in every if r.kind in ANSWERED and r.state in GONE]
     for ch in channels(case, contact, by_email=by_email):
         if kind == ACK:
             key = f"{case.id}:ack:{ch['channel']}"
@@ -301,7 +315,7 @@ async def send(desk, who, case, *, kind: str, text: str, asks: list | None = Non
                                 error="An answer already went, so no acknowledgement does."))
                 continue
             if any(r.kind == ACK and r.channel == ch["channel"] and
-                   r.state in ("sent", "unknown") for r in every):
+                   r.state in GONE for r in every):
                 out.append(Sent(ch["channel"], ch["to"], state="refused", key=key,
                                 error="They were told it is in hand already."))
                 continue
@@ -349,7 +363,7 @@ async def _recorded(desk, who, case, out: list, *, kind: str, text: str, said: l
     for one in out:
         if one.before:
             continue
-        if one.state in ("sent", "failed", "unknown") and not one.logged:
+        if one.state in ("sent", "failed", "unknown", "held") and not one.logged:
             await asyncio.to_thread(
                 sentlog.record, channel=one.channel, to=one.to, text=text,
                 message_id=one.message_id, case_key=case.key, kind=kind, parts=None,
@@ -383,7 +397,10 @@ def item_channel(row, case, contact) -> dict:
         (contact.addresses[0] if contact.addresses else "")
     if not to:
         raise ValueError(f"{contact.name} has no email address on your Trusted contacts.")
-    return {"channel": "email", "to": to, "chat": "", "thread": "", "reply_to": "",
+    # Asked at Rouh's own rouhmail.com address: it goes from there, in that thread.
+    asked = str(getattr(case, "message_id", "") or "") if case is not None else ""
+    return {"channel": "email", "to": to, "chat": "", "thread": "",
+            "reply_to": asked if rouhmail_cases.ours(asked) and to == sender else "",
             "subject": title or "A reminder from Rouh"}
 
 
@@ -452,14 +469,17 @@ async def _one(desk, who, case, ch: dict, *, kind: str, key: str, text: str, fil
         sent_id = f"telegram:{ch['chat']}:{parts[-1] if parts else 0}"
         await asyncio.to_thread(_mark, row, state="sent", message_id=sent_id, sent_at=time.time())
         return Sent("telegram", ch["to"], state="sent", message_id=sent_id, key=key)
-    gmail = desk.alerts._clients.for_user(who).gmail
+    # In the thread, from the address of Rouh's the message came to (MAIL.md, D38).
+    gmail = desk.alerts.box(who, ch.get("reply_to") or "")
+    ours = rouhmail_cases.ours(ch.get("reply_to"))
+    box = "Rouh's own address" if ours else "Gmail"
     before: list = []
     if ch.get("thread"):
         try:
             before = list(await gmail.thread_sent(ch["thread"]) or [])
         except Exception as exc:  # noqa: BLE001 - not knowing what went before stops it here
             return Sent("email", ch["to"], state="failed", key=key,
-                        error=f"Gmail could not read the thread first: {exc}")
+                        error=f"{box} could not read the thread first: {exc}")
     row = await asyncio.to_thread(
         _claim, who.user_id, who.org_id, case.id, key=key, attempt=case.attempt_no, kind=kind,
         channel="email", to=ch["to"], text=text, files=files, said=said, thread_before=before)
@@ -473,19 +493,105 @@ async def _one(desk, who, case, ch: dict, *, kind: str, key: str, text: str, fil
                                  attachments=carried or None)
     except (case_files.Changed, case_files.Refused) as exc:
         await asyncio.to_thread(_mark, row, state="failed", error=str(exc)[:600])
+        if ours:
+            await asyncio.to_thread(rouhmail_cases.tell_failed, who, case, row, str(exc))
         return Sent("email", ch["to"], state="failed", error=str(exc), key=key)
+    except rouhmail_cases.Held as exc:
+        await asyncio.to_thread(_mark, row, state="held", error=str(exc)[:600])
+        await asyncio.to_thread(rouhmail_cases.tell_held, who, case, row, str(exc))
+        return Sent("email", ch["to"], state="held", error=str(exc), key=key)
     except GoogleSaidNo as exc:
         await asyncio.to_thread(_mark, row, state="failed", error=str(exc)[:600])
-        return Sent("email", ch["to"], state="failed", error=f"Gmail would not send it: {exc}",
+        if ours:
+            await asyncio.to_thread(rouhmail_cases.tell_failed, who, case, row, str(exc))
+        return Sent("email", ch["to"], state="failed", error=f"{box} would not send it: {exc}",
                     key=key)
     except asyncio.CancelledError:
         raise
     except Exception as exc:  # noqa: BLE001 - claimed and maybe gone: the thread says, later
         await asyncio.to_thread(_mark, row, state="unknown", error=str(exc)[:600])
+        if ours:
+            await asyncio.to_thread(rouhmail_cases.tell_failed, who, case, row,
+                                    f"It may or may not have gone, so it is not sent again: {exc}")
         return Sent("email", ch["to"], state="unknown", error=str(exc), key=key)
     sent_id = str((wrote or {}).get("id") or "") if isinstance(wrote, dict) else ""
     await asyncio.to_thread(_mark, row, state="sent", message_id=sent_id, sent_at=time.time())
     return Sent("email", ch["to"], state="sent", message_id=sent_id, key=key)
+
+
+#: When each answer that waits was last tried, in this process.
+_tried: dict[int, float] = {}
+
+
+async def release(desk) -> int:
+    """Answers from Rouh's own address that a daily limit stopped, or that found rouh.land away, sent now
+    that they may go, oldest first. One that can never go any more is marked so and told. How many went."""
+    from . import case_files
+    from .google_api import GoogleSaidNo
+    from .tenancy import Identity
+
+    # bounded: only what a daily limit holds, a handful, and 50 a look at most
+    rows_ = await asyncio.to_thread(lambda: list(_model().objects.filter(
+        state="held", channel="email").select_related("case").order_by("claimed_at", "id")[:50]))
+    went_, now = 0, time.time()
+    for row in rows_:
+        if now - _tried.get(row.id, 0) < RETRY_SECONDS:
+            continue
+        case, who = row.case, Identity(user_id=row.user_id, org_id=row.org_id)
+        async with desk._lock(case.id):
+            _tried[row.id] = now
+            box, why, sent_id = desk.alerts.box(who, case.message_id), "", ""
+            contact = await asyncio.to_thread(desk.contact_of, who, case)
+            if now - row.claimed_at > HELD_DAYS * 86400:
+                why = f"It waited {HELD_DAYS} days and still could not go: {row.error}"
+            elif case.contact_id and (contact is None or not contact.trusted):
+                why = "They are not on your Trusted contacts any more."
+            else:
+                reply_to = case.message_id if rouhmail_cases.ours(case.message_id) else next(
+                    (str(a["message_id"]) for a in case.arrivals or [] if isinstance(a, dict)
+                     and rouhmail_cases.ours(a.get("message_id"))), "")
+                box = desk.alerts.box(who, reply_to)
+                try:
+                    sent_id = await asyncio.to_thread(box.went_already, reply_to, row.text)
+                    if not sent_id:
+                        files = await asyncio.to_thread(case_files.read_for_send, row.files, case.key) \
+                            if row.files else None
+                        sent_id = str((await box.send(row.to, "", row.text, reply_to_message_id=reply_to,
+                                                      attachments=files))["id"])
+                except rouhmail_cases.Held:
+                    continue
+                except (case_files.Changed, case_files.Refused, GoogleSaidNo) as exc:
+                    why = str(exc)
+                except RuntimeError as exc:
+                    why = f"It may or may not have gone, so it is not sent again: {exc}"
+            _tried.pop(row.id, None)
+            await rouhmail_cases.went(who, case)   # it waits no more
+            if why:
+                await asyncio.to_thread(_mark, row, state="failed", error=why[:600])
+                await asyncio.to_thread(rouhmail_cases.tell_failed, who, case, row, why)
+            else:
+                went_ += 1
+                await asyncio.to_thread(rouhmail_cases.tell_went, case)
+                await asyncio.to_thread(_mark, row, state="sent", message_id=sent_id, error="",
+                                        sent_at=time.time())
+                fresh = await asyncio.to_thread(desk.store.get, who.user_id, who.org_id, case.id)
+                if not fresh.replied_at:
+                    await asyncio.to_thread(desk.store.put, who.user_id, who.org_id, case.id,
+                                            replied_at=time.time(), reply_message_id=sent_id)
+            if HELD_SAID in (case.outcome or ""):
+                rest = case.outcome.replace(HELD_SAID, "").strip()
+                said = f"The answer did not go: {why}" if why else "Answered."
+                await asyncio.to_thread(desk.store.put, who.user_id, who.org_id, case.id,
+                                        outcome=f"{said} {rest}".strip())
+                await desk._seen(who, case.id)
+            await asyncio.to_thread(
+                desk.store.event, who.user_id, who.org_id, case.id, case.stage,
+                f"The answer that waited did not go: {why}" if why else
+                f"The answer that waited has gone ({sent_id}).")
+            await _recorded(desk, who, case, [Sent("email", row.to, state="failed" if why else "sent",
+                                                   message_id=sent_id, error=why, key=row.key)],
+                            kind=row.kind, text=row.text, said=row.ledger)
+    return went_
 
 
 async def _chat_app(who, case, ch: dict, *, kind: str, key: str, text: str, said: list) -> Sent:
@@ -630,7 +736,9 @@ def views(user_id: str, org_id: str, case_id: int) -> list[dict]:
     for r in rows(user_id, org_id, case_id):
         out.append({"kind": r.kind, "kind_said": KIND_WORDS.get(r.kind, r.kind),
                     "channel": r.channel, "to": r.to, "text": r.text, "state": r.state,
-                    "message_id": r.message_id, "error": r.error, "attempt": r.attempt,
+                    # A number of Rouh's own tells nobody anything there; Gmail's id finds the email.
+                    "message_id": "" if rouhmail_cases.ours(r.message_id) else r.message_id,
+                    "error": r.error, "attempt": r.attempt,
                     "at": r.sent_at or r.claimed_at, "files": list(r.files or [])})
     return out
 

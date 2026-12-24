@@ -194,7 +194,11 @@ def creator_only() -> dict[str, str]:
 #: The open orb's music as Cornfield Chase (`rouh/web/views.py`, ORB_CORNFIELD): its rights are not
 #: Rouh's, so on any other Rouh it stays off even if its owner turns it on (185-06; done in 185-09,
 #: 15 December 2026).
-CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Zimmer's piece, whose rights are not Rouh's"}
+CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Zimmer's piece, whose rights are not Rouh's",
+               # Petar, 24 December 2026. Before other Rouhs have it: the Rouh Mail Terms and privacy text that say so,
+               # a switch of their owner's in Settings, Rmail, and new mail handled without a Google inbox.
+               "rouhmail_handling": "Rouh works through mail to its own rouhmail.com address by itself, as it does at its "
+                                    "Google inbox"}
 
 _trial_names: set[str] = set()
 _owner_only: dict[str, str] = {}
