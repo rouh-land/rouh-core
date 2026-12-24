@@ -6,6 +6,20 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.21.0 - 24 December 2026
+
+Commit `3ba04416ad1d`. Changes the database: a Rouh saves a copy of it first.
+
+- Rouhmail: mail to Rouh's own address is worked through by itself, by the code that handles its Google inbox
+- Apps: one slow moment no longer alerts the phone; the workspace's GitHub copy works and is watched
+
+## Rouh 1.20.1 - 24 December 2026
+
+Commit `9855a3225330`.
+
+- The Active bar stays where it is scrolled, with the last slot whole
+- Rmail: the smaller free plan, with what rouh.land holds in emails and space
+
 ## Rouh 1.20.0 - 24 December 2026
 
 Commit `63036fe788ab`. Changes the database: a Rouh saves a copy of it first.
