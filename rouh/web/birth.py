@@ -150,6 +150,20 @@ async def version_report(request: HttpRequest):
     return await _post(request, act)
 
 
+async def apps_report(request: HttpRequest):
+    """The switch under it: whether rouh.land is told what this Rouh runs on and its apps (`rouh/apps_report.py`)."""
+    from rouh import apps_report as report, notices
+
+    async def act(me, body):
+        if not isinstance(body.get("on"), bool):
+            raise birth.Refused("Say on or off.")
+        done = await sync_to_async(report.switch)(me, body["on"])
+        # The notice that told them of it is answered by this press.
+        await notices.settled(me, kind=report.NOTICE, link=report.NOTICE_LINK)
+        return done
+    return await _post(request, act)
+
+
 async def disconnect(request: HttpRequest):
     """Stop being connected to rouh.land (`birth.disconnect`): the owner keeps their email here."""
     async def act(me, body):

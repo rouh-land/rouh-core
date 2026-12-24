@@ -46,6 +46,7 @@
       "with a code from its owner's rouh.land account, is born into that account; its name, tag and public keys go there, never the owner's name",
       "asks rouh.land every few hours, once registered, whether it still recognises this Rouh",
       "with that check, tells rouh.land this Rouh's version, when it last updated and whether an update is stuck, unless the owner switched it off on Your Rouh (rouh/version_report.py)",
+      "beside it, tells rouh.land what this Rouh runs on and which apps its owner paired, each with its version, its system and the day it was last used, never a device's name, unless the owner switched it off on Your Rouh; a Rouh connected before this told its owner three days ahead (rouh/apps_report.py)",
       "about a hundred days after its birth, asks a model to read its own history (counts and gene names, never a chat) for a second name (Models, Second name)"
     ],
     "accounts": [
@@ -58,7 +59,7 @@
     "jobs": [
       "every fifteen minutes with the gene log's beat: rouh.land asked after its keys every six hours once registered, a waiting new key asked after, and the second name once it is due (birth.tick)"
     ],
-    "remove": "Delete this manifest, rouh/birth.py, rouh/version_report.py (and its item in rouh/lean.py and its line in relay.claim), rouh/names/, rouh/web/birth.py and its routes, birthpage.js and birthpage.css, the this-rouh section in rouh/templates/rouh/index.html (Your Rouh, which phonepage.js and landaccountpage.js also draw into) and its line in app/runs.js's settingsPages, its line in rouh/anatomy.py's CHECKS and in runtime.py's gene log beat, the use second_name, and drop the tables rouh_birth and rouh_nickname with a migration. The Gene Pool then joins as \"A Rouh\" again."
+    "remove": "Delete this manifest, rouh/birth.py, rouh/version_report.py and rouh/apps_report.py (and their items in rouh/lean.py and the version's line in relay.claim), rouh/names/, rouh/web/birth.py and its routes, birthpage.js and birthpage.css, the this-rouh section in rouh/templates/rouh/index.html (Your Rouh, which phonepage.js and landaccountpage.js also draw into) and its line in app/runs.js's settingsPages, its line in rouh/anatomy.py's CHECKS and in runtime.py's gene log beat, the use second_name, and drop the tables rouh_birth and rouh_nickname with a migration. The Gene Pool then joins as \"A Rouh\" again."
   },
   "uses": {
     "purposes": [

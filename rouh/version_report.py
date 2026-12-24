@@ -4,7 +4,7 @@ whether an update is stuck.
 The owner, 21 December 2026: "when a rouh updates, can it report which rouh it is and what is its
 current version? so we have a statistics of how many apps are behind with updates?"
 
-**Three facts and no more**, never a chat, a task's name or how anything is used. They go with the
+**Three facts and no more** in this header, never a chat, a task's name or how anything is used. They go with the
 check-in this Rouh already makes (`birth.check`, every six hours), in one header (`HEADER`), and on
 every one of them rather than only after an update, so a Rouh whose updates stopped is seen too. A
 header, because a rouh.land that does not know it yet ignores it and the check-in works as before.
@@ -15,7 +15,8 @@ is in its owner's rouh.land account.
 **On for a Connected Rouh, with a switch** on Your Rouh, kept as the item `ITEM` of What Rouh keeps
 and runs (`lean.py`), where it can be changed too. Off, the header is not sent, rouh.land empties what
 it had at the next check-in, and the relay's claim leaves the version out as well (`relay.claim`). A
-switch that cannot be read counts as off. An Independent Rouh makes no check-in, so it sends nothing.
+switch that cannot be read counts as off. What this Rouh runs on and its apps go beside it in a header
+of their own, with a switch of their own (`apps_report`). An Independent Rouh makes no check-in, so it sends nothing.
 """
 from __future__ import annotations
 

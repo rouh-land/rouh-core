@@ -246,7 +246,10 @@ class DeviceSocket(AsyncWebsocketConsumer):
         from . import mobile
 
         headers = {"Rouh-Device": str(frame.get("device") or ""), "Rouh-Time": str(frame.get("time") or ""),
-                   "Rouh-Nonce": str(frame.get("nonce") or ""), "Rouh-Signature": str(frame.get("sig") or "")}
+                   "Rouh-Nonce": str(frame.get("nonce") or ""), "Rouh-Signature": str(frame.get("sig") or ""),
+                   # What a Mac says of itself here: its app's version and its system (the extension says
+                   # its version as `version`, below).
+                   "Rouh-App": str(frame.get("app_version") or ""), "Rouh-OS": str(frame.get("os") or "")}
         try:
             rec = await _off(mobile.check_request, "WS", PATH, headers, b"")
         except mobile.Refused as exc:

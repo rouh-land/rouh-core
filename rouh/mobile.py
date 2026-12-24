@@ -251,6 +251,15 @@ def note_app_version(device_id: str, version) -> None:
         _save(rec)
 
 
+def note_os(device_id: str, said) -> None:
+    """The system a device says it runs in its answer to device.status, kept when it changed."""
+    said = _short(said, 40)
+    rec = _device(device_id) if said else None
+    if rec and rec.get("os") != said:
+        rec["os"] = said
+        _save(rec)
+
+
 def _save(rec: dict) -> None:
     _put(DEVICE + rec["id"], rec)
 
@@ -568,9 +577,12 @@ def check_request(method: str, path: str, headers, body: bytes, *, waiting_ok: b
     # signed: only shown), so the Devices page and the log say which build a phone really runs.
     app = _short(headers.get("Rouh-App"), 20)
     app = app if re.fullmatch(r"[0-9][0-9A-Za-z .()_-]{0,19}", app or "") else ""
-    changed = bool(app) and rec.get("app_version") != app
+    # Its system, such as "iOS 26.1", from an app new enough to say it (`Rouh-OS`), for `rouh/apps_report.py`.
+    runs = _short(headers.get("Rouh-OS"), 40)
+    changed = (bool(app) and rec.get("app_version") != app) or (bool(runs) and rec.get("os") != runs)
     if changed:
-        rec["app_version"] = app
+        rec["app_version"] = app or rec.get("app_version") or ""
+        rec["os"] = runs or rec.get("os") or ""
     if changed or now - float(rec.get("last_seen_at") or 0) >= SEEN_EVERY:
         rec["last_seen_at"] = now
         _save(rec)

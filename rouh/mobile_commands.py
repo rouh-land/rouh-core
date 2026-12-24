@@ -822,6 +822,8 @@ def result(rec: dict, cmd_id: str, body: dict) -> dict:
         raise Refused("That answer is too big.", 413)
     change = {"state": DONE, "done_at": now, "data": data, "channel": _channel(body),
               "summary": _short(body.get("summary"), 300) or summary_of(cmd["name"], data)}
+    if cmd["name"] == "device.status":
+        mobile.note_os(rec["id"], data.get("os"))
     understood = None
     if isinstance(body.get("file"), dict):
         saved = _keep_file(rec, cmd, body["file"])

@@ -542,6 +542,7 @@ urlpatterns = [
     path("api/birth/end", birth_web.end),
     path("api/birth/disconnect", birth_web.disconnect),
     path("api/birth/version-report", birth_web.version_report),
+    path("api/birth/apps-report", birth_web.apps_report),
     # The Gene Pool, and choosing a gene for it (`rouh/web/genepool.py`).
     path("api/genes/log/<int:gene_id>/share", genepool_web.share),
     path("api/genes/log/<int:gene_id>/allow", genepool_web.allow),

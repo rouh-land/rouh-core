@@ -432,41 +432,66 @@
     s.appendChild(p);
   }
 
-  /* Whether rouh.land is told this Rouh's version, with exactly what is sent (`rouh/version_report.py`). */
-  function versionLine(s) {
+  /* One switch of what rouh.land is told: its name, and exactly what is sent, in words and as a list. */
+  function tellRow(s, id, name, say, on, url, list) {
     var d = G.data;
-    var v = d.version_report;
-    if (!v) return;
     var row = el('div', 'yr-tell');
     var words = el('div');
-    var name = el(d.admin ? 'label' : 'p', 'yr-tell-name', 'Tell rouh.land its version');
-    words.appendChild(name);
-    var three = 'its version' + (v.version ? ' (' + v.version + ')' : '') + ', when it last updated' +
-      (v.updated_words ? ' (' + v.updated_words + ')' : '') + ' and whether an update is stuck' + (v.stuck ? ' (yes)' : '');
-    var sub = el('p', 'yr-tell-say', v.on
-      ? 'It says ' + three + ', so the people who make Rouh see how many Rouhs are behind. Not anonymous: it is tied to ' +
-        (d.owner && d.owner.you ? 'your' : 'the owner\u2019s') + ' rouh.land account.'
-      : 'Off: ' + three + ' are not sent. What rouh.land was told before is deleted at the next check, in about six hours at most.');
-    sub.id = 'yrTellSay';
+    var label = el(d.admin ? 'label' : 'p', 'yr-tell-name', name);
+    words.appendChild(label);
+    var sub = el('p', 'yr-tell-say', say);
+    sub.id = id + 'Say';
     words.appendChild(sub);
+    if (list) {
+      var ul = el('ul', 'yr-tell-list');
+      list.forEach(function (x) { ul.appendChild(el('li', null, x)); });
+      words.appendChild(ul);
+    }
     row.appendChild(words);
     var box = el('input', 'yr-switch');
     box.type = 'checkbox';
-    box.id = 'yrTell';
-    box.checked = v.on;
+    box.id = id;
+    box.checked = on;
     box.disabled = !d.admin || G.busy;
     box.setAttribute('role', 'switch');
-    box.setAttribute('aria-describedby', 'yrTellSay');
-    if (d.admin) name.setAttribute('for', 'yrTell'); else box.setAttribute('aria-label', 'Tell rouh.land its version');
+    box.setAttribute('aria-describedby', sub.id);
+    if (d.admin) label.setAttribute('for', id); else box.setAttribute('aria-label', name);
     box.addEventListener('change', function () {
-      var on = box.checked;
-      act('/api/birth/version-report', { on: on }).then(function () {
-        var again = $('yrTell');
+      act(url, { on: box.checked }).then(function () {
+        var again = $(id);
         if (again) again.focus({ preventScroll: true });
       });
     });
     row.appendChild(box);
     s.appendChild(row);
+  }
+
+  var DELETED = ' What it was told before is deleted when this Rouh next reaches rouh.land, usually within six hours.';
+
+  /* Whether rouh.land is told this Rouh's version (`rouh/version_report.py`). */
+  function versionLine(s) {
+    var d = G.data;
+    var v = d.version_report;
+    if (!v) return;
+    var three = 'its version' + (v.version ? ' (' + v.version + ')' : '') + ', when it last updated' +
+      (v.updated_words ? ' (' + v.updated_words + ')' : '') + ' and whether an update is stuck' + (v.stuck ? ' (yes)' : '');
+    tellRow(s, 'yrTell', 'Tell rouh.land its version', v.on
+      ? 'It says ' + three + ', so the people who make Rouh see how many Rouhs are behind. Not anonymous: it is tied to ' +
+        (d.owner && d.owner.you ? 'your' : 'the owner\u2019s') + ' rouh.land account.'
+      : 'Off: its version, when it last updated and whether an update is stuck are not sent, nor its apps.' + DELETED, v.on, '/api/birth/version-report');
+  }
+
+  /* Whether it is told what this Rouh runs on and its owner's apps too (`rouh/apps_report.py`): only ever
+     beside the version, so there is no switch to show while that one is off. */
+  function appsLine(s) {
+    var a = G.data.apps_report;
+    if (!a || !G.data.version_report || !G.data.version_report.on) return;
+    var say = !a.on ? (a.begun ? 'Nothing about your apps or this machine is sent.' + DELETED
+        : 'Nothing about your apps or this machine was sent, and nothing will be.')
+      : (a.starts_words ? 'From ' + a.starts_words + ', it is told this' : 'It is told this') +
+        ', and nothing else about them, so a problem you report can be looked into:';
+    tellRow(s, 'yrTellApps', 'Tell rouh.land your apps and when you last used them', say, a.on, '/api/birth/apps-report',
+      a.on ? ['The machine this Rouh runs on: ' + a.here].concat(a.apps.length ? a.apps : ['Any app you pair']) : null);
   }
 
   function landCard(k) {
@@ -505,11 +530,12 @@
           .concat(['Sharing pages and tasks, like Google Drive: by email, read or edit, or by link',
             'The Gene Pool (Shared abilities), sharing only what you choose', 'Security fixes and the model price list'])],
         ['It sends rouh.land', ['A new key that proves it is this Rouh', 'Your email, to sign you in',
-          'Its version, when it last updated and whether an update is stuck; you can switch this off']],
+          'Its version, when it last updated and whether an update is stuck; you can switch this off',
+          'What it runs on and the apps you paired, with their versions; you can switch this off too']],
         ['It stays private', ['Your files, mail and chats', 'Every call to a model', 'What you call it, and your name']],
       ]));
     }
-    if (k === 'connected' || k === 'unreachable') { poolLine(s); versionLine(s); }
+    if (k === 'connected' || k === 'unreachable') { poolLine(s); versionLine(s); appsLine(s); }
     if (!d.admin) { memberLine(s); return s; }
 
     var acts = el('div', 'hb-actions');

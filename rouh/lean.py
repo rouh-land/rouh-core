@@ -224,6 +224,11 @@ ITEMS: tuple[Item, ...] = (
          "makers see how many are behind. Not anonymous: it is tied to your rouh.land "
          "account. An Independent Rouh sends nothing.",
          ("off", "on"), money="none", link="/anatomy/your-rouh", link_said="Your Rouh"),
+    Item("apps_report", "job", "Tell rouh.land your apps and when you last used them",
+         "Beside its version, a Connected Rouh says what it runs on and which apps you paired, each with its version, "
+         "its system and the day it was last used, so a problem you report can be looked into. Not anonymous. Off "
+         "whenever the version is.",
+         ("off", "on"), money="none", link="/anatomy/your-rouh", link_said="Your Rouh"),
     # ---- records ----
     Item("model_words", "record", "Model calls: their full words",
          "Every word sent to a model and back, with its reasoning. Cost and tokens are kept apart, below.",
@@ -374,6 +379,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "nightly_refactor": ("off", None), "nightly_feature": ("on", None), "gene_log": ("trigger", None),
         "trial_stage": ("off", None), "tester_problems": ("off", None), "gap_tracker": ("off", None),
         "dreaming": ("on", None), "mutations": ("follow", None), "version_report": ("on", None),
+        "apps_report": ("on", None),
         "model_words": ("keep", 14), "synapse_working": ("keep", 14), "synapse_steps": ("keep", 14),
         "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 1), "turn_records": ("keep", 30), "model_outcome": ("keep", 90),
@@ -390,6 +396,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "nightly_refactor": ("off", None), "nightly_feature": ("on", None), "gene_log": ("trigger", None),
         "trial_stage": ("on", None), "tester_problems": ("on", None), "gap_tracker": ("on", None),
         "dreaming": ("on", None), "mutations": ("follow", None), "version_report": ("on", None),
+        "apps_report": ("on", None),
         "model_words": ("keep", 30), "synapse_working": ("keep", 30), "synapse_steps": ("keep", 30),
         "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 3), "turn_records": ("keep", 90), "model_outcome": ("keep", 90),

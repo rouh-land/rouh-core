@@ -4057,7 +4057,7 @@
        "title": "What reaches Rouh's makers",
        "text": [
         "No usage analytics and no crash reports: there are none in Rouh.",
-        "A Connected Rouh tells rouh.land three things about its own code, about every six hours: its version, when it last updated, and whether an update is stuck. That shows Rouh's makers how many Rouhs are behind. It is not anonymous: it is tied to your rouh.land account. Never a chat, a task or how you use Rouh. Switch it off in Your Rouh, under rouh.land.",
+        "A Connected Rouh tells rouh.land three things about its own code, about every six hours: its version, when it last updated, and whether an update is stuck. That shows Rouh's makers how many Rouhs are behind. It is not anonymous: it is tied to your rouh.land account. Beside it, it says what it runs on and which apps you paired, each with its version, its system and the day it was last used, so a problem you report can be looked into. Never a device's name or place, a chat, a task or how you use Rouh. Each has its own switch in Your Rouh, under rouh.land.",
         "It also sends its birth (its name and a public key) and your email, for your account. A gene, a new ability, leaves only when you approve it, with names, addresses and numbers taken out. For genes you gave or installed, Rouh sends counts of how much each is used, never a word of a chat.",
         "Its address, your-name.rouh.is, passes your pages through still locked: only your Rouh can open them, so the relay sees the address and how much passed, not what. You can turn it off under Connections, Phone.",
         "Every Rouh downloads the list of models, its starting rules and its updates from rouh.land and GitHub. Those downloads send nothing of yours.",
@@ -5043,7 +5043,7 @@
       {
        "title": "Connected to rouh.land",
        "text": [
-        "rouh.land gives your Rouh an address that works from anywhere. Connect now joins it, Ask rouh.land again checks the connection, and Disconnect asks first, then cuts it. Tell rouh.land its version is a switch: on, rouh.land learns this Rouh's version, when it last updated and whether an update is stuck; off, it does not. An address only this computer can open says why, with a way to get one of its own."
+        "rouh.land gives your Rouh an address that works from anywhere. Connect now joins it, Ask rouh.land again checks the connection, and Disconnect asks first, then cuts it. Tell rouh.land its version is a switch: on, rouh.land learns this Rouh's version, when it last updated and whether an update is stuck; off, it does not. Tell rouh.land your apps and when you last used them is a second switch, for what this Rouh runs on and the apps you paired. An address only this computer can open says why, with a way to get one of its own."
        ]
       },
       {

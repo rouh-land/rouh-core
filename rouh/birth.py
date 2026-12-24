@@ -252,7 +252,8 @@ def _call(url: str, key_pem: str, method: str, rest: str, body: dict | None, *, 
         # was asked all the same (step 140-14). Said apart from "could not be reached" for that.
         raise NoAnswer("rouh.land could not be reached in time (it did not answer).") from None
     except Exception as exc:  # noqa: BLE001 - said, not hidden
-        raise Refused(f"rouh.land could not be reached ({type(exc).__name__}).") from None
+        log.info("birth: rouh.land could not be reached: %s", type(exc).__name__)
+        raise Refused("rouh.land could not be reached just now.") from None
     if 300 <= r.status_code < 400:
         raise Refused("rouh.land answered with its sign-in page: it does not know this Rouh or this "
                       "code. Its birth service is closed to all but its own staff for now.")
@@ -526,9 +527,10 @@ def page(who) -> dict:
         "error": row.error,
     }
     if row.registry_id:
-        from . import version_report
+        from . import apps_report, version_report
 
         out["version_report"] = version_report.page(org, who)
+        out["apps_report"] = apps_report.page(org, who)
     out["life"] = _life(org)
     return out
 
@@ -578,6 +580,13 @@ def check_email_code(ticket: str, code: str, *, url: str = "", key_pem: str = ""
     return {"email": str(got.get("email") or ""), "account": str(got.get("account") or "")}
 
 
+def _apps_told(org: str) -> None:
+    """The setup and Your Rouh say what a Connected Rouh tells rouh.land of its apps, so its owner knew."""
+    from . import apps_report
+
+    apps_report.told(org)
+
+
 def be_born(who, *, code: str = "", url: str = "", key_pem: str = "", email_ticket: str = "") -> dict:
     """Connect a free Rouh to rouh.land, which is its birth: its keys are made now, its birth (which
     names nothing) goes to rouh.land, and rouh.land grants its official name in its signed card.
@@ -610,6 +619,7 @@ def be_born(who, *, code: str = "", url: str = "", key_pem: str = "", email_tick
         recovery_public=_b64(rpub), recovery_words=_box().seal(" ".join(names.to_words(entropy))),
         registry_url=url, registry_key=key_pem, registry_id=str(got.get("rouh") or ""), connected_at=now,
         card={"payload": card}, checked_at=now, updated_at=now)
+    _apps_told(org)   # the setup and Your Rouh say it where the owner connects
     said = f"Born on rouh.land as {row.name}" + ("" if code or email_ticket else ", Connected with no account yet")
     if retro:
         said += f", after living since {_iso(began)[:10]}: its history is its own"
@@ -814,6 +824,7 @@ def connect(who, *, code: str = "", url: str = "", key_pem: str = "", email_tick
     _m().RouhBirth.objects.filter(id=row.id).update(
         registry_url=url, registry_key=key_pem, registry_id=str(got.get("rouh") or ""), connected_at=now,
         card={"payload": card}, checked_at=now, error="", updated_at=now)
+    _apps_told(str(who.org_id))
     _event(row, "connected", f"Registered on rouh.land as {row.name}" + ("." if code or email_ticket else ", Connected with no account yet."))
     _joined_pool(str(who.org_id), row)
     said = f"{row.name} is registered on rouh.land now, under the name it has."
@@ -829,9 +840,9 @@ def connect(who, *, code: str = "", url: str = "", key_pem: str = "", email_tick
 def check(org: str, *, force: bool = False) -> dict:
     """Ask rouh.land how this Rouh's keys stand: alive, dead since a moment (revoked there), and
     any new key asked for on the owner's account, which this key is told of before it happens. This is
-    the regular check-in; it also says this Rouh's version, unless its owner switched that off
-    (`version_report`)."""
-    from . import version_report
+    the regular check-in; it also says this Rouh's version (`version_report`) and its apps
+    (`apps_report`), unless its owner switched that off."""
+    from . import apps_report, version_report
 
     row = current(org)
     if row is None or not row.registry_id:
@@ -840,7 +851,7 @@ def check(org: str, *, force: bool = False) -> dict:
         return {"checked": False}
     try:
         got = _call(row.registry_url, row.registry_key, "GET", "api/status", None, seed=_seed_of(row),
-                    public=row.daily_public, rouh_id=row.registry_id, extra=version_report.headers(org))
+                    public=row.daily_public, rouh_id=row.registry_id, extra={**version_report.headers(org), **apps_report.headers(org)})
     except Refused as exc:
         _m().RouhBirth.objects.filter(id=row.id).update(error=_cut(exc, 400), checked_at=_now(), updated_at=_now())
         return {"checked": True, "error": str(exc)}

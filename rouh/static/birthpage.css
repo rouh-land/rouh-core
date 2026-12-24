@@ -191,6 +191,7 @@
 .yr-tell { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
 .yr-tell-name { display: block; margin: 0; font-size: 14px; font-weight: 600; }
 label.yr-tell-name { cursor: pointer; }
+.yr-tell-list { margin: 4px 0 0; padding-left: 18px; color: var(--text); font-size: 13.5px; line-height: 1.5; }
 .yr-tell-say { margin: 4px 0 0; max-width: 70ch; color: var(--text); font-size: 13.5px; line-height: 1.5; }
 .yr-switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; margin: 0; border-radius: 14px;
   background: var(--panel-2); border: 1px solid var(--line); position: relative; cursor: pointer; transition: background-color .15s ease; }
