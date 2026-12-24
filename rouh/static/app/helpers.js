@@ -346,6 +346,33 @@ function laterOf(input, init) {
 
 export { laterOf, afterPaint, $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
 
+/** Whether a connection that just went, went because Rouh is starting again on purpose, from what the page
+ *  knows without asking: it knew already, the close says so, or Rouh said so just before. Petar,
+ *  25 December 2026: "Whenever Rouh restarts because of a new feature, it shouldn't be reconnecting. It
+ *  should say 'evolving.'" (`rouh/restarts.py`; checked by `rouh/selfcheck/restart_word.py`).
+ *  @param {{known: boolean, code: number, told: number, kept: number, opened: boolean, now: number}} d
+ *  `told` is when Rouh said it to this page, `kept` when it last said it to this browser, which counts only
+ *  for a page that has had no connection of its own (`opened` false); 0 is never.
+ *  @returns {boolean} */
+export function wentOnPurpose(d) {
+  // 1012 is WebSocket's own "Service Restart": uvicorn closes every socket with it when Rouh is told to
+  // stop. A crash, a dead network or a sleeping phone closes with 1006 and never with this.
+  if (d.known || d.code === 1012) return true;
+  // Rouh goes within seconds of saying so; a drop much later is something else.
+  if (d.told > 0 && d.now - d.told < 60 * 1000) return true;
+  return !d.opened && d.kept > 0 && d.now - d.kept < 3 * 60 * 1000;
+}
+
+/** The same from what `/healthz` answered: Rouh down behind a way in that works (5xx), or a Rouh that
+ *  evolved since this page last shook hands. No answer at all (`status` 0) is the connection.
+ *  @param {{status: number, said: any, was: null | {started: number, assets: string}}} d @returns {boolean} */
+export function probeOnPurpose(d) {
+  if (d.status >= 500) return true;
+  const was = d.was, said = d.said;
+  if (!was || !said || !said.started || said.started === was.started) return false;
+  return !!said.planned || !!(said.assets && was.assets && said.assets !== was.assets);
+}
+
 /** How long a build is expected to take, as a run's head says it, or "" for no number. The number is
  * `expected_min` on a build's row (`rouh/build_time.py`, task 232, problem S6): the model's guess from
  * its request, scaled by how past guesses went. Given how long it has taken so far, and while that is

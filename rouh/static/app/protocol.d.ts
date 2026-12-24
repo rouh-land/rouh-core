@@ -90,6 +90,8 @@ export interface ServerMessages {
   rouh_version: { service: any; state: any; running: any; available: any; content: any; };
   one_version: { service: any; state: any; running: any; available: any; content: any; };
   one_deploy: { ok: any; error: any; };
+  /** Rouh is about to start again on a new version (`rouh/restarts.py`). */
+  evolving: {};
   conflict_done: { id: any; choice: any; label: any; carried: any; said: any; };
   conflict_gone: { id: any; why: any; };
   card_ask_said: { card: any; why: any; again: any; };

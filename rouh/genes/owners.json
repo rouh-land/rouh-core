@@ -325,6 +325,7 @@
     "rouh/workspace_follow.py",
     "bin/rouh-land",
     "rouh/selfcheck/landing.py",
+    "rouh/selfcheck/restart_word.py",
     "land.sh",
     "rouh/buildchecks.py",
     "rouh/hostguard.py",

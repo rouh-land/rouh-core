@@ -12,7 +12,8 @@
  * computer, with their sign-in. Nothing is sent but that question. A card too long for the wall is first
  * made smaller, down to `SMALLEST`, then moved slowly through, top to bottom and back, so every row is
  * seen with nobody pressing anything. When the network goes, the last card stays and the top line says
- * since when it has been reconnecting; it carries on by itself when the network is back.
+ * since when it has been reconnecting, or evolving while Rouh starts again on a new version; it carries on
+ * by itself when it is back.
  *
  * A card's blocks are drawn by the canvas's own code (app/cardblocks.js, loaded as a module before this
  * script), exactly as on Rouh's page; a picture Rouh drew in the Robot chat comes as a card of one picture
@@ -64,7 +65,7 @@
   var upUntil = 0, downTimer = 0, cycleMs = 0;
   var orb = window.ProjectorOrb ? window.ProjectorOrb.start($('orb'), { rules: $('orb').getAttribute('data-rules') }) : null;
   window.projectorOrb = orb;
-  var lostSince = null;
+  var lostSince = null, evolving = false;
   var began = Date.now();
   var motion = null;
   var blobs = [];
@@ -464,13 +465,18 @@
   // --- live or not ----------------------------------------------------------------------------------
   function live() {
     lostSince = null;
+    evolving = false;
     statusEl.hidden = true;
     wall.classList.remove('lost');
   }
-  function lost() {
+  /** Answered 502 to 504 by what stands in front of Rouh is Rouh down behind a way in that works: it is
+   *  starting again on a new version, and says so until it is back (`rouh/restarts.py`). No answer at all
+   *  is the network. @param {any} [why] */
+  function lost(why) {
     if (liveView) liveView.lost(true);
     if (!lostSince) lostSince = new Date();
-    statusEl.textContent = 'Reconnecting since ' + hhmm(lostSince);
+    if (why && why.status >= 502 && why.status <= 504) evolving = true;
+    statusEl.textContent = (evolving ? 'Evolving since ' : 'Reconnecting since ') + hhmm(lostSince);
     statusEl.hidden = false;
     wall.classList.add('lost');
   }
@@ -554,7 +560,7 @@
             return null;
           });
         }
-        if (!r.ok) throw new Error(String(r.status));
+        if (!r.ok) throw Object.assign(new Error(String(r.status)), { status: r.status });
         return r.json();
       })
       .then(function (d) {

@@ -2686,7 +2686,7 @@ Rouh is a web page on both, so it is a progressive web app: a service worker, In
 `app/offline.js` keeps what the socket's handshake and the lists after it said, and with no connection hands them to the same code again (`offlineReplay`), so the chats, the transcript with its cards, the task list and the canvas come up as they last were.
 Only on a page opened with no connection: a page the live server has drawn since it opened keeps its own screen when the socket goes, because the copy is older than it (since 23 October 2026, when Rouh restarting after a deploy put back, over the chat Petar was in, whichever chat was open when the copy was kept).
 A pill just under the top bar, on every screen, says Offline, Evolving or Reconnecting while there is no connection, turns green and says Alive, after a cloud, for a few seconds when it is back and then fades, says how many actions wait to be sent, and opens the Offline page.
-Evolving is only said when Rouh closed the socket on purpose to start again, which uvicorn does with WebSocket's close code 1012 (Service Restart) on every deploy; any other drop is Reconnecting.
+Evolving is only said when Rouh closed the socket on purpose to start again, which uvicorn does with WebSocket's close code 1012 (Service Restart) on every deploy, or said so just before (the `evolving` message), or when `/healthz` is answered 5xx; any other drop is Reconnecting (`rouh/restarts.py`).
 Its words are `CONN_WORDS` in `rouh/static/app/socket.js`, together, so they can be tried and changed (Petar, 12 October 2026).
 
 **The copy, `/offline`.**

@@ -6,7 +6,7 @@
 import 'app/settings.js';
 import 'app/offline.js';
 import { shared } from 'app/shared.js';
-import { $, now, safeParse } from 'app/helpers.js';
+import { $, now, probeOnPurpose, safeParse, wentOnPurpose } from 'app/helpers.js';
 import { cfg, tabChatKeep, tabChatSaid } from 'app/settings.js';
 import { debug, endUtterance } from 'app/voice.js';
 import { onAudioChunk, onAudioEnd, onAudioStart, PB, stopPlayback } from 'app/playback.js';
@@ -71,20 +71,22 @@ var S = {
   backoff: 500,
   reconnectTimer: null,
   //: The socket was closed by Rouh going down on purpose to start again (close
-  //: code 1012, `RENEWING_CODE`), so the drop says so rather than sounding like a
+  //: code 1012, or said just before, `wentOnPurpose`), so the drop says so rather than sounding like a
   //: lost connection. Held through every failed try while it is down, and
   //: cleared by the handshake that finds it back.
   renewing: false,
   //: The Rouh this page last shook hands with: when it started, and the build
   //: it served (`rouh/restarts.py`). A handshake or a `/healthz` from a Rouh
   //: that started since, after going on purpose, is a deploy this page slept
-  //: through (`bootChanged`).
+  //: through (`probeOnPurpose`).
   boot: /** @type {null | {started: number, assets: string}} */ (null),
   //: The socket went with no word why, and `/healthz` is being asked whether
   //: Rouh is starting again (`probeDrop`). Until it answers the pill says no
   //: word, rather than Reconnecting for what may be a deploy.
   dropUnsure: false,
   probing: false,
+  //: When Rouh said it is about to start again on purpose (the `evolving` message), 0 for never.
+  evolvingAt: 0,
   //: The connection that came back is to a Rouh that evolved while this page
   //: was away, so the green pill says Evolved rather than Alive.
   evolved: false,
@@ -144,22 +146,19 @@ var CONN_WORDS = {
   live: 'Alive'
 };
 
-/* WebSocket's own close code for "Service Restart". Uvicorn closes every open
-   socket with it when the process is told to stop (systemd's restart on a
-   deploy, `update-all.sh`), before anything else goes down; a crash, a dead
-   network or a sleeping phone closes with 1006 and never with this. */
-var RENEWING_CODE = 1012;
+/* When this browser was last told that Rouh is about to start again (the `evolving` message), kept for a
+   page opened or reloaded while Rouh is still down, which has nothing else to know it by. Taken away by
+   the next handshake of any page. */
+var EVOLVING_KEPT = 'rouh.evolving';
 
-/* Whether what a Rouh says of itself, on its handshake or its `/healthz`, is a
-   Rouh that evolved since this page last shook hands: one that started since
-   and either served a new build or was preceded by a stop on purpose
-   (`rouh/restarts.py`). A crash, which leaves no mark, and the same build is
-   not; nor is the first handshake of a page, which has nothing to compare.
-   @param {any} said */
-function bootChanged(said) {
-  var was = S.boot;
-  if (!was || !said || !said.started || said.started === was.started) return false;
-  return !!said.planned || !!(said.assets && was.assets && said.assets !== was.assets);
+function evolvingKept() {
+  try { return Number(localStorage.getItem(EVOLVING_KEPT)) || 0; } catch (e) { return 0; }
+}
+
+/** Rouh says it is about to start again on a new version. */
+function evolvingSoon() {
+  S.evolvingAt = Date.now();
+  try { localStorage.setItem(EVOLVING_KEPT, String(S.evolvingAt)); } catch (e) { /* this page still knows */ }
 }
 
 /* The socket went with no close code to say why: a phone asleep through a
@@ -169,7 +168,7 @@ function bootChanged(said) {
    reconnecting". So `/healthz`, which answers with no sign-in, is asked:
    the proxy in front answering 5xx is Rouh down while the way to it works,
    which is Rouh starting again; a Rouh that answers and has evolved since
-   (`bootChanged`) is the same. Anything else - no answer at all, the same
+   (`probeOnPurpose`) is the same. Anything else - no answer at all, the same
    Rouh as before - is the connection, and is Reconnecting. */
 function probeDrop() {
   if (S.probing || S.renewing) return;
@@ -184,10 +183,10 @@ function probeDrop() {
   };
   fetch('/healthz', { cache: 'no-store', credentials: 'same-origin', signal: ctl ? ctl.signal : undefined })
     .then(function (res) {
-      if (res.status >= 500) { S.renewing = true; return null; }
-      return res.ok ? res.json() : null;
+      return (res.ok ? res.json() : Promise.resolve(null)).then(function (said) {
+        if (probeOnPurpose({ status: res.status, said: said, was: S.boot })) S.renewing = true;
+      });
     })
-    .then(function (said) { if (said && bootChanged(said)) S.renewing = true; })
     .catch(function () { /* no answer at all: the connection */ })
     .then(settle);
 }
@@ -401,7 +400,8 @@ function connect() {
     addrSocketGone();
     // Rouh going down on purpose says so once, as it goes; the tries that fail
     // while it is down say nothing about why, so they leave this as it is.
-    if (ev && ev.code === RENEWING_CODE) S.renewing = true;
+    S.renewing = wentOnPurpose({ known: S.renewing, code: ev ? ev.code : 0, told: S.evolvingAt,
+      kept: evolvingKept(), opened: !!S.boot, now: Date.now() });
     // A drop with no word why is asked about (`probeDrop`); the pill holds its
     // word until it is answered, only for the drop itself and not for every
     // try that fails after it, which ask again without taking the pill away.
@@ -458,9 +458,11 @@ function takeFrame(data) {
     if (msg.type === 'ready') {
       // Rouh coming back from Evolving, or found to have evolved while this
       // page was away, comes back saying Evolved (app/offline.js).
-      S.evolved = S.renewing || bootChanged(msg);
+      S.evolved = S.renewing || probeOnPurpose({ status: 200, said: msg, was: S.boot });
       S.renewing = false;
       S.dropUnsure = false;
+      S.evolvingAt = 0;
+      try { localStorage.removeItem(EVOLVING_KEPT); } catch (e) { /* it ends by itself */ }
       S.boot = { started: msg.started || 0, assets: msg.assets || '' };
       window.dispatchEvent(new CustomEvent('rouh:socket-back', { detail: { evolved: !!S.evolved } }));
     }
@@ -1391,6 +1393,9 @@ function handleMessage(m) {
         tech: m.details || null });
       setBusy(false);
       if (m.fatal) setMic(true);
+      break;
+    case 'evolving':
+      evolvingSoon();
       break;
     case 'pong':
       break;

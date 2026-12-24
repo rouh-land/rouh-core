@@ -8741,6 +8741,9 @@ async def startup() -> None:
     except Exception:
         log.exception("what the last deploy cut could not be read")
         cut_by_deploy = {}
+    # Every open page is told the moment Rouh is about to be started again on a new version, so its
+    # dropped connection says Evolving whatever the way in does to the close (`rouh/restarts.py`).
+    answers_now.GOING = lambda: Hub.broadcast({"type": "evolving"})
     _ANSWERS_WATCH.append(asyncio.create_task(answers_now.watch()))
     answers_now.catch_stop()
     try:
@@ -9575,11 +9578,19 @@ def conversation_busy() -> bool:
 
 
 async def shutdown() -> None:
-    # The phone address's client, frpc, ended with Rouh (`rouh/relay.py`).
-    with contextlib.suppress(Exception):
-        from rouh import relay
+    """Stop everything, and the line to the relay last: while it is up, a page that asks is answered
+    that Rouh is down behind a way that works (502), which it says as Evolving (`rouh/restarts.py`)."""
+    try:
+        await _stop_all()
+    finally:
+        # The phone address's client, frpc, ended with Rouh (`rouh/relay.py`).
+        with contextlib.suppress(Exception):
+            from rouh import relay
 
-        await relay.stop()
+            await relay.stop()
+
+
+async def _stop_all() -> None:
     # Every open browser's logins written down before it goes.
     await browser_desk.stop()
     # The reasoning scrub stops after the batch it is on; its place is kept (`rouh/reasoning_scrub.py`).

@@ -1509,6 +1509,14 @@ def frpc_config(held: dict, admin_port: int, local: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _ends_with_rouh() -> list[str]:
+    """What frpc is started under so that it never outlives Rouh, now that it is not in Rouh's process
+    group: Linux ends it when Rouh is gone, however Rouh went. Nothing where there is no such tool (a
+    Mac's own shell), where the machine's own service manager ends it."""
+    tool = shutil.which("setpriv")
+    return [tool, "--pdeathsig", "TERM", "--"] if tool and platform.system() == "Linux" else []
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -1954,8 +1962,15 @@ class Supervisor:
                 os.replace(logfile, logfile + ".1")
         out = open(logfile, "ab")  # noqa: SIM115 - handed to the child, closed below
         try:
-            self.proc = await asyncio.create_subprocess_exec(binary, "-c", cfg, stdin=asyncio.subprocess.DEVNULL,
-                                                             stdout=out, stderr=out, env=env)
+            # In a session of its own: a deploy stops Rouh by a signal to its whole process group
+            # (guard/bin/rouh-guard-run), and with frpc in that group the line to every open page was cut
+            # in the same instant as Rouh was asked to stop. No page then heard the close that says it is
+            # starting again, and each said Reconnecting for what was an update (25 December 2026,
+            # `rouh/restarts.py`). Rouh ends it itself, last (`runtime.shutdown`).
+            self.proc = await asyncio.create_subprocess_exec(*_ends_with_rouh(), binary, "-c", cfg,
+                                                             stdin=asyncio.subprocess.DEVNULL,
+                                                             stdout=out, stderr=out, env=env,
+                                                             start_new_session=True)
         finally:
             out.close()
         log.info("relay: frpc started (pid %s) for %s", self.proc.pid, held["hostname"])

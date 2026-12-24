@@ -23,6 +23,7 @@
  * and off, and are carried out once.
  */
 import { $, el } from 'app/helpers.js';
+import { S } from 'app/socket.js';
 import { notify } from 'app/notices.js';
 import { KINDS, OFF, offlineQueue, offlineRepaint, outboxFlush, packAll, packRefresh, size, waiting, whenSaid,
   answerDecision, isOnline } from 'app/offline.js';
@@ -149,11 +150,15 @@ function draw() {
   if (OFFV.find) drawFound();
 }
 
+/** Away because Rouh is starting again on a new version, not because this device lost its connection: the page
+ *  the pill opens says what the pill said (`rouh/restarts.py`). */
+function evolvingNow() { return navigator.onLine && !isOnline() && S.renewing; }
+
 function drawMeta() {
   var m = $('offlineMeta');
   if (!m) return;
   var n = waiting().length;
-  m.textContent = (isOnline() ? 'Online' : 'Offline') + ' · ' + OFF.device.name
+  m.textContent = (isOnline() ? 'Online' : evolvingNow() ? 'Evolving' : 'Offline') + ' · ' + OFF.device.name
     + (n ? ' · ' + n + ' waiting to send' : '');
 }
 
@@ -168,7 +173,9 @@ function statusCard() {
   var n = waiting().length;
   head.appendChild(el('strong', 'off-big', on
     ? (n ? 'Online, sending what you did offline' : 'Online')
-    : 'Offline. Everything below works from this device’s copy.'));
+    : evolvingNow() ? 'Evolving. Rouh is starting again on a new version, usually for less than a minute, and comes '
+      + 'back by itself. Your internet is fine.'
+      : 'Offline. Everything below works from this device’s copy.'));
   card.appendChild(head);
   var left = KINDS.filter(function (k) { return (OFF.meta.parts[k.id] || {}).left; });
   card.appendChild(el('p', 'off-line', 'This ' + OFF.device.name + ' keeps a copy for when there is no '

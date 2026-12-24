@@ -83,6 +83,10 @@ STARTED = time.time()
 #: cut at its cap (`runtime.startup`). In the state, so whoever deployed can read it afterwards.
 LAST_START: dict = {}
 
+#: Called once for each deploy, as Rouh says it is ready to be restarted: tells every open page that Rouh
+#: is about to start again on purpose (`runtime.startup` sets it).
+GOING = None
+
 _lock = threading.Lock()
 _answers: dict[str, dict] = {}
 _dropped: set[str] = set()
@@ -455,11 +459,26 @@ def step(now: float | None = None) -> dict:
     return state
 
 
+async def _tell_going() -> None:
+    try:
+        await GOING()
+    except Exception:  # noqa: BLE001 - never in the way of the deploy
+        log.exception("the open pages could not be told that Rouh is about to start again")
+
+
 async def watch() -> None:
     """Every second, for as long as Rouh runs."""
+    told, telling = "", set()
     while True:
         try:
             await asyncio.to_thread(step)
+            if _state["ready_for"] and _state["ready_for"] != told:
+                told = _state["ready_for"]
+                if GOING is not None:
+                    # Beside this loop, not in it: a page on a dead line must not stop the count.
+                    task = asyncio.create_task(_tell_going())
+                    telling.add(task)
+                    task.add_done_callback(telling.discard)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - never in the way of Rouh

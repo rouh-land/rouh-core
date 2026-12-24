@@ -1272,11 +1272,11 @@
     "#offPill"
    ],
    "name": "Connection status",
-   "say": "Appears when the page loses its connection to Rouh: amber while it is away, reconnecting or updating, green once back, with a count of actions you did offline that wait to be sent. Press it to open the Offline page.",
+   "say": "Appears while the page has no connection to Rouh. Evolving means Rouh is starting again on a new version and comes back by itself; Reconnecting means the connection was lost. It turns green once back, and counts actions you did offline that wait to be sent. Press it to open the Offline page.",
    "guide": [
     "settings-behaviour#Offline"
    ],
-   "line": "Rouh is offline or reconnecting; press for details and waiting actions.",
+   "line": "Evolving is Rouh updating itself; Reconnecting is a lost connection. Press for details.",
    "first": {
     "say": "Shows when Rouh's page has lost its link to Rouh's machine, is reconnecting or updating, and how many things you did offline are waiting to be sent. Press it to open the Offline page.",
     "line": "Says when Rouh is offline or reconnecting. Press for the Offline page."
