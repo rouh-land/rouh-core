@@ -20,7 +20,7 @@ How the picking looks and where it sits in the card. The mail list, its reader a
 - An empty box: nothing suggested, and nothing made from the Rouh's own name anywhere.
 - That the address can't be changed later, said before the press.
 - Whether a name is free, said while it is typed, without a press.
-- Up to three free names when the one typed is taken.
+- A taken name is only said to be taken: no other name is offered (Petar, 24 December 2026).
 - A plain reason when a name is refused, naming the word.
 - Nothing is made until the owner presses the button, which says the whole address.
 - The whole address, large enough to read out, with Copy.

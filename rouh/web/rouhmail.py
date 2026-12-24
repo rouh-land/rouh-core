@@ -2,7 +2,7 @@
 
     GET  /api/settings/rouh-address           the address, how it stands, and its newest mail
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
-    POST /api/settings/rouh-address/name/look {name}: is it free? free, taken (with free ones) or refused, and
+    POST /api/settings/rouh-address/name/look {name}: is it free? free, taken or refused, and
                                               why; asked as the name is typed
     POST /api/settings/rouh-address/name      {name}: the name the owner picked, once and for good
     GET  /api/settings/rouh-address/message?id=   one message, its words (marked read)

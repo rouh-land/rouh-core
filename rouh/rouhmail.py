@@ -241,8 +241,7 @@ def _name_said(got: dict) -> dict:
     if state not in ("free", "taken", "refused"):
         raise Refused("rouh.land's answer was not one this Rouh understands.")
     return {"state": state, "name": str(got.get("name") or "")[:64], "address": str(got.get("address") or "")[:200],
-            "why": " ".join(str(got.get("why") or "").split())[:300],
-            "others": [n for n in map(str, got.get("others") or []) if re.fullmatch(r"[a-z0-9.-]{1,64}", n)][:3]}
+            "why": " ".join(str(got.get("why") or "").split())[:300]}
 
 
 def look_name(user, name) -> dict:

@@ -2,7 +2,7 @@
 
 One card, as before. Its top has one of two faces; the mail below it is untouched.
 
-1. **No address yet**: one sentence (pick it; it can't be changed later), an empty box with `@rouhmail.com` fixed after it, one line that says how the name stands, free names when it is taken, and one button that says the whole address once it is free. Under it, "If this machine is lost" offers only Bring mail back, for a Rouh on a new machine.
+1. **No address yet**: one sentence (pick it; it can't be changed later), an empty box with `@rouhmail.com` fixed after it, one line that says how the name stands, and one button that says the whole address once it is free. Under it, "If this machine is lost" offers only Bring mail back, for a Rouh on a new machine.
 2. **An address**: the address and Copy, then the card as it was.
 
-Must keep -> where: empty box -> face 1; for good -> its sentence; free or not, and the reason -> the line under the box; free names -> buttons under that line; nothing made before a press -> the button; address and Copy -> face 2.
+Must keep -> where: empty box -> face 1; for good -> its sentence; free or not, and the reason -> the line under the box; nothing made before a press -> the button; address and Copy -> face 2.

@@ -3616,20 +3616,6 @@
    },
    "area": "people"
   },
-  "s3-rmail-name-other": {
-   "at": [
-    ".rmail-name-other"
-   ],
-   "name": "Use this free name",
-   "say": "Puts this name in the box above, because the one you typed is taken or not allowed. It is yours only once you press the blue button below.",
-   "guide": [
-    "settings-connections#Rouh's own address"
-   ],
-   "first": {
-    "say": "A name nobody has yet. Press it to put it in the box, then press the blue button to make it yours."
-   },
-   "area": "people"
-  },
   "s3-rmail-name-take": {
    "at": [
     "#rmailNameTake"

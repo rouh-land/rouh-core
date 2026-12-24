@@ -4,9 +4,9 @@
 
 **Journeys and targets:** journeys.md, all five met (presses counted from the card).
 
-**States:** nothing typed, checking, free, taken with free names, refused, gone just now, rouh.land away, has an address, off.
+**States:** nothing typed, checking, free, taken, refused, gone just now, rouh.land away, has an address, off.
 
-**What the server supplies** (`GET /api/settings/rouh-address`): `state` (`choose` or `ready`) and `address`. `POST .../name/look {name}` and `POST .../name {name}`: `state` (`free`, `taken`, `refused`), `name`, `address`, `why`, `others[]`; the second answers `ready` with the whole `summary` once the address is given.
+**What the server supplies** (`GET /api/settings/rouh-address`): `state` (`choose` or `ready`) and `address`. `POST .../name/look {name}` and `POST .../name {name}`: `state` (`free`, `taken`, `refused`), `name`, `address`, `why`; the second answers `ready` with the whole `summary` once the address is given.
 
 **Tokens:** Rouh's own (`app.css`): `--bg`, `--panel`, `--panel-2`, `--line`, `--text`, `--dim`, `--dimmer`, `--accent`, `--good`, `--warn`, `--radius-s`, `--mono`. Rouh is dark only, by its own standing choice, so there is no light set.
 

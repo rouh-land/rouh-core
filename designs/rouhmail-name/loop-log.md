@@ -17,3 +17,5 @@ A fresh critic after the Enter fix: 0 blockers.
 The tester Hades, three rounds, managed it every time (7, 3 and 8 steps, the last with saving the recovery key). Taken from it: "Nobody has this address yet" in place of "Free", the refused word is named, the notice goes once a name is picked, the recovery key is not spoken of before there is an address, one line on a phone when it fits, and "Ready" once.
 
 About the record: this prototype was made and checked before the screen's files each time, but `record.py start` was run a second time after the build, which dropped the first record. So the final prototype was checked again with the screen's files put back to main, and the same build then re-applied and its screens checked again.
+
+**Petar's correction, later that night:** nothing is offered when a name is taken, "just say it is taken". The free names, their buttons and rouh.land's part that made them are gone (small tier, no critic round).

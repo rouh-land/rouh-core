@@ -11497,8 +11497,7 @@ a.att-name:hover { text-decoration: underline; }
 .rmail-address .mono { color: var(--text); overflow-wrap: anywhere; }
 /* Picking Rouh's address, once and for good (Petar, 24 December 2026: people register names they like;
    "Do not suggest birth names. Empty input. No changing ever for now. Easiest"): the name with
-   @rouhmail.com fixed after it in one frame, how the name stands under it, and free names as buttons
-   when the one typed is taken. */
+   @rouhmail.com fixed after it in one frame, and how the name stands under it. */
 .rmail-name { display: grid; gap: 10px; margin: 0; }
 .rmail-name[hidden], .rmail-name [hidden] { display: none; }
 .rmail-name-in {
@@ -11514,9 +11513,6 @@ a.att-name:hover { text-decoration: underline; }
 .rmail-name-how { margin: 0; min-height: 20px; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
 .rmail-name-how.free { color: var(--good); }
 .rmail-name-how.no { color: var(--warn); }
-.rmail-name-others { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--dim); }
-.rmail-name-others .ctl { width: auto; min-height: 44px; font-size: 13px; overflow-wrap: anywhere; }
-.rmail-name-others .rmail-name-other { font-family: var(--mono); }
 .rmail-name .setting-actions .ctl { min-height: 44px; padding: 6px 16px; font-size: 13px; overflow-wrap: anywhere; }
 .rmail-name .ctl[aria-disabled="true"] { background: var(--panel-2); border-color: var(--line); color: var(--dim); cursor: default; filter: none; }
 /* The address there is: read out loud from here, and copied with a thumb. */
@@ -11526,7 +11522,6 @@ a.att-name:hover { text-decoration: underline; }
   /* A name can be 30 characters: on a phone the @rouhmail.com goes under a long one, so neither is cut. */
   .rmail-name-in { flex-wrap: wrap; }
   .rmail-name-in.long .rmail-name-at { line-height: 1.4; padding: 0 12px 9px; margin-top: -6px; }
-  .rmail-name-free { flex-basis: 100%; }
 }
 .rmail-list .mbox-row { padding: 0; }
 .rmail-pick {

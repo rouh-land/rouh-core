@@ -1,9 +1,9 @@
 # States
 
 ## MUST
-1. First visit: an empty box, and a button that cannot be pressed yet.
+1. First visit: an empty box, and no button yet.
 2. A free name: the button says the whole address.
-3. Taken: three free names.
+3. Taken: said, and nothing else offered.
 4. Refused (a reserved name, or a lookalike of one): the reason.
 5. Gone in the moment of pressing: said as taken, nothing kept.
 6. Chosen: the address and Copy.

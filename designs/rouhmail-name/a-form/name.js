@@ -22,45 +22,13 @@ function rnameDraw() {
   var how = $('rmailNameHow');
   how.className = 'rmail-name-how' + (free ? ' free' : no ? ' no' : '');
   how.textContent = !look ? '' : look.state === 'looking' ? 'Checking...' : free ? 'Nobody has this address yet.' : look.why;
-  var others = (look && look.others) || [];
-  var trouble = !!look && look.state === 'trouble';
-  var row = $('rmailNameOthers');
-  row.hidden = !others.length && !trouble;
-  row.textContent = '';
-  if (others.length) {
-    var label = document.createElement('span');
-    label.className = 'rmail-name-free';
-    label.textContent = 'Free now:';
-    row.appendChild(label);
-  }
-  if (trouble) {
-    var again = document.createElement('button');
-    again.type = 'button';
-    again.className = 'ctl';
-    again.id = 'rmailNameAgain';
-    again.textContent = 'Try again';
-    again.addEventListener('click', function () { $('rmailNameIn').focus(); rnameLook(0); });
-    row.appendChild(again);
-  }
-  others.forEach(function (name) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'ctl rmail-name-other';
-    b.textContent = name;
-    b.addEventListener('click', function () {
-      $('rmailNameIn').value = name;
-      rnameLook(0);
-      $('rmailNameIn').focus();
-    });
-    row.appendChild(b);
-  });
+  $('rmailNameAgain').hidden = !look || look.state !== 'trouble';
   var take = $('rmailNameTake');
   if (RNAME.taking) take.textContent = 'Creating...';
   else if (free) rnameShow(take, 'Create ' + look.address);
-  else take.textContent = 'Create this address';
-  take.setAttribute('aria-disabled', String(RNAME.taking || !free));
-  // Nothing to press while the line above says why, or offers other names.
-  take.hidden = no;
+  take.setAttribute('aria-disabled', String(RNAME.taking));
+  // There only once there is an address to make.
+  take.hidden = !free && !RNAME.taking;
   $('rmailNameIn').readOnly = RNAME.taking;
 }
 
@@ -85,6 +53,7 @@ function rnameLook(wait) {
 }
 
 $('rmailNameIn').addEventListener('input', function () { rnameLook(350); });
+$('rmailNameAgain').addEventListener('click', function () { $('rmailNameIn').focus(); rnameLook(0); });
 
 // Enter, or Done on a phone's keyboard, only goes on to the button: an address is for good, so it takes a
 // press on the words that say it whole.

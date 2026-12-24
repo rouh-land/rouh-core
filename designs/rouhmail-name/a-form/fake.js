@@ -21,10 +21,10 @@ var gone = false;
 function look(n) {
   if (location.hash === '#trouble') throw new Error('rouh.land could not be reached.');
   n = n.toLowerCase();
-  if (DATA.refused[n]) return { state: 'refused', name: n, why: DATA.refused[n], others: [] };
-  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(n) || /\.\./.test(n) || n.length < 3 || n.length > 30) return { state: 'refused', name: n, why: 'A name is 3 to 30 letters, numbers, dots and dashes, and begins and ends with a letter or a number.', others: [] };
-  if (DATA.taken[n]) return { state: 'taken', name: n, why: n + AT + ' is taken.', others: [n + '.home', 'write.' + n, 'ask.' + n].filter(function (x) { return x.split('.').length === new Set(x.split('.')).size; }) };
-  return { state: 'free', name: n, address: n + AT, others: [] };
+  if (DATA.refused[n]) return { state: 'refused', name: n, why: DATA.refused[n] };
+  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(n) || /\.\./.test(n) || n.length < 3 || n.length > 30) return { state: 'refused', name: n, why: 'A name is 3 to 30 letters, numbers, dots and dashes, and begins and ends with a letter or a number.' };
+  if (DATA.taken[n]) return { state: 'taken', name: n, why: n + AT + ' is taken.' };
+  return { state: 'free', name: n, address: n + AT };
 }
 function rmailPost(url, body) {
   var n = body.name;
