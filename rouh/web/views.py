@@ -1549,6 +1549,17 @@ def _first_smooth(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _first_exact(request: HttpRequest) -> dict:
+    """Which of night 83's twenty genes are on here (`rouh/first_exact.py`)."""
+    from rouh import first_exact
+
+    try:
+        return first_exact.for_page(who(request))
+    except Exception:
+        log.warning("first_exact: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _first_plain(request: HttpRequest) -> dict:
     """Which of night 78's eight genes for plain going in the first hours are on here (`rouh/first_plain.py`)."""
     from rouh import first_plain
@@ -1790,6 +1801,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_SETTLED": _first_settled(request),
         "FIRST_HANDY": _first_handy(request),
         "FIRST_SMOOTH": _first_smooth(request),
+        "FIRST_EXACT": _first_exact(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

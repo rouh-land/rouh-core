@@ -15700,3 +15700,52 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
 .smo-sum-go { min-height: 44px; }
 .smo-csv-down { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .smo-date:focus-visible, .smo-mail:focus-visible, .smo-again:focus-visible, .smo-quote-copy:focus-visible, .smo-csv-down:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- night 83: rouh/first_exact.py (app/new_here.js, app/cardblocks.js) ---------- */
+.exa-math.block { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.exa-math:not(.block) { white-space: nowrap; }
+.exa-math math { font-size: 1.12em; }
+.exa-letter { font-style: italic; }
+.exa-boxed { border: 1px solid currentColor; padding: 0.2em 0.35em; }
+.exa-note { line-height: 0; }
+.exa-note a { padding: 10px 5px; margin: 0 -1px; text-decoration: none; }
+.exa-notes { margin: 12px 0 8px; padding: 10px 0 0 1.6em; border-top: 1px solid var(--line); font-size: 0.92em; color: var(--dim); }
+.exa-back { display: inline-block; padding: 8px; margin: -8px 0; text-decoration: none; }
+.exa-here { background: var(--accent-soft); border-radius: 4px; }
+.md-table th.exa-r, .md-table td.exa-r, .kn-table-body th.exa-r, .kn-table-body td.exa-r { text-align: right; font-variant-numeric: tabular-nums; }
+.md-table th.exa-c, .md-table td.exa-c, .kn-table-body th.exa-c, .kn-table-body td.exa-c { text-align: center; }
+.md-table th.exa-r > .hd-sort { flex-direction: row-reverse; justify-content: flex-start; }
+.kn-table-body > table[hidden] { display: none; }
+.exa-try-dlg .kn-table-close { margin-left: auto; }
+.md-table th.exa-c > .hd-sort { justify-content: center; }
+.md-table.exa-rtl th, .md-table.exa-rtl td { text-align: start; }
+.exa-check { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 10px; font-size: 13px; color: var(--dim); }
+.exa-check:has(> .exa-fix) { color: var(--text); }
+.exa-fix, .exa-try { min-height: 44px; }
+/* Once the chat has gone on, a wrong number is still said, and nothing asks to be pressed. */
+.turn:has(~ .turn.user) .exa-fix, .turn:has(~ .turn.user) .exa-check:is([data-exa="limit_check"], [data-exa="count_check"]), .exa-fix[hidden] { display: none; }
+.exa-try { display: inline-flex; align-items: center; margin: 0 0 10px; }
+.b-text a.exa-place { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.b-text a.exa-place:hover { color: var(--accent); }
+.exa-blank { padding: 2px 5px; border-radius: 5px; background: var(--accent-soft); color: inherit;
+  cursor: text; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.exa-blank.filled { padding: 2px 0; background: color-mix(in srgb, var(--text) 11%, transparent); }
+.exa-blank-in { max-width: 100%; padding: 2px 5px; border: 1px solid var(--accent); border-radius: 5px; background: var(--bg); color: var(--text); font: inherit; }
+@media (max-width: 899px) { .b-text :has(> .exa-blank) { line-height: 2.1; } .exa-blank-in { font-size: 16px; line-height: 1.4; } }
+.exa-try-dlg { width: min(1100px, calc(100vw - 32px)); }
+.exa-try-frame { flex: 1 1 auto; width: 100%; height: min(70vh, 800px); border: 0; background: #fff; }
+.exa-try-note { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--dim); }
+.exa-as, .exa-col { min-height: 44px; }
+.exa-as[aria-pressed="true"], .exa-col[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.exa-off { display: none; }
+.exa-cols { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.exa-one { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.exa-bars { list-style: none; margin: 0; padding: 0; width: min(720px, calc(100vw - 66px)); display: grid; gap: 8px; font-size: 14px; }
+.exa-bars > li { display: grid; grid-template-columns: minmax(90px, 30%) 1fr minmax(64px, max-content); align-items: center; gap: 12px; }
+.exa-name { overflow-wrap: anywhere; }
+.exa-track { display: block; min-width: 0; }
+.exa-bar { display: block; height: 16px; min-width: 2px; border-radius: 3px; background: var(--accent); }
+.exa-value { text-align: right; font-variant-numeric: tabular-nums; }
+.exa-day-go, .exa-next-go { min-height: 44px; }
+@media (max-width: 480px) { .exa-bars > li { grid-template-columns: 1fr max-content; gap: 2px 12px; } .exa-track { grid-column: 1 / -1; grid-row: 2; } }
+.exa-blank:focus-visible, .exa-place:focus-visible, .exa-note a:focus-visible, .exa-back:focus-visible, .exa-fix:focus-visible, .exa-try:focus-visible, .exa-as:focus-visible, .exa-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

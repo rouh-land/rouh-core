@@ -215,7 +215,9 @@ function renderMarkdown(src, own) {
   if (own == null) return markdownOf(src);
   var was = OWN_WORDS;
   OWN_WORDS = !!own;
-  try { return markdownOf(src); } finally { OWN_WORDS = was; }
+  // Its formulas and footnotes are kept aside while the rest is drawn (`rouh/first_exact.py`).
+  var more = own ? null : window.RouhExact, kept = more ? more.before(String(src == null ? '' : src), mdInline) : null;
+  try { return kept ? kept.after(markdownOf(kept.src)) : markdownOf(src); } finally { OWN_WORDS = was; }
 }
 
 function markdownOf(src) {
@@ -270,16 +272,19 @@ function markdownOf(src) {
     var head = line.indexOf('|') >= 0 ? mdCells(line) : null;
     if (head && mdIsRule(lines[i + 1] || '', head.length)) {
       flushPara();
-      var body = [];
+      var body = [], rule = lines[i + 1];
       for (i += 2; i < lines.length && lines[i].trim() && lines[i].indexOf('|') >= 0; i++) {
         body.push(mdCells(lines[i]));
       }
       i--;
+      // Numbers to the right, so their digits line up (`rouh/first_exact.py`, table_align).
+      var exact = window.RouhExact, stand = exact && exact.on('table_align') ? exact.columns(mdCells(rule), body) : [];
+      var side = function (/** @type {number} */ n) { return stand[n] ? ' class="' + stand[n] + '"' : ''; };
       out.push('<table class="md-table"><thead><tr>' +
-        head.map(function (c) { return '<th>' + mdInline(c) + '</th>'; }).join('') +
+        head.map(function (c, n) { return '<th' + side(n) + '>' + mdInline(c) + '</th>'; }).join('') +
         '</tr></thead><tbody>' +
         body.map(function (r) {
-          return '<tr>' + r.map(function (c) { return '<td>' + mdInline(c) + '</td>'; }).join('') + '</tr>';
+          return '<tr>' + r.map(function (c, n) { return '<td' + side(n) + '>' + mdInline(c) + '</td>'; }).join('') + '</tr>';
         }).join('') +
         '</tbody></table>');
       continue;
@@ -1008,6 +1013,6 @@ function drawBlock(b) {
   }
 }
 
-export { withoutReplies, blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
+export { withoutReplies, blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, HTML_FRAME_CSP, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
   htmlFrameHeight, IMAGE_PROXY, imageBlock, labelled, mdCells, mdInline, mdIsRule, pictureSrc, renderMarkdown, sourcesBlock,
   sourcesLast, svgEl, worthProxying };

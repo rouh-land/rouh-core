@@ -29828,6 +29828,149 @@
    "line": "Save the file as it is",
    "area": "chat",
    "where": "Under a spreadsheet file opened from a chat"
+  },
+  "n83-note": {
+   "at": [
+    ".exa-note a"
+   ],
+   "name": "A note",
+   "say": "Jumps down to the source or remark this small number stands for, at the end of the answer.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Read the note a small number stands for",
+   "area": "chat",
+   "where": "On a small number in an answer"
+  },
+  "n83-back": {
+   "at": [
+    ".exa-back"
+   ],
+   "name": "Back to your place",
+   "say": "Scrolls up again to the exact sentence whose small number sent you down here, so you can carry on reading.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Go back from a note",
+   "area": "chat",
+   "where": "At the end of a note under an answer"
+  },
+  "n83-fix": {
+   "at": [
+    ".exa-fix"
+   ],
+   "name": "Ask Rouh to fix it",
+   "say": "Writes what is wrong into your message box, with the number worked out here. Nothing is sent until you send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Have a wrong number put right",
+   "area": "chat",
+   "where": "Under a sum, a table or a list that does not come out"
+  },
+  "n83-blank": {
+   "at": [
+    ".exa-blank"
+   ],
+   "name": "A blank to fill in",
+   "say": "Type what belongs here. The same blank changes everywhere in this answer, and Copy takes your words with it. Tab goes to the next one.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Fill in a blank of a draft",
+   "area": "chat",
+   "where": "On words in square brackets in an answer"
+  },
+  "n83-try": {
+   "at": [
+    ".exa-try"
+   ],
+   "name": "See it working",
+   "say": "Opens the page or picture this code makes, inside Rouh. It can reach nothing of yours, and nothing on the internet.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See what a piece of code makes",
+   "area": "chat",
+   "where": "Under a web page or drawing written as code"
+  },
+  "n83-place": {
+   "at": [
+    ".exa-place"
+   ],
+   "name": "An address on the map",
+   "say": "Opens Google Maps in a new tab with this street already searched for, so you can see it and ask for directions.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See where a street is",
+   "area": "chat",
+   "where": "On a street address in an answer"
+  },
+  "n83-bars": {
+   "at": [
+    ".exa-as-bars"
+   ],
+   "name": "See it as bars",
+   "say": "Draws one column of this table as bars, longest for the most. Press it again for the table.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See a table as bars",
+   "area": "chat",
+   "where": "Under a table opened at full size"
+  },
+  "n83-turn": {
+   "at": [
+    ".exa-as-turn"
+   ],
+   "name": "Swap rows and columns",
+   "say": "Turns the table, so what stood across the top reads down the side. Press it again for the table as it was.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Turn a table round",
+   "area": "chat",
+   "where": "Under a table opened at full size"
+  },
+  "n83-col": {
+   "at": [
+    ".exa-col"
+   ],
+   "name": "This column as bars",
+   "say": "Pick which numbers are drawn: the bars change at once to the ones under this heading, and the table itself is untouched.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Pick the column drawn as bars",
+   "area": "chat",
+   "where": "Over the bars of a table"
+  },
+  "n83-day": {
+   "at": [
+    ".exa-day-go"
+   ],
+   "name": "Write the date in",
+   "say": "Writes the day's full date after your words, so nobody has to work it out. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Write a day's date into your message",
+   "area": "chat",
+   "where": "Over the message box, after words such as next Friday"
+  },
+  "n83-next": {
+   "at": [
+    ".exa-next-go"
+   ],
+   "name": "Go to the next blank",
+   "say": "Selects the next words in square brackets in your message, so what you type takes their place. Tab does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Go to the next blank in your message",
+   "area": "chat",
+   "where": "Over the message box, when your message holds blanks"
   }
  },
  "aside": {

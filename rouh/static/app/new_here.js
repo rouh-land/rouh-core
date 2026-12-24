@@ -33,6 +33,7 @@ import { CANVAS, canvasLoad, threadName, WS } from 'app/runs.js';
 import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 import { shared } from 'app/shared.js';
+import { HTML_FRAME_CSP } from 'app/cardblocks.js';
 
 /** @type {{on: string[]}} */
 var HERE = (function () {
@@ -6956,6 +6957,7 @@ function knownTableOpen(table, from) {
     dlg.appendChild(foot);
   }
   handyTableDress(dlg, body, copy);
+  exaTableDress(dlg, body, copy);
   dlg.addEventListener('close', function () { dlg.remove(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   document.body.appendChild(dlg);
@@ -9273,7 +9275,7 @@ if (SMOOTH.on.length && $('transcript')) {
       setlCopy(Promise.resolve(said)).then(function (ok) {
         if (!ok) { notify('The browser did not allow the copy.', { tone: 'warning' }); return; }
         copy.classList.add('copied');
-        window.setTimeout(function () { copy.classList.remove('copied'); }, 1600);
+        window.setTimeout(function () { copy.classList.remove('copied'); }, 5000);
         smoUsed('quote_copy', 'copied', said.length + ' characters');
       });
     });
@@ -9334,6 +9336,9 @@ function smoHtml(turn) {
   var out = document.createElement('div');
   answerBodies(turn).forEach(function (body) {
     var copy = /** @type {Element} */ (body.cloneNode(true));
+    // A formula goes as it was written, which any document takes; a filled blank as its words.
+    copy.querySelectorAll('.exa-math').forEach(function (n) { n.replaceWith(/** @type {HTMLElement} */ (n).dataset.tex || ''); });
+    copy.querySelectorAll('.exa-check, .exa-back').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.act, .ctl, .smo-saved, .kind-copy, .kn-table-open, .hd-code-save, .step-tick, .smo-colour, .task-ref-icon, .tap-choices, svg, script, style, img').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.smo-tick').forEach(function (n) { n.replaceWith(n.classList.contains('done') ? '☑ ' : '☐ '); });
     out.append.apply(out, Array.prototype.slice.call(copy.childNodes));
@@ -9767,3 +9772,1147 @@ if (smoOn('drag_out')) {
 }
 
 window.RouhSmooth = { on: smoOn, used: smoUsed, rich: smoRich };
+
+
+/* ---------- Night 83: an answer checked, and ready to use (`rouh/first_exact.py`) ----------
+
+   Told which are on in `#rouhFirstExact`; each use is told to the server (`POST /api/first-exact`).
+   app/cardblocks.js asks `window.RouhExact` as it draws an answer (math_look, note_marks, table_align),
+   and app/transcript.js for the words a filled blank puts into a copy (blank_fill). */
+
+/** @type {{on: string[]}} */
+var EXACT = (function () {
+  try {
+    var node = document.getElementById('rouhFirstExact');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function exaOn(name) { return EXACT.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function exaUsed(name, event, detail) {
+  if (!exaOn(name)) return;
+  gentleFetch('/api/first-exact', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* --- math_look: a formula as MathML, which every browser draws by itself --- */
+
+var EXA_SIGNS = /** @type {Record<string, string>} */ ({ times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠',
+  approx: '≈', equiv: '≡', sim: '∼', propto: '∝', infty: '∞', partial: '∂', nabla: '∇', to: '→', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', Leftarrow: '⇐',
+  Leftrightarrow: '⇔', leftrightarrow: '↔', implies: '⇒', iff: '⇔', mapsto: '↦', in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', supset: '⊃', cup: '∪', cap: '∩', emptyset: '∅',
+  forall: '∀', exists: '∃', neg: '¬', land: '∧', lor: '∨', angle: '∠', perp: '⊥', parallel: '∥', circ: '∘', bullet: '•', star: '⋆', ldots: '…', cdots: '⋯', dots: '…', vdots: '⋮', ddots: '⋱',
+  mid: '|', vert: '|', Vert: '‖', lvert: '|', rvert: '|', langle: '⟨', rangle: '⟩', lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉', setminus: '∖', ll: '≪', gg: '≫', therefore: '∴', because: '∵', degree: '°', prime: '′' });
+var EXA_LETTERS = /** @type {Record<string, string>} */ ({ alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ϵ', varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ',
+  lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'ϕ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ',
+  Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω', hbar: 'ℏ', ell: 'ℓ', Re: 'ℜ', Im: 'ℑ' });
+var EXA_BIG = /** @type {Record<string, string>} */ ({ sum: '∑', prod: '∏', int: '∫', iint: '∬', oint: '∮', bigcup: '⋃', bigcap: '⋂' });
+// A letter leans by its style and not by a sign of its own, which many phones have no font for.
+var EXA_NAMES = /^(?:sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|log|ln|exp|det|dim|ker|gcd|deg|arg)$/;
+var EXA_UNDER = /^(?:lim|max|min|sup|inf)$/;
+var EXA_OVER = /** @type {Record<string, string>} */ ({ hat: '^', widehat: '^', bar: '‾', overline: '‾', vec: '→', tilde: '~', dot: '˙', ddot: '¨' });
+var EXA_BOLD = /** @type {Record<string, string>} */ ({ R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ', P: 'ℙ', E: '𝔼' });
+
+/** A formula as a model writes it, drawn; '' for one with a word this does not know, which is then left as it
+ * was written. @param {string} tex @param {boolean} block on a line of its own @returns {string} */
+function exaTex(tex, block) {
+  var toks = tex.match(/\\[a-zA-Z]+\*?|\\[^a-zA-Z]|\d+(?:\.\d+)?|\s+|[^\s]/gu) || [], at = 0;
+  var skip = function () { while (at < toks.length && /^\s/.test(toks[at])) at++; };
+  var mo = function (/** @type {string} */ s, /** @type {string} */ more) { return '<mo' + (more || '') + '>' + htmlSafe(s) + '</mo>'; };
+  /** The words in the braces that come next, as they are. */
+  var raw = function () {
+    skip();
+    if (toks[at] !== '{') return toks[at++] || '';
+    var deep = 0, out = '';
+    for (; at < toks.length; at++) {
+      if (toks[at] === '{' && !deep++) continue;
+      if (toks[at] === '}' && !--deep) { at++; return out; }
+      out += toks[at];
+    }
+    throw new Error('open');
+  };
+  /** @param {(t: string) => boolean} end @returns {string} */
+  var row = function (end) {
+    var out = '';
+    for (skip(); at < toks.length && !end(toks[at]); skip()) out += scripted();
+    return out;
+  };
+  /** One thing: a letter, a number, what is in braces. @returns {string} */
+  var one = function () {
+    skip();
+    if (at >= toks.length) throw new Error('end');
+    var t = toks[at++];
+    if (t === '{') { var in_ = row(function (x) { return x === '}'; }); if (toks[at++] !== '}') throw new Error('open'); return '<mrow>' + in_ + '</mrow>'; }
+    if (/^\d/.test(t)) return '<mn>' + t + '</mn>';
+    if (/^\p{L}$/u.test(t)) return '<mi mathvariant="normal" class="exa-letter">' + t + '</mi>';
+    if (t === '}' || t === '&' || t === '^' || t === '_' || t === '\\\\') throw new Error('stray');
+    if (t[0] !== '\\' || t.length === 1) return t === "'" ? mo('′', '') : mo(t === '-' ? '−' : t, /[()[\]|]/.test(t) ? ' stretchy="false"' : '');
+    var w = t.slice(1);
+    if (/^[%$#_&{}|]$/.test(w)) return mo(w === '|' ? '‖' : w, ' stretchy="false"');
+    if (/^[,:;! ]$/.test(w) || w === 'quad' || w === 'qquad') return '<mspace width="' + ({ ',': '0.17em', ':': '0.22em', ';': '0.28em', '!': '0', ' ': '0.3em', quad: '1em', qquad: '2em' }[w]) + '"></mspace>';
+    if (/^[dt]?frac$/.test(w)) { var top = one(); return '<mfrac>' + top + one() + '</mfrac>'; }
+    if (/^[dt]?binom$/.test(w)) { var over = one(); return mo('(', '') + '<mfrac linethickness="0">' + over + one() + '</mfrac>' + mo(')', ''); }
+    if (w === 'sqrt') {
+      skip();
+      if (toks[at] !== '[') return '<msqrt>' + one() + '</msqrt>';
+      at++;
+      var root = row(function (x) { return x === ']'; });
+      at++;
+      return '<mroot>' + one() + '<mrow>' + root + '</mrow></mroot>';
+    }
+    if (/^(?:text|textbf|textit|mathrm|operatorname|mbox)\*?$/.test(w)) return '<mtext>' + htmlSafe(raw()).replace(/^ | $/g, ' ') + '</mtext>';
+    if (/^(?:mathbf|boldsymbol|bm)$/.test(w)) return '<mrow style="font-weight:700">' + one() + '</mrow>';
+    if (/^(?:mathcal|mathit|displaystyle|textstyle|limits|nolimits|mathsf)$/.test(w)) return /style$|limits$/.test(w) ? '' : one();
+    if (w === 'mathbb') { var letter = raw(); if (!EXA_BOLD[letter]) throw new Error(letter); return '<mi>' + EXA_BOLD[letter] + '</mi>'; }
+    if (w === 'boxed') return '<mrow class="exa-boxed">' + one() + '</mrow>';
+    if (EXA_OVER[w]) return '<mover accent="true">' + one() + mo(EXA_OVER[w], /over|wide|bar|vec/.test(w) ? '' : ' stretchy="false"') + '</mover>';
+    if (w === 'underline') return '<munder>' + one() + mo('_', '') + '</munder>';
+    if (/^[bB]igg?[lrm]?$/.test(w)) return one();
+    if (w === 'left') {
+      var open = edge(), inner = row(function (x) { return x === '\\right'; });
+      if (toks[at++] !== '\\right') throw new Error('left');
+      return '<mrow>' + open + inner + edge() + '</mrow>';
+    }
+    if (w === 'begin') return grid(raw());
+    if (EXA_BIG[w]) return mo(EXA_BIG[w], ' largeop="true"');
+    if (EXA_NAMES.test(w) || EXA_UNDER.test(w)) return '<mi mathvariant="normal">' + w + '</mi><mspace width="0.17em"></mspace>';
+    if (EXA_LETTERS[w]) return '<mi mathvariant="normal"' + (/^[A-Z]/.test(w) ? '' : ' class="exa-letter"') + '>' + EXA_LETTERS[w] + '</mi>';
+    if (EXA_SIGNS[w]) return mo(EXA_SIGNS[w], '');
+    throw new Error(w);
+  };
+  /** What stands at a side of \left and \right. */
+  var edge = function () {
+    skip();
+    var t = toks[at++] || '';
+    if (t === '.') return '';
+    var w = t.replace(/^\\/, '');
+    return mo(EXA_SIGNS[w] || (t === '\\|' ? '‖' : w), ' stretchy="true"');
+  };
+  /** Rows and columns: a matrix, cases, lines set out one under another. @param {string} name */
+  var grid = function (name) {
+    var plain = name.replace('*', '');
+    if (!/^(?:[pbvBV]?matrix|cases|aligned|align|gathered|equation|split|array)$/.test(plain)) throw new Error(name);
+    if (plain === 'array') raw();
+    var rows = '', cells = '', lined = /^(?:align|aligned|split)$/.test(plain), col = 0;
+    var cell = function () {
+      var in_ = row(function (x) { return x === '&' || x === '\\\\' || x === '\\end'; });
+      cells += '<mtd' + (lined || plain === 'cases' ? ' style="text-align:' + (lined && col % 2 === 0 ? 'right' : 'left') + '"' : '') + '><mrow>' + in_ + '</mrow></mtd>';
+      col++;
+    };
+    for (;;) {
+      cell();
+      var t = toks[at++];
+      if (t === '&') continue;
+      if (t !== '\\\\' && t !== '\\end') throw new Error('grid');
+      if (cells !== '<mtd><mrow></mrow></mtd>') rows += '<mtr>' + cells + '</mtr>';
+      cells = ''; col = 0;
+      if (t === '\\end') { raw(); break; }
+      skip();
+      if (toks[at] === '\\end') { at++; raw(); break; }
+    }
+    var ends = /** @type {Record<string, string>} */ ({ pmatrix: '()', bmatrix: '[]', Bmatrix: '{}', vmatrix: '||', Vmatrix: '‖‖', cases: '{' })[plain] || '';
+    return '<mrow>' + (ends[0] ? mo(ends[0], ' stretchy="true"') : '') + '<mtable' + (lined ? ' columnspacing="0"' : '') + '>' + rows + '</mtable>' + (ends[1] ? mo(ends[1], ' stretchy="true"') : '') + '</mrow>';
+  };
+  /** One thing with what stands above and below it. @returns {string} */
+  var scripted = function () {
+    skip();
+    var t = toks[at] || '', base = one(), low = '', high = '';
+    if (/^\\(?:begin|left)$/.test(t)) base = '<mrow>' + base + '</mrow>';
+    for (skip(); toks[at] === '_' || toks[at] === '^' || toks[at] === "'" || /^\\(?:no)?limits$/.test(toks[at] || ''); skip()) {
+      var k = toks[at++];
+      if (k[0] === '\\') continue;
+      if (k === '_') low += one(); else high += k === "'" ? mo('′', '') : one();
+    }
+    if (!low && !high) return base;
+    var name = t.slice(1), under = EXA_UNDER.test(name) || (block && !!EXA_BIG[name] && !/int$/.test(name));
+    // A name such as lim and the space after it are one thing.
+    base = '<mrow>' + base.replace(/<mspace width="0\.17em"><\/mspace>$/, '') + '</mrow>';
+    low = '<mrow>' + low + '</mrow>'; high = '<mrow>' + high + '</mrow>';
+    var tag = low !== '<mrow></mrow>' && high !== '<mrow></mrow>' ? (under ? 'munderover' : 'msubsup') : low !== '<mrow></mrow>' ? (under ? 'munder' : 'msub') : (under ? 'mover' : 'msup');
+    return '<' + tag + '>' + base + (/under|sub/.test(tag) ? low : '') + (/over|sup/.test(tag) ? high : '') + '</' + tag + '>' + (EXA_UNDER.test(name) ? '<mspace width="0.17em"></mspace>' : '');
+  };
+  try {
+    var out = row(function () { return false; });
+    if (!out) return '';
+    return '<span class="exa-math' + (block ? ' block' : '') + '" data-tex="' + htmlSafe(tex.trim()).replace(/"/g, '&quot;') + '"><math' + (block ? ' display="block"' : '') + '><mrow>' + out + '</mrow></math></span>';
+  } catch (err) { return ''; }
+}
+
+/** Whether what stands between two dollar signs is a formula and not two prices. @param {string} s */
+function exaIsMath(s) {
+  if (/\\[a-zA-Z]|[\^_]/.test(s)) return !/[a-z]{5,} [a-z]{3,} /i.test(s.replace(/\\text\{[^}]*\}/g, ''));
+  return /^[a-zA-Z]'?(?:\([a-z]\))?$/.test(s) || (/[=<>+]/.test(s) && /[a-zA-Z]/.test(s) && !/[a-zA-Z]{3,}/.test(s));
+}
+
+var EXA_NOTES = 0;
+
+/** What an answer's words are before they are drawn, with each formula and footnote kept aside, and how they
+ * are put back. @param {string} src @param {(s: string) => string} inline how a line's own marks are drawn */
+function exaBefore(src, inline) {
+  var maths = exaOn('math_look'), notes = exaOn('note_marks');
+  if (!(maths && /\$|\\\(|\\\[/.test(src)) && !(notes && /\[\^[^\]\s]+\]/.test(src))) return null;
+  /** @type {string[]} */
+  var kept = [];
+  var keep = function (/** @type {string} */ html) { kept.push(html); return '' + (kept.length - 1) + ''; };
+  /** @type {Record<string, string>} */
+  var said = {};
+  /** @type {string[]} */
+  var order = [];
+  var no = ++EXA_NOTES;
+  // Code stays as it is, in a box or in a line.
+  var parts = src.replace(/\r/g, '').split(/(^[ \t]*(?:```|~~~)[\s\S]*?(?:^[ \t]*(?:```|~~~)[^\n]*$|$(?![\s\S]))|`[^`\n]+`)/m);
+  var each = function (/** @type {(s: string) => string} */ f) { parts = parts.map(function (p, i) { return i % 2 ? p : f(p); }); };
+  if (maths) each(function (p) {
+    var draw = function (/** @type {string} */ whole, /** @type {string} */ tex, /** @type {boolean} */ block) { var got = tex.length > 1500 ? '' : exaTex(tex, block); return got ? keep(got) : whole; };
+    return p.replace(/\$\$([\s\S]+?)\$\$/g, function (w, t) { return draw(w, t, true); })
+      .replace(/\\\[([\s\S]+?)\\\]/g, function (w, t) { return draw(w, t, true); })
+      .replace(/\\\((.+?)\\\)/g, function (w, t) { return draw(w, t, false); })
+      .replace(/(^|[^\\$\w])\$(?=\S)([^$\n]{1,200}?[^\s\\$]|[^\s$\\])\$(?![\d$])/g, function (w, b, t) { return exaIsMath(t) ? b + draw(w.slice(b.length), t, false) : w; });
+  });
+  if (notes) {
+    each(function (p) {
+      return p.replace(/^\[\^([^\]\s]+)\]:[ \t]+(.+(?:\n[ \t]{2,}\S.*)*)\n?/gm, function (_, id, words) { said[id] = words.replace(/\n\s+/g, ' '); return ''; });
+    });
+    each(function (p) {
+      return p.replace(/\s?\[\^([^\]\s]+)\]/g, function (w, id) {
+        if (!said[id]) return w;
+        var n = order.indexOf(id) + 1, again = n > 0;
+        if (!again) n = order.push(id);
+        return keep('<sup class="exa-note"><a href="#exa-note-' + no + '-' + n + '"' + (again ? '' : ' id="exa-from-' + no + '-' + n + '"') + ' aria-label="Note ' + n + '">' + n + '</a></sup>');
+      });
+    });
+  }
+  if (!kept.length) return null;
+  var back = function (/** @type {string} */ html) { return html.replace(/(\d+)/g, function (_, n) { return kept[Number(n)]; }); };
+  return { src: parts.join(''), after: function (/** @type {string} */ html) {
+    return back(html) + (order.length ? '<ol class="exa-notes">' + order.map(function (id, i) {
+      return '<li id="exa-note-' + no + '-' + (i + 1) + '">' + back(inline(said[id])) + ' <a class="exa-back" href="#exa-from-' + no + '-' + (i + 1) + '" aria-label="Back to where you were reading">↑</a></li>';
+    }).join('') + '</ol>' : '');
+  } };
+}
+
+if (exaOn('note_marks')) document.addEventListener('click', function (e) {
+  var a = e.target instanceof Element ? /** @type {HTMLAnchorElement | null} */ (e.target.closest('.exa-note a, a.exa-back')) : null;
+  var to = a ? document.getElementById(String(a.getAttribute('href')).slice(1)) : null, t = $('transcript');
+  if (!a || !to || !t || !t.contains(to)) return;
+  e.preventDefault();
+  // Only the chat itself moves, never the page round it.
+  var box = t.getBoundingClientRect(), there = to.getBoundingClientRect();
+  if (there.top < box.top + 80 || there.bottom > box.bottom - 80) t.scrollTop += there.top - box.top - box.height * 0.35;
+  to.classList.add('exa-here');
+  window.setTimeout(function () { if (to) to.classList.remove('exa-here'); }, 1600);
+  var next = /** @type {HTMLElement | null} */ (to.matches('a') ? to : to.querySelector('.exa-back'));
+  if (next) next.focus({ preventScroll: true });
+  if (a.closest('.exa-note')) exaUsed('note_marks', 'went', '');
+});
+
+/* --- table_align --- */
+
+/** How each column of a table stands: '' as it is, 'exa-r' to the right, 'exa-c' in the middle.
+ * @param {string[]} rule the cells under the heading, with their colons @param {string[][]} rows @returns {string[]} */
+function exaColumns(rule, rows) {
+  return rule.map(function (c, i) {
+    if (/^:-+:$/.test(c)) return 'exa-c';
+    if (/^-+:$/.test(c)) return 'exa-r';
+    if (/^:/.test(c)) return '';
+    var said = rows.map(function (r) { return String(r[i] || '').replace(/[*_~]/g, '').trim(); }).filter(function (s) { return s && !/^(?:[-–—]|n\/a)$/i.test(s); });
+    if (!i || said.length < 2) return '';
+    var years = said.every(function (s) { return /^(?:19|20)\d{2}$/.test(s); });
+    return !years && said.every(function (s) { return !!handyNumber(s); }) ? 'exa-r' : '';
+  });
+}
+
+/* --- an answer dressed once it is whole --- */
+
+var EXA_SKIP = 'code, pre, a, button, input, kbd, samp, textarea, sup, .exa-check, .exa-math, .tap-choices, .cites, .card-head, .tool, .smo-yours';
+
+/** The words the person asked this answer with. @param {Element} turn */
+function exaAsked(turn) {
+  var n = turn.previousElementSibling;
+  while (n && !(n.classList.contains('user') && !n.classList.contains('steered'))) n = n.previousElementSibling;
+  return n ? answerBodies(n).map(function (b) { return String(/** @type {any} */ (b).__raw || b.textContent || ''); }).join('\n').slice(0, 6000) : '';
+}
+
+/** The words of a part of an answer without what Rouh's page put in them. @param {Element} n */
+function exaWords(n) {
+  var c = /** @type {Element} */ (n.cloneNode(true));
+  c.querySelectorAll('.smo-yours, .smo-saved, .exa-check, .exa-try, .act, .ctl, .kind-copy, .kn-table-open, .step-tick, .exa-notes, .exa-note, svg').forEach(function (x) { x.remove(); });
+  c.querySelectorAll('br').forEach(function (b) { b.replaceWith(' '); });
+  c.querySelectorAll('p, li, h3, h4, h5, h6, td, th').forEach(function (b) { b.append(' '); });
+  return (c.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+/** @param {number} n */
+function exaSay(n) { return n.toLocaleString(undefined, { maximumFractionDigits: 6 }); }
+
+/** A line that says what the page worked out, where it is about, with a way to have it put right.
+ * @param {Element} after @param {string} name @param {string} says @param {string} [ask] what is written to Rouh; none where all is well */
+function exaLine(after, name, says, ask) {
+  var p = el('p', 'exa-check');
+  p.dataset.exa = name;
+  p.appendChild(el('span', null, says));
+  if (ask) {
+    var words = ask, b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-fix', 'Ask Rouh to fix it'));
+    b.type = 'button';
+    b.title = 'Writes it in your message box, for you to send';
+    b.addEventListener('click', function () {
+      var box = handyBox();
+      if (!box) return;
+      var had = box.value.replace(/\s+$/, '');
+      if (had.indexOf(words) < 0) warmPut(box, had.length, box.value.length, (had ? '\n' : '') + words);
+      box.focus();
+      growInput();
+      // It is in the box now; what is wrong is still said.
+      b.hidden = true;
+      exaUsed(name, 'asked', '');
+    });
+    p.appendChild(b);
+  }
+  after.after(p);
+}
+
+/* sum_check */
+
+var EXA_SUM = /(^|[\s:;,("“=≈])([(€$£]*\d[\d.,]*%?(?:\s?[)]?\s?[+\-−–×x*·÷/]\s?[(€$£]*\d[\d.,]*%?\)?)+)\s?=\s?([-−]?)[€$£]?\s?(\d[\d.,]*\d|\d)(%?)(?!\d)/g;
+
+/** @param {Element} body */
+function exaSums(body) {
+  var said = 0;
+  body.querySelectorAll('p, li, td').forEach(function (line) {
+    if (said >= 3 || line.closest('.exa-check, blockquote .exa-check') || line.querySelector('p, li')) return;
+    var words = exaWords(line), m;
+    EXA_SUM.lastIndex = 0;
+    while (said < 3 && (m = EXA_SUM.exec(words))) {
+      var after = words.slice(m.index + m[0].length);
+      // One step of a longer sum, or an answer in another unit than its numbers.
+      if (/^\s?[+\-−×x*·÷/^=(](?![a-z])/i.test(after) && !/^\s?-\s/.test(after)) continue;
+      if (/^\s?(?:k|m|bn|b|million|billion|thousand|h|hrs?|hours?|min(?:ute)?s?|sec(?:ond)?s?|days?|weeks?|months?|years?|dozen)\b/i.test(after)) continue;
+      if (/[\p{L}\d)^]\s?[+\-−×x*·÷/^]\s?$/u.test(words.slice(0, m.index + m[1].length))) continue;
+      var left = m[2].replace(/[€$£]/g, '').replace(/·/g, '*').replace(/[.,]$/, '');
+      // A day or a part of an address is no sum.
+      if (/^\d{1,4}([-/.])\d{1,2}\1\d{1,4}$/.test(left.replace(/\s/g, ''))) continue;
+      var is = smoSum(left), right = smoSum(m[4] + '+0');
+      if (is == null || right == null) continue;
+      if (m[3]) right = -right;
+      var places = (m[4].match(/[.,](\d{1,2}|\d{4,})$/) || ['', ''])[1].length;
+      var tries = m[5] ? [is * 100, is] : [is, is * 100];
+      var exact = !/[÷/%.]/.test(left), near = function (/** @type {number} */ n) {
+        var off = Math.abs(n - Number(right));
+        return off <= Math.pow(10, -places) * (exact ? 0.5 : 1) + 1e-9 || (!exact && off <= Math.abs(n) * 0.006);
+      };
+      if (near(tries[0]) || ((m[5] || /[÷/]/.test(left)) && near(tries[1]))) continue;
+      // 1.000 is a thousand in much of Europe: read that way too before it is called wrong.
+      if (/\d\.\d{3}(?!\d)/.test(m[0])) {
+        var flat = function (/** @type {string} */ x) { return smoSum(x.replace(/\.(?=\d{3}(?!\d))/g, '')); };
+        var one = flat(left), two = flat(m[4] + '+0');
+        if (one != null && two != null && Math.abs(one - two) <= Math.abs(one) * 0.006) continue;
+      }
+      var good = m[5] ? tries[0] : is, rounded = Math.round(good * 100) / 100;
+      var sum = m[2].trim(), mark = m[5] || '';
+      exaLine(line.tagName === 'P' && !line.closest('li') ? line : line.lastElementChild && line.lastElementChild.matches('ul, ol') ? line.lastElementChild : line.lastChild instanceof Element ? line.lastChild : line.appendChild(document.createElement('span')),
+        'sum_check', sum + ' is ' + exaSay(rounded) + mark + ', not ' + m[3] + m[4] + mark + '.',
+        'Check this sum: ' + sum + ' is ' + exaSay(rounded) + mark + ', not ' + m[3] + m[4] + mark + '. Put it right, and everything that follows from it.');
+      said += 1;
+    }
+  });
+}
+
+/* total_check and share_check */
+
+var EXA_SPLIT = /\b(?:shares?|split|allocat\w*|portions?|proportions?|weight(?:s|ing)?|breakdown|distribut\w*|portfolio|mix|divid(?:e|ed)|% of (?:the )?(?:total|budget|income|time|whole))\b|разпредел|дял|дялове/i;
+
+/** A percentage alone in a cell. @param {string} s */
+function exaPercent(s) { var m = /^~?(\d+(?:[.,]\d+)?)\s?%$/.exec(s.trim()); return m ? Number(m[1].replace(',', '.')) : null; }
+
+/** What does not make 100, or '' when it does, or is not a split at all. @param {number[]} parts */
+function exaNotWhole(parts) {
+  var sum = Math.round(parts.reduce(function (a, b) { return a + b; }, 0) * 100) / 100;
+  if (parts.length < 3 || sum < 75 || sum > 130 || Math.abs(sum - 100) <= Math.max(1, parts.length * 0.5)) return '';
+  return exaSay(sum) + '%';
+}
+
+/** @param {Element} body @param {string} asked */
+function exaTables(body, asked) {
+  body.querySelectorAll('table').forEach(function (x) {
+    var table = /** @type {HTMLTableElement} */ (x), head = table.tHead ? table.tHead.rows[0] : null, rows = handyRows(table);
+    if (!head || rows.length < 3 || table.closest('dialog')) return;
+    var after = table.closest('.kind-table') || table, last = rows[rows.length - 1], totals = rows.filter(handyTotalRow);
+    var before = after.previousElementSibling ? exaWords(after.previousElementSibling) : '';
+    Array.prototype.forEach.call(head.cells, function (/** @type {HTMLTableCellElement} */ h, /** @type {number} */ col) {
+      var name = handyCell(h);
+      if (!col || !name) return;
+      var isTotal = totals.length === 1 && totals[0] === last;
+      var cells = rows.slice(0, isTotal ? -1 : undefined).map(function (r) { return handyCell(r.cells[col]); });
+      var parts = cells.map(exaPercent);
+      if (exaOn('share_check') && !after.nextElementSibling?.matches('.exa-check') && parts.every(function (p) { return p != null; }) && EXA_SPLIT.test(name + ' ' + before + ' ' + asked)) {
+        var not = exaNotWhole(/** @type {number[]} */ (parts));
+        if (not) { exaLine(after, 'share_check', 'The ' + name + ' column adds up to ' + not + ', not 100%.', 'The ' + name + ' column of your table adds up to ' + not + ', not 100%. Put it right.'); return; }
+      }
+      if (!exaOn('total_check') || !isTotal || handyNoSum(name)) return;
+      // What is taken off is often written without its minus.
+      if (rows.some(function (r) { return /discount|refund|less\b|minus|deduct|credit|отстъпка/i.test(handyCell(r.cells[0])); })) return;
+      var total = handyNumber(handyCell(last.cells[col])), nums = cells.filter(Boolean).map(handyNumber);
+      if (!total || nums.length < 2 || total.unit.indexOf('%') >= 0 || nums.some(function (n) { return !n || !total || n.unit !== total.unit; })) return;
+      var places = 0, sum = 0;
+      nums.concat([total]).forEach(function (n) { if (n) places = Math.max(places, (String(n.n).split('.')[1] || '').length); });
+      nums.forEach(function (n) { if (n) sum += n.n; });
+      sum = Math.round(sum * 1e4) / 1e4;
+      if (Math.abs(sum - total.n) <= Math.pow(10, -places) * 1.01) return;
+      var was = handyCell(last.cells[col]), shown = /^\D*\d/.test(was) && total.unit && !/^[\d(+−-]/.test(was) ? total.unit + exaSay(sum) : exaSay(sum) + (total.unit ? ' ' + total.unit : '');
+      exaLine(after, 'total_check', 'The ' + name + ' column adds up to ' + shown + ', not ' + was + '.', 'The ' + name + ' column of your table adds up to ' + shown + ', not ' + was + '. Put it right, and everything that follows from it.');
+    });
+  });
+}
+
+/** A list that splits something. @param {Element} body @param {string} asked */
+function exaSplits(body, asked) {
+  body.querySelectorAll('ul, ol').forEach(function (list) {
+    if (list.closest('li, .exa-notes') || list.children.length < 3) return;
+    var parts = Array.prototype.map.call(list.children, function (/** @type {Element} */ li) {
+      var got = exaWords(li).match(/\d+(?:[.,]\d+)?\s?%/g);
+      return got && got.length === 1 ? Number(got[0].replace(/\s?%/, '').replace(',', '.')) : null;
+    });
+    var before = list.previousElementSibling ? exaWords(list.previousElementSibling) : '';
+    if (parts.some(function (/** @type {number | null} */ p) { return p == null; }) || !EXA_SPLIT.test(before + ' ' + asked)) return;
+    var not = exaNotWhole(/** @type {number[]} */ (parts));
+    if (not) exaLine(list, 'share_check', 'These add up to ' + not + ', not 100%.', 'The percentages in your list add up to ' + not + ', not 100%. Put it right.');
+  });
+}
+
+/* limit_check */
+
+var EXA_NO = '(\\d{1,3}(?:[, ]\\d{3})+|\\d+)';
+var EXA_LIMIT = new RegExp('\\b(?:under|within|below|at most|no (?:more|longer) than|not more than|up to|max(?:imum)?(?: of)?|(?:fewer|less|shorter) than|limit(?: of|:)?|до|най-много|под)\\s+' + EXA_NO + '[ -]?(words?|characters?|chars?|letters|думи|знака|символа)'
+  + '|' + EXA_NO + '[ -]?(words?|characters?|chars?|letters|думи|знака|символа)(?: (?:or (?:less|fewer|under)|max(?:imum)?|limit|at most|tops))', 'iu');
+
+/** @param {string} s @param {boolean} words */
+function exaCount(s, words) { return words ? (s.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-.,@/]*/gu) || []).length : Array.from(s).length; }
+
+/** @param {Element} body @param {string} asked */
+function exaLimit(body, asked) {
+  var m = EXA_LIMIT.exec(asked);
+  if (!m) return;
+  var most = Number((m[1] || m[3]).replace(/[, ]/g, '')), unit = m[2] || m[4], words = /^(?:words?|думи)$/i.test(unit);
+  if (!(most >= 5)) return;
+  var name = words ? 'words' : 'characters', block = body.querySelector('.b-text') || body;
+  var kids = Array.prototype.filter.call(block.children, function (/** @type {Element} */ k) { return !k.matches('.exa-check, .smo-mail, .exa-notes, hr'); });
+  var lists = kids.filter(function (/** @type {Element} */ k) { return k.matches('ul, ol') && k.children.length > 1; });
+  // Several to choose from, each to its own length.
+  if (lists.length === 1 && /\beach\b|\b(?:headlines?|titles?|subject lines?|taglines?|slogans?|names?|options?|versions?|tweets?|posts?|captions?|descriptions?)\b/i.test(asked)) {
+    var longest = 0, over = 0;
+    Array.prototype.forEach.call(lists[0].children, function (/** @type {Element} */ li) {
+      var n = exaCount(exaWords(li).replace(/\s*[([]\d+ ?(?:words?|characters?|chars?)[)\]]\s*$/i, '').replace(/^["“](.*)["”]$/, '$1'), words);
+      longest = Math.max(longest, n);
+      if (n > most) over += 1;
+    });
+    exaLine(lists[0], 'limit_check', over ? over + ' of these ' + (over === 1 ? 'has' : 'have') + ' more than ' + exaSay(most) + ' ' + name + '. The longest has ' + exaSay(longest) + '.'
+      : 'The longest has ' + exaSay(longest) + ' ' + name + '.',
+      over ? over + ' of these ' + (over === 1 ? 'has' : 'have') + ' more than ' + exaSay(most) + ' ' + name + '. Shorten ' + (over === 1 ? 'it' : 'them') + '.' : '');
+    return;
+  }
+  // The draft itself, where the answer keeps it apart; else the answer without its first and last words to the person.
+  var drafts = block.querySelectorAll('.smo-quote, blockquote:not(.smo-quote blockquote), .code-box.smo-words'), at = kids[kids.length - 1], said = '';
+  if (drafts.length === 1) { at = drafts[0]; said = exaWords(at); }
+  else {
+    if (kids.length > 1 && /:$/.test(exaWords(kids[0]))) kids.shift();
+    if (kids.length > 1 && /^(?:want|would you|let me know|i can|if you|do you want|shall i|need|that(?:'|’)s|this is \d|\(?\d+ (?:words|characters))/i.test(exaWords(kids[kids.length - 1]))) kids.pop();
+    if (!kids.length) return;
+    at = kids[kids.length - 1];
+    said = kids.map(exaWords).join(' ');
+  }
+  var n = exaCount(said, words);
+  // Far past it, the limit was for something else in what they asked.
+  if (!n || n > most * 4) return;
+  exaLine(at.closest('.kind-table') || at, 'limit_check', n > most ? 'That is ' + exaSay(n) + ' ' + name + '. You asked for at most ' + exaSay(most) + '.' : exaSay(n) + ' ' + name + '.',
+    n > most ? 'That is ' + exaSay(n) + ' ' + name + '. Shorten it to at most ' + exaSay(most) + '.' : '');
+}
+
+/* count_check */
+
+var EXA_WORDS = /** @type {Record<string, number>} */ ({ three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, 'три': 3, 'четири': 4, 'пет': 5, 'шест': 6, 'седем': 7, 'осем': 8, 'девет': 9, 'десет': 10 });
+var EXA_MANY = /(?:^|[\s"“(])(?:give me|list|name|suggest|write|show me|find(?: me)?|i need|i want|make(?: me)?|come up with|what are|think of|recommend|top|best|дай ми|напиши|изброй|предложи)\s+(?:(?:me|the|a list of|your|exactly|top|best|my)\s+)*(\d{1,2}|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|три|четири|пет|шест|седем|осем|девет|десет)\s+(?!(?:minutes?|hours?|days?|weeks?|months?|years?|words?|characters?|sentences?|paragraphs?|lines?|people|percent|euros?|dollars?|pages?|or|to|and|x|in|am|pm|-)\b)(?:\p{L}[\p{L}'-]*\s+){0,3}?\p{L}[\p{L}'-]*(?:s|и|а|я)\b/iu;
+
+/** @param {Element} body @param {string} asked */
+function exaMany(body, asked) {
+  var m = EXA_MANY.exec(asked);
+  if (!m || EXA_MANY.exec(asked.slice(m.index + m[0].length))) return;
+  var want = Number(m[1]) || EXA_WORDS[m[1].toLowerCase()] || 0, block = body.querySelector('.b-text') || body;
+  var lists = Array.prototype.filter.call(block.children, function (/** @type {Element} */ k) { return k.matches('ol, ul') && !k.matches('.exa-notes'); });
+  // One list under one another's headings is counted as one; a list of its own after a numbered one is not.
+  var numbered = lists.filter(function (/** @type {Element} */ l) { return l.tagName === 'OL'; });
+  if (!(want >= 3) || (numbered.length ? numbered : lists).length !== 1) return;
+  var list = (numbered.length ? numbered : lists)[0], has = list.children.length;
+  if (has === want || has < 2) return;
+  exaLine(list, 'count_check', 'You asked for ' + want + '. This list has ' + has + '.', has < want ? 'You gave me ' + has + ', and I asked for ' + want + '. Add the ' + (want - has === 1 ? 'one' : want - has) + ' missing.'
+    : 'You gave me ' + has + ', and I asked for ' + want + '. Keep the best ' + want + '.');
+}
+
+/* link_short */
+
+/** @param {Element} body */
+function exaLinks(body) {
+  body.querySelectorAll('a[href^="http"]').forEach(function (x) {
+    var a = /** @type {HTMLAnchorElement} */ (x), said = (a.textContent || '').trim();
+    if (a.children.length || said.length <= 48 || !/^(?:https?:\/\/|www\.)\S+$/i.test(said) || a.closest('pre, code')) return;
+    var url;
+    try { url = new URL(a.href); } catch (err) { return; }
+    var parts = url.pathname.split('/').filter(Boolean), end = parts[parts.length - 1] || '';
+    try { end = decodeURIComponent(end); } catch (err) { /* as it is written */ }
+    if (end.length > 28) end = end.slice(0, 27) + '…';
+    a.textContent = url.hostname.replace(/^www\./, '') + (end ? (parts.length > 1 ? '/…/' : '/') + end : '/…');
+    a.title = said;
+    a.classList.add('exa-short');
+  });
+}
+
+/* way_round */
+
+var EXA_RTL = /[֐-ࣿיִ-﷿ﹰ-ﻼ]/, EXA_STRONG = /[\p{L}]/u;
+
+/** @param {Element} body */
+function exaRound(body) {
+  if (!EXA_RTL.test(body.textContent || '')) return;
+  body.querySelectorAll('p, li, h3, h4, h5, h6, td, th, blockquote').forEach(function (n) { if (!n.hasAttribute('dir')) n.setAttribute('dir', 'auto'); });
+  body.querySelectorAll('ul, ol, table').forEach(function (n) {
+    var first = EXA_STRONG.exec(n.textContent || '');
+    // Its marks and its columns begin on the side its words do.
+    if (first && EXA_RTL.test(first[0])) { n.setAttribute('dir', 'rtl'); n.classList.add('exa-rtl'); }
+  });
+  // Words with no paragraph of their own.
+  if (!body.querySelector('p, li, table')) body.setAttribute('dir', 'auto');
+}
+
+/* place_map */
+
+var EXA_STREET = "(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Way|Court|Ct|Place|Pl|Square|Sq|Highway|Hwy|Terrace|Parkway|Pkwy|Crescent|Close|Quay|Row)";
+var EXA_CITY = "(?:,\\s(?:\\d{4,5}\\s)?\\p{Lu}[\\p{L}'’.-]*\\p{Ll}(?:\\s\\p{Lu}[\\p{L}'’.-]*\\p{Ll}){0,2})?(?:,?\\s[A-Z]{2}\\b)?(?:,?\\s(?:\\d{5}(?:-\\d{4})?|\\d{4}|[A-Z]{1,2}\\d[\\dA-Z]?\\s?\\d[A-Z]{2})\\b)?";
+var EXA_PLACE = new RegExp("(?<![\\p{L}\\d.,-])(?:"
+  + "\\d{1,5}[A-Za-z]?\\s(?:[NSEW]\\.?\\s)?(?:(?:\\p{Lu}[\\p{L}'’.-]*|\\d{1,3}(?:st|nd|rd|th))\\s){1,3}" + EXA_STREET + "\\b\\.?(?:,?\\s(?:Suite|Ste|Apt|Unit|Floor|#)\\.?\\s?[\\w-]+)?"
+  + "|\\p{Lu}[\\p{Ll}-]+(?:straße|strasse|str\\.|platz|allee|gasse)\\s\\d{1,4}[a-z]?"
+  + "|(?:ul\\.|bul\\.|ул\\.|бул\\.|Rue|Via|Viale|Calle|Carrer|Avenida|Av\\.|Plaza|Piazza|Rua|Avenue|Boulevard)\\s(?:(?:de|du|des|la|le|del|della|di|dei|da|do|dos|d['’])\\s?){0,2}[\"“„]?\\p{Lu}[\\p{L}'’.-]*(?:\\s\\p{Lu}[\\p{L}'’.-]*){0,3}[\"”“]?,?\\s(?:№\\s?)?\\d{1,4}[a-zA-Z]?"
+  + "|\\d{1,4}(?:\\s?bis)?,?\\s(?:rue|avenue|boulevard|place|quai)\\s(?:(?:de|du|des|la|le|de la|d['’])\\s?){0,2}\\p{Lu}[\\p{L}'’-]*(?:\\s\\p{Lu}[\\p{L}'’-]*){0,2}"
+  + ")" + EXA_CITY, 'gu');
+
+/** @param {Element} body */
+function exaPlaces(body) {
+  smoTexts(body, EXA_SKIP, /\d.*\p{Lu}|\p{Lu}.*\d/u).forEach(function (text) {
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    EXA_PLACE.lastIndex = 0;
+    while ((m = EXA_PLACE.exec(data))) {
+      var words = m[0].replace(/[\s,.]+$/, '');
+      // "5 Star Way" and "In 2024 Apple Way" are no addresses by themselves.
+      if (/\s(?:Way|Row|Close|Place|Court|Drive|Square|Highway)$/.test(words) && !/,/.test(words) || /\b(?:in|since|by|until)\s$/i.test(data.slice(0, m.index))) continue;
+      var a = /** @type {HTMLAnchorElement} */ (el('a', 'exa-place', words));
+      a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(words);
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.title = 'Open on the map';
+      frag.append(document.createTextNode(data.slice(last, m.index)), a);
+      last = m.index + words.length;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+}
+
+/* blank_fill */
+
+/** A blank to fill in: [Your name], [date]; never a link, a tick box, a quoted aside or a part of code. */
+var EXA_BLANK = /(?<![\w\])!])\[(?!(?:x|sic|ok|info|warn|warning|error|debug|trace|fail|pass|\.\.\.|…|citation needed|edited?|laughs?|inaudible|image|photo)\])(?=[^\]]*\p{L}{2})([^[\]\n^]{2,48})\](?![(:[])/giu;
+
+/** What was filled in, by the answer's own words, so a drawing over again keeps it. @type {Record<string, Record<string, string>>} */
+var EXA_FILLED = {};
+try { EXA_FILLED = JSON.parse(window.sessionStorage.getItem('rouh.blanks') || '{}') || {}; } catch (err) { EXA_FILLED = {}; }
+
+/** Kept while this tab is open, for the answers filled in last. */
+function exaKeepFilled() {
+  Object.keys(EXA_FILLED).slice(0, -20).forEach(function (k) { delete EXA_FILLED[k]; });
+  try { window.sessionStorage.setItem('rouh.blanks', JSON.stringify(EXA_FILLED)); } catch (err) { /* on the screen all the same */ }
+}
+
+/** @param {string} words */
+function exaKey(words) {
+  for (var h = 5381, i = 0; i < words.length; i++) h = ((h * 33) ^ words.charCodeAt(i)) >>> 0;
+  return words.length + '.' + h;
+}
+
+/** An answer's words with its blanks as they were filled in. @param {any} body @param {string} words */
+function exaFilled(body, words) {
+  var got = body && EXA_FILLED[exaKey(String(body.__raw || ''))];
+  return got && exaOn('blank_fill') ? words.replace(EXA_BLANK, function (w, name) { return got[name] || w; }) : words;
+}
+
+/** @param {Element} body @param {Element} at */
+function exaBlanks(body, at) {
+  // In a box of words too, such as a letter; never in real code.
+  smoTexts(at, 'a, button, input, kbd, samp, textarea, sup, .exa-check, .exa-math, .tap-choices, .cites, code:not(.smo-words code), pre:not(.smo-words > pre)', /\[/).forEach(function (text) {
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    EXA_BLANK.lastIndex = 0;
+    while ((m = EXA_BLANK.exec(data))) {
+      // Words of the sentence, which break over a line as words do; a button would not.
+      var b = el('span', 'exa-blank', m[0]);
+      b.setAttribute('role', 'button');
+      b.tabIndex = 0;
+      b.dataset.blank = m[1];
+      frag.append(document.createTextNode(data.slice(last, m.index)), b);
+      last = m.index + m[0].length;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+  exaBlanksShow(body);
+}
+
+/** Each blank of an answer as it stands now. @param {any} body */
+function exaBlanksShow(body) {
+  var got = EXA_FILLED[exaKey(String(body.__raw || ''))] || {};
+  body.querySelectorAll('.exa-blank').forEach(function (/** @type {HTMLElement} */ b) {
+    var name = b.dataset.blank || '', now_ = got[name] || '';
+    b.textContent = now_ || '[' + name + ']';
+    b.classList.toggle('filled', !!now_);
+    b.setAttribute('aria-label', now_ ? now_ + ', filled in for ' + name + '. Press to change it' : 'Fill in: ' + name);
+    b.title = now_ ? 'Change it' : 'Fill it in';
+  });
+}
+
+/** Typing over a blank, where it stands. @param {HTMLElement} b */
+function exaBlankEdit(b) {
+  var body = /** @type {any} */ (b.closest('.turn-body'));
+  if (!body) return;
+  var key = exaKey(String(body.__raw || '')), name = b.dataset.blank || '', was = (EXA_FILLED[key] || {})[name] || '';
+  var box = /** @type {HTMLInputElement} */ (el('input', 'exa-blank-in'));
+  box.type = 'text';
+  box.value = was;
+  box.placeholder = name;
+  box.setAttribute('aria-label', name);
+  box.autocomplete = 'off';
+  box.setAttribute('enterkeyhint', 'next');
+  var fit = function () { box.style.width = Math.min(32, Math.max(8, (box.value || name).length + 2)) + 'ch'; };
+  fit();
+  var done = false;
+  /** @param {boolean} keep @param {number} step which blank comes next: 1, -1, or 0 for none */
+  var end = function (keep, step) {
+    if (done) return;
+    done = true;
+    var said = box.value.replace(/\s+/g, ' ').trim();
+    box.replaceWith(b);
+    if (keep && said !== was) {
+      var all = EXA_FILLED[key] || (EXA_FILLED[key] = {});
+      if (said) all[name] = said; else delete all[name];
+      exaKeepFilled();
+      exaBlanksShow(body);
+      // The mail button carries the words as they are now.
+      var mail = body.querySelector('.smo-mail');
+      if (mail && smoOn('mail_open')) { mail.remove(); smoMailDraw(body); }
+      if (said) exaUsed('blank_fill', 'filled', '');
+    }
+    if (!step) return;
+    var blanks = Array.prototype.slice.call(body.querySelectorAll('.exa-blank')), i = blanks.indexOf(b);
+    var next = blanks.slice(step > 0 ? i + 1 : 0, step > 0 ? undefined : i).filter(function (/** @type {Element} */ n) { return !n.classList.contains('filled'); });
+    var to = next[step > 0 ? 0 : next.length - 1];
+    // The last one: done, with no frame left round it.
+    if (to) exaBlankEdit(to);
+  };
+  box.addEventListener('input', fit);
+  box.addEventListener('blur', function () { end(true, 0); });
+  box.addEventListener('keydown', function (e) {
+    if (e.isComposing) return;
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); end(false, 0); b.focus({ preventScroll: true }); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); end(true, e.shiftKey ? -1 : 1); }
+  });
+  b.replaceWith(box);
+  box.focus({ preventScroll: true });
+  box.select();
+}
+
+/* html_try */
+
+/** @param {Element} body */
+function exaTries(body) {
+  body.querySelectorAll('.code-box').forEach(function (box) {
+    var code = (box.querySelector('code') || box).textContent || '', lang = /** @type {HTMLElement} */ (box).dataset.lang || '';
+    var svg = /^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(code) && /<\/svg>/i.test(code);
+    var page = !svg && (/^\s*(?:<!doctype html|<html[\s>])/i.test(code) || (/^html?$/.test(lang) && /<(?:div|p|h\d|button|form|table|section|main|body|canvas|style|script|input|ul|nav|header)[\s>]/i.test(code)));
+    if (!svg && !page || box.nextElementSibling && box.nextElementSibling.matches('.exa-try')) return;
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-try', svg ? 'See the picture' : 'See it working'));
+    b.type = 'button';
+    b.addEventListener('click', function () { exaTryOpen(code, svg); });
+    box.after(b);
+  });
+}
+
+/** What Rouh wrote as code, drawn in a frame that can reach nothing of Rouh's and nothing outside it.
+ * @param {string} code @param {boolean} svg */
+function exaTryOpen(code, svg) {
+  var old = document.getElementById('exaTryDlg');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'kn-table-dlg exa-try-dlg'));
+  dlg.id = 'exaTryDlg';
+  dlg.setAttribute('aria-labelledby', 'exaTryHead');
+  var head = el('div', 'kn-table-head'), title = /<title>([^<]{1,80})<\/title>/i.exec(code), h = el('h2', title || !svg ? 'kn-table-title' : 'sr-only', '');
+  h.id = 'exaTryHead';
+  // As the browser reads it: a & in a name is one sign.
+  h.textContent = title && new DOMParser().parseFromString(title[1], 'text/html').body.textContent || (svg ? 'The picture' : 'The page');
+  var close = /** @type {HTMLButtonElement} */ (el('button', 'ctl small kn-table-close', 'Close'));
+  close.type = 'button';
+  close.addEventListener('click', function () { dlg.close(); });
+  head.append(h, close);
+  var frame = document.createElement('iframe');
+  frame.className = 'exa-try-frame';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.setAttribute('referrerpolicy', 'no-referrer');
+  frame.title = h.textContent || '';
+  frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + HTML_FRAME_CSP + '"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    + (svg ? '<style>html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#fff}svg{max-width:96vw;max-height:96vh}</style>' : '')
+    + code.replace(/^\s*<!doctype[^>]*>/i, '').replace(/^\s*<\?xml[^>]*>/, '');
+  dlg.append(head, frame);
+  // What the page asks for from other sites is not fetched, and it says so rather than looking broken.
+  if (/<(?:script|link)[^>]+(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(code)) dlg.appendChild(el('p', 'exa-try-note', 'This page also uses files from other sites, which are not loaded here.'));
+  dlg.addEventListener('close', function () { dlg.remove(); });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  close.focus();
+  exaUsed('html_try', 'opened', svg ? 'a picture' : 'a page');
+}
+
+/* table_chart and table_turn: two more ways to see a table opened at full size */
+
+/** @param {HTMLElement} dlg @param {HTMLElement} body @param {HTMLTableElement} table */
+function exaTableDress(dlg, body, table) {
+  var head = table.tHead ? table.tHead.rows[0] : null, all = handyRows(table);
+  if (!head || all.length < 2 || head.cells.length < 2) return;
+  var titles = Array.prototype.map.call(head.cells, handyCell), foot = dlg.querySelector('.kn-table-foot');
+  /** The columns whose cells are all amounts. @type {number[]} */
+  var cols = [];
+  titles.forEach(function (/** @type {string} */ t, /** @type {number} */ i) {
+    var cells = all.map(function (r) { return handyCell(r.cells[i]); }), got = cells.filter(Boolean).map(handyNumber);
+    if (i && t && got.length > 1 && got.length >= cells.length * 0.6 && got.every(function (g) { return !!g && g.unit === (got[0] || g).unit; })
+      && !/^(?:year|година|id|no\.?|#|phone|телефон)$/i.test(t)) cols.push(i);
+  });
+  var chart = exaOn('table_chart') && cols.length > 0, turn = exaOn('table_turn') && all.length <= 40 && head.cells.length >= 3;
+  if (!chart && !turn) return;
+  if (!foot) { foot = el('div', 'kn-table-foot'); dlg.appendChild(foot); }
+  var other = el('div', 'exa-seen'), as = '', col = cols[0];
+  other.hidden = true;
+  body.appendChild(other);
+  /** @type {Record<string, HTMLButtonElement>} */
+  var buttons = {};
+  var show = function (/** @type {string} */ want) {
+    as = want;
+    table.hidden = !!as;
+    other.hidden = !as;
+    other.textContent = '';
+    // The rows kept by the box above, in the order they stand.
+    var rows = handyRows(table).filter(function (r) { return !r.hidden; });
+    if (as === 'turn') other.appendChild(exaTurned(table, rows));
+    if (as === 'bars') exaBars(other, titles, rows, cols, col, function (n) { col = n; show('bars'); });
+    dlg.querySelectorAll('.hd-totals, .kn-table-size').forEach(function (n) { n.classList.toggle('exa-off', !!as); });
+    Object.keys(buttons).forEach(function (k) { buttons[k].setAttribute('aria-pressed', String(k === as)); });
+    body.scrollTop = 0; body.scrollLeft = 0;
+  };
+  var add = function (/** @type {string} */ k, /** @type {string} */ words, /** @type {string} */ name, /** @type {string} */ event) {
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-as exa-as-' + k, words));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', function () { show(as === k ? '' : k); if (as) exaUsed(name, event, all.length + ' rows'); });
+    buttons[k] = b;
+    /** @type {Element} */ (foot).appendChild(b);
+  };
+  if (chart) add('bars', 'Bars', 'table_chart', 'drawn');
+  if (turn) add('turn', 'Swap rows and columns', 'table_turn', 'turned');
+  var q = dlg.querySelector('.hd-filter');
+  if (q) q.addEventListener('input', function () { if (as) show(as); });
+}
+
+/** @param {HTMLTableElement} table @param {HTMLTableRowElement[]} rows */
+function exaTurned(table, rows) {
+  var out = /** @type {HTMLTableElement} */ (el('table', 'md-table')), lines = [/** @type {HTMLTableSectionElement} */ (table.tHead).rows[0]].concat(rows);
+  var put = function (/** @type {HTMLTableRowElement} */ to, /** @type {HTMLTableCellElement | undefined} */ from, /** @type {boolean} */ head) {
+    var c = document.createElement(head ? 'th' : 'td');
+    if (!from) { to.appendChild(c); return; }
+    // The words of a heading, not its sorting.
+    var said = from.querySelector('.hd-sort') || from;
+    Array.prototype.forEach.call(said.childNodes, function (/** @type {Node} */ n) { c.appendChild(n.cloneNode(true)); });
+    to.appendChild(c);
+  };
+  var top = out.createTHead().insertRow(), body = out.createTBody();
+  lines.forEach(function (l) { put(top, l.cells[0], true); });
+  for (var i = 1; i < lines[0].cells.length; i++) {
+    var r = body.insertRow();
+    lines.forEach(function (l, n) { put(r, l.cells[i], !n); });
+  }
+  return out;
+}
+
+/** @param {HTMLElement} to @param {string[]} titles @param {HTMLTableRowElement[]} rows @param {number[]} cols @param {number} col @param {(n: number) => void} pick */
+function exaBars(to, titles, rows, cols, col, pick) {
+  if (cols.length > 1) {
+    var row = el('div', 'exa-cols');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Which column');
+    cols.forEach(function (c) {
+      var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-col', titles[c]));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(c === col));
+      b.addEventListener('click', function () { pick(c); var again = /** @type {HTMLElement | null} */ (to.querySelector('.exa-col[aria-pressed="true"]')); if (again) again.focus(); });
+      row.appendChild(b);
+    });
+    to.appendChild(row);
+  } else to.appendChild(el('h3', 'exa-one', titles[col]));
+  // A total would make every other bar small.
+  var shown = rows.filter(function (r) { return !handyTotalRow(r); }).map(function (r) { return { name: handyCell(r.cells[0]), said: handyCell(r.cells[col]), n: (handyNumber(handyCell(r.cells[col])) || { n: null }).n }; });
+  var most = 0, least = 0;
+  shown.forEach(function (s) { if (s.n != null) { most = Math.max(most, s.n); least = Math.min(least, s.n); } });
+  var span = most - least || 1, list = el('ul', 'exa-bars');
+  shown.slice(0, 200).forEach(function (s) {
+    var li = el('li'), track = el('span', 'exa-track'), bar = el('span', 'exa-bar');
+    bar.style.width = (s.n == null ? 0 : Math.abs(s.n) / span * 100) + '%';
+    bar.style.marginLeft = (s.n == null ? 0 : (Math.min(s.n, 0) - least) / span * 100) + '%';
+    track.setAttribute('aria-hidden', 'true');
+    track.appendChild(bar);
+    li.append(el('span', 'exa-name', s.name), track, el('span', 'exa-value', s.said || 'none'));
+    list.appendChild(li);
+  });
+  to.appendChild(list);
+}
+
+/* --- dressed, and counted as seen --- */
+
+var EXA_READ = /** @type {Record<string, string>} */ ({ math_look: '.exa-math', table_align: 'td.exa-r, td.exa-c', way_round: '[dir]', sum_check: '.exa-check[data-exa="sum_check"]',
+  total_check: '.exa-check[data-exa="total_check"]', share_check: '.exa-check[data-exa="share_check"]', limit_check: '.exa-check[data-exa="limit_check"]', count_check: '.exa-check[data-exa="count_check"]' });
+/** @type {IntersectionObserver | null} */
+var EXA_EYE = null;
+var EXA_TOLD = /** @type {Record<string, boolean>} */ ({});
+
+function exaWatch() {
+  var tr = $('transcript');
+  if (!tr || !window.IntersectionObserver) return;
+  if (!EXA_EYE) EXA_EYE = new IntersectionObserver(function (rows) {
+    rows.forEach(function (r) {
+      var n = /** @type {any} */ (r.target);
+      window.clearTimeout(n.__exaRead);
+      if (!r.isIntersecting) return;
+      n.__exaRead = window.setTimeout(function () {
+        var name = n.__exaName;
+        if (EXA_TOLD[name] || !n.isConnected || document.visibilityState !== 'visible') return;
+        EXA_TOLD[name] = true;
+        exaUsed(name, /_check$/.test(name) ? 'seen' : 'read', '');
+      }, 2000);
+    });
+  });
+  var eye = EXA_EYE;
+  Object.keys(EXA_READ).forEach(function (name) {
+    if (!exaOn(name) || EXA_TOLD[name]) return;
+    var n = 0;
+    tr && tr.querySelectorAll('.turn .turn-body').forEach(function (b) {
+      // One of each a message is enough to say it was seen.
+      var x = /** @type {any} */ (b.querySelector(EXA_READ[name]));
+      if (!x || x.__exaName || n++ > 40) return;
+      x.__exaName = name;
+      eye.observe(x);
+    });
+  });
+}
+
+/** @type {WeakSet<Element>} */
+var EXA_DONE = new WeakSet();
+
+function exaDress() {
+  answersDone().forEach(function (turn) {
+    /** @type {string | null} */
+    var asked = null;
+    var ask = function () { if (asked == null) asked = exaAsked(turn); return asked; };
+    var bodies = answerBodies(turn);
+    bodies.forEach(function (body) {
+      var at = body.querySelector(':scope > .b-text') || body;
+      if (EXA_DONE.has(at) || !at.textContent) return;
+      EXA_DONE.add(at);
+      if (exaOn('way_round')) exaRound(at);
+      if (exaOn('blank_fill')) exaBlanks(body, at);
+      if (exaOn('sum_check')) exaSums(at);
+      if (exaOn('total_check') || exaOn('share_check')) exaTables(at, ask());
+      if (exaOn('share_check')) exaSplits(at, ask());
+      if (exaOn('count_check')) exaMany(at, ask());
+      // The last words of an answer are the ones that were asked for.
+      if (exaOn('limit_check') && body === bodies[bodies.length - 1]) exaLimit(at, ask());
+      if (exaOn('link_short')) exaLinks(at);
+      if (exaOn('place_map')) exaPlaces(at);
+      if (exaOn('html_try')) exaTries(at);
+    });
+  });
+  if (exaOn('way_round')) document.querySelectorAll('#transcript .turn.user > .turn-body').forEach(function (body) {
+    var at = body.querySelector(':scope > .b-text') || body;
+    if (EXA_DONE.has(at)) return;
+    EXA_DONE.add(at);
+    exaRound(at);
+  });
+  exaWatch();
+}
+
+if (EXACT.on.length && $('transcript')) {
+  (function () {
+    var timer = 0;
+    new MutationObserver(function () {
+      window.clearTimeout(timer);
+      // After web_links and the table's own box, which these stand on.
+      timer = window.setTimeout(exaDress, 1000);
+    }).observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+    document.addEventListener('click', function (e) {
+      var at = e.target instanceof Element ? e.target : null;
+      var blank = at && /** @type {HTMLElement | null} */ (at.closest('.exa-blank'));
+      if (blank) { exaBlankEdit(blank); return; }
+      if (at && at.closest('a.exa-short')) exaUsed('link_short', 'opened', '');
+      if (at && at.closest('a.exa-place')) exaUsed('place_map', 'opened', '');
+    });
+    document.addEventListener('keydown', function (e) {
+      var blank = e.target instanceof HTMLElement && e.target.matches('.exa-blank') ? e.target : null;
+      if (blank && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); exaBlankEdit(blank); }
+    });
+    window.setTimeout(exaDress, 1300);
+  }());
+}
+
+/* --- in the message box: day_typed, blank_jump, line_move, case_keys, paste_fence, way_round --- */
+
+var EXA_WEEK = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+var EXA_WEEK_BG = ['неделя', 'понеделник', 'вторник', 'сряда', 'четвъртък', 'петък', 'събота'];
+var EXA_WHEN = new RegExp('(?:^|[\\s(,])((?:(this|next|last|coming|този|тази|следващия|следващата|миналия|миналата)\\s+(' + EXA_WEEK.concat(EXA_WEEK_BG).join('|') + '))|(?:in|след)\\s+(\\d{1,3}|a|two|three|four|six)\\s+(days?|weeks?|months?|дни|седмици|седмица|месеца?)|(?:the\\s+)?end of (this|next|the) (month|week|year))\\s?$', 'iu');
+
+/** The day a few typed words mean, or null. @param {string} before the words up to the caret @param {Date} today */
+function exaWhen(before, today) {
+  var m = EXA_WHEN.exec(before.slice(-60));
+  if (!m) return null;
+  var d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (m[3]) {
+    var day = EXA_WEEK.indexOf(m[3].toLowerCase());
+    if (day < 0) day = EXA_WEEK_BG.indexOf(m[3].toLowerCase());
+    // A week begins on Monday: this Friday is in this one, next Friday in the one after.
+    var mine = (d.getDay() + 6) % 7, theirs = (day + 6) % 7, by = theirs - mine;
+    if (/^(?:next|следващ)/i.test(m[2])) by += 7;
+    else if (/^(?:last|минал)/i.test(m[2])) by = by < 0 ? by : by - 7;
+    else if (by < 0) by += 7;
+    d.setDate(d.getDate() + by);
+  } else if (m[5]) {
+    var n = Number(m[4]) || /** @type {Record<string, number>} */ ({ a: 1, two: 2, three: 3, four: 4, six: 6 })[m[4].toLowerCase()];
+    if (/^(?:month|месец)/i.test(m[5])) {
+      var was = d.getDate();
+      d.setMonth(d.getMonth() + n);
+      // 31 January and a month is the last of February, not a day in March.
+      if (d.getDate() !== was) d.setDate(0);
+    } else d.setDate(d.getDate() + n * (/^(?:week|седмиц)/i.test(m[5]) ? 7 : 1));
+  } else {
+    var on = /next/i.test(m[6]) ? 1 : 0;
+    if (/month/i.test(m[7])) d = new Date(d.getFullYear(), d.getMonth() + 1 + on, 0);
+    else if (/year/i.test(m[7])) d = new Date(d.getFullYear() + on, 11, 31);
+    else d.setDate(d.getDate() + 6 - (d.getDay() + 6) % 7 + 7 * on);
+  }
+  return { words: m[1].trim(), day: d };
+}
+
+/** @param {Date} d */
+function exaDaySaid(d) { return d.toLocaleDateString(/^bg/.test(document.documentElement.lang) ? 'bg' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', ''); }
+
+/** The blanks still in the box, outside any code. @param {string} v @returns {{from: number, to: number, name: string}[]} */
+function exaBoxBlanks(v) {
+  /** @type {{from: number, to: number, name: string}[]} */
+  var out = [];
+  var m, fences = v.indexOf('```') >= 0;
+  EXA_BLANK.lastIndex = 0;
+  while ((m = EXA_BLANK.exec(v))) {
+    if (fences && (v.slice(0, m.index).match(/^```/gm) || []).length % 2) continue;
+    out.push({ from: m.index, to: m.index + m[0].length, name: m[1] });
+  }
+  return out;
+}
+
+/** A line over the box with one press beside it, as a sum's is. @param {string} cls @param {string} press */
+function exaRow(cls, press) {
+  var form = $('composer'), inBox = $('composerBox');
+  if (!form || !inBox) return null;
+  var row = el('div', 'page-about kind-before warm-paste smo-sum ' + cls), says = el('p'), go = /** @type {HTMLButtonElement} */ (el('button', 'ctl small ' + cls + '-go', press));
+  row.hidden = true;
+  row.setAttribute('role', 'status');
+  go.type = 'button';
+  go.title = 'Or press Tab';
+  row.append(says, go);
+  form.insertBefore(row, inBox);
+  return { row: row, says: says, go: go };
+}
+
+if (exaOn('day_typed') || exaOn('blank_jump')) {
+  (function () {
+    var box = handyBox(), form = $('composer');
+    if (!box || !form) return;
+    var t = box, day = exaOn('day_typed') ? exaRow('exa-day', 'Write it in') : null, blank = exaOn('blank_jump') ? exaRow('exa-next', 'Next blank') : null;
+    var written = '', away = '';
+    var look = function () {
+      written = '';
+      var got = day && t.selectionStart === t.selectionEnd ? exaWhen(t.value.slice(0, t.selectionStart), new Date()) : null;
+      if (day) {
+        day.row.hidden = !got;
+        if (got) {
+          written = exaDaySaid(got.day);
+          day.says.textContent = '';
+          day.says.append(el('b', null, written));
+        }
+      }
+      if (blank) {
+        var left = exaBoxBlanks(t.value), names = left.map(function (b) { return b.name; }).join('|');
+        if (away && away !== names) away = '';
+        blank.row.hidden = !left.length || !!got || !!away;
+        if (left.length) blank.says.textContent = left.length === 1 ? 'One blank to fill: ' + left[0].name : left.length + ' blanks to fill';
+      }
+    };
+    var write = function () {
+      if (!day || day.row.hidden || !written) return false;
+      var at = t.selectionStart, gap = /\s$/.test(t.value.slice(0, at)) ? '' : ' ';
+      day.row.hidden = true;
+      warmPut(t, at, at, gap + '(' + written + ')');
+      exaUsed('day_typed', 'written', '');
+      return true;
+    };
+    var jump = function (/** @type {boolean} */ back) {
+      var left = exaBoxBlanks(t.value);
+      if (!left.length) return false;
+      var at = back ? t.selectionStart : t.selectionEnd;
+      var to = back ? left.filter(function (b) { return b.to <= at; }).pop() || left[left.length - 1] : left.filter(function (b) { return b.from >= at; })[0] || left[0];
+      t.focus();
+      t.setSelectionRange(to.from, to.to);
+      exaUsed('blank_jump', 'jumped', '');
+      return true;
+    };
+    t.addEventListener('input', look);
+    ['keyup', 'click', 'focus'].forEach(function (k) { t.addEventListener(k, look); });
+    form.addEventListener('submit', function () { window.setTimeout(look, 0); });
+    // Words put in by a press, such as an idea's, are looked at too.
+    window.setTimeout(look, 1500);
+    if (day) day.go.addEventListener('click', function () { write(); });
+    if (blank) blank.go.addEventListener('click', function () { jump(false); });
+    window.addEventListener('keydown', function (e) {
+      if (e.target !== t || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      var dayUp = !!day && !day.row.hidden, blankUp = !!blank && !blank.row.hidden;
+      if (!dayUp && !blankUp) return;
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (dayUp && day) day.row.hidden = true;
+        // Tab is the browser's own again.
+        else if (blank) { blank.row.hidden = true; away = exaBoxBlanks(t.value).map(function (b) { return b.name; }).join('|'); }
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      if (dayUp ? !e.shiftKey && write() : jump(e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  }());
+}
+
+/** The lines the selection touches. @param {HTMLTextAreaElement} t */
+function exaLines(t) {
+  var v = t.value, from = v.lastIndexOf('\n', t.selectionStart - 1) + 1, end = v.indexOf('\n', Math.max(t.selectionStart, t.selectionEnd - 1));
+  return { from: from, to: end < 0 ? v.length : end };
+}
+
+/** Numbers of a list counted again after a line moved: each run keeps the number it began with. @param {string[]} lines @param {number} first */
+function exaRenumber(lines, first) {
+  var no = first;
+  return lines.map(function (l) { return l.replace(/^(\s*)\d{1,3}([.)]\s)/, function (_, pad, dot) { return pad + (no++) + dot; }); });
+}
+
+if (exaOn('line_move') || exaOn('case_keys')) window.addEventListener('keydown', function (e) {
+  var t = handyBox();
+  if (!t || e.target !== t || e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || !e.shiftKey) return;
+  var v = t.value;
+  if (exaOn('line_move') && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var my = exaLines(t), up = e.key === 'ArrowUp';
+    if (up ? !my.from : my.to >= v.length) return;
+    var from = up ? v.lastIndexOf('\n', my.from - 2) + 1 : my.from, next = v.indexOf('\n', my.to + 1), to = up ? my.to : next < 0 ? v.length : next;
+    var mine = v.slice(my.from, my.to), other = up ? v.slice(from, my.from - 1) : v.slice(my.to + 1, to);
+    var lines = (up ? mine + '\n' + other : other + '\n' + mine).split('\n'), was = v.slice(from, to).split('\n');
+    var flat = /^\d{1,3}[.)]\s/;
+    if (was.every(function (l) { return flat.test(l); })) lines = exaRenumber(lines, parseInt(was[0], 10));
+    var a = t.selectionStart - my.from, b = t.selectionEnd - my.from, made = lines.join('\n');
+    warmPut(t, from, to, made);
+    var start = up ? from : from + made.length - lines.slice(-mine.split('\n').length).join('\n').length;
+    t.setSelectionRange(start + a, start + b);
+    exaUsed('line_move', 'moved', '');
+    return;
+  }
+  if (exaOn('case_keys') && !e.altKey && e.key === 'F3') {
+    var x = t.selectionStart, y = t.selectionEnd;
+    if (x === y) {
+      // The word the caret is in.
+      while (x > 0 && /[\p{L}\p{N}'’-]/u.test(v[x - 1])) x--;
+      while (y < v.length && /[\p{L}\p{N}'’-]/u.test(v[y])) y++;
+    }
+    var words = v.slice(x, y), low = words.toLocaleLowerCase(), high = words.toLocaleUpperCase();
+    if (low === high) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var first = low.replace(/(^|[.!?]\s+|\n)(\P{L}*)(\p{L})/gu, function (_, a_, b_, c) { return a_ + b_ + c.toLocaleUpperCase(); });
+    warmPut(t, x, y, words === high ? low : words === low ? first : high);
+    t.setSelectionRange(x, y);
+    exaUsed('case_keys', 'changed', '');
+  }
+}, true);
+
+/** What a piece of code is written in, where that is plain. @param {string} s */
+function exaLang(s) {
+  if (/^\s*[{[]/.test(s)) { try { JSON.parse(s); return 'json'; } catch (err) { /* not that */ } }
+  if (/^\s*(?:<!doctype html|<html|<div|<head|<body)/i.test(s)) return 'html';
+  if (/^\s*(?:def|class) \w+.*:\s*$|^\s*(?:from \w[\w.]* )?import \w[\w., ]*$/m.test(s) && !/;\s*$/m.test(s)) return 'python';
+  if (/^\s*(?:SELECT|INSERT INTO|UPDATE|CREATE TABLE)\b/i.test(s)) return 'sql';
+  if (/^\s*(?:const|let|var|function|export|import .* from)\b/m.test(s)) return 'js';
+  if (/^#!.*\b(?:ba|z)?sh\b/.test(s)) return 'bash';
+  return /^\s*[.#]?[\w-]+\s*\{[^}]*:[^}]*;/.test(s) ? 'css' : '';
+}
+
+/** Whether a paste is code: most of its lines carry the signs of it. @param {string} s */
+function exaIsCode(s) {
+  var lines = s.split('\n').filter(function (l) { return l.trim(); });
+  if (lines.length < 3) return false;
+  var sign = /[{};]\s*$|^\s*[}\])]+[;,]?\s*$|[{[(]\s*$|=>|^\s*(?:def|class|function|const|let|var|import|from \S+ import|return|if \(|for \(|while \(|elif|else:|try:|except|public|private|static|#include|package|async|await|SELECT|FROM|WHERE|INSERT|echo|sudo|export)\b.*|^\s*<\/?[a-zA-Z][^>]*>|^\s*"[^"]+"\s*:|^\s*(?:\/\/|#!|\/\*|\*\/)|^\s*[\w.[\]]+\s*(?:=|\+=|:=)\s*\S|^\s*[\w-]+\s*:\s*[^;]+;\s*$|^\s*[\w.]+\(.*\)\s*$/;
+  var strong = /[{};]\s*$|=>|^\s*(?:def|class|function|import|return|const|let|var|#include|SELECT)\b|<\/\w+>|^\s*"[^"]+"\s*:|\w\(.*\)/m;
+  // A sentence with "from" or "return" in it is not code.
+  var prose = lines.filter(function (l) { return /^\s*\p{Lu}?\p{Ll}+(?: [\p{L}'’,]+){5,}[.!?,]?\s*$/u.test(l); }).length;
+  return strong.test(s) && prose <= lines.length * 0.2 && lines.filter(function (l) { return sign.test(l); }).length >= lines.length * 0.6;
+}
+
+if (exaOn('paste_fence')) window.addEventListener('paste', function (e) {
+  var box = handyBox();
+  if (!box || e.target !== box || !e.clipboardData || e.defaultPrevented) return;
+  var dt = e.clipboardData, plain = (dt.getData('text/plain') || '').replace(/\r\n?/g, '\n'), from = box.selectionStart, v = box.value;
+  // A long paste is offered as a file; one with its own marks, or put inside a block, stays as it is.
+  if (!plain.trim() || plain.length >= LONG_PASTE || plain.indexOf('```') >= 0 || (dt.files && dt.files.length)) return;
+  if ((v.slice(0, from).match(/^```/gm) || []).length % 2) return;
+  var lang = '';
+  try { lang = String(JSON.parse(dt.getData('vscode-editor-data') || '{}').mode || ''); } catch (err) { lang = ''; }
+  if (lang === 'markdown' || lang === 'plaintext') return;
+  if (!exaIsCode(plain) && !(lang && plain.trim().indexOf('\n') > 0)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  var before = v.slice(0, from), after = v.slice(box.selectionEnd);
+  var made = (before && !/\n$/.test(before) ? '\n' : '') + '```' + (lang || exaLang(plain)) + '\n' + plain.replace(/^\n+|\s+$/g, '') + '\n```' + (/^\n/.test(after) ? '' : '\n');
+  // As it was copied first, then in its block: one Undo gives it back bare.
+  warmPut(box, from, box.selectionEnd, plain);
+  warmPut(box, from, from + plain.length, made);
+  growInput();
+  exaUsed('paste_fence', 'pasted', lang || '');
+}, true);
+
+if (exaOn('way_round') && handyBox()) {
+  /** @type {HTMLTextAreaElement} */ (handyBox()).addEventListener('input', function (e) {
+    var t = /** @type {HTMLTextAreaElement} */ (e.target);
+    if (EXA_RTL.test(t.value)) t.setAttribute('dir', 'auto'); else if (t.getAttribute('dir') === 'auto') t.removeAttribute('dir');
+  });
+}
+
+window.RouhExact = { on: exaOn, used: exaUsed, before: exaBefore, columns: exaColumns, filled: exaFilled };

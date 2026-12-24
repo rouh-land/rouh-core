@@ -58,6 +58,10 @@ interface Window {
   /** Night 82's genes (`rouh/first_smooth.py`), set by app/new_here.js; app/cardblocks.js and app/transcript.js ask. */
   RouhSmooth?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void;
     rich(b: HTMLElement, text: string): Promise<void> | null };
+  /** Night 83's genes (`rouh/first_exact.py`), set by app/new_here.js; app/cardblocks.js and app/transcript.js ask. */
+  RouhExact?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void;
+    before(src: string, inline: (s: string) => string): { src: string, after(html: string): string } | null;
+    columns(rule: string[], rows: string[][]): string[]; filled(body: any, words: string): string };
   RouhSettled?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   RouhKnown?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; name(id: string, name: string): string; busySince(id: string, busy: boolean): number; answering(): boolean };
   RouhInstrHost: Record<string, any>;

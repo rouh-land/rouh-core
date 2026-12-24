@@ -847,6 +847,8 @@ function turnWords(turn) {
   for (var i = 0; i < bodies.length; i++) {
     if (bodies[i].classList.contains('dots')) continue;
     var said = wordsOf(bodies[i]).trim();
+    // A draft's blanks as they were filled in (`rouh/first_exact.py`, blank_fill).
+    if (said && window.RouhExact) said = window.RouhExact.filled(bodies[i], said);
     if (said) parts.push(said);
   }
   return parts.join('\n\n');

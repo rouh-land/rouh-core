@@ -9772,6 +9772,429 @@
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
+  },
+  "n83-math-look": {
+   "name": "Formulas look like formulas",
+   "what": "A formula in an answer is drawn as one, with its fractions, roots and powers, instead of as code such as \\frac{a}{b}.",
+   "switch": "math_look",
+   "signals": {
+    "events": {
+     "read": "A formula in an answer was on your screen, drawn as one"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n83-note-marks": {
+   "name": "Footnotes in an answer lead to their notes",
+   "what": "A mark such as [^1] in an answer is a small number that goes to its note, and the note goes back to where you were reading.",
+   "switch": "note_marks",
+   "signals": {
+    "events": {
+     "went": "You pressed a small number in an answer to read its note"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-table-align": {
+   "name": "Numbers line up in a table",
+   "what": "Columns of numbers in an answer's table stand to the right, so their digits line up; a column Rouh asked to centre is centred.",
+   "switch": "table_align",
+   "signals": {
+    "events": {
+     "read": "A table with its numbers lined up was on your screen"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n83-link-short": {
+   "name": "A long address takes one line",
+   "what": "A long web address in an answer shows its site and its last part. It still opens and copies whole.",
+   "switch": "link_short",
+   "signals": {
+    "events": {
+     "opened": "You opened an address that was shown short"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n83-way-round": {
+   "name": "Arabic and Hebrew read from the right",
+   "what": "Words written from right to left start at the right, in an answer, in your messages and in the box you type in.",
+   "switch": "way_round",
+   "signals": {
+    "events": {
+     "read": "Words that read from the right were on your screen, the right way round"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n83-sum-check": {
+   "name": "A sum in an answer that is wrong says so",
+   "what": "The sums Rouh writes in an answer are worked out again on your screen; one that is wrong says what it comes to.",
+   "switch": "sum_check",
+   "signals": {
+    "events": {
+     "seen": "A wrong sum in an answer was pointed out on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a wrong sum"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-total-check": {
+   "name": "A table's total that does not add up says so",
+   "what": "The total row of a table in an answer is added up again; a total that is wrong says what the rows come to.",
+   "switch": "total_check",
+   "signals": {
+    "events": {
+     "seen": "A table's wrong total was pointed out on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a wrong total"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-share-check": {
+   "name": "Shares that do not make 100% say so",
+   "what": "When an answer splits something into percentages, they are added up; a split that does not make 100% says what it makes.",
+   "switch": "share_check",
+   "signals": {
+    "events": {
+     "seen": "A split that does not make 100% was pointed out on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a split"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-limit-check": {
+   "name": "The length you asked for, counted",
+   "what": "When you ask for at most so many words or characters, the answer is counted, and one over your limit says so.",
+   "switch": "limit_check",
+   "signals": {
+    "events": {
+     "seen": "The count of an answer against your limit was on your screen",
+     "asked": "You pressed Ask Rouh to fix it under an answer over your limit"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-count-check": {
+   "name": "Asked for ten, got nine: it says so",
+   "what": "When you ask for a number of things and the list holds fewer or more, a line under it says so.",
+   "switch": "count_check",
+   "signals": {
+    "events": {
+     "seen": "A list with fewer or more things than you asked for was pointed out on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a list"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-blank-fill": {
+   "name": "Fill in a draft's blanks where they are",
+   "what": "A blank in a draft, such as [Your name], can be pressed and typed over; the same blank fills everywhere, and Copy and Open in my mail carry it.",
+   "switch": "blank_fill",
+   "signals": {
+    "events": {
+     "filled": "You filled in a blank in a draft"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/transcript.js",
+    "rouh/hold_help.json",
+    "rouh/static/app/easy_start.js"
+   ]
+  },
+  "n83-html-try": {
+   "name": "See a page or a picture Rouh wrote as code",
+   "what": "A web page or a drawing that Rouh wrote as code has See it working under it, which opens it safely in Rouh.",
+   "switch": "html_try",
+   "signals": {
+    "events": {
+     "opened": "You pressed See it working under a page or a drawing written as code"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-table-chart": {
+   "name": "A table as bars",
+   "what": "A table opened at full size can be seen as bars, one column of numbers at a time.",
+   "switch": "table_chart",
+   "signals": {
+    "events": {
+     "drawn": "You pressed Bars on an opened table"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-table-turn": {
+   "name": "Swap a table's rows and columns",
+   "what": "A table opened at full size can be turned, so a wide comparison reads downwards on a phone.",
+   "switch": "table_turn",
+   "signals": {
+    "events": {
+     "turned": "You pressed Swap rows and columns on an opened table"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-place-map": {
+   "name": "A street address opens on the map",
+   "what": "A street address in an answer can be pressed, and opens in the map.",
+   "switch": "place_map",
+   "signals": {
+    "events": {
+     "opened": "You pressed a street address in an answer"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-blank-jump": {
+   "name": "Tab goes from blank to blank as you write",
+   "what": "When the message box holds a template with blanks, such as [city], Tab selects the next one to type over.",
+   "switch": "blank_jump",
+   "signals": {
+    "events": {
+     "jumped": "You went to the next blank in the message box"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-day-typed": {
+   "name": "Next Friday, with its date",
+   "what": "Type next Friday or in 3 weeks: the date it means shows above the box, and Tab writes it in.",
+   "switch": "day_typed",
+   "signals": {
+    "events": {
+     "written": "You wrote a day's date into your message"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n83-line-move": {
+   "name": "Move a line up or down as you write",
+   "what": "Alt+Shift with the up or down arrow moves the line you are on in the message box, as in Word.",
+   "switch": "line_move",
+   "signals": {
+    "events": {
+     "moved": "You moved a line in the message box"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n83-case-keys": {
+   "name": "Capitals or small letters with Shift+F3",
+   "what": "Shift+F3 changes the selected words in the message box to capitals, small letters or a capital first, as in Word.",
+   "switch": "case_keys",
+   "signals": {
+    "events": {
+     "changed": "You changed the capitals of words in the message box"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n83-paste-fence": {
+   "name": "Pasted code stays code",
+   "what": "Code pasted into the message box is put in a code block, so its lines and signs arrive as they were. Ctrl+Z gives it bare.",
+   "switch": "paste_fence",
+   "signals": {
+    "events": {
+     "pasted": "You pasted code and it arrived as a code block"
+    }
+   },
+   "files": [
+    "rouh/first_exact.py",
+    "rouh/web/first_exact.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
   }
  }
 }
