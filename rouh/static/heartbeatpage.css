@@ -504,7 +504,7 @@ a.hb-raised.work:hover { text-decoration: underline; }
    tokens: one accent, and every state colour comes with a shape or a word. */
 
 #heartbeatBody .hb-page { max-width: 1120px; }
-#heartbeatBody, #beatsBody { container: hb / inline-size; --hb2-ground: #000; }
+#heartbeatBody, #beatsBody { contain: inline-size; --hb2-ground: #000; }
 .hb2-head { display: grid; gap: 10px; position: sticky; top: -2px; z-index: 5; background: var(--hb2-ground); padding-top: 2px; }
 .hb2-head-top { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
 .hb2-pill {
@@ -709,28 +709,22 @@ a.hb-raised.work:hover { text-decoration: underline; }
 .hb2-hoursbar { display: grid; gap: 4px; margin-bottom: 8px; }
 #heartbeatBody [data-card] { scroll-margin-top: 10px; }
 
-@container hb (max-width: 560px) {
-  .hb2-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container hb (max-width: 760px) {
-  .hb2-settings { grid-template-columns: minmax(0, 1fr); }
-  .hb2-two { grid-template-columns: minmax(0, 1fr); }
-  .hb2-say { font-size: 19px; }
-  .hb2-week { width: 100%; justify-content: space-between; }
-  .hb2-wday { min-width: 0; flex: 1 1 0; }
-}
-@container hb (max-width: 480px) {
-  .hb2-next { display: none; }
-  .hb2-head-acts .ctl { min-height: 44px; padding: 0 12px; }
-  .hb2-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .hb2-tile { padding: 8px 10px; gap: 3px; }
-  .hb2-tile-l.long, .hb2-tile .hb2-tile-a.more { display: none; }
-  .hb2-tile-l.short { display: block; font-size: 12.5px; }
-  .hb2-tab { padding: 0 12px; }
-  .hb2-tile-v { font-size: 18px; }
-  .hb2-settings { grid-template-columns: minmax(0, 1fr); }
-  .hb2-axis .hb2-tick:nth-child(even) { display: none; }
-}
+.hb2-tiles:where([data-cq~="hb-max-560"] *) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hb2-settings:where([data-cq~="hb-max-760"] *) { grid-template-columns: minmax(0, 1fr); }
+.hb2-two:where([data-cq~="hb-max-760"] *) { grid-template-columns: minmax(0, 1fr); }
+.hb2-say:where([data-cq~="hb-max-760"] *) { font-size: 19px; }
+.hb2-week:where([data-cq~="hb-max-760"] *) { width: 100%; justify-content: space-between; }
+.hb2-wday:where([data-cq~="hb-max-760"] *) { min-width: 0; flex: 1 1 0; }
+.hb2-next:where([data-cq~="hb-max-480"] *) { display: none; }
+.hb2-head-acts .ctl:where([data-cq~="hb-max-480"] *) { min-height: 44px; padding: 0 12px; }
+.hb2-tiles:where([data-cq~="hb-max-480"] *) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.hb2-tile:where([data-cq~="hb-max-480"] *) { padding: 8px 10px; gap: 3px; }
+.hb2-tile-l.long:where([data-cq~="hb-max-480"] *), .hb2-tile .hb2-tile-a.more:where([data-cq~="hb-max-480"] *) { display: none; }
+.hb2-tile-l.short:where([data-cq~="hb-max-480"] *) { display: block; font-size: 12.5px; }
+.hb2-tab:where([data-cq~="hb-max-480"] *) { padding: 0 12px; }
+.hb2-tile-v:where([data-cq~="hb-max-480"] *) { font-size: 18px; }
+.hb2-settings:where([data-cq~="hb-max-480"] *) { grid-template-columns: minmax(0, 1fr); }
+.hb2-axis .hb2-tick:nth-child(even):where([data-cq~="hb-max-480"] *) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .hb2-pill.on .hb2-pill-dot, .hb2-glyph.running { animation: none; }
   .hb2-switch-ui, .hb2-switch-ui::after { transition: none; }
@@ -738,7 +732,7 @@ a.hb-raised.work:hover { text-decoration: underline; }
 #heartbeatBody .hb-link, .bt-hbhead .hb-link { margin-top: 0; min-height: 32px; display: inline-flex; align-items: center; }
 /* One beat opened under its row is as wide as the screen shows, not as the table, so the
    decision it waits on is read and answered whole on a phone (the path from Needs you). */
-#beatsBody .bt-detail { width: calc(100cqi - 30px); max-width: calc(100cqi - 30px); }
+#beatsBody .bt-detail { width: calc(var(--cq-w, 100%) - 30px); max-width: calc(var(--cq-w, 100%) - 30px); }
 #beatsBody .bt-detail { grid-template-columns: minmax(0, 1fr); }
 #beatsBody .bt-detail > * { min-width: 0; }
 #beatsBody .bt-detail * { max-width: 100%; }

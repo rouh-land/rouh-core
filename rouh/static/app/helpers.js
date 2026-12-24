@@ -31,6 +31,68 @@ function esc(s) {
   });
 }
 
+/* A screen of the canvas is laid out by the width it is given, not the window's. That width is measured here and
+   written on the element as `data-cq`, a word for each line it is past ("settings-max-560" while it is 560 px wide or
+   less, "wl-min-..." while it is that wide or more), which its styles read: `.x:where([data-cq~="wl-max-560"] *)`.
+   It is what a container query says, without the size container: in Safari's engine a size container round something
+   that scrolls loses the place in it each time a part is drawn again (app.css, `#settingsView`). A line a style reads
+   is in this list, and the other way round. */
+/** @type {Record<string, {min?: number[], max?: number[]}>} */
+var CQ_LINES = {
+  settings: { max: [560] }, rules: { min: [1000], max: [559, 719] }, rulelist: { max: [600] },
+  clock: { min: [600], max: [460, 520] }, readingpop: { min: [500] },
+  mu: { min: [470] }, mr: { min: [470] }, prov: { min: [760] }, pm: { min: [440] },
+  pa: { max: [420] }, pl: { max: [440, 460] }, pr: { max: [420] },
+  acbody: { min: [760], max: [520] }, dcbody: { min: [760] }, nf: { max: [760] },
+  hhbody: { min: [700], max: [420, 520, 560] }, hb: { max: [480, 560, 760] },
+  inc: { min: [1001], max: [640, 860, 1000] }, rml: { min: [760], max: [560] },
+  syn: { min: [900, 1000, 1100, 1200], max: [480, 520, 560, 1199] },
+  tr: { max: [560, 620, 640, 700, 860, 1100] }, wl: { max: [560, 760, 1000, 1100] },
+  // Live's three measure themselves: 454 is a 480 px place less the box's own padding and line.
+  lvp: { min: [760] }, lvs: { max: [620] }, lva: { min: [454], max: [453.98] },
+};
+/** The boxes that are in the page from the start; the rest are given to `cqWatch` where they are made. */
+var CQ_HERE = {
+  settings: '#settingsView', rules: '#memoryView', rulelist: '#memoryBody', clock: '.clock-body',
+  readingpop: '.reading-pop', mu: '.mu-list', mr: '.mr-list', prov: '.prov-list', acbody: '#actionsBody',
+  dcbody: '#decisionsBody', nf: '#nfBody', hhbody: '#handholdingBody', hb: '#heartbeatBody, #beatsBody',
+  rml: '.rml-wrap', syn: '#synBody', wl: '#watchBody', lvp: '.lv-people', lvs: '.lv-start',
+};
+/** @type {Record<string, number>} */
+var CQ_LAST = {};
+/** @type {WeakMap<Element, string>} */
+var CQ_NAMES = new WeakMap();
+/** @param {Element} box @param {number} width */
+function cqSay(box, width) {
+  var name = CQ_NAMES.get(box) || '', lines = CQ_LINES[name] || {};
+  var words = (lines.min || []).filter(function (n) { return width >= n; }).map(function (n) { return name + '-min-' + n; })
+    .concat((lines.max || []).filter(function (n) { return width <= n; }).map(function (n) { return name + '-max-' + n; })).join(' ');
+  if (box.getAttribute('data-cq') !== words) box.setAttribute('data-cq', words);
+  // What a style needs the width itself for: a beat opened under its row, the testers' panel.
+  if (name === 'hb' || name === 'tr') /** @type {HTMLElement} */ (box).style.setProperty('--cq-w', width + 'px');
+}
+// Told after the layout and before the picture, so a first look is never at the wrong width. A box that is put away
+// has no width: it keeps what it last said.
+var CQ_WATCH = window.ResizeObserver ? new ResizeObserver(function (seen) {
+  seen.forEach(function (e) {
+    var width = e.contentRect.width;
+    if (!width) return;
+    CQ_LAST[CQ_NAMES.get(e.target) || ''] = width;
+    cqSay(e.target, width);
+  });
+}) : null;
+/** Measure this box from now on, by the lines of `name`. One drawn again starts at the width the last one had.
+ *  @param {Element} box @param {string} name */
+function cqWatch(box, name) {
+  CQ_NAMES.set(box, name);
+  if (CQ_LAST[name]) cqSay(box, CQ_LAST[name]);
+  if (CQ_WATCH) CQ_WATCH.observe(box);
+}
+Object.keys(CQ_HERE).forEach(function (name) {
+  document.querySelectorAll(CQ_HERE[name]).forEach(function (box) { cqWatch(box, name); });
+});
+window.RouhCq = cqWatch;
+
 /* A silo as a small chip: its colour as a dot and its name (rouh/silos.py). `c`
    is {key, name, colour}, the colour as #rrggbb; a page that lists a thing's
    label draws one per silo, in the account's order. */

@@ -31,6 +31,41 @@
     if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
     return data;
   }
+  // Both files draw the section again every few seconds, from what the server says. Only what came out different is put
+  // in the page: a list opened, a place being typed, the control with the focus and the place on the screen stay as the
+  // person has them. `data-of` is what the parts' presses know and do not show (the device's name), so a new one counts.
+  function sameAs(old, neu) {
+    if (!old.isEqualNode(neu)) return false;
+    // What is ticked is not in the markup: a switch that was not saved goes back to what the server has.
+    if (old.nodeType !== 1) return true;
+    const a = old.querySelectorAll("input[type=radio]"), b = neu.querySelectorAll("input[type=radio]");
+    return [...a].every((x, i) => x.checked === b[i].checked);
+  }
+  function patch(host, kids) {
+    const want = kids.flat().filter((k) => k !== null && k !== undefined && k !== false && k !== "")
+      .map((k) => (k instanceof Node ? k : document.createTextNode(String(k))));
+    want.forEach((neu, i) => {
+      const old = host.childNodes[i];
+      const part = neu.nodeType === 1 && neu.dataset.part;
+      if (part) for (const kid of neu.children) kid.dataset.of = neu.dataset.of || "";
+      if (!old) { host.append(neu); return; }
+      // A card is the same card while it is the same device: its parts are looked at one by one.
+      if (part && old.nodeType === 1 && old.dataset.part === part) {
+        if (neu.classList.contains("dv-cmds-slot")) { old.dataset.of = neu.dataset.of || ""; return; }   // paint() fills it
+        old.dataset.of = neu.dataset.of || "";
+        old.setAttribute("aria-label", neu.getAttribute("aria-label") || "");
+        patch(old, [...neu.childNodes]);
+        return;
+      }
+      if (old.nodeType === 1 && old.tagName === "DETAILS" && neu.nodeType === 1 && old.className === neu.className) neu.open = old.open;
+      if (sameAs(old, neu)) return;
+      const at = document.activeElement, id = at && old.contains(at) ? at.id : "";
+      old.replaceWith(neu);
+      const again = id ? document.getElementById(id) : null;
+      if (again) again.focus({ preventScroll: true });
+    });
+    while (host.childNodes.length > want.length) host.lastChild.remove();
+  }
   const now = () => (window.DEVICES_NOW ? window.DEVICES_NOW() : Date.now() / 1000);
   function ago(t) {
     if (!t) return "";
@@ -63,6 +98,7 @@
   const openActs = new Set();
   const showAll = new Set();
   const SHOWN = 8;
+  const FROM_HERE = "Asked from Devices";   // kept with the request, and not said again on every row of this very page
   const asking = new Map();       // device id -> {busy, said, kind}
   let places = [];
   let phonesSeen = [];
@@ -100,8 +136,10 @@
     if (!d) { slot.replaceChildren(el("p", { class: "dv-dim", text: `Loading what Rouh may ask this ${thing(p)}...` })); return; }
     if (d.error) { slot.replaceChildren(el("p", { class: "dv-said-bad", role: "alert", text: d.error })); return; }
     const canAsk = d.catalog.some((g) => g.commands.some((c) => c.name === "device.status"));
-    slot.replaceChildren(canAsk ? askRow(p) : "", p.platform === "macos" ? appsBlock(p) : "",
-      p.platform === "macos" ? touchBlock(p) : "", actsBlock(p, d), grantsBlock(p, d));
+    const parts = [canAsk ? askRow(p) : null, p.platform === "macos" ? appsBlock(p) : null,
+      p.platform === "macos" ? touchBlock(p) : null, actsBlock(p, d), grantsBlock(p, d)].filter(Boolean);
+    for (const x of parts) x.dataset.of = p.name;
+    patch(slot, parts);
   }
 
   // --- a Mac's apps, for computer use (rouh/computer_use.py, task 219) ------------------------------------
@@ -248,7 +286,7 @@
                 el("label", { for: rid, text: modeWords(c, x, p) }));
             })));
         })))),
-      el("p", { class: "dv-perm-note", text: "Allowed ones can run in the background without asking. The phone keeps its own signed copy of these and refuses anything not allowed there; the iPhone also asks you the first time each one is used." }));
+      el("p", { class: "dv-perm-note", text: `Allowed ones can run in the background without asking. The ${thing(p)} keeps its own signed copy of these and refuses anything not allowed there${thing(p) === "phone" ? "; the iPhone also asks you the first time each one is used" : ""}.` }));
     box.addEventListener("toggle", () => { if (box.open) openGrants.add(p.id); else openGrants.delete(p.id); });
     return box;
   }
@@ -270,7 +308,7 @@
     const rows = all ? acts : acts.slice(0, SHOWN);
     const box = el("details", { class: "dv-perms dv-acts", open: openActs.has(p.id) },
       el("summary", {}, "What Rouh asked lately ", el("span", { class: "dv-count",
-        text: last ? `${today} today; last: ${last.words.split(",")[0]}, ${last.state_words.toLowerCase()}, ${ago(last.at)}${last.chat_title ? `, in the chat ${last.chat_title}` : ""}` : "nothing yet" })),
+        text: last ? `${today} today; last: ${last.words.split(",")[0]}, ${last.state_words[0].toLowerCase()}${last.state_words.slice(1)}, ${ago(last.at)}${last.chat_title ? `, in the chat ${last.chat_title}` : ""}` : "nothing yet" })),
       acts.length ? el("ol", { class: `dv-act-list${all ? " dv-act-scroll" : ""}`, tabindex: all ? "0" : null,
         "aria-label": all ? `All ${acts.length} requests, scrolls inside` : null }, ...rows.map((x) => {
         const on = d.grants[x.name] && d.grants[x.name] !== "off" && x.state !== "approval";
@@ -279,7 +317,7 @@
           el("div", { class: "dv-act-top" },
             el("span", { class: "dv-act-what", text: x.words || x.name }), state(x),
             el("time", { class: "dv-dim", datetime: new Date((x.at || 0) * 1000).toISOString(), text: ago(x.at) })),
-          x.why ? el("p", { class: "dv-act-why", text: x.why }) : null,
+          x.why && x.why !== FROM_HERE ? el("p", { class: "dv-act-why", text: x.why }) : null,
           (x.summary || x.error) ? el("p", { class: `dv-act-got${x.error ? " dv-bad-text" : ""}`, text: x.summary || x.error }) : null,
           x.extra && (x.extra.site || x.extra.title) ? el("p", { class: "dv-dim", text: [x.extra.title, x.extra.site].filter(Boolean).join(" - ") }) : null,
           x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: `Decision ${x.decision}: approve it in the notification on your phone, with Face ID.` }) : null,
@@ -320,11 +358,14 @@
     asking.set(p.id, { busy: true, said: `Asking ${p.name}; it has 25 seconds to answer...`, kind: "wait" });
     paint(p);
     try {
-      const got = await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/ask`, { command: "device.status", why: "Asked from Devices" });
+      const got = await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/ask`, { command: "device.status", why: FROM_HERE });
       const c = got.command || {};
       const said = c.state === "done" ? c.summary
         : c.state === "refused" ? `Not asked: it is off for ${p.name}. Set it to Ask each time or Allowed below.`
-        : c.unreached ? `Could not reach ${p.name}: its notification did not go out. Open Rouh on the phone.`
+        : c.unreached ? (p.platform === "macos" ? "Could not reach this Mac. Wake it or turn it on, open Rouh for Mac, then ask again."
+          : p.platform === "chrome" ? "Could not reach this browser. Open Chrome with Rouh in Your Browser on, then ask again."
+          : `Could not reach ${p.name}: its notification did not go out. Open Rouh on the phone.`)
+        : c.state === "timeout" && thing(p) !== "phone" ? `No answer from ${p.name} in 25 seconds. Check that it is awake, then ask again.`
         : c.state === "timeout" ? `No answer in 25 seconds: iPhone may have held back the background wake. Rouh asked you with a notification on ${p.name} instead.`
         : c.state === "asked" ? `Asked on ${p.name}: tap Allow once there to answer.` : got.said;
       asking.set(p.id, { said, kind: c.state === "done" ? "good" : c.state === "refused" || c.unreached ? "bad" : "warn" });
@@ -344,7 +385,7 @@
         el("p", { class: "dv-dim", text: [`within ${pl.radius} m`, pl.since ? `${pl.state === "here" ? "Here" : "Left"} ${ago(pl.since)}` : "No arrive or leave yet"].join(" · ") })),
       el("button", { class: "dv-quiet-btn", type: "button", onclick: () => dropPlace(pl) }, "Remove"))))
       : el("p", { class: "dv-dim", text: "No places yet. Name one, such as Home or Office, and the phone tells Rouh when you arrive or leave, even with the app closed." });
-    box.replaceChildren(
+    patch(box, [
       el("h2", { id: "dvPlacesTitle", text: "Saved places" }),
       el("p", { class: "dv-dim", text: "Coordinates stay in this Rouh; only place names are ever said to anyone. The phone needs Location: Always for this." }),
       list,
@@ -353,7 +394,7 @@
         el("label", { for: "dvPlAt", text: "Latitude, longitude" }), el("input", { id: "dvPlAt", required: true, placeholder: "42.6977, 23.3219", inputmode: "decimal", autocomplete: "off" }),
         el("label", { for: "dvPlR", text: "Radius, metres" }), el("input", { id: "dvPlR", type: "number", min: "100", max: "2000", step: "50", value: "150" }),
         el("button", { class: "dv-secondary", type: "submit" }, "Add place")),
-      places.length ? el("button", { class: "dv-secondary dv-send-places", type: "button", onclick: sendPlaces }, `Send ${places.length === 1 ? "this place" : `these ${Math.min(places.length, 20)} places`} to ${live.filter((p) => p.platform === "ios").map((p) => p.name).join(" and ") || "your iPhone"}`) : "");
+      places.length ? el("button", { class: "dv-secondary dv-send-places", type: "button", onclick: sendPlaces }, `Send ${places.length === 1 ? "this place" : `these ${Math.min(places.length, 20)} places`} to ${live.filter((p) => p.platform === "ios").map((p) => p.name).join(" and ") || "your iPhone"}`) : null]);
   }
 
   async function addPlace(e) {
@@ -364,6 +405,7 @@
       const got = await call("POST", "/api/devices/places", { name: $("#dvPlName").value, lat: at[0], lon: at[1], radius: Number($("#dvPlR").value) || 150 });
       places = got.places || places;
       paintPlaces();
+      e.target.reset();
       toast("Place saved. Send it to the phone so it watches it.");
     } catch (err) { toast(err.message); }
   }
@@ -387,6 +429,7 @@
 
   // What devicespage.js calls after it draws the phone cards.
   window.RouhDeviceCommands = {
+    patch,
     fill(phones) {
       phonesSeen = phones || [];
       for (const p of phonesSeen) {

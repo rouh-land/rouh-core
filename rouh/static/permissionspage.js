@@ -197,6 +197,7 @@
   function switchCard(d) {
     var m = d.mode, on = m.mode === 'unrestricted';
     var sec = el('section', 'hb-sec pm-switch' + (on ? ' on' : ''));
+    if (window.RouhCq) { window.RouhCq(sec, 'pm'); }
     sec.setAttribute('aria-labelledby', 'pmSwitchH');
     var h = el('h3', 'hb-h', on ? 'Change the mode' : 'Switch to Unrestricted');
     h.id = 'pmSwitchH';

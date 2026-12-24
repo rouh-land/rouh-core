@@ -2112,6 +2112,7 @@
     mount: function (wrap, sub, host) {
       S.host = host || null;
       S.root = el('div', 'inc');
+      if (window.RouhCq) { window.RouhCq(S.root, 'inc'); }
       wrap.appendChild(S.root);
       var n = /^INC-(\d+)$/i.exec(sub || '');
       var want = n ? Number(n[1]) : 0;

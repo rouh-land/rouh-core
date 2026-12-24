@@ -2,7 +2,7 @@
    one search to link another in, the people flagged as likely the same, and the changes with Undo.
    The same section on the contact card and on the person's card in Synapse, at every width: each row
    is the kind, what it is (wrapping, never cut) and its button, which drops under it when narrow. */
-.pl { display: grid; gap: 8px; min-width: 0; container-type: inline-size; }
+.pl { display: grid; gap: 8px; min-width: 0; contain: inline-size; }
 .pl-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .pl-title {
   margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
@@ -44,10 +44,8 @@
 .pl-field { display: grid; gap: 3px; }
 .pl-field-name { font-size: 12px; color: var(--dim); }
 textarea.pl-in { resize: vertical; }
-@container (max-width: 460px) {
-  .pl-compare .pl-k { width: 64px; }
-  .pl-who .pl-face { float: none; margin: 0 0 4px; }
-}
+.pl-compare .pl-k:where([data-cq~="pl-max-460"] *) { width: 64px; }
+.pl-who .pl-face:where([data-cq~="pl-max-460"] *) { float: none; margin: 0 0 4px; }
 .pl-kind {
   justify-self: start; font-size: 10px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
   color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; line-height: 1.4;
@@ -91,9 +89,7 @@ a.pl-val:hover { text-decoration: underline; }
 .pl-hist[open] > summary { margin-bottom: 2px; }
 .pl-said { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--bad); }
 .pl.is-busy { opacity: 0.7; }
-@container (max-width: 440px) {
-  .pl-id { grid-template-columns: 56px minmax(0, 1fr); }
-  .pl-id > .pl-btn { grid-column: 2; justify-self: start; }
-  .pl-maybe, .pl-change { grid-template-columns: minmax(0, 1fr); }
-  .pl-picks, .pl-change > .pl-btn { justify-content: flex-start; justify-self: start; }
-}
+.pl-id:where([data-cq~="pl-max-440"] *) { grid-template-columns: 56px minmax(0, 1fr); }
+.pl-id > .pl-btn:where([data-cq~="pl-max-440"] *) { grid-column: 2; justify-self: start; }
+.pl-maybe:where([data-cq~="pl-max-440"] *), .pl-change:where([data-cq~="pl-max-440"] *) { grid-template-columns: minmax(0, 1fr); }
+.pl-picks:where([data-cq~="pl-max-440"] *), .pl-change > .pl-btn:where([data-cq~="pl-max-440"] *) { justify-content: flex-start; justify-self: start; }

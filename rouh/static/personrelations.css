@@ -2,7 +2,7 @@
    other sections, each link as its type and the other party, with Change and Remove at the side, which drop
    under it when the card is narrow, and a form in place to add or change one. Nothing is cut: long names
    and types wrap. */
-.pr { display: grid; gap: 6px; min-width: 0; container-type: inline-size; }
+.pr { display: grid; gap: 6px; min-width: 0; contain: inline-size; }
 .pr-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .pr-title {
   margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
@@ -81,10 +81,8 @@
 .pr-said.is-bad { color: var(--bad); }
 .pr-said[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .pr-btn, .pr-link, .pr-pick { transition: none; } }
-@container (max-width: 420px) {
-  .pr-row { grid-template-columns: minmax(0, 1fr); }
-  .pr-acts { justify-content: flex-start; }
-}
+.pr-row:where([data-cq~="pr-max-420"] *) { grid-template-columns: minmax(0, 1fr); }
+.pr-acts:where([data-cq~="pr-max-420"] *) { justify-content: flex-start; }
 @media (max-width: 600px) {
   .pr-btn, .pr-link, .pr-save, .pr-cancel, .pr-pick, .pr-input { min-height: 44px; }
   .pr-btn { padding: 0 14px; }

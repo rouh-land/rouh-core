@@ -92,6 +92,7 @@
   function list(opts) {
     var data = opts.data || null;
     var box = el('section', 'pa');
+    if (window.RouhCq) { window.RouhCq(box, 'pa'); }
     var head = el('div', 'pa-head');
     var title = el('h5', 'pa-title', opts.title || 'Email addresses');
     title.id = 'paT' + Math.random().toString(36).slice(2, 9);

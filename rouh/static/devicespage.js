@@ -168,11 +168,15 @@
     return [`Your ${phones.length} devices are paired. `, "Each one below says when it was last seen."];
   }
 
+  // Put in only what came out different (devicecommands.js), so a redraw never moves or closes what the person has.
+  const patch = (host, kids) => (window.RouhDeviceCommands ? window.RouhDeviceCommands.patch(host, kids)
+    : host.replaceChildren(...kids.filter((k) => k !== null && k !== undefined && k !== "")));
+
   // --- drawing ---------------------------------------------------------------------------------------
   function draw() {
     const [loud, quiet] = verdict();
     const v = $("#dvVerdict");
-    v.replaceChildren(loud, el("span", { class: "dv-quiet" }, quiet));
+    patch(v, [loud, el("span", { class: "dv-quiet" }, quiet)]);
     // The pairing panel has its own actions while it is open: one primary button on the page.
     $("#dvAdd").hidden = Boolean(waiting().length || pairing || renaming || tidy);
     drawPairing();
@@ -296,11 +300,11 @@
       : (phones.length === 1 ? `Your ${noun(phones[0])}` : "Your devices");
     $("#dvPhones").hidden = !phones.length;
     $("#dvEmpty").hidden = Boolean(phones.length || waiting().length || pairing);
-    list.replaceChildren(...phones.map(phoneBlock));
+    patch(list, phones.map(phoneBlock));
     const gone = removed();
     $("#dvRemoved").hidden = !gone.length;
     $("#dvRemovedCount").textContent = `Removed (${gone.length})`;
-    $("#dvRemovedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
+    patch($("#dvRemovedList"), gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
     if (window.RouhDeviceCommands) window.RouhDeviceCommands.fill(phones);
   }
 
@@ -308,7 +312,7 @@
     if (!isPhone(p)) return deviceBlock(p);
     // What Rouh may ask this phone, per command, and what it asked lately: drawn by devicecommands.js (task 218,
     // device commands, 5 December 2026), in place of the five on/off permissions.
-    const perms = el("div", { class: "dv-cmds-slot", "data-phone": p.id });
+    const perms = el("div", { class: "dv-cmds-slot", "data-phone": p.id, "data-part": `cmds-${p.id}` });
     const head = renaming === p.id
       ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
           el("label", { for: `dv-name-${p.id}`, text: "Name of this phone" }),
@@ -317,7 +321,7 @@
           el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
       : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
           el("p", { class: "dv-phone-model", text: modelOf(p) }));
-    return el("article", { class: "dv-phone", "aria-label": p.name },
+    return el("article", { class: "dv-phone", "aria-label": p.name, "data-part": p.id, "data-of": p.name },
       el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, phoneGlyph()), head),
       el("dl", { class: "dv-lines" },
         el("dt", { text: "Notifications" }), el("dd", {}, notifLine(p)),
@@ -350,8 +354,8 @@
           el("button", { class: "dv-primary", type: "submit" }, "Save"),
           el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
       : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
-          modelOf(p) === p.name ? null : el("p", { class: "dv-phone-model", text: modelOf(p) }));
-    return el("article", { class: "dv-phone", "aria-label": p.name },
+          p.name.toLowerCase().includes(modelOf(p).toLowerCase()) ? null : el("p", { class: "dv-phone-model", text: modelOf(p) }));
+    return el("article", { class: "dv-phone", "aria-label": p.name, "data-part": p.id, "data-of": p.name },
       el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : p.platform === "chrome" ? browserGlyph() : phoneGlyph()), head),
       el("dl", { class: "dv-lines" },
         el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "The folders you connect in Rouh for Mac, and the apps you allow below"
@@ -359,7 +363,7 @@
         p.platform === "macos" ? el("dt", { text: "Now" }) : null,
         p.platform === "macos" ? el("dd", {}, p.online ? state("good", "Connected: Rouh can reach this Mac")
           : [state("warn", "Not connected: the Mac is asleep or off, or Rouh for Mac is not running"),
-             el("p", { class: "dv-perm-note", text: "Open Rouh for Mac on it; it connects by itself within a few seconds." })]) : null,
+             el("p", { class: "dv-perm-note", text: "Wake it or turn it on, then open Rouh for Mac if it is not running. It connects by itself within a few seconds." })]) : null,
         p.platform === "chrome" ? el("dt", { text: "Now" }) : null,
         p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open")
           : [state("warn", "Offline: the browser is closed or the extension is off"),
@@ -370,7 +374,7 @@
         el("button", { class: "dv-quiet-btn dv-rename-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
         el("button", { class: "dv-quiet-btn dv-remove-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
       // Its own commands (a Mac's folders and files), what Rouh asked it lately: devicecommands.js, from its catalog.
-      el("div", { class: "dv-cmds-slot", "data-phone": p.id }));
+      el("div", { class: "dv-cmds-slot", "data-phone": p.id, "data-part": `cmds-${p.id}` }));
   }
 
   // Rouh in Your Browser's three protections, as switched in Behaviour, Permissions (all on by default).
@@ -417,10 +421,10 @@
     const t = $("#dvTravel");
     const down = relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at);
     t.hidden = !live().some(isPhone);
-    t.replaceChildren(
+    patch(t, [
       "Notifications go through Rouh's push relay, the small service that hands them to Apple and Google. They are sealed on this Rouh for each phone, so the relay can't read them. ",
       down ? state("warn", `Not answering (last tried ${ago(relay.last_error_at)}); Telegram meanwhile.`)
-           : relay.last_ok_at ? state("good", `Answered ${ago(relay.last_ok_at)}.`) : "");
+           : relay.last_ok_at ? state("good", `Answered ${ago(relay.last_ok_at)}.`) : ""]);
   }
 
   // --- what a press does -------------------------------------------------------------------------------

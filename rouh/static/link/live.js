@@ -232,7 +232,9 @@
     right.appendChild(el('p', { class: 'lv-note', text: 'Silos are the parts of your life Rouh keeps apart, like Work and Personal. It only ever sees live spaces in the ones ticked.' }));
     function sync() { abilities().forEach(function (a) { boxes[a.id].checked = st.can.indexOf(a.id) >= 0; }); }
     sync();
-    return { el: el('div', { class: 'lv-access' }, [left, right]), value: function () { return { can: st.can.slice(), silos: st.silos.slice() }; } };
+    var both = el('div', { class: 'lv-access' }, [left, right]);
+    if (window.RouhCq) { window.RouhCq(both, 'lva'); }
+    return { el: both, value: function () { return { can: st.can.slice(), silos: st.silos.slice() }; } };
   }
   // What a row may do now: its own abilities and silos; a row made before in no silo reaches any.
   function peerSilos(p) { return p.any_silo ? silos().map(function (x) { return x.key; }) : (p.silos || []); }

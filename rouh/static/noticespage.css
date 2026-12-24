@@ -11,7 +11,7 @@
 .nf-layer.canvas-layer { overflow: clip; }
 .nf-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
 .nf-body { flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 96px;
-  container-type: inline-size; container-name: nf; }
+  contain: inline-size; }
 .nf-page { display: grid; gap: 14px; max-width: 1180px; }
 .nf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -286,25 +286,23 @@ button.nf-place { appearance: none; }
 }
 
 /* Narrow: the filters fold into a sheet, opened by the toolbar's Filters. */
-@container nf (max-width: 760px) {
-  .nf-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .nf-filters-btn { display: inline-flex; min-height: 40px; }
-  .nf-filters { display: none; position: static; max-height: none; overflow: visible; padding: 14px; border: 1px solid var(--line); border-radius: 14px;
-    background: var(--panel); }
-  .sheet-open .nf-filters { display: grid; }
-  .sheet-open .nf-sheet-done { display: inline-flex; justify-self: stretch; }
-  .nf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .nf-chip { border-color: var(--line); border-radius: 999px; min-height: 40px; }
-  .nf-search { flex-basis: 100%; }
-  .nf-sort { flex: 1 1 0; min-width: 0; }
-  .nf-sort-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .nf-sort .nf-select { flex: 1 1 auto; min-width: 0; width: 100%; }
-  .nf-tools { flex-wrap: wrap; }
-  .nf-tools > .nf-menu > .nf-btn, .nf-filters-btn { padding: 0 12px; }
-  .nf-row { grid-template-columns: 36px 40px minmax(0, 1fr); column-gap: 8px; padding-right: 10px; }
-  .nf-day-h { margin-left: 8px; }
-  .nf-stack-rest { grid-column: 1 / -1; }
-  .nf-empty { margin-left: 0; }
-  .nf-pop { right: auto; left: 0; width: min(290px, calc(100vw - 48px)); }
-  .nf-view-acts { margin-left: 0; }
-}
+.nf-cols:where([data-cq~="nf-max-760"] *) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.nf-filters-btn:where([data-cq~="nf-max-760"] *) { display: inline-flex; min-height: 40px; }
+.nf-filters:where([data-cq~="nf-max-760"] *) { display: none; position: static; max-height: none; overflow: visible; padding: 14px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); }
+.sheet-open .nf-filters:where([data-cq~="nf-max-760"] *) { display: grid; }
+.sheet-open .nf-sheet-done:where([data-cq~="nf-max-760"] *) { display: inline-flex; justify-self: stretch; }
+.nf-chips:where([data-cq~="nf-max-760"] *) { display: flex; flex-wrap: wrap; gap: 6px; }
+.nf-chip:where([data-cq~="nf-max-760"] *) { border-color: var(--line); border-radius: 999px; min-height: 40px; }
+.nf-search:where([data-cq~="nf-max-760"] *) { flex-basis: 100%; }
+.nf-sort:where([data-cq~="nf-max-760"] *) { flex: 1 1 0; min-width: 0; }
+.nf-sort-l:where([data-cq~="nf-max-760"] *) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.nf-sort .nf-select:where([data-cq~="nf-max-760"] *) { flex: 1 1 auto; min-width: 0; width: 100%; }
+.nf-tools:where([data-cq~="nf-max-760"] *) { flex-wrap: wrap; }
+.nf-tools > .nf-menu > .nf-btn:where([data-cq~="nf-max-760"] *), .nf-filters-btn:where([data-cq~="nf-max-760"] *) { padding: 0 12px; }
+.nf-row:where([data-cq~="nf-max-760"] *) { grid-template-columns: 36px 40px minmax(0, 1fr); column-gap: 8px; padding-right: 10px; }
+.nf-day-h:where([data-cq~="nf-max-760"] *) { margin-left: 8px; }
+.nf-stack-rest:where([data-cq~="nf-max-760"] *) { grid-column: 1 / -1; }
+.nf-empty:where([data-cq~="nf-max-760"] *) { margin-left: 0; }
+.nf-pop:where([data-cq~="nf-max-760"] *) { right: auto; left: 0; width: min(290px, calc(100vw - 48px)); }
+.nf-view-acts:where([data-cq~="nf-max-760"] *) { margin-left: 0; }

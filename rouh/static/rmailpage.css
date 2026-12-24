@@ -5,7 +5,7 @@
   --rml-edge: color-mix(in srgb, var(--text) 26%, var(--panel)); }
 .rml-view:focus, .rml-body:focus, .rml-lede:focus { outline: none; }
 .rml-view [hidden] { display: none !important; }
-.rml-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.rml-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; contain: inline-size; }
 .rml-body { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 32px; }
 .rml-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 820px; }
 .rml-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -211,7 +211,7 @@ a.rml-file:hover { border-color: var(--dim); }
 .rml-pair { padding: 18px 0 22px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .rml-pair-said { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .rml-done { margin: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--good); font-size: 15px; }
-@container (min-width: 760px) { .rml-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } .rml-pair-box { position: sticky; top: 8px; } }
+.rml-pair:where([data-cq~="rml-min-760"] *) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } .rml-pair-box:where([data-cq~="rml-min-760"] *) { position: sticky; top: 8px; }
 
 /* ---- a new email ---- */
 .rml-at-inbox > header { position: relative; }
@@ -286,29 +286,27 @@ a.rml-file:hover { border-color: var(--dim); }
 .rml-check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 
 /* ---- narrow: a phone, or a canvas beside a wide chat ---- */
-@container (max-width: 560px) {
-  .rml-tab { padding: 0 10px; font-size: 14px; }
-  .rml-door { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 14px; }
-  .rml-door-go { grid-column: 2; }
-  .rml-line { grid-template-columns: 50px minmax(0, 1fr) auto; }
-  .rml-letter .rml-words { margin-left: 0; }
-  .rml-letter > .rml-btn { margin-left: -16px; }
-  .rml-doors { display: grid; grid-template-columns: 1fr 1fr; }
-  .rml-doors .rml-btn { min-width: 0; }
-  .rml-msg.mine { margin-left: 16px; }
-  .rml-msg time { margin-left: 0; }
-  .rml-files li { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 12px; }
-  .rml-files .rml-file { grid-column: 1 / -1; }
-  /* Send stands on the right: Rouh's round menu button is at the left of a phone's foot. */
-  .rml-reply > div { flex-flow: row-reverse wrap; }
-  .rml-reply [role="alert"] { flex: 1 0 100%; order: -1; text-align: right; }
-  .rml-letter-new > div { display: flex; justify-content: flex-end; }
-  .rml-piles { gap: 12px; }
-  .rml-pile { flex: 1 1 0; padding: 0 12px; }
-  .rml-bar { justify-content: space-between; gap: 0; }
-  .rml-act { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 4px 2px; flex-direction: column; gap: 2px; font-size: 12px; border-radius: 10px; line-height: 1.2; }
-  .rml-has-menu.up { flex: 1 1 0; }
-  .rml-has-menu.up > .rml-act { flex: 1; }
-  .rml-bar-n { padding: 0 6px 0 2px; font-size: 13px; white-space: normal; max-width: 52px; line-height: 1.2; }
-}
+.rml-tab:where([data-cq~="rml-max-560"] *) { padding: 0 10px; font-size: 14px; }
+.rml-door:where([data-cq~="rml-max-560"] *) { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 4px 14px; }
+.rml-door-go:where([data-cq~="rml-max-560"] *) { grid-column: 2; }
+.rml-line:where([data-cq~="rml-max-560"] *) { grid-template-columns: 50px minmax(0, 1fr) auto; }
+.rml-letter .rml-words:where([data-cq~="rml-max-560"] *) { margin-left: 0; }
+.rml-letter > .rml-btn:where([data-cq~="rml-max-560"] *) { margin-left: -16px; }
+.rml-doors:where([data-cq~="rml-max-560"] *) { display: grid; grid-template-columns: 1fr 1fr; }
+.rml-doors .rml-btn:where([data-cq~="rml-max-560"] *) { min-width: 0; }
+.rml-msg.mine:where([data-cq~="rml-max-560"] *) { margin-left: 16px; }
+.rml-msg time:where([data-cq~="rml-max-560"] *) { margin-left: 0; }
+.rml-files li:where([data-cq~="rml-max-560"] *) { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 12px; }
+.rml-files .rml-file:where([data-cq~="rml-max-560"] *) { grid-column: 1 / -1; }
+/* Send stands on the right: Rouh's round menu button is at the left of a phone's foot. */
+.rml-reply > div:where([data-cq~="rml-max-560"] *) { flex-flow: row-reverse wrap; }
+.rml-reply [role="alert"]:where([data-cq~="rml-max-560"] *) { flex: 1 0 100%; order: -1; text-align: right; }
+.rml-letter-new > div:where([data-cq~="rml-max-560"] *) { display: flex; justify-content: flex-end; }
+.rml-piles:where([data-cq~="rml-max-560"] *) { gap: 12px; }
+.rml-pile:where([data-cq~="rml-max-560"] *) { flex: 1 1 0; padding: 0 12px; }
+.rml-bar:where([data-cq~="rml-max-560"] *) { justify-content: space-between; gap: 0; }
+.rml-act:where([data-cq~="rml-max-560"] *) { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 4px 2px; flex-direction: column; gap: 2px; font-size: 12px; border-radius: 10px; line-height: 1.2; }
+.rml-has-menu.up:where([data-cq~="rml-max-560"] *) { flex: 1 1 0; }
+.rml-has-menu.up > .rml-act:where([data-cq~="rml-max-560"] *) { flex: 1; }
+.rml-bar-n:where([data-cq~="rml-max-560"] *) { padding: 0 6px 0 2px; font-size: 13px; white-space: normal; max-width: 52px; line-height: 1.2; }
 @media (prefers-reduced-motion: reduce) { .rml-view *, .rml-view *::after { transition: none !important; } }

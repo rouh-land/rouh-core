@@ -4195,22 +4195,25 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .anatomy-item .anatomy-name { grid-column: 2; }
 .anatomy-about { grid-column: 2; grid-row: 2; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
 .anatomy-item .sb-chev { grid-column: 3; grid-row: 1 / span 2; }
-#settingsView { container: settings / inline-size; }
-@container settings (max-width: 560px) {
-  .settings-split { flex-direction: column; gap: 0; }
-  .settings-nav { flex: 1 1 0; gap: 22px; padding-bottom: 16px; }
-  .settings-nav-row { font-size: 15px; padding: 11px 12px 11px 14px; }
-  .settings-nav-row + .settings-nav-row::before { left: 14px; }
-  .settings-nav-row.on { background: transparent; }
-  /* On a phone the status board is the front, a line for each group, and a group's
-     page takes its place with Back above it, so the side list is never needed. */
-  .settings-nav { display: none; }
-  .anatomy-line { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; padding: 13px 12px 13px 14px; }
-  .anatomy-line .anatomy-glyph { grid-column: 1; grid-row: 1 / span 2; }
-  .anatomy-name { grid-column: 2; }
-  .anatomy-facts { grid-column: 2; grid-row: 2; }
-  .anatomy-line .sb-chev { grid-column: 3; grid-row: 1 / span 2; }
-}
+/* The canvas's screens are laid out by the width they are given, which `helpers.js` measures (`cqWatch`) and writes on
+   them as `data-cq="settings-max-560 ..."`. Never a size container (`container-type`, `@container`) round, on or in
+   something that scrolls: Safari's engine, with a `:has()` rule that reads what is inside, lays the screen out half
+   built each time a part of it is drawn again, and the scroller is pulled up to the top (Petar, 24 December 2026, on
+   Devices: "This page brings me back to the top every few seconds"). Chrome never shows it. */
+#settingsView { contain: inline-size; }
+.settings-split:where([data-cq~="settings-max-560"] *) { flex-direction: column; gap: 0; }
+.settings-nav:where([data-cq~="settings-max-560"] *) { flex: 1 1 0; gap: 22px; padding-bottom: 16px; }
+.settings-nav-row:where([data-cq~="settings-max-560"] *) { font-size: 15px; padding: 11px 12px 11px 14px; }
+.settings-nav-row + .settings-nav-row:where([data-cq~="settings-max-560"] *)::before { left: 14px; }
+.settings-nav-row.on:where([data-cq~="settings-max-560"] *) { background: transparent; }
+/* On a phone the status board is the front, a line for each group, and a group's
+   page takes its place with Back above it, so the side list is never needed. */
+.settings-nav:where([data-cq~="settings-max-560"] *) { display: none; }
+.anatomy-line:where([data-cq~="settings-max-560"] *) { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; padding: 13px 12px 13px 14px; }
+.anatomy-line .anatomy-glyph:where([data-cq~="settings-max-560"] *) { grid-column: 1; grid-row: 1 / span 2; }
+.anatomy-name:where([data-cq~="settings-max-560"] *) { grid-column: 2; }
+.anatomy-facts:where([data-cq~="settings-max-560"] *) { grid-column: 2; grid-row: 2; }
+.anatomy-line .sb-chev:where([data-cq~="settings-max-560"] *) { grid-column: 3; grid-row: 1 / span 2; }
 .setting-card {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 14px; display: grid; gap: 10px; align-content: start;
@@ -4398,7 +4401,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 /* Each use of a model, one line: its name with an (i), the model it asks when
    there is room for it, its choices as one control of icons, and its lock. The
    (i)'s words open under the line. Grouped by area, each group headed. */
-.mu-list { display: grid; gap: 4px; container-type: inline-size; }
+.mu-list { display: grid; gap: 4px; contain: inline-size; }
 .mu-group { display: grid; padding-top: 11px; border-top: 1px solid var(--line-soft); }
 .mu-group h5 {
   margin: 0 0 2px; font-size: 12px; font-weight: 600; text-transform: uppercase;
@@ -4412,7 +4415,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .mu-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .mu-name { font-size: 13px; color: var(--text); font-weight: 500; overflow-wrap: break-word; min-width: 0; }
 .mu-now { font-size: 11.5px; line-height: 1.15; color: var(--dim); text-align: right; display: none; white-space: nowrap; }
-@container (min-width: 470px) { .mu-now { display: grid; } }
+.mu-now:where([data-cq~="mu-min-470"] *) { display: grid; }
 .mu-said {
   grid-column: 1 / -1; display: grid; gap: 4px; margin: 2px 0 2px;
   font-size: 12px; color: var(--dim); line-height: 1.45;
@@ -4483,12 +4486,12 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 /* Pictures and video on the Models page (`rouh/media.py`): one row a thing Rouh makes, its
    name and the model it is on, what it is for under them. "mr-": media roles. */
 #mediaProviders:not(:empty) { margin-bottom: 4px; }
-.mr-list { display: grid; gap: 0; container-type: inline-size; }
+.mr-list { display: grid; gap: 0; contain: inline-size; }
 .mr-row {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; align-items: center;
   padding: 10px 0; border-top: 1px dashed var(--line-soft);
 }
-@container (min-width: 470px) { .mr-row { grid-template-columns: minmax(0, 1fr) minmax(0, 260px); } }
+.mr-row:where([data-cq~="mr-min-470"] *) { grid-template-columns: minmax(0, 1fr) minmax(0, 260px); }
 .mr-name { font-size: 13px; font-weight: 500; color: var(--text); }
 .mr-pick {
   width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-s);
@@ -4520,11 +4523,9 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .prov-acts { display: flex; gap: 6px; align-items: end; }
 .prov-acts .ctl { min-height: 44px; }
 /* Side by side only where the column itself is wide: the settings column is narrow at a desk too. */
-.prov-list { container-type: inline-size; }
-@container (min-width: 760px) {
-  .prov-form.prov-server { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; }
-  .prov-form.prov-server.no-url { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) auto; }
-}
+.prov-list { contain: inline-size; }
+.prov-form.prov-server:where([data-cq~="prov-min-760"] *) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; }
+.prov-form.prov-server.no-url:where([data-cq~="prov-min-760"] *) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) auto; }
 /* The agents' sign-ins: Claude Code's and Codex's, each with where it stands and one control. */
 .agent-form { margin: 0; }
 .agent-form[hidden], .agent-row a[hidden] { display: none; }
@@ -4798,7 +4799,7 @@ button.memory-group-go:focus-visible {
    rules, from 560 it slides in from the Topics button, and below that it is the phone's: a topic button and Tags
    over the rules, a picker and a sheet. `memoryNarrow` in runs.js reads the same line. */
 #memoryView {
-  container: rules / inline-size;
+  contain: inline-size;
   --r-line: #1d212b; --r-ctl: #262b36; --r-pop: #151922; --r-pop-line: #2c3240; --r-fill: #1a1e27;
   --r-surface: #12151c; --r-text: #e6e8ee; --r-list: #d6d9e0; --r-second: #a7adbb; --r-muted: #8a90a0;
   --r-faint: #6c7282; --r-accent: #5cc3f0; --r-on-accent: #001018; --r-active: #16303d;
@@ -4818,7 +4819,7 @@ button.memory-group-go:focus-visible {
 .rules-head .rules-round { width: 38px; height: 38px; border: 0; background: var(--r-fill); }
 .rules-phone { display: none; }
 .rules-split { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); position: relative; }
-@container rules (min-width: 1000px) { .rules-split { grid-template-columns: 264px minmax(0, 1fr); } }
+.rules-split:where([data-cq~="rules-min-1000"] *) { grid-template-columns: 264px minmax(0, 1fr); }
 
 /* The rail. */
 .rules-nav {
@@ -4943,7 +4944,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 /* The rules, in topics. */
 .rules-scroll { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 24px 112px; scrollbar-width: thin; max-width: none; }
 .rules-scroll > .settings-say { margin: 12px 0 0; }
-#memoryBody { container: rulelist / inline-size; display: block; }
+#memoryBody { contain: inline-size; display: block; }
 #memoryBody > .memory-card, #memoryBody > .rules-adding { margin-top: 16px; }
 .rules-none { padding: 24px 0; }
 .rules-topic { min-width: 0; }
@@ -5049,48 +5050,42 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .rule-side[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
 .rules-menu { position: fixed; z-index: 60; }
 .rules-menu[hidden] { display: none; }
-@container rulelist (max-width: 600px) {
-  .rule-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .rule-acts .rule-more { margin-left: auto; }
-}
+.rule-row:where([data-cq~="rulelist-max-600"] *) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.rule-acts .rule-more:where([data-cq~="rulelist-max-600"] *) { margin-left: auto; }
 .rules-adding .rules-add { margin: 0 0 4px; }
 
 /* Narrower: the rail slides in over the rules from the Topics button. */
 .rules-shade { display: none; }
-@container rules (max-width: 719px) {
-  .rules-split { grid-template-columns: minmax(0, 1fr); }
-  .rules-topics-btn { display: inline-flex; align-items: center; }
-  .rules-aside .rules-toolbar { display: flex; }
-  .rules-nav {
-    position: absolute; z-index: 15; top: 0; bottom: 0; left: 0; width: min(280px, 85%);
-    transform: translateX(-102%); transition: transform 0.22s ease; visibility: hidden;
-    box-shadow: 20px 0 50px rgba(0, 0, 0, 0.5);
-  }
-  .rules-drawer-open .rules-nav { transform: none; visibility: visible; }
-  .rules-drawer-open .rules-drawer-shade { display: block; position: absolute; inset: 0; z-index: 14; background: rgba(0, 0, 0, 0.6); }
-  .rules-topics-btn[aria-expanded="true"] { border-color: var(--r-accent); }
+.rules-split:where([data-cq~="rules-max-719"] *) { grid-template-columns: minmax(0, 1fr); }
+.rules-topics-btn:where([data-cq~="rules-max-719"] *) { display: inline-flex; align-items: center; }
+.rules-aside .rules-toolbar:where([data-cq~="rules-max-719"] *) { display: flex; }
+.rules-nav:where([data-cq~="rules-max-719"] *) {
+  position: absolute; z-index: 15; top: 0; bottom: 0; left: 0; width: min(280px, 85%);
+  transform: translateX(-102%); transition: transform 0.22s ease; visibility: hidden;
+  box-shadow: 20px 0 50px rgba(0, 0, 0, 0.5);
 }
+.rules-drawer-open .rules-nav:where([data-cq~="rules-max-719"] *) { transform: none; visibility: visible; }
+.rules-drawer-open .rules-drawer-shade:where([data-cq~="rules-max-719"] *) { display: block; position: absolute; inset: 0; z-index: 14; background: rgba(0, 0, 0, 0.6); }
+.rules-topics-btn[aria-expanded="true"]:where([data-cq~="rules-max-719"] *) { border-color: var(--r-accent); }
 
 /* As narrow as a phone (the design's 2a): a topic and Tags over the rules, everything big enough for a thumb. */
-@container rules (max-width: 559px) {
-  .rules-head { padding: 10px 16px; }
-  .rules-head h3 { font-size: 24px; }
-  .rules-head .rules-round, .rules-head .layer-x { width: 44px; height: 44px; }
-  .rules-phone { display: inline-flex; }
-  .rules-toolbar { display: none; padding: 0 16px 10px; border: 0; }
-  .rules-finding .rules-toolbar { display: flex; }
-  .rules-aside .rules-toolbar { display: none; }
-  .rules-toolbar .rules-search { height: 44px; font-size: 16px; }
-  .rules-toolbar .rules-primary, .rules-toolbar .rules-ghost, .rules-topics-btn { display: none; }
-  .rules-filters { display: none; }
-  .rules-controls { display: grid; gap: 10px; padding: 0 16px 12px; border-bottom: 1px solid var(--r-line); }
-  .rules-aside .rules-controls { border-bottom: 0; }
-  .rules-scroll { padding: 0 16px 112px; }
-  .rule-title { font-size: 16px; line-height: 1.45; }
-  .rule-sides .gt-switch.rule-side { height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; gap: 8px; }
-  .rule-acts .rule-more { width: 44px; height: 44px; }
-  .rule-conds-btn { min-height: 32px; }
-}
+.rules-head:where([data-cq~="rules-max-559"] *) { padding: 10px 16px; }
+.rules-head h3:where([data-cq~="rules-max-559"] *) { font-size: 24px; }
+.rules-head .rules-round:where([data-cq~="rules-max-559"] *), .rules-head .layer-x:where([data-cq~="rules-max-559"] *) { width: 44px; height: 44px; }
+.rules-phone:where([data-cq~="rules-max-559"] *) { display: inline-flex; }
+.rules-toolbar:where([data-cq~="rules-max-559"] *) { display: none; padding: 0 16px 10px; border: 0; }
+.rules-finding .rules-toolbar:where([data-cq~="rules-max-559"] *) { display: flex; }
+.rules-aside .rules-toolbar:where([data-cq~="rules-max-559"] *) { display: none; }
+.rules-toolbar .rules-search:where([data-cq~="rules-max-559"] *) { height: 44px; font-size: 16px; }
+.rules-toolbar .rules-primary:where([data-cq~="rules-max-559"] *), .rules-toolbar .rules-ghost:where([data-cq~="rules-max-559"] *), .rules-topics-btn:where([data-cq~="rules-max-559"] *) { display: none; }
+.rules-filters:where([data-cq~="rules-max-559"] *) { display: none; }
+.rules-controls:where([data-cq~="rules-max-559"] *) { display: grid; gap: 10px; padding: 0 16px 12px; border-bottom: 1px solid var(--r-line); }
+.rules-aside .rules-controls:where([data-cq~="rules-max-559"] *) { border-bottom: 0; }
+.rules-scroll:where([data-cq~="rules-max-559"] *) { padding: 0 16px 112px; }
+.rule-title:where([data-cq~="rules-max-559"] *) { font-size: 16px; line-height: 1.45; }
+.rule-sides .gt-switch.rule-side:where([data-cq~="rules-max-559"] *) { height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; gap: 8px; }
+.rule-acts .rule-more:where([data-cq~="rules-max-559"] *) { width: 44px; height: 44px; }
+.rule-conds-btn:where([data-cq~="rules-max-559"] *) { min-height: 32px; }
 .rules-controls-row { display: flex; gap: 8px; }
 .rules-topic-btn {
   flex: 1 1 auto; min-width: 0; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
@@ -5341,7 +5336,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 /* "Schedule something" is "Schedule" on a phone, where the heading beside it
    has the rest of a narrow line. */
 @media (max-width: 520px) { .clock-new-more { display: none; } }
-.clock-body { container-type: inline-size; container-name: clock; gap: 14px; }
+.clock-body { contain: inline-size; gap: 14px; }
 .clock-empty { color: var(--dim); }
 .clock-form[hidden], .clock-field[hidden], .clock-days[hidden] { display: none; }
 
@@ -5436,9 +5431,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .try-soon, .try-day { --try: var(--accent); }
 .try-daily { --try: var(--user); }
 .try-weekly { --try: var(--good); }
-@container clock (max-width: 520px) {
-  .clock-try.try-list { grid-template-columns: minmax(0, 1fr); }
-}
+.clock-try.try-list:where([data-cq~="clock-max-520"] *) { grid-template-columns: minmax(0, 1fr); }
 
 /* The reminders, in groups: Today, Tomorrow, Later, Paused, Already said. */
 .clock-list, .goals-list { display: grid; gap: 14px; min-width: 0; }
@@ -5519,11 +5512,9 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .clock-say-do { font-size: inherit; }
-@container clock (max-width: 460px) {
-  .clock-row { grid-template-columns: 58px minmax(0, 1fr); }
-  .clock-acts { grid-column: 2; justify-content: flex-start; margin-top: 4px; }
-  .clock-at strong { font-size: 17px; }
-}
+.clock-row:where([data-cq~="clock-max-460"] *) { grid-template-columns: 58px minmax(0, 1fr); }
+.clock-acts:where([data-cq~="clock-max-460"] *) { grid-column: 2; justify-content: flex-start; margin-top: 4px; }
+.clock-at strong:where([data-cq~="clock-max-460"] *) { font-size: 17px; }
 @media (hover: hover) {
   .clock-row:not(:hover):not(:focus-within) .clock-acts { opacity: 0.6; }
 }
@@ -5538,11 +5529,9 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .goal-form textarea { min-height: 180px; }
 .goals-cols { display: grid; gap: 14px; min-width: 0; }
 .goals-main, .goals-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
-@container clock (min-width: 600px) {
-  .goals-cols { grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 16px; }
-  .goals-side { position: sticky; top: 0; }
-  .goals-side .clock-try.try-list { grid-template-columns: minmax(0, 1fr); }
-}
+.goals-cols:where([data-cq~="clock-min-600"] *) { grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 16px; }
+.goals-side:where([data-cq~="clock-min-600"] *) { position: sticky; top: 0; }
+.goals-side .clock-try.try-list:where([data-cq~="clock-min-600"] *) { grid-template-columns: minmax(0, 1fr); }
 .goals-list { list-style: none; margin: 0; padding: 0; gap: 8px; }
 .goals-list[hidden] { display: none; }
 .goal-row {
@@ -12224,7 +12213,7 @@ body.chat-incognito .content-pop { --accent: var(--incog); --accent-ink: var(--i
   box-shadow: var(--shadow); padding: 6px 6px 8px; box-sizing: border-box;
 }
 .reading-pop[hidden] { display: none; }
-.reading-pop { container: readingpop / inline-size; }
+.reading-pop { contain: inline-size; }
 /* The title bar: the name, and Reset to defaults at its right, kept in sight while the panel scrolls. */
 .reading-top {
   position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; gap: 8px;
@@ -12245,15 +12234,13 @@ body.chat-incognito .content-pop { --accent: var(--incog); --accent-ink: var(--i
 .reading-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* On Custom with the room for it (a desk), the choices stand to the right of the modes; on a phone they
    follow them, in one column. */
-@container readingpop (min-width: 500px) {
-  .reading-body.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; align-items: start; }
-  /* Stretched, so the line between the columns is there on Simple and Full too, whose right side is empty. */
-  .reading-body.cols > .reading-side { border-left: 1px solid var(--line-soft); padding-left: 10px; align-self: stretch; }
-  .reading-body.cols > .reading-side > .reading-sec:first-child { border-top: 0; }
-  /* Subtasks' None, All and Some under its name, which the half-width column would otherwise cut. */
-  .reading-body.cols .reading-row:has(> .reading-seg) { flex-wrap: wrap; row-gap: 4px; padding-bottom: 8px; }
-  .reading-body.cols .reading-row:has(> .reading-seg) > .reading-row-t { flex: 1 0 100%; }
-}
+.reading-body.cols:where([data-cq~="readingpop-min-500"] *) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; align-items: start; }
+/* Stretched, so the line between the columns is there on Simple and Full too, whose right side is empty. */
+.reading-body.cols > .reading-side:where([data-cq~="readingpop-min-500"] *) { border-left: 1px solid var(--line-soft); padding-left: 10px; align-self: stretch; }
+.reading-body.cols > .reading-side > .reading-sec:first-child:where([data-cq~="readingpop-min-500"] *) { border-top: 0; }
+/* Subtasks' None, All and Some under its name, which the half-width column would otherwise cut. */
+.reading-body.cols .reading-row:has(> .reading-seg):where([data-cq~="readingpop-min-500"] *) { flex-wrap: wrap; row-gap: 4px; padding-bottom: 8px; }
+.reading-body.cols .reading-row:has(> .reading-seg) > .reading-row-t:where([data-cq~="readingpop-min-500"] *) { flex: 1 0 100%; }
 .reading-pop h2 { margin: 8px 10px 2px; font-size: 14px; font-weight: 600; }
 /* A side of tools (rouh/toolsides.py): its switch, and under it a few of its tools and a (?) for all of them. */
 /* The names wrap rather than being cut mid-word on a phone; the (?) follows the last of them. */

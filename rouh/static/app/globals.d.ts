@@ -3,6 +3,8 @@
  * browser: a .d.ts file is types and nothing else. */
 
 interface Window {
+  /** Measure a box by its own width and write the lines it is past on it as `data-cq` (app/helpers.js, `cqWatch`). */
+  RouhCq?: (box: Element, name: string) => void;
   /** Set by Rouh for Mac (0.5.17 and later) on every page of its window: that the page is in the Mac app, what
       macOS last said of the microphone (`allowed`, `denied`, `restricted`, or '' before it was asked), and the
       one thing the page may ask of it, opening System Settings at the microphone. */

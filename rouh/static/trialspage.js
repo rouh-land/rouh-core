@@ -4250,6 +4250,7 @@
       // The dashboard opens on the kind of jobs its address names, and on All without one.
       if (!S.sub) { S.kind = kindRead(location.search); }
       S.root = el('div', 'tr');
+      if (window.RouhCq) { window.RouhCq(S.root, 'tr'); }
       whoListeners();
       wrap.appendChild(S.root);
       draw();

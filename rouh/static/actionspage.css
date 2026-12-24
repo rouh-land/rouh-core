@@ -8,14 +8,12 @@
 .ac-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
 .ac-body {
   flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 112px;
-  container-type: inline-size; container-name: acbody;
+  contain: inline-size;
 }
 .ac-page { display: grid; gap: 16px; max-width: 1180px; align-content: start; }
 .ac-desk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@container acbody (min-width: 760px) {
-  .ac-desk { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
-  .ac-card { position: sticky; top: 0; max-height: calc(100dvh - 150px); overflow: auto; scrollbar-width: thin; }
-}
+.ac-desk:where([data-cq~="acbody-min-760"] *) { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+.ac-card:where([data-cq~="acbody-min-760"] *) { position: sticky; top: 0; max-height: calc(100dvh - 150px); overflow: auto; scrollbar-width: thin; }
 
 .ac-wait { margin: 0; color: var(--dim); font-size: 14px; }
 .ac-error { margin: 0; color: var(--bad); font-size: 14px; }
@@ -192,26 +190,24 @@
   font-weight: 700; font-size: 13.5px;
 }
 
-@container acbody (max-width: 520px) {
-  /* No frame round the action on a phone: the layer is its frame, and the width is the text's. */
-  .ac-card { padding: 4px 2px 18px; gap: 16px; border: 0; background: transparent; }
-  .ac-do { font-size: 20px; }
-  .ac-doneline { flex-direction: column; }
-  .ac-main { width: 100%; }
-  .ac-fact { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .ac-step { flex-wrap: wrap; padding-right: 6px; }
-  /* The tick box at the right edge on a phone, clear of Rouh's round menu button, which sits
-     at the bottom left of every page (the same rule as the Decisions desk, 62-27). */
-  .ac-check { flex: 1 1 100%; flex-direction: row-reverse; justify-content: space-between; padding-left: 10px; }
-  /* A clear lane on the left for everything pressed: Rouh's round menu button sits at the bottom
-     left of a phone's screen at every scroll, so no button, tick box or field is ever under it. */
-  .ac-steps, .ac-answers, .ac-doneform, .ac-rows, .ac-foldb, .ac-back, .ac-jump { margin-left: 64px; }
-  .ac-steps .ac-check { padding-left: 4px; }
-  /* On the right, clear of Rouh's round menu button at the bottom left of a phone. */
-  .ac-steplink { max-width: none; margin-left: auto; margin-bottom: 6px; }
-  .ac-events li { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .ac-quietrow .ac-quiet { flex: 1 1 calc(50% - 8px); }
-}
+/* No frame round the action on a phone: the layer is its frame, and the width is the text's. */
+.ac-card:where([data-cq~="acbody-max-520"] *) { padding: 4px 2px 18px; gap: 16px; border: 0; background: transparent; }
+.ac-do:where([data-cq~="acbody-max-520"] *) { font-size: 20px; }
+.ac-doneline:where([data-cq~="acbody-max-520"] *) { flex-direction: column; }
+.ac-main:where([data-cq~="acbody-max-520"] *) { width: 100%; }
+.ac-fact:where([data-cq~="acbody-max-520"] *) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.ac-step:where([data-cq~="acbody-max-520"] *) { flex-wrap: wrap; padding-right: 6px; }
+/* The tick box at the right edge on a phone, clear of Rouh's round menu button, which sits
+   at the bottom left of every page (the same rule as the Decisions desk, 62-27). */
+.ac-check:where([data-cq~="acbody-max-520"] *) { flex: 1 1 100%; flex-direction: row-reverse; justify-content: space-between; padding-left: 10px; }
+/* A clear lane on the left for everything pressed: Rouh's round menu button sits at the bottom
+   left of a phone's screen at every scroll, so no button, tick box or field is ever under it. */
+.ac-steps:where([data-cq~="acbody-max-520"] *), .ac-answers:where([data-cq~="acbody-max-520"] *), .ac-doneform:where([data-cq~="acbody-max-520"] *), .ac-rows:where([data-cq~="acbody-max-520"] *), .ac-foldb:where([data-cq~="acbody-max-520"] *), .ac-back:where([data-cq~="acbody-max-520"] *), .ac-jump:where([data-cq~="acbody-max-520"] *) { margin-left: 64px; }
+.ac-steps .ac-check:where([data-cq~="acbody-max-520"] *) { padding-left: 4px; }
+/* On the right, clear of Rouh's round menu button at the bottom left of a phone. */
+.ac-steplink:where([data-cq~="acbody-max-520"] *) { max-width: none; margin-left: auto; margin-bottom: 6px; }
+.ac-events li:where([data-cq~="acbody-max-520"] *) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.ac-quietrow .ac-quiet:where([data-cq~="acbody-max-520"] *) { flex: 1 1 calc(50% - 8px); }
 
 /* The row under Now: its count amber while one holds work up. */
 #actionsRow.holds #actionsHint { color: var(--warn); }

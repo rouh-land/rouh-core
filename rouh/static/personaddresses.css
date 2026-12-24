@@ -2,7 +2,7 @@
    the contact card and on the profile, at every width. Each row is the address with its label, where it
    comes from and its mailbox state under it, and its silo chip at the side, which drops under the address
    when the row is narrow. Nothing is cut: a long address wraps. */
-.pa { display: grid; gap: 6px; min-width: 0; container-type: inline-size; }
+.pa { display: grid; gap: 6px; min-width: 0; contain: inline-size; }
 .pa-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .pa-title {
   margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
@@ -63,12 +63,10 @@
 .pa.is-busy { opacity: 0.75; }
 /* The caller's own controls for a row (the profile's Change and Remove for the iCloud card). */
 .pa-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
-@container (max-width: 420px) {
-  .pa-row { grid-template-columns: minmax(0, 1fr); }
-  .pa-side { justify-content: flex-start; }
-  .pa-silo { justify-items: start; }
-  .pa-why { text-align: left; }
-}
+.pa-row:where([data-cq~="pa-max-420"] *) { grid-template-columns: minmax(0, 1fr); }
+.pa-side:where([data-cq~="pa-max-420"] *) { justify-content: flex-start; }
+.pa-silo:where([data-cq~="pa-max-420"] *) { justify-items: start; }
+.pa-why:where([data-cq~="pa-max-420"] *) { text-align: left; }
 /* Addresses for shares, on the person's own list only (rouh/landemails.py): a drawn checkmark beside
    an address rouh.land verified; its state with its one action; and under the list an address to add,
    with its silo. The sent line is said as a result, never as help text. */

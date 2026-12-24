@@ -32,9 +32,9 @@
 .pm-main.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .pm-main:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Restricted: each length of Unrestricted is its own press, equal, in one row that wraps. */
-.pm-switch { container-type: inline-size; }
+.pm-switch { contain: inline-size; }
 .pm-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@container (min-width: 440px) { .pm-picks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pm-picks:where([data-cq~="pm-min-440"] *) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pm-switch .hb-h:focus { outline: none; }
 .pm-switch .hb-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pm-pick { min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--text);

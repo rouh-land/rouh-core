@@ -70,6 +70,7 @@
   function section(opts) {
     var base = '/api/synapse/ds/' + encodeURIComponent(opts.ds) + '/item/' + encodeURIComponent(opts.person) + '/aka';
     var box = el('section', 'pl' + (opts.className ? ' ' + opts.className : ''));
+    if (window.RouhCq) { window.RouhCq(box, 'pl'); }
     var head = el('div', 'pl-head');
     var title = el(opts.titleTag || 'h5', 'pl-title', 'Also known as');
     title.id = 'plT' + Math.random().toString(36).slice(2, 9);

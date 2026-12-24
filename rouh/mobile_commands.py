@@ -401,12 +401,19 @@ def pick_phone(user_id: str, org_id: str, device_id: str = "") -> dict:
     return phones[0]
 
 
-def shown(cmd: dict) -> dict:
-    """One command as the Devices page and the app's activity list show it."""
+def thing_of(platform) -> str:
+    """What a device of this kind is called in a sentence: a Mac and a browser are not phones."""
+    return {"macos": "Mac", "chrome": "browser"}.get(str(platform or ""), "phone")
+
+
+def shown(cmd: dict, platform: str = "") -> dict:
+    """One command as the Devices page and the app's activity list show it. ``platform`` is the device's,
+    for a command from before it was kept on the command itself (24 December 2026)."""
     c = COMMANDS.get(cmd.get("name") or "", {})
+    thing = thing_of(cmd.get("platform") or platform)
     return {"id": cmd["id"], "name": cmd.get("name"), "words": c.get("words", ""),
             "kind": c.get("kind", ""), "state": cmd.get("state"),
-            "state_words": ("Could not reach the phone" if cmd.get("push_failed") and cmd.get("state") == TIMEOUT
+            "state_words": (f"Could not reach the {thing}" if cmd.get("push_failed") and cmd.get("state") == TIMEOUT
                             else STATE_WORDS.get(cmd.get("state"), cmd.get("state") or "")),
             "why": cmd.get("why") or "", "task": cmd.get("task") or "", "task_title": cmd.get("task_title") or "",
             "task_path": _task_path(cmd.get("task") or ""),
@@ -458,10 +465,11 @@ def _task_path(task: str) -> str:
 
 def activity(device_id: str, most: int = 50) -> list[dict]:
     out = []
+    platform = str((mobile._device(device_id) or {}).get("platform") or "")
     for i in reversed([str(x) for x in (mobile._get(CMDS + device_id) or [])]):
         cmd = _get(i)
         if cmd is not None:
-            out.append(shown(_expire(cmd)))
+            out.append(shown(_expire(cmd), platform))
         if len(out) >= most:
             break
     return out
@@ -539,14 +547,16 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
     c = catalog_of(rec)[name]
     now = time.time()
     cmd = {"id": b64u(secrets.token_bytes(9)), "device_id": rec["id"], "user_id": rec["user_id"],
-           "org_id": rec["org_id"], "name": name, "args": _clean_args(name, args or {}),
+           "org_id": rec["org_id"], "platform": str(rec.get("platform") or ""),
+           "device_name": _short(rec.get("name"), 60), "name": name, "args": _clean_args(name, args or {}),
            "why": _short(why, 300), "task": _short(task, 20), "task_title": _short(task_title, 120),
            "created_at": now, "by": by, "mode": mode, "snoozes": 0, "scope": _short(scope, 120),
            # The chat it was asked from (the browser's, since 8 December 2026): the chat is where it happens.
            "chat": _short(chat, 80), "chat_title": _short(chat_title, 120),
            "expires_at": now + LIFE_S["write" if c["kind"] == "write" else "screen" if c.get("screen") else "bg"]}
     if mode == OFF:
-        cmd.update(state=REFUSED, done_at=now, error=f"\u201c{c['words']}\u201d is off for this phone on the Devices page.")
+        cmd.update(state=REFUSED, done_at=now, error=f"\u201c{c['words']}\u201d is off for this "
+                   f"{thing_of(rec.get('platform'))} on the Devices page.")
         _save(cmd)
         _remember(rec["id"], cmd["id"])
         _event(cmd, "refused")
@@ -600,17 +610,26 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
 
 
 def _tell_elsewhere(who, cmd: dict) -> None:
-    """The person's usual channel (Telegram), when the phone could not be reached."""
+    """The person's usual channel (Telegram), when the device could not be reached. A Mac and a browser
+    are told apart from a phone: nothing waits on them to be tapped, they have to be connected again."""
+    if cmd.get("by") == "person" and thing_of(cmd.get("platform")) != "phone":
+        return   # they pressed Ask on its own card, which has just said it, with what to do on the Mac
     try:
         import asyncio
 
         from . import notices
 
         title, body = _words_of(cmd)
+        phone_text = f"{title} {body} Open Rouh on your phone to answer."
+        body = f"{body} Rouh could not reach your phone, so open Rouh on it to answer."
+        if thing_of(cmd.get("platform")) != "phone":
+            mac = cmd.get("platform") == "macos"
+            title = f"Rouh could not reach {cmd.get('device_name') or ('your Mac' if mac else 'your browser')}"
+            body = ("It is asleep or off, or Rouh for Mac is not running. Wake it or turn it on, open Rouh for Mac, then ask again." if mac
+                    else "The browser is closed or its extension is off. Open Chrome on it, then ask again.")
+            phone_text = f"{title}. {body}"
         asyncio.run(notices.notify(who=who, kind="message", key=f"phone-cmd:{cmd['id']}", title=title,
-                                   body=f"{body} Rouh could not reach your phone, so open Rouh on it to answer.",
-                                   link="/devices", link_label="Devices",
-                                   phone_text=f"{title} {body} Open Rouh on your phone to answer."))
+                                   body=body, link="/devices", link_label="Devices", phone_text=phone_text))
     except Exception:  # noqa: BLE001 - the activity list still says it
         log.info("could not tell the person elsewhere about phone command %s", cmd.get("id"), exc_info=True)
 
@@ -1184,7 +1203,7 @@ def watch_places(who, device_id: str = "") -> dict:
 def catalog(rec: dict | None = None) -> list[dict]:
     """A device's commands, grouped, with the modes each may be set to (the iPhone's without a device)."""
     cat = catalog_of(rec) if rec else {n: COMMANDS[n] for n in PHONE_COMMANDS}
-    named = dict(GROUPS)
+    named = {**dict(GROUPS), "device": f"This {thing_of((rec or {}).get('platform'))}"}
     order = [g for g, _ in GROUPS] + [c["group"] for c in cat.values() if c["group"] not in named]
     out = []
     for gid in dict.fromkeys(order):

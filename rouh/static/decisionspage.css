@@ -11,7 +11,7 @@
 .dc-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
 .dc-body {
   flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 112px;
-  container-type: inline-size; container-name: dcbody;
+  contain: inline-size;
 }
 .dc-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1180px; align-content: start; }
 
@@ -69,13 +69,11 @@
 
 /* ---- the desk: the card and the queue ---- */
 .dc-desk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@container dcbody (min-width: 760px) {
-  .dc-desk { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
-  .dc-queue { order: -1; }
-  /* Kept in sight while the queue beside it scrolls; scrolls inside itself when it is
-     taller than the window (Show everything open). */
-  .dc-card { position: sticky; top: 0; max-height: calc(100dvh - 150px); overflow: auto; scrollbar-width: thin; }
-}
+.dc-desk:where([data-cq~="dcbody-min-760"] *) { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+.dc-queue:where([data-cq~="dcbody-min-760"] *) { order: -1; }
+/* Kept in sight while the queue beside it scrolls; scrolls inside itself when it is
+   taller than the window (Show everything open). */
+.dc-card:where([data-cq~="dcbody-min-760"] *) { position: sticky; top: 0; max-height: calc(100dvh - 150px); overflow: auto; scrollbar-width: thin; }
 
 /* The card in focus. */
 .dc-card {

@@ -9,7 +9,7 @@
 .hh-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
 .hh-body {
   flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 112px;
-  container-type: inline-size; container-name: hhbody; scroll-padding-top: 8px;
+  contain: inline-size; scroll-padding-top: 8px;
 }
 .hh-page { display: grid; gap: 40px; max-width: 920px; align-content: start; }
 .hh-wait { margin: 0; color: var(--dim); font-size: 14px; }
@@ -109,15 +109,13 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 .hh-stage-count { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
 .hh-bar { display: block; width: 76px; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .hh-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .4s ease; }
-@container hhbody (max-width: 520px) {
-  .hh-stage { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
-  .hh-stage::before { left: 13px; }
-  .hh-mark { width: 28px; height: 28px; font-size: 12.5px; margin-top: 14px; }
-  .hh-stage-t { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 12px; gap: 10px; }
-  .hh-stage-meter { grid-column: 1 / 2; grid-row: 2; justify-items: start; grid-template-columns: auto 1fr; align-items: center; gap: 10px; width: 100%; }
-  .hh-bar { width: 100%; }
-  .hh-stage-t > svg { grid-column: 2; grid-row: 1; }
-}
+.hh-stage:where([data-cq~="hhbody-max-520"] *) { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+.hh-stage:where([data-cq~="hhbody-max-520"] *)::before { left: 13px; }
+.hh-mark:where([data-cq~="hhbody-max-520"] *) { width: 28px; height: 28px; font-size: 12.5px; margin-top: 14px; }
+.hh-stage-t:where([data-cq~="hhbody-max-520"] *) { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 12px; gap: 10px; }
+.hh-stage-meter:where([data-cq~="hhbody-max-520"] *) { grid-column: 1 / 2; grid-row: 2; justify-items: start; grid-template-columns: auto 1fr; align-items: center; gap: 10px; width: 100%; }
+.hh-bar:where([data-cq~="hhbody-max-520"] *) { width: 100%; }
+.hh-stage-t > svg:where([data-cq~="hhbody-max-520"] *) { grid-column: 2; grid-row: 1; }
 
 /* A connection's state: a shape and a word, never a colour alone. */
 .hh-badge {
@@ -132,7 +130,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 .hh-said { margin: 0; font-size: 14px; line-height: 1.45; }
 .hh-said-attention { color: var(--warn); }
 .hh-facts { margin: 0; display: grid; gap: 10px; }
-@container hhbody (min-width: 700px) { .hh-facts { grid-template-columns: 1fr 1fr; gap: 16px; } }
+.hh-facts:where([data-cq~="hhbody-min-700"] *) { grid-template-columns: 1fr 1fr; gap: 16px; }
 .hh-fact dt { font-size: 12.5px; font-weight: 650; color: var(--dim); margin-bottom: 2px; }
 .hh-fact dd { margin: 0; font-size: 14px; line-height: 1.5; }
 .hh-k { margin: 0; font-size: 12.5px; font-weight: 650; color: var(--dim); }
@@ -241,7 +239,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
   font-size: 12.5px; font-weight: 650; color: var(--dim); border: 1px solid var(--line); white-space: nowrap; justify-self: start;
 }
 .hh-state-done { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); padding-left: 6px; }
-@container hhbody (max-width: 560px) { .hh-h1 { font-size: 21px; } }
+.hh-h1:where([data-cq~="hhbody-max-560"] *) { font-size: 21px; }
 
 /* ---- one lesson's page ---- */
 .hh-lesson { display: grid; gap: 18px; max-width: 780px; }
@@ -278,11 +276,9 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
   border: 1px solid var(--line); color: var(--text);
 }
 .hh-how-t { margin: 0; padding-top: 3px; font-size: 15px; line-height: 1.55; max-width: 64ch; }
-@container hhbody (max-width: 520px) {
-  .hh-how > li { padding-left: 0; }
-  .hh-how > li::before { position: static; }
-  .hh-how-t { padding-top: 0; }
-}
+.hh-how > li:where([data-cq~="hhbody-max-520"] *) { padding-left: 0; }
+.hh-how > li:where([data-cq~="hhbody-max-520"] *)::before { position: static; }
+.hh-how-t:where([data-cq~="hhbody-max-520"] *) { padding-top: 0; }
 .hh-conn { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
 .hh-conn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .hh-facts { margin: 0; display: grid; gap: 10px; }
@@ -300,7 +296,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 }
 .hh-says li { font-size: 14.5px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
 
-@container hhbody (max-width: 560px) { .hh-says { grid-template-columns: minmax(0, 1fr); } }
+.hh-says:where([data-cq~="hhbody-max-560"] *) { grid-template-columns: minmax(0, 1fr); }
 .hh-open { margin: 0; }
 /* Mark done, on the page itself. */
 
@@ -402,7 +398,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
   font-size: 12.5px; font-weight: 650; color: var(--dim); border: 1px solid var(--line); white-space: nowrap; justify-self: start;
 }
 .hh-state-done { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); padding-left: 6px; }
-@container hhbody (max-width: 560px) { .hh-h1 { font-size: 21px; } }
+.hh-h1:where([data-cq~="hhbody-max-560"] *) { font-size: 21px; }
 
 /* ---- one lesson's page ---- */
 .hh-lesson { display: grid; gap: 18px; max-width: 780px; }
@@ -439,11 +435,9 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
   border: 1px solid var(--line); color: var(--text);
 }
 .hh-how-t { margin: 0; padding-top: 3px; font-size: 15px; line-height: 1.55; max-width: 64ch; }
-@container hhbody (max-width: 520px) {
-  .hh-how > li { padding-left: 0; }
-  .hh-how > li::before { position: static; }
-  .hh-how-t { padding-top: 0; }
-}
+.hh-how > li:where([data-cq~="hhbody-max-520"] *) { padding-left: 0; }
+.hh-how > li:where([data-cq~="hhbody-max-520"] *)::before { position: static; }
+.hh-how-t:where([data-cq~="hhbody-max-520"] *) { padding-top: 0; }
 .hh-conn { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
 .hh-conn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .hh-facts { margin: 0; display: grid; gap: 10px; }
@@ -461,7 +455,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 }
 .hh-says li { font-size: 14.5px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
 
-@container hhbody (max-width: 560px) { .hh-says { grid-template-columns: minmax(0, 1fr); } }
+.hh-says:where([data-cq~="hhbody-max-560"] *) { grid-template-columns: minmax(0, 1fr); }
 .hh-open { margin: 0; }
 /* Mark done, on the page itself. */
 
@@ -482,7 +476,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 /* A drawn cover is shown whole on the big card. */
 .hh-switch:not(.on) { border-color: var(--dim); }
 /* Room under the last line for the orb, which sits in the bottom-left corner on a phone. */
-@container hhbody (max-width: 560px) { .hh-page { padding-bottom: 72px; } }
+.hh-page:where([data-cq~="hhbody-max-560"] *) { padding-bottom: 72px; }
 
 /* "Don't show this link", under the Guide's heading: whether opening Rouh opens the Guide. A quiet
    text button, its press area taller than its words. */
@@ -534,11 +528,9 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 }
 .hh-ov-tour:hover { border-color: var(--accent); }
 .hh-ov-tour:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@container hhbody (max-width: 560px) {
-  .hh-overview { grid-template-columns: minmax(0, 1fr); }
-  .hh-ov-next { width: 100%; }
-  .hh-ov-bar { max-width: none; }
-}
+.hh-overview:where([data-cq~="hhbody-max-560"] *) { grid-template-columns: minmax(0, 1fr); }
+.hh-ov-next:where([data-cq~="hhbody-max-560"] *) { width: 100%; }
+.hh-ov-bar:where([data-cq~="hhbody-max-560"] *) { max-width: none; }
 
 /* One mark per tip in a stage's row: a green tick for each done, a ring for the next, a hollow dot for the rest. */
 .hh-pips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 220px; }
@@ -553,9 +545,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 .hh-stage-next { font-size: 12.5px; font-weight: 650; color: var(--accent); margin-top: 2px; }
 .hh-stage.all .hh-mark { border-color: var(--good); background: var(--good); color: var(--bg); }
 .hh-stage.all::before { background: color-mix(in srgb, var(--good) 55%, var(--line)); }
-@container hhbody (max-width: 520px) {
-  .hh-pips { justify-content: flex-start; max-width: none; }
-}
+.hh-pips:where([data-cq~="hhbody-max-520"] *) { justify-content: flex-start; max-width: none; }
 
 /* The bar held at the foot of a tip (Petar, 23 November 2026): the reading line along its top edge, Previous on
    the left, Done and the one main button on the right. It sits in the scrolling body, so it is as wide as the
@@ -595,11 +585,9 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
 .hh-tipbar-t { font-size: 12.5px; font-weight: 600; line-height: 1.3; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.hh-tipbar-prev, .hh-tipbar-done, .hh-tipbar-next):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .hh-tipbar-next { transition: none !important; } }
-@container hhbody (max-width: 420px) {
-  .hh-tipbar-prev { padding: 6px 12px 6px 6px; }
-  .hh-tipbar-next { padding-left: 14px; }
-  .hh-tipbar-end { gap: 8px; }
-}
+.hh-tipbar-prev:where([data-cq~="hhbody-max-420"] *) { padding: 6px 12px 6px 6px; }
+.hh-tipbar-next:where([data-cq~="hhbody-max-420"] *) { padding-left: 14px; }
+.hh-tipbar-end:where([data-cq~="hhbody-max-420"] *) { gap: 8px; }
 /* Back and the breadcrumbs held at the top of the panel while the tip scrolls under them (23 November 2026),
    on the panel's own ground. On a phone the crumbs drop the tip's own title, which is just below. */
 .hh-lesson > .hh-ltop {
@@ -607,9 +595,7 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
   background: var(--void, var(--bg)); flex-wrap: nowrap; min-width: 0;
 }
 .hh-lesson > .hh-ltop .hh-crumbs { min-width: 0; }
-@container hhbody (max-width: 560px) {
-  .hh-lesson > .hh-ltop .hh-crumbs li:last-child { display: none; }
-}
+.hh-lesson > .hh-ltop .hh-crumbs li:last-child:where([data-cq~="hhbody-max-560"] *) { display: none; }
 /* A picture in a tip's section: as wide as a step's picture at most. */
 .hh-secfig { max-width: 560px; }
 /* A legend of colours and marks (the orb's twigs). */
@@ -734,7 +720,7 @@ a.hh-away-btn svg { color: var(--dim); }
 .hh-shot-wait .hh-dot, .hh-shot-wait .hh-ring { visibility: hidden; }
 /* On a phone the orb and its cost pill float over the bottom-left of a tip: room under the last words
    lets every line scroll clear of them (trial 1133). */
-@container hhbody (max-width: 560px) { .hh-lesson { padding-bottom: 104px; } }
+.hh-lesson:where([data-cq~="hhbody-max-560"] *) { padding-bottom: 104px; }
 
 /* Night 73, guide_why (`rouh/first_light.py`): while searching, the sentence a tip was found by. */
 .hh-card-match { font-size: 13px; line-height: 1.45; color: var(--dim); margin-top: 2px; }
@@ -790,13 +776,11 @@ mark.hh-land { background: color-mix(in srgb, var(--accent) 22%, transparent); c
 .hh-quiet.hh-ask-rouh:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hh-ask-said { margin: 0 0 10px; font-size: 14px; color: var(--dim); }
 /* back_to_results: on a phone, the results' crumb alone beside Back to results, on one line. */
-@container hhbody (max-width: 560px) {
-  .hh-lesson > .hh-ltop .hh-crumbs-sought li:first-child { display: none; }
-  .hh-lesson > .hh-ltop .hh-crumbs-sought li:nth-child(2)::before { content: none; }
-}
+.hh-lesson > .hh-ltop .hh-crumbs-sought li:first-child:where([data-cq~="hhbody-max-560"] *) { display: none; }
+.hh-lesson > .hh-ltop .hh-crumbs-sought li:nth-child(2):where([data-cq~="hhbody-max-560"] *)::before { content: none; }
 /* tip_arrows: at a desk, one quiet line in the foot bar saying the arrow keys move between tips. */
 .hh-keys-hint { font-size: 12.5px; color: var(--dim); white-space: nowrap; }
-@container hhbody (max-width: 560px) { .hh-keys-hint { display: none; } }
+.hh-keys-hint:where([data-cq~="hhbody-max-560"] *) { display: none; }
 .hh-how > li { scroll-margin-top: 96px; }
 .hh-how > li > .hh-stopped { margin: 0; padding-top: 5px; border-top: 0; }
 

@@ -28172,6 +28172,70 @@
     "say": "The list of things Rouh may ask this device for, and whether each is off, asks you each time, or is allowed."
    }
   },
+  "s4-devices-apps": {
+   "at": [
+    ".dv-apps > summary"
+   ],
+   "name": "Apps Rouh may use",
+   "say": "Opens or folds the Mac's apps that Rouh may look at or work in. Each one is Off, Read only (Rouh looks at its windows) or Read and act (Rouh also clicks and types there).",
+   "guide": [
+    "settings-connections#Devices"
+   ],
+   "line": "Choose which apps on the Mac Rouh may use",
+   "area": "settings",
+   "where": "in Settings, Devices, on a Mac's card",
+   "first": {
+    "say": "Opens the list of this Mac's apps that Rouh may look at or work in."
+   }
+  },
+  "s4-devices-app-allow": {
+   "at": [
+    ".dv-app-add > button"
+   ],
+   "name": "Allow",
+   "say": "Adds the app picked beside it to the ones Rouh may use on this Mac, at the level chosen: Read and act, or Read only. You can set it back to Off in the list above.",
+   "guide": [
+    "settings-connections#Devices"
+   ],
+   "line": "Allow Rouh one more app on the Mac",
+   "area": "settings",
+   "where": "in Settings, Devices, a Mac's card, under Apps Rouh may use",
+   "first": {
+    "say": "Adds the picked app to the ones Rouh may use on this Mac."
+   }
+  },
+  "s4-devices-touch": {
+   "at": [
+    ".dv-touch > summary"
+   ],
+   "name": "When Rouh asks for your Touch ID",
+   "say": "Opens or folds one switch for each kind of step that cannot be taken back, such as sending a message or deleting. On, Rouh stops and waits for your Touch ID or Face ID. Off, it goes ahead when you ask.",
+   "guide": [
+    "settings-connections#Devices"
+   ],
+   "line": "Choose which steps on the Mac wait for Touch ID",
+   "area": "settings",
+   "where": "in Settings, Devices, on a Mac's card",
+   "first": {
+    "say": "Opens the switches for which steps on this Mac wait for your Touch ID."
+   }
+  },
+  "s4-devices-act-off": {
+   "at": [
+    ".dv-act-do > button"
+   ],
+   "name": "Turn this off",
+   "say": "Stops Rouh asking this device for this kind of thing from now on: it goes to Off in What Rouh may ask, where you can allow it again. What was already sent stays as it is.",
+   "guide": [
+    "settings-connections#Devices"
+   ],
+   "line": "Stop Rouh asking a device for one thing",
+   "area": "settings",
+   "where": "in Settings, Devices, a device's card, under What Rouh asked lately",
+   "first": {
+    "say": "Stops Rouh asking this device for this kind of thing."
+   }
+  },
   "s4-devices-asked": {
    "at": [
     ".dv-acts > summary"

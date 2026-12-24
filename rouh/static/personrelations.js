@@ -58,6 +58,7 @@
     var me = data.person === 'me';
     var mine = me ? 'You' : (opts.name || 'This contact');
     var box = el('section', 'pr');
+    if (window.RouhCq) { window.RouhCq(box, 'pr'); }
     var head = el('div', 'pr-head');
     var title = el('h5', 'pr-title', 'Relationships');
     title.id = 'prT' + (++uid);
