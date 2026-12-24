@@ -1160,7 +1160,7 @@ def hand_over_at_once() -> None:
     import inspect
     import re as _re
 
-    from rouh import prompting, reading, ruledefaults, rules, tools
+    from rouh import prompting, reading, ruledefaults, rules, tools, toolsets
 
     reg = tools.ToolRegistry.__new__(tools.ToolRegistry)
     reg._defs, reg._handlers, reg._meta = [], {}, {}
@@ -1181,8 +1181,12 @@ def hand_over_at_once() -> None:
     expect("HAND_OVER" in build[at:at + 2500] and "HAND_OVER_BRIEF" in build[at:at + 2500],
            "delegate_task does not say to hand the work over at once")
     source = inspect.getsource(tools)
+    # The tools told in modules of their own (rouh/toolsets/) are read as well as tools.py.
+    told = source.replace(tools.__doc__ or "", "").split("HAND_OVER = (")[1] + "".join(
+        inspect.getsource(importlib.import_module(f"rouh.toolsets.{m.name}"))
+        for m in pkgutil.iter_modules(toolsets.__path__))
     for nudge in ("cannot ask you anything", "cannot ask you a follow-up", "Describe the change fully"):
-        expect(nudge not in source.replace(tools.__doc__ or "", "").split("HAND_OVER = (")[1],
+        expect(nudge not in told,
                f"a tool still says {nudge!r}, which reads as: diagnose it before handing it over")
     log_at = source.index('"read_rouh_log",')
     expect("do not read the log first: start the job" in " ".join(source[log_at:log_at + 1500].split()).replace('" "', ""),
