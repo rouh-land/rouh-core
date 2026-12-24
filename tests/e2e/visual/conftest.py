@@ -82,7 +82,7 @@ def references(request, browser):
               "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()}
     environment = json.loads(json.dumps({
         "browser": browser.version, "widths": WIDTHS, "clock": FROZEN_AT,
-        "masked": ALWAYS_MASKED, "hidden": HIDDEN,
+        "masked": ALWAYS_MASKED, "hidden": HIDDEN, "steady": STEADY,
         "pixel_threshold": PIXEL_THRESHOLD, "max_diff_ratio": MAX_DIFF_RATIO,
     }))
     try:
@@ -144,6 +144,14 @@ ALWAYS_MASKED = (
 #: not for an hour at least, but one that came due is shown a few seconds
 #: after the page is up, so it is hidden rather than trusted to be empty.
 HIDDEN = "#orb, #orb3d, .orb3d-labels, #orbRing, .sb-sky { visibility: hidden !important; }"
+
+#: The menu's button stands still while the page measures it. With reduced motion, which these
+#: pictures are taken with, app.css gives everything a transition of a thousandth of a second
+#: (`* { transition-duration: 0.001s !important }`), `bottom` included, so `placeFold`
+#: (app/controls.js) takes the button's offset away, still measures it where it was, and puts it
+#: in the other of its two places each time it is asked: which one a picture showed was how many
+#: times that had been, odd or even. Without the transition it is measured where it really is.
+STEADY = "#sidebarToggle { transition: none !important; }"
 
 #: The moment the suite pretends it is, for the browser's own clock. Server
 #: times are masked; this keeps a page's "today" and its relative times still.
@@ -257,7 +265,18 @@ def screen(browser, world, width, references):
                   if route.request.url.startswith(("http://127.0.0.1", "ws://127.0.0.1",
                                                    "data:", "blob:", "about:"))
                   else route.abort())
+    context.add_init_script("""(() => {
+      const steady = new CSSStyleSheet();
+      steady.replaceSync(%s);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, steady];
+    })()""" % json.dumps(STEADY))
     page = context.new_page()
+    # What the page has asked the server and not been answered yet (`still`), but for what it only
+    # tells it, which draws nothing and which the browser never says has finished.
+    page.asking = set()
+    page.on("request", lambda r: None if r.url.endswith(TOLD) else page.asking.add(r))
+    page.on("requestfinished", lambda r: page.asking.discard(r))
+    page.on("requestfailed", lambda r: page.asking.discard(r))
     page.clock.install(time=FROZEN_AT)
     page.goto(world.base_url + "/login")
     # One box first (since 4 November 2026, `rouh/web/auth.py`): a username, not an email, goes
@@ -300,6 +319,90 @@ def settle(page, ms: int = 600) -> None:
     page.wait_for_timeout(ms)
 
 
+#: What is on the page, as one string: every element drawn, with its place and its own words. Not
+#: what is painted over or taken out of the pictures, nor what is past the window's edge: either
+#: may go on changing, and none of it is in a picture.
+_DRAWN = """(unseen) => {
+  const out = [];
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest(unseen)) continue;
+    const r = el.getBoundingClientRect();
+    const box = [Math.max(r.left, 0), Math.max(r.top, 0),
+                 Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)].map(Math.round);
+    if (box[2] <= box[0] || box[3] <= box[1]) continue;
+    let own = '';
+    for (const n of el.childNodes) if (n.nodeType === 3) own += n.data;
+    out.push([el.tagName, ...box, own.trim()].join(' '));
+  }
+  return out.join('\\n');
+}"""
+
+#: Not waited for: where the page only tells the server something (the event log, a press of the
+#: navigation), and the machine's load, asked every three seconds for as long as the page is open,
+#: whose one number in a picture, today's spending, is waited for by itself (`_spending_said`).
+TOLD = ("/api/events", "/api/nav/tap", "/api/machine/load")
+
+#: How long the page must stand unchanged, how long after the last nudge, and how long all of
+#: it is waited for, in ms.
+STILL_FOR, STILL_AFTER, STILL_WITHIN = 2_000, 750, 60_000
+
+#: Today's spending as the page says it, or null where the page has nowhere to say it; "" while
+#: the note of what the last answer cost stands in its place.
+_SPENT = """() => {
+  const says = document.getElementById('orbCostSays');
+  if (!says) return null;
+  return document.querySelector('.ready-rising') ? '' : (says.textContent || '').trim();
+}"""
+
+
+def _spending_said(page) -> bool:
+    """The page says what the server says was spent today, and its note of the last answer's cost,
+    which stands for six seconds after the next look at the server, has been and gone."""
+    says = page.evaluate(_SPENT)
+    if says is None:
+        return True
+    if not says:
+        return False
+    answer = page.context.request.get("/".join(page.url.split("/")[:3]) + "/api/machine/load")
+    limit = (answer.json() if answer.ok else {}).get("limit")
+    return not limit or says == limit["said"]["today"] + " today"
+
+
+def still(page, mask=()) -> None:
+    """Wait until everything the page is still fetching or moving has landed.
+
+    On 23 December 2026 three of a night's eight refactors were held back because
+    the untouched code did not draw the same picture twice: the note of what an
+    answer cost, how much a message reads and an answer's last button came in
+    after a picture or before it, by how busy the machine was. So a picture waits
+    until no question is open to the server, nothing has moved for `STILL_FOR`,
+    and the spending on the page is the server's own. Then the page is told its
+    size again, which is what makes it measure the menu button's place, and it
+    must stand as it did: where that moves something, all of it is waited for
+    once more. Nothing is hidden by this: a page that never comes to rest fails,
+    saying so, rather than being photographed half way.
+    """
+    unseen = ", ".join((*ALWAYS_MASKED, *mask, HIDDEN.split("{")[0].strip()))
+    waited, before, unchanged = 0, None, 0
+    nudged = None
+    while waited < STILL_WITHIN:
+        now = page.evaluate(_DRAWN, unseen)
+        unchanged = unchanged + 250 if now == before and not page.asking else 0
+        before = now
+        if nudged is not None and now != nudged:
+            nudged = None
+        if nudged is not None and unchanged >= STILL_AFTER:
+            return
+        if nudged is None and unchanged >= STILL_FOR and _spending_said(page):
+            page.evaluate("() => { window.dispatchEvent(new Event('resize')); }")
+            nudged, unchanged = now, 0
+        page.wait_for_timeout(250)
+        waited += 250
+    pytest.fail(f"The page did not come to rest within {STILL_WITHIN // 1000} s: "
+                f"still asking {sorted(r.url for r in page.asking)}, "
+                f"spending said {page.evaluate(_SPENT)!r}.")
+
+
 def _compare(expected, drawn):
     """How many pixels differ by more than the threshold, and a picture of where."""
     from PIL import Image, ImageChops
@@ -329,6 +432,7 @@ def shoot(page, name: str, mask=()) -> None:
     # A button can move under the pointer when the reply ends. Leave it before
     # taking either picture so a timed hover explanation is not photographed.
     page.mouse.move(5, 500)
+    still(page, mask)
     png = page.screenshot(animations="disabled", caret="hide", mask=locators,
                           mask_color="#ff00ff", scale="css", style=HIDDEN)
     refs = page.visual_references
