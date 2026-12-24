@@ -23,7 +23,7 @@
   },
   "touches": {
     "permissions": [
-      "asks rouh.land for the name its owner picked for the address, when they press the button and so accept the Rouh Mail Terms the page names; it is never changed or given back, and a warning, pause or switch-off is shown with its reason",
+      "asks rouh.land whether a typed or suggested name is free (its nickname, the name in the web address, its own first and last name), and for the name its owner picked for the address, when they press the button and so accept the Rouh Mail Terms the page names; it is never changed or given back, and a warning, pause or switch-off is shown with its reason",
       "takes the mail rouh.land holds for this Rouh's rouhmail.com address and keeps it in this Rouh's own database",
       "sends replies from the rouhmail.com address, through rouh.land, and new mail to anyone where rouh.land has opened that for this Rouh, by the same rules, gate and checks as send_mail (rouh/mail_sends.py)",
       "makes a mail recovery key, gives rouh.land its public half, and brings back the mail rouh.land keeps locked with it when the owner enters the key"

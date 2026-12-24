@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Builds a-form/index.html: one self-contained page, no network. name.html, name.css and name.js are the form as it goes into
 rouh/templates/rouh/index.html, app.css and app/runs.js; the rest here stands in for Rouh's page and for rouh.land.
-Open it with #free, #taken, #refused, #gone, #ready, #long, #ready-long, #trouble or #off for the other states."""
+Open it with #free, #taken, #refused, #gone, #ready, #long, #ready-long, #trouble, #trouble-typed, #checking, #pressed, #none-free,
+#long-names, #none or #off for the other states."""
 from pathlib import Path
 
 here = Path(__file__).resolve().parent / "a-form"
@@ -15,6 +16,7 @@ main { width: min(100% - 24px, 720px); margin: 0 auto; padding: 20px 0; }
 h4 { margin: 0; font-size: 15px; font-weight: 600; } h5 { margin: 12px 0 4px; font-size: 13px; }
 .settings-note { margin: 0; font-size: 13px; } .settings-help { margin: 0; font-size: 12px; color: var(--dimmer); line-height: 1.45; }
 .mono { font-family: var(--mono); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ctl { appearance: none; cursor: pointer; display: flex; align-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
   padding: 9px 12px; border-radius: var(--radius-s); font: 13px var(--sans); }
 .ctl:hover { border-color: var(--dim); } .ctl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

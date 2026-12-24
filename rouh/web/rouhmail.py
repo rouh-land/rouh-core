@@ -2,8 +2,11 @@
 
     GET  /api/settings/rouh-address           the address, how it stands, and its newest mail
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
+                                              (before there is one: `suggest`, up to four names for it, and
+                                              `own_name`, Rouh's whole name)
     POST /api/settings/rouh-address/name/look {name}: is it free? free, taken or refused, and
-                                              why; asked as the name is typed
+                                              why; asked as the name is typed. {names: [...]}: the same
+                                              for the suggestions, {"looks": [one each]}
     POST /api/settings/rouh-address/name      {name, terms}: the name the owner picked, once and for good,
                                               with the version of the Rouh Mail Terms the page showed
     GET  /api/settings/rouh-address/message?id=   one message, its words (marked read)
@@ -59,7 +62,7 @@ async def page(request: HttpRequest):
     me, no = await _owner(request)
     if no:
         return no
-    return answer(await asyncio.to_thread(rouhmail.summary, me), headers=NO_STORE)
+    return answer(await asyncio.to_thread(rouhmail.summary, me, host=request.get_host()), headers=NO_STORE)
 
 
 @only("POST")
@@ -81,7 +84,7 @@ async def check(request: HttpRequest):
                 said = f"{new} new." if new else "Nothing new."
         except rouhmail.Refused as exc:
             said = str(exc)
-        return {**rouhmail.summary(me), "notice": said}
+        return {**rouhmail.summary(me, host=request.get_host()), "notice": said}
 
     return answer(await asyncio.to_thread(go), headers=NO_STORE)
 
@@ -105,7 +108,8 @@ async def _name(request, meter, ask):
 async def look(request: HttpRequest):
     from rouh import rouhmail
 
-    return await _name(request, looks, lambda me, b: rouhmail.look_name(me, b.get("name")))
+    return await _name(request, looks, lambda me, b: rouhmail.look_names(me, b["names"]) if "names" in b
+                       else rouhmail.look_name(me, b.get("name")))
 
 
 @only("POST")

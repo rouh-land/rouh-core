@@ -3616,12 +3616,41 @@
    },
    "area": "people"
   },
+  "s3-rmail-name-own": {
+   "at": [
+    "#rmailNameOwn"
+   ],
+   "name": "Use Rouh's full name",
+   "say": "For when you have no name in mind: puts Rouh's own first and last name in the box above, with a dot between them. Nothing is created until you press Create.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Puts Rouh's own first and last name in the box above. Nothing is created until you press Create."
+   },
+   "area": "people"
+  },
+  "s3-rmail-use": {
+   "at": [
+    ".rmail-use"
+   ],
+   "name": "Use this suggestion",
+   "say": "Puts this address in the box above, as if you had typed it. rouh.land said a moment ago that nobody has it. Nothing is created until you press Create.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Puts this free address in the box above. Nothing is created until you press Create."
+   },
+   "area": "people",
+   "own_name": true
+  },
   "s3-rmail-name-take": {
    "at": [
     "#rmailNameTake"
    ],
    "name": "Create Rouh's address",
-   "say": "Makes the name in the box Rouh's email address, for good: it can't be changed later. It works once the name is free, and people can write to it straight away.",
+   "say": "Makes the address written on it Rouh's email address, for good: it can't be changed later. It works once the name is free, and people can write to it straight away.",
    "guide": [
     "settings-connections#Rouh's own address"
    ],

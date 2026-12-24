@@ -11496,8 +11496,8 @@ a.att-name:hover { text-decoration: underline; }
 .rmail-address { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
 .rmail-address .mono { color: var(--text); overflow-wrap: anywhere; }
 /* Picking Rouh's address, once and for good (Petar, 24 December 2026: people register names they like;
-   "Do not suggest birth names. Empty input. No changing ever for now. Easiest"): the name with
-   @rouhmail.com fixed after it in one frame, and how the name stands under it. */
+   "No changing ever for now"): the name with @rouhmail.com fixed after it in one frame, how the name stands
+   under it, and "Some suggestions", a table with each address on the left and free or not on the right. */
 .rmail-name { display: grid; gap: 10px; margin: 0; }
 .rmail-name[hidden], .rmail-name [hidden] { display: none; }
 .rmail-name-in {
@@ -11514,7 +11514,22 @@ a.att-name:hover { text-decoration: underline; }
 .rmail-name-how.free { color: var(--good); }
 .rmail-name-how.no { color: var(--warn); }
 .rmail-name .setting-actions .ctl { min-height: 44px; padding: 6px 16px; font-size: 13px; overflow-wrap: anywhere; }
+.rmail-name .ctl:not(.primary) { color: var(--text); border-color: var(--dimmer); }
+.rmail-name .setting-actions:not(:has(> :not([hidden]))) { display: none; }
 .rmail-name .ctl[aria-disabled="true"] { background: var(--panel-2); border-color: var(--line); color: var(--dim); cursor: default; filter: none; }
+.rmail-name a { color: var(--accent); }
+.rmail-suggest { width: 100%; border-collapse: collapse; }
+.rmail-suggest caption { padding: 0 0 2px; text-align: left; font-size: 13px; font-weight: 600; color: var(--text); }
+.rmail-suggest td { height: 44px; padding: 0; font-size: 13px; color: var(--dim); }
+.rmail-suggest td:first-child { font-family: var(--mono); overflow-wrap: anywhere; }
+.rmail-suggest td:last-child { width: 1%; padding-left: 12px; text-align: right; white-space: nowrap; }
+.rmail-suggest td.free { color: var(--good); }
+.rmail-use {
+  width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; cursor: pointer;
+  color: var(--accent); font: inherit; text-align: left; overflow-wrap: anywhere;
+}
+.rmail-use:hover { text-decoration: underline; }
+.rmail-use:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-s); }
 /* The address there is: read out loud from here, and copied with a thumb. */
 .rmail-address .mono { font-size: 18px; }
 .rmail-address .ctl.small { min-height: 44px; padding: 0 14px; font-size: 13px; }

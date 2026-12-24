@@ -14,3 +14,11 @@ Each starts in Settings, Email and calendar, on the card "Rouh's own address", o
 7. **rouh.land has something to say about my address** (it may be switched off, is paused, or is switched off). Starts from the notice, or on the card. Data: what, why, by when, and where to object, in one text at the top of the card. Target: 0 presses once the card is open, 10 s.
 
 Must keep: one press after typing to create; the button names the address whole; nothing is suggested; it cannot be changed later.
+
+## Added 24 December 2026: Some suggestions (full tier)
+
+8. **I have no name in mind** (most frequent for a new owner). "What could it be?" Starts at the empty box. Data: up to four addresses with free or not beside each. Action: press one, Create. Target: read in 5 s with no press; 2 presses to an address.
+9. **Just give it one.** Data: a button with Rouh's own full address. Action: press it, Create. Target: 2 presses, and never one that makes an address nobody put in the box (tester Hades).
+10. **rouh.land cannot be asked.** "Is it free or not?" Data: that the check is unavailable, and nothing called free. Action: Try again. Target: understood in 5 s, 1 press.
+
+Changed must keep: the box starts empty, and what is suggested stands in the table, never in the box.

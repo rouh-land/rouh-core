@@ -8,10 +8,10 @@ has picked the name, and the Rouh keeps its mail in its own database, here.
    is (`relay._signed`, PROTOCOL.md, "Rouh's own email address"). rouh.land answers the address and how
    it stands, or `{"state": "off"}` while its service is off (it is, until rouhmail.com is live), or
    `{"state": "choose"}` until the owner has picked the name before the @ (Petar, 24 December 2026: "let
-   people register names they like", then "Do not suggest birth names. Empty input. No changing ever for
-   now. Easiest"). `look_name` says whether a name is free as it is typed and `choose_name` asks for it,
-   once and for good; rouh.land alone decides who gets it. A
-   fresh wake token goes with every ask; only its hash is kept here (`RouhMailbox.wake_hash`).
+   people register names they like", "No changing ever for now", and that day "Some suggestions" under the
+   box: `suggestions`). `look_name` says whether a name is free as it is typed, `look_names` does for the
+   suggestions, and `choose_name` asks for one, once and for good; rouh.land alone decides who gets it,
+   and which names are reserved. A fresh wake token goes with every ask; only its hash is kept here (`RouhMailbox.wake_hash`).
 2. **In.** Mail to the address reaches Cloudflare, whose Email Worker hands it straight to rouh.land,
    which keeps it only until this Rouh takes it (30 days at most, five before 24 December 2026; a
    sender whose mail was never collected is told, when that is safe). rouh.land nudges a Connected Rouh
@@ -55,6 +55,7 @@ import re
 import secrets
 import threading
 import time
+import unicodedata
 from datetime import datetime
 from urllib.parse import urljoin, urlsplit
 
@@ -78,6 +79,9 @@ DONE_BYTES = 20 * 1024 * 1024
 #: The longest a message's words are kept as text for reading; the whole message is kept as it came.
 TEXT_MOST = 200_000
 
+
+#: How many names rouh.land looks at in one ask (its own limit is 6).
+LOOKS_AT_ONCE = 6
 
 SAID_AWAY = "rouh.land could not be reached."
 SAID_REPLIES_ONLY = ("Rouh's own address can only reply, to people who wrote to it first. rouh.land has not opened "
@@ -268,6 +272,77 @@ def look_name(user, name) -> dict:
         return _name_said(_ask(_owner(user), "name/look", {"name": str(name or "")[:200]}))
     except Away:
         raise Refused(SAID_AWAY) from None
+
+
+def look_names(user, names) -> dict:
+    """The same for several at once, which are the suggestions: `{"looks": [one each, in the order asked]}`."""
+    names = [str(n or "")[:200] for n in names][:LOOKS_AT_ONCE] if isinstance(names, list) else []
+    if not names:
+        raise Refused("No names to look at.")
+    try:
+        got = _ask(_owner(user), "name/look", {"names": names})
+    except Away:
+        raise Refused(SAID_AWAY) from None
+    if got.get("state") == "off":
+        _name_said(got)  # says that it is off
+    looks = got.get("looks")
+    if not isinstance(looks, list) or len(looks) != len(names) or not all(isinstance(x, dict) for x in looks):
+        raise Refused("rouh.land's answer was not one this Rouh understands.")
+    return {"looks": [_name_said({**x, "terms": got.get("terms")}) for x in looks]}
+
+
+def _as_name(text) -> str:
+    """A name somebody gave, as it could stand before the @: "Pip the Great" is pip.the.great. "" when it cannot
+    (letters no address takes, too short, too long)."""
+    text = unicodedata.normalize("NFKD", str(text or "").lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    if re.search(r"[^\W\d_a-z]", text):
+        return ""  # a letter outside a to z: half a name is not a name
+    text = ".".join(re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", re.sub(r"['\u2019]", "", text)))
+    return text if 3 <= len(text) <= 30 and re.search("[a-z]", text) else ""
+
+
+#: What a web address begins with that says nothing of whose it is: the next part is looked at.
+_NO_NAME = {"www", "app", "my", "rouh", "assistant"}
+#: Names of a machine at home or this one, which are no web address.
+_NOT_WEB = ("localhost", "local", "lan", "home", "internal", "arpa", "localdomain")
+
+
+def _host_name(host) -> str:
+    """The name in the web address Rouh is open at: pip.rouh.is and pip.example.org give pip. "" for a bare
+    number, localhost and a machine's own name at home."""
+    host = str(host or "").strip().lower()
+    if host.startswith("["):
+        return ""
+    host = host.split(":")[0].strip(".")
+    parts = host.split(".")
+    if len(parts) < 2 or parts[-1].isdigit():
+        return ""
+    from . import relay
+
+    if parts[-1] in _NOT_WEB and not relay.on_relay_domain(host):
+        return ""
+    while len(parts) > 2 and parts[0] in _NO_NAME:
+        parts = parts[1:]
+    return "" if parts[0] in _NO_NAME else _as_name(parts[0])
+
+
+def suggestions(user, host: str = "") -> dict:
+    """What the page offers under the box, in the order Petar gave (24 December 2026): the nickname this person
+    gave their Rouh, the name in the web address it is open at, its first name and its last. One that cannot be a
+    name, or only says an earlier one again, is left out. `own_name` is Rouh's whole name (dignified.cumulus), for
+    whoever types nothing. Whether each is free is rouh.land's to say (`look_names`)."""
+    from . import birth
+
+    org = str(getattr(user, "org_id", "") or "")
+    row = birth.current(org)
+    born = str(row.name if row is not None else "").split()
+    nick = birth.nickname(org, str(getattr(user, "user_id", "") or getattr(user, "pk", "")))
+    out: dict = {}
+    for name in (_as_name(nick), _host_name(host), _as_name(born[0]) if born else "", _as_name(born[-1]) if born[1:] else ""):
+        if name:
+            out.setdefault(re.sub(r"[.-]", "", name), name)
+    return {"suggest": list(out.values()), "own_name": _as_name(" ".join(born))}
 
 
 def choose_name(user, name, terms="") -> dict:
@@ -892,10 +967,12 @@ def _line(m) -> dict:
             "preview": " ".join((m.text or "").split())[:160]}
 
 
-def summary(user=None, *, most: int = 20) -> dict:
-    """How the address stands and its newest mail, for Settings and the tool."""
+def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
+    """How the address stands and its newest mail, for Settings and the tool. With `host`, the web address the
+    page is open at, a Rouh with no address yet has its `suggestions` too."""
     from . import relay
 
+    who = user
     user = _owner(user)
     if user is None:
         return {"state": "none"}
@@ -912,7 +989,7 @@ def summary(user=None, *, most: int = 20) -> dict:
             "hold_days": row.hold_days, "asked_at": row.asked_at, "took_at": row.took_at,
             "copy_days": row.copy_days, "copies": row.copies, "copies_earlier": row.copies_earlier,
             "has_key": bool(row.mail_key), "key_saved_at": row.key_saved_at, "missed": row.missed or {},
-            "restore": dict(_RESTORE),
+            "restore": dict(_RESTORE), **(suggestions(who, host) if host is not None and state == "choose" else {}),
             "unread": mine.filter(direction="in", read_at=0).count(), "total": mine.count(),
             "messages": [_line(m) for m in mine.order_by("-made_at")[:most]]}
 
