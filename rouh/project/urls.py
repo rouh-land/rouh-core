@@ -1111,6 +1111,8 @@ urlpatterns = [
     # Rouh's own address on rouhmail.com, in Settings, and rouh.land's nudge that mail waits (`rouh/web/rouhmail.py`).
     path("api/settings/rouh-address", rouhmail_web.page),
     path("api/settings/rouh-address/check", rouhmail_web.check),
+    path("api/settings/rouh-address/name/look", rouhmail_web.look),
+    path("api/settings/rouh-address/name", rouhmail_web.choose),
     path("api/settings/rouh-address/message", rouhmail_web.message),
     path("api/settings/rouh-address/reply", rouhmail_web.reply),
     path("api/settings/rouh-address/key", rouhmail_web.key),

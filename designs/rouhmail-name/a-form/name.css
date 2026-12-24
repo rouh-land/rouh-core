@@ -1,0 +1,33 @@
+/* Picking Rouh's address, once and for good (Petar, 24 December 2026: people register names they like;
+   "Do not suggest birth names. Empty input. No changing ever for now. Easiest"): the name with
+   @rouhmail.com fixed after it in one frame, how the name stands under it, and free names as buttons
+   when the one typed is taken. */
+.rmail-name { display: grid; gap: 10px; margin: 0; }
+.rmail-name[hidden], .rmail-name [hidden] { display: none; }
+.rmail-name-in {
+  display: flex; align-items: center; min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); cursor: text;
+}
+.rmail-name-in:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.setting-card .rmail-name-in input {
+  flex: 0 1 auto; min-width: 0; width: calc(var(--typed, 10) * 1ch + 14px); height: 44px; padding: 0 0 0 12px; border: 0; background: none; outline: none;
+  color: var(--text); font-family: var(--mono); font-size: 16px;
+}
+.rmail-name-at { flex: none; line-height: 44px; padding: 0 12px 0 0; font-family: var(--mono); font-size: 16px; color: var(--dim); }
+.rmail-name-how { margin: 0; min-height: 20px; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.rmail-name-how.free { color: var(--good); }
+.rmail-name-how.no { color: var(--warn); }
+.rmail-name-others { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--dim); }
+.rmail-name-others .ctl { width: auto; min-height: 44px; font-size: 13px; overflow-wrap: anywhere; }
+.rmail-name-others .rmail-name-other { font-family: var(--mono); }
+.rmail-name .setting-actions .ctl { min-height: 44px; padding: 6px 16px; font-size: 13px; overflow-wrap: anywhere; }
+.rmail-name .ctl[aria-disabled="true"] { background: var(--panel-2); border-color: var(--line); color: var(--dim); cursor: default; filter: none; }
+/* The address there is: read out loud from here, and copied with a thumb. */
+.rmail-address .mono { font-size: 18px; }
+.rmail-address .ctl.small { min-height: 44px; padding: 0 14px; font-size: 13px; }
+@media (max-width: 480px) {
+  /* A name can be 30 characters: on a phone the @rouhmail.com goes under a long one, so neither is cut. */
+  .rmail-name-in { flex-wrap: wrap; }
+  .rmail-name-in.long .rmail-name-at { line-height: 1.4; padding: 0 12px 9px; margin-top: -6px; }
+  .rmail-name-free { flex-basis: 100%; }
+}

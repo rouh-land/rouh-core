@@ -13086,7 +13086,8 @@ $('mboxConnect').addEventListener('click', function () {
 /* ---------- Settings: Rouh's own address ----------
  *
  * The Rouh's own address on rouhmail.com, from GET /api/settings/rouh-address
- * (`rouh/rouhmail.py`): rouh.land gives it to a Connected Rouh from its name.
+ * (`rouh/rouhmail.py`): rouh.land gives it to a Connected Rouh once its owner
+ * has picked the name.
  * Its newest mail as rows; one opened below the list, its words as plain text,
  * with a reply to its sender when the sender's own domain confirmed it and
  * replies are on. Check for mail now asks rouh.land at once. A notice of new
@@ -13102,7 +13103,7 @@ $('mboxConnect').addEventListener('click', function () {
 var RMAIL = { data: null, busy: false, open: null, key: null, back: false, asked: false, poll: 0 };
 
 function rmailWhy(d) {
-  if (d.state === 'off') return (d.said || 'Rouh\'s own email addresses are not switched on yet.') + ' Your Rouh gets its address by itself the day rouh.land switches them on.';
+  if (d.state === 'off') return (d.said || 'Rouh\'s own email addresses are not switched on yet.') + ' Once rouh.land switches them on, you pick Rouh\'s address here.';
   if (d.state === 'alone') return 'Your Rouh is on its own, so it has no rouhmail.com address: that comes with a Connected Rouh.';
   if (d.state === 'disabled') return 'This installation has no rouhmail.com address.';
   if (d.state === 'trouble') return 'rouh.land could not be asked just now: ' + (d.said || 'no answer') + ' Rouh asks again by itself.';
@@ -13114,21 +13115,31 @@ function rmailDraw() {
   var d = RMAIL.data;
   if (!d) return;
   var ready = d.state === 'ready';
+  var choose = d.state === 'choose';
   $('rmailReady').hidden = !ready;
-  $('rmailState').hidden = ready;
+  // Said once, when the address has just been made; the next visit shows only the address.
+  $('rmailState').hidden = (ready && !RNAME.made) || choose;
   $('rmailState').className = 'settings-note' + (d.state === 'trouble' ? ' bad' : '');
-  $('rmailState').textContent = ready ? '' : rmailWhy(d);
+  $('rmailState').textContent = ready ? 'Ready. People can write to Rouh here now.' : choose ? '' : rmailWhy(d);
+  rnameDraw();
   $('rmailCheck').disabled = RMAIL.busy || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
   $('rmailCheck').textContent = RMAIL.busy ? 'Looking...' : 'Check for mail now';
-  if (!ready) { $('rmailMissed').hidden = true; $('rmailSafe').hidden = true; return; }
-  $('rmailAddress').textContent = d.address;
+  $('rmailCheck').hidden = choose;
+  if (!ready) {
+    $('rmailMissed').hidden = true;
+    $('rmailSafe').hidden = !choose;
+    // On a new machine the mail of the lost one comes back before there is an address here.
+    if (choose) rmailDrawSafe(d);
+    return;
+  }
+  rnameShow($('rmailAddress'), d.address);
   $('rmailReplies').textContent = d.sending
     ? 'On, to anyone who wrote first: ' + d.sent_today + ' of ' + d.cap + ' sent today'
     : (d.said || 'Off for now');
   $('rmailHold').textContent = d.hold_days
-    ? 'Up to ' + d.hold_days + ' days at rouh.land while your Rouh is away, then the sender is told'
+    ? 'Up to ' + d.hold_days + ' days while Rouh is switched off or offline, then the sender is told'
     : 'Only until your Rouh takes it';
-  $('rmailLooked').textContent = d.took_at ? whenWords(d.took_at) : 'Not yet';
+  $('rmailLooked').textContent = d.took_at ? whenWords(d.took_at) : 'Not yet. Rouh looks every few minutes';
   rmailDrawMissed(d);
   rmailDrawSafe(d);
   var list = $('rmailList');
@@ -13163,6 +13174,121 @@ function rmailDraw() {
     list.appendChild(li);
   });
 }
+
+/* The name before @rouhmail.com, which the owner picks, once and for good (Petar, 24 December 2026: "let
+   people register names they like", then "Do not suggest birth names. Empty input. No changing ever for
+   now. Easiest"). rouh.land says as it is typed whether a name is free, and gives the address to whoever
+   asks first, once the button, which names it whole, is pressed. */
+var RNAME = { seq: 0, timer: 0, look: null, taking: false, made: false };
+
+// An address that has to break breaks before its @, never inside a word.
+function rnameShow(el, address) {
+  var at = address.indexOf('@');
+  el.textContent = at > 0 ? address.slice(0, at) : address;
+  if (at > 0) { el.appendChild(document.createElement('wbr')); el.appendChild(document.createTextNode(address.slice(at))); }
+}
+
+function rnameDraw() {
+  $('rmailName').hidden = (RMAIL.data || {}).state !== 'choose';
+  $('rmailNameIn').style.setProperty('--typed', String($('rmailNameIn').value.length || 10));
+  // Past this a phone's box puts @rouhmail.com under the name (app.css).
+  $('rmailNameIn').parentElement.classList.toggle('long', $('rmailNameIn').value.length > 20);
+  var look = RNAME.look;
+  var free = !!look && look.state === 'free';
+  var no = !!look && !free && look.state !== 'looking';
+  var how = $('rmailNameHow');
+  how.className = 'rmail-name-how' + (free ? ' free' : no ? ' no' : '');
+  how.textContent = !look ? '' : look.state === 'looking' ? 'Checking...' : free ? 'Nobody has this address yet.' : look.why;
+  var others = (look && look.others) || [];
+  var trouble = !!look && look.state === 'trouble';
+  var row = $('rmailNameOthers');
+  row.hidden = !others.length && !trouble;
+  row.textContent = '';
+  if (others.length) {
+    var label = document.createElement('span');
+    label.className = 'rmail-name-free';
+    label.textContent = 'Free now:';
+    row.appendChild(label);
+  }
+  if (trouble) {
+    var again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'ctl';
+    again.id = 'rmailNameAgain';
+    again.textContent = 'Try again';
+    again.addEventListener('click', function () { $('rmailNameIn').focus(); rnameLook(0); });
+    row.appendChild(again);
+  }
+  others.forEach(function (name) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ctl rmail-name-other';
+    b.textContent = name;
+    b.addEventListener('click', function () {
+      $('rmailNameIn').value = name;
+      rnameLook(0);
+      $('rmailNameIn').focus();
+    });
+    row.appendChild(b);
+  });
+  var take = $('rmailNameTake');
+  if (RNAME.taking) take.textContent = 'Creating...';
+  else if (free) rnameShow(take, 'Create ' + look.address);
+  else take.textContent = 'Create this address';
+  take.setAttribute('aria-disabled', String(RNAME.taking || !free));
+  // Nothing to press while the line above says why, or offers other names.
+  take.hidden = no;
+  $('rmailNameIn').readOnly = RNAME.taking;
+}
+
+function rnameLook(wait) {
+  var seq = ++RNAME.seq;
+  clearTimeout(RNAME.timer);
+  var name = $('rmailNameIn').value.trim();
+  RNAME.look = name ? { state: 'looking' } : null;
+  rnameDraw();
+  if (!name) return;
+  RNAME.timer = setTimeout(function () {
+    rmailPost('/api/settings/rouh-address/name/look', { name: name }).then(function (out) {
+      if (!out || seq !== RNAME.seq) return;
+      RNAME.look = out;
+      rnameDraw();
+    }).catch(function (err) {
+      if (seq !== RNAME.seq) return;
+      RNAME.look = { state: 'trouble', why: err.message };
+      rnameDraw();
+    });
+  }, wait);
+}
+
+$('rmailNameIn').addEventListener('input', function () { rnameLook(350); });
+
+// Enter, or Done on a phone's keyboard, only goes on to the button: an address is for good, so it takes a
+// press on the words that say it whole.
+$('rmailName').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (RNAME.look && RNAME.look.state === 'free') $('rmailNameTake').focus();
+  else $('rmailNameIn').blur();
+});
+
+$('rmailNameTake').addEventListener('click', function () {
+  if (RNAME.taking || !RNAME.look || RNAME.look.state !== 'free') return;
+  RNAME.taking = true;
+  rnameDraw();
+  rmailPost('/api/settings/rouh-address/name', { name: RNAME.look.name }).then(function (out) {
+    RNAME.taking = false;
+    if (!out) return;
+    if (out.state !== 'ready') { RNAME.look = out; rnameDraw(); return; }
+    RMAIL.data = out.summary;
+    RNAME.made = true;
+    rmailDraw();
+    $('rmailCopy').focus();
+  }).catch(function (err) {
+    RNAME.taking = false;
+    RNAME.look = { state: 'trouble', why: err.message };
+    rnameDraw();
+  });
+});
 
 function rmailMail(n) { return n + (n === 1 ? ' email' : ' emails'); }
 
@@ -13211,12 +13337,17 @@ function rmailDrawMissed(d) {
 }
 
 function rmailDrawSafe(d) {
-  $('rmailSafe').hidden = !d.has_key;
-  if (!d.has_key) return;
+  var choose = d.state === 'choose';
+  $('rmailSafe').hidden = !d.has_key && !choose;
+  if (!d.has_key && !choose) return;
   var back = d.restore || {};
   var working = back.state === 'working';
-  $('rmailOlder').hidden = RMAIL.back;
-  $('rmailSafeSaid').textContent = 'rouh.land keeps each email for ' + d.copy_days
+  $('rmailOlder').hidden = RMAIL.back || choose;
+  $('rmailKeyShow').hidden = choose;
+  $('rmailSafeHead').textContent = choose ? 'Only if you lost a machine with an earlier Rouh' : 'If this machine is lost';
+  $('rmailSafeSaid').textContent = choose
+    ? 'Its last ' + (d.copy_days || 30) + ' days of mail can come back here.'
+    : 'rouh.land keeps each email for ' + d.copy_days
     + ' days after Rouh collects it, locked. Only your mail recovery key opens them'
     + (d.key_saved_at ? '.' : ', so save it somewhere else: a password manager, or on paper.') ;
   // Mail from before this machine is here to be had: said first, with the form open for the key.
@@ -13228,7 +13359,7 @@ function rmailDrawSafe(d) {
       + ' waiting.'
     : d.key_saved_at ? 'You saved your key on ' + rmailDay(d.key_saved_at * 1000) + '.' : 'You have not saved your key yet.';
   // While a saved key is being typed, nothing here is about this machine's own.
-  $('rmailSaved').hidden = RMAIL.back && !earlier;
+  $('rmailSaved').hidden = choose || (RMAIL.back && !earlier);
   $('rmailActs').hidden = RMAIL.back;
   $('rmailKey').hidden = !RMAIL.key;
   $('rmailKeyText').textContent = RMAIL.key ? RMAIL.key.key : '';
@@ -13366,8 +13497,8 @@ $('rmailCopy').addEventListener('click', function () {
   var text = (RMAIL.data && RMAIL.data.address) || '';
   if (!text || !navigator.clipboard) return;
   navigator.clipboard.writeText(text).then(function () {
-    $('rmailSaid').className = 'settings-help';
-    $('rmailSaid').textContent = text + ' is copied.';
+    $('rmailCopy').textContent = 'Copied';
+    setTimeout(function () { $('rmailCopy').textContent = 'Copy'; }, 2000);
   }).catch(function () {});
 });
 

@@ -5096,7 +5096,7 @@
       {
        "title": "Rouh's own address",
        "text": [
-        "Rouh has an email address of its own, on rouhmail.com, which works without a Google account. “Copy Rouh's address” copies it so you can give it out. Its mail list shows what came to that address, with a reply box, and “Check for mail now” fetches new mail at once.",
+        "Rouh has an email address of its own, on rouhmail.com, which works without a Google account. You pick the name before the @ once, and it can't be changed later: Rouh says as you type whether it is free. “Copy Rouh's address” copies it so you can give it out. Its mail list shows what came to that address, with a reply box, and “Check for mail now” fetches new mail at once.",
         "If the machine Rouh runs on is lost, its recent mail can come back. “Show my key” shows your mail recovery key: save it somewhere else, such as a password manager. On the new machine, “Bring mail back” asks for that key and fetches the last 30 days of mail."
        ]
       },

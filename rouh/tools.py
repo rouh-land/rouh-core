@@ -3946,8 +3946,9 @@ class ToolRegistry:
         # goes only to somebody who wrote first, checked again by rouh.land with its cap and spam check.
         self._own(
             "rouh_mail",
-            "Rouh's own email address on rouhmail.com, such as name@rouhmail.com, which rouh.land gives a Connected "
-            "Rouh; separate from the Gmail inboxes. Only ‹owner› may use it. check: take new mail from rouh.land now "
+            "Rouh's own email address on rouhmail.com, such as name@rouhmail.com, separate from the Gmail "
+            "inboxes. There is none until ‹owner› has picked its name in Settings, Email and calendar, Rouh's own "
+            "address: once, and it can't be changed later, so send ‹him› there and never pick for ‹him›. Only ‹owner› may use it. check: take new mail from rouh.land now "
             "and list it. list: the newest mail, each with its number (#12). read: one message by id, its words and "
             "files. reply: id and text: a reply to that message's sender, sent from the rouhmail.com address; only to "
             "somebody who wrote first and whose own domain confirmed it was them, and only when ‹he› asked for this "

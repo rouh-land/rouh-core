@@ -1,7 +1,7 @@
 """This Rouh's own email address on rouhmail.com, and the mail in it (`rouh/rouhmail.py`).
 
-Petar, 1 December 2026: "we are going with @rouhmail.com - build that". rouh.land gives every Connected
-Rouh an address from its own name and keeps a message until the Rouh takes it (30 days at most), then a
+Petar, 1 December 2026: "we are going with @rouhmail.com - build that". rouh.land gives a Connected
+Rouh the address its owner picks and keeps a message until the Rouh takes it (30 days at most), then a
 copy locked with the Rouh's own key for 30 days more; the Rouh keeps its mail for good
 here, in its own database. Every row names the organisation, and the owner it belongs to
 (`AGENTS.md`, "Whose data is it").
@@ -15,7 +15,8 @@ class RouhMailbox(models.Model):
     id = models.BigAutoField(primary_key=True)
     org_id = models.TextField()
     user_id = models.TextField(blank=True, default="")
-    #: "" until asked; "off" while rouh.land's service is off; "ready" once it has an address;
+    #: "" until asked; "off" while rouh.land's service is off; "choose" until its owner has
+    #: picked the name; "ready" once it has an address;
     #: "trouble" when rouh.land could not be reached or refused (`said` says why).
     state = models.TextField(blank=True, default="")
     address = models.TextField(blank=True, default="")

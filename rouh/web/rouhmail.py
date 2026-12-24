@@ -2,6 +2,9 @@
 
     GET  /api/settings/rouh-address           the address, how it stands, and its newest mail
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
+    POST /api/settings/rouh-address/name/look {name}: is it free? free, taken (with free ones) or refused, and
+                                              why; asked as the name is typed
+    POST /api/settings/rouh-address/name      {name}: the name the owner picked, once and for good
     GET  /api/settings/rouh-address/message?id=   one message, its words (marked read)
     POST /api/settings/rouh-address/reply     {id, text}: a reply to its sender, through rouh.land
     POST /api/settings/rouh-address/key       the mail recovery key, for the owner's screen; {saved: true}
@@ -17,6 +20,7 @@ told so, and nothing of it is sent to them.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 
 from django.http import HttpRequest
@@ -30,6 +34,8 @@ log = logging.getLogger("rouh.web.rouhmail")
 NO_STORE = {"Cache-Control": "no-store"}
 asks = Meter(30, 60.0)
 wakes = Meter(30, 60.0)
+#: A look for each pause in the typing: rouh.land holds a Rouh to 40 a minute itself.
+looks = Meter(40, 60.0)
 TOO_MANY = "That is too many attempts. Wait a minute."
 NOT_YOURS = "Rouh's own address is its owner's, and only they read or answer its mail."
 
@@ -77,6 +83,40 @@ async def check(request: HttpRequest):
         return {**rouhmail.summary(me), "notice": said}
 
     return answer(await asyncio.to_thread(go), headers=NO_STORE)
+
+
+async def _name(request, meter, ask):
+    me, no = await _owner(request)
+    if no:
+        return no
+    if meter.too_many("name:" + str(me.user_id)):
+        return refuse(TOO_MANY, 429)
+    from rouh import rouhmail
+
+    try:
+        got = await asyncio.to_thread(ask, me, str(body_of(request).get("name") or ""))
+    except rouhmail.Refused as exc:
+        return refuse(str(exc), 409)
+    return answer(got, headers=NO_STORE)
+
+
+@only("POST")
+async def look(request: HttpRequest):
+    from rouh import rouhmail
+
+    return await _name(request, looks, rouhmail.look_name)
+
+
+@only("POST")
+async def choose(request: HttpRequest):
+    from rouh import notices, rouhmail
+
+    said = await _name(request, asks, rouhmail.choose_name)
+    if said.status_code == 200 and json.loads(said.content).get("state") == "ready":
+        # The notice that asked for a name has its answer, so it goes from the screen.
+        me = await asyncio.to_thread(_signed_in, request)
+        await notices.settled(me, kind="mail", link="/?settings=rouh-address")
+    return said
 
 
 @only("GET")

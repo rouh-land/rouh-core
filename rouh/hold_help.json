@@ -3602,6 +3602,48 @@
    },
    "area": "people"
   },
+  "s3-rmail-name-again": {
+   "at": [
+    "#rmailNameAgain"
+   ],
+   "name": "Try the name again",
+   "say": "Asks rouh.land once more whether the name you typed is free, after it could not be reached. Nothing is created by asking.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "rouh.land, which gives out the addresses, did not answer. This asks it again whether your name is free."
+   },
+   "area": "people"
+  },
+  "s3-rmail-name-other": {
+   "at": [
+    ".rmail-name-other"
+   ],
+   "name": "Use this free name",
+   "say": "Puts this name in the box above, because the one you typed is taken or not allowed. It is yours only once you press the blue button below.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "A name nobody has yet. Press it to put it in the box, then press the blue button to make it yours."
+   },
+   "area": "people"
+  },
+  "s3-rmail-name-take": {
+   "at": [
+    "#rmailNameTake"
+   ],
+   "name": "Create Rouh's address",
+   "say": "Makes the name in the box Rouh's email address, for good: it can't be changed later. It works once the name is free, and people can write to it straight away.",
+   "guide": [
+    "settings-connections#Rouh's own address"
+   ],
+   "first": {
+    "say": "Makes this Rouh's email address. Read it once more before you press: it can't be changed later."
+   },
+   "area": "people"
+  },
   "s3-rmail-check": {
    "at": [
     "#rmailCheck"

@@ -1,12 +1,16 @@
-"""This Rouh's own email address on rouhmail.com, such as dignified.cumulus@rouhmail.com.
+"""This Rouh's own email address on rouhmail.com, such as anna.petrova@rouhmail.com.
 
 Petar, 1 December 2026: "we are going with @rouhmail.com - build that". So a new Rouh needs no Google
-Workspace mailbox of its own to have an address: rouh.land gives every Connected Rouh one, made from
-its own name, and the Rouh keeps its mail in its own database, here.
+Workspace mailbox of its own to have an address: rouh.land gives a Connected Rouh one, once its owner
+has picked the name, and the Rouh keeps its mail in its own database, here.
 
 1. **The address.** `POST <ROUH_MAIL_URL>address`, signed with the daily key the way the relay's claim
    is (`relay._signed`, PROTOCOL.md, "Rouh's own email address"). rouh.land answers the address and how
-   it stands, or `{"state": "off"}` while its service is off (it is, until rouhmail.com is live). A
+   it stands, or `{"state": "off"}` while its service is off (it is, until rouhmail.com is live), or
+   `{"state": "choose"}` until the owner has picked the name before the @ (Petar, 24 December 2026: "let
+   people register names they like", then "Do not suggest birth names. Empty input. No changing ever for
+   now. Easiest"). `look_name` says whether a name is free as it is typed and `choose_name` asks for it,
+   once and for good; rouh.land alone decides who gets it. A
    fresh wake token goes with every ask; only its hash is kept here (`RouhMailbox.wake_hash`).
 2. **In.** Mail to the address reaches Cloudflare, whose Email Worker hands it straight to rouh.land,
    which keeps it only until this Rouh takes it (30 days at most, five before 24 December 2026; a
@@ -73,8 +77,16 @@ DONE_BYTES = 20 * 1024 * 1024
 TEXT_MOST = 200_000
 
 
+SAID_AWAY = "rouh.land could not be reached."
+SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, Email and calendar, Rouh's own address."
+
+
 class Refused(ValueError):
     """Something rouh.land or this Rouh will not do, in a sentence for the owner."""
+
+
+class Away(Refused):
+    """rouh.land did not answer at all. The round asks again by itself; a page that waits says so itself."""
 
 
 def enabled() -> bool:
@@ -153,8 +165,8 @@ def _ask(user, rest: str, payload: dict, *, whole: bool = False, prove=None):
     try:
         got = httpx.post(url, content=body, headers=headers, timeout=TIMEOUT)
     except httpx.HTTPError as exc:
-        raise Refused(f"{urlsplit(url).hostname} could not be reached ({type(exc).__name__}). "
-                      "It is asked again by itself.") from None
+        raise Away(f"{urlsplit(url).hostname} could not be reached ({type(exc).__name__}). "
+                   "It is asked again by itself.") from None
     if got.status_code >= 400:
         try:
             said = str((got.json() or {}).get("error") or "")
@@ -190,16 +202,21 @@ def check(user=None) -> dict:
     token = secrets.token_urlsafe(32)
     key = _key(row)
     try:
-        got = _ask(user, "address", {"wake_token": token}, prove=(key, "key") if key else None)
+        got = _ask(user, "address", {"wake_token": token, "names": 1}, prove=(key, "key") if key else None)
         if key is None and got.get("state") == "ready" and got.get("copy_days"):
             # rouh.land keeps locked copies and this Rouh has no key yet: made once, and given at once.
-            got = _ask(user, "address", {"wake_token": token}, prove=(_make_key(row), "key"))
+            got = _ask(user, "address", {"wake_token": token, "names": 1}, prove=(_make_key(row), "key"))
     except Refused as exc:
         _kept(row, state="trouble" if _connected(user) else "alone", said=str(exc), asked_at=time.time(),
               trouble_at=time.time())
         raise
     if got.get("state") == "off":
         _kept(row, state="off", said=str(got.get("said") or ""), asked_at=time.time(), trouble_at=0)
+        return summary(user)
+    if got.get("state") == "choose":
+        _kept(row, state="choose", address="", said="", asked_at=time.time(), trouble_at=0, user_id=str(user.pk))
+        # Told once, the day rouh.land has addresses to give: none is made until the owner picks one.
+        _notice(user, title="Pick Rouh's email address", body="Choose the name people write to Rouh at.", key="rouhmail:choose")
         return summary(user)
     address = str(got.get("address") or "").strip().lower()
     if got.get("state") != "ready" or not re.fullmatch(r"[a-z0-9.+-]+@[a-z0-9.-]+", address):
@@ -214,6 +231,41 @@ def check(user=None) -> dict:
           copies_earlier=_lacking(user, got.get("earlier")))
     _keep_missed(user, row, got.get("missed"))
     return summary(user)
+
+
+def _name_said(got: dict) -> dict:
+    """rouh.land's word on a name, for the page: free, taken or refused, and why."""
+    state = got.get("state")
+    if state == "off":
+        raise Refused(str(got.get("said") or "Rouh's own email addresses are not switched on yet."))
+    if state not in ("free", "taken", "refused"):
+        raise Refused("rouh.land's answer was not one this Rouh understands.")
+    return {"state": state, "name": str(got.get("name") or "")[:64], "address": str(got.get("address") or "")[:200],
+            "why": " ".join(str(got.get("why") or "").split())[:300],
+            "others": [n for n in map(str, got.get("others") or []) if re.fullmatch(r"[a-z0-9.-]{1,64}", n)][:3]}
+
+
+def look_name(user, name) -> dict:
+    """Whether a name is free, as the owner types it. Nothing is asked for and nothing is kept."""
+    try:
+        return _name_said(_ask(_owner(user), "name/look", {"name": str(name or "")[:200]}))
+    except Away:
+        raise Refused(SAID_AWAY) from None
+
+
+def choose_name(user, name) -> dict:
+    """The name the owner picked, asked for, once and for good. `{"state": "ready", "summary"}` once rouh.land
+    has given it, else how the name stands."""
+    user = _owner(user)
+    try:
+        got = _ask(user, "name/take", {"name": str(name or "")[:200]})
+        if got.get("state") != "ready":
+            return _name_said(got)
+        # Asked for again whole, with this Rouh's wake token and key, so what is kept here is the standing answer's.
+        return {"state": "ready", "summary": check(user)}
+    except Away:
+        # Asking for the same name again is safe: rouh.land answers that it is this Rouh's already.
+        raise Refused(SAID_AWAY) from None
 
 
 def _lacking(user, ids) -> int:
@@ -731,6 +783,8 @@ def reply(user, ref, text: str, *, files=()) -> dict:
         row.refresh_from_db()
     if row.state == "off":
         raise Refused(row.said or "Rouh's own email addresses are not switched on yet.")
+    if row.state == "choose":
+        raise Refused(SAID_CHOOSE)
     subject = m.subject if m.subject.lower().startswith("re:") else f"Re: {m.subject}".strip()
     refs = " ".join(x for x in (m.references, m.message_id) if x)[-1800:]
     sent_files, kept = _attachments(files)
@@ -849,6 +903,7 @@ def _said_state(s: dict) -> str:
     return {
         "disabled": "This installation has no rouhmail.com address (ROUH_MAIL=0).",
         "alone": "This Rouh is on its own, so it has no rouhmail.com address: that comes with a Connected Rouh.",
+        "choose": SAID_CHOOSE,
         "off": s.get("said") or "Rouh's own email addresses are not switched on yet.",
         "trouble": f"rouh.land could not be asked about Rouh's own address: {s.get('said') or 'no answer'}",
     }.get(s["state"], "Rouh's own address has not been asked for yet.")
