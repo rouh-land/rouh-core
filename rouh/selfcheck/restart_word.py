@@ -142,7 +142,7 @@ def planned_restart_is_told() -> None:
             "on": True, "hostname": "still-heron.localhost", "aliases": [], "server_addr": "127.0.0.1",
             "server_port": 1, "user": "still-heron", "mark": "check"}))
         env = dict(os.environ, ROUH_DATA_DIR=str(data), ROUH_HOST="127.0.0.1", ROUH_PORT=str(port),
-                   PYTHONDONTWRITEBYTECODE="1", ROUH_FRPC=str(client), ROUH_RELAY="1", ROUH_RELAY_DOMAIN="localhost",
+                   ROUH_APP_DIR=str(CODE), ROUH_VENV=sys.prefix, PYTHONDONTWRITEBYTECODE="1", ROUH_FRPC=str(client), ROUH_RELAY="1", ROUH_RELAY_DOMAIN="localhost",
                    ROUH_RELAY_URL="http://127.0.0.1:1/relay/", ROUH_ACME_DIRECTORY="http://127.0.0.1:1/")
         log = Path(d) / "server.log"
         try:
@@ -154,9 +154,8 @@ def planned_restart_is_told() -> None:
             session.save()
             with open(log, "wb") as out:
                 # A process group of its own, as rouh-guard-run gives it.
-                proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "rouh.server:app", "--host", "127.0.0.1",
-                                         "--port", str(port)], cwd=str(CODE), env=env, stdout=out,
-                                        stderr=subprocess.STDOUT, start_new_session=True)
+                proc = subprocess.Popen(["sh", str(CODE / "deploy" / "run-server.sh")], cwd=str(CODE), env=env,
+                                        stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
             said = data / "relay" / "port"
             _until(lambda: said.exists() and _status(f"http://127.0.0.1:{port}/healthz") == 200, 180,
                    "Rouh did not come up with its relay client: " + log.read_text(errors="replace")[-400:])

@@ -39,6 +39,10 @@ fi
 MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
 export MALLOC_ARENA_MAX
 
+# Told to stop, it lets the requests it is answering finish, for 15 seconds at most. A deploy kills it at 30
+# (guard/bin/rouh-guard-run) and stopping the rest takes about 10: on 25 December 2026 one request of 19
+# seconds left a second to spare, and one a little longer would have had Rouh killed before it wrote down
+# that it went on purpose (rouh/restarts.py).
 exec "$VENV/bin/python" -m uvicorn "$MODULE" \
-  --host "$HOST" --port "$PORT" \
+  --host "$HOST" --port "$PORT" --timeout-graceful-shutdown 15 \
   --ws-ping-interval 20 --ws-ping-timeout 20
