@@ -692,6 +692,13 @@ def follow_script() -> bytes:
         b"if(u.origin===home.origin&&u.pathname.indexOf('" + own + b"')===0){e.preventDefault();"
         b"try{window.open(u.href,'_blank','noopener,noreferrer')}catch(err){}"
         b"return}"
+        # A task's file, in Rouh's phone app: its web view cannot save one, and would open it here
+        # in the page's place, so the page around hands it to the phone (`RouhPaper`, app/new_here.js).
+        b"if(u.origin===home.origin&&u.pathname.indexOf('/files/')===0&&a.hasAttribute('download')"
+        b"&&/RouhMobile\\//.test(navigator.userAgent)){e.preventDefault();"
+        b"try{p.postMessage({type:'" + kind + b"',href:u.href,"
+        b"save:a.getAttribute('download')||decodeURIComponent(u.pathname.split('/').pop())||'file'},'*')}catch(err){}"
+        b"return}"
         # A file a page in a shared task links to (`taskshare.file_link`): its
         # place under the share, which the reader's page opens in a tab of its
         # own, where the browser sends the sign-in and may save a download.

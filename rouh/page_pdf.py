@@ -772,6 +772,41 @@ async def render_html(markup: str, title: str, paper: str = "Letter") -> bytes:
             await browser.close()
 
 
+#: What is being laid out for a phone at this moment: each is a browser of its own, so two at once.
+_PAPER = asyncio.Semaphore(2)
+
+
+async def on_paper(who, *, chat: str = "", markup: str = "", title: str = "",
+                   paper: str = "a4") -> tuple[bytes, str]:
+    """(the PDF, its file name) of a chat, or of a page as the reader's own screen holds it, for a
+    reader whose window has no print of its own (`RouhPaper` in app/new_here.js). It is handed
+    back and never kept: this is a press of Print, not a file of a task's."""
+    size = PAPERS.get(str(paper or "a4").strip().lower(), "A4")
+    if chat:
+        from . import conversations
+
+        row = await asyncio.to_thread(conversations.chat, chat)
+        if not row:
+            raise Refused("That chat is not there any more.")
+        markup, title = await asyncio.to_thread(chat_page, who, chat, str(row.get("title") or ""))
+        markup = markup.replace("{made_on}", _escape(
+            f"Printed from Rouh, {time.strftime('%d %B %Y').lstrip('0')}"), 1)
+    if not markup.strip():
+        raise Refused("There is nothing to print.")
+    named = " ".join(str(title or "").split())[:160] or "From Rouh"
+    try:
+        async with _PAPER:
+            pdf = await asyncio.wait_for(render_html(markup, named, size), MOST_SECONDS)
+    except asyncio.TimeoutError:
+        raise Refused("It took too long to lay out for paper.") from None
+    except Exception as exc:  # noqa: BLE001 - said as it is
+        log.exception("a page could not be laid out for a phone's print")
+        raise Refused("It could not be laid out for paper ("
+                      + (str(exc).splitlines() or ["no reason given"])[0][:160] + ").") from None
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", named).strip(" .")[:80].strip() or "From Rouh"
+    return pdf, name + ".pdf"
+
+
 async def make_chat(who, root, chat_id: str, at: str, paper: str = "letter") -> dict:
     """Make the PDF of a chat and keep it in its task's folder. {rel, doc, link, title, pages,
     paper, bytes}. Refused when the chat is not that task's, or cannot be made."""
@@ -858,4 +893,5 @@ async def _chat_then_tell(who, root, chat_id: str, rel: str, size: str, key: tup
 
 __all__ = ["PAPERS", "Refused", "SWITCH", "TITLE", "addresses", "chat_page", "chat_pdf_name",
            "chat_place", "locate", "make", "make_and_tell", "make_chat", "make_chat_and_tell", "on",
+           "on_paper",
            "pdf_name", "render", "render_html", "state", "target"]

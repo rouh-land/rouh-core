@@ -50,7 +50,7 @@
  {% if guest %}<a href="/shared">Shared with you</a>
  <a href="/logout">Sign out</a>{% endif %}
 </header>
-<iframe id="reader" sandbox="allow-scripts" referrerpolicy="no-referrer" title="{{ title }}"></iframe>
+<iframe id="reader" sandbox="allow-scripts allow-modals" referrerpolicy="no-referrer" title="{{ title }}"></iframe>
 <p class="said" id="readerSaid" role="status" hidden></p>
 {% if made_by %}<p class="made">{{ made_by }} <a href="https://rouh.land/" target="_blank" rel="noopener">rouh.land</a></p>{% endif %}
 {{ base|json_script:"readerBase" }}

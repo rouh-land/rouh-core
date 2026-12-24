@@ -7379,6 +7379,11 @@ function askFromPage(frame, m) {
   }
   // The page's own tools, for the row under the breadcrumb (`pageTools`).
   if (what === 'dock') { pageToolsFrom(frame, m.items); return; }
+  // Print pressed on the page, which its sealed frame may not do (`printThis` in askai.js).
+  if (what === 'print') {
+    if (typeof m.html === 'string') window.RouhPaper.page(m.html, String(m.title || '').slice(0, 160));
+    return;
+  }
   if (!askDoc()) return;
   // The sparkle in the corner of the page, or a passage selected and Ask
   // pressed over it.

@@ -6517,7 +6517,13 @@
     if (close) close.addEventListener('click', function () { if (host().close) host().close(); });
     if (refresh) refresh.addEventListener('click', remake);
     // The whole brief, on as many pages as it takes (briefpage.css, @media print).
-    if (print) print.addEventListener('click', function () { window.print(); });
+    // The phone app cannot print: there it is the same pages as a PDF (`RouhPaper`, app/new_here.js).
+    if (print) print.addEventListener('click', function () {
+      var paper = window.RouhPaper, view = $('briefView');
+      if (paper && view && paper.must()) {
+        paper.part(view, 'Morning brief, ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
+      } else window.print();
+    });
   })();
 
   window.RouhBrief = {

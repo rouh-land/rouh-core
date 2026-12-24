@@ -1839,7 +1839,7 @@ if (printBtn) {
   printBtn.title = allPages || isPrintPage ? "Print all pages" : "Print this page";
   printBtn.setAttribute("aria-label", printBtn.title);
   printBtn.addEventListener("click", function () {
-    if (!allPages) { window.print(); return; }
+    if (!allPages) { printThis(); return; }
     /* Rouh's canvas draws a page into a frame with no address of its own
        (srcdoc), so the print page is found from the page's base, and opened
        by a link pressed, the way any link on the page is followed. The wish
@@ -1853,13 +1853,37 @@ if (printBtn) {
     a.remove();
   });
 }
+/* Prints this page. In Rouh the page is in a sealed frame, where the browser
+ * takes no notice of print(), and Rouh's phone app has no print at all. So
+ * Rouh is handed the page as it stands, to print or to make a PDF of
+ * (`RouhPaper`, app/new_here.js). print() is still called for a page opened
+ * anywhere else, by itself or in a reader's frame that allows it. */
+function printThis() {
+  if (UP) {
+    window.dispatchEvent(new Event("beforeprint"));
+    var copy = document.documentElement.cloneNode(true);
+    var drawn = document.querySelectorAll("canvas"), empty = copy.querySelectorAll("canvas");
+    for (var i = 0; i < drawn.length; i++) {
+      try {
+        var img = document.createElement("img");
+        img.src = drawn[i].toDataURL();
+        img.style.width = drawn[i].clientWidth + "px";
+        empty[i].parentNode.replaceChild(img, empty[i]);
+      } catch (err) { /* one that will not be read stays empty */ }
+    }
+    [].forEach.call(copy.querySelectorAll("script"), function (s) { s.remove(); });
+    window.dispatchEvent(new Event("afterprint"));
+    tellRouh({ what: "print", html: copy.outerHTML, title: document.title });
+  }
+  window.print();
+}
 var PRINT_ALL = "print-all";
 var printing = false;
 function printIfAsked() {
   if (printing || !isPrintPage || location.hash !== "#" + PRINT_ALL) return;
   printing = true;
   try { history.replaceState(history.state, "", location.href.replace(/#.*$/, "")); } catch (err) {}
-  var go = function () { setTimeout(function () { printing = false; window.print(); }, 300); };
+  var go = function () { setTimeout(function () { printing = false; printThis(); }, 300); };
   if (document.readyState === "complete") go();
   else window.addEventListener("load", go);
 }

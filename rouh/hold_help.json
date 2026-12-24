@@ -4220,7 +4220,7 @@
     "#briefPrint"
    ],
    "name": "Print",
-   "say": "Opens your browser's print window with the whole morning brief laid out on as many pages as it needs. Choose a printer, or Save as PDF to keep a file.",
+   "say": "Opens your browser's print window with the whole morning brief laid out on as many pages as it needs. Choose a printer, or Save as PDF to keep a file. In the phone app it makes a PDF to print or save.",
    "guide": [
     "brief"
    ],
@@ -29398,13 +29398,39 @@
     "#printChatBtn"
    ],
    "name": "Print this chat",
-   "say": "Opens this chat as a plain page, with its title, the day, and each message with who said it and when, and starts printing. Choose Save as PDF there to keep it as a file.",
+   "say": "Opens this chat as a plain page, with its title, the day, and each message with who said it and when, and starts printing. Choose Save as PDF there to keep it as a file. In the phone app it makes a PDF instead, to print or save.",
    "guide": [
     "topic:everyday"
    ],
    "line": "Print the chat or save it as a PDF",
    "area": "chat",
    "where": "in a chat's three-dot menu"
+  },
+  "paper-go": {
+   "at": [
+    "#paperGo"
+   ],
+   "name": "Print or save",
+   "say": "Opens your phone's own list for this file, where Print sends it to a printer and Save to Files keeps it. If the file could not be made, it asks Rouh to try once more.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Print the PDF or keep it on your phone",
+   "area": "chat",
+   "where": "after Print, in the phone app"
+  },
+  "paper-shut": {
+   "at": [
+    "#paperShut"
+   ],
+   "name": "Close without printing",
+   "say": "Puts this window away without printing or saving. If the PDF is still being made, Rouh stops waiting for it, and nothing is kept.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Put it away; nothing is printed or kept",
+   "area": "chat",
+   "where": "after Print, in the phone app"
   },
   "n80-chat-cost": {
    "at": [

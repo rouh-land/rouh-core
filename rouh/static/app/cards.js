@@ -5789,7 +5789,13 @@ window.addEventListener('message', function (e) {
   }
   if (m.type === 'rouh-page-follow') {
     if (typeof m.href !== 'string') return;
-    if (m.out) frameOut(m.href);
+    if (m.save) {
+      // A task's file saved from its page in the phone app, which cannot save it itself (`pages.follow_script`).
+      var kept = new URL(m.href, location.href);
+      if (kept.origin === location.origin && kept.pathname.indexOf('/files/') === 0) {
+        window.RouhPaper.file(kept.href, String(m.save).replace(/[\\/]+/g, ' ').slice(0, 120));
+      }
+    } else if (m.out) frameOut(m.href);
     else frameGo(frame, m.href);
     return;
   }

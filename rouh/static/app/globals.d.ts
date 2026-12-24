@@ -63,6 +63,10 @@ interface Window {
   RouhExact?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void;
     before(src: string, inline: (s: string) => string): { src: string, after(html: string): string } | null;
     columns(rule: string[], rows: string[][]): string[]; filled(body: any, words: string): string };
+  /** Printing, and saving a file, where the window can do neither (app/new_here.js). */
+  RouhPaper: { must(): boolean; chat(id: string, title: string, done?: () => void): void;
+    part(node: HTMLElement, title: string): void; page(html: string, title: string): void;
+    file(href: string, name: string): void };
   RouhSettled?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   RouhKnown?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; name(id: string, name: string): string; busySince(id: string, busy: boolean): number; answering(): boolean };
   RouhInstrHost: Record<string, any>;

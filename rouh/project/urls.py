@@ -351,6 +351,7 @@ urlpatterns = [
     # A page as a printable PDF from its own PDF button, and the notice when it is ready
     # (`rouh/web/page_pdf.py`, `rouh/page_pdf.py`).
     path("api/page-pdf", page_pdf_web.for_owner),
+    path("api/paper", page_pdf_web.on_paper),
     path("api/card-call", card_call_web.pressed),
     path("api/card-directions", card_directions_web.pressed),
     path("api/contact-card/<str:contact>", card_share_web.vcard),

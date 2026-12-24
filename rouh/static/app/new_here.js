@@ -7458,6 +7458,293 @@ function setlEsc(s) {
   });
 }
 
+/* Paper: what Print does where a window cannot print.
+
+   Petar, 24 December 2026, on his iPhone, after Print this chat: "On the mobile app I get this error", which was
+   "The print window was not allowed to open. Allow pop-ups for Rouh". Inside Rouh's own phone app there is one web
+   view: no second window opens (`window.open` answers null), `window.print()` does nothing at all, and a link that
+   saves a file puts the file where Rouh was, with no way back. There is no pop-up setting to change. Rouh added to
+   an iPhone's home screen has no second window to print from either.
+
+   So there the server lays the same thing out as a PDF (`POST /api/paper`, `rouh/page_pdf.py`, `on_paper`), and it
+   is handed to the phone's own share sheet, which has Print and Save to Files in it. The phone opens that sheet
+   only from a fresh press, and a PDF can take longer than a press lasts, so a small dialog says it is being made
+   and then holds the button. Everywhere else printing is the browser's, as it was. */
+
+/** Inside Rouh's own phone app. */
+function paperInApp() { return /RouhMobile\//.test(navigator.userAgent || ''); }
+
+/** Whether this window cannot print by itself. */
+function paperMust() {
+  return paperInApp() || /** @type {any} */ (navigator).standalone === true;
+}
+
+/** @param {File} file */
+function paperCanShare(file) {
+  var nav = /** @type {any} */ (navigator);
+  try { return !!(nav.share && nav.canShare && nav.canShare({ files: [file] })); } catch (err) { return false; }
+}
+
+/** The dialog: `get` answers with the file, and may be asked again.
+ * @param {string} busy @param {(signal: AbortSignal) => Promise<File>} get
+ * @param {() => void} [done] called once, when the file is there */
+function paperShow(busy, get, done) {
+  var old = $('paperDialog');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'one-dialog paper-dialog'));
+  dlg.id = 'paperDialog';
+  dlg.setAttribute('aria-labelledby', 'paperHead');
+  var form = el('form');
+  form.addEventListener('submit', function (e) { e.preventDefault(); });
+  // One line says it all: what is being made, then the file, or why there is none.
+  var said = el('h2');
+  said.id = 'paperHead';
+  said.setAttribute('aria-live', 'polite');
+  var acts = el('div', 'one-actions');
+  var shut = /** @type {HTMLButtonElement} */ (el('button', 'ctl small', 'Cancel'));
+  shut.type = 'button';
+  shut.id = 'paperShut';
+  var go = /** @type {HTMLButtonElement} */ (el('button', 'ctl small primary', ''));
+  go.type = 'button';
+  go.id = 'paperGo';
+  acts.appendChild(shut);
+  acts.appendChild(go);
+  form.appendChild(said);
+  form.appendChild(acts);
+  dlg.appendChild(form);
+  document.body.appendChild(dlg);
+  var stop = new AbortController();
+  var close = function () { if (dlg.open) dlg.close(); };
+  dlg.addEventListener('close', function () { stop.abort(); dlg.remove(); });
+  shut.addEventListener('click', close);
+  /** @type {() => void} */
+  var press = function () {};
+  go.addEventListener('click', function () { press(); });
+
+  /** @param {File} file */
+  var ready = function (file) {
+    var pdf = /\.pdf$/i.test(file.name);
+    shut.textContent = 'Close';
+    said.textContent = file.name;
+    if (paperMust() && !paperCanShare(file)) {
+      said.textContent = 'This app cannot print or save files. Open Rouh in the phone’s browser and do it there.';
+      return;
+    }
+    if (paperMust()) {
+      press = function () {
+        /** @type {any} */ (navigator).share({ files: [file] }).then(close, function (/** @type {any} */ err) {
+          // Put away by the person, or not a fresh enough press: the button is still there for the next one.
+          if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return;
+          said.textContent = 'The phone could not take the file. Press again.';
+        });
+      };
+    } else {
+      press = function () {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(file);
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        close();
+      };
+    }
+    go.textContent = !paperMust() ? 'Save the PDF' : pdf ? 'Print or save' : 'Save or share';
+    go.hidden = false;
+    go.focus();
+    // Quick enough that the press that asked for it still counts: the phone's list at once.
+    var act = /** @type {any} */ (navigator).userActivation;
+    if (paperMust() && act && act.isActive) press();
+  };
+  var make = function () {
+    go.hidden = true;
+    shut.textContent = 'Cancel';
+    said.textContent = busy;
+    get(stop.signal).then(function (file) {
+      if (stop.signal.aborted) return;
+      if (done) { done(); done = undefined; }
+      ready(file);
+    }, function (err) {
+      if (stop.signal.aborted) return;
+      said.textContent = String((err && err.message) || 'It could not be made just now.');
+      shut.textContent = 'Close';
+      go.textContent = 'Try again';
+      go.hidden = false;
+      press = make;
+    });
+  };
+  dlg.showModal();
+  make();
+}
+
+/** A file answered by the server, or its own words for why not.
+ * @param {Response} r @param {string} name @returns {Promise<File>} */
+function paperFile(r, name) {
+  if (!r.ok) {
+    return r.json().catch(function () { return {}; }).then(function (b) {
+      throw new Error((b && b.error) || 'Rouh could not give the file just now.');
+    });
+  }
+  return r.blob().then(function (b) { return new File([b], name, { type: b.type || 'application/octet-stream' }); });
+}
+
+/** The words of a file's name that every phone takes. @param {string} name */
+function paperName(name) {
+  return String(name || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'From Rouh';
+}
+
+/** @param {{chat?: string, html?: string, title: string}} what @param {AbortSignal} signal @returns {Promise<File>} */
+function paperMake(what, signal) {
+  var zone = '';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (err) { /* A4 */ }
+  return fetch('/api/paper', {
+    method: 'POST', credentials: 'same-origin', signal: signal, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ paper: /^America\//.test(zone) ? 'letter' : 'a4' }, what))
+  }).catch(function () { throw new Error('Rouh did not answer. Check the connection.'); })
+    .then(function (r) { return paperFile(r, paperName(what.title) + '.pdf'); });
+}
+
+/** A page's markup made to stand by itself: no scripts, and its own pictures in it.
+ * @param {string} html @returns {Promise<string>} */
+function paperAlone(html) {
+  var doc = new DOMParser().parseFromString(html, 'text/html');
+  var base = doc.querySelector('base');
+  var at = new URL((base && base.getAttribute('href')) || '/', location.href);
+  doc.querySelectorAll('script, base, meta[http-equiv], iframe').forEach(function (n) { n.remove(); });
+  return Promise.all(Array.from(doc.images).map(function (img) {
+    img.removeAttribute('loading');
+    var src = img.getAttribute('src') || '';
+    if (!src || /^(data|blob):/i.test(src)) return null;
+    var from;
+    try { from = new URL(src, at); } catch (err) { return null; }
+    img.setAttribute('src', from.href);
+    img.removeAttribute('srcset');
+    if (from.origin !== location.origin) return null;
+    return fetch(from.href, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.blob() : null; })
+      .then(function (b) {
+        if (!b || !/^image\//.test(b.type)) return;
+        return new Promise(function (ok) {
+          var rd = new FileReader();
+          rd.onload = function () { img.setAttribute('src', String(rd.result)); ok(null); };
+          rd.onerror = function () { ok(null); };
+          rd.readAsDataURL(b);
+        });
+      }).catch(function () { /* a picture that will not come is left out */ });
+  })).then(function () { return '<!doctype html>' + doc.documentElement.outerHTML; });
+}
+
+/** The stylesheets of this page, only the rules something in `doc` answers to. @param {Document} doc */
+function paperStyles(doc) {
+  /** @param {CSSRuleList} rules @returns {string} */
+  var keep = function (rules) {
+    return Array.from(rules).map(function (r) {
+      var rule = /** @type {any} */ (r);
+      if (rule.selectorText !== undefined && rule.style) {
+        var sel = String(rule.selectorText).replace(/::[\w-]+(\([^)]*\))?|:(before|after|hover|active|focus(-\w+)?)\b/g, '');
+        try { return doc.querySelector(sel) ? rule.cssText : ''; } catch (err) { return rule.cssText; }
+      }
+      if (rule.cssRules && !/^@(-webkit-)?keyframes/.test(rule.cssText)) {
+        var in_ = keep(rule.cssRules);
+        return in_ ? rule.cssText.slice(0, rule.cssText.indexOf('{') + 1) + in_ + '}' : '';
+      }
+      return /^@(font-face|(-webkit-)?keyframes)/.test(rule.cssText) ? '' : rule.cssText;
+    }).join('\n');
+  };
+  return Array.from(document.styleSheets).map(function (s) {
+    try { return keep(s.cssRules); } catch (err) { return ''; }
+  }).join('\n');
+}
+
+/** One part of this screen as a page of its own, with what is around it kept as empty boxes: the print styles say
+ * what to leave out by where it is. @param {HTMLElement} node */
+function paperPart(node) {
+  var copy = /** @type {Element} */ (node.cloneNode(true));
+  for (var up = node.parentElement; up; up = up.parentElement) {
+    var box = /** @type {Element} */ (up.cloneNode(false));
+    box.appendChild(copy);
+    copy = box;
+  }
+  var doc = document.implementation.createHTMLDocument('');
+  doc.replaceChild(doc.importNode(copy, true), doc.documentElement);
+  var head = doc.createElement('head');
+  var style = doc.createElement('style');
+  // A dark screen's own ground would fill the paper's margins.
+  style.textContent = paperStyles(doc) + '\n:root { color-scheme: light !important; background: #fff !important; }';
+  head.innerHTML = '<meta charset="utf-8">';
+  head.appendChild(style);
+  doc.documentElement.insertBefore(head, doc.body);
+  return doc.documentElement.outerHTML;
+}
+
+/** A page's own Print on a computer, from a copy of it: the frame it is drawn in may not open the print window.
+ * @param {string} html */
+function paperHere(html) {
+  var f = document.createElement('iframe');
+  // No scripts: only this page may speak to it, to print it.
+  f.setAttribute('sandbox', 'allow-same-origin allow-modals');
+  f.setAttribute('aria-hidden', 'true');
+  f.tabIndex = -1;
+  f.className = 'paper-frame';
+  f.addEventListener('load', function () {
+    var w = f.contentWindow;
+    if (!w) return;
+    w.addEventListener('afterprint', function () { setTimeout(function () { f.remove(); }, 500); });
+    w.focus();
+    w.print();
+  }, { once: true });
+  document.querySelectorAll('.paper-frame').forEach(function (n) { n.remove(); });
+  f.srcdoc = html;
+  document.body.appendChild(f);
+}
+
+window.RouhPaper = {
+  must: paperMust,
+  /** A chat, by its id. */
+  chat: function (id, title, done) {
+    paperShow('Making the PDF…', function (signal) {
+      return paperMake({ chat: id, title: title }, signal);
+    }, done);
+  },
+  /** A part of this screen, such as the brief. */
+  part: function (node, title) {
+    var html = paperPart(node);
+    paperShow('Making the PDF…', function (signal) {
+      return paperAlone(html).then(function (whole) { return paperMake({ html: whole, title: title }, signal); });
+    });
+  },
+  /** A page drawn in a frame, from its own markup. */
+  page: function (html, title) {
+    if (!paperMust()) { paperAlone(html).then(paperHere); return; }
+    paperShow('Making the PDF…', function (signal) {
+      return paperAlone(html).then(function (whole) { return paperMake({ html: whole, title: title }, signal); });
+    });
+  },
+  /** A file of this Rouh's to keep, in the app. */
+  file: function (href, name) {
+    paperShow('Getting the file…', function (signal) {
+      return fetch(href, { credentials: 'same-origin', signal: signal })
+        .catch(function () { throw new Error('Rouh did not answer. Check the connection.'); })
+        .then(function (r) { return paperFile(r, name); });
+    });
+  }
+};
+
+// In the app, a link that saves a file: the web view has no downloads, so it opened a PDF over Rouh and did nothing
+// with the rest. Whatever draws the link, the file goes to the phone's share sheet instead.
+if (paperInApp()) {
+  document.addEventListener('click', function (e) {
+    var t = /** @type {any} */ (e.target);
+    var a = t && t.closest ? /** @type {HTMLAnchorElement | null} */ (t.closest('a[download][href]')) : null;
+    if (!a || e.defaultPrevented || String(a.getAttribute('href')).charAt(0) === '#') return;
+    if (!/^(blob|data):/.test(a.href) && a.origin !== location.origin) return;
+    if (!paperCanShare(new File(['.'], 'a.pdf', { type: 'application/pdf' }))) return;
+    var name = a.getAttribute('download') || '';
+    if (!name) { try { name = decodeURIComponent(a.pathname.split('/').pop() || ''); } catch (err) { name = ''; } }
+    e.preventDefault();
+    window.RouhPaper.file(a.href, paperName(name));
+  }, true);
+}
+
 (function setlChatMenu() {
   var menu = $('chatMenu');
   if (!menu) return;
@@ -7543,9 +7830,13 @@ function setlEsc(s) {
       var chat = here();
       if (!chat) return;
       var title = String(chat.title || 'Chat');
-      // Opened on the press, so no browser takes it for a pop-up, and filled once the chat is read.
-      var w = window.open('', '_blank');
-      if (!w) { notify('The print window was not allowed to open. Allow pop-ups for Rouh, then press Print this chat again.', { tone: 'error' }); return; }
+      // Opened on the press, so no browser takes it for a pop-up, and filled once the chat is read. Where no
+      // window opens, in the phone app above all, the chat comes as a PDF (`RouhPaper`, above).
+      var w = window.RouhPaper.must() ? null : window.open('', '_blank');
+      if (!w) {
+        window.RouhPaper.chat(chat.id, title, function () { setlUsed('chat_print', 'printed', 'as a PDF'); });
+        return;
+      }
       var win = w;
       win.document.title = title;
       win.document.body.textContent = 'Reading the chat…';

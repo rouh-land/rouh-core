@@ -5,6 +5,8 @@ is off or there is no page to print, else whether a PDF of it is already kept an
 the page, and whether one is being made. ``POST /api/page-pdf`` ``{at, paper}`` starts the making
 and answers at once; Rouh's notifications say when it is ready (`page_pdf.make_and_tell`).
 ``at`` is Share's own word for what the canvas holds (`shareRel` in runs.js).
+``POST /api/paper`` ``{chat}`` or ``{html, title}``, with ``paper``, answers with the PDF itself, for
+a phone whose window cannot print (`page_pdf.on_paper`); nothing is kept.
 ``{chat, at, paper}`` makes a chat's PDF instead, kept in the task at ``at`` (`page_pdf.make_chat`).
 """
 from __future__ import annotations
@@ -12,13 +14,14 @@ from __future__ import annotations
 import asyncio
 
 from asgiref.sync import sync_to_async
-from django.http import HttpRequest, HttpResponseNotAllowed
+from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
+from django.utils.http import content_disposition_header
 
 from rouh import page_pdf
 from rouh.config import config
 
 from .comments import NO_STORE
-from .common import answer, body_of, refuse, who
+from .common import answer, body_of, only, refuse, who
 
 
 async def for_owner(request: HttpRequest):
@@ -46,4 +49,21 @@ async def for_owner(request: HttpRequest):
     return answer(said, status=202, headers=NO_STORE)
 
 
-__all__ = ["for_owner"]
+@only("POST")
+async def on_paper(request: HttpRequest):
+    me = await sync_to_async(who)(request)
+    if me is None:
+        return refuse("Sign in to Rouh first.", 401)
+    body = body_of(request)
+    try:
+        pdf, name = await page_pdf.on_paper(
+            me, chat=str(body.get("chat") or ""), markup=str(body.get("html") or ""),
+            title=str(body.get("title") or ""), paper=str(body.get("paper") or "a4"))
+    except page_pdf.Refused as exc:
+        return refuse(str(exc), 409)
+    reply = HttpResponse(pdf, content_type="application/pdf", headers=NO_STORE)
+    reply["Content-Disposition"] = content_disposition_header(False, name)
+    return reply
+
+
+__all__ = ["for_owner", "on_paper"]

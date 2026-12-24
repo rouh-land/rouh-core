@@ -9193,7 +9193,7 @@
   },
   "n80-chat-print": {
    "name": "Print a chat, or save it as a PDF",
-   "what": "A chat's three-dot menu has Print this chat: a clean copy of the chat opens and the browser's print starts, where Save as PDF is one of the choices.",
+   "what": "A chat's three-dot menu has Print this chat: a clean copy of the chat opens and the browser's print starts, where Save as PDF is one of the choices. In the phone app, which has no print window, it is made a PDF and handed to the phone's share sheet, to print or save.",
    "switch": "chat_print",
    "signals": {
     "events": {
