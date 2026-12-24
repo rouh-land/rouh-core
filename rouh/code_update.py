@@ -100,6 +100,11 @@ KEEP_BACKUPS = 3
 TRAILER = "Rouh-release"
 #: This start of Rouh: an update it began is its own until it starts again (a pid may come back).
 THIS_START = uuid.uuid4().hex
+STARTED_AT = time.time()
+#: An update a restart cut off (the Mac slept, its Linux machine started again) goes on this soon, this
+#: many times for one release; after that it waits half an hour a time, as after a failure.
+RESUME_AFTER = float(os.environ.get("ROUH_CODE_UPDATE_RESUME_AFTER", "60"))
+RESUMES = 6
 
 
 class Refused(ValueError):
@@ -1247,6 +1252,19 @@ def check_run() -> str:
         return ""
     said = (f"its run {run['id']} ended ({word}) before it finished. Where it got to: {got['said']}")
     rel = run.get("release") or {}
+    cut = s.get("cut_off") or {}
+    times = int(cut.get("times") or 0) + 1 if cut.get("release") == rel.get("commit") else 1
+    if max(float(run.get("tool_at") or 0), float(run.get("at") or 0)) < STARTED_AT and times <= RESUMES \
+            and mode() == "ride" and not on_its_own():
+        # Rouh was started again while it ran and it has not been heard from since: cut off, not failed,
+        # so there is nothing to tell anybody. It goes on in a minute. Until 25 December 2026 this waited
+        # half an hour and said the update had failed, so a laptop that sleeps often never got to the end.
+        _change(run={**run, "done": {"outcome": "failed", "said": said, "at": time.time(), "phase": got["phase"],
+                                     "by_rouh": True, "cut_off": True}},
+                continue_update=None, retry_release=rel or None, retry_at=time.time() + RESUME_AFTER,
+                cut_off={"release": rel.get("commit"), "times": times})
+        log.warning("update: cut off by a restart (%d of %d), it goes on: %s", times, RESUMES, said)
+        return said
     _change(run={**run, "done": {"outcome": "failed", "said": said, "at": time.time(), "phase": got["phase"],
                                  "by_rouh": True}},
             continue_update=None, retry_release=rel or None, retry_at=time.time() + 1800,
@@ -1624,6 +1642,10 @@ async def _ride_once() -> str:
                 return "Unstuck is bringing this Rouh to the newest release"
             if not s.get("pending") and not quiet():
                 rel = continuation["release"] if continuation else retry
+                if not continuation:
+                    # The newest release, not the one first tried hours ago: several come out in a day.
+                    with contextlib.suppress(Refused):
+                        rel = await asyncio.to_thread(newest) or retry
                 by = continuation.get("by", "riding along") if continuation else "retrying a waiting change"
                 try:
                     await start_run(rel, by, continuing=bool(continuation))
@@ -1700,6 +1722,7 @@ class Watch:
 
                 every = min(every, code_release.LOOK_EVERY)
             s = state()
-            out = s.get("pending") or s.get("continue_update") or ((s.get("run") or {}).get("id") and not s["run"].get("done"))
+            out = (s.get("pending") or s.get("continue_update") or ((s.get("run") or {}).get("id") and not s["run"].get("done"))
+                   or ((s.get("run") or {}).get("done") or {}).get("cut_off"))
             # While an update's run is out, a minute at most: a run that died is written down as stopped soon.
             await asyncio.sleep(min(every, 60) if out else every)

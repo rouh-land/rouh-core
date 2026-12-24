@@ -523,10 +523,14 @@ def whole_release(doc: dict, rel: dict, by: str, work: Path) -> bool:
         return False
 
     start = _git("rev-parse", "HEAD", cwd=work)
-    own_db = next((r for r in rows if r.get("database") and own_schema(r, work)), None)
-    if own_db is not None:
+    own_db = next((r for r in rows if r.get("database")), None)
+    if own_db is not None and own_schema({"parent": through}, work):
         # Its migrations are not shared main's own: a database change is fitted to its schema by the
-        # adapting job, as the walk does (`own_schema`).
+        # adapting job, as the walk does (`own_schema`). This Rouh stands at `through`, so its migrations
+        # are held against shared main's there, never against main's where a later change starts: until
+        # 25 December 2026 they were, so a release with two database changes always read as a schema of
+        # this Rouh's own (the second's start already has the first's migration), and every such release
+        # was walked in four to seven checks and restarts, an hour of them, instead of one.
         return no(f"this Rouh has migrations of its own, which “{own_db['purpose'][:120]}” must be fitted to")
     try:
         tree, clashes = whole_merge(work, through, commit)
@@ -546,16 +550,61 @@ def whole_release(doc: dict, rel: dict, by: str, work: Path) -> bool:
         u._libraries(work)
     plan = {"git_only": True, "reason": f"The whole release {commit[:12]} merged in at once by git, from shared main at {through[:12]}, "
                       f"with this Rouh's own lines kept: {len(rows)} change{'' if len(rows) == 1 else 's'} as one undo point."}
-    try:
-        _propose(doc, rows[-1], rel, by, work, plan, exact, unit=rows)
-    except (u.Refused, ValueError) as exc:
+    why_whole, merged = plan["reason"], _git("write-tree", cwd=work)
+    fits: set = set()  # What the protected core refused, each fitted on the next try, as the walk does.
+    changed: set = set()
+    while True:
         u._git("reset", "--hard", start, cwd=work, check=True)
         u._git("clean", "-fdq", cwd=work, check=True)
-        return no("the protected core refused the whole release at once: " + str(exc))
-    doc = ledger()
-    doc["whole_release"] = {"release": commit, "at": time.time(), "taken": len(rows)}
-    save(doc)
+        u._git("read-tree", "-u", "--reset", merged, cwd=work, check=True)
+        rows[-1].pop("fitted", None)
+        if fits:
+            fitted, kept = _fit_whole(rows, work, commit, NOT_EXPANDED in fits, sorted(changed))
+            if not fitted or (changed and not kept):
+                return no("the protected core refused the whole release at once: " + refused)
+            rows[-1]["fitted"] = fitted
+            plan.update(keep=kept, reason=why_whole + " Its migrations fitted, with Django's schema the release's: "
+                        + ", ".join(sorted(Path(f).name for f in fitted)) + ".")
+            save(doc)
+            u._step(f"bringing in the whole release {commit[:12]} at once, its migrations fitted to this Rouh's database")
+        try:
+            went = _propose(doc, rows[-1], rel, by, work, plan, exact, unit=rows)
+            break
+        except (u.Refused, ValueError) as exc:
+            refused = str(exc)
+            rows[-1].pop("fitted", None)
+            found = ({NOT_EXPANDED} if NOT_EXPANDED in refused else set())
+            tables = set(CHANGED_ROWS.findall(refused))
+            if not own_db or not (found - fits or tables - changed):
+                u._git("reset", "--hard", start, cwd=work, check=True)
+                u._git("clean", "-fdq", cwd=work, check=True)
+                return no("the protected core refused the whole release at once: " + refused)
+            changed |= tables
+            fits |= found | ({"changed"} if tables else set())
+    if went:
+        doc = ledger()
+        doc["whole_release"] = {"release": commit, "at": time.time(), "taken": len(rows)}
+        save(doc)
+    # Not taken, the protected core went away while it checked (the machine slept or was started again):
+    # nothing is written down against the release, so the next step hands it over whole again. Until
+    # 25 December 2026 it counted as taken here, and the rest came in one check at a time.
     return True
+
+
+def _fit_whole(rows: list[dict], work: Path, commit: str, expand: bool, tables: list[str]) -> tuple[dict, dict]:
+    """The migrations a whole release brings, fitted in work for what the protected core refused of them
+    (`fit_expand`, `fit_keep`): ({path: released blob}, {table: its copy})."""
+    copied = {}
+    for f in sorted({f for r in rows if r.get("database") for f in r["files"] if migration_file(f)}):
+        blob = _blob_id(work, commit, f)
+        if blob and blob == u._git("rev-parse", "--verify", "-q", ":" + f, cwd=work).stdout.strip():
+            copied[f] = blob
+    fitted = fit_expand(rows[-1], work, copied) if expand else {}
+    kept: dict = {}
+    if tables:
+        got, kept = fit_keep(rows[-1], work, copied, tables)
+        fitted.update({f: b for f, b in got.items() if f not in fitted})
+    return fitted, kept
 
 
 def _bytes(repo: Path, *args: str) -> bytes:
@@ -1623,13 +1672,15 @@ def _propose(doc: dict, row: dict, rel: dict, by: str, work: Path, plan: dict, c
                 "not_applicable": bool(plan.get("not_applicable")),
                 "model": plan.get("model", ""), "reason": plan.get("reason", ""),
                 "exact": taken.get("exact") or {}, "merged": sorted(taken.get("merged") or [])}
+    database_plan = exact_database("")["database_plan"]
+    database_plan["tables"].update(plan.get("keep") or {})
     if len(unit) > 1 or plan.get("older"):
         # Several changes as they landed together, or one that brings a file up from an earlier
         # version shared main had (core 1.1 checks a copy only against the version the change started
         # from): the core checks each exact copy against one release
         # commit only, so none is claimed; a database one among them is still rehearsed in full.
         evidence = ({"master": row["master"], "database": True, "security": False, "proof": EXACT_DB_PROOF,
-                     "database_plan": exact_database("")["database_plan"], "not_applicable": False, "model": "",
+                     "database_plan": database_plan, "not_applicable": False, "model": "",
                      "reason": plan.get("reason", ""), "exact": {}, "merged": []}
                     if any(r["database"] for r in unit) else None)
     # The same checks every change passes (rouh/buildchecks.py, through rouh/codechanges.py: Petar,

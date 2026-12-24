@@ -837,6 +837,20 @@ def connect(who, *, code: str = "", url: str = "", key_pem: str = "", email_tick
     return {"ok": True, "said": said}
 
 
+def _version_moved(org: str, row) -> bool:
+    """Whether to check in early, to say a new version (`version_report.moved`). Not within half an hour of a
+    check-in that failed, and never a reason for the check-in itself to stumble."""
+    from . import version_report
+
+    if row.error and _now() - row.checked_at < 1800:
+        return False
+    try:
+        return version_report.moved(org)
+    except Exception:  # noqa: BLE001 - the six-hourly check-in says it
+        log.exception("birth: whether the version moved could not be read")
+        return False
+
+
 def check(org: str, *, force: bool = False) -> dict:
     """Ask rouh.land how this Rouh's keys stand: alive, dead since a moment (revoked there), and
     any new key asked for on the owner's account, which this key is told of before it happens. This is
@@ -847,14 +861,19 @@ def check(org: str, *, force: bool = False) -> dict:
     row = current(org)
     if row is None or not row.registry_id:
         return {"checked": False}
-    if not force and row.checked_at and _now() - row.checked_at < CHECK_EVERY:
+    if not force and row.checked_at and _now() - row.checked_at < CHECK_EVERY and not _version_moved(org, row):
         return {"checked": False}
     try:
+        said = version_report.headers(org)
         got = _call(row.registry_url, row.registry_key, "GET", "api/status", None, seed=_seed_of(row),
-                    public=row.daily_public, rouh_id=row.registry_id, extra={**version_report.headers(org), **apps_report.headers(org)})
+                    public=row.daily_public, rouh_id=row.registry_id, extra={**said, **apps_report.headers(org)})
     except Refused as exc:
         _m().RouhBirth.objects.filter(id=row.id).update(error=_cut(exc, 400), checked_at=_now(), updated_at=_now())
         return {"checked": True, "error": str(exc)}
+    try:
+        version_report.told(org, said.get(version_report.HEADER))
+    except Exception:  # noqa: BLE001 - said again at the next look
+        log.exception("birth: which version rouh.land was told could not be kept")
     warnings = []
     for req in got.get("requests") or []:
         warnings.append(f"Something was asked about this Rouh on your rouh.land account, {str(req.get('requested_at') or '')[:10]}. "

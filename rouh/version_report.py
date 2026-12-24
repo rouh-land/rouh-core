@@ -5,8 +5,8 @@ The owner, 21 December 2026: "when a rouh updates, can it report which rouh it i
 current version? so we have a statistics of how many apps are behind with updates?"
 
 **Three facts and no more** in this header, never a chat, a task's name or how anything is used. They go with the
-check-in this Rouh already makes (`birth.check`, every six hours), in one header (`HEADER`), and on
-every one of them rather than only after an update, so a Rouh whose updates stopped is seen too. A
+check-in this Rouh already makes (`birth.check`, every six hours, and soon after its version changes,
+`moved`), in one header (`HEADER`), and on every one of them rather than only after an update, so a Rouh whose updates stopped is seen too. A
 header, because a rouh.land that does not know it yet ignores it and the check-in works as before.
 
 **Not anonymous**, and Rouh says so wherever it says this: the check-in is signed by this Rouh, which
@@ -121,6 +121,31 @@ def headers(org: str) -> dict:
     if not on(org):
         return {}
     return {HEADER: json.dumps(facts(), separators=(",", ":"))}
+
+
+#: What rouh.land was last told, in `app_state`: this, then the organisation.
+TOLD = "version_report:told:"
+
+
+def told(org: str, header: str | None) -> None:
+    """rouh.land answered a check-in that said this (`headers`), or said nothing (None)."""
+    from .models.memory import AppState
+
+    if header:
+        AppState.objects.update_or_create(key=TOLD + str(org), defaults={"value": json.loads(header).get("version") or ""})
+
+
+def moved(org: str) -> bool:
+    """Whether this Rouh's version is not the one rouh.land was last told, so the check-in is made now
+    and not up to six hours later: on 25 December 2026 rouh.land still showed 1.18.9 for a Rouh that had
+    been on 1.21.0 for an hour and a half."""
+    from .models.memory import AppState
+
+    if not on(org):
+        return False
+    row = AppState.objects.filter(key=TOLD + str(org)).first()
+    now = _version()
+    return bool(now) and (row is None or row.value != now)
 
 
 def page(org: str, who) -> dict:
