@@ -18,7 +18,7 @@ Must keep: one press after typing to create; the button names the address whole;
 ## Added 24 December 2026: Some suggestions (full tier)
 
 8. **I have no name in mind** (most frequent for a new owner). "What could it be?" Starts at the empty box. Data: up to four addresses with free or not beside each. Action: press one, Create. Target: read in 5 s with no press; 2 presses to an address.
-9. **Just give it one.** Data: a button with Rouh's own full address. Action: press it, Create. Target: 2 presses, and never one that makes an address nobody put in the box (tester Hades).
+9. Taken out the same day: "Just give it one" (Rouh's own first.last for whoever chose nothing). With nothing chosen, no address is made.
 10. **rouh.land cannot be asked.** "Is it free or not?" Data: that the check is unavailable, and nothing called free. Action: Try again. Target: understood in 5 s, 1 press.
 
 Changed must keep: the box starts empty, and what is suggested stands in the table, never in the box.

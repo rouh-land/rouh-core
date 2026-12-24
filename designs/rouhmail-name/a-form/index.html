@@ -83,7 +83,6 @@ h4 { margin: 0; font-size: 15px; font-weight: 600; } h5 { margin: 12px 0 4px; fo
                   <thead class="sr-only"><tr><th scope="col">Address</th><th scope="col">Free or not</th></tr></thead>
                   <tbody id="rmailSuggestRows"></tbody>
                 </table>
-                <div class="setting-actions"><button type="button" id="rmailNameOwn" class="ctl small" hidden></button></div>
                 <p id="rmailNameTerms" class="settings-note">rouh.land, run by the company behind Rouh, keeps each email until Rouh collects it, 30 days at most, and could read it while it waits. You can have the address switched off, but its name never goes to anybody else. By creating it you accept the <a href="https://rouh.land/terms/mail/" target="_blank" rel="noopener">Rouh Mail Terms</a>.</p>
                 <div class="setting-actions">
                   <button type="button" id="rmailNameTake" class="ctl small primary" hidden>Create this address</button>
@@ -108,10 +107,9 @@ var DATA = {
   taken: { robin: 1, anna: 1 },
   refused: { support: '“support” is not available in a name: it could be mistaken for an official address.' },
   // Rouh's nickname, the name in the web address, its first name and its last.
-  suggest: ['pip', 'anna', 'quiet', 'ember'],
-  own_name: 'quiet.ember'
+  suggest: ['pip', 'anna', 'quiet', 'ember']
 };
-var RMAIL = { data: { state: 'choose', address: '', suggest: DATA.suggest, own_name: DATA.own_name } };
+var RMAIL = { data: { state: 'choose', address: '', suggest: DATA.suggest } };
 function rmailDraw() {
   var d = RMAIL.data;
   $('rmailState').hidden = d.state !== 'off' && !RNAME.made;
@@ -154,9 +152,9 @@ function start() {
   if (h === 'long') type('maximiliana.konstantinova.home');
   if (h === 'trouble-typed') type('robin.home');
   if (h === 'pressed') setTimeout(function () { document.querySelector('.rmail-use').click(); }, 300);
-  if (h === 'none-free') { DATA.suggest.concat(DATA.own_name).forEach(function (n) { DATA.taken[n] = 1; }); }
-  if (h === 'long-names') { RMAIL.data.suggest = ['maximilianakonstantinovahome12', 'robin-konstantinova', 'incandescent', 'thunderstorm']; RMAIL.data.own_name = 'incandescent.thunderstorm'; }
-  if (h === 'none') { RMAIL.data.suggest = []; RMAIL.data.own_name = ''; }
+  if (h === 'none-free') { DATA.suggest.forEach(function (n) { DATA.taken[n] = 1; }); }
+  if (h === 'long-names') { RMAIL.data.suggest = ['maximilianakonstantinovahome12', 'robin-konstantinova', 'incandescent', 'thunderstorm']; }
+  if (h === 'none') { RMAIL.data.suggest = []; }
   if (h === 'off') RMAIL.data = { state: 'off', address: '' };
   if (h === 'ready') RMAIL.data = { state: 'ready', address: 'robin.home' + AT };
   if (h === 'ready-long') RMAIL.data = { state: 'ready', address: 'maximiliana.konstantinova.home' + AT };
@@ -168,7 +166,7 @@ function start() {
    table: Rouh's nickname, the name in the web address, its first and its last, each free or not).
    rouh.land says whether a name is free, as it is typed and for each suggestion, and gives the address to
    whoever asks first, once the button, which names it whole, is pressed. Only what is in the box is ever
-   made: a suggestion, or Rouh's own full name for whoever has nothing in mind, goes into it first. looks: what rouh.land said of each suggested name, by name. */
+   made: a pressed suggestion goes into it first, and with nothing in it nothing is made. looks: what rouh.land said of each suggested name, by name. */
 var RNAME = { seq: 0, timer: 0, look: null, taking: false, made: false, looks: {}, asked: '', away: '' };
 var RNAME_AWAY = 'The check is unavailable. ';
 
@@ -191,9 +189,6 @@ function rnameDraw() {
   var free = !!look && look.state === 'free';
   var away = typed ? !!look && look.state === 'trouble' : !!RNAME.away;
   rnameDrawSuggest();
-  var own = RNAME.looks[(RMAIL.data || {}).own_name];
-  $('rmailNameOwn').hidden = typed || !own || own.state !== 'free';
-  if (own) $('rmailNameOwn').textContent = 'Use Rouh\'s full name, ' + own.name;
   var how = $('rmailNameHow');
   how.className = 'rmail-name-how' + (free ? ' free' : away || (typed && look && look.state !== 'looking') ? ' no' : '');
   // The table's rows stand empty until rouh.land has answered: this line says once that they are being checked, or cannot be.
@@ -259,12 +254,11 @@ function rnameUse(name) {
   $('rmailNameIn').focus();
 }
 
-// How every suggestion stands, and Rouh's own full name, asked once for each set of names.
+// How every suggestion stands, asked once for each set of names.
 function rnameLooks(again) {
   var d = RMAIL.data || {};
   if (d.state !== 'choose') return;
-  var names = (d.suggest || []).slice();
-  if (d.own_name && names.indexOf(d.own_name) < 0) names.push(d.own_name);
+  var names = d.suggest || [];
   if (!names.length || (!again && RNAME.asked === names.join())) return;
   RNAME.asked = names.join();
   RNAME.away = '';
@@ -279,8 +273,6 @@ function rnameLooks(again) {
     rnameDraw();
   });
 }
-
-$('rmailNameOwn').addEventListener('click', function () { rnameUse(RMAIL.data.own_name); });
 
 function rnameLook(wait) {
   var seq = ++RNAME.seq;

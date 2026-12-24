@@ -2,8 +2,7 @@
 
     GET  /api/settings/rouh-address           the address, how it stands, and its newest mail
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
-                                              (before there is one: `suggest`, up to four names for it, and
-                                              `own_name`, Rouh's whole name)
+                                              (before there is one: `suggest`, up to four names for it)
     POST /api/settings/rouh-address/name/look {name}: is it free? free, taken or refused, and
                                               why; asked as the name is typed. {names: [...]}: the same
                                               for the suggestions, {"looks": [one each]}

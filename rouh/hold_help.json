@@ -3616,20 +3616,6 @@
    },
    "area": "people"
   },
-  "s3-rmail-name-own": {
-   "at": [
-    "#rmailNameOwn"
-   ],
-   "name": "Use Rouh's full name",
-   "say": "For when you have no name in mind: puts Rouh's own first and last name in the box above, with a dot between them. Nothing is created until you press Create.",
-   "guide": [
-    "settings-connections#Rouh's own address"
-   ],
-   "first": {
-    "say": "Puts Rouh's own first and last name in the box above. Nothing is created until you press Create."
-   },
-   "area": "people"
-  },
   "s3-rmail-use": {
    "at": [
     ".rmail-use"

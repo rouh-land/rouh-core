@@ -330,8 +330,8 @@ def _host_name(host) -> str:
 def suggestions(user, host: str = "") -> dict:
     """What the page offers under the box, in the order Petar gave (24 December 2026): the nickname this person
     gave their Rouh, the name in the web address it is open at, its first name and its last. One that cannot be a
-    name, or only says an earlier one again, is left out. `own_name` is Rouh's whole name (dignified.cumulus), for
-    whoever types nothing. Whether each is free is rouh.land's to say (`look_names`)."""
+    name, or only says an earlier one again, is left out. Whoever picks
+    nothing gets no address. Whether each is free is rouh.land's to say (`look_names`)."""
     from . import birth
 
     org = str(getattr(user, "org_id", "") or "")
@@ -342,7 +342,7 @@ def suggestions(user, host: str = "") -> dict:
     for name in (_as_name(nick), _host_name(host), _as_name(born[0]) if born else "", _as_name(born[-1]) if born[1:] else ""):
         if name:
             out.setdefault(re.sub(r"[.-]", "", name), name)
-    return {"suggest": list(out.values()), "own_name": _as_name(" ".join(born))}
+    return {"suggest": list(out.values())}
 
 
 def choose_name(user, name, terms="") -> dict:

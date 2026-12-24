@@ -5,10 +5,9 @@ var DATA = {
   taken: { robin: 1, anna: 1 },
   refused: { support: '“support” is not available in a name: it could be mistaken for an official address.' },
   // Rouh's nickname, the name in the web address, its first name and its last.
-  suggest: ['pip', 'anna', 'quiet', 'ember'],
-  own_name: 'quiet.ember'
+  suggest: ['pip', 'anna', 'quiet', 'ember']
 };
-var RMAIL = { data: { state: 'choose', address: '', suggest: DATA.suggest, own_name: DATA.own_name } };
+var RMAIL = { data: { state: 'choose', address: '', suggest: DATA.suggest } };
 function rmailDraw() {
   var d = RMAIL.data;
   $('rmailState').hidden = d.state !== 'off' && !RNAME.made;
@@ -51,9 +50,9 @@ function start() {
   if (h === 'long') type('maximiliana.konstantinova.home');
   if (h === 'trouble-typed') type('robin.home');
   if (h === 'pressed') setTimeout(function () { document.querySelector('.rmail-use').click(); }, 300);
-  if (h === 'none-free') { DATA.suggest.concat(DATA.own_name).forEach(function (n) { DATA.taken[n] = 1; }); }
-  if (h === 'long-names') { RMAIL.data.suggest = ['maximilianakonstantinovahome12', 'robin-konstantinova', 'incandescent', 'thunderstorm']; RMAIL.data.own_name = 'incandescent.thunderstorm'; }
-  if (h === 'none') { RMAIL.data.suggest = []; RMAIL.data.own_name = ''; }
+  if (h === 'none-free') { DATA.suggest.forEach(function (n) { DATA.taken[n] = 1; }); }
+  if (h === 'long-names') { RMAIL.data.suggest = ['maximilianakonstantinovahome12', 'robin-konstantinova', 'incandescent', 'thunderstorm']; }
+  if (h === 'none') { RMAIL.data.suggest = []; }
   if (h === 'off') RMAIL.data = { state: 'off', address: '' };
   if (h === 'ready') RMAIL.data = { state: 'ready', address: 'robin.home' + AT };
   if (h === 'ready-long') RMAIL.data = { state: 'ready', address: 'maximiliana.konstantinova.home' + AT };

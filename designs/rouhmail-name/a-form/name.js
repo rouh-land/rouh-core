@@ -3,7 +3,7 @@
    table: Rouh's nickname, the name in the web address, its first and its last, each free or not).
    rouh.land says whether a name is free, as it is typed and for each suggestion, and gives the address to
    whoever asks first, once the button, which names it whole, is pressed. Only what is in the box is ever
-   made: a suggestion, or Rouh's own full name for whoever has nothing in mind, goes into it first. looks: what rouh.land said of each suggested name, by name. */
+   made: a pressed suggestion goes into it first, and with nothing in it nothing is made. looks: what rouh.land said of each suggested name, by name. */
 var RNAME = { seq: 0, timer: 0, look: null, taking: false, made: false, looks: {}, asked: '', away: '' };
 var RNAME_AWAY = 'The check is unavailable. ';
 
@@ -26,9 +26,6 @@ function rnameDraw() {
   var free = !!look && look.state === 'free';
   var away = typed ? !!look && look.state === 'trouble' : !!RNAME.away;
   rnameDrawSuggest();
-  var own = RNAME.looks[(RMAIL.data || {}).own_name];
-  $('rmailNameOwn').hidden = typed || !own || own.state !== 'free';
-  if (own) $('rmailNameOwn').textContent = 'Use Rouh\'s full name, ' + own.name;
   var how = $('rmailNameHow');
   how.className = 'rmail-name-how' + (free ? ' free' : away || (typed && look && look.state !== 'looking') ? ' no' : '');
   // The table's rows stand empty until rouh.land has answered: this line says once that they are being checked, or cannot be.
@@ -94,12 +91,11 @@ function rnameUse(name) {
   $('rmailNameIn').focus();
 }
 
-// How every suggestion stands, and Rouh's own full name, asked once for each set of names.
+// How every suggestion stands, asked once for each set of names.
 function rnameLooks(again) {
   var d = RMAIL.data || {};
   if (d.state !== 'choose') return;
-  var names = (d.suggest || []).slice();
-  if (d.own_name && names.indexOf(d.own_name) < 0) names.push(d.own_name);
+  var names = d.suggest || [];
   if (!names.length || (!again && RNAME.asked === names.join())) return;
   RNAME.asked = names.join();
   RNAME.away = '';
@@ -114,8 +110,6 @@ function rnameLooks(again) {
     rnameDraw();
   });
 }
-
-$('rmailNameOwn').addEventListener('click', function () { rnameUse(RMAIL.data.own_name); });
 
 function rnameLook(wait) {
   var seq = ++RNAME.seq;

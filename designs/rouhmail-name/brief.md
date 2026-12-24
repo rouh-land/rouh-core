@@ -22,7 +22,7 @@ How the picking looks and where it sits in the card. The mail list, its reader a
 - An empty box, with its own free or not under it.
 - Under it a table headed exactly "Some suggestions": the whole address on the left, free or not on the right, in his order: nickname, the name in the web address, first name, last name. Pressing a free one puts it in the box. A row with nothing to offer, or said already, is left out.
 - When the check cannot be made, that is said, and never "free".
-- For whoever has nothing in mind, a button puts Rouh's own full name (first.last) in the box. No address exists without a press on Create, beside the Rouh Mail Terms.
+- When nothing is chosen, no address is made: no first.last stands in for a choice. No address exists without a press on Create, beside the Rouh Mail Terms.
 - That the address can't be changed later, said before the press.
 - Whether a name is free, said while it is typed, without a press.
 - A taken name is only said to be taken: no other name is offered (Petar, 24 December 2026).
