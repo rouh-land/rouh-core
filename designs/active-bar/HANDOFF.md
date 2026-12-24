@@ -72,3 +72,13 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 - `.crr-shead`: the sign "⚡️Active" over the up arrow, together `--bar-w` high at the title bar's top. **Replaced:** both arrows in `.crr-smores` at the foot. The arrow's room is always there (`visibility`), on a short list too.
 - The list starts at the title bar's foot and fades over 10 px (`--crr-fade`, the gap over `.col-chat`'s panel), so the first circle's top is the content's top. The outermost 4 px of each fade are empty, so a circle going past an arrow ends short of it (a tester read it as covered). **Replaced:** 12 px, with the first circle at the title bar's top.
 - Only the down arrow takes room from the list (`stripRoom`).
+
+## Marked from the press on, and stronger (25 December 2026)
+
+- The press marks the slot, and every drawing of the bar keeps that mark while the thing is on its way (`PRESSED`, `shownNow`). **Replaced:** a mark the next drawing took off again, because it read what is open from an address written only once the thing had arrived. The mark follows the screen again when the thing is there, when Back or something else is asked for, or when nothing is on its way and it did not come.
+- The bar is drawn again as the address is written and on Back and Forward. **Replaced:** at its next look, up to 1.5 s later.
+- A chat filed in a task opens beside the task's page, under the task's address: its slot is the open one. **Replaced:** no slot was.
+- Pressing past something still loading: the last press wins, on the screen too (`addrLetGo`, `chatStays` in app/address.js).
+- The square: its own colour lightened by 16% (it was the plain colour), a 1 px dark line, the 3.5 px ring of the text's colour, a 2 px gap, and a 2 px ring in `--dim`, 54 px in all. The gray ring reaches 3 px past the circle's 48 (`--crr-ring`), and the fades now end 3 px sooner so the first and the last slot's ring is whole. In an opened group the open thing's face has a lighter fill under its ring, and the group over it is a circle with its fill. **Replaced:** a square there too, which made two.
+- A tile already whole on the bar does not move when it is pressed (`scroll-margin`).
+- Still, never pulsing or spinning.

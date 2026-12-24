@@ -263,12 +263,13 @@
 .crr-slist::-webkit-scrollbar { display: none; }
 /* Both ends fade, always and alike, wherever the list stands (Petar, 24 December 2026: "just keep the
    gradient on"). The fade is as long as the list's own padding, so at either end it lies over empty
-   room and the first and the last slot are whole. Its last 4 px are empty, so a circle going under an
-   arrow ends short of it and never looks covered by it. */
+   room and the first and the last slot are whole, the open one's ring too (--crr-ring). Its last 3 px are
+   empty, so a circle going under an arrow ends short of it and never looks covered by it. */
 .crr-slist {
-  --crr-fade: 10px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 4px, #000 var(--crr-fade), #000 calc(100% - var(--crr-fade)), transparent calc(100% - 4px));
-  mask-image: linear-gradient(to bottom, transparent 4px, #000 var(--crr-fade), #000 calc(100% - var(--crr-fade)), transparent calc(100% - 4px));
+  --crr-fade: 10px; --crr-ring: 3px;
+  --crr-clear: calc(var(--crr-fade) - var(--crr-ring));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 3px, #000 var(--crr-clear), #000 calc(100% - var(--crr-clear)), transparent calc(100% - 3px));
+  mask-image: linear-gradient(to bottom, transparent 3px, #000 var(--crr-clear), #000 calc(100% - var(--crr-clear)), transparent calc(100% - 3px));
 }
 .crr-sslot { position: relative; margin: 0; padding: 0; }
 .crr-sslot.dragging { opacity: 0.45; }
@@ -299,7 +300,8 @@
 .crr-stile {
   position: relative;
   width: var(--bar-w); height: var(--bar-w); padding: 0;
-  scroll-margin: 30px 0 38px;
+  /* The fade above; the dashes and the fade below. A tile already whole is not moved when it is pressed. */
+  scroll-margin: 10px 0 28px;
   display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
@@ -310,12 +312,25 @@
 }
 .crr-stile .crr-emoji { font-size: 25px; }
 .crr-stile:hover .crr-tile { background: color-mix(in srgb, var(--c) 38%, var(--panel)); }
-/* The slot open here is the one square among circles, filled with its own colour inside a ring of the
-   text's colour, all within the circle's own footprint, so nothing beside it moves. Petar, 24 December
-   2026, of the ring alone: "can it be more visible? ... maybe the selected one becomes square (keeping
-   the border too)?" It stands still: movement on the bar means something is running. */
+/* The slot open here is the one square among circles: its own colour, brighter than any circle's, inside a
+   ring of the text's colour, and a second, gray ring round that with a gap between. Petar, 24 and 25 December
+   2026: "can it be more visible? a second ring? ... maybe second ring gray so it is not too intrusive?",
+   "maybe the selected one becomes square (keeping the border too)?" and "Can we improve it further somehow
+   and make it even more visible?" The gray ring reaches 3 px past the circle's own footprint (--crr-ring),
+   into room that is empty round every circle, so nothing moves and the dashes, the ⋯ and the red number stay
+   clear of it. It stands still: movement on the bar means something is running. */
 .crr-sslot.here .crr-stile, .crr-sslot.here .crr-stile .crr-tile { border-radius: 13px; }
-.crr-sslot.here .crr-stile .crr-tile { background: var(--c); box-shadow: inset 0 0 0 3.5px var(--text), inset 0 0 0 5.5px var(--sb-bg); }
+.crr-sslot.here .crr-stile .crr-tile {
+  box-sizing: border-box; border: 1px solid transparent;
+  background: color-mix(in srgb, var(--c) 84%, #fff) padding-box;
+  box-shadow: inset 0 0 0 3.5px var(--text), inset 0 0 0 4.5px var(--sb-bg);
+}
+.crr-sslot.here .crr-stile .crr-tile::after {
+  content: ""; position: absolute; inset: calc(-1px - var(--crr-ring)); pointer-events: none;
+  border: 2px solid var(--dim); border-radius: 16px;
+}
+/* The > of a group moves clear of the ring. */
+.crr-sslot.here .crr-schev { padding-right: 7px; }
 :is(.crr-stile, .crr-ssub-open, .crr-shist, .crr-smore):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :is(.crr-schev, .crr-sdots):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 /* One red number on the circle's shoulder: how many things in it need him. */
@@ -356,9 +371,12 @@
   position: relative; width: 30px; height: 30px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1;
 }
-/* The thing open here, inside a group: the ring is on its own face, and the group keeps only its fill. */
-.crr-ssub.here .crr-ssub-face { border-radius: 9px; box-shadow: inset 0 0 0 2.5px var(--text); }
-.crr-sslot.here:has(.crr-ssub.here) .crr-stile .crr-tile { box-shadow: none; }
+/* The thing open here, inside a group: the ring and a brighter fill are on its own face, and the group
+   over it is a circle again with only its fill, so there is one square on the bar. */
+.crr-ssub.here .crr-ssub-face { border-radius: 9px; background: color-mix(in srgb, var(--text) 26%, var(--panel)); box-shadow: inset 0 0 0 2.5px var(--text); }
+.crr-sslot.here:has(.crr-ssub.here) .crr-stile, .crr-sslot.here:has(.crr-ssub.here) .crr-stile .crr-tile { border-radius: 50%; }
+.crr-sslot.here:has(.crr-ssub.here) .crr-stile .crr-tile { border-width: 0; box-shadow: none; }
+.crr-sslot.here:has(.crr-ssub.here) .crr-stile .crr-tile::after { content: none; }
 .crr-ssub .crr-line { grid-template-columns: repeat(4, 5px); }
 .crr-ssub .crr-sdots { height: 40px; }
 .crr-ssub-face .crr-reddot { top: 0; right: 0; width: 8px; height: 8px; }

@@ -94,3 +94,9 @@ Petar: "the white ring that denotes the selected one - can it be more visible? .
 | Scroll the bar | the sign and the slots do not jump when the up arrow comes or goes | yes: its room is always kept |
 
 Must keep: the smooth scroll, the place held through live changes, both fades always on, counts live, the first and the last slot whole, the phone as it was.
+
+## The open one, from the press on (25 December 2026, 00:38)
+
+- "I want it to immediately have the border and the shape when I click it." From a press on a slot (or Option 1-9) to its square: the next frame, and it stays the square while the thing loads and after. Target: 1 click, under 0.1 s, no frame with two squares or none.
+- "Which one am I in?" From anywhere on a desk, one look at the bar. Target: under 1 s, the open slot is the first thing seen among many circles with red numbers.
+- Must keep: the red number, the dashes, the three dots, the scroll place, the fades, the arrows and the header as they are.

@@ -325,6 +325,9 @@ function moveWatch() {
   }, MOVE_WAIT);
 }
 
+/** The chat this tab was last asked to open and the server has not switched it to yet, or ''. */
+function movingTo() { return MOVE_ASKED.id; }
+
 /** Its answer came (or there is none to wait for). */
 function moveDone() {
   clearTimeout(MOVE_ASKED.timer);
@@ -1430,5 +1433,5 @@ function chatSetupShow(said) {
   window.dispatchEvent(new CustomEvent('rouh:chat-setup', { detail: said }));
 }
 
-export { connect, CONN_WORDS, handleMessage, heldMoved, holdMessages, moveAsked, releaseMessages, S, send, sendBinary,
+export { connect, CONN_WORDS, handleMessage, heldMoved, holdMessages, moveAsked, movingTo, releaseMessages, S, send, sendBinary,
   setConn, tabChatWanted };

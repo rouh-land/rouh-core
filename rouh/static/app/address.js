@@ -8,7 +8,7 @@ import { shared } from 'app/shared.js';
 import { $, browserTakes, inAppLink, linkTo } from 'app/helpers.js';
 import { navMark } from 'app/navgroups.js';
 import { notify } from 'app/notices.js';
-import { S, send } from 'app/socket.js';
+import { moveAsked, S, send } from 'app/socket.js';
 import { stopPlayback } from 'app/playback.js';
 import { endTurnOnScreen, wipeTranscript } from 'app/transcript.js';
 import { CARDVIEW, cardViewing, clearTheCards, standingDown, WORKSPACE_ROUTE } from 'app/cards.js';
@@ -1714,7 +1714,8 @@ function addrAsk() {
      was asked for a second time, and the answer emptied the conversation
      and drew it again a moment after the page had drawn it. */
   if (want.kind === 'chat' && !want.hash && CHATS && want.id === CHATS.active) {
-    if ((want.strip || '') !== addrStripNow()) {
+    if (S.switching) chatStays(want.strip || '');
+    else if ((want.strip || '') !== addrStripNow()) {
       if (!send({ type: 'open_chat', id: want.id, strip: want.strip || '' })) return;
     }
     ADDR.wanted = null;
@@ -1997,6 +1998,7 @@ function addrAsk() {
   // "must never ... make the screen jump").
   if ((want.kind === 'task' || want.kind === 'project') && !want.hash && !want.chat && tasksViewing()
       && CANVAS.at === taskUrl(want.id)) {
+    if (S.switching) chatStays(addrStripNow());
     ADDR.wanted = null;
     ADDR.asked = false;
     if (want.kind !== 'project') chatIsWanted();
@@ -2014,6 +2016,21 @@ function addrAsk() {
       && window.RouhOffline && !window.RouhOffline.online()) {
     addrOffline(want);
   }
+}
+
+/* The chat on the screen was asked for again while another was still on its way: it is asked for last, so
+   the answer to the other is behind it and is passed over (`forkBehind`). Until 25 December 2026 nothing
+   was sent, and the late one then took the screen from the one pressed last. @param {string} strip */
+function chatStays(strip) {
+  if (!CHATS || !CHATS.active) return;
+  if (send({ type: 'open_chat', id: CHATS.active, strip: strip })) moveAsked(CHATS.active);
+}
+
+/* Somewhere else is wanted now: an answer still to come for the address before it is not opened over it
+   (`ADDR.dropping`). */
+function addrLetGo() {
+  if (ADDR.wanted && ADDR.asked) ADDR.dropping++;
+  ADDR.asked = false;
 }
 
 /* What the server's `find_object` would answer for an address this page can answer itself, or null.
@@ -2238,9 +2255,9 @@ window.addEventListener('popstate', function () {
   // history either: the screen under it stays where it is in the trail.
   if (drawerPopped()) return;
   navArrived();
+  addrLetGo();
   ADDR.settled = true;
   ADDR.replace = true;
-  ADDR.asked = false;
   // Chats on or off over the same screen is all this entry changes: the list comes or goes, and nothing
   // is asked of the server, so the chat behind it and the page beside it stay exactly as they are.
   var bare = addrWithList(location.pathname + (location.search || ''), false);
@@ -2596,5 +2613,5 @@ function frontDoorGo() {
 }
 
 export { navCan, navEntry, navGo, navList, navRename, NAV, FACE_STATE,
-  addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
+  addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };

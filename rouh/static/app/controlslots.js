@@ -20,11 +20,13 @@
  * - Every change goes to the server and comes back to every open tab (`control_slots`).
  */
 import { $, afterPaint, el } from 'app/helpers.js';
+import { ADDR, addrChatIsShowing, addrWhenShown } from 'app/address.js';
 import { goToAddress, pageAhead, taskPageFolder } from 'app/cards.js';
 import { chatById, CHATS, quickGlance, quickKnown, quickRow } from 'app/chats.js';
 import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
 import { OBJ, taskUrl, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
+import { movingTo } from 'app/socket.js';
 import { dotsRoll, navGroupShow } from 'app/navgroups.js';
 import { runCard, runStage } from 'app/build_wait.js';
 
@@ -351,10 +353,73 @@ function openHere() {
   return null;
 }
 
-/** The slot holding what this tab has open, or null. */
+/** Everything of a slot's that can be on this tab's screen, what its address names first: that, and the
+    chat beside it, since a chat filed in a task opens with the task's page beside it, under the task's
+    address. @returns {{kind: string, ref: string}[]} */
+function onScreenNow() {
+  /** @type {{kind: string, ref: string}[]} */
+  var on = [], here = openHere();
+  if (here && here.ref) on.push({ kind: here.kind, ref: here.ref });
+  if (here && here.kind !== 'chat' && CHATS && CHATS.active && addrChatIsShowing()
+      && !document.documentElement.classList.contains('chats-list')) on.push({ kind: 'chat', ref: String(CHATS.active) });
+  return on;
+}
+
+/* The slot pressed last, and the thing in it, marked as the open one from the press itself on. Petar, 25
+   December 2026: "I want it to immediately have the border and the shape when I click it. Instead ... I
+   click it, see a quick selection, and then it disappears, and then the page loads. When the page is
+   loaded, it gets selected again". The mark was made on the press, and the next drawing of the bar (the
+   server's own answer to the press, tens of milliseconds later) took it off, because it read what is open
+   from an address that is written only once the thing has arrived.
+   While it is on its way (`going`) the mark is its, whatever the bar is drawn again for. It is over when it
+   is on the screen, when Back or something else was asked for since, or when nothing is on its way any more
+   and it is not there: then the bar says what is really on the screen. Afterwards it only decides between
+   two slots that are both on the screen, a task and a chat beside it: the one pressed. */
+/** @typedef {{slot: number, kind: string, ref: string, going: boolean, began: boolean, want: any, at: number, idle: number}} Pressed */
+/** @type {Pressed|null} */
+var PRESSED = null;
+//: The longest a press holds the mark with nothing on the screen for it, and how long nothing has to be on
+//: its way before it is taken not to be coming: the page writes its address a moment after it has moved.
+var PRESSED_LONGEST_MS = 20000;
+var PRESSED_IDLE_MS = 400;
+
+/** Whether the thing pressed is still on its way. @param {Pressed} p @param {boolean} there it is on the screen */
+function pressedGoing(p, there) {
+  if (!p.began) return true;
+  if (Date.now() - p.at > PRESSED_LONGEST_MS) return false;
+  // Another address asked for since, or the same one still to be answered.
+  if (ADDR.wanted) return ADDR.wanted === p.want;
+  var chat = movingTo();
+  if (chat && p.kind === 'chat') return chat === p.ref;
+  if (there) return false;
+  if (!p.idle) { p.idle = Date.now(); window.setTimeout(draw, PRESSED_IDLE_MS + 20); }
+  return Date.now() - p.idle < PRESSED_IDLE_MS;
+}
+
+/** The slot marked as the open one, with the thing in it that is open, or null.
+    @returns {{slot: import('./protocol').ControlSlot, kind: string, ref: string}|null} */
+function shownNow() {
+  var on = onScreenNow(), p = PRESSED;
+  if (p) {
+    var ref = p.ref, kind = p.kind, held = slotById(p.slot);
+    if (!held || !(held.items || []).some(function (it) { return it.kind === kind && it.ref === ref; })) PRESSED = null;
+    else {
+      var there = on.some(function (o) { return o.kind === kind && o.ref === ref; });
+      if (p.going && !pressedGoing(p, there)) p.going = false;
+      if (p.going || there) return { slot: held, kind: kind, ref: ref };
+    }
+  }
+  for (var i = 0; i < on.length; i++) {
+    var slot = slotHolding(on[i].kind, on[i].ref);
+    if (slot) return { slot: slot, kind: on[i].kind, ref: on[i].ref };
+  }
+  return null;
+}
+
+/** The slot marked as the open one, or null. */
 function slotHere() {
-  var here = openHere();
-  return here && here.ref ? slotHolding(here.kind, here.ref) : null;
+  var shown = shownNow();
+  return shown ? shown.slot : null;
 }
 
 /* ------------------------------------------------------------ talking to the server */
@@ -477,14 +542,14 @@ function stateWord(state) {
 }
 
 function signature() {
-  var here = slotHere();
+  var here = shownNow();
   return JSON.stringify([ROOM.slots.map(function (s) {
     var n = slotNow(s);
     return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name, n.under, n.face,
             n.items.map(function (x) { var l = lineOf(x.now); return [x.it.id, x.now.title, x.now.turn, x.now.working, l.how, l.n]; }),
             n.stage ? n.stage.n : 0,
             unfolded(s.id)];
-  }), ROOM.history.length, here ? here.id : 0, JSON.stringify(openHere()), document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
+  }), ROOM.history.length, here ? [here.slot.id, here.kind, here.ref] : 0, JSON.stringify(openHere()), document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
   window.innerWidth >= 900]);
 }
 
@@ -987,7 +1052,7 @@ function drawStrip() {
   strip.hidden = !on;
   cardHide();
   if (!on) { if (stood) stood.replaceChildren(); return; }
-  var here = slotHere(), at = openHere();
+  var at = shownNow(), here = at ? at.slot : null;
   var list = stripParts(strip), rows = document.createDocumentFragment();
   ROOM.slots.forEach(function (slot, n) {
     var now = slotNow(slot);
@@ -1338,28 +1403,42 @@ function openSlot(slot, item) {
   var address = itemNow(pick).address;
   // The tile is the open one the moment it is pressed, before anything has been read: the press is
   // seen to have landed (Petar, 21 December 2026: "sometimes it feels like it is not working at all
-  // and you have a sense of urge to press again and again"). The bar is drawn again from the page as
-  // it then is, which says the same.
-  stripHereNow(slot.id);
+  // and you have a sense of urge to press again and again"), and it stays the open one (`PRESSED`).
+  /** @type {Pressed} */
+  var press = { slot: slot.id, kind: pick.kind, ref: pick.ref, going: true, began: false, want: null, at: Date.now(), idle: 0 };
+  PRESSED = press;
+  stripMark(slot.id, pick.id);
   if (pick.kind === 'chat') quickKnown(pick.ref);
   // The rest once the browser has drawn that mark: putting a big chat or a task's page on the screen
   // takes the page a tenth of a second and more, and the mark is not to wait for it.
   afterPaint(function () {
-    goToAddress(address);
+    // Pressed past before it began: only the last press goes anywhere.
+    if (PRESSED !== press) return;
+    var goes = goToAddress(address);
+    press.began = true;
+    press.want = goes ? ADDR.wanted : null;
     sidebarDone();
   });
   post({ do: 'opened', slot: slot.id, item: pick.id }).catch(function () {});
 }
 
-/** The bar's tile of this slot marked as the open one, at once. @param {number} id */
-function stripHereNow(id) {
+/** The bar's tile of this slot, and the thing in it when the slot is opened, marked as the open one in
+    the tiles as they stand, and nothing else: the next drawing says the same.
+    @param {number} id @param {number} item */
+function stripMark(id, item) {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
-  Array.prototype.forEach.call(strip.querySelectorAll('.crr-sslot'), function (/** @type {HTMLElement} */ li) {
+  /** @param {Element} at @param {Element|null} button @param {boolean} mine */
+  var mark = function (at, button, mine) {
+    at.classList.toggle('here', mine);
+    if (button) { if (mine) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }
+  };
+  strip.querySelectorAll('.crr-sslot').forEach(function (li) {
     var mine = Number(li.getAttribute('data-id')) === id;
-    li.classList.toggle('here', mine);
-    var tileBtn = li.querySelector(':scope > .crr-srow > .crr-stile');
-    if (tileBtn) { if (mine) tileBtn.setAttribute('aria-current', 'page'); else tileBtn.removeAttribute('aria-current'); }
+    mark(li, li.querySelector(':scope > .crr-srow > .crr-stile'), mine);
+    li.querySelectorAll('.crr-ssub').forEach(function (sub) {
+      mark(sub, sub.querySelector('.crr-ssub-open'), mine && Number(sub.getAttribute('data-item')) === item);
+    });
   });
 }
 
@@ -2327,6 +2406,13 @@ function slotOf(node) {
     }).observe(app, { attributes: true, attributeFilter: ['data-sb'] });
   }
   window.addEventListener('resize', function () { draw(); moreBelow(); stripMore(); });
+  // What is open is marked with the address, not at the next look: a thing that arrived, and Back or
+  // Forward, which the person has asked for since any press on the bar.
+  addrWhenShown(function () { draw(); });
+  window.addEventListener('popstate', function () {
+    if (PRESSED) PRESSED.going = false;
+    draw();
+  });
   // The chats and runs move by themselves (an answer arrives, a run stops): the state follows,
   // read from what the page already holds, and drawn only when something changed.
   window.setInterval(draw, 1500);

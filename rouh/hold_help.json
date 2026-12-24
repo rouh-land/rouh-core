@@ -15045,7 +15045,7 @@
     "#crRoomStrip .crr-stile"
    ],
    "name": "A tile of the Active bar",
-   "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a line of four dashes per thing showing how far each has got. Point at it for its name and status; press it to open it.",
+   "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a line of four dashes per thing showing how far each has got. The square with two rings is the one open now. Point at a tile for its name and status; press it to open it.",
    "guide": [
     "active#Slots"
    ],
@@ -15053,7 +15053,7 @@
    "where": "down the left edge",
    "own_name": true,
    "first": {
-    "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a line of four dashes per thing showing how far each has got. Point at it for its name and status; press it to open it."
+    "say": "One Active slot on the bar down the left edge: its emoji and colour, one red number for the things in it that need you, and under it a line of four dashes per thing showing how far each has got. The square with two rings is the one open now. Point at a tile for its name and status; press it to open it."
    }
   },
   "b2-crr-smore": {

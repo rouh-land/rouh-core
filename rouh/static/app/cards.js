@@ -31,7 +31,7 @@ import { ASK, askDelete, askFromPage, briefClose, briefViewing, BROWSE_ROOT, bro
   tasksFrame, tasksUp, tasksViewing } from 'app/runs.js';
 import { chatById, chatIsTask, CHATS, openChat } from 'app/chats.js';
 import { findShow } from 'app/search.js';
-import { ADDR, ADDR_BROWSER, addrAsk, addrOnCanvas, addrRead, addrTouch, navGo } from 'app/address.js';
+import { ADDR, ADDR_BROWSER, addrAsk, addrLetGo, addrOnCanvas, addrRead, addrTouch, navGo } from 'app/address.js';
 import { canvasIsWanted, canvasShown, chatIsWanted, growInput, input, narrow, paintPaneButton, pane, sendTyped,
   setPane } from 'app/controls.js';
 import { attSize, editorOpen } from 'app/attachments.js';
@@ -3925,8 +3925,8 @@ function goToAddress(path, query) {
   var want = addrRead(bare, query);
   if (!want) return false;
   if (cut >= 0 && raw.length > cut + 1) want.hash = raw.slice(cut);
+  addrLetGo();
   ADDR.wanted = want;
-  ADDR.asked = false;
   addrAsk();
   return true;
 }
