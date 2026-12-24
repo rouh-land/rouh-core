@@ -243,9 +243,19 @@
   display: flex; flex-direction: column;
 }
 .crr-strip[hidden] { display: none; }
+/* At the top: the sign and, under it, the arrow to what is hidden above, together exactly as high as the
+   title bar beside them (Petar, 24 December 2026: "those two should be combined as high as the title
+   bar, and then the first active circle should line up with vertical bar and top edge of the content").
+   The arrow's room is always kept, so the sign never moves. */
+.crr-shead {
+  flex: 0 0 auto; box-sizing: border-box;
+  width: var(--bar-w); height: var(--bar-w); margin: var(--gutter) 0 0 var(--gutter);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+}
+.crr-ssign { font-size: 12px; line-height: 14px; font-weight: 650; color: var(--text); white-space: nowrap; }
 .crr-slist {
   flex: 0 1 auto; min-height: 0;
-  /* The first circle's top is the title bar's top. */
+  /* The first circle's top is the content's top: under the title bar by the same 10 px (`.col-chat`). */
   list-style: none; margin: 0; padding: var(--crr-fade) 0;
   display: flex; flex-direction: column; gap: var(--gutter);
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
@@ -253,11 +263,12 @@
 .crr-slist::-webkit-scrollbar { display: none; }
 /* Both ends fade, always and alike, wherever the list stands (Petar, 24 December 2026: "just keep the
    gradient on"). The fade is as long as the list's own padding, so at either end it lies over empty
-   room and the first and the last slot are whole. */
+   room and the first and the last slot are whole. Its last 4 px are empty, so a circle going under an
+   arrow ends short of it and never looks covered by it. */
 .crr-slist {
-  --crr-fade: var(--gutter);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--crr-fade), #000 calc(100% - var(--crr-fade)), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 var(--crr-fade), #000 calc(100% - var(--crr-fade)), transparent);
+  --crr-fade: 10px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 4px, #000 var(--crr-fade), #000 calc(100% - var(--crr-fade)), transparent calc(100% - 4px));
+  mask-image: linear-gradient(to bottom, transparent 4px, #000 var(--crr-fade), #000 calc(100% - var(--crr-fade)), transparent calc(100% - 4px));
 }
 .crr-sslot { position: relative; margin: 0; padding: 0; }
 .crr-sslot.dragging { opacity: 0.45; }
@@ -299,9 +310,12 @@
 }
 .crr-stile .crr-emoji { font-size: 25px; }
 .crr-stile:hover .crr-tile { background: color-mix(in srgb, var(--c) 38%, var(--panel)); }
-/* The slot open here: its circle filled with its own colour, inside a ring of the text's colour, both
-   within the circle's own footprint. */
-.crr-sslot.here .crr-stile .crr-tile { background: var(--c); box-shadow: inset 0 0 0 2.5px var(--text), inset 0 0 0 4.5px var(--sb-bg); }
+/* The slot open here is the one square among circles, filled with its own colour inside a ring of the
+   text's colour, all within the circle's own footprint, so nothing beside it moves. Petar, 24 December
+   2026, of the ring alone: "can it be more visible? ... maybe the selected one becomes square (keeping
+   the border too)?" It stands still: movement on the bar means something is running. */
+.crr-sslot.here .crr-stile, .crr-sslot.here .crr-stile .crr-tile { border-radius: 13px; }
+.crr-sslot.here .crr-stile .crr-tile { background: var(--c); box-shadow: inset 0 0 0 3.5px var(--text), inset 0 0 0 5.5px var(--sb-bg); }
 :is(.crr-stile, .crr-ssub-open, .crr-shist, .crr-smore):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :is(.crr-schev, .crr-sdots):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 /* One red number on the circle's shoulder: how many things in it need him. */
@@ -343,12 +357,13 @@
   display: inline-flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1;
 }
 /* The thing open here, inside a group: the ring is on its own face, and the group keeps only its fill. */
-.crr-ssub.here .crr-ssub-face { box-shadow: inset 0 0 0 2px var(--text); }
+.crr-ssub.here .crr-ssub-face { border-radius: 9px; box-shadow: inset 0 0 0 2.5px var(--text); }
 .crr-sslot.here:has(.crr-ssub.here) .crr-stile .crr-tile { box-shadow: none; }
 .crr-ssub .crr-line { grid-template-columns: repeat(4, 5px); }
 .crr-ssub .crr-sdots { height: 40px; }
 .crr-ssub-face .crr-reddot { top: 0; right: 0; width: 8px; height: 8px; }
-/* At the foot, under the circles: "↑ +N ●M" and "↓ +N ●M" for what is out of view each way, and History. */
+/* What is out of view each way, at the end it points to: "↑ +N ●M" under the sign, "↓ +N ●M" at the foot,
+   with History under it. */
 .crr-sfoot { flex: 0 0 auto; width: var(--bar-w); margin-left: var(--gutter); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 0 4px; }
 .crr-smore {
   flex: 0 0 auto;
@@ -357,8 +372,7 @@
   background: var(--panel); color: var(--text);
   font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer;
 }
-.crr-smores { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.crr-smores[hidden] { display: none; }
+.crr-smore[hidden] { display: none; }
 .crr-smore.none { visibility: hidden; }
 .crr-smore b { color: var(--bad); }
 .crr-sway { font-size: 16px; line-height: 1; vertical-align: -1px; }

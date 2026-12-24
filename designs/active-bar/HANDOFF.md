@@ -65,3 +65,10 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 - `.crr-smores` holds two pills, "↑ +N ●M" over "↓ +N ●M". **Replaced:** one pill with one count, and the word "Top" at the end; and the rule of 21 December that there is never an arrow, which was about another one.
 - Both keep their room (`visibility`) for as long as the slots do not fit, so an arrow coming or going never changes the list's height.
 - An opened group counts once on the side its circle is out of view, and its things one by one on the other side; each red number counts only the things hidden its way.
+
+## A square for the open one, and a header (24 December 2026, 23:55)
+
+- The open slot is a rounded square (13 px corners) with a 3.5 px ring. **Replaced:** a circle with a 2.5 px ring. In an opened group the slot is square without the ring, and the open thing's face is the ringed square. Still, never pulsing or spinning: movement on the bar means running.
+- `.crr-shead`: the sign "⚡️Active" over the up arrow, together `--bar-w` high at the title bar's top. **Replaced:** both arrows in `.crr-smores` at the foot. The arrow's room is always there (`visibility`), on a short list too.
+- The list starts at the title bar's foot and fades over 10 px (`--crr-fade`, the gap over `.col-chat`'s panel), so the first circle's top is the content's top. The outermost 4 px of each fade are empty, so a circle going past an arrow ends short of it (a tester read it as covered). **Replaced:** 12 px, with the first circle at the title bar's top.
+- Only the down arrow takes room from the list (`stripRoom`).

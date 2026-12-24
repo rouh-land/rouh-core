@@ -82,3 +82,15 @@ Petar: "also if it is bottom put arrow down +4, if it is top put arrow top +2 an
 | Go there | 1 press moves that way | yes, all the way to the end when less than a slot is left |
 
 Must keep: nothing moves the list or covers the first or the last slot when an arrow comes, goes or grows wider.
+
+## Small change, 24 December 2026 (23:55): the open one is square, and the bar has a header
+
+Petar: "the white ring that denotes the selected one - can it be more visible? ... maybe the selected one becomes square (keeping the border too)?"; "maybe we can have a sign "⚡️Active" under it the pill, those two should be combined as high as the title bar, and then the first active circle should line up with vertical bar and top edge of the content".
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Which one am I on? | under 1 s, among coloured circles and red numbers | yes: the only square, filled with its colour inside a 3.5 px ring; nothing moves when it changes |
+| What is hidden, and which way? | each arrow at the end it points to | yes: "↑ +N" under the sign, "↓ +N" at the foot |
+| Scroll the bar | the sign and the slots do not jump when the up arrow comes or goes | yes: its room is always kept |
+
+Must keep: the smooth scroll, the place held through live changes, both fades always on, counts live, the first and the last slot whole, the phone as it was.

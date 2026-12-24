@@ -934,12 +934,8 @@ function stripParts(strip) {
   list = el('ol', 'crr-slist');
   list.setAttribute('aria-label', 'Active slots');
   list.addEventListener('scroll', function () { cardHide(); stripMore(); }, { passive: true });
-  strip.appendChild(list);
-  var foot = el('div', 'crr-sfoot');
-  // Both arrows keep their place while either is needed, so one coming or going moves nothing.
-  var arrows = el('div', 'crr-smores');
-  arrows.hidden = true;
-  ['up', 'down'].forEach(function (way) {
+  /** @param {'up'|'down'} way */
+  var arrow = function (way) {
     var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore none'));
     more.type = 'button';
     more.setAttribute('data-to', way);
@@ -949,9 +945,21 @@ function stripParts(strip) {
       // With less than a slot left after it, all the way: never a last slot left half in the fade.
       ol.scrollTo({ top: to < 60 ? 0 : to > end - 60 ? end : to, behavior: 'smooth' });
     });
-    arrows.appendChild(more);
-  });
-  foot.appendChild(arrows);
+    return more;
+  };
+  // Each arrow at the end it points to: up under the sign, down at the foot.
+  var head = el('div', 'crr-shead');
+  var sign = el('span', 'crr-ssign', '⚡️Active');
+  // The bar itself is already named Active to a screen reader.
+  sign.setAttribute('aria-hidden', 'true');
+  head.appendChild(sign);
+  head.appendChild(arrow('up'));
+  strip.appendChild(head);
+  strip.appendChild(list);
+  var foot = el('div', 'crr-sfoot');
+  var down = arrow('down');
+  down.hidden = true;
+  foot.appendChild(down);
   // History, the one link Active had in the menu, which a desk leaves Active out of (`menuCopy`).
   var hist = /** @type {HTMLAnchorElement} */ (el('a', 'crr-shist'));
   hist.id = 'crStripHistory';
@@ -1077,7 +1085,7 @@ function drawStrip() {
   stripMore();
 }
 
-/* "↑ +2 ●1" and "↓ +4 ●2" at the foot of the bar: how many slots are out of view that way, and how many
+/* "↑ +2 ●1" at the top of the bar and "↓ +4 ●2" at its foot: how many slots are out of view that way, and how many
    of the things out of view that way need him, so one that does is never hidden without a sign. Each is
    there only while something is hidden its way, follows the scroll as it goes, and pressed takes the list
    that way. Petar, 24 December 2026: "if it is bottom put arrow down +4, if it is top put arrow top +2 and
@@ -1086,7 +1094,8 @@ function stripMore() {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
   var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
-  if (!list || !stripRoom(strip)) return;
+  if (!list) return;
+  stripRoom(strip);
   var box = list.getBoundingClientRect();
   var count = { up: 0, down: 0 }, turn = { up: 0, down: 0 };
   /** @param {Element} node @returns {'up'|'down'|''} */
@@ -1129,17 +1138,16 @@ function stripMore() {
   }
 }
 
-/** The arrows' room at the foot: there while the slots do not all fit without it, and never taken away
+/** The down arrow's room at the foot: there while the slots do not all fit without it, and never taken away
     and put back in between. Safari moves a list standing at its end up by that much, and leaves it
-    there with the last slot covered. True while they do not fit. @param {HTMLElement} strip */
+    there with the last slot covered. The up arrow's room is the head's own, always there. @param {HTMLElement} strip */
 function stripRoom(strip) {
   var list = /** @type {HTMLElement} */ (strip.querySelector('.crr-slist'));
-  var more = /** @type {HTMLElement} */ (strip.querySelector('.crr-smores'));
+  var more = /** @type {HTMLElement} */ (strip.querySelector('.crr-sfoot .crr-smore'));
   // What it takes from the list: itself, and the foot's gap under it.
   var room = more.hidden ? 0 : more.offsetHeight + (parseFloat(getComputedStyle(/** @type {HTMLElement} */ (more.parentNode)).rowGap) || 0);
   var over = list.scrollHeight > list.clientHeight + room + 1;
   if (more.hidden === over) more.hidden = !over;
-  return over;
 }
 
 /* The card beside the bar with a tile's name, the thing in it opened last and each thing's

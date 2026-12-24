@@ -15066,7 +15066,7 @@
     "active#Slots"
    ],
    "area": "runs",
-   "where": "at the foot of the Active bar",
+   "where": "on the Active bar",
    "first": {
     "say": "Some Active slots are out of view this way; the red number counts what waits on you there. Press the arrow to scroll to them."
    }
