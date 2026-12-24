@@ -20,6 +20,8 @@ morning, at what each job left behind, not at whether it is on Clockwork:
   answered 404 and nothing said so, and every Rouh born then started without the rules that send work to a job.
 - **Releases**, on the Rouh that makes them: a change on rouh-core's main left more than a day without a
   release (`code_release.held_back`). From 16 to 21 December 2026 none went out and nothing said so.
+- **The workspace's copy on GitHub**, where the owner named a repository for it: it must hold Rouh's newest
+  save (`workspace_follow.copy_health`). From 9 to 24 December 2026 it could not be reached and nothing said so.
 
 `check(who)` says it all, one entry a job, and `human` is it in a sentence or two. The core runs
 it every half hour (`runtime._job_watch_loop`), keeps the newest answer in the data directory for
@@ -248,6 +250,16 @@ def _rule_defaults(now: float) -> dict:
                   last_at=ok_at or None, said=str(said.get("error") or ""))
 
 
+def _workspace_copy(now: float) -> dict | None:
+    from . import workspace_follow
+
+    got = workspace_follow.copy_health(now)
+    if got is None:
+        return None
+    ok, said = got
+    return _entry("workspace.copy", "The workspace's copy in your own repository", ok, "" if ok else said, said=said)
+
+
 def _releases(now: float) -> dict | None:
     """On the Rouh that makes the releases every other Rouh takes (`code_update.makes_releases`): whether a
     change on rouh-core's main has waited more than a day with no release (`code_release.held_back`). From 16 to
@@ -357,6 +369,13 @@ def check(who, now: float | None = None) -> dict:
         jobs.append(_rule_defaults(now))
     except Exception as exc:  # noqa: BLE001
         jobs.append(_entry("rules.defaults", "Rouh's shared rules from rouh.land", False,
+                           f"it could not be checked: {type(exc).__name__}: {exc}"))
+    try:
+        got = _workspace_copy(now)
+        if got:
+            jobs.append(got)
+    except Exception as exc:  # noqa: BLE001
+        jobs.append(_entry("workspace.copy", "The workspace's copy in your own repository", False,
                            f"it could not be checked: {type(exc).__name__}: {exc}"))
     try:
         got = _releases(now)

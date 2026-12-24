@@ -21,6 +21,8 @@ doing kind of on the side but I want to make it official ... maybe the place/fea
   behind any firewall and from a Rouh whose jobs may reach only ports 80 and 443.
 - **Every app is checked by its address** (`check`), whether it runs on an apps server or elsewhere, every
   five minutes (`watch_loop`), and a notice says once when one stops answering and once when it is back.
+  One failed look says nothing: it is looked at twice more first (`_look`), and when Rouh's own connection
+  does not answer either, no app is called down (`_line_answers`).
 - **Apps already running on the side** are added by hand (`add_app`), on a server registered as elsewhere,
   and are checked the same way; moving one onto an apps server is the runbook's (`deploy/apps-server/README.md`).
 
@@ -29,6 +31,7 @@ Every row is the person's and is asked for with both ids (`rouh/models/apps.py`)
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import hashlib
 import ipaddress
 import json
@@ -36,6 +39,8 @@ import logging
 import os
 import re
 import secrets
+import socket
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -349,8 +354,17 @@ def page(who, asked: str = "") -> dict:
     needs = []
     for a in apps:
         if a["state"] == "down":
+            # Apps found silent in the same look (`_set_state` gives them one down_since) share a cause.
+            same = [b for b in apps if b is not a and b["state"] == "down" and b["down_since"] == a["down_since"]]
+            others = [b["name"] for b in same]
+            cause = ("the server they share" if all(_place(b) == _place(a) for b in same) else
+                     "the internet connection to them")
+            too = f". Like {_and(others)}, probably because of {cause}, not the app" if others else ""
             needs.append({"kind": "down", "app": a["id"], "server": a["server_id"],
-                          "said": f"{a['name']} is not answering", "since": a["down_since"]})
+                          "said": f"{a['name']} is not answering{too}", "since": a["down_since"]})
+            if others:
+                a["check_said"] += (f" {_and(others)} stopped answering at the same time, so the trouble is probably "
+                                    f"{cause}, not the app.")
     for a in apps:
         if a["state"] != "down" and a["managed"] and (a["backup_ok"] is False or a["restore_test_ok"] is False):
             what = "backup" if a["backup_ok"] is False else "test restore"
@@ -846,22 +860,92 @@ def _take_report(server, who, apps: list) -> None:
 
 # --- checking by address -----------------------------------------------------------------------------------
 
-def _probe(url: str, timeout: float = 8.0) -> tuple[bool, str]:
+#: An app that did not answer is looked at again after each of these waits, and is called down only when it
+#: answered none of the looks: a minute after the first one on the five-minute round, seconds when somebody
+#: pressed Check and waits for the answer. Petar, 24 December 2026, of two alerts for apps on two different
+#: servers that both answered at the next look: one slow moment is not an outage.
+CONFIRM_WAITS = (20.0, 40.0)
+CONFIRM_WAITS_ASKED = (2.0, 4.0)
+#: Whether Rouh's own way out works, asked of two addresses that have nothing to do with the apps or with
+#: each other. Any answer at all will do.
+LINE_CHECKS = ("https://www.gstatic.com/generate_204", "https://one.one.one.one/")
+#: Rouh's own connection not answering this long is said, once, as that and not as an app's fault.
+BLIND_SAID_AFTER = 900.0
+AT_ONCE = 8
+
+
+@dataclass
+class Look:
+    """What one look at an address found."""
+    ok: bool
+    said: str
+    #: Something answered, even if only to say it is failing: the way there works.
+    heard: bool = False
+
+
+@dataclass
+class _Blind:
+    """Since when Rouh's own connection has not answered, and whether that was said."""
+    since: float = 0.0
+    said: bool = False
+
+
+_blind = _Blind()
+#: One look's outcome is written at a time: the round and a pressed Check never both say the same thing.
+_writing = threading.Lock()
+
+
+def _probe(url: str, timeout: float = 8.0) -> Look:
     """Whether the address answers: any answer under 500 is an app that is up (a sign-in page included)."""
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "Rouh-Apps-Check/1"})
     started = time.time()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - the person's own app
-            return True, f"Answered {r.status} in {int((time.time() - started) * 1000)} ms."
+            return Look(True, f"Answered {r.status} in {int((time.time() - started) * 1000)} ms.", True)
     except urllib.error.HTTPError as e:
         if e.code < 500:
-            return True, f"Answered {e.code} in {int((time.time() - started) * 1000)} ms."
-        return False, f"Answered {e.code}: the app is up but failing."
+            return Look(True, f"Answered {e.code} in {int((time.time() - started) * 1000)} ms.", True)
+        return Look(False, f"Answered {e.code}: the app is up but failing.", True)
     except urllib.error.URLError as e:
-        why = getattr(e, "reason", e)
-        return False, f"No answer: {str(why)[:160]}."
+        return Look(False, _no_answer(getattr(e, "reason", e)))
     except Exception as e:  # noqa: BLE001 - a timeout, a reset: all the same to the person
-        return False, f"No answer: {str(e)[:160] or type(e).__name__}."
+        return Look(False, _no_answer(e))
+
+
+def _no_answer(why) -> str:
+    """Why nothing answered, in a person's words where the common reasons have some."""
+    if isinstance(why, TimeoutError):
+        return "It took too long to reply."
+    if isinstance(why, ConnectionRefusedError):
+        return "Its server is there, but the app on it is not running (the connection was refused)."
+    if isinstance(why, socket.gaierror):
+        return "Its address could not be found."
+    return f"No answer: {str(why)[:160] or type(why).__name__}."
+
+
+def _probe_all(urls: list[str]) -> list[Look]:
+    """Several addresses looked at together, so one slow app does not hold up the others."""
+    if not urls:
+        return []
+    with concurrent.futures.ThreadPoolExecutor(min(AT_ONCE, len(urls)), thread_name_prefix="apps-look") as pool:
+        return list(pool.map(_probe, urls))
+
+
+def _line_answers() -> bool:
+    """Whether Rouh itself reaches the internet now."""
+    return any(look.heard for look in _probe_all(list(LINE_CHECKS)))
+
+
+def _address(row) -> str:
+    return row.health_url or row.url
+
+
+def _place(app):
+    """Where an app (its row, or its entry on the page) runs, to tell apps that share a server from apps
+    that share nothing."""
+    server_id, elsewhere, ident = ((app["server_id"], app["elsewhere"], app["id"]) if isinstance(app, dict)
+                                   else (app.server_id, app.elsewhere, app.id))
+    return server_id or elsewhere.strip().lower() or f"app-{ident}"
 
 
 def check(who, ident=None) -> list[dict]:
@@ -869,34 +953,132 @@ def check(who, ident=None) -> list[dict]:
     from .models import HostedApp
 
     rows = [_app(who, ident)] if ident else list(HostedApp.objects.filter(**_ids(who)))
-    out = []
-    for row in rows:
-        out.append(_check_row(row))
+    return _check_rows(rows, CONFIRM_WAITS_ASKED)
+
+
+def _check_rows(rows: list, waits: tuple) -> list[dict]:
+    """Look at these apps, write down how each is, and say what changed."""
+    asked = [r for r in rows if _address(r)]
+    started = time.time()
+    looks = dict(zip([r.id for r in asked], _probe_all([_address(r) for r in asked])))
+    # What answered is written before the failing ones are looked at again, which takes a minute.
+    sure = [r for r in rows if r.id not in looks or looks[r.id].ok or r.state == "down"]
+    done = _write_down(sure, looks, started)
+    unsure = [r for r in asked if r not in sure]
+    for wait in waits:
+        failing = [r for r in unsure if not looks[r.id].ok]
+        if not failing:
+            break
+        time.sleep(wait)
+        looks.update(zip([r.id for r in failing], _probe_all([_address(r) for r in failing])))
+    silent = [r for r in unsure if not looks[r.id].ok and not looks[r.id].heard]
+    line = True
+    if silent:
+        # An app that answered at first and answers now too also shows that the way out works, on a machine
+        # that may reach the apps and nothing else.
+        line = _line_answers() or any(look.heard for look in _probe_all(
+            [_address(r) for r in asked if looks[r.id].heard][:AT_ONCE]))
+        if not line:
+            _line_is_down(silent)
+    if line and looks:
+        _blind.since, _blind.said = 0.0, False
+    done += _write_down(unsure, looks, started, line=line)
+    order = {r.id: n for n, r in enumerate(rows)}
+    return sorted(done, key=lambda d: order[d["id"]])
+
+
+def _line_is_down(silent: list) -> None:
+    """Rouh's own connection does not answer: said once, after a while, to each person whose apps could not
+    be looked at, and never as a fault of an app."""
+    now = time.time()
+    _blind.since = _blind.since or now
+    log.warning("apps: %d could not be looked at: Rouh's own connection does not answer", len(silent))
+    if _blind.said or now - _blind.since < BLIND_SAID_AFTER:
+        return
+    _blind.said = True
+    for user_id, org_id in sorted({(r.user_id, r.org_id) for r in silent}):
+        _say(Who(user_id, org_id), title="Rouh cannot reach the internet to check your apps",
+             body="Rouh's own connection has not answered for a quarter of an hour, so it cannot tell whether your "
+                  "apps are up. Nothing is known to be wrong with them.",
+             key=f"apps-blind-{int(_blind.since)}")
+
+
+def _write_down(rows: list, looks: dict, started: float, *, line: bool = True) -> list[dict]:
+    """Each app's row brought up to its last look, and one notice a person for what went down or came back."""
+    from .models import HostedApp
+
+    out, down, back = [], [], []
+    with _writing:
+        now = time.time()
+        for old in rows:
+            # Read again: a minute may have passed, and the app may be gone or its address another.
+            row = HostedApp.objects.filter(id=old.id, user_id=old.user_id, org_id=old.org_id).first()
+            if row is None:
+                continue
+            look = looks.get(row.id)
+            if _address(row) == _address(old):
+                _set_state(row, look, started, line, down, back)
+                row.checked_at = now
+                row.save(update_fields=["state", "check_said", "checked_at", "down_since"])
+            out.append({"id": row.id, "name": row.name, "state": row.state, "said": row.check_said})
+        _say_changed(down, back)
     return out
 
 
-def _check_row(row) -> dict:
-    url = row.health_url or row.url
-    now = time.time()
-    if not url:
+def _set_state(row, look: Look | None, started: float, line: bool, down: list, back: list) -> None:
+    if look is None:
         row.state, row.check_said = "unknown", "It has no address to check."
+    elif look.ok:
+        if row.state == "down" and row.down_since:
+            back.append((row, row.down_since))
+        row.state, row.check_said, row.down_since = "answering", look.said, 0
+    elif not line and not look.heard:
+        row.check_said = ("The last look does not count: Rouh's own internet connection did not answer either, "
+                          "so nothing is known to be wrong with the app.")
     else:
-        ok, said = _probe(url)
-        was = row.state
-        row.state, row.check_said = ("answering" if ok else "down"), said
-        if ok:
-            if was == "down" and row.down_since:
-                _say(Who(row.user_id, row.org_id), title=f"{row.name} is answering again",
-                     body=said, key=f"apps-up-{row.id}-{int(row.down_since)}", link=f"{ROUTE}/{row.slug}")
-            row.down_since = 0
-        elif was != "down":
-            row.down_since = now
-            _say(Who(row.user_id, row.org_id), title=f"{row.name} is not answering",
-                 body=f"{said} Open Apps to restart it, look at its logs or ask Rouh to fix it.",
-                 key=f"apps-down-{row.id}-{int(now)}", link=f"{ROUTE}/{row.slug}")
-    row.checked_at = now
-    row.save(update_fields=["state", "check_said", "checked_at", "down_since"])
-    return {"id": row.id, "name": row.name, "state": row.state, "said": row.check_said}
+        if row.state != "down":
+            row.down_since = started
+            down.append(row)
+        row.state, row.check_said = "down", look.said
+
+
+def _and(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _names(rows: list) -> str:
+    return _and([r.name for r in rows])
+
+
+def _say_changed(down: list, back: list) -> None:
+    """One notice for each person, however many of their apps changed together."""
+    for user_id, org_id in sorted({(r.user_id, r.org_id) for r in [*down, *(r for r, _ in back)]}):
+        who = Who(user_id, org_id)
+        mine = [r for r in down if (r.user_id, r.org_id) == (user_id, org_id)]
+        if len(mine) == 1:
+            row = mine[0]
+            _say(who, title=f"{row.name} is not answering",
+                 body=f"{row.check_said} Rouh looked three times. Open Apps to restart it, look at its logs or "
+                      "ask Rouh to fix it.",
+                 key=f"apps-down-{row.id}-{int(row.down_since)}", link=f"{ROUTE}/{row.slug}")
+        elif mine:
+            shared = len({_place(r) for r in mine}) == 1
+            again = "Rouh looks every five minutes and tells you when they are back."
+            why = (f"The trouble is probably the server they share, not each app. {again} Open Apps to ask Rouh to "
+                   "look at that server." if shared else
+                   "Give it a little time: they run on different servers, so the trouble is probably the internet "
+                   f"connection to them, not the apps. {again} If it lasts an hour, ask Rouh to fix it in Apps.")
+            _say(who, title=f"{_names(mine)} are not answering",
+                 body=why,
+                 key=f"apps-down-{'-'.join(str(r.id) for r in mine)}-{int(mine[0].down_since)}")
+        mine_back = [(r, since) for r, since in back if (r.user_id, r.org_id) == (user_id, org_id)]
+        if len(mine_back) == 1:
+            row, since = mine_back[0]
+            _say(who, title=f"{row.name} is answering again", body=row.check_said,
+                 key=f"apps-up-{row.id}-{int(since)}", link=f"{ROUTE}/{row.slug}")
+        elif mine_back:
+            _say(who, title=f"{_names([r for r, _ in mine_back])} are answering again",
+                 key=f"apps-up-{'-'.join(str(r.id) for r, _ in mine_back)}-{int(mine_back[0][1])}")
 
 
 def _say(who, *, title: str, body: str = "", key: str = "", link: str = ROUTE) -> None:
@@ -927,8 +1109,9 @@ def _watch_once() -> None:
     close_old_connections()
     try:
         cutoff = time.time() - CHECK_EVERY + 30
-        for row in HostedApp.objects.filter(checked_at__lt=cutoff).exclude(url="", health_url="")[:200]:
-            _check_row(row)
+        rows = list(HostedApp.objects.filter(checked_at__lt=cutoff).exclude(url="", health_url="")
+                    .order_by("checked_at", "id")[:200])
+        _check_rows(rows, CONFIRM_WAITS)
     finally:
         close_old_connections()
 

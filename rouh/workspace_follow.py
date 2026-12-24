@@ -18,12 +18,19 @@ has saved yet are left where they are.
 And when the owner names a repository for it (`ROUH_WORKSPACE_REMOTE`, an https address with
 `ROUH_WORKSPACE_REMOTE_TOKEN`, or any address git reaches), main is kept level with it: new work
 here is pushed there, and new work there (the person's laptop, say) is taken when it is a
-fast-forward. When the two have each moved, neither is changed, and Rouh says so once.
+fast-forward. When the two have each moved, neither main is changed, and Rouh's is kept on a branch
+of its own there (`APART_BRANCH`), so the copy off the machine goes on until somebody joins the two.
+
+How that goes is a job of the morning check (`copy_health`, `rouh/job_watch.py`). From 9 to 24
+December 2026 the key was gone after the machine was set up again, and it was said only as a line in
+the log every half minute, 2,600 a day, that nobody read.
 """
 from __future__ import annotations
 
 import logging
 import os
+import re
+import subprocess
 import threading
 import time
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -39,10 +46,15 @@ REMOTE = os.environ.get("ROUH_WORKSPACE_REMOTE", "").strip()
 #: core's data volume. The Creator Rouh's (task 161): GitHub's API makes a deploy key, and nobody
 #: has to make a token by hand.
 KEY_FILE = os.environ.get("ROUH_WORKSPACE_REMOTE_KEY_FILE", "").strip()
+#: Rouh's main in the owner's repository while the two mains are apart.
+APART_BRANCH = "rouh-main"
+#: A repository that cannot be reached for less than this is a blip, not a fault.
+UNREACHED_SAID_AFTER = 600.0
 
 _thread: threading.Thread | None = None
 _wake = threading.Event()
-#: What the last pass found, for the stack test and anyone who asks: {"at", "head", "remote"}.
+#: What the last pass found, for the stack test and anyone who asks: {"at", "head", "remote"}, with
+#: "why" and "since" while the owner's repository does not have Rouh's main.
 state: dict = {}
 
 
@@ -68,13 +80,61 @@ def _remote_url() -> str:
     return remote
 
 
+def _key_file() -> str:
+    """The key for the owner's repository: the one the settings name, else the one in Rouh's data
+    directory, which every copy of a Rouh carries (`rouh/bundle.py`) and a key anywhere else is not."""
+    kept = os.path.join(config.data_dir, "workspace_key")
+    return KEY_FILE if not os.path.exists(kept) else kept
+
+
 def _ssh() -> tuple[str, ...]:
     """git's settings for the owner's repository over ssh with its own key, when one is set."""
-    if not KEY_FILE:
+    key = _key_file()
+    if not key:
         return ()
-    known = os.path.join(os.path.dirname(KEY_FILE), "known_hosts")
-    return ("-c", f"core.sshCommand=ssh -i {KEY_FILE} -o IdentitiesOnly=yes -o BatchMode=yes "
+    known = os.path.join(os.path.dirname(key), "known_hosts")
+    return ("-c", f"core.sshCommand=ssh -i {key} -o IdentitiesOnly=yes -o BatchMode=yes "
                   f"-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile={known}")
+
+
+def _git_why(got) -> str:
+    """Why git could not, in one line and with no login in it."""
+    lines = [ln.strip() for ln in (got.stderr or got.stdout or "").splitlines() if ln.strip()]
+    best = next((ln for ln in lines if re.search(r"denied|fatal|error|rejected|timed out|refused", ln, re.I)),
+                lines[-1] if lines else "git gave no reason")
+    return re.sub(r"//[^/@\s]+@", "//", best)[:200]
+
+
+def _not_level(remote: str, why: str) -> None:
+    """Rouh's main is not in the owner's repository: kept with why and since when, and logged when it
+    starts or its reason changes, never on every pass."""
+    if (state.get("remote"), state.get("why")) != (remote, why):
+        log.warning("the workspace's copy in the owner's repository: %s: %s", remote, why)
+    since = state.get("since") if state.get("remote") != "apart" else 0
+    state.update(remote=remote, why=why, since=since or time.time())
+
+
+def _is_level(remote: str) -> None:
+    if state.get("why"):
+        log.info("the workspace's copy in the owner's repository is kept again")
+    state.update(remote=remote, why="", since=0)
+
+
+def copy_health(now: float | None = None) -> tuple[bool | None, str] | None:
+    """Whether the owner's repository holds Rouh's main, for the morning check: (ok, in words), or None
+    when there is no such repository. Not yet known, and a failure of a few minutes, are neither."""
+    if not enabled() or not _remote_url():
+        return None
+    remote, why = state.get("remote"), state.get("why") or ""
+    if not remote:
+        return None, "not looked at yet since Rouh started"
+    if not why:
+        return True, "it holds the newest save"
+    if remote == "apart":
+        return None, why
+    if (now or time.time()) - float(state.get("since") or 0) < UNREACHED_SAID_AFTER:
+        return None, f"{why}, for a few minutes now"
+    return False, why
 
 
 def follow_once() -> str:
@@ -274,35 +334,48 @@ def _made_live(land: dict, target: str = "main") -> dict:
 def _level_with_remote(origin: str, url: str) -> str:
     """The bare main and the owner's repository's main, made the same where one is ahead."""
     def bare(*args, timeout=120):
-        return gitutil.run(origin, *_ssh(), *args, timeout=timeout)
+        try:
+            return gitutil.run(origin, *_ssh(), *args, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return subprocess.CompletedProcess(args, 124, "", f"fatal: no answer in {timeout:.0f} seconds")
 
+    key = _key_file()
+    if key and not url.startswith("https://") and not os.path.exists(key):
+        _not_level("could not be reached", f"its key is not on this machine ({key})")
+        return ""
     got = bare("fetch", "--quiet", url, "+refs/heads/main:refs/remotes/github/main", timeout=180)
     if got.returncode:
         theirs = ""
         if "couldn't find remote ref" not in (got.stderr or "") and "not found" not in (got.stderr or "").lower():
-            state["remote"] = "could not be reached"
-            return "the owner's repository could not be reached"
+            _not_level("could not be reached", f"it could not be reached: {_git_why(got)}")
+            return ""
     else:
         theirs = bare("rev-parse", "-q", "--verify", "refs/remotes/github/main").stdout.strip()
     ours = bare("rev-parse", "-q", "--verify", "refs/heads/main").stdout.strip()
     if not ours or theirs == ours:
-        state["remote"] = "level"
+        _is_level("level")
         return ""
     if theirs and bare("merge-base", "--is-ancestor", ours, theirs).returncode == 0:
         bare("update-ref", "refs/heads/main", theirs, ours)
-        state["remote"] = "taken"
+        _is_level("taken")
         return f"took the owner's repository's main at {theirs[:7]}"
     if not theirs or bare("merge-base", "--is-ancestor", theirs, ours).returncode == 0:
         pushed = bare("push", "--quiet", url, "refs/heads/main:refs/heads/main", timeout=180)
         if pushed.returncode == 0:
-            state["remote"] = "pushed"
+            _is_level("pushed")
             return f"saved main at {ours[:7]} to the owner's repository"
-        state["remote"] = "push refused"
-        return "the owner's repository refused main"
-    if state.get("remote") != "apart":
-        log.warning("the workspace's main and the owner's repository have each moved; neither was changed")
-    state["remote"] = "apart"
-    return "main and the owner's repository have each moved; neither was changed"
+        _not_level("push refused", f"it refused main: {_git_why(pushed)}")
+        return ""
+    if state.get("remote") == "apart" and state.get("copied") == ours:
+        return ""
+    pushed = bare("push", "--quiet", url, f"refs/heads/main:refs/heads/{APART_BRANCH}", timeout=600)
+    if pushed.returncode:
+        _not_level("push refused", f"the two mains have each moved, and it refused {APART_BRANCH}: {_git_why(pushed)}")
+        return ""
+    state["copied"] = ours
+    _not_level("apart", f"the two mains have each moved, so neither is changed; every save is kept there on the "
+                        f"branch {APART_BRANCH}")
+    return f"saved main at {ours[:7]} to the owner's repository, on {APART_BRANCH}"
 
 
 def _changed() -> None:
@@ -330,7 +403,6 @@ def take_landings() -> list[str]:
     import glob
     import json
     import shutil
-    import subprocess
     import tempfile
 
     if not LANDINGS or not os.path.isdir(LANDINGS):

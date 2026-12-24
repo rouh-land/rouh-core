@@ -27,7 +27,7 @@
   },
   "touches": {
     "permissions": [
-      "checks each of the owner's apps by its address every five minutes",
+      "checks each of the owner's apps by its address every five minutes, and asks two public addresses (gstatic.com, one.one.one.one) whether its own connection works before it calls a silent app down",
       "makes a one-line setup that turns a server the owner bought into an apps server; Rouh never buys one",
       "with a Hostinger API token the owner pasted, lists their VPSs and sets up one they pick: a new one, or with its name typed back, an installed one, which it wipes",
       "queues commands from a closed list (set up, deploy, update, roll back, restart, logs, back up, test restore) that the owner's apps server takes when it calls in"
