@@ -302,6 +302,7 @@ a.rml-file:hover { border-color: var(--dim); }
   .rml-letter > .rml-btn { margin-left: -16px; }
   .rml-doors { display: grid; grid-template-columns: 1fr 1fr; }
   .rml-doors .out { margin-left: 0; }
+  .rml-doors .rml-btn { padding: 0 8px; }
   .rml-msg.mine { margin-left: 16px; }
   .rml-msg time { margin-left: 0; }
   .rml-files li { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 12px; }
@@ -505,7 +506,7 @@ window.fetch = function (path, o) {
     reply: '<path d="M10 6 4.5 11.5 10 17"/><path d="M5 11.5h8.5a6 6 0 0 1 6 6V19"/>',
     later: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     aside: '<path d="M8 4h8v4.5l2.5 4H13V20l-1 1-1-1v-7.5H5.5l2.5-4z"/>',
-    bring: '<path d="M12 19V6M6.5 11 12 5.5l5.5 5.5"/>',
+    bring: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5h4"/>',
     clip: '<path d="m19 11-7.3 7.3a4.3 4.3 0 0 1-6-6L13 5a2.9 2.9 0 0 1 4 4l-7.2 7.3a1.4 1.4 0 0 1-2-2L14 8"/>',
     note: '<path d="M5 4.5h14v10l-5 5H5z"/><path d="M14 19.5v-5h5"/>',
     mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
@@ -543,7 +544,7 @@ window.fetch = function (path, o) {
     var clock = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     var day = d.toLocaleDateString([], d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
     var ahead = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 864e5);
-    if (ahead === 0) return clock;
+    if (ahead === 0) return long ? 'Today, ' + clock : clock;
     if (long) return d.toLocaleDateString([], { weekday: 'short' }) + ' ' + day + ', ' + clock;
     return Math.abs(ahead) < 6 ? d.toLocaleDateString([], { weekday: 'short' }) : day;
   }
@@ -786,7 +787,7 @@ window.fetch = function (path, o) {
     return '<li class="rml-line' + (on ? ' on' : '') + (r.new ? ' new' : '') + '">' +
       '<button type="button" class="rml-face" data-pick="' + r.id + '" aria-pressed="' + on + '" aria-label="Pick: ' + esc(r.who) + ', ' + esc(r.title.slice(0, 80)) + '">' + (on ? svg('check') : '<span>' + esc(initials(r.who)) + '</span>') + '</button>' +
       '<button type="button" class="rml-open" data-line="' + r.id + '" data-go="' + target + '">' +
-      (at().view === 'from' && r.count < 2 ? '' : '<span class="rml-who">' + (at().view === 'from' ? '' : '<b>' + esc(r.who) + '</b>') + (b ? '<i>' + (b.new ? many(b.new, 'new', 'new') + ' of ' + b.n : many(b.n, 'conversation', 'conversations')) + '</i>' : r.count > 1 ? '<i aria-label="' + r.count + ' messages">' + (at().view === 'from' ? r.count + ' messages' : r.count) + '</i>' : '') + '</span>') +
+      (at().view === 'from' && r.count < 2 ? '' : '<span class="rml-who">' + (at().view === 'from' ? '' : '<b>' + esc(r.who) + '</b>') + (b ? '<i>' + (b.new ? many(b.new, 'new', 'new') + ' of ' + b.n : many(b.n, 'conversation', 'conversations')) + '</i>' : r.count > 1 ? '<i>' + r.count + ' messages</i>' : '') + '</span>') +
       '<span class="rml-title">' + esc(r.title) + '</span>' +
       '<span class="rml-preview">' + (r.answered && !r.unsent ? 'Replied: ' : '') + esc(r.preview) + '</span>' +
       (r.note ? '<span class="rml-note">' + svg('note') + '<span>' + esc(r.note) + '</span></span>' : '') +
@@ -800,7 +801,7 @@ window.fetch = function (path, o) {
     inbox: function (d, a) {
       var n = d.counts.new + d.counts.due, h = tabs(a, d) + '<header><h2 class="rml-lede" data-top tabindex="-1">' + (n ? many(n, 'new conversation', 'new conversations') + '.' : 'Nothing new.') + '</h2>' + address(d) + '</header>';
       if (d.waiting && d.waiting.length) {
-        var c = d.counts.people, names = d.waiting.map(function (p) { return p.name + (p.confirmed ? '' : ' (not confirmed)'); });
+        var c = d.counts.people, names = d.waiting.map(function (p) { return p.name + (p.confirmed ? '' : ' (may be pretending)'); });
         h += '<button type="button" class="rml-door" data-go="people">' + svg('door') + '<span><strong>' + many(c, 'person is', 'people are') + ' writing to you for the first time</strong><span>' +
           esc(names.join(', ')) + (c > names.length ? ' and ' + (c - names.length) + ' more' : '') + '</span></span><span class="rml-door-go">Let in or keep out</span></button>';
       }
@@ -858,7 +859,7 @@ window.fetch = function (path, o) {
     },
     back: function (d) {
       return head(d.counts.back ? many(d.counts.back, 'conversation', 'conversations') + ' coming back.' : 'Nothing is coming back.', d.rows.length ? 'Each stands at the top of the Inbox at its time.' : '') +
-        (d.rows.length ? '' : none('Press Bring back on a conversation and pick a time.', '')) + bare(d);
+        (d.rows.length ? '' : none('Press Remind me on a conversation and pick a time.', '')) + bare(d);
     },
     trash: function (d) {
       return head('Trash', 'Nothing here is deleted by itself. A new answer brings a conversation back.') + (d.rows.length ? '' : none('The trash is empty.', '')) + bare(d);
@@ -902,7 +903,9 @@ window.fetch = function (path, o) {
   /** Let in to a box, or keep out. */
   function doors(p) {
     function b(v, words, cls) { return '<button type="button" class="rml-btn' + cls + '" data-decide="' + p.id + ':' + v + '" data-name="' + esc(p.name) + '">' + words + '</button>'; }
-    return '<div class="rml-doors">' + b('yes:inbox', 'Let in', p.confirmed ? ' strong' : '') + b('yes:reading', 'To Reading', '') + b('yes:receipts', 'To Receipts', '') + b('no:', 'Keep out', ' quiet out') + '</div>';
+    var ins = b('yes:inbox', 'Let in, to Inbox', p.confirmed ? ' strong' : '') + b('yes:reading', 'Let in, to Reading', '') + b('yes:receipts', 'Let in, to Receipts', '');
+    // Somebody who may be pretending: keeping them out comes first.
+    return '<div class="rml-doors">' + (p.confirmed ? ins + b('no:', 'Keep out', ' out') : b('no:', 'Keep out', ' strong') + ins) + '</div>';
   }
 
   /* ---- conversations ---- */
@@ -923,7 +926,7 @@ window.fetch = function (path, o) {
     var title = '<h2 class="rml-lede" ' + (one ? 'data-top tabindex="-1"' : '') + '>' + esc(t.title) + '</h2>';
     var where = !one ? '' : t.trashed ? 'Trash' : t.box === 'reading' || t.box === 'receipts' ? BOX[t.box] : '';
     var h = '<article class="rml-thread" data-thread="' + t.id + '"><header class="rml-head">' + (one ? '<button type="button" class="rml-round" data-do="up" aria-label="Back">' + svg('back') + '</button>' : '') + '<div>' + title +
-      '<p class="rml-sub"><button type="button" class="rml-name" data-go="from/' + t.sender + '">' + esc(t.who) + '</button>' + (where ? '<span>' + where + '</span>' : '') + (t.muted ? '<span>Muted</span>' : '') +
+      '<p class="rml-sub"><button type="button" class="rml-name" data-go="from/' + t.sender + '">About ' + esc(t.who) + '</button>' + (where ? '<span>' + where + '</span>' : '') + (t.muted ? '<span>Muted</span>' : '') +
       (t.renamed && t.subject ? '<span>Their subject: ' + esc(t.subject) + '</span>' : '') + (t.back_at && t.back_at * 1000 > Date.now() ? '<span>Back ' + when(t.back_at, true) + '</span>' : '') + '</p></div></header>';
     if (t.note) h += '<button type="button" class="rml-note big" data-do="note" data-id="' + t.id + '" aria-label="Change the note: ' + esc(t.note) + '">' + svg('note') + '<span>' + esc(t.note) + '</span></button>';
     var forged = t.messages.some(function (m) { return !m.out && !m.confirmed; });
@@ -932,12 +935,12 @@ window.fetch = function (path, o) {
     var n = t.messages.length, theirs = t.messages.map(function (m) { return !m.out; }).lastIndexOf(true);
     var from = S.whole[t.id] || n + t.earlier < 7 ? 0 : Math.min(n - 3, theirs < 0 ? n : theirs), before = from + t.earlier;
     if (before) h += '<div><button type="button" class="rml-btn quiet" data-whole="' + t.id + '">Show ' + many(before, 'earlier message', 'earlier messages') + '</button></div>';
-    var last = '';
+    var last = '', mine = false;
     h += t.messages.map(function (m, i) {
       if (i < from) return '';
       // An address is said once, and again only when somebody else writes.
-      var known = !m.out && m.from === last;
-      if (!m.out) last = m.from;
+      var known = m.out ? mine : m.from === last;
+      if (m.out) mine = true; else last = m.from;
       return message(m, i === n - 1 || i === theirs, t, known);
     }).join('');
     if (t.trackers) h += '<p class="rml-sub rml-eye">' + svg('eye') + '<span>' + many(t.trackers, 'hidden picture', 'hidden pictures') + ' in here would have told the sender you read it. Rouh did not load ' + (t.trackers === 1 ? 'it' : 'them') + '.</span></p>';
@@ -949,8 +952,8 @@ window.fetch = function (path, o) {
     return h + '</article>';
   }
   function message(m, open, t, known) {
-    var top = '<b>' + (m.out ? 'Your reply' : esc(m.name)) + '</b>' + (!m.out && !known && m.name !== m.from ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
-    var state = !m.out ? '' : m.state === 'queued' ? '<p class="rml-sub">On its way</p>' : m.state === 'failed' || m.state === 'refused' ? '<p class="rml-flag">' + svg('warn') + '<span>Not sent. ' + esc(m.why || 'rouh.land gave no reason.') + '</span></p>' + (t && !t.no_reply ? '<div><button type="button" class="rml-btn" data-again="' + m.id + '" data-id="' + t.id + '">Write it again</button></div>' : '') : '';
+    var top = '<b>' + (m.out ? 'Your reply' : esc(m.name)) + '</b>' + (!known && (m.out ? m.from : m.name !== m.from) ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
+    var state = !m.out ? '' : m.state === 'queued' ? '<p class="rml-sub">On its way, within a minute.</p>' : m.state === 'failed' || m.state === 'refused' ? '<p class="rml-flag">' + svg('warn') + '<span>Not sent. ' + esc(m.why || 'rouh.land gave no reason.') + '</span></p>' + (t && !t.no_reply ? '<div><button type="button" class="rml-btn" data-again="' + m.id + '" data-id="' + t.id + '">Write it again</button></div>' : '') : '';
     var inside = '<div class="rml-words">' + (m.text ? linked(m.text) : m.files.length ? '' : '<span class="rml-sub">No words.</span>') + '</div>' +
       (m.quoted ? '<details class="rml-quoted"><summary>What they answered to</summary><div class="rml-words">' + linked(m.quoted) + '</div></details>' : '') +
       (m.files.length ? '<div class="rml-got">' + m.files.map(function (f) {
@@ -962,8 +965,9 @@ window.fetch = function (path, o) {
   }
   function box(t) {
     if (t.no_reply) return '<p class="rml-sub">' + esc(t.no_reply) + '</p>';
-    return '<form class="rml-reply" data-form="reply" data-id="' + t.id + '"><label for="rmlR' + t.id + '"' + (t.reply_to === t.who ? ' class="rml-hide"' : '') + '>To ' + esc(t.reply_to) + '</label><textarea id="rmlR' + t.id + '" rows="4" data-draft="' + t.id + '" placeholder="Write your answer">' + esc(S.drafts[t.id] || '') + '</textarea>' +
-      '<div><button type="submit" class="rml-btn primary"' + (S.sending ? ' disabled' : '') + '>' + (S.sending === t.id ? 'Sending...' : 'Send reply') + '</button>' + (S.replying === t.id ? '<button type="button" class="rml-btn quiet" data-do="unreply">Close</button>' : '') +
+    var d = S.data[S.place];
+    return '<form class="rml-reply" data-form="reply" data-id="' + t.id + '"><label for="rmlR' + t.id + '">From ' + esc(d.address) + (t.reply_to === t.who ? '' : ', to ' + esc(t.reply_to)) + '</label><textarea id="rmlR' + t.id + '" rows="4" data-draft="' + t.id + '" placeholder="Write your answer">' + esc(S.drafts[t.id] || '') + '</textarea>' +
+      '<div><button type="submit" class="rml-btn primary"' + (S.sending ? ' disabled' : '') + '>' + (S.sending === t.id ? 'Sending...' : 'Send reply') + '</button>' + (S.replying === t.id ? '<button type="button" class="rml-btn quiet" data-do="unreply">Close, keep the words</button>' : '') +
       (S.empty === t.id ? '<span role="alert">Write your answer first.</span>' : '') + '</div></form>';
   }
 
@@ -975,16 +979,16 @@ window.fetch = function (path, o) {
     if (on && ids.length) {
       var view = a.view, box = BOX[view] ? view : '';
       h = '<div class="rml-bar" role="toolbar" aria-label="With what you picked"><span class="rml-bar-n">' + ids.length + ' picked</span>' +
-        (view === 'trash' ? act('restore', 'inbox', 'Put back') : view === 'later' || view === 'aside' ? act('done', 'check', 'Done') : view === 'back' ? act('now', 'inbox', 'Bring back now') : act('later', 'later', 'Reply later') + act('aside', 'aside', 'Set aside')) +
-        (ids.length > 1 && view !== 'trash' ? act('together', 'reading', 'Read in one go') : view !== 'trash' ? act('back', 'bring', 'Bring back') : '') +
-        moreBtn([ids.length > 1 && ['do:back', 'bring', 'Bring back'], box !== 'inbox' && ['do:move-inbox', 'inbox', 'Move to Inbox'], box !== 'reading' && ['do:move-reading', 'reading', 'Move to Reading'], box !== 'receipts' && ['do:move-receipts', 'receipts', 'Move to Receipts'],
+        (view === 'trash' ? act('restore', 'inbox', 'Put back') : view === 'later' || view === 'aside' ? act('done', 'check', 'Done') : view === 'back' ? act('now', 'inbox', 'Back to Inbox now') : act('later', 'later', 'Reply later') + act('aside', 'aside', 'Set aside')) +
+        (ids.length > 1 && view !== 'trash' ? act('together', 'reading', 'Read in one go') : view !== 'trash' ? act('back', 'bring', 'Remind me') : '') +
+        moreBtn([ids.length > 1 && ['do:back', 'bring', 'Remind me'], box !== 'inbox' && ['do:move-inbox', 'inbox', 'Move to Inbox'], box !== 'reading' && ['do:move-reading', 'reading', 'Move to Reading'], box !== 'receipts' && ['do:move-receipts', 'receipts', 'Move to Receipts'],
           ['do:seen', 'eye', 'Mark as seen'], ['do:new', 'inbox', 'Mark as new'], ['do:mute', 'mute', 'Mute'], ids.length > 1 && ['do:merge', 'merge', 'Merge into one'], view !== 'trash' && ['do:trash', 'trash', 'Trash']]) +
         '<button type="button" class="rml-round" data-do="unpick" aria-label="Pick nothing">' + svg('x') + '</button></div>';
     } else if (on && a.view === 't' && d.threads.length && d.threads[0].box !== 'people' && S.replying !== d.threads[0].id) {
       var t = d.threads[0];
       h = '<div class="rml-bar" role="toolbar" aria-label="With this conversation">' + (t.trashed ? act('restore', 'inbox', 'Put back') : t.box === 'out' ? '' :
-        (t.no_reply ? '' : act('reply', 'reply', 'Reply', 'primary')) + act(t.pile === 'later' ? 'done' : 'later', 'later', 'Reply later', '', t.pile === 'later') + act(t.pile === 'aside' ? 'done' : 'aside', 'aside', 'Set aside', '', t.pile === 'aside') +
-        act('back', 'bring', 'Bring back') + moreBtn([['do:rename', 'pencil', 'Rename'], ['do:note', 'note', t.note ? 'Change the note' : 'Note to self'], t.box !== 'inbox' && ['do:move-inbox', 'inbox', 'Move to Inbox'], t.box !== 'reading' && ['do:move-reading', 'reading', 'Move to Reading'],
+        (t.no_reply ? '' : act('reply', 'reply', 'Reply', t.answered ? '' : 'primary')) + act(t.pile === 'later' ? 'done' : 'later', 'later', 'Reply later', '', t.pile === 'later') + act(t.pile === 'aside' ? 'done' : 'aside', 'aside', 'Set aside', '', t.pile === 'aside') +
+        act('back', 'bring', 'Remind me') + moreBtn([['do:rename', 'pencil', 'Rename'], ['do:note', 'note', t.note ? 'Change the note' : 'Note to self'], t.box !== 'inbox' && ['do:move-inbox', 'inbox', 'Move to Inbox'], t.box !== 'reading' && ['do:move-reading', 'reading', 'Move to Reading'],
           t.box !== 'receipts' && ['do:move-receipts', 'receipts', 'Move to Receipts'], ['do:new', 'eye', 'Mark as new'], ['do:' + (t.muted ? 'unmute' : 'mute'), 'mute', t.muted ? 'Stop muting' : 'Mute'], ['do:trash', 'trash', 'Trash']])) + '</div>';
       if (t.box === 'out') h = '';
     } else if (on && BOX[a.view] && d.counts && (d.counts.later || d.counts.aside)) {
@@ -1026,7 +1030,7 @@ window.fetch = function (path, o) {
   }
   function doIt(what, ids, extra, said) {
     ids = ids.map(String);
-    var single = at().view === 't', payload = { ids: ids.map(Number), do: what };
+    var single = at().view === 't', payload = { ids: ids.map(Number), do: what, lines: !!BOX[at().view] };
     Object.keys(extra || {}).forEach(function (k) { payload[k] = extra[k]; });
     if (leaves(what)) { drop(ids); }
     S.picked = {}; S.menu = '';
@@ -1112,8 +1116,8 @@ window.fetch = function (path, o) {
     var list = [['In three hours', new Date(Math.ceil((now.getTime() + 3 * 36e5) / 9e5) * 9e5)], now.getHours() < 17 && ['This evening', on(0, 18)], ['Tomorrow morning', on(1, 8)],
       toSat > 1 && ['On Saturday', on(toSat, 9)], toMon > 1 && ['On Monday', on(toMon, 8)], ['In a month', on(30, 8)]].filter(Boolean);
     function local(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
-    dialog('Bring it back', '<div class="rml-times">' + list.map(function (t) { return '<button type="button" data-value="' + t[1].getTime() / 1000 + '"><span>' + t[0] + '</span><time>' + (/^On /.test(t[0]) ? when(t[1].getTime() / 1000, true).replace(/^\S+ /, '') : when(t[1].getTime() / 1000, true)) + '</time></button>'; }).join('') +
-      '</div><label for="rmlTime">Or at another time</label><div class="rml-time"><input id="rmlTime" type="datetime-local" min="' + local(now) + '"><button type="submit" class="rml-btn">Bring back then</button></div>', function (v) {
+    dialog('When should it come back?', '<div class="rml-times">' + list.map(function (t) { return '<button type="button" data-value="' + t[1].getTime() / 1000 + '"><span>' + t[0] + '</span><time>' + (/^On /.test(t[0]) ? when(t[1].getTime() / 1000, true).replace(/^\S+ /, '') : when(t[1].getTime() / 1000, true)) + '</time></button>'; }).join('') +
+      '</div><label for="rmlTime">Or at another time</label><div class="rml-time"><input id="rmlTime" type="datetime-local" min="' + local(now) + '"><button type="submit" class="rml-btn">Remind me then</button></div>', function (v) {
       var t = /^\d+(\.\d+)?$/.test(v) ? Number(v) : new Date(v).getTime() / 1000;
       if (t) doIt('back', ids, { at: t }, 'Comes back ' + when(t, true));
     });
@@ -1134,7 +1138,7 @@ window.fetch = function (path, o) {
       function (v) { doIt('merge', ids, { text: v }, 'Merged'); });
   }
   function keys() {
-    dialog('Keys', '<dl class="rml-keys">' + [['1 2 3', 'Inbox, Reading, Receipts'], ['J K', 'Down and up the list'], ['Enter', 'Open'], ['X', 'Pick'], ['R', 'Reply'], ['L', 'Reply later'], ['A', 'Set aside'], ['B', 'Bring back'], ['M', 'Mute'], ['T', 'Trash'], ['F', 'Find'], ['U', 'Back to the list']]
+    dialog('Keys', '<dl class="rml-keys">' + [['1 2 3', 'Inbox, Reading, Receipts'], ['J K', 'Down and up the list'], ['Enter', 'Open'], ['X', 'Pick'], ['R', 'Reply'], ['L', 'Reply later'], ['A', 'Set aside'], ['B', 'Remind me'], ['M', 'Mute'], ['T', 'Trash'], ['F', 'Find'], ['U', 'Back to the list']]
       .map(function (k) { return '<div><dt>' + k[0].split(' ').map(function (c) { return '<kbd>' + c + '</kbd>'; }).join(' ') + '</dt><dd>' + k[1] + '</dd></div>'; }).join('') + '</dl>', function () {});
   }
 

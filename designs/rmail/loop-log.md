@@ -17,3 +17,8 @@ Left: Reading and Receipts do not say that something came, on purpose, as they a
 
 Gone: a sender's address on every message after their first; their name on every line of their own page; "To" over a box beside that person's message; "Inbox", "New people" and "Kept out" beside a sender; "No words, only what is attached"; the icons on the three boxes and on each file; the piles and the new people in the More menu; the sentences over Reading and Receipts (the boxes stand first now, so they do not move between them); "No mail yet" and its dashed frame; the hint and the arrow on answering; a weekday said twice; two lines on the page that is not on.
 Kept, and why: the sender's name between several read in one go (it opens their page, where their mail is settled); the circle on a sender's own page (it is what picks a line); the door on the strip (the one drawn mark that tells it from a line of mail); the edges of a pile (the page's signature, and the count grows in them); the line under Keep them on one line (the name alone does not say where); rouh.land's own words when it cannot be reached.
+
+## After the first trial (3148, managed all three things in 10 steps)
+
+Bring back is Remind me; each Let in says the box; Keep out is first and strongest for somebody who may be pretending; the reply box says the address it goes from; "3 messages" in words; the day on every message; About <name> for the sender's page; Close says the words are kept; Reply is quiet once answered.
+Left: the round menu button, its rings, the cost and Contents over the page are every page's, not Rmail's; an Undo after sending (rouh.land sends within a minute, so it would need a wait there); pictures shown inside a message (a file is only ever saved, on purpose).

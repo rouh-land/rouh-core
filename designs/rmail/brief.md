@@ -28,7 +28,7 @@ The structure follows the journeys. The mail list in Settings stays as it is; th
 
 - Somebody new: let in (to the Inbox, Reading or Receipts) or keep out, and change your mind later.
 - Inbox: new above, seen below. Reading: open letters, newest first. Receipts: plain lines.
-- Reply later, with every one of them answered on one page. Set aside. Bring back at a time.
+- Reply later, with every one of them answered on one page. Set aside. Remind me at a time.
 - A reply only to a sender whose own domain confirmed them; an unconfirmed sender is said to be one.
 - Mute, rename, a private note, merge, bundle a sender, quiet unless asked, files, search, trash with Undo.
 - While the address is not on: say so, and what is missing.
@@ -39,7 +39,7 @@ Rouh's own page: its tokens, its type, the layer's heading, one accent. Desk fir
 
 ## Settled words
 
-Inbox, Reading, Receipts, New people, Let in, Keep out, Reply later, Set aside, Bring back, New, Seen, Mute, Note to self, Trash.
+Inbox, Reading, Receipts, New people, Let in, Keep out, Reply later, Set aside, Remind me, New, Seen, Mute, Note to self, Trash.
 
 ## Inputs (data, not structure)
 

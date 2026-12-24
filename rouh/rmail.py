@@ -11,7 +11,7 @@ Rouh's words and Rouh's look:
    one after another) and Receipts. One conversation can be moved by itself (`act`, "move").
 3. **New above, seen below**, in the Inbox only. A reply brings a conversation back up; a muted one stays
    where it is.
-4. **Two piles**: Reply later, answered one after another on one page, and Set aside. **Bring back** puts a
+4. **Two piles**: Reply later, answered one after another on one page, and Set aside. **Remind me** puts a
    conversation away until a time, when it stands at the top of the Inbox; nothing runs for it, the time is
    compared as the list is read.
 5. **Quiet.** A notice comes only for a sender the owner asked to be told about.
@@ -434,6 +434,7 @@ def _letters(me, rows) -> None:
     ids = [r["id"] for r in rows]
     if not ids:
         return
+    # bounded: one message for each of the 10 letters on the page
     newest = {m.thread_id: m for m in Msg.objects.filter(**me, thread_id__in=ids).defer("raw")
               .order_by("thread_id", "-made_at", "-pk").distinct("thread_id")}
     for r in rows:
@@ -530,17 +531,24 @@ def attachment(user, message_id, part) -> tuple[str, bytes]:
 KEPT = ("box", "moved", "new", "muted", "pile", "pile_at", "back_at", "trashed_at", "title", "note")
 
 
-def act(user, ids, do: str, *, to: str = "", at=0, text: str = "", was=None) -> dict:
-    """One thing done to one or more conversations. Answers what each was, for Undo, and the counts."""
+def act(user, ids, do: str, *, to: str = "", at=0, text: str = "", was=None, lines: bool = False) -> dict:
+    """One thing done to one or more conversations; with `lines`, to all that stand behind each line of a list,
+    which for a bundled sender is every one of theirs in that box. Answers what each was, for Undo, and the counts."""
     _S, Thread, _F, Msg = _models()
     me, now = _me(user), time.time()
     if do == "undo":
         return _undo(user, me, was)
     want = [n for n in dict.fromkeys(_int(i) for i in ids or []) if n][:ACT_MOST]
     with transaction.atomic():
-        found = list(Thread.objects.select_for_update().filter(**me, pk__in=want))
+        found = list(Thread.objects.select_for_update(of=("self",)).filter(**me, pk__in=want).select_related("sender"))
         if not found:
             raise Refused("That conversation is not here any more.")
+        if lines and do not in ("rename", "note"):
+            leads = [t for t in found if t.sender.bundled and not t.folded and not t.pile and not t.back_at]
+            behind = Q(pk__in=[])
+            for t in leads:
+                behind |= Q(sender_id=t.sender_id, box=t.box)
+            found += list(Thread.objects.select_for_update().filter(**me, folded=True).filter(behind).order_by("-last_at")[:ACT_MOST])
         before = [{"id": t.pk, **{k: getattr(t, k) for k in KEPT}} for t in found]
         q = Thread.objects.filter(pk__in=[t.pk for t in found])
         mine = q.exclude(box__in=("people", "out"))

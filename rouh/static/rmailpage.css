@@ -285,6 +285,7 @@ a.rml-file:hover { border-color: var(--dim); }
   .rml-letter > .rml-btn { margin-left: -16px; }
   .rml-doors { display: grid; grid-template-columns: 1fr 1fr; }
   .rml-doors .out { margin-left: 0; }
+  .rml-doors .rml-btn { padding: 0 8px; }
   .rml-msg.mine { margin-left: 16px; }
   .rml-msg time { margin-left: 0; }
   .rml-files li { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 12px; }

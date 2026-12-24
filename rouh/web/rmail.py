@@ -2,7 +2,7 @@
 
     GET  /api/rmail?view=&after=&q=&kind=&sender=   one list: how the address stands, the counts, the rows
     GET  /api/rmail/threads?ids=1,2&whole=1         conversations with their messages
-    POST /api/rmail/act      {ids, do, to, at, text, was}: later, aside, done, back, now, seen, new, move, mute,
+    POST /api/rmail/act      {ids, do, to, at, text, was, lines}: later, aside, done, back, now, seen, new, move, mute,
                              unmute, trash, restore, rename, note, merge, undo; answers what each was, for Undo
     POST /api/rmail/sender   {id, verdict, box, bundled, notify}: the owner's word on a sender
     POST /api/rmail/reply    {id, text}: an answer to a conversation's last message, through rouh.land
@@ -58,7 +58,7 @@ async def act(request: HttpRequest):
     ids = b.get("ids") if isinstance(b.get("ids"), list) else []
     was = b.get("was") if isinstance(b.get("was"), list) else []
     return await _do(request, lambda r, me: r.act(me, ids, str(b.get("do") or ""), to=str(b.get("to") or ""), at=b.get("at"),
-                                                  text=str(b.get("text") or ""), was=was), tell=True)
+                                                  text=str(b.get("text") or ""), was=was, lines=b.get("lines") is True), tell=True)
 
 
 @only("POST")
