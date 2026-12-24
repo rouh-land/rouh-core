@@ -6,6 +6,26 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.19.2 - 24 December 2026
+
+Commit `ad9bad2cd050`.
+
+- Rouhmail: the Rouh Mail Terms beside the address, and why rouh.land paused or switched one off
+- Refactor: the one program's messages that read and that act, out of one/protocol.py into one/protocol_read.py and one/protocol_actions.py
+- Refactor: the one program's views split into entry handlers, work tree and saved position
+- Refactor: the one program's views and its two sockets moved out of one/web.py
+- Refactor: Synapse's deleting, and an item's title, silos and area, move out of ingest.py into ingest_removal.py and ingest_areas.py
+- Refactor: the tool registry's small integrations and its Clockwork tools move from rouh/tools.py into rouh/toolsets/
+- Changelog: Rouh 1.19.0 [skip ci]
+- Refactor: Synapse's seed choice and evidence pack move out of recall.py
+
+## Rouh 1.19.1 - 24 December 2026
+
+Commit `5c79bb2933fb`.
+
+- Refactor: the Docs editor's position index and edit planner move out of doc_edits.py
+- Refactor: the screenshot checks wait until the page has come to rest
+
 ## Rouh 1.19.0 - 24 December 2026
 
 Commit `776a39aca588`. Changes the database: a Rouh saves a copy of it first.
