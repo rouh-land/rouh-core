@@ -59,3 +59,9 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 
 - Both ends of the list fade over 12 px (`--crr-fade`, one page gap), always. **Replaced:** 28 px fades that came and went with where the list stood (`more-above`, `more-below`). The list's own padding at each end is as long as the fade, so the first and the last slot are whole.
 - The count and its red number are worked out on every step of a scroll. **Replaced:** 120 ms after it stopped. The pill is written again only when it says something else.
+
+## An arrow each way (24 December 2026, 22:48)
+
+- `.crr-smores` holds two pills, "↑ +N ●M" over "↓ +N ●M". **Replaced:** one pill with one count, and the word "Top" at the end; and the rule of 21 December that there is never an arrow, which was about another one.
+- Both keep their room (`visibility`) for as long as the slots do not fit, so an arrow coming or going never changes the list's height.
+- An opened group counts once on the side its circle is out of view, and its things one by one on the other side; each red number counts only the things hidden its way.

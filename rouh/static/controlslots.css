@@ -348,7 +348,7 @@
 .crr-ssub .crr-line { grid-template-columns: repeat(4, 5px); }
 .crr-ssub .crr-sdots { height: 40px; }
 .crr-ssub-face .crr-reddot { top: 0; right: 0; width: 8px; height: 8px; }
-/* At the foot, under the circles: "+N ●M" while some are below, "Top" at the end, and History. */
+/* At the foot, under the circles: "↑ +N ●M" and "↓ +N ●M" for what is out of view each way, and History. */
 .crr-sfoot { flex: 0 0 auto; width: var(--bar-w); margin-left: var(--gutter); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 0 4px; }
 .crr-smore {
   flex: 0 0 auto;
@@ -357,9 +357,11 @@
   background: var(--panel); color: var(--text);
   font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer;
 }
-.crr-smore[hidden] { display: none; }
+.crr-smores { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.crr-smores[hidden] { display: none; }
 .crr-smore.none { visibility: hidden; }
 .crr-smore b { color: var(--bad); }
+.crr-sway { font-size: 16px; line-height: 1; vertical-align: -1px; }
 .crr-shist {
   width: 44px; height: 36px;
   display: inline-flex; align-items: center; justify-content: center;

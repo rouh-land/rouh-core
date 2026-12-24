@@ -936,14 +936,22 @@ function stripParts(strip) {
   list.addEventListener('scroll', function () { cardHide(); stripMore(); }, { passive: true });
   strip.appendChild(list);
   var foot = el('div', 'crr-sfoot');
-  var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore'));
-  more.type = 'button';
-  more.hidden = true;
-  more.addEventListener('click', function () {
-    var ol = /** @type {HTMLElement} */ (list);
-    ol.scrollTo({ top: more.getAttribute('data-to') === 'top' ? 0 : ol.scrollTop + ol.clientHeight * 0.8, behavior: 'smooth' });
+  // Both arrows keep their place while either is needed, so one coming or going moves nothing.
+  var arrows = el('div', 'crr-smores');
+  arrows.hidden = true;
+  ['up', 'down'].forEach(function (way) {
+    var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore none'));
+    more.type = 'button';
+    more.setAttribute('data-to', way);
+    more.addEventListener('click', function () {
+      var ol = /** @type {HTMLElement} */ (list);
+      var end = ol.scrollHeight - ol.clientHeight, to = ol.scrollTop + ol.clientHeight * (way === 'up' ? -0.8 : 0.8);
+      // With less than a slot left after it, all the way: never a last slot left half in the fade.
+      ol.scrollTo({ top: to < 60 ? 0 : to > end - 60 ? end : to, behavior: 'smooth' });
+    });
+    arrows.appendChild(more);
   });
-  foot.appendChild(more);
+  foot.appendChild(arrows);
   // History, the one link Active had in the menu, which a desk leaves Active out of (`menuCopy`).
   var hist = /** @type {HTMLAnchorElement} */ (el('a', 'crr-shist'));
   hist.id = 'crStripHistory';
@@ -1069,57 +1077,64 @@ function drawStrip() {
   stripMore();
 }
 
-/* "+6 ●2" at the foot of the bar: how many slots are below what is on screen, and how many out of view
-   need him, above or below, so one that does is never hidden without a sign. It follows the scroll as it
-   goes, never once it has stopped (Petar, 24 December 2026). Pressed, the list moves on
-   to what is below. With nothing below it says "Top" and goes there: until 24 December 2026 it counted
-   what was above too, and so said "+3" under the very last slot. Never an arrow (Petar, 21 December 2026:
-   "there is an arrow that appears when all slots are filled ... I don't like it. Can we remove it?"). */
+/* "↑ +2 ●1" and "↓ +4 ●2" at the foot of the bar: how many slots are out of view that way, and how many
+   of the things out of view that way need him, so one that does is never hidden without a sign. Each is
+   there only while something is hidden its way, follows the scroll as it goes, and pressed takes the list
+   that way. Petar, 24 December 2026: "if it is bottom put arrow down +4, if it is top put arrow top +2 and
+   then obviously add red dot". Until then it was one count, with no arrow, that said "Top" at the end. */
 function stripMore() {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
   var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
-  var more = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-smore'));
-  if (!list || !more) return;
-  if (!stripRoom(strip)) return;
-  var box = list.getBoundingClientRect(), above = 0, below = 0, turn = 0;
-  var out = function (/** @type {Element|null} */ node) {
-    if (!node) return false;
+  if (!list || !stripRoom(strip)) return;
+  var box = list.getBoundingClientRect();
+  var count = { up: 0, down: 0 }, turn = { up: 0, down: 0 };
+  /** @param {Element} node @returns {'up'|'down'|''} */
+  var way = function (node) {
     var r = node.getBoundingClientRect(), mid = r.top + r.height / 2;
-    if (mid > box.bottom) below++;
-    else if (mid < box.top) above++;
-    else return false;
-    return true;
+    return mid > box.bottom ? 'down' : mid < box.top ? 'up' : '';
   };
   Array.prototype.forEach.call(list.querySelectorAll('.crr-sslot'), function (/** @type {HTMLElement} */ li) {
-    if (out(li.querySelector('.crr-stile'))) {
-      turn += Number(li.getAttribute('data-turns')) || 0;
-      return;
-    }
-    // A group opened past the edge: the things in it that are out of view, one by one.
-    Array.prototype.forEach.call(li.querySelectorAll('.crr-ssub'), function (sub) {
-      if (out(sub) && sub.querySelector('.crr-reddot')) turn++;
+    var tile = li.querySelector('.crr-stile'), at = tile ? way(tile) : '';
+    if (at) count[at]++;
+    var subs = li.querySelectorAll('.crr-ssub');
+    if (!subs.length && at) turn[at] += Number(li.getAttribute('data-turns')) || 0;
+    // An opened group: the things in it one by one, since it can run past an edge, or past both.
+    Array.prototype.forEach.call(subs, function (sub) {
+      var to = way(sub);
+      if (!to) return;
+      if (to !== at) count[to]++;
+      if (sub.querySelector('.crr-reddot')) turn[to]++;
     });
   });
-  // With only a slot's edge out of view there is nothing to say: its room is kept, empty.
-  more.classList.toggle('none', !above && !below);
-  more.setAttribute('data-to', below ? 'down' : 'top');
-  // Asked on every step of a scroll, so it is written again only when it says something else.
-  var said = below + ' ' + turn;
-  if (more.getAttribute('data-said') === said) return;
-  more.setAttribute('data-said', said);
-  more.textContent = below ? '+' + below : 'Top';
-  if (turn) { more.appendChild(document.createTextNode(' ')); more.appendChild(el('b', null, '●' + turn)); }
-  more.setAttribute('aria-label', (below ? below + ' more below in Active' : 'Back to the top of Active')
-    + (turn ? ', ' + turn + ' out of view need' + (turn === 1 ? 's' : '') + ' you' : ''));
+  var held = document.activeElement;
+  /** @type {HTMLElement[]} */
+  var both = Array.prototype.slice.call(strip.querySelectorAll('.crr-smore'));
+  both.forEach(function (more) {
+    var to = more.getAttribute('data-to') === 'up' ? 'up' : 'down', n = count[to], red = turn[to];
+    // Asked on every step of a scroll, so it is written again only when it says something else.
+    var said = n + ' ' + red;
+    if (more.getAttribute('data-said') === said) return;
+    more.setAttribute('data-said', said);
+    more.classList.toggle('none', !n);
+    more.replaceChildren(el('span', 'crr-sway', to === 'up' ? '↑' : '↓'), document.createTextNode(' +' + n));
+    if (red) { more.appendChild(document.createTextNode(' ')); more.appendChild(el('b', null, '●' + red)); }
+    more.setAttribute('aria-label', n + ' more ' + (to === 'up' ? 'above' : 'below') + ' in Active'
+      + (red ? ', ' + red + (red === 1 ? ' needs' : ' need') + ' you' : ''));
+  });
+  // Pressed until nothing is left its way: the keyboard goes on from the other one.
+  if (held && both.indexOf(/** @type {HTMLElement} */ (held)) >= 0 && held.classList.contains('none')) {
+    var other = both.filter(function (more) { return !more.classList.contains('none'); })[0];
+    if (other) other.focus({ preventScroll: true });
+  }
 }
 
-/** The count's room at the foot: there while the slots do not all fit without it, and never taken away
+/** The arrows' room at the foot: there while the slots do not all fit without it, and never taken away
     and put back in between. Safari moves a list standing at its end up by that much, and leaves it
     there with the last slot covered. True while they do not fit. @param {HTMLElement} strip */
 function stripRoom(strip) {
   var list = /** @type {HTMLElement} */ (strip.querySelector('.crr-slist'));
-  var more = /** @type {HTMLElement} */ (strip.querySelector('.crr-smore'));
+  var more = /** @type {HTMLElement} */ (strip.querySelector('.crr-smores'));
   // What it takes from the list: itself, and the foot's gap under it.
   var room = more.hidden ? 0 : more.offsetHeight + (parseFloat(getComputedStyle(/** @type {HTMLElement} */ (more.parentNode)).rowGap) || 0);
   var over = list.scrollHeight > list.clientHeight + room + 1;

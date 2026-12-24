@@ -70,3 +70,15 @@ Petar: "don't make a switch ... just keep the gradient on, make it whatever leng
 | Reach the first or the last slot | whole, not faded | yes: at either end the fade lies over the list's own empty room |
 
 Must keep: the bar stays where it is scrolled; the first circle's top is the title bar's top.
+
+## Small change, 24 December 2026 (22:48): an arrow each way, with its own count
+
+Petar: "also if it is bottom put arrow down +4, if it is top put arrow top +2 and then obviously add red dot if that is existing too".
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| What is hidden, and which way? | "↓ +4" below, "↑ +2" above, both in the middle; right on every step of a scroll | yes |
+| Does anything hidden need me, and which way? | a red number beside the arrow it belongs to, only when there is one | yes |
+| Go there | 1 press moves that way | yes, all the way to the end when less than a slot is left |
+
+Must keep: nothing moves the list or covers the first or the last slot when an arrow comes, goes or grows wider.
