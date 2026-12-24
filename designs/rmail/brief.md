@@ -10,7 +10,7 @@ Rouh's reading, not their words: "Rmail" is the inbox of Rouh's own address on r
 
 A mail page where the owner decides who gets in. Mail from somebody new waits for a yes or a no. Everybody let in goes to one of three boxes. What needs an answer, and what is wanted close by, wait in two piles at the foot of the page.
 
-The address went live on the day this was drawn (24 December 2026): mail comes in, and replies go to confirmed senders who wrote first. Writing first to anybody stays off, so the page offers no new letter.
+The address went live on the day this was drawn (24 December 2026): mail comes in, and replies go to confirmed senders who wrote first. Later that day rouh.land opened writing to new people for the first address, so Write stands on the Inbox where it is open, and nowhere else.
 
 ## Who comes here, and how often
 

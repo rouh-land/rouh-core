@@ -275,7 +275,8 @@ def standing(user) -> dict:
     elif relay.chose_connected(rouhmail._owner(user)) is not True:
         state = "alone"
     return {"state": state, "address": row.address, "said": row.said, "told": rouhmail.told(row), "standing": row.standing,
-            "sending": row.sending and row.standing not in ("paused", "cut")}
+            "sending": row.sending and row.standing not in ("paused", "cut"),
+            "writing": row.sending and row.send_new and row.standing not in ("paused", "cut")}
 
 
 def _name(s) -> str:
@@ -717,6 +718,28 @@ def not_sent(user, remote_ids) -> None:
         if t is not None:
             Thread.objects.filter(pk=t.pk).update(unsent=True, new=True, back_at=0)
             _refold([t.sender_id])
+
+
+def write(user, to: str, subject: str, text: str) -> dict:
+    """A new email the owner wrote and pressed Send on, through `rouhmail.write`; its conversation."""
+    from . import rouhmail
+
+    to = str(to or "").strip()
+    if not re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", to):
+        raise Refused("Write one email address, such as name@example.com.")
+    if not str(text or "").strip():
+        raise Refused("Write the message first.")
+    try:
+        out = rouhmail.write(user, to, " ".join(str(subject or "").split())[:300], str(text))
+    except rouhmail.Refused as exc:
+        raise Refused(str(exc)) from None
+    _S, Thread, _F, Msg = _models()
+    tid = Msg.objects.filter(**_me(user), pk=out["id"]).values_list("thread_id", flat=True).first() or 0
+    t = Thread.objects.filter(**_me(user), pk=tid).select_related("sender").first()
+    if t is not None and not t.sender.verdict:
+        # Somebody who waited at the door: writing to them lets them in.
+        decide(user, t.sender_id, verdict="yes")
+    return {"id": tid, "counts": counts(user)}
 
 
 # --- telling -------------------------------------------------------------------------------------------------------

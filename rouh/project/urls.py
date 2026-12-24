@@ -1126,6 +1126,7 @@ urlpatterns = [
     path("api/rmail/act", rmail_web.act),
     path("api/rmail/sender", rmail_web.sender),
     path("api/rmail/reply", rmail_web.reply),
+    path("api/rmail/write", rmail_web.write),
     path("api/rmail/file/<int:message>/<int:part>", rmail_web.file),
     # Ideas: things Rouh can do for the person, and the ones they hid (`rouh/web/ideas.py`).
     path("api/ideas", ideas_web.page),

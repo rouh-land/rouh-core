@@ -6,7 +6,7 @@
    be answered or kept at hand waits in two piles at the foot.
 
    It draws everything under the layer's heading in `#rmlBody`, by the place after /rmail in the address:
-   nothing (Inbox), reading, receipts, people, later, aside, back, files, kept-out, trash, find/<words>, answer,
+   nothing (Inbox), reading, receipts, people, later, aside, back, files, kept-out, trash, find/<words>, answer, write,
    t/<conversation>, together/<ids>, from/<sender>. Every word of an email is drawn as text, never as markup, and
    nothing in one is loaded. Each list is read only while the page is open; the number in the menu comes with the
    other sidebar numbers (`rouh/sidebar_counts.py`) and the server's `rmail` message. Styles: rmailpage.css
@@ -16,7 +16,7 @@
 
   var API = '/api/rmail';
   var S = { shown: false, place: '', data: {}, pages: {}, error: '', picked: {}, menu: '', toast: null, toastTimer: 0, drafts: {},
-    replying: 0, empty: 0, sending: 0, sent: {}, scroll: {}, prev: {}, long: {}, asked: 0, busy: false, focus: '', whole: {}, checking: false, checked: '', due: 0 };
+    replying: 0, empty: 0, letter: { to: '', subject: '', text: '' }, refused: '', sending: 0, sent: {}, scroll: {}, prev: {}, long: {}, asked: 0, busy: false, focus: '', whole: {}, checking: false, checked: '', due: 0 };
 
   var BOX = { inbox: 'Inbox', reading: 'Reading', receipts: 'Receipts' };
   var KIND = { pictures: 'Pictures', documents: 'Documents', sheets: 'Sheets', calendar: 'Calendar', other: 'Other' };
@@ -106,7 +106,7 @@
     if (!quiet && !up && was !== place) S.prev[place] = was;
     if (b && !quiet) S.scroll[S.place] = b.scrollTop;
     S.place = place || '';
-    S.picked = {}; S.menu = ''; S.error = ''; S.replying = 0; S.checked = '';
+    S.picked = {}; S.menu = ''; S.error = ''; S.replying = 0; S.refused = ''; S.checked = '';
     if (!quiet && host().address) host().address(S.place);
     draw();
     if (b) b.scrollTop = S.scroll[S.place] || 0;
@@ -120,7 +120,8 @@
   }
 
   function listUrl(after) {
-    var a = at(), q = 'view=' + a.view;
+    // Write shows no list; it needs only how the address stands.
+    var a = at(), q = 'view=' + (a.view === 'write' ? 'back' : a.view);
     if (a.view === 'find') q += '&q=' + encodeURIComponent(a.arg);
     if (a.view === 'files' && a.arg) q += '&kind=' + encodeURIComponent(a.arg);
     if (a.view === 'from') q += '&sender=' + encodeURIComponent(a.arg);
@@ -324,9 +325,36 @@
       (r.files ? '<span role="img" aria-label="' + many(r.files, 'file', 'files') + '">' + svg('clip') + '</span>' : '') + '</span></span></li>';
   }
 
+  /** A new email. Its words stay here until it is sent. */
+  function writing(d) {
+    var n = S.letter;
+    function field(k, name, type, more) { return '<label for="rmlW' + k + '">' + name + '</label><input id="rmlW' + k + '" data-letter="' + k + '" type="' + type + '" value="' + esc(n[k]) + '"' + more + '>'; }
+    if (!d.writing) return head('Write') + none('', 'rouh.land has not opened writing to new people for this address yet. You can answer whoever writes.');
+    return head('New email') + '<form class="rml-letter-new" data-form="write" novalidate><p class="rml-sub">From Rouh\'s address, ' + esc(d.address) + '</p>' +
+      field('to', 'To', 'email', ' autocomplete="off" autocapitalize="none" spellcheck="false"') + field('subject', 'Subject', 'text', ' autocomplete="off" maxlength="300"') +
+      '<label for="rmlWtext">Message</label><textarea id="rmlWtext" data-letter="text" rows="8">' + esc(n.text) + '</textarea>' +
+      (S.refused ? '<p class="rml-flag" role="alert">' + svg('warn') + '<span>' + esc(S.refused) + '</span></p>' : '') +
+      '<div><button type="submit" class="rml-btn primary"' + (S.sending ? ' disabled' : '') + '>' + (S.sending ? 'Sending...' : 'Send') + '</button></div></form>';
+  }
+  function post() {
+    if (S.sending) return;
+    var n = S.letter;
+    S.refused = '';
+    S.sending = -1;
+    draw();
+    call('POST', API + '/write', n).then(function (j) {
+      S.sending = 0;
+      S.letter = { to: '', subject: '', text: '' };
+      stale();
+      count(j.counts);
+      go(j.id ? 't/' + j.id : '', false, true);
+    }).catch(function (e) { S.sending = 0; S.refused = e.message; draw(); });
+  }
+
   var LISTS = {
+    write: function (d) { return writing(d); },
     inbox: function (d, a) {
-      var n = d.counts.new + d.counts.due, h = tabs(a, d) + '<header><h2 class="rml-lede" data-top tabindex="-1">' + (n ? many(n, 'new conversation', 'new conversations') + '.' : 'Nothing new.') + '</h2>' + address(d) + '</header>';
+      var n = d.counts.new + d.counts.due, h = tabs(a, d) + '<header><h2 class="rml-lede" data-top tabindex="-1">' + (n ? many(n, 'new conversation', 'new conversations') + '.' : 'Nothing new.') + '</h2>' + (d.writing ? '<button type="button" class="rml-btn rml-write" data-go="write">Write</button>' : '') + address(d) + '</header>';
       if (d.waiting && d.waiting.length) {
         var c = d.counts.people, names = d.waiting.map(function (p) { return p.name + (p.confirmed ? '' : ' (may be pretending)'); });
         h += '<button type="button" class="rml-door" data-go="people">' + svg('door') + '<span><strong>' + many(c, 'person is', 'people are') + ' writing to you for the first time</strong><span>' +
@@ -452,7 +480,7 @@
     var title = '<h2 class="rml-lede" ' + (one ? 'data-top tabindex="-1"' : '') + '>' + esc(t.title) + '</h2>';
     var where = !one ? '' : t.trashed ? 'Trash' : t.box === 'reading' || t.box === 'receipts' ? BOX[t.box] : '';
     var h = '<article class="rml-thread" data-thread="' + t.id + '"><header class="rml-head">' + (one ? '<button type="button" class="rml-round" data-do="up" aria-label="Back">' + svg('back') + '</button>' : '') + '<div>' + title +
-      '<p class="rml-sub"><button type="button" class="rml-name" data-go="from/' + t.sender + '">About ' + esc(t.who) + '</button>' + (where ? '<span>' + where + '</span>' : '') + (t.muted ? '<span>Muted</span>' : '') +
+      '<p class="rml-sub"><button type="button" class="rml-name" data-go="from/' + t.sender + '">' + (t.reply_to ? 'About ' : 'To ') + esc(t.who) + '</button>' + (where ? '<span>' + where + '</span>' : '') + (t.muted ? '<span>Muted</span>' : '') +
       (t.renamed && t.subject ? '<span>Their subject: ' + esc(t.subject) + '</span>' : '') + (t.back_at && t.back_at * 1000 > Date.now() ? '<span>Back ' + when(t.back_at, true) + '</span>' : '') + '</p></div></header>';
     if (t.note) h += '<button type="button" class="rml-note big" data-do="note" data-id="' + t.id + '" aria-label="Change the note: ' + esc(t.note) + '">' + svg('note') + '<span>' + esc(t.note) + '</span></button>';
     var forged = t.messages.some(function (m) { return !m.out && !m.confirmed; });
@@ -474,11 +502,11 @@
     else if (t.box === 'out' && one) h += '<div class="rml-ask"><p>You keep ' + esc(t.who) + ' out.</p><div class="rml-doors"><button type="button" class="rml-btn" data-decide="' + t.sender + ':yes:inbox" data-name="' + esc(t.who) + '">Let in</button></div></div>';
     else if (S.replying === t.id) h += box(t);
     else if (!one && !t.no_reply) h += '<div><button type="button" class="rml-btn" data-do="reply" data-id="' + t.id + '">' + svg('reply') + 'Reply</button></div>';
-    if (one && t.no_reply && !forged && t.box !== 'out' && !(d.told && t.no_reply === d.said) && t.box !== 'people') h += '<p class="rml-sub">' + esc(t.no_reply) + '</p>';
+    if (one && t.no_reply && t.reply_to && !forged && t.box !== 'out' && !(d.told && t.no_reply === d.said) && t.box !== 'people') h += '<p class="rml-sub">' + esc(t.no_reply) + '</p>';
     return h + '</article>';
   }
   function message(m, open, t, known) {
-    var top = '<b>' + (m.out ? 'Your reply' : esc(m.name)) + '</b>' + (!known && !m.out && m.name !== m.from ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
+    var top = '<b>' + (m.out ? (t && !t.reply_to ? 'Your email' : 'Your reply') : esc(m.name)) + '</b>' + (!known && !m.out && m.name !== m.from ? '<span class="rml-addr">' + esc(m.from) + '</span>' : '') + '<time>' + when(m.at, true) + '</time>';
     var state = !m.out ? '' : m.state === 'queued' ? '<p class="rml-sub">On its way.</p>' : m.state === 'failed' || m.state === 'refused' ? '<p class="rml-flag">' + svg('warn') + '<span>Not sent. ' + esc(m.why || 'rouh.land gave no reason.') + '</span></p>' + (t && !t.no_reply ? '<div><button type="button" class="rml-btn" data-again="' + m.id + '" data-id="' + t.id + '">Write it again</button></div>' : '') : '';
     var inside = '<div class="rml-words">' + (m.text ? linked(m.text) : m.files.length ? '' : '<span class="rml-sub">No words.</span>') + '</div>' +
       (m.quoted ? '<details class="rml-quoted"><summary>What they answered to</summary><div class="rml-words">' + linked(m.quoted) + '</div></details>' : '') +
@@ -513,7 +541,7 @@
     } else if (on && a.view === 't' && d.threads.length && d.threads[0].box !== 'people' && S.replying !== d.threads[0].id) {
       var t = d.threads[0];
       h = '<div class="rml-bar" role="toolbar" aria-label="With this conversation">' + (t.trashed ? act('restore', 'inbox', 'Put back') : t.box === 'out' ? '' :
-        (t.no_reply ? '' : act('reply', 'reply', 'Reply', t.answered ? '' : 'primary')) + act(t.pile === 'later' ? 'done' : 'later', 'later', 'Reply later', '', t.pile === 'later') + act(t.pile === 'aside' ? 'done' : 'aside', 'aside', 'Set aside', '', t.pile === 'aside') +
+        (t.no_reply ? '' : act('reply', 'reply', 'Reply', t.answered ? '' : 'primary')) + (t.reply_to || t.pile === 'later' ? act(t.pile === 'later' ? 'done' : 'later', 'later', 'Reply later', '', t.pile === 'later') : '') + act(t.pile === 'aside' ? 'done' : 'aside', 'aside', 'Set aside', '', t.pile === 'aside') +
         act('back', 'bring', 'Remind me') + moreBtn([['do:rename', 'pencil', 'Rename'], ['do:note', 'note', t.note ? 'Change the note' : 'Note to self'], t.box !== 'inbox' && ['do:move-inbox', 'inbox', 'Move to Inbox'], t.box !== 'reading' && ['do:move-reading', 'reading', 'Move to Reading'],
           t.box !== 'receipts' && ['do:move-receipts', 'receipts', 'Move to Receipts'], ['do:new', 'eye', 'Mark as new'], ['do:' + (t.muted ? 'unmute' : 'mute'), 'mute', t.muted ? 'Stop muting' : 'Mute'], ['do:trash', 'trash', 'Trash']])) + '</div>';
       if (t.box === 'out') h = '';
@@ -749,6 +777,10 @@
         grow(e.target);
         if (S.empty) { S.empty = 0; var no = e.target.form.querySelector('[role="alert"]'); if (no) no.remove(); }
       }
+      if (e.target.dataset.letter) {
+        S.letter[e.target.dataset.letter] = e.target.value;
+        if (S.refused) { S.refused = ''; var red = e.target.form.querySelector('[role="alert"]'); if (red) red.remove(); }
+        if (e.target.id === 'rmlWtext') grow(e.target); }
       if (e.target.id === 'rmlFind') {
         S.q = e.target.value;
         clearTimeout(S.due);
@@ -759,6 +791,7 @@
       if (e.target.closest('#rmlDialog')) return;
       e.preventDefault();
       if (e.target.dataset.form === 'reply') send(Number(e.target.dataset.id));
+      if (e.target.dataset.form === 'write') post();
     });
     v.addEventListener('keydown', keyed);
   }

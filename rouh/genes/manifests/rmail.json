@@ -35,7 +35,7 @@
     "permissions": [
       "shows the mail of Rouh's own rouhmail.com address to its owner, as plain text, with no picture in it loaded",
       "keeps who the owner let in or kept out, where each sender's mail goes, and what they did with each conversation",
-      "sends a reply, through rouh.land, only when the owner presses Send reply, and only to a sender whose own domain confirmed them",
+      "sends a reply, through rouh.land, only when the owner presses Send reply, and only to a sender whose own domain confirmed them; and a new email to one person when they press Send in it, where rouh.land has opened that",
       "says a notice about new mail only for a sender the owner asked to be told about"
     ],
     "accounts": [],

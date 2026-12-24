@@ -30,3 +30,7 @@ Let in and Keep out are two buttons in the same places on every card, the safer 
 ## After the third (3151, managed it in 9 steps)
 
 No accent on Let in, which read as advice; "On its way" alone. Landed by the rule after three rounds; what is left on the list: whose name the person sees, an Undo after sending, pictures shown in a message, three ways of "not now" told apart, and what floats over every page of Rouh.
+
+## Write, a small change the same day
+
+rouh.land opened writing to new people, so the Inbox has Write. Subtraction: 6 found, 5 taken away (the pencil, the sample address, "email" on Send, the resize corner on a phone, "No words." on an empty letter, which can no longer be sent). Kept: "Rouh's address" on the From line, which three trials asked for. A first letter is "Your email", not "Your reply".

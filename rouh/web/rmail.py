@@ -6,6 +6,7 @@
                              unmute, trash, restore, rename, note, merge, undo; answers what each was, for Undo
     POST /api/rmail/sender   {id, verdict, box, bundled, notify}: the owner's word on a sender
     POST /api/rmail/reply    {id, text}: an answer to a conversation's last message, through rouh.land
+    POST /api/rmail/write    {to, subject, text}: a new email to one person, where rouh.land has opened that
     GET  /api/rmail/file/<message>/<part>           a file that came with a message, always as a download
 
 The owner's and nobody else's: everybody else signed in is told so.
@@ -68,15 +69,25 @@ async def sender(request: HttpRequest):
     return await _do(request, lambda r, me: r.decide(me, b.get("id"), **said), tell=True)
 
 
-@only("POST")
-async def reply(request: HttpRequest):
+async def _send(request, work):
     me, no = await _owner(request)
     if no:
         return no
-    if sends.too_many("reply:" + str(me.user_id)):
+    if sends.too_many("send:" + str(me.user_id)):
         return refuse(TOO_MANY, 429)
+    return await _do(request, work, tell=True)
+
+
+@only("POST")
+async def reply(request: HttpRequest):
     b = body_of(request)
-    return await _do(request, lambda r, who: r.reply(who, b.get("id"), str(b.get("text") or "")), tell=True)
+    return await _send(request, lambda r, me: r.reply(me, b.get("id"), str(b.get("text") or "")))
+
+
+@only("POST")
+async def write(request: HttpRequest):
+    b = body_of(request)
+    return await _send(request, lambda r, me: r.write(me, str(b.get("to") or ""), str(b.get("subject") or ""), str(b.get("text") or "")))
 
 
 @only("GET")

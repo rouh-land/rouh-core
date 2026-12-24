@@ -30197,7 +30197,7 @@
     "#rmlView .rml-btn[type=\"submit\"]"
    ],
    "name": "A step in Rmail",
-   "say": "Does what it says: sends the answer you wrote to this one person, shows older lines, asks rouh.land again, or undoes the last thing you did. Only Send reply lets anything leave Rouh.",
+   "say": "Does what it says: sends what you wrote to this one person, shows older lines, asks rouh.land again, or undoes the last thing you did. Only Send reply and Send let anything leave Rouh.",
    "guide": [
     "settings-connections#Rouh's own address"
    ],
@@ -30211,8 +30211,8 @@
     "#rmlView .rml-btn[data-go]",
     "#rmlView .rml-btn[data-whole]"
    ],
-   "name": "Read or answer in one go",
-   "say": "Opens the emails it names on one page, one under another, so you read or answer them without going back to the list between them. Opened ones count as seen.",
+   "name": "Read, answer or write",
+   "say": "Opens what it names: several emails on one page, to read or answer without going back to the list between them, or an empty new email from Rouh's address. Nothing is sent by opening it.",
    "guide": [
     "settings-connections#Rouh's own address"
    ],

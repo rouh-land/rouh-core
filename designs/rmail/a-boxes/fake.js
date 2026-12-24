@@ -87,12 +87,12 @@ function people(list) {
     return Object.assign({}, p, { n: mine.length, thread: r.id, title: r.title, preview: r.preview, at: r.at });
   });
 }
-function standing() { return { state: MODE === 'off' ? 'off' : MODE === 'choose' ? 'choose' : MODE === 'away' ? 'trouble' : 'ready', address: MODE === 'off' || MODE === 'choose' ? '' : 'quiet.harbour@rouhmail.com', said: MODE === 'off' ? 'Rouh\'s own email addresses are not switched on yet.' : MODE === 'away' ? 'rouh.land could not be reached. It is asked again by itself.' : MODE === 'paused' ? 'Sending from this address is paused: three letters came back in one day. Mail still comes in. Write to abuse@rouhmail.com to object.' : '', told: MODE === 'paused', sending: MODE !== 'paused' && MODE !== 'nosend', any: ['off', 'choose', 'away'].indexOf(MODE) < 0 && T.length > 0 }; }
+function standing() { return { state: MODE === 'off' ? 'off' : MODE === 'choose' ? 'choose' : MODE === 'away' ? 'trouble' : 'ready', address: MODE === 'off' || MODE === 'choose' ? '' : 'quiet.harbour@rouhmail.com', said: MODE === 'off' ? 'Rouh\'s own email addresses are not switched on yet.' : MODE === 'away' ? 'rouh.land could not be reached. It is asked again by itself.' : MODE === 'paused' ? 'Sending from this address is paused: three letters came back in one day. Mail still comes in. Write to abuse@rouhmail.com to object.' : '', told: MODE === 'paused', sending: MODE !== 'paused' && MODE !== 'nosend', writing: MODE !== 'paused' && MODE !== 'nosend', any: ['off', 'choose', 'away'].indexOf(MODE) < 0 && T.length > 0 }; }
 function answerGet(u) {
   var q = u.searchParams, v = q.get('view'), after = Number(q.get('after') || 0), out = Object.assign({ view: v, counts: counts(), rows: [], more: '' }, standing());
   if (/threads$/.test(u.pathname)) {
     out.threads = q.get('ids').split(',').map(function (i) { return T.filter(function (t) { return t.id === Number(i); })[0]; }).filter(Boolean).map(function (t) {
-      return Object.assign(row(t), { person: P[t.p], earlier: 0, messages: t.messages, reply_to: P[t.p].name, no_reply: !P[t.p].confirmed ? P[t.p].addr.split('@')[1] + ' did not confirm that this came from them, so Rouh does not answer it.' : boxOf(t) === 'people' ? 'Let them in first, then you can answer.' : MODE === 'paused' ? standing().said : MODE === 'nosend' ? 'Replies are not switched on yet at rouh.land.' : '' });
+      return Object.assign(row(t), { person: P[t.p], earlier: 0, messages: t.messages, reply_to: t.messages.some(function (m) { return !m.out; }) ? P[t.p].name : '', no_reply: !P[t.p].confirmed ? P[t.p].addr.split('@')[1] + ' did not confirm that this came from them, so Rouh does not answer it.' : boxOf(t) === 'people' ? 'Let them in first, then you can answer.' : MODE === 'paused' ? standing().said : MODE === 'nosend' ? 'Replies are not switched on yet at rouh.land.' : '' });
     });
     return out;
   }
@@ -126,6 +126,7 @@ function answerPost(path, b) {
   var t = Date.now() / 1000;
   if (/sender$/.test(path)) { var p = P[b.id], was = { verdict: p.verdict, box: p.box }; ['verdict', 'box', 'bundled', 'notify'].forEach(function (k) { if (k in b) p[k] = b[k]; }); return { person: p, was: was, counts: counts() }; }
   if (/reply$/.test(path)) { var c = T.filter(function (x) { return x.id === b.id; })[0]; c.messages.push(me(c.p, 0, b.text, { state: 'queued' })); c.pile = ''; c.isnew = false; return answerGet(new URL('/api/rmail/threads?ids=' + b.id, 'http://x.example')); }
+  if (/write$/.test(path)) { person(99, b.to, b.to, 'yes'); talk(99, b.subject, [me(99, 0, b.text, { state: 'queued' })]); return { id: T.length, counts: counts() }; }
   if (/check$/.test(path)) return { state: standing().state, notice: MODE === 'off' ? 'Still not on.' : MODE === 'away' ? 'rouh.land still cannot be reached.' : 'Nothing new.' };
   if (b.do === 'undo') { b.was.forEach(function (w) { Object.assign(T.filter(function (x) { return x.id === w.id; })[0], w); }); return { was: [], counts: counts() }; }
   var mine = T.filter(function (x) { return b.ids.indexOf(x.id) >= 0; });

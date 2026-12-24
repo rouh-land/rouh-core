@@ -213,6 +213,15 @@ a.rml-file:hover { border-color: var(--dim); }
 .rml-done { margin: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--good); font-size: 15px; }
 @container (min-width: 760px) { .rml-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } .rml-pair-box { position: sticky; top: 8px; } }
 
+/* ---- a new email ---- */
+.rml-at-inbox > header { position: relative; }
+.rml-write { position: absolute; right: 0; top: -4px; }
+.rml-letter-new { display: grid; gap: 8px; max-width: 646px; padding: 0 3px; }
+.rml-letter-new label { margin-top: 6px; font-size: 14px; color: var(--dim); }
+.rml-letter-new textarea { min-height: 200px; }
+.rml-letter-new > div { margin-top: 6px; }
+@media (pointer: coarse) { .rml-view textarea { resize: none; } }
+
 /* ---- Find ---- */
 .rml-find { position: relative; display: block; }
 .rml-find .rml-ico { position: absolute; left: 14px; top: 12px; color: var(--dim); pointer-events: none; }
@@ -290,6 +299,10 @@ a.rml-file:hover { border-color: var(--dim); }
   .rml-msg time { margin-left: 0; }
   .rml-files li { grid-template-columns: minmax(0, 1fr) 72px; gap: 0 12px; }
   .rml-files .rml-file { grid-column: 1 / -1; }
+  /* Send stands on the right: Rouh's round menu button is at the left of a phone's foot. */
+  .rml-reply > div { flex-flow: row-reverse wrap; }
+  .rml-reply [role="alert"] { flex: 1 0 100%; order: -1; text-align: right; }
+  .rml-letter-new > div { display: flex; justify-content: flex-end; }
   .rml-piles { gap: 12px; }
   .rml-pile { flex: 1 1 0; padding: 0 12px; }
   .rml-bar { justify-content: space-between; gap: 0; }
