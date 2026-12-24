@@ -58,3 +58,15 @@ Must keep, untouched: the 4 dashes, no spinner, one red number, the name card at
 ## Where I scroll it is where it stays (24 December 2026)
 
 "I scrolled to the end to reach the last ones: they stay in front of me." Target: 1 scroll, the last slot whole above the count, and nothing moves by itself afterwards, whatever changes in the list. Must keep: the count of what is out of view with its red number, History at the foot, the open slot shown when it is opened from elsewhere.
+
+## Small change, 24 December 2026 (evening): nothing switches while I scroll
+
+Petar: "don't make a switch ... just keep the gradient on, make it whatever length you think is adequate for always on"; "the numbers should change as we scroll, not when the scroll stops".
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Scroll the bar up and down | both ends look the same at the top, in the middle and at the end; nothing appears or goes | yes: one fade at each end, always on |
+| How many are left, and how many need me? | the count and the red number are right on every step of the scroll | yes: they change as each slot goes past the edge |
+| Reach the first or the last slot | whole, not faded | yes: at either end the fade lies over the list's own empty room |
+
+Must keep: the bar stays where it is scrolled; the first circle's top is the title bar's top.

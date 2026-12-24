@@ -54,3 +54,8 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 - The count's room is there for as long as the slots do not fit without it (`stripRoom`), at either end too. It used to be taken out and put back on every look, and Safari then moved a list standing at its end up by 36 px, under the count.
 - After a redraw the first slot on screen is where it was, whatever came or went above it; at the end, the bar stays at the end (`stripPlaceNow`, `stripPlaceBack`). A slot folded or opened stays under the pointer.
 - The count says how many are below, and at the end, where nothing is, "Top", which is where a press there goes. **Replaced:** it counted what was above as well, so "+3" stood under the very last slot. The red number still counts everything out of view that needs the person, above or below.
+
+## The ends always fade, and the count is live (24 December 2026, evening)
+
+- Both ends of the list fade over 12 px (`--crr-fade`, one page gap), always. **Replaced:** 28 px fades that came and went with where the list stood (`more-above`, `more-below`). The list's own padding at each end is as long as the fade, so the first and the last slot are whole.
+- The count and its red number are worked out on every step of a scroll. **Replaced:** 120 ms after it stopped. The pill is written again only when it says something else.

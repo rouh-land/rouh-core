@@ -40,8 +40,8 @@ var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'A
   'September', 'October', 'November', 'December'];
 
 /** Where the Active bar stands (`stripPlaceNow`). @typedef {{top: number, end: boolean, slots: {id: string, top: number, seen: boolean}[]}} StripPlace */
-/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripTimer: number, stripHere: number, stripPlace: StripPlace|null, stripHold: number}} */
-var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripTimer: 0, stripHere: 0, stripPlace: null, stripHold: 0 };
+/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripHere: number, stripPlace: StripPlace|null, stripHold: number}} */
+var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripHere: 0, stripPlace: null, stripHold: 0 };
 
 (function read() {
   try {
@@ -933,7 +933,7 @@ function stripParts(strip) {
   if (list) return list;
   list = el('ol', 'crr-slist');
   list.setAttribute('aria-label', 'Active slots');
-  list.addEventListener('scroll', function () { cardHide(); window.clearTimeout(ROOM.stripTimer); ROOM.stripTimer = window.setTimeout(stripMore, 120); }, { passive: true });
+  list.addEventListener('scroll', function () { cardHide(); stripMore(); }, { passive: true });
   strip.appendChild(list);
   var foot = el('div', 'crr-sfoot');
   var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore'));
@@ -1070,7 +1070,8 @@ function drawStrip() {
 }
 
 /* "+6 ●2" at the foot of the bar: how many slots are below what is on screen, and how many out of view
-   need him, above or below, so one that does is never hidden without a sign. Pressed, the list moves on
+   need him, above or below, so one that does is never hidden without a sign. It follows the scroll as it
+   goes, never once it has stopped (Petar, 24 December 2026). Pressed, the list moves on
    to what is below. With nothing below it says "Top" and goes there: until 24 December 2026 it counted
    what was above too, and so said "+3" under the very last slot. Never an arrow (Petar, 21 December 2026:
    "there is an arrow that appears when all slots are filled ... I don't like it. Can we remove it?"). */
@@ -1080,7 +1081,7 @@ function stripMore() {
   var list = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-slist'));
   var more = /** @type {HTMLElement|null} */ (strip.querySelector('.crr-smore'));
   if (!list || !more) return;
-  if (!stripRoom(strip)) { list.classList.remove('more-above', 'more-below'); return; }
+  if (!stripRoom(strip)) return;
   var box = list.getBoundingClientRect(), above = 0, below = 0, turn = 0;
   var out = function (/** @type {Element|null} */ node) {
     if (!node) return false;
@@ -1100,11 +1101,13 @@ function stripMore() {
       if (out(sub) && sub.querySelector('.crr-reddot')) turn++;
     });
   });
-  list.classList.toggle('more-above', list.scrollTop > 4);
-  list.classList.toggle('more-below', list.scrollTop + list.clientHeight < list.scrollHeight - 4);
   // With only a slot's edge out of view there is nothing to say: its room is kept, empty.
   more.classList.toggle('none', !above && !below);
   more.setAttribute('data-to', below ? 'down' : 'top');
+  // Asked on every step of a scroll, so it is written again only when it says something else.
+  var said = below + ' ' + turn;
+  if (more.getAttribute('data-said') === said) return;
+  more.setAttribute('data-said', said);
   more.textContent = below ? '+' + below : 'Top';
   if (turn) { more.appendChild(document.createTextNode(' ')); more.appendChild(el('b', null, '●' + turn)); }
   more.setAttribute('aria-label', (below ? below + ' more below in Active' : 'Back to the top of Active')
