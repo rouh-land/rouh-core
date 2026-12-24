@@ -3,7 +3,7 @@
 Settings gains one line, **Rmail**, after Your Rouh: a page of its own at `/anatomy/rouh-mail`. One page, four cards, by how often each is wanted.
 
 1. **Address**: each address with Copy, how many replies it sent today, and what is wrong with it if anything is. Add an address when there is room for one. (Journeys 2, 5)
-2. **Plan**: one sentence that says what you have, with the next payment; three limits as bars, used against allowed, each with what the upgrade makes of it; then the one thing to do from here: upgrade, keep it, or mend the card. Smaller: by the year; card, invoices and billing, which open on rouh.land; go back to free; withdraw. (3, 4, 6, 7, 8, 9)
+2. **Plan**: one sentence that says what you have, with the next payment; three limits as bars, used against allowed, each with what the upgrade makes of it; then the one thing to do from here: upgrade, keep it, or mend the card. Smaller: change plan, cancel, billing and invoices, withdraw. Every one of them opens rouh.land, where it is done, and comes back (Petar, 24 December 2026). (3, 4, 6, 7, 8, 9)
 3. **Mail**: the way to the inbox, Check for mail now, when Rouh last looked, what was never collected. The mail itself is read and answered in Rmail, under Work, which landed the same day. (1)
 4. **If this machine is lost**: the mail recovery key. 
 

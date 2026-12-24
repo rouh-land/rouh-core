@@ -323,12 +323,12 @@ def plan_look(user, ask="") -> dict:
 
 
 def plan_ask(user, body: dict, back: str) -> dict:
-    """What the owner pressed: start, cancel, keep, withdraw, portal or yearly. rouh.land does it with Stripe within
-    seconds and `plan_look` says when. No card and no payment ever passes this Rouh. `back` is this page."""
+    """rouh.land's page for this Rouh's plan, at what the owner pressed: `do` is start, change, keep, card, cancel or
+    withdraw. It is done there, with nobody signing in twice, because this Rouh signs for the page; no card, no payment
+    and no change of a plan ever passes this Rouh. `back` is this page, where rouh.land leads back to."""
     user = _owner(user)
     try:
-        got = _ask(user, "plan/ask", {"what": str(body.get("what") or "")[:20], "interval": str(body.get("interval") or "")[:10],
-                                      "terms": str(body.get("terms") or "")[:20], "back": back})
+        got = _ask(user, "plan/ask", {"what": "open", "do": str(body.get("do") or "")[:20], "back": back})
     except Away:
         raise Refused(SAID_AWAY) from None
     out = _plan_answer(user, got)

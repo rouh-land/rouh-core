@@ -13,8 +13,8 @@
     POST /api/settings/rouh-address/restore   {key}: bring back the mail kept locked with that key; how far
                                               it is comes with GET /api/settings/rouh-address
     GET  /api/settings/rouh-address/plan?ask= the plan as rouh.land has it now, and how the thing asked for stands
-    POST /api/settings/rouh-address/plan      {what, interval, terms}: start, cancel, keep, withdraw, portal or
-                                              yearly; a payment page is an address in the answer, once it is ready
+    POST /api/settings/rouh-address/plan      {do}: rouh.land's page for the plan, at start, change, keep, card, cancel
+                                              or withdraw: it is all done there, and leads back here
     POST /api/rouhmail/wake                   rouh.land's nudge that mail waits, on the token this
                                               Rouh gave it (`Authorization: Bearer`); it carries nothing
 

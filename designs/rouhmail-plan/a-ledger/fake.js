@@ -29,13 +29,13 @@ function world(h) {
             restore: {}, messages: MAILS, addresses: [address('robin', 10, 3, { next: { cap: 25, at: iso(12) } })] };
   var many = function () { d.addresses = [address('robin', 200, 14), address('quiet.otter', 10, 2, { next: { cap: 25, at: iso(9) } }), address('harbour.desk', 25, 0)]; };
   h = h.replace(/^app-?/, '');
-  if (/^(paid|sure|late|ending|grace|withdrawn|asleep|withdraw|five|new|included|adding|year|paused)/.test(h)) many();
+  if (/^(paid|failed|sure|late|ending|grace|withdrawn|asleep|withdraw|five|new|included|adding|year|paused)/.test(h)) many();
   if (h === 'five') { d.addresses.push(address('maximiliana.konstantinova.home', 10, 0), address('orders', 10, 10)); }
   if (h === 'new' || h === 'thanks' || h === 'back') d.addresses = [address('robin', 10, 3, { next: { cap: 25, at: iso(12) } })];
   if (h === 'long') d.addresses = [address('maximiliana.konstantinova.home', 50, 50)];
   if (h === 'paused') { d.addresses[1].standing = 'paused'; d.addresses[1].sending = false; d.addresses[1].said = 'Sending is paused: two people marked its mail as spam. It still receives. Write to abuse@rouh.is if that is wrong.'; }
   d.plan = plan('free', d);
-  if (/^(paid|sure|adding|five|paused|new|withdraw$|thanks)/.test(h)) d.plan = plan('paid', d, { withdraw_until: /^(new|withdraw|thanks)/.test(h) ? iso(11) : '', period_end: h === 'thanks' ? iso(31) : iso(21) });
+  if (/^(paid|failed|sure|adding|five|paused|new|withdraw$|thanks)/.test(h)) d.plan = plan('paid', d, { withdraw_until: /^(new|withdraw|thanks)/.test(h) ? iso(11) : '', period_end: h === 'thanks' ? iso(31) : iso(21) });
   if (h === 'year') d.plan = plan('paid', d, { interval: 'year', cents: 6000, period_end: iso(300) });
   if (h === 'ending') d.plan = plan('ending', d);
   if (h === 'late') d.plan = plan('late', d, { until: iso(9) });
@@ -58,7 +58,6 @@ function world(h) {
   return d;
 }
 var DATA = world(H);
-var ASK = { id: 'a1', state: 'new', n: 0 };
 window.fetch = function (url, opts) {
   var body = opts && opts.body ? JSON.parse(opts.body) : {}, out = DATA;
   var look = function (n) { return n === 'anna' ? { state: 'taken', name: n, why: n + AT + ' is taken.' } : { state: 'free', name: n, address: n + AT, terms: 'v' }; };
@@ -67,21 +66,13 @@ window.fetch = function (url, opts) {
   else if (/message/.test(url)) { var m = MAILS.filter(function (x) { return String(x.id) === url.split('=')[1]; })[0]; out = Object.assign({}, m, { files: [] }); }
   else if (/key$/.test(url)) out = { key: 'RMAIL-7K2M9-4QHTX-1C8VN-E5RJD-3WBPA', text: '', file: 'k.txt' };
   else if (/address\/plan/.test(url)) {
-    if (opts && opts.method === 'POST') { ASK = { id: 'a1', what: body.what, state: 'new', n: 0 }; out = { ask: ASK }; }
-    else {
-      if (ASK.state === 'new' && ++ASK.n > 0 && ASK.what && !/^(start|portal|yearly)$/.test(ASK.what)) {
-        ASK.state = 'done';
-        DATA = world(ASK.what === 'cancel' ? 'ending' : ASK.what === 'keep' ? 'paid' : 'grace');
-      }
-      out = { ask: ASK, summary: DATA };
-    }
+    if (opts && opts.method === 'POST') out = H === 'failed' ? { ask: { url: '' } } : new Promise(function () {});
+    else out = { ask: null, summary: DATA };
   }
-  return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(JSON.stringify(out))); } }); }, 60); });
+  return Promise.resolve(out).then(function (out) { return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(JSON.stringify(out))); } }); }, 60); }); });
 };
 function start() {
   rmailLoad().then(function () {
-    if (/^sure|-sure$/.test(H)) $('rmailDown').click();
-    if (/^withdraw$|-withdraw$/.test(H)) $('rmailWithdraw').click();
     if (H === 'adding') $('rmailAdd').click();
     if (H === 'opening') $('rmailUpgrade').click();
     if (H === 'open') document.querySelector('.rmail-pick').click();
@@ -90,6 +81,6 @@ function start() {
     if (H === 'thanks') planBackLook();
     if (H === 'more') $('rmailMore').click();
     if (H === 'withdrawn') { PLAN.back = 'Withdrawn. Your money is on its way back, and a confirmation is in your email.'; planDraw(); }
-    if (H === 'failed') { planSay('Stripe did not answer as it should, so nothing was changed and nothing was charged. Try again in a few minutes.', true); planDraw(); }
+    if (H === 'failed') $('rmailDown').click();
   });
 }

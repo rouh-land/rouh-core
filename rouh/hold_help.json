@@ -29992,27 +29992,12 @@
     "#rmailUpgrade"
    ],
    "name": "Upgrade Rmail",
-   "say": "Opens Stripe's page, where you pay for the optional email upgrade at the price on the button: up to five addresses, a higher ceiling for replies, and copies kept longer. Nothing is charged until you confirm there. Rouh itself stays free.",
+   "say": "Opens rouh.land, where you pick paying by the month or the year and then pay: up to five addresses, a higher ceiling for replies, and copies kept longer. Nothing is charged until you confirm there, and it brings you back here. Rouh itself stays free.",
    "guide": [
     "settings-rouh-mail"
    ],
    "first": {
-    "say": "Opens the payment page. Nothing is charged until you confirm there."
-   },
-   "area": "settings"
-  },
-  "s3-rmail-pay": {
-   "at": [
-    "#rmailPay-month",
-    "#rmailPay-year"
-   ],
-   "name": "How to pay",
-   "say": "Picks whether the email upgrade is paid each month or once a year. It only changes the price on the Upgrade button; nothing is bought by picking.",
-   "guide": [
-    "settings-rouh-mail"
-   ],
-   "first": {
-    "say": "Pay by the month, or by the year for less."
+    "say": "Opens rouh.land to pick and pay. Nothing is charged until you confirm there."
    },
    "area": "settings"
   },
@@ -30021,12 +30006,12 @@
     "#rmailCard"
    ],
    "name": "Update your card",
-   "say": "Shows after a payment that failed. Opens Stripe's page for the unpaid bill, where another card pays it at once and the upgrade goes on.",
+   "say": "Shows after a payment that failed. Opens rouh.land, where another card pays the unpaid bill at once and the upgrade goes on.",
    "guide": [
     "settings-rouh-mail"
    ],
    "first": {
-    "say": "Pay with another card, on Stripe's page."
+    "say": "Pay with another card, on rouh.land."
    },
    "area": "settings"
   },
@@ -30034,7 +30019,7 @@
    "at": [
     "#rmailBilling"
    ],
-   "name": "Card, invoices and billing",
+   "name": "Billing and invoices",
    "say": "Opens Billing in your rouh.land account in a new tab: every plan you pay for there, the card, each invoice to open or download, and the name, address and VAT number printed on them.",
    "guide": [
     "settings-rouh-mail"
@@ -30048,8 +30033,8 @@
    "at": [
     "#rmailYearly"
    ],
-   "name": "Pay by the year instead",
-   "say": "Opens Stripe's page with the change from paying each month to paying once a year. It shows what you pay today, less what is left of this month, before you confirm.",
+   "name": "Change plan",
+   "say": "Opens rouh.land, where you can go from paying each month to paying once a year. You see what you pay today, less what is left of this month, before you confirm.",
    "guide": [
     "settings-rouh-mail"
    ],
@@ -30062,13 +30047,13 @@
    "at": [
     "#rmailDown"
    ],
-   "name": "Go back to free",
-   "say": "Shows what changes, and on which day, if you stop paying for the email upgrade. Nothing happens until you press the button under that list. Your first address and all mail in Rouh stay.",
+   "name": "Cancel the upgrade",
+   "say": "Opens rouh.land, which says what changes and on which day if you stop paying for the email upgrade. Nothing ends until you confirm there. Your first address and all mail in Rouh stay.",
    "guide": [
     "settings-rouh-mail"
    ],
    "first": {
-    "say": "Shows what would change first. Nothing happens yet."
+    "say": "Shows what would change first, on rouh.land. Nothing ends yet."
    },
    "area": "settings"
   },
@@ -30077,7 +30062,7 @@
     "#rmailKeep"
    ],
    "name": "Keep the upgrade",
-   "say": "Takes back your going back to free: the upgrade renews on its usual day as if you had never stopped it.",
+   "say": "Opens rouh.land, where one press takes back the cancel: the upgrade renews on its usual day as if you had never stopped it.",
    "guide": [
     "settings-rouh-mail"
    ],
@@ -30091,40 +30076,12 @@
     "#rmailWithdraw"
    ],
    "name": "Withdraw from contract here",
-   "say": "For 14 days after you first pay you can end the upgrade at once with all your money back, for any reason. This shows what changes first; the next press confirms it.",
+   "say": "For 14 days after you first pay you can end the upgrade at once with all your money back, for any reason. Opens rouh.land, which says what changes first; the next press confirms it.",
    "guide": [
     "settings-rouh-mail"
    ],
    "first": {
     "say": "End it now with all your money back. You confirm next."
-   },
-   "area": "settings"
-  },
-  "s3-rmail-sure-yes": {
-   "at": [
-    "#rmailSureYes"
-   ],
-   "name": "Confirm",
-   "say": "Does what the lines above it say: either the upgrade ends on the day named, with nothing more charged, or, when you are withdrawing, it ends now and all your money goes back to your card.",
-   "guide": [
-    "settings-rouh-mail"
-   ],
-   "first": {
-    "say": "Does what the lines above say."
-   },
-   "area": "settings"
-  },
-  "s3-rmail-sure-no": {
-   "at": [
-    "#rmailSureNo"
-   ],
-   "name": "Keep the upgrade as it is",
-   "say": "Closes the list of what would change. Nothing was asked for, and the upgrade goes on.",
-   "guide": [
-    "settings-rouh-mail"
-   ],
-   "first": {
-    "say": "Closes this. Nothing changes."
    },
    "area": "settings"
   },

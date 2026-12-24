@@ -38,7 +38,7 @@
       "takes the mail rouh.land holds for this Rouh's rouhmail.com address and keeps it in this Rouh's own database",
       "sends replies from the rouhmail.com address, through rouh.land, and new mail to anyone where rouh.land has opened that for this Rouh, by the same rules, gate and checks as send_mail (rouh/mail_sends.py)",
       "makes a mail recovery key, gives rouh.land its public half, and brings back the mail rouh.land keeps locked with it when the owner enters the key",
-      "asks rouh.land for the optional email upgrade, its end, or Stripe's page for another card, only when the owner presses it; the payment is made on Stripe's page and no card ever passes this Rouh"
+      "opens rouh.land's page for this Rouh's plan, only when the owner presses Upgrade, Change plan, Cancel or another button of the plan; paying, changing and ending it are done there, and no card ever passes this Rouh"
     ],
     "accounts": [
       "rouh.land (the Rouh's own registration, signed with its daily key; no password)"

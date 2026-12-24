@@ -26,3 +26,7 @@ Left: the plan below the mail on a phone (as in round 2); what a change to yearl
 - Rmail, the inbox under Work, landed meanwhile: the mail list left this page, the plan moved up under the addresses, and the page took the inbox's name.
 - Petar, the same day: plan buttons in Rouh, payment and billing on rouh.land. "Card and invoices" became "Card, invoices and billing", and the next payment is said with its amount.
 - Billing on rouh.land: one critic with the subtraction round (3 blockers, two of them wrong test data; 9 of 11 words taken away).
+
+## The billing round, 24 December 2026 (small tier)
+
+Petar chose buttons in Rouh that open rouh.land, where payment and plan changes happen. Gone from Settings: the pick of month or year, the step before going back to free, the withdrawal step and the waiting for Stripe. They are on rouh.land's page for the plan, opened by the Rouh's own signature, with "Back to your Rouh" and the way back once it is done. Settings keeps the plan, the price, the next payment, a failed payment, the buttons and one link, Billing and invoices.

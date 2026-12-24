@@ -5,9 +5,9 @@
 | 1 | Settings, Rmail | "Where is the mail?" | Open the inbox (Rmail, under Work, holds it since the same day) | Press it | 1 click, 5 s |
 | 2 | Settings, Rmail | "What is Rouh's address?" | The address, first on the page, with Copy | Press Copy | 1 click, 5 s |
 | 3 | Settings, Rmail | "What do I have, what is it costing me, and am I near a limit?" | "Free" (or the price), and three limits with what is used | Nothing | 0 clicks, 10 s |
-| 4 | A limit that is in the way | "What do I get if I pay, and what does it cost?" | What each limit becomes, and the two prices | Pick month or year, press Upgrade, pay on Stripe's page, come back | 2 clicks to Stripe, 20 s |
+| 4 | A limit that is in the way | "What do I get if I pay, and what does it cost?" | What each limit becomes, and the two prices | Press Upgrade, pick month or year on rouh.land, pay, come back | 2 clicks to Stripe, 20 s |
 | 5 | Just upgraded | "How do I get a second address?" | Add an address, under the first one | Press it, type a name, create it | 2 clicks and a name, 30 s |
-| 6 | Wants to stop paying | "How do I go back, and what do I lose?" | Go back to free, with every change dated and each address named | Press it, read, press again | 2 clicks, 20 s |
+| 6 | Wants to stop paying | "How do I go back, and what do I lose?" | Cancel, which opens rouh.land at every change, dated, with each address named | Press it, read, press again there, land back in Settings | 2 clicks, 20 s |
 | 7 | A letter, a notice or Settings: the payment failed | "Is my mail broken?" | What still works and until when | Press Update your card | 1 click, 10 s |
-| 8 | Changed their mind within 14 days | "Can I have my money back?" | Withdraw from contract here, with the sum and the last day | Press it, press Confirm withdrawal | 2 clicks, 15 s |
-| 9 | Settings, or a letter | "My accountant wants the invoice"; "my card is replaced" | Card, invoices and billing, which opens Billing in the rouh.land account | Press it, then Open, PDF or Change the card there | 2 clicks, 15 s |
+| 8 | Changed their mind within 14 days | "Can I have my money back?" | Withdraw from contract here, with the sum and the last day | Press it, press Confirm withdrawal on rouh.land | 2 clicks, 15 s |
+| 9 | Settings, or a letter | "My accountant wants the invoice"; "my card is replaced" | Billing and invoices, which opens Billing in the rouh.land account | Press it, then Open, PDF or Change the card there | 2 clicks, 15 s |
