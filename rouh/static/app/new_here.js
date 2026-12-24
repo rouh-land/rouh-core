@@ -1810,10 +1810,15 @@ function heldFits(table) {
   return widths[0] + pair <= room;
 }
 
-/** Many tables at once, measured before any is marked. @param {HTMLTableElement[]} tables */
+/** Many tables at once, measured before any is marked. A first column that slides and would take about half of
+ * the table's room is wrapped, so the columns after it show without sliding.
+ * @param {HTMLTableElement[]} tables */
 function moreAll(tables) {
+  // Measured as it is unwrapped, so the answer is the same however often it is asked.
+  tables.forEach(function (t) { t.classList.remove('kind-wrapped'); });
   var seen = tables.map(function (t) {
-    return t.parentElement ? { t: t, sw: t.scrollWidth, cw: t.clientWidth, sl: t.scrollLeft, held: heldFits(t) } : null;
+    return t.parentElement ? { t: t, sw: t.scrollWidth, cw: t.clientWidth, sl: t.scrollLeft, held: heldFits(t),
+      first: t.rows[0] && t.rows[0].cells[0] ? t.rows[0].cells[0].offsetWidth : 0 } : null;
   });
   seen.forEach(function (m) {
     if (!m) return;
@@ -1822,7 +1827,12 @@ function moreAll(tables) {
     box.classList.toggle('kind-more-right', over && m.sl + m.cw < m.sw - 2);
     box.classList.toggle('kind-more-left', over && m.sl > 2);
     m.t.classList.toggle('kind-held', m.held);
+    var wrap = over && !m.held && m.first > m.cw * 0.45;
+    if (wrap) m.t.style.setProperty('--kind-first', Math.round(m.cw * 0.4) + 'px');
+    m.t.classList.toggle('kind-wrapped', wrap);
   });
+  // Wrapping changed how much there is to the side.
+  seen.forEach(function (m) { if (m && m.t.classList.contains('kind-wrapped')) moreSides(m.t); });
 }
 
 /** @param {HTMLTableElement} table */
@@ -1839,6 +1849,16 @@ function moreSides(table) {
 var MORE_ROOM = window.ResizeObserver ? new ResizeObserver(function (seen) {
   moreAll(seen.map(function (s) { return /** @type {HTMLTableElement} */ (s.target); }));
 }) : null;
+
+/** A table on the screen in the full-size window: the chat's shades, and its first column judged by the
+ * window's own room. @param {HTMLTableElement} table */
+function moreInWindow(table) {
+  if (!kindOn('table_more')) return;
+  kindWrap(table);
+  moreAll([table]);
+  table.addEventListener('scroll', function () { moreSides(table); }, { passive: true });
+  if (MORE_ROOM) MORE_ROOM.observe(table);
+}
 
 function moreDraw() {
   var tables = kindTables();
@@ -6983,14 +7003,7 @@ function knownTableOpen(table, from) {
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   document.body.appendChild(dlg);
   dlg.showModal();
-  if (kindOn('table_more')) {
-    moreAll([copy]);
-    if (MORE_ROOM) {
-      var room = MORE_ROOM;
-      room.observe(copy);
-      dlg.addEventListener('close', function () { room.unobserve(copy); });
-    }
-  }
+  moreInWindow(copy);
   close.focus();
   if (!from) knownUsed('table_open', 'opened', (cells.length - 1) + ' rows, ' + (cells[0] ? cells[0].length : 0) + ' columns');
 }
@@ -10541,7 +10554,11 @@ function exaTableDress(dlg, body, table) {
     other.textContent = '';
     // The rows kept by the box above, in the order they stand.
     var rows = handyRows(table).filter(function (r) { return !r.hidden; });
-    if (as === 'turn') other.appendChild(exaTurned(table, rows));
+    if (as === 'turn') {
+      var turned = exaTurned(table, rows);
+      other.appendChild(turned);
+      moreInWindow(turned);
+    }
     if (as === 'bars') exaBars(other, titles, rows, cols, col, function (n) { col = n; show('bars'); });
     dlg.querySelectorAll('.hd-totals, .kn-table-size').forEach(function (n) { n.classList.toggle('exa-off', !!as); });
     Object.keys(buttons).forEach(function (k) { buttons[k].setAttribute('aria-pressed', String(k === as)); });
