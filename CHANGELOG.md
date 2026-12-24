@@ -6,6 +6,24 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.20.0 - 24 December 2026
+
+Commit `63036fe788ab`. Changes the database: a Rouh saves a copy of it first.
+
+- Rouh: the phone's print dialog says how much there is, and steps aside for the share sheet
+- Rouh: Print works in the phone app, as a PDF handed to the phone's own share sheet
+- Changelog: Rouh 1.19.2 [skip ci]
+- Tables on a phone: a long first column wraps, and the full-size window shows there is more to the side
+- Tables: the first column stays put only where two whole columns fit beside it, never on a phone
+- Rouhmail: Upgrade, Change plan, Cancel, Keep and the card open rouh.land, where they are done, and come back to Settings
+- The stack test knows Settings has a seventh group, Rmail, and the containers list says where its limits are
+- Rouhmail: Rmail is a section of Settings, with the limits, an optional paid upgrade for email and the way back to free
+- Rmail: Write, a new email from Rouh's address
+- Containers: Rmail's row, and the steps a person checks it by
+- Rmail: letting somebody in is a yes or a no in the same place, from what two more trials tripped on
+- Rmail: what the first trial tripped on, and a busy sender's line acted on whole
+- And 4 smaller changes
+
 ## Rouh 1.19.2 - 24 December 2026
 
 Commit `ad9bad2cd050`.
