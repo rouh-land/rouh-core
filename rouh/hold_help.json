@@ -3511,7 +3511,7 @@
    "name": "Cancel bringing mail back",
    "say": "Closes the box for the saved key and clears what you typed. No mail is fetched and nothing at rouh.land changes, so you can bring the mail back later.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Closes the box without fetching any mail. You can bring it back later."
@@ -3525,7 +3525,7 @@
    "name": "Bring mail back",
    "say": "Opens a box for the mail recovery key you saved. Use it when Rouh is on a new or reinstalled machine: the emails rouh.land keeps locked with that key come back into the list.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "For a new or reinstalled machine: enter the key you saved, and the last 30 days of mail to Rouh's own address come back."
@@ -3539,7 +3539,7 @@
    "name": "Bring it back",
    "say": "Checks the key you typed and fetches every email rouh.land keeps locked with it. A wrong key changes nothing, and emails already here are not added twice.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Uses the key you typed to fetch your earlier mail. If the key is wrong, Rouh says so and nothing changes."
@@ -3553,7 +3553,7 @@
    "name": "Copy key",
    "say": "Puts the mail recovery key on your clipboard, to paste into a password manager. Anyone with this key and a Rouh can open the last 30 days of this mail, so do not send it to anyone.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Copies the key so you can paste it into a password manager. Keep it to yourself."
@@ -3567,7 +3567,7 @@
    "name": "Download as a file",
    "say": "Saves the mail recovery key as a small text file that also says what it is for and how to use it. Move the file off this machine: a key lost together with the machine opens nothing.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Saves the key as a small text file with instructions. Move it somewhere other than this machine."
@@ -3581,7 +3581,7 @@
    "name": "I saved it",
    "say": "Notes that you keep the key somewhere else, and hides it. The reminder goes away; you can show the key again at any time.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Tells Rouh you have put the key somewhere safe, so it stops reminding you."
@@ -3595,7 +3595,7 @@
    "name": "Show my key",
    "say": "Shows or hides the mail recovery key on this screen, to copy, download or write down. It opens the copies of your mail that rouh.land keeps locked for 30 days.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Shows the key that gets your recent mail back if this machine is ever lost, so you can save it somewhere else."
@@ -3609,7 +3609,7 @@
    "name": "Try the name again",
    "say": "Asks rouh.land once more whether the name you typed is free, after it could not be reached. Nothing is created by asking.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "rouh.land, which gives out the addresses, did not answer. This asks it again whether your name is free."
@@ -3623,7 +3623,7 @@
    "name": "Use this suggestion",
    "say": "Puts this address in the box above, as if you had typed it. rouh.land said a moment ago that nobody has it. Nothing is created until you press Create.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Puts this free address in the box above. Nothing is created until you press Create."
@@ -3638,7 +3638,7 @@
    "name": "Create Rouh's address",
    "say": "Makes the address written on it Rouh's email address, for good: it can't be changed later. It works once the name is free, and people can write to it straight away.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Makes this Rouh's email address. Read it once more before you press: it can't be changed later."
@@ -3652,52 +3652,10 @@
    "name": "Check for mail now",
    "say": "Asks rouh.land straight away for new mail sent to Rouh's own rouhmail.com address instead of waiting for the next scheduled check. Anything new appears in the Mail list below.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "Asks rouh.land right away whether new mail has come to Rouh's own address, instead of waiting for the next regular look. New mail appears in the list below."
-   },
-   "area": "people"
-  },
-  "s3-rmail-close": {
-   "at": [
-    "#rmailClose"
-   ],
-   "name": "Close email",
-   "say": "Hides the open email and its reply box and leaves the Mail list. Nothing is sent; a reply you typed but did not send is not delivered.",
-   "guide": [
-    "settings-connections#Rouh's own address"
-   ],
-   "first": {
-    "say": "Closes the email you opened from Rouh's own address and goes back to the list. Nothing is sent."
-   },
-   "area": "people"
-  },
-  "s3-rmail-copy": {
-   "at": [
-    "#rmailCopy"
-   ],
-   "name": "Copy Rouh's address",
-   "say": "Puts Rouh's own rouhmail.com address on your clipboard so you can give it out. Mail sent there reaches Rouh directly, with no Google account involved.",
-   "guide": [
-    "settings-connections#Rouh's own address"
-   ],
-   "first": {
-    "say": "Copies Rouh's own email address on rouhmail.com, so you can give it to people. Mail sent there reaches Rouh, without any Google account."
-   },
-   "area": "people"
-  },
-  "s3-rmail-send": {
-   "at": [
-    "#rmailSend"
-   ],
-   "name": "Send reply",
-   "say": "Emails what you typed in the reply box to the sender of the open message, from Rouh's own address. Rouh replies only to people who wrote first and whose domain confirmed the mail was theirs.",
-   "guide": [
-    "settings-connections#Rouh's own address"
-   ],
-   "first": {
-    "say": "Sends your reply to the person who wrote to Rouh's own address. Type it in the box above, then press this. Rouh only replies to someone who wrote first."
    },
    "area": "people"
   },
@@ -8444,22 +8402,6 @@
    "where": "beside a connected mailbox",
    "first": {
     "say": "Removes this mailbox from Rouh, which stops reading it for the morning brief and replies. The mail itself stays in Google untouched."
-   }
-  },
-  "a-rmail-pick": {
-   "at": [
-    "#rmailList .rmail-pick"
-   ],
-   "name": "Mail",
-   "say": "Opens this email to or from Rouh's own address below the list: who it is from, the subject, when, its attachments and its words.",
-   "guide": [
-    "settings-connections#Rouh's own address"
-   ],
-   "area": "people",
-   "where": "in the Mail list of Rouh's own address",
-   "own_name": true,
-   "first": {
-    "say": "Opens this email to or from Rouh's own address below the list: who it is from, the subject, when, its attachments and its words."
    }
   },
   "a-move-row": {
@@ -29987,11 +29929,210 @@
    "area": "chat",
    "where": "Over the message box, when your message holds blanks"
   },
+  "anatomy:rouh-mail": {
+   "at": [
+    "#nav-anatomy-rouh-mail"
+   ],
+   "name": "Rmail settings",
+   "area": "settings",
+   "say": "Everything about Rouh's own email address on rouhmail.com: the address, how much of each limit is used, the optional upgrade and going back to free, and the key that brings mail back after a lost machine.",
+   "guide": [
+    "settings-rouh-mail",
+    "topic:settings"
+   ],
+   "first": {
+    "say": "Settings, Rmail"
+   },
+   "where": "in Settings"
+  },
+  "s3-rmail-copy": {
+   "at": [
+    "#rmailAddresses .rmail-copy"
+   ],
+   "name": "Copy Rouh's address",
+   "say": "Copies this email address of Rouh's, so you can give it to people. Mail sent there reaches Rouh, without any Google account.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Copies Rouh's own email address on rouhmail.com, so you can give it to people. Mail sent there reaches Rouh, without any Google account."
+   },
+   "area": "people"
+  },
+  "s3-rmail-add": {
+   "at": [
+    "#rmailAdd"
+   ],
+   "name": "Add an address",
+   "say": "Opens the box to pick a name for one more address of Rouh's. One address is free and the upgrade gives up to five, so without it this goes to the plan on this page. Each address is yours for good.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Pick a name for one more address."
+   },
+   "area": "people"
+  },
+  "s3-rmail-add-no": {
+   "at": [
+    "#rmailAddNo"
+   ],
+   "name": "Cancel the new address",
+   "say": "Closes the box without making an address. Nothing was reserved while you typed, and the addresses you have stay as they are.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Closes the box. No address is made."
+   },
+   "area": "people"
+  },
+  "s3-rmail-upgrade": {
+   "at": [
+    "#rmailUpgrade"
+   ],
+   "name": "Upgrade Rmail",
+   "say": "Opens Stripe's page, where you pay for the optional email upgrade at the price on the button: up to five addresses, a higher ceiling for replies, and copies kept longer. Nothing is charged until you confirm there. Rouh itself stays free.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Opens the payment page. Nothing is charged until you confirm there."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-pay": {
+   "at": [
+    "#rmailPay-month",
+    "#rmailPay-year"
+   ],
+   "name": "How to pay",
+   "say": "Picks whether the email upgrade is paid each month or once a year. It only changes the price on the Upgrade button; nothing is bought by picking.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Pay by the month, or by the year for less."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-card": {
+   "at": [
+    "#rmailCard"
+   ],
+   "name": "Update your card",
+   "say": "Shows after a payment that failed. Opens Stripe's page for the unpaid bill, where another card pays it at once and the upgrade goes on.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Pay with another card, on Stripe's page."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-billing": {
+   "at": [
+    "#rmailBilling"
+   ],
+   "name": "Card, invoices and billing",
+   "say": "Opens Billing in your rouh.land account in a new tab: every plan you pay for there, the card, each invoice to open or download, and the name, address and VAT number printed on them.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Your card, invoices and billing details, on rouh.land."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-yearly": {
+   "at": [
+    "#rmailYearly"
+   ],
+   "name": "Pay by the year instead",
+   "say": "Opens Stripe's page with the change from paying each month to paying once a year. It shows what you pay today, less what is left of this month, before you confirm.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "See what paying by the year costs before you confirm."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-down": {
+   "at": [
+    "#rmailDown"
+   ],
+   "name": "Go back to free",
+   "say": "Shows what changes, and on which day, if you stop paying for the email upgrade. Nothing happens until you press the button under that list. Your first address and all mail in Rouh stay.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Shows what would change first. Nothing happens yet."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-keep": {
+   "at": [
+    "#rmailKeep"
+   ],
+   "name": "Keep the upgrade",
+   "say": "Takes back your going back to free: the upgrade renews on its usual day as if you had never stopped it.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "The upgrade goes on and renews as before."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-withdraw": {
+   "at": [
+    "#rmailWithdraw"
+   ],
+   "name": "Withdraw from contract here",
+   "say": "For 14 days after you first pay you can end the upgrade at once with all your money back, for any reason. This shows what changes first; the next press confirms it.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "End it now with all your money back. You confirm next."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-sure-yes": {
+   "at": [
+    "#rmailSureYes"
+   ],
+   "name": "Confirm",
+   "say": "Does what the lines above it say: either the upgrade ends on the day named, with nothing more charged, or, when you are withdrawing, it ends now and all your money goes back to your card.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Does what the lines above say."
+   },
+   "area": "settings"
+  },
+  "s3-rmail-sure-no": {
+   "at": [
+    "#rmailSureNo"
+   ],
+   "name": "Keep the upgrade as it is",
+   "say": "Closes the list of what would change. Nothing was asked for, and the upgrade goes on.",
+   "guide": [
+    "settings-rouh-mail"
+   ],
+   "first": {
+    "say": "Closes this. Nothing changes."
+   },
+   "area": "settings"
+  },
   "nav:rmail": {
    "name": "Rmail",
    "say": "Opens the inbox of Rouh's own email address. Somebody who writes for the first time waits there until you let them in, and you choose whether each sender's mail goes to the Inbox, Reading or Receipts. The number is what is new or waiting for your yes.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "first": {
     "say": "The inbox of Rouh's own email address. Nobody new gets in without your yes, newsletters and receipts have boxes of their own, and it stays quiet unless you ask to be told."
@@ -30006,7 +30147,7 @@
    "name": "Close Rmail",
    "say": "Hides the inbox and takes you back to the canvas, the wide panel where pages appear. Nothing you did with your mail is undone, and words you were writing stay until you reload.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Hide the inbox and go back",
    "area": "pages",
@@ -30014,16 +30155,16 @@
   },
   "rml-settings-link": {
    "at": [
-    ".setting-card a[href=\"/rmail\"]"
+    "#rmailInbox"
    ],
-   "name": "Rmail, from Settings",
-   "say": "Opens the full inbox of this address, where you let new people in, answer mail and put it away. The list here in Settings only shows the newest few.",
+   "name": "Open the inbox",
+   "say": "Opens the full inbox of this address, where you let new people in, answer mail and put it away.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Open the full inbox",
    "area": "pages",
-   "where": "on the Rouh's own address card in Settings"
+   "where": "in Settings, Rmail"
   },
   "rml-tab": {
    "at": [
@@ -30032,7 +30173,7 @@
    "name": "A box of your mail",
    "say": "Shows one of the three boxes: Inbox for people, Reading for newsletters you read one after another, Receipts for orders and confirmations. You choose the box for each sender, on their page.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Switch between Inbox, Reading and Receipts",
    "area": "pages",
@@ -30046,7 +30187,7 @@
    "name": "New people",
    "say": "Opens the list of people who wrote for the first time, each with their first email. Until you let them in, their mail stays out of your boxes and Rouh does not tell you about it.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Decide who may write to you",
    "area": "pages",
@@ -30059,7 +30200,7 @@
    "name": "Pick this conversation",
    "say": "Picks this conversation, so the buttons at the foot act on it. Pick several to put them away, read them on one page or merge them. Press again to let it go.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Pick one or several to act on",
    "area": "pages",
@@ -30074,7 +30215,7 @@
    "name": "Open this email",
    "say": "Opens the whole conversation at its newest message, with your replies in it. In the Inbox it then moves from New to Seen; its sender is not told that you read it.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Read all of it",
    "area": "pages",
@@ -30088,7 +30229,7 @@
    "name": "Its sender or conversation",
    "say": "Opens what it names: a sender's page, where you choose where their mail goes and whether Rouh tells you when they write, or the conversation a file came with.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Open the sender, or where a file came from",
    "area": "pages",
@@ -30102,7 +30243,7 @@
    "name": "Let in or keep out",
    "say": "Settles this sender. Let in sends their mail to your Inbox, with everything they already wrote; Reading and Receipts let them in too, to those boxes. Keep out hides it all without telling them. Undo follows, and you can change it later on their page.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Choose what happens to this sender's mail",
    "area": "pages",
@@ -30116,7 +30257,7 @@
    "name": "A pile of mail",
    "say": "Opens the emails you put here: Reply later holds those you still have to answer, Set aside those you want close by, such as a booking. The number is how many wait.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Open what you put here",
    "area": "pages",
@@ -30130,7 +30271,7 @@
    "name": "Do this with the email",
    "say": "Acts on the open conversation, or on every line you picked: answer it, put it on a pile, have it come back at a time you choose, or take it off again. A word with Undo follows.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Act on this conversation or your picks",
    "area": "pages",
@@ -30144,7 +30285,7 @@
    "name": "More actions",
    "say": "Opens the rest of what can be done with this conversation or your picks: rename it for yourself, add a private note, move it to another box, mute it, mark it new, or put it in the trash.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "See the other actions",
    "area": "pages",
@@ -30157,7 +30298,7 @@
    "name": "A choice in this menu",
    "say": "Does what it says at once, or opens that list. Moving, muting and the trash can be undone from the word that follows; merging asks you first, because it cannot.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Pick one of the menu's choices",
    "area": "pages",
@@ -30171,7 +30312,7 @@
    "name": "More of Rmail",
    "say": "Opens the other lists: what is coming back, files, senders you keep out and the trash. It also checks for mail now and shows the keyboard keys.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Files, trash, kept out and more",
    "area": "pages",
@@ -30184,7 +30325,7 @@
    "name": "Rmail's small button",
    "say": "Does one thing for the page: goes back to the list you came from, finds mail by a word or a name, copies Rouh's address, or lets go of everything you picked.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Back, find, copy or let go",
    "area": "pages",
@@ -30199,7 +30340,7 @@
    "name": "A step in Rmail",
    "say": "Does what it says: sends what you wrote to this one person, shows older lines, asks rouh.land again, or undoes the last thing you did. Only Send reply and Send let anything leave Rouh.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Send, show more, ask again or undo",
    "area": "pages",
@@ -30214,7 +30355,7 @@
    "name": "Read, answer or write",
    "say": "Opens what it names: several emails on one page, to read or answer without going back to the list between them, or an empty new email from Rouh's address. Nothing is sent by opening it.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Go through several without the list",
    "area": "pages",
@@ -30228,7 +30369,7 @@
    "name": "Your note",
    "say": "Your private note on this conversation. Press it to change or remove it. Nobody you write with sees it, and it also stands on the line in the list.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Change your private note",
    "area": "pages",
@@ -30241,7 +30382,7 @@
    "name": "A choice for this sender",
    "say": "Turns this on or off for this sender alone. Tell me when they write gives a notice for each of their emails; Keep them on one line gathers all their mail behind one line of the list.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Notices and one line, per sender",
    "area": "pages",
@@ -30255,7 +30396,7 @@
    "name": "Kind of file",
    "say": "Shows only the files of this kind that people sent you, such as pictures or sheets, or all of them. The number says how many there are.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Show one kind of file",
    "area": "pages",
@@ -30270,7 +30411,7 @@
    "name": "Folded words",
    "say": "Unfolds what is kept short here: an older message of the conversation, or the earlier words this email was answering. Press again to fold it back.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Unfold the older words",
    "area": "pages",
@@ -30284,7 +30425,7 @@
    "name": "A choice in this window",
    "say": "Settles what the window asks and closes it: the time an email should come back, its new name, your note, or merging. The cross closes it and changes nothing.",
    "guide": [
-    "settings-connections#Rouh's own address"
+    "settings-rouh-mail"
    ],
    "line": "Choose, or close without a change",
    "area": "pages",

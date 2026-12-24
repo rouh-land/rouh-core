@@ -1,4 +1,4 @@
-"""Rouh's own address on rouhmail.com, in Settings, Email and calendar (`rouh/rouhmail.py`).
+"""Rouh's own address on rouhmail.com, in Settings, Rmail (`rouh/rouhmail.py`).
 
     GET  /api/settings/rouh-address           the address, how it stands, and its newest mail
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
@@ -8,12 +8,13 @@
                                               for the suggestions, {"looks": [one each]}
     POST /api/settings/rouh-address/name      {name, terms}: the name the owner picked, once and for good,
                                               with the version of the Rouh Mail Terms the page showed
-    GET  /api/settings/rouh-address/message?id=   one message, its words (marked read)
-    POST /api/settings/rouh-address/reply     {id, text}: a reply to its sender, through rouh.land
     POST /api/settings/rouh-address/key       the mail recovery key, for the owner's screen; {saved: true}
                                               says they saved it
     POST /api/settings/rouh-address/restore   {key}: bring back the mail kept locked with that key; how far
                                               it is comes with GET /api/settings/rouh-address
+    GET  /api/settings/rouh-address/plan?ask= the plan as rouh.land has it now, and how the thing asked for stands
+    POST /api/settings/rouh-address/plan      {what, interval, terms}: start, cancel, keep, withdraw, portal or
+                                              yearly; a payment page is an address in the answer, once it is ready
     POST /api/rouhmail/wake                   rouh.land's nudge that mail waits, on the token this
                                               Rouh gave it (`Authorization: Bearer`); it carries nothing
 
@@ -39,6 +40,8 @@ asks = Meter(30, 60.0)
 wakes = Meter(30, 60.0)
 #: A look for each pause in the typing: rouh.land holds a Rouh to 40 a minute itself.
 looks = Meter(40, 60.0)
+#: How often the page may ask how a payment stands: every 1.5 seconds while it waits.
+plans = Meter(60, 60.0)
 TOO_MANY = "That is too many attempts. Wait a minute."
 NOT_YOURS = "Rouh's own address is its owner's, and only they read or answer its mail."
 
@@ -116,42 +119,28 @@ async def choose(request: HttpRequest):
     from rouh import notices, rouhmail
 
     said = await _name(request, asks, lambda me, b: rouhmail.choose_name(me, b.get("name"), b.get("terms")))
-    if said.status_code == 200 and json.loads(said.content).get("state") == "ready":
+    got = json.loads(said.content) if said.status_code == 200 else {}
+    if got.get("state") == "ready" and len((got.get("summary") or {}).get("addresses") or []) < 2:
         # The notice that asked for a name has its answer, so it goes from the screen.
         me = await asyncio.to_thread(_signed_in, request)
-        await notices.settled(me, kind="mail", link="/?settings=rouh-address")
+        for link in (rouhmail.PAGE, "/?settings=rouh-address"):  # the second is where it opened before 24 December 2026
+            await notices.settled(me, kind="mail", link=link)
     return said
 
 
-@only("GET")
-async def message(request: HttpRequest):
-    from rouh import rouhmail
+@only("GET", "POST")
+async def plan(request: HttpRequest):
+    """The upgrade, for email only, and the way back to free. rouh.land does it all: this passes the press on."""
+    from rouh import notices, rouhmail
 
-    me, no = await _owner(request)
-    if no:
-        return no
-    try:
-        got = await asyncio.to_thread(rouhmail.message, me, request.GET.get("id"))
-    except rouhmail.Refused as exc:
-        return refuse(str(exc), 404)
-    return answer(got, headers=NO_STORE)
-
-
-@only("POST")
-async def reply(request: HttpRequest):
-    from rouh import rouhmail
-
-    me, no = await _owner(request)
-    if no:
-        return no
-    if asks.too_many("reply:" + str(me.user_id)):
-        return refuse(TOO_MANY, 429)
-    body = body_of(request)
-    try:
-        out = await asyncio.to_thread(rouhmail.reply, me, body.get("id"), str(body.get("text") or ""))
-    except rouhmail.Refused as exc:
-        return refuse(str(exc), 409)
-    return answer({**out, "summary": await asyncio.to_thread(rouhmail.summary, me)}, headers=NO_STORE)
+    if request.method == "GET":
+        ask = request.GET.get("ask") or ""
+        said = await _name(request, plans, lambda me, _b: rouhmail.plan_look(me, ask))
+        if said.status_code == 200 and ((json.loads(said.content).get("summary") or {}).get("plan") or {}).get("state") != "late":
+            await notices.settled(await asyncio.to_thread(_signed_in, request), kind="mail", link=rouhmail.LATE)
+        return said
+    back = f"{request.scheme}://{request.get_host()}{rouhmail.PAGE}"
+    return await _name(request, asks, lambda me, b: rouhmail.plan_ask(me, b, back))
 
 
 @only("POST")

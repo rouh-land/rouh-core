@@ -1,0 +1,104 @@
+/* Settings, Rmail (rouhmailpage.js; designs/rouhmail-plan/). */
+
+/* Rouh's own address on rouhmail.com: the address large enough to read out, its mail as the
+   mailbox rows above (a row a message, unread in the text's own colour and marked in words),
+   and one message opened below the list, its words as plain text. */
+.rmail-address { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.rmail-address .mono { color: var(--text); overflow-wrap: anywhere; }
+/* Picking Rouh's address, once and for good (Petar, 24 December 2026: people register names they like;
+   "No changing ever for now"): the name with @rouhmail.com fixed after it in one frame, how the name stands
+   under it, and "Some suggestions", a table with each address on the left and free or not on the right. */
+.rmail-name { display: grid; gap: 10px; margin: 0; }
+.rmail-name[hidden], .rmail-name [hidden] { display: none; }
+.rmail-name-in {
+  display: flex; align-items: center; min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); cursor: text;
+}
+.rmail-name-in:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.setting-card .rmail-name-in input {
+  flex: 0 1 auto; min-width: 0; width: calc(var(--typed, 10) * 1ch + 14px); height: 44px; padding: 0 0 0 12px; border: 0; background: none; outline: none;
+  color: var(--text); font-family: var(--mono); font-size: 16px;
+}
+.rmail-name-at { flex: none; line-height: 44px; padding: 0 12px 0 0; font-family: var(--mono); font-size: 16px; color: var(--dim); }
+.rmail-name-how { margin: 0; min-height: 20px; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.rmail-name-how.free { color: var(--good); }
+.rmail-name-how.no { color: var(--warn); }
+.rmail-name .setting-actions .ctl { min-height: 44px; padding: 6px 16px; font-size: 13px; overflow-wrap: anywhere; }
+.rmail-name .ctl:not(.primary) { color: var(--text); border-color: var(--dimmer); }
+.rmail-name .setting-actions:not(:has(> :not([hidden]))) { display: none; }
+.rmail-name .ctl[aria-disabled="true"] { background: var(--panel-2); border-color: var(--line); color: var(--dim); cursor: default; filter: none; }
+.rmail-name a { color: var(--accent); }
+.rmail-suggest { width: 100%; border-collapse: collapse; }
+.rmail-suggest caption { padding: 0 0 2px; text-align: left; font-size: 13px; font-weight: 600; color: var(--text); }
+.rmail-suggest td { height: 44px; padding: 0; font-size: 13px; color: var(--dim); }
+.rmail-suggest td:first-child { font-family: var(--mono); overflow-wrap: anywhere; }
+.rmail-suggest td:last-child { width: 1%; padding-left: 12px; text-align: right; white-space: nowrap; }
+.rmail-suggest td.free { color: var(--good); }
+.rmail-use {
+  width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; cursor: pointer;
+  color: var(--accent); font: inherit; text-align: left; overflow-wrap: anywhere;
+}
+.rmail-use:hover { text-decoration: underline; }
+.rmail-use:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-s); }
+/* The address there is: read out loud from here, and copied with a thumb. */
+.rmail-address .mono { font-size: 18px; }
+.rmail-address .ctl.small { min-height: 44px; padding: 0 14px; font-size: 13px; }
+@media (max-width: 480px) {
+  /* A name can be 30 characters: on a phone the @rouhmail.com goes under a long one, so neither is cut. */
+  .rmail-name-in { flex-wrap: wrap; }
+  .rmail-name-in.long .rmail-name-at { line-height: 1.4; padding: 0 12px 9px; margin-top: -6px; }
+}
+/* The mail recovery key, large enough to copy onto paper: its groups break only at their dashes. */
+.rmail-safe .settings-help:not(.bad) { color: var(--dim); }
+.rmail-key { display: grid; gap: 10px; }
+.rmail-key[hidden], .rmail-safe > .setting-actions[hidden] { display: none; }
+.rmail-safe input { min-height: 44px; }
+.rmail-key .mono {
+  margin: 0; padding: 10px 12px; font-size: 15px; line-height: 1.6; color: var(--text); user-select: all;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg);
+}
+.rmail-key .mono:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+
+/* The section (designs/rouhmail-plan/): the addresses, the plan as three limits used against allowed, the mail and the
+   recovery key. A limit is a bar and its number; what the upgrade makes of it stands under it. */
+.rmail-card { gap: 12px; }
+.rmail-card a { color: var(--accent); }
+.rmail-card .setting-actions:not(:has(> :not([hidden]))) { display: none; }
+.rmail-card .settings-help { margin: 0; font-size: 13px; color: var(--dim); }
+.rmail-card .settings-help.bad { color: var(--bad); }
+.rmail-card .settings-help:empty { display: none; }
+.rmail-card .rmail-address { margin: 0; justify-content: space-between; flex-wrap: nowrap; }
+.rmail-card a.rmail-btn { text-decoration: none; }
+.rmail-card .ctl.rmail-btn { min-height: 44px; padding: 6px 16px; font-size: 13px; color: var(--text); border-color: var(--dimmer); flex: none; }
+.rmail-card .ctl.rmail-btn.primary { color: var(--accent-ink); border-color: var(--accent); }
+.rmail-fine { display: block; margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.rmail-fine[hidden] { display: none; }
+.rmail-fine.warn { color: var(--warn); }
+.rmail-all { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.rmail-all[hidden] { display: none; }
+.rmail-all .off .mono { color: var(--dim); }
+.rmail-limits { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 20px; }
+.rmail-limits li { display: grid; gap: 6px; }
+.rmail-limit { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.rmail-num { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.rmail-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.rmail-bar span { display: block; height: 100%; border-radius: 3px; background: var(--dim); }
+.rmail-bar.full span { background: var(--warn); }
+.rmail-up { margin: 0; font-size: 13px; line-height: 1.5; }
+.rmail-buy { display: grid; gap: 12px; }
+.rmail-pay { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rmail-pay-one {
+  display: flex; align-items: flex-start; gap: 10px; min-height: 60px; padding: 11px 12px; cursor: pointer; font-size: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg);
+}
+.rmail-pay-one:has(input:checked) { border-color: var(--accent); }
+.rmail-pay-one:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rmail-pay-one input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); outline: none; }
+.rmail-sure { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.rmail-sure h5 { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.rmail-sure h5:focus { outline: none; }
+.rmail-what { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.rmail-withdraw { display: grid; justify-items: start; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.rmail-card h4.rmail-bad { color: var(--bad); }
+.rmail-card h4:focus { outline: none; }

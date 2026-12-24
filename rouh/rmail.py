@@ -471,6 +471,9 @@ def threads(user, ids, *, whole: bool = False) -> dict:
         if len(held[m.thread_id]) < most:
             held[m.thread_id].append(m)
     st = standing(user)
+    from . import rouhmail
+
+    mailbox = rouhmail.box(rouhmail._owner(user))
     out = []
     for pk in want:
         t = found.get(pk)
@@ -480,7 +483,8 @@ def threads(user, ids, *, whole: bool = False) -> dict:
         to = next((m for m in msgs if m.direction == "in"), None)
         out.append({**_row(t), "person": _person(t.sender), "earlier": max(0, t.count - len(msgs)),
                     "messages": [_message(m) for m in reversed(msgs)], "no_reply": _why_not(st, t, to),
-                    "reply_to": (to.from_name or to.from_addr) if to else ""})
+                    "reply_to": (to.from_name or to.from_addr) if to else "",
+                    "reply_from": rouhmail._from(mailbox, to) if to else ""})
     return {"threads": out, "counts": counts(user), **st}
 
 

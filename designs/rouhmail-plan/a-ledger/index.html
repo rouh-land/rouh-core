@@ -1,0 +1,1259 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rmail</title>
+<style>:root { color-scheme: dark; --bg: #0a0c10; --panel: #12161c; --panel-2: #171c24; --line: #232a34; --line-soft: #1b2129; --text: #e7ecf3;
+  --dim: #8d9aac; --dimmer: #7c8898; --accent: #5ec2ff; --accent-ink: #04121c; --good: #57d9a3; --warn: #f2b45e; --bad: #ff7a70; --radius: 14px; --radius-s: 9px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+main { width: min(100% - 24px, 720px); margin: 0 auto; padding: 20px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+h3 { margin: 0; font-size: 17px; }
+.setting-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.setting-card[hidden] { display: none; }
+h4 { margin: 0; font-size: 15px; font-weight: 600; } h5 { margin: 12px 0 4px; font-size: 13px; }
+.settings-note { margin: 0; font-size: 13px; } .settings-help { margin: 0; font-size: 12px; color: var(--dimmer); line-height: 1.45; }
+.settings-note.bad, .settings-help.bad { color: var(--bad); }
+.settings-say { margin: 0; padding: 9px 12px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--panel-2); font-size: 13px; }
+.mono { font-family: var(--mono); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ctl { appearance: none; cursor: pointer; display: flex; align-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+  padding: 9px 12px; border-radius: var(--radius-s); font: 13px var(--sans); }
+.ctl:hover { border-color: var(--dim); } .ctl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } .ctl:disabled { opacity: .5; }
+.ctl[hidden] { display: none; }
+.ctl.small { padding: 4px 10px; font-size: 12px; color: var(--dim); background: transparent; }
+.ctl.small.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.setting-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.setting-form { display: grid; gap: 9px; } .setting-form[hidden] { display: none; }
+.setting-form textarea, .setting-form input { width: 100%; padding: 8px 10px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--bg); color: var(--text); font: 13px var(--sans); }
+.readout { margin: 0; display: grid; gap: 3px; } .readout > div { display: flex; justify-content: space-between; gap: 10px; } .readout > div[hidden] { display: none; }
+.readout dt { color: var(--dimmer); font-size: 12px; } .readout dd { margin: 0; color: var(--dim); font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+.mbox-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .mbox-list[hidden] { display: none; }
+.mbox-row { border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); padding: 9px 11px; }
+.mbox-main { display: grid; gap: 2px; } .mbox-email { font-size: 13.5px; overflow-wrap: anywhere; } .mbox-sub { font-size: 12px; color: var(--dim); }
+/* Rouh's own address on rouhmail.com: the address large enough to read out, its mail as the
+   mailbox rows above (a row a message, unread in the text's own colour and marked in words),
+   and one message opened below the list, its words as plain text. */
+.rmail-address { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.rmail-address .mono { color: var(--text); overflow-wrap: anywhere; }
+/* Picking Rouh's address, once and for good (Petar, 24 December 2026: people register names they like;
+   "No changing ever for now"): the name with @rouhmail.com fixed after it in one frame, how the name stands
+   under it, and "Some suggestions", a table with each address on the left and free or not on the right. */
+.rmail-name { display: grid; gap: 10px; margin: 0; }
+.rmail-name[hidden], .rmail-name [hidden] { display: none; }
+.rmail-name-in {
+  display: flex; align-items: center; min-width: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); cursor: text;
+}
+.rmail-name-in:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.setting-card .rmail-name-in input {
+  flex: 0 1 auto; min-width: 0; width: calc(var(--typed, 10) * 1ch + 14px); height: 44px; padding: 0 0 0 12px; border: 0; background: none; outline: none;
+  color: var(--text); font-family: var(--mono); font-size: 16px;
+}
+.rmail-name-at { flex: none; line-height: 44px; padding: 0 12px 0 0; font-family: var(--mono); font-size: 16px; color: var(--dim); }
+.rmail-name-how { margin: 0; min-height: 20px; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.rmail-name-how.free { color: var(--good); }
+.rmail-name-how.no { color: var(--warn); }
+.rmail-name .setting-actions .ctl { min-height: 44px; padding: 6px 16px; font-size: 13px; overflow-wrap: anywhere; }
+.rmail-name .ctl:not(.primary) { color: var(--text); border-color: var(--dimmer); }
+.rmail-name .setting-actions:not(:has(> :not([hidden]))) { display: none; }
+.rmail-name .ctl[aria-disabled="true"] { background: var(--panel-2); border-color: var(--line); color: var(--dim); cursor: default; filter: none; }
+.rmail-name a { color: var(--accent); }
+.rmail-suggest { width: 100%; border-collapse: collapse; }
+.rmail-suggest caption { padding: 0 0 2px; text-align: left; font-size: 13px; font-weight: 600; color: var(--text); }
+.rmail-suggest td { height: 44px; padding: 0; font-size: 13px; color: var(--dim); }
+.rmail-suggest td:first-child { font-family: var(--mono); overflow-wrap: anywhere; }
+.rmail-suggest td:last-child { width: 1%; padding-left: 12px; text-align: right; white-space: nowrap; }
+.rmail-suggest td.free { color: var(--good); }
+.rmail-use {
+  width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; cursor: pointer;
+  color: var(--accent); font: inherit; text-align: left; overflow-wrap: anywhere;
+}
+.rmail-use:hover { text-decoration: underline; }
+.rmail-use:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-s); }
+/* The address there is: read out loud from here, and copied with a thumb. */
+.rmail-address .mono { font-size: 18px; }
+.rmail-address .ctl.small { min-height: 44px; padding: 0 14px; font-size: 13px; }
+@media (max-width: 480px) {
+  /* A name can be 30 characters: on a phone the @rouhmail.com goes under a long one, so neither is cut. */
+  .rmail-name-in { flex-wrap: wrap; }
+  .rmail-name-in.long .rmail-name-at { line-height: 1.4; padding: 0 12px 9px; margin-top: -6px; }
+}
+/* The mail recovery key, large enough to copy onto paper: its groups break only at their dashes. */
+.rmail-safe .settings-help:not(.bad) { color: var(--dim); }
+.rmail-key { display: grid; gap: 10px; }
+.rmail-key[hidden], .rmail-safe > .setting-actions[hidden] { display: none; }
+.rmail-safe input { min-height: 44px; }
+.rmail-key .mono {
+  margin: 0; padding: 10px 12px; font-size: 15px; line-height: 1.6; color: var(--text); user-select: all;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg);
+}
+.rmail-key .mono:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+
+/* The section (designs/rouhmail-plan/): the addresses, the plan as three limits used against allowed, the mail and the
+   recovery key. A limit is a bar and its number; what the upgrade makes of it stands under it. */
+.rmail-card { gap: 12px; }
+.rmail-card a { color: var(--accent); }
+.rmail-card .setting-actions:not(:has(> :not([hidden]))) { display: none; }
+.rmail-card .settings-help { margin: 0; font-size: 13px; color: var(--dim); }
+.rmail-card .settings-help.bad { color: var(--bad); }
+.rmail-card .settings-help:empty { display: none; }
+.rmail-card .rmail-address { margin: 0; justify-content: space-between; flex-wrap: nowrap; }
+.rmail-card a.rmail-btn { text-decoration: none; }
+.rmail-card .ctl.rmail-btn { min-height: 44px; padding: 6px 16px; font-size: 13px; color: var(--text); border-color: var(--dimmer); flex: none; }
+.rmail-card .ctl.rmail-btn.primary { color: var(--accent-ink); border-color: var(--accent); }
+.rmail-fine { display: block; margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.rmail-fine[hidden] { display: none; }
+.rmail-fine.warn { color: var(--warn); }
+.rmail-all { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.rmail-all[hidden] { display: none; }
+.rmail-all .off .mono { color: var(--dim); }
+.rmail-limits { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 20px; }
+.rmail-limits li { display: grid; gap: 6px; }
+.rmail-limit { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.rmail-num { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.rmail-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.rmail-bar span { display: block; height: 100%; border-radius: 3px; background: var(--dim); }
+.rmail-bar.full span { background: var(--warn); }
+.rmail-up { margin: 0; font-size: 13px; line-height: 1.5; }
+.rmail-buy { display: grid; gap: 12px; }
+.rmail-pay { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rmail-pay-one {
+  display: flex; align-items: flex-start; gap: 10px; min-height: 60px; padding: 11px 12px; cursor: pointer; font-size: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg);
+}
+.rmail-pay-one:has(input:checked) { border-color: var(--accent); }
+.rmail-pay-one:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rmail-pay-one input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); outline: none; }
+.rmail-sure { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.rmail-sure h5 { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.rmail-sure h5:focus { outline: none; }
+.rmail-what { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.rmail-withdraw { display: grid; justify-items: start; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.rmail-card h4.rmail-bad { color: var(--bad); }
+.rmail-card h4:focus { outline: none; }
+</style></head><body><main><h3>Rmail</h3>
+            <section class="setting-card rmail-card" aria-labelledby="rmailHead">
+              <h4 id="rmailHead">Rouh's address</h4>
+              <p class="settings-help">People write to Rouh here. It answers only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it.</p>
+              <p id="rmailState" class="settings-note" role="status">Looking...</p>
+              <ul id="rmailAddresses" class="rmail-all" aria-labelledby="rmailHead" hidden></ul>
+              <div class="setting-actions"><button type="button" id="rmailAdd" class="ctl small rmail-btn" hidden>Add an address</button></div>
+              <p id="rmailAddWhy" class="rmail-fine" hidden>You can add another once each of these works again.</p>
+              <form id="rmailName" class="rmail-name" autocomplete="off" novalidate hidden>
+                <p id="rmailNameAsk" class="settings-note">Once created, the address can't be changed.</p>
+                <label class="rmail-name-in" for="rmailNameIn">
+                  <input id="rmailNameIn" type="text" aria-label="The name before the @" maxlength="64" inputmode="email" enterkeyhint="done"
+                         spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off" aria-describedby="rmailNameAsk rmailNameHow">
+                  <span class="rmail-name-at">@rouhmail.com</span>
+                </label>
+                <p id="rmailNameHow" class="rmail-name-how" role="status"></p>
+                <div class="setting-actions"><button type="button" id="rmailNameAgain" class="ctl small" hidden>Try again</button></div>
+                <table id="rmailSuggest" class="rmail-suggest" hidden>
+                  <caption>Some suggestions</caption>
+                  <thead class="sr-only"><tr><th scope="col">Address</th><th scope="col">Free or not</th></tr></thead>
+                  <tbody id="rmailSuggestRows"></tbody>
+                </table>
+                <p id="rmailNameTerms" class="settings-note">rouh.land, run by the company behind Rouh, keeps each email until Rouh collects it, 30 days at most, and could read it while it waits. You can have the address switched off, but its name never goes to anybody else. By creating it you accept the <a href="https://rouh.land/terms/mail/" target="_blank" rel="noopener">Rouh Mail Terms</a>.</p>
+                <div class="setting-actions">
+                  <button type="button" id="rmailNameTake" class="ctl small primary" hidden>Create this address</button>
+                  <button type="button" id="rmailAddNo" class="ctl small" hidden>Cancel</button>
+                </div>
+              </form>
+            </section>
+            <section id="rmailPlan" class="setting-card rmail-card" aria-labelledby="rmailPlanHead" hidden></section>
+            <section id="rmailMail" class="setting-card rmail-card" aria-labelledby="rmailListHead" hidden>
+              <h4 id="rmailListHead">Mail</h4>
+              <div class="setting-actions">
+                <a id="rmailInbox" class="ctl small rmail-btn" href="/rmail" data-inapp>Open the inbox</a>
+                <button type="button" id="rmailCheck" class="ctl small rmail-btn">Check for mail now</button>
+              </div>
+              <p class="settings-help" id="rmailSaid" role="status"></p>
+              <p class="settings-help" id="rmailLook"></p>
+              <div id="rmailMissed" hidden>
+                <h5 id="rmailMissedHead">Never collected</h5>
+                <p id="rmailMissedSaid" class="settings-help"></p>
+                <ul id="rmailMissedList" class="mbox-list" aria-labelledby="rmailMissedHead"></ul>
+              </div>
+            </section>
+            <section id="rmailSafe" class="setting-card rmail-card rmail-safe" aria-labelledby="rmailSafeHead" hidden>
+              <h4 id="rmailSafeHead">If this machine is lost</h4>
+              <p id="rmailSafeSaid" class="settings-help"></p>
+              <p id="rmailOlder" class="settings-help">Older mail comes back only with a <a href="/anatomy/meta/backups">copy of the whole Rouh</a>.</p>
+              <p id="rmailSaved" class="settings-note"></p>
+              <div id="rmailActs" class="setting-actions">
+                <button type="button" id="rmailKeyShow" class="ctl small rmail-btn" aria-expanded="false" aria-controls="rmailKey">Show my key</button>
+                <button type="button" id="rmailBack" class="ctl small rmail-btn">Bring mail back</button>
+              </div>
+              <div id="rmailKey" class="rmail-key" hidden>
+                <p id="rmailKeyText" class="mono" tabindex="-1" aria-label="Your mail recovery key"></p>
+                <p class="settings-help">On the new machine, set up Rouh, open this same page and press Bring mail back.</p>
+                <div class="setting-actions">
+                  <button type="button" id="rmailKeyCopy" class="ctl small rmail-btn primary">Copy key</button>
+                  <button type="button" id="rmailKeyFile" class="ctl small rmail-btn">Download as a file</button>
+                  <button type="button" id="rmailKeySaved" class="ctl small rmail-btn">I saved it</button>
+                </div>
+              </div>
+              <form id="rmailBackForm" class="setting-form" autocomplete="off" hidden>
+                <div class="field">
+                  <label for="rmailBackKey">The mail recovery key you saved</label>
+                  <input type="text" id="rmailBackKey" class="mono" placeholder="RMAIL-" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="rmailBackHelp">
+                  <p id="rmailBackHelp" class="settings-help">You can also type it here just to check it: emails already here stay as they are. It has no letter O or I, only the digits 0 and 1.</p>
+                </div>
+                <div class="setting-actions">
+                  <button type="submit" id="rmailBackGo" class="ctl small rmail-btn primary">Bring it back</button>
+                  <button type="button" id="rmailBackNo" class="ctl small rmail-btn">Cancel</button>
+                </div>
+              </form>
+              <p id="rmailSafeNote" class="settings-help" role="status"></p>
+            </section>
+</main>
+<script>// Stands in for Rouh's page and for rouh.land: made-up names, and every count is worked out from DATA.
+function $(id) { return document.getElementById(id); }
+var AT = '@rouhmail.com', DAY = 86400000, NOW = Date.now(), H = location.hash.slice(1);
+function iso(days) { return new Date(NOW + days * DAY).toISOString(); }
+function whenWords(s) { return new Date(s * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + new Date(s * 1000).toTimeString().slice(0, 5); }
+function copyTheOldWay() { return Promise.resolve(); }
+if (/^app/.test(H)) Object.defineProperty(navigator, 'userAgent', { value: navigator.userAgent + ' RouhMobile/1.0' });
+var GB = 1073741824;
+var FREE = { addresses: 1, replies: 50, copy_days: 30, copy_bytes: GB }, PAID = { addresses: 5, replies: 200, copy_days: 90, copy_bytes: 5 * GB };
+function address(name, cap, sent, more) {
+  return Object.assign({ address: name + AT, standing: 'active', awake: 'on', said: '', sending: true, send_new: false, cap: cap, sent_today: sent, next: null }, more || {});
+}
+function plan(state, d, more) {
+  var full = ['paid', 'ending', 'late', 'included'].indexOf(state) >= 0;
+  return Object.assign({ state: state, interval: full ? 'month' : '', cents: full ? 600 : 0, currency: 'EUR', prices: { month: 600, year: 6000 }, until: '', period_end: full ? iso(21) : '',
+    withdraw_until: '', can_buy: !full, why_not: '', limits: full ? PAID : FREE, free: FREE, paid: PAID,
+    used: { addresses: d.addresses.length, replies: d.addresses.reduce(function (n, a) { return n + a.sent_today; }, 0), copy_bytes: (full ? 214 : 38) * 1048576 },
+    grace_days: 30, late_days: 14, withdraw_days: 14, terms: 'v', billing: full && state !== 'included' || state === 'grace' ? 'https://rouh.land/registry/birth/account/billing/' : '', ask: null }, more || {});
+}
+var MAILS = [
+  { id: 4, direction: 'in', from: 'mira@harbour.example', from_name: 'Mira Lane', to: 'robin' + AT, subject: 'Friday at ten?', at: NOW / 1000 - 3600, unread: true, verified: true, files: 0, state: '', why: '', text: 'Hello Rouh,\n\nCan we move Friday to ten? The room is free until noon.\n\nMira' },
+  { id: 3, direction: 'out', from: 'robin' + AT, from_name: '', to: 'desk@northline.example', subject: 'Re: Your table on Thursday', at: NOW / 1000 - 90000, unread: false, verified: false, files: 0, state: 'sent', why: '', text: 'Yes, for four, at eight.' },
+  { id: 2, direction: 'in', from: 'desk@northline.example', from_name: 'Northline', to: 'robin' + AT, subject: 'Your table on Thursday', at: NOW / 1000 - 100000, unread: false, verified: true, files: 1, state: '', why: '', text: 'Shall we keep it for four?' }
+];
+for (var i = 0; i < 9; i++) MAILS.push(Object.assign({}, MAILS[2], { id: 200 - i, subject: 'The menu for week ' + (50 - i), files: 0, at: NOW / 1000 - (2 + i * 3) * 86400 }));
+function world(h) {
+  h = h.replace(/-(sure)$/, '');
+  var d = { state: 'ready', told: false, sending: true, hold_days: 30, took_at: NOW / 1000 - 200, copy_days: 30, copies: 12, copies_earlier: 0, has_key: true, key_saved_at: NOW / 1000 - 5 * 86400, missed: {},
+            restore: {}, messages: MAILS, addresses: [address('robin', 10, 3, { next: { cap: 25, at: iso(12) } })] };
+  var many = function () { d.addresses = [address('robin', 200, 14), address('quiet.otter', 10, 2, { next: { cap: 25, at: iso(9) } }), address('harbour.desk', 25, 0)]; };
+  h = h.replace(/^app-?/, '');
+  if (/^(paid|sure|late|ending|grace|withdrawn|asleep|withdraw|five|new|included|adding|year|paused)/.test(h)) many();
+  if (h === 'five') { d.addresses.push(address('maximiliana.konstantinova.home', 10, 0), address('orders', 10, 10)); }
+  if (h === 'new' || h === 'thanks' || h === 'back') d.addresses = [address('robin', 10, 3, { next: { cap: 25, at: iso(12) } })];
+  if (h === 'long') d.addresses = [address('maximiliana.konstantinova.home', 50, 50)];
+  if (h === 'paused') { d.addresses[1].standing = 'paused'; d.addresses[1].sending = false; d.addresses[1].said = 'Sending is paused: two people marked its mail as spam. It still receives. Write to abuse@rouh.is if that is wrong.'; }
+  d.plan = plan('free', d);
+  if (/^(paid|sure|adding|five|paused|new|withdraw$|thanks)/.test(h)) d.plan = plan('paid', d, { withdraw_until: /^(new|withdraw|thanks)/.test(h) ? iso(11) : '', period_end: h === 'thanks' ? iso(31) : iso(21) });
+  if (h === 'year') d.plan = plan('paid', d, { interval: 'year', cents: 6000, period_end: iso(300) });
+  if (h === 'ending') d.plan = plan('ending', d);
+  if (h === 'late') d.plan = plan('late', d, { until: iso(9) });
+  if (h === 'included') d.plan = plan('included', d);
+  if (h === 'withdrawn') h = 'grace';
+  if (h === 'grace' || h === 'asleep') {
+    d.addresses.slice(1).forEach(function (a) {
+      a.awake = h === 'grace' ? 'receives' : 'asleep'; a.sending = false; a.sent_today = 0;
+      a.said = h === 'grace' ? a.address + ' came with the paid plan, which has ended. It still receives mail until ' + planDay(iso(22), true) + ' and can\'t send. Upgrade again and it works in full.' : a.address + ' came with the paid plan, which has ended, so it takes no mail now. The name stays this Rouh\'s: upgrade again and it works.';
+    });
+    d.addresses[0].cap = 50;
+    d.plan = plan(h === 'grace' ? 'grace' : 'free', d, { until: iso(22), used: { addresses: 3, replies: 14, copy_bytes: (h === 'grace' ? 214 : 38) * 1048576 } });
+  }
+  if (h === 'closed') d.plan = plan('free', d, { can_buy: false, why_not: 'The upgrade is not on sale yet.' });
+  if (h === 'empty') { d.messages = []; d.addresses[0].sent_today = 0; d.plan = plan('free', d, { used: { addresses: 1, replies: 0, copy_bytes: 0 } }); }
+  if (h === 'choose') { d = Object.assign(d, { state: 'choose', addresses: [], has_key: false, messages: [], suggest: ['pip', 'anna', 'ember'], used: 0 }); d.plan = plan('free', d, { can_buy: false, why_not: 'Create Rouh\'s address first: the first one is free.', used: { addresses: 0, replies: 0, copy_bytes: 0 } }); }
+  if (h === 'alone' || h === 'trouble') { d.state = h; d.said = 'rouh.land did not answer.'; if (h === 'alone') { d.addresses = []; d.plan = null; d.has_key = false; } }
+  if (h === 'missed') d.missed = { total: 2, newest: [{ id: 1, from: 'lena@meadow.example', subject: 'Keys', received_at: iso(-41), told: 'told', why: '' }, { id: 2, from: 'news@paper.example', subject: 'News', received_at: iso(-43), told: 'not', why: 'list' }] };
+  d.copy_days = d.plan ? d.plan.limits.copy_days : 30;
+  return d;
+}
+var DATA = world(H);
+var ASK = { id: 'a1', state: 'new', n: 0 };
+window.fetch = function (url, opts) {
+  var body = opts && opts.body ? JSON.parse(opts.body) : {}, out = DATA;
+  var look = function (n) { return n === 'anna' ? { state: 'taken', name: n, why: n + AT + ' is taken.' } : { state: 'free', name: n, address: n + AT, terms: 'v' }; };
+  if (/name\/look/.test(url)) out = body.names ? { looks: body.names.map(look) } : look(body.name);
+  else if (/address\/name/.test(url)) { DATA.state = 'ready'; DATA.addresses.push(address(body.name, 10, 0)); DATA.plan.used.addresses++; DATA.plan.can_buy = DATA.plan.state === 'free'; DATA.has_key = true; out = { state: 'ready', summary: DATA }; }
+  else if (/message/.test(url)) { var m = MAILS.filter(function (x) { return String(x.id) === url.split('=')[1]; })[0]; out = Object.assign({}, m, { files: [] }); }
+  else if (/key$/.test(url)) out = { key: 'RMAIL-7K2M9-4QHTX-1C8VN-E5RJD-3WBPA', text: '', file: 'k.txt' };
+  else if (/address\/plan/.test(url)) {
+    if (opts && opts.method === 'POST') { ASK = { id: 'a1', what: body.what, state: 'new', n: 0 }; out = { ask: ASK }; }
+    else {
+      if (ASK.state === 'new' && ++ASK.n > 0 && ASK.what && !/^(start|portal|yearly)$/.test(ASK.what)) {
+        ASK.state = 'done';
+        DATA = world(ASK.what === 'cancel' ? 'ending' : ASK.what === 'keep' ? 'paid' : 'grace');
+      }
+      out = { ask: ASK, summary: DATA };
+    }
+  }
+  return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(JSON.stringify(out))); } }); }, 60); });
+};
+function start() {
+  rmailLoad().then(function () {
+    if (/^sure|-sure$/.test(H)) $('rmailDown').click();
+    if (/^withdraw$|-withdraw$/.test(H)) $('rmailWithdraw').click();
+    if (H === 'adding') $('rmailAdd').click();
+    if (H === 'opening') $('rmailUpgrade').click();
+    if (H === 'open') document.querySelector('.rmail-pick').click();
+    if (H === 'key') $('rmailKeyShow').click();
+    if (H === 'back') { PLAN.until = Date.now() + 120000; planDraw(); }
+    if (H === 'thanks') planBackLook();
+    if (H === 'more') $('rmailMore').click();
+    if (H === 'withdrawn') { PLAN.back = 'Withdrawn. Your money is on its way back, and a confirmation is in your email.'; planDraw(); }
+    if (H === 'failed') { planSay('Stripe did not answer as it should, so nothing was changed and nothing was charged. Try again in a few minutes.', true); planDraw(); }
+  });
+}
+
+/* The addresses and the plan (designs/rouhmail-plan/). `PLAN` is only what the person is in the middle of:
+   everything true comes from rouh.land's answer, `RMAIL.data.plan` and `.addresses`. */
+var PLAN = { interval: 'month', step: '', busy: '', said: '', bad: false, back: '', until: 0, shown: false, seen: false, adding: false, timer: 0, focus: '' };
+var PLAN_TERMS = 'https://rouh.land/terms/mail/#m-12';
+
+/** A phone app's shop rules: no price in it, no buying and no way to one. */
+function planInApp() { return /\bRouhMobile\//.test(navigator.userAgent); }
+
+function rmailEl(tag, cls, text) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = String(text);
+  return n;
+}
+
+function planButton(id, text, primary, act) {
+  var b = rmailEl('button', 'ctl small rmail-btn' + (primary ? ' primary' : ''), text);
+  b.type = 'button';
+  b.id = id;
+  b.disabled = !!PLAN.busy;
+  b.addEventListener('click', act);
+  return b;
+}
+
+function planMoney(cents) { return '€' + (cents % 100 ? (cents / 100).toFixed(2) : cents / 100); }
+
+function planDay(iso, year) {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: year ? 'numeric' : undefined });
+}
+
+function planSize(bytes) {
+  var mb = bytes / 1048576;
+  return !bytes ? '0 MB' : mb < 1 ? 'under 1 MB' : mb < 1000 ? Math.round(mb) + ' MB' : (Math.round(mb / 102.4) / 10) + ' GB';
+}
+
+function planList(names) {
+  return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+
+function planEvery(interval) { return interval === 'year' ? 'year' : 'month'; }
+
+/* What it is, in a sentence, and the one under it. */
+function planHead(p, extra) {
+  var app = planInApp();
+  if (PLAN.until) return ['Checking your payment...', 'This usually takes a few seconds.'];
+  if (p.state === 'paid') return ['Your plan: upgraded', app ? 'It renews on ' + planDay(p.period_end, true) + '.'
+    : 'Paid by the ' + planEvery(p.interval) + '. Next payment: ' + planMoney(p.cents) + ' on ' + planDay(p.period_end, true) + ', VAT included.'];
+  if (p.state === 'ending') return ['Your plan: upgraded until ' + planDay(p.period_end, true), 'Then it is free again, and nothing more is charged.'
+    + (extra.length ? ' ' + planList(extra) + (extra.length > 1 ? ' stop' : ' stops') + ' sending then.' : '')];
+  if (p.state === 'late') return ['Your payment did not go through', 'Everything works until ' + planDay(p.until, true)
+    + '. After that Rmail is free again, and you owe nothing.' + (app ? ' rouh.land wrote to you about it.' : '')];
+  if (p.state === 'included') return ['Your plan: upgraded, included with your Rouh', 'We host this Rouh for you, so there is nothing more to pay.'];
+  if (p.state === 'grace') return ['Your plan: free again', 'Nothing is charged.'];
+  return ['Your plan: free', 'Rouh and one address are free, and stay free.'];
+}
+
+/* Three limits: what is used of what is allowed, and what the upgrade makes of it. */
+function planLimits(d, p, more) {
+  var on = d.addresses.filter(function (a) { return a.awake === 'on'; });
+  var first = d.addresses[0] || {};
+  var caps = on.reduce(function (n, a) { return n + a.cap; }, 0);
+  var most = Math.min(caps, p.limits.replies);
+  var next = first.next;
+  // Of the addresses that count here: one that only receives, or sleeps, sends nothing.
+  var sent = on.reduce(function (n, a) { return n + a.sent_today; }, 0);
+  var rows = [
+    { name: 'Addresses', used: on.length, most: p.limits.addresses, said: on.length + ' of ' + p.limits.addresses,
+      up: 'up to ' + p.paid.addresses + '. You pick each name, at the top of this page' },
+    { name: 'Replies in 24 hours', used: sent, most: most, said: sent + ' of ' + most,
+      note: most && sent >= most ? 'All used. More can go as they turn a day old.' : on.length === 1 && next ? 'It grows by itself: ' + next.cap + ' a day from ' + planDay(next.at) + '.'
+        : on.length > 1 ? 'All addresses together. A new one starts at 10 a day and grows.' : '',
+      up: 'up to ' + p.paid.replies + '. Every address starts at 10 and earns it over 60 days: paying does not raise it at once' },
+    { name: 'Locked copies', used: p.used.copy_bytes, most: p.limits.copy_bytes,
+      said: planSize(p.used.copy_bytes) + ' of ' + planSize(p.limits.copy_bytes), 
+      note: 'Copies of recent mail that only your key opens, in case this machine is lost. Kept ' + p.limits.copy_days + ' days.' + (p.state === 'grace' ? ' Yours from before stay until ' + planDay(p.until, true) + '.' : ''),
+      up: planSize(p.paid.copy_bytes) + ', kept ' + p.paid.copy_days + ' days' }
+  ];
+  var ul = rmailEl('ul', 'rmail-limits');
+  rows.forEach(function (r) {
+    var li = rmailEl('li');
+    var top = rmailEl('div', 'rmail-limit');
+    top.appendChild(rmailEl('span', '', r.name));
+    top.appendChild(rmailEl('span', 'rmail-num', r.said));
+    li.appendChild(top);
+    var bar = rmailEl('div', 'rmail-bar' + (r.used >= r.most && r.name !== 'Addresses' ? ' full' : ''));
+    bar.setAttribute('aria-hidden', 'true');
+    var fill = rmailEl('span');
+    fill.style.width = (r.used ? Math.max(1, Math.min(100, 100 * r.used / (r.most || 1))) : 0) + '%';
+    bar.appendChild(fill);
+    li.appendChild(bar);
+    if (r.note) li.appendChild(rmailEl('p', 'rmail-fine', r.note));
+    if (more) {
+      var up = rmailEl('p', 'rmail-up');
+      up.appendChild(rmailEl('span', '', 'With the upgrade: '));
+      up.appendChild(document.createTextNode(r.up + '.'));
+      li.appendChild(up);
+    }
+    ul.appendChild(li);
+  });
+  return ul;
+}
+
+function planBuy(p) {
+  var box = rmailEl('div', 'rmail-buy');
+  var pick = rmailEl('fieldset', 'rmail-pay');
+  pick.appendChild(rmailEl('legend', 'sr-only', 'Pay by the month or by the year'));
+  [['month', planMoney(p.prices.month) + ' a month', 'VAT included'], ['year', planMoney(p.prices.year) + ' a year', planMoney(p.prices.year / 12) + ' a month, VAT included']]
+    .forEach(function (x) {
+      var label = rmailEl('label', 'rmail-pay-one');
+      var input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'rmailPay';
+      input.id = 'rmailPay-' + x[0];
+      input.checked = PLAN.interval === x[0];
+      input.disabled = !!PLAN.busy;
+      input.addEventListener('change', function () { PLAN.interval = x[0]; PLAN.focus = input.id; planDraw(); });
+      label.appendChild(input);
+      var words = rmailEl('span');
+      words.appendChild(rmailEl('b', '', x[1]));
+      if (x[2]) words.appendChild(rmailEl('span', 'rmail-fine', x[2]));
+      label.appendChild(words);
+      pick.appendChild(label);
+    });
+  box.appendChild(pick);
+  var acts = rmailEl('div', 'setting-actions');
+  acts.appendChild(planButton('rmailUpgrade', PLAN.busy === 'start' ? 'Opening the payment page...'
+    : 'Upgrade for ' + planMoney(p.prices[PLAN.interval]) + ' a ' + PLAN.interval, true, function () { planAsk('start'); }));
+  box.appendChild(acts);
+  box.appendChild(rmailEl('p', 'settings-note', 'Within ' + p.withdraw_days + ' days you can have all your money back.'));
+  var fine = rmailEl('p', 'rmail-fine', 'You pay on Stripe\'s page, and it renews each ' + PLAN.interval
+    + ' until you go back to free here. Your other addresses then still receive for ' + p.grace_days
+    + ' days and sleep after that; their names stay yours. By upgrading you accept the ');
+  var a = rmailEl('a', '', 'Rouh Mail Terms');
+  a.href = PLAN_TERMS;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  fine.appendChild(a);
+  fine.appendChild(document.createTextNode('.'));
+  box.appendChild(fine);
+  return box;
+}
+
+/* Between the first press and the second: what changes, on which days, with this Rouh's own addresses. */
+function planSure(d, p) {
+  var withdraw = PLAN.step === 'withdraw';
+  // A payment that failed bought no more days: going back then is at once.
+  var now = withdraw || p.state === 'late';
+  var extra = d.addresses.slice(p.free.addresses).map(function (a) { return a.address; });
+  var many = extra.length > 1;
+  var end = now ? new Date() : new Date(p.period_end);
+  var gone = new Date(end.getTime() + p.grace_days * 86400000);
+  var box = rmailEl('div', 'rmail-sure');
+  var h = rmailEl('h5', '', withdraw ? 'Withdraw and get your money back?'
+    : now ? 'Go back to free now?' : 'Go back to free on ' + planDay(p.period_end, true) + '?');
+  h.tabIndex = -1;
+  h.id = 'rmailSureHead';
+  box.appendChild(h);
+  var ul = rmailEl('ul', 'rmail-what');
+  var say = function (t) { ul.appendChild(rmailEl('li', '', t)); };
+  say(withdraw ? 'The upgrade ends now. Everything you paid for it goes back to your card.'
+    : now ? 'The upgrade ends now. Nothing is charged, and you owe nothing.' : 'Until then nothing changes. After it nothing is charged.');
+  if (!withdraw && p.withdraw_until) say('Want your money back instead? Until ' + planDay(p.withdraw_until) + ' press Withdraw from contract here.');
+  say(d.addresses[0].address + ' goes on working, free.');
+  if (extra.length) {
+    say(planList(extra) + (many ? ' still get' : ' still gets') + ' mail until ' + planDay(gone, true) + ', but cannot send. Then '
+      + (many ? 'they sleep. The names stay yours' : 'it sleeps. The name stays yours')
+      + (planInApp() ? '.' : many ? ' and wake if you upgrade again.' : ' and wakes if you upgrade again.'));
+  }
+  say('On ' + planDay(gone, true) + ' locked copies older than ' + p.free.copy_days + ' days or past ' + planSize(p.free.copy_bytes)
+    + ' are deleted. Every email already here in Rouh stays.');
+  box.appendChild(ul);
+  var acts = rmailEl('div', 'setting-actions');
+  acts.appendChild(planButton('rmailSureYes', PLAN.busy ? 'Asking rouh.land...' : withdraw ? 'Confirm withdrawal' : now ? 'Go back to free now' : 'Go back to free on ' + planDay(p.period_end),
+    true, function () { planAsk(withdraw ? 'withdraw' : 'cancel'); }));
+  acts.appendChild(planButton('rmailSureNo', 'Keep the upgrade', false, function () {
+    PLAN.focus = withdraw ? 'rmailWithdraw' : 'rmailDown';
+    PLAN.step = '';
+    planDraw();
+  }));
+  box.appendChild(acts);
+  return box;
+}
+
+function planStep(step) {
+  return function () { PLAN.step = step; PLAN.said = ''; PLAN.focus = 'rmailSureHead'; planDraw(); planSee('.rmail-sure'); };
+}
+
+/** The card, the invoices and the billing details are on rouh.land, for everything somebody pays there. */
+function planBilling(p) {
+  var a = rmailEl('a', 'ctl small rmail-btn', 'Card, invoices and billing');
+  a.id = 'rmailBilling';
+  a.href = p.billing;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
+
+function planActions(p) {
+  var acts = rmailEl('div', 'setting-actions');
+  var app = planInApp();
+  var add = function (id, text, primary, act) { acts.appendChild(planButton(id, text, primary, act)); };
+  var ask = function (what) { return function () { planAsk(what); }; };
+  // Going on paying is buying, so not in the app.
+  if (p.state === 'ending' && !app) add('rmailKeep', PLAN.busy === 'keep' ? 'Asking rouh.land...' : 'Keep it for ' + planMoney(p.cents) + ' a ' + planEvery(p.interval), true, ask('keep'));
+  if (p.state === 'paid' && p.interval === 'month' && !app)
+    add('rmailYearly', PLAN.busy === 'yearly' ? 'Opening...' : 'Pay ' + planMoney(p.prices.year) + ' a year instead', false, ask('yearly'));
+  if (p.billing && !app) acts.appendChild(planBilling(p));
+  if (p.state !== 'ending') add('rmailDown', 'Go back to free', false, planStep('cancel'));
+  return acts;
+}
+
+/** Scrolls the page's own scroller and nothing outside it: `scrollIntoView` also moves Rouh's frame. To the top, or
+    with `near` only as far as it takes to show it whole. @param {any} at @param {boolean} [near] */
+function rmailTo(at, near) {
+  var box = at && at.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!box) return;
+  var a = at.getBoundingClientRect(), b = box.getBoundingClientRect();
+  var top = a.top - b.top - 12, over = a.bottom - b.bottom + 12;
+  if (!near || top < 0 || a.height > b.height - 24) box.scrollTop += top;
+  else if (over > 0) box.scrollTop += over;
+}
+
+/** On a phone the step can open below the screen: brought into it, whole when it fits. */
+function planSee(what) { rmailTo($('rmailPlan').querySelector(what), true); }
+
+function planWithdraw(p) {
+  var row = rmailEl('div', 'rmail-withdraw');
+  row.appendChild(planButton('rmailWithdraw', 'Withdraw from contract here', false, planStep('withdraw')));
+  row.appendChild(rmailEl('p', 'rmail-fine', 'Until ' + planDay(p.withdraw_until) + ' the upgrade can end at once, with all your money back.'));
+  return row;
+}
+
+function planDraw() {
+  var d = RMAIL.data || {};
+  var p = d.plan;
+  var box = $('rmailPlan');
+  box.hidden = !p || (d.state !== 'ready' && d.state !== 'trouble');
+  if (box.hidden) return;
+  var had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : '';
+  var paying = p.state === 'paid' || p.state === 'ending' || p.state === 'late';
+  if (!paying) PLAN.step = '';
+  box.textContent = '';
+  box.setAttribute('aria-busy', String(!!PLAN.busy));
+  var head = planHead(p, (d.addresses || []).slice(p.free.addresses).map(function (a) { return a.address; }));
+  var h = rmailEl('h4', '', head[0]);
+  h.id = 'rmailPlanHead';
+  box.appendChild(h);
+  h.className = p.state === 'late' && !PLAN.until ? 'rmail-bad' : '';
+  box.appendChild(rmailEl('p', 'settings-note', head[1]));
+  if (PLAN.back) {
+    var news = rmailEl('p', 'settings-say rmail-back', PLAN.back);
+    news.setAttribute('role', 'status');
+    box.appendChild(news);
+  }
+  if (p.state === 'late' && !planInApp()) {
+    var mend = rmailEl('div', 'setting-actions');
+    mend.appendChild(planButton('rmailCard', PLAN.busy === 'portal' ? 'Opening...' : 'Update your card', PLAN.step !== 'cancel', function () { planAsk('portal'); }));
+    box.appendChild(mend);
+    box.appendChild(rmailEl('p', 'rmail-fine', 'Another card pays it at once, on Stripe\'s page. Then come back here.'));
+  }
+  var buys = p.can_buy && !planInApp() && !PLAN.until && d.state === 'ready';
+  box.appendChild(planLimits(d, p, buys));
+  if (PLAN.step) box.appendChild(planSure(d, p));
+  else if (PLAN.until || d.state !== 'ready') ; // Nothing to press until rouh.land has answered.
+  else if (paying) {
+    box.appendChild(planActions(p));
+    if (p.withdraw_until) box.appendChild(planWithdraw(p));
+  } else if (buys) box.appendChild(planBuy(p));
+  if (!paying && p.billing && !PLAN.step && !planInApp()) {
+    var old = rmailEl('div', 'setting-actions');
+    old.appendChild(planBilling(p));
+    box.appendChild(old);
+  }
+  if (!paying && !buys && p.why_not && p.state !== 'included' && !planInApp()) box.appendChild(rmailEl('p', 'rmail-fine', p.why_not));
+  var said = rmailEl('p', 'settings-help' + (PLAN.bad ? ' bad' : ''), PLAN.said);
+  said.id = 'rmailPlanSaid';
+  said.setAttribute('role', 'status');
+  said.hidden = !PLAN.said;
+  box.appendChild(said);
+  var to = $(PLAN.focus || had);
+  PLAN.focus = '';
+  if (to) to.focus({ preventScroll: true });
+}
+
+/* Each address: read out from here, copied with a thumb, and what is wrong with it, if anything is. */
+function addressesDraw() {
+  var d = RMAIL.data || {};
+  var list = $('rmailAddresses');
+  var all = d.state === 'ready' || d.state === 'trouble' ? d.addresses || [] : [];
+  list.hidden = !all.length;
+  list.textContent = '';
+  all.forEach(function (a, i) {
+    var li = rmailEl('li', a.awake === 'on' && a.standing !== 'cut' ? '' : 'off');
+    var line = rmailEl('div', 'rmail-address');
+    var name = rmailEl('span', 'mono');
+    rnameShow(name, a.address);
+    line.appendChild(name);
+    if (a.standing !== 'cut' && a.awake !== 'asleep') {
+      var copy = rmailEl('button', 'ctl small rmail-btn rmail-copy', 'Copy');
+      copy.type = 'button';
+      copy.id = 'rmailCopy-' + i;
+      copy.setAttribute('aria-label', 'Copy ' + a.address);
+      copy.addEventListener('click', function () { rmailCopied(copy, a.address); });
+      line.appendChild(copy);
+    }
+    li.appendChild(line);
+    // One address alone has its replies in the plan's limits, right below.
+    // rouh.land's sentence names the address, for its letters: here it stands right above.
+    var told = (a.said || '').replace(a.address, 'It');
+    if (planInApp()) told = told.replace(/ Upgrade again and it works in full\./, '').replace(/: upgrade again and it works/, '');
+    var said = told || (!a.sending ? 'Replies are off for now.' : all.length > 1 ? a.sent_today + ' of ' + a.cap + ' replies in 24 hours' + (a.sent_today >= a.cap ? '. More can go as they turn a day old.' : '') : '');
+    if (said) li.appendChild(rmailEl('p', 'rmail-fine' + ((a.said && a.standing !== 'active') || (!told && a.sending && all.length > 1 && a.sent_today >= a.cap) ? ' warn' : ''), said));
+    list.appendChild(li);
+  });
+  var p = d.plan;
+  var room = !!p && d.state === 'ready' && all.length < p.limits.addresses;
+  var well = all.every(function (a) { return a.standing === 'active'; });
+  // One address, free: what a second takes is in the plan below. Not in the app, where nothing leads to buying.
+  var sells = !!p && d.state === 'ready' && !room && p.can_buy && !planInApp() && well;
+  $('rmailAdd').textContent = sells ? 'Add an address with the upgrade' : 'Add an address';
+  $('rmailAdd').hidden = !sells && (!room || !well || PLAN.adding);
+  $('rmailAddWhy').hidden = !room || well;
+  $('rmailAddNo').hidden = !PLAN.adding;
+  $('rmailHead').textContent = all.length > 1 ? 'Rouh\'s addresses' : 'Rouh\'s address';
+}
+
+// --- asking rouh.land ---------------------------------------------------------------------------------------------
+
+function planSay(text, bad) { PLAN.said = text; PLAN.bad = !!bad; }
+
+/** One thing asked of the plan: kept at rouh.land, done there within seconds, and looked at until it is. */
+function planAsk(what) {
+  if (PLAN.busy) return;
+  PLAN.busy = what;
+  PLAN.back = '';
+  planSay('');
+  planDraw();
+  rmailPost('/api/settings/rouh-address/plan', { what: what, interval: PLAN.interval, terms: ((RMAIL.data || {}).plan || {}).terms })
+    .then(function (out) { if (out) planWait(out.ask, Date.now() + 90000); }).catch(planFailed);
+}
+
+function planFailed(err) {
+  PLAN.busy = '';
+  planSay(err.message, true);
+  planDraw();
+}
+
+function planWait(ask, until) {
+  if (ask.state === 'ready') {
+    // Stripe's page, in this tab: it comes back here.
+    location.href = ask.url;
+    return;
+  }
+  if (ask.state === 'failed') { planFailed(new Error(ask.said)); return; }
+  if (ask.state === 'done') {
+    var step = PLAN.step;
+    PLAN.busy = '';
+    PLAN.step = '';
+    // Said at the top of the card, where its heading has just changed.
+    PLAN.back = step === 'withdraw' ? 'Withdrawn. Your money is on its way back, and a confirmation is in your email.' : '';
+    rmailDraw();
+    $('rmailPlanHead').tabIndex = -1;
+    $('rmailPlanHead').focus({ preventScroll: true });
+    rmailTo($('rmailPlan'), true);
+    return;
+  }
+  if (Date.now() > until) { planFailed(new Error('rouh.land is slow just now. It is still being done: look here again in a minute.')); return; }
+  setTimeout(function () {
+    planLook(ask.id).then(function (out) { if (out) planWait(out.ask || ask, until); }).catch(planFailed);
+  }, 1500);
+}
+
+/** The plan as rouh.land has it now. */
+function planLook(id) {
+  return rmailAsk('/api/settings/rouh-address/plan' + (id ? '?ask=' + encodeURIComponent(id) : '')).then(function (out) {
+    if (out) RMAIL.data = out.summary;
+    return out;
+  });
+}
+
+/** Back from Stripe's page: rouh.land hears of the payment within seconds, so it is asked until it has. */
+function planBack() {
+  // From the address this page was opened at: by now Rouh has written its own over it.
+  var nav = performance.getEntriesByType('navigation')[0];
+  var how = nav && !PLAN.seen ? new URL(nav.name).searchParams.get('upgrade') : '';
+  PLAN.seen = true;
+  var clean = new URL(location.href);
+  if (clean.searchParams.has('upgrade')) {
+    clean.searchParams.delete('upgrade');
+    history.replaceState(history.state, '', clean);
+  }
+  var state = ((RMAIL.data || {}).plan || {}).state;
+  if (how !== 'paid' || !state) return false;
+  PLAN.until = Date.now() + 120000;
+  rmailDraw();
+  rmailTo($('rmailPlan'), true);
+  planBackLook();
+  return true;
+}
+
+/** What changed at rouh.land since this Rouh last looked, such as a card that was put right on Stripe's page. */
+function planFresh() {
+  var before = JSON.stringify((RMAIL.data || {}).plan);
+  if ((RMAIL.data || {}).state !== 'ready') return;
+  planLook('').then(function () {
+    if (PLAN.shown && !PLAN.step && !PLAN.busy && JSON.stringify((RMAIL.data || {}).plan) !== before) rmailDraw();
+  }).catch(function () {});
+}
+
+function planBackLook() {
+  planLook('').catch(function () {}).then(function () {
+    var p = (RMAIL.data || {}).plan || {};
+    if (!PLAN.until) return;
+    if (p.state === 'paid' || p.state === 'ending') {
+      PLAN.back = 'Thank you. You can add ' + (p.limits.addresses - p.used.addresses) + ' more addresses.';
+      clearTimeout(PLAN.timer);
+      PLAN.until = 0;
+    } else if (Date.now() > PLAN.until) {
+      PLAN.back = 'The payment has not arrived yet. If you paid, the upgrade comes on by itself within minutes: do not pay again.';
+      PLAN.until = 0;
+    } else {
+      PLAN.timer = setTimeout(planBackLook, 3000);
+    }
+    rmailDraw();
+  });
+}
+
+/* The mail and the name (moved here from app/runs.js on 24 December 2026, when Rouh Mail became a section of its own).
+ *
+ * The Rouh's own address on rouhmail.com, from GET /api/settings/rouh-address (`rouh/rouhmail.py`): rouh.land gives it
+ * to a Connected Rouh once its owner has picked the name. Its mail is read and answered in Rmail (`rmailpage.js`); Check
+ * for mail now asks rouh.land at once.
+ *
+ * Below the mail: what was never collected in time, with whether its sender was told, and the mail recovery key
+ * (`rouh/rouhmail_key.py`), which opens the copies rouh.land keeps locked: shown to be saved, and typed on a new
+ * machine to bring the mail back. The key is asked for only when shown, and dropped from the page when it is hidden
+ * again. */
+
+var RMAIL = { data: null, busy: false, key: null, back: false, asked: false, poll: 0 };
+
+function rmailWhy(d) {
+  if (d.state === 'off') return (d.said || 'Rouh\'s own email addresses are not switched on yet.') + ' Once rouh.land switches them on, you pick Rouh\'s address here.';
+  if (d.state === 'alone') return 'Your Rouh is on its own, so it has no rouhmail.com address: that comes with a Connected Rouh.';
+  if (d.state === 'disabled') return 'This installation has no rouhmail.com address.';
+  if (d.state === 'trouble') return (d.said || 'rouh.land did not answer.') + (/by itself/.test(d.said || '') ? '' : ' Rouh asks again by itself.');
+  if (d.state === 'none') return 'This Rouh has no owner yet.';
+  return 'Rouh has not asked rouh.land for its address yet. Press Check for mail now to ask.';
+}
+
+function rmailDraw() {
+  var d = RMAIL.data;
+  if (!d) return;
+  // While rouh.land is away, everything it last said and all the mail kept here still shows.
+  var ready = d.state === 'ready' || (d.state === 'trouble' && !!(d.addresses || []).length);
+  var choose = d.state === 'choose';
+  if (d.state !== 'ready') PLAN.adding = false;
+  $('rmailState').hidden = d.state === 'ready' || choose;
+  $('rmailState').className = 'settings-note' + (d.state === 'trouble' ? ' bad' : '');
+  $('rmailState').textContent = d.state === 'ready' || choose ? '' : rmailWhy(d);
+  addressesDraw();
+  planDraw();
+  rnameDraw();
+  rnameLooks();
+  // An address that is off has nothing to wait for or look for.
+  var on = ready && (d.addresses || []).some(function (a) { return a.standing !== 'cut'; });
+  $('rmailCheck').disabled = RMAIL.busy || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
+  $('rmailCheck').textContent = RMAIL.busy ? 'Looking...' : 'Check for mail now';
+  $('rmailCheck').hidden = !on && (ready || choose);
+  $('rmailInbox').hidden = !ready;
+  $('rmailMail').hidden = choose || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
+  if (!ready) {
+    $('rmailMissed').hidden = true;
+    $('rmailSafe').hidden = !choose;
+    // On a new machine the mail of the lost one comes back before there is an address here.
+    if (choose) rmailDrawSafe(d);
+    return;
+  }
+  $('rmailLook').hidden = !on;
+  $('rmailLook').textContent = (d.took_at ? 'Rouh last looked ' + rmailWhen(d.took_at) + '.' : 'Rouh looks every few minutes.')
+    + (d.hold_days ? ' While it is switched off or offline, mail waits up to ' + d.hold_days + ' days, then the sender is told.' : '');
+  rmailDrawMissed(d);
+  rmailDrawSafe(d);
+}
+
+/* When, as short as it can be said: today is a time, this year has no year. @param {number} s */
+function rmailWhen(s) {
+  var at = new Date(s * 1000), now = new Date();
+  var time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (at.toDateString() === now.toDateString()) return 'today, ' + time;
+  return at.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: at.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + ', ' + time;
+}
+
+/* The name before @rouhmail.com, which the owner picks, once and for good (Petar, 24 December 2026: "let
+   people register names they like", "No changing ever for now", and later that day "Some suggestions" in a
+   table: Rouh's nickname, the name in the web address, its first and its last, each free or not).
+   rouh.land says whether a name is free, as it is typed and for each suggestion, and gives the address to
+   whoever asks first, once the button, which names it whole, is pressed. Only what is in the box is ever
+   made: a pressed suggestion goes into it first, and with nothing in it nothing is made. looks: what rouh.land said of each suggested name, by name. */
+var RNAME = { seq: 0, timer: 0, look: null, taking: false, looks: {}, asked: '', away: '' };
+var RNAME_AWAY = 'The check is unavailable. ';
+
+// An address that has to break breaks before its @ or after a dot, never inside a word.
+function rnameShow(el, address) {
+  var at = address.indexOf('@');
+  el.textContent = '';
+  // Before the @ or after a dot of the name.
+  (at > 0 ? address.slice(0, at).split(/(?<=[.-])/).concat(address.slice(at)) : [address]).forEach(function (part, i) {
+    if (i) el.appendChild(document.createElement('wbr'));
+    el.appendChild(document.createTextNode(part));
+  });
+}
+
+function rnameDraw() {
+  var choose = (RMAIL.data || {}).state === 'choose' || PLAN.adding;
+  $('rmailName').hidden = !choose;
+  if (!choose) return;
+  $('rmailNameAsk').textContent = (PLAN.adding ? '' : 'Your address costs nothing. ') + 'Once created, it can\'t be changed.';
+  $('rmailNameIn').style.setProperty('--typed', String($('rmailNameIn').value.length || 10));
+  // Past this a phone's box puts @rouhmail.com under the name (app.css).
+  $('rmailNameIn').parentElement.classList.toggle('long', $('rmailNameIn').value.length > 20);
+  var typed = !!$('rmailNameIn').value.trim();
+  var look = RNAME.look;
+  var free = !!look && look.state === 'free';
+  var away = typed ? !!look && look.state === 'trouble' : !!RNAME.away;
+  rnameDrawSuggest();
+  var how = $('rmailNameHow');
+  how.className = 'rmail-name-how' + (free ? ' free' : away || (typed && look && look.state !== 'looking') ? ' no' : '');
+  // The table's rows stand empty until rouh.land has answered: this line says once that they are being checked, or cannot be.
+  how.textContent = away ? (typed ? look.why : RNAME.away)
+    : !typed ? (RNAME.asked && !Object.keys(RNAME.looks).length ? 'Checking...'
+      : $('rmailSuggestRows').querySelector('.rmail-use') ? 'Type a name, or press a suggestion.' : 'Typing only checks if a name is free.')
+      : !look || look.state === 'looking' ? 'Checking...'
+        : free ? 'Free. Nobody has this address yet.'
+          : 'Not free. ' + (/ is taken\.$/.test(look.why) ? 'Somebody has it.' : look.why);
+  // Nothing can be made, so there is nothing to accept.
+  $('rmailNameTerms').hidden = away;
+  $('rmailNameAgain').hidden = !away;
+  var take = $('rmailNameTake');
+  if (RNAME.taking) take.textContent = 'Creating...';
+  else if (free) rnameShow(take, 'Create ' + look.address);
+  take.setAttribute('aria-disabled', String(RNAME.taking));
+  // There only once there is an address to make.
+  take.hidden = !free && !RNAME.taking;
+  $('rmailNameIn').readOnly = RNAME.taking;
+}
+
+function rnameDrawSuggest() {
+  var names = (RMAIL.data || {}).suggest || [];
+  $('rmailSuggest').hidden = !names.length;
+  var body = $('rmailSuggestRows');
+  // Redrawn only when something in it changed, so a row being pressed is never taken from under the finger.
+  var now = JSON.stringify([names, names.map(function (n) { return (RNAME.looks[n] || {}).state; }), !!RNAME.away, RNAME.taking]);
+  if (body.dataset.now === now) return;
+  body.dataset.now = now;
+  body.textContent = '';
+  names.forEach(function (name) {
+    var look = RNAME.looks[name];
+    var free = !!look && look.state === 'free';
+    var tr = document.createElement('tr');
+    var left = document.createElement('td');
+    var right = document.createElement('td');
+    var address = name + '@rouhmail.com';
+    if (free) {
+      var use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'rmail-use';
+      use.disabled = RNAME.taking;
+      rnameShow(use, address);
+      use.addEventListener('click', function () { rnameUse(name); });
+      left.appendChild(use);
+    } else rnameShow(left, address);
+    right.textContent = free ? 'Free' : look ? 'Not free' : '';
+    if (free) right.className = 'free';
+    tr.appendChild(left);
+    tr.appendChild(right);
+    body.appendChild(tr);
+  });
+}
+
+// A free suggestion goes into the box with what rouh.land said of it. Only the button makes the address, and
+// rouh.land decides again then.
+function rnameUse(name) {
+  RNAME.seq++;
+  clearTimeout(RNAME.timer);
+  $('rmailNameIn').value = name;
+  RNAME.look = RNAME.looks[name];
+  rnameDraw();
+  $('rmailNameIn').focus();
+}
+
+// How every suggestion stands, asked once for each set of names.
+function rnameLooks(again) {
+  var d = RMAIL.data || {};
+  if (d.state !== 'choose' || PLAN.adding) return;
+  var names = d.suggest || [];
+  if (!names.length || (!again && RNAME.asked === names.join())) return;
+  RNAME.asked = names.join();
+  RNAME.away = '';
+  RNAME.looks = {};
+  rnameDraw();
+  rmailPost('/api/settings/rouh-address/name/look', { names: names }).then(function (out) {
+    if (!out) return;
+    names.forEach(function (n, i) { RNAME.looks[n] = out.looks[i]; });
+    rnameDraw();
+  }).catch(function (err) {
+    RNAME.away = RNAME_AWAY + err.message;
+    rnameDraw();
+  });
+}
+
+function rnameLook(wait) {
+  var seq = ++RNAME.seq;
+  clearTimeout(RNAME.timer);
+  var name = $('rmailNameIn').value.trim();
+  RNAME.look = name ? { state: 'looking' } : null;
+  rnameDraw();
+  if (!name) return;
+  RNAME.timer = setTimeout(function () {
+    rmailPost('/api/settings/rouh-address/name/look', { name: name }).then(function (out) {
+      if (!out || seq !== RNAME.seq) return;
+      rnameKeep(out);
+    }).catch(function (err) {
+      if (seq !== RNAME.seq) return;
+      RNAME.look = { state: 'trouble', why: RNAME_AWAY + err.message };
+      rnameDraw();
+    });
+  }, wait);
+}
+
+// What rouh.land last said of the name in the box, and of the same name in the table: they never disagree.
+function rnameKeep(look) {
+  RNAME.look = look;
+  if (RNAME.looks[look.name]) RNAME.looks[look.name] = look;
+  rnameDraw();
+}
+
+$('rmailNameIn').addEventListener('input', function () { rnameLook(350); });
+$('rmailNameAgain').addEventListener('click', function () {
+  $('rmailNameIn').focus();
+  if (RNAME.away) rnameLooks(true);
+  rnameLook(0);
+});
+
+// Enter, or Done on a phone's keyboard, only goes on to the button: an address is for good, so it takes a
+// press on the words that say it whole.
+$('rmailName').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (RNAME.look && RNAME.look.state === 'free') $('rmailNameTake').focus();
+  else $('rmailNameIn').blur();
+});
+
+$('rmailNameTake').addEventListener('click', function () {
+  var pick = RNAME.look;
+  if (RNAME.taking || !pick || pick.state !== 'free') return;
+  RNAME.taking = true;
+  rnameDraw();
+  rmailPost('/api/settings/rouh-address/name', { name: pick.name, terms: pick.terms }).then(function (out) {
+    RNAME.taking = false;
+    if (!out) return;
+    if (out.state !== 'ready') { rnameKeep(out); return; }
+    RMAIL.data = out.summary;
+    PLAN.adding = false;
+    PLAN.said = PLAN.back = '';
+    RNAME.look = null;
+    $('rmailNameIn').value = '';
+    rmailDraw();
+    // The one just made is the last: said by the focus on its Copy.
+    var copies = $('rmailAddresses').querySelectorAll('button');
+    if (copies.length) copies[copies.length - 1].focus();
+  }).catch(function (err) {
+    RNAME.taking = false;
+    RNAME.look = { state: 'trouble', why: 'The address was not created. ' + err.message };
+    rnameDraw();
+  });
+});
+
+function rmailMail(n) { return n + (n === 1 ? ' email' : ' emails'); }
+
+function rmailDay(ms) {
+  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function rmailTold(m) {
+  if (m.told === 'told') return 'Sender told';
+  if (m.told === 'waiting') return 'Sender will be told';
+  return 'Sender not told: ' + ({
+    unconfirmed: 'the address may be forged',
+    failed: 'the notice could not be delivered'
+  }[m.why] || 'no clear sender');
+}
+
+function rmailDrawMissed(d) {
+  var missed = d.missed || {};
+  var newest = missed.newest || [];
+  $('rmailMissed').hidden = !newest.length;
+  if (!newest.length) return;
+  // Newsletters and automatic emails are counted, not listed: a person's own are what is worth asking for again.
+  var rows = newest.filter(function (m) { return m.why !== 'list' && m.why !== 'automatic'; });
+  var robots = newest.length - rows.length;
+  $('rmailMissedSaid').textContent = rmailMail(missed.total) + ' waited more than ' + d.hold_days + ' days and '
+    + (missed.total === 1 ? 'was' : 'were') + ' deleted unread, so ' + (missed.total === 1 ? 'it' : 'they') + ' cannot be brought back'
+    + (robots ? ', ' + robots + ' of them ' + (robots === 1 ? 'a newsletter or an automatic email' : 'newsletters or automatic emails') : '') + '.';
+  var list = $('rmailMissedList');
+  list.textContent = '';
+  rows.forEach(function (m) {
+    var li = document.createElement('li');
+    li.className = 'mbox-row';
+    var main = document.createElement('div');
+    main.className = 'mbox-main';
+    var top = document.createElement('span');
+    top.className = 'mbox-email';
+    top.textContent = (m.from || 'Somebody') + ': ' + (m.subject || '(no subject)');
+    var sub = document.createElement('span');
+    sub.className = 'mbox-sub';
+    sub.textContent = rmailDay(Date.parse(m.received_at)) + ' · ' + rmailTold(m);
+    main.appendChild(top);
+    main.appendChild(sub);
+    li.appendChild(main);
+    list.appendChild(li);
+  });
+}
+
+function rmailDrawSafe(d) {
+  var choose = d.state === 'choose';
+  $('rmailSafe').hidden = !d.has_key && !choose;
+  if (!d.has_key && !choose) return;
+  var back = d.restore || {};
+  var working = back.state === 'working';
+  $('rmailOlder').hidden = RMAIL.back || choose;
+  $('rmailKeyShow').hidden = choose;
+  $('rmailSafeHead').textContent = choose ? 'Only if you lost a machine with an earlier Rouh' : 'If this machine is lost';
+  $('rmailSafeSaid').textContent = choose
+    ? 'Its recent mail can come back here.'
+    : 'Only your mail recovery key opens the locked copies of recent mail that rouh.land keeps for you'
+    + (d.key_saved_at ? '.' : ', so save it somewhere else: a password manager, or on paper.') ;
+  // Mail from before this machine is here to be had: said first, with the form open for the key.
+  var earlier = d.copies_earlier && !working;
+  if (earlier && !RMAIL.asked) { RMAIL.asked = true; RMAIL.back = true; }
+  $('rmailSaved').className = 'settings-note' + (!earlier && !d.key_saved_at ? ' bad' : '');
+  $('rmailSaved').textContent = earlier
+    ? rmailMail(d.copies_earlier) + ' from before this machine ' + (d.copies_earlier === 1 ? 'is' : 'are')
+      + ' waiting.'
+    : d.key_saved_at ? 'You saved your key on ' + rmailDay(d.key_saved_at * 1000) + '.' : 'You have not saved your key yet.';
+  // While a saved key is being typed, nothing here is about this machine's own.
+  $('rmailSaved').hidden = choose || (RMAIL.back && !earlier);
+  $('rmailActs').hidden = RMAIL.back;
+  $('rmailKey').hidden = !RMAIL.key;
+  $('rmailKeyText').textContent = RMAIL.key ? RMAIL.key.key : '';
+  $('rmailKeyShow').textContent = RMAIL.key ? 'Hide my key' : 'Show my key';
+  $('rmailKeyShow').setAttribute('aria-expanded', String(!!RMAIL.key));
+  $('rmailKeyShow').classList.toggle('primary', !RMAIL.key && !d.key_saved_at && !earlier);
+  $('rmailKeySaved').hidden = !!d.key_saved_at;
+  $('rmailBackForm').hidden = !RMAIL.back;
+  $('rmailBackGo').disabled = working;
+  $('rmailBackNo').hidden = working;
+  $('rmailBackGo').textContent = working ? 'Bringing it back...' : 'Bring it back';
+  if (working) rmailSafeSay('Bringing mail back: ' + back.done + ' of ' + back.total + '...');
+  if (working && !RMAIL.poll) {
+    RMAIL.poll = setTimeout(function () {
+      RMAIL.poll = 0;
+      rmailLoad().then(rmailBackEnded);
+    }, 1000);
+  }
+}
+
+// The end of bringing mail back, said once, when the page saw it working.
+function rmailBackEnded() {
+  var back = (RMAIL.data || {}).restore || {};
+  if (back.state !== 'done' && back.state !== 'stopped') return;
+  if (back.state === 'done') {
+    RMAIL.back = false;
+    RMAIL.key = null;
+    $('rmailBackKey').value = '';
+    rmailDraw();
+  }
+  rmailSafeSay(back.said, back.state === 'stopped');
+}
+
+// Saying it is saved is the next thing to press only once it has been copied or downloaded.
+function rmailKeyTaken(taken) {
+  $('rmailKeyCopy').classList.toggle('primary', !taken);
+  $('rmailKeySaved').classList.toggle('primary', taken);
+}
+
+function rmailSafeSay(text, bad) {
+  $('rmailSafeNote').className = 'settings-help' + (bad ? ' bad' : '');
+  if ($('rmailSafeNote').textContent !== text) $('rmailSafeNote').textContent = text;
+}
+
+function rmailPost(url, body) {
+  return rmailAsk(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+
+function rmailAsk(url, opts) {
+  return fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opts || {}))
+    .then(function (r) {
+      if (r.status === 401) { location.href = '/login'; return null; }
+      return r.json().catch(function () { return {}; }).then(function (out) {
+        if (!r.ok) throw new Error(out.error || 'That did not work. Try again in a moment.');
+        return out;
+      });
+    });
+}
+
+function rmailLoad() {
+  if (typeof fetch !== 'function') return Promise.resolve();
+  return rmailAsk('/api/settings/rouh-address').then(function (data) {
+    if (!data) return;
+    RMAIL.data = data;
+    rmailDraw();
+  }).catch(function (err) {
+    $('rmailState').hidden = false;
+    $('rmailState').className = 'settings-note bad';
+    $('rmailState').textContent = (err && err.message) || 'Rouh\'s own address could not be read just now.';
+  });
+}
+
+$('rmailInbox').addEventListener('click', function () { if (window.RouhRmailHost) window.RouhRmailHost.inbox(); });
+
+$('rmailCheck').addEventListener('click', function () {
+  if (RMAIL.busy) return;
+  RMAIL.busy = true;
+  rmailDraw();
+  $('rmailSaid').className = 'settings-help';
+  $('rmailSaid').textContent = 'Asking rouh.land...';
+  rmailAsk('/api/settings/rouh-address/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(function (out) {
+      RMAIL.busy = false;
+      if (!out) return;
+      RMAIL.data = out;
+      $('rmailSaid').textContent = out.notice || '';
+      rmailDraw();
+    }).catch(function (err) {
+      RMAIL.busy = false;
+      $('rmailSaid').className = 'settings-help bad';
+      $('rmailSaid').textContent = err.message;
+      rmailDraw();
+    });
+});
+
+function rmailCopied(button, text) {
+  var may = navigator.clipboard && navigator.clipboard.writeText;
+  (may ? navigator.clipboard.writeText(text).catch(function () { return copyTheOldWay(text); }) : copyTheOldWay(text)).then(function () {
+    button.textContent = 'Copied';
+    setTimeout(function () { button.textContent = 'Copy'; }, 2000);
+  }).catch(function () {});
+}
+
+$('rmailAdd').addEventListener('click', function () {
+  var p = RMAIL.data.plan;
+  if (RMAIL.data.addresses.length >= p.limits.addresses || p.state === 'free' || p.state === 'grace') {
+    rmailTo($('rmailPlan'));
+    $('rmailUpgrade').focus({ preventScroll: true });
+    return;
+  }
+  PLAN.adding = true;
+  RNAME.look = null;
+  $('rmailNameIn').value = '';
+  rmailDraw();
+  $('rmailNameIn').focus();
+});
+
+$('rmailAddNo').addEventListener('click', function () {
+  PLAN.adding = false;
+  rnameLook(0);
+  $('rmailNameIn').value = '';
+  rmailDraw();
+  $('rmailAdd').focus();
+});
+
+$('rmailKeyShow').addEventListener('click', function () {
+  rmailSafeSay('');
+  if (RMAIL.key) { RMAIL.key = null; rmailDraw(); return; }
+  rmailPost('/api/settings/rouh-address/key', {}).then(function (out) {
+    if (!out) return;
+    RMAIL.key = out;
+    RMAIL.back = false;
+    rmailKeyTaken(!!(RMAIL.data || {}).key_saved_at);
+    rmailDraw();
+    $('rmailKeyText').focus();
+  }).catch(function (err) { rmailSafeSay(err.message, true); });
+});
+
+$('rmailKeyCopy').addEventListener('click', function () {
+  if (!RMAIL.key) return;
+  var key = RMAIL.key.key;
+  var may = navigator.clipboard && navigator.clipboard.writeText;
+  (may ? navigator.clipboard.writeText(key).catch(function () { return copyTheOldWay(key); }) : copyTheOldWay(key)).then(function () {
+    rmailKeyTaken(true);
+    rmailSafeSay('Copied. Paste it somewhere other than this machine.');
+  }).catch(function () {
+    getSelection().selectAllChildren($('rmailKeyText'));
+    rmailKeyTaken(true);
+    rmailSafeSay('This browser does not let Rouh copy it. It is selected: copy it by hand, or download it as a file.', true);
+  });
+});
+
+$('rmailKeyFile').addEventListener('click', function () {
+  if (!RMAIL.key) return;
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([RMAIL.key.text], { type: 'text/plain' }));
+  a.download = RMAIL.key.file;
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  rmailKeyTaken(true);
+  rmailSafeSay('Downloaded. Move the file somewhere other than this machine.');
+});
+
+$('rmailKeySaved').addEventListener('click', function () {
+  rmailPost('/api/settings/rouh-address/key', { saved: true }).then(function (out) {
+    if (!out) return;
+    RMAIL.data = out;
+    RMAIL.key = null;
+    rmailSafeSay('');
+    rmailDraw();
+    $('rmailKeyShow').focus();
+  }).catch(function (err) { rmailSafeSay(err.message, true); });
+});
+
+$('rmailBack').addEventListener('click', function () {
+  RMAIL.back = true;
+  RMAIL.key = null;
+  rmailSafeSay('');
+  rmailDraw();
+  $('rmailBackKey').focus();
+});
+
+$('rmailBackNo').addEventListener('click', function () {
+  RMAIL.back = false;
+  $('rmailBackKey').value = '';
+  rmailSafeSay('');
+  rmailDraw();
+  $('rmailBack').focus();
+});
+
+$('rmailBackForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  rmailSafeSay('Checking the key...');
+  $('rmailBackGo').disabled = true;
+  rmailPost('/api/settings/rouh-address/restore', { key: $('rmailBackKey').value }).then(function (out) {
+    if (!out) return;
+    RMAIL.data = out;
+    rmailDraw();
+    rmailBackEnded();
+  }).catch(function (err) {
+    $('rmailBackGo').disabled = false;
+    rmailSafeSay(err.message, true);
+    $('rmailBackKey').focus();
+  });
+});
+
+start();</script></body></html>

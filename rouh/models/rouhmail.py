@@ -46,6 +46,13 @@ class RouhMailbox(models.Model):
     #: Mail that waited too long and was deleted there: {"total", "newest": [{"id", "from", "subject",
     #: "received_at", "gone_at", "told", "why"}]}, never its words.
     missed = models.JSONField(default=dict, blank=True)
+    #: Every address of this Rouh, the first one first, each as rouh.land said it: {"address", "standing", "awake"
+    #: (on, receives, asleep), "said", "sending", "send_new", "cap", "sent_today", "next"}. One while Rouh Mail is
+    #: free, up to five with the upgrade (Petar, 24 December 2026).
+    addresses = models.JSONField(default=list, blank=True)
+    #: The plan and its limits, as rouh.land said them (its `rouhmail/plan.py`, `said`). Nothing here is decided by
+    #: this Rouh: rouh.land holds the limits, whatever is kept here.
+    plan = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "rouhmail_boxes"

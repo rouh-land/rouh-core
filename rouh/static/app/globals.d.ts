@@ -119,6 +119,7 @@ interface Window {
   RouhHue?: any;
   RouhTeams?: any;
   RouhCalls?: any;
+  RouhMail?: any;
   RouhDreame?: any;
   RouhDevices?: any;
   RouhMcp?: any;

@@ -107,6 +107,24 @@ def _apple(me) -> list[tuple[str, str]]:
     return []
 
 
+def _rouh_mail(me) -> list[tuple[str, str]]:
+    """The upgrade's payment failed, the mail recovery key is not saved, or rouh.land paused or
+    switched off an address (`rouh/rouhmail.py`)."""
+    from . import rouhmail
+    from .models import RouhMailbox
+
+    row = RouhMailbox.objects.filter(org_id=str(me.org_id), state="ready").first() if rouhmail.is_owner(me) else None
+    if row is None:
+        return []
+    out = [("rouh-address", "The Rmail payment did not go through")] if (row.plan or {}).get("state") == "late" else []
+    if row.mail_key and not row.key_saved_at:
+        out.append(("rouh-address", "Mail recovery key not saved"))
+    for a in row.addresses or []:
+        if a.get("standing") in ("paused", "cut"):
+            out.append(("rouh-address", f"{a['address']} is {'paused' if a['standing'] == 'paused' else 'switched off'}"))
+    return out
+
+
 _UNTIL = re.compile(r"until (\d{4}-\d{2}-\d{2})")
 
 
@@ -339,6 +357,7 @@ CHECKS = {
     "location": _location,
     "this-rouh": lambda me: list(dict.fromkeys(_your_profile(me) + _birthday(me))),
     "email": _email,
+    "rouh-address": _rouh_mail,
     "telegram": _telegram,
     "apple": _apple,
     "cloudflare": _cloudflare,

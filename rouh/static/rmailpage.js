@@ -520,7 +520,7 @@
   function box(t) {
     if (t.no_reply) return '<p class="rml-sub">' + esc(t.no_reply) + '</p>';
     var d = S.data[S.place];
-    return '<form class="rml-reply" data-form="reply" data-id="' + t.id + '"><label for="rmlR' + t.id + '">From Rouh\'s address, ' + esc(d.address) + (t.reply_to === t.who ? '' : ', to ' + esc(t.reply_to)) + '</label><textarea id="rmlR' + t.id + '" rows="4" data-draft="' + t.id + '" placeholder="Write your answer">' + esc(S.drafts[t.id] || '') + '</textarea>' +
+    return '<form class="rml-reply" data-form="reply" data-id="' + t.id + '"><label for="rmlR' + t.id + '">From Rouh\'s address, ' + esc(t.reply_from || d.address) + (t.reply_to === t.who ? '' : ', to ' + esc(t.reply_to)) + '</label><textarea id="rmlR' + t.id + '" rows="4" data-draft="' + t.id + '" placeholder="Write your answer">' + esc(S.drafts[t.id] || '') + '</textarea>' +
       '<div><button type="submit" class="rml-btn primary"' + (S.sending ? ' disabled' : '') + '>' + (S.sending === t.id ? 'Sending...' : 'Send reply') + '</button>' + (S.replying === t.id ? '<button type="button" class="rml-btn quiet" data-do="unreply">Close, keep draft</button>' : '') +
       (S.empty === t.id ? '<span role="alert">Write your answer first.</span>' : '') + '</div></form>';
   }

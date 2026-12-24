@@ -5448,8 +5448,8 @@
    ]
   },
   "rouhmail": {
-   "name": "Rouh's own address",
-   "what": "Rouh's own email address on rouhmail.com, with the name its owner picks: its mail taken from rouh.land and kept in its own database, read in Settings and with the rouh_mail tool, replies and, where rouh.land has opened it, new mail, sent through rouh.land by the same rules as Rouh's other address, and a mail recovery key that brings the last 30 days of mail back after a lost machine.",
+   "name": "Rouh Mail",
+   "what": "Rouh's own email address on rouhmail.com, with the name its owner picks: its mail taken from rouh.land and kept in its own database, read in Settings and with the rouh_mail tool, replies and, where rouh.land has opened it, new mail, sent through rouh.land by the same rules as Rouh's other address, and a mail recovery key that brings recent mail back after a lost machine; and the optional upgrade, for email only: its limits, paying, and going back to free.",
    "files": [
     "rouh/mail_sends.py",
     "rouh/rouhmail.py",
@@ -5458,7 +5458,10 @@
     "rouh/models/rouhmail.py",
     "rouh/migrations/0292_rouhmail.py",
     "rouh/migrations/0325_rouhmail_recovery.py",
+    "rouh/migrations/0326_rouhmail_plan.py",
+    "rouh/static/rouhmailpage.*",
     "designs/rouhmail-name/**",
+    "designs/rouhmail-plan/**",
     "rouh/genes/manifests/rouhmail.json"
    ]
   },

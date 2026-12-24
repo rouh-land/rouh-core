@@ -160,12 +160,14 @@ COUNTED_GROUP = "now"
 #: itself - its state, its rouh.land connection, its URL, its name and what others can see -
 #: while the person's own sign-in and rouh.land account are You, Your account, Models went to
 #: Behaviour and the gene registry to Meta. What touches rouh.land carries the globe and the
-#: words "rouh.land" on the page. A group with one section is that section's page
+#: words "rouh.land" on the page. **Rmail** is a group of its own since 24 December 2026 (Petar:
+#: "rmai becomes its own section the settings, outside of email and connections"). A group with one section is that section's page
 #: (`/anatomy/your-rouh`). `/anatomy` itself is the status board.
 ANATOMY_ROOT = "/anatomy"
 ANATOMY: tuple[tuple[str, str], ...] = (
     ("you", "You"),
     ("your-rouh", "Your Rouh"),
+    ("rouh-mail", "Rmail"),
     ("connections", "Connections"),
     ("behaviour", "Behaviour"),
     ("money", "Money"),
@@ -175,13 +177,14 @@ ANATOMY_IDS: tuple[str, ...] = tuple(g for g, _ in ANATOMY)
 #: Each of Anatomy's groups' own glyph, on its link in the navigation, its line on the status
 #: board and its row in the side list, held to the same contract as a gene's icon (Petar, 15
 #: October 2026: "put some icons around"). You a person in a circle, Connections two links of a
-#: chain, Behaviour a dial, Money a banknote, Meta an i for what is about Rouh itself, and Your
+#: chain, Rmail an envelope, Behaviour a dial, Money a banknote, Meta an i for what is about Rouh itself, and Your
 #: Rouh a globe, the place every Rouh is known by.
 ANATOMY_ICONS: dict[str, str] = {
     "you": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.9"/>'
            '<path d="M6.8 18.2a6 6 0 0 1 10.4 0"/>',
     "your-rouh": '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/>'
                  '<path d="M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>',
+    "rouh-mail": '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7.2l8.5 6 8.5-6"/>',
     "connections": '<path d="M10.2 13.8a3.8 3.8 0 0 0 5.4 0l3-3a3.8 3.8 0 0 0-5.4-5.4l-1.1 1.1"/>'
                    '<path d="M13.8 10.2a3.8 3.8 0 0 0-5.4 0l-3 3a3.8 3.8 0 0 0 5.4 5.4l1.1-1.1"/>',
     "behaviour": '<path d="M4.6 17a8.2 8.2 0 1 1 14.8 0"/><path d="M12 14l3.6-4.2"/>'

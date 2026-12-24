@@ -89,7 +89,10 @@ SAID_REPLIES_ONLY = ("Rouh's own address can only reply, to people who wrote to 
                      "writing to someone new for this Rouh.")
 SAID_NOT_YOURS = "Rouh's own mailbox is its owner's to read and answer, and only theirs."
 SAID_WHICH = "Say which: check, list, read, reply, write or status."
-SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, Email and calendar, Rouh's own address."
+SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, Rmail. The first one is free."
+#: Where the page is: the notices open it, and Stripe's page comes back to it.
+PAGE = "/anatomy/rouh-mail"
+LATE = PAGE + "/rouh-address"  # the same page: a link of its own, so that notice alone goes when the payment is made
 
 
 class Refused(ValueError):
@@ -240,12 +243,98 @@ def check(user=None) -> dict:
           sent_today=int(got.get("sent_today") or 0), hold_days=int(got.get("hold_days") or 0),
           wake_hash=hashlib.sha256(token.encode()).hexdigest(), asked_at=time.time(), trouble_at=0,
           user_id=str(user.pk), copy_days=int(got.get("copy_days") or 0), copies=int(got.get("copies") or 0),
-          copies_earlier=_lacking(user, got.get("earlier")))
+          copies_earlier=_lacking(user, got.get("earlier")), addresses=_addresses(got), plan=_plan(got))
+    _tell_late(user, row)
     _keep_missed(user, row, got.get("missed"))
     if told(row) and row.said != before:
         # A warning, a pause or a switch-off, with rouh.land's reason and where to object: told once.
         _notice(user, title="About Rouh's email address", body=row.said, key=f"rouhmail:said:{hashlib.sha256(row.said.encode()).hexdigest()[:16]}")
     return summary(user)
+
+
+def _addresses(got: dict) -> list:
+    """Every address in rouh.land's answer, the first one first. One that answers as it did before 24 December 2026
+    names only the one."""
+    out = []
+    for a in (got.get("addresses") if isinstance(got.get("addresses"), list) else [got]):
+        name = str(a.get("address") or "").strip().lower() if isinstance(a, dict) else ""
+        if re.fullmatch(r"[a-z0-9.+-]+@[a-z0-9.-]+", name):
+            grows = a.get("next") if isinstance(a.get("next"), dict) else None
+            out.append({"address": name, "standing": str(a.get("standing") or ""), "awake": str(a.get("awake") or "on"),
+                        "said": str(a.get("said") or "")[:600], "sending": bool(a.get("sending")),
+                        "send_new": bool(a.get("send_new")), "cap": int(a.get("cap") or 0),
+                        "sent_today": int(a.get("sent_today") or 0),
+                        "next": {"cap": int(grows.get("cap") or 0), "at": str(grows.get("at") or "")[:40]} if grows else None})
+    return out[:10]
+
+
+def _plan(got: dict) -> dict:
+    plan = got.get("plan")
+    return {k: v for k, v in plan.items() if k != "ask"} if isinstance(plan, dict) else {}
+
+
+def _tell_late(user, row) -> None:
+    """A payment that failed is told once for each time, on the screen; rouh.land's letter went to their account."""
+    plan = row.plan or {}
+    if plan.get("state") == "late":
+        _notice(user, title="The Rmail payment did not go through", body="Everything still works. Update your card.",
+                key=f"rouhmail:late:{plan.get('until')}", link=LATE)
+        return
+    from . import notices, runtime
+
+    try:
+        notices.settle_link(runtime.tenancy.current(user), kind="mail", link=LATE)  # paid, or over: nothing to do now
+    except Exception:  # noqa: BLE001 - a notice left up stops nothing
+        log.warning("rouhmail: the notice of a late payment could not be settled", exc_info=True)
+
+
+# --- the plan: an optional upgrade, for email only ---------------------------------------------------------------
+
+
+def _plan_answer(user, got: dict) -> dict:
+    row = box(user)
+    if isinstance(got.get("plan"), dict):
+        _kept(row, plan=_plan(got))
+    ask = got.get("ask") if isinstance(got.get("ask"), dict) else (got.get("plan") or {}).get("ask")
+    if not isinstance(ask, dict):
+        return {"ask": None}
+    url = str(ask.get("url") or "")
+    # Only rouh.land's own word for where the payment page is, and only ever a page over https.
+    # (A test world's stand-in for Stripe is on this machine.)
+    here = urlsplit(url)
+    ok = here.scheme == "https" or here.hostname in ("127.0.0.1", "localhost")
+    return {"ask": {"id": str(ask.get("id") or "")[:60], "what": str(ask.get("what") or "")[:20],
+                    "state": str(ask.get("state") or "")[:20], "url": url if ok else "",
+                    "said": " ".join(str(ask.get("said") or "").split())[:300]}}
+
+
+def plan_look(user, ask="") -> dict:
+    """The plan as rouh.land has it now and, with `ask`, how the thing asked for stands."""
+    user = _owner(user)
+    before = (box(user).plan or {}).get("state")
+    try:
+        out = _plan_answer(user, _ask(user, "plan", {"ask": str(ask or "")[:60]}))
+        # What changed with it, such as a second address that sleeps or wakes, is in the whole answer.
+        if (out["ask"] or {}).get("state") == "done" or (box(user).plan or {}).get("state") != before:
+            check(user)
+    except Away:
+        raise Refused(SAID_AWAY) from None
+    return {**out, "summary": summary(user)}
+
+
+def plan_ask(user, body: dict, back: str) -> dict:
+    """What the owner pressed: start, cancel, keep, withdraw, portal or yearly. rouh.land does it with Stripe within
+    seconds and `plan_look` says when. No card and no payment ever passes this Rouh. `back` is this page."""
+    user = _owner(user)
+    try:
+        got = _ask(user, "plan/ask", {"what": str(body.get("what") or "")[:20], "interval": str(body.get("interval") or "")[:10],
+                                      "terms": str(body.get("terms") or "")[:20], "back": back})
+    except Away:
+        raise Refused(SAID_AWAY) from None
+    out = _plan_answer(user, got)
+    if out["ask"] is None:
+        raise Refused("rouh.land's answer was not one this Rouh understands.")
+    return out
 
 
 def told(row) -> bool:
@@ -428,8 +517,8 @@ def key_text(user) -> dict:
     return {"key": key.text, "file": re.sub(r"[^a-z0-9]+", "-", row.address.split("@")[0]).strip("-") + "-mail-recovery-key.txt",
             "text": f"Mail recovery key for {row.address}\n\n{key.text}\n\n"
                     f"rouh.land keeps each email this Rouh collected for {row.copy_days} days, locked. Only this key opens "
-                    "them.\nIf the machine Rouh runs on is lost, set Rouh up again and open Settings, Email and calendar,\n"
-                    "Rouh's own address, Bring mail back, and enter this key.\n\n"
+                    "them.\nIf the machine Rouh runs on is lost, set Rouh up again and open Settings, Rmail,\n"
+                    "Bring mail back, and enter this key.\n\n"
                     "Keep it somewhere other than that machine: a password manager, or on paper.\n"}
 
 
@@ -618,9 +707,10 @@ def parse(raw: bytes) -> dict:
             "trackers": rmail.trackers_in(msg)}
 
 
-def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0):
+def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0, to: str = ""):
     """One message taken from rouh.land, kept here once (taking it twice keeps it once). `at` is when it
-    first came, for one brought back later."""
+    first came, for one brought back later; `to` the address of this Rouh's it came to, which its own header need
+    not say (a copy, a list)."""
     _Box, Msg = _models()
     have = Msg.objects.filter(org_id=str(user.org_id), direction="in", remote_id=remote_id).first()
     if have is not None:
@@ -630,6 +720,8 @@ def keep_in(user, remote_id: str, raw: bytes, verified: bool, *, at: float = 0):
     except Exception:  # noqa: BLE001 - a message that will not parse is still kept whole
         log.exception("rouhmail: message %s could not be read", remote_id)
         facts = {"subject": "(this message could not be read)", "sent_at": time.time()}
+    if to:
+        facts["to_addr"] = to.strip().lower()[:200]
     m = Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="in", remote_id=remote_id,
                            raw=raw, size=len(raw), verified=bool(verified), made_at=at or time.time(), **facts)
     _file(m)
@@ -674,7 +766,7 @@ def take(user=None) -> int:
                 hid = str(h["id"])[:40]
                 raw = _ask(user, "held/raw", {"id": hid}, whole=True)
                 before = _models()[1].objects.filter(org_id=str(user.org_id), direction="in", remote_id=hid).exists()
-                m = keep_in(user, hid, raw, bool(h.get("verified")))
+                m = keep_in(user, hid, raw, bool(h.get("verified")), to=str(h.get("to") or ""))
                 if not before:
                     m.raw = None  # kept already; a round may bring many
                     new.append(m)
@@ -724,14 +816,13 @@ def _follow_sent(user) -> None:
         rmail.not_sent(user, lost)
 
 
-def _notice(user, *, title: str, body: str, key: str, link: str = "/?settings=rouh-address",
-            link_label: str = "Rouh's own address") -> None:
-    """A notice to the owner that opens this card, or the conversation in Rmail. The mail is kept whether or not it is told, so a fault
+def _notice(user, *, title: str, body: str, key: str, link: str = "", link_label: str = "Rmail settings") -> None:
+    """A notice to the owner that opens its page in Settings, or the conversation in Rmail. The mail is kept whether or not it is told, so a fault
     here stops nothing, but it is logged: until 24 December 2026 every one failed, silently."""
     try:
         from . import notices, runtime
 
-        notices.post(runtime.tenancy.current(user), title=title, body=body, link=link,
+        notices.post(runtime.tenancy.current(user), title=title, body=body, link=link or PAGE,
                      link_label=link_label, kind="mail", key=key)
     except Exception:  # noqa: BLE001
         log.warning("rouhmail: a notice could not be added", exc_info=True)
@@ -848,12 +939,11 @@ async def start() -> None:
 
 
 def _store_out(user, got: dict, to: str, subject: str, text: str, in_reply_to: str = "", references: str = "",
-               files=()):
+               files=(), sender: str = ""):
     _Box, Msg = _models()
-    row = box(user)
     m = Msg.objects.create(org_id=str(user.org_id), user_id=str(user.pk), direction="out",
                            remote_id=str(got.get("id") or "")[:40], message_id=str(got.get("message_id") or "")[:300],
-                           in_reply_to=in_reply_to, references=references, from_addr=row.address,
+                           in_reply_to=in_reply_to, references=references, from_addr=sender or box(user).address,
                            to_addr=to, subject=subject, text=text, files=list(files), sent_at=time.time(),
                            made_at=time.time(), state=str(got.get("state") or "queued"))
     _file(m)
@@ -897,6 +987,11 @@ def _ready(user):
     return row
 
 
+def _from(row, m) -> str:
+    """The address a reply goes from: the one of this Rouh's that the message came to, or its first."""
+    return m.to_addr if any(a.get("address") == m.to_addr for a in row.addresses or []) else row.address
+
+
 def _answered(user, ref):
     m = find(user, ref)
     if m is None or m.direction != "in":
@@ -916,7 +1011,7 @@ def prepare(user, args: dict) -> dict:
         raise Refused("There is nothing to send: write the message first.")
     if str(args.get("action")) == "reply":
         m = _answered(user, args.get("id"))
-        return {"id": m.pk, "to": m.from_addr, "subject": _re(m.subject), "from": _ready(user).address}
+        return {"id": m.pk, "to": m.from_addr, "subject": _re(m.subject), "from": _from(_ready(user), m)}
     to = str(args.get("to") or "").strip()
     if not to:
         raise Refused("Say who it goes to.")
@@ -947,13 +1042,29 @@ def _send(user, row, to: str, subject: str, text: str, files, answering=None) ->
     if answering is not None:
         thread = {"in_reply_to": answering.message_id,
                   "references": " ".join(x for x in (answering.references, answering.message_id) if x)[-1800:]}
-    got = _ask(user, "send", {"to": to, "subject": subject, "text": text, "attachments": sent_files, **thread})
+    sender = _from(row, answering) if answering is not None else row.address
+    got = _ask(user, "send", {"from": sender, "to": to, "subject": subject, "text": text, "attachments": sent_files, **thread})
     if got.get("state") == "off":
         raise Refused(str(got.get("said") or "Rouh's own email addresses are not switched on yet."))
     out = _store_out(user, got, str(got.get("to") or to), subject, text, thread.get("in_reply_to", ""),
-                     thread.get("references", ""), kept)
-    _kept(row, sent_today=int(got.get("sent_today") or row.sent_today), cap=int(got.get("cap") or row.cap))
+                     thread.get("references", ""), kept, sender)
+    sent, cap = int(got.get("sent_today") or 0), int(got.get("cap") or 0)
+    if sent:
+        _count_sent(row, sender, sent, cap)
     return {"id": out.pk, "to": out.to_addr, "subject": subject, "state": out.state}
+
+
+def _count_sent(row, sender: str, sent: int, cap: int) -> None:
+    """The one just sent, in the counts the page shows, until rouh.land's next answer."""
+    addresses, before = [dict(a) for a in row.addresses or []], 0
+    for a in addresses:
+        if a.get("address") == sender:
+            before, a["sent_today"], a["cap"] = a.get("sent_today") or 0, sent, cap or a.get("cap")
+    plan = dict(row.plan or {})
+    if isinstance(plan.get("used"), dict):
+        plan["used"] = {**plan["used"], "replies": int(plan["used"].get("replies") or 0) + max(0, sent - before)}
+    first = {"sent_today": sent, "cap": cap or row.cap} if sender == row.address else {}
+    _kept(row, addresses=addresses, plan=plan, **first)
 
 
 def reply(user, ref, text: str, *, files=()) -> dict:
@@ -989,6 +1100,13 @@ def _line(m) -> dict:
             "preview": " ".join((m.text or "").split())[:160]}
 
 
+def _all(row) -> list:
+    """Every address, from the last answer; from before 24 December 2026 there is only the one in the row itself."""
+    if row.addresses or not row.address:
+        return row.addresses or []
+    return _addresses({k: getattr(row, k) for k in ("address", "standing", "said", "sending", "send_new", "cap", "sent_today")})
+
+
 def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
     """How the address stands and its newest mail, for Settings and the tool. With `host`, the web address the
     page is open at, a Rouh with no address yet has its `suggestions` too."""
@@ -1018,7 +1136,8 @@ def summary(user=None, *, most: int = 20, host: str | None = None) -> dict:
             "hold_days": row.hold_days, "asked_at": row.asked_at, "took_at": row.took_at,
             "copy_days": row.copy_days, "copies": row.copies, "copies_earlier": row.copies_earlier,
             "has_key": bool(row.mail_key), "key_saved_at": row.key_saved_at, "missed": row.missed or {},
-            "restore": dict(_RESTORE), **(suggestions(who, host) if host is not None and state == "choose" else {}),
+            "restore": dict(_RESTORE), "addresses": _all(row), "plan": row.plan or None,
+            **(suggestions(who, host) if host is not None and state == "choose" else {}),
             "unread": mine.filter(direction="in", read_at=0).count(), "total": mine.count(),
             "messages": [{**_line(m), "waits": m.thread_id in waits} for m in newest]}
 
@@ -1034,10 +1153,38 @@ def message(user, ref) -> dict:
 # --- the tool ----------------------------------------------------------------------------------------------------------
 
 
+def _said_addresses(s: dict) -> str:
+    all_ = s["addresses"]
+    if len(all_) < 2:
+        return f"Rouh's own address is {s['address']}."
+    return "Rouh's own addresses are " + ", ".join(
+        a["address"] + {"receives": " (receives only, the upgrade is over)", "asleep": " (asleep, the upgrade is over)"}.get(a["awake"], "")
+        for a in all_) + "."
+
+
+def _said_plan(s: dict) -> str:
+    """The plan and its limits, in words, for a chat. Never bought or ended from one: that is the owner's press."""
+    p = s["plan"]
+    if not p:
+        return ""
+    lim, used, gb = p["limits"], p["used"], 1024 ** 3
+    now = {"free": "Rmail is free", "grace": "Rmail is free again, the upgrade is over", "included": "The upgrade is included with this Rouh",
+           "paid": f"Upgraded, renews {p['period_end'][:10]}", "ending": f"Upgraded until {p['period_end'][:10]}, then free",
+           "late": f"Upgraded, but the last payment failed: it works until {p['until'][:10]}, then it is free"}.get(p["state"], "")
+    said = (f" {now}. Limits: {used['addresses']} of {lim['addresses']} addresses, {used['replies']} replies in the last 24 hours (up to "
+            f"{lim['replies']} a day once an address has earned it), locked copies {lim['copy_days']} days and {lim['copy_bytes'] // gb} GB.")
+    if p.get("can_buy"):
+        up = p["paid"]
+        said += (f" The optional upgrade: {up['addresses']} addresses, up to {up['replies']} replies a day, copies {up['copy_days']} days and "
+                 f"{up['copy_bytes'] // gb} GB, for {p['prices']['month'] / 100:g} euros a month or {p['prices']['year'] / 100:g} a year, VAT included; its owner "
+                 "presses Upgrade in Settings, Rmail.")
+    return said
+
+
 def _said_list(s: dict) -> str:
     if s["state"] != "ready":
         return _said_state(s)
-    head = f"Rouh's own address is {s['address']}. {s['unread']} unread."
+    head = f"{_said_addresses(s)} {s['unread']} unread."
     if not s["messages"]:
         return head + " No mail yet."
     lines = []
@@ -1060,7 +1207,7 @@ def _said_safe(s: dict) -> str:
     said = f"Mail waits {s['hold_days']} days at rouh.land while this Rouh is away."
     if s["copy_days"]:
         said += (f" rouh.land keeps {s['copies']} locked copies of collected mail, {s['copy_days']} days each; the mail "
-                 "recovery key that opens them is in Settings, Email and calendar, Rouh's own address, and its owner "
+                 "recovery key that opens them is in Settings, Rmail, and its owner "
                  f"{'has saved it' if s['key_saved_at'] else 'has not said they saved it yet'}.")
     if s["copies_earlier"]:
         said += (f" {s['copies_earlier']} of them are from before this machine and come back with the earlier key: "
@@ -1114,9 +1261,9 @@ def run(who, args: dict) -> str:
             s = check(who)
             if s["state"] != "ready":
                 return _said_state(s)
-            return (f"Rouh's own address is {s['address']}. Standing: {s['standing']}. "
+            return (f"{_said_addresses(s)} Standing: {s['standing']}. "
                     f"{_said_sending(s)}: {s['sent_today']} of {s['cap']} sent "
-                    f"today. {s['said'] + ' ' if s['said'] else ''}{_said_safe(s)}").strip()
+                    f"today. {s['said'] + ' ' if s['said'] else ''}{_said_safe(s)}{_said_plan(s)}").strip()
     except Refused as exc:
         return str(exc)
     return SAID_WHICH

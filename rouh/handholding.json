@@ -5060,6 +5060,41 @@
      "glyph": "globe"
     },
     {
+     "id": "settings-rouh-mail",
+     "title": "Rmail: Rouh's own email address",
+     "minutes": 2,
+     "summary": [
+      "Rouh has an email address of its own, on rouhmail.com, which works without a Google account. One address is free. An optional upgrade gives more room, for email only."
+     ],
+     "sections": [
+      {
+       "title": "The address",
+       "text": [
+        "You pick the name before the @ once, and it can't be changed later: Rouh says as you type whether it is free. Under the box, “Some suggestions” lists Rouh's nickname, the name in the web address you open Rouh at, and Rouh's first and last name, each marked free or not free: press a free one to put it in the box. Official-looking names, such as support or billing, are never free. “Copy” copies it so you can give it out. Your rules for Rouh's email, such as when it asks you first, hold for this address too."
+       ]
+      },
+      {
+       "title": "The limits, and the upgrade",
+       "text": [
+        "Three bars show how much you use: addresses, replies in 24 hours, and the locked copies rouh.land keeps in case your machine is lost. The replies an address may send grow by themselves while it is used well.",
+        "“Upgrade” opens a payment page. It gives up to five addresses, a higher ceiling for replies, and copies kept for 90 days. “Go back to free” shows what changes, and when, before you confirm. Your first address and all your mail stay. “Card, invoices and billing” opens Billing in your rouh.land account, where every plan you pay for is, with its invoices."
+       ]
+      },
+      {
+       "title": "The mail, and a lost machine",
+       "text": [
+        "Its inbox is Rmail, in the menu under Work. The first email from anybody waits there until you press “Let in” or “Keep out”, and you choose whether their mail goes to the Inbox, Reading or Receipts. “Reply later” and “Set aside” put an email on a pile at the foot of the page, and “Remind me” shows it again at a time you pick. Rouh tells you about new mail only from senders you turn “Tell me when they write” on for. “Check for mail now” fetches new mail at once.",
+        "If the machine Rouh runs on is lost, its recent mail can come back. “Show my key” shows your mail recovery key: save it somewhere else, such as a password manager. On the new machine, “Bring mail back” asks for that key and fetches the mail."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Rmail settings",
+      "href": "/anatomy/rouh-mail"
+     },
+     "glyph": "plug"
+    },
+    {
      "id": "settings-connections",
      "title": "Connections: what Rouh is plugged into",
      "minutes": 3,
@@ -5091,14 +5126,6 @@
        "title": "Chat apps",
        "text": [
         "Telegram, Signal, WhatsApp, iMessage and Discord each have a page that connects them, so you can write to Rouh there as you would to a person. Each page takes you through it step by step, and asks for a code from the app."
-       ]
-      },
-      {
-       "title": "Rouh's own address",
-       "text": [
-        "Rouh has an email address of its own, on rouhmail.com, which works without a Google account. You pick the name before the @ once, and it can't be changed later: Rouh says as you type whether it is free. Under the box, “Some suggestions” lists Rouh's nickname, the name in the web address you open Rouh at, and Rouh's first and last name, each marked free or not free: press a free one to put it in the box. Official-looking names, such as support or billing, are never free. “Copy Rouh's address” copies it so you can give it out. Your rules for Rouh's email, such as when it asks you first, hold for this address too. “Check for mail now” fetches new mail at once.",
-        "Its inbox is Rmail, in the menu under Work. The first email from anybody waits there until you press “Let in” or “Keep out”, and you choose whether their mail goes to the Inbox, Reading or Receipts. “Reply later” and “Set aside” put an email on a pile at the foot of the page, and “Remind me” shows it again at a time you pick. Rouh tells you about new mail only from senders you turn “Tell me when they write” on for.",
-        "If the machine Rouh runs on is lost, its recent mail can come back. “Show my key” shows your mail recovery key: save it somewhere else, such as a password manager. On the new machine, “Bring mail back” asks for that key and fetches the last 30 days of mail."
        ]
       },
       {

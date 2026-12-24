@@ -210,6 +210,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "huepage.css" %}">
 <link rel="stylesheet" href="{% asset "teamspage.css" %}">
 <link rel="stylesheet" href="{% asset "callspage.css" %}">
+<link rel="stylesheet" href="{% asset "rouhmailpage.css" %}">
 <link rel="stylesheet" href="{% asset "dreamepage.css" %}">
 <link rel="stylesheet" href="{% asset "devicespage.css" %}">
 <link rel="stylesheet" href="{% asset "devicecommands.css" %}">
@@ -2937,6 +2938,88 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             </section>
           </div>
 
+          <div class="settings-section" data-section="rouh-address" hidden>
+            {% comment %} Rmail, a section of its own since 24 December 2026 (Petar: "rmai becomes its own section
+                 the settings, outside of email and connections"). An address on rouhmail.com that rouh.land gives a
+                 Connected Rouh, so it needs no Google mailbox of its own; its owner picks the name, once and for good. Its mail
+                 is read in Rmail, under Work. Its limits, the optional upgrade and the way back to free, and the mail recovery key. The
+                 plan's card is drawn whole by rouhmailpage.js (`rouh/rouhmail.py`). {% endcomment %}
+            <section class="setting-card rmail-card" aria-labelledby="rmailHead">
+              <h4 id="rmailHead">Rouh's address</h4>
+              <p class="settings-help">People write to Rouh here. It answers only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it.</p>
+              <p id="rmailState" class="settings-note" role="status">Looking...</p>
+              <ul id="rmailAddresses" class="rmail-all" aria-labelledby="rmailHead" hidden></ul>
+              <div class="setting-actions"><button type="button" id="rmailAdd" class="ctl small rmail-btn" hidden>Add an address</button></div>
+              <p id="rmailAddWhy" class="rmail-fine" hidden>You can add another once each of these works again.</p>
+              <form id="rmailName" class="rmail-name" autocomplete="off" novalidate hidden>
+                <p id="rmailNameAsk" class="settings-note">Once created, the address can't be changed.</p>
+                <label class="rmail-name-in" for="rmailNameIn">
+                  <input id="rmailNameIn" type="text" aria-label="The name before the @" maxlength="64" inputmode="email" enterkeyhint="done"
+                         spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off" aria-describedby="rmailNameAsk rmailNameHow">
+                  <span class="rmail-name-at">@rouhmail.com</span>
+                </label>
+                <p id="rmailNameHow" class="rmail-name-how" role="status"></p>
+                <div class="setting-actions"><button type="button" id="rmailNameAgain" class="ctl small" hidden>Try again</button></div>
+                <table id="rmailSuggest" class="rmail-suggest" hidden>
+                  <caption>Some suggestions</caption>
+                  <thead class="sr-only"><tr><th scope="col">Address</th><th scope="col">Free or not</th></tr></thead>
+                  <tbody id="rmailSuggestRows"></tbody>
+                </table>
+                <p id="rmailNameTerms" class="settings-note">rouh.land, run by the company behind Rouh, keeps each email until Rouh collects it, 30 days at most, and could read it while it waits. You can have the address switched off, but its name never goes to anybody else. By creating it you accept the <a href="https://rouh.land/terms/mail/" target="_blank" rel="noopener">Rouh Mail Terms</a>.</p>
+                <div class="setting-actions">
+                  <button type="button" id="rmailNameTake" class="ctl small primary" hidden>Create this address</button>
+                  <button type="button" id="rmailAddNo" class="ctl small" hidden>Cancel</button>
+                </div>
+              </form>
+            </section>
+            <section id="rmailPlan" class="setting-card rmail-card" aria-labelledby="rmailPlanHead" hidden></section>
+            <section id="rmailMail" class="setting-card rmail-card" aria-labelledby="rmailListHead" hidden>
+              <h4 id="rmailListHead">Mail</h4>
+              <div class="setting-actions">
+                <a id="rmailInbox" class="ctl small rmail-btn" href="/rmail" data-inapp>Open the inbox</a>
+                <button type="button" id="rmailCheck" class="ctl small rmail-btn">Check for mail now</button>
+              </div>
+              <p class="settings-help" id="rmailSaid" role="status"></p>
+              <p class="settings-help" id="rmailLook"></p>
+              <div id="rmailMissed" hidden>
+                <h5 id="rmailMissedHead">Never collected</h5>
+                <p id="rmailMissedSaid" class="settings-help"></p>
+                <ul id="rmailMissedList" class="mbox-list" aria-labelledby="rmailMissedHead"></ul>
+              </div>
+            </section>
+            <section id="rmailSafe" class="setting-card rmail-card rmail-safe" aria-labelledby="rmailSafeHead" hidden>
+              <h4 id="rmailSafeHead">If this machine is lost</h4>
+              <p id="rmailSafeSaid" class="settings-help"></p>
+              <p id="rmailOlder" class="settings-help">Older mail comes back only with a <a href="/anatomy/meta/backups">copy of the whole Rouh</a>.</p>
+              <p id="rmailSaved" class="settings-note"></p>
+              <div id="rmailActs" class="setting-actions">
+                <button type="button" id="rmailKeyShow" class="ctl small rmail-btn" aria-expanded="false" aria-controls="rmailKey">Show my key</button>
+                <button type="button" id="rmailBack" class="ctl small rmail-btn">Bring mail back</button>
+              </div>
+              <div id="rmailKey" class="rmail-key" hidden>
+                <p id="rmailKeyText" class="mono" tabindex="-1" aria-label="Your mail recovery key"></p>
+                <p class="settings-help">On the new machine, set up Rouh, open this same page and press Bring mail back.</p>
+                <div class="setting-actions">
+                  <button type="button" id="rmailKeyCopy" class="ctl small rmail-btn primary">Copy key</button>
+                  <button type="button" id="rmailKeyFile" class="ctl small rmail-btn">Download as a file</button>
+                  <button type="button" id="rmailKeySaved" class="ctl small rmail-btn">I saved it</button>
+                </div>
+              </div>
+              <form id="rmailBackForm" class="setting-form" autocomplete="off" hidden>
+                <div class="field">
+                  <label for="rmailBackKey">The mail recovery key you saved</label>
+                  <input type="text" id="rmailBackKey" class="mono" placeholder="RMAIL-" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="rmailBackHelp">
+                  <p id="rmailBackHelp" class="settings-help">You can also type it here just to check it: emails already here stay as they are. It has no letter O or I, only the digits 0 and 1.</p>
+                </div>
+                <div class="setting-actions">
+                  <button type="submit" id="rmailBackGo" class="ctl small rmail-btn primary">Bring it back</button>
+                  <button type="button" id="rmailBackNo" class="ctl small rmail-btn">Cancel</button>
+                </div>
+              </form>
+              <p id="rmailSafeNote" class="settings-help" role="status"></p>
+            </section>
+          </div>
+
           <div class="settings-section" data-section="email" hidden>
             <section class="setting-card" aria-labelledby="googleHead">
               <h4 id="googleHead">Google</h4>
@@ -3045,110 +3128,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 </form>
               </div>
 
-            </section>
-
-            {% comment %} Rouh's own address on rouhmail.com (`rouh/rouhmail.py`): an address rouh.land
-                 gives a Connected Rouh, so it needs no Google mailbox of its own. Its owner picks the name,
-                 once and for good (Petar, 24 December 2026: "let people register names they like";
-                 "No changing ever for now"), typed or from the table "Some suggestions" under the box.
-                 Its newest mail, read here as plain text, and a reply to a sender whose own domain
-                 confirmed the mail was theirs. Petar, 1 December 2026: "we are going with
-                 @rouhmail.com - build that". {% endcomment %}
-            <section class="setting-card" aria-labelledby="rmailHead">
-              <h4 id="rmailHead">Rouh's own address</h4>
-              <p class="settings-help">An email address of Rouh's own on rouhmail.com that people can write to. Its inbox is <a href="/rmail" data-inapp>Rmail</a>, under Work: somebody new waits there until you let them in, and Rouh tells you about new mail only from the people you choose. As with all its email, it sends only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it. It needs no Google account.</p>
-              <p id="rmailState" class="settings-note" role="status">Looking...</p>
-              <form id="rmailName" class="rmail-name" autocomplete="off" novalidate hidden>
-                <p id="rmailNameAsk" class="settings-note">Typing only checks if a name is free. Once created, the address can't be changed.</p>
-                <label class="rmail-name-in" for="rmailNameIn">
-                  <input id="rmailNameIn" type="text" aria-label="The name before the @" maxlength="64" inputmode="email" enterkeyhint="done"
-                         spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off" aria-describedby="rmailNameAsk rmailNameHow">
-                  <span class="rmail-name-at">@rouhmail.com</span>
-                </label>
-                <p id="rmailNameHow" class="rmail-name-how" role="status"></p>
-                <div class="setting-actions"><button type="button" id="rmailNameAgain" class="ctl small" hidden>Try again</button></div>
-                <table id="rmailSuggest" class="rmail-suggest" hidden>
-                  <caption>Some suggestions</caption>
-                  <thead class="sr-only"><tr><th scope="col">Address</th><th scope="col">Free or not</th></tr></thead>
-                  <tbody id="rmailSuggestRows"></tbody>
-                </table>
-                <p id="rmailNameTerms" class="settings-note">rouh.land, run by the company behind Rouh, keeps each email until Rouh collects it, 30 days at most, and could read it while it waits. You can have the address switched off, but its name never goes to anybody else. By creating it you accept the <a href="https://rouh.land/terms/mail/" target="_blank" rel="noopener">Rouh Mail Terms</a>.</p>
-                <div class="setting-actions">
-                  <button type="button" id="rmailNameTake" class="ctl small primary" hidden>Create this address</button>
-                </div>
-              </form>
-              <div id="rmailReady" hidden>
-                <p class="rmail-address"><span id="rmailAddress" class="mono"></span>
-                  <button type="button" id="rmailCopy" class="ctl small">Copy</button></p>
-                <dl class="readout">
-                  <div><dt>Sending</dt><dd class="wrap" id="rmailReplies">-</dd></div>
-                  <div><dt>Mail waits for Rouh</dt><dd class="wrap" id="rmailHold">-</dd></div>
-                  <div><dt>Last looked</dt><dd class="wrap" id="rmailLooked">-</dd></div>
-                </dl>
-                <h5 id="rmailListHead">Mail</h5>
-                <ul id="rmailList" class="mbox-list rmail-list" aria-labelledby="rmailListHead" hidden></ul>
-                <p id="rmailNone" class="settings-note">No mail yet.</p>
-                <div id="rmailOpen" class="rmail-open" hidden>
-                  <dl class="readout">
-                    <div><dt>From</dt><dd class="wrap" id="rmailFrom"></dd></div>
-                    <div><dt>Subject</dt><dd class="wrap" id="rmailSubject"></dd></div>
-                    <div><dt>Sent</dt><dd class="wrap" id="rmailWhen"></dd></div>
-                    <div id="rmailFilesRow" hidden><dt>Attachments</dt><dd class="wrap" id="rmailFiles"></dd></div>
-                  </dl>
-                  <div id="rmailText" class="rmail-text" tabindex="0" aria-label="The email's words"></div>
-                  <p id="rmailNoReply" class="settings-note" hidden></p>
-                  <form id="rmailReplyForm" class="setting-form" autocomplete="off">
-                    <div class="field">
-                      <label for="rmailReplyText">Reply to <span id="rmailReplyTo">the sender</span></label>
-                      <textarea id="rmailReplyText" rows="4"></textarea>
-                    </div>
-                    <div class="setting-actions">
-                      <button type="submit" id="rmailSend" class="ctl small primary">Send reply</button>
-                      <button type="button" id="rmailClose" class="ctl small">Close</button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-              <div class="setting-actions">
-                <button type="button" id="rmailCheck" class="ctl small">Check for mail now</button>
-              </div>
-              <p class="settings-help" id="rmailSaid" role="status"></p>
-              <div id="rmailSafe" class="rmail-safe" hidden>
-                <h5 id="rmailSafeHead">If this machine is lost</h5>
-                <p id="rmailSafeSaid" class="settings-help"></p>
-                <p id="rmailOlder" class="settings-help">Mail older than that comes back only with a <a href="/anatomy/meta/backups">copy of the whole Rouh</a>.</p>
-                <p id="rmailSaved" class="settings-note"></p>
-                <div id="rmailActs" class="setting-actions">
-                  <button type="button" id="rmailKeyShow" class="ctl small" aria-expanded="false" aria-controls="rmailKey">Show my key</button>
-                  <button type="button" id="rmailBack" class="ctl small">Bring mail back</button>
-                </div>
-                <div id="rmailKey" class="rmail-key" hidden>
-                  <p id="rmailKeyText" class="mono" tabindex="-1" aria-label="Your mail recovery key"></p>
-                  <p class="settings-help">On the new machine, set up Rouh, open this same page and press Bring mail back. The key has no letter O or I, only the digits 0 and 1.</p>
-                  <div class="setting-actions">
-                    <button type="button" id="rmailKeyCopy" class="ctl small primary">Copy key</button>
-                    <button type="button" id="rmailKeyFile" class="ctl small">Download as a file</button>
-                    <button type="button" id="rmailKeySaved" class="ctl small">I saved it</button>
-                  </div>
-                </div>
-                <form id="rmailBackForm" class="setting-form" autocomplete="off" hidden>
-                  <div class="field">
-                    <label for="rmailBackKey">The mail recovery key you saved</label>
-                    <input type="text" id="rmailBackKey" class="mono" placeholder="RMAIL-" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="rmailBackHelp">
-                    <p id="rmailBackHelp" class="settings-help">You can also type it here just to check it: emails already here stay as they are.</p>
-                  </div>
-                  <div class="setting-actions">
-                    <button type="submit" id="rmailBackGo" class="ctl small primary">Bring it back</button>
-                    <button type="button" id="rmailBackNo" class="ctl small">Cancel</button>
-                  </div>
-                </form>
-                <p id="rmailSafeNote" class="settings-help" role="status"></p>
-              </div>
-              <div id="rmailMissed" hidden>
-                <h5 id="rmailMissedHead">Never collected</h5>
-                <p id="rmailMissedSaid" class="settings-help"></p>
-                <ul id="rmailMissedList" class="mbox-list" aria-labelledby="rmailMissedHead"></ul>
-              </div>
             </section>
 
             {% comment %} The person's own mailboxes, each connected read-only, which the
@@ -6690,6 +6669,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "huepage.js" %}"></script>
 <script defer src="{% asset "teamspage.js" %}"></script>
 <script defer src="{% asset "callspage.js" %}"></script>
+<script defer src="{% asset "rouhmailpage.js" %}"></script>
 <script defer src="{% asset "dreamepage.js" %}"></script>
 <script defer src="{% asset "devicecommands.js" %}"></script>
 <script defer src="{% asset "devicespage.js" %}"></script>
