@@ -405,7 +405,7 @@ async def make(who, root, page: str, paper: str = "letter") -> dict:
     name = pdf_name(page_file)
     target = page_file.parent / name
     await asyncio.to_thread(target.write_bytes, pdf)
-    pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf))
+    pages = page_count(pdf)
     link = filelinks.link(who, rel, name)
     log.info("page pdf: %s/%s made into %s, %d pages on %s", rel, page_file.name, name, pages, size)
     return {"rel": rel, "doc": name, "link": link, "title": said["title"], "pages": pages,
@@ -776,6 +776,10 @@ async def render_html(markup: str, title: str, paper: str = "Letter") -> bytes:
 _PAPER = asyncio.Semaphore(2)
 
 
+def page_count(pdf: bytes) -> int:
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf))
+
+
 async def on_paper(who, *, chat: str = "", markup: str = "", title: str = "",
                    paper: str = "a4") -> tuple[bytes, str]:
     """(the PDF, its file name) of a chat, or of a page as the reader's own screen holds it, for a
@@ -830,7 +834,7 @@ async def make_chat(who, root, chat_id: str, at: str, paper: str = "letter") -> 
                       + (str(exc).splitlines() or ["no reason given"])[0][:160] + ").") from None
     name = chat_pdf_name(str(row.get("title") or ""))
     await asyncio.to_thread((Path(root).resolve() / rel / name).write_bytes, pdf)
-    pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf))
+    pages = page_count(pdf)
     log.info("chat pdf: %s made into %s/%s, %d pages on %s", chat_id, rel, name, pages, size)
     return {"rel": rel, "doc": name, "link": filelinks.link(who, rel, name), "title": named,
             "pages": pages, "paper": size, "bytes": len(pdf)}
@@ -893,5 +897,5 @@ async def _chat_then_tell(who, root, chat_id: str, rel: str, size: str, key: tup
 
 __all__ = ["PAPERS", "Refused", "SWITCH", "TITLE", "addresses", "chat_page", "chat_pdf_name",
            "chat_place", "locate", "make", "make_and_tell", "make_chat", "make_chat_and_tell", "on",
-           "on_paper",
+           "on_paper", "page_count",
            "pdf_name", "render", "render_html", "state", "target"]

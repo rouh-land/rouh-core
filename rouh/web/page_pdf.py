@@ -63,6 +63,7 @@ async def on_paper(request: HttpRequest):
         return refuse(str(exc), 409)
     reply = HttpResponse(pdf, content_type="application/pdf", headers=NO_STORE)
     reply["Content-Disposition"] = content_disposition_header(False, name)
+    reply["X-Rouh-Pages"] = str(page_pdf.page_count(pdf))
     return reply
 
 

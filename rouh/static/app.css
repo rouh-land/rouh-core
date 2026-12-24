@@ -6021,6 +6021,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .one-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* Print, where the window cannot (`RouhPaper`, app/new_here.js). */
 .paper-dialog { width: min(420px, calc(100vw - 32px)); }
+.paper-dialog p { margin: 0; }
 .paper-dialog h2 { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .paper-dialog .one-actions .ctl { min-height: 44px; padding: 8px 16px; font-size: 14px; }
 .paper-dialog [hidden] { display: none; }

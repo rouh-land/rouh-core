@@ -7486,9 +7486,10 @@ function paperCanShare(file) {
 }
 
 /** The dialog: `get` answers with the file, and may be asked again.
- * @param {string} busy @param {(signal: AbortSignal) => Promise<File>} get
+ * @param {string} busy @param {string} whole what the file holds, such as The whole chat; '' for a file of its own
+ * @param {(signal: AbortSignal) => Promise<File>} get
  * @param {() => void} [done] called once, when the file is there */
-function paperShow(busy, get, done) {
+function paperShow(busy, whole, get, done) {
   var old = $('paperDialog');
   if (old) old.remove();
   var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'one-dialog paper-dialog'));
@@ -7509,7 +7510,9 @@ function paperShow(busy, get, done) {
   go.id = 'paperGo';
   acts.appendChild(shut);
   acts.appendChild(go);
+  var much = el('p', 'hint');
   form.appendChild(said);
+  form.appendChild(much);
   form.appendChild(acts);
   dlg.appendChild(form);
   document.body.appendChild(dlg);
@@ -7526,14 +7529,27 @@ function paperShow(busy, get, done) {
     var pdf = /\.pdf$/i.test(file.name);
     shut.textContent = 'Close';
     said.textContent = file.name;
+    var pages = /** @type {any} */ (file).pages || 0;
+    var holds = whole && pages ? whole + ', ' + pages + (pages === 1 ? ' page' : ' pages') : '';
+    much.textContent = holds;
+    much.hidden = !holds;
     if (paperMust() && !paperCanShare(file)) {
       said.textContent = 'This app cannot print or save files. Open Rouh in the phone’s browser and do it there.';
       return;
     }
     if (paperMust()) {
       press = function () {
-        /** @type {any} */ (navigator).share({ files: [file] }).then(close, function (/** @type {any} */ err) {
-          // Put away by the person, or not a fresh enough press: the button is still there for the next one.
+        var asked = /** @type {any} */ (navigator).share({ files: [file] });
+        // The phone's list is open once it has not refused: one box at a time.
+        var away = setTimeout(close, 400);
+        asked.then(function () {
+          close();
+          // Which of its list was pressed, the phone never says.
+          notify('Handed to your phone', { now: true, body: (holds || file.name) + '.' +
+            (pdf ? ' If you chose Print, your phone is printing it now.' : '') });
+        }, function (/** @type {any} */ err) {
+          clearTimeout(away);
+          // Put away by the person, or not a fresh enough press, where the button is still there for the next one.
           if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return;
           said.textContent = 'The phone could not take the file. Press again.';
         });
@@ -7560,6 +7576,7 @@ function paperShow(busy, get, done) {
     go.hidden = true;
     shut.textContent = 'Cancel';
     said.textContent = busy;
+    much.hidden = true;
     get(stop.signal).then(function (file) {
       if (stop.signal.aborted) return;
       if (done) { done(); done = undefined; }
@@ -7585,7 +7602,10 @@ function paperFile(r, name) {
       throw new Error((b && b.error) || 'Rouh could not give the file just now.');
     });
   }
-  return r.blob().then(function (b) { return new File([b], name, { type: b.type || 'application/octet-stream' }); });
+  return r.blob().then(function (b) {
+    var file = new File([b], name, { type: b.type || 'application/octet-stream' });
+    return Object.assign(file, { pages: Number(r.headers.get('X-Rouh-Pages')) || 0 });
+  });
 }
 
 /** The words of a file's name that every phone takes. @param {string} name */
@@ -7701,27 +7721,27 @@ window.RouhPaper = {
   must: paperMust,
   /** A chat, by its id. */
   chat: function (id, title, done) {
-    paperShow('Making the PDF…', function (signal) {
+    paperShow('Making the PDF…', 'The whole chat', function (signal) {
       return paperMake({ chat: id, title: title }, signal);
     }, done);
   },
   /** A part of this screen, such as the brief. */
   part: function (node, title) {
     var html = paperPart(node);
-    paperShow('Making the PDF…', function (signal) {
+    paperShow('Making the PDF…', 'The whole brief', function (signal) {
       return paperAlone(html).then(function (whole) { return paperMake({ html: whole, title: title }, signal); });
     });
   },
   /** A page drawn in a frame, from its own markup. */
   page: function (html, title) {
     if (!paperMust()) { paperAlone(html).then(paperHere); return; }
-    paperShow('Making the PDF…', function (signal) {
+    paperShow('Making the PDF…', 'All of it', function (signal) {
       return paperAlone(html).then(function (whole) { return paperMake({ html: whole, title: title }, signal); });
     });
   },
   /** A file of this Rouh's to keep, in the app. */
   file: function (href, name) {
-    paperShow('Getting the file…', function (signal) {
+    paperShow('Getting the file…', '', function (signal) {
       return fetch(href, { credentials: 'same-origin', signal: signal })
         .catch(function () { throw new Error('Rouh did not answer. Check the connection.'); })
         .then(function (r) { return paperFile(r, name); });
