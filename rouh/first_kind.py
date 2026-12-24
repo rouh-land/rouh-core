@@ -6,8 +6,8 @@ in the page (the night 63 part of `rouh/static/app/new_here.js`):
 
 - **A wide table shows there is more to the side** (`table_more`, invisible). A table in an answer
   wider than the chat scrolled sideways with nothing to say so, and on a phone its right half was
-  simply never seen. Now its first column stays put, and a shade on the side that has more says
-  there is more to see.
+  simply never seen. Now a shade on the side that has more says there is more to see, and where at
+  least two whole columns fit beside it, so never on a phone, its first column stays put.
 - **You asked this before** (`asked_before`, shows up by itself). Typing a question already asked
   in this chat shows, above the box, that it was asked before, with See the answer, which goes to
   the earlier answer, so a newcomer need not ask and wait again.

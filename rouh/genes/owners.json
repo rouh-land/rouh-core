@@ -5891,7 +5891,7 @@
   },
   "n63-table-more": {
    "name": "A wide table shows there is more to the side",
-   "what": "A table in an answer wider than the chat keeps its first column in place and shows a shade on the side with more, so its hidden columns are found.",
+   "what": "A table in an answer wider than the chat shows a shade on the side with more, so its hidden columns are found, and keeps its first column in place where at least two whole columns fit beside it, never on a phone.",
    "switch": "table_more",
    "signals": {
     "events": {

@@ -1794,10 +1794,26 @@ function kindWrap(table) {
 
 /* table_more */
 
+/** The least width of a table's own room for its first column to stay put: a phone's is under it. */
+var HELD_ROOM = 560;
+
+/** Whether the first column may stay put while the rest slides: only where any two columns next to each other
+ * still show whole beside it (Petar, 24 December 2026: on his iPhone a long first column left a few pixels for
+ * the rest). Judged by the room the table has, not the screen's width: a chat is a narrow panel on a desk too.
+ * Reads the layout and changes nothing. @param {HTMLTableElement} table */
+function heldFits(table) {
+  var room = table.clientWidth, row = table.rows[0];
+  if (room < HELD_ROOM || table.scrollWidth <= room + 2 || !row || row.cells.length < 3) return false;
+  var widths = Array.prototype.map.call(row.cells, function (/** @type {HTMLElement} */ c) { return c.offsetWidth; });
+  var pair = 0;
+  for (var i = 1; i < widths.length - 1; i++) pair = Math.max(pair, widths[i] + widths[i + 1]);
+  return widths[0] + pair <= room;
+}
+
 /** Many tables at once, measured before any is marked. @param {HTMLTableElement[]} tables */
 function moreAll(tables) {
   var seen = tables.map(function (t) {
-    return t.parentElement ? { t: t, sw: t.scrollWidth, cw: t.clientWidth, sl: t.scrollLeft } : null;
+    return t.parentElement ? { t: t, sw: t.scrollWidth, cw: t.clientWidth, sl: t.scrollLeft, held: heldFits(t) } : null;
   });
   seen.forEach(function (m) {
     if (!m) return;
@@ -1805,8 +1821,7 @@ function moreAll(tables) {
     var over = m.sw > m.cw + 2;
     box.classList.toggle('kind-more-right', over && m.sl + m.cw < m.sw - 2);
     box.classList.toggle('kind-more-left', over && m.sl > 2);
-    var firstRow = m.t.rows[0];
-    m.t.classList.toggle('kind-held', over && !!firstRow && firstRow.cells.length >= 3);
+    m.t.classList.toggle('kind-held', m.held);
   });
 }
 
@@ -1817,10 +1832,13 @@ function moreSides(table) {
   var over = table.scrollWidth > table.clientWidth + 2;
   box.classList.toggle('kind-more-right', over && table.scrollLeft + table.clientWidth < table.scrollWidth - 2);
   box.classList.toggle('kind-more-left', over && table.scrollLeft > 2);
-  // The first column stays put only when there is more to see and it is the row's name.
-  var firstRow = table.rows[0];
-  table.classList.toggle('kind-held', over && !!firstRow && firstRow.cells.length >= 3);
 }
+
+/** Measured again whenever a table's own room changes: the window, a panel beside the chat, a fold opened.
+ * @type {ResizeObserver | null} */
+var MORE_ROOM = window.ResizeObserver ? new ResizeObserver(function (seen) {
+  moreAll(seen.map(function (s) { return /** @type {HTMLTableElement} */ (s.target); }));
+}) : null;
 
 function moreDraw() {
   var tables = kindTables();
@@ -1830,6 +1848,7 @@ function moreDraw() {
   tables.forEach(function (table) {
     if (table.dataset.kindMore) return;
     table.dataset.kindMore = '1';
+    if (MORE_ROOM) MORE_ROOM.observe(table);
     table.addEventListener('scroll', function () {
       moreSides(table);
       if (table.scrollLeft > 8 && table.dataset.kindMore !== 'told') {
@@ -2093,7 +2112,7 @@ if (kindOn('table_more') || kindOn('table_copy')) {
       window.clearTimeout(timer);
       timer = window.setTimeout(draw, 700);
     }).observe(tr, { childList: true, subtree: true });
-    window.addEventListener('resize', function () {
+    if (!MORE_ROOM) window.addEventListener('resize', function () {
       if (kindOn('table_more')) moreAll(kindTables());
     });
     window.setTimeout(draw, 700);
@@ -6924,6 +6943,8 @@ function knownTableOpen(table, from) {
   var body = el('div', 'kn-table-body');
   var copy = /** @type {HTMLTableElement} */ (table.cloneNode(true));
   copy.removeAttribute('id');
+  // Its room is the window's, not the chat's: whether its first column stays put is measured here again.
+  copy.classList.remove('kind-held');
   body.appendChild(copy);
   dlg.appendChild(body);
   if (from) {
@@ -6962,6 +6983,14 @@ function knownTableOpen(table, from) {
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   document.body.appendChild(dlg);
   dlg.showModal();
+  if (kindOn('table_more')) {
+    moreAll([copy]);
+    if (MORE_ROOM) {
+      var room = MORE_ROOM;
+      room.observe(copy);
+      dlg.addEventListener('close', function () { room.unobserve(copy); });
+    }
+  }
   close.focus();
   if (!from) knownUsed('table_open', 'opened', (cells.length - 1) + ' rows, ' + (cells[0] ? cells[0].length : 0) + ' columns');
 }
