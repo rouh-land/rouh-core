@@ -18,12 +18,14 @@ has picked the name, and the Rouh keeps its mail in its own database, here.
    at its own phone address (`POST /api/rouhmail/wake`, with the wake token) and the Rouh takes what
    waits at once (`take`): the list, each message whole, then "done", which leaves only a copy there that this Rouh's
    mail recovery key opens (4). With no nudge it looks by itself every `EVERY` seconds.
-3. **Out.** Only replies, to somebody who wrote first and whose own domain confirmed it was them
-   (`reply`); rouh.land checks it again with its daily cap, its spam check and its kill switch, and
-   sends it through its mail provider: Cloudflare Email Sending, or Amazon SES, one setting there. How
-   it went comes back as its outcome (`_follow_sent`), with the Message-ID it really went out with,
-   which the provider may have written itself. Writing first to anybody else is stage 2, off at
-   rouh.land (`write`).
+3. **Out.** Who Rouh may write to from here, and when, is the one set of rules its other address has
+   (`rouh/mail_sends.py`; Petar, 24 December 2026: "Those same rules should apply to rmail"): the tool's
+   `reply` and `write` pass `send_mail`'s gate and checks first. rouh.land then has its own: a reply to
+   somebody who wrote first and whose own domain confirmed it was them, or, where it has opened that for
+   this Rouh (`send_new`), new mail to anyone; with its daily cap, its limit on new people a day, its
+   spam check and its kill switch. It sends through its mail provider: Cloudflare Email Sending, or
+   Amazon SES, one setting there. How it went comes back as its outcome (`_follow_sent`), with the
+   Message-ID it really went out with, which the provider may have written itself.
 4. **A lost machine.** This Rouh makes a mail recovery key (`rouh/rouhmail_key.py`) and gives rouh.land
    its public half. rouh.land locks each collected email to it for 30 days and cannot open it. The owner
    saves the key somewhere else (`key_text`), and `restore` brings the mail back with it on a new or
@@ -78,6 +80,10 @@ TEXT_MOST = 200_000
 
 
 SAID_AWAY = "rouh.land could not be reached."
+SAID_REPLIES_ONLY = ("Rouh's own address can only reply, to people who wrote to it first. rouh.land has not opened "
+                     "writing to someone new for this Rouh.")
+SAID_NOT_YOURS = "Rouh's own mailbox is its owner's to read and answer, and only theirs."
+SAID_WHICH = "Say which: check, list, read, reply, write or status."
 SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, Email and calendar, Rouh's own address."
 
 
@@ -781,14 +787,8 @@ def find(user, ref):
     return Msg.objects.filter(org_id=str(user.org_id), user_id=str(user.pk), pk=pk).first()
 
 
-def reply(user, ref, text: str, *, files=()) -> dict:
-    """A reply to one message that came in, to its sender: queued at rouh.land, kept here."""
-    user = _owner(user)
-    m = find(user, ref)
-    if m is None or m.direction != "in":
-        raise Refused("There is no such email at Rouh's own address. Say which, by its number.")
-    if not str(text or "").strip():
-        raise Refused("A reply needs some words.")
+def _ready(user):
+    """The owner's box when mail can go from it; `Refused` with why when it cannot."""
     row = box(user)
     if row.state != "ready":
         check(user)
@@ -797,31 +797,84 @@ def reply(user, ref, text: str, *, files=()) -> dict:
         raise Refused(row.said or "Rouh's own email addresses are not switched on yet.")
     if row.state == "choose":
         raise Refused(SAID_CHOOSE)
-    subject = m.subject if m.subject.lower().startswith("re:") else f"Re: {m.subject}".strip()
-    refs = " ".join(x for x in (m.references, m.message_id) if x)[-1800:]
-    sent_files, kept = _attachments(files)
-    got = _ask(user, "send", {"to": m.from_addr, "subject": subject, "text": text, "in_reply_to": m.message_id,
-                              "references": refs, "attachments": sent_files})
-    if got.get("state") == "off":
-        raise Refused(str(got.get("said") or "Rouh's own email addresses are not switched on yet."))
-    out = _store_out(user, got, m.from_addr, subject, text, m.message_id, refs, kept)
-    _kept(row, sent_today=int(got.get("sent_today") or row.sent_today), cap=int(got.get("cap") or row.cap))
-    _read(m)
-    return {"id": out.pk, "to": m.from_addr, "subject": subject, "state": out.state}
+    return row
 
 
-def write(user, to: str, subject: str, text: str) -> dict:
-    """New mail to anybody: stage 2, which rouh.land keeps off, and refuses itself while it is."""
+def _answered(user, ref):
+    m = find(user, ref)
+    if m is None or m.direction != "in":
+        raise Refused("There is no such email at Rouh's own address. Say which, by its number.")
+    return m
+
+
+def _re(subject: str) -> str:
+    return subject if subject.lower().startswith("re:") else f"Re: {subject}".strip()
+
+
+def prepare(user, args: dict) -> dict:
+    """Who a reply or a new email would go to, its subject and the address it goes from, for the checks
+    every email of Rouh's passes first (`tools._held_before_sending`). `id` is the message answered, or None."""
     user = _owner(user)
-    row = box(user)
+    if not str(args.get("text") or "").strip():
+        raise Refused("There is nothing to send: write the message first.")
+    if str(args.get("action")) == "reply":
+        m = _answered(user, args.get("id"))
+        return {"id": m.pk, "to": m.from_addr, "subject": _re(m.subject), "from": _ready(user).address}
+    to = str(args.get("to") or "").strip()
+    if not to:
+        raise Refused("Say who it goes to.")
+    return {"id": None, "to": to, "subject": str(args.get("subject") or "").strip(), "from": _may_write(user).address}
+
+
+def _may_write(user):
+    """The box when rouh.land lets this Rouh write to somebody who has not written first. It is asked
+    again before a no: it may have been opened since the last look."""
+    row = _ready(user)
     if not row.send_new:
-        raise Refused("Rouh's own address can only reply, to people who wrote to it first. Writing to someone new "
-                      "is not switched on.")
-    got = _ask(user, "send", {"to": to, "subject": subject, "text": text})
+        check(user)
+        row.refresh_from_db()
+    if not row.send_new:
+        raise Refused(row.said if row.said and not row.sending else SAID_REPLIES_ONLY)
+    return row
+
+
+def _send(user, row, to: str, subject: str, text: str, files, answering=None) -> dict:
+    """Queued at rouh.land and kept here, signed as Rouh's mail from its other address is."""
+    from . import runtime, signatures
+    from .google_api.signature import with_signature
+
+    signature = signatures.for_mail(runtime.tenancy.current(user), answering=answering is not None)
+    text = with_signature(text, "", signature)[0]
+    sent_files, kept = _attachments(files)
+    thread = {}
+    if answering is not None:
+        thread = {"in_reply_to": answering.message_id,
+                  "references": " ".join(x for x in (answering.references, answering.message_id) if x)[-1800:]}
+    got = _ask(user, "send", {"to": to, "subject": subject, "text": text, "attachments": sent_files, **thread})
     if got.get("state") == "off":
         raise Refused(str(got.get("said") or "Rouh's own email addresses are not switched on yet."))
-    out = _store_out(user, got, str(got.get("to") or to), subject, text)
+    out = _store_out(user, got, str(got.get("to") or to), subject, text, thread.get("in_reply_to", ""),
+                     thread.get("references", ""), kept)
+    _kept(row, sent_today=int(got.get("sent_today") or row.sent_today), cap=int(got.get("cap") or row.cap))
     return {"id": out.pk, "to": out.to_addr, "subject": subject, "state": out.state}
+
+
+def reply(user, ref, text: str, *, files=()) -> dict:
+    """A reply to one message that came in, to its sender: queued at rouh.land, kept here."""
+    user = _owner(user)
+    m = _answered(user, ref)
+    if not str(text or "").strip():
+        raise Refused("A reply needs some words.")
+    out = _send(user, _ready(user), m.from_addr, _re(m.subject), text, files, m)
+    _read(m)
+    return out
+
+
+def write(user, to: str, subject: str, text: str, *, files=()) -> dict:
+    """New mail to one person, where rouh.land has opened that for this Rouh (`send_new`); rouh.land
+    checks it again, with its daily cap and its limit on new people."""
+    user = _owner(user)
+    return _send(user, _may_write(user), to, subject, text, files)
 
 
 def _read(m) -> None:
@@ -887,9 +940,9 @@ def _said_list(s: dict) -> str:
         if m["direction"] == "in":
             lines.append(f"#{m['id']} {when} from {m['from_name'] or m['from']} <{m['from']}>"
                          f"{' (unread)' if m['unread'] else ''}: {m['subject'] or '(no subject)'}"
-                         f"{'' if m['verified'] else ' [sender not confirmed: no reply possible]'}")
+                         f"{'' if m['verified'] else ' [sender not confirmed' + ('' if s['send_new'] else ': no reply possible') + ']'}")
         else:
-            lines.append(f"#{m['id']} {when} reply to {m['to']} ({m['state']}{': ' + m['why'] if m['why'] else ''}): "
+            lines.append(f"#{m['id']} {when} sent to {m['to']} ({m['state']}{': ' + m['why'] if m['why'] else ''}): "
                          f"{m['subject']}")
     return head + "\n" + "\n".join(lines)
 
@@ -911,6 +964,13 @@ def _said_safe(s: dict) -> str:
     return said
 
 
+def _said_sending(s: dict) -> str:
+    if not s["sending"]:
+        return "Sending is off"
+    return ("Replies and new mail to anyone are on" if s["send_new"] else
+            "Replies are on, to people who wrote first; writing to someone new is not open for this Rouh")
+
+
 def _said_state(s: dict) -> str:
     return {
         "disabled": "This installation has no rouhmail.com address (ROUH_MAIL=0).",
@@ -922,9 +982,10 @@ def _said_state(s: dict) -> str:
 
 
 def run(who, args: dict) -> str:
-    """The rouh_mail tool: what it found or did, in words."""
+    """The rouh_mail tool's reads: what it found, in words. Its sends go through `send_mail`'s own checks
+    first (`tools._send_from_rouhmail`), so they are not here."""
     if not is_owner(who):
-        return "Rouh's own mailbox is its owner's to read and answer, and only theirs."
+        return SAID_NOT_YOURS
     action = str(args.get("action") or "list")
     try:
         if action == "check":
@@ -940,21 +1001,15 @@ def run(who, args: dict) -> str:
             files = ", ".join(f"{f['name']} ({f['size']} bytes)" for f in m["files"]) or "none"
             return (f"#{m['id']} from {m['from_name'] or m['from']} <{m['from']}> to {m['to']}\n"
                     f"Subject: {m['subject']}\nSent: {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(m['at']))}\n"
-                    f"Sender confirmed by their own domain: {'yes' if m['verified'] else 'no, so it cannot be replied to'}\n"
+                    f"Sender confirmed by their own domain: {'yes' if m['verified'] else 'no, so it may be forged'}\n"
                     f"Attachments: {files}\n\n{m['text']}")
-        if action == "reply":
-            out = reply(who, args.get("id"), str(args.get("text") or ""))
-            return f"Queued: the reply to {out['to']}, \"{out['subject']}\". rouh.land sends it within a minute."
-        if action == "write":
-            out = write(who, str(args.get("to") or ""), str(args.get("subject") or ""), str(args.get("text") or ""))
-            return f"Queued: the email to {out['to']}, \"{out['subject']}\"."
         if action == "status":
             s = check(who)
             if s["state"] != "ready":
                 return _said_state(s)
             return (f"Rouh's own address is {s['address']}. Standing: {s['standing']}. "
-                    f"{'Replies are on' if s['sending'] else 'Replies are off'}: {s['sent_today']} of {s['cap']} sent "
+                    f"{_said_sending(s)}: {s['sent_today']} of {s['cap']} sent "
                     f"today. {s['said'] + ' ' if s['said'] else ''}{_said_safe(s)}").strip()
     except Refused as exc:
         return str(exc)
-    return "Say which: check, list, read, reply, write or status."
+    return SAID_WHICH

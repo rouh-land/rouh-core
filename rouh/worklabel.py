@@ -1085,6 +1085,19 @@ def _send_mail(a):
     return what, _mail_detail(a)
 
 
+@_step("rouh_mail")
+def _rouh_mail(a):
+    # Only a send is said as one: checking and reading keep the tool's plain name.
+    action = _arg(a, "action")
+    if action == "write":
+        to = _arg(a, "to")
+        return (f"Sending mail to {to} from Rouh's own address" if to else "Sending mail from Rouh's own address",
+                _mail_detail(a))
+    if action == "reply":
+        return "Replying to a message from Rouh's own address", _mail_detail(a)
+    return "Checking my inbox", ""
+
+
 @_step("send_telegram")
 def _send_telegram(a):
     # The message itself on the card, because on the orb "Messaging you on

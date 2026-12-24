@@ -3055,7 +3055,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  @rouhmail.com - build that". {% endcomment %}
             <section class="setting-card" aria-labelledby="rmailHead">
               <h4 id="rmailHead">Rouh's own address</h4>
-              <p class="settings-help">An email address of Rouh's own on rouhmail.com that people can write to. New mail shows here and Rouh tells you about it. When you ask, it replies to people who wrote first. It needs no Google account.</p>
+              <p class="settings-help">An email address of Rouh's own on rouhmail.com that people can write to. New mail shows here, and Rouh tells you about it. As with all its email, it sends only when you ask or say yes, or when <a href="/rules">a rule of yours</a> lets it. It needs no Google account.</p>
               <p id="rmailState" class="settings-note" role="status">Looking...</p>
               <form id="rmailName" class="rmail-name" autocomplete="off" novalidate hidden>
                 <p id="rmailNameAsk" class="settings-note">Pick a name. Typing only checks if it is free; once created, it can't be changed.</p>
@@ -3075,7 +3075,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 <p class="rmail-address"><span id="rmailAddress" class="mono"></span>
                   <button type="button" id="rmailCopy" class="ctl small">Copy</button></p>
                 <dl class="readout">
-                  <div><dt>Replies</dt><dd class="wrap" id="rmailReplies">-</dd></div>
+                  <div><dt>Sending</dt><dd class="wrap" id="rmailReplies">-</dd></div>
                   <div><dt>Mail waits for Rouh</dt><dd class="wrap" id="rmailHold">-</dd></div>
                   <div><dt>Last looked</dt><dd class="wrap" id="rmailLooked">-</dd></div>
                 </dl>
@@ -3090,6 +3090,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                     <div id="rmailFilesRow" hidden><dt>Attachments</dt><dd class="wrap" id="rmailFiles"></dd></div>
                   </dl>
                   <div id="rmailText" class="rmail-text" tabindex="0" aria-label="The email's words"></div>
+                  <p id="rmailNoReply" class="settings-note" hidden></p>
                   <form id="rmailReplyForm" class="setting-form" autocomplete="off">
                     <div class="field">
                       <label for="rmailReplyText">Reply to <span id="rmailReplyTo">the sender</span></label>
@@ -3100,7 +3101,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                       <button type="button" id="rmailClose" class="ctl small">Close</button>
                     </div>
                   </form>
-                  <p id="rmailNoReply" class="settings-note" hidden></p>
                 </div>
               </div>
               <div class="setting-actions">

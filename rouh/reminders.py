@@ -206,7 +206,9 @@ class Handling:
     def note(self, name: str, args, out) -> None:
         text = out if isinstance(out, str) else str(out or "")
         args = args if isinstance(args, dict) else {}
-        if name in protected.OUTWARD and not protected.was_refused(text):
+        from . import mail_sends
+
+        if mail_sends.as_send(name, args)[0] in protected.OUTWARD and not protected.was_refused(text):
             first = " ".join(text.strip().split("\n")[0].split())
             self.did.append(f"{name}: {first[:200]}")
         if name == "send_telegram":

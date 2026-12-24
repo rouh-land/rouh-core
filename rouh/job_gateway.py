@@ -592,6 +592,9 @@ def covered_by_rule(scope: Scope, name: str, args: dict) -> str:
     is applied to a job a beat on that quest started exactly as it is to the beat. Mail to the
     owner alone is not covered here: a job writes to them with notify_owner, which asks first.
     """
+    from . import mail_sends
+
+    name, args = mail_sends.as_send(name, args)
     if scope.kind == policy.CONTACT or name != "send_mail" or scope.work_id is None:
         return ""
     from . import heartbeat

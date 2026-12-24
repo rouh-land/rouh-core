@@ -185,6 +185,8 @@ READ_ACTIONS = {
     "contact_relationships": frozenset({"list"}),
     # The owner's apps (`rouh/apps_hosting.py`): the list, the runbook, a check by address and a command's result.
     "apps": frozenset({"list", "how", "check", "result"}),
+    # Rouh's own rouhmail.com address: reply and write send, as send_mail does (`rouh/mail_sends.py`).
+    "rouh_mail": frozenset({"check", "list", "read", "status"}),
     # The hosted Rouhs on rouh.land (`rouh/hosted_rouhs.py`): list reads; delete is for good, so risky.
     "hosted_rouhs": frozenset({"list"}),
 }
@@ -204,7 +206,8 @@ READ_UNLESS = {"meeting_people": ("research_now",),
                }
 #: The action a tool takes when none is given, where it has one.
 DEFAULT_ACTION = {"stripe": "status", "page_comments": "list", "payments": "status",
-                  "update_rouh": "check", "shop_catalog": "search", "hosted_rouhs": "list"}
+                  "update_rouh": "check", "shop_catalog": "search", "hosted_rouhs": "list",
+                  "rouh_mail": "list"}
 
 #: Tools that write only inside the job's own work, whatever their arguments.
 OWNS = frozenset({

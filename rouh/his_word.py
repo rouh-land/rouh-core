@@ -235,8 +235,9 @@ def held(name: str, args: dict | None) -> str:
 
     From the tool and its arguments alone, and on the side of asking: a kind it might be is the
     kind it is. Standard library only."""
-    name = str(name or "").strip().lower()
-    args = args if isinstance(args, dict) else {}
+    from . import mail_sends
+
+    name, args = mail_sends.as_send(str(name or "").strip().lower(), args)
     action = str(args.get("action") or args.get("act") or "").strip().lower()
     said = f"{name} {action}"
     if action in _READ_ACTIONS:

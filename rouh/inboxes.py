@@ -165,6 +165,21 @@ def rouh_address(who) -> str:
     return str(found or "").strip().lower()
 
 
+def rouhmail_address(who) -> str:
+    """Rouh's rouhmail.com address (`rouh/rouhmail.py`) when it is ready and this is its owner, or ""."""
+    try:
+        from . import rouhmail
+        from .models import RouhMailbox
+
+        if not rouhmail.enabled() or not rouhmail.is_owner(who):
+            return ""
+        return str(RouhMailbox.objects.filter(org_id=str(who.org_id), state="ready").exclude(standing="cut")
+                   .values_list("address", flat=True).first() or "")
+    except Exception:  # noqa: BLE001 - an address is context, never worth a failure
+        log.exception("Rouh's rouhmail.com address could not be read")
+        return ""
+
+
 def theirs(who) -> list[Theirs]:
     """The person's own inboxes, the account's own address first.
 
@@ -255,6 +270,12 @@ def prompt_line(who=None) -> str:
                      + " is not connected, so 'my mail' can only be answered from yours: "
                      "say so, and that it is connected under Settings > Read-only "
                      "mailboxes.")
+    second = rouhmail_address(who)
+    if second:
+        lines.append(f"Rouh also has a second address of its own, {second}, read and written from with "
+                     "rouh_mail and not with inbox. It is yours as much as the first: every rule on whom you "
+                     "email, when, whether you ask first and how you sign holds for both, also where a rule "
+                     "names only the other address.")
     lines.append("'My' and 'your' each name exactly one inbox: look in that one alone, "
                  "never both. Only when they name neither, as in 'did anything come in "
                  "about the invoice', use inbox \"both\". Whenever you answer from mail, say which inbox each "
@@ -376,5 +397,6 @@ def ready() -> bool:
 
 __all__ = ["BOTH", "INBOX_ARG", "INBOX_WRITE_ARG", "PERSON", "ROUH", "CannotWrite",
            "ForwardClients", "Opened", "ReadOnlyClients", "Theirs", "account_address",
-           "cannot_forward", "cannot_write", "open_one", "open_to_forward", "picked", "prompt_line", "ready", "rouh_address", "theirs", "use",
+           "cannot_forward", "cannot_write", "open_one", "open_to_forward", "picked", "prompt_line", "ready", "rouh_address",
+           "rouhmail_address", "theirs", "use",
            "which"]

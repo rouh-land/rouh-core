@@ -229,7 +229,9 @@ def heartbeat_held() -> None:
     beat = heartbeat.Beat(id=1, user_id="1", org_id="org-check-a", chat="c-check")
     token = heartbeat.BEAT.set(beat)
     try:
-        for n, args in (("send_mail", {"to": "someone@stranger.example"}), ("stripe", {"action": "refund"})):
+        for n, args in (("send_mail", {"to": "someone@stranger.example"}),
+                        ("rouh_mail", {"action": "write", "to": "someone@stranger.example"}),
+                        ("rouh_mail", {"action": "reply", "id": 1}), ("stripe", {"action": "refund"})):
             expect(heartbeat.check(n, args), f"{n} is not held back in a heartbeat beat")
     finally:
         heartbeat.BEAT.reset(token)

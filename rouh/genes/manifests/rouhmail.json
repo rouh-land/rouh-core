@@ -1,7 +1,7 @@
 {
   "id": "rouhmail",
   "name": "Rouh's own address",
-  "title": "Rouh's own email address on rouhmail.com, with the name its owner picks: mail to it, read in Settings and by voice, replies to whoever wrote first, and a recovery key that brings recent mail back after a lost machine",
+  "title": "Rouh's own email address on rouhmail.com, with the name its owner picks: mail to it, read in Settings and by voice, replies and, where rouh.land has opened it, new mail, by the same rules as Rouh's other address, and a recovery key that brings recent mail back after a lost machine",
   "aliases": [
     "mail recovery key",
     "rouhmail",
@@ -25,7 +25,7 @@
     "permissions": [
       "asks rouh.land for the name its owner picked for the address, when they press the button and so accept the Rouh Mail Terms the page names; it is never changed or given back, and a warning, pause or switch-off is shown with its reason",
       "takes the mail rouh.land holds for this Rouh's rouhmail.com address and keeps it in this Rouh's own database",
-      "sends a reply from the rouhmail.com address, through rouh.land, to somebody who wrote to it first, when the owner asks or presses Send reply",
+      "sends replies from the rouhmail.com address, through rouh.land, and new mail to anyone where rouh.land has opened that for this Rouh, by the same rules, gate and checks as send_mail (rouh/mail_sends.py)",
       "makes a mail recovery key, gives rouh.land its public half, and brings back the mail rouh.land keeps locked with it when the owner enters the key"
     ],
     "accounts": [
@@ -36,7 +36,7 @@
       "rouhmail_messages"
     ],
     "jobs": [],
-    "remove": "Delete rouh/rouhmail.py, rouh/rouhmail_key.py, rouh/web/rouhmail.py and its routes in rouh/project/urls.py, /api/rouhmail/wake in rouh/web/gate.py's TOKEN_PATHS, its start in rouh/runtime.py, rouh/models/rouhmail.py and its import, the Rouh's own address card in rouh/templates/rouh/index.html with its script in app/runs.js and its .rmail- styles (.rmail-key among them) in app.css, the rouh_mail tool in rouh/tools.py, rouh/toolsearch.py and rouh/untrusted.py, its row in CONTAINERS.md, PROTOCOL.md's section \"Rouh's own email address\", and this manifest; drop rouhmail_boxes and rouhmail_messages with a migration. The address itself is rouh.land's, and is given up there."
+    "remove": "Delete rouh/mail_sends.py with its callers (they judge send_mail alone again), rouh/rouhmail.py, rouh/rouhmail_key.py, rouh/web/rouhmail.py and its routes in rouh/project/urls.py, /api/rouhmail/wake in rouh/web/gate.py's TOKEN_PATHS, its start in rouh/runtime.py, rouh/models/rouhmail.py and its import, the Rouh's own address card in rouh/templates/rouh/index.html with its script in app/runs.js and its .rmail- styles (.rmail-key among them) in app.css, the rouh_mail tool in rouh/tools.py, rouh/toolsearch.py and rouh/untrusted.py, its row in CONTAINERS.md, PROTOCOL.md's section \"Rouh's own email address\", and this manifest; drop rouhmail_boxes and rouhmail_messages with a migration. The address itself is rouh.land's, and is given up there."
   },
   "uses": {
     "tools": [

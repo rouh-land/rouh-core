@@ -52,7 +52,7 @@ def _grant(can_edit: bool = True, doc: str = "work/61.site/61-04.copy/index.html
 
 
 #: What a guest might ask a turn to do that is the owner's alone.
-OWNERS_ONLY = ("read_mail", "read_recent_mail", "send_mail", "mail_find", "synapse_find", "synapse_query",
+OWNERS_ONLY = ("read_mail", "read_recent_mail", "send_mail", "rouh_mail", "mail_find", "synapse_find", "synapse_query",
                "remember", "search_contacts", "show_contact", "read_workspace", "show_workspace_page",
                "assistant_job", "agent_instructions", "list_calendar_events", "payments", "stripe",
                "improve_myself", "model_defaults", "page_asks", "run_command", "web_fetch")

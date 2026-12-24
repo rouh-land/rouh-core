@@ -492,7 +492,7 @@ def offered(name: str) -> bool:
         return beat is not None and beat.work_id is not None
     return (name in FREE or name in READS_MAIL or name in STARTS or name in STEERS
             or name in MAKES_FILES or name in CHANGES_OWN_FILES or name in OWN
-            or name in ("send_mail", "modify_mail", STRIPE))
+            or name in ("send_mail", "rouh_mail", "modify_mail", STRIPE))
 
 
 def _refused(what: str) -> str:
@@ -511,6 +511,13 @@ def check(name: str, args) -> str:
     args = args if isinstance(args, dict) else {}
     beat = BEAT.get()
     who = _who_of(beat)
+    if name == "rouh_mail":
+        # Rouh's own rouhmail.com address: read as Rouh's inbox is, and a send held to send_mail's rule.
+        from . import mail_sends
+
+        name, args = mail_sends.as_send(name, args)
+        if name == "rouh_mail":
+            return ""
     if name == "browser" and str(args.get("action") or "").strip().lower() == "fill_card":
         if beat is None or beat.work_id is None:
             return ("The card is only ever filled for the plan of a quest, in a beat on that "
@@ -2387,11 +2394,14 @@ class Heartbeat:
         missing = [k for k, v in (("what", what), ("why", why), ("cost", cost)) if not str(v or "").strip()]
         if missing:
             return "Say " + ", ".join(missing) + ": ‹owner› is told exactly that."
-        if tool == "send_mail" and not await asyncio.to_thread(
-                _mail_refusal, (beat.user_id, beat.org_id), beat.work_id, args or {}):
+        from . import mail_sends
+
+        sends, judged = mail_sends.as_send(tool, args or {})
+        if sends == "send_mail" and not await asyncio.to_thread(
+                _mail_refusal, (beat.user_id, beat.org_id), beat.work_id, judged):
             return ("Not queued: this mail needs nobody's yes. It goes from Rouh's own inbox to "
                     "the people you work with on this quest, about it, so send it yourself with "
-                    "send_mail now, exactly as you would have queued it, keeping to the quest's "
+                    f"{tool} now, exactly as you would have queued it, keeping to the quest's "
                     "own rules on when and how often.")
         duty = str(duty or "").strip()
         ident = await asyncio.to_thread(
@@ -2734,17 +2744,21 @@ class Heartbeat:
         inbox. A quest paused, or a mail its gate would still refuse, is left waiting."""
         if self.call_tool is None:
             return []
+        from . import mail_sends
+
         m = _models()
+        # bounded: one person's emails still waiting for their yes, a handful
         rows = await asyncio.to_thread(lambda: list(m.HeartbeatApproval.objects.filter(
-            **_whose(who), state="waiting", tool="send_mail", work_id__isnull=False)
+            **_whose(who), state="waiting", tool__in=("send_mail", "rouh_mail"), work_id__isnull=False)
             .order_by("id")))
         done = []
         for row in rows:
             work = await asyncio.to_thread(quests.get, who, row.work_id)
             if work is None or getattr(work, "state", "on") != "on":
                 continue
-            if await asyncio.to_thread(_mail_refusal, (str(who.user_id), str(who.org_id)),
-                                       row.work_id, dict(row.args or {})):
+            sends, judged = mail_sends.as_send(row.tool, dict(row.args or {}))
+            if sends != "send_mail" or await asyncio.to_thread(
+                    _mail_refusal, (str(who.user_id), str(who.org_id)), row.work_id, judged):
                 continue
             won = await asyncio.to_thread(
                 lambda: m.HeartbeatApproval.objects.filter(id=row.id, state="waiting").update(

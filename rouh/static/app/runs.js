@@ -13089,8 +13089,8 @@ $('mboxConnect').addEventListener('click', function () {
  * (`rouh/rouhmail.py`): rouh.land gives it to a Connected Rouh once its owner
  * has picked the name.
  * Its newest mail as rows; one opened below the list, its words as plain text,
- * with a reply to its sender when the sender's own domain confirmed it and
- * replies are on. Check for mail now asks rouh.land at once. A notice of new
+ * with a reply to its sender when the sender's own domain confirmed it (or new
+ * mail to anyone is open) and sending is on. Check for mail now asks rouh.land at once. A notice of new
  * mail comes here with `?settings=rouh-address`.
  *
  * Below the mail: what was never collected in time, with whether its sender was
@@ -13135,7 +13135,7 @@ function rmailDraw() {
   }
   rnameShow($('rmailAddress'), d.address);
   $('rmailReplies').textContent = d.sending
-    ? 'On, to anyone who wrote first: ' + d.sent_today + ' of ' + d.cap + ' sent today'
+    ? (d.send_new ? 'To anyone: ' : 'To anyone who wrote first: ') + d.sent_today + ' of ' + d.cap + ' sent today'
     : (d.said || 'Off for now');
   // What rouh.land told says that sending is paused, or that the address is off: nothing below says it again, and an
   // address that is off has nothing to copy, wait for or look for.
@@ -13167,7 +13167,7 @@ function rmailDraw() {
     top.className = 'mbox-email';
     top.textContent = (m.direction === 'in'
       ? (m.from_name || m.from || 'Somebody')
-      : 'Reply to ' + m.to) + ': ' + (m.subject || '(no subject)');
+      : 'To ' + m.to) + ': ' + (m.subject || '(no subject)');
     var sub = document.createElement('span');
     sub.className = 'mbox-sub';
     var bits = [whenWords(m.at)];
@@ -13401,12 +13401,17 @@ function rmailDrawOpen() {
   $('rmailFiles').textContent = files.join(', ');
   $('rmailText').textContent = m.text || '(no words)';
   var why = '';
+  var unsure = 'Rouh can\'t tell if this is really from ' + (m.from_name || m.from || 'them')
+    + ': their mail service didn\'t confirm it. A reply could reach somebody else.';
   if (m.direction !== 'in') why = '';
-  else if (!m.verified) why = 'No reply is possible: the sender\'s own domain did not confirm this email came from them, so a reply could reach somebody else.';
   else if (!d.sending) why = 'Replies are off for now. ' + (d.said || '');
+  else if (!m.verified && !d.send_new) why = 'No reply is possible. ' + unsure;
+  // Where new mail to anyone is open, so is a reply to an unconfirmed sender, with the risk said.
+  var risk = !why && m.direction === 'in' && !m.verified
+    ? unsure : '';
   $('rmailReplyForm').hidden = m.direction !== 'in' || !!why;
-  $('rmailNoReply').hidden = !why;
-  $('rmailNoReply').textContent = why;
+  $('rmailNoReply').hidden = !why && !risk;
+  $('rmailNoReply').textContent = why || risk;
   $('rmailReplyTo').textContent = m.from || 'the sender';
   $('rmailSend').disabled = RMAIL.busy;
 }
