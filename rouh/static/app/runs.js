@@ -13117,10 +13117,11 @@ function rmailDraw() {
   var ready = d.state === 'ready';
   var choose = d.state === 'choose';
   $('rmailReady').hidden = !ready;
-  // Said once, when the address has just been made; the next visit shows only the address.
-  $('rmailState').hidden = (ready && !RNAME.made) || choose;
-  $('rmailState').className = 'settings-note' + (d.state === 'trouble' ? ' bad' : '');
-  $('rmailState').textContent = ready ? 'Ready. People can write to Rouh here now.' : choose ? '' : rmailWhy(d);
+  // Ready is said once, when the address has just been made; the next visit shows only the address. What
+  // rouh.land has to tell about it (a warning, a pause, a switch-off, with why) stays while it is true.
+  $('rmailState').hidden = (ready && !RNAME.made && !d.told) || choose;
+  $('rmailState').className = 'settings-note' + (d.state === 'trouble' || (ready && d.told) ? ' bad' : '');
+  $('rmailState').textContent = ready ? (d.told ? d.said : 'Ready. People can write to Rouh here now.') : choose ? '' : rmailWhy(d);
   rnameDraw();
   $('rmailCheck').disabled = RMAIL.busy || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
   $('rmailCheck').textContent = RMAIL.busy ? 'Looking...' : 'Check for mail now';
@@ -13136,6 +13137,14 @@ function rmailDraw() {
   $('rmailReplies').textContent = d.sending
     ? 'On, to anyone who wrote first: ' + d.sent_today + ' of ' + d.cap + ' sent today'
     : (d.said || 'Off for now');
+  // What rouh.land told says that sending is paused, or that the address is off: nothing below says it again, and an
+  // address that is off has nothing to copy, wait for or look for.
+  var off = d.standing === 'cut';
+  $('rmailReplies').parentElement.hidden = d.told && !d.sending;
+  $('rmailHold').parentElement.hidden = off;
+  $('rmailLooked').parentElement.hidden = off;
+  $('rmailCopy').hidden = off;
+  $('rmailCheck').hidden = off;
   $('rmailHold').textContent = d.hold_days
     ? 'Up to ' + d.hold_days + ' days while Rouh is switched off or offline, then the sender is told'
     : 'Only until your Rouh takes it';
@@ -13244,7 +13253,7 @@ $('rmailNameTake').addEventListener('click', function () {
   if (RNAME.taking || !RNAME.look || RNAME.look.state !== 'free') return;
   RNAME.taking = true;
   rnameDraw();
-  rmailPost('/api/settings/rouh-address/name', { name: RNAME.look.name }).then(function (out) {
+  rmailPost('/api/settings/rouh-address/name', { name: RNAME.look.name, terms: RNAME.look.terms }).then(function (out) {
     RNAME.taking = false;
     if (!out) return;
     if (out.state !== 'ready') { RNAME.look = out; rnameDraw(); return; }

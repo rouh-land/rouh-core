@@ -23,7 +23,7 @@
   },
   "touches": {
     "permissions": [
-      "asks rouh.land for the name its owner picked for the address, when they press the button; it is never changed or given back",
+      "asks rouh.land for the name its owner picked for the address, when they press the button and so accept the Rouh Mail Terms the page names; it is never changed or given back, and a warning, pause or switch-off is shown with its reason",
       "takes the mail rouh.land holds for this Rouh's rouhmail.com address and keeps it in this Rouh's own database",
       "sends a reply from the rouhmail.com address, through rouh.land, to somebody who wrote to it first, when the owner asks or presses Send reply",
       "makes a mail recovery key, gives rouh.land its public half, and brings back the mail rouh.land keeps locked with it when the owner enters the key"

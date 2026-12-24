@@ -7,3 +7,10 @@ Each starts in Settings, Email and calendar, on the card "Rouh's own address", o
 3. **The name is refused.** "Why not?" Data: one plain sentence with the word it is about. Action: type another. Target: understood in 5 s, no press.
 4. **Somebody took it a moment before me.** Data: that it has just gone. Action: type another, Create. Target: 1 press after typing again, and never told it is mine when it is not.
 5. **What is Rouh's address? Give it to somebody.** Data: the address. Action: Copy. Target: 0 presses to read, 1 to copy.
+
+## Added 24 December 2026: the Rouh Mail Terms (small tier)
+
+6. **What am I agreeing to?** Starts at the empty box. Data: who keeps the mail, how long, that they could read it, and the Rouh Mail Terms. Action: open them, or press Create. Target: seen before the press without scrolling; 1 press to read them.
+7. **rouh.land has something to say about my address** (it may be switched off, is paused, or is switched off). Starts from the notice, or on the card. Data: what, why, by when, and where to object, in one text at the top of the card. Target: 0 presses once the card is open, 10 s.
+
+Must keep: one press after typing to create; the button names the address whole; nothing is suggested; it cannot be changed later.

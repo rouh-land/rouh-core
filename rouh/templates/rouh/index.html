@@ -3055,16 +3055,17 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  @rouhmail.com - build that". {% endcomment %}
             <section class="setting-card" aria-labelledby="rmailHead">
               <h4 id="rmailHead">Rouh's own address</h4>
-              <p class="settings-help">An email address of Rouh's own on rouhmail.com that people can write to. New mail shows here and Rouh tells you about it, and it can reply to anyone who wrote first. It needs no Google account.</p>
+              <p class="settings-help">An email address of Rouh's own on rouhmail.com that people can write to. New mail shows here and Rouh tells you about it. When you ask, it replies to people who wrote first. It needs no Google account.</p>
               <p id="rmailState" class="settings-note" role="status">Looking...</p>
               <form id="rmailName" class="rmail-name" autocomplete="off" novalidate hidden>
-                <p id="rmailNameAsk" class="settings-note">Pick a name. It can't be changed later.</p>
+                <p id="rmailNameAsk" class="settings-note">Pick a name. Typing only checks if it is free; once created, it can't be changed.</p>
                 <label class="rmail-name-in" for="rmailNameIn">
                   <input id="rmailNameIn" type="text" aria-label="The name before the @" maxlength="64" inputmode="email" enterkeyhint="done"
                          spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off" aria-describedby="rmailNameAsk rmailNameHow">
                   <span class="rmail-name-at">@rouhmail.com</span>
                 </label>
                 <p id="rmailNameHow" class="rmail-name-how" role="status"></p>
+                <p class="settings-note">rouh.land, run by the company behind Rouh, keeps each email until Rouh collects it, 30 days at most, and could read it while it waits. You can have the address switched off, but its name never goes to anybody else. By creating it you accept the <a href="https://rouh.land/terms/mail/" target="_blank" rel="noopener">Rouh Mail Terms</a>.</p>
                 <div class="setting-actions">
                   <button type="button" id="rmailNameTake" class="ctl small primary" hidden>Create this address</button>
                   <button type="button" id="rmailNameAgain" class="ctl small" hidden>Try again</button>

@@ -4,7 +4,8 @@
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
     POST /api/settings/rouh-address/name/look {name}: is it free? free, taken or refused, and
                                               why; asked as the name is typed
-    POST /api/settings/rouh-address/name      {name}: the name the owner picked, once and for good
+    POST /api/settings/rouh-address/name      {name, terms}: the name the owner picked, once and for good,
+                                              with the version of the Rouh Mail Terms the page showed
     GET  /api/settings/rouh-address/message?id=   one message, its words (marked read)
     POST /api/settings/rouh-address/reply     {id, text}: a reply to its sender, through rouh.land
     POST /api/settings/rouh-address/key       the mail recovery key, for the owner's screen; {saved: true}
@@ -94,7 +95,7 @@ async def _name(request, meter, ask):
     from rouh import rouhmail
 
     try:
-        got = await asyncio.to_thread(ask, me, str(body_of(request).get("name") or ""))
+        got = await asyncio.to_thread(ask, me, body_of(request))
     except rouhmail.Refused as exc:
         return refuse(str(exc), 409)
     return answer(got, headers=NO_STORE)
@@ -104,14 +105,14 @@ async def _name(request, meter, ask):
 async def look(request: HttpRequest):
     from rouh import rouhmail
 
-    return await _name(request, looks, rouhmail.look_name)
+    return await _name(request, looks, lambda me, b: rouhmail.look_name(me, b.get("name")))
 
 
 @only("POST")
 async def choose(request: HttpRequest):
     from rouh import notices, rouhmail
 
-    said = await _name(request, asks, rouhmail.choose_name)
+    said = await _name(request, asks, lambda me, b: rouhmail.choose_name(me, b.get("name"), b.get("terms")))
     if said.status_code == 200 and json.loads(said.content).get("state") == "ready":
         # The notice that asked for a name has its answer, so it goes from the screen.
         me = await asyncio.to_thread(_signed_in, request)

@@ -218,6 +218,7 @@ def check(user=None) -> dict:
         # Told once, the day rouh.land has addresses to give: none is made until the owner picks one.
         _notice(user, title="Pick Rouh's email address", body="Choose the name people write to Rouh at.", key="rouhmail:choose")
         return summary(user)
+    before = row.said if row.state == "ready" else ""
     address = str(got.get("address") or "").strip().lower()
     if got.get("state") != "ready" or not re.fullmatch(r"[a-z0-9.+-]+@[a-z0-9.-]+", address):
         _kept(row, state="trouble", said="rouh.land's answer was not one this Rouh understands.", asked_at=time.time(),
@@ -230,7 +231,16 @@ def check(user=None) -> dict:
           user_id=str(user.pk), copy_days=int(got.get("copy_days") or 0), copies=int(got.get("copies") or 0),
           copies_earlier=_lacking(user, got.get("earlier")))
     _keep_missed(user, row, got.get("missed"))
+    if told(row) and row.said != before:
+        # A warning, a pause or a switch-off, with rouh.land's reason and where to object: told once.
+        _notice(user, title="About Rouh's email address", body=row.said, key=f"rouhmail:said:{hashlib.sha256(row.said.encode()).hexdigest()[:16]}")
     return summary(user)
+
+
+def told(row) -> bool:
+    """Whether rouh.land has something to tell the owner about their address: a warning that it may be switched
+    off, a pause or a switch-off (the Rouh Mail Terms, Section 7). That replies are not on yet is not that."""
+    return bool(row.state == "ready" and row.said and (row.standing in ("paused", "cut") or row.sending))
 
 
 def _name_said(got: dict) -> dict:
@@ -241,7 +251,9 @@ def _name_said(got: dict) -> dict:
     if state not in ("free", "taken", "refused"):
         raise Refused("rouh.land's answer was not one this Rouh understands.")
     return {"state": state, "name": str(got.get("name") or "")[:64], "address": str(got.get("address") or "")[:200],
-            "why": " ".join(str(got.get("why") or "").split())[:300]}
+            "why": " ".join(str(got.get("why") or "").split())[:300],
+            # The version of the Rouh Mail Terms the page shows beside the button; it goes back with the name.
+            "terms": str(got.get("terms") or "")[:20]}
 
 
 def look_name(user, name) -> dict:
@@ -252,12 +264,13 @@ def look_name(user, name) -> dict:
         raise Refused(SAID_AWAY) from None
 
 
-def choose_name(user, name) -> dict:
-    """The name the owner picked, asked for, once and for good. `{"state": "ready", "summary"}` once rouh.land
+def choose_name(user, name, terms="") -> dict:
+    """The name the owner picked, asked for, once and for good, with the version of the Rouh Mail Terms
+    they were shown: rouh.land gives no address without it. `{"state": "ready", "summary"}` once rouh.land
     has given it, else how the name stands."""
     user = _owner(user)
     try:
-        got = _ask(user, "name/take", {"name": str(name or "")[:200]})
+        got = _ask(user, "name/take", {"name": str(name or "")[:200], "terms": str(terms or "")[:20]})
         if got.get("state") != "ready":
             return _name_said(got)
         # Asked for again whole, with this Rouh's wake token and key, so what is kept here is the standing answer's.
@@ -841,7 +854,7 @@ def summary(user=None, *, most: int = 20) -> dict:
         state = "disabled"
     elif relay.chose_connected(user) is not True:
         state = "alone"
-    return {"state": state or "unasked", "address": row.address, "standing": row.standing, "said": row.said,
+    return {"state": state or "unasked", "address": row.address, "standing": row.standing, "said": row.said, "told": told(row),
             "sending": row.sending, "send_new": row.send_new, "cap": row.cap, "sent_today": row.sent_today,
             "hold_days": row.hold_days, "asked_at": row.asked_at, "took_at": row.took_at,
             "copy_days": row.copy_days, "copies": row.copies, "copies_earlier": row.copies_earlier,
