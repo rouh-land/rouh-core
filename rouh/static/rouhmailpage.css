@@ -50,6 +50,7 @@
 }
 /* The mail recovery key, large enough to copy onto paper: its groups break only at their dashes. */
 .rmail-safe .settings-help:not(.bad) { color: var(--dim); }
+.rmail-safe #rmailBackup .settings-help { margin-top: 12px; }
 .rmail-key { display: grid; gap: 10px; }
 .rmail-key[hidden], .rmail-safe > .setting-actions[hidden] { display: none; }
 .rmail-safe input { min-height: 44px; }
