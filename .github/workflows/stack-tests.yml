@@ -47,7 +47,9 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    timeout-minutes: 100
+    # The whole check takes 95 to 100 minutes (25 December 2026): at 100 a run with no fault in it was stopped
+    # (run 875 of Tests on main) and no release could be made. Room above that, never a check left out.
+    timeout-minutes: 150
     env:
       ARCH: ${{ matrix.arch }}
     steps:
