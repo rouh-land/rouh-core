@@ -901,6 +901,7 @@
     "rouh/keeping.py",
     "rouh/pageplaces.py",
     "rouh/filelinks.py",
+    "rouh/web/app_file.py",
     "rouh/taskshare.py",
     "rouh/requester_share.py",
     "rouh/docview.py",

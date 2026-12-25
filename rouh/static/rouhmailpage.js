@@ -962,8 +962,10 @@ $('rmailKeyFile').addEventListener('click', function () {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([RMAIL.key.text], { type: 'text/plain' }));
   a.download = RMAIL.key.file;
+  // In the page, or the apps' own way of saving a file never hears it (`RouhPaper`, app/new_here.js).
+  document.body.appendChild(a);
   a.click();
-  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   rmailKeyTaken(true);
   rmailSafeSay('Downloaded. Move the file somewhere other than this machine.');
 });

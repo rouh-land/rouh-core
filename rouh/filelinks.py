@@ -102,3 +102,58 @@ def for_page(who, root, page: str):
         return link(who, task, doc)
 
     return address
+
+
+# --- a file handed to the person's own browser by an app that cannot save one
+
+#: Where such a copy is answered (`rouh/web/app_file.py`), under `ROUTE`, so open at the gate.
+KEPT_ROUTE = ROUTE + "kept/"
+
+#: How long the copy and its link last. It is pressed for the person the moment it is made.
+KEPT_LASTS = 600
+
+#: The most one may hold, as a chat's zip of files may (`first_handy.zip_of`).
+KEPT_MOST = 300 * 1024 * 1024
+
+_KEPT_SALT = "rouh.filelinks.kept"
+
+
+def kept_folder():
+    from pathlib import Path
+
+    from .config import config
+
+    return Path(config.data_dir) / "app-files"
+
+
+def kept_tidy(now: float | None = None) -> None:
+    """Take away every copy whose link has run out."""
+    import time
+
+    now = time.time() if now is None else now
+    for one in kept_folder().glob("*"):
+        try:
+            if now - one.stat().st_mtime > KEPT_LASTS:
+                one.unlink()
+        except OSError:
+            continue
+
+
+def kept_link(who, key: str, name: str) -> str:
+    token = signing.dumps({"u": str(who.user_id), "o": str(who.org_id), "k": key, "n": name},
+                          salt=_KEPT_SALT, compress=True)
+    return KEPT_ROUTE + token + "/" + quote(name, safe="")
+
+
+def kept_read(token: str) -> dict:
+    """What such a link says: its account ``u``, organisation ``o``, copy ``k`` and name ``n``."""
+    try:
+        said = signing.loads(str(token or ""), salt=_KEPT_SALT, max_age=KEPT_LASTS)
+    except signing.SignatureExpired:
+        raise Refused("That download link has run out. Press the file in Rouh again.") from None
+    except signing.BadSignature:
+        raise Refused("That is not a download link Rouh made.") from None
+    if not isinstance(said, dict) or not all(isinstance(said.get(k), str) and said.get(k) for k in "uokn") \
+            or not said["k"].isalnum():
+        raise Refused("That is not a download link Rouh made.")
+    return said

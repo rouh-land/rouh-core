@@ -7753,6 +7753,7 @@ window.RouhPaper = {
   },
   /** A file of this Rouh's to keep, in the app. */
   file: function (href, name) {
+    if (!paperInApp()) { if (macMust()) macSave(href, name); else macPlain(href, name); return; }
     paperShow('Getting the file…', '', function (signal) {
       return fetch(href, { credentials: 'same-origin', signal: signal })
         .catch(function () { throw new Error('Rouh did not answer. Check the connection.'); })
@@ -7761,19 +7762,85 @@ window.RouhPaper = {
   }
 };
 
-// In the app, a link that saves a file: the web view has no downloads, so it opened a PDF over Rouh and did nothing
-// with the rest. Whatever draws the link, the file goes to the phone's share sheet instead.
-if (paperInApp()) {
+/* Rouh for Mac, up to 0.5.29: its window has no downloads at all, so macOS dropped each one and said nothing (Petar,
+   26 December 2026: "pressing the link to download the file doesn't work in native app"). What that window does do
+   is hand an address on another host to the person's own browser. A Rouh has more than one address of its own (the
+   name it was born with stays beside the chosen one, `relay.own_addresses`), so the file goes there on the other
+   one, on a link that carries its own credential (`rouh/filelinks.py`): the browser may not be signed in there. A
+   version that saves files itself says `rouhForMac.saves`, and all of this stands aside. */
+
+/** Inside a Rouh for Mac that cannot save a file itself. */
+function macMust() {
+  var mac = /** @type {any} */ (window).rouhForMac;
+  return !!mac && !mac.saves;
+}
+
+/** @param {string} href @param {string} name @param {boolean} [tab] */
+function macPlain(href, name, tab) {
+  var a = document.createElement('a');
+  a.href = href;
+  if (tab) { a.target = '_blank'; a.rel = 'noopener'; } else a.download = name;
+  // Heard by nothing of this page's: it is no link of its own.
+  a.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/** @param {string} href @param {string} name */
+function macSave(href, name) {
+  /** @type {{ remove: () => void } | null} */
+  var wait = null;
+  var slow = setTimeout(function () { wait = notify('Getting the file…', { now: true, lasting: true, body: name }); }, 700);
+  var at = new URL(href, location.href);
+  var own = at.origin === location.origin && at.pathname.indexOf('/files/') === 0;
+  /** @param {string} query @param {File} [file] */
+  var ask = function (query, file) {
+    return fetch('/api/app-file' + query, !file ? { credentials: 'same-origin' } : {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (b) {
+          if (!r.ok) throw new Error(b.error || 'Rouh could not give the file just now.');
+          if (!b.at) throw new Error('This version of Rouh for Mac cannot save files. Open this Rouh in your browser and press it there.');
+          return b;
+        });
+      });
+  };
+  // A task's file has such a link already. One made in this page, or behind this window's own sign-in, is kept by
+  // Rouh for ten minutes on one.
+  (own ? ask('').then(function (b) { return b.at + at.pathname; })
+    : fetch(href, { credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 404) throw new Error(name + ' is not there any more.');
+      return paperFile(r, name);
+    }).then(function (file) { return ask('?name=' + encodeURIComponent(name), file); })
+      .then(function (b) { return b.at + b.href; })
+  ).then(function (there) {
+    macPlain(there, name, true);
+    notify('Saving in your browser', { now: true, body: name });
+  }, function (err) {
+    notify('The file was not saved.', { tone: 'error',
+      body: err instanceof TypeError ? 'Rouh did not answer. Check the connection.' : String((err && err.message) || 'Press it again.') });
+  }).then(function () { clearTimeout(slow); if (wait) wait.remove(); });
+}
+
+// In the apps, a link that saves a file: a phone's web view has no downloads, so it opened a PDF over Rouh and did
+// nothing with the rest. Whatever draws the link, the file goes to the phone's share sheet instead, or on a Mac to
+// the browser (above).
+if (paperInApp() || macMust()) {
+  var PAPER_LAST = { href: '', at: 0 };
   document.addEventListener('click', function (e) {
     var t = /** @type {any} */ (e.target);
     var a = t && t.closest ? /** @type {HTMLAnchorElement | null} */ (t.closest('a[download][href]')) : null;
     if (!a || e.defaultPrevented || String(a.getAttribute('href')).charAt(0) === '#') return;
     if (!/^(blob|data):/.test(a.href) && a.origin !== location.origin) return;
-    if (!paperCanShare(new File(['.'], 'a.pdf', { type: 'application/pdf' }))) return;
+    if (paperInApp() && !paperCanShare(new File(['.'], 'a.pdf', { type: 'application/pdf' }))) return;
     var name = a.getAttribute('download') || '';
     if (!name) { try { name = decodeURIComponent(a.pathname.split('/').pop() || ''); } catch (err) { name = ''; } }
     e.preventDefault();
-    window.RouhPaper.file(a.href, paperName(name));
+    // A notice's link is pressed, and then its own handler presses a second one like it (`go`, app/notices.js).
+    var again = PAPER_LAST.href === a.href && Date.now() - PAPER_LAST.at < 800;
+    PAPER_LAST = { href: a.href, at: Date.now() };
+    if (!again) window.RouhPaper.file(a.href, paperName(name));
   }, true);
 }
 
