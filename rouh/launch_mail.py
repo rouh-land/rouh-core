@@ -59,8 +59,12 @@ ACCOUNT = re.compile(r"^(?:[^@]*(?:no|do-?not)[._-]?reply[^@]*@.*|(?:appleid|dev
 def is_account(raw) -> bool:
     """Whether a letter is a company's own machine writing about an account of ours."""
     try:
-        said = email.message_from_bytes(bytes(raw)[:200_000], policy=email.policy.default).get("From")
-        return bool(ACCOUNT.match(email.utils.parseaddr(str(said or ""))[1]))
+        m = email.message_from_bytes(bytes(raw)[:200_000], policy=email.policy.default)
+        sender = email.utils.parseaddr(str(m.get("From") or ""))[1]
+        # What rouh.land put on top: it came to rouh.is, where no account of ours is. A report there is often a machine's.
+        if str(m.get("Delivered-To") or "").strip().lower() in ("abuse@rouh.is", "security@rouh.is"):
+            return False
+        return bool(ACCOUNT.match(sender))
     except Exception:  # noqa: BLE001 - one that cannot be read is filed, so that it is seen
         return False
 
