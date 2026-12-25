@@ -5,10 +5,10 @@
  */
 import 'app/welcome.js';
 import { shared } from 'app/shared.js';
-import { $, drawerLayout, el, safeParse } from 'app/helpers.js';
+import { $, chatsListOn, drawerLayout, el, safeParse } from 'app/helpers.js';
 import { cfg, DEFAULTS, load, saveCfg, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
-import { S, send, tabChatWanted } from 'app/socket.js';
+import { movingTo, S, send, tabChatWanted } from 'app/socket.js';
 import { A, acquireMic, beginUtterance, endUtterance, MIC, micWhy, releaseMic } from 'app/voice.js';
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
@@ -105,6 +105,8 @@ function setDictation(on, cancel) {
       endUtterance('cancel');
     } else {
       endUtterance('released');
+      // The box it was said for, which may not be the one on the screen by the time its words are back.
+      DICT.box = BOX_AT.id;
       // Nothing left on its way back: what came back goes into the box now.
       if (!A.boxWaiting) dictationIntoBox();
     }
@@ -125,7 +127,7 @@ var dictMic = false;
 //: talking (Petar, 10 December 2026: "At some point after starting to dictate it breaks through and
 //: starts writing text, which is unexpected"). Now nothing reaches the box until Stop, and then all
 //: of it at once. `drop` counts the pieces still on their way back from a dictation that was cancelled.
-var DICT = { pieces: /** @type {string[]} */ ([]), drop: 0 };
+var DICT = { pieces: /** @type {string[]} */ ([]), drop: 0, box: '' };
 
 /** One piece of what was dictated, back from the server (`dictated`). Held while dictation goes on;
     the last one back after Stop puts the whole of it into the box.
@@ -172,6 +174,12 @@ function dictationIntoBox() {
   if (S.state === 'thinking' && !S.busy) setState('idle');
   if (!text) {
     notify('Nothing was heard while you were dictating. Try again a little closer to the microphone.');
+    return;
+  }
+  if (DICT.box && DICT.box !== BOX_AT.id) {
+    boxGive(DICT.box, text);
+    notify(DICT.box === BOX_NEW ? 'What you dictated is in the box on Chats.'
+      : 'What you dictated is in the box of the chat you were in.');
     return;
   }
   var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
@@ -2665,6 +2673,10 @@ queueFold();
 /* The box's words have gone: sent, held to send, or asked of the picture model. Whatever kept
    them as unsent words lets them go (`rouh:box-sent`, app/first_week.js). @param {string} text */
 function boxSent(text) {
+  // Nor is a copy of them put by for another chat still unsent.
+  Object.keys(BOX_OF).forEach(function (id) {
+    if (BOX_OF[id].words.trim() === text.trim() && !BOX_OF[id].files.length) delete BOX_OF[id];
+  });
   document.dispatchEvent(new CustomEvent('rouh:box-sent', { detail: { text: text } }));
 }
 /* The box's words are back in it because they did not go after all (a fork refused, a held send
@@ -2673,23 +2685,105 @@ function boxBack(text) {
   document.dispatchEvent(new CustomEvent('rouh:box-back', { detail: { text: text } }));
 }
 
-/* The box is the chat's own. Petar, 29 November 2026: a question typed in General was in the box
-   of task 122's chat the moment the task was opened in that tab, and once anything more was typed
-   there it was kept as that chat's too, so a second tab showed it in both. Leaving a chat for
-   another (outside a strip of forks, whose chats keep their own boxes, `forkPark`) takes its words
-   out of the box, kept for that chat in this tab only, and the chat arriving gets back only its
-   own words, or an empty box. app/first_week.js keeps them past a reload (`rouh:box-leave`).
-   @param {string} from @param {string} to */
-var BOX_OF = /** @type {Record<string, string>} */ (Object.create(null));
-function boxLeave(from, to) {
-  if (!input || !to || to === from) return;
-  var words = input.value;
-  if (from) { if (words.trim()) BOX_OF[from] = words; else delete BOX_OF[from]; }
-  var back = BOX_OF[to] || '';
-  delete BOX_OF[to];
-  document.dispatchEvent(new CustomEvent('rouh:box-leave', { detail: { from: from || '', to: to, text: words } }));
-  if (input.value !== back) { input.value = back; growInput(); }
+/* The box is one chat's at a time. Petar, 29 November 2026: a question typed in General was in the box
+   of task 122's chat the moment the task was opened in that tab. And 25 December 2026, of the box on Chats:
+   "the new chat has to have its own remembered text or blank. whatever I wrote in this chat input shouldn't
+   be transferred to other chats". Chats is drawn over the chat it was opened from, which stays this tab's
+   chat, so what was typed there was that chat's: kept as its unsent words, and in its box when it opened.
+
+   So whose box it is, is said here and nowhere else (`BOX_AT.id`): a chat's id, the one just pressed while
+   it is still on its way (`boxComing`), or `BOX_NEW` while Chats is on the screen. Whenever that changes
+   (`boxFit`: a chat opened, Chats shown or put away) what is in the box - its words, its files, a Send
+   waiting on an upload - is put by for the one it belongs to, and the next one's own is put back, or an
+   empty box. app/first_week.js keeps the words past a reload (`rouh:box-leave`). */
+var BOX_NEW = 'new-chat';
+var BOX_AT = { id: '', hold: false };
+/** @type {Record<string, {words: string, files: any[], later: boolean | 'fork'}>} */
+var BOX_OF = Object.create(null);
+
+/** The chat pressed that has not arrived yet, or ''. What is typed after the press is for it, though the
+    chat being left is still on the screen. */
+function boxComing() {
+  var to = String(movingTo() || '');
+  return to && to !== String(S.sessionId || '') ? to : '';
 }
+
+/* The box goes to whoever's it is now. */
+function boxFit() {
+  if (!input || BOX_AT.hold) return;
+  var here = String(S.sessionId || '');
+  // Nobody's yet, on a page still opening: what is typed meanwhile is for the chat it opens on. Once that
+  // chat is the one its address asked for, the box is that chat's.
+  if (!BOX_AT.id && !ADDR.wanted) BOX_AT.id = here;
+  var to = chatsListOn() ? BOX_NEW : boxComing() || here;
+  if (to) boxGo(to);
+  // A Send that waited for its chat to open, once it has.
+  if (shared.sendWhenUploaded && !boxComing()) setTimeout(sendUploaded, 0);
+}
+
+/** @param {string} to */
+function boxGo(to) {
+  var from = BOX_AT.id;
+  if (!input || !to || to === from) return;
+  BOX_AT.id = to;
+  if (!from) { boxMoved(from, to); return; }
+  var words = input.value, files = shared.attached;
+  if (words.trim() || files.length) BOX_OF[from] = { words: words, files: files, later: shared.sendWhenUploaded };
+  else delete BOX_OF[from];
+  var back = BOX_OF[to] || { words: '', files: [], later: false };
+  delete BOX_OF[to];
+  document.dispatchEvent(new CustomEvent('rouh:box-leave', { detail: { from: from, to: to, text: words } }));
+  if (input.value !== back.words) { input.value = back.words; growInput(); }
+  shared.attached = back.files;
+  shared.sendWhenUploaded = back.later;
+  if (files.length || back.files.length) drawAttachments();
+  boxMoved(from, to);
+  // Send was pressed while a file was going up, and it finished while the box was another chat's.
+  if (back.later) setTimeout(function () { if (BOX_AT.id === to) sendUploaded(); }, 0);
+}
+
+/** Whose the box is, or '' while that is not settled. */
+function boxWhose() { boxFit(); return BOX_AT.hold ? '' : BOX_AT.id; }
+
+/** What is put by, unsent, for a chat that is not on the screen. @param {string} id */
+function boxWords(id) { return BOX_OF[id] ? BOX_OF[id].words : ''; }
+
+/* A chat is arriving: whose box it is waits until the page has moved to it (`onChatSwitched`). @param {boolean} on */
+function boxHold(on) {
+  BOX_AT.hold = on;
+  if (!on) boxFit();
+}
+
+/** @param {string} from @param {string} to */
+function boxMoved(from, to) {
+  showStop();
+  document.dispatchEvent(new CustomEvent('rouh:box-moved', { detail: { from: from, to: to } }));
+}
+
+/* Words that did not go, back in the box they were written in, whether or not it is the one on the screen.
+   @param {string} id @param {string} text */
+function boxGive(id, text) {
+  if (!input) return;
+  var here = !id || id === BOX_AT.id;
+  var kept = here ? null : BOX_OF[id] || { words: '', files: [], later: false };
+  var had = kept ? kept.words : input.value;
+  var words = text + (had.trim() ? '\n\n' + had : '');
+  if (!kept) { input.value = words; growInput(); boxBack(text); return; }
+  kept.words = words;
+  BOX_OF[id] = kept;
+  document.dispatchEvent(new CustomEvent('rouh:box-give', { detail: { chat: id, text: words } }));
+}
+
+/* A Send that waited for an upload, now that nothing is going up. */
+function sendUploaded() {
+  if (!shared.sendWhenUploaded || attUploading() || boxComing()) return;
+  var fork = shared.sendWhenUploaded === 'fork';
+  shared.sendWhenUploaded = false;
+  sendTyped(fork);
+}
+
+document.addEventListener('rouh:chats-list', function () { boxFit(); showStop(); });
+if (input) input.addEventListener('input', function () { if (!BOX_AT.id) boxFit(); });
 
 function sendTyped(asFork) {
   asFork = asFork === true;
@@ -2703,9 +2797,17 @@ function sendTyped(asFork) {
     input.value = ''; input.dispatchEvent(new Event('input')); growInput(); switches.set(repro[1]); return;
   }
   // On Chats, the list of every chat, the box starts a new chat with what is in it (`listSend`).
-  if (!asFork && document.documentElement.classList.contains('chats-list')) { listSend(); return; }
+  // Cmd+Enter too: a sub-chat would be one of the chat behind the list, which is not on the screen.
+  if (chatsListOn()) { listSend(); return; }
   // The box is asking for a picture rather than a reply.
   if (PICS.on && !asFork) { sendPicture(); return; }
+  // The chat just pressed is still opening: the message waits in its box and goes once it is on the screen,
+  // never into the one being left.
+  if ((input.value.trim() || shared.attached.length) && boxComing()) {
+    shared.sendWhenUploaded = asFork ? 'fork' : true;
+    notify('Sending as soon as the chat opens.', { tone: 'info' });
+    return;
+  }
   var files = attReady();
   // A message can be a screenshot with nothing typed under it.
   if (!text && !files.length) return;
@@ -2831,6 +2933,7 @@ function replyPickSend(offer, option, text) {
   if (!went || kept) {
     input.value = kept;
     growInput();
+    if (went) boxBack(kept);
   }
   return went;
 }
@@ -2875,10 +2978,10 @@ function draftSend(text, pick) {
    box, and the page says why. */
 var EARLY = { list: /** @type {Array<{text: string, chat: string, path: string, turn: any}>} */ ([]), timer: 0 };
 
-// Whether a message sent now goes into the conversation the address names.
+// Whether a message sent now goes into the conversation the address names, or the chat just pressed.
 function conversationUp() {
   return S.readyHere && !!S.ws && S.ws.readyState === WebSocket.OPEN && !S.switching
-    && !ADDR.wanted && !!CHATS.active;
+    && !ADDR.wanted && !!CHATS.active && !boxComing();
 }
 
 /** @param {string} text */
@@ -2930,10 +3033,9 @@ function earlyFlush() {
     return (x.chat && x.chat !== CHATS.active) || x.path !== location.pathname;
   });
   if (moved || S.busy || !send({ type: 'text', text: text, attachments: [] })) {
-    input.value = text + (input.value.trim() ? '\n\n' + input.value : '');
-    growInput();
-    boxBack(text);
-    notify(moved ? 'Not sent: the page went to another conversation before it was ready. Your words are back in the box.'
+    // In the box of the chat they were written for, never the one the page went to.
+    boxGive(held[0].chat, text);
+    notify(moved ? 'Not sent: the page went to another conversation before it was ready. Your words are in the box of the chat you wrote them in.'
       : 'Not sent yet: your words are back in the box.', { tone: 'warning' });
     return;
   }
@@ -2977,14 +3079,23 @@ function listSend() {
   }
   var files = shared.attached.slice();
   FRESH.asked = true;
-  FRESH.waiting.push(function () {
+  var go = /** @type {import('./address.js').FreshGo} */ (function () {
     document.dispatchEvent(new CustomEvent('rouh:chats-list-done'));
+    // They are this chat's now, and the new-chat box is empty.
+    delete BOX_OF[BOX_NEW];
+    document.dispatchEvent(new CustomEvent('rouh:box-give', { detail: { chat: BOX_NEW, text: '' } }));
     input.value = text;
     shared.attached = files;
     drawAttachments();
     growInput();
     sendTyped();
   });
+  // Another chat was opened first: they stay in the box they were typed in, and go nowhere else.
+  go.lost = function () {
+    notify('Not sent: you opened another chat before the new one was ready. Your words are still in the box on Chats.',
+      { tone: 'warning' });
+  };
+  FRESH.waiting.push(go);
 }
 
 $('composer').addEventListener('submit', function (e) {
@@ -3146,7 +3257,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { draftSend, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { draftSend, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxComing, boxFit, boxGive, boxGo, boxHold, boxWhose, boxWords, BOX_NEW, boxSent, sendUploaded, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

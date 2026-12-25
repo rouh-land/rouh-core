@@ -608,6 +608,14 @@ if (wayOn('answer_reply')) {
     x.addEventListener('click', function () { REPLY.quote = ''; replyDraw(); box.focus(); });
     row.append(p, x);
     form.insertBefore(row, inBox);
+    // The reply is the box's it was started in, like its words (`boxGo`, app/controls.js).
+    var quotes = /** @type {Record<string, string>} */ (Object.create(null));
+    document.addEventListener('rouh:box-moved', function (e) {
+      var d = /** @type {CustomEvent} */ (e).detail;
+      quotes[d.from] = REPLY.quote;
+      REPLY.quote = quotes[d.to] || '';
+      replyDraw();
+    });
     // Into the message as it is sent, before the composer reads it: in capture, so first.
     document.addEventListener('submit', function (e) {
       if (e.target !== form || !REPLY.quote) return;

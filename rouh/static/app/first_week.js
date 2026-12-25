@@ -13,7 +13,8 @@
  * - last_again: the Up arrow in the chat's empty box brings back the last message sent in that
  *   chat; Escape takes it away again while it is unchanged.
  */
-import { $, el } from 'app/helpers.js';
+import { $, chatsListOn, el } from 'app/helpers.js';
+import { BOX_NEW, boxComing, boxWhose } from 'app/controls.js';
 import { CHATS } from 'app/chats.js';
 import { S } from 'app/socket.js';
 import { ADDR } from 'app/address.js';
@@ -100,9 +101,13 @@ var DRAFT_PRE = 'unsent.';
    one its conversation was drawn for (`S.sessionId`); a list of chats coming in from the server can
    name another for a moment (`applyChats`), and while the two differ nothing is kept or put back. */
 function draftChat() {
+  // On Chats the box is a new chat's, and never the chat's behind the list (`boxFit`, app/controls.js).
+  if (chatsListOn()) return BOX_NEW;
+  // And the chat's just pressed, while it is on its way.
+  if (boxComing()) return boxComing();
   if (!CHATS.active || S.switching || ADDR.front || ADDR.wanted) return '';
   if (!S.sessionId || String(S.sessionId) !== String(CHATS.active)) return '';
-  return String(CHATS.active);
+  return boxWhose() === String(CHATS.active) ? String(CHATS.active) : '';
 }
 
 /** Every kept key that starts so, without the prefix. @param {string} start */
@@ -274,7 +279,7 @@ if (!kept('unsent-clean')) {
   keep('unsent-clean', '2026-11-29');
 }
 
-/* The tab has left one chat for another (`boxLeave`, app/controls.js): the box's words were that
+/* The tab has left one chat for another, or for Chats (`boxGo`, app/controls.js): the box's words were that
    chat's, kept for it, and the box is the next chat's now. */
 /** @param {string} from @param {string} text */
 function draftLeave(from, text) {
@@ -319,6 +324,14 @@ if (input && weekOn('draft_kept')) {
   document.addEventListener('rouh:box-leave', function (e) {
     var d = /** @type {CustomEvent} */ (e).detail || {};
     draftLeave(String(d.from || ''), String(d.text || ''));
+  });
+  // And the box is the next one's at once, not at the next tick.
+  document.addEventListener('rouh:box-moved', function () { draftPut(); });
+  // Words handed back to a box that is not on the screen, or taken out of it.
+  document.addEventListener('rouh:box-give', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail || {};
+    if (d.text) saidDrop(String(d.text));
+    keep(DRAFT_PRE + String(d.chat || ''), String(d.text || ''));
   });
   window.addEventListener('storage', function (e) {
     if (e.key && (e.key.indexOf(PREFIX + 'draft.') === 0 || e.key.indexOf(PREFIX + DRAFT_PRE) === 0)) draftSweep();

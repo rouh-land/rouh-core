@@ -5,7 +5,7 @@
  */
 import { clipWords, setState } from 'app/orb.js';
 import { shared } from 'app/shared.js';
-import { $, browserTakes, el, linkTo, now, scrollerUnsettled } from 'app/helpers.js';
+import { $, browserTakes, chatsListOn, el, linkTo, now, scrollerUnsettled } from 'app/helpers.js';
 import { cfg } from 'app/settings.js';
 import { errorFold, notify, techLines } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
@@ -2578,7 +2578,9 @@ function dotsSay(words) {
 function liveLineFit() {
   var line = $('liveLine');
   if (!line) return;
-  var on = !!S.busy;
+  // Not over Chats: the box there is a new chat's, and this is the chat behind it (Petar, 25 December 2026:
+  // "this activity must be from an active chat ... coming to this Chats page shouldn't have had that").
+  var on = !!S.busy && !chatsListOn();
   if (line.hidden !== !on) line.hidden = !on;
   if (!on) return;
   var said = line.querySelector('.live-line-said');
@@ -2890,7 +2892,7 @@ function stillSpeaking() {
 function showStop() {
   var b = $('stopBtn'), go = $('sendBtn'), box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
   var typed = !!(box && box.value.trim()) || !!(shared.attached && shared.attached.length);
-  var stop = turnIsRunning() && !typed;
+  var stop = turnIsRunning() && !typed && !chatsListOn();
   // When it takes Send's place, under a pointer that has just pressed Send, so a double press is not a
   // stop of the answer it asked for (the click handler, app/controls.js).
   if (b && stop && b.hidden) b.dataset.since = String(Date.now());

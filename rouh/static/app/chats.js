@@ -18,10 +18,10 @@ import { drawTranscriptInto, drawWords, editTurn, hideTyping, endTurnOnScreen, p
 import { CARDS, cardsAdriftSay, cardWaysSay, frameLoad, layerOpen, projectSaidIt, resetCanvas,
   resetStreamCards, taskSaidIt, WORKSPACE_ROUTE } from 'app/cards.js';
 import { FIND, findAsk, findShow } from 'app/search.js';
-import { ADDR, addrIsTasksOwn, addrLeftSaid, addrOf, addrTouch, FRESH, freshChatOpened, navRename } from 'app/address.js';
-import { boxBack, CANVAS_MIN, CHAT_W, chatIsWanted, chatRoom, panelsForChat, panelsHold, drawTyped, growInput, input, narrow,
-  sendTyped, setPane, sidebarDone } from 'app/controls.js';
-import { attUploading, drawAttachments } from 'app/attachments.js';
+import { ADDR, addrIsTasksOwn, addrLeftSaid, addrOf, addrTouch, FRESH, freshChatLost, freshChatOpened, navRename } from 'app/address.js';
+import { boxFit, boxGive, boxHold, boxWords, CANVAS_MIN, CHAT_W, chatIsWanted, chatRoom, panelsForChat, panelsHold, drawTyped, growInput, input, narrow,
+  sendTyped, sendUploaded, setPane, sidebarDone } from 'app/controls.js';
+
 
 /* ---------------------------------------------------------------- 10c */
 
@@ -1004,6 +1004,7 @@ function openChat(id, strip, along) {
   quickOpen(id, strip, from);
   // Watched until it is open, so a press into a socket a phone left dead is not lost (`moveAsked`).
   moveAsked(id);
+  boxFit();
 }
 
 /* The chat the person has just opened, until its task is on the canvas (`chatCanvas`, app/helpers.js).
@@ -1280,7 +1281,9 @@ function onChatSwitched(m) {
   var chat = m.chat || {};
   // Whether this is the chat the front door asked for, read before anything
   // below moves the page off it (see 10g).
-  var fresh = FRESH.asked;
+  // And only the new chat it asked for, a draft of no task: another chat opened first is not it.
+  var fresh = FRESH.asked && !!chat.draft && !chat.task;
+  if (FRESH.asked && !fresh) freshChatLost();
   // The second half of opening a task's page, when the bar already said the
   // first half: this writes over that entry rather than adding one (`ADDR`).
   if (ADDR.thread && chat.task === ADDR.thread && ADDR.half && ADDR.half === ADDR.at) {
@@ -1292,7 +1295,9 @@ function onChatSwitched(m) {
   // move along a strip of forks, where the canvas is the strip's.
   if (chat.id && !FORKS.within && !FORKS.same) panelsForChat(chat);
   panelsHold(true);
-  // Chats, the list of every chat, gives way to a chat being opened (app/chathome.js).
+  // Chats, the list of every chat, gives way to a chat being opened (app/chathome.js). The box goes to the
+  // chat once the page is in it, below (`boxHold`), never to the one being left on the way.
+  if (chat.id) boxHold(true);
   if (chat.id && !FORKS.same) document.dispatchEvent(new CustomEvent('rouh:chat-opened', { detail: { id: chat.id } }));
   if (chat.id) {
     // The chat being left, kept again as it is now once the person has moved on, when it changed
@@ -1324,6 +1329,7 @@ function onChatSwitched(m) {
     // Attachments are uploaded to /attachments/{chat} before the message
     // carrying them is sent, so this has to follow the chat and not the tab.
     S.sessionId = chat.id;
+    boxHold(false);
     var idBox = $('sessId');
     if (idBox) { idBox.textContent = chat.id; idBox.title = chat.id; }
   }
@@ -1434,7 +1440,7 @@ function onChatSwitched(m) {
   if (fresh) freshChatOpened();
   // And whatever was typed into a project's own box, which asked for this
   // conversation the same way and for the same reason (`projectChat`).
-  projectSaidIt();
+  projectSaidIt(chat);
   // And what a task's page asked to have said in it (`taskChat`).
   taskSaidIt();
   // And the question this tab has just sent as a fork, which opened this
@@ -1992,7 +1998,6 @@ function forkPark(id) {
     // A page of its older cards on its way now is dropped, and asked for
     // again when it is back.
     cards: { oldest: CARDS.oldest, more: CARDS.loading ? true : CARDS.more },
-    typed: input ? input.value : '', files: shared.attached, sendWhenUploaded: shared.sendWhenUploaded,
     messages: chat ? Number(chat.messages) : -1,
     // Its forks' marks and whether it may be forked empty, for when it is
     // slid back to before the server has said (`stripGo`).
@@ -2026,16 +2031,9 @@ function forkPark(id) {
   shared.VERSIONS = {};
   CARDS.gen++;
   CARDS.loading = false;
-  // Its box goes with it: what is typed in one chat of the strip is that
-  // chat's, and is not sent in the next.
-  var hadFiles = shared.attached.length > 0;
-  shared.attached = [];
-  shared.sendWhenUploaded = false;
-  // Each drawn again only when it held something: an empty box and an empty
-  // row of files are already as they will be, and drawing either measures
-  // the box, which makes the browser lay the whole page out there and then.
-  if (input && input.value) { input.value = ''; growInput(); }
-  if (hadFiles) drawAttachments(); else forkBtnPaint();
+  // Its box went first, to the chat arriving: what is typed in one chat of
+  // the strip is that chat's, and is not sent in the next (`boxGo`).
+  forkBtnPaint();
   FORKS.parked[id] = kept;
 }
 
@@ -2076,11 +2074,6 @@ function forkResume(m) {
   CARDS.more = kept.cards.more;
   CARDS.loading = false;
   CARDS.keepCanvas = false;
-  if (input && (input.value || kept.typed)) { input.value = kept.typed; growInput(); }
-  var hadFiles = shared.attached.length > 0;
-  shared.attached = kept.files || [];
-  if (hadFiles || shared.attached.length) drawAttachments(); else forkBtnPaint();
-  shared.sendWhenUploaded = kept.sendWhenUploaded || false;
   var b = $('sendBtn');
   if (b) b.disabled = false;
   forkBtnPaint();
@@ -2161,11 +2154,7 @@ function forkReplay(m) {
   if (!m.local && !m.running && turnIsRunning()) endTurnOnScreen();
   // An upload that finished while the chat was kept, with Send pressed
   // before it did, goes now.
-  if (shared.sendWhenUploaded && !attUploading()) {
-    var fork = shared.sendWhenUploaded === 'fork';
-    shared.sendWhenUploaded = false;
-    sendTyped(fork);
-  }
+  sendUploaded();
 }
 
 /* ---------- the row: the chats themselves, side by side ----------
@@ -2314,7 +2303,7 @@ function forkLook(chat) {
       marks[k].classList.toggle('is-open', open);
     }
     var box = /** @type {HTMLTextAreaElement|null} */ (look.querySelector('textarea[data-was="input"]'));
-    if (box) box.value = kept.typed || '';
+    if (box) box.value = boxWords(chat.id);
   } else if (t && peek) {
     t.innerHTML = '';
     t.appendChild(el('p', 'stream-title', forkName(chat.id)));
@@ -3432,6 +3421,7 @@ if ($('crumbFork')) {
 
 /** @param {import('./protocol').FromServer<'fork_refused'>} m */
 function forkRefused(m) {
+  var from = FORKS.typed ? FORKS.typed.from : String(S.sessionId || '');
   FORKS.typed = null;
   setBusy(false);
   setState('listening');
@@ -3440,10 +3430,8 @@ function forkRefused(m) {
   var edited = m.root && t ? t.querySelector('.turn.user[data-root="' + Number(m.root) + '"]') : null;
   if (edited) {
     editTurn(edited, m.text || '');
-  } else if (input && !input.value.trim() && m.text) {
-    input.value = m.text;
-    growInput();
-    boxBack(m.text);
+  } else if (m.text) {
+    boxGive(from, m.text);
   }
   forkBtnPaint();
   // A desk's strip put up for it on the press (`forkStripComing`) goes.

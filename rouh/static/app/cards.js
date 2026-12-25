@@ -4,9 +4,9 @@
  * code ran in the one file: app.js says why that matters.
  */
 import { actBtn, cardInAnswer, cardInLiveAnswer, copyFrom, dropEmpty, scrollDown, stopTheTurn, T,
-  putBackNow, turnIsRunning } from 'app/transcript.js';
+  putBackNow, stillSpeaking, turnIsRunning } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
-import { $, clamp, el, esc, linkTo, scrollerUnsettled, siloChip, siloChips } from 'app/helpers.js';
+import { $, chatsListOn, clamp, el, esc, linkTo, scrollerUnsettled, siloChip, siloChips } from 'app/helpers.js';
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { demoFrame } from 'app/demo.js';
@@ -32,7 +32,7 @@ import { ASK, askDelete, askFromPage, briefClose, briefViewing, BROWSE_ROOT, bro
 import { chatById, chatIsTask, CHATS, openChat } from 'app/chats.js';
 import { findShow } from 'app/search.js';
 import { ADDR, ADDR_BROWSER, addrAsk, addrLetGo, addrOnCanvas, addrRead, addrTouch, navGo } from 'app/address.js';
-import { canvasIsWanted, canvasShown, chatIsWanted, growInput, input, narrow, paintPaneButton, pane, sendTyped,
+import { BOX_NEW, boxGive, canvasIsWanted, canvasShown, chatIsWanted, growInput, input, narrow, paintPaneButton, pane, sendTyped,
   setPane } from 'app/controls.js';
 import { attSize, editorOpen } from 'app/attachments.js';
 import { gtBoardClose, gtFromPage, gtOver } from 'app/feedback.js';
@@ -4325,6 +4325,8 @@ var PROJECT_FILE = '/api/workspace/file';
 //: One at a time: a second press before the first chat opens replaces it,
 //: which is what pressing twice means.
 var PENDING_SAY = '';
+// The task that chat is about, or ''.
+var PENDING_TASK = '';
 
 function projectSay(frame, id, said) {
   said.type = 'rouh-frame-project';
@@ -4342,6 +4344,7 @@ function projectChat(frame, m) {
     return;
   }
   PENDING_SAY = typeof m.said === 'string' ? m.said.slice(0, 20000).trim() : '';
+  PENDING_TASK = '';
   PENDING_HOLD = false;
   chatIsWanted();
   if (!send({ type: 'new_chat', folder: m.project })) {
@@ -4410,6 +4413,7 @@ function taskChat(frame, m) {
   if (m.fresh && typeof m.say === 'string' && m.say.trim()) {
     var fresh = CANVAS.step || task;
     PENDING_SAY = m.say.trim().slice(0, 20000);
+    PENDING_TASK = String(fresh);
     PENDING_HOLD = false;
     shared.TASK_CHAT_ASKED = fresh;
     if (!send({ type: 'new_chat', task: fresh })) {
@@ -4509,24 +4513,37 @@ function taskSaidIt() {
   if (!here || here.task !== TASK_SAY.task) return;
   var said = TASK_SAY;
   TASK_SAY = null;
+  // It is said in this chat, so this chat is what is on the screen, never Chats over it, whose box would
+  // start a new one with it.
+  if (chatsListOn()) document.dispatchEvent(new CustomEvent('rouh:chats-hide'));
+  var kept = input.value;
   input.value = said.text;
   growInput();
   shared.TYPED_ANSWER = said.answers ? { text: said.text, answers: said.answers } : null;
   ANSWERED_ON = said.at || '';
-  if (S.busy) { ANSWER_HELD = { chat: here.id, text: said.text }; return; }
+  if (S.busy) { ANSWER_HELD = { chat: here.id, text: said.text, kept: kept }; return; }
   sendTyped();
+  // What the person had not sent there yet is still theirs to send.
+  if (kept.trim() && !input.value) boxGive('', kept);
 }
 
 // The turn the answer waited for is over. Sent, if the person is still in
 // that chat and the words in the box are still the answer's; otherwise
 // they are theirs to send or not.
 function answerHeldGo() {
+  // Chats is over that chat: it goes once the chat is on the screen again.
+  if (chatsListOn()) return;
   var held = ANSWER_HELD;
   ANSWER_HELD = null;
   if (!held || held.chat !== CHATS.active || S.busy || !input
       || input.value.trim() !== held.text) return;
   sendTyped();
+  if (held.kept.trim() && !input.value) boxGive('', held.kept);
 }
+
+document.addEventListener('rouh:chats-list', function () {
+  if (ANSWER_HELD && !S.busy) setTimeout(answerHeldGo, 0);
+});
 
 // The server's word on an answer's chat when nothing was switched: it is
 // the chat open already, so the answer goes now; or there is no such
@@ -5426,16 +5443,33 @@ function taskAnswerSettled() {
 // The chat asked for above is open. Whatever was typed into the project's
 // box goes into it now, through the composer, so it is sent, drawn and
 // answered exactly as anything typed by hand is.
-function projectSaidIt() {
+// Only the new chat it was typed for: when another was opened first, the
+// words go into the new-chat box on Chats and nowhere else.
+/** @param {any} chat */
+function projectSaidIt(chat) {
   if (!PENDING_SAY) return;
+  if (!chat.draft || String(chat.task || '') !== PENDING_TASK) {
+    boxGive(BOX_NEW, PENDING_SAY);
+    PENDING_SAY = '';
+    PENDING_HOLD = false;
+    notify('Not sent: another chat opened before the new one was ready. Your words are in the box on Chats.',
+      { tone: 'warning' });
+    return;
+  }
   var words = PENDING_SAY;
   var hold = PENDING_HOLD;
   PENDING_SAY = '';
   PENDING_HOLD = false;
   if (!input) return;
+  var kept = input.value;
   input.value = words;
   growInput();
-  if (!hold) { sendTyped(); return; }
+  if (!hold) {
+    sendTyped();
+    // Words already left in that chat's box are still the person's to send.
+    if (kept.trim() && !input.value) boxGive('', kept);
+    return;
+  }
   // Put in the box and left there, for the person to change and send (Ideas' "Change the words first").
   input.focus();
   try { input.setSelectionRange(words.length, words.length); } catch (err) {}
@@ -5454,6 +5488,7 @@ var PENDING_HOLD = false;
 function newChatSaying(words, hold) {
   var said = String(words || '').slice(0, 20000);
   PENDING_SAY = hold ? said.replace(/^\s+/, '') : said.trim();
+  PENDING_TASK = '';
   PENDING_HOLD = !!hold;
   chatIsWanted();
   if (!send({ type: 'new_chat' })) { PENDING_SAY = ''; PENDING_HOLD = false; return false; }
@@ -7762,6 +7797,9 @@ document.addEventListener('keydown', function (e) {
    text box and this one does not. */
 document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || e.defaultPrevented || !turnIsRunning()) return;
+  // On Chats the answer being written is in the chat behind it, where it cannot be seen: Escape there never
+  // stops it, unless it is being said out loud.
+  if (chatsListOn() && S.state !== 'speaking' && !stillSpeaking()) return;
   var where = document.activeElement;
   var composing = !!(where && where.closest && where.closest('#composer'));
   if (!composing && (somethingElseIsOver() || layerOpen() || CARD_DRAWER.card)) return;

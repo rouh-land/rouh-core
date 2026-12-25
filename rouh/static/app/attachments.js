@@ -3,7 +3,7 @@
  * Imports app/controls.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { boxSent, growInput, input, micSays, narrow, sendTyped, setMic } from 'app/controls.js';
+import { boxSent, growInput, input, micSays, narrow, sendTyped, sendUploaded, setMic } from 'app/controls.js';
 import { shared } from 'app/shared.js';
 import { $, el, now, safeParse } from 'app/helpers.js';
 import { cfg } from 'app/settings.js';
@@ -231,6 +231,7 @@ function removeAttachment(key) {
   for (var i = 0; i < shared.attached.length; i++) {
     if (shared.attached[i].key !== key) continue;
     var a = shared.attached[i];
+    a.gone = true;
     if (a.xhr && a.status === 'uploading') { try { a.xhr.abort(); } catch (e) {} }
     if (a.thumb) { try { URL.revokeObjectURL(a.thumb); } catch (e) {} }
     shared.attached.splice(i, 1);
@@ -241,6 +242,7 @@ function removeAttachment(key) {
 
 function clearAttachments() {
   shared.attached.forEach(function (a) {
+    a.gone = true;
     if (a.xhr && a.status === 'uploading') { try { a.xhr.abort(); } catch (e) {} }
     if (a.thumb) { try { URL.revokeObjectURL(a.thumb); } catch (e) {} }
   });
@@ -306,7 +308,7 @@ function readThenUpload(a, file) {
   a.reading = true;
   takeInFile(file).then(function (got) {
     a.reading = false;
-    if (shared.attached.indexOf(a) < 0) return;   // taken off again meanwhile
+    if (a.gone) return;   // taken off again meanwhile (not only put by with its chat's box, `boxGo`)
     if (got.error) {
       a.status = 'failed';
       a.error = got.error;
@@ -333,18 +335,17 @@ function readThenUpload(a, file) {
 // by itself once nothing is still going up.
 function attSettled() {
   drawAttachments();
-  if (shared.sendWhenUploaded && !attUploading()) {
-    var fork = shared.sendWhenUploaded === 'fork';
-    shared.sendWhenUploaded = false;
-    sendTyped(fork);
-  }
+  sendUploaded();
 }
 
 function uploadFile(a, file) {
   // Attaching a file is saying something, and at the front door there is no
   // conversation to put it in. One is opened first and the file goes up into
   // that; the chip sits at nought for the moment in between (see 10g).
-  if (freshChatFirst(function () { uploadFile(a, file); })) return;
+  // A file goes up to whichever chat is open: the message that carries it says which (`a.session`).
+  var up = /** @type {import('./address.js').FreshGo} */ (function () { uploadFile(a, file); });
+  up.lost = up;
+  if (freshChatFirst(up)) return;
   // What Retry does once this has failed: the bytes already read, sent again.
   var again = function () { uploadFile(a, file); };
   if (!S.sessionId) {

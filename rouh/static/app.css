@@ -1585,6 +1585,9 @@ html:not(.panes-ready) #cardsEmpty { visibility: hidden; }
   background: var(--warn); opacity: 0.9; display: none;
 }
 .meter.armed .meter-mark { display: block; }
+/* With the microphone closed there is no level to show: an empty bar under the words says nothing (trial 3225:
+   "Is it loading something? Is it a slider?"). */
+.meter:not(.armed) { display: none; }
 /* ---------- controls ---------- */
 
 .ctl {

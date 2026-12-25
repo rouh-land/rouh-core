@@ -2541,7 +2541,9 @@ bootWatch();
 //: What the front door has asked the server for, and what is waiting on it.
 //: More than one thing can be: a file going up and the message it was
 //: attached to are two presses and one conversation to put them both in.
-var FRESH = { asked: false, waiting: [] };
+/** What waits for the new chat, and what is done instead when another chat opens first.
+    @typedef {(() => void) & { lost?: () => void }} FreshGo */
+var FRESH = { asked: false, waiting: /** @type {FreshGo[]} */ ([]) };
 
 /* A conversation to say it in, before this is done.
  *
@@ -2579,6 +2581,17 @@ function freshChatOpened() {
   for (var i = 0; i < waiting.length; i++) waiting[i]();
 }
 
+/* Another chat opened before the one asked for: a row pressed while the new chat was still on its way. What
+   waited was for the new chat, and is never done in this one. Until 25 December 2026 it was, so a message
+   sent from Chats went into whichever chat was opened next (Petar: "sometimes I submit text in the wrong
+   chat"). The server passes over its answer to the first ask, so the new chat is not coming. */
+function freshChatLost() {
+  var waiting = FRESH.waiting;
+  FRESH.asked = false;
+  FRESH.waiting = [];
+  waiting.forEach(function (go) { if (go.lost) go.lost(); });
+}
+
 /* Back to the front door: `/`, with nothing on it.
  *
  * A page opens there and Back returns to it, and both are this, so the two
@@ -2614,4 +2627,4 @@ function frontDoorGo() {
 
 export { navCan, navEntry, navGo, navList, navRename, NAV, FACE_STATE,
   addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
-  addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };
+  addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatLost, freshChatOpened };

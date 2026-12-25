@@ -30,7 +30,7 @@ import { applyChats, chatById, CHATS, quickConfirms, quickGlanced, quickKeep, QU
 import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
   findMsgReveal } from 'app/search.js';
 import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH } from 'app/address.js';
-import { boxLeave, dictated, dictationReconnected, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, voiceKeyed } from 'app/controls.js';
+import { boxComing, boxFit, boxGo, boxHold, dictated, dictationReconnected, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, voiceKeyed } from 'app/controls.js';
 import { onClip, onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
 import { gtBoardRefresh } from 'app/feedback.js';
 import { notify, noteBuild, noticesHeard } from 'app/notices.js';
@@ -308,7 +308,13 @@ function moveWatch() {
   }
   MOVE_ASKED.timer = setTimeout(function () {
     MOVE_ASKED.timer = 0;
-    if (MOVE_ASKED.tried) { moveDone(); return; }
+    if (MOVE_ASKED.tried) {
+      // It is not coming: the box is the chat's on the screen again, and nothing waits to be sent.
+      if (boxComing()) shared.sendWhenUploaded = false;
+      moveDone();
+      boxFit();
+      return;
+    }
     MOVE_ASKED.tried = true;
     var ws = S.ws;
     if (ws && ws.readyState === 1) {
@@ -600,7 +606,8 @@ function handleMessage(m) {
       else if (MOVE_ASKED.msg) {
         var again = MOVE_ASKED.msg;
         setTimeout(function () { if (MOVE_ASKED.msg === again) send(again); }, 0);
-      } else moveDone();
+      } else if (!MOVE_ASKED.id || MOVE_ASKED.id === m.session_id || !forkBehind(m)) moveDone();
+      // Pressed after that hello went: its answer is still to come.
       // The session line over the box, when Claude Code answers this chat (app/codechat.js).
       ccHeard('ready', m);
       // Demo mode may have been turned on or off while the socket was away (`rouh/demo.py`).
@@ -642,6 +649,7 @@ function handleMessage(m) {
       // something has been said in one (see 10g).
       S.sessionId = ADDR.front ? null : (m.session_id || null);
       tabChatKeep(S.sessionId);
+      if (!ADDR.wanted) boxFit();
       // The chat this tab is in, as its own row, for its head until the whole
       // list comes in the `chats` that follows (`conversation_snapshot`).
       if (m.chat) CHATS.own = m.chat;
@@ -999,16 +1007,17 @@ function handleMessage(m) {
         quickKeep(m.chat.id, { chat: m.chat, transcript: m.transcript, older: m.older, last_id: m.last_id,
                                marks: m.forks && m.forks.marks, bare: m.forks && m.forks.bare });
       }
+      // Anywhere else the box goes to the chat arriving with only its own words in it, once the page is in
+      // it (`boxHold` in `onChatSwitched`); along a strip it goes now, before the chat being left is kept.
       if (FORKS.within) {
+        boxHold(true);
+        boxGo(String(m.chat.id));
         forkPark(CHATS.active);
         FORKS.resumed = forkResume(m);
       }
       if (m.chat && m.chat.fork_of) FORKS.rows[m.chat.id] = m.chat;
       // Its own row too, for the line at the top that says where it came from (`cameFromDraw`).
       if (m.chat && m.chat.id) CHATS.own = m.chat;
-      // Anywhere else, the box goes with the chat being left, and the one
-      // arriving has only its own words in it (`boxLeave`).
-      if (!FORKS.within && !FORKS.same && m.chat && m.chat.id) boxLeave(S.sessionId || CHATS.active || '', m.chat.id);
       applyChats({ active_chat: m.chat && m.chat.id, forks: m.forks });
       earlyLift();
       onChatSwitched(m);

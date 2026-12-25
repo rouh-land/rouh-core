@@ -344,7 +344,12 @@ function laterOf(input, init) {
   return '';
 }
 
-export { laterOf, afterPaint, $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
+/** Whether Chats, the list of every chat, is on the screen (app/chathome.js). The chat it was opened from is
+    still this tab's chat behind it, so whatever is that chat's - its activity, its Stop, its unsent words -
+    asks this before it is shown on the box, which is a new chat's while the list is up. */
+function chatsListOn() { return document.documentElement.classList.contains('chats-list'); }
+
+export { chatsListOn, laterOf, afterPaint, $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
 
 /** Whether a connection that just went, went because Rouh is starting again on purpose, from what the page
  *  knows without asking: it knew already, the close says so, or Rouh said so just before. Petar,
