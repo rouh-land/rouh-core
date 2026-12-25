@@ -17,8 +17,10 @@ So an offer is data, never words of the answer:
   down and keeps it here instead, against the answer's exchange (`SuggestedReply`). Read back, the model
   sees its answer without it.
 - **What a press does.** The press sends the reply's words as the person's next message (`chosen`), marked
-  as chosen from the offer. With ``one`` every button of the offer locks at once, the chosen one filled and
-  ticked and the rest faded; with ``many`` only the pressed one locks and the others stay open.
+  as chosen from the offer. With ``one`` every button of the offer locks at once, with ``many`` only the
+  pressed one and the others stay open. Every reply keeps its place either way: the chosen one's mark filled,
+  one that can no longer be chosen struck through (‹owner›, 25 December 2026). They stand in the order the
+  model wrote them, which the rule asks to be the likeliest first.
 - **What not pressing says.** ‹owner›, 20 December 2026: "If you offer me buttons, but I write my own message,
   buttons should stay active for later." So a message of the person's own never closes an offer, and a newer
   answer's offer never closes an older one: every reply stays pressable until it is pressed (or, with

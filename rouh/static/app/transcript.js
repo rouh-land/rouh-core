@@ -1761,10 +1761,15 @@ function newTurn(who, cls, before) {
    data on the answer, never its words, drawn here under it as real buttons,
    apart from the answer under a small label.
 
-   - `one` (either/or): a press sends that reply as the person's message and
-     the offer collapses to one quiet ticked line of the reply chosen.
-   - `many`: a press sends that one, which becomes a quiet ticked line; the
-     rest stay pressable until the offer closes.
+   - `one` (either/or) has round marks, as radio buttons do; `many` has square
+     ones, as checkboxes do. Petar, 25 December 2026: "it has to be obvious if
+     this is radio button choice or multi-select choice".
+   - One under the other, all as wide as the longest, in the order the answer
+     wrote them, which is the likeliest first (the rule `suggested-replies`).
+   - A press sends that reply as the person's message, and every reply keeps its
+     place ("after selection, they should keep their places"): the chosen one's
+     mark fills, one whose chance has gone (the rest of a `one`) loses its mark,
+     is struck through and is no button any more, and one still open stays a button.
    - Not pressed: Petar, 20 December 2026: "If you offer me buttons, but I
      write my own message, buttons should stay active for later." Their own
      words close nothing; the server tells the model once that they wrote
@@ -1779,77 +1784,52 @@ var REPLIES = { byId: {}, chosen: [] };
 var REPLY_TICK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"' +
   ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>';
 
-/** What the label over an offer says, as it now stands. @param {any} offer */
+/** What the label over an offer says: how many may be chosen, until one is, and, on one that ended with nothing
+ *  chosen, why. What was chosen and what can still be is said by the rows alone. @param {any} offer */
 function repliesSaid(offer) {
   var opts = offer.options || [];
-  var chosen = opts.filter(function (o) { return o.state === 'chosen'; }).length;
-  // As many replies as the moment has, one included (Petar, 20 December 2026: "Can be sometimes just one").
-  if (opts.length === 1) {
-    if (offer.open) return offer.closed_how === 'typed' ? 'Suggested reply · still here, tap any time' : 'Suggested reply · tap to send';
-    if (chosen) return offer.closed_how === 'chosen_later' ? 'Suggested reply · you chose it later' : 'Suggested reply · you chose it';
-    return offer.closed_how === 'passed' ? 'Suggested reply · you wrote your own' : 'Suggested reply · closed';
-  }
-  if (offer.open && offer.closed_how === 'typed' && !chosen) return 'Suggested replies · still here, tap one any time';
-  if (offer.open) return offer.mode === 'many' ? (chosen ? 'Suggested replies · pick another if you like' : 'Suggested replies · tap any to send') : 'Suggested replies · tap one to answer';
-  var then = offer.closed_how === 'passed' ? ', then wrote your own' : '';
-  if (offer.closed_how === 'chosen_later') then = ' later, after writing your own';
-  if (chosen) return 'Suggested replies · you chose ' + (chosen > 1 ? String(chosen) : 'one') + then;
-  if (offer.closed_how === 'passed') return 'Suggested replies · you wrote your own reply';
-  return 'Suggested replies · closed';
+  var name = opts.length === 1 ? 'Suggested reply' : 'Suggested replies';
+  if (opts.some(function (/** @type {any} */ o) { return o.state === 'chosen'; })) return name;
+  if (!offer.open) return name + (offer.closed_how === 'passed' ? ' · you wrote your own' : ' · closed');
+  if (opts.length === 1) return name;
+  // Short enough for one line on a phone, so nothing moves when it goes. Marks to fill ask for a Send button: say
+  // there is none.
+  return offer.mode === 'many' ? 'Suggested · choose any, each tap sends' : 'Suggested · choose one, a tap sends it';
 }
 
-/** A chosen reply, settled: one quiet line, a tick and its words, never a button. @param {any} o */
-function replyDone(o) {
-  var line = el('span', 'rp-done');
-  var tick = el('span', 'rp-tick');
-  tick.innerHTML = REPLY_TICK;
-  line.appendChild(tick);
-  line.appendChild(el('span', 'rp-words', String(o.text || '')));
-  return line;
-}
-
-/** The offer, drawn (again) as `offer` says. Petar, 20 December 2026, of a filled Sent button between two
- *  "Not chosen" ones: "do you think this is good ux?". So once an offer is settled it collapses to the reply
- *  or replies chosen, each one quiet line with a tick, and nothing else: no Sent, no Not chosen, no button
- *  that still looks pressable. A reply sent is a message in the chat and cannot be changed, so there is no
- *  change control. While a `many` offer is still open, its chosen replies are those quiet lines and the rest
- *  stay buttons. @param {HTMLElement} node @param {any} offer */
+/** The offer, drawn (again) as `offer` says: every reply a row in its own place, whatever became of it. Only one
+ *  that can still be pressed looks like a button; the others are the same row, disabled, so nothing moves.
+ *  @param {HTMLElement} node @param {any} offer */
 function repliesPaint(node, offer) {
   var opts = offer.options || [];
-  var chosen = opts.filter(function (o) { return o.state === 'chosen'; });
-  var settled = !offer.open;
-  node.className = 'rp' + (offer.open ? ' is-open' : ' is-closed') + ' rp-' + (offer.mode === 'many' ? 'many' : 'one') +
-    (settled && chosen.length ? ' is-settled' : '');
+  node.className = 'rp' + (offer.open ? ' is-open' : ' is-closed') + ' rp-' + (offer.mode === 'many' ? 'many' : 'one');
   // Answered with the message Rouh drafted, under which these stood: over, with nothing to show (app/chief.js).
   node.hidden = offer.closed_how === 'drafted';
-  var head = /** @type {HTMLElement | null} */ (node.querySelector('.rp-head'));
-  if (head) {
-    head.textContent = repliesSaid(offer);
-    // Settled with a choice, the tick says it all; the label stays for a screen reader only.
-    head.hidden = settled && chosen.length > 0;
-  }
-  node.setAttribute('aria-label', settled && chosen.length
-    ? 'Suggested ' + (chosen.length > 1 ? 'replies' : 'reply') + ' you chose: ' + chosen.map(function (o) { return String(o.text || ''); }).join(', ')
-    : (opts.length === 1 ? 'Suggested reply' : 'Suggested replies'));
-  // The chosen in a row of their own, above whatever can still be pressed.
-  var picked = /** @type {HTMLElement} */ (node.querySelector('.rp-chosen'));
-  picked.textContent = '';
-  chosen.forEach(function (o) { picked.appendChild(replyDone(o)); });
-  picked.hidden = !chosen.length;
+  var said = repliesSaid(offer);
+  var head = /** @type {HTMLElement} */ (node.querySelector('.rp-head'));
+  head.textContent = said;
+  node.setAttribute('aria-label', said);
   var list = /** @type {HTMLElement} */ (node.querySelector('.rp-list'));
   list.textContent = '';
-  opts.forEach(function (o, i) {
-    if (o.state === 'chosen') return;
-    // Settled, the ones not chosen are gone; their label above says what happened when nothing was chosen.
-    if (settled || o.state !== 'open') return;
-    var b = /** @type {HTMLButtonElement} */ (el('button', 'rp-opt'));
+  opts.forEach(function (/** @type {any} */ o, /** @type {number} */ i) {
+    var chosen = o.state === 'chosen', live = !!offer.open && o.state === 'open';
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'rp-opt' + (chosen ? ' is-chosen' : live ? '' : ' is-gone')));
     b.type = 'button';
+    b.disabled = !live;
+    // The mark is a shape on the screen; a screen reader hears "pressed" on the chosen one, "dimmed" on both.
+    if (chosen) b.setAttribute('aria-pressed', 'true');
     b.setAttribute('data-i', String(i));
-    b.appendChild(el('span', 'rp-words', String(o.text || '')));
-    b.addEventListener('click', function () { replyPress(offer, i); });
+    var words = el('span', 'rp-words', String(o.text || ''));
+    var mark = el('span', opts.length > 1 ? 'rp-mark' : 'rp-tick');
+    mark.setAttribute('aria-hidden', 'true');
+    if (chosen && (offer.mode === 'many' || opts.length === 1)) mark.innerHTML = REPLY_TICK;
+    // One reply alone is no choice, so it has no mark to fill: chosen, a tick follows its words.
+    if (opts.length > 1) b.appendChild(mark);
+    b.appendChild(words);
+    if (opts.length === 1 && chosen) b.appendChild(mark);
+    if (live) b.addEventListener('click', function () { replyPress(offer, i); });
     list.appendChild(b);
   });
-  list.hidden = !list.childElementCount;
 }
 
 /** Draw an answer's offer under it. Other offers stay as they are: each is pressable until pressed.
@@ -1864,7 +1844,6 @@ function repliesDraw(turn, offer) {
   node.setAttribute('data-offer', key);
   var head = el('div', 'rp-head');
   node.appendChild(head);
-  node.appendChild(el('div', 'rp-chosen'));
   node.appendChild(el('div', 'rp-list'));
   repliesPaint(node, offer);
   noteUnder(turn, node);
@@ -1903,20 +1882,15 @@ function repliesState(offer) {
   if (held.node.isConnected) repliesPaint(held.node, offer);
 }
 
-/** A message of the person's that was a pressed reply says so above its words, and, when the reply was offered
- *  under an earlier answer than the one just before it (a tap later, after writing their own), says that too.
+/** A message of the person's that was a pressed reply. Just above it the reply stands with its mark filled, which
+ *  says so already; one offered under an earlier answer (a tap later, after writing their own) says it in words.
  *  @param {HTMLElement} turn @param {number} [offer] */
 function markChosenReply(turn, offer) {
   if (!turn || turn.querySelector(':scope > .rp-from')) return;
-  turn.classList.add('from-reply');
-  var mark = el('div', 'rp-from');
-  mark.innerHTML = REPLY_TICK;
   var before = /** @type {Element | null} */ (turn.previousElementSibling);
   while (before && !(before.classList.contains('turn') && before.classList.contains('assistant'))) before = before.previousElementSibling;
-  var earlier = offer != null && !!before && !before.querySelector('.rp[data-offer="' + Number(offer) + '"]');
-  mark.appendChild(document.createTextNode(earlier ? 'Suggested reply · to an earlier answer' : 'Suggested reply'));
-  var body = turn.querySelector(':scope > .turn-body');
-  turn.insertBefore(mark, body);
+  if (offer == null || !before || before.querySelector('.rp[data-offer="' + Number(offer) + '"]')) return;
+  turn.insertBefore(el('div', 'rp-from', 'Suggested reply to an earlier answer'), turn.querySelector(':scope > .turn-body'));
 }
 
 /* One row of stored conversation, drawn where it belongs.

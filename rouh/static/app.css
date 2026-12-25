@@ -6386,48 +6386,57 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   display: inline-block; width: 7px; height: 14px; vertical-align: -2px;
   background: var(--accent); margin-left: 2px; animation: blink 1s steps(1) infinite;
 }
-/* Suggested replies under an answer (`repliesDraw` in app/transcript.js, `rouh/suggested_replies.py`): real
-   buttons apart from the answer, under a small label. A reply chosen is never a button again: one quiet line, a
-   tick in the accent and its words dim, and once the offer is settled nothing else is left. */
-.rp { display: grid; gap: 7px; margin-top: 8px; min-width: 0; }
+/* Suggested replies under an answer (`repliesDraw` in app/transcript.js, `rouh/suggested_replies.py`): rows one
+   under the other, all as wide as the longest, apart from the answer under a small label. A round mark is choose
+   one, a square mark choose any. Pressed, every row keeps its place: the chosen one's mark fills, one that can no
+   longer be chosen is struck through with no mark, and only what can still be pressed has a button's fill and edge. */
+.rp { display: grid; gap: 6px; margin-top: 8px; min-width: 0; }
 .rp-head {
-  font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--dimmer);
+  font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--dim);
 }
-.rp-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.rp-list { display: grid; gap: 4px; width: fit-content; max-width: 100%; min-width: 0; }
 .rp-opt {
   appearance: none; font: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; text-align: left;
-  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; min-width: 0;
-  padding: 10px 16px; border-radius: var(--radius-s); cursor: pointer;
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; min-width: 0;
+  padding: 5px 14px 5px 10px; border-radius: var(--radius-s); cursor: pointer;
   background: var(--accent-soft); color: var(--text);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
-  transition: background-color 0.12s ease, opacity 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.rp-opt:hover:not([disabled]) { background: color-mix(in srgb, var(--accent) 26%, transparent); border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .rp-opt:hover:not([disabled]) { background: color-mix(in srgb, var(--accent) 26%, transparent); border-color: var(--accent); }
+}
 .rp-opt:active:not([disabled]) { transform: translateY(1px); }
 .rp-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rp-opt[disabled] { background: none; border-color: transparent; cursor: default; opacity: 1; }
+.rp-opt.is-gone { color: var(--dim); font-weight: 400; }
+.rp-opt.is-gone .rp-words { text-decoration: line-through; }
 .rp-words { min-width: 0; overflow-wrap: anywhere; }
-.rp-tick { display: inline-flex; flex: none; color: var(--accent); }
-.rp-done {
-  display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%;
-  font-size: 13.5px; line-height: 1.35; color: var(--dim); padding: 2px 0;
+.rp-mark {
+  flex: none; box-sizing: border-box; width: 16px; height: 16px; display: grid; place-items: center;
+  border: 1.5px solid var(--accent); border-radius: 50%;
 }
-.rp-chosen { display: flex; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
-.rp-head[hidden], .rp-chosen[hidden], .rp-list[hidden] { display: none; }
-.rp.is-settled { margin-top: 6px; }
-/* A message of the person's that was a pressed reply says so above its words. */
+.rp-many .rp-mark { border-radius: 4px; }
+/* An empty mark asks to be pressed, so one that cannot be has none; its place stays, and the words with it. */
+.rp-opt.is-gone .rp-mark { visibility: hidden; }
+.rp-one .is-chosen .rp-mark::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.rp-many .is-chosen .rp-mark { background: var(--accent); color: var(--bg); }
+.rp-tick { display: inline-flex; flex: none; color: var(--accent); }
+.rp-mark svg { width: 12px; height: 12px; stroke-width: 3.4; }
+/* A message of the person's that was a reply pressed later, under an earlier answer, says so above its words. */
 .rp-from {
-  justify-self: end; display: inline-flex; align-items: center; gap: 4px;
-  font-size: 11px; color: var(--dim);
+  justify-self: end; font-size: 11px; color: var(--dim);
 }
 @media (prefers-reduced-motion: reduce) {
   .rp-opt { transition: none; }
   .rp-opt:active:not([disabled]) { transform: none; }
 }
 @media (max-width: 600px) {
-  .rp-list { flex-direction: column; align-items: stretch; }
-  .rp-opt { width: 100%; font-size: 15px; }
-  .rp-done { font-size: 14px; }
+  .rp-list { width: 100%; }
+  .rp-opt { font-size: 15px; }
 }
+/* Under a finger, a finger's height. */
+@media (max-width: 600px), (pointer: coarse) { .rp-opt { min-height: 44px; } }
 
 .turn-note {
   margin-top: 6px;

@@ -29259,14 +29259,14 @@
    ],
    "name": "A suggested reply",
    "own_name": true,
-   "say": "One of the replies Rouh's answer offers, under Suggested replies. Press it and its words are sent as your next message, so the chat goes on with one tap; it then becomes a quiet line with a tick, not a button, and cannot be pressed again. When the replies are either/or, the others go at once and only your choice stays, ticked; when you may pick several, the rest stay pressable. If you type your own answer instead, the replies stay live, even under older answers, so you can still tap one later and it goes as your next message then. Rouh never treats a reply you did not press as said: it is told only that you wrote your own and the replies are still there.",
+   "say": "One of the replies Rouh's answer offers, under the answer, the one you are most likely to choose first. Press it and its words are sent as your next message, so the chat goes on with one tap. Round marks mean choose one: once you have, its mark is filled, and the others stay where they are, struck through with no mark, and cannot be pressed any more. Square marks mean choose any: each one you press is sent and ticked, and the rest can still be pressed. If you type your own answer instead, the replies stay live, even under older answers, so you can still tap one later and it goes as your next message then. Rouh never treats a reply you did not press as said: it is told only that you wrote your own and the replies are still there.",
    "guide": [
     "chat-actions"
    ],
    "area": "chat",
    "where": "in a conversation, under an answer that offers replies",
    "first": {
-    "say": "Sends this reply as your next message, in one tap. It turns solid with Sent and cannot be pressed again."
+    "say": "Sends this reply as your next message, in one tap. Its mark then fills, and it cannot be pressed again."
    }
   },
   "a-syn-dr-to-tune": {

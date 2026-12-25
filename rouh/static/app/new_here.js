@@ -8001,7 +8001,7 @@ function replyDownButtons() {
   if (!t) return [];
   var offers = t.querySelectorAll('.rp.is-open');
   for (var i = offers.length - 1; i >= 0; i--) {
-    var b = Array.prototype.filter.call(offers[i].querySelectorAll('.rp-list .rp-opt'),
+    var b = Array.prototype.filter.call(offers[i].querySelectorAll('.rp-list .rp-opt:not([disabled])'),
       function (/** @type {HTMLElement} */ n) { return n.getClientRects().length > 0; });
     if (b.length) return /** @type {HTMLButtonElement[]} */ (b);
   }
@@ -8040,7 +8040,7 @@ if (settledD('reply_down')) {
     t.addEventListener('keydown', function (e) {
       var at = /** @type {HTMLElement} */ (e.target);
       if (!at || !at.classList || !at.classList.contains('rp-opt') || e.altKey || e.ctrlKey || e.metaKey) return;
-      var list = Array.prototype.slice.call(/** @type {HTMLElement} */ (at.parentNode).querySelectorAll('.rp-opt'));
+      var list = Array.prototype.slice.call(/** @type {HTMLElement} */ (at.parentNode).querySelectorAll('.rp-opt:not([disabled])'));
       var i = list.indexOf(at);
       if (e.key === 'Escape' || (e.key === 'ArrowUp' && i === 0)) {
         e.preventDefault();
