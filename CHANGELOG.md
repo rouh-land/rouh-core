@@ -6,6 +6,23 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.22.0 - 25 December 2026
+
+Commit `14af318d735f`. Changes the database: a Rouh saves a copy of it first.
+
+- Rmail settings: room between the backup button and the line under it
+- The Active bar: the open slot is a square, and "⚡️Active" with the up arrow heads the bar
+- Rouhmail: on the free plan rouh.land deletes an email once this Rouh has saved it; copies are the upgrade's alone
+- A Connected Rouh tells rouh.land what it runs on and its owner's apps, with a switch and three days' notice
+- The Active bar says what is hidden each way: "↑ +2 ●1" and "↓ +4 ●2"
+
+## Rouh 1.21.1 - 24 December 2026
+
+Commit `b32d7c4b5e36`.
+
+- The Active bar's ends always fade, and its count follows the scroll live
+- Changelog: Rouh 1.20.0 [skip ci]
+
 ## Rouh 1.21.0 - 24 December 2026
 
 Commit `3ba04416ad1d`. Changes the database: a Rouh saves a copy of it first.
