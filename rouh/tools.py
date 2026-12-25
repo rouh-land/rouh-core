@@ -2600,6 +2600,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "\"run <id>\", \"card <id>\", any page's address in Rouh (\"/clockwork\", \"/workspace/...\"), "
             "or a site's https address. ‹He› can reply from the notification when it leads to a chat. quiet "
             "sends it without a sound, for what can wait.\n\n"
+            "When ‹he› says which chat, find that chat: the page ‹he› is looking at may be another one. The "
+            "answer names the place it opens, so check it is the one you meant.\n\n"
             "The answer says for each phone whether Apple or Google took it, or why not. Say exactly that: "
             "taken is not seen, and you never know that ‹he› read it unless action status says so. When no "
             "phone took it, say why and, if it matters, use send_telegram. action status: ‹his› phones, "
@@ -13767,7 +13769,10 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             return untrusted.ours(f"Not sent again: these same words went to ‹his› phone a moment ago, as "
                                   f"notification {got['id']}.")
         missed = "; ".join(f"{name}: {reason}" for name, reason in got["failed"])
-        opens = f"Pressing it opens {got['link']}." if got["link"] else "Pressing it opens the notification itself in Rouh."
+        opens = "Pressing it opens the notification itself in Rouh."
+        if got["link"]:
+            named = await asyncio.to_thread(self._push_named, got["link"])
+            opens = f"Pressing it opens {named}. If that is not the place you meant, take it back and send it again."
         if got["sent"]:
             if turn is not None:
                 turn.happened("told", title)
@@ -13779,6 +13784,25 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         return untrusted.ours(
             f"No phone got it: {got['none'] or missed or 'no phone took it'}. It is in ‹his› notifications on the "
             f"screen, number {got['id']}, and nowhere else. Say so plainly; send_telegram may still reach ‹him›.")
+
+    def _push_named(self, link: str) -> str:
+        """The place a push leads to, by its name beside its address: two chat ids look alike, and the first
+        push ever sent went to the wrong one of two chats with nobody the wiser (25 December 2026)."""
+        from urllib.parse import unquote
+
+        from . import addressing
+
+        kind, _, name = link.strip("/").partition("/")
+        if link.startswith("/") and kind in ("chat", "run", "artifact", "task") and name:
+            try:
+                row = addressing.at(kind, unquote(name.split("?", 1)[0].split("#", 1)[0]))
+            except Exception:  # noqa: BLE001 - its address is said all the same
+                log.warning("the place %s of a push could not be named", link, exc_info=True)
+                row = None
+            title = " ".join(str(getattr(row, "title", "") or "").split())[:120]
+            if title:
+                return f"the {'card' if kind == 'artifact' else kind} \"{title}\" ({link})"
+        return link
 
     def _push_status(self, who) -> str:
         from . import notice_push

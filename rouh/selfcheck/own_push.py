@@ -108,6 +108,21 @@ def opens() -> None:
         expect(len(went) == before, "a push to nowhere went all the same")
 
 
+@check("own_push", "the answer names the place a press opens",
+       "the first push ever sent went to the wrong one of two chats, and its answer said only an id", needs_db=True)
+def named() -> None:
+    from rouh import addressing
+
+    was = addressing.at
+    addressing.at = lambda kind, name: types.SimpleNamespace(title="Oven repairs") if name == "chat-check" else None
+    try:
+        with _phones([PHONE]):
+            said = _push(title="About the oven")
+    finally:
+        addressing.at = was
+    expect('the chat "Oven repairs" (/chat/chat-check)' in said, f"it does not name the chat: {said}")
+
+
 @check("own_push", "the same push twice goes once, and one can be sent without a sound",
        "the same words to the same place within ten minutes go once; quiet is not loud", needs_db=True)
 def once_and_quiet() -> None:
