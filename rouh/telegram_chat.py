@@ -81,7 +81,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import NamedTuple
 
-from . import attachments, citing, clock, decisions, events, turnmarks, untrusted, uploads
+from . import attachments, citing, clock, decisions, events, plan_lines, turnmarks, untrusted, uploads
 from . import telegram as tg
 from . import telegram_forks as tf
 
@@ -549,6 +549,15 @@ class Heard:
                 self.pieces.append(("marks", text))
             elif text:
                 self.pieces.append(("words", text))
+        elif kind == "assistant_plan":
+            # What it was doing before a step is not the answer (`rouh/plan_lines.py`): the words since the last
+            # step end with those lines.
+            tail, words = len(self.pieces), ""
+            while tail and self.pieces[tail - 1][0] == "words" and not words.strip().startswith(message["lines"][0]):
+                tail -= 1
+                words = self.pieces[tail][1] + words
+            left = plan_lines.taken_out(words, message["lines"])
+            self.pieces[tail:] = [("words", left)] if left else []
         elif kind in ("assistant_retract", "retry"):
             self.pieces.clear()
         elif kind == "ui":

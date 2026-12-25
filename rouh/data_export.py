@@ -24,6 +24,7 @@ that has them).
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
@@ -112,9 +113,11 @@ def _text_of(content) -> str:
 
 def chats() -> list[dict]:
     """Every kept chat, General first, each with what was said in it, oldest first."""
-    from . import conversations
+    from django.db.models import Count
+
+    from . import conversations, plan_lines
     from .models import Chat
-    from .models.memory import TranscriptMessage
+    from .models.memory import ToolLine, TranscriptMessage
 
     rows = {c.id: c for c in Chat.objects.filter(incognito=False)}
     order = [conversations.GENERAL] + sorted((i for i in rows if i != conversations.GENERAL),
@@ -123,8 +126,15 @@ def chats() -> list[dict]:
     for cid in order:
         said = []
         q = (TranscriptMessage.objects.filter(session_id=cid, live=True, notice=False)
-             .order_by("ts", "id").values_list("ts", "role", "content"))
-        for ts, role, content in q.iterator():
+             .order_by("ts", "id").values_list("ts", "role", "content", "root"))
+        steps = dict(ToolLine.objects.filter(session_id=cid).exclude(name__in=("Claude Code", "Chat Options"))
+                     .values_list("after_message_id").annotate(n=Count("id")))
+        for ts, role, content, root in q.iterator():
+            if role == "assistant":
+                # The answer without what was said before each step, as the chat shows it (`rouh/plan_lines.py`).
+                with contextlib.suppress(TypeError, ValueError):
+                    content = plan_lines.split(json.loads(content), steps.get(root, 0)
+                                               if ts < plan_lines.UNMARKED_UNTIL else 0)[0]
             text = _text_of(content).strip()
             if text and role in ("user", "assistant"):
                 said.append({"at": _iso(ts), "who": "You" if role == "user" else "Rouh", "said": text})

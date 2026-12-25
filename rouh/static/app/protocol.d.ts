@@ -44,6 +44,8 @@ export interface ServerMessages {
   turn_end: { turn_id: any; chat: any; /** As on `state`. */ last_id?: number; };
   stt: { text: any; final: any; turn_id?: any; };
   assistant_delta: { text: any; turn_id: any; chat: any; };
+  /** Lines written before steps that are over, folded out of the answer (`rouh/plan_lines.py`, `plansFold`). */
+  assistant_plan: { lines: string[]; turn_id: any; chat: any; };
   assistant_done: { text: any; usage: any; spent: any; turn_id: any; chat: any;
     /** The answer is the plain words of a failure: its details, for whoever helps (`rouh/error_details.py`). */ failed?: ErrorDetails | null;
     /** The replies the answer offers as buttons under it (`rouh/suggested_replies.py`). */ replies?: SuggestedReplies | null; };

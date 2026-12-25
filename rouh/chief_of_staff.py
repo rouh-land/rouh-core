@@ -222,6 +222,7 @@ def conversation(chat: str, most: int) -> dict | None:
     "talk": [{"who": "you" | "rouh", "text"}]}, `talk` being the `most` messages before that answer. None when there
     is nothing to reply to. `first` is the first row of the answer, which may be several."""
     from . import rooms
+    from . import plan_lines
     from .memory import STOP_NOTE, _words
     from .suggested_replies import split
 
@@ -235,6 +236,8 @@ def conversation(chat: str, most: int) -> dict | None:
             continue
         if rooms.room_of(content) is not None:
             continue
+        if r["role"] == "assistant":
+            content = plan_lines.split(content)[0]
         text = split(_words(r["role"], content))[0].strip()
         if r["role"] == "user":
             text = his_own(text)

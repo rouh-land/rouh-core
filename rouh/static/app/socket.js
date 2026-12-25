@@ -12,7 +12,7 @@ import { debug, endUtterance } from 'app/voice.js';
 import { onAudioChunk, onAudioEnd, onAudioStart, PB, stopPlayback } from 'app/playback.js';
 import { applyTree, noteServerClock, ORB_SOUND, orbExpand, orbFromServer, setState } from 'app/orb.js';
 import { addTurnFromElsewhere, askaiSaid, closeEmptyAssistant, endTurnOnScreen, markStopped,
-  deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onRetract, onTrace, repliesState,
+  deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onPlan, onRetract, onTrace, repliesState,
   onRetryStart, onStt, onSteerCancelled, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
   catchUp, olderFrom, openTheStream, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
 import { chiefState } from 'app/chief.js';
@@ -1162,6 +1162,10 @@ function handleMessage(m) {
       // is not drawn.
       if (S.stopped) break;
       onDelta(m.text || '', m.turn_id);
+      break;
+    case 'assistant_plan':
+      // What it said it was doing before a step that is over: folded out of the answer (`plansFold`).
+      if (!S.stopped) onPlan(m.lines, m.turn_id);
       break;
     case 'claude_code':
       // How full the chat's Claude Code session is and what it has cost, after an answer (app/codechat.js).

@@ -12851,6 +12851,19 @@
     "line": "Ask the changed words here instead"
    }
   },
+  "plan-fold": {
+   "at": [
+    ".plan-fold > .plan-fold-btn"
+   ],
+   "name": "What Rouh said along the way",
+   "say": "The short lines Rouh wrote before each step while it worked on this answer, such as what it was checking and why. They are folded here so the answer starts with the answer. Press to read them; press again to fold them.",
+   "guide": [
+    "answer-line"
+   ],
+   "line": "Read what Rouh said it was doing before each step",
+   "area": "chat",
+   "where": "a line inside an answer"
+  },
   "b2-tool-chip": {
    "at": [
     ".tool > .tool-btn"

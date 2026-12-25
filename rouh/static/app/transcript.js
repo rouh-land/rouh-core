@@ -1900,7 +1900,7 @@ function markChosenReply(turn, offer) {
    try of it.  */
 function drawStored(e, before, last) {
   var parts = e && Array.isArray(e.parts) && e.parts.length ? e.parts : null;
-  if (!e || (!e.text && !parts && !(e.attachments && e.attachments.length))) return null;
+  if (!e || (!e.text && !parts && !e.plans && !(e.attachments && e.attachments.length))) return null;
   // A turn the person stopped. It is stored as one of their messages,
   // because that is what the model reads, but it was never something they
   // said: on screen it is the line under the answer that stops there.
@@ -1944,7 +1944,7 @@ function drawStored(e, before, last) {
     }
   }
   drawTurnFiles(turn, e.attachments);
-  if (parts && !mine) {
+  if ((parts || e.plans) && !mine) {
     turn.body.remove();
     drawParts(turn, e);
   } else if (!mine && !e.text && (e.attachments || []).some(isDrawn)) {
@@ -2045,6 +2045,7 @@ function drawParts(turn, e) {
     }
     t.insertBefore(node, acts);
   }
+  if (e.plans) plansFold(t, e.plans);
   // Every row it holds, so a card drawn after any of them is placed under it.
   if (e.id != null) {
     var had = t.getAttribute('data-msgs');
@@ -2648,6 +2649,91 @@ function deltasNow() {
   if (!seg || !seg.isConnected || typeof seg.__raw !== 'string') return;
   seg.textContent = seg.__raw;
   if (a && T.assistant === a && a.seg === seg) placeSign('writing');
+}
+
+/* The lines Rouh writes before each step ("Checking whether it was paid."), once their step is over and the
+   answer goes on: out of the answer's words and into one closed line among its steps (`rouh/plan_lines.py`
+   decides which they are, live and read back; this only draws it). Petar, 25 December 2026: they "should
+   disappear or be bunched under a collapsible item but should not be in my main response".
+
+   The fold is no `.turn-body`, so copying, reading aloud and searching the answer pass it by. */
+/** @param {HTMLElement} t the answer's turn @param {string[]} lines */
+function plansFold(t, lines) {
+  var fold = /** @type {HTMLElement | null} */ (t.querySelector(':scope > .tools > .plan-fold'));
+  if (!fold) {
+    var row = t.querySelector(':scope > .tools');
+    if (!row) {
+      row = el('div', 'tools');
+      t.insertBefore(row, t.querySelector(':scope > .turn-body, :scope > .turn-acts'));
+    }
+    fold = el('div', 'plan-fold');
+    var btn = /** @type {HTMLButtonElement} */ (el('button', 'plan-fold-btn', 'What I did on the way'));
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    var list = el('ol', 'plan-fold-list');
+    list.hidden = true;
+    btn.addEventListener('click', function () {
+      list.hidden = !list.hidden;
+      btn.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+      btn.parentElement.classList.toggle('open', !list.hidden);
+    });
+    fold.appendChild(btn);
+    fold.appendChild(list);
+    row.insertBefore(fold, row.firstChild);
+  }
+  var all = fold.lastElementChild;
+  lines.forEach(function (line) { all.appendChild(el('li', '', line)); });
+}
+
+// What was written without one line of it, the last there is; null when it is not there.
+/** @param {string} text @param {string} line */
+function withoutLine(text, line) {
+  var at = text.lastIndexOf(line);
+  if (at < 0) return null;
+  var above = text.slice(0, at).replace(/\s+$/, '');
+  return above + (above ? '\n\n' : '') + text.slice(at + line.length).replace(/^\s+/, '');
+}
+
+/* Lines of plan that are over while the answer is being written. The one step rows left with nothing between
+   them are one row, as they are when the answer is read back (`drawParts`). */
+/** @param {string[]} lines @param {any} turnId */
+function onPlan(lines, turnId) {
+  deltasNow();
+  var host = transcriptEl(), a = T.assistant;
+  if (!host || !Array.isArray(lines)) return;
+  var turns = /** @type {HTMLElement[]} */ ([].slice.call(host.querySelectorAll('.turn.assistant[data-turn="' + Number(turnId) + '"]')));
+  if (a && turns.indexOf(a.turn) < 0) turns.push(a.turn);
+  /** @type {Map<HTMLElement, string[]>} */
+  var found = new Map();
+  lines.forEach(function (line) {
+    for (var i = turns.length - 1; i >= 0; i--) {
+      var segs = turns[i].querySelectorAll(':scope > .turn-body:not(.dots)');
+      for (var k = segs.length - 1; k >= 0; k--) {
+        var seg = /** @type {any} */ (segs[k]);
+        var rest = withoutLine(wordsOf(seg), line);
+        if (rest == null) continue;
+        if (a && a.turn === turns[i]) {
+          a.text = withoutLine(a.text, line) || '';
+          if (a.seg === seg) { a.segText = rest; if (!rest.trim()) a.seg = null; }
+        }
+        if (rest.trim()) { seg.__raw = rest; seg.textContent = rest; } else seg.remove();
+        found.set(turns[i], (found.get(turns[i]) || []).concat(line));
+        return;
+      }
+    }
+  });
+  found.forEach(function (gone, t) {
+    plansFold(t, gone);
+    var rows = t.querySelectorAll(':scope > .tools');
+    for (var i = rows.length - 1; i > 0; i--) {
+      var up = rows[i].previousElementSibling;
+      if (up && up.classList.contains('turn-acts')) up = up.previousElementSibling;
+      if (!up || !up.classList.contains('tools')) continue;
+      while (rows[i].firstChild) up.appendChild(rows[i].firstChild);
+      if (a && a.tools === rows[i]) a.tools = up;
+      rows[i].remove();
+    }
+  });
 }
 
 // A reply that was opened and never written. The turn is over, so a sign
@@ -3820,7 +3906,7 @@ export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerO
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, dropPartial, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,
   onSteerCancelled, onSteerTaken, onTrace,
-  onPermissionAsk, onPermissionDone, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,
+  onPermissionAsk, onPermissionDone, onPlan, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,
   onToolUpdate, onTranscriptScroll, onTurnEnd, onVersionPicked, openTheStream,
   composerShape, keepEnd, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, setBusy, showStop,
   stillSpeaking, stopTheTurn, T, transcriptEl, turnIsRunning, updateJump, watchTheTurn, wipeTranscript };

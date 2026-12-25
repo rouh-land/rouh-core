@@ -1049,6 +1049,10 @@ def build_app(record_dir: str) -> FastAPI:
                 output.append(tso)
             if call is not None:
                 tool, args = call
+                # A line of plan before the step, as the other stand-in writes it (`fake_model.py`, "__plan").
+                plan = str(args.pop("__plan", ""))
+                if plan:
+                    yield from message(plan, [], 1)
                 fc = {"type": "function_call", "id": f"fc_luna{n:04d}",
                       "call_id": f"call_luna{n:04d}", "name": tool, "arguments": "",
                       "status": "in_progress"}

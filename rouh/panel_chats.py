@@ -62,6 +62,9 @@ _BARE = re.compile(r"^\s*(chat-[A-Za-z0-9]{4,40}|conversation)\s*$")
 LIVE = {"assistant_delta", "assistant_done", "assistant_retract", "transcript_add", "tool_start",
         "tool_update", "tool_end", "state", "turn_end", "permission_ask", "permission_done",
         "permission_gone", "stopped", "error", "steer_taken"}
+#: The chats whose answer being written had lines of plan that are over (`rouh/plan_lines.py`): a panel has them
+#: among the words it was sent, so with the finished answer its words are sent again, clean.
+_planned: set[str] = set()
 #: The most of a tool's input or summary a panel is sent: it draws a line, not the call.
 TOOL_MOST = 1500
 HISTORY = 60
@@ -143,6 +146,14 @@ def forward(message: dict) -> None:
     if not _watching or not isinstance(message, dict):
         return
     chat = str(message.get("chat") or "")
+    if message.get("type") == "assistant_plan":
+        _planned.add(chat)
+    if message.get("type") in ("turn_end", "stopped"):
+        _planned.discard(chat)
+    if chat in _planned and message.get("type") == "assistant_done":
+        _planned.discard(chat)
+        forward({"type": "assistant_retract", "chat": chat, "turn_id": message.get("turn_id")})
+        forward({"type": "assistant_delta", "chat": chat, "turn_id": message.get("turn_id"), "text": message.get("text") or ""})
     if not chat or message.get("type") not in LIVE or message.get("orb_only"):
         return
     devices = [d for d, c in list(_watching.items()) if c == chat]

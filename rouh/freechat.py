@@ -575,7 +575,7 @@ def not_live_why(got: dict) -> str:
 async def turn(brain, session_id: str, question, user_content, emit, stop) -> str:
     """One turn of a free chat, answered by its Claude Code session (module docstring). What
     `Brain._turn` is for a chat on the API."""
-    from . import attachments, costs, runtime, worklabel
+    from . import attachments, costs, plan_lines, runtime, worklabel
     from .one_client import OneClient, OneRefused, OneUnavailable
 
     row = await asyncio.to_thread(_row, session_id)
@@ -712,7 +712,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
                         "details": error_details.of_text(words, service="Claude Code", where="Free Chat answer")})
             text = "".join(said).strip()
             if text:
-                brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                brain.memory.add_message(session_id, "assistant", plan_lines.blocks(text),
                                          root=question.slot.root, version=question.slot.version)
             return text
     finally:
@@ -737,7 +737,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
         text += error
         await emit({"type": "assistant_delta", "text": error})
     if text:
-        brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+        brain.memory.add_message(session_id, "assistant", plan_lines.blocks(text),
                                  root=question.slot.root, version=question.slot.version)
     model = str(got.get("model") or opts["model"])
     with contextlib.suppress(Exception):

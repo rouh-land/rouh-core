@@ -82,6 +82,7 @@
     "rouh/brain.py",
     "rouh/runtime.py",
     "rouh/turntrace.py",
+    "rouh/plan_lines.py",
     "rouh/turnrecords.py",
     "rouh/management/commands/turn_records.py",
     "rouh/static/app/turnline.js",

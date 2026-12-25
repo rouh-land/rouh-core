@@ -109,7 +109,7 @@ import threading
 import time
 import uuid
 
-from . import chat_landings, error_details, plain_failure
+from . import chat_landings, error_details, plain_failure, plan_lines
 
 log = logging.getLogger("rouh.claude_code_chats")
 
@@ -1164,7 +1164,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                             "details": error_details.of_text(words, service="Claude Code", where="chat answer, Claude Code")})
                 text = "".join(said).strip()
                 if text:
-                    brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                    brain.memory.add_message(session_id, "assistant", plan_lines.blocks(text),
                                              root=question.slot.root, version=question.slot.version)
                 return await _done(brain, session_id, emit, text, {}, opts)
             return await _say(brain, session_id, question, emit, note)
@@ -1209,7 +1209,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         await emit({"type": "assistant_delta", "text": error})
     write_question()
     if text:
-        brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+        brain.memory.add_message(session_id, "assistant", plan_lines.blocks(text),
                                  root=question.slot.root, version=question.slot.version)
     await asyncio.to_thread(_seen, who, session_id, record, str(got.get("session") or state["session"]), now_applied,
                             got, opts, rewind, parents=parents_now)
@@ -1903,7 +1903,7 @@ async def _btw(brain, session_id: str, question, words: str, emit, who, record: 
                 "summary": "The session itself does not keep it" if ok else "could not answer", "where": "claude_code"})
     text = "".join(said).strip() or str(got.get("text") or "").strip()
     if text:
-        brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+        brain.memory.add_message(session_id, "assistant", plan_lines.blocks(text),
                                  root=question.slot.root, version=question.slot.version)
     if on_sentence is not None and text:
         await on_sentence(text)

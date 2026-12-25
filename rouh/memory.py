@@ -39,8 +39,8 @@ from django.db.models import (BigIntegerField, Case, Count, Max, Min, OuterRef, 
                               Sum, TextField, Value, When)
 from django.db.models.functions import Coalesce
 
-from . import (attachments, case_lines, citing, context_editing, conversations, forks, objects, servercalls,
-               turnmarks, turnrecords)
+from . import (attachments, case_lines, citing, context_editing, conversations, forks, objects, plan_lines,
+               servercalls, turnmarks, turnrecords)
 from .models.memory import (AppState, ChatFolder, Event, Fact, LegacySession, OpenTurn, RecallTimeline,
                             RouteTimeline,
                             ScreenCard, Spend, ToolLine, TranscriptMessage)
@@ -1333,7 +1333,8 @@ class Memory:
         # here and not there is everything a record has no business holding -
         # the tool calls, their results, the tries behind a question that was
         # asked four times, and Rouh's own notes, which nobody said.
-        said = "" if note else _words(role, content)
+        # Without the lines written before each step of tools, which are not the answer (`rouh/plan_lines.py`).
+        said = "" if note else _words(role, plan_lines.split(content)[0] if role == "assistant" else content)
         said = "" if said == STOP_NOTE else said
         conversations.add_turn(session_id, role, said)
         if role == "user" and said:
@@ -1603,10 +1604,13 @@ class Memory:
                 content = json.loads(row["content"])
             except (TypeError, ValueError):
                 content = row["content"]
-            said = " ".join((_words(row["role"], content) or "").split())
+            whole = " ".join((_words(row["role"], content) or "").split())
+            said = " ".join((_words(row["role"], plan_lines.split(content)[0]) or "").split()) \
+                if row["role"] == "assistant" else whole
             if not said:
                 continue
-            kept = (ChatMessage.objects.filter(chat_id=from_session, role=row["role"], body=said)
+            # One kept before 25 December 2026 has the lines of plan in it too.
+            kept = (ChatMessage.objects.filter(chat_id=from_session, role=row["role"], body__in=[said, whole])
                     .order_by("-seq").values_list("id", flat=True).first())
             if kept is not None:
                 ChatMessage.objects.filter(id=kept).delete()
@@ -1712,7 +1716,7 @@ class Memory:
         except Exception:
             log.warning("a tool line of %s could not be kept", session_id, exc_info=True)
 
-    def _told(self, session_id: str, rows: list[dict]) -> list[dict]:
+    def _told(self, session_id: str, rows: list[dict], continues: int | None = None) -> list[dict]:
         """Rows as the page draws them, each answer with the tool lines it drew.
 
         A line goes in the answer whose row holds its call, among the words
@@ -1739,10 +1743,37 @@ class Memory:
                              .order_by("id").values())
         by_call = {line["call_id"]: line for line in lines if line["call_id"] in calls}
         loose_first, loose_last = self._place_transcript_tool_lines(answers, calls, root_of, lines)
-        out = self._draw_transcript_messages(rows, answers, lines, by_call, loose_first, loose_last)
+        rows, plans = self._without_plan_lines(rows, answers, loose_first, continues)
+        out = self._draw_transcript_messages(rows, answers, lines, by_call, loose_first, loose_last, plans)
         self._add_recall_to_transcript(session_id, out)
         self._add_routes_to_transcript(session_id, out)
         return out
+
+    @staticmethod
+    def _without_plan_lines(rows: list[dict], answers: dict, loose_first: dict,
+                            continues: int | None) -> tuple[list[dict], dict[int, list[str]]]:
+        """The rows without the lines written before each step of tools, and those lines by row
+        (`rouh/plan_lines.py`). `answers` is changed with them. Words written later in the same exchange are
+        what makes a line over; `continues` is an exchange whose later rows are on the page after this one."""
+        roots_called = {r.get("root") for r in rows if _call_ids(answers.get(int(r["id"])))}
+        followed = {continues} if continues is not None else set()
+        out, plans = [], {}
+        for r in reversed(rows):
+            rid, root = int(r["id"]), r.get("root")
+            blocks = answers.get(rid)
+            if blocks is not None:
+                unmarked = 0
+                if r["ts"] < plan_lines.UNMARKED_UNTIL and root not in roots_called:
+                    unmarked = sum(line["name"] not in ("Claude Code", "Chat Options")
+                                   for line in loose_first.get(rid, []))
+                rest, some = plan_lines.split(blocks, unmarked, ended=root not in followed)
+                if _plain(blocks):
+                    followed.add(root)
+                if some:
+                    plans[rid], answers[rid] = some, rest
+                    r = dict(r, content=json.dumps(rest))
+            out.append(r)
+        return out[::-1], plans
 
     @staticmethod
     def _place_transcript_tool_lines(answers: dict, calls: dict, root_of: dict,
@@ -1787,7 +1818,8 @@ class Memory:
         return loose_first, loose_last
 
     def _draw_transcript_messages(self, rows: list[dict], answers: dict, lines: list[dict],
-                                  by_call: dict, loose_first: dict, loose_last: dict) -> list[dict]:
+                                  by_call: dict, loose_first: dict, loose_last: dict,
+                                  plans: dict[int, list[str]] | None = None) -> list[dict]:
         """Draw visible messages with their tool parts and steering marks."""
         out = []
         # The exchanges whose question has gone past. A message of the person's
@@ -1805,6 +1837,13 @@ class Memory:
                     said["steered"] = True
                 asked.add(r.get("root"))
             blocks = answers.get(int(r["id"]))
+            planned = (plans or {}).get(int(r["id"]))
+            if planned:
+                # What it said it was doing before each step, folded away under the page's one closed line.
+                if said is None:
+                    said = {"id": r["id"], "ts": r["ts"], "role": r["role"], "text": "",
+                            "root": int(r["root"]) if r.get("root") is not None else None}
+                said["plans"] = planned
             if blocks is not None and lines:
                 parts = _parts(blocks, by_call, loose_first.get(int(r["id"]), []),
                                loose_last.get(int(r["id"]), []))
@@ -2220,7 +2259,8 @@ class Memory:
             if row["note"]:
                 continue
             try:
-                said = _words(row["role"], json.loads(row["content"]))
+                content = json.loads(row["content"])
+                said = _words(row["role"], plan_lines.split(content)[0] if row["role"] == "assistant" else content)
             except (TypeError, ValueError):
                 said = ""
             if said and said != STOP_NOTE:
@@ -2568,7 +2608,7 @@ class Memory:
             rows = _drawn(found.order_by(_exchange().desc(), "-id"), limit)
         older = f"{rows[-1]['root']}.{rows[-1]['id']}" if rows and limit and len(rows) >= limit else ""
         out = []
-        for said in self._told(session_id, list(reversed(rows))):
+        for said in self._told(session_id, list(reversed(rows)), before[0] if before is not None else None):
             _askai_answer(out[-1] if out else None, said)
             out.append(said)
         # And how many tries each of those exchanges has behind it, which is

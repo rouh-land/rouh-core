@@ -66,7 +66,7 @@ from .google_audit import WriteLog
 from .google_oauth import GoogleAuth
 from .google_store import GoogleStore
 from .mailboxes import MailboxAuth, MailboxStore
-from . import dbwork, devices, panel_chats, walllive
+from . import dbwork, devices, panel_chats, plan_lines, walllive
 from . import gates
 from . import code_update
 from . import modelstandard, turntrace
@@ -4918,6 +4918,9 @@ class Turn:
         answers_now.beat(getattr(self, "answer_id", ""))
         if message.get("type") == "assistant_delta":
             self.said.append(message.get("text") or "")
+        elif message.get("type") == "assistant_plan":
+            # Lines of plan that are over leave what a page arriving now is told was written (`plan_lines.py`).
+            self.said = [plan_lines.taken_out("".join(self.said), message.get("lines") or [])]
         if self.trace is not None:
             try:
                 self.trace.saw(message)

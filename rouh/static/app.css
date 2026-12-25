@@ -6242,6 +6242,8 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 @media (max-width: 640px) {
   /* The pill is the line's own: the name inside it keeps its padding. */
   .chat-name, .chat-name-field { margin: 0 -6px; }
+  /* A name with no icon before it is the whole line: without the two margins it lost its last letters. */
+  .crumb-title > .chat-name:first-child { max-width: calc(100% + 12px); }
   .chat-name-field { font-size: 16px; }
 }
 
@@ -6745,6 +6747,30 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   padding: 0; display: flex; align-items: center; gap: 7px; min-width: 0;
   text-align: left; color: inherit;
 }
+/* What Rouh said it was doing before each step, folded once the answer is there (`plansFold`): one quiet
+   line beside the steps, and the lines under it when it is opened. */
+.plan-fold { font-size: 12px; min-width: 0; max-width: 100%; }
+.plan-fold.open { flex: 1 1 100%; }
+.tools:has(> .plan-fold) { align-items: center; }
+.plan-fold-btn {
+  appearance: none; background: none; border: 0; cursor: pointer; position: relative;
+  padding: 5px 6px 5px 2px; border-radius: 6px; font-size: 12px; color: var(--dim);
+  display: flex; align-items: center; gap: 7px; white-space: nowrap;
+}
+.plan-fold-btn::before {
+  content: ""; width: 5px; height: 5px; margin: 0 1px 0 2px; flex: none;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform 120ms ease;
+}
+.plan-fold.open > .plan-fold-btn::before { transform: rotate(45deg); }
+.plan-fold-btn:hover { color: var(--text); }
+.plan-fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan-fold-list {
+  list-style: none; margin: 2px 0 6px; padding: 0 0 0 17px; display: grid; gap: 5px;
+  color: var(--dim); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere;
+}
+.plan-fold-list[hidden] { display: none; }
+@media (pointer: coarse) { .plan-fold-btn { min-height: 44px; min-width: 44px; } }
 .tool-name { font-family: var(--mono); font-size: 11.5px; color: var(--accent); white-space: nowrap; }
 .tool-sum { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-mark { width: 12px; height: 12px; flex: 0 0 auto; border-radius: 50%; }

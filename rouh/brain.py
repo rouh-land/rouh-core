@@ -1331,10 +1331,16 @@ class Brain:
         suggested replies an answer ends with (`rouh/suggested_replies.py`) is held back: never streamed onto
         a screen, never spoken, never in the words handed back; the finished answer carries the offer as data
         (`replies` on `assistant_done`), kept by `memory.Memory.add_message` as the answer was written down.
+
+        And where the short lines written before each step of tools leave the answer, once their step is over
+        and the answer goes on (`rouh/plan_lines.py`): said as `assistant_plan`, and in neither the finished
+        answer's words nor the words handed back.
         """
-        from . import suggested_replies
+        from . import plan_lines, suggested_replies
 
         tail = suggested_replies.Tail()
+        steps = plan_lines.Live()
+        plan_lines.CURRENT.set(steps)
         began = time.time() - 1.0
 
         async def shown(message: dict) -> None:
@@ -1346,11 +1352,14 @@ class Brain:
                 message = dict(message, text=piece)
             elif kind == "assistant_done":
                 words, made = suggested_replies.split(str(message.get("text") or ""))
-                message = dict(message, text=words)
+                message = dict(message, text=steps.answer(words))
                 if made or tail.seen:
                     offer = await asyncio.to_thread(suggested_replies.newest, session_id, began)
                     if offer:
                         message["replies"] = offer
+            over = steps.saw(message)
+            if over:
+                await emit({"type": "assistant_plan", "lines": over})
             await emit(message)
 
         async def heard(sentence: str) -> None:
@@ -1359,7 +1368,7 @@ class Brain:
                 await on_sentence(said)
 
         text = await self._run_turn(session_id, user_content, shown, heard if on_sentence else None, **how)
-        return suggested_replies.split(text)[0] if isinstance(text, str) else text
+        return steps.answer(suggested_replies.split(text)[0]) if isinstance(text, str) else text
 
     async def _run_turn(
         self,
@@ -2601,8 +2610,9 @@ class Brain:
         root = slot.root if slot is not None else None
         version = slot.version if slot is not None else 1
         if partial:
-            self.memory.add_message(session_id, "assistant",
-                                    [{"type": "text", "text": partial}],
+            from . import plan_lines
+
+            self.memory.add_message(session_id, "assistant", plan_lines.blocks(partial),
                                     root=root, version=version)
         self.memory.add_message(session_id, "user", [{"type": "text", "text": STOP_NOTE}],
                                 root=root, version=version)

@@ -363,6 +363,18 @@ def free_chat(args):
                        "while git ls-files -u | grep -q .; do for f in $(git diff --name-only --diff-filter=U); do "
                        "sed -i -E '/^\\|{7}/,/^=======/d; /^(<<<<<<<|=======|>>>>>>>)/d' \"$f\"; git add \"$f\"; done; "
                        "GIT_EDITOR=true git rebase --continue; done; git log --oneline -3")
+        for n, plan in enumerate(re.findall(r"PLAN:([^|]+)\|", words)):
+            # "PLAN: Checking the order.|" writes that line and takes a step after it, as Claude Code does.
+            mid, use = f"msg_p{n}", f"toolu_plan_{n}"
+            out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": mid, "model": model}}})
+            out({"type": "stream_event", "event": {"type": "content_block_delta",
+                                                   "delta": {"type": "text_delta", "text": plan.strip()}}})
+            out({"type": "assistant", "message": {"id": mid, "model": model, "content": [
+                {"type": "text", "text": plan.strip()},
+                {"type": "tool_use", "id": use, "name": "Bash", "input": {"command": "ls"}}]}})
+            time.sleep(2)
+            out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": use,
+                                                          "content": "ok", "is_error": False}]}})
         if "RUN:" in words or clash:
             import subprocess
 
