@@ -206,8 +206,18 @@ async def one(who, ident: int, ask) -> str:
         done = {"sort": None, "move": {"state": "rouh", "note": "Rouh's answer could not be read. It waits for you to say what to do."}}
     if done["sort"]:
         await asyncio.to_thread(lambda: ask("sort", id=int(ident), **done["sort"]))
-    await asyncio.to_thread(lambda: ask("move", id=int(ident), **done["move"]))
-    return done["move"]["state"]
+    from .launch_room import Refused
+
+    move = done["move"]
+    try:
+        await asyncio.to_thread(lambda: ask("move", id=int(ident), **move))
+    except Refused as exc:
+        if move["state"] != "send":
+            raise
+        # rouh.land knows more of the address (a machine's, our own): said on the item, so that it is not read again and again.
+        move = {**move, "state": "rouh", "note": f"{move['note']} It cannot be answered by email: {exc}"[:900]}
+        await asyncio.to_thread(lambda: ask("move", id=int(ident), **move))
+    return move["state"]
 
 
 async def talk(who, ask) -> int:

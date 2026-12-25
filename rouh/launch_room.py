@@ -277,13 +277,16 @@ async def round_(who, room: dict, now: float) -> str:
 
 
 async def youtube() -> int:
-    """Videos about our Rouh, onto the Talk page. Read from YouTube's public search, by code."""
+    """Videos about our Rouh, onto the Talk page. Asked of YouTube's API (free within its daily share, two searches each six
+    hours) where this Rouh has its key, else read from the public search, by code."""
     from . import youtube as yt
+
+    key = os.environ.get("YOUTUBE_API_KEY", "").strip()
 
     n = 0
     try:
         for q in ('"rouh.land"', "Rouh AI assistant"):
-            for v in await yt.search_scrape(q, limit=15):
+            for v in await (yt.search_api(q, key, limit=15) if key else yt.search_scrape(q, limit=15)):
                 words = f"{v.title} {getattr(v, 'description', '') or ''}"
                 if re.search(r"rouh\.land|\brouh\b.{0,60}\b(ai|assistant|agent)\b|\b(ai|assistant|agent)\b.{0,60}\brouh\b", words, re.I | re.S):
                     await asyncio.to_thread(lambda v=v, w=words: ask("mention", url=v.url, place="youtube", title=str(v.title)[:300],
