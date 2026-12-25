@@ -1,9 +1,9 @@
 {
-  "ok": false,
-  "failed_step": "Rouh's own check (rouh doctor)",
-  "said": "rouh doctor says to fix: The live setup code is in Rouh's logs",
-  "install_seconds": 129,
-  "seconds": 137,
+  "ok": true,
+  "failed_step": "",
+  "said": "",
+  "install_seconds": 195,
+  "seconds": 213,
   "steps": [
     {
       "name": "Start the installer",
@@ -13,7 +13,7 @@
     {
       "name": "Check the server",
       "ok": true,
-      "seconds": 1
+      "seconds": 2
     },
     {
       "name": "Install what is missing",
@@ -28,7 +28,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 24
+      "seconds": 88
     },
     {
       "name": "Get the updater",
@@ -43,12 +43,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 94
+      "seconds": 93
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 4
+      "seconds": 5
     },
     {
       "name": "Setup, first question",
@@ -63,23 +63,23 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 4
+      "seconds": 12
     },
     {
       "name": "Rouh's own check (rouh doctor)",
-      "ok": false,
-      "seconds": 4
+      "ok": true,
+      "seconds": 6
     }
   ],
   "stops_at": "the first screen that asks for a name and email: no account, no Rouh and no AI key",
   "installer": "a copy of install.sh taken on 25 December 2026",
   "base": "1.0.29",
   "release": "20261221005652",
-  "commit": "dbd82716b4",
+  "commit": "0011e0ee93",
   "v": 1,
-  "result": "failure",
-  "why": "Rouh 1.26.0 came out",
-  "at": "2026-12-25T17:27:48Z",
+  "result": "success",
+  "why": "Rouh 1.27.0 came out",
+  "at": "2026-12-25T19:58:43Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51821126981"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51839321795"
 }
