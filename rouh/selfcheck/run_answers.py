@@ -12,6 +12,9 @@ looking only at which chat the card, the words handed to Rouh and the notice's l
 - a run started in chat A, A forked into B, and words sent to it from B: the turn answers in B,
   and A gets nothing;
 - the same with two plain chats, neither a fork of the other;
+- the one program does not answer when the turn ends (Petar, 25 December 2026: "I see completed
+  but also I don't have a done message"): it is asked again until it does, the turn is reported
+  once, and a second listener asking for the same report meanwhile adds nothing;
 - a turn the run carries on by itself, with no new words from anybody, answers in the chat
   that asked it last; and when that chat is gone, in the chat that started it.
 
@@ -114,8 +117,9 @@ async def _send_from(chat_id: str, reg, run_id: str, how: str) -> None:
             await tools.ToolRegistry._one_give(reg, {"run": run_id}, emit)
 
 
-async def _report(one: _One, run_id: str) -> list[tuple[str, str]]:
-    """Report the run's finished turn and say which chat each thing it wrote went to."""
+async def _report(one: _One, run_id: str, late: bool = False) -> list[tuple[str, str]]:
+    """Report the run's finished turn and say which chat each thing it wrote went to. ``late``
+    asks for the report a second time while the first is being made."""
     from rouh import one_jobs
     from rouh.memory import ANSWERING
 
@@ -140,7 +144,12 @@ async def _report(one: _One, run_id: str) -> list[tuple[str, str]]:
 
     lander = Lander(one, types.SimpleNamespace(answering_chat=lambda: ANSWERING.get()),
                     nothing, nothing, "")
-    await lander.report({"run": run_id, "kind": "agent.stopped", "body": {}})
+    first = asyncio.create_task(
+        lander.report({"run": run_id, "kind": "agent.stopped", "body": {}}))
+    if late:
+        await asyncio.sleep(0.05)
+        await lander.tell_unreported(run_id)
+    await first
     return went
 
 
@@ -219,3 +228,30 @@ def carries_on() -> None:
     expect(runs.chat_of(run_id) == a,
            f"with every asking chat gone the run answers {runs.chat_of(run_id)!r}, not the "
            "chat that started it")
+
+
+@check("run_answers", "a run that ends while the one program does not answer is still reported",
+       "the program leaves its first three questions about a finished run unanswered, and the "
+       "chat that started the run is told once, not never and not twice", needs_db=True)
+def program_silent() -> None:
+    from rouh import one_jobs
+    from rouh.one_client import OneUnavailable
+
+    class Silent(_One):
+        unanswered = 3
+
+        async def ask(self, t: str, **fields):
+            if t == "run" and self.unanswered:
+                self.unanswered -= 1
+                raise OneUnavailable("The one program did not answer in time.")
+            return await super().ask(t, **fields)
+
+    chat = _chat("Make the orb's names show by default.")
+    run_id = _run_started_in(chat)
+    waits, one_jobs.READ_AGAIN = one_jobs.READ_AGAIN, (0.1,)
+    try:
+        went = _asyncio_run(_report(Silent(run_id), run_id, late=True))
+    finally:
+        one_jobs.READ_AGAIN = waits
+    _lands_in(chat, went, run_id, [])
+    expect(len(went) == len(set(went)), f"the same report was given more than once: {went}")

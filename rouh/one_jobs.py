@@ -56,6 +56,7 @@ from . import browser_handoff, outbox, run_report, runs, task_origin
 from .assistant_job import (Lander, WorkspaceCopy, answer_from, fingerprint,
                             pick_page, saved_files, summary_from)
 from .memory import answering_in
+from .one_client import OneRefused
 
 log = logging.getLogger("rouh.one_jobs")
 
@@ -81,6 +82,16 @@ NOT_DEPLOYED = "nothing here could deploy it, so it is on main and not live yet"
 #: its turns off (``one/views.py``, ``API_ERROR``), said here because Rouh
 #: holds none of the program's code.
 API_ERROR = "api-error"
+
+#: How long after each failed read of a run it is asked for again, in seconds; the last, for ever.
+READ_AGAIN = (2.0, 5.0, 10.0, 20.0, 30.0)
+
+#: How many refusals in a row end the asking. A refusal is an answer - the run was forgotten - but
+#: an error inside the program is said the same way, and that one may pass.
+REFUSALS = 5
+
+#: How long a report asked for late (`OneLander.tell_unreported`) waits for the program.
+LATE_PATIENCE = 60.0
 
 DONE_KINDS = ("work.landed", "work.nothing-new", "work.not-landed", "agent.stopped",
               "agent.pause-ended", "run.ended", "work.redone")
@@ -450,10 +461,48 @@ class OneLander(Lander):
 
         def done(t: asyncio.Task) -> None:
             self._tasks.discard(t)
-            if n and not t.cancelled() and self.heard is not None:
+            if t.cancelled():
+                return
+            if t.exception() is not None:
+                # Not done, so left open: the next Rouh does it again, and what was said
+                # already is not said twice (`job_phone.claim`).
+                log.error("what entry %s of run %s calls for failed; it is tried again at the next "
+                          "start", n, entry.get("run"), exc_info=t.exception())
+                return
+            if n and self.heard is not None:
                 self.heard.close(n)
 
         task.add_done_callback(done)
+
+    async def _run_now(self, run_id: str, patience: float | None = None) -> dict:
+        """The run as the program has it now, asked for until the program answers.
+
+        A program that is slow, busy or restarting is asked again, for ever or for ``patience``
+        seconds, because the report waiting on this is the only one the run's chat will get. Until
+        25 December 2026 one unanswered read ended it: the entry was closed as if it had been
+        reported, and seven runs' chats heard nothing that day. {} for a run the program refuses
+        to give, which is one it has forgotten. Raises once ``patience`` is over.
+        """
+        tries = refused = 0
+        until = None if patience is None else asyncio.get_running_loop().time() + patience
+        while True:
+            try:
+                run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
+                if tries:
+                    log.info("run %s was read at try %d", run_id, tries + 1)
+                return run
+            except Exception as exc:  # noqa: BLE001 - whatever it was, it is asked again
+                refused = refused + 1 if isinstance(exc, OneRefused) else 0
+                if refused and ("there is no run" in str(exc) or refused >= REFUSALS):
+                    log.warning("the one program would not give run %s: %s", run_id, exc)
+                    return {}
+                wait = READ_AGAIN[min(tries, len(READ_AGAIN) - 1)]
+                if until is not None and asyncio.get_running_loop().time() + wait > until:
+                    raise
+                tries += 1
+                log.warning("could not read run %s to report it, asking again in %.0f s: %s",
+                            run_id, wait, exc)
+                await asyncio.sleep(wait)
 
     async def _waiting(self, entry: dict) -> None:
         """Tell the chat a run came from, once in its life, that it is waiting and carries on.
@@ -463,7 +512,7 @@ class OneLander(Lander):
         run_id = str(entry.get("run"))
         try:
             chat = await asyncio.to_thread(runs.report_chat, run_id)
-            run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
+            run = await self._run_now(run_id)
             if not chat or run.get("by") != self.one.device_id or not run.get("waiting_on"):
                 return
             final = str(run.get("last_message") or "")
@@ -561,13 +610,14 @@ class OneLander(Lander):
         The run is read back from the program, and reported by what it is now: a run that
         finished a turn and is done, as its turn's end; anything else - cut off, lost, failed,
         unfinished - as stopped before it finished. "" for a run still going, or one Rouh did
-        not start, whose report is not Rouh's to give.
+        not start, whose report is not Rouh's to give, and "" for one whose report is being
+        made this moment, which says it itself. Raises when the program does not answer.
         """
-        try:
-            run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
-        except Exception as exc:
-            log.warning("could not read run %s to report it late: %s", run_id, exc)
+        lock = self._locks.get(run_id)
+        if lock is not None and lock.locked():
+            log.info("run %s is being reported already", run_id)
             return ""
+        run = await self._run_now(run_id, LATE_PATIENCE)
         state = str(run.get("state") or "")
         if not run or state not in ("done", "failed", "unfinished", "lost", "reaped"):
             return ""
@@ -591,10 +641,8 @@ class OneLander(Lander):
 
     async def _report(self, run_id: str, kind, body: dict) -> dict | None:
         """The report itself, inside the lock and inside its own thread."""
-        try:
-            run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
-        except Exception as exc:
-            log.warning("could not read run %s to report it: %s", run_id, exc)
+        run = await self._run_now(run_id)
+        if not run:
             return None
         if kind == "agent.pause-ended" and not run.get("stalled"):
             # Called over because its report was written: the end of a turn like any other.
@@ -764,7 +812,7 @@ class OneLander(Lander):
             return None
         self._redone.add(run_id)
         try:
-            run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
+            run = await self._run_now(run_id, LATE_PATIENCE)
         except Exception:  # noqa: BLE001 - said with what is known
             run = {}
         title = (run.get("title") or "the job").strip()

@@ -76,6 +76,9 @@ log = logging.getLogger("rouh.job_phone")
 #: for one result of one job.
 CLAIM = "phone_told:"
 
+#: Claims older than this never said whether their message was kept (`kept`): 25 December 2026, 19:00 UTC.
+KEPT_SINCE = 1798225200
+
 #: How much of the job's own words go in the message: a line or two, for a
 #: phone's notification and the top of the chat.
 SUMMARY = 280
@@ -264,6 +267,36 @@ def claim(job_id: str, what: str) -> bool:
     except IntegrityError:
         return False
     return True
+
+
+def keep(job_id: str, what: str, words: str) -> None:
+    """Write on a job's claim that its message is in its chat, and which words it was (`kept`)."""
+    from .models.memory import AppState
+
+    try:
+        AppState.objects.filter(key=f"{CLAIM}{job_id}:{what}"[:500]).update(value=f"kept {words}")
+    except Exception:  # noqa: BLE001 - it is in the chat all the same
+        log.exception("job %s: could not write down that its message is in its chat", job_id)
+
+
+def kept(job_id: str, what: str) -> str | None:
+    """The mark `keep` left on a claimed message, "" for one said before there were marks, and
+    None for one claimed and never put in its chat.
+
+    `claim` is taken before the message is said, so a Rouh stopped between the two leaves a claim
+    with nothing in the chat. This tells that from a message said whole, so the report made again
+    after the restart puts it there, and never a second time. A doubt is taken as said."""
+    from .models.memory import AppState
+
+    try:
+        value = str(AppState.objects.filter(key=f"{CLAIM}{job_id}:{what}"[:500])
+                    .values_list("value", flat=True).first() or "")
+    except Exception:  # noqa: BLE001 - a doubt is taken as said
+        log.exception("job %s: could not tell whether its message is in its chat", job_id)
+        return ""
+    if value.startswith("kept "):
+        return value[5:]
+    return None if value.isdigit() and int(value) >= KEPT_SINCE else ""
 
 
 def told(job_id: str) -> bool:

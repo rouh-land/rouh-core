@@ -15,6 +15,7 @@ import asyncio
 import logging
 import os
 import time
+from collections import deque
 from typing import Any
 
 from . import codex_usage
@@ -56,8 +57,17 @@ class Reads:
         return {"runs": [self._run(r) for r in runs]}
 
     async def _do_run(self, m):
+        """One run: what it is now, its last ``entries`` entries (300 when not said) and its screen.
+
+        ``entries`` 0 is the run alone: nothing of the list or of the Codex sessions is read. The
+        list is read in a thread, from the day the run was asked for, because the program answers
+        nobody while its loop is busy. Until 25 December 2026 0 was taken for 300 and the whole
+        list was parsed on the loop for every question about a run, so on a busy evening Rouh gave
+        up waiting and a finished run's report was lost (run 9a705ef9).
+        """
         run_id = self._run_id(m)
-        entries = list(self.p.list.read(run=run_id))[-int(m.get("entries") or 300):]
+        wanted = 300 if m.get("entries") is None else max(0, int(m["entries"]))
+        entries = await asyncio.to_thread(self._last_entries, run_id, wanted) if wanted else []
         terminal = self.p.terminals.get(run_id)
         # A screen only once the terminal is connected: `one claude` attaches
         # as soon as it sees one, and on 14 September it saw an empty screen
@@ -69,7 +79,12 @@ class Reads:
                 # Faint in its box: the agent's own suggested next prompt, which
                 # nobody typed, and never a message left unsent (`terminals.Cell`).
                 "suggested": terminal.suggestion() if live else "",
-                "codex": await self._codex_inside(run)}
+                "codex": await self._codex_inside(run) if wanted else None}
+
+    def _last_entries(self, run_id: str, wanted: int) -> list[dict[str, Any]]:
+        """A run's last ``wanted`` entries, oldest first. Called in a thread."""
+        asked = str(self.p.views.runs[run_id].get("requested_at") or "")[:10]
+        return list(deque(self.p.list.read(run=run_id, from_day=asked), maxlen=wanted))
 
     async def _codex_inside(self, run: dict[str, Any]) -> dict[str, Any] | None:
         """The Codex sessions that worked in this run's folder, counted (`one/codex_usage.py`).

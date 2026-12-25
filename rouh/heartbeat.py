@@ -2529,6 +2529,10 @@ class Heartbeat:
         # tell_unreported`). On 5 December 2026 a beat marked run 3fd049d1 reported, an hour
         # after it had stopped 90 seconds in, and its chat never heard a word.
         said = await _tell_if_untold(run)
+        if said is None:
+            return (f"Run {run} was not marked reported: the chat it came from was never told about "
+                    "it, and the one program is not answering, so it cannot be told now. Call this "
+                    "again at a later beat.")
         await asyncio.to_thread(heartbeat_jobs.mark_handled, row,
                                 [f"unreported:{run}", f"reported:{run}"])
         if str(text or "").strip():
@@ -3144,13 +3148,15 @@ def _when(ts: float | None, now: float) -> str:
     return moment.strftime("%d %b %H:%M")
 
 
-async def _tell_if_untold(run_id: str) -> str:
+async def _tell_if_untold(run_id: str) -> str | None:
     """Tell the chat a run came from about it, when nothing of its report was ever said there.
 
     What was said, or "": for a run with no chat of its own (its report stays on the run,
     `runs.report_stays`), one already told (`job_phone.told`), one still going, or where
-    Rouh is not attached to the one program. Never raises."""
+    Rouh is not attached to the one program. None when the program did not answer, so the
+    chat is still untold. Never raises."""
     from . import job_phone, runs
+    from .one_client import OneUnavailable
 
     try:
         if await asyncio.to_thread(runs.report_stays, run_id):
@@ -3163,6 +3169,9 @@ async def _tell_if_untold(run_id: str) -> str:
         if lander is None or not hasattr(lander, "tell_unreported"):
             return ""
         return await lander.tell_unreported(run_id)
+    except OneUnavailable:
+        log.warning("run %s's chat is still untold: the one program does not answer", run_id)
+        return None
     except Exception:  # noqa: BLE001 - marking it still goes on
         log.exception("could not tell run %s's chat about it", run_id)
         return ""

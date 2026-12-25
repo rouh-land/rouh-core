@@ -1184,11 +1184,17 @@ class Lander:
         if shown is None:
             return False
         what, text = shown
+        words = fingerprint(f"{final}|{bool(result.get('live'))}")
         try:
             if not await asyncio.to_thread(job_phone.claim, job_id, what):
-                log.info("job %s: its notice for %s was given already", job_id, what)
                 result["phoned"] = "already"
-                return False
+                mark = await asyncio.to_thread(job_phone.kept, job_id, what)
+                if not chat or mark is not None:
+                    log.info("job %s: its notice for %s was given already", job_id, what)
+                    # The same words are in its chat already: no card is drawn beside them.
+                    return bool(chat) and mark == words
+                log.info("job %s: its message for %s was cut off before it was in its chat, so it "
+                         "is put there now", job_id, what)
         except Exception:
             log.exception("job %s: could not tell whether its notice had been given", job_id)
             return False
@@ -1215,6 +1221,7 @@ class Lander:
             said = {"title": notices.from_text(text)["title"], "body": overview, "details": details}
         row = await self._keep(chat, said, job_id)
         if row:
+            await asyncio.to_thread(job_phone.keep, job_id, what, words)
             # His likely next message is drafted from here on, after the report is on the screen
             # (`rouh/chief_drafter.py`). It holds nothing up and never raises.
             from . import chief_drafter
