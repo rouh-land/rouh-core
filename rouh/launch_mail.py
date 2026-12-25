@@ -56,15 +56,20 @@ ACCOUNT = re.compile(r"^(?:[^@]*(?:no|do-?not)[._-]?reply[^@]*@.*|(?:appleid|dev
                      r"@(?:[\w-]+\.)*(?:apple|microsoft|microsoftonline|azure|google|cloudflare|github|stripe|postmarkapp)\.com)$", re.I)
 
 
+#: A subject that carries a sign-in or confirmation code itself. Somebody writing that a code never came names no code.
+CODE = re.compile(r"\b(?:code|passcode|pin)\b\D{0,20}\b\d{4,8}\b|\b\d{4,8}\b.{0,30}\b(?:code|passcode|pin)\b", re.I)
+
+
 def is_account(raw) -> bool:
-    """Whether a letter is a company's own machine writing about an account of ours."""
+    """Whether a letter is a company's own machine writing about an account of ours, or carries a code."""
     try:
         m = email.message_from_bytes(bytes(raw)[:200_000], policy=email.policy.default)
         sender = email.utils.parseaddr(str(m.get("From") or ""))[1]
         # What rouh.land put on top: it came to rouh.is, where no account of ours is. A report there is often a machine's.
         if str(m.get("Delivered-To") or "").strip().lower() in ("abuse@rouh.is", "security@rouh.is"):
             return False
-        return bool(ACCOUNT.match(sender))
+        subject = str(m.get("Subject") or "")
+        return bool(ACCOUNT.match(sender)) or bool(CODE.search(subject)) and not re.match(r"\s*(?:\[[^\]]*\]\s*)?(?:re|fwd?)\s*:", subject, re.I)
     except Exception:  # noqa: BLE001 - one that cannot be read is filed, so that it is seen
         return False
 
