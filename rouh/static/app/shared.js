@@ -47,6 +47,8 @@ export const shared = {
   /** @type {(text: string) => {pick: import('./protocol').ChiefPick, reply: {offer: number, option: number} | null} | null}
       What they did with the draft in the message going out now, or null when nothing of one is in it. */
   chiefPick: function (/** @type {string} */ _text) { return null; }, // chief.js
+  /** @type {() => import('./protocol').ChiefSaw | null} The draft that was there to see as this message goes. */
+  chiefSaw: function () { return null; }, // chief.js
   /** @type {(on: boolean) => void} The box asks for a picture now, or no longer does. */
   chiefAside: function (/** @type {boolean} */ _on) {}, // chief.js
 };

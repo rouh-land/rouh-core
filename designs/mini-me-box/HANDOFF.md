@@ -5,7 +5,10 @@
 - Order from the top: files (`#attachRow`), the strip or the Feedback panel, the box.
 - `#composerBox.cos-drafted` is the dashed line. `#composer.cos-telling` is Feedback open: the box is quiet, three lines of it.
 - The other replies are `.cos-alts` at the end of the conversation, small.
-- With no draft in the box none of this is in the page.
+- A draft that comes while he writes is `#cosLate`, in the strip's place: the same dashed line, two lines of it, an arrow for the
+  whole (at most a quarter of what is seen of the window, then it scrolls) and Add. Added, it is gone and the strip is there.
+- Clear takes only the draft while it stands whole beside his own words; changed inside, all of the text goes.
+- With no draft none of this is in the page.
 
 Tokens, the app's own (Rouh is dark only): `--accent` dashed line, focus and Give feedback; `--line` quiet borders;
 `--dim` Clear, Feedback, Back; `--text` Love it; `--radius-s`. The ring keeps Mini Me's bands: red under 50, orange, blue

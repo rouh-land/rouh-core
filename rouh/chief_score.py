@@ -227,6 +227,10 @@ def numbers(who) -> dict:
                   "unread": sum(1 for r in low if not r["missed"] and not r["read_at"])},
         "ignored": whose.filter(state="superseded", ready_at__gt=0).count(),
         "before": whose.filter(choice="before").count(),
+        # Of the ones ‹he› answered where that is known: there before ‹he› began writing, or only while ‹he› was.
+        "late": {"passed": whose.filter(state="acted", choice="own", came_late=False).count(),
+                 "missed": whose.filter(state="acted", choice="own", came_late=True).count(),
+                 "added": whose.filter(state="acted", added=True).count()},
         "files": {"points": sum(about), "replies": len(about),
                   "alone": whose.filter(choice="file").count()
                   + whose.filter(score__isnull=True, score_points__contains=[{"of": "file"}]).count()},
@@ -279,7 +283,7 @@ def case(who, case_id: int) -> dict | None:
         return None
     return {"id": int(row.id), "shown": (row.shown or {}).get("report") or "", "draft": row.draft,
             "said": row.final_words, "files": [str(f.get("name") or "") for f in row.files or []], "feedback": row.feedback, "points": row.score_points or [], "why": row.score_why,
-            "missed": row.missed, "missed_why": row.missed_why, "score": row.score,
+            "missed": row.missed, "missed_why": row.missed_why, "score": row.score, "late": row.came_late, "added": row.added,
             "chat": row.chat_id if M.Chat.objects.filter(id=row.chat_id).exists() else "",
             "made": max(0, round(row.ready_at - row.created_at)) if row.ready_at else 0}
 

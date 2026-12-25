@@ -13,5 +13,6 @@ MUST
 SHOULD
 - No score yet: the ring with a dash.
 - The draft on its way: one quiet line in the conversation.
-- His own words in the box when a draft arrives: nothing changes.
+- His own words in the box, or dictating, when a draft arrives: it stands over the box, box and cursor unmoved.
+  Short, long, opened whole with the keyboard open, with a file; added; cleared after that; passed over.
 - Further up a long chat nothing is left behind.

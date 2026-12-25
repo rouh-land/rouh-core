@@ -11,4 +11,5 @@ From the owner's messages of 25 December 2026. Most frequent: 1, 2 and 3.
 | 5 | Say what was wrong with the draft | The draft is in the box | "Why would I say that?" | Feedback | Feedback, words, Give feedback | 2 presses besides the words; files stay |
 | 6 | Take another of the replies offered | Under the answer | "No, the other one" | The other replies, small | Press one, Send | 2 presses, 5 s |
 | 7 | Come back to a chat half-way | Another chat, or a reload | "Is my work still here?" | His edited words and his files | none | 0 presses |
+| 9 ★ | Use a draft that came while he was writing | He is typing or dictating | "I still want it, with what I wrote" | The draft over the box, two lines or whole | Add, Send | 1 press, 2 s; his words, files and cursor stay |
 | 8 | Write when no draft is there, or Mini Me is off | Any chat | none | The box as it always was | Type, Send | nothing different |

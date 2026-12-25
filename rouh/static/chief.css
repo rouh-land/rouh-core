@@ -13,8 +13,28 @@
 .cos-bar > [hidden] { display: none; }
 /* A long draft brings the button Bigger box, half above the box's edge: room for it, so it covers neither the words that
    scroll under it nor Love it. */
-.cos-bar:has(~ #composerBox .cosy-big-btn:not([hidden])) { margin-bottom: 16px; }
+:is(.cos-bar, .cos-late):has(~ #composerBox .cosy-big-btn:not([hidden])) { margin-bottom: 16px; }
 .cos-bar ~ #composerBox:has(.cosy-big-btn:not([hidden])) #input { margin-top: 14px; }
+/* One that came while they were writing: over the box, to be read, in the same dashed line, and pressed into it. */
+.cos-late {
+  display: flex; align-items: center; margin-bottom: 12px; padding-left: 14px; border: 1px dashed color-mix(in srgb, var(--accent) 65%, transparent);
+  border-radius: var(--radius-s);
+}
+.cos-late-words {
+  flex: 1; min-width: 0; margin: 9px 0; max-height: 40px; overflow: hidden; font-size: 14px; line-height: 20px; color: var(--dim);
+  overflow-wrap: anywhere; cursor: pointer;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.cos-late.cos-open { flex-wrap: wrap; justify-content: flex-end; }
+.cos-open .cos-btn { min-height: 44px; }
+.cos-open .cos-late-words { flex: 0 0 100%; margin: 9px 0 0; padding-right: 14px; box-sizing: border-box; display: block; white-space: pre-wrap; max-height: var(--cos-room, 30vh); overflow-y: auto; overscroll-behavior: contain; color: var(--text); }
+.cos-late .cos-btn { flex: none; border-color: transparent; min-height: 58px; }
+.cos-late .cos-btn:hover:not(:disabled) { border-color: transparent; }
+.cos-late .cos-add { font-weight: 600; }
+.cos-late .cos-whole { min-width: 44px; padding: 0; color: var(--dim); }
+.cos-whole[hidden] { display: none; }
+.cos-whole svg { transform: rotate(-90deg); transition: transform .15s ease; }
+.cos-open .cos-whole svg { transform: rotate(90deg); }
 .cos-words {
   display: block; width: 100%; min-width: 0; margin: 0; padding: 11px 14px; box-sizing: border-box; border: 1.5px solid var(--line);
   border-radius: var(--radius-s); resize: none; overflow: hidden; font: inherit; color: inherit; background: var(--panel);
@@ -210,6 +230,7 @@ textarea.cos-said::placeholder { color: var(--dim); }
   .cos-words { font-size: 16px; }
   .cos-btn { padding: 0 14px; }
   .cos-bar .cos-btn { padding: 0 8px; }
+  .cos-late { margin-bottom: 16px; }
   .cos-pick span { font-size: 13px; }
   .mini-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .mini-hero > div { width: 100%; }
@@ -225,7 +246,7 @@ textarea.cos-said::placeholder { color: var(--dim); }
   .mini-better dd { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cos-btn, .cos-fold svg, .cos-alt span, .mini-page summary svg { transition: none; }
+  .cos-btn, .cos-whole svg, .cos-fold svg, .cos-alt span, .mini-page summary svg { transition: none; }
   .mm-float { animation: none; }
 }
 @media (max-width: 380px) {

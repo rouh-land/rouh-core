@@ -2871,6 +2871,8 @@ function sendTyped(asFork) {
   // The message Rouh drafted, or what the person made of it, and which of the two it is (app/chief.js).
   // Sent as a fork it is as much sent: only the press on a reply belongs to the chat that offered it.
   var drafted = shared.chiefPick(text);
+  var saw = shared.chiefSaw();
+  if (saw) msg.chief_saw = saw;
   if (drafted && asFork) msg.chief_pick = drafted.pick;
   else if (drafted) chiefSay(/** @type {import('./protocol').ToServer<'text'>} */ (msg), drafted);
   // The page open beside the chat, and what of it was selected or pointed at (`rouh/page_in_chat.py`).

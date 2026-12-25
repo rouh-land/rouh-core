@@ -36,3 +36,9 @@ typing into it; it types now.
 Round 2: on a phone the page places the cursor itself, so the first press still split a word there. Mended for a finger too.
 Round 3: done in three steps, one message, the added line after the draft. Left on the list, not of this design: the
 percentage has no words beside it, the row of small pictures under an answer, the home screen tip over the chat.
+
+## A draft that comes while he is writing (small tier, no critic loop)
+
+Subtraction: 1 named, 1 removed (the page said "came while you were writing" twice). Also taken from it: the opened draft uses
+the whole width, its last line is cut in half where there is more, more air to the box on a phone, and Clear says "Clear
+draft" beside words of his own.

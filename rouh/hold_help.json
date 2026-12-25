@@ -30837,13 +30837,39 @@
     ".cos-clear"
    ],
    "name": "Clear the drafted message",
-   "say": "Empties the message box so you can write your own words. Files you attached stay, and undo on your keyboard brings the words back.",
+   "say": "Takes the draft out of the message box so you can write your own words. What you wrote beside it stays, unless you changed something inside the draft: then the whole box is emptied. Files stay, and undo on your keyboard brings the words back.",
    "guide": [
     "topic:everyday"
    ],
    "line": "Write your own instead",
    "area": "chat",
    "where": "over the message box, while a draft is in it"
+  },
+  "chief-add": {
+   "at": [
+    ".cos-add"
+   ],
+   "name": "Add the draft",
+   "say": "Puts this drafted message into the box before what you already wrote, on a line of its own. Nothing is sent, and undo on your keyboard takes it out again.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Use a draft that came while you wrote",
+   "area": "chat",
+   "where": "over the message box, when a draft comes while you are writing"
+  },
+  "chief-whole": {
+   "at": [
+    ".cos-whole"
+   ],
+   "name": "The whole draft",
+   "say": "Opens a long draft so you can read all of it before you add it, and closes it again. Your own text stays where it is.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Read a long draft before you add it",
+   "area": "chat",
+   "where": "over the message box, beside a draft longer than two lines"
   },
   "chief-tell": {
    "at": [

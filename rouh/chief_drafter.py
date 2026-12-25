@@ -618,10 +618,10 @@ class Desk:
     # --- ‹he› did something ----------------------------------------------------------------------------------
 
     @classmethod
-    async def moved_on(cls, chat: str, text: str, pick: dict | None = None, files=()) -> None:
+    async def moved_on(cls, chat: str, text: str, pick: dict | None = None, files=(), saw: dict | None = None) -> None:
         """‹He› said something in this chat: what was drafted there is over. Never raises, never holds it up."""
         try:
-            done = await asyncio.to_thread(chief.moved_on, chat, text, pick, files)
+            done = await asyncio.to_thread(chief.moved_on, chat, text, pick, files, saw)
             if done is None:
                 return
             await cls.tell(chat)

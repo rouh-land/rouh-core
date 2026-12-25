@@ -36,6 +36,11 @@ class ChiefDraft(models.Model):
     #: nothing, and when it was sent for him.
     choice = models.TextField(blank=True, default="")
 
+    #: Whether he was already writing when it was ready, null when that is not known; and whether he then added it to his own
+    #: words. So one he read and passed over is told from one that came too late.
+    came_late = models.BooleanField(null=True, blank=True)
+    added = models.BooleanField(default=False, db_default=False)
+
     #: What he was shown: {"title", "report", "files", "said": [his messages in the chat, newest last]}.
     shown = models.JSONField(default=dict, blank=True)
     #: The run that tried the result, and what it found: {"tried", "saw", "faults", "feel", "not_tried"}.

@@ -379,7 +379,7 @@ def files_said(records) -> list[dict]:
             for f in list(records or [])[:20] if isinstance(f, dict)]
 
 
-def moved_on(chat: str, text: str, pick: dict | None = None, files=()) -> dict | None:
+def moved_on(chat: str, text: str, pick: dict | None = None, files=(), saw: dict | None = None) -> dict | None:
     """‹He› said something in this chat. The case waiting there is closed with what ‹he› did, and handed back
     as {"id", "choice", "try_run"}; None when nothing was waiting.
 
@@ -388,7 +388,11 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=()) -> dict |
     gone since (another device, an older copy of the page) is only ‹his› words, and closes nothing it did not come from.
 
     `files` are the records of what ‹he› attached. They change nothing about the choice or the score; a message that is
-    only files answers the draft with nothing to compare (`file`)."""
+    only files answers the draft with nothing to compare (`file`).
+
+    `saw` is the page's too, {"draft": id, "late": bool}: whether ‹he› was already writing when the draft came. A late one
+    in the words is one ‹he› added to them (`added`); a late one that is not came too late, or was not wanted. Without it
+    nothing is known of either, and nothing is guessed."""
     text = his_own(text)
     files = files_said(files)
     if not chat or not (text or files):
@@ -409,7 +413,11 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=()) -> dict |
                 choice = "sent"
             elif choice in ("sent", "loved") and text != row.draft.strip():
                 choice = "edited"
+    late = None
+    if isinstance(saw, dict) and row.state == "ready" and isinstance(saw.get("late"), bool) and str(saw.get("draft")) == str(row.id):
+        late = saw["late"]
     done = M.ChiefDraft.objects.filter(id=row.id, state=row.state).update(
+        came_late=late, added=bool(late) and choice in CHOICES,
         state="acted", choice=choice, final_words=text[:20000], files=files, acted_at=time.time())
     return {"id": int(row.id), "choice": choice, "try_run": row.try_run} if done else None
 

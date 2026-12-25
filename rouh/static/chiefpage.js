@@ -328,6 +328,7 @@
     part('Rouh said', c.shown.replace(/\*\*/g, '').replace(/^#+ /gm, ''));
     part('The draft', c.draft);
     if (c.said !== c.draft) part('You said', c.said);
+    if (c.late) part('When it came', c.added ? 'You were already writing, and added it to your words.' : 'You were already writing, and sent your words without it.');
     part('With it', (c.files || []).join('\n'));
     part('Your feedback', c.feedback);
     if (c.points.length) {
@@ -349,6 +350,10 @@
     d.moments.forEach(function (x) { if (x.n) b.appendChild(bar(MOMENT[x.key], x.n, x.score)); });
     var not = [d.ignored ? d.ignored + ' you never answered' : '', d.before ? d.before + ' where you were faster than the draft' : '',
       d.files.alone ? d.files.alone + ' only about a file' : ''].filter(Boolean);
+    var l = d.late, late = l.missed + l.added;
+    var came = [l.passed ? l.passed + (l.passed === 1 ? ' was' : ' were') + ' there before you began, and you wrote your own' : '',
+      late ? late + ' came while you were writing: ' + l.added + ' added, ' + l.missed + ' not added' : ''].filter(Boolean);
+    if (came.length) a.appendChild(help('Drafts: ' + came.join('. ') + '.'));
     if (not.length) a.appendChild(help('Not counted: ' + not.join(', ') + '.'));
     s.appendChild(add(t, a, b));
     if (d.files.points) {

@@ -7898,7 +7898,8 @@ class Session:
             # And the message drafted for the person, sent, changed, or replaced by their own words
             # (`rouh/chief_of_staff.py`). Theirs in every case: they pressed Send on it.
             with_it = files.resolve(self.session_id, msg["attachments"], who=self.me)[0] if msg.get("attachments") else []
-            await chief_drafter.Desk.moved_on(self.session_id, msg.get("text") or "", msg.get("chief_pick"), with_it)
+            await chief_drafter.Desk.moved_on(self.session_id, msg.get("text") or "", msg.get("chief_pick"), with_it,
+                                                msg.get("chief_saw"))
             try:
                 await self.typed((msg.get("text") or "").strip(), msg.get("attachments"),
                                  steer=str(msg.get("steer") or "")[:64])
@@ -8164,7 +8165,7 @@ class Session:
         # Without one the words are the sub-chat's own and the parent's draft still waits.
         if isinstance(msg.get("chief_pick"), dict):
             with_it = files.resolve(parent, attached, who=self.me)[0] if attached else []
-            await chief_drafter.Desk.moved_on(parent, text, msg["chief_pick"], with_it)
+            await chief_drafter.Desk.moved_on(parent, text, msg["chief_pick"], with_it, msg.get("chief_saw"))
         await switch_chat(made, self, tip=made)
         await self.typed(text, attached, uploaded_in=uploaded_in)
 
