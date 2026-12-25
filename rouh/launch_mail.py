@@ -90,14 +90,17 @@ def _lighter(raw: bytes) -> bytes:
     m = email.message_from_bytes(raw, policy=email.policy.default)
     part = m.get_body(preferencelist=("plain", "html"))
     out = email.message.EmailMessage()
-    for k in ("Authentication-Results", "Return-Path", "From", "Subject", "Message-ID", "In-Reply-To", "References", "Date", "Auto-Submitted", "Precedence", *HEADS):
+    for k in ("Return-Path", "From", "Subject", "Message-ID", "In-Reply-To", "References", "Date", "Auto-Submitted", "Precedence", *HEADS):
         for v in m.get_all(k) or []:
             try:
                 out[k] = str(v)
             except ValueError:
                 pass        # a second one of a header that may stand once
     out.set_content((part.get_content() if part is not None else "")[:200_000] + "\n\n[Its files are too large for here. They are in creator@rouhmail.com.]")
-    return out.as_bytes()
+    # The check of its sender goes as it was written: decoded and folded again, an envelope address in it could read
+    # like a result (`rouhmail_cases.top_check`).
+    checked = "".join(f"{k}: {v}\r\n" for k, v in m.raw_items() if k.lower() == "authentication-results")
+    return checked.encode("ascii", "surrogateescape") + out.as_bytes()
 
 
 def _hand(raw: bytes) -> dict:

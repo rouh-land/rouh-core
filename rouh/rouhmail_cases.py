@@ -82,6 +82,9 @@ def handles(who) -> bool:
 # --- who wrote ------------------------------------------------------------------------------------------------
 
 _COMMENT = re.compile(r'\([^()";\\]*\)')
+#: A plain envelope address the server had to put in quotes, for its "=" (Gmail writes one so on all it forwards,
+#: `ana+caf_=creator=rouhmail.com@example.org`): one word, with nothing in it that could end the quotes or a result.
+_QUOTED = re.compile(r"""(?<= )smtp\.mailfrom="[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+"(?= |;|$)""")
 _WORD = re.compile(r'([a-z][a-z0-9.-]*)=([^\s();"\\]*)')
 _DOMAIN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+")
 
@@ -89,11 +92,14 @@ _DOMAIN = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+")
 def checks(header: str) -> list[tuple[str, str, dict]] | None:
     """The receiving server's check as (method, result, properties), or None when it is not its own or holds
     anything it never writes. The sender's envelope address is quoted in it, and can be made to read like a
-    result (`"a; dmarc=pass"@example.com`), so a header that is not wholly of the known shape says nothing."""
+    result (`"a; dmarc=pass"@example.com`), so a header that is not wholly of the known shape says nothing. One plain
+    address in quotes (`_QUOTED`) is of it, once, and is dropped unread: it confirms nobody itself, and the other
+    results stand. rouh.land reads the header by the same rules (`rouhmail/service.py`, `_checks`)."""
     text = " ".join(str(header or "").split()).lower()
-    text = re.sub(r'\bsmtp\.remote-ip="[0-9a-f:.]+"', "", text)
+    text = re.sub(r'(?<= )smtp\.remote-ip="[0-9a-f:.]+"(?= |;|$)', "", text)
     text = _COMMENT.sub(" ", text)
-    if re.search(r'[()"\\]', text):
+    text, quoted = _QUOTED.subn("smtp.mailfrom=", text)
+    if quoted > 1 or re.search(r'[()"\\]', text):
         return None
     server, *clauses = [c.strip() for c in text.split(";")]
     if server != CHECKER:
@@ -107,6 +113,12 @@ def checks(header: str) -> list[tuple[str, str, dict]] | None:
     return out if sum(1 for method, _r, _p in out if method == "dmarc") <= 1 else None
 
 
+def top_check(msg) -> str:
+    """The topmost check, the one the receiving server wrote, as it was written. Never `msg.get`, which decodes
+    `=?us-ascii?q?...?=` wherever it stands, so an envelope address could turn into quotes, spaces and results."""
+    return next((str(v) for k, v in msg.raw_items() if k.lower() == "authentication-results"), "")
+
+
 def confirmed(raw: bytes, address: str) -> tuple[bool, str]:
     """Whether the sender's own domain confirmed that the one address in the From line wrote this, and how."""
     from .mail_alerts import _aligned, _domain, _google_default_key
@@ -117,8 +129,7 @@ def confirmed(raw: bytes, address: str) -> tuple[bool, str]:
     domain = _domain(address)
     if len(froms) != 1 or len(names) != 1 or not domain or names[0][1].strip().lower() != address:
         return False, "its From line does not name one address"
-    top = (msg.get_all("Authentication-Results") or [""])[0]
-    found = checks(str(top))
+    found = checks(top_check(msg))
     if found is None:
         return False, "the check of its sender could not be read"
 
@@ -552,5 +563,5 @@ def lost(user, remote_ids) -> None:
 
 
 __all__ = ["by_itself", "CaseBox", "Held", "PREFIX", "SWITCH", "checks", "confirmed", "from_rouh", "hand_over", "handles",
-           "let_in", "link", "lost", "number", "ours", "pass_over", "tell_failed", "tell_held", "tell_went", "too_many",
+           "let_in", "link", "lost", "number", "ours", "pass_over", "tell_failed", "tell_held", "tell_went", "too_many", "top_check",
            "waiting_in", "went"]
