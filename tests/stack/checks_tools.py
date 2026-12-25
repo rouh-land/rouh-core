@@ -127,6 +127,23 @@ def chief_of_staff(s: Stack) -> None:
     expect(code == 200 and got.get("on") == was.get("on"), f"it was not put back: {code} {str(got)[:300]}")
 
 
+@check("tool.push")
+def tool_push(s: Stack) -> None:
+    """A push Rouh sends itself (`rouh/notice_push.py`). No phone is paired here, so it must say so rather than
+    say it was sent; a phone taking one is held by `rouh/selfcheck/own_push.py` and by a person."""
+    got = s.tool("push_notification", {"title": "Stack test push", "body": "Nothing to do.", "opens": "/clockwork"})
+    expect("No phone got it" in got and "no phone is paired" in got, f"with no phone paired it said: {got[:400]}")
+    found = re.search(r"number (\d+)", got)
+    expect(found is not None, f"it did not say which notification it is: {got[:400]}")
+    code, body, _ = s.get(f"/api/notifications/one?id={found.group(1)}")
+    expect(code == 200 and "Stack test push" in body, f"it is not in the notifications: {code} {body[:200]}")
+    code, _, heads = s.get(f"/notifications/go/{found.group(1)}", follow=False)
+    to = next((v for k, v in heads.items() if k.lower() == "location"), "")
+    expect(code == 303 and to == "/clockwork", f"its address led to {code} {to!r}, not to /clockwork")
+    got = s.tool("push_notification", {"title": "Nowhere", "opens": "chat stack-test-nope"})
+    expect("Not sent" in got, f"a push to a chat that is not there was not refused: {got[:400]}")
+
+
 @check("tool.thoughts")
 def tool_thoughts(s: Stack) -> None:
     got = fine("capture_thought", s.tool("capture_thought", {"words": "The stack test thinks in plain words",
