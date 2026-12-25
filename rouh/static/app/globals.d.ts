@@ -75,7 +75,7 @@ interface Window {
   /** Printing, and saving a file, where the window can do neither (app/new_here.js). */
   RouhPaper: { must(): boolean; chat(id: string, title: string, done?: () => void): void;
     part(node: HTMLElement, title: string): void; page(html: string, title: string): void;
-    file(href: string, name: string): void };
+    file(href: string, name: string): void; open(href: string, name: string): void };
   RouhSettled?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   /** Ask Rouh's bar (app/ask_box.js); Rouh for Mac hands its key on through it. */
   RouhAsk?: { toggle(): boolean, go(path: string): boolean };

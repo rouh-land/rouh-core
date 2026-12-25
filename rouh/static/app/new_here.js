@@ -34,6 +34,7 @@ import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 import { shared } from 'app/shared.js';
 import { HTML_FRAME_CSP } from 'app/cardblocks.js';
+import { openImage } from 'app/attachments.js';
 
 /** @type {{on: string[]}} */
 var HERE = (function () {
@@ -3370,6 +3371,8 @@ function snugFileOpen(url, name, size) {
     tab.href = url;
     tab.target = '_blank';
     tab.rel = 'noopener';
+    // The apps have one window, and no tab to open it in.
+    if (paperInApp() || /** @type {any} */ (window).rouhForMac) tab.hidden = true;
     foot.append(el('span', 'snug-file-size', snugSize(size)), tab, down);
   } else if (SNUG_TEXT.test(name)) {
     kind = 'text';
@@ -7759,6 +7762,12 @@ window.RouhPaper = {
         .catch(function () { throw new Error('Rouh did not answer. Check the connection.'); })
         .then(function (r) { return paperFile(r, name); });
     });
+  },
+  /** An attached file, pressed in an app with no tabs: shown over this page when it can be, saved when it cannot. */
+  open: function (href, name) {
+    if (/\.(png|jpe?g|gif|webp)$/i.test(name)) openImage(href, name);
+    else if (/\.pdf$/i.test(name) || SNUG_TEXT.test(name)) snugFileOpen(href, name, '');
+    else window.RouhPaper.file(href, paperName(name));
   }
 };
 
@@ -7830,7 +7839,7 @@ if (paperInApp() || macMust()) {
   var PAPER_LAST = { href: '', at: 0 };
   document.addEventListener('click', function (e) {
     var t = /** @type {any} */ (e.target);
-    var a = t && t.closest ? /** @type {HTMLAnchorElement | null} */ (t.closest('a[download][href]')) : null;
+    var a = t && t.closest ? /** @type {HTMLAnchorElement | null} */ (t.closest('a[download][href], a[href^="/attachments/"]')) : null;
     if (!a || e.defaultPrevented || String(a.getAttribute('href')).charAt(0) === '#') return;
     if (!/^(blob|data):/.test(a.href) && a.origin !== location.origin) return;
     if (paperInApp() && !paperCanShare(new File(['.'], 'a.pdf', { type: 'application/pdf' }))) return;
@@ -7840,7 +7849,9 @@ if (paperInApp() || macMust()) {
     // A notice's link is pressed, and then its own handler presses a second one like it (`go`, app/notices.js).
     var again = PAPER_LAST.href === a.href && Date.now() - PAPER_LAST.at < 800;
     PAPER_LAST = { href: a.href, at: Date.now() };
-    if (!again) window.RouhPaper.file(a.href, paperName(name));
+    if (again) return;
+    if (a.hasAttribute('download')) window.RouhPaper.file(a.href, paperName(name));
+    else window.RouhPaper.open(a.href, (a.textContent || '').trim() || name);
   }, true);
 }
 

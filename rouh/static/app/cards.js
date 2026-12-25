@@ -5835,6 +5835,12 @@ window.addEventListener('message', function (e) {
       if (kept.origin === location.origin && kept.pathname.indexOf('/files/') === 0) {
         window.RouhPaper.file(kept.href, String(m.save).replace(/[\\/]+/g, ' ').slice(0, 120));
       }
+    } else if (m.open) {
+      // A file attached to the task, pressed in the same apps.
+      var held = new URL(m.href, location.href);
+      if (held.origin === location.origin && held.pathname.indexOf('/attachments/') === 0) {
+        window.RouhPaper.open(held.href, String(m.open).replace(/[\\/]+/g, ' ').slice(0, 120));
+      }
     } else if (m.out) frameOut(m.href);
     else frameGo(frame, m.href);
     return;

@@ -711,6 +711,13 @@ def follow_script() -> bytes:
         b"try{p.postMessage({type:'" + kind + b"',href:u.href,"
         b"save:a.getAttribute('download')||decodeURIComponent(u.pathname.split('/').pop())||'file'},'*')}catch(err){}"
         b"return}"
+        # A file attached to the task (`objectindex._file_row`), in the same two apps: a new tab there is no
+        # tab, so the page around opens it over itself, or saves what cannot be shown (`RouhPaper.open`).
+        b"if(u.origin===home.origin&&u.pathname.indexOf('/attachments/')===0"
+        b"&&/RouhMobile\\/|^(?!.*Safari\\/).*Macintosh.*AppleWebKit\\//.test(navigator.userAgent)){e.preventDefault();"
+        b"try{p.postMessage({type:'" + kind + b"',href:u.href,"
+        b"open:(a.getAttribute('download')||a.textContent||'').trim()||'file'},'*')}catch(err){}"
+        b"return}"
         # A file a page in a shared task links to (`taskshare.file_link`): its
         # place under the share, which the reader's page opens in a tab of its
         # own, where the browser sends the sign-in and may save a download.
