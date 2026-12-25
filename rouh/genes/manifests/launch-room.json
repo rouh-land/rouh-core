@@ -30,7 +30,8 @@
       "tells the owner at once of a leak, broken payments, a story taking off or a long outage, and of each new question",
       "starts one background job an hour at most, only when something is new, to sort the queue and answer support",
       "starts a repair of Rouh's own code only for an item the owner said yes to on rouh.land's page, four a day at most",
-      "answers the person who wrote to support (form, email or feedback), by email through rouh.land, for ordinary matters only and inside rouh.land's limits; money, law, privacy, security, abuse and press only on the owner's yes; one switch on rouh.land's Queue page stops it"
+      "takes letters written to rouh.land's published addresses out of creator@rouhmail.com every minute and hands them to rouh.land (POST /launch/mail); the originals stay in the mailbox",
+      "answers the person who wrote to support (form, email, feedback, GitHub) through rouh.land and inside its limits; money, security and complaints only on the owner's yes; one switch on rouh.land's Queue page stops it"
     ],
     "accounts": [],
     "tables": [],
@@ -38,6 +39,6 @@
       "the launch room's look, every minute (runtime._launch_room_loop)",
       "the launch room's hourly review"
     ],
-    "remove": "Delete rouh/launch_room.py, the launch_room tool and its _launch_room handler in rouh/tools.py, its names in job_policy.py, toolsides.py, toolsearch.py and worklabel.py, _launch_room_loop and _launch_hooks in rouh/runtime.py, the launch-room entry in rouh/genes/owners.json, and this manifest. rouh.land's room and the status page stay."
+    "remove": "Delete rouh/launch_room.py and rouh/launch_mail.py, the lines naming launch_mail in rouh/rouhmail_cases.py, the launch_room tool and its _launch_room handler in rouh/tools.py, its names in job_policy.py, toolsides.py, toolsearch.py and worklabel.py, _launch_room_loop and _launch_hooks in rouh/runtime.py, the launch-room entry in rouh/genes/owners.json, and this manifest. rouh.land's room and the status page stay."
   }
 }

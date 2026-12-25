@@ -418,6 +418,12 @@ def hand_over(user) -> int:
     if alerts is None or not handles(who):
         q.update(to_handle=False)  # switched off since: nothing is kept to be answered later
         return 0
+    from . import launch_mail
+
+    # Letters to rouh.land's own addresses are the launch room's to answer, on the Creator Rouh (`rouh/launch_mail.py`).
+    for pk, raw in list(q.values_list("pk", "raw").order_by("made_at", "pk")[:MOST_AT_ONCE]):
+        if launch_mail.is_support(raw):
+            RouhMailMessage.objects.filter(pk=pk).update(to_handle=False)
     rows = list(q.defer("raw").order_by("made_at", "pk")[:MOST_AT_ONCE])
     for m in rows:
         alerts.store.keep(who.user_id, who.org_id, f"{PREFIX}{m.pk}", sender=sender_said(_said_from(m)), subject=m.subject or "",

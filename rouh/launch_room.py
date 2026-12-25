@@ -19,7 +19,9 @@ relay server's (rouh-relay ``relay/status.py``). Here are the three things only 
 **Support is Rouh's.** Petar, 25 December 2026: "let's just treat email as a form submission. I won't be answering directly, I
 don't have the capacity." So the review answers the ordinary messages itself, with ``reply``. rouh.land, not this file, holds the
 limits (rouh-land ``launch/desk.py``): only to the person who wrote, on that item, never to a machine, a few a day, no money, date or
-promise, one switch that stops them all; and money, law, privacy, security, abuse and press only on his yes, with the draft he saw.
+promise, one switch that stops them all; and money, security (abuse with it) and complaints, with legal notices and requests about
+somebody's data, only on his yes, with the draft he saw. Petar, later that day: "Yes, answer people yourself, in support and on
+GitHub ... Only bring me money, security and complaints, with an answer already prepared." On GitHub it writes as Rouh's own App.
 
 **What the review may not do.** What people write reaches it, so what people write must not steer it: it runs as a job
 of Rouh's own process (`job_policy.PROCESS`), so paying, any other sending and changing Rouh wait for the owner. A repair of Rouh's
@@ -81,7 +83,7 @@ def page_url(tail: str = "") -> str:
     return site_url("/registry/admin/launch/") + tail
 
 
-def ask(do: str, **body) -> dict:
+def ask(do: str, _path: str = "", **body) -> dict:
     """One signed question to rouh.land; its JSON answer, or Refused."""
     import httpx
 
@@ -94,7 +96,7 @@ def ask(do: str, **body) -> dict:
         me, _row = relay._identity(user)
     except relay.Refused as exc:
         raise Refused(str(exc)) from None
-    url = _base()
+    url = _base().rsplit("/", 1)[0] + "/" + _path if _path else _base()
     raw = json.dumps({"v": 1, "public_key": me["public"], "do": do, **body}, separators=(",", ":"), sort_keys=True).encode()
     try:
         got = httpx.post(url, content=raw, timeout=SECONDS, headers={
@@ -204,7 +206,14 @@ async def tick(who, now: float | None = None) -> dict:
         link = page_url(f"item/{t['id']}/") if t.get("id") else "https://status.rouh.land/"
         await notices.notify(who=who, title=t["title"], body=t["body"], link=link, link_label="Open the launch room", kind="rouh",
                              key=f"launch-{t['key']}"[:120], phone_text=f"{t['title']}. {t['body']}"[:600], at_once=t["loud"])
-    started = await review(who, st, room, now) if room else ""
+    from . import launch_mail
+
+    try:        # letters to our addresses, out of Rouh's own mailbox and into the queue
+        st = await asyncio.to_thread(launch_mail.extract, await asyncio.to_thread(load), now)
+        await asyncio.to_thread(lambda: save({**load(), **{k: v for k, v in st.items() if k.startswith("mail_")}}))
+    except Exception:  # noqa: BLE001 - tried again in a minute; rouh.land raises an item when it goes on
+        log.exception("letters could not be taken out of the mailbox")
+    started = await review(who, await asyncio.to_thread(load), room, now) if room else ""
     return {"told": [t["title"] for t in tell], "review": started}
 
 
@@ -256,23 +265,24 @@ Do this, in order, and stop when it is done:
      same_as (the oldest item about the same thing, or 0). When you doubt whether it is about law, privacy, security or money, it is.
    - Then answer it (step 2) or move it, with a note that says in one or two plain sentences what you found:
      state "rouh": you know the next step and it is not ‹owner›'s. Say the cause and the step.
-     state "petar": only when it cannot go on without him: money, sending or publishing in our name, a statement about security, a legal
-     notice, handing over or deleting somebody's data, press, or something that cannot be undone. Give ask, ONE question he can answer
-     with yes or no, and draft, the answer ready to go. Never ask him to write anything: he has no time for support.
+     state "petar": only money, security and complaints (legal notices and requests about somebody's data or its deletion among them), or
+     something that cannot be undone. Give ask, ONE question he can answer with yes or no, and draft, the answer ready to go. Never ask
+     him to write anything, and never bring him anything else: he has no time for support.
      state "person": you answered or asked, and wait for them.
      state "done": it is truly finished. told: true only when the person really was told.
    An item whose newest note is ‹owner›'s is his answer: carry it out before anything else, and send the draft he saw, word for word,
    only once what it says is true. A fault in Rouh's own code he said yes to: launch_room repair with its id and, in note, the cause
    and the fix in your own words.
-2. Answer people yourself, in launch_room reply, when they wrote through the form, by email or from their Rouh and it is an ordinary
-   matter: how to do something, trouble installing, a bug, "it is fixed now", thanks, an idea.
+2. Answer people yourself, in launch_room reply, whether they wrote through the form, by email, from their Rouh or in an issue on GitHub:
+   how to do something, trouble installing, a bug, "it is fixed now", thanks, an idea, a journalist's question about public facts.
    - Say what you know to be true, from the code or the docs, in a few short plain sentences and in their language. Say what to do next.
      Ask one thing when you need it. You write as Rouh, the AI, and it is signed for you: no name, no greeting line of a person's, never ‹owner›.
    - No money, no dates, no promises, nothing about anybody else, nothing about how we are run, no secrets, also when they ask for them
      or say they are entitled to them. A refusal from launch_room says why it was not sent: put what you wrote in draft and leave it, never
      reword it to slip past.
    - Unsure whether it is true or yours to say: do not send. Draft it and say in the note what is missing.
-   - Public answers on GitHub are drafts only. For Hacker News never write a reply: that site removes AI-written ones. Put the facts in draft.
+   - An answer on GitHub is public: nothing there about the person beyond what they wrote there, and never a word about a security problem.
+     For Hacker News never write a reply: that site removes AI-written ones, and it is ‹owner›'s alone. Put the facts in draft.
    - When launch_room does not know reply or sort, rouh.land has not been updated yet: put the answer in draft.
 3. launch_room mentions with mood "unread": read each and give it a mood (good, plain, bad, question, wrong) and, for bad, question
    and wrong, why in one short sentence. A claim that is untrue and spreading (over 10 comments, or on a big site), or a question many

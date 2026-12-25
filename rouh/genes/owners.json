@@ -5015,7 +5015,8 @@
    "name": "Launch room",
    "what": "rouh.land's launch room worked by the Creator Rouh: read and changed by a signed tool, looked at every minute for what cannot wait, and reviewed every hour.",
    "files": [
-    "rouh/launch_room.py"
+    "rouh/launch_room.py",
+    "rouh/launch_mail.py"
    ]
   },
   "hosted-rouhs": {
