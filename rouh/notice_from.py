@@ -14,6 +14,11 @@ notification ever kept says it too. In this order, the first that holds:
 
 A kind that says it by itself, such as Email or Morning brief, gets nothing more. The ones on screen are read
 together, in a few queries however many there are.
+
+A press on the notification goes there (`tap`), on the screen and on a phone. The owner, the same day: "can the
+notification also take me to that chat when I click it? Knowing the name is good, but I don't want to go
+searching for it." One whose press already has a purpose of its own keeps it (`OWN_PRESS`, and any that asks a
+decision): its words still lead to the chat.
 """
 from __future__ import annotations
 
@@ -35,6 +40,10 @@ MADE = (
     ("tripwire", "From Rouh's permission switch"),
 )
 MADE_BY_KIND = {"apps": "From Rouh's check of your apps", "alarm": "From Rouh's check of itself", "rouh": "From Rouh itself"}
+
+#: Kinds with something only the person can do, in a place that is not the chat: a step in the live browser, a
+#: payment his bank asks about. A press on one opens the notification, with the way to that step.
+OWN_PRESS = frozenset({"handoff", "browser", "payment"})
 
 _RUN_KEY = re.compile(r"^(?:job|handoff):([^:]+):")
 _TRIAL = re.compile(r"^/evolution/testing/(\d+)")
@@ -127,13 +136,17 @@ def _made_words(row, maker: str) -> str:
 
 def of(who, rows) -> dict[int, dict]:
     """Where each of these notifications came from, by its id: `kind` ("chat", "task" or "rouh"), `words` as
-    the screen says them, and `href`, the chat or the task it is, "" for Rouh's own. Never raises: a
-    notification is drawn without it rather than not at all."""
+    the screen says them, `href`, the chat or the task it is, "" for Rouh's own, and `tap`, whether a press on
+    the notification goes there. Never raises: a notification is drawn without it rather than not at all."""
     rows = list(rows or ())
     if not rows:
         return {}
     try:
-        return _of(who, rows)
+        out = _of(who, rows)
+        for row in rows:
+            if row.id in out:
+                out[row.id]["tap"] = bool(out[row.id]["href"]) and not row.decision_id and row.kind not in OWN_PRESS
+        return out
     except Exception:  # noqa: BLE001
         log.exception("where %d notifications came from could not be read", len(rows))
         return {}

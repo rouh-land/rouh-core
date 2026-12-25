@@ -352,8 +352,9 @@ export interface Notice {
   deployed?: string;
   /** Every place it leads, each a button of its own, or [] for one with `link` alone. */
   links?: NoticeLink[];
-  /** Which chat or task it came from, by name, or what of Rouh's own made it (`rouh/notice_from.py`); null when its kind says so. */
-  from?: { kind: 'chat' | 'task' | 'rouh'; words: string; href: string } | null;
+  /** Which chat or task it came from, by name, or what of Rouh's own made it (`rouh/notice_from.py`); null when its kind says so.
+   *  `tap`: a press on the notice itself goes to `href`. */
+  from?: { kind: 'chat' | 'task' | 'rouh'; words: string; href: string; tap?: boolean } | null;
   /** Everything under `body`, its overview, or "": a finished job's one result (26 November 2026). */
   details?: string;
 }

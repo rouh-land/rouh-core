@@ -27781,6 +27781,25 @@
     "line": "Leave today without a focus"
    }
   },
+  "s6-notice-from": {
+   "at": [
+    ".nt-card .nt-from-go",
+    "#nfBody .nf-from"
+   ],
+   "name": "Where it came from",
+   "say": "The chat or task this notification came from, by its name. Press it to open that chat or task; pressing anywhere on the notification that is not a button does the same, and marks it handled.",
+   "guide": [
+    "notifications#The bell and its list"
+   ],
+   "line": "Open the chat or task it came from",
+   "area": "top",
+   "where": "under a notification's title",
+   "own_name": true,
+   "first": {
+    "say": "The chat or task this notification came from, by its name. Press it to open that chat or task; pressing anywhere on the notification that is not a button does the same, and marks it handled.",
+    "line": "Open the chat or task it came from"
+   }
+  },
   "s6-notice-side": {
    "at": [
     ".nt-card .nt-side"

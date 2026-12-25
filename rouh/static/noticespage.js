@@ -22,6 +22,10 @@
      decision it asks drawn as decisions are (`kit.decision`); opened, it is
      read. Its places are links: a plain press goes there and clears it, as
      the column does (fr_a7c05457e6a3); a new tab leaves it be.
+   - A press on a notification goes to the chat or task it came from, and so do its
+     "From the chat ..." words (Petar, 25 December 2026: "can the notification also take
+     me to that chat when I click it?"). The icon's column still opens it here, its other
+     controls keep their own jobs, and words dragged over are only chosen, to copy.
    - Pick some, or every one in the view, and mark them read or unread, or
      clear them; Clear these clears exactly what the view shows; Clear by
      clears by a rule (already read, older than 7 or 30 days, one kind, all).
@@ -1155,6 +1159,19 @@
   /** Whether opening it shows more than the row already does: its details, or a decision. */
   function hasMore(n) { return !!(n.details || n.decision); }
 
+  /** A link to somewhere a notification leads: a plain press goes there (`follow`), and
+   *  everything else a link does is the browser's. @param {any} n @param {string} href @param {string} cls */
+  function placeLink(n, href, cls) {
+    var a = /** @type {HTMLAnchorElement} */ (el('a', cls));
+    a.href = href;
+    a.addEventListener('click', function (e) {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      follow(n, href);
+    });
+    return a;
+  }
+
   /** One notification's card, on one grid (Petar, 28 November 2026): the pick and the icon
    *  centred on the title's line; the icon's whole column, top to bottom, the one way to open
    *  and fold it, its two chevrons pointing apart to open and together to fold; the title plain
@@ -1229,9 +1246,15 @@
     if (n.group && n.group_name) {
       tags.appendChild(button('nf-tag nf-tag-btn', n.group_name, function () { setView({ sub: n.group }); }, 'Only the jobs in ' + n.group_name));
     }
-    // Which chat or task it came from, or what of Rouh's own made it (`rouh/notice_from.py`). A task's own tag says it already.
-    if (n.from && n.from.kind !== 'task') tags.appendChild(el('span', 'nf-tag', n.from.words));
-    (n.tasks || []).slice(0, 2).forEach(function (task) {
+    // Which chat or task it came from, a link there, or what of Rouh's own made it (`rouh/notice_from.py`).
+    var from = n.from && n.from.href;
+    if (from) {
+      var came = placeLink(n, from, 'nf-tag nf-from');
+      came.textContent = n.from.words;
+      tags.appendChild(came);
+    } else if (n.from) tags.appendChild(el('span', 'nf-tag', n.from.words));
+    // The task those words name is not said again; the Task filter narrows to it.
+    (n.tasks || []).filter(function (task) { return from !== '/task/' + task.id; }).slice(0, 2).forEach(function (task) {
       tags.appendChild(button('nf-tag nf-tag-btn', 'Task ' + task.name, function () { setView({ task: task.id }); }, 'Only the ones about ' + task.id));
     });
     if (n.state === 'dismissed') tags.appendChild(el('span', 'nf-tag', 'Dismissed'));
@@ -1254,8 +1277,7 @@
       go.appendChild(rl);
     }
     placesOf(n).forEach(function (p) {
-      var a = /** @type {HTMLAnchorElement} */ (el('a', 'nf-place'));
-      a.href = p.href;
+      var a = placeLink(n, p.href, 'nf-place');
       a.innerHTML = svg(GLYPH.go, 12);
       a.appendChild(document.createTextNode(p.word));
       a.title = p.title && p.title !== p.word ? p.title : 'Open the ' + p.word.toLowerCase();
@@ -1263,11 +1285,6 @@
       var outside = p.href.charAt(0) !== '/' || p.href.charAt(1) === '/';
       if (outside) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
       if (p.href.indexOf('/files/') === 0) a.setAttribute('download', decodeURIComponent(p.href.split('/').pop() || ''));
-      a.addEventListener('click', function (e) {
-        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        follow(n, p.href);
-      });
       go.appendChild(a);
     });
     if (go.childNodes.length) row.appendChild(go);
@@ -1316,6 +1333,14 @@
       main.appendChild(tg);
     }
     li.appendChild(main);
+    if (n.from && n.from.tap && kit().pressGoes) {
+      // The card itself goes where it came from; its controls, and the words opened to read, do not.
+      main.classList.add('goes');
+      kit().pressGoes(main, 'a, button, summary, .nf-acts, .nf-whole', function (e) {
+        if (e.metaKey || e.ctrlKey) window.open(n.from.href, '_blank');
+        else follow(n, n.from.href);
+      });
+    }
     if (stackOpen) {
       var rest = el('div', 'nf-stack-rest');
       var ul = el('ul', 'nf-rows');

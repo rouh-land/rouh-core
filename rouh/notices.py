@@ -1135,6 +1135,7 @@ def one(who, ident) -> dict | None:
         return None
     got = notice_from.put(who, [row], [as_dict(row)])[0]
     got["kind_name"] = kind_name(row.kind)
+    got["pushed"] = str(row.key or "").startswith("push:")     # Rouh's own push (`notice_push.PUSHED`)
     places, tasks = _leads({"link": row.link, "links": row.links, "decision_id": row.decision_id})
     got["to"] = sorted(places)
     got["tasks"] = [{"id": f, "name": n} for f, n in tasks.items()]

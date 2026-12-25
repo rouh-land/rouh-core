@@ -2320,11 +2320,11 @@
      ],
      "how": [
       "Each notification is sealed (encrypted) for your phone alone before it leaves Rouh. It travels to Apple through a small server of Rouh's, and neither of them can read it. Only your phone can open it.",
-      "Press a notification and the app opens it on Notifications, already signed in, with all of its words and where it leads. One you asked Rouh to send opens the place you chose.",
+      "Press a notification and the app opens the chat or task it came from, already signed in. One from neither, or that waits for you, such as a decision, opens on Notifications with all of its words. One you asked Rouh to send opens the place you chose.",
       "Press and hold it to read the whole of it without opening the app. Its buttons are there too, such as Open result, Open chat, Reply and Dismiss. To go back up in a long one, press Back to top: pulling down closes it.",
       "Decisions, reminders and messages come with a sound, also while a Focus is on. The rest arrives quietly. What you read or dismiss in Rouh leaves the phone too, and what you dismiss on the phone is dismissed in Rouh.",
       "Ask for one in any chat, with what it should say and what it should open: this chat, a task, a page or a website. Rouh says whether your phone's service took it, or why not.",
-      "If a notification cannot be opened, the phone says only Rouh needs you,.",
+      "If a notification cannot be opened, the phone says only Rouh needs you.",
       "If no phone can take a notification, Rouh sends it to Telegram instead, when Telegram is connected. One you asked for is not sent there by itself: Rouh tells you it did not go."
      ],
      "says": [
@@ -3204,14 +3204,14 @@
       {
        "title": "The bell and its list",
        "text": [
-        "The bell, at the top of the menu, shows how many are unread and opens the Notifications page. A new notification drops in at the top of the screen: open it where it leads, dismiss it, or press Later to put it away under the bell, still unread.",
-        "When several wait, List recent shows the newest in a column, where Clear all dismisses them, and All notifications opens the page. Each says which chat or task it came from. Press the strip with the icon, on its left, to read all of it; its own button does its one action, such as opening the run or the decision."
+        "The bell, at the top of the menu, shows how many are unread and opens the Notifications page. A new notification drops in at the top of the screen: press it to go to the chat or task it came from, dismiss it, or press Later to put it away under the bell, still unread.",
+        "When several wait, List recent shows the newest in a column, where Clear all dismisses them, and All notifications opens the page. Each says which chat or task it came from, and a press on it goes there. Press the strip with the icon, on its left, to read all of it; its own buttons do the rest, such as opening the run or the decision."
        ]
       },
       {
        "title": "The Notifications page",
        "text": [
-        "Every notification Rouh kept, newest first, with search. Mark read or dismiss each one, pick several and act on them together, show the dismissed ones and restore them, and Undo what you just did."
+        "Every notification Rouh kept, newest first, with search. Press one to go to the chat or task it came from, or its icon to read all of it here. Mark read or dismiss each one, pick several and act on them together, show the dismissed ones and restore them, and Undo what you just did."
        ]
       },
       {

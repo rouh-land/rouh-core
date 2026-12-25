@@ -17,7 +17,8 @@
  *   stack  something new: the newest notice drops in at the top, the others
  *          as layers under it. Left, it is dismissed and the next one is on
  *          top; right, it goes where it leads, and is dismissed; up, the whole
- *          stack is put away under the bell; a tap opens the column.
+ *          stack is put away under the bell; a tap goes to the chat or task
+ *          it came from, or opens the column for one from neither.
  *   list   the column, from a tap on the stack or a press on the bell: every
  *          notice of the last week, newest first, scrolling: New over the
  *          last day's, Earlier over the rest (`listed`). A press on its
@@ -35,6 +36,15 @@
  * the cross on a card, the grip under the stack, and the buttons inside an
  * opened notice. A drag that starts on a notice's words in the column is the
  * mouse choosing them, not a swipe.
+ *
+ * A press on a notice goes to the chat or task it came from. Petar, 25 December
+ * 2026: "can the notification also take me to that chat when I click it?
+ * Knowing the name is good, but I don't want to go searching for it." So its
+ * "From the chat ..." is a link there, and a press anywhere on the card that is
+ * not a control does the same (`pressGoes`), on the top card and in the column.
+ * The strip with the icon still opens it, words can still be chosen, and one
+ * from no chat or task, or that asks a decision, is pressed as it always was
+ * (`from.tap`, `rouh/notice_from.py`).
  *
  * A notice that has been followed has done its job. Petar, 11 October 2026
  * (fr_a7c05457e6a3): "When I tap on the button to visit something for link
@@ -59,8 +69,9 @@
  * tappable and have a little icon to tell you that. Also remove the see more
  * link. It is annoying because it is close to the other buttons below." So in
  * the column a notice's words are only words, to be chosen and copied, and
- * there is no See more under them. The top card of the stack still opens the
- * column wherever it is pressed: nothing is opened in place there.
+ * there is no See more under them. The top card of the stack opens the column
+ * from its strip, and wherever it is pressed when it came from no chat or task:
+ * nothing is opened in place there.
  *
  * A tab left behind by a deploy says nothing of its own about it: the finished
  * run that put the new build live carries the Reload on its notice (`ranHere`):
@@ -316,6 +327,29 @@ function goLink(n, href, cls) {
   return a;
 }
 
+/** Where a press on the notice itself goes: the chat or task it came from, or "" for one whose
+ *  press is as it always was. @param {Notice} n */
+function pressPlace(n) { return n.from && n.from.tap ? n.from.href : ''; }
+
+/** Whether words inside `node` are chosen, to copy. @param {HTMLElement} node */
+function chosenIn(node) {
+  var sel = window.getSelection();
+  return !!(sel && !sel.isCollapsed && (node.contains(sel.anchorNode) || node.contains(sel.focusNode)));
+}
+
+/** A press on `node` runs `run`, unless it is on something of its own (`skip`, a selector) or is
+ *  a mouse dragged across the words to choose them, or letting go of chosen ones.
+ *  @param {HTMLElement} node @param {string} skip @param {(e: MouseEvent) => void} run */
+function pressGoes(node, skip, run) {
+  var had = false, x = 0, y = 0;
+  node.addEventListener('pointerdown', function (e) { had = chosenIn(node); x = e.clientX; y = e.clientY; }, true);
+  node.addEventListener('click', function (e) {
+    if (e.defaultPrevented || !(e.target instanceof Element) || e.target.closest(skip)) return;
+    if (had || chosenIn(node) || Math.hypot(e.clientX - x, e.clientY - y) > MOVE_PX) return;
+    run(e);
+  });
+}
+
 /** What a swipe right, or its button, says it will do: where it leads, or else a Reload.
  *  @param {Notice} n */
 function goWord(n) {
@@ -444,7 +478,7 @@ function tally() {
 /** One notice. @param {Notice} n @param {'stack' | 'list'} where */
 function cardFor(n, where) {
   var opened = where === 'list' && NT.open === n.id;
-  var card = el('div', 'nt-card' + (opened ? ' open' : '') + (isRead(n) ? '' : ' unread'));
+  var card = el('div', 'nt-card' + (opened ? ' open' : '') + (isRead(n) ? '' : ' unread') + (pressPlace(n) ? ' goes' : ''));
   card.setAttribute('data-id', String(n.id));
   card.setAttribute('role', 'article');
   card.setAttribute('aria-label', n.title);
@@ -475,7 +509,14 @@ function cardFor(n, where) {
   top.appendChild(when);
   main.appendChild(top);
   // Which chat or task it came from, or what of Rouh's own made it (`rouh/notice_from.py`).
-  if (n.from) main.appendChild(el('p', 'nt-from', n.from.words));
+  if (n.from) {
+    var came = main.appendChild(el('p', 'nt-from', n.from.href ? null : n.from.words));
+    if (n.from.href) {
+      var there = goLink(n, n.from.href, 'nt-from-go');
+      there.textContent = n.from.words;
+      came.appendChild(there);
+    }
+  }
   // Opened, a decision says its question itself, in its own card; anything else says every
   // word of it, drawn as the markdown it is.
   // Its details, when it has them, under the overview (a finished job's one result).
@@ -674,7 +715,7 @@ function decisionIn(id) {
 
 /* ---------- what a person does with one ---------- */
 
-/** The strip's press, or in the stack a press anywhere on the card.
+/** The strip's press, or in the stack a press anywhere on a card that has no chat or task to go to.
  *  @param {Notice} n @param {'stack' | 'list'} where */
 function tap(n, where) {
   if (where === 'stack') {
@@ -961,8 +1002,20 @@ function swipeable(card, n, where) {
   var face = /** @type {HTMLElement} */ (card.querySelector('.nt-face'));
   /** @type {{x: number, y: number, t: number, id: number, axis: string, dx: number, dy: number} | null} */
   var drag = null;
+  // A swipe that ends over the card is a swipe, never a press on it or on its link as well.
+  var swiped = false;
+  card.addEventListener('click', function (e) {
+    if (!swiped) return;
+    swiped = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  if (pressPlace(n)) {
+    pressGoes(card, 'button, a, summary, .nt-open, .err-tech, .nt-md', function () { follow(n, pressPlace(n)); });
+  }
   card.addEventListener('pointerdown', function (e) {
-    if (e.button || (e.target instanceof Element && e.target.closest('button, a, .nt-open, .err-tech'))) return;
+    swiped = false;
+    if (e.button || (e.target instanceof Element && e.target.closest('button, a:not(.nt-from-go), .nt-open, .err-tech'))) return;
     // In the column a mouse dragged across the words is choosing them to copy.
     if (where === 'list' && e.pointerType === 'mouse' && e.target instanceof Element &&
         e.target.closest('.nt-title, .nt-body')) return;
@@ -977,6 +1030,7 @@ function swipeable(card, n, where) {
       else if (where === 'stack' && dy < 0) drag.axis = 'y';
       else { drag = null; return; }      // a scroll of the column, the browser's
       try { card.setPointerCapture(e.pointerId); } catch (err) {}
+      swiped = true;
       card.classList.add('dragging');
     }
     drag.dx = dx; drag.dy = dy;
@@ -999,9 +1053,10 @@ function swipeable(card, n, where) {
     card.removeAttribute('data-pull');
     var speed = (d.axis === 'x' ? Math.abs(d.dx) : -d.dy) / Math.max(1, performance.now() - d.t);
     if (!d.axis) {
-      // Only the top card of the stack opens from a press anywhere on it; in the column the
-      // words are left to be chosen and copied, and the strip opens it (`side`).
-      if (!cancelled && where === 'stack') tap(n, where);
+      // One that came from a chat or task goes there, by the click that follows (`pressGoes`).
+      // Of the others only the top card of the stack opens from a press anywhere on it; in the
+      // column the words are left to be chosen and copied, and the strip opens it (`side`).
+      if (!cancelled && where === 'stack' && !pressPlace(n)) tap(n, where);
       return;
     }
     if (d.axis === 'y') {
@@ -1480,7 +1535,8 @@ window.RouhNoticesKit = {
   markdown: function (text) { return renderMarkdown(text); },
   decision: function (id) { return decisionIn(id); },
   reloadable: function (n) { return ranHere(n); },
-  go: function (href, n) { return go(href, n); }
+  go: function (href, n) { return go(href, n); },
+  pressGoes: pressGoes
 };
 
 /* ---------- What went wrong, in two layers (item 15 of task 197-09, 19 December 2026) ----------

@@ -7,8 +7,11 @@ make wave 2 and 'later'. One shot - everything". What was agreed there: **the pu
 and the Notifications page is the room.**
 
 - **Words.** A push says the notice's title and its short overview (`notices.as_dict`, "body"), never
-  its details, and last which chat or task it came from (`notice_from.py`). A plain tap opens Rouh Mobile on the Notifications page with that notice open
-  (`/notifications?open=<id>`), where every word and every place it leads are; on an iPhone a press
+  its details, and last which chat or task it came from (`notice_from.py`). A plain tap opens that chat or
+  task (`tap_path`; Petar, 25 December 2026: "can the notification also take me to that chat when I click
+  it?"). One that came from neither, asks a decision or has a step only he can do opens the Notifications
+  page with that notice open (`/notifications?open=<id>`), where every word and every place it leads are;
+  on an iPhone a press
   and hold shows the whole of it in the notification itself (the app's content extension asks for it
   with `card`).
 - **Buttons, by what it is** (`actions_of`), at most three: a finished job, *Open result* and
@@ -203,12 +206,20 @@ def shape_of(row) -> str:
 
 
 def open_path(row) -> str:
-    """A plain tap: the notice itself on the Notifications page, open, with every word and place; for one
+    """The notice itself on the Notifications page, open, with every word and place; for one
     Rouh pushed itself, the place it names, through an address that marks it read on the way and can lead
     to another site too (`web/notifications.go`), which a phone's push itself never may."""
     if is_pushed(row) and row.link:
         return f"/notifications/go/{int(row.id)}"
     return f"/notifications?open={int(row.id)}"
+
+
+def tap_path(row, came: dict | None) -> str:
+    """A plain tap: the chat or task it came from (`came`, `notice_from.of`), through the address that marks it
+    read on the way and finds the place as it is then; `open_path` for any other."""
+    if came and came.get("tap") and not is_pushed(row):
+        return f"/notifications/go/{int(row.id)}"
+    return open_path(row)
 
 
 def _result_place(row) -> str:
@@ -338,6 +349,7 @@ def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> di
     elif shape_of(row) == "chat":
         kind = "message"
     title, short = plain_words(title) or "Rouh", plain_words(short)
+    came = None
     if kind != "approval":
         # Which chat or task it came from, or what of Rouh's own made it, as its last line.
         from . import notice_from
@@ -345,7 +357,7 @@ def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> di
         came = notice_from.of(who, [row]).get(row.id)
         if came:
             short = f"{short}\n{came['words']}".strip()
-    plain = mobile.plain_of(kind, title, short, open_path(row),
+    plain = mobile.plain_of(kind, title, short, tap_path(row, came),
                             decision=decision if kind == "approval" else None,
                             notification_id=f"notice-{int(row.id)}")
     plain.update({
@@ -559,7 +571,7 @@ def card(rec: dict, notice_id) -> dict:
     """One notice whole, for the phone's own view of it (the iPhone's press and hold): its overview,
     its details, where it leads, its buttons, and the decision it asks, as the phone shows one."""
     from . import decisions as decisions_mod
-    from . import mobile
+    from . import mobile, notice_from
 
     row = _row_of(rec, notice_id)
     n = _notices()
@@ -572,7 +584,7 @@ def card(rec: dict, notice_id) -> dict:
            "links": [{"label": x["label"], "path": _local(x["href"])} for x in one["links"]
                      if _local(x.get("href"))],
            "actions": actions_of(row, decision), "buttons": buttons_of(row, decision),
-           "path": open_path(row)}
+           "path": tap_path(row, notice_from.of(who, [row]).get(row.id))}
     if is_pushed(row) and row.link and not _local(row.link):
         out["links"].insert(0, {"label": row.link_label or "Open", "path": open_path(row)})
     if not out["links"] and _local(row.link):
@@ -650,4 +662,4 @@ async def reply(rec: dict, notice_id, text: str) -> dict:
 
 __all__ = ["JOB", "LOUD_KINDS", "PUSHED", "act", "actions_of", "buttons_of", "card", "chat_of", "loud",
            "plain_for", "plain_words", "push_sync", "reach", "recent", "reply", "send",
-           "still_open", "take_back", "thread_of", "withdraw", "withdraw_later"]
+           "still_open", "take_back", "tap_path", "thread_of", "withdraw", "withdraw_later"]

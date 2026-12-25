@@ -108,6 +108,29 @@ def opens() -> None:
         expect(len(went) == before, "a push to nowhere went all the same")
 
 
+@check("own_push", "a tap on a notification goes to the chat it came from",
+       "one from a chat goes there, on the phone and on the screen; one that asks a decision, has a step only the "
+       "person can do or came from no chat opens as itself", needs_db=True)
+def taps() -> None:
+    from rouh import notice_from, notice_push, notices
+    from rouh.models.objects import Chat
+
+    who = _who()
+    Chat.objects.get_or_create(id="chat-check-tap", defaults={
+        "title": "Oven repairs", "last_spoke": 0.0, "created_at": 0.0})
+
+    def tapped(link, kind="job", decision=None):
+        row = notices._model()(id=1, user_id=who.user_id, org_id=who.org_id, kind=kind, title="The oven", body="",
+                               link=link, links=[], decision_id=decision, key="", created_at=0.0)
+        came = notice_from.of(who, [row]).get(1)
+        return notice_push.tap_path(row, came), bool(came and came["tap"])
+    itself = ("/notifications?open=1", False)
+    expect(tapped("/chat/chat-check-tap") == ("/notifications/go/1", True), "one from a chat does not go to its chat")
+    expect(tapped("/chat/chat-check-tap", decision=7) == itself, "one that asks a decision goes past its question")
+    expect(tapped("/chat/chat-check-tap", kind="handoff") == itself, "one with a step for the person goes past it")
+    expect(tapped("/brief", kind="brief") == itself, "one from no chat does not open as itself")
+
+
 @check("own_push", "the answer names the place a press opens",
        "the first push ever sent went to the wrong one of two chats, and its answer said only an id", needs_db=True)
 def named() -> None:

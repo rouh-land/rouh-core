@@ -19,8 +19,10 @@ follow and clear (`rouh/notices.py`, `noticespage.js`).
     POST /api/notifications/undo     {changed: [[id, state], ...]}: puts them back
     GET  /api/notifications/one      ?id=: one notification whole, for a push's tap that opens it
                                      on the page when the view does not list it
-    GET  /notifications/go/<id>      where a push Rouh sent itself leads: marks it read and goes there,
-                                     in Rouh or to another site (`notice_push.open_path`)
+    GET  /notifications/go/<id>      where a tap on a push leads: marks it read and goes there, to the
+                                     chat or task it came from (`notice_push.tap_path`), or, for one
+                                     Rouh sent itself, to its place, in Rouh or on another site
+                                     (`notice_push.open_path`)
 
 Only the signed-in person's own, always asked for by their organisation and account together
 (`who`), and every open tab of theirs is told the list moved (`notices.tell`), so the bell and
@@ -101,7 +103,8 @@ async def go(request: HttpRequest, ident: int):
     back = f"/notifications?open={int(ident)}"
     if await asyncio.to_thread(notices.act, me, [int(ident)], "read"):
         await notices.tell(me)
-    link = str(got.get("link") or "")
+    came = got.get("from") or {}
+    link = str(got.get("link") or "") if got["pushed"] else came["href"] if came.get("tap") else ""
     if link.startswith("/"):
         return HttpResponseRedirect(mobile.safe_path(link), status=303)
     host = urlsplit(link).hostname if link.startswith(("https://", "http://")) else ""
