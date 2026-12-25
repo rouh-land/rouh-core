@@ -1662,7 +1662,7 @@ def _propose(doc: dict, row: dict, rel: dict, by: str, work: Path, plan: dict, c
                "at": time.time(), "by": by, "master_change": row["master"], "unit": [r["master"] for r in unit],
                "change_status": "copied" if copied else "adapted", "backup": backup,
                "reason": plan.get("reason", "Every touched file still matched master."),
-               "continuation": rel}
+               "continuation": rel, "start": getattr(u, "THIS_START", "")}
     u._change(pending=pending)
     # The protected core owns every gate. From core 1.1 it checks each exact copy against the release
     # commit, and a change that is all exact copies (not a database change) needs no model's proof.
@@ -1712,11 +1712,15 @@ def _propose(doc: dict, row: dict, rel: dict, by: str, work: Path, plan: dict, c
     if not answer.get("ok"):
         u._change(pending=None)
         raise CoreRefused(u._plain_refusal(str(answer.get("refused") or "The protected core refused it.")))
-    finish(pending, answer.get("point") or {})
+    finish(pending, answer.get("point") or {}, start=getattr(u, "THIS_START", ""))
     return True
 
 
-def finish(pending: dict, point: dict) -> None:
+def finish(pending: dict, point: dict, start: str = "") -> None:
+    """The change is live. `start` is the start of Rouh that handed it over and is about to be started
+    again on it; without it (`code_update.reconcile`) `pending` says which start that was. Until 25
+    December 2026 the start that found the change already live, having been started again on it, wrote
+    itself down here, and so waited RESTART_WAIT, fifteen minutes, for a restart that had already been."""
     doc = ledger()
     unit = pending.get("unit") or [pending["master_change"]]
     for row in doc.get("changes", []):
@@ -1733,7 +1737,7 @@ def finish(pending: dict, point: dict) -> None:
     # Which start of Rouh took it: that start runs the code from before the change and is about to be
     # started again on it, so the walk goes on only from the next start (code_update._restarting).
     u._change(pending=None, busy=None, continue_update={"release": pending["continuation"], "by": pending["by"],
-                                                        "start": getattr(u, "THIS_START", ""), "at": time.time()})
+                                                        "start": start or pending.get("start") or "", "at": time.time()})
 
 
 def join(doc: dict, i: int, rel: dict, by: str, work: Path, start: str, refused: str) -> bool:

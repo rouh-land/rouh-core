@@ -3,7 +3,7 @@
 tests/stack/run.sh starts the real stack and then runs this on the test machine:
 
     python3 tests/stack/smoke.py --url http://127.0.0.1:8420 --features CONTAINERS.md \\
-        --compose "docker compose -p rouh-stack-test ..." --out DIR [--only ID,ID]
+        --compose "docker compose -p rouh-stack-test ..." --out DIR [--only ID,ID] [--part NAME]
 
 CONTAINERS.md is the one list of what a Rouh can do and whether the containers carry it. Each row
 has an id and a status; every row whose status is **works** names a check here by that id, and
@@ -38,6 +38,33 @@ CHECKS: dict[str, callable] = {}
 #: the others did, after them.
 LAST: set[str] = set()
 FINAL: set[str] = set()
+
+
+#: The parts a whole run may be split into, each on a stack of its own, so they run at the same time
+#: (.github/workflows/stack-tests.yml; Petar, 25 December 2026: "Can we make them much faster, for
+#: example by running them in parallel?"). Every row belongs to exactly one part by `part_of`: a row
+#: named nowhere here is in "features", so a new one is never left out, and tests/stack/whole.py
+#: fails unless the parts together passed every row CONTAINERS.md says works. Without --part one run
+#: checks everything, in the same order as ever. Checks that build on each other stay in one part.
+PARTS: dict[str, tuple[str, ...]] = {
+    # What changes the code that runs, and the copies of a Rouh that has done so. import.existing stops
+    # its stack, so it is last there.
+    "changes": ("guard.change-step", "guard.undo", "self.improve", "self.deploy", "self.gene-log",
+                "creator.push-main", "creator.merge-runs", "nightly.base-patch", "backup.daily",
+                "one.attach-late", "one.deploy-keeps-runs", "core.deploy-waits-for-answers", "import.existing"),
+    "updates": ("updates.press", "updates.ride"),
+    "updates-sensitive": ("updates.security-database-frontier", "updates.stuck", "updates.history-rewrite"),
+    "genes": ("gene.*", "page.*", "nightly.synapse"),
+    "features": (),
+}
+
+
+def part_of(row: str) -> str:
+    """The one part a row of CONTAINERS.md is checked in."""
+    for name, rows in PARTS.items():
+        if any(row == r or (r.endswith("*") and row.startswith(r[:-1])) for r in rows):
+            return name
+    return "features"
 
 
 class Failed(AssertionError):
@@ -112,6 +139,8 @@ class Stack:
         self.chat = ""
         self._ready: dict = {}
         self.setup_url = ""
+        #: The part this run checks (PARTS), "" for a whole run.
+        self.part = ""
 
     # The containers themselves, for what only happens between them.
     def run(self, service: str, script: str, *, user: str | None = None, timeout: float = 120,
@@ -921,6 +950,7 @@ def main() -> int:
     ap.add_argument("--compose", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", default="")
+    ap.add_argument("--part", default="", choices=["", *PARTS], help="only this part's rows, after the first run (PARTS)")
     ap.add_argument("--cookie", default="", help="a signed-in cookie from an earlier run here (cookie.txt), to skip the first run")
     ap.add_argument("--setup-url", default="", help="the setup address, when the core's log is not to hand")
     a = ap.parse_args()
@@ -929,6 +959,7 @@ def main() -> int:
     rows = read_features(Path(a.features))
     only = {i for i in a.only.split(",") if i}
     s = Stack(a.url, a.compose, out)
+    s.part = a.part
     s.setup_url = a.setup_url
     s.cookie = a.cookie
     results = []
@@ -938,6 +969,8 @@ def main() -> int:
     turned_on = False
     for row in order:
         if only and row["id"] not in only and row["id"] != "first-run":
+            continue
+        if a.part and part_of(row["id"]) != a.part and row["id"] != "first-run":
             continue
         fn = CHECKS.get(row["id"])
         if row["id"] == "first-run" and s.cookie:
@@ -977,7 +1010,7 @@ def main() -> int:
             print(f"{row['now']:<8}  {row['id']}: {why[:300]}", flush=True)
     bad = [r for r in results if r["now"] in ENFORCED and r["result"] != "passed"]
     counts = {st: sum(1 for r in rows if r["now"] == st) for st in STATUSES}
-    summary = {"ok": not bad, "checked": len(results), "failed": [{"id": r["id"], "why": r["why"]} for r in bad],
+    summary = {"ok": not bad, **({"part": a.part} if a.part else {}), "checked": len(results), "failed": [{"id": r["id"], "why": r["why"]} for r in bad],
                "now_pass": [r["id"] for r in results if r["now"] not in ENFORCED and r["result"] == "passed"],
                "counts": counts}
     (out / "results.json").write_text(json.dumps({"summary": summary, "results": results}, indent=1))

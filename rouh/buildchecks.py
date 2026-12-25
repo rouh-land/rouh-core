@@ -37,8 +37,8 @@ Each check runs only when the change touches its paths, as each guard did, unles
 
 It prints one line per check on stderr and a last line on stdout, `BUILDCHECKS {...}`: `ok`, the
 checks that ran and passed, and on a failure `failed` with its `key`, the `flag` land.sh answers with
-(`types=false`, `duplicate=true` ...) and `why`, the sentence that is said. It stops at the first
-failure, as land.sh did. Standard library only, so it runs from a bare copy.
+(`types=false`, `duplicate=true` ...) and `why`, the sentence that is said. It answers at the first
+failure, as land.sh did; with `--tree` the checks run side by side. Standard library only, so it runs from a bare copy.
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -484,14 +485,22 @@ KINDS = ("diff", "code")
 
 
 def run(ctx: Ctx, kinds=KINDS, only=None, skip=()) -> dict:
-    """Runs the checks of `kinds` in order, stopping at the first that fails. The answer as a dict."""
+    """Runs the checks of `kinds`, and answers at the first in order that fails. The answer as a dict.
+
+    On a folder (`--tree`, inside the protected core's sandbox) every check only reads the same files
+    in a process of its own, so they run side by side: one after another they were a minute, half of
+    every check of a change, which each Rouh pays for each change it takes and the stack test a dozen
+    times over (25 December 2026). On a history they run in order, as the design check may mend and
+    ask again."""
     ran, notes = [], {}
+    chosen = [chk for chk in CHECKS
+              if chk.kind in kinds and (not only or chk.key in only) and chk.key not in skip]
+    side = ThreadPoolExecutor(max_workers=max(1, min(4, os.cpu_count() or 1))) if ctx.tree else None
     try:
-        for chk in CHECKS:
-            if chk.kind not in kinds or (only and chk.key not in only) or chk.key in skip:
-                continue
+        started = {chk.key: side.submit(chk.run, ctx) for chk in chosen} if side else {}
+        for chk in chosen:
             try:
-                note = chk.run(ctx)
+                note = started[chk.key].result() if side else chk.run(ctx)
             except Failed as f:
                 ctx.say(f.why)
                 return {"ok": False, "ran": ran, "notes": notes,
@@ -502,6 +511,8 @@ def run(ctx: Ctx, kinds=KINDS, only=None, skip=()) -> dict:
                 ctx.say(note)
         return {"ok": True, "ran": ran, "notes": notes}
     finally:
+        if side:
+            side.shutdown(cancel_futures=True)
         ctx.clean()
 
 

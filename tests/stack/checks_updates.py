@@ -479,8 +479,29 @@ def updates_sensitive(s: Stack) -> None:
         raise
 
 
+def _updated_once(s: Stack) -> None:
+    """A Rouh that has taken one release, on a stack that is not the one updates.press and updates.ride
+    are checked on (smoke.PARTS): what the security and database changes start from, without the
+    clash and the ride along, which that other part checks."""
+    came_from = _older(s)
+    _post_again(s, "/api/settings/updates/mode", {"mode": "press"})
+    before = _updates(s)
+    expect((before.get("current") or {}).get("commit") == came_from, f"this Rouh does not say it came from the old release: {before.get('current')}")
+    r1 = _release(s, 1, f"mkdir -p {_OWN}\nprintf 'New before release 1.\\n' > {_OWN}/release-0.md\n"
+                        "git add -A && git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Stack release 0'\n"
+                        f"printf 'New in release 1.\\n' > {_OWN}/release-1.md")
+    _updates(s, look=True)
+    _post_again(s, "/api/settings/updates/now", {})
+    _drive(s, "the first update")
+    _until_updated(s, r1, 1800, "the first update")
+    _healthy(s)
+
+
 def _sensitive(s: Stack) -> None:
-    updates_ride(s)
+    if s.part == "updates-sensitive":
+        _updated_once(s)
+    else:
+        updates_ride(s)
     # Older installations retain complete Git history. Their durable ledger is sufficient;
     # removing the snapshot marker must not restore the old "updated with git" block.
     s.run("core", "rm /code/.git/rouh-installed.json", user="10001:10001")

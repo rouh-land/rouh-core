@@ -110,20 +110,40 @@ def calls(root: Path) -> list[dict]:
     read, and why where they cannot."""
     top = root / "rouh"
     files = [p for p in sorted(top.rglob("*.py")) if "migrations" not in p.parts and p.name != "evolution.py"]
-    trees, consts = {}, {}
-    for p in files:
-        try:
-            trees[p] = ast.parse(p.read_text(encoding="utf-8"), str(p))
-        except (OSError, SyntaxError, ValueError):
-            continue
-        consts[p] = _constants(trees[p])
+    trees: dict[Path, ast.Module | None] = {}
+
+    def tree_of(p: Path | None):
+        """A file's tree, parsed the first time it is needed, or None."""
+        if p is None:
+            return None
+        if p not in trees:
+            try:
+                trees[p] = ast.parse(p.read_text(encoding="utf-8"), str(p))
+            except (OSError, SyntaxError, ValueError):
+                trees[p] = None
+        return trees[p]
+
+    def constants(p: Path | None) -> dict[str, str]:
+        tree = tree_of(p)
+        return _constants(tree) if tree is not None else {}
+
     by_name: dict[str, Path] = {}
     # A module named in `name.SWITCH` is the one nearest the top: rouh/meeting_people.py, not the
     # management command of the same name.
-    for p in sorted(trees, key=lambda x: (len(x.parts), str(x))):
+    for p in sorted(files, key=lambda x: (len(x.parts), str(x))):
         by_name.setdefault(p.stem, p)
     out = []
-    for p, tree in trees.items():
+    for p in files:
+        # Only a file that names `evolution` can report through it: parsing the other thousand took
+        # twenty seconds of every check of a change (25 December 2026).
+        try:
+            if "evolution" not in p.read_text(encoding="utf-8"):
+                continue
+        except (OSError, ValueError):
+            continue
+        tree = tree_of(p)
+        if tree is None:
+            continue
         rel = str(p.relative_to(root))
         wrapped = set()
         for node in ast.walk(tree):
@@ -152,10 +172,10 @@ def calls(root: Path) -> list[dict]:
             if isinstance(sw, ast.Constant) and isinstance(sw.value, str):
                 switch = sw.value
             elif isinstance(sw, ast.Name):
-                switch = consts[p].get(sw.id, "")
+                switch = constants(p).get(sw.id, "")
             elif isinstance(sw, ast.Attribute) and isinstance(sw.value, ast.Name):
                 other = by_name.get(sw.value.id)
-                switch = consts.get(other, {}).get(sw.attr, "") if other else ""
+                switch = constants(other).get(sw.attr, "")
             if not switch:
                 out.append({"at": at, "why": "its switch is not a name this check can read: write it "
                                              "out, or use the module's SWITCH"})

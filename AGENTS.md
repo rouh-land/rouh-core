@@ -481,6 +481,7 @@ git push -f origin HEAD:refs/heads/proof/stack-<name>    # the same at GitHub, I
 ```
 
 It runs at GitHub (`.github/workflows/stack-tests.yml`) for every push to main, from "Tests on main", whose record is the code a new Rouh installs, and before `land.sh` pushes work that touches the stack file, the images, the protected core, the libraries or the test itself (`stack_guard`, which waits for the result on the branch `stack-checks`).
+At GitHub it runs in parts at the same time (`PARTS` in `tests/stack/smoke.py`, since 25 December 2026), and `tests/stack/whole.py` fails unless the parts together passed every row marked works on both; a check may count only on what its own part did before it.
 A new feature adds its row to `CONTAINERS.md` and its check to `tests/stack/checks_<area>.py` in the commit that adds it; a row says works only when its check passes.
 On the Creator Rouh's machine the assistant user has a rootless Docker of its own (`~/.local/share/rouh-docker`, no change to the machine's services or firewall): `~/.local/share/rouh-docker/stack-test.sh NAME BASEPORT [--record]` runs the stack test there, at most two at a time, and `--record` writes a whole run of a clean checkout down on `stack-checks` for `land.sh`, saying it ran on this machine's architecture only.
 

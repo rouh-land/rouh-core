@@ -120,12 +120,13 @@ def strays(root: str = HERE) -> list[str]:
             where = os.path.relpath(path, top).replace(os.sep, "/")
             with open(path, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), path)
-            docstrings = {id(n.body[0].value) for n in ast.walk(tree)
+            nodes = list(ast.walk(tree))
+            docstrings = {id(n.body[0].value) for n in nodes
                           if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef,
                                             ast.ClassDef))
                           and n.body and isinstance(n.body[0], ast.Expr)
                           and isinstance(n.body[0].value, ast.Constant)}
-            for node in ast.walk(tree):
+            for node in nodes:
                 if isinstance(node, ast.Call):
                     func = node.func
                     called = getattr(func, "attr", None) or getattr(func, "id", None) or ""

@@ -3,6 +3,11 @@
 # stand-in, and every feature CONTAINERS.md says works, checked from outside (tests/stack/run.sh,
 # tests/stack/smoke.py). On Intel and on Arm, each natively, as base.yml builds.
 #
+# In parts, each on a machine and a stack of its own, at the same time (smoke.py, PARTS; Petar,
+# 25 December 2026: "Why do the checks take 1 hour 40 minutes?"). "Every part together" then fails
+# unless the parts passed every row CONTAINERS.md says works, on both kinds of machine
+# (tests/stack/whole.py), so nothing is checked less than in one run.
+#
 # Petar, 29 October 2026: every feature the Creator Rouh has must work in the containers every
 # Rouh instance runs, and from then on a change that breaks one fails. So this runs:
 #
@@ -41,17 +46,20 @@ env:
 
 jobs:
   stack:
-    name: The stack, ${{ matrix.arch }}
+    name: The stack, ${{ matrix.arch }}, ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
+        # The parts of tests/stack/smoke.py, PARTS; one missing here fails "Every part together".
+        part: [features, genes, changes, updates, updates-sensitive]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # The whole check takes 95 to 100 minutes (25 December 2026): at 100 a run with no fault in it was stopped
     # (run 875 of Tests on main) and no release could be made. Room above that, never a check left out.
-    timeout-minutes: 150
+    timeout-minutes: 60
     env:
       ARCH: ${{ matrix.arch }}
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -114,16 +122,16 @@ jobs:
         run: |
           set -o pipefail
           set +e
-          tests/stack/run.sh 2>&1 | tee stack-test.log
+          tests/stack/run.sh --part "$PART" 2>&1 | tee stack-test.log
           status=$?
-          grep '^STACK-TEST ' stack-test.log | tail -1 | cut -d' ' -f2- > ".stack-test/summary-$ARCH.json" || true
-          { echo "### The stack on $ARCH, at ${GITHUB_SHA:0:12}"; echo; echo '```';
+          grep '^STACK-TEST ' stack-test.log | tail -1 | cut -d' ' -f2- > ".stack-test/summary-$ARCH-$PART.json" || true
+          { echo "### The stack on $ARCH, $PART, at ${GITHUB_SHA:0:12}"; echo; echo '```';
             grep -E '^(ok |FAIL|now passes|broken|untested|manual|[0-9]+ passed|stack-test:)' stack-test.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # The disks as the stack left them, as an annotation: the only part of a run's output that
           # can be read without its logs (a run's job logs and artifacts are not reachable from a Rouh).
           disks="$(df -h / /mnt 2>/dev/null || df -h /); $(docker system df 2>/dev/null | tr -s ' ')"
           disks=${disks//$'\n'/'%0A'}
-          echo "::notice title=Disks after the stack ($ARCH)::$disks"
+          echo "::notice title=Disks after the stack ($ARCH, $PART)::$disks"
           if [ "$status" != 0 ]; then
             detail=$(grep -Ei 'error|failed|did not|not found|no such|denied' stack-test.log | tail -n 12)
             [ -n "$detail" ] || detail=$(tail -n 8 stack-test.log)
@@ -137,7 +145,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
-          name: stack-test-${{ matrix.arch }}
+          name: stack-test-${{ matrix.arch }}-${{ matrix.part }}
           path: |
             .stack-test
             stack-test.log
@@ -145,19 +153,39 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
+  whole:
+    name: Every part together
+    needs: stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: stack-test-*
+          path: parts
+
+      - name: Every row CONTAINERS.md says works passed, on both
+        run: |
+          set -o pipefail
+          python3 tests/stack/whole.py --features CONTAINERS.md --arch amd64 --arch arm64 parts | tee -a "$GITHUB_STEP_SUMMARY"
+
   record:
     name: Write the result down
-    needs: stack
+    needs: [stack, whole]
     # A run cancelled by a newer one of the same commit writes nothing: the newer one writes the
     # result land.sh reads, and a "cancelled" written first was read as a failure (task 161).
-    if: always() && needs.stack.result != 'cancelled'
+    if: always() && needs.stack.result != 'cancelled' && needs.whole.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: results/<commit>.json on the branch stack-checks
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RESULT: ${{ needs.stack.result }}
+          RESULT: ${{ needs.stack.result == 'success' && needs.whole.result || needs.stack.result }}
         run: |
           set -euo pipefail
           git init -q record && cd record

@@ -7,7 +7,10 @@
 # Rouh has must work in the containers every Rouh instance runs, and a change that breaks one
 # must fail.
 #
-#   tests/stack/run.sh [--base IMAGE --guard IMAGE] [--keep] [--only ID,ID] [--out DIR] [--record]
+#   tests/stack/run.sh [--base IMAGE --guard IMAGE] [--keep] [--only ID,ID] [--part NAME] [--out DIR] [--record]
+#
+# --part checks one part of the list (smoke.py, PARTS) on a stack of its own, so the workflow can run
+# all of them at the same time; tests/stack/whole.py then holds the parts to the whole list.
 #
 # --record writes the result down on the branch stack-checks, results/<commit>.json, as the
 # workflow does, saying which machine and architecture it ran on, so land.sh can read a run made
@@ -24,7 +27,7 @@ set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 here="$repo/tests/stack"
-base="" guard="" keep="" only="" record="" out="${STACK_TEST_OUT:-$repo/.stack-test}"
+base="" guard="" keep="" only="" part="" record="" out="${STACK_TEST_OUT:-$repo/.stack-test}"
 postgres="${ROUH_POSTGRES_IMAGE:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -34,6 +37,7 @@ while [ $# -gt 0 ]; do
     --keep) keep=1; shift ;;
     --record) record=1; shift ;;
     --only) only="$2"; shift 2 ;;
+    --part) part="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     *) echo "run.sh: unknown option $1" >&2; exit 2 ;;
   esac
@@ -157,11 +161,11 @@ fi
 # 4. Every feature, from outside, as the person uses it.
 say "the stack is up; checking every feature (CONTAINERS.md)"
 "${STACK_TEST_PYTHON:-python3}" "$here/smoke.py" --url "http://127.0.0.1:$port" --features "$repo/CONTAINERS.md" --out "$out" \
-  --compose "$(printf '%q ' "${compose[@]}")" ${only:+--only "$only"}
+  --compose "$(printf '%q ' "${compose[@]}")" ${only:+--only "$only"} ${part:+--part "$part"}
 smoke=$?
 [ "$policy" = 0 ] || say "the stack check refused deploy/stack/compose.yml (above)"
 ok=false; [ "$policy" = 0 ] && [ "$smoke" = 0 ] && ok=true
-if [ -n "$record" ] && [ -z "$only" ] && [ -z "$(git -C "$repo" status --porcelain)" ]; then
+if [ -n "$record" ] && [ -z "$only" ] && [ -z "$part" ] && [ -z "$(git -C "$repo" status --porcelain)" ]; then
   commit="$(git -C "$repo" rev-parse HEAD)" rec="$(mktemp -d)"
   if git -C "$repo" fetch -q origin stack-checks 2>/dev/null; then git -C "$repo" worktree add -q --detach "$rec/w" FETCH_HEAD
   else git -C "$repo" worktree add -q --detach "$rec/w" HEAD && git -C "$rec/w" checkout -q --orphan stack-checks && git -C "$rec/w" rm -rfq .; fi

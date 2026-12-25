@@ -16,6 +16,8 @@ This file is the one list of those features and where each stands, and it is wha
 
 The stack test is `tests/stack/run.sh`: it builds the base and the protected core from the change, starts the real stack with this checkout as the Rouh's own code and every outside service a stand-in (`tests/stack/standins.py`, the same stand-ins the test worlds use), and runs `tests/stack/smoke.py`, which drives what the person drives: the first-run pages in a real Chromium, the page's own socket with the stand-in model calling the tool a message names, and the containers themselves for what only happens between them.
 It runs at GitHub on Intel and Arm (`.github/workflows/stack-tests.yml`): for every push to main from "Tests on main", which decides the code a new Rouh installs, and before landing for work that touches the containers' side (`land.sh`, `stack_guard`).
+There it runs in parts at the same time, each on a machine and a stack of its own (`PARTS` in `tests/stack/smoke.py`), and `tests/stack/whole.py` fails unless the parts together passed every row marked works, on both.
+A row belongs to the part `features` unless `PARTS` names it, so a new row needs nothing there; checks that build on each other stay in one part, since a part has only what its own checks did before.
 A change that breaks a row marked works fails there.
 
 To change a row: make the feature work, add or fix its check in `tests/stack/smoke.py`, set it to works, all in one commit.

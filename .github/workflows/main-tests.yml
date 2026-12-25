@@ -22,7 +22,7 @@
 #      takes main alone) and sent to rouh.land (mac_release.py code-pass, code-publish), whose
 #      /mac/code/newest.json then names it.
 #
-# A run still going is let finish (the stack test takes most of an hour), and of the pushes that
+# A run still going is let finish (the stack test takes about half an hour, in parts at the same time), and of the pushes that
 # came meanwhile only the newest waits to run next: only the newest commit matters.
 
 name: Tests on main
