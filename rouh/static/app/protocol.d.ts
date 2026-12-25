@@ -49,11 +49,15 @@ export interface ServerMessages {
     /** The replies the answer offers as buttons under it (`rouh/suggested_replies.py`). */ replies?: SuggestedReplies | null; };
   /** An offer of suggested replies as it now stands: one pressed, or written past and still open (`Session.replies_moved_on`). */
   replies_state: { replies: SuggestedReplies; chat: string; };
+  /** The person's next message, drafted for them: on its way, ready, or gone (`rouh/chief_of_staff.py`, app/chief.js). */
+  chief: { draft: { id: number; report: number; state: 'trying' | 'writing' | 'ready'; text?: string; about?: number; } | null; chat: string; };
   /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
   claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
   transcript_add: { role: any; text: any; attachments?: any; ts: any; chat: any; id?: number; notice?: boolean;
     /** The suggested replies a job's report ended with, drawn as buttons under it (`Lander._keep`). */
     replies?: any;
+    /** Sent for the person by Rouh, as they allow in Settings (`rouh/chief_of_staff.py`). */
+    sent_for?: boolean;
     /** Said from the phone, on no screen: not drawn in demo mode (`rouh/demo.py`). */
     from_phone?: boolean;
     /** Sent while an answer is being written and not read yet: the page's name for it (`Session.typed`). */
@@ -235,7 +239,9 @@ export interface ClientMessages {
     /** Sent while an answer is being written: the page's own name for it, said back in `steer_taken`. */
     steer?: string;
     /** A suggested reply pressed under the last answer: which offer, and which of its replies (`rouh/suggested_replies.py`). */
-    reply_pick?: { offer: number; option: number; }; };
+    reply_pick?: { offer: number; option: number; };
+    /** The message drafted for the person, sent: which draft, and what they did with it (`rouh/chief_of_staff.py`). */
+    chief_pick?: { draft: number; choice: 'sent' | 'loved' | 'edited'; }; };
   /** Cancel on a message still waiting for the answer being written, by the page's name for it (`text.steer`). */
   steer_cancel: { id: string; };
   dismiss_question: { task: any; asked: any; };

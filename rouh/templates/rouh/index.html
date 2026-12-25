@@ -248,6 +248,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
 <link rel="stylesheet" href="{% asset "skillspage.css" %}">
 <link rel="stylesheet" href="{% asset "draftedits.css" %}">
+<link rel="stylesheet" href="{% asset "chief.css" %}">
 <link rel="stylesheet" href="{% asset "helptextspage.css" %}">
 <link rel="stylesheet" href="{% asset "silospage.css" %}">
 <link rel="stylesheet" href="{% asset "genespage.css" %}">
@@ -4219,6 +4220,12 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <div id="signupsBody" class="sup-body" aria-busy="false"></div>
           </div>
 
+          <div class="settings-section" data-section="chief-of-staff" hidden>
+            {% comment %} Chief of Staff (`rouh/chief_of_staff.py`): whether the person's next message is
+                 drafted when work reports back, how many may be sent for them, and what it has learned
+                 about their taste. chiefpage.js draws it from /api/settings/chief-of-staff. {% endcomment %}
+            <div id="chiefBody" class="hb-body" aria-busy="false"></div>
+          </div>
           <div class="settings-section" data-section="draft-edits" hidden>
             {% comment %} Draft edits (`rouh/draft_edits.py`, mutation request 2). Petar, 16 October
                  2026: "For now we will log changes ... I should be able to click somewhere
@@ -6745,6 +6752,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "mcppage.js" %}"></script>
 <script defer src="{% asset "skillspage.js" %}"></script>
 <script defer src="{% asset "draftedits.js" %}"></script>
+<script defer src="{% asset "chiefpage.js" %}"></script>
 <script defer src="{% asset "helptextspage.js" %}"></script>
 <script defer src="{% asset "silospage.js" %}"></script>
 <script defer src="{% asset "genespage.js" %}"></script>

@@ -109,6 +109,21 @@ def print_mode(args):
                 "ending": {"managed": "yes", "nearly_gave_up": "", "how_it_went": "I looked and I understood it."}})
     elif "list of usability problems" in system:
         said = json.dumps({"matches": []})
+    elif system.startswith("You write the next message"):
+        # The owner's next message, drafted when work reports back (`rouh/chief_drafter.py`).
+        said = json.dumps({
+            "after": "A page people understand at a glance, on a phone too.",
+            "ideas": [{"angle": "broken", "idea": "The third column is cut at the edge on a phone.", "kept": True,
+                       "why": "It was asked to work on a phone."},
+                      {"angle": "should go", "idea": "The line under the heading.", "kept": False,
+                       "why": "Small, and nobody would miss it."}],
+            "kind": "next", "sure": 85, "needs_yes": [],
+            "message": "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
+                       "make all three fit, or something better."})
+    elif "Read the one case and say which step of the drafting missed" in system:
+        final = words.split("<final>\n", 1)[-1].split("\n</final>", 1)[0]
+        said = json.dumps({"missed": "idea", "why": "Nobody thought of it.", "quote": final[:60], "undoes_before": False,
+                           "note": "You want the short way of saying things." if "short" in final else ""})
     else:
         said = "I read: " + words[:200]
     model = arg_value(args, "--model") or "claude-opus-5-5"

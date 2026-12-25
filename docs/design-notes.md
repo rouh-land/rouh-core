@@ -3030,3 +3030,14 @@ A page changed meanwhile gets the job's one changed stretch where it is found on
 A trusted contact's "use" level job is one of these too (`KIND_CONTACT`): it no longer starts on the owner's subscription by itself, but waits for the owner's approval and runs in the box, in the task folder the case names (or an empty folder whose words alone go back), and its result reaches the contact through the case as a finished job's does.
 
 The cost drill-down splits a guest's spending by **Route** (quick changes, larger on the paid API, on their own subscription, approved by the owner): a boxed job is one row of `llm_requests` with purpose `guest_job` and its route in `source`, priced only on the paid API, with what it would have cost at list prices in `usage`.
+
+## Chief of Staff: the next message, drafted
+
+Petar, 25 December 2026: every time a piece of work stops he has to decide what to say next, a dozen times a day.
+So when work reports back in a chat, Rouh drafts the message he would most probably send, on his side of the chat and plainly not sent (`rouh/chief_of_staff.py`, `rouh/chief_drafter.py`, `app/chief.js`; the design is in `designs/chief-of-staff/`).
+
+- **Where it starts.** `Lander._said_once` keeps the report in the chat first, then hands it to `Desk.reported`, which holds nothing up. A draft is made for finished work, an answer, and work that stopped, struggled or asks; not for a clash or a landing still going on.
+- **How it is made.** For a change or files, a run of its own in a scratch folder (nothing there can be committed) opens the result and uses it for a few minutes (`chief_try`); then one question writes down what the person is after, looks from five sides, says of each idea why it was kept or dropped, and writes the message (`chief_draft`). Both run on the Claude plan only. With no plan nothing is drafted and Settings says why.
+- **A draft is not a message.** It is a row of `chief_draft`, never in the chat's record, so the model answering the chat does not see it. Sent, it goes in as any typed message, with `chief_pick`.
+- **A message sent for the person is a note of Rouh's software**, never their turn, so `signups.PERSON_TURN` is false in the turn it starts and nothing that needs their yes is let through by it. It is off until they allow one to three in a row, and `may_send` holds back a close, an answer to a question, work that stopped short, an unsure draft and any that touches money, people, access or deleting.
+- **Cases are the truth, notes are readings.** Each case is kept whole: what was shown, what the try found, every idea, the draft, the choice, the final words, a later undo. `chief_learn` reads one case at a time, names the step that missed, and writes at most one note, which must stand on the person's exact words. A better way of learning can read every case again and replace the notes (`ChiefTaste.made_by`).

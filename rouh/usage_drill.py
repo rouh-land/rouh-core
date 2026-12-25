@@ -220,6 +220,8 @@ USES = {
     "trial_writer": "Trials: writing testers",
     "trial_discuss": "Trials: talking problems over",
     "trial_step_names": "Trials: naming steps",
+    "chief_draft": "Chief of Staff: drafting your next message",
+    "chief_learn": "Chief of Staff: reading what you did with a draft",
     "second_name": "Naming a Rouh",
     "double_call": "Judging double calls",
     "provider_check_anthropic": "Checking Anthropic is back",

@@ -16,6 +16,7 @@ import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, keysHintPaint, sendKeys } from 'app/chats.js';
 import { replyPickSend, screenHeight } from 'app/controls.js';
+import { chiefFolds, chiefFrom, chiefNode } from 'app/chief.js';
 import { drawTurnFiles, isDrawn } from 'app/attachments.js';
 import { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove } from 'app/turnline.js';
 
@@ -340,6 +341,7 @@ function olderLoad() {
       }
       cardsUnpark();
       forkMarksDraw();
+      chiefFolds();
       // Exactly where the reader was, measured from the end, which nothing above moves.
       t.scrollTop = t.scrollHeight - fromTheBottom;
       lastTop = t.scrollTop;
@@ -889,7 +891,8 @@ function fitActs(turn) {
     var steered = turn.classList.contains('steered');
     // Somebody else's words in a shared page's conversation (`roomMark`): asking them again or editing them would
     // be the owner's turn doing what a guest said, which the server refuses too (`Session.answer_again`).
-    if (turn.classList.contains('room-guest')) steered = true;
+    // Nor a message Rouh sent for the person (`rouh/chief_of_staff.py`): asked again it would be theirs.
+    if (turn.classList.contains('room-guest') || turn.classList.contains('cos-auto')) steered = true;
     var retry = actBtn('retry', mine ? 'Ask this again' : 'Answer this again');
     retry.addEventListener('click', function () { askAgain(turn); });
     if (!askai && !notice && !steered) row.appendChild(retry);
@@ -1711,6 +1714,7 @@ function onVersionPicked(m) {
     var drew = drawStored(rows[k], anchor, last);
     if (drew) last = drew;
   }
+  chiefFolds();
   for (var n = 0; n < kept.length; n++) {
     var place = kept[n].__place;
     if (place && place.call) cardInAnswer(kept[n], place.call, null, place.at);
@@ -1733,7 +1737,8 @@ function newTurn(who, cls, before) {
   if (before && before.parentNode === t) { t.insertBefore(turn, before); return { turn: turn, body: body }; }
   // Above the messages still waiting to be read, which stay the last thing
   // in the conversation until the model reads them (`drawWaiting`).
-  var waiting = t ? firstWaiting(t) : null;
+  // And above the message drafted for the person, which is not said yet (app/chief.js).
+  var waiting = t ? firstWaiting(t) || chiefNode(t) : null;
   // Above the three dots, never below them. The dots mean "a reply is being
   // written", so anything that arrives while they are showing was said
   // BEFORE that reply - and appending it underneath put the person's own
@@ -1940,7 +1945,8 @@ function drawStored(e, before, last) {
     if (e.replies) repliesDraw(last.turn, e.replies);
     return last;
   }
-  var turn = newTurn(mine ? 'You' : 'Rouh', mine ? 'user' : 'assistant', before);
+  // One Rouh sent for them, as they allow, is on their side and says so (`rouh/chief_of_staff.py`).
+  var turn = newTurn(e.sent_for ? 'Sent for you' : mine ? 'You' : 'Rouh', mine ? (e.sent_for ? 'user cos-auto' : 'user') : 'assistant', before);
   if (e.askai) askaiMark(turn, e.askai, mine);
   if (e.room && mine) roomMark(turn, e.room);
   if (e.notice && !mine) noticeMark(turn);
@@ -2079,13 +2085,17 @@ function restoreTranscript(entries) {
   T.heard = true;
   if (!Array.isArray(entries) || !entries.length) return false;
   var t = transcriptEl();
-  if (!t || t.querySelector('.turn')) return false;   // live turns already drawn
+  if (!t) return false;
+  // Live turns already drawn: only what is drafted for the person may have changed meanwhile.
+  if (t.querySelector('.turn')) { chiefFrom(entries); return false; }
   dropEmpty();
   var last = null;
   for (var i = 0; i < entries.length; i++) {
     var drew = drawStored(entries[i], null, last);
     if (drew) last = drew;
   }
+  chiefFolds();
+  chiefFrom(entries, true);
   // Not while the person has said nothing here yet: under Rouh's own first words alone,
   // written into General as the first run ends (`firstrun.GREETING`), nothing came earlier
   // than they did. Those words are an answer of Rouh's since 9 November 2026, so the model
@@ -2137,6 +2147,8 @@ function drawTranscriptInto(host, entries, marks) {
       var drew = drawStored(entries[i], null, last);
       if (drew) last = drew;
     }
+    chiefFolds();
+    chiefFrom(entries, true);
     forkMarksDraw();
   } finally {
     HOST.el = null;
@@ -2362,7 +2374,7 @@ function addTurnFromElsewhere(m) {
   // Sent on another device while the answer here is being written, and not
   // read yet: drawn waiting, as it is there.
   if (mine && m.steer) { drawWaiting(text, files, m.steer); return; }
-  var turn = newTurn(mine ? 'You' : 'Rouh', mine ? 'user' : 'assistant');
+  var turn = newTurn(m.sent_for ? 'Sent for you' : mine ? 'You' : 'Rouh', mine ? (m.sent_for ? 'user cos-auto' : 'user') : 'assistant');
   if (m.ts != null) turn.turn.__at = Number(m.ts);
   if (m.notice && !mine) {
     noticeMark(turn);
@@ -2377,6 +2389,8 @@ function addTurnFromElsewhere(m) {
   // Which exchange it is arrives a moment later, with `exchange`, and the row
   // under it grows its arrows then. See onExchange.
   fitActs(turn.turn);
+  // A run of messages sent for the person folds as it grows, unless they are reading further up.
+  if (shared.stick) chiefFolds();
   scrollDown();
 }
 

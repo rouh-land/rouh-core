@@ -2835,6 +2835,30 @@ function replyPickSend(offer, option, text) {
   return went;
 }
 
+/* The message drafted for the person, sent (app/chief.js): theirs, exactly as if typed, with which draft it was and
+   what they did with it (`chief_pick`). The box, its words and its files are not touched, because they may be
+   half-way through something else in it. Says whether it went. */
+/** @param {string} text @param {{draft: number, choice: 'sent' | 'loved' | 'edited'}} pick */
+function draftSend(text, pick) {
+  if (!text) return false;
+  /** @type {import('./protocol').ToServer<'text'>} */
+  var msg = { type: 'text', text: text, attachments: [], chief_pick: pick,
+              where: (location.pathname + location.search).slice(0, 300) };
+  // Sent while an answer is being written, it waits for the model as any message does (`sendTyped`).
+  var steerId = S.busy ? 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : '';
+  if (steerId) msg.steer = steerId;
+  if (!conversationUp() || !send(msg)) {
+    notify('Not connected, so that message was not sent. The draft is still here.', { tone: 'error' });
+    return false;
+  }
+  endUtterance('typed', true);
+  document.dispatchEvent(new CustomEvent('rouh:said'));
+  if (steerId) { drawWaiting(text, [], steerId); return true; }
+  closeAssistant();
+  drawTyped(text, []);
+  return true;
+}
+
 /* Typed and sent before the conversation was there (23 October 2026).
 
    The box is on the screen from the very first paint, and the conversation
@@ -3122,7 +3146,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { draftSend, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

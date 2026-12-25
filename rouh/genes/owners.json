@@ -10649,6 +10649,18 @@
     "rouh/static/app.css",
     "rouh/static/app/first_week.js"
    ]
+  },
+  "chief-of-staff": {
+   "files": [
+    "rouh/chief_of_staff.py",
+    "rouh/chief_drafter.py",
+    "rouh/web/chief_of_staff.py",
+    "rouh/models/chiefstaff.py",
+    "rouh/static/app/chief.js",
+    "rouh/static/chiefpage.js",
+    "rouh/static/chief.css",
+    "designs/chief-of-staff/**"
+   ]
   }
  }
 }

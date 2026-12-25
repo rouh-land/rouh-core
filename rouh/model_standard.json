@@ -1039,6 +1039,60 @@
         ]
       }
     },
+    "chief_try": {
+      "tier": "smart",
+      "why": "It has to notice what a careful person would notice when using the thing, in ten minutes.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
+    "chief_draft": {
+      "tier": "smart",
+      "why": "The message is only worth reading when it is the one its owner would have written, so judgement is everything here.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
+    "chief_learn": {
+      "tier": "smart",
+      "why": "What it says about somebody's taste steers every later draft, so a wrong reading costs more than the call.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
     "case_read": {
       "tier": "smart",
       "why": "Somebody else's words decide what Rouh does for them and what it puts to you, so every message is read on the smart model, never routed to a cheaper model by how simple it looks.",

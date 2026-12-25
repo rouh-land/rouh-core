@@ -621,6 +621,21 @@ USES: tuple[Use, ...] = (
         "stopped it, proves it on the cases you marked, and lands it.",
         can_ask=(ANTHROPIC, LOCAL), needs=LOCAL_RUNS_CAN_NOT, subscription=True, needs_key=False,
         fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
+    # 25 December 2026: the owner's next message, drafted when work reports back in a chat
+    # (`rouh/chief_drafter.py`). All three on the plan he already has, never a paid call.
+    Use("chief_try", "Chats", "Chief of Staff: trying a result",
+        "The run that opens what a piece of work just finished and uses it as you would, so your next "
+        "message is drafted from what is really there. It can save nothing.",
+        can_ask=(ANTHROPIC, LOCAL), needs=LOCAL_RUNS_CAN_NOT, subscription=True, needs_key=False,
+        fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
+    Use("chief_draft", "Chats", "Chief of Staff: drafting your next message",
+        "Writes the message you would probably send next when work reports back in a chat, for you to send, "
+        "change or ignore.",
+        purposes=("chief_draft",), **_TRIALS_ON_CLAUDE_CODE),
+    Use("chief_learn", "Chats", "Chief of Staff: reading what you did with a draft",
+        "When you change a draft, love it or write your own, says which step of the drafting missed and "
+        "whether it shows one thing about your taste.",
+        purposes=("chief_learn",), **_TRIALS_ON_CLAUDE_CODE),
     # Petar, 21 October 2026, after a contact's email was started on Cheaper, a
     # routed GPT-6 Luna, which read her ask for edit rights as a hard limit on his accounts: the
     # turns of a case are a use of their own, never routed per message (`chatkinds.use_for`).
@@ -1623,6 +1638,8 @@ NOT_ON_PLAN = {
     "trial_tester": "already on Claude Code", "trial_matcher": "already on Claude Code",
     "trial_writer": "already on Claude Code", "trial_discuss": "already on Claude Code",
     "trial_step_names": "already on Claude Code",
+    "chief_try": "a run of its own: already on the subscription",
+    "chief_draft": "already on Claude Code", "chief_learn": "already on Claude Code",
     "general": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
     "chats": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
     "case_read": "a chat's turn about somebody else's message, with Rouh's tools",

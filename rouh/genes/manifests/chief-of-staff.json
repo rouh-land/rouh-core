@@ -1,0 +1,39 @@
+{
+  "id": "chief-of-staff",
+  "name": "Chief of Staff",
+  "title": "Your next message, drafted when work reports back",
+  "aliases": [
+    "draft my next message",
+    "next message",
+    "drafted for you",
+    "my taste",
+    "answer for me"
+  ],
+  "group": "machine",
+  "route": "/anatomy/behaviour/chief-of-staff",
+  "anatomy": {
+    "order": 8
+  },
+  "icon": "<path d=\"M5 5h14v10H11l-4 4v-4H5z\" stroke-dasharray=\"3 2.4\"/><path d=\"M9 10h6\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [],
+    "accounts": [],
+    "tables": [
+      "chief_draft",
+      "chief_taste"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/chief_of_staff.py, rouh/chief_drafter.py, rouh/web/chief_of_staff.py, rouh/models/chiefstaff.py, app/chief.js, chiefpage.js, chief.css and this manifest; take the chief_ uses off the Models page and the calls to chief_drafter out of assistant_job.py, one_jobs.py, runtime.py and memory.py."
+  },
+  "uses": {
+    "places": [
+      "chief-of-staff"
+    ]
+  }
+}

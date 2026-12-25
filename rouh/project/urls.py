@@ -69,6 +69,7 @@ from rouh.web import reply_timeline as reply_timeline_web
 from rouh.web import (apple, assets, auth, boxes, brief, changes as changes_web, clock, cloudflare, comments, control,
                       decisions, defaults,
                       definitions,
+                      chief_of_staff,
                       draftedits,
                       evolution as evolution_web, incubator as incubator_web, robotchat as robotchat_web, nightly_run as nightly_run_web, builtforyou as builtforyou_web, trials as trials_web, feedback as feedback_web, everychange as everychange_web, genelog as genelog_web, genepool as genepool_web, genes as genes_web,
                       heartbeat, payments, quests, receipts, services, watchlist as watchlist_web, shipping, signups, stats, thoughts,
@@ -1025,6 +1026,7 @@ urlpatterns = [
     path("api/settings/signups/withdraw", signups.withdraw),
     # The emails the person changed before Send, recorded (`rouh/web/draftedits.py`).
     path("api/settings/draft-edits", draftedits.page),
+    path("api/settings/chief-of-staff", chief_of_staff.page),
     # Cloudflare's API tokens, one a zone, typed in and sealed (`rouh/web/cloudflare.py`).
     # Meta, Changes: this Rouh's code, its undo points and its protected core (`rouh/web/everychange.py`).
     path("api/settings/changes", changes_web.page),

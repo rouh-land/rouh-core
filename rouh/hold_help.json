@@ -30761,6 +30761,139 @@
    "line": "Change a word everywhere in your message",
    "area": "chat",
    "where": "Over the message box, after you type over a word"
+  },
+  "chief-edit": {
+   "at": [
+    ".cos-edit"
+   ],
+   "name": "Edit the drafted message",
+   "say": "Opens the message Rouh drafted for you where it stands, to change it before it is sent. Back leaves it unsent and keeps your changes.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Change the draft before sending",
+   "area": "chat",
+   "where": "under a finished piece of work's report, on your side of a chat"
+  },
+  "chief-back": {
+   "at": [
+    ".cos-back"
+   ],
+   "name": "Back, from editing a draft",
+   "say": "Closes the edit without sending anything. What you changed is kept: Go on editing opens it again as you left it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Stop editing, keep the changes",
+   "area": "chat",
+   "where": "under a finished piece of work's report, on your side of a chat"
+  },
+  "chief-love": {
+   "at": [
+    ".cos-love"
+   ],
+   "name": "Love it, send",
+   "say": "Sends the drafted message as yours and tells Rouh the draft was just right, so later drafts are more like it. The words sent are the same as with Send.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Send it, and say it was right",
+   "area": "chat",
+   "where": "under a finished piece of work's report, on your side of a chat"
+  },
+  "chief-send": {
+   "at": [
+    ".cos-send"
+   ],
+   "name": "Send the drafted message",
+   "say": "Sends the words above as your own message, exactly as if you had typed them, and the work goes on from there. Your message box is not touched.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Send the draft as yours",
+   "area": "chat",
+   "where": "under a finished piece of work's report, on your side of a chat"
+  },
+  "chief-fold": {
+   "at": [
+    ".cos-fold"
+   ],
+   "name": "Rouh answered for you",
+   "say": "Shows or hides the messages Rouh sent for you in this chat and the reports they answered. How many it may send in a row is set in Settings, Chief of Staff.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See what was sent for you",
+   "area": "chat",
+   "where": "between messages of a chat"
+  },
+  "chief-switch": {
+   "at": [
+    ".cos-switch"
+   ],
+   "name": "Draft my next message",
+   "say": "Turns the drafts on or off. On, Rouh tries what a piece of work finished and drafts your next message in its chat; nothing is sent until you press Send. Off, reports come with no draft.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Drafts on or off",
+   "area": "settings",
+   "where": "on Chief of Staff in Settings"
+  },
+  "chief-limit": {
+   "at": [
+    "[name=\"cosLimit\"]"
+   ],
+   "name": "How many in a row",
+   "own_name": true,
+   "say": "How many messages Rouh may send for you in one chat before it waits for a word of yours. Never means every draft waits for you. It is no yes to paying, sending to people, giving access or deleting.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "How much it may send alone",
+   "area": "settings",
+   "where": "on Chief of Staff in Settings"
+  },
+  "chief-note": {
+   "at": [
+    ".cos-mark"
+   ],
+   "name": "Whether a note about your taste is right",
+   "own_name": true,
+   "say": "This is wrong stops Rouh using that note in later drafts, and it is not learned again. Put it back uses it again.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Correct what it learned",
+   "area": "settings",
+   "where": "under each note on Chief of Staff in Settings"
+  },
+  "chief-link": {
+   "at": [
+    ".cos-lnk[href]"
+   ],
+   "name": "A link on Chief of Staff",
+   "own_name": true,
+   "say": "Under a note, opens the chat your words are from. Under the switch, opens the page where you sign in with Claude, which the drafts are written with.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open the chat or the sign-in",
+   "area": "settings",
+   "where": "on Chief of Staff in Settings"
+  },
+  "chief-more": {
+   "at": [
+    ".cos-more"
+   ],
+   "name": "Show older notes",
+   "say": "Adds the next page of what Rouh believes about how you judge work, from longer ago, below the ones already listed. Nothing is changed by looking.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "More of what it learned",
+   "area": "settings",
+   "where": "at the foot of the notes on Chief of Staff in Settings"
   }
  },
  "aside": {

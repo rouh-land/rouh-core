@@ -15,6 +15,7 @@ import { addTurnFromElsewhere, askaiSaid, closeEmptyAssistant, endTurnOnScreen, 
   deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onRetract, onTrace, repliesState,
   onRetryStart, onStt, onSteerCancelled, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
   catchUp, olderFrom, openTheStream, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
+import { chiefState } from 'app/chief.js';
 import { askSaid, cardFiled, cardsEarly, composeKept, composeSaid, contactNoteSaid, inboxChanged, inboxLost,
   inboxSaid, notedConflicts, onConflictDone, pickSaid, renderCard, taskAnswerHere,
   taskAnswerSettled, taskPageRenamed } from 'app/cards.js';
@@ -1170,6 +1171,10 @@ function handleMessage(m) {
     case 'replies_state':
       // An answer's suggested replies as they now stand: one pressed, or passed over (app/transcript.js).
       repliesState(m.replies);
+      break;
+    case 'chief':
+      // The person's next message, drafted for them: on its way, ready, or gone (app/chief.js).
+      chiefState(m.draft);
       break;
     case 'model_compare':
       // A blind comparison under an answer, with the opt-in on (app/compare.js).

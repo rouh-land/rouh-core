@@ -48,7 +48,7 @@ import uuid
 from pathlib import Path
 
 from . import (accounts as auth, addressing, answered_in_chat, answering, artifacts, askai, asking, attachments,
-               boxes, browsing, chatkinds, clock, codechanges, composing, conflicts, conversations, costs,
+               boxes, browsing, chatkinds, chief_drafter, chief_of_staff, clock, codechanges, composing, conflicts, conversations, costs,
                decision_desk, decision_sources, decisions, events,
                gene_therapy as gene_therapy_mod, genelab, filing, forks, heartbeat, imaging, inbox, inboxes, linkedin,
                llmlog, location, meeting_brief, meeting_contacts, meeting_next, meeting_people, meeting_prep, modeldefaults, modeloutcomes, morning_brief, notices, owning,
@@ -1135,6 +1135,36 @@ def _heartbeat_job_hooks() -> None:
 
 
 _heartbeat_job_hooks()
+
+
+def _chief_hooks() -> None:
+    """What drafting the person's next message borrows from here (`rouh/chief_drafter.py`)."""
+    from . import starting
+
+    async def run(run_id: str) -> dict:
+        return (await one.ask("run", run=run_id, entries=0)).get("run") or {}
+
+    async def stop(run_id: str, why: str) -> None:
+        async def noop(_message) -> None:
+            return None
+        await tools._stop_task({"id": run_id, "why": why}, noop)
+
+    async def send_for(row, note: str) -> None:
+        """A message sent for the person: on every tab as such, and a turn that is a note's and never theirs."""
+        await Pictures.to_chat(row.chat_id, {"type": "transcript_add", "role": "user", "text": row.draft,
+                                             "ts": time.time(), "sent_for": True})
+        await Turns.start(row.chat_id, note, asked_by=None, speak=False, answer_now=True, note=True)
+
+    chief_drafter.hooks.start = lambda **fields: starting.start(
+        cfg=config, crew=crew, one=one, emit=Hub.broadcast, **fields)
+    chief_drafter.hooks.run = run
+    chief_drafter.hooks.stop = stop
+    chief_drafter.hooks.say = lambda chat, message: Pictures.to_chat(chat, message)
+    chief_drafter.hooks.send_for = send_for
+    chief_drafter.hooks.busy = lambda chat: Turns.busy(chat)
+
+
+_chief_hooks()
 
 
 async def _heartbeat_changed() -> None:
@@ -5034,6 +5064,9 @@ class Turn:
         person = not self.note and (self.asked_by is not None or self.person
                                     or telegram_chat.FROM_PHONE.get() is not None)
         signups.PERSON_TURN.set(person)
+        if person and telegram_chat.FROM_PHONE.get() is not None:
+            # Written from the phone: whatever was drafted for them in this chat gives way to it.
+            await chief_drafter.Desk.moved_on(self.chat, memory_mod._plain(self.asked))
         # What the person says inside this turn besides its question, kept with a run it starts
         # (`his_word.words_now`): an answer of theirs it carries, and what they send while it runs.
         from . import his_word
@@ -6442,6 +6475,7 @@ class Session:
         # Said aloud while an answer offered replies: they stay open, and the model is told (`replies_moved_on`).
         if self.device is None:
             await self.replies_moved_on(asked)
+            await chief_drafter.Desk.moved_on(self.session_id, asked)
         # Said aloud, which is how a thought kept in this turn says it came (`rouh/thoughts.py`).
         thoughts.HOW.set("voice")
         if self.device is not None:
@@ -7767,6 +7801,9 @@ class Session:
             # A reply pressed under the last answer, or the person's own words while one was offered: the offer
             # closes, and the model is told which (`rouh/suggested_replies.py`).
             await self.replies_moved_on((msg.get("text") or "").strip(), msg.get("reply_pick"))
+            # And the message drafted for the person, sent, changed, or replaced by their own words
+            # (`rouh/chief_of_staff.py`). Theirs in every case: they pressed Send on it.
+            await chief_drafter.Desk.moved_on(self.session_id, msg.get("text") or "", msg.get("chief_pick"))
             try:
                 await self.typed((msg.get("text") or "").strip(), msg.get("attachments"),
                                  steer=str(msg.get("steer") or "")[:64])
@@ -8284,6 +8321,7 @@ class Session:
                 await self.emit({"type": "error", "fatal": False,
                                  "message": "An edited message cannot be empty."})
                 return
+            await asyncio.to_thread(chief_of_staff.edited_later, self.session_id, root, text)
         again = memory.another_try(self.session_id, root, text)
         # A guest's message in a shared page's room is theirs: asked again here it would be the owner's whole turn
         # doing what they said (`rouh/rooms.py`). Nothing is changed; the owner says it in his own words instead.
@@ -8527,6 +8565,7 @@ _ONE_WATCH: list = []
 #: The count of answers in progress, written every second (`rouh/answers_now.py`), and the turns
 #: held over the last restart, answered once Rouh is up.
 _ANSWERS_WATCH: list = []
+_CHIEF_WATCH: list = []
 
 
 async def _answer_held() -> None:
@@ -8780,6 +8819,9 @@ async def startup() -> None:
             await relay.start()
     except Exception:
         log.exception("the phone address could not be started")
+    # The drafts of the person's next message a restart cut off, taken up again (`rouh/chief_drafter.py`).
+    if not getattr(config, "hold", False):
+        _CHIEF_WATCH.append(asyncio.create_task(chief_drafter.Desk.watch()))
     # Rouh's own address on rouhmail.com: its mail taken from rouh.land by itself, and at once when
     # rouh.land nudges (`rouh/rouhmail.py`). Nothing is asked of rouh.land by a Rouh on its own.
     try:

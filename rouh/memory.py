@@ -2482,7 +2482,13 @@ class Memory:
         # under their name: "There is a message under my name that I never
         # wrote - instructions to the robot" (feedback fr_2f27e92125ba).
         if r.get("note"):
-            return None
+            # But a message sent for the person, as they allow, is one they can read: on their
+            # side, marked as sent for them (`rouh/chief_of_staff.py`).
+            from . import chief_of_staff
+
+            sent = chief_of_staff.sent_for(_plain(json.loads(r["content"])))
+            return {"id": r["id"], "ts": r["ts"], "role": "user", "text": sent, "sent_for": True,
+                    **({"root": int(r["root"])} if r.get("root") is not None else {})} if sent else None
         content = json.loads(r["content"])
         text = _words(r["role"], content)
         files = attachments.markers_in(content)
@@ -2583,8 +2589,25 @@ class Memory:
             for row in out:
                 if row.get("role") == "assistant" and row.get("root") in offers:
                     last_of[row["root"]] = row
+            from . import chief_of_staff
+
+            # Where a message was drafted for the person under the same report, it took the replies' place.
+            taken = chief_of_staff.drafted_under(session_id, [row["id"] for row in last_of.values() if row.get("id")])
             for r, row in last_of.items():
-                row["replies"] = offers[r]
+                if row.get("id") not in taken:
+                    row["replies"] = offers[r]
+        # And the message drafted for the person under the report it answers (`rouh/chief_of_staff.py`).
+        if out and before is None:
+            from . import chief_of_staff
+
+            try:
+                draft = chief_of_staff.waiting(session_id)
+            except Exception:  # noqa: BLE001 - the words read back without it
+                log.exception("the draft waiting in %s could not be read", session_id)
+                draft = None
+            for row in out if draft else ():
+                if row.get("id") == draft["report"]:
+                    row["chief"] = draft
         return out, older
 
     def _many_tries(self, session_id: str, since_root: int) -> dict[int, dict]:

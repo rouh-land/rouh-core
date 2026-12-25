@@ -129,7 +129,7 @@ def request(body: dict) -> tuple[str, list[dict], int, dict]:
 
 #: The uses whose runs may be on a model of your own server (`modeldefaults.USES`, `can_ask` with
 #: LOCAL), in the order a run's model is matched to one: a run is asked on the model its use has.
-RUN_USES = ("code_runs", "nightly_feature_run", "nightly_refactor_run", "case_fix_run")
+RUN_USES = ("code_runs", "nightly_feature_run", "nightly_refactor_run", "case_fix_run", "chief_try")
 
 
 def use_for(model: str, org: str | None) -> str:

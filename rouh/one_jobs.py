@@ -596,6 +596,12 @@ class OneLander(Lander):
             log.info("not reporting run %s's %s: it is %s", run_id, kind,
                      "paused" if run.get("waiting_on") else run.get("state"))
             return {"kind": "carried_on"}
+        from . import chief_drafter
+
+        if await asyncio.to_thread(chief_drafter.is_try, run_id):
+            # A run that only used a result, to draft the owner's next message from what it found:
+            # the desk reads it itself, and nothing of it is said anywhere.
+            return {"kind": "silent"}
         space = run.get("space") or "assistant"
         result: dict = {"id": run_id, "sha": body.get("sha"), "reason": body.get("reason"),
                         "files": [f for f in body.get("files") or [] if f],

@@ -1208,7 +1208,15 @@ class Lander:
         if said is None:
             # The notice could not be given. The report still belongs in the chat that asked for it.
             said = {"title": notices.from_text(text)["title"], "body": overview, "details": details}
-        return await self._keep(chat, said, job_id)
+        row = await self._keep(chat, said, job_id)
+        if row:
+            # His likely next message is drafted from here on, after the report is on the screen
+            # (`rouh/chief_drafter.py`). It holds nothing up and never raises.
+            from . import chief_drafter
+
+            await chief_drafter.Desk.reported(chat, row, run_id=job_id, title=title, result=result,
+                                              report=kept_text(said, job_id))
+        return bool(row)
 
     def _result_words(self, job_id, final, result, needs_him: bool) -> tuple[str, str]:
         """A result's overview, and its details: the job's closing words whole, with what its
@@ -1249,7 +1257,7 @@ class Lander:
             self._replies.pop(job_id, None)
         return words
 
-    async def _keep(self, chat: str, said: dict, job_id: str = "") -> bool:
+    async def _keep(self, chat: str, said: dict, job_id: str = "") -> int:
         """The notice just said, kept in the chat it leads to as one of Rouh's messages.
 
         Petar, 12 October 2026 (fr_c8fb46a5a132): "when a run completes and the
@@ -1264,7 +1272,7 @@ class Lander:
 
         Since 26 November 2026 it is the job's one result in that chat: its overview first and
         its details under it (`kept_text`), so the chat holds one message about it and not three.
-        True when it was kept.
+        Its message's id when it was kept, 0 when not.
         """
         from . import suggested_replies
 
@@ -1276,9 +1284,9 @@ class Lander:
             row = await asyncio.to_thread(self.memory.add_notice, chat, text, offer)
         except Exception:
             log.exception("the notice for chat %s could not be kept in it", chat)
-            return False
+            return 0
         if row is None:
-            return False
+            return 0
         replies = None
         if offer:
             with contextlib.suppress(Exception):
@@ -1289,7 +1297,7 @@ class Lander:
             if replies:
                 sent["replies"] = replies
             await self.broadcast(sent)
-        return True
+        return int(row)
 
     async def _show_handoff(self, job_id, title, handoff, result, *, saved: str = "") -> None:
         """A job stopped at a step that is the person's and handed it to the live browser.

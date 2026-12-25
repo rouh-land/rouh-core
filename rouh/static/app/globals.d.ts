@@ -139,6 +139,8 @@ interface Window {
   RouhDevices?: any;
   RouhMcp?: any;
   RouhSkills?: any;
+  /** Settings, Chief of Staff (chiefpage.js). */
+  RouhChief?: any;
   /** Anatomy, Behaviour, Draft edits (draftedits.js). */
   RouhDraftEdits?: any;
   RouhHelpTexts?: any;

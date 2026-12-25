@@ -1,0 +1,97 @@
+"""Chief of Staff: his next message, drafted when work reports back (`rouh/chief_of_staff.py`).
+
+‹owner›, 25 December 2026: "every time a tasks stops working - either completes or stops or struggles or
+something else, I have to decide what to do and act on it." One `ChiefDraft` is one such moment, kept whole
+from the first one on: what he was shown, what trying the result found, every idea and why it was kept or
+dropped, the draft, what he did and his own final words. It is the source of truth: what Rouh believes
+about his taste (`ChiefTaste`) is only a reading of these rows, and can be thrown away and read again.
+Every row carries `org_id` and `user_id` and is always asked for with both (`AGENTS.md`, "Whose data is it").
+"""
+from django.db import models
+
+
+class ChiefDraft(models.Model):
+    """One moment work reported back in a chat, and the message drafted for him there."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    chat_id = models.TextField()
+    #: The report's own message in the chat, and the run that reported.
+    report_id = models.BigIntegerField()
+    run_id = models.TextField(blank=True, default="")
+    #: How the work stopped, as the report says it: change, page, files, answer, needs_you, cut_short ...
+    reported = models.TextField(blank=True, default="")
+    #: trying (the result is being used), writing, ready (on the screen, waiting for him), acted (he did
+    #: something, `choice`), auto (sent for him), superseded (newer work reported first), failed.
+    state = models.TextField(default="writing")
+    #: What he did: sent, loved, edited, own (his own words while a draft was there), before (his own words
+    #: before the draft was ready). "" while nothing, and when it was sent for him.
+    choice = models.TextField(blank=True, default="")
+
+    #: What he was shown: {"title", "report", "files", "said": [his messages in the chat, newest last]}.
+    shown = models.JSONField(default=dict, blank=True)
+    #: The run that tried the result, and what it found: {"tried", "saw", "faults", "feel", "not_tried"}.
+    try_run = models.TextField(blank=True, default="")
+    found = models.JSONField(default=dict, blank=True)
+    #: What he is after, as the drafter read it, and each idea: {"angle", "idea", "kept", "why"}.
+    after = models.TextField(blank=True, default="")
+    ideas = models.JSONField(default=list, blank=True)
+    draft = models.TextField(blank=True, default="")
+    #: next, answer, redirect or close; how sure it was, 0 to 100; what in it needs his own yes.
+    kind = models.TextField(blank=True, default="")
+    sure = models.IntegerField(default=0)
+    needs_yes = models.JSONField(default=list, blank=True)
+    model = models.TextField(blank=True, default="")
+    #: Which notes on his taste it was given, by id.
+    notes_used = models.JSONField(default=list, blank=True)
+
+    final_words = models.TextField(blank=True, default="")
+    #: The step that missed when he changed or replaced it: saw (never saw the problem), idea (never had the
+    #: idea), choice (had it and dropped it), words (put it badly), other, or "" (nothing missed, or not read yet).
+    missed = models.TextField(blank=True, default="")
+    missed_why = models.TextField(blank=True, default="")
+    #: He took back later what this message asked for, and in which words.
+    undone_at = models.FloatField(default=0)
+    undone_words = models.TextField(blank=True, default="")
+
+    created_at = models.FloatField(default=0)
+    #: When the try ended and the draft was on the screen, and when he acted.
+    tried_at = models.FloatField(default=0)
+    ready_at = models.FloatField(default=0)
+    acted_at = models.FloatField(default=0)
+    #: When the case was read for what it says about his taste (`chief_drafter.learn`), 0 until then.
+    read_at = models.FloatField(default=0)
+    #: How often its making was started (a restart starts it again), and why it failed.
+    starts = models.IntegerField(default=0)
+    failed_why = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "chief_draft"
+        indexes = [
+            models.Index(fields=["chat_id", "state"], name="chief_draft_chat"),
+            models.Index(fields=["org_id", "user_id", "-created_at"], name="chief_draft_newest"),
+            models.Index(fields=["state"], name="chief_draft_state"),
+        ]
+
+
+class ChiefTaste(models.Model):
+    """One thing believed about his taste, with the words of his it was read from."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    text = models.TextField()
+    #: His own words, exactly, and the case and chat they are from.
+    quote = models.TextField(blank=True, default="")
+    draft = models.ForeignKey(ChiefDraft, on_delete=models.CASCADE, related_name="taste")
+    chat_id = models.TextField(blank=True, default="")
+    #: What wrote it, so a later way of learning can tell its own notes from these.
+    made_by = models.TextField(default="one-case")
+    #: When he said it is wrong, 0 while it stands. Kept, so it is not learned again.
+    wrong_at = models.FloatField(default=0)
+    created_at = models.FloatField(default=0)
+
+    class Meta:
+        db_table = "chief_taste"
+        indexes = [models.Index(fields=["org_id", "user_id", "wrong_at"], name="chief_taste_whose")]
