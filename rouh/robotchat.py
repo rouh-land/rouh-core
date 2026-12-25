@@ -7,7 +7,8 @@ add another link: robot and when we click it a new chat "Robot Chat" appears wit
 for the robot."
 
 So the Robot chat is one chat per person, kept at a fixed id (`robot-<user id>`), made the
-first time Robot is pressed in the navigation and opened every time after. It is a chat like any
+first time Robot is pressed in the navigation and opened every time after. Robot is there only for
+somebody with a robot connected (`connected`, 25 December 2026). It is a chat like any
 other: it is listed, scrolled and typed into. What makes it the Robot chat is `prompt_block`,
 told with every turn in it and in no other chat:
 
@@ -58,6 +59,13 @@ Nothing in code treats a spoken turn differently from a typed one, beyond the `H
 """
 from __future__ import annotations
 
+import logging
+
+log = logging.getLogger("rouh.robotchat")
+
+#: Its gene, the Robot row in the navigation.
+GENE = "robot"
+
 #: What the chat is called, in the list and at its head.
 CHAT_TITLE = "Robot Chat"
 
@@ -74,6 +82,31 @@ def chat_id_for(who) -> str:
 
 def is_robot(chat_id: str | None) -> bool:
     return str(chat_id or "").startswith(PREFIX)
+
+
+def connected(who) -> bool:
+    """Whether this person has a robot: a live device key of the kind `voice` (`rouh/devices.py`), made when a
+    robot is connected and ended when it is taken away. A robot that is switched off is still connected. A
+    projector or an Echo is no robot. Robot is in the navigation, and in Search, only where this is true.
+
+    Petar, 25 December 2026, asked whether to hide Robot on every Rouh with no robot connected, after "Maria
+    doesnt have a robot but has a robot chat": yes. Until then every Rouh had the row, and pressing it made the
+    chat. A Robot chat somebody already has stays in their chats. Never raises: unreadable reads as no robot."""
+    from . import devices
+
+    if who is None:
+        return False
+    try:
+        return any(d["kind"] == "voice" and not d["revoked_at"]
+                   for d in devices.listed(str(who.user_id), str(who.org_id)))
+    except Exception:  # noqa: BLE001 - the page is drawn whatever happened to the devices
+        log.warning("whether a robot is connected could not be read", exc_info=True)
+        return False
+
+
+def not_here(who) -> frozenset[str]:
+    """The genes the page leaves out for this person: Robot, with no robot connected."""
+    return frozenset() if connected(who) else frozenset({GENE})
 
 
 def ensure_chat(who) -> str:

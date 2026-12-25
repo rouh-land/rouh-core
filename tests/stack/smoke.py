@@ -414,10 +414,18 @@ def page_loads(s: Stack) -> None:
 
 @check("chat.robot")
 def chat_robot(s: Stack) -> None:
-    """Robot in the navigation (task 122): its row is on the page, and POST /api/robot/chat makes the
-    person's Robot chat once and answers with the same one after (`rouh/robotchat.py`)."""
+    """Robot in the navigation (task 122): its row is on the page only while a robot is connected, and POST
+    /api/robot/chat makes the person's Robot chat once and answers with the same one after (`rouh/robotchat.py`)."""
     code, body, _ = s.get("/")
-    expect(code == 200 and 'id="robotRow"' in body, "the navigation has no Robot row")
+    expect(code == 200 and 'id="robotRow"' not in body, "the navigation has a Robot row with no robot connected")
+    who = "from rouh import devices\nfrom rouh.models import User\n" \
+          "u = User.objects.filter(is_guest=False, is_active=True).order_by('id').first()\n"
+    s.manage(who + "devices.add(str(u.id), str(u.org_id), 'stack-robot')")
+    try:
+        code, body, _ = s.get("/")
+        expect(code == 200 and 'id="robotRow"' in body, "the navigation has no Robot row with a robot connected")
+    finally:
+        s.manage(who + "devices.revoke(str(u.id), str(u.org_id), 'stack-robot')")
     token = next((c.split("=", 1)[1] for c in (x.strip() for x in s.cookie.split(";"))
                   if c.startswith("rouh_csrftoken=")), "")
     got = []

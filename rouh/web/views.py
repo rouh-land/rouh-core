@@ -31,7 +31,7 @@ from django.views.decorators.csrf import csrf_exempt
 from rouh import (addressing, artifacts, askai, attachments, comments, conversations, dbwork,
                   filelinks,
                   gaps, genes, machine_load, modeldefaults, moving, objectindex, outbox, pagehistory,
-                  page_listen, pageplaces, pages, picture, picturelinks, sharing, speech, starting, steps,
+                  page_listen, pageplaces, pages, picture, picturelinks, robotchat, sharing, speech, starting, steps,
                   stopping, switches,
                   turnrecords,
                   uploads, usage, waiting)
@@ -1707,6 +1707,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
     nickname = _nickname(request)
     from rouh import eastereggs
 
+    no_robot = robotchat.not_here(who(request))
     response = render(request, "rouh/index.html", {
         # The note for people who read the page's source or its console (easter egg 5 of task 197,
         # step 197-10): how many of the last changes to this Rouh's code it wrote itself.
@@ -1839,7 +1840,9 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         # registry (`rouh/genes`, GENES.md): a gene behind a switch that is
         # off for this organisation is not there. The same, as JSON, for the page.
         "NAV_GROUPS": genes.nav_groups(_switch_for(request), _shared_for(request)),
-        "GENES": genes.for_page(_switch_for(request), _shared_for(request)),
+        "GENES": genes.for_page(_switch_for(request), _shared_for(request), no_robot),
+        # Robot is there only for somebody with a robot connected (`robotchat.connected`).
+        "ROBOT_HERE": robotchat.GENE not in no_robot,
         # Whose offline copy this page keeps and opens, and nobody else's (`rouh/web/offline.py`).
         "OWNER": offline_owner(who(request)),
         # Demo mode's style and first script, the first thing in the head (`rouh/demo_style.py`).

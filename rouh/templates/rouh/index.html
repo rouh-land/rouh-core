@@ -1061,8 +1061,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       {% comment %} Robot, beside Chat (Petar, 26 November 2026, task 122): "next to that link,
            let's add another link: robot and when we click it a new chat "Robot Chat" appears
            with all the rules for the robot." The person's Robot chat, made the first time
-           (`rouh/robotchat.py`, POST /api/robot/chat), opened every time after. {% endcomment %}
-      <button id="robotRow" class="sb-row sb-do" type="button" data-nav="robot"
+           (`rouh/robotchat.py`, POST /api/robot/chat), opened every time after. Only for somebody with a
+           robot connected (Petar, 25 December 2026; `robotchat.connected`). {% endcomment %}
+      {% if ROBOT_HERE %}<button id="robotRow" class="sb-row sb-do" type="button" data-nav="robot"
               title="Robot Chat: talk to Rouh's robot body">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -1070,7 +1071,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           <path d="M12 8V4.5M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"/>
         </svg>
         <span class="sb-row-name">Robot</span>
-      </button>
+      </button>{% endif %}
       {% comment %} Feedback, Gene therapy from 12 October to 23 November 2026, when Petar
            made it Feedback again: "Where the Gene therapy link/button is now, put a
            Feedback button. It opens the same side panel as today." The same row in the

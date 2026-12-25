@@ -2942,7 +2942,7 @@
      "minutes": 1,
      "optional": true,
      "summary": [
-      "Some Rouhs have a robot body, a small device in the room that speaks and moves. Robot, under the menu button, opens Robot Chat, the conversation you have with Rouh through it."
+      "Some Rouhs have a robot body, a small device in the room that speaks and moves. Robot, under the menu button, opens Robot Chat, the conversation you have with Rouh through it. The button is there once a robot is connected."
      ],
      "how": [
       "Press Robot under the menu button. The chat is made the first time, and the same one opens after that.",

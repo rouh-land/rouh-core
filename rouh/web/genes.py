@@ -186,7 +186,7 @@ async def file(request: HttpRequest):
 
 
 def _nav(me) -> dict:
-    from rouh import genelab, genes, switches
+    from rouh import genelab, genes, robotchat, switches
 
     org = getattr(me, "org_id", None) or None
     shared = genelab.shared_manifests(org)
@@ -198,7 +198,7 @@ def _nav(me) -> dict:
     groups = {g["id"]: "".join(render_to_string("rouh/_nav_row.html", {"f": f}) for f in g["genes"]
                                if f["shared"])
               for g in genes.nav_groups(on, shared)}
-    return {"groups": groups, "genes": genes.for_page(on, shared)}
+    return {"groups": groups, "genes": genes.for_page(on, shared, robotchat.not_here(me))}
 
 
 @only("GET")
