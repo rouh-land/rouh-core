@@ -11,7 +11,7 @@ Prototype: `a-his-side/index.html`, states by address (see the top of its script
 
 ## Tokens
 The chat's own, in both themes: `--accent` (dashed outline, the one filled button) with `--accent-ink`, `--line`, `--panel`, `--dim`, `--radius-s`. No new colour. Prototype light values: accent #0a6aa8, line #cdd3dc, dim #56616f; dark: accent #5ec2ff, line #2a323d, dim #98a5b6.
-1.5 px dashed outline; 44 px buttons; label 12.5 px; 16 px in the edit box on a phone.
+1.5 px dashed outline, solid while typed in and with no ring round it; the buttons always under the box, never over it (25 December 2026); 44 px buttons; label 12.5 px; 16 px in the edit box on a phone.
 
 ## Dropped, and why
 A list of what waits (the Active bar has it); a chart of what he did with drafts (four small numbers); a mark on what he sent from a draft (sent, it is his).

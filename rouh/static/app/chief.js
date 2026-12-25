@@ -109,6 +109,15 @@ function button(text, cls, press) {
 var HINT = 'Not sent to the chat. You get a new draft from it.';
 var HINT_LATE = 'Not sent to the chat. Rouh uses it for the next drafts.';
 
+/** As tall as its words, with the conversation left where it was while it is measured.
+ *  @param {HTMLTextAreaElement} box */
+function fit(box) {
+  var t = transcriptEl(), top = t ? t.scrollTop : 0;
+  box.style.height = 'auto';
+  box.style.height = (box.scrollHeight + 3) + 'px';
+  if (t && t.scrollTop !== top) t.scrollTop = top;
+}
+
 /** Where they write what they thought of a draft: put into `into`, under the draft it is about.
  *  @param {HTMLElement} into @param {number} id @param {string} hint
  *  @param {() => void} back @param {(again: boolean) => void} given */
@@ -122,7 +131,7 @@ function tell(into, id, hint, back, given) {
   var line = el('div', 'cos-hint', hint);
   line.id = box.id + 'Hint';
   box.setAttribute('aria-describedby', line.id);
-  var grow = function () { box.style.height = 'auto'; box.style.height = (box.scrollHeight + 3) + 'px'; };
+  var grow = function () { fit(box); };
   var give = button('Give feedback', 'cos-send cos-give', function () {
     var words = box.value.trim();
     if (!words || give.disabled) return;
@@ -244,7 +253,7 @@ function ready(draft) {
     var box = /** @type {HTMLTextAreaElement} */ (el('textarea', 'cos-words'));
     box.value = C.kept[draft.id] || words;
     box.setAttribute('aria-label', 'Your message');
-    var grow = function () { box.style.height = 'auto'; box.style.height = (box.scrollHeight + 3) + 'px'; };
+    var grow = function () { fit(box); };
     var send = button('Send', 'cos-send', function () { if (box.value.trim()) go(box.value.trim(), 'edited'); });
     box.addEventListener('input', function () {
       C.kept[draft.id] = box.value;
