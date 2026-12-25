@@ -1869,10 +1869,27 @@ def not_handed(s: Stack) -> None:
     own API."""
     if not _HAND:
         _HAND["rel"] = task_folder(s, "Stack hand over")
-    rel = _notes(s, _HAND["rel"])
-    out = core_py(s, WHO + "import json, time\nfrom rouh import not_handed\nfrom rouh.config import config\n"
-                     "print('FOUND' + json.dumps(not_handed.found(who, config.assistant_repo, now=time.time() + 3 * 86400)))")
-    said = out.rsplit("FOUND", 1)[-1].strip()
+    # Asked again for a minute, with the task's folder looked up afresh and its notes written where it is now:
+    # on a slow runner Rouh can still file the new task after task_folder gave it back, and the notes are then
+    # in the old folder (null on Arm in run 863 and on Intel in run 870 of Tests on main, 25 December 2026).
+    end, rel, said = time.time() + 60, _HAND["rel"], ""
+    while True:
+        rel = _notes(s, rel)
+        out = core_py(s, WHO + "import json, time\nfrom rouh import not_handed\nfrom rouh.config import config\n"
+                         "print('FOUND' + json.dumps(not_handed.found(who, config.assistant_repo, now=time.time() + 3 * 86400)))")
+        said = out.rsplit("FOUND", 1)[-1].strip()
+        if '"person": "Dana"' in said or time.time() > end:
+            break
+        time.sleep(5)
+        now_at = [t["rel"] for t in api(s, "/api/workspace/index", "tasks")["tasks"]
+                  if (t.get("name") or "").strip().lower() == "stack hand over"]
+        rel = _HAND["rel"] = now_at[0] if now_at else rel
+    if '"person": "Dana"' not in said:
+        # What it saw, so that a failure that is not the filing says what it is.
+        said += " | " + core_py(s, "from pathlib import Path\nfrom rouh.config import config\nfrom rouh.models import Task\n"
+                                   f"p = Path(config.assistant_repo) / {rel!r} / 'AGENTS.md'\n"
+                                   "print('rows', list(Task.objects.filter(title__icontains='hand over').values_list("
+                                   "'folder', 'state', 'archived_at')), 'notes', p.is_file() and 'Dana' in p.read_text())")[-400:]
     expect('"person": "Dana"' in said and "Hand the spec to Dana" in said, f"the brief's not handed over: {said[:500]}")
     mine = [i for i in (json.loads(said) or {}).get("items", []) if str(i.get("key", "")).startswith(rel + ":")]
     expect(mine, f"no line for {rel}: {said[:500]}")
