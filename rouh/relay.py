@@ -586,13 +586,12 @@ def move_over(user=None) -> bool:
         _repoint_peers()
     except Exception:  # noqa: BLE001 - a peer's address is found again when it next says hello
         log.exception("relay: the linked Rouhs' addresses could not be moved over")
-    # The address to use first, then what to do about old links, then the born name, which some pages show.
+    # The address to use first, then what to do about old links. The page it opens lists the backup address.
     born, chosen = str(now.get("hostname") or ""), str(now.get("chosen") or "")
     old_domain = was_host.split(".", 1)[1] if "." in was_host else "old"
-    backup = f" {born} is its backup address." if chosen and chosen != born else ""
     _tell_owner("Your Rouh has a new address",
                 f"{chosen or born} is the one to use from now on. Links on its old {old_domain} address no longer "
-                f"work: send a new one to anyone who still needs it.{backup}",
+                f"work: send a new one to anyone who still needs it.",
                 key=f"relay-moved:{now.get('hostname')}", phone=True)
     return True
 
