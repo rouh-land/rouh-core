@@ -20,9 +20,9 @@ to 0.5.25 the Mac's window showed the answer itself).
   Mac 0.5.23 to 0.5.25 only.
 
 ``POST /api/mobile/send`` is how the box of an app older than 0.5.23, Send to Rouh before 0.5.27 and Shortcuts
-send. With a note in it that is a request, so it is taken here too (`from_send`), with its files, link and text,
+send. It is taken here too (`from_send`), with its note, files, link and text,
 and its answer comes back as a notice of Rouh's, since that window is gone by then. The owner, 25 December 2026,
-of a ticket sent from Finder with a note: "nothing told me where it went". Files with no note are still a task.
+of a ticket sent from Finder with a note: "nothing told me where it went", and "I want us to create a chat".
 
 The same for the bar inside Rouh and on the web (app/ask_box.js), signed in rather than signed: ``POST /api/ask``
 (`rouh/web/ask.py`), kept per person as ``web-<user id>``; its files go up as every attached file does.
@@ -313,8 +313,8 @@ async def state(rec: dict, ident: str) -> dict:
 
 
 def is_request(body: dict) -> bool:
-    """Whether what came to /api/mobile/send has a note, which Rouh answers."""
-    return bool(str(body.get("note") or "").strip())
+    """Whether anything came to /api/mobile/send at all: whatever is sent starts a chat, and Rouh answers it."""
+    return any(str(body.get(k) or "").strip() for k in ("note", "text", "url")) or bool(body.get("files"))
 
 
 #: Selected text longer than this goes along as a file, so the note stays what is read first.
@@ -345,11 +345,11 @@ async def from_send(rec: dict, body: dict) -> dict:
     if len(text) > TEXT_IN_WORDS:
         raws.append(("Selected text.txt", "text/plain", text.encode()))
         text = ""
-    words = _words("\n\n".join(part for part in (str(body["note"]).strip(), url, text) if part))
+    words = _words("\n\n".join(part for part in (str(body.get("note") or "").strip(), url, text) if part), needed=not raws)
     files = await _files(rec, await asyncio.to_thread(_sent_with, rec, raws))
     chat = await asyncio.to_thread(conversations.fresh)
     turn = await _ask(rec, chat, words, files=files)
-    log.info("mac %s sent %d files with a note, answered in chat %s", rec["id"], len(files), chat)
+    log.info("mac %s sent %d files, answered in chat %s", rec["id"], len(files), chat)
     task = asyncio.get_running_loop().create_task(_say_answered(rec, chat, turn))
     _saying.add(task)
     task.add_done_callback(_saying.discard)

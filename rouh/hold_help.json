@@ -46,6 +46,21 @@
     "say": "Choose pictures to send along with your words."
    }
   },
+  "ask-bar-talk": {
+   "at": [
+    "#rabTalk"
+   ],
+   "name": "Voice conversation",
+   "say": "Starts a new chat and turns the microphone on, so you can say it instead of typing it. Press the wavy line in the chat to stop.",
+   "guide": [
+    "chat-keys"
+   ],
+   "area": "chat",
+   "where": "in the Ask Rouh bar",
+   "first": {
+    "say": "Starts a new chat you speak in instead of typing."
+   }
+  },
   "nav:apps": {
    "name": "Apps",
    "say": "Opens a dashboard of the apps Rouh built and hosts for you, such as a game or a work helper: what needs fixing first, each app's address and state, and setup for the apps server they run on. Ask for a new app in the chat.",

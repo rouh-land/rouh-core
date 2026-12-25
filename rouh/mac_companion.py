@@ -24,7 +24,7 @@ module adds only what is the Mac's own:
   menu bar (``GET /api/mobile/glance``: what its notifications ask; its menu lists none of it since 0.5.25);
   Ask Rouh's bar (``POST /api/mobile/ask``: a chat of its own, answered at once, `rouh/mac_ask.py`), which is
   Send to Rouh from Finder too since 0.5.27; ``POST /api/mobile/send`` from Shortcuts and older apps, answered
-  the same way when a note came with it (`mac_ask.from_send`), else a task with the files on it;
+  the same way (`mac_ask.from_send`);
   and a watched folder's news (``POST
   /api/mobile/events``: a new file in Downloads gets Rouh's suggestion, the move it proposes, as an
   approval).
@@ -290,7 +290,7 @@ def sent_files(body: dict) -> list[tuple[str, str, bytes]]:
 
 
 def send(rec: dict, body: dict) -> dict:
-    """What was sent with no request in a note, or not by the owner: a task, the files on it."""
+    """What was sent by somebody who is not the owner: a task, the files on it."""
     _is_mac(rec)
     note = _s(body.get("note"), 2000)
     text = str(body.get("text") or "")[:20000]

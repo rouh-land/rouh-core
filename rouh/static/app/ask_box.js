@@ -54,6 +54,7 @@ function grow() {
 /** Fades what goes on past an edge: words above, files below. */
 function edge() {
   var f = at('rabFiles');
+  dlg.classList.toggle('filled', !!q.value || !!files.count());
   q.classList.toggle('more', q.scrollTop > 4);
   f.classList.toggle('more', f.scrollHeight - f.clientHeight - f.scrollTop > 4);
 }
@@ -112,7 +113,7 @@ function busy(on) {
   sending = on;
   dlg.classList.toggle('busy', on);
   q.readOnly = on;
-  at('rabAttach').disabled = at('rabPictures').disabled = on;
+  at('rabTalk').disabled = at('rabAttach').disabled = at('rabPictures').disabled = on;
 }
 
 function send() {
@@ -185,14 +186,21 @@ function talk(tries) {
 
 /** Option+Command+R on a Mac; elsewhere Alt+R, and Ctrl+Alt+R for when another program has taken Alt+R (the owner,
  *  25 December 2026: "let's use Alt R and Control Alt R as backup"). By the key's place, as Rouh for Mac reads it. Alt Gr says
- *  Ctrl and Alt too on Windows, and writes a letter there: never this. @param {KeyboardEvent} e */
+ *  Ctrl and Alt too on Windows, and writes a letter there: never this, nor where R has no such letter and the
+ *  browser says only Ctrl and Alt (a German keyboard). @param {KeyboardEvent} e */
 function isKey(e) {
   if (e.code !== 'KeyR' || !e.altKey || e.shiftKey) return false;
-  if (e.getModifierState && e.getModifierState('AltGraph')) return false;
+  if ((e.getModifierState && e.getModifierState('AltGraph')) || (rightAlt && e.ctrlKey)) return false;
   return MAC ? e.metaKey && !e.ctrlKey : !e.metaKey;
 }
 
+/** The right Alt key is down, which is Alt Gr on most of Europe's keyboards. */
+var rightAlt = false;
+window.addEventListener('keyup', function (e) { if (e.code === 'AltRight') rightAlt = false; }, true);
+window.addEventListener('blur', function () { rightAlt = false; });
+
 window.addEventListener('keydown', function (e) {
+  if (e.code === 'AltRight') rightAlt = true;
   if (isKey(e)) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -216,13 +224,17 @@ window.addEventListener('message', function (e) {
 });
 
 /** Files pasted into the bar, or null when it is words. A picture copied from a web page brings its address
- *  along; a spreadsheet's cells bring a picture of themselves. @param {DataTransfer | null} dt */
+ *  along, a file copied in the Mac's Finder its name or its path; a spreadsheet's cells bring a picture of
+ *  themselves. @param {DataTransfer | null} dt */
 function pasted(dt) {
   if (!dt) return null;
   var got = Array.from(dt.items || []).filter(function (i) { return i.kind === 'file'; })
     .map(function (i) { return i.getAsFile(); }).filter(Boolean);
   var text = dt.getData('text/plain').trim();
-  return got.length && (!text || /^https?:\S+$/.test(text)) ? got.map(function (f) { return pastedName(/** @type {File} */ (f)); }) : null;
+  var named = got.map(function (f) { return /** @type {File} */ (f).name.normalize(); });
+  // The words are only what the files are called.
+  var names = text.split(/[\r\n]+/).every(function (l) { return named.indexOf(l.trim().normalize().replace(/^.*[/\\]/, '')) >= 0; });
+  return got.length && (!text || names || /^https?:\S+$/.test(text)) ? got.map(function (f) { return pastedName(/** @type {File} */ (f)); }) : null;
 }
 
 (function wire() {
@@ -265,6 +277,7 @@ function pasted(dt) {
     // Closing the window for choosing is not Escape in the bar.
     input.addEventListener('cancel', function (/** @type {Event} */ e) { e.stopPropagation(); q.focus(); });
   });
+  at('rabTalk').addEventListener('click', function () { close(); talk(); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', room);
   dlg.addEventListener('cancel', function (e) { if (e.target === dlg) { e.preventDefault(); close(); } });
   dlg.addEventListener('mousedown', function (e) { if (e.target === dlg) { e.preventDefault(); close(); } });
