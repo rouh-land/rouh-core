@@ -15117,6 +15117,37 @@
     "say": "One chat, task or run inside this Active slot. Press it to open it."
    }
   },
+  "b2-crr-more": {
+   "at": [
+    "#crRoomMore"
+   ],
+   "name": "More in Active below",
+   "say": "Active holds more than its box shows here. Press it to scroll on to the rest; it says how many are left, and how many of them are your turn.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "at the foot of Active",
+   "first": {
+    "say": "Active holds more than its box shows here. Press it to scroll on to the rest; it says how many are left, and how many of them are your turn."
+   }
+  },
+  "b2-crr-run": {
+   "at": [
+    ".crr-runs .crr-run"
+   ],
+   "name": "A run of this chat",
+   "say": "One run this chat started that is still current: working, asking you, or finished or stopped with a result you have not seen. Press it to open the run. It leaves by itself once you have seen its result.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "under a chat in Active",
+   "own_name": true,
+   "first": {
+    "say": "One run this chat started that is still current: working, asking you, or finished or stopped with a result you have not seen. Press it to open the run. It leaves by itself once you have seen its result."
+   }
+  },
   "b2-crr-sub-dots": {
    "at": [
     ".crr-sub > .crr-sub-dots"

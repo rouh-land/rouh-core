@@ -1331,11 +1331,12 @@ def status_of(row: objects.Run) -> str:
     return STATE_WORD.get(row.state, "running")
 
 
-def _looked_at(row: objects.Run, since: float) -> bool:
+def _looked_at(row: objects.Run, since: float, at: float | None = None) -> bool:
     """Whether the person has looked at this run since it stopped, or it
     stopped before they were here to look. When a run that has not ended
-    stopped is when it was last written: a run waiting on a question."""
-    if row.seen_at:
+    stopped is when it was last written: a run waiting on a question. `at` is
+    another mark to ask it of (`read_at`)."""
+    if row.seen_at if at is None else at:
         return True
     stopped = row.ended_at or row.updated_at or row.started_at
     return bool(since) and float(stopped or 0.0) <= since
@@ -1390,6 +1391,9 @@ def task_row(row: objects.Run, *, live: Mapping[str, Any] | None = None,
         # came with the history of runs they were given - so it counts as
         # seen whether or not they have opened it (`objects.news_since`).
         "seen": _looked_at(row, objects.news_since() if since is None else since),
+        # And whether its result has been in front of them since it stopped: its page or its chat, never
+        # a glance at the list (`owning.mark_runs_read`). What keeps it on its chat's lines in Active.
+        "read": _looked_at(row, objects.news_since() if since is None else since, row.read_at),
         "owner": owner_of(row),
         # The conversation it was started from and reports into, or "" for a
         # run no conversation started (`report_chat`). Its card links to it,
@@ -1454,11 +1458,27 @@ def rows(only: str | None = None, *, live: Mapping[str, Mapping[str, Any]] | Non
     since = objects.news_since()
     chosen = [row for row in all_runs(limit=limit, parent=None)
               if not only or str(row.id).startswith(str(only))]
+    if not only:
+        chosen += _older_news({row.id for row in chosen})
     chats = chats_of(row.id for row in chosen)
     for row in chosen:
         out.append(task_row(row, live=(live or {}).get(row.id), since=since,
                             chat=chats.get(row.id, "")))
     return out
+
+
+def _older_news(have: set[str]) -> list[objects.Run]:
+    """The runs past the newest `LIMIT` whose failure or question the person has never had in front of
+    them: being old must not hide those from the chat they belong to."""
+    st = store()
+    if st is None:
+        return []
+    try:
+        ids = [i for i in st.unread_stops() if i not in have]
+        return [row for row in (st.get_run(i) for i in ids) if row is not None] if ids else []
+    except Exception:
+        log.exception("could not read the older runs nobody has looked at")
+        return []
 
 
 def row_for(run_id: str, *, live: Mapping[str, Any] | None = None) -> dict | None:

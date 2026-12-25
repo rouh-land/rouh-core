@@ -211,6 +211,8 @@ export interface ServerMessages {
   gene_therapy: {};
   /** These jobs are gone from the list. */
   tasks_forgotten: { ids: any[]; };
+  /** These runs' results have been in front of the person; every tab's Active lets go of them. */
+  runs_read: { ids: string[]; };
   /** What became of actions done offline, on this device or the other (`rouh/offline.py`). */
   offline_results: { results: OfflineResult[]; };
   /** Rouh Link (`rouh/link/spaces.py`): whether another Rouh is at work in a live space with this
@@ -262,6 +264,8 @@ export interface ClientMessages {
   list_tasks: {};
   list_workspace: {};
   archive_task: { id: any; on: any; };
+  /** These runs' results are on the person's screen: a run's own page, or the chat that started them. */
+  runs_read: { ids: string[]; };
   mark_seen: { kind?: any; id?: any; ids?: any; deep?: any; };
   get_state: {};
   get_tree: {};

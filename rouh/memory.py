@@ -1334,7 +1334,15 @@ class Memory:
         # the tool calls, their results, the tries behind a question that was
         # asked four times, and Rouh's own notes, which nobody said.
         said = "" if note else _words(role, content)
-        conversations.add_turn(session_id, role, "" if said == STOP_NOTE else said)
+        said = "" if said == STOP_NOTE else said
+        conversations.add_turn(session_id, role, said)
+        if role == "user" and said:
+            from . import owning
+
+            try:
+                owning.chat_passed_runs(session_id)
+            except Exception:  # noqa: BLE001 - the message is kept whatever Active makes of it
+                log.exception("the runs %s has moved past could not be marked", session_id)
 
     # --- asking the same thing again ----------------------------------------
     #

@@ -7326,6 +7326,14 @@ class Session:
                     else:
                         await announce_objects()
 
+        elif kind == "runs_read":
+            # The results of these runs are on the person's screen: a run's own page, or the chat that
+            # started them. Told to every tab by id, not as the whole list, since nothing else moved.
+            ids = [str(x) for x in (msg.get("ids") or [])[:MARK_SEEN_MOST] if x]
+            fresh = await asyncio.to_thread(owning.mark_runs_read, ids)
+            if fresh:
+                await Hub.broadcast({"type": "runs_read", "ids": fresh})
+
         elif kind == "archive_task":
             # Every row of the task list can be put out of the way and brought
             # back, and the page asks here for every one of them. Rouh's own
@@ -7344,6 +7352,9 @@ class Session:
             # "Stopped" rather than going on claiming to be running.
             job_id = str(msg.get("id") or "")
             on = bool(msg.get("on", True))
+            if on and job_id:
+                # Put away by hand: they are done with its result, so Active lets go of it too.
+                await asyncio.to_thread(owning.mark_runs_read, [job_id])
             if job_id == self_update.ID:
                 # The deploy card. There is no terminal behind it and no
                 # checkout to leave alone, so its button is a dismissal: the

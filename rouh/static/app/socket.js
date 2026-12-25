@@ -37,7 +37,7 @@ import { notify, noteBuild, noticesHeard } from 'app/notices.js';
 import { offlineHeard, offlineRepaint, offlineResults, offlineSocketDown } from 'app/offline.js';
 import { compareShow } from 'app/compare.js';
 import { demoAsk, demoHeard } from 'app/demo.js';
-import { roomAsk, roomHeard } from 'app/controlslots.js';
+import { roomAsk, roomHeard, runsRead } from 'app/controlslots.js';
 import { ccHeard } from 'app/codechat.js';
 
 /* ------------------------------------------------------------------ 4 */
@@ -1360,6 +1360,9 @@ function handleMessage(m) {
       // `whole` is the list that follows a handshake, which is the truth: a
       // card for a run the server has no row for is left over from before.
       applyTaskList(m.tasks, !!m.whole);
+      break;
+    case 'runs_read':
+      runsRead(m.ids);
       break;
     case 'gene_therapy':
       // A person's feedback moved (it was Gene therapy's board until 23 November 2026, and

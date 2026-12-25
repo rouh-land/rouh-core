@@ -100,3 +100,19 @@ Must keep: the smooth scroll, the place held through live changes, both fades al
 - "I want it to immediately have the border and the shape when I click it." From a press on a slot (or Option 1-9) to its square: the next frame, and it stays the square while the thing loads and after. Target: 1 click, under 0.1 s, no frame with two squares or none.
 - "Which one am I in?" From anywhere on a desk, one look at the bar. Target: under 1 s, the open slot is the first thing seen among many circles with red numbers.
 - Must keep: the red number, the dashes, the three dots, the scroll place, the fades, the arrows and the header as they are.
+
+## Small change, 25 December 2026 (morning): both runs of a chat
+
+Petar: "Some chats have triggered more than one run ... It would be nice if I see both runs in the active bar. Now the challenge here is: how do you determine which of those runs are old (and I don't care about them) and which are relatively current (and I would want to know about them)?"
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| What is each job of this chat doing? | 0 clicks at a desk: one line of dashes under the tile for each current run; each by name on hover, at once; on a phone each by name under the chat, with its state in words | yes |
+| One of them finished: how did it go? | seen at a glance beside the one still working (four green dashes), 1 click to its chat | yes |
+| I have seen it, get it out of my way | 0 clicks: it leaves when I leave the chat | yes |
+| Something failed days ago and I never saw it | still there, red, with its number | yes |
+| My old chats with ten old runs | one line, as before | yes |
+
+The rule, which run is current: one that is working, waiting its turn or asking always is. One that finished or failed is until its result was in front of him (its chat or its page on his screen, with him touching the page since), or he wrote in the chat after it. A good result he never looked at is old after three days; a failure or a question never is. With none current, the chat keeps the one line of its newest run.
+
+Must keep: at most three lines under a tile and "+N"; one red number; names on hover without delay; nothing to dismiss; nothing deleted, every run stays in its chat; the open one's square, the scroll place, the arrows.

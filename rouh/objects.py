@@ -227,7 +227,7 @@ from operator import and_, or_
 
 from django.db import DatabaseError, connection, transaction
 from django.db.models import Case, Count, F, IntegerField, Max, Q, Value, When
-from django.db.models.functions import Greatest, Length, Substr
+from django.db.models.functions import Coalesce, Greatest, Length, Substr
 
 from .config import config
 from .models import objects as tables
@@ -490,6 +490,8 @@ class Run:
     kind: str = ""
     model: str = ""
     actual_model: str = ""
+    #: When the person had its result in front of them, since it last stopped (`Run.read_at`).
+    read_at: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -626,7 +628,8 @@ def _run(row) -> Run:
                updated_at=row["updated_at"], ended_at=row["ended_at"],
                seen_at=row["seen_at"] or 0.0, summary=row.get("summary") or "",
                kind=row.get("kind") or "", model=row.get("model") or "",
-               actual_model=row.get("actual_model") or "")
+               actual_model=row.get("actual_model") or "",
+               read_at=row.get("read_at") or 0.0)
 
 
 def _artifact(row) -> Artifact:
@@ -1713,9 +1716,12 @@ class ObjectStore:
         # overrule: `_unseen_again` answering 0.0 is this module deciding, and
         # is not the same thing.
         told = not isinstance(seen_at, _Unset)
+        read_at = UNSET
         if not isinstance(state, _Unset):
             _one_of(state, RUN_STATES, "a run's state")
-            seen_at = self._unseen_again(seen_at, self._stops_now("run", run_id, state))
+            stops = self._stops_now("run", run_id, state)
+            seen_at = self._unseen_again(seen_at, stops)
+            read_at = self._unseen_again(read_at, stops)
         if not isinstance(policy, _Unset):
             _one_of(policy, POLICIES, "a policy")
         if not isinstance(agent, _Unset):
@@ -1737,8 +1743,31 @@ class ObjectStore:
             "workspace": workspace, "policy": policy,
             "question": question, "branch": branch, "worktree": worktree,
             "exit_code": exit_code, "cost_usd": cost_usd, "updated_at": updated_at,
-            "ended_at": ended_at, "seen_at": seen_at, "kind": kind})
+            "ended_at": ended_at, "seen_at": seen_at, "read_at": read_at, "kind": kind})
         return self.get_run(run_id)
+
+    def mark_runs_read(self, run_ids: Iterable[str], *, before: float | None = None) -> list[str]:
+        """These runs' results have been in front of the person (`Run.read_at`). Which of them were news
+        until now. Only runs that have stopped: one still going has no result to have read. `before`
+        leaves out what stopped after that moment."""
+        ids = [str(i) for i in run_ids if i]
+        if not ids:
+            return []
+        rows = tables.Run.objects.filter(id__in=ids, read_at=0, state__in=STOPPED["run"])
+        if before is not None:
+            rows = rows.annotate(stopped=Coalesce("ended_at", "updated_at", "started_at")).filter(stopped__lte=before)
+        with self._writing():
+            fresh = list(rows.values_list("id", flat=True))
+            tables.Run.objects.filter(id__in=fresh).update(read_at=time.time())
+        return fresh
+
+    def unread_stops(self, limit: int = 50) -> list[str]:
+        """The newest runs a chat started that stopped on a failure or a question the person has not had in
+        front of them, however old."""
+        asked = tables.Link.objects.filter(rel="from", src_type="run", dst_type="chat").values("src_id")
+        return list(tables.Run.objects.filter(read_at=0, state__in=("failed", "waiting", "conflict"),
+                                              parent_run_id__isnull=True, id__in=asked)
+                    .order_by("-started_at").values_list("id", flat=True)[:limit])
 
     def kind_if_unknown(self, run_id: str, kind: str) -> bool:
         """Say which half of Metabolism a run is on, only where nothing has said yet.

@@ -783,6 +783,33 @@ def mark_runs_seen(run_ids: Iterable[str]) -> int:
     return done
 
 
+def mark_runs_read(run_ids: Iterable[str]) -> list[str]:
+    """These runs' results were on the person's screen: the run's own page, or its chat. Which were news.
+
+    Apart from `mark_runs_seen`, which a glance at the whole list of runs also says. This is what takes a
+    finished run off its chat's lines in Active (`chatCurrent` in `app/controlslots.js`), so it says only
+    what has really been in front of them."""
+    st = store()
+    return st.mark_runs_read(run_ids) if st is not None else []
+
+
+#: A run that stopped less than this before the person's message may not have been told yet: their words
+#: were already on the way.
+PASSED_AFTER_S = 60
+
+
+def chat_passed_runs(chat_id: str) -> list[str]:
+    """The person wrote in this chat, so it has moved past every run it started that had stopped by then."""
+    st = store()
+    if st is None or not chat_id:
+        return []
+    from .models.objects import Link
+
+    ids = list(Link.objects.filter(rel="from", src_type="run", dst_type="chat", dst_id=chat_id)
+               .order_by("-created_at").values_list("src_id", flat=True)[:300])
+    return st.mark_runs_read(ids, before=time.time() - PASSED_AFTER_S)
+
+
 def _tasks_under(st: objects.ObjectStore, obj_id: str) -> list[str]:
     """Every task and step below one object, however deep, ids only."""
     under: dict[str, list[str]] = {}

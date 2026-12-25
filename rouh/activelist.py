@@ -100,6 +100,34 @@ def _newest(recs) -> dict | None:
     return max(recs, key=lambda r: str(r.get("created_at") or ""), default=None)
 
 
+#: `NEWS_DAYS` in app/controlslots.js: a run that finished well and was never looked at is old after this.
+NEWS_DAYS = 3
+
+
+def _current(recs: list[dict], now: float | None = None) -> list[dict]:
+    """A chat's current runs, oldest first: `chatCurrent` in app/controlslots.js, whose words say the rule.
+
+    What it cannot know is that a result read just now stays on the screen it was read on until the person
+    leaves that chat."""
+    from datetime import datetime
+
+    now = time.time() if now is None else now
+    out = []
+    for rec in recs:
+        how = run_how(rec)
+        if how in ("finished", "stopped"):
+            if rec.get("restarted_as") or rec.get("read"):
+                continue
+            try:
+                over = datetime.fromisoformat(str(rec.get("finished_at") or rec.get("updated_at") or "")).timestamp()
+            except ValueError:
+                over = now
+            if how == "finished" and now - over > NEWS_DAYS * 86400:
+                continue
+        out.append(rec)
+    return sorted(out, key=lambda r: (str(r.get("created_at") or ""), str(r.get("id"))))
+
+
 def _bare(title: str) -> str:
     """A title without the emoji it starts with (`bareTitle`)."""
     from . import chats
@@ -134,7 +162,10 @@ def _chat_now(item: dict, runs: list[dict], answering) -> dict:
     row = conversations.chat(item["ref"])
     mine = [r for r in runs if r.get("chat") == item["ref"]]
     going = _newest(r for r in mine if run_how(r) == "going")
-    newest = _newest(mine)
+    current = _current(mine)
+    hows = [run_how(r) for r in current]
+    # With none current, its newest run says how its work stands.
+    newest = _newest(current or mine)
     how = run_how(newest) if newest else ""
     title = item.get("title") or "A chat"
     if row:
@@ -142,9 +173,11 @@ def _chat_now(item: dict, runs: list[dict], answering) -> dict:
         title = (row.get("task_title") if own_task else row.get("title")) or title
     working = item["ref"] in answering or going is not None
     return {"title": title, "address": f"/chat/{item['ref']}", "gone": row is None,
-            "turn": bool(row and row.get("unread")) or how == "asking", "working": working,
-            "done": not working and how == "finished", "stopped": not working and how == "stopped",
-            "unread": bool(row and row.get("unread")), "run": going or newest}
+            "turn": bool(row and row.get("unread")) or "asking" in hows or "stopped" in hows, "working": working,
+            "done": not working and (set(hows) == {"finished"} if current else how == "finished"),
+            "stopped": "stopped" in hows or (not working and how == "stopped"),
+            "unread": bool(row and row.get("unread")), "run": going or newest,
+            "runs": current if len(current) > 1 else []}
 
 
 def _run_now(item: dict, runs: list[dict]) -> dict:
@@ -207,8 +240,9 @@ def _chat_tasks(chats) -> dict[str, str]:
 def _group_now(slot: dict) -> dict:
     """A group's state and its words: `slotNow`."""
     items = slot["items"]
-    stopped = sum(1 for i in items if i["now"]["stopped"])
-    turn = sum(1 for i in items if i["now"]["turn"] or i["now"]["stopped"])
+    # A chat's failure the person has seen no longer asks for them (`needs` in `itemNow`).
+    stopped = sum(1 for i in items if i["now"]["stopped"] and (i["now"]["turn"] or i.get("kind") != "chat"))
+    turn = sum(1 for i in items if i["now"]["turn"] or (i["now"]["stopped"] and i.get("kind") != "chat"))
     many = len(items) > 1
     if not items:
         state, said = "empty", "empty"
@@ -220,6 +254,8 @@ def _group_now(slot: dict) -> dict:
         state, said = "working", "working"
     elif all(i["now"]["done"] for i in items):
         state, said = "done", "done"
+    elif any(i["now"]["stopped"] for i in items):
+        state, said = "stopped", "stopped"
     else:
         state, said = "quiet", "quiet"
     first = items[0]["now"]["title"] if items else ""
@@ -282,6 +318,12 @@ def _thing_line(i: dict) -> str:
     line = f"   - [thing {i['id']}] {i['kind']} “{now['title']}”: {', '.join(words)}. {now['address']}"
     if now.get("asks"):
         line += f"\n     It asks: {_cut(now['asks'], 300)}"
+    if now.get("runs"):
+        line += f"\n     Its {len(now['runs'])} current runs:"
+        for rec in now["runs"]:
+            line += (f"\n     - {rec['id']} “{_cut(rec.get('title'), 80)}” ({run_how(rec)}): "
+                     f"{_cut(rec.get('detail') or rec.get('summary') or 'no line yet', 200)}")
+        return line
     rec = now.get("run")
     if rec:
         line += f"\n     Its {'run' if i['kind'] == 'run' else 'latest run'} {rec['id']}"

@@ -512,6 +512,10 @@ class Run(models.Model):
     updated_at = models.FloatField(null=True, blank=True)
     ended_at = models.FloatField(null=True, blank=True)
     seen_at = models.FloatField(default=0)
+    #: When the person had this run's result in front of them, since it last stopped: its own page, or its
+    #: chat, was on their screen, or they wrote in its chat after it was told. 0 until then. `seen_at` is
+    #: also set by a glance at the whole list of runs, so it cannot say this (`owning.mark_runs_read`).
+    read_at = models.FloatField(default=0, db_default=0)
 
     class Meta:
         db_table = "run"

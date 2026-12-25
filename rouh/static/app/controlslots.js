@@ -26,7 +26,7 @@ import { chatById, CHATS, quickGlance, quickKnown, quickRow } from 'app/chats.js
 import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
 import { OBJ, taskUrl, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
-import { movingTo } from 'app/socket.js';
+import { movingTo, send } from 'app/socket.js';
 import { dotsRoll, navGroupShow } from 'app/navgroups.js';
 import { runCard, runStage } from 'app/build_wait.js';
 
@@ -169,6 +169,103 @@ function chatNewest(chatId) {
   return best;
 }
 
+/* ------------------------------------------------------------ the runs of a chat that are current
+
+   Petar, 25 December 2026: "Some chats have triggered more than one run ... It would be nice if I see both
+   runs in the active bar", and which of them are old was left to Rouh. A chat has one line for each of its
+   current runs (`chatCurrent`), and one line, its newest run's, when none is:
+
+   - a run that is working, waiting its turn, or asking him something is always current;
+   - one that finished or failed is current until its result has been in front of him (`read` on its row): its
+     page or its chat was on his screen and he touched the page since, or he wrote in the chat after it. It
+     stays while that chat is still the one he is in, so nothing goes from under his eyes;
+   - one that finished well and was not looked at for `NEWS_DAYS` is old, and leaves. A failure or a question
+     never leaves for its age;
+   - one started again (`restarted_as`) is the new run's.
+
+   Leaving the bar changes only the bar: the run stays in its chat. The same rule in words is
+   `_current` in rouh/activelist.py. */
+
+var NEWS_DAYS = 3;
+//: Written this long after a run stopped, his words come after its result (`owning.PASSED_AFTER_S`).
+var PASSED_AFTER_MS = 60000;
+/** `at`: when this page saw each run stop, 0 for one that had stopped before it opened. `kept`: the runs read
+    in this visit to their chat, by the chat, which stay on its lines until he leaves it.
+    @type {{input: number, at: Record<string, number>, going: Record<string, boolean>, kept: Record<string, string>}} */
+var READ = { input: 0, at: Object.create(null), going: Object.create(null), kept: Object.create(null) };
+
+/** The runs of a chat that are current, in the order they were started. @param {string} chatId */
+function chatCurrent(chatId) {
+  /** @type {{id: string, how: string, at: string}[]} */
+  var out = [];
+  if (!chatId) return out;
+  for (var k in taskRecs) {
+    var rec = taskRecs[k];
+    if (!rec || rec.chat !== chatId) continue;
+    var card = runCard(k), how = card ? card.how : '';
+    if (how === 'finished' || how === 'stopped') {
+      if (rec.restarted_as || (rec.read && READ.kept[k] !== chatId)) continue;
+      var over = Date.parse(rec.finished_at || rec.updated_at || '');
+      if (how === 'finished' && over && Date.now() - over > NEWS_DAYS * 86400000) continue;
+    }
+    out.push({ id: k, how: how, at: String(rec.created_at || '') });
+  }
+  return out.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1; });
+}
+
+/** The chat whose messages are on this screen, "" for none. @param {boolean} covered also while the phone's menu lies over it */
+function chatInFront(covered) {
+  var app = $('app');
+  if (!CHATS || !CHATS.active || !addrChatIsShowing() || document.documentElement.classList.contains('chats-list')) return '';
+  if (!covered && window.innerWidth < 900 && app && app.getAttribute('data-sb') === 'over') return '';
+  return String(CHATS.active);
+}
+
+/** Marks the results that are in front of him as read, and lets go of the ones kept for a chat he has left. */
+function readLook() {
+  var chat = document.visibilityState === 'visible' ? chatInFront(false) : '', here = openHere(), fresh = [];
+  var page = document.visibilityState === 'visible' && here && here.kind === 'run' ? here.ref : '';
+  for (var k in taskRecs) {
+    var rec = taskRecs[k];
+    if (!runStopped(rec)) { READ.going[k] = true; delete READ.at[k]; delete READ.kept[k]; continue; }
+    if (READ.at[k] === undefined) READ.at[k] = READ.going[k] ? Date.now() : 0;
+    // Touched since it stopped: a page left open on an empty chair has shown nobody anything.
+    if (rec.read || READ.input <= READ.at[k]) continue;
+    if ((chat && rec.chat === chat) || k === page) fresh.push(k);
+  }
+  if (fresh.length && send({ type: 'runs_read', ids: fresh })) {
+    fresh.forEach(function (id) {
+      taskRecs[id].read = true;
+      if (chat && taskRecs[id].chat === chat) READ.kept[id] = chat;
+    });
+  }
+  var still = chatInFront(true);
+  for (var id in READ.kept) if (READ.kept[id] !== still) delete READ.kept[id];
+}
+
+/** The person did something on this page: what stopped before it has had somebody in front of it. */
+function readTouched() {
+  READ.input = Date.now();
+}
+
+/** He wrote in the chat he is in: it has moved past what had stopped by then. */
+function readPassed() {
+  for (var id in READ.kept) if (Date.now() - (READ.at[id] || 0) > PASSED_AFTER_MS) delete READ.kept[id];
+}
+
+/** Read on another tab or device. @param {string[]} ids */
+function runsRead(ids) {
+  (ids || []).forEach(function (id) { if (taskRecs[id]) taskRecs[id].read = true; });
+  draw();
+}
+
+/** One run of a chat, as a line says it. @param {{id: string, how: string}} run */
+function runLineNow(run) {
+  return { title: String((taskRecs[run.id] || {}).title || 'A run'), turn: run.how === 'asking', working: run.how === 'going',
+           ended: false, done: run.how === 'finished', fresh: run.how === 'finished', stopped: run.how === 'stopped' ? run.id : '',
+           run: run.id };
+}
+
 /** The newest run under a task or one of its steps, or started from one of their chats, whatever
     it is doing now; "" for none. @param {string[]} ids */
 function taskNewest(ids) {
@@ -200,7 +297,17 @@ function taskTurn(ids) {
 function itemNow(item) {
   // `stopped`: the run whose card says Stopped, in red, when the newest run here ended that way and
   // nothing here is going; "" otherwise.
-  var out = { title: item.title || '', turn: false, working: false, ended: false, done: false, stopped: '', address: '', run: '' };
+  // `fresh`: finished, and he has not seen how. `needs`: how many things here need him. `lines`: one for
+  // each current run of a chat that has several.
+  var out = { title: item.title || '', turn: false, working: false, ended: false, done: false, fresh: false, stopped: '', address: '', run: '',
+              needs: 0, lines: /** @type {ReturnType<typeof runLineNow>[]} */ ([]) };
+  itemSay(item, out);
+  if (item.kind !== 'chat') out.needs = out.turn || out.stopped ? 1 : 0;
+  return out;
+}
+
+/** @param {{kind: string, ref: string, title: string}} item @param {any} out */
+function itemSay(item, out) {
   if (item.kind === 'task') {
     var row = taskRow(item.ref);
     if (row) {
@@ -238,11 +345,24 @@ function itemNow(item) {
     else if (CHATS && CHATS.listed) out.ended = true;
     out.run = chatRun(item.ref);
     out.working = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(item.ref) >= 0) || !!out.run;
-    var newest = chatNewest(item.ref), card = newest ? runCard(newest) : null;
+    var current = chatCurrent(item.ref), unread = !!(chat && chat.unread && chat.id !== CHATS.active);
+    var stops = current.filter(function (r) { return r.how === 'stopped'; });
+    var asks = current.filter(function (r) { return r.how === 'asking'; }).length;
+    // With none current, the chat's newest run says how its work stands, as its card in the chat does.
+    var newest = current.length ? current[0].id : chatNewest(item.ref), card = newest ? runCard(newest) : null;
     var how = card ? card.how : '';
-    out.turn = !!(chat && chat.unread && chat.id !== CHATS.active) || how === 'asking';
-    out.done = !out.working && how === 'finished';
-    if (!out.working && how === 'stopped') out.stopped = newest;
+    out.turn = unread || asks > 0;
+    if (current.length > 1) {
+      out.lines = current.map(runLineNow);
+      out.done = current.every(function (r) { return r.how === 'finished'; });
+      if (stops.length) out.stopped = stops[stops.length - 1].id;
+    } else {
+      out.done = !out.working && how === 'finished';
+      out.fresh = out.done && current.length === 1;
+      if (!out.working && how === 'stopped') out.stopped = newest;
+    }
+    // A failure he has seen keeps its red line, as its card has, and no longer asks for him.
+    out.needs = Math.max(asks + stops.length, unread ? 1 : 0);
     out.address = '/chat/' + encodeURIComponent(item.ref);
   } else {
     var rec = taskRecs[item.ref];
@@ -262,7 +382,20 @@ function itemNow(item) {
     out.address = '/run/' + encodeURIComponent(item.ref);
   }
   if (!out.title) out.title = item.kind === 'chat' ? 'A chat' : 'A run';
-  return out;
+}
+
+/** The lines of a thing: one for each current run of a chat that has several, else its own.
+    @param {ReturnType<typeof itemNow>} now */
+function linesOf(now) { return now.lines.length ? now.lines : [now]; }
+
+/** As many of these lines as there is room for, in their own order; the ones left out are the quiet and the
+    finished ones first. @param {any[]} lines @param {number} most */
+function linesFit(lines, most) {
+  if (lines.length <= most) return lines;
+  var rank = function (/** @type {any} */ n) { return n.stopped || n.turn ? 0 : n.working ? 1 : n.fresh ? 2 : 3; };
+  var kept = lines.map(function (n, i) { return { n: n, i: i }; })
+    .sort(function (a, b) { return rank(a.n) - rank(b.n) || a.i - b.i; }).slice(0, most);
+  return kept.sort(function (a, b) { return a.i - b.i; }).map(function (x) { return x.n; });
 }
 
 /** A title without the emoji it starts with. */
@@ -274,8 +407,9 @@ function bareTitle(title) {
 /** A slot's state and its words. @param {import('./protocol').ControlSlot} slot */
 function slotNow(slot) {
   var items = (slot.items || []).map(function (it) { return { it: it, now: itemNow(it) }; });
-  var turn = items.filter(function (x) { return x.now.turn || x.now.stopped; }).length;
-  var stopped = items.filter(function (x) { return x.now.stopped; }).length;
+  var turn = items.filter(function (x) { return x.now.needs; }).length;
+  var count = items.reduce(function (n, x) { return n + x.now.needs; }, 0);
+  var stopped = items.filter(function (x) { return x.now.stopped && x.now.needs; }).length;
   var working = items.filter(function (x) { return x.now.working; }).length;
   var ended = items.length > 0 && items.every(function (x) { return x.now.ended; });
   // Stopped goes before your turn: it is the red of the run's own card, and it needs him too.
@@ -285,6 +419,7 @@ function slotNow(slot) {
   else if (stopped) said = items.length > 1 ? stopped + ' of ' + items.length + ' stopped' : 'stopped';
   else if (turn) said = items.length > 1 ? turn + ' of ' + items.length + ' need you' : 'your turn';
   else if (working) said = 'Rouh working';
+  else if (items.length === 1 && items[0].now.stopped) said = 'stopped';
   else {
     var days = Math.floor((Date.now() / 1000 - (slot.touched_at || slot.created_at || 0)) / 86400);
     said = days >= 4 ? 'quiet ' + days + ' days' : 'quiet';
@@ -316,8 +451,13 @@ function slotNow(slot) {
       if (got && (!stage || got.n > stage.n)) stage = got;
     });
   }
-  return { items: items, state: state, said: items.length ? said : 'empty', count: turn, stopped: stopped, ended: ended, stage: stage,
+  return { items: items, state: state, said: items.length ? said : 'empty', count: count, lines: allLines(items), stopped: stopped, ended: ended, stage: stage,
            name: slot.word || suggested || 'Empty slot', title: first, under: under, others: others, face: face };
+}
+
+/** Every line of a slot, thing by thing. @param {{now: ReturnType<typeof itemNow>}[]} items */
+function allLines(items) {
+  return items.reduce(function (all, x) { return all.concat(linesOf(x.now)); }, /** @type {any[]} */ ([]));
 }
 
 /** The title the Add box suggests for a slot from what goes in it, and the one a slot with no
@@ -491,15 +631,14 @@ function slotWords(now) {
     at least five fitting in the row's height. @param {ReturnType<typeof slotNow>} now */
 function slotMarks(now) {
   var marks = el('span', 'crr-marks');
-  marks.setAttribute('data-lines', String(Math.min(now.items.length, LINES_MAX)));
-  now.items.slice(0, LINES_MAX).forEach(function (x) { marks.appendChild(stageLine(x.now)); });
+  linesFit(now.lines, LINES_MAX).forEach(function (n) { marks.appendChild(stageLine(n)); });
   return marks;
 }
 
 /** As many lines as a row shows; past them the group's other things are under its fold. */
 var LINES_MAX = 6;
 
-/** What one thing's line says. @param {ReturnType<typeof itemNow>} n */
+/** What one line says. @param {any} n a thing (`itemNow`) or one of its runs (`runLineNow`) */
 function lineOf(n) {
   var stage = n.working && n.run ? runStage(n.run) : null;
   if (n.stopped) {
@@ -507,13 +646,14 @@ function lineOf(n) {
     var card = runCard(n.stopped), at = card ? Math.max(card.stage, 1) : 1;
     return { how: 'stopped', n: at, at: card && card.name || '', said: 'stopped' + (card && card.name ? ' at ' + card.name : '') };
   }
+  if (n.fresh) return { how: 'done', n: 4, said: 'finished' };
   if (n.turn) return { how: 'turn', n: 4, said: 'needs you' };
   if (n.done) return { how: 'done', n: 4, said: 'done' };
   if (n.working) return { how: 'going', n: stage ? stage.n : 1, said: stage ? stage.name + ', step ' + stage.n + ' of 4' : 'working' };
   return { how: 'quiet', n: 0, said: n.ended ? 'ended' : 'quiet' };
 }
 
-/** One thing's line: four short segments. @param {ReturnType<typeof itemNow>} n */
+/** One line: four short segments. @param {any} n */
 function stageLine(n) {
   var got = lineOf(n);
   var line = el('span', 'crr-line');
@@ -546,7 +686,8 @@ function signature() {
   return JSON.stringify([ROOM.slots.map(function (s) {
     var n = slotNow(s);
     return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name, n.under, n.face,
-            n.items.map(function (x) { var l = lineOf(x.now); return [x.it.id, x.now.title, x.now.turn, x.now.working, l.how, l.n]; }),
+            n.items.map(function (x) { var l = lineOf(x.now); return [x.it.id, x.now.title, x.now.needs, x.now.working, l.how, l.n]; }),
+            n.lines.map(function (line) { var l = lineOf(line); return [line.run, line.title, l.how, l.n, l.said]; }),
             n.stage ? n.stage.n : 0,
             unfolded(s.id)];
   }), ROOM.history.length, here ? [here.slot.id, here.kind, here.ref] : 0, JSON.stringify(openHere()), document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
@@ -598,6 +739,7 @@ function itemFace(it, now) {
 var STARTED = false;
 function draw() {
   if (!STARTED) return;
+  try { readLook(); } catch (err) { console.warn('Control room: what was read not marked', err); }
   try { drawNow(); } catch (err) { console.warn('Control room: not drawn', err); }
   try { menuCopy(); } catch (err) { console.warn('Control room: the menu not fitted to the bar', err); }
   try { drawHere(); } catch (err) { console.warn('Control room: its buttons not drawn', err); }
@@ -809,7 +951,7 @@ function drawColumn() {
     var key = n < 9 ? ' (Option ' + (n + 1) + ')' : '';
     open.title = (several ? (open1 ? 'Fold: ' : 'Show the ' + now.items.length + ' in it: ') : '')
       + (slot.word ? slot.word + ': ' : '') + now.items.map(function (x) { return x.now.title; }).join(', ')
-      + ' - ' + now.items.map(function (x) { return lineOf(x.now).said; }).join(', ') + key;
+      + ' - ' + now.lines.map(function (n) { return lineOf(n).said; }).join(', ') + key;
     var chev = el('span', 'crr-chev');
     chev.setAttribute('aria-hidden', 'true');
     if (several) chev.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
@@ -818,7 +960,8 @@ function drawColumn() {
     if (now.state === 'turn' || now.state === 'stopped') face.appendChild(turnDot(now.items.length > 1 || now.state === 'stopped' ? now.said : 'your turn'));
     open.appendChild(face);
     open.appendChild(slotWords(now));
-    open.appendChild(slotMarks(now));
+    // Its runs by name stand under it, each with its own line: not twice.
+    if (now.items.length !== 1 || !now.items[0].now.lines.length) open.appendChild(slotMarks(now));
     li.appendChild(open);
     var dots = el('button', 'crr-dots');
     dots.type = 'button';
@@ -839,10 +982,10 @@ function drawColumn() {
         go.setAttribute('data-act', 'opensub');
         go.setAttribute('data-own-tip', '');
         var subFace = el('span', 'crr-sub-face', itemFace(x.it, x.now));
-        if (x.now.turn || x.now.stopped) subFace.appendChild(turnDot(x.now.stopped ? 'stopped' : 'your turn'));
+        if (x.now.needs) subFace.appendChild(turnDot(x.now.stopped ? 'stopped' : 'your turn'));
         go.appendChild(subFace);
         go.appendChild(el('span', 'crr-sub-name', bareTitle(x.now.title)));
-        go.appendChild(stageLine(x.now));
+        if (!x.now.lines.length) go.appendChild(stageLine(x.now));
         sub.appendChild(go);
         var more = el('button', 'crr-dots crr-sub-dots');
         more.type = 'button';
@@ -852,9 +995,13 @@ function drawColumn() {
         more.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
         sub.appendChild(more);
         subs.appendChild(sub);
+        if (x.now.lines.length) subs.appendChild(runRows(x.now));
       });
       li.appendChild(subs);
     }
+    // A chat with several current runs names each of them under it, for as long as they are current: a
+    // finger has nothing to rest on the lines with, as the pointer has at a desk (`cardShow`).
+    if (now.items.length === 1 && now.items[0].now.lines.length) li.appendChild(runRows(now.items[0].now));
     list.appendChild(li);
   });
   // No "1 your turn · 1 working" line over the list any more (Petar, 14 December 2026): the
@@ -863,6 +1010,35 @@ function drawColumn() {
   if (empty) empty.hidden = ROOM.slots.length > 0;
   boxCount(turns, working);
   moreBelow();
+}
+
+/** The lines of one thing, stacked. @param {ReturnType<typeof itemNow>} n */
+function stageLines(n) {
+  var all = el('span', 'crr-marks');
+  linesFit(linesOf(n), LINES_MAX).forEach(function (line) { all.appendChild(stageLine(line)); });
+  return all;
+}
+
+/** A chat's current runs by name, each opening its own page. @param {ReturnType<typeof itemNow>} now */
+function runRows(now) {
+  var ul = el('ul', 'crr-runs');
+  ul.setAttribute('aria-label', 'Runs of ' + bareTitle(now.title));
+  now.lines.forEach(function (n) {
+    var li = el('li'), a = /** @type {HTMLAnchorElement} */ (el('a', 'crr-run'));
+    a.href = '/run/' + encodeURIComponent(n.run);
+    a.setAttribute('data-act', 'openrun');
+    a.draggable = false;
+    // In words too: a phone has no hover, and dashes alone left a tester guessing (trial 3218).
+    var text = el('span', 'crr-run-text'), said = lineOf(n).said;
+    text.appendChild(el('span', 'crr-run-name', n.title));
+    text.appendChild(el('span', 'crr-run-said', said.charAt(0).toUpperCase() + said.slice(1)));
+    a.appendChild(text);
+    if (n.stopped || n.turn) a.appendChild(turnDot(n.stopped ? 'stopped' : 'your turn'));
+    a.appendChild(stageLine(n));
+    li.appendChild(a);
+    ul.appendChild(li);
+  });
+  return ul;
 }
 
 /* The count on the Control room's box in the rail: the things on his turn (each one asking or
@@ -1078,8 +1254,8 @@ function drawStrip() {
     b.type = 'button';
     b.setAttribute('data-act', 'open');
     if (mine) b.setAttribute('aria-current', 'page');
-    var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.items.map(function (x) { return lineOf(x.now).said; }).join(', '))
-      + (now.count ? ', ' + now.count + ' need you' : '') + (mine ? ', open now' : '') + (n < 9 ? ' (Option ' + (n + 1) + ')' : '');
+    var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.lines.map(function (n) { return lineOf(n).said; }).join(', '))
+      + (now.count ? ', ' + now.count + (now.count === 1 ? ' needs' : ' need') + ' you' : '') + (mine ? ', open now' : '') + (n < 9 ? ' (Option ' + (n + 1) + ')' : '');
     b.setAttribute('aria-label', label);
     // Its own name card comes on a hover, so Help's resting line stays away (app/hold_help.js).
     b.setAttribute('data-own-tip', '');
@@ -1098,8 +1274,8 @@ function drawStrip() {
       // Under the tile, its status: one line of the four stages for each thing in it.
       var lines = el('div', 'crr-slines');
       lines.setAttribute('aria-hidden', 'true');
-      now.items.slice(0, STRIP_LINES).forEach(function (x) { lines.appendChild(stageLine(x.now)); });
-      if (now.items.length > STRIP_LINES) lines.appendChild(el('span', 'crr-slines-more', '+' + (now.items.length - STRIP_LINES)));
+      linesFit(now.lines, STRIP_LINES).forEach(function (n) { lines.appendChild(stageLine(n)); });
+      if (now.lines.length > STRIP_LINES) lines.appendChild(el('span', 'crr-slines-more', '+' + (now.lines.length - STRIP_LINES)));
       li.appendChild(lines);
     } else {
       var subs = el('ul', 'crr-ssubs');
@@ -1113,16 +1289,16 @@ function drawStrip() {
         go.setAttribute('data-own-tip', '');
         var open2 = mine && !!at && at.kind === x.it.kind && at.ref === x.it.ref;
         if (open2) { sub.classList.add('here'); go.setAttribute('aria-current', 'page'); }
-        go.setAttribute('aria-label', bareTitle(x.now.title) + ', ' + lineOf(x.now).said + (open2 ? ', open now' : ''));
+        go.setAttribute('aria-label', bareTitle(x.now.title) + ', ' + linesOf(x.now).map(function (n) { return lineOf(n).said; }).join(', ') + (open2 ? ', open now' : ''));
         var face = el('span', 'crr-ssub-face', itemFace(x.it, x.now));
         face.setAttribute('aria-hidden', 'true');
-        if (x.now.turn || x.now.stopped) {
+        if (x.now.needs) {
           var red = el('span', 'crr-reddot');
           red.setAttribute('data-dot', '');
           face.appendChild(red);
         }
         go.appendChild(face);
-        go.appendChild(stageLine(x.now));
+        go.appendChild(stageLines(x.now));
         sub.appendChild(go);
         var more = el('button', 'crr-sdots crr-ssub-dots');
         more.type = 'button';
@@ -1251,21 +1427,22 @@ function cardShow(target) {
     if (now.ended || !now.items.length) under.setAttribute('data-state', 'ended');
     if (!same) card.appendChild(under);
   }
-  var shown = one ? [one] : now.items.slice(0, 6);
+  // Each line by name: a chat's current runs by their own names, so two of them are told apart.
+  var all = one ? linesOf(one.now) : now.lines, shown = linesFit(all, 6);
   if (shown.length) {
     var ul = el('ul', 'crr-scard-said');
     shown.forEach(function (x) {
       var row = el('li');
-      var line = stageLine(x.now);
+      var line = stageLine(x);
       var sr = line.querySelector('.sr-only');
       if (sr) sr.remove();
       row.appendChild(line);
-      var said = lineOf(x.now).said;
+      var said = lineOf(x).said;
       said = said.charAt(0).toUpperCase() + said.slice(1);
-      row.appendChild(el('span', null, (shown.length > 1 ? bareTitle(x.now.title) + ': ' : '') + said));
+      row.appendChild(el('span', null, (shown.length > 1 ? bareTitle(x.title) + ': ' : '') + said));
       ul.appendChild(row);
     });
-    if (!one && now.items.length > shown.length) ul.appendChild(el('li', 'crr-scard-rest', '+ ' + (now.items.length - shown.length) + ' more'));
+    if (all.length > shown.length) ul.appendChild(el('li', 'crr-scard-rest', '+ ' + (all.length - shown.length) + ' more'));
     card.appendChild(ul);
   }
   card.hidden = false;
@@ -2169,7 +2346,13 @@ function slotOf(node) {
     var slot = slotOf(act);
     if (!slot) return;
     var what = act.getAttribute('data-act');
-    if (what === 'open') openSlot(slot);
+    if (what === 'openrun') {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      goToAddress(/** @type {HTMLAnchorElement} */ (act).getAttribute('href') || '');
+      sidebarDone();
+    }
+    else if (what === 'open') openSlot(slot);
     else if (what === 'fold') foldToggle(slot.id);
     else if (what === 'opensub' || what === 'submenu') {
       var line = act.closest('.crr-sub, .crr-ssub');
@@ -2416,9 +2599,17 @@ function slotOf(node) {
   // The chats and runs move by themselves (an answer arrives, a run stops): the state follows,
   // read from what the page already holds, and drawn only when something changed.
   window.setInterval(draw, 1500);
+  // Somebody is in front of the page: what stopped before this has been seen (`readLook`). Only a time is
+  // kept on each, so a pointer crossing the page costs nothing.
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (name) {
+    window.addEventListener(name, readTouched, { capture: true, passive: true });
+  });
+  window.addEventListener('pointermove', function (e) { if (e.movementX || e.movementY) readTouched(); }, { capture: true, passive: true });
+  var said = $('composer');
+  if (said) said.addEventListener('submit', readPassed);
   window.setTimeout(function () { STARTED = true; draw(); }, 0);
 })();
 
 /** @type {any} */ (window).RouhRoom = { drawHistory: drawHistory, slots: function () { return ROOM.slots; } };
 
-export { putOpen, roomAsk, roomHeard };
+export { putOpen, roomAsk, roomHeard, runsRead };
