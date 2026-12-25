@@ -1,9 +1,9 @@
 {
   "ok": false,
   "failed_step": "Rouh's own check (rouh doctor)",
-  "said": "rouh doctor found something to fix: [ok] Reaches ghcr.io / [ok] Reaches github.com / 1 thing to fix, above.",
-  "install_seconds": 138,
-  "seconds": 155,
+  "said": "rouh doctor says to fix: The live setup code is in Rouh's logs",
+  "install_seconds": 134,
+  "seconds": 153,
   "steps": [
     {
       "name": "Start the public command",
@@ -43,12 +43,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 100
+      "seconds": 95
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 6
+      "seconds": 5
     },
     {
       "name": "Setup, first question",
@@ -63,7 +63,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 11
+      "seconds": 14
     },
     {
       "name": "Rouh's own check (rouh doctor)",
@@ -78,7 +78,7 @@
   "v": 1,
   "result": "failure",
   "why": "the test itself changed",
-  "at": "2026-12-25T14:43:27Z",
+  "at": "2026-12-25T15:02:11Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51800958800"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51803210768"
 }
