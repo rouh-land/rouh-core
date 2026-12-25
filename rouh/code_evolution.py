@@ -145,6 +145,22 @@ def save(doc: dict) -> None:
     u._write(u.folder() / "ledger.json", doc)
 
 
+def _in_code(commit: str, head: str) -> bool | None:
+    """Whether `head` holds `commit`: git's own yes (0) or no (1), and None when git could not say
+    (any other exit, asked twice). A change is only ever judged put back on a plain no: on 25 December
+    2026 one such failure, right after a start, called a change of two that were the very same commit
+    put back, and the update stopped there as if the doctor had taken it out."""
+    for _ in range(2):
+        r = u._git("merge-base", "--is-ancestor", commit, head, cwd=u.code_dir())
+        if r.returncode in (0, 1):
+            return r.returncode == 0
+        u.log.warning("update: git could not say whether %s is in the code that runs: %s", commit[:12],
+                      (r.stderr or "").strip()[:300] or f"exit {r.returncode}")
+        time.sleep(0.5)
+    # A commit this repository does not have at all (exit 1) is in no code of it.
+    return False if u._git("cat-file", "-e", commit, cwd=u.code_dir()).returncode == 1 else None
+
+
 def reconcile_ledger() -> None:
     """An undo point put back by its person or doctor is no longer a taken master change."""
     doc = ledger()
@@ -175,18 +191,20 @@ def reconcile_ledger() -> None:
         if not master_repo().exists() or not _rewritten(master_repo(), doc["installed"], head, u.code_dir()):
             return
         doc = ledger()
-    changed = False
+    changed = unsaid = False
     for row in doc["changes"]:
-        if row.get("status") in TAKEN and row.get("local") and \
-                u._git("merge-base", "--is-ancestor", row["local"], head, cwd=u.code_dir()).returncode:
+        judged = row.get("local") and (row.get("status") in TAKEN or was_put_back(row))
+        here = _in_code(row["local"], head) if judged else None
+        if judged and here is None:
+            unsaid = True
+        elif row.get("status") in TAKEN and here is False:
             # Put back by the doctor (Rouh did not answer after it) or by its person. Never taken
             # again by the update on its own: a change that stopped Rouh starting would stop it again,
             # fifteen minutes at a time, with each walk (19 November 2026).
             row.update(status="waiting", put_back=row["status"],
                        reason=PUT_BACK)
             changed = True
-        elif was_put_back(row) and row.get("local") and row.get("status") not in TAKEN and \
-                u._git("merge-base", "--is-ancestor", row["local"], head, cwd=u.code_dir()).returncode == 0:
+        elif row.get("status") not in TAKEN and here:
             # Its person pressed Put the change back in Changes: it runs again.
             row.update(status=row.get("put_back") or "copied", put_back=None, reason="Put back in place in Changes.")
             changed = True
@@ -197,7 +215,8 @@ def reconcile_ledger() -> None:
                 break
             through = row["master"]
         doc["through"] = through
-    doc["last_running"] = head
+    if not unsaid:                  # else the same head is judged again, the next time it is asked
+        doc["last_running"] = head
     save(doc)
 
 
