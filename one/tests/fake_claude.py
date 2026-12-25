@@ -117,10 +117,21 @@ def print_mode(args):
                        "why": "It was asked to work on a phone."},
                       {"angle": "should go", "idea": "The line under the heading.", "kept": False,
                        "why": "Small, and nobody would miss it."}],
-            "kind": "next", "sure": 85, "needs_yes": [],
-            "message": ("Good, that is all, close this." if "<feedback>" in words else
+            "kind": "next", "sure": 85, "needs_yes": [], "size": "passing" if "short question" in words else "working",
+            "same_as": 1 if "\n1. " in words else 0,
+            "message": ("Yes, start with the first one, and show me how it looks on a phone." if "in a chat with Rouh" in system else
+                        "Good, that is all, close this." if "<feedback>" in words else
                         "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
                         "make all three fit, or something better.")})
+    elif system.startswith("You compare two messages"):
+        # How much of what the owner said was in the draft (`rouh/chief_score.py`).
+        a, b = (words.split(f"<{t}>\n", 1)[-1].split(f"\n</{t}>", 1)[0] for t in "AB")
+        shared_words = len({w for w in a.lower().split() if len(w) > 3} & {w for w in b.lower().split() if len(w) > 3})
+        said = json.dumps({"points": [{"text": "Start with the first one", "of": "both" if shared_words > 2 else "A"},
+                                      {"text": "How it looks on a phone", "of": "half" if shared_words else "B"}],
+                           "why": "Both start with the first one, and only one speaks of the phone."})
+    elif system.startswith("A message was drafted for somebody"):
+        said = json.dumps({"wrong": "good" not in words.split("<their_words>")[-1].lower(), "why": "The words call it off the point."})
     elif "Read the one case and say which step of the drafting missed" in system:
         said_of_it = "<feedback>\n" in words
         tag = "feedback" if said_of_it else "final"

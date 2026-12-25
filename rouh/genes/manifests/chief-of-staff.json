@@ -1,8 +1,13 @@
 {
   "id": "chief-of-staff",
-  "name": "Chief of Staff",
-  "title": "Your next message, drafted when work reports back",
+  "name": "Mini Me",
+  "title": "Your next message, drafted, and how good the drafts are",
   "aliases": [
+    "chief of staff",
+    "drafts",
+    "drafted replies",
+    "how good are the drafts",
+    "accuracy",
     "draft my next message",
     "next message",
     "drafted for you",
@@ -10,7 +15,7 @@
     "answer for me"
   ],
   "group": "machine",
-  "route": "/anatomy/behaviour/chief-of-staff",
+  "route": "/anatomy/behaviour/mini-me",
   "anatomy": {
     "order": 8
   },
@@ -29,11 +34,11 @@
       "chief_taste"
     ],
     "jobs": [],
-    "remove": "Delete rouh/chief_of_staff.py, rouh/chief_drafter.py, rouh/web/chief_of_staff.py, rouh/models/chiefstaff.py, app/chief.js, chiefpage.js, chief.css and this manifest; take the chief_ uses off the Models page and the calls to chief_drafter out of assistant_job.py, one_jobs.py, runtime.py and memory.py."
+    "remove": "Delete rouh/chief_of_staff.py, rouh/chief_drafter.py, rouh/chief_talk.py, rouh/chief_score.py, rouh/web/chief_of_staff.py, rouh/models/chiefstaff.py, app/chief.js, chiefpage.js, chief.css and this manifest; take the chief_ uses off the Models page and the calls to chief_drafter out of assistant_job.py, one_jobs.py, runtime.py and memory.py."
   },
   "uses": {
     "places": [
-      "chief-of-staff"
+      "mini-me"
     ]
   }
 }

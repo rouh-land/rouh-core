@@ -30916,7 +30916,7 @@
     ".cos-fold"
    ],
    "name": "Rouh answered for you",
-   "say": "Shows or hides the messages Rouh sent for you in this chat and the reports they answered. How many it may send in a row is set in Settings, Chief of Staff.",
+   "say": "Shows or hides the messages Rouh sent for you in this chat and the reports they answered. How many it may send in a row is set in Settings, Behaviour, Mini Me.",
    "guide": [
     "topic:everyday"
    ],
@@ -30924,18 +30924,138 @@
    "area": "chat",
    "where": "between messages of a chat"
   },
-  "chief-switch": {
+  "chief-when": {
    "at": [
-    ".cos-switch"
+    "[name=\"cosWhen\"]"
    ],
-   "name": "Draft my next message",
-   "say": "Turns the drafts on or off. On, Rouh tries what a piece of work finished and drafts your next message in its chat; nothing is sent until you press Send. Off, reports come with no draft.",
+   "name": "When to draft",
+   "own_name": true,
+   "say": "When Rouh writes your next message for you: after every answer in a chat, only when a piece of work reports back, or never. Nothing is sent until you press Send.",
    "guide": [
     "topic:everyday"
    ],
-   "line": "Drafts on or off",
+   "line": "When drafts are written",
    "area": "settings",
-   "where": "on Chief of Staff in Settings"
+   "where": "on Mini Me in Settings"
+  },
+  "mini-ring": {
+   "at": [
+    ".cos-ring"
+   ],
+   "name": "How good the drafts are",
+   "say": "How much of what you really said was already in the draft, over your last replies, up to a hundred. Red is under 50, orange from 50, blue from 70, green from 90. Opens Mini Me, with what is behind the number.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "How far to trust the draft",
+   "area": "settings",
+   "where": "beside a drafted message in a chat"
+  },
+  "mini-alt": {
+   "at": [
+    ".cos-alt"
+   ],
+   "name": "Another reply",
+   "own_name": true,
+   "say": "Puts this reply where the draft stands, still not sent, so you can change it or press Send. The draft waits among the others.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Use this one instead",
+   "area": "settings",
+   "where": "under a drafted message in a chat"
+  },
+  "mini-see": {
+   "at": [
+    ".mini-see"
+   ],
+   "name": "See what this step missed",
+   "say": "Lists only the drafts that failed at the weakest step, under Drafts and what you really said, so you can open each and see why.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "The drafts that failed there",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
+  },
+  "mini-did": {
+   "at": [
+    "#mini-did"
+   ],
+   "name": "What you did",
+   "say": "Shows only the drafts you sent, loved, edited, passed over for another reply, answered with your own words, or gave feedback on.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Filter by what you did",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
+  },
+  "mini-step": {
+   "at": [
+    "#mini-step"
+   ],
+   "name": "Where it failed",
+   "say": "Shows only the drafts that failed at one step: did not see it, never had the idea, had it and dropped it, or put it badly.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Filter by the step that failed",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
+  },
+  "mini-case": {
+   "at": [
+    ".mini-case > summary"
+   ],
+   "name": "One draft and your reply",
+   "own_name": true,
+   "say": "Opens what Rouh had said, the draft, what you really said, the points the score was worked out from and where the draft failed.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Why it scored that",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
+  },
+  "mini-all": {
+   "at": [
+    ".mini-all"
+   ],
+   "name": "Show all",
+   "say": "Unfolds the rest of this message in place. Long ones are cut short here so a case stays easy to read, and nothing else on the page changes.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "The rest of this text",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
+  },
+  "mini-older": {
+   "at": [
+    ".mini-older"
+   ],
+   "name": "Show older replies",
+   "say": "Adds the next ten drafts from longer ago to the list, with the filters as they are set.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Ten more, from longer ago",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
+  },
+  "mini-how": {
+   "at": [
+    ".mini-fold > summary"
+   ],
+   "name": "How the score is worked out",
+   "say": "Opens a few plain sentences: who compares the draft with your message, how points become a number, and what is not counted.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "What the number means",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
   },
   "chief-limit": {
    "at": [
@@ -30949,7 +31069,7 @@
    ],
    "line": "How much it may send alone",
    "area": "settings",
-   "where": "on Chief of Staff in Settings"
+   "where": "on Mini Me in Settings"
   },
   "chief-note": {
    "at": [
@@ -30963,21 +31083,21 @@
    ],
    "line": "Correct what it learned",
    "area": "settings",
-   "where": "under each note on Chief of Staff in Settings"
+   "where": "under each note on Mini Me in Settings"
   },
   "chief-link": {
    "at": [
     ".cos-lnk[href]"
    ],
-   "name": "A link on Chief of Staff",
+   "name": "A link on Mini Me",
    "own_name": true,
-   "say": "Under a note, opens the chat your words are from. Under the switch, opens the page where you sign in with Claude, which the drafts are written with.",
+   "say": "Under a note or in a case, opens the chat your words are from. Under the choice of when to draft, opens the page where you sign in with Claude, which the drafts are written with.",
    "guide": [
     "topic:everyday"
    ],
    "line": "Open the chat or the sign-in",
    "area": "settings",
-   "where": "on Chief of Staff in Settings"
+   "where": "on Mini Me in Settings"
   },
   "chief-more": {
    "at": [
@@ -30990,7 +31110,7 @@
    ],
    "line": "More of what it learned",
    "area": "settings",
-   "where": "at the foot of the notes on Chief of Staff in Settings"
+   "where": "at the foot of the notes on Mini Me in Settings"
   }
  },
  "aside": {

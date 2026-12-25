@@ -2599,7 +2599,7 @@ class Memory:
                     last_of[row["root"]] = row
             from . import chief_of_staff
 
-            # Where a message was drafted for the person under the same report, it took the replies' place.
+            # Where the person answered with the message drafted for them, the replies under it are over.
             taken = chief_of_staff.drafted_under(session_id, [row["id"] for row in last_of.values() if row.get("id")])
             for r, row in last_of.items():
                 if row.get("id") not in taken:

@@ -1,15 +1,20 @@
 /* The person's next message, drafted for them, on their own side of the chat (`rouh/chief_of_staff.py`).
 
    Petar, 25 December 2026: "every time a tasks stops working - either completes or stops or struggles or
-   something else, I have to decide what to do and act on it." So when work reports back in a chat, the message
-   they would most probably send next stands under the report, on the right where their messages are, dashed and
+   something else, I have to decide what to do and act on it." And the same day: "I would like the option to always
+   have a drafted message." So when Rouh has answered or work reports back in a chat, the message
+   they would most probably send next stands under it, on the right where their messages are, dashed and
    unfilled because it is not sent. Send, Love it, send, or Edit in place; or their own words in the usual box,
    which replace it. Sent, it is an ordinary message of theirs.
 
    - It is one node, always the last thing in the conversation (`chiefNode`, `newTurn`). While it is on its way
      one quiet line stands there and says about how long that takes.
-   - It never touches the box, what is typed in it, or the scroll of somebody who is reading or typing.
-   - Where it is ready it takes the place of the report's own suggested replies (`cos-replaced`).
+   - It never touches the box, what is typed in it, or the scroll of somebody who is reading or typing. One that is
+     ready while there are words in the box waits until the box is empty again, or they are sent (`C.late`).
+   - Where it is ready it takes the place of the answer's own suggested replies (`cos-replaced`). The others of them
+     stand small under it; pressed, one trades places with the draft and can still be changed before it is sent.
+   - The ring beside it is how much of what they really said the last hundred drafts held (`ring`,
+     `rouh/chief_score.py`). Only its colour and its arc speak; the number stays white and still.
    - Feedback says what they thought of the draft (Petar, the same day: "besides send, love it, edit, I need to have
      feedback button"). It goes by its own road (`/api/chief-of-staff/feedback`) to the drafter alone and never into
      the chat, and a new draft comes in the same place. What they are writing there is never taken away by a newer
@@ -18,15 +23,18 @@
      they answered folds into one line (`chiefFolds`). */
 import { el } from 'app/helpers.js';
 import { draftSend } from 'app/controls.js';
+import { $ } from 'app/helpers.js';
+import { choicesIn } from 'app/new_here.js';
 import { keepEnd, transcriptEl, updateJump } from 'app/transcript.js';
 
-/** @typedef {{ id: number, report: number, state: 'trying' | 'writing' | 'ready' | 'failed', text?: string, about?: number, again?: boolean }} ChiefDraft */
+/** @typedef {import('./protocol').ChiefDraft} ChiefDraft */
 
 var FEEDBACK = '/api/chief-of-staff/feedback';
 
 /** What they changed in a draft so far and what they were writing about it, by its number (kept through Back), and
  *  which folds they opened. */
-var C = { kept: /** @type {Record<string, string>} */ ({}), said: /** @type {Record<string, string>} */ ({}), open: /** @type {Record<string, boolean>} */ ({}) };
+var C = { kept: /** @type {Record<string, string>} */ ({}), said: /** @type {Record<string, string>} */ ({}), open: /** @type {Record<string, boolean>} */ ({}),
+          late: /** @type {{ draft: ChiefDraft, host: HTMLElement } | null} */ (null) };
 
 var CHEVRON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"' +
   ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
@@ -49,19 +57,37 @@ export function chiefState(draft, quiet) {
   if (had && had.getAttribute('data-draft') === mark) return;
   if (had && held(had, draft || null)) return;
   if (had) had.remove();
+  C.late = null;
+  host.querySelectorAll('.cos-replaced').forEach(function (t) { t.classList.remove('cos-replaced'); });
   if (!draft) return;
+  if (!quiet && !draft.again && writing()) { C.late = { draft: draft, host: host }; return; }
   var node = draft.state === 'ready' ? ready(draft) : wait(draft);
   node.setAttribute('data-draft', mark);
   host.appendChild(node);
-  if (draft.state === 'ready') {
+  if (draft.state === 'ready' || (draft.again && draft.state === 'writing')) {
     var turn = host.querySelector('.turn.assistant[data-msg="' + Number(draft.report) + '"]');
-    if (turn) turn.classList.add('cos-replaced');
+    var offer = draft.offer ? host.querySelector('.rp[data-offer="' + Number(draft.offer.id) + '"]') : null;
+    [turn, offer && offer.parentElement].forEach(function (t) { if (t) t.classList.add('cos-replaced'); });
   }
   if (quiet) return;
   // Following the end goes on as it was; somebody reading further up is not moved.
   keepEnd();
   updateJump();
 }
+
+/** Whether they have words of their own in the box. */
+function writing() {
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  return !!box && !!box.value.trim();
+}
+
+/** The box is empty again: what waited for that stands there now, if they are still in that chat. */
+document.addEventListener('input', function (e) {
+  if (!C.late || /** @type {HTMLElement} */ (e.target).id !== 'input' || writing()) return;
+  var late = C.late;
+  C.late = null;
+  if (late.host === transcriptEl() && late.host.isConnected) chiefState(late.draft);
+});
 
 /** The same, from a chat as it was read back: the report it answers carries it.
  *  @param {any[]} entries @param {boolean} [quiet] */
@@ -73,6 +99,7 @@ export function chiefFrom(entries, quiet) {
 
 /** It is gone the moment they say something, before the server has said so. */
 document.addEventListener('rouh:said', function () {
+  C.late = null;
   var had = chiefNode(transcriptEl());
   if (had && !held(had, null)) had.remove();
 });
@@ -90,7 +117,7 @@ function held(node, next) {
 
 /** @param {ChiefDraft} draft */
 function wait(draft) {
-  var about = ', about ' + (Number(draft.about) || 1) + ' min';
+  var about = draft.about ? ', about ' + Number(draft.about) + ' min' : '';
   var node = el('div', 'cos-wait', draft.state === 'failed' ? 'Your feedback is kept, but a new draft could not be written'
     : (draft.state === 'trying' ? 'Trying the result to draft your reply'
       : draft.again ? 'Drafting again from your feedback' : 'Drafting your reply') + about);
@@ -196,9 +223,60 @@ export function chiefSent(turn, sent) {
   closed();
 }
 
+var PAGE = '/anatomy/behaviour/mini-me';
+
+/** How good the drafts have been: one ring, its arc and colour the score, the number inside.
+ *  @param {number | null | undefined} score @param {'' | 'big' | 'small'} [size] */
+export function ring(score, size) {
+  var known = typeof score === 'number';
+  var n = known ? Math.max(0, Math.min(100, Number(score))) : 0;
+  var band = !known ? '' : n < 50 ? ' mm-red' : n < 70 ? ' mm-orange' : n < 90 ? ' mm-blue' : ' mm-green';
+  var node = el('span', 'mm-ring' + band + (size ? ' mm-' + size : ''));
+  var round = 2 * Math.PI * 23;
+  node.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"' + (size === 'small' ? '' : ' class="mm-float"') + '>' +
+    '<circle class="mm-track" cx="26" cy="26" r="23"/>' + (n > 0 ? '<circle class="mm-arc" cx="26" cy="26" r="23" stroke-dasharray="' +
+    Math.max(0.01, round * n / 100).toFixed(2) + ' ' + round.toFixed(2) + '"/>' : '') + '</svg>';
+  node.appendChild(el('span', 'mm-n', known ? n + '%' : '\u2013'));
+  return node;
+}
+window.RouhRing = ring;
+
+/** The ring beside a draft: a link to what is behind the number. @param {ChiefDraft} draft */
+function ringLink(draft) {
+  var a = /** @type {HTMLAnchorElement} */ (el('a', 'cos-ring'));
+  a.href = PAGE;
+  var of = Number(draft.of) || 0;
+  var said = typeof draft.score === 'number'
+    ? draft.score + '% accurate over your last ' + (of === 1 ? 'reply' : of + ' replies')
+    : 'No accuracy yet: it needs a reply of yours to compare with';
+  a.title = said;
+  a.setAttribute('aria-label', said + '. Open Mini Me');
+  a.appendChild(ring(draft.score));
+  a.addEventListener('click', function (e) {
+    var host = window.RouhHeartbeatHost;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button || !host || !host.go) return;
+    e.preventDefault();
+    host.go(PAGE);
+  });
+  return a;
+}
+
+/** The choices an answer asked them to pick from in its own words, when it offered no replies (app/new_here.js),
+ *  without the one the draft already speaks of. @param {ChiefDraft} draft */
+function asked(draft) {
+  var host = transcriptEl();
+  var bodies = host ? host.querySelectorAll('.turn.assistant[data-msg="' + Number(draft.report) + '"] > .turn-body:not(.dots)') : [];
+  var said = String(draft.text || '').toLowerCase();
+  return (bodies.length ? choicesIn(bodies[bodies.length - 1]) : []).map(function (text, i) { return { i: i, text: text }; })
+    .filter(function (o) { return said.indexOf(o.text.toLowerCase()) < 0; });
+}
+
 /** @param {ChiefDraft} draft */
 function ready(draft) {
-  var words = String(draft.text || '');
+  var drafted = String(draft.text || ''), words = drafted;
+  var others = draft.offer ? draft.offer.others : asked(draft);
+  /** The reply of the offer that stands in the draft's place, or -1 for the draft itself. */
+  var taken = -1;
   var node = el('div', 'cos-draft');
   node.setAttribute('role', 'group');
   node.setAttribute('aria-label', 'Your next message, drafted, not sent');
@@ -206,18 +284,52 @@ function ready(draft) {
   /** @param {string} text @param {'sent' | 'loved' | 'edited'} choice */
   function go(text, choice) {
     // Sent, `rouh:said` takes this down and the message is drawn in its place.
-    draftSend(text, { draft: draft.id, choice: choice });
+    var pressed = taken >= 0 && text === words.trim() && draft.offer ? { offer: draft.offer.id, option: taken } : null;
+    draftSend(text, { draft: draft.id, choice: taken >= 0 ? 'picked' : choice }, pressed);
+  }
+
+  /** What they changed is kept for each thing that can stand here. */
+  function key() { return draft.id + (taken >= 0 ? ':' + taken : ''); }
+
+  /** The replies not standing here, the draft itself among them once another was taken. */
+  function rest() {
+    var list = el('div', 'cos-alts');
+    /** @param {number} i @param {string} text */
+    var one = function (i, text) {
+      var b = /** @type {HTMLButtonElement} */ (el('button', 'cos-alt'));
+      b.type = 'button';
+      var first = text.split('\n')[0];
+      b.appendChild(el('span', '', first + (first.length < text.trim().length ? ' \u2026' : '')));
+      b.addEventListener('click', function () {
+        taken = i;
+        words = text;
+        view();
+        var now = /** @type {HTMLElement | null} */ (node.querySelector('.cos-send'));
+        if (now) now.focus({ preventScroll: true });
+        keepEnd();
+      });
+      list.appendChild(b);
+    };
+    if (taken >= 0) one(-1, drafted);
+    others.forEach(function (o) { if (o.i !== taken) one(o.i, String(o.text)); });
+    return list.childElementCount ? list : null;
   }
 
   function view() {
     node.className = 'cos-draft';
     node.textContent = '';
-    node.appendChild(el('div', 'cos-label', draft.again ? 'Drafted again from your feedback, not sent' : 'Drafted for you, not sent'));
+    node.appendChild(el('div', 'cos-label', taken >= 0 ? 'Not sent' : draft.again ? 'Drafted again from your feedback, not sent' : 'Drafted for you, not sent'));
+    // The number is about what Rouh drafted, so it is not beside another reply; its place stays, and nothing moves.
+    var near = ringLink(draft);
+    if (taken >= 0) near.style.visibility = 'hidden';
+    node.appendChild(near);
     node.appendChild(el('div', 'cos-words', words));
+    var alts = rest();
+    if (alts) node.appendChild(alts);
     var acts = el('div', 'cos-acts');
-    acts.appendChild(button('Feedback', 'cos-tell', feedback));
-    acts.appendChild(button(C.kept[draft.id] && C.kept[draft.id] !== words ? 'Go on editing' : 'Edit', 'cos-edit', edit));
-    acts.appendChild(button('Love it, send', 'cos-love', function () { go(words, 'loved'); }));
+    if (taken < 0) acts.appendChild(button('Feedback', 'cos-tell', feedback));
+    acts.appendChild(button(C.kept[key()] && C.kept[key()] !== words ? 'Go on editing' : 'Edit', 'cos-edit', edit));
+    if (taken < 0) acts.appendChild(button('Love it, send', 'cos-love', function () { go(words, 'loved'); }));
     acts.appendChild(button('Send', 'cos-send', function () { go(words, 'sent'); }));
     node.appendChild(acts);
   }
@@ -226,6 +338,8 @@ function ready(draft) {
     node.className = 'cos-draft cos-editing';
     var acts = node.querySelector('.cos-acts');
     if (acts) acts.remove();
+    var alts = node.querySelector('.cos-alts');
+    if (alts) alts.remove();
     var place = /** @type {any} */ (node);
     /** What came meanwhile takes this place now, when something did. */
     var after = function () {
@@ -251,12 +365,12 @@ function ready(draft) {
     node.className = 'cos-draft cos-editing';
     node.textContent = '';
     var box = /** @type {HTMLTextAreaElement} */ (el('textarea', 'cos-words'));
-    box.value = C.kept[draft.id] || words;
+    box.value = C.kept[key()] || words;
     box.setAttribute('aria-label', 'Your message');
     var grow = function () { fit(box); };
     var send = button('Send', 'cos-send', function () { if (box.value.trim()) go(box.value.trim(), 'edited'); });
     box.addEventListener('input', function () {
-      C.kept[draft.id] = box.value;
+      C.kept[key()] = box.value;
       send.disabled = !box.value.trim();
       grow();
     });

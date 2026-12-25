@@ -50,8 +50,7 @@ export interface ServerMessages {
   /** An offer of suggested replies as it now stands: one pressed, or written past and still open (`Session.replies_moved_on`). */
   replies_state: { replies: SuggestedReplies; chat: string; };
   /** The person's next message, drafted for them: on its way, ready, or gone (`rouh/chief_of_staff.py`, app/chief.js). */
-  chief: { draft: { id: number; report: number; state: 'trying' | 'writing' | 'ready' | 'failed'; text?: string; about?: number;
-    /** Written once more, from what they thought of the last one. */ again?: boolean; } | null; chat: string; };
+  chief: { draft: ChiefDraft | null; chat: string; };
   /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
   claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
   transcript_add: { role: any; text: any; attachments?: any; ts: any; chat: any; id?: number; notice?: boolean;
@@ -246,7 +245,7 @@ export interface ClientMessages {
     /** A suggested reply pressed under the last answer: which offer, and which of its replies (`rouh/suggested_replies.py`). */
     reply_pick?: { offer: number; option: number; };
     /** The message drafted for the person, sent: which draft, and what they did with it (`rouh/chief_of_staff.py`). */
-    chief_pick?: { draft: number; choice: 'sent' | 'loved' | 'edited'; }; };
+    chief_pick?: { draft: number; choice: 'sent' | 'loved' | 'edited' | 'picked'; }; };
   /** Cancel on a message still waiting for the answer being written, by the page's name for it (`text.steer`). */
   steer_cancel: { id: string; };
   dismiss_question: { task: any; asked: any; };
@@ -537,10 +536,20 @@ export interface ClaudeCodeLine {
   commands?: { name: string; arg: string; says: string; }[];
 }
 
+/** The person's next message, drafted for them (`rouh/chief_of_staff.py`). */
+export interface ChiefDraft { id: number; report: number; state: 'trying' | 'writing' | 'ready' | 'failed'; text?: string;
+  /** The minutes a wait usually takes, when finished work is tried first. */ about?: number;
+  /** Written once more, from what they thought of the last one. */ again?: boolean;
+  /** The other replies the answer offered, small under the draft: each with its place in that offer. */
+  offer?: { id: number; others: { i: number; text: string; }[]; };
+  /** How much of what they really said the last drafts held, 0 to 100, null while nothing is known, and over how many
+   *  replies (`rouh/chief_score.py`). */
+  score?: number | null; of?: number; }
+
 /** The replies one answer offers (`rouh/suggested_replies.py`): `one` is either/or, `many` pick several. Each
  *  reply is `open`, `chosen`, or, on offers from before 20 December 2026, `passed` or `unused`. `closed_how` is
  *  `typed` on an offer still open that the person wrote their own reply past, `chosen` once closed by a press, `chosen_later`
- *  when that press came after they had written past it. */
+ *  when that press came after they had written past it, `drafted` once answered with the message Rouh drafted. */
 export interface SuggestedReplies { id: number; root: number; mode: 'one' | 'many'; open: boolean; closed_how: string;
   options: { text: string; state: 'open' | 'chosen' | 'passed' | 'unused'; at?: number; }[]; }
 

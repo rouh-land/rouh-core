@@ -1,4 +1,4 @@
-"""Chief of Staff: his next message, drafted when work reports back (`rouh/chief_of_staff.py`).
+"""Mini Me: his next message, drafted when work reports back or Rouh answers (`rouh/chief_of_staff.py`).
 
 ‹owner›, 25 December 2026: "every time a tasks stops working - either completes or stops or struggles or
 something else, I have to decide what to do and act on it." One `ChiefDraft` is one such moment, kept whole
@@ -11,7 +11,7 @@ from django.db import models
 
 
 class ChiefDraft(models.Model):
-    """One moment work reported back in a chat, and the message drafted for him there."""
+    """One moment that waited for him in a chat, and the message drafted for him there."""
 
     id = models.BigAutoField(primary_key=True)
     org_id = models.TextField()
@@ -20,12 +20,18 @@ class ChiefDraft(models.Model):
     #: The report's own message in the chat, and the run that reported.
     report_id = models.BigIntegerField()
     run_id = models.TextField(blank=True, default="")
-    #: How the work stopped, as the report says it: change, page, files, answer, needs_you, cut_short ...
+    #: How the work stopped, as the report says it: change, page, files, answer, needs_you, cut_short ... Or "chat",
+    #: an answer of Rouh's in the chat itself (`rouh/chief_talk.py`).
     reported = models.TextField(blank=True, default="")
     #: trying (the result is being used), writing, ready (on the screen, waiting for him), acted (he did
     #: something, `choice`), auto (sent for him), superseded (newer work reported first), failed.
     state = models.TextField(default="writing")
-    #: What he did: sent, loved, edited, own (his own words while a draft was there), before (his own words
+    #: What kind of moment it was: work (work reported back), talk (a discussion) or quick (a passing question).
+    moment = models.TextField(default="work", db_default="work")
+    #: The replies the answer offered (`rouh/suggested_replies.py`): {"id", "options", "same": the one the draft
+    #: amounts to, or null}.
+    offer = models.JSONField(default=dict, blank=True, db_default={})
+    #: What he did: sent, loved, edited, picked (took another reply under it), own (his own words while a draft was there), before (his own words
     #: before the draft was ready), feedback (he said what he thought of it, and it was drafted again). "" while
     #: nothing, and when it was sent for him.
     choice = models.TextField(blank=True, default="")
@@ -58,6 +64,14 @@ class ChiefDraft(models.Model):
     #: idea), choice (had it and dropped it), words (put it badly), other, or "" (nothing missed, or not read yet).
     missed = models.TextField(blank=True, default="")
     missed_why = models.TextField(blank=True, default="")
+    #: How much of what he really said was in the draft, 0 to 100, null while it is not known or does not count
+    #: (`rouh/chief_score.py`); the points it was worked out from, each {"text", "of": both|half|his|draft}; why, in
+    #: a sentence; which version of the measure said so, and when it was looked at.
+    score = models.IntegerField(null=True, blank=True)
+    score_points = models.JSONField(default=list, blank=True, db_default=[])
+    score_why = models.TextField(blank=True, default="", db_default="")
+    scored_by = models.TextField(blank=True, default="", db_default="")
+    scored_at = models.FloatField(default=0, db_default=0)
     #: He took back later what this message asked for, and in which words.
     undone_at = models.FloatField(default=0)
     undone_words = models.TextField(blank=True, default="")
@@ -79,6 +93,8 @@ class ChiefDraft(models.Model):
             models.Index(fields=["chat_id", "state"], name="chief_draft_chat"),
             models.Index(fields=["org_id", "user_id", "-created_at"], name="chief_draft_newest"),
             models.Index(fields=["state"], name="chief_draft_state"),
+            models.Index(fields=["org_id", "user_id", "-id"], name="chief_draft_scored",
+                         condition=models.Q(score__isnull=False)),
         ]
 
 

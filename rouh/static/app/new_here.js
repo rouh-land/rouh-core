@@ -2736,7 +2736,7 @@ if (warmOn('chat_find')) {
   }());
 }
 
-export { newHereOn, newHereUsed, doorOn, plainKeyBox, plainKeyRefused };
+export { choicesIn, newHereOn, newHereUsed, doorOn, plainKeyBox, plainKeyRefused };
 
 /* ---------- night 65: rouh/first_easy.py ---------- */
 

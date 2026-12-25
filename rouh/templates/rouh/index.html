@@ -4220,9 +4220,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <div id="signupsBody" class="sup-body" aria-busy="false"></div>
           </div>
 
-          <div class="settings-section" data-section="chief-of-staff" hidden>
-            {% comment %} Chief of Staff (`rouh/chief_of_staff.py`): whether the person's next message is
-                 drafted when work reports back, how many may be sent for them, and what it has learned
+          <div class="settings-section" data-section="mini-me" hidden>
+            {% comment %} Mini Me (`rouh/chief_of_staff.py`, `rouh/chief_score.py`): when the person's next message
+                 is drafted, how good the drafts are and at which step they fail, real cases, and what it believes
                  about their taste. chiefpage.js draws it from /api/settings/chief-of-staff. {% endcomment %}
             <div id="chiefBody" class="hb-body" aria-busy="false"></div>
           </div>

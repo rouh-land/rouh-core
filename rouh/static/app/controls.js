@@ -2941,12 +2941,14 @@ function replyPickSend(offer, option, text) {
 /* The message drafted for the person, sent (app/chief.js): theirs, exactly as if typed, with which draft it was and
    what they did with it (`chief_pick`). The box, its words and its files are not touched, because they may be
    half-way through something else in it. Says whether it went. */
-/** @param {string} text @param {{draft: number, choice: 'sent' | 'loved' | 'edited'}} pick */
-function draftSend(text, pick) {
+/** @param {string} text @param {{draft: number, choice: 'sent' | 'loved' | 'edited' | 'picked'}} pick
+ *  @param {{offer: number, option: number} | null} [reply] the suggested reply it is, taken in the draft's place */
+function draftSend(text, pick, reply) {
   if (!text) return false;
   /** @type {import('./protocol').ToServer<'text'>} */
   var msg = { type: 'text', text: text, attachments: [], chief_pick: pick,
               where: (location.pathname + location.search).slice(0, 300) };
+  if (reply) msg.reply_pick = reply;
   // Sent while an answer is being written, it waits for the model as any message does (`sendTyped`).
   var steerId = S.busy ? 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : '';
   if (steerId) msg.steer = steerId;
@@ -2959,6 +2961,7 @@ function draftSend(text, pick) {
   if (steerId) { drawWaiting(text, [], steerId); return true; }
   closeAssistant();
   drawTyped(text, []);
+  if (reply && T.typed) markChosenReply(T.typed.turn, reply.offer);
   return true;
 }
 

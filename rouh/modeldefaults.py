@@ -628,16 +628,23 @@ USES: tuple[Use, ...] = (
         fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
     # 25 December 2026: the owner's next message, drafted when work reports back in a chat
     # (`rouh/chief_drafter.py`). All three on the plan he already has, never a paid call.
-    Use("chief_try", "Chats", "Chief of Staff: trying a result",
+    Use("chief_try", "Chats", "Mini Me: trying a result",
         "The run that opens what a piece of work just finished and uses it as you would, so your next "
         "message is drafted from what is really there. It can save nothing.",
         can_ask=(ANTHROPIC, LOCAL), needs=LOCAL_RUNS_CAN_NOT, subscription=True, needs_key=False,
         fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
-    Use("chief_draft", "Chats", "Chief of Staff: drafting your next message",
+    Use("chief_draft", "Chats", "Mini Me: drafting your next message",
         "Writes the message you would probably send next when work reports back in a chat, for you to send, "
         "change or ignore.",
         purposes=("chief_draft",), **_TRIALS_ON_CLAUDE_CODE),
-    Use("chief_learn", "Chats", "Chief of Staff: reading what you did with a draft",
+    Use("chief_chat", "Chats", "Mini Me: drafting your reply in a chat",
+        "Writes the reply you would probably send after each answer in a chat, for you to send, change or ignore.",
+        purposes=("chief_chat",), **_TRIALS_ON_CLAUDE_CODE),
+    Use("chief_judge", "Chats", "Mini Me: scoring a draft",
+        "Compares a draft with what you really said, point by point, without knowing which is which. The number "
+        "beside your drafts is worked out from its lists.",
+        purposes=("chief_judge",), **_TRIALS_ON_CLAUDE_CODE),
+    Use("chief_learn", "Chats", "Mini Me: reading what you did with a draft",
         "When you change a draft, love it or write your own, says which step of the drafting missed and "
         "whether it shows one thing about your taste.",
         purposes=("chief_learn",), **_TRIALS_ON_CLAUDE_CODE),
@@ -1645,6 +1652,7 @@ NOT_ON_PLAN = {
     "trial_step_names": "already on Claude Code",
     "chief_try": "a run of its own: already on the subscription",
     "chief_draft": "already on Claude Code", "chief_learn": "already on Claude Code",
+    "chief_chat": "already on Claude Code", "chief_judge": "already on Claude Code",
     "general": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
     "chats": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
     "case_read": "a chat's turn about somebody else's message, with Rouh's tools",

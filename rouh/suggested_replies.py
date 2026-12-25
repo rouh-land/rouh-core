@@ -221,7 +221,8 @@ def of_chat(session_id: str, roots) -> dict[int, dict]:
     if not roots:
         return {}
     out: dict[int, dict] = {}
-    for r in SuggestedReply.objects.filter(session_id=session_id, root__in=roots).order_by("id"):
+    for r in SuggestedReply.objects.filter(session_id=session_id, root__in=roots).exclude(  # bounded: the answers on screen
+            closed_how="drafted").order_by("id"):
         out[int(r.root)] = _row(r)
     return out
 
@@ -230,7 +231,7 @@ def _quoted(options: list[dict], states=None) -> str:
     return " | ".join(f'"{o.get("text")}"' for o in options if states is None or o.get("state") in states)
 
 
-def moved_on(session_id: str, pick: dict | None, text: str) -> tuple[str, list[dict]]:
+def moved_on(session_id: str, pick: dict | None, text: str, drafted: bool = False) -> tuple[str, list[dict]]:
     """The person said something while offers were open: mark a pressed one, and say so to the model.
 
     `pick` is `{"offer": id, "option": n}` when they pressed a reply rather than writing their own. Their own
@@ -238,6 +239,9 @@ def moved_on(session_id: str, pick: dict | None, text: str) -> tuple[str, list[d
     is told once per offer that they wrote their own reply instead. Hands back the one line the model is told
     (a note of Rouh's software, never the person's words; "" when there is nothing new to tell), and the
     offers whose state changed, for every tab of the chat.
+
+    `drafted` is that they answered with the message Rouh had drafted for them, under which the newest offer's
+    replies stood (`rouh/chief_of_staff.py`): that offer is over, and closes with nothing on the screen.
     """
     from django.db import transaction
 
@@ -280,6 +284,14 @@ def moved_on(session_id: str, pick: dict | None, text: str) -> tuple[str, list[d
                              f'"{opts[want[1]]["text"]}"' + (f"; not pressed: {others}" if others else "")
                              + ". Their message that follows is that reply.]")
                 changed.append(_row(hit))
+            elif drafted and rows:
+                newest_one = rows[-1]
+                offered = _quoted([o for o in (newest_one.options or []) if o.get("state") == "open"])
+                _close(newest_one, "drafted", now)
+                if offered:
+                    lines.append(f"[Rouh's software, not the person: you offered the replies {offered}; they answered "
+                                 "with the message that follows instead.]")
+                changed.append(_row(newest_one))
             else:
                 # Their own words: tell the model about each offer it has not yet been told was passed by, and
                 # leave every button live.

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Me: the ring</title>
+<style>
+/* Rouh is dark only: both schemes get the same tokens. */
+:root { color-scheme:dark; --bg:#0a0c10; --panel:#12161c; --panel-2:#171c24; --line:#232a34; --line-soft:#1b2129; --text:#e7ecf3; --dim:#98a5b6;
+  --accent:#5ec2ff; --accent-ink:#04121c; --user:#9d8cff; --void:#000; --radius:14px; --radius-s:9px;
+  --mm-red:#ff6257; --mm-orange:#ffa23e; --mm-blue:#4f7dff; --mm-green:#63e6a8;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 var(--sans); }
+button,textarea,select { font:inherit; color:inherit; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+[hidden] { display:none !important; }
+h1,h2,h3,p,ul,ol,dl { margin:0; padding:0; } ul,ol { list-style:none; }
+
+/* ---- the ring ---- */
+.mm-ring { position:relative; flex:none; display:grid; place-items:center; width:52px; height:52px; padding:0; border:0; border-radius:50%;
+  background:var(--void); color:#fff; cursor:pointer; text-decoration:none; --mm:var(--line); }
+.mm-ring svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.mm-ring circle { fill:none; stroke-width:2.5; }
+.mm-track { stroke:var(--line); }
+.mm-arc { stroke:var(--mm); stroke-linecap:round; filter:drop-shadow(0 0 3px color-mix(in srgb,var(--mm) 70%,transparent)); transform:rotate(-90deg); transform-origin:50% 50%; }
+.mm-float { animation:mm-float 14s ease-in-out infinite; }
+@keyframes mm-float { 0%,100% { transform:perspective(200px) rotateX(9deg) rotateY(-9deg); } 50% { transform:perspective(200px) rotateX(-9deg) rotateY(9deg); } }
+.mm-n { position:relative; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.01em; color:#fff; }
+.mm-red { --mm:var(--mm-red); } .mm-orange { --mm:var(--mm-orange); } .mm-blue { --mm:var(--mm-blue); } .mm-green { --mm:var(--mm-green); }
+.mm-big { width:132px; height:132px; cursor:default; } .mm-big .mm-n { font-size:32px; } .mm-big circle { stroke-width:1.9; }
+.mm-small { width:44px; height:44px; cursor:inherit; } .mm-small .mm-n { font-size:12.5px; font-weight:500; } .mm-small .mm-arc { filter:none; } .mm-small circle { stroke-width:2.6; }
+
+/* ---- the chat ---- */
+.top { display:flex; align-items:center; min-height:52px; padding:0 16px; border-bottom:1px solid var(--line-soft); font-weight:600; }
+.chat { max-width:820px; margin:0 auto; padding:18px 16px 24px; display:flex; flex-direction:column; gap:16px; }
+.turn { max-width:min(760px,100%); padding:9px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-s); background:var(--panel-2); overflow-wrap:anywhere; }
+.turn p + p { margin-top:8px; } .rouh { align-self:flex-start; }
+.me { align-self:flex-end; max-width:min(560px,88%); background:color-mix(in srgb,var(--user) 16%,var(--panel-2)); border-color:color-mix(in srgb,var(--user) 32%,var(--line)); white-space:pre-wrap; }
+.side { align-self:flex-end; display:grid; grid-template-columns:52px minmax(0,1fr); column-gap:12px; max-width:min(624px,100%); min-width:min(384px,100%); }
+.side > * { grid-column:2; min-width:0; }
+.side > .mm-ring { grid-column:1; grid-row:2; align-self:center; }
+.label { font-size:12.5px; color:var(--dim); text-align:right; margin-bottom:7px; }
+.words { padding:11px 14px; border:1.5px dashed var(--accent); border-radius:var(--radius-s); white-space:pre-wrap; overflow-wrap:anywhere; }
+.alts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:8px; }
+.alt { min-height:44px; padding:0; border:0; background:none; cursor:pointer; max-width:100%; }
+.alt span { display:block; padding:12px 14px; line-height:18px; border:1px solid var(--line); border-radius:22px; font-size:13px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.alt:hover span { border-color:var(--accent); color:var(--text); }
+.acts { display:flex; justify-content:flex-end; gap:8px; margin-top:7px; }
+.btn { min-height:44px; padding:0 16px; border-radius:var(--radius-s); border:1px solid var(--line); background:transparent; cursor:pointer; white-space:nowrap; }
+.btn:hover { border-color:var(--accent); } .btn.go { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+.acts .far { margin-right:auto; }
+.quiet { align-self:flex-end; color:var(--dim); font-size:12.5px; }
+
+/* ---- the page ---- */
+.page { max-width:820px; margin:0 auto; padding:22px 16px 56px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+h1 { font-size:20px; line-height:1.25; } h2 { font-size:15px; font-weight:600; } h3 { font-size:14px; font-weight:600; }
+.card { border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--panel); padding:16px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+.dim { color:var(--dim); } .sm { font-size:13px; } .help { color:var(--dim); font-size:13px; max-width:66ch; }
+.hero { grid-template-columns:132px minmax(0,1fr); gap:22px; align-items:center; }
+.hero h2 { font-size:18px; line-height:1.3; text-wrap:balance; }
+.hero > div { display:grid; gap:12px; }
+.split { display:grid; gap:8px; }
+.bar { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:2px 12px; align-items:baseline; }
+.bar b { font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
+.bar i { grid-column:1 / -1; height:5px; border-radius:3px; background:var(--line); overflow:hidden; } .bar i::after { content:""; display:block; height:100%; width:var(--w); background:var(--mm,var(--dim)); border-radius:3px; }
+.pick { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); border:1px solid var(--line); border-radius:var(--radius-s); overflow:hidden; margin:0; padding:0; min-width:0; }
+.pick:disabled { opacity:.5; } .pick label { position:relative; display:flex; } .pick input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.pick span { flex:1; display:flex; align-items:center; justify-content:center; text-align:center; min-height:44px; padding:6px 8px; line-height:1.25; border-left:1px solid var(--line); }
+.pick label:first-of-type span { border-left:0; } .pick input:checked + span { background:color-mix(in srgb,var(--accent) 18%,transparent); font-weight:600; }
+.pick input:focus-visible + span { outline:2px solid var(--accent); outline-offset:-2px; }
+.set { display:grid; gap:7px; }
+
+/* the machinery */
+.steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.step { position:relative; display:grid; grid-template-rows:auto 1fr auto; gap:8px; padding:12px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--panel-2); text-align:left; align-content:start; }
+.step:not(:last-child)::after { content:""; position:absolute; right:-9px; top:22px; width:7px; height:7px; border-top:1.5px solid var(--dim); border-right:1.5px solid var(--dim); transform:rotate(45deg); }
+.step.weak { border-color:var(--text); } .step h3 em { margin-left:auto; font-style:normal; font-size:12px; font-weight:500; }
+.step h3 { display:flex; gap:7px; align-items:baseline; } .step h3 small { font-size:12px; font-weight:500; color:var(--dim); }
+.miss { display:grid; gap:0; font-size:13px; } .miss b { font-size:22px; line-height:1.2; font-weight:600; font-variant-numeric:tabular-nums; }
+
+.lnk { min-height:44px; padding:0; border:0; background:none; color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:3px; display:inline-flex; align-items:center; justify-self:start; }
+.better { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 14px; font-size:13px; } .better dt { color:var(--dim); } .better dd { margin:0; }
+
+/* the cases */
+.filters { display:grid; grid-template-columns:repeat(2,minmax(0,220px)); gap:10px; } .filters label { display:grid; gap:4px; font-size:12.5px; color:var(--dim); }
+select { min-height:44px; min-width:0; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--panel-2); font-size:14px; color:var(--text); }
+.case + .case { border-top:1px solid var(--line-soft); }
+.case summary { display:grid; grid-template-columns:44px minmax(0,1fr) 12px; gap:12px; align-items:center; padding:10px 0; min-height:64px; cursor:pointer; list-style:none; } .case summary::-webkit-details-marker { display:none; }
+.case summary svg.chev { transition:transform .15s; } .case[open] summary svg.chev { transform:rotate(90deg); }
+.one { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.in { display:grid; gap:14px; padding:4px 0 18px 56px; } .in section { display:grid; gap:4px; }
+.in h3 { font-size:12.5px; color:var(--dim); font-weight:500; } .q { white-space:pre-wrap; overflow-wrap:anywhere; }
+.long.cut { max-height:132px; overflow:hidden; -webkit-mask-image:linear-gradient(#000 70%,transparent); mask-image:linear-gradient(#000 70%,transparent); }
+.points { display:grid; gap:6px; } 
+@media (max-width:640px) { .case .sm.one { white-space:normal; } }
+.points small { color:var(--dim); font-size:12.5px; }
+.tables { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 28px; } .tables > div { display:grid; gap:10px; align-content:start; }
+.trend { display:flex; align-items:flex-end; gap:6px; height:120px; } .trend div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:4px; height:100%; font-size:12px; font-variant-numeric:tabular-nums; } .trend i { width:100%; max-width:34px; flex:none; height:calc((100% - 22px) * var(--h) / 100); background:var(--mm); border-radius:3px 3px 0 0; }
+.notes li + li { border-top:1px solid var(--line-soft); } .notes li { padding:10px 0; } .notes p:first-child { font-weight:600; } .notes .foot { margin-top:6px; } .wrong .help { display:none; } .wrong p:first-child { font-weight:400; color:var(--dim); text-decoration:line-through; } .foot { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.fold summary { min-height:44px; display:flex; align-items:center; gap:9px; cursor:pointer; list-style:none; font-size:15px; font-weight:600; } .fold summary::-webkit-details-marker { display:none; } .fold[open] .chev { transform:rotate(90deg); }
+.fold > div { display:grid; gap:10px; max-width:66ch; padding-bottom:6px; }
+.btn.mini { padding:0 12px; font-size:13px; }
+.card.fold { gap:4px; padding:6px 16px; }
+.warn { font-size:14px; }
+@media (max-width:640px) {
+  .hero { grid-template-columns:minmax(0,1fr); justify-items:center; } .hero > div { width:100%; } .hero h2,.hero .help { text-align:center; }
+  .steps,.tables { grid-template-columns:minmax(0,1fr); } .step { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto; column-gap:12px; } .step h3,.step > p { grid-column:1; } .step > .miss { grid-column:2; grid-row:1 / span 2; justify-items:end; align-content:start; text-align:right; }
+  .step:not(:last-child)::after { right:auto; left:22px; top:auto; bottom:-9px; transform:rotate(135deg); }
+  .in { padding-left:0; } .better { grid-template-columns:minmax(0,1fr); gap:2px; } .better dd { margin-bottom:8px; }
+  .side { grid-template-columns:44px minmax(0,1fr); column-gap:10px; } .side > .mm-ring { width:44px; height:44px; } .side .mm-n { font-size:12.5px; }
+  .acts { flex-wrap:wrap; gap:7px; } .side > .label,.side > .words { grid-column:2; } .side > .alts,.side > .acts { grid-column:1 / -1; } .btn { padding:0 12px; } .pick span { font-size:13px; }
+}
+@media (prefers-reduced-motion:reduce) { .mm-float { animation:none; } * { transition:none !important; } }
+</style>
+</head>
+<body>
+<main id="main"></main>
+<script>
+/* States by address. Chat: #chat (65) #chat38 #chat78 #chat93 #chatnew #chatwait #chatpicked #chathistory. Page: #page (14 scored) #open #first #full #off */
+var ASK = { ask: 'Why did the newsletter go out twice this morning?',
+  report: ['It was sent twice because the first try timed out and the list was sent again. 212 people got both.', 'I can stop a second send for the same issue, and I can write a short note to those 212 people. Which first?'],
+  draft: 'Stop the second send first, so it can never happen again.\n\nDon’t write to the 212 people yet. Did anybody complain? If nobody did, leave it.',
+  long: 'Stop the second send first, so it can never happen again, whatever the reason was. I do not want to have to think about it every month.\n\nDon\u2019t write to the 212 people yet. Did anybody complain? If nobody did, leave it, a second mail about a double mail is even more annoying. And show me on the sending page that it went out once.',
+  alts: ['Write to the 212 people first', 'Leave it as it is'] };
+var CASES = [
+  { id: 9, score: 33, did: 'own', moment: 'talk', chat: 'Newsletter form', at: '12:40', shown: 'The form is shorter now: name and address only. The button says Join.', draft: 'Shorter is right. Can the button be bigger on the phone?', said: 'shorter is right but why is it still asking for a name. just the address, nobody wants to give a name for a newsletter',
+    points: [['Ask only for the address, not the name', 'his'], ['The shorter form is right', 'both'], ['Make the button bigger on the phone', 'draft']].map(P), missed: 'idea', missed_why: 'Nobody asked whether the name was needed at all.' },
+  { id: 8, score: 100, did: 'sent', moment: 'quick', chat: 'Opening hours', at: '12:10', shown: 'The shop opens at 9 on the 27th.', draft: 'Thanks, that is all.', said: 'Thanks, that is all.', points: [], missed: '', missed_why: '' },
+  { id: 7, score: 67, did: 'edited', moment: 'work', chat: 'Booking calendar', at: '11:52', shown: 'The calendar opens on the current week. Past days are grey.', draft: 'Opening on this week is right. The grey days look broken, hide them or make them lighter.', said: 'Opening on this week is right. The grey days look broken, hide them. And let me swipe between weeks.', points: [['Opening on this week is right', 'both'], ['Hide the grey days', 'both'], ['Swipe between weeks', 'his']].map(P), missed: 'idea', missed_why: 'Moving between weeks by hand was never thought of.' },
+  { id: 6, score: 0, did: 'feedback', moment: 'work', chat: 'Checkout, the last step', at: '11:20', shown: 'The last step shows the total with delivery.', draft: 'The total is there but the font of the small print differs by a pixel, align it.', said: '', feedback: 'silly, I would never notice a pixel in small print', points: [], missed: 'choice', missed_why: 'It kept something nobody would notice.' },
+  { id: 5, score: 13, did: 'own', moment: 'talk', chat: 'Names for the shop', at: '10:48', shown: 'Five names, with the free addresses marked. My pick is Harbour Bread.', draft: 'Harbour Bread for now, and keep looking for a better one.', said: 'none of these. they all sound like a hotel. think of what people call the place already, everybody says “the corner”. start from there and give me three', points: [['None of these names', 'his'], ['Start from what people already say, the corner', 'his'], ['Give three more', 'half'], ['Take Harbour Bread for now', 'draft']].map(P), missed: 'saw', missed_why: 'He had said the street name twice in this chat.' },
+  C(4, 50, 'own', 'talk', 'Photos for the menu', '10:20', 'Three photos fit the menu. The soup one is dark.', 'Take the soup photo again in daylight.', 'take the soup again in daylight and the bread too', [['Take the soup photo again in daylight', 'both'], ['Take the bread again too', 'his']], '', ''),
+  C(14, 67, 'edited', 'work', 'Price list', '10:02', 'The price list is one page now, with the new prices.', 'One page is much better. Put bread first.', 'One page is much better. Put bread first, and the date at the bottom.', [['One page is better', 'both'], ['Put bread first', 'both'], ['Put the date at the bottom', 'his']], 'idea', 'The date was never thought of.'),
+  C(13, 33, 'picked', 'talk', 'Supplier letter', '9:31', 'I can ask for a better price, or for later payment.', 'Ask for a better price.', 'Ask for later payment', [['Ask for later payment', 'his'], ['Write to the supplier now', 'both'], ['Ask for a better price', 'draft']], 'idea', 'Paying later was in the offer and was not weighed.'),
+  C(12, 0, 'own', 'talk', 'Opening hours', '9:12', 'The hours are on the front page.', 'Good, thanks.', 'who is on shift tomorrow?', [['Who is on shift tomorrow', 'his'], ['Thanks', 'draft']], 'other', 'You went on to something else.'),
+  C(11, 0, 'own', 'quick', 'Weather', '8:55', 'Dry until six.', 'Thanks.', 'order 40 more loaves for the 27th', [['Order 40 more loaves', 'his'], ['Thanks', 'draft']], 'other', 'You went on to something else.'),
+  C(10, 100, 'sent', 'quick', 'Deliveries', '8:40', 'The flour comes at 7.', 'Thanks, that is all.', 'Thanks, that is all.', [], '', ''),
+  C(3, 100, 'loved', 'work', 'Newsletter form', '8:31', 'The form sends a short thank-you now.', 'Shorter still. One line and the opening hours, nothing else.', 'Shorter still. One line and the opening hours, nothing else.', [], '', ''),
+  C(2, 100, 'sent', 'talk', 'Names for the shop', '8:12', 'Do you want names in one language or two?', 'One, and make them easy to say on the phone.', 'One, and make them easy to say on the phone.', [], '', ''),
+  C(1, 100, 'sent', 'quick', 'Opening hours', '8:05', 'Closed on the 1st.', 'Good. Put it on the door too.', 'Good. Put it on the door too.', [], '', '')
+];
+var LONG = C(20, 0, 'own', 'talk', 'What the shop window should say this winter', '13:15', '', 'Take the second one, it is the clearest.', '', [['Take the second one', 'half'], ['No slogan at all in the window', 'his'], ['Write the day\u2019s bread on the glass by hand', 'his'], ['Try it for one week', 'his']], 'idea', 'Writing on the glass by hand was never thought of.');
+LONG.shown = 'Here are three ways the window could look, with what each costs.\n\n' + 'The first keeps the wooden letters and adds a warm light behind them. It is the cheapest and takes a day. The second has one short line across the glass, in white, which reads well from the other side of the street. The third covers the lower half with paper, so people see the ovens but not the tables. '.repeat(3) + '\n\nWhich one should I order?';
+LONG.said = 'I looked at all three and the second is the closest, but I do not want a slogan in the window, everybody has one. '.repeat(2) + 'What about writing the bread of the day on the glass by hand every morning, with a white pen, so people read it while they wait for the tram. '.repeat(3) + 'It has to be somebody with nice handwriting. If it looks bad we wipe it off. Try it for one week and tell me if more people come in before nine. '.repeat(3);
+function P(p) { return { text: p[0], of: p[1] }; }
+function C(id, score, did, moment, chat, at, shown, draft, said, points, missed, why) { return { id: id, score: score, did: did, moment: moment, chat: chat, at: at, shown: shown, draft: draft, said: said, points: points.map(P), missed: missed, missed_why: why }; }
+/** Every count comes from the cases, so all views agree. */
+function sums(d) {
+  CASES.forEach(function (c) { if (c.points.length) c.score = Math.round(100 * c.points.reduce(function (n, q) { return n + ({ both: 1, half: .5 }[q.of] || 0); }, 0) / c.points.length); });
+  var by = function (key, all) { return all.map(function (k) { var r = CASES.filter(function (c) { return c[key] === k; }); return [k, r.length, r.length ? Math.round(r.reduce(function (n, c) { return n + c.score; }, 0) / r.length) : null]; }); };
+  d.did = by('did', ['sent', 'loved', 'edited', 'picked', 'own', 'feedback']); d.moments = by('moment', ['work', 'talk', 'quick']);
+  ['saw', 'idea', 'choice', 'words'].forEach(function (k) { d.steps[k] = CASES.filter(function (c) { return c.missed === k; }).length; });
+  d.other = CASES.filter(function (c) { return c.missed === 'other'; }).length; d.unread = CASES.filter(function (c) { return c.score < 100 && !c.missed; }).length;
+  return d;
+}
+function data(k) {
+  var d = { on: true, when: 'always', limit: 0, why_not: '', needs: 30, trend: null, ignored: 6, before: 3, unread: 1, other: 2,
+    did: [], moments: [],
+    steps: { saw: 1, idea: 4, choice: 1, words: 0 }, cases: CASES, more: false,
+    notes: [{ t: 'You ask why something is there before you ask for it to look better.', q: 'why is it still asking for a name', c: 'Newsletter form' }, { t: 'You do not care about differences nobody would notice.', q: 'I would never notice a pixel in small print', c: 'Checkout, the last step' }] };
+  sums(d);
+  if (k === 'openlong') { LONG.score = 13; d.cases = [LONG].concat(CASES.slice(0, 2)); d.more = true; }
+  if (k === 'first') { d.did = d.did.map(function (x) { return [x[0], 0, null]; }); d.moments = d.moments.map(function (x) { return [x[0], 0, null]; }); d.steps = { saw: 0, idea: 0, choice: 0, words: 0 }; d.other = d.unread = d.ignored = d.before = 0; d.cases = []; d.notes = []; }
+  if (k === 'full') { d.did = [['sent', 31, 100], ['loved', 9, 100], ['edited', 18, 74], ['picked', 6, 52], ['own', 32, 41], ['feedback', 4, 0]]; d.moments = [['work', 34, 62], ['talk', 41, 64], ['quick', 25, 89]]; d.steps = { saw: 9, idea: 21, choice: 12, words: 4 }; d.other = 7; d.ignored = 38; d.before = 14; d.trend = [31, 28, 40, 37, 45, 52, 61, 58, 66, 71, 64, 73, 70, 75, 77, 85]; d.more = true; }
+  if (k === 'off') { d.on = false; }
+  return d;
+}
+var DID = { sent: 'Sent as it was', loved: 'Loved and sent', edited: 'Edited, then sent', picked: 'Took another reply', own: 'Wrote your own', feedback: 'Gave feedback instead' };
+var MOMENT = { work: 'Work reported back', talk: 'Discussions', quick: 'Quick answers' };
+var STEPS = [
+  { k: 'saw', name: 'Looks', what: 'Reads what you said in the chat and Rouh’s answer. When work reports back, it also uses the result.', miss: 'did not see it', now: 'It reads your last 14 messages of the chat. Finished work it opens and uses for up to 11 minutes.', next: 'Reading further back, and trying results that come as an answer too.' },
+  { k: 'idea', name: 'Thinks', what: 'Looks for what is broken, feels off, would please you, should go, or is the wrong thing to do.', miss: 'never had the idea', now: 'It has to look from all five sides before it writes, and sees your last 8 corrections.', next: 'Learning from your past chats which ideas you usually have. That waits for your go.' },
+  { k: 'choice', name: 'Chooses', what: 'Keeps one to three points you would care about and drops the rest.', miss: 'had it and dropped it', now: 'What you corrected before stands in front of it, your feedback first.', next: 'Learning from your past chats what you let pass.' },
+  { k: 'words', name: 'Writes', what: 'Says it the way you write.', miss: 'put it badly', now: 'It copies the length and tone of your own messages in the same chat.', next: 'More of your edits to copy from.' } ];
+var CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+var main = document.getElementById('main');
+function el(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
+function add(n) { [].slice.call(arguments, 1).forEach(function (x) { if (x) n.appendChild(x); }); return n; }
+function band(s) { return s == null ? '' : s < 50 ? 'mm-red' : s < 70 ? 'mm-orange' : s < 90 ? 'mm-blue' : 'mm-green'; }
+function ring(s, n, size) {
+  var r = el(size ? 'span' : 'a', 'mm-ring ' + band(s) + (size ? ' mm-' + size : '')), c = 2 * Math.PI * 23;
+  r.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"' + (size === 'small' ? '' : ' class="mm-float"') + '><circle class="mm-track" cx="26" cy="26" r="23"/>' + (s != null ? '<circle class="mm-arc" cx="26" cy="26" r="23" stroke-dasharray="' + (s ? c * s / 100 : .01) + ' ' + c + '"/>' : '') + '</svg>';
+  r.appendChild(el('span', 'mm-n', s == null ? '–' : s + '%'));
+  var say = s == null ? 'No accuracy yet: it needs a reply of yours to compare with' : s + '% accurate over your last ' + n + ' replies';
+  if (!size) { r.href = '#page'; r.title = say; r.setAttribute('aria-label', say + '. Open Mini Me'); } else if (size === 'big') { r.setAttribute('role', 'img'); r.setAttribute('aria-label', say); }
+  return r;
+}
+function btn(x, c, f) { var b = el('button', 'btn ' + c, x); b.type = 'button'; b.onclick = f; return b; }
+
+function chat(k) {
+  main.append(el('div', 'top', 'Newsletter'));
+  var c = add(el('div', 'chat')); main.append(c);
+  function turn(w, x) { var t = el('div', 'turn ' + w); if (Array.isArray(x)) x.forEach(function (y) { t.append(el('p', '', y)); }); else t.textContent = x; c.append(t); }
+  if (k === 'chathistory') { turn('me', 'Send the December issue at 9.'); turn('rouh', ['It goes out at 9, to 1,840 people.']); turn('me', 'Good. Tell me how many opened it by noon.'); turn('rouh', ['I will tell you at 12.']); }
+  turn('me', ASK.ask); turn('rouh', ASK.report);
+  if (k === 'chatwait') { c.append(el('div', 'quiet', 'Drafting your reply')); return; }
+  var score = { chat: 65, chat38: 38, chat78: 78, chat93: 93, chatnew: null, chatpicked: 65, chathistory: 65, long: 38 }[k], draft0 = k === 'long' ? ASK.long : ASK.draft, now = k === 'chatpicked' ? ASK.alts[0] : draft0;
+  var side = el('div', 'side'); c.append(side);
+  function draw() {
+    side.textContent = '';
+    var label = el('div', 'label', now === draft0 ? 'Drafted for you, not sent' : 'Not sent'), w = el('div', 'words', now), alts = el('div', 'alts'), acts = el('div', 'acts');
+    [draft0].concat(ASK.alts).forEach(function (x) { if (x === now) return; var b = el('button', 'alt'); b.type = 'button'; b.append(el('span', '', x.split('\n')[0] + (x.indexOf('\n') > 0 ? ' \u2026' : ''))); b.onclick = function () { now = x; draw(); }; alts.append(b); });
+    var go = function () { side.remove(); turn('me', now); };
+    if (now === draft0) add(acts, btn('Feedback', 'far', function () {}), btn('Edit', '', function () {}), btn('Love it, send', '', go)); else add(acts, btn('Edit', '', function () {}));
+    add(acts, btn('Send', 'go', go));
+    var rg = ring(score, 23); if (now !== draft0) rg.style.visibility = 'hidden'; add(side, label, rg, w, alts, acts);
+  }
+  draw();
+}
+
+function card(t, c) { var s = el('section', 'card' + (c ? ' ' + c : '')); if (t) s.append(el('h2', '', t)); return s; }
+function mean(rows) { var n = 0, sum = 0; rows.forEach(function (r) { n += r[1]; sum += r[1] * (r[2] || 0); }); return n ? Math.round(sum / n) : null; }
+function bar(name, n, s, note) { var b = el('div', 'bar ' + band(s)); b.style.setProperty('--w', (s || 0) + '%'); var l = el('span', '', name + ' '); l.append(el('span', 'dim', String(n))); if (note) l.append(el('span', 'dim', note)); add(b, l, el('b', '', s == null ? '–' : s + '%'), el('i')); return b; }
+function pick(name, all, at, label, off) { var f = el('fieldset', 'pick'); f.setAttribute('aria-label', label); f.disabled = !!off; all.forEach(function (x, i) { var l = el('label'), r = el('input'); r.type = 'radio'; r.name = name; r.checked = i === at; add(l, r, el('span', '', x)); f.append(l); }); return f; }
+var filter = { did: '', step: '' };
+function page(k) {
+  var d = data(k), p = el('div', 'page'); main.append(p); p.append(el('h1', '', 'Mini Me'));
+  var total = d.did.reduce(function (n, x) { return n + x[1]; }, 0), all = mean(d.did);
+  var hero = card('', 'hero'), h = el('div'); add(hero, ring(all, total, 'big'), h); p.append(hero);
+  if (!total) add(h, el('h2', '', 'No score yet'), el('p', 'help', 'Rouh drafts your next message after each answer. Once you reply, a separate judge compares the two, and the number starts here.'));
+  else {
+    add(h, el('h2', '', 'How much of what you really say was already in the draft'), el('p', 'help', total < 100 ? 'Over ' + total + ' replies so far. It will jump about until there are 100.' : 'Over your last 100 replies.'));
+    var took = d.did.filter(function (x) { return x[0] !== 'own' && x[0] !== 'feedback'; }), own = d.did.filter(function (x) { return x[0] === 'own'; })[0], fb = d.did.filter(function (x) { return x[0] === 'feedback'; })[0], s = el('div', 'split');
+    add(s, bar('You sent what it offered, as it was or changed', took.reduce(function (n, x) { return n + x[1]; }, 0), mean(took)), bar('You wrote your own', own[1], own[2], ' · the harder test')); h.append(s);
+  }
+  var set = card(''), a = el('div', 'set'), b = el('div', 'set');
+  add(a, el('h2', '', 'Draft my next message'), pick('when', ['After every answer', 'Only when work reports back', 'Off'], !d.on ? 2 : d.when === 'work' ? 1 : 0, 'When to draft'));
+  add(b, el('h2', '', 'Send without asking me'), pick('limit', ['Never', '1 in a row', '2 in a row', '3 in a row'], d.limit, 'How many in a row', !d.on), d.on ? el('p', 'help', 'Only drafts about finished work that it is sure of. Money, sending, access and deleting always wait for you.') : null);
+  add(set, a, b);
+
+  var m = card('How a draft is made'), misses = STEPS.reduce(function (n, s) { return n + d.steps[s.k]; }, 0), most = Math.max.apply(null, STEPS.map(function (s) { return d.steps[s.k]; })), weak = misses >= 5 ? STEPS.filter(function (s) { return d.steps[s.k] === most; }) : [], w = weak.length === 1 ? weak[0] : null;
+  var steps = el('ol', 'steps');
+  if (misses) m.append(el('p', 'help', 'Of ' + total + ' drafts, ' + (misses + d.other + d.unread) + ' missed something.'));
+  STEPS.forEach(function (s, i) {
+    var n = d.steps[s.k], li = el('li', 'step' + (s === w ? ' weak' : '')), t = el('h3'); add(t, el('small', '', String(i + 1)), el('span', '', s.name), s === w ? el('em', '', 'Weakest') : null);
+    var ms = el('div', 'miss'); if (misses) { add(ms, el('b', '', String(n)), el('span', 'dim', s.miss)); }
+    add(li, t, el('p', 'help', s.what), ms); steps.append(li);
+  });
+  m.append(steps);
+  if (w) { var dl = el('dl', 'better'); add(dl, el('dt', '', 'Done now'), el('dd', '', w.now), el('dt', '', 'Could help'), el('dd', '', w.next)); m.append(dl); var see = el('button', 'lnk', 'See the ' + most + ' it missed'); see.onclick = function () { filter.step = w.k; main.textContent = ''; page(k); document.getElementById('cases').scrollIntoView(); }; m.append(see); }
+  else if (misses) m.append(el('p', 'help', 'Too few misses to say which step is weakest.'));
+  if (d.other || d.unread) m.append(el('p', 'help', [d.other ? d.other + ' more times you spoke of something else, which no step could have known.' : '', d.unread ? d.unread + ' not looked at yet.' : ''].join(' ').trim()));
+  p.append(m); p.append(set);
+
+  var cs = card('Drafts and what you really said'); cs.id = 'cases'; 
+  if (!d.cases.length) cs.append(el('p', 'help', 'Each one is kept here once you reply.'));
+  else {
+    var f = el('div', 'filters');
+    [['did', 'What you did', DID], ['step', 'Where it failed', { saw: 'Did not see it', idea: 'Never had the idea', choice: 'Had it and dropped it', words: 'Put it badly' }]].forEach(function (q) { var l = el('label', '', q[1]), s = el('select'); s.append(new Option('All', '')); Object.keys(q[2]).forEach(function (o) { s.append(new Option(q[2][o], o)); }); s.value = filter[q[0]]; s.onchange = function () { filter[q[0]] = s.value; main.textContent = ''; page(k); }; l.append(s); f.append(l); });
+    cs.append(f); var list = el('div');
+    d.cases.filter(function (c) { return (!filter.did || c.did === filter.did) && (!filter.step || c.missed === filter.step); }).forEach(function (c, i) { list.append(one(c, k.indexOf('open') === 0 && i === 0)); });
+    if (!list.childNodes.length) list.append(el('p', 'help', 'None like that.')); cs.append(list);
+    if (d.more) add(cs, add(el('div'), btn('Show older', '', function () {})));
+  }
+  p.append(cs);
+
+  if (total) {
+    var nums = card('The numbers behind it'), t = el('div', 'tables'), t1 = add(el('div'), el('h3', '', 'What you did with it')), t2 = add(el('div'), el('h3', '', 'What it answered'));
+    d.did.forEach(function (x) { if (x[1]) t1.append(bar(DID[x[0]], x[1], x[2])); }); d.moments.forEach(function (x) { if (x[1]) t2.append(bar(MOMENT[x[0]], x[1], x[2])); });
+    if (d.ignored || d.before) t1.append(el('p', 'help', 'Not counted: ' + [d.ignored ? d.ignored + ' you never answered' : '', d.before ? d.before + ' where you were faster than the draft' : ''].filter(Boolean).join(', ') + '.'));
+    add(t, t1, t2); nums.append(t);
+    var tr = add(el('div', 'set'), el('h3', '', 'Over time'));
+    if (d.trend) { var g = el('div', 'trend'); g.setAttribute('role', 'img'); g.setAttribute('aria-label', 'Accuracy, ten replies a bar, oldest first: ' + d.trend.join(', ')); d.trend.forEach(function (s) { var x = el('div', band(s)); x.style.setProperty('--h', s); add(x, el('span', '', String(s)), el('i')); g.append(x); }); add(tr, g, el('p', 'help', 'Ten replies a bar, newest on the right.')); }
+    else tr.append(el('p', 'help', 'Drawn once ' + d.needs + ' replies are scored. ' + total + ' are.'));
+    nums.append(tr); p.append(nums);
+  }
+  var n = card('What it believes about your taste');
+  if (!d.notes.length) n.append(el('p', 'help', 'Nothing yet. What you change, write yourself or say in feedback is noted here and used in the next drafts.'));
+  else { var ul = el('ul', 'notes'); d.notes.forEach(function (x) { let li = el('li'), ft = el('div', 'foot'); if (k === 'open' && x === d.notes[0]) setTimeout(function () { li.querySelector('.mini').click(); }); add(ft, el('button', 'lnk', x.c), btn('This is wrong', 'mini', function () { var on = li.classList.toggle('wrong'); this.textContent = on ? 'Put it back' : 'This is wrong'; })); add(li, el('p', '', x.t), el('p', 'help', '“' + x.q + '”'), ft); ul.append(li); }); n.append(ul); }
+  p.append(n);
+  var how = el('details', 'card fold'), sm = el('summary'); sm.innerHTML = CHEV; sm.append(el('span', '', 'How the score is worked out')); var hd = el('div');
+  ['The draft is written before your message exists. When you reply, a separate judge gets only the draft, your message and what you were both answering. It never learns how the draft was made.',
+   'It lists the points in both. A point in both counts 1, one that is half there counts a half, one that only you made or only the draft made counts 0. The score is the average over all of them.',
+   'Sent or loved as it was is 100. Feedback that says the draft was wrong is 0. The ring is the average of your last 100 replies.',
+   'Not counted: drafts you never answered, replies you sent before the draft was there. Nor a draft written again from your feedback: you had told it what to say.',
+   'Sending as it was lifts the number easily, so your own messages are shown apart.'].forEach(function (x) { hd.append(el('p', '', x)); });
+  hd.append(el('p', 'help', 'First version of the measure, 25 December 2026. If it changes, the kept replies are scored again and this line says so.')); how.open = k === 'open'; add(how, sm, hd); p.append(how);
+}
+function one(c, open) {
+  var x = el('details', 'case'), s = el('summary'), t = el('span'); x.open = open; t.style.minWidth = 0;
+  add(t, el('span', 'one', c.said || c.feedback), el('span', 'one sm dim', DID[c.did] + ' · ' + c.chat + ' · ' + c.at.replace(/ /g, ' '))); s.append(ring(c.score, 0, 'small'), t); s.insertAdjacentHTML('beforeend', CHEV); x.append(s);
+  var i = el('div', 'in'); function part(h, words, cls) { if (!words) return; var sec = add(el('section'), el('h3', '', h)), q = el('div', 'q', words); sec.append(q); if (cls && words.length > 420) { q.className = 'q long cut'; var all = el('button', 'lnk', 'Show all'); all.onclick = function () { q.className = 'q'; all.remove(); }; sec.append(all); } i.append(sec); }
+  part('Rouh said', c.shown, 'long'); part('The draft', c.draft, 'long'); if (c.said !== c.draft) part('You said', c.said, 'long'); part('Your feedback', c.feedback);
+  if (c.points.length) { var ul = el('ul', 'points'); c.points.forEach(function (q) { var li = el('li'); add(li, add(el('span', '', q.text + ' '), el('small', '', { both: 'in both', half: 'half there', his: 'only you', draft: 'only the draft' }[q.of]))); ul.append(li); }); i.append(add(el('section'), el('h3', '', 'Point by point'), ul)); }
+  if (c.missed) { var at = STEPS.filter(function (q) { return q.k === c.missed; })[0]; part('Where it failed', (at ? at.name + ': ' : '') + c.missed_why); }
+  x.append(i); return x;
+}
+function show() { main.textContent = ''; var k = location.hash.slice(1) || 'chat'; if (k.indexOf('chat') === 0 || k === 'long') chat(k); else page(k); window.scrollTo(0, 0); }
+addEventListener('hashchange', show); show();
+</script>
+</body>
+</html>

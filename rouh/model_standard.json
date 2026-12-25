@@ -1,8 +1,8 @@
 {
   "$schema": "model_standard.schema.json",
   "schema": 4,
-  "revision": "2026-12-21.1",
-  "published": "2026-12-21T21:00:00Z",
+  "revision": "2026-12-25.1",
+  "published": "2026-12-25T12:00:00Z",
   "tiers": {
     "cheaper": {
       "models": [
@@ -1075,23 +1075,26 @@
         ]
       }
     },
+    "chief_chat": {
+      "tier": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "why": "Written after every answer, so what it costs counts. On nine real moments of one chat, Sonnet 5.6's drafts held as much of what was really said next as Opus 5.6's, for about half."
+    },
+    "chief_judge": {
+      "tier": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "why": "It lists the points of two short messages and code does the sum. Sonnet 5.6 and Opus 5.6 agreed on the same nine pairs; Haiku 4.5 found agreement where there was none."
+    },
     "chief_learn": {
-      "tier": "smart",
-      "why": "What it says about somebody's taste steers every later draft, so a wrong reading costs more than the call.",
-      "order": {
-        "cheaper": [
-          "openai",
-          "anthropic",
-          "google",
-          "xai"
-        ],
-        "smart": [
-          "anthropic",
-          "openai",
-          "google",
-          "xai"
-        ]
-      }
+      "tier": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "why": "Since drafts are written after every answer it reads many cases a day. It picks one of a few steps and may quote one sentence, which code checks is really there."
     },
     "case_read": {
       "tier": "smart",

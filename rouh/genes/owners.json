@@ -10667,12 +10667,15 @@
    "files": [
     "rouh/chief_of_staff.py",
     "rouh/chief_drafter.py",
+    "rouh/chief_score.py",
+    "rouh/chief_talk.py",
     "rouh/web/chief_of_staff.py",
     "rouh/models/chiefstaff.py",
     "rouh/static/app/chief.js",
     "rouh/static/chiefpage.js",
     "rouh/static/chief.css",
-    "designs/chief-of-staff/**"
+    "designs/chief-of-staff/**",
+    "designs/mini-me/**"
    ]
   }
  }

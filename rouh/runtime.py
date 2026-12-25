@@ -5418,6 +5418,14 @@ class Turn:
             # tried again after the next turn if it did not work, so a chat that
             # is still untitled a couple of turns in gets another go.
             after_a_turn(self.chat)
+            # Their reply to it, drafted while they read (`rouh/chief_drafter.py`): in the background, and only where
+            # nothing they sent meanwhile is being answered already. Never for somebody else's mail, a heartbeat's
+            # chat, or in front of an audience.
+            from .demo import STAGE
+
+            if ended == "finished" and not Turns.busy(self.chat) and not chatkinds.of_case() \
+                    and not chatkinds.of_heartbeat(self.chat) and not STAGE.get():
+                chief_drafter.Desk.answered_soon(self.chat, note=self.note)
 
     def took_their_words(self, message_id: int | None = None) -> None:
         """Their words are written down, so they are no longer pending.
@@ -7873,7 +7881,8 @@ class Session:
             screen = fix_context.WHERE.set(fix_context.take(msg.get("where")))
             # A reply pressed under the last answer, or the person's own words while one was offered: the offer
             # closes, and the model is told which (`rouh/suggested_replies.py`).
-            await self.replies_moved_on((msg.get("text") or "").strip(), msg.get("reply_pick"))
+            await self.replies_moved_on((msg.get("text") or "").strip(), msg.get("reply_pick"),
+                                        drafted=isinstance(msg.get("chief_pick"), dict))
             # And the message drafted for the person, sent, changed, or replaced by their own words
             # (`rouh/chief_of_staff.py`). Theirs in every case: they pressed Send on it.
             await chief_drafter.Desk.moved_on(self.session_id, msg.get("text") or "", msg.get("chief_pick"))
@@ -7945,11 +7954,12 @@ class Session:
 
     # --- the replies an answer offered ------------------------------------
 
-    async def replies_moved_on(self, text: str, pick=None) -> None:
+    async def replies_moved_on(self, text: str, pick=None, drafted: bool = False) -> None:
         """The person said something in this chat: mark the replies its answers offered.
 
         A press of one of them (`pick`) marks it chosen; their own words close nothing and leave every offer
-        pressable for later (‹owner›, 20 December 2026).
+        pressable for later (‹owner›, 20 December 2026); the message Rouh drafted for them (`drafted`) closes the
+        offer that stood under it.
         Either way the model is told in one line, written down as a note of Rouh's software just before their
         message, never as their words, and every tab of the chat draws the offer as it now stands
         (`replies_state`). Nothing open, nothing happens (`rouh/suggested_replies.py`)."""
@@ -7958,7 +7968,7 @@ class Session:
         from . import suggested_replies
 
         line, changed = await asyncio.to_thread(suggested_replies.moved_on, self.session_id,
-                                                pick if isinstance(pick, dict) else None, text)
+                                                pick if isinstance(pick, dict) else None, text, drafted)
         if line:
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(memory.add_message, self.session_id, "user",

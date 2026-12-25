@@ -1820,6 +1820,8 @@ function repliesPaint(node, offer) {
   var settled = !offer.open;
   node.className = 'rp' + (offer.open ? ' is-open' : ' is-closed') + ' rp-' + (offer.mode === 'many' ? 'many' : 'one') +
     (settled && chosen.length ? ' is-settled' : '');
+  // Answered with the message Rouh drafted, under which these stood: over, with nothing to show (app/chief.js).
+  node.hidden = offer.closed_how === 'drafted';
   var head = /** @type {HTMLElement | null} */ (node.querySelector('.rp-head'));
   if (head) {
     head.textContent = repliesSaid(offer);

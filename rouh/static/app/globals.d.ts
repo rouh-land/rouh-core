@@ -141,6 +141,8 @@ interface Window {
   RouhSkills?: any;
   /** Settings, Chief of Staff (chiefpage.js). */
   RouhChief?: any;
+  /** Mini Me's ring, for its page (app/chief.js, chiefpage.js). */
+  RouhRing?: (score: number | null | undefined, size?: '' | 'big' | 'small') => HTMLElement;
   /** Anatomy, Behaviour, Draft edits (draftedits.js). */
   RouhDraftEdits?: any;
   RouhHelpTexts?: any;
