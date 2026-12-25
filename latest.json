@@ -2,8 +2,8 @@
   "ok": false,
   "failed_step": "Rouh's own check (rouh doctor)",
   "said": "rouh doctor says to fix: The live setup code is in Rouh's logs",
-  "install_seconds": 130,
-  "seconds": 139,
+  "install_seconds": 129,
+  "seconds": 137,
   "steps": [
     {
       "name": "Start the installer",
@@ -43,7 +43,7 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 95
+      "seconds": 94
     },
     {
       "name": "Setup opens",
@@ -68,7 +68,7 @@
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": false,
-      "seconds": 5
+      "seconds": 4
     }
   ],
   "stops_at": "the first screen that asks for a name and email: no account, no Rouh and no AI key",
@@ -78,8 +78,8 @@
   "commit": "dbd82716b4",
   "v": 1,
   "result": "failure",
-  "why": "the test itself changed",
-  "at": "2026-12-25T15:38:20Z",
+  "why": "Rouh 1.26.0 came out",
+  "at": "2026-12-25T17:27:48Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51807737151"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51821126981"
 }
