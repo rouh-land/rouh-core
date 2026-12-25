@@ -90,6 +90,25 @@ def tool_decisions(s: Stack) -> None:
     expect(code == 200, f"/api/decisions answered {code}: {body[:200]}")
 
 
+@check("tool.active-list")
+def tool_active_list(s: Stack) -> None:
+    """The Active list read and changed from a chat, and the change undone (`rouh/activelist.py`)."""
+    s.chat = ""
+    got = fine("active_list add", s.tool("active_list", {"action": "add", "name": "Stack test group"}))
+    expect("added to active" in got.lower(), f"active_list add: {got[:400]}")
+
+    def names() -> list:
+        code, body, _ = s.get("/api/control/slots")
+        expect(code == 200, f"/api/control/slots answered {code}: {body[:200]}")
+        return [x["word"] for x in json.loads(body)["slots"]]
+
+    expect("Stack test group" in names(), f"the group is not on the Active list: {names()}")
+    got = fine("active_list", s.tool("active_list", {}))
+    expect("Stack test group" in got, f"active_list does not list it: {got[:400]}")
+    got = s.tool("active_list", {"action": "undo"})  # says "is off the Active list", which `fine` refuses
+    expect("Stack test group" not in names(), f"undo left the group there: {got[:400]}")
+
+
 @check("tool.thoughts")
 def tool_thoughts(s: Stack) -> None:
     got = fine("capture_thought", s.tool("capture_thought", {"words": "The stack test thinks in plain words",

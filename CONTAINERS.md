@@ -97,6 +97,7 @@ A run has no Docker socket and cannot build or replace the containers. The Creat
 | `tool.clockwork` | Reminders and scheduled work | untested | works | `schedule`, then `upcoming` lists it | not checked |
 | `tool.goals` | Goals and their steps | untested | works | `set_goal` makes a task, then `goals` lists it | not checked |
 | `tool.decisions` | Decisions waiting on the person | untested | works | `decisions`, and the page's `/api/decisions` | not checked |
+| `tool.active-list` | The Active list read and changed from a chat | untested | works | `active_list` adds a chat, the list and the page's `/api/control/slots` have it, and its undo takes it out | not checked |
 | `tool.thoughts` | Thoughts | untested | works | `capture_thought`, then `thoughts` finds it | not checked |
 | `tool.incubator` | The Incubator's tools | untested | works | `incubator_add`, then `incubator_list` finds it and `incubator_status` parks it | not checked |
 | `tool.trials` | Trials' tool: trials and the list of problems | untested | works | `trials` lists the trials and the problems | not checked |
