@@ -1155,6 +1155,9 @@ When a file cannot be had, the job is told the true reason, such as Google havin
 ### Notifications: the screen first, the phone if it is left
 
 Petar, 10 October 2026 (fr_8f09d161935f): "you first give me a notification, and I can look at it and dismiss it. If not, I also get a Telegram notification."
+A push Rouh decides to send itself is its own tool, `push_notification` (Petar, 25 December 2026: "Push should be a channel you own and control"; `rouh/notice_push.py`, `push_sync`): a notice too, but on the paired phones at once, a press on it goes straight to the place it names through `/notifications/go/<id>` (which marks it read, and may lead to another site), and the tool's answer says for each phone whether Apple or Google took it, or why not. A push no phone took is never quietly sent on Telegram instead: Rouh is told and decides.
+A scheduled reminder that Rouh did not push itself still goes by itself, and pressing it opens the chat it was said in.
+
 So everything Rouh used to send straight to Telegram on its own initiative is a notice first (`rouh/notices.py`, table `notices`): a job that finished or needs him, a reminder, the morning brief, a note before a meeting, an email's note, an urgent decision, a landing's conflict, the heartbeat's messages, a card filled, and the `send_telegram` tool unless he asked for his phone in so many words (`straight_to_phone`).
 It drops in at the top of every open tab of his, iOS style (`app/notices.js`, `notices.css`); more than one stack.
 Swiped left it is dismissed, swiped right it goes where it leads (and nothing happens when it leads nowhere), pushed up or Later puts it away; a tap opens the column of all of them, and a tap in the column opens one in place, with the decision it asks drawn inside it.

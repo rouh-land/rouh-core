@@ -157,7 +157,13 @@ def untie_later(platform: str, token: str) -> None:
 
 
 def send(rec: dict, plain: dict, *, wake: bool = False) -> bool:
-    """One sealed notification to one phone. True when the relay says Apple or Google took it.
+    """`deliver`, for the callers that only need to know whether it went."""
+    return deliver(rec, plain, wake=wake)[0]
+
+
+def deliver(rec: dict, plain: dict, *, wake: bool = False) -> tuple[bool, str]:
+    """One sealed notification to one phone: whether the relay says Apple or Google took it, and in
+    plain words why not when they did not. Taken is not shown: neither says what the phone did with it.
 
     `wake` sends it silently, to wake the app in the background for a device command
     (`rouh/mobile_commands.py`): Apple's background push, which iPhone may hold back."""
@@ -178,13 +184,21 @@ def send(rec: dict, plain: dict, *, wake: bool = False) -> bool:
         _note(False, f"{type(exc).__name__}: {exc}")
         mobile.pushed(rec["id"], False)
         log.warning("push to phone %s did not go: %s", rec.get("id"), exc)
-        return False
+        return False, "the push relay could not be reached"
     ok = r.status_code == 200
     _note(ok or r.status_code == 410, "" if ok else f"push {r.status_code}: {r.text[:200]}")
     mobile.pushed(rec["id"], ok, gone=r.status_code == 410)
     if not ok:
         log.warning("push to phone %s refused by the relay: %s", rec.get("id"), r.status_code)
-    return ok
+    return ok, "" if ok else _why_not(r.status_code, rec)
+
+
+def _why_not(status: int, rec: dict) -> str:
+    maker = "Google" if rec.get("platform") == "android" else "Apple"
+    return {410: f"{maker} says this phone's push address ran out: opening Rouh Mobile on it renews it",
+            404: "the push relay does not know this phone: opening Rouh Mobile on it ties it again",
+            429: "too many pushes in a minute",
+            502: f"{maker} did not take it"}.get(status, f"the push relay refused it ({status})")
 
 
 def push_owner_sync(who, *, kind: str, title: str, body: str = "", path: str = "/",

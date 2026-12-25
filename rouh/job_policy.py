@@ -223,6 +223,9 @@ OWNS = frozenset({
     "print_page",
     # A contact's card file (.vcf) made for an attachment: it sends nothing.
     "contact_card",
+    # A push to the owner's own phone and nobody else's (Petar, 25 December 2026: "Push should be a
+    # channel you own and control"): it names no recipient, and a contact's job is refused it.
+    "push_notification",
     # One of the owner's thoughts, kept on their Thoughts page (26 November 2026): only words the
     # owner said for this very job, matched in code against their own recorded words
     # (`tools._capture_thought`, `his_word.CARRY`), so a page or an email a job read can never

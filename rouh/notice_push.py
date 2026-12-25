@@ -31,8 +31,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import logging
 import re
+import secrets
 import time
 from urllib.parse import unquote
 
@@ -102,6 +104,32 @@ def _who(user_id, org_id):
     return type("Who", (), {"user_id": str(user_id), "org_id": str(org_id)})()
 
 
+# --- a push Rouh sends itself -------------------------------------------------------------------
+#
+# Petar, 25 December 2026: "You should have the tools to send me any push notification. It can be a
+# reminder, communication, a link to a chat, or any of those and more probably. Push should be a
+# channel you own and control". The tool is `push_notification` (`tools.ToolRegistry`), and it is a
+# notice like every other, so it is on the Notifications page, taken off the phone once handled and
+# never a second kind of delivery. What differs is its key: it goes to the phone at once, and a plain
+# tap goes straight to the place it names (`open_path`), not to the notice about it.
+
+#: How the key of such a notice starts, and of one sent without a sound.
+PUSHED = "push:"
+PUSHED_QUIET = "push:quiet:"
+#: The same words to the same place within this long are one push, sent once.
+SAME_FOR = 600
+#: The job whose call this is (`job_gateway`), so its push can lead back to it; "" in a chat.
+JOB: contextvars.ContextVar[str] = contextvars.ContextVar("rouh_push_job", default="")
+
+
+def is_pushed(row) -> bool:
+    return str(row.key or "").startswith(PUSHED)
+
+
+def new_key(quiet: bool = False) -> str:
+    return (PUSHED_QUIET if quiet else PUSHED) + secrets.token_hex(8)
+
+
 def _hrefs(row) -> list[str]:
     out = [str(row.link or "")]
     for one in row.links or ():
@@ -153,7 +181,10 @@ def needs_him(row) -> bool:
 
 def loud(row, at_once: bool = False) -> bool:
     """Whether this one comes through Focus with a sound: a decision waiting on him, a job that says
-    it needs him, anything said to him directly (`LOUD_KINDS`), and what cannot wait (`at_once`)."""
+    it needs him, anything said to him directly (`LOUD_KINDS`), and what cannot wait (`at_once`).
+    One Rouh pushed itself is as loud as it was sent."""
+    if is_pushed(row):
+        return not str(row.key).startswith(PUSHED_QUIET)
     return bool(at_once or needs_him(row) or (row.kind or "") in LOUD_KINDS)
 
 
@@ -162,6 +193,8 @@ def shape_of(row) -> str:
     "notice" (Open, Dismiss)."""
     if row.decision_id:
         return "decision"
+    if is_pushed(row):
+        return "chat" if str(row.link or "").startswith("/chat/") else "notice"
     if (row.kind in CHAT_KINDS or (row.kind == "job" and needs_him(row))) and chat_of(row):
         return "chat"
     if row.kind == "job":
@@ -170,7 +203,11 @@ def shape_of(row) -> str:
 
 
 def open_path(row) -> str:
-    """A plain tap: the notice itself on the Notifications page, open, with every word and place."""
+    """A plain tap: the notice itself on the Notifications page, open, with every word and place; for one
+    Rouh pushed itself, the place it names, through an address that marks it read on the way and can lead
+    to another site too (`web/notifications.go`), which a phone's push itself never may."""
+    if is_pushed(row) and row.link:
+        return f"/notifications/go/{int(row.id)}"
     return f"/notifications?open={int(row.id)}"
 
 
@@ -209,10 +246,12 @@ def actions_of(row, decision: dict | None = None) -> list[dict]:
         return out[:MOST_ACTIONS]
     if shape == "chat":
         chat = chat_of(row)
-        out.append({"id": "open", "label": "Open chat", "path": _local(f"/chat/{chat}") or "/"})
+        out.append({"id": "open", "label": "Open chat",
+                    "path": open_path(row) if is_pushed(row) else _local(f"/chat/{chat}") or "/"})
         out.append({"id": "reply", "label": "Reply"})
         return out
-    place = _local(_result_place(row) if shape == "job" else row.link)
+    place = open_path(row) if is_pushed(row) and row.link else \
+        _local(_result_place(row) if shape == "job" else row.link)
     if place:
         label = "Open result" if shape == "job" else (row.link_label or "Open")[:40]
         out.append({"id": "open", "label": label, "path": place})
@@ -252,12 +291,16 @@ def buttons_of(row, decision: dict | None = None) -> list[dict]:
 
     if row.decision_id:
         out += [a for a in actions_of(row, decision) if a["id"] == "answer"]
-    place("Open", open_path(row))
+    if is_pushed(row) and row.link:
+        place(row.link_label or "Open", open_path(row))
+        seen.add(_local(row.link))
+    else:
+        place("Open", open_path(row))
     if row.decision_id:
         place("Open decision", row.link or "/decisions")
     else:
         result = _result_place(row) if row.kind == "job" else str(row.link or "")
-        if result and not result.startswith(("/chat/", "/run/", "/notifications")):
+        if result and not is_pushed(row) and not result.startswith(("/chat/", "/run/", "/notifications")):
             place("Open result" if row.kind == "job" else (row.link_label or "Open page"), result)
     run = _run_of(row)
     if run:
@@ -347,6 +390,115 @@ def has_phone(user_id, org_id) -> bool:
         return False
 
 
+def _maker(rec: dict) -> str:
+    return "Google" if rec.get("platform") == "android" else "Apple"
+
+
+def reach(user_id, org_id) -> dict:
+    """The person's paired phones, each with why it gets no push ("" when it does), and one sentence for
+    none at all."""
+    from . import mobile
+
+    phones = [p for p in mobile.listed(str(user_id), str(org_id))["phones"]
+              if p.get("platform") in mobile.PHONES and p.get("state") == mobile.PAIRED]
+    out = []
+    for p in phones:
+        why = "" if p["push"] else (p.get("push_off_why") or
+                                    "notifications are off in Rouh Mobile on it: opening the app and "
+                                    "allowing them turns them on")
+        out.append({"id": p["id"], "name": p["name"], "why": why, "last_push_at": p.get("last_push_at"),
+                    "last_push_ok": p.get("last_push_ok")})
+    return {"phones": out, "none": "" if out else
+            "no phone is paired with this Rouh. One is paired on the Devices page "
+            "(/anatomy/connections/devices), with the Rouh Mobile app"}
+
+
+def _same_push(who, title: str, body: str, link: str):
+    """The same push, taken by a phone a moment ago and not handled yet, or None."""
+    n = _notices()
+    return n._model().objects.filter(
+        user_id=str(who.user_id), org_id=str(who.org_id), key__startswith=PUSHED, title=title, body=body,
+        link=link, phone=n.SENT, state__in=(n.NEW, n.LATER), created_at__gte=time.time() - SAME_FOR).first()
+
+
+def push_sync(who, *, title: str, body: str = "", link: str = "", link_label: str = "", links=(),
+              quiet: bool = False) -> dict:
+    """One push of Rouh's own, now: a notice, sent to every phone that takes them. Never raises for a phone.
+
+    {"id", "sent": [(name, Apple or Google)], "failed": [(name, why)], "none": why there was no phone at
+    all, "again": True when the same one went a moment ago and is not sent twice, "link": where it leads}. A push no phone took
+    stays on the screen's notifications and goes nowhere else: whoever sent it is told, and decides.
+
+    It is written put away, unread under the bell: dropped in over the page it would be read there at once
+    by a screen showing the chat it leads to (`notices.js`, notice_here), and taken off the phone the moment
+    it got there. Only one no phone took drops in."""
+    from . import mobile, mobile_relay
+
+    n = _notices()
+    title, body, link = n._cut(title, n.TITLE) or "Rouh", str(body or "").strip()[:n.BODY], n.local_link(link)
+    before = _same_push(who, title, body, link)
+    if before is not None:
+        return {"id": before.id, "sent": [], "failed": [], "none": "", "again": True, "link": link}
+    said = n.post(who, title=title, body=body, link=link, link_label=link_label, links=links, kind="rouh",
+                  key=new_key(quiet), quiet=True)
+    out = {"id": said["id"], "sent": [], "failed": [], "none": "", "again": False,
+           "link": str(said.get("link") or "")}
+    can = reach(who.user_id, who.org_id)
+    out["none"] = can["none"]
+    out["failed"] = [(p["name"], p["why"]) for p in can["phones"] if p["why"]]
+    if not n.claim(said["id"]):
+        return _on_screen(who, out, quiet)
+    try:
+        row = n._model().objects.get(id=said["id"])
+        plain = plain_for(row)
+        for rec in mobile.paired_phones(str(who.user_id), str(who.org_id)):
+            ok, why = mobile_relay.deliver(rec, plain)
+            name = rec.get("name") or "Phone"
+            if ok:
+                out["sent"].append((name, _maker(rec)))
+            else:
+                out["failed"].append((name, why))
+    except Exception:  # noqa: BLE001 - said as not sent, never as sent
+        log.exception("Rouh's push %s failed", said["id"])
+        if not out["sent"]:
+            out["failed"].append(("the phone", "Rouh could not prepare it, which is a fault of its own"))
+    n.phoned(said["id"], n.SENT if out["sent"] else n.FAILED)
+    log.info("Rouh's push %s: %d phones took it, %d did not", said["id"], len(out["sent"]), len(out["failed"]))
+    return _on_screen(who, out, quiet)
+
+
+def _on_screen(who, out: dict, quiet: bool) -> dict:
+    """A push no phone took drops in over the page instead, unless it was to be quiet."""
+    if not out["sent"] and not quiet:
+        n = _notices()
+        n._model().objects.filter(user_id=str(who.user_id), org_id=str(who.org_id), id=out["id"],
+                                  state=n.LATER).update(state=n.NEW)
+    return out
+
+
+def recent(who, most: int = 5) -> list[dict]:
+    """Rouh's own last pushes: what became of each."""
+    n = _notices()
+    rows = n._model().objects.filter(user_id=str(who.user_id), org_id=str(who.org_id),
+                                     key__startswith=PUSHED).order_by("-id")[:most]
+    return [{"id": r.id, "title": r.title, "at": r.created_at, "taken": r.phone == n.SENT, "waiting": r.phone in
+             (n.DUE, n.SENDING), "state": r.state} for r in rows]
+
+
+def take_back(who, ident) -> bool:
+    """One of Rouh's own pushes taken off the phone and off the unread notifications."""
+    try:
+        ident = int(str(ident).lstrip("#"))
+    except (TypeError, ValueError):
+        return False
+    n = _notices()
+    if not n._model().objects.filter(user_id=str(who.user_id), org_id=str(who.org_id), id=ident,
+                                     key__startswith=PUSHED).exists():
+        return False
+    n.act(who, [ident], "dismiss")
+    return True
+
+
 def withdraw(user_id, org_id, ids) -> int:
     """Tell each paired phone to take these notices away: they were read or dismissed elsewhere.
     A silent push (Apple's background push, Android's data message): nothing shows. How many
@@ -414,6 +566,8 @@ def card(rec: dict, notice_id) -> dict:
                      if _local(x.get("href"))],
            "actions": actions_of(row, decision), "buttons": buttons_of(row, decision),
            "path": open_path(row)}
+    if is_pushed(row) and row.link and not _local(row.link):
+        out["links"].insert(0, {"label": row.link_label or "Open", "path": open_path(row)})
     if not out["links"] and _local(row.link):
         out["links"] = [{"label": row.link_label or "Open", "path": _local(row.link)}]
     if decision is not None:
@@ -487,5 +641,6 @@ async def reply(rec: dict, notice_id, text: str) -> dict:
     return {"ok": True, "chat": chat, "said": "Sent. Rouh answers in the chat."}
 
 
-__all__ = ["LOUD_KINDS", "act", "actions_of", "buttons_of", "card", "chat_of", "loud", "plain_for", "reply",
-           "plain_words", "send", "still_open", "thread_of", "withdraw", "withdraw_later"]
+__all__ = ["JOB", "LOUD_KINDS", "PUSHED", "act", "actions_of", "buttons_of", "card", "chat_of", "loud",
+           "plain_for", "plain_words", "push_sync", "reach", "recent", "reply", "send",
+           "still_open", "take_back", "thread_of", "withdraw", "withdraw_later"]

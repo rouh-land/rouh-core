@@ -211,9 +211,11 @@ class Handling:
         if mail_sends.as_send(name, args)[0] in protected.OUTWARD and not protected.was_refused(text):
             first = " ".join(text.strip().split("\n")[0].split())
             self.did.append(f"{name}: {first[:200]}")
-        if name == "send_telegram":
+        if name in ("send_telegram", "push_notification"):
+            # A push no phone took does not start with Sent, so the reminder still goes by itself.
             if text.startswith("Sent"):
-                self.told.append(str(args.get("text") or "").strip())
+                said = args.get("text") or " ".join(str(args.get(k) or "") for k in ("title", "body"))
+                self.told.append(str(said).strip())
             return
         if name in STARTS_RUN:
             import json
@@ -1126,11 +1128,11 @@ def line_for_model(v: dict) -> str:
 
 
 def note_for(row, *, due_at: float | None, trying: bool = False,
-             phone: bool = True) -> str:
+             phone: str = "push") -> str:
     """What Rouh is told when a row is due, as the body of a note of its own.
 
-    `phone` is whether Telegram is set up, so Rouh is never told to reach a
-    phone there is no way to reach.
+    `phone` is how the phone is reached: "push" (a paired phone), "telegram", or
+    "" for neither, so Rouh is never told to reach a phone there is no way to reach.
     """
     now = clock.now()
     at = now.strftime("%H:%M")
@@ -1192,8 +1194,11 @@ def note_for(row, *, due_at: float | None, trying: bool = False,
                 "found in a few short sentences; anything long goes on the screen. If "
                 "there is nothing new and nothing that needs them, answer with exactly: "
                 f"{NOTHING_NEW} {protected.WORDS}" + late + tried)
-    tell = ("tell them on their phone with send_telegram, in a line or two"
-            if phone else "tell them here, in a line or two (their phone is not set up)")
+    tell = {"push": "tell them on their phone with push_notification, in a line or two",
+            "telegram": "tell them on their phone with send_telegram, in a line or two"}.get(
+                phone, "tell them here, in a line or two (their phone is not set up)")
+    where = (" The push opens this chat unless you say otherwise in opens: give the task, the page, the "
+             "decision or the site the reminder is about whenever it names one." if phone == "push" else "")
     return (f"{SCHEDULED} It is {at}, and a reminder the person set is due: "
             f"{said}. It is handed to you now, as if they had just asked you "
             "for it, and what to do about it is yours to decide, with everything you can "
@@ -1201,7 +1206,7 @@ def note_for(row, *, due_at: float | None, trying: bool = False,
             "do it with your tools, or start a run with one_start for anything bigger "
             "than a few steps, and then " + tell.split(",")[0] + " what you did or "
             "started. Either way, end by saying here, in one or two short sentences, "
-            "what you decided and did. " + protected.WORDS + late + tried)
+            "what you decided and did." + where + " " + protected.WORDS + late + tried)
 
 
 #: How much of the person's stored words a note quotes, at most.

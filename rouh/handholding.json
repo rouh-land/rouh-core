@@ -2205,13 +2205,16 @@
       "Once your phone is paired, what Rouh would tell you reaches it as a notification: a decision waiting for you, a finished job, a reminder, a message."
      ],
      "how": [
-      "Each notification is sealed (encrypted) for your phone alone before it leaves Rouh. It travels through Rouh's push relay to Apple, and neither of them can read it. Only your phone can open it.",
+      "Each notification is sealed (encrypted) for your phone alone before it leaves Rouh. It travels to Apple through a small server of Rouh's, and neither of them can read it. Only your phone can open it.",
       "Press a notification and the app opens on the exact page it is about, already signed in.",
+      "Ask for one in any chat, with what it should say and what it should open: this chat, a task, a page or a website.",
       "If a notification cannot be opened, the phone says only Rouh needs you, and nothing else.",
       "If no phone can take a notification, Rouh sends it to Telegram instead, when Telegram is connected."
      ],
      "says": [
-      "Remind me in ten minutes to call the bank."
+      "Remind me in ten minutes to call the bank.",
+      "Send the address of this place to my phone as a notification.",
+      "Push me a link to this chat, to read later."
      ],
      "open": {
       "label": "Devices",

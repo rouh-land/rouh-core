@@ -48,7 +48,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 #: The groups, in the order they run, and the module each lives in.
-GROUPS = ("own", "landing", "security", "unrestricted", "undo_191", "tools_191", "protections_191", "shared_rooms",
+GROUPS = ("own", "own_push", "landing", "security", "unrestricted", "undo_191", "tools_191", "protections_191", "shared_rooms",
           "run_answers", "clockwork_notices", "fork_names", "task_decisions", "code_run_chat", "relay_switch",
           "connect_links", "local_embed", "chat_tools", "chat_canvas", "scratch", "restart_word")
 

@@ -495,6 +495,9 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         # ROUH_TEST_LINK_MAILBOX names one (the relay's own mailbox.py, run on this machine).
         ROUH_LINK_MAILBOX=os.environ.get("ROUH_TEST_LINK_MAILBOX", "http://127.0.0.1:1/no-mailbox/"),
         ROUH_LINK_OPEN=os.environ.get("ROUH_TEST_LINK_OPEN", "0"),
+        # And Rouh Mobile's push relay (`rouh/mobile_relay.py`), as every world of conftest.py:
+        # ROUH_TEST_PUSH_RELAY names one run on this machine.
+        ROUH_PUSH_RELAY=os.environ.get("ROUH_TEST_PUSH_RELAY", "http://127.0.0.1:1/no-push-relay"),
         # Slack is a stand-in of this world's own, started below (`rouh/testing/fake_slack.py`).
         # Left pointed at slack.com, a world would send whatever token was pasted into Settings
         # to Slack, and post in a real workspace with it.

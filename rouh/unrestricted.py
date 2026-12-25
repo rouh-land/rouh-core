@@ -703,6 +703,7 @@ NO_UNDO = {
     "rouh_mail": "No undo: an email that has gone cannot be called back.",
     "forward_mail": "No undo: an email that has gone cannot be called back.",
     "forward_thread": "No undo: an email that has gone cannot be called back.",
+    "push_notification": "No undo here: ask Rouh to take the notification back off your phone.",
     "send_telegram": "No undo: a Telegram message Rouh sent stays sent.",
     "send_imessage": "No undo: Apple's Undo Send needs BlueBubbles' Private API on the Mac, which is off.",
     "run_command": "No undo: what a command changed on the server is not kept to put back.",

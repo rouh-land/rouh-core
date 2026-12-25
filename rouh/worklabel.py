@@ -1110,6 +1110,16 @@ def _rouh_mail(a):
     return "Checking my inbox", ""
 
 
+@_step("push_notification")
+def _push_notification(a):
+    action = _arg(a, "action")
+    if action == "status":
+        return "Checking your phone's notifications", ""
+    if action == "take_back":
+        return "Taking a notification back", ""
+    return "Sending a push to your phone", _arg(a, "title")
+
+
 @_step("send_telegram")
 def _send_telegram(a):
     # The message itself on the card, because on the orb "Messaging you on
@@ -1787,6 +1797,7 @@ PLAIN: dict[str, str] = {
     "draft_mail": "Drafting an email", "forward_mail": "Forwarding an email",
     "forward_thread": "Forwarding an email", "worker_outbox": "Checking the outbox",
     "notify_owner": "Writing to you", "notify_petar": "Writing to you",
+    "push_notification": "Notifying your phone",
     "send_telegram": "Sending a message", "send_imessage": "Sending a message",
     "reply_times": "Checking reply times", "request_from_rouh": "Asking for help",
     "request_status": "Checking on a request",

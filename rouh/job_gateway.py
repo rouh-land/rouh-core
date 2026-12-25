@@ -553,6 +553,9 @@ async def _run(scope: Scope, name: str, args: dict) -> str:
             log.exception("the owner's words for job %s could not be carried on", scope.run)
             words = []
         his_word.CARRY.set(words or None)
+        from . import notice_push
+
+        notice_push.JOB.set(str(scope.run or ""))
         return await hooks.registry.call(name, args, noop)
 
     if scope.beat_id is not None:

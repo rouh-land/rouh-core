@@ -25,7 +25,7 @@ Saying a due row is `deliver`:
    and marked as unattended, so it may do anything but the two protected
    groups - money and commitments, and permanent deletion; work on Rouh
    itself goes on the person's own words stored with the row (`rouh/protected.py`). What to do is Rouh's to decide: a
-   line to the phone with `send_telegram`, a few tools, or a run
+   line to the phone with `push_notification`, a few tools, or a run
    (fr_0d01a6cf1316). What it did is written down as it does it
    (`reminders.HANDLING`), and the person's own words stored with the row
    (`reminders.asked_of`) go with it: on them alone the turn may share and
@@ -796,10 +796,11 @@ class Timekeeper:
 
     async def phone(self, text: str) -> bool:
         """A reminder for the person: on their screen first, and on their phone if it is left
-        there (`rouh/notices.py`)."""
-        from . import notices
+        there (`rouh/notices.py`). A press on the phone goes straight to the chat it is said in, the
+        link the words carry (`notice_push.open_path`)."""
+        from . import notice_push, notices
 
-        return await notices.phone(text, kind="reminder") is not None
+        return await notices.phone(text, kind="reminder", key=notice_push.new_key()) is not None
 
     async def _server_job(self, row, who, *, trying: bool) -> None:
         """One of Rouh's own server jobs, started by code at its time: no chat turn, nothing said in a chat.
@@ -857,7 +858,10 @@ class Timekeeper:
         # turn in a chat that is being answered would stop that answer. What
         # the turn does is written into `handling` as it does it; the turn's
         # task takes a copy of this context, and the record is the same object.
-        phone_ready = bool(self.telegram and self.telegram.configured())
+        from . import notice_push
+
+        phone_ready = "push" if await asyncio.to_thread(notice_push.has_phone, who.user_id, who.org_id) \
+            else "telegram" if self.telegram and self.telegram.configured() else ""
         # The person's own words stored with it, the only ones on which its turn may give
         # or take a contact's authority (`tools.ToolRegistry._delegate`). A trusted contact's
         # item has none, whatever its row says: its words are the contact's, never the

@@ -2584,15 +2584,49 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             self._print_page,
             brief="A printable PDF of a task's or step's page, or a .md file",
         )
+        # A push of Rouh's own (Petar, 25 December 2026, `rouh/notice_push.py`).
+        self._own(
+            "push_notification",
+            "Send ‹owner› a push notification on ‹his› phone, now, in your own words, opening whatever you "
+            "choose when ‹he› presses it. It is your own channel to ‹him› and the first one to use whenever "
+            "‹he› should hear from you away from this screen: a reminder, a message, an answer ‹he› was "
+            "waiting for, a link to a chat, a task, a page or a site. It works from any chat, job or "
+            "scheduled turn, and goes only to ‹his› own phones, so it needs no yes. For a later time, "
+            "schedule it and push then.\n\n"
+            "title is the line ‹he› reads first and body what follows, both plain text, complete without "
+            "opening anything: a locked phone shows about 40 characters of title and four short lines. "
+            "opens is where a press goes: leave it out for the chat (or the job's chat) you are in, or give "
+            "\"none\", a task or step (\"task 58\", \"58-03\"), \"decision 42\", \"action 12\", \"chat <id>\", "
+            "\"run <id>\", \"card <id>\", any page's address in Rouh (\"/clockwork\", \"/workspace/...\"), "
+            "or a site's https address. ‹He› can reply from the notification when it leads to a chat. quiet "
+            "sends it without a sound, for what can wait.\n\n"
+            "The answer says for each phone whether Apple or Google took it, or why not. Say exactly that: "
+            "taken is not seen, and you never know that ‹he› read it unless action status says so. When no "
+            "phone took it, say why and, if it matters, use send_telegram. action status: ‹his› phones, "
+            "whether each takes notifications, and what became of your last pushes. action take_back "
+            "(number): take one of yours off the phone. Never push the answer to a message ‹he› is "
+            "reading here now.",
+            {"type": "object", "properties": {
+                "title": {"type": "string", "description": "The line read first: what it is about."},
+                "body": {"type": "string", "description": "The rest, in plain text, short."},
+                "opens": {"type": "string", "description": "Where a press goes; this chat when left out."},
+                "quiet": {"type": "boolean", "description": "True: no sound, just in the list."},
+                "action": {"type": "string", "enum": ["send", "status", "take_back"],
+                           "description": "send when left out."},
+                "number": {"type": "integer", "description": "For take_back: the notification's number."},
+            }},
+            self._push_notification,
+            brief="Push notification to ‹owner›'s phone, opening anything you choose",
+        )
         self._own(
             "send_telegram",
-            "Send ‹owner› a message on Telegram, on ‹his› phone. This is the only way you "
-            "can reach ‹him› when ‹he› is not at this screen, so use it when ‹he› asks to be "
-            "texted or messaged, and when something ‹he› asked to be told about finally "
-            "happens while ‹he› is away. Write it as a short note a person reads on a "
+            "Send ‹owner› a message on Telegram. push_notification is the first way to reach ‹him› away "
+            "from this screen; use this one when ‹he› asks for Telegram, when no phone takes a push, or "
+            "for a message ‹he› should keep and answer there. Write it as a short note a person reads on a "
             "phone: plain text, a line or two, no markdown and no addresses read out.\n\n"
-            "It drops in at the top of ‹his› screen as a notification first, and goes to "
-            "‹his› phone only if ‹he› leaves it there for a minute or is not at the screen. "
+            "It drops in at the top of ‹his› screen as a notification first. Left there for a minute, or "
+            "with ‹him› not at the screen, it goes to ‹his› phone: as a push where Rouh Mobile is "
+            "paired, else on Telegram. "
             "When ‹he› asked for it on ‹his› phone or on Telegram in so many words, set "
             "straight_to_phone and it goes there at once.\n\n"
             "‹He› can write back on the same bot. What ‹he› writes there comes into General "
@@ -2640,8 +2674,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "yes, exactly as with send_mail. Write it as a short note read on a phone: plain text, no "
             "Markdown. Never send anything from ‹his› own mail, messages or private notes unless ‹he› asks "
             "for that very thing. A message somebody sent to Rouh on iMessage is answered by Rouh's code "
-            "by itself: never use this to answer one, or to message ‹owner› ‹himself› (send_telegram is "
-            "for that). If it is not set up, ‹he› sets it up on Anatomy, Connections, iMessage "
+            "by itself: never use this to answer one, or to message ‹owner› ‹himself› (push_notification "
+            "is for that). If it is not set up, ‹he› sets it up on Anatomy, Connections, iMessage "
             "(/anatomy/connections/imessage); never ask for its password in the chat.",
             {"type": "object", "properties": {
                 "to": {"type": "string",
@@ -13645,6 +13679,152 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
                                            f"Task {made.get('number')}: {title}"))
         return untrusted.ours(said)
 
+    async def _push_notification(self, args, emit):
+        """A push of Rouh's own to the person's phones (`rouh/notice_push.py`), and what became of it."""
+        from . import notice_push, notices
+
+        turn = mail_turn.now()
+        if turn is not None and not turn.from_owner:
+            return untrusted.ours(mail_turn.refused("push_notification"))
+        who = await self._whose_turn()
+        if who is None:
+            return untrusted.ours("Not sent: whose phone? Nobody is signed in.")
+        args = dict(args or {})
+        action = str(args.get("action") or "send").strip().lower()
+        if action == "status":
+            return untrusted.ours(await asyncio.to_thread(self._push_status, who))
+        if action == "take_back":
+            number = str(args.get("number") or "").strip()
+            if not await asyncio.to_thread(notice_push.take_back, who, number):
+                return untrusted.ours(f"Nothing taken back: there is no push of yours numbered {number or '(none)'}.")
+            await notices.tell(who)
+            return untrusted.ours(f"Notification {number} is dismissed, and the phones that had it are told to "
+                                  "take it away.")
+        if action != "send":
+            return untrusted.ours("action is send, status or take_back. Nothing was sent.")
+        title = str(args.get("title") or "").strip()
+        body = str(args.get("body") or "").strip()
+        if not title and not body:
+            return untrusted.ours("Not sent: say what it says, in title and body.")
+        if not title:
+            title, body = body.split("\n", 1)[0], body.partition("\n")[2].strip()
+        link, home, why = await self._push_place(str(args.get("opens") or "").strip())
+        if why:
+            return untrusted.ours(f"Not sent: {why}")
+        label = notices.label_for(notices.local_link(link))
+        # The chat it came from is one press away too, and is where a reply goes.
+        links = [{"to": notices.place_of(h), "label": notices.label_for(h), "href": h}
+                 for h in dict.fromkeys(x for x in (link, home) if x)]
+        got = await asyncio.to_thread(notice_push.push_sync, who, title=title, body=body, link=link,
+                                      link_label=label, links=links, quiet=bool(args.get("quiet")))
+        await notices.tell(who)
+        if got["again"]:
+            return untrusted.ours(f"Not sent again: these same words went to ‹his› phone a moment ago, as "
+                                  f"notification {got['id']}.")
+        missed = "; ".join(f"{name}: {reason}" for name, reason in got["failed"])
+        opens = f"Pressing it opens {got['link']}." if got["link"] else "Pressing it opens the notification itself in Rouh."
+        if got["sent"]:
+            if turn is not None:
+                turn.happened("told", title)
+            took = " and ".join(f"{maker} accepted it for {name}" for name, maker in got["sent"])
+            return untrusted.ours(
+                f"Sent as notification {got['id']}: {took}. {opens} Accepted is not the same as seen: the phone's "
+                "own settings or Focus can still hold it back, which Rouh cannot tell."
+                + (f" Not to every phone: {missed}." if missed else ""))
+        return untrusted.ours(
+            f"No phone got it: {got['none'] or missed or 'no phone took it'}. It is in ‹his› notifications on the "
+            f"screen, number {got['id']}, and nowhere else. Say so plainly; send_telegram may still reach ‹him›.")
+
+    def _push_status(self, who) -> str:
+        from . import notice_push
+
+        can = notice_push.reach(who.user_id, who.org_id)
+        if can["none"]:
+            lines = [f"No push can reach ‹him›: {can['none']}."]
+        else:
+            lines = []
+            for p in can["phones"]:
+                last = "" if not p["last_push_at"] else (
+                    f"; its last push, {clock.clock(p['last_push_at'])}, was "
+                    + ("accepted" if p["last_push_ok"] else "not accepted"))
+                lines.append(f"{p['name']}: {'no push - ' + p['why'] if p['why'] else 'takes pushes'}{last}")
+        done = {"read": "opened or read", "dismissed": "dismissed"}
+        for r in notice_push.recent(who):
+            state = done.get(r["state"]) or ("accepted, not touched yet" if r["taken"] else "no phone took it")
+            lines.append(f"Notification {r['id']}, {clock.clock(r['at'])}, \"{r['title']}\": {state}")
+        return "\n".join(lines)
+
+    async def _push_place(self, opens: str) -> tuple[str, str, str]:
+        """Where a push leads: (the place, the chat or run it was sent from, why it may not go there).
+
+        A place that is not there is refused before anything is sent: a push that opens nothing is worse
+        than a push not sent, and the model can put it right in the same turn."""
+        from urllib.parse import quote, unquote, urlsplit
+
+        from . import addressing, decisions, freechat, mobile, notice_push, notices, runs
+
+        job = notice_push.JOB.get()
+
+        def sent_from() -> str:
+            if not job:
+                chat = self.memory.answering_chat() or ""
+            else:
+                chat = freechat.chat_of(job) or runs.report_chat(job)
+            if chat and self.memory.chat(chat) is not None:
+                return "/chat/" + quote(chat)
+            return f"/run/{quote(job)}" if job else ""
+
+        home = await asyncio.to_thread(sent_from)
+        low = opens.lower()
+        if not opens:
+            return home, home, ""
+        if low in ("none", "nothing"):
+            return "", home, ""
+        if low.startswith(("http://", "https://")):
+            link = notices.local_link(opens)
+            if link.startswith("/"):
+                opens, low = link, link.lower()
+            else:
+                try:
+                    host = urlsplit(link).hostname
+                except ValueError:
+                    host = ""
+                if not host or len(link) > 2000 or any(c.isspace() for c in link):
+                    return "", home, f"{opens[:200]} is not a web address."
+                return link, home, ""
+        if opens.startswith("/"):
+            if mobile.safe_path(opens) != opens:
+                return "", home, f"{opens[:200]} is not an address in Rouh."
+            kind, _, name = opens.strip("/").partition("/")
+            name = name.split("?", 1)[0].split("#", 1)[0]
+            if kind in ("chat", "run", "artifact") and \
+                    await asyncio.to_thread(addressing.at, kind, unquote(name)) is None:
+                return "", home, f"there is no {kind} at {opens[:200]}."
+            return opens, home, ""
+        word, _, name = opens.partition(" ")
+        word, name = word.lower(), name.strip()
+        if word in ("chat", "run", "card", "artifact") and name:
+            kind = "artifact" if word == "card" else word
+            row = await asyncio.to_thread(addressing.at, kind, name)
+            if row is None:
+                return "", home, f"there is no {word} {name[:80]}."
+            return f"/{kind}/{quote(name)}", home, ""
+        if word in ("decision", "action") and name:
+            who = await self._whose_turn()
+            found = await asyncio.to_thread(decisions.get, who, name)
+            if found is None:
+                return "", home, f"there is no {word} {name[:80]}."
+            return decisions.page_of(found), home, ""
+        number = name if word in ("task", "step", "subtask") else opens
+        root = getattr(self.cfg, "assistant_repo", "") or ""
+        if root and os.path.isdir(root) and (_TASK_NUMBER.fullmatch(number) or _STEP_NUMBER.fullmatch(number)):
+            task, step, missing = await self._task_and_step(root, number, "")
+            if missing:
+                return "", home, missing
+            return addressing.url_for("task", "", step or task), home, ""
+        return "", home, (f"opens does not say a place: {opens[:120]!r}. Give a task's number, decision 42, chat "
+                          "<id>, an address in Rouh that starts with /, a site's https address, or none.")
+
     async def _send_telegram(self, args, emit):
         """One message to the owner's phone, and a sentence saying whether it went.
 
@@ -13672,7 +13852,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
                 if turn is not None:
                     turn.happened("told", text)
                 return ("Sent to ‹owner›: it is on ‹his› screen now as a notification, and goes "
-                        "to ‹his› phone on Telegram if ‹he› leaves it there." + linked)
+                        "to ‹his› phone if ‹he› leaves it there, as a push or, with no phone paired, "
+                        "on Telegram." + linked)
         try:
             await self.telegram.send(text)
         except telegram.NotSetUp:

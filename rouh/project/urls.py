@@ -929,6 +929,7 @@ urlpatterns = [
     path("api/notifications/act", notifications_web.act),
     path("api/notifications/undo", notifications_web.undo),
     path("api/notifications/one", notifications_web.one),
+    path("notifications/go/<int:ident>", notifications_web.go),
     path("api/thoughts", thoughts.listing),
     path("api/thoughts/new", thoughts.add),
     path("api/thoughts/<int:ident>", thoughts.one),

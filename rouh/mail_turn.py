@@ -99,7 +99,7 @@ TEAM_FIND = "find_for_them"
 #: and its note to the owner too, so the model can neither send early nor send
 #: something other than what was decided.
 NEVER_IN_CASE = frozenset({"send_mail", "draft_mail", "forward_mail", "forward_thread",
-                           "send_telegram", "worker_outbox", "create_shared_drive",
+                           "send_telegram", "push_notification", "worker_outbox", "create_shared_drive",
                            "add_shared_drive_members", "slack_send", "slack_join",
                            "slack_link", "teams_send", "send_imessage", "rouh_mail"})
 

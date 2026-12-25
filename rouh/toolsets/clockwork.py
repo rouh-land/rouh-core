@@ -65,7 +65,8 @@ class ClockworkTools:
             "it finishes), deleting anything for good, and changing Rouh itself, its "
             "rules or its permissions. Everything it did outside Rouh is said with what "
             "it found.\n\n"
-            "It is said in this chat, and sent to the person's phone. Give the time as "
+            "It is said in this chat, and sent to the person's phone, where pressing it opens this chat, or "
+            "the task, page, decision or site `what` names for it to open. Give the time as "
             "`at`, a date and time on the person's own clock, the one your prompt gives the time "
             "on, such as 2026-10-02T09:00 (the first time, for "
             "a repeat), or as `in_minutes`. Work the date out from today's date in your "
@@ -492,8 +493,12 @@ class ClockworkTools:
                                        most=reminders.ASKED_MOST)
         return list(reversed(said))
 
-    def _phone_said(self) -> str:
-        return (", and sent to their phone" if self.telegram.configured()
+    async def _phone_said(self, who) -> str:
+        from .. import notice_push
+
+        push = await asyncio.to_thread(notice_push.has_phone, who.user_id, who.org_id)
+        return (", and sent to their phone" + (" as a push" if push else "")
+                if push or self.telegram.configured()
                 else "; the phone is not set up on this machine, so only here")
 
     # --- the heartbeat (`rouh/heartbeat.py`) ---------------------------------------
@@ -1250,7 +1255,7 @@ class ClockworkTools:
             re.sub(r" \d{4} at ", " at ", v["dated"])
         return (f"Scheduled as {row.id}: {how}, {v['dated']}{rep}.{moved} It is on "
                 f"Clockwork, now on their screen. At the time it is said in this chat"
-                f"{self._phone_said()}. Confirm it to them first, in one short plain sentence "
+                f"{await self._phone_said(who)}. Confirm it to them first, in one short plain sentence "
                 f"with its day and time, such as: {sure}.")
 
     async def _upcoming(self, args, emit):
