@@ -49,9 +49,12 @@ function validPrefs(v) {
   for (k in DEFAULTS) out[k] = DEFAULTS[k];
   if (!v || typeof v !== 'object') return out;
   if (typeof v.nerve === 'boolean') out.nerve = v.nerve;
-  if (typeof v.names === 'boolean') out.names = v.names;
-  // Whether Show names was ever switched by the person: the wall draws names until they switch it off.
-  if (v.namesSaid === true) out.namesSaid = true;
+  // Show names is on until the person switches it off themselves (Petar, 25 December 2026). Before that day it
+  // began off, so an "off" kept in a browser counts only where namesSaid says the person switched it.
+  if (v.namesSaid === true) {
+    out.namesSaid = true;
+    if (typeof v.names === 'boolean') out.names = v.names;
+  }
   for (k in LIMITS) {
     if (typeof v[k] === 'number' && isFinite(v[k])) out[k] = Math.max(LIMITS[k][0], Math.min(LIMITS[k][1], v[k]));
   }
@@ -77,9 +80,9 @@ function toWire(p) {
     else if (k === 'blinkDirection') out.blinkDown = p.blinkDirection === 'down' ? 1 : 0;
     else if (typeof p[k] === 'number') out[k] = p[k];
   }
-  // Show names goes up once the person has switched it, off as well as on, because the projector's wall
-  // reads a name that is not there as on (projector-orb.js): it had its names before the switch did.
-  if (p.namesSaid || p.names !== DEFAULTS.names) out.names = p.names ? 1 : 0;
+  // Show names goes up only once the person has switched it, on as well as off: not there means on, here and
+  // on the projector's wall (projector-orb.js).
+  if (p.namesSaid) out.names = p.names ? 1 : 0;
   return out;
 }
 
@@ -1330,7 +1333,7 @@ function panelRow(spec, panelHost) {
 
 function orb3dPutBack(keys, panelHost) {
   for (var i = 0; i < keys.length; i++) prefs[keys[i]] = DEFAULTS[keys[i]];
-  // Put back is the design: the wall draws its names again, as before anybody switched them.
+  // Put back is the design: names on, here and on the wall, as before anybody switched them.
   if (keys.indexOf('names') >= 0) prefs.namesSaid = false;
   applyPrefs();
   savePrefs();
