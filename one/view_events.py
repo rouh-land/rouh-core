@@ -104,6 +104,17 @@ def between_turns(run: dict[str, Any]) -> bool:
                               and bool(run.get("paused_at")))
 
 
+def still_waiting(run: dict[str, Any]) -> bool:
+    """Whether a run is waiting for something and has more to do when it comes: its turn ended
+    paused, and its closing words were not its finished report (``agents.is_report``).
+
+    Such a run is never a success, however its process goes: run bb93d824, 25 December 2026, said
+    "I'll wait for that release" and was put away two hours later as done.
+    """
+    return (run.get("state") == "working" and bool(run.get("waiting_on"))
+            and not run.get("paused_report") and not run.get("interactive"))
+
+
 def cut_off(run: dict[str, Any], how: str) -> bool:
     """Whether a run of Claude Code went away by itself in the middle of a turn.
 
@@ -121,7 +132,8 @@ def cut_off(run: dict[str, Any], how: str) -> bool:
     process, so the order of the two says nothing.
     """
     return (how == "exited" and run.get("kind") == "agent" and not run.get("driver")
-            and agents.engine_of(run.get("engine")) != "codex" and not between_turns(run))
+            and agents.engine_of(run.get("engine")) != "codex"
+            and (not between_turns(run) or still_waiting(run)))
 
 
 def _files_said(body) -> str:
@@ -509,8 +521,8 @@ class EventHandlers:
             # Woken: what it waited on reported, or somebody said something.
             run["waiting_on"], run["paused_at"], run["stalled"] = [], None, ""
             run["quiet"] = run["resting"] = False
-            if not str(b.get("text") or "").startswith(agents.STILL_WAITING):
-                run["wakes"] = 0
+            if not str(b.get("text") or "").startswith((agents.STILL_WAITING, agents.LEFT_RUNNING)):
+                run["wakes"], run["left_asked"] = 0, False
             run["last_at"] = e["at"]
 
     def _moved_on(self, run: dict[str, Any]) -> None:
@@ -648,6 +660,7 @@ class EventHandlers:
         # The turn is over, but its own commands still run (a trial driving a browser for an hour): when
         # that was said, so the run is not put away under them (`Scheduler.succeeded`).
         run["commands_left_at"] = e["at"] if b.get("commands_left") else None
+        run["commands_left_for"] = list(b.get("background") or [])
         if not run.get("question"):
             run["state"] = "saving" if b.get("saving") else "idle"
             if run["state"] == "idle" and b.get("finished"):
@@ -669,6 +682,7 @@ class EventHandlers:
         run = self._run(e)
         if run and run["state"] not in ENDED:
             run["wakes"] = int(run.get("wakes") or 0) + 1
+            run["left_asked"] = bool(run.get("left_asked") or b.get("left"))
             run["last_at"] = e["at"]
 
     def _saved(self, e, *, carry_on: bool = False) -> None:

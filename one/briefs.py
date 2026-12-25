@@ -397,7 +397,8 @@ CARRIED_ON = ("Your process went down with the program ({why}). The program star
               "had left running in the background went with it: start again any you still need.")
 
 RESTARTED = ("Your process stopped unexpectedly and the program started it again, in the same "
-             "conversation and the same checkout. Look at where the work stands, then carry on.")
+             "conversation and the same checkout. Look at where the work stands, then carry on. Commands "
+             "you had left running in the background went with it: start again any you still need.")
 
 
 #: What a run is told about the program's rules, by how much access it has.

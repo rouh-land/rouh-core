@@ -490,6 +490,18 @@ def is_report(message: Any) -> bool:
 STILL_WAITING = "(The program sent this by itself.) You have been waiting"
 
 
+#: How the message starts that asks a run about a command it left running after its report.
+LEFT_RUNNING = "(The program sent this by itself.) You wrote your report"
+
+
+def left_running(names: Any) -> str:
+    """What a finished run is asked before it is put away, which would end what it left running."""
+    return (f"{LEFT_RUNNING}, and this is still running: {waited_for(names)}. You are about to be "
+            "closed, which ends it. If any of your job still depends on it, say in one or two sentences "
+            "in everyday words what you are waiting for, not a report, and leave it running: you stay "
+            "open and carry on when it ends. If nothing depends on it, stop it and repeat your report.")
+
+
 def still_waiting(names: Any, minutes: int) -> str:
     """What is typed at the prompt of a run nothing has woken for ``minutes``."""
     return (f"{STILL_WAITING} {minutes} minutes on this, and nothing has come back: {waited_for(names)}. "

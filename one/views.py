@@ -26,7 +26,7 @@ from typing import Any, Iterable
 
 # The states and the judgements the rest of the program imports from here.
 from .view_events import (API_ERROR, BY_ITSELF, ENDED, OPEN, OVER_COST, OVER_MEMORY,  # noqa: F401
-                          REAPED, SESSION_TITLE, STATES, STOPPING, EventHandlers, between_turns,
+                          REAPED, SESSION_TITLE, STATES, STOPPING, EventHandlers, between_turns, still_waiting,
                           cut_off, delivered, ended_state, signalled, stopped, work_left)
 from .view_snapshot import LOGIC, SavedPosition  # noqa: F401
 from .view_tree import TREE_AFTER_END, TREE_KEEP, TREE_KINDS, WorkTree  # noqa: F401

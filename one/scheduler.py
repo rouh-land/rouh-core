@@ -706,13 +706,18 @@ class Scheduler:
         if run["state"] == "done":
             return True
         if (run["state"] != "idle" or run["kind"] != "agent" or run.get("interactive")
-                or not run.get("succeeded_at") or run.get("api_error")):
-            # A turn an API error cut off is never a success to put away.
+                or not run.get("succeeded_at") or run.get("api_error") or run.get("stalled")):
+            # A turn an API error cut off is never a success to put away, nor one that was called over
+            # while it still waited for something.
             return False
         if batch and now - epoch(run["succeeded_at"]) < self.s.archive_after:
             return False
         if run.get("commands_left_at") and now - epoch(run["commands_left_at"]) < self.s.commands_left_wait:
             # Its turn ended on its own commands still running, and putting it away would end them.
+            return False
+        if batch and run.get("commands_left_at") and not run.get("left_asked"):
+            # They still run: it is asked whether its work needs them (`archive_succeeded`), never closed
+            # over them unasked. Run bb93d824, 25 December 2026, was, and nothing was left to wake it.
             return False
         if (run.get("question") or run.get("conflict") or run.get("watchers")
                 or run.get("driver") or self.p.runs.pending.get(run["id"])
@@ -721,6 +726,13 @@ class Scheduler:
         # Finished its turn by handing a step to the live browser: it is
         # waiting on the person, not done (rouh/browser_handoff.py).
         return browser_handoff.find(run.get("last_message")) is None
+
+    def left_unasked(self, run: dict, now: float) -> bool:
+        """Whether a finished run would be put away now but for a command it left running that it
+        has not been asked about."""
+        return (bool(run.get("commands_left_at")) and not run.get("left_asked")
+                and self.p.terminals.get(run["id"]) is not None
+                and self.succeeded({**run, "left_asked": True}, now))
 
     async def archive_succeeded(self) -> None:
         """Put away every run that succeeded: closed, green, and archived.
@@ -740,6 +752,9 @@ class Scheduler:
         for run in sorted(self.p.views.runs.values(), key=lambda r: r["requested_at"]):
             if done >= self.ARCHIVE_BATCH:
                 return
+            if self.left_unasked(run, now):
+                self.p.runs.ask_left(run["id"])
+                continue
             if not self.succeeded(run, now):
                 continue
             done += 1

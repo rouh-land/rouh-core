@@ -48,7 +48,7 @@ from .documents import DocumentsError
 from .hookbodies import CLOSING_TEXT
 from .terminals import read_exit, session_alive
 from .views import (API_ERROR, ENDED, OVER_COST, OVER_MEMORY, between_turns, cut_off, delivered,
-                    ended_state, stopped, work_left)
+                    ended_state, still_waiting, stopped, work_left)
 
 if TYPE_CHECKING:  # pragma: no cover
     from .program import Program
@@ -1577,6 +1577,16 @@ class Runs(_RunInteraction):
         if self.pending.get(run_id):
             text = "\n\n".join([text, *self.pending.pop(run_id)])
         self._spawn(self._hand_to_prompt(run_id, text, why="a look at what it waits for"))
+
+    def ask_left(self, run_id: str) -> None:
+        """Ask a finished run whether the command it left running matters, before it is put away."""
+        run = self.views.runs.get(run_id)
+        if run is None or run["state"] != "idle":
+            return
+        names = run.get("commands_left_for") or []
+        self.list.append("agent.woken", run=run_id, body={
+            "for": agents.waited_for(names), "minutes": int(self.s.commands_left_wait // 60), "left": True})
+        self._spawn(self._hand_to_prompt(run_id, agents.left_running(names), why="a command it left running"))
 
     async def end_stale_pause(self, run_id: str, *, silent_for: float, finished: bool = False) -> None:
         """A paused run whose turn is over after all.
@@ -3462,7 +3472,7 @@ class Runs(_RunInteraction):
                 # left to adopt: that is how it was left, and still is.
                 continue
             info = read_exit(self.p.terminals.folder(run_id))
-            if info is not None:
+            if info is not None and (wanted or not still_waiting(run)):
                 self.list.append("run.ended", run=run_id, body={
                     "how": wanted or "exited", "code": info.get("code"),
                     "signal": info.get("signal"), "while": "the program was away"})
