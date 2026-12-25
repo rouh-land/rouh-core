@@ -22,7 +22,8 @@ same moment is drafted again from them at once, and they stand before every othe
 
 The very first draft shown to ‹him› was "very funny and stupid" (25 December 2026). ‹He› had asked one passing
 question, why a permission card came up, and it was answered and fixed. The try had then dug for faults in corners
-‹he› never asked about, and the draft reported them in ‹his› name, as if ‹he› had seen them. So the try now keeps
+‹he› never asked about, and the draft reported them in ‹his› name, as if ‹he› had seen them. What ‹he› changed before sending it was only the opening: "can you double
+check if". So the try now keeps
 what ‹he› would meet apart from what only digging finds, and the draft is held to what ‹he› can know and to how much
 the matter is to ‹him›.
 
@@ -122,10 +123,11 @@ Work through these in order, and write each down before the message.
  - Throw out whatever could be said of any project: test it more, improve performance, add documentation, handle edge cases, make it accessible, polish the design.
  - Throw out whatever the report already did, already offers to do next, or explained away with a reason ‹he› would accept.
  - Throw out whatever ‹he› would not notice in ordinary use.
- - Throw out whatever took digging to find: another screen, a neighbouring case, an unusual input. However true it is, it is Rouh's to mend, not ‹his› to report. Keep a finding of the try only when ‹he› will run into it ‹himself›, doing the very thing ‹he› asked about, the next time ‹he› does it.
+ - Throw out whatever took digging to find on another screen or with an unusual input. However true it is, it is Rouh's to mend, not ‹his› to report. Keep a finding of the try only when ‹he› will run into it ‹himself›, doing the very thing ‹he› asked about, the next time ‹he› does it.
+ - One exception: the try shows that the very thing ‹he› complained of can still happen. That is never dropped, and never stated: ‹he› cannot know it, so ‹he› asks for it to be checked, in one short question ("can you double check that ..."), and says how ‹he› wants it to be.
  - What somebody felt in that ordinary use is the strongest there is, when the matter is "working": something seen to lag, jump, flicker, hide, switch by itself or need a second look. Never drop it because it is small, brief or corrects itself: somebody who came here about how a thing behaves notices exactly that. Keep it, and say what ‹he› would rather have.
  - ‹He› may speak as having seen something only when it is in front of ‹him› as soon as ‹he› uses the thing. Anything else ‹he› could care about is said as what ‹he› wants, or asked. ‹He› never tells Rouh what is wrong inside Rouh on a screen ‹he› has not opened.
- - A passing question that is answered, or a small annoyance that is mended, is over: close it. Faults the try found beside it do not keep it open.
+ - A passing question that is answered, or a small annoyance that is mended, is over: close it, unless the exception above holds. Other faults the try found beside it do not keep it open.
  - Close when nothing worth saying is left, when ‹he› said this was the last thing, or when all that remains is a guess about something nobody saw. ‹His› pattern in this chat tells you: somebody who came back with more after each report most likely has more, somebody whose one question is answered does not. Work polished for ever is a failure; so is closing work ‹he› would still have something to say about. A close is short: "Love it. That is all, close this." or that in ‹his› own way of saying it.
 
 4. say: write it as ‹he› writes. ‹His› messages are in front of you: their length, their openings, how ‹he› praises, how blunt ‹he› is, how ‹he› gives a direction and leaves room for a better one ("maybe ...", "or something else that ..."). What ‹he› sees, how it feels, a possible direction. First person, plain words, ordinary sentences, in the language ‹he› uses in this chat. 15 to 90 words, fewer when one point is enough. No heading, no bold, no em dash. A numbered list only if ‹he› writes them. Do not copy ‹his› typing mistakes. Never mention a draft, a try, a test world, a commit or a file name.
@@ -295,13 +297,11 @@ def write_question(row, who) -> tuple[str, list[int]]:
     again = chief.tried_before(row)
     told = []
     for c in cases(who, [row.id, *(c.id for c in again)]):
-        if c.feedback_at:
-            told.append(f"The work reported: {' '.join(str((c.shown or {}).get('report') or '').split())[:500]}\n"
-                        f"Drafted: {c.draft}\n‹He› told you what ‹he› thought of that draft: {c.feedback}")
-            continue
-        did = {"edited": "‹He› changed it to", "own": "‹He› wrote this instead", "loved": "‹He› loved it and sent it"}[c.choice]
+        did = {"edited": "‹He› changed it to", "own": "‹He› wrote this instead", "loved": "‹He› loved it and sent it"}.get(c.choice, "")
         told.append(f"The work reported: {' '.join(str((c.shown or {}).get('report') or '').split())[:500]}\n"
-                    f"Drafted: {c.draft}\n{did}" + ("." if c.choice == "loved" else f": {c.final_words[:1500]}"))
+                    f"Drafted: {c.draft}"
+                    + (f"\n‹He› told you what ‹he› thought of that draft: {c.feedback}" if c.feedback_at else "")
+                    + (f"\n{did}" + ("." if c.choice == "loved" else f": {c.final_words[:1500]}") if did else ""))
     if told:
         parts.append("What ‹he› did with earlier drafts, oldest first. Where ‹he› told you what ‹he› thought, those words "
                      "count most, in this work too:\n\n" + "\n\n---\n\n".join(told))
