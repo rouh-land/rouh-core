@@ -512,17 +512,9 @@ def one_attach_late(s: Stack) -> None:
     import time
 
     s.run("worker", "mv /run/one/voice.json /run/one/voice.json.aside")
+    # `restart` comes back once the old container's program has ended, so what answers after it is new.
     subprocess.run([*s.compose, "restart", "core"], capture_output=True, timeout=300)
-    end = time.time() + 400
-    time.sleep(10)
-    while time.time() < end:
-        try:
-            code, body, _ = s.get("/healthz", cookie=False)
-        except OSError:
-            code, body = 0, ""
-        if code == 200 and '"ok":true' in body.replace(" ", ""):
-            break
-        time.sleep(5)
+    s.on_newest(400)
     s.run("worker", "mv /run/one/voice.json.aside /run/one/voice.json")
     s.ws = None
     end = time.time() + 120
@@ -535,7 +527,7 @@ def one_attach_late(s: Stack) -> None:
         except Exception as e:  # noqa: BLE001 - the socket comes back with Rouh
             got = str(e)
             s.ws = None
-        time.sleep(10)
+        time.sleep(3)
     raise AssertionError(f"Rouh did not find the one program after it paired late: {got[:300]}")
 
 

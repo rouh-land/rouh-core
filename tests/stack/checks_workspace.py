@@ -90,7 +90,7 @@ def _improve(s: Stack) -> None:
         now = r.stdout.strip()
         if now and not now.startswith(before) and "stack test's change" in now:
             break
-        time.sleep(10)
+        time.sleep(3)
     else:
         try:
             runs = s.tool("one_runs", {})
@@ -100,16 +100,7 @@ def _improve(s: Stack) -> None:
                      f"the runs: {runs[-500:]}; the guard said: {s.logs('guard', 30)[-300:]}; "
                      f"the worker said: {s.logs('worker', 30)[-300:]}")
     # Rouh starts again on it; wait for it to answer.
-    for _ in range(60):
-        try:
-            code, body, _ = s.get("/healthz", cookie=False)
-        except OSError:
-            code, body = 0, ""
-        if code == 200 and '"ok":true' in body.replace(" ", ""):
-            break
-        time.sleep(5)
-    else:
-        raise Failed("Rouh did not come back after the change went live")
+    s.on_newest()
     r = s.run("core", "cat /code/tests/stack/marker-from-a-run.txt")
     expect("made by a run" in r.stdout, f"the running code does not have the change: {r.stdout or r.stderr}")
 
@@ -187,14 +178,13 @@ def guard_undo(s: Stack) -> None:
     end = time.time() + 600
     now = ""
     while time.time() < end:
-        now = s.run("core", "git -c safe.directory='*' -C /code rev-parse HEAD").stdout.strip()
-        try:
-            code, body, _ = s.get("/healthz", cookie=False)
-        except OSError:
-            code, body = 0, ""
-        if want and now.startswith(want[:12]) and code == 200:
+        now = s.run("guard", "git -c safe.directory='*' -C /code rev-parse HEAD").stdout.strip()
+        if want and now.startswith(want[:12]):
+            # Its own answer, on the code put back: until 26 December 2026 the core still running the
+            # code before was taken for it.
+            s.on_newest()
             return
-        time.sleep(10)
+        time.sleep(2)
     raise Failed(f"the code that runs is {now[:12]}, not the undo point put back ({want[:12]})")
 
 

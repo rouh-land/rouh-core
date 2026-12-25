@@ -3,7 +3,8 @@
 #   docker compose -f deploy/stack/compose.yml -f tests/stack/compose.test.yml ...
 #
 # the stand-ins for every outside service (tests/stack/standins.py), on a network of their own
-# that the core and the key proxy join, and the key proxy pointed at the model stand-ins. Every
+# that the core and the key proxy join, and the key proxy pointed at the model stand-ins; and, while
+# a part starts, its own health check asked every second rather than every 10 to 30 (start_interval). Every
 # other setting of every part is the real stack's, so what passes here is what an install runs.
 # Never part of a release: the stack check (guard/policy) is run on compose.yml alone.
 
@@ -48,12 +49,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 60
-      start_period: 20s
+      start_period: 60s
+      start_interval: 1s
     depends_on:
       code-install:
         condition: service_completed_successfully
 
+  postgres:
+    healthcheck: {start_interval: 1s}
+  checkdb:
+    healthcheck: {start_interval: 1s}
+  guard:
+    healthcheck: {start_interval: 1s}
+  browser:
+    healthcheck: {start_interval: 1s}
+
   core:
+    healthcheck: {start_interval: 1s}
     networks: [db, workers, edge, browser, standins]
     environment:
       # The checks drive the worker with `docker exec`, which is no run of the one program, so a
@@ -67,10 +79,12 @@ services:
   # Runs do what their brief says, with the stand-in for Claude Code (one/tests/fake_claude.py),
   # so a run's own calls back into Rouh and out through the key proxy can be watched.
   worker:
+    healthcheck: {start_interval: 1s}
     environment:
       ONE_CLAUDE: /code/tests/stack/fake-claude
 
   keyproxy:
+    healthcheck: {start_interval: 1s}
     networks: [workers, egress, browser, standins]
     environment:
       ROUH_KEYPROXY_ANTHROPIC: http://standins:9001

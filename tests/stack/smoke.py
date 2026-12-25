@@ -52,8 +52,8 @@ PARTS: dict[str, tuple[str, ...]] = {
     "changes": ("guard.change-step", "guard.undo", "self.improve", "self.deploy", "self.gene-log",
                 "creator.push-main", "creator.merge-runs", "nightly.base-patch", "backup.daily",
                 "one.attach-late", "one.deploy-keeps-runs", "core.deploy-waits-for-answers", "import.existing"),
-    "updates": ("updates.press", "updates.ride"),
-    "updates-sensitive": ("updates.security-database-frontier", "updates.stuck", "updates.history-rewrite"),
+    "updates": ("updates.press", "updates.ride", "updates.history-rewrite"),
+    "updates-sensitive": ("updates.security-database-frontier", "updates.stuck"),
     "genes": ("gene.*", "page.*", "nightly.synapse"),
     "features": (),
 }
@@ -162,6 +162,26 @@ class Stack:
         if r.returncode:
             raise Failed(f"Python in the core failed: {(r.stderr or r.stdout)[-600:]}")
         return r.stdout
+
+    def on_newest(self, limit: float = 600) -> None:
+        """Until Rouh answers on the code that is in place: a change that goes live, or is put back, starts
+        the core again a moment after it still answered on the code before. The commit is read in the
+        protected core's container, which no change starts again."""
+        end, said = time.time() + limit, ""
+        while time.time() < end:
+            r = self.run("guard", "git -c safe.directory='*' -C /code rev-parse HEAD", timeout=30)
+            head = r.stdout.strip() if r.returncode == 0 else ""
+            try:
+                code, body, _ = self.get("/healthz", cookie=False)
+                now = json.loads(body) if code == 200 else {}
+            except (OSError, ValueError):
+                now = {}
+            on = str(now.get("revision") or "")
+            if head and on and head.startswith(on) and now.get("ok"):
+                return
+            said = f"/code is at {head[:12] or 'nothing readable'}, Rouh answers on {on or 'nothing'}"
+            time.sleep(2)
+        raise Failed(f"Rouh did not answer on its newest code in {int(limit)} s: {said}")
 
     def logs(self, service: str, tail: int = 400) -> str:
         r = subprocess.run([*self.compose, "logs", "--no-color", "--tail", str(tail), service],
@@ -1003,7 +1023,7 @@ def main() -> int:
             print("      nothing else can be checked without the owner the first run makes", flush=True)
             break
         if row["now"] in ENFORCED:
-            print(f"{'ok  ' if result == 'passed' else 'FAIL'}  {row['id']}" + (f": {why[:600]}" if why else ""), flush=True)
+            print(f"{'ok  ' if result == 'passed' else 'FAIL'}  {row['id']} ({took:.0f} s)" + (f": {why[:600]}" if why else ""), flush=True)
         elif result == "passed":
             print(f"now passes  {row['id']} (CONTAINERS.md says {row['now']}: mark it works)", flush=True)
         else:

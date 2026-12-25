@@ -54,7 +54,7 @@ def _until_pushed(s: Stack, want: str, limit: float, why: str) -> None:
         got = _upstream_main(s)
         if want and got == want:
             return
-        time.sleep(5)
+        time.sleep(2)
     status = s.run("guard", "python -I /opt/rouh-guard/bin/rouh-guard status").stdout
     raise Failed(f"{why}: rouh-core's main is {got[:12]}, not {want[:12]}; the guard says "
                  f"{json.dumps((json.loads(status or '{}').get('upstream') or {}))[-900:]}")
@@ -112,7 +112,7 @@ def _merge_runs(s: Stack) -> None:
         out = s.run("worker", "cat /tmp/fit-a.out 2>/dev/null").stdout.strip()
         if out:
             break
-        time.sleep(10)
+        time.sleep(3)
     log = s.run("worker", "cat /tmp/fit-a.log 2>/dev/null; ls -la /run/one/proposals 2>/dev/null | tail -5").stdout
     try:
         answer = json.loads((out.splitlines() or ["{}"])[-1])

@@ -806,7 +806,7 @@ for l in reversed(sys.stdin.read().splitlines()):
 # comes back on the branch stack-checks, read over the same access this pushes
 # with. A failure stops the landing, with the run to read; nothing is pushed to
 # the target and nothing is thrown away. Before the lock, because it takes
-# about half an hour and every other landing would wait on it. Everything
+# about a quarter of an hour and every other landing would wait on it. Everything
 # else is checked the same way after it lands, by "Tests on main", whose record
 # is what a new Rouh installs (Petar, 29 October 2026: a change that breaks a
 # feature in the containers fails).

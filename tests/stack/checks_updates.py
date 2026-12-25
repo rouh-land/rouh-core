@@ -187,19 +187,6 @@ def _post_again(s: Stack, path: str, body: dict) -> dict:
     return _again(lambda: _post(s, path, body))
 
 
-def _healthy(s: Stack, limit: float = 600) -> None:
-    end = time.time() + limit
-    while time.time() < end:
-        try:
-            code, body, _ = s.get("/healthz", cookie=False)
-        except OSError:
-            code, body = 0, ""
-        if code == 200 and '"ok":true' in body.replace(" ", ""):
-            return
-        time.sleep(5)
-    raise Failed("Rouh did not answer again after the update")
-
-
 def _until_updated(s: Stack, want: str, limit: float, why: str) -> dict:
     end = time.time() + limit
     last: dict = {}
@@ -207,7 +194,7 @@ def _until_updated(s: Stack, want: str, limit: float, why: str) -> dict:
         try:
             last = _updates(s)
         except (Failed, OSError, ValueError):
-            time.sleep(5)
+            time.sleep(3)
             continue
         if (last.get("current") or {}).get("commit") == want and not last.get("pending") and not last.get("busy"):
             return last
@@ -215,7 +202,7 @@ def _until_updated(s: Stack, want: str, limit: float, why: str) -> dict:
             raise Failed(f"{why}: it did not update: {last['last'].get('said')}; waiting: "
                          + json.dumps([r for r in (last.get("ledger") or {}).get("changes", [])
                                        if r.get("status") not in ("copied", "adapted")])[-2400:])
-        time.sleep(10)
+        time.sleep(3)
     raise Failed(f"{why}: still {json.dumps({k: last.get(k) for k in ('current', 'busy', 'pending', 'last', 'why_not', 'ride')})[:900]}; "
                  f"the guard said: {s.logs('guard', 40)[-900:]}")
 
@@ -250,7 +237,7 @@ def _drive(s: Stack, why: str, limit: float = 1800) -> str:
     while time.time() < end and not run:
         run = going()
         if not run:
-            time.sleep(5)
+            time.sleep(2)
     expect(run, f"{why}: no run was started for the update")
     said = ""
     while time.time() < end:
@@ -266,7 +253,7 @@ def _drive(s: Stack, why: str, limit: float = 1800) -> str:
             done = _tool(s, run, "update_done", {"outcome": outcome, "said": said[:600]})
             expect("Kept" in done, f"{why}: update_done was not kept: {done}")
             return run
-        time.sleep(10)
+        time.sleep(2)
     raise Failed(f"{why}: the run {run} was still going: {said[-600:]}")
 
 
@@ -304,12 +291,12 @@ print(said[0][:2000] if said else "")
     raise Failed(f"Rouh's updates chat never said {words!r}")
 
 
-def _older(s: Stack) -> str:
-    """This Rouh made an older one with two genes of its own; the release it came from."""
+def _older(s: Stack, more: str = "") -> str:
+    """This Rouh made an older one with two genes of its own; the release it came from. `more` commits
+    further genes of its own in the same clone, so they pass the protected core's checks with these two."""
     # The check before (guard.undo) may have just put other code in place, and Rouh be starting
     # again on it: let it settle first.
-    time.sleep(20)
-    _healthy(s)
+    s.on_newest()
     root = s.run("core", f"{CODE} rev-list --max-parents=0 HEAD").stdout.split()[0]
     came_from = root
     r = s.run("core", f"""set -e
@@ -319,6 +306,7 @@ mkdir -p docs && printf 'A gene of this Rouh own.\\n' > docs/stack-gene.md && gi
 git -c user.name=Rouh -c user.email=rouh@localhost commit -q -m "A gene of its own" -m "Gene: stack-keep"
 sed -i '1s/.*/# Rouh (this Rouh own words)/' README.md && git add -A
 git -c user.name=Rouh -c user.email=rouh@localhost commit -q -m "Its own words at the top" -m "Gene: stack-clash"
+{more}
 {CODE} fetch -q /tmp/genes +HEAD:refs/proposals/stack-genes
 {CODE} rev-parse refs/proposals/stack-genes
 """, user="10001:10001", env={"HOME": "/tmp"})
@@ -329,9 +317,8 @@ from rouh import guardface
 print(guardface.ask("propose", commit={genes!r}, why="the stack test's two genes", by="the stack test", timeout=1800.0))
 """, timeout=1900), 180)
     expect("'ok': True" in got, f"the genes did not go live: {got[-600:]}")
-    # Rouh starts again on them once the answers in progress are over: let it, then wait for it.
-    time.sleep(30)
-    _healthy(s)
+    # Rouh starts again on them once the answers in progress are over.
+    s.on_newest()
     return came_from
 
 
@@ -359,8 +346,7 @@ def _press(s: Stack) -> None:
     _browser(s, "press")
     _drive(s, "the pressed update")
     after = _until_updated(s, r1, 1800, "the pressed update")
-    time.sleep(20)
-    _healthy(s)
+    s.on_newest()
     files = s.run("core", f"cat /code/{_OWN}/release-1.md /code/docs/stack-gene.md; head -4 /code/README.md").stdout
     expect("New in release 1" in files, f"the release's file is not in the code: {files}")
     vendored = _VENDORED
@@ -408,12 +394,15 @@ from rouh.web import firstrun
 firstrun._save(relay.owner(), connected=True)
 """)
     try:
-        r2 = _release(s, 2, f"printf 'New in release 2.\\n' > {_OWN}/release-2.md")
+        # Two commits, so that enough released ones are there for updates.history-rewrite after it.
+        r2 = _release(s, 2, f"printf 'Exact three.\\n' > {_OWN}/exact-three.md\n"
+                            "git add -A && git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Exact master change three'\n"
+                            f"printf 'New in release 2.\\n' > {_OWN}/release-2.md")
         _post_again(s, "/api/settings/updates/mode", {"mode": "ride"})
         _drive(s, "riding along")
         after = _until_updated(s, r2, 1800, "riding along")
         expect((after.get("last") or {}).get("by") == "riding along", f"it was not the ride along: {after.get('last')}")
-        _healthy(s)
+        s.on_newest()
         files = s.run("core", f"cat /code/{_OWN}/release-2.md; head -1 /code/README.md").stdout
         expect("New in release 2" in files and "this Rouh own words" in files, f"after the ride along: {files}")
         _general_says(s, "copied exactly")
@@ -437,8 +426,8 @@ _NEWEST_MIGRATION = sorted(p.stem for p in (Path(__file__).resolve().parents[2] 
 
 # At the very end, before only import.existing (which stops this stack): these change the code that
 # runs, which the Creator's checks and Put back, among the last, read as theirs.
-def _local_sensitive(s: Stack) -> None:
-    """Local code and schema, made as a normal gene through this Rouh's protected core."""
+def _local_gene() -> str:
+    """The commands that commit local code and schema in a clone of this Rouh's code."""
     migration = ("from django.db import migrations\nclass Migration(migrations.Migration):\n"
                  " dependencies=[('rouh'," + repr(_NEWEST_MIGRATION) + ")]\n"
                  " operations=[migrations.RunSQL('CREATE TABLE update_memory_local (id integer PRIMARY KEY, body text, local_word text)',"
@@ -447,9 +436,14 @@ def _local_sensitive(s: Stack) -> None:
              "rouh/migrations/9000_local_update_memory.py": migration}
     program = "import json\nfrom pathlib import Path\nfiles=json.loads(" + repr(json.dumps(files)) + ")\n"
     program += "for n,v in files.items(): Path(n).write_text(v)\n"
+    return ("python - <<'PY'\n" + program + "PY\ngit add -A\n"
+            "git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Local memory schema and greeting'\n")
+
+
+def _local_sensitive(s: Stack) -> None:
+    """Local code and schema, made as a normal gene through this Rouh's protected core."""
     r = s.run("core", "set -e\nrm -rf /tmp/update-local\ngit -c safe.directory='*' clone -q /code /tmp/update-local\n"
-                     "cd /tmp/update-local\npython - <<'PY'\n" + program + "PY\ngit add -A\n"
-                     "git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Local memory schema and greeting'\n"
+                     "cd /tmp/update-local\n" + _local_gene()
                      + CODE + " fetch -q /tmp/update-local +HEAD:refs/proposals/update-local\n"
                      + CODE + " rev-parse refs/proposals/update-local", user="10001:10001", timeout=120)
     expect(r.returncode == 0, f"the local sensitive fixtures could not be committed: {r.stderr[-500:]}")
@@ -457,8 +451,11 @@ def _local_sensitive(s: Stack) -> None:
     result = _again(lambda: s.manage("from rouh import guardface\nprint(guardface.ask('propose',commit=" + repr(sha)
                                     + ",why='local memory schema and greeting',timeout=1800))", timeout=1900))
     expect("'ok': True" in result, f"the local schema gene did not pass: {result[-700:]}")
-    time.sleep(25)
-    _healthy(s)
+    s.on_newest()
+
+
+def _local_memory(s: Stack) -> None:
+    """What is kept in the local schema, which the database update must leave as it was."""
     _again(lambda: s.manage("from django.db import connection\nwith connection.cursor() as c: "
                             "c.execute(\"INSERT INTO update_memory_local VALUES (1,'memory one','local one'),(2,'memory two','local two') ON CONFLICT DO NOTHING\")"))
 
@@ -483,7 +480,7 @@ def _updated_once(s: Stack) -> None:
     """A Rouh that has taken one release, on a stack that is not the one updates.press and updates.ride
     are checked on (smoke.PARTS): what the security and database changes start from, without the
     clash and the ride along, which that other part checks."""
-    came_from = _older(s)
+    came_from = _older(s, _local_gene())
     _post_again(s, "/api/settings/updates/mode", {"mode": "press"})
     before = _updates(s)
     expect((before.get("current") or {}).get("commit") == came_from, f"this Rouh does not say it came from the old release: {before.get('current')}")
@@ -494,22 +491,26 @@ def _updated_once(s: Stack) -> None:
     _post_again(s, "/api/settings/updates/now", {})
     _drive(s, "the first update")
     _until_updated(s, r1, 1800, "the first update")
-    _healthy(s)
+    s.on_newest()
 
 
-def _sensitive(s: Stack) -> None:
-    if s.part == "updates-sensitive":
-        _updated_once(s)
-    else:
-        updates_ride(s)
-    # Older installations retain complete Git history. Their durable ledger is sufficient;
-    # removing the snapshot marker must not restore the old "updated with git" block.
+def _full_history(s: Stack) -> None:
+    """Older installations retain complete Git history. Their durable ledger is sufficient;
+    removing the snapshot marker must not restore the old "updated with git" block."""
     s.run("core", "rm /code/.git/rouh-installed.json", user="10001:10001")
     full = _updates(s)
     expect(full.get("how") == "history" and full.get("up_to_date"),
            f"the full-history installation lost its accepted boundary: {full.get('current')}")
     _post_again(s, "/api/settings/updates/mode", {"mode": "press"})
-    _local_sensitive(s)
+
+
+def _sensitive(s: Stack) -> None:
+    alone = s.part == "updates-sensitive"
+    _updated_once(s) if alone else updates_ride(s)
+    _full_history(s)
+    if not alone:
+        _local_sensitive(s)
+    _local_memory(s)
     # Three independent purposes: an ordinary adapted change, security, and database work.
     # A cheaper model must be refused for all three before any request is sent.
     s.manage("from rouh import modeldefaults,relay\no=relay.owner().org_id\n"
@@ -591,12 +592,16 @@ def updates_rewrite(s: Stack) -> None:
     """Shared main's history rewritten (task 98, step 98-26: a real name out of every public commit),
     every released commit with a new id and the map published on history-map: the next update follows
     it, rather than stopping at "not a continuation of shared main"."""
-    updates_sensitive(s)
+    if s.part == "updates":
+        updates_ride(s)
+        _full_history(s)
+    else:
+        updates_sensitive(s)
     r = s.run("standins", """set -e
 cd /tmp/rel
 git rev-list --reverse HEAD > /tmp/before
 FILTER_BRANCH_SQUELCH_WARNING=1 git -c user.name=Rouh -c user.email=rouh@localhost filter-branch -f \
-  --msg-filter 'sed "s/^Stack release/Stack Release/"' HEAD >/dev/null 2>&1
+  --msg-filter 'sed "s/^Stack release/Stack Release/; s/^Exact master/Exact Master/"' HEAD >/dev/null 2>&1
 git rev-list --reverse HEAD > /tmp/after
 (echo "old new"; paste -d' ' /tmp/before /tmp/after) > /tmp/commit-map
 git -C /tmp/git/rouh-core.git fetch -q /tmp/rel +HEAD:refs/heads/main
@@ -612,7 +617,7 @@ cat /tmp/commit-map
     _post_again(s, "/api/settings/updates/now", {})
     _drive(s, "the update after the rewrite")
     after = _until_updated(s, r6, 1800, "the update after the rewrite")
-    _healthy(s)
+    s.on_newest()
     rows = {row["master"]: row for row in after["ledger"]["changes"]}
     expect(not set(moved) & set(rows), f"the ledger still names old ids: {sorted(set(moved) & set(rows))}")
     expect(set(moved.values()) & set(rows), f"the ledger does not name the new ids: {sorted(rows)}")

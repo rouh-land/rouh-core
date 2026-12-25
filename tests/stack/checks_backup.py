@@ -122,21 +122,17 @@ def _copy_now(s: Stack) -> str:
     return r.stdout.split("copied the database into ", 1)[1].split(",", 1)[0].strip()
 
 
-def _wait_core(compose: list[str], limit: float = 900, settled: float = 45) -> None:
-    """Until the core is healthy and has been up a while: a change put in place, or put back, starts
-    the core's container again a moment after it still says healthy (guard.undo)."""
-    import datetime as dt
-
+def _wait_core(compose: list[str], limit: float = 900) -> None:
+    """Until the core's container is healthy. After a change of the code, which starts it again a moment
+    after it still says healthy, `Stack.on_newest` is waited for first."""
     end = time.time() + limit
     while time.time() < end:
         box = subprocess.run([*compose, "ps", "-q", "core"], capture_output=True, text=True, timeout=60).stdout.strip()
-        got = subprocess.run(["docker", "inspect", "-f", "{{.State.StartedAt}} {{.State.Health.Status}}", box],
-                             capture_output=True, text=True, timeout=60).stdout.split() if box else []
-        if len(got) == 2 and got[1] == "healthy":
-            started = dt.datetime.fromisoformat(got[0][:19]).replace(tzinfo=dt.timezone.utc).timestamp()
-            if time.time() - started > settled:
-                return
-        time.sleep(5)
+        got = subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", box],
+                             capture_output=True, text=True, timeout=60).stdout.strip() if box else ""
+        if got == "healthy":
+            return
+        time.sleep(2)
     raise Failed(f"the core did not come up healthy in {int(limit / 60)} minutes")
 
 
@@ -316,9 +312,8 @@ smoke.LIMIT.update({"backup.daily": 900, "backup.offsite": 600, "import.existing
 def import_existing(s: Stack) -> None:
     import linux_stack
 
-    # The check before may have put other code in place (guard.undo), and the core be starting
-    # again: it does within a second of the change, so after a pause its container is the new one.
-    time.sleep(15)
+    # The check before may have put other code in place (guard.undo), and the core be starting again.
+    s.on_newest()
     _wait_core(s.compose)
     _mark(s)
     _copy_now(s)

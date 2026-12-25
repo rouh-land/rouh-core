@@ -197,7 +197,10 @@ def types(c: Ctx) -> str:
     script = c.home / "tools/typecheck/check.sh"
     if not script.is_file() or c.tree:
         script = copy / "tools/typecheck/check.sh"
-    got = subprocess.run(["bash", str(script), str(copy)], capture_output=True, text=True, timeout=600)
+    # In the protected core's sandbox there is no network, and npm's own retries waited 70 seconds for one
+    # that never comes: most of the time of every change's check (26 December 2026). It asks once there.
+    env = {**os.environ, "npm_config_fetch_retries": "0"} if c.tree else None
+    got = subprocess.run(["bash", str(script), str(copy)], capture_output=True, text=True, timeout=600, env=env)
     said = (got.stdout + got.stderr).replace(str(copy) + "/", "")
     if got.returncode == 0:
         return "the page's types check"

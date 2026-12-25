@@ -22,8 +22,11 @@
 #      takes main alone) and sent to rouh.land (mac_release.py code-pass, code-publish), whose
 #      /mac/code/newest.json then names it.
 #
-# A run still going is let finish (the stack test takes about half an hour, in parts at the same time), and of the pushes that
-# came meanwhile only the newest waits to run next: only the newest commit matters.
+# Two runs may go at once, and one still going is always let finish, so many landings close together never
+# leave every commit unchecked: pushes take the two places in turn (an even or an odd run number), and of
+# those waiting for one place only the newest runs next. One place alone made a commit wait up to a whole
+# run before its own began (19 of 48 minutes on 25 December 2026). Not more than two: one run is eleven
+# jobs, and GitHub runs twenty at once for a free organisation.
 
 name: Tests on main
 
@@ -37,7 +40,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: main-tests
+  group: main-tests-${{ (endsWith(github.run_number, '0') || endsWith(github.run_number, '2') || endsWith(github.run_number, '4') || endsWith(github.run_number, '6') || endsWith(github.run_number, '8')) && 'even' || 'odd' }}
   cancel-in-progress: false
 
 env:
@@ -118,12 +121,34 @@ jobs:
     environment: code-pass-signing
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # One at a time, so of two runs that end together each sees what the other said.
+    concurrency:
+      group: main-tests-publish
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
+      # rouh.land hands out the commit it was told of last, and an older commit's run may end after a
+      # newer one's: then the newer stays, and this one's pass is the run's own success, which the release
+      # rule reads (rouh/code_release.py, main_checks).
+      - name: Is a newer commit there already
+        id: newer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(curl -fsS --max-time 30 --retry 2 "$ROUH_SITE_URL/mac/code/newest.json" | jq -r '.commit // empty') || newest=""
+          status=""
+          case "$newest" in
+            ""|*[!0-9a-f]*) ;;
+            *) status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$newest...$GITHUB_SHA" -q .status) || status="" ;;
+          esac
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          [ "$status" != behind ] || echo "::notice::rouh.land has the newer commit ${newest:0:12} already, so it stays"
+
       - name: Tell rouh.land this commit passed
+        if: steps.newer.outputs.status != 'behind'
         env:
           ROUH_MAC_STACK_SIGNING_KEY: ${{ secrets.ROUH_MAC_STACK_SIGNING_KEY }}
         run: |

@@ -59,17 +59,29 @@ pin() { python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[
 
 if [ -z "$base" ] || [ -z "$guard" ]; then
   say "building the base and the protected core from this checkout"
+  # The line and the level are the version list's own, as base.yml builds that level, so every layer whose
+  # inputs this commit leaves alone is read from base.yml's cache, and what it changes is built again.
+  # Until 26 December 2026 the level was "test-<commit>", which every layer's key held: none ever matched.
   base="rouh-base:$project" guard="rouh-guard:$project"
+  python="$(pin python_image python:3.12.16-slim-trixie)" node="$(pin node_image node:24.22.1-trixie-slim)"
+  if [ -n "${STACK_TEST_CACHE:-}" ]; then
+    # The Python and Node the published level was built from, by digest, from its own build record: their
+    # tags are moved to newer builds within days, and from then on no layer of the cache matched. The tags
+    # themselves when the record cannot be read, which is only slower.
+    built="$(docker buildx imagetools inspect "ghcr.io/rouh-land/rouh-base:$(pin level latest)" --format '{{json .Provenance}}' 2>/dev/null || true)"
+    python="$(printf '%s' "$built" | python3 "$here/built_from.py" "$python")"
+    node="$(printf '%s' "$built" | python3 "$here/built_from.py" "$node")"
+    say "from $python and $node"
+  fi
   docker buildx build --load -f "$repo/deploy/container/Dockerfile.base" \
-    --build-arg PYTHON_IMAGE="$(pin python_image python:3.12.16-slim-trixie)" \
-    --build-arg NODE_IMAGE="$(pin node_image node:24.22.1-trixie-slim)" \
+    --build-arg PYTHON_IMAGE="$python" --build-arg NODE_IMAGE="$node" \
     --build-arg CODEX_VERSION="$(pin codex 0.163.0)" --build-arg PLAYWRIGHT_MCP_VERSION="$(pin playwright_mcp 0.0.83)" \
     --build-arg PGCLIENT_IMAGE="$postgres" \
-    --build-arg BASE_LINE=test --build-arg BASE_LEVEL="test-$(git -C "$repo" rev-parse --short=8 HEAD)" \
+    --build-arg BASE_LINE="$(pin line test)" --build-arg BASE_LEVEL="$(pin level test)" \
     ${STACK_TEST_CACHE:+--cache-from "$STACK_TEST_CACHE"} \
     -t "$base" "$repo" || { say "the base did not build"; exit 1; }
   docker buildx build --load -f "$repo/guard/Dockerfile" \
-    --build-arg PYTHON_IMAGE="$(pin python_image python:3.12.16-slim-trixie)" --build-arg GUARD_LEVEL=test \
+    --build-arg PYTHON_IMAGE="$python" --build-arg GUARD_LEVEL=test \
     -t "$guard" "$repo" || { say "the protected core did not build"; exit 1; }
 fi
 
@@ -143,13 +155,13 @@ docker run --rm --user 0:0 -v "$project-guard-files:/opt/rouh-guard:ro" -v "${pr
 say "starting the stack"
 "${compose[@]}" up -d 2>&1 | tail -5
 healthy=""
-for i in $(seq 1 120); do
+for i in $(seq 1 600); do
   state="$("${compose[@]}" ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2>/dev/null)"
   bad="$(printf '%s\n' "$state" | awk -F'|' '($2=="exited" && $4!="0") || $3=="unhealthy"')"
   if [ -n "$bad" ]; then say "a part did not start: $bad"; break; fi
   waiting="$(printf '%s\n' "$state" | awk -F'|' '$2!="exited" && $3!="healthy" && $3!=""')"
   if printf '%s\n' "$state" | grep -q '^core|running|healthy' && [ -z "$waiting" ]; then healthy=1; break; fi
-  sleep 10
+  sleep 2
 done
 printf '%s\n' "$state"
 if [ -z "$healthy" ]; then

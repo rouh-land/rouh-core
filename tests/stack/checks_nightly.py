@@ -85,16 +85,7 @@ def nightly_synapse(s: Stack) -> None:
     r = s.run("core", f"cd /code && python manage.py synapse_master make --user {owner}", timeout=300)
     expect(r.returncode == 0, f"the Synapse Master could not be made: {(r.stderr or r.stdout)[-300:]}")
     subprocess.run([*s.compose, "restart", "core"], capture_output=True, timeout=300)
-    end = time.time() + 400
-    time.sleep(10)
-    while time.time() < end:
-        try:
-            code, body, _ = s.get("/healthz", cookie=False)
-        except OSError:
-            code, body = 0, ""
-        if code == 200 and '"ok":true' in body.replace(" ", ""):
-            break
-        time.sleep(5)
+    s.on_newest(400)
     end = time.time() + 120
     found = []
     while time.time() < end and not found:

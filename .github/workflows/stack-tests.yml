@@ -21,7 +21,8 @@
 #   - by hand, or for a branch proof/stack-*, while the containers' side is being built.
 #
 # Nothing here is published and no image is pushed: the images are built into the runner's own
-# Docker and thrown away. The base's layers are read from base.yml's cache.
+# Docker and thrown away. The base's layers are read from base.yml's cache, by Docker's own builder: a
+# builder of its own (setup-buildx-action) spent a minute of every part packing the image and unpacking it.
 
 name: Stack test
 
@@ -36,9 +37,9 @@ permissions:
   packages: read
 
 # Called from "Tests on main", github.workflow is that workflow's name, and its own concurrency
-# decides; a branch's newer push cancels its older run.
+# decides, so each such run is a group of its own; a branch's newer push cancels its older run.
 concurrency:
-  group: stack-test-${{ github.workflow }}-${{ github.ref }}
+  group: stack-test-${{ github.workflow == 'Stack test' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.workflow == 'Stack test' }}
 
 env:
@@ -50,12 +51,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The parts of tests/stack/smoke.py, PARTS; one missing here fails "Every part together". The
+        # longest first and the shortest last, on both kinds of machine: with two runs at once, the
+        # last ones wait for a free machine (GitHub's twenty at once).
+        part: [updates-sensitive, changes, features, updates, genes]
         arch: [amd64, arm64]
-        # The parts of tests/stack/smoke.py, PARTS; one missing here fails "Every part together".
-        part: [features, genes, changes, updates, updates-sensitive]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    # The whole check takes 95 to 100 minutes (25 December 2026): at 100 a run with no fault in it was stopped
-    # (run 875 of Tests on main) and no release could be made. Room above that, never a check left out.
+    # A part takes 10 to 13 minutes (26 December 2026). Room well above that, never a check left out: a limit
+    # too near stopped a run with no fault in it, and no release could be made (run 875 of Tests on main).
     timeout-minutes: 60
     env:
       ARCH: ${{ matrix.arch }}
@@ -72,8 +75,6 @@ jobs:
             sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
             df -h / | tail -1
           fi
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
 
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6  # v4.7.0
         with:
