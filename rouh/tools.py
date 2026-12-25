@@ -16792,8 +16792,9 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         held = unrestricted.command_still_asks(command)
         why = "Your own chat, in Unrestricted: the whole command ran."
         if held:
-            said = {**said, "detail": f"{command}\n\nAsked even in Unrestricted: "
-                                      f"{unrestricted.STILL_ASKS[held]}."}
+            # Why first: the card shows the start of this, and the rest only when opened.
+            said = {**said, "detail": f"Asked even in Unrestricted: {unrestricted.STILL_ASKS[held]}."
+                                      f"\n\n{command}"}
             verdict = await self.gate.ask("run_command", said, emit, args={"command": command})
             if verdict != permissions.ALLOW:
                 return untrusted.ours(self.gate.refusal("run_command", said, verdict))

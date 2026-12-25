@@ -189,17 +189,18 @@ def still_asks(name: str, args: dict | None, who=None) -> str:
 #: A whole command the owner's chat runs in Unrestricted (`tools._run_command`) that still waits
 #: for their yes, by what it does: each pattern, and the `STILL_ASKS` key it is. On the side of
 #: asking for what deletes for good, and nothing else: a command that writes, chains, redirects or
-#: reaches the network runs at once (Petar, 28 November 2026).
+#: reaches the network runs at once (Petar, 28 November 2026). Each reads one command of a line:
+#: an ``rm`` and the ``-r`` of a ``grep`` on the next line are two.
 _COMMAND_HELD = (
-    (r"\brm\b[^|;&]*\s-(?:[a-zA-Z]*[rR][a-zA-Z]*)\b|\brm\b[^|;&]*--recursive", DELETES_FOR_GOOD),
+    (r"\brm\b[^|;&\n]*\s-(?:[a-zA-Z]*[rR][a-zA-Z]*)\b|\brm\b[^|;&\n]*--recursive", DELETES_FOR_GOOD),
     (r"\b(?:shred|wipefs|mkfs(?:\.\w+)?|blkdiscard)\b", DELETES_FOR_GOOD),
-    (r"\bdd\b[^|;&]*\bof=", DELETES_FOR_GOOD),
-    (r"\bfind\b[^|;&]*\s-delete\b", DELETES_FOR_GOOD),
-    (r"\bgit\b[^|;&]*\bpush\b[^|;&]*(?:\s--force\b|\s-f\b|\s--delete\b|\s:[\w/.-]+)", DELETES_FOR_GOOD),
-    (r"\bgit\b[^|;&]*\b(?:clean\s+-[a-zA-Z]*f|branch\s+-D|reset\s+--hard|stash\s+(?:drop|clear)|"
+    (r"\bdd\b[^|;&\n]*\bof=", DELETES_FOR_GOOD),
+    (r"\bfind\b[^|;&\n]*\s-delete\b", DELETES_FOR_GOOD),
+    (r"\bgit\b[^|;&\n]*\bpush\b[^|;&\n]*(?:\s--force\b|\s-f\b|\s--delete\b|\s:[\w/.-]+)", DELETES_FOR_GOOD),
+    (r"\bgit\b[^|;&\n]*\b(?:clean\s+-[a-zA-Z]*f|branch\s+-D|reset\s+--hard|stash\s+(?:drop|clear)|"
      r"reflog\s+expire|gc\s+--prune)", DELETES_FOR_GOOD),
-    (r"\bdocker\b[^|;&]*\b(?:volume\s+(?:rm|prune)|system\s+prune|rm\b[^|;&]*\s-v\b|"
-     r"compose\b[^|;&]*\bdown\b[^|;&]*\s-v\b)", DELETES_FOR_GOOD),
+    (r"\bdocker\b[^|;&\n]*\b(?:volume\s+(?:rm|prune)|system\s+prune|rm\b[^|;&\n]*\s-v\b|"
+     r"compose\b[^|;&\n]*\bdown\b[^|;&\n]*\s-v\b)", DELETES_FOR_GOOD),
     (r"(?i)\b(?:drop\s+(?:table|database|schema)|truncate\s+table|delete\s+from)\b", DELETES_FOR_GOOD),
     (r"\b(?:ssh-copy-id)\b|authorized_keys", OUTSIDER_ACCESS),
 )
@@ -207,10 +208,13 @@ _COMMAND_HELD = (
 
 def command_still_asks(command: str) -> str:
     """The `STILL_ASKS` key a whole command is, or "": what the owner's chat asks them first even
-    in Unrestricted (`tools._run_command`). Standard library only."""
+    in Unrestricted (`tools._run_command`). A command clearing up the temporary folder it made
+    itself deletes nothing of theirs (`rouh/throwaway.py`). Standard library only."""
     import re
 
-    text = str(command or "")
+    from .throwaway import without_cleanups
+
+    text = without_cleanups(str(command or "").replace("\\\n", " "))
     for pattern, key in _COMMAND_HELD:
         if re.search(pattern, text):
             return key

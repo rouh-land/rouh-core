@@ -41,6 +41,6 @@
       "unrestricted_action"
     ],
     "jobs": [],
-    "remove": "rouh/unrestricted.py and its calls in rouh/job_gateway.py (_unrestricted), rouh/tools.py (_unrestricted_passes, CALLING), rouh/brain.py (Permissions mode) and rouh/cloudflare.py (_undo, put_back); rouh/web/permissions.py and its addresses in rouh/project/urls.py; permissionspage.js and permissionspage.css, the permissions section in rouh/templates/rouh/index.html and its entry in settingsPages (app/runs.js); rouh/models/mode.py and this manifest; drop the three tables with a migration."
+    "remove": "rouh/unrestricted.py, rouh/throwaway.py and their calls in rouh/job_gateway.py (_unrestricted), rouh/tools.py (_unrestricted_passes, CALLING), rouh/brain.py (Permissions mode) and rouh/cloudflare.py (_undo, put_back); rouh/web/permissions.py and its addresses in rouh/project/urls.py; permissionspage.js and permissionspage.css, the permissions section in rouh/templates/rouh/index.html and its entry in settingsPages (app/runs.js); rouh/models/mode.py and this manifest; drop the three tables with a migration."
   }
 }

@@ -315,6 +315,48 @@ def still_asks() -> None:
         _set_mode(who, "restricted")
 
 
+#: Commands that only clear up after themselves, which run at once in the owner's chat (Petar,
+#: 25 December 2026, whose yes was asked for the first of them, Decision 587).
+CLEARS_UP = (
+    'set -e; d=$(mktemp -d); cd $d; gh repo clone team/site r -- --depth 1 -q; cd r; for f in $(git '
+    "ls-files | grep -E 'models(/.*)?\\.py$'); do echo \"## $f\"; done; cd /; rm -rf $d",
+    'd="$(mktemp -d)" && git clone -q x "$d/r" && ls "$d/r"; rm -rf "$d"',
+    "work=$(mktemp -d /tmp/look.XXXX)\nls ~ > $work/a\nrm -r -f -- \"${work:?}\" 2>/dev/null || true",
+    "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; cd $d; git clone -q x",
+    "rm -rf /tmp/look; git clone -q x /tmp/look && ls /tmp/look",
+    "rm -f /tmp/list.txt\ngrep -r word /srv",
+)
+#: And ones that may take something of the owner's with them, which still wait.
+MAY_LOSE = (
+    "rm -rf ~/photos", "rm -rf $d", "d=/srv/files; rm -rf $d", "rm -rf /tmp/a/b", "rm -rf /tmp/*",
+    "rm -rf /tmp/..", "rm -rf /tmp", "d=$(mktemp -d); rm -rf $d ~/photos", "d=$(mktemp -d); rm -rf $d/*",
+    "d=$(mktemp -d); rm -rf $d/home", "d=$(mktemp -d); d=/srv; rm -rf $d", "rm -rf $d; d=$(mktemp -d)",
+    "d=$(mktemp -d); read d < f; rm -rf $d", "d=$(mktemp -d); for d in /srv/*; do rm -rf $d; done",
+    "d=$(mktemp -d); mv ~/photos $d; rm -rf $d", "(d=$(mktemp -d)); rm -rf $d",
+    "d=$(mktemp -d || echo /srv); rm -rf $d", "HOME=$(mktemp -d); rm -rf $HOME",
+    "d=$(mktemp -d); ssh box 'cd /; rm -rf $d'", "d=$(mktemp -d); rm -rf $d; rm -rf ~/photos",
+    "d=$(mktemp -d); ls | xargs rm -rf", "d=$(mktemp -d) ls; rm -rf $d",
+    "d=$(mktemp -d); bash <<X\nrm -rf $d\nX", "d=$(mktemp -d); : ${d:=/srv}; rm -rf $d",
+    "d=$(mktemp -d); rsync -a --remove-source-files ~/p $d; rm -rf $d", "rm \\\n  -rf ~/photos",
+    "d=$(mktemp -d); rm -rf $d; git push --force", "psql -c 'drop table people'",
+    "d=$(mktemp -d); echo `ls`; rm -rf $d", "git branch -D old", "find /srv -delete",
+)
+
+
+@check("unrestricted", "a command that clears up its own temporary folder runs at once",
+       "in the owner's chat under Unrestricted, removing the folder the command itself made with mktemp "
+       "is not deleting their data, while every removal that may take something of theirs still asks")
+def clears_up_after_itself() -> None:
+    from rouh import unrestricted
+
+    asked = [c for c in CLEARS_UP if unrestricted.command_still_asks(c)]
+    expect(not asked, f"asked for clearing up after itself: {asked}")
+    let = [c for c in MAY_LOSE if unrestricted.command_still_asks(c) != unrestricted.DELETES_FOR_GOOD]
+    expect(not let, f"ran without a yes, though it may delete for good: {let}")
+    expect(unrestricted.command_still_asks("echo key >> ~/.ssh/authorized_keys")
+           == unrestricted.OUTSIDER_ACCESS, "letting somebody else in was not kept for the owner")
+
+
 # --- 5. The debris of 191-02 package 1.7 ------------------------------------------------------
 
 

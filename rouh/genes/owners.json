@@ -3954,6 +3954,7 @@
   },
   "unrestricted-mode": {
    "files": [
+    "rouh/throwaway.py",
     "rouh/unrestricted.py",
     "rouh/models/mode.py",
     "rouh/web/permissions.py",
