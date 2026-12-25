@@ -160,7 +160,9 @@ def main(argv: list[str] | None = None) -> int:
         body = Path(a.file).read_bytes()
         check_record(json.loads(body))
         req = urllib.request.Request(f"{mac_release.SITE}/windows/wsl/publish", data=body, method="POST",
-                                     headers={"Content-Type": "application/json"})
+                                     headers={"Content-Type": "application/json",
+                                              # Cloudflare in front of rouh.land refuses Python's own name (1010)
+                                              "User-Agent": mac_release.UA})
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 print(resp.status, resp.read().decode()[:400])

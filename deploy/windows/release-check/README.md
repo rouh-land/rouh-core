@@ -2,7 +2,7 @@
 
 `windows-release-check.ps1` is what a real Windows 11 computer proves before rouh.land offers Rouh to Windows, and again for each release (task 186, step 186-06).
 GitHub's Windows machines cannot run WSL2, so it runs on Rouh's own Windows test computer: by hand, or as the self-hosted runner of `.github/workflows/windows-release-check.yml`, which writes each result to the branch `windows-checks`.
-No computer is bought for it: Petar, 25 December 2026, "I have Windows machines. I can always test it." So it runs by hand on one of those, one with no Rouh on it, because the check installs a Rouh and wipes it.
+There is no such computer yet. Rouh recommends one of the owner's own Windows 11 machines, by hand, over buying one; which one is the owner's to decide. It must have no Rouh on it, because the check installs a Rouh and wipes it.
 
 ## What it checks
 
@@ -17,7 +17,7 @@ A person adds, on the same computer, what a script cannot: a restart of Windows 
 
 ## The test computer
 
-Not being bought (above). What one kept only for this would need, as of 14 November 2026:
+What a computer kept only for this would need, as of 14 November 2026, if one is ever bought:
 
 - **A small Windows 11 Pro PC**, about 400 to 600 euros: an Intel or AMD processor with virtualisation (VT-x or AMD-V) in its firmware, 4 cores or more, **16 GB of memory** (Rouh's Linux takes half), **a 512 GB SSD**, wired Ethernet, and a firmware setting to power on after a power cut. Windows 11 Pro rather than Home only for Remote Desktop, so a job can be watched; WSL2 runs on both.
 - It stays on, signed in to a local account made for it, and runs GitHub's self-hosted runner as a service with the labels `self-hosted, windows, wsl2` (Settings, Actions, Runners, New self-hosted runner, in rouh-land/rouh-core).
