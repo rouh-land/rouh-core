@@ -1612,6 +1612,20 @@ def quiet() -> str:
     return ""
 
 
+#: What a look says when a release is due and only a quiet moment is missing, before what is going on.
+BUSY = "waiting for a quiet moment: "
+
+
+async def quiet_soon(most: float, every: float = 60.0) -> None:
+    """Until this Rouh is quiet, `most` seconds at most. A release that is due was looked at again only
+    half an hour later, so the more a Rouh was used, the more of those looks found it busy and the
+    later it was updated (25 December 2026)."""
+    end = time.monotonic() + most
+    await asyncio.sleep(min(every, most, 5.0))
+    while quiet() and time.monotonic() < end:
+        await asyncio.sleep(max(0.0, min(every, end - time.monotonic())))
+
+
 async def ride_once() -> str:
     """One look of the ride along; what it did, as a few words, kept for the page."""
     said = await _ride_once()
@@ -1675,7 +1689,7 @@ async def _ride_once() -> str:
     busy = quiet()
     if busy:
         log.info("a newer Rouh is waiting for a quiet moment (%s)", busy)
-        return "waiting: " + busy
+        return BUSY + busy
     _change(auto_at=time.time())
     try:
         await update(None, by="riding along")
@@ -1705,9 +1719,10 @@ class Watch:
     async def _loop(self) -> None:
         await asyncio.sleep(20)
         while True:
+            said = ""
             try:
                 if _guard():
-                    await ride_once()
+                    said = await ride_once()
                 if makes_releases():
                     from . import code_release
 
@@ -1724,5 +1739,8 @@ class Watch:
             s = state()
             out = (s.get("pending") or s.get("continue_update") or ((s.get("run") or {}).get("id") and not s["run"].get("done"))
                    or ((s.get("run") or {}).get("done") or {}).get("cut_off"))
+            if not out and said.startswith(BUSY):
+                await quiet_soon(every)
+                continue
             # While an update's run is out, a minute at most: a run that died is written down as stopped soon.
             await asyncio.sleep(min(every, 60) if out else every)
