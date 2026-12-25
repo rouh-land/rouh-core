@@ -1295,19 +1295,62 @@ def _report_installs(org: str, mem, got: dict) -> None:
 # --- the catalogue and the matches -----------------------------------------------------------------
 
 
+#: The most genes asked for in one request (rouh.land's `pool.changes.MOST`).
+CHUNK = 300
+
+
+def _tag(nd: dict) -> str:
+    """A gene's tag as rouh.land makes it (`pool.changes`), for a copy taken before tags were kept with it."""
+    bare = {k: v for k, v in nd.items() if k not in ("mine", "tag")}
+    return hashlib.sha256(json.dumps(bare, sort_keys=True, default=str, separators=(",", ":")).encode()).hexdigest()[:12]
+
+
+def _changes(mem) -> dict | None:
+    """The whole catalogue, made of this Rouh's own copy and only the genes it lacks; None when nothing changed.
+
+    Every Rouh fetched all of it every hour, 20 MB by 25 December 2026, for the few genes that had changed. The index
+    names every gene there is, so one that was hidden, blocked or withdrawn is left out here the same hour."""
+    old = mem.catalogue or {}
+    index = call(mem, "POST", "api/catalogue/index", {"etag": old.get("etag") or ""})
+    if index.get("same"):
+        return None
+    if not isinstance(index.get("families"), list) or not index.get("etag"):
+        raise Refused(f"The {NAME}'s index was not one.")
+    have = {nd["id"]: nd for f in old.get("families") or [] for nd in f.get("nodes") or [] if nd.get("id")}
+    lack = [i for f in index["families"] for i, tag in f["nodes"]
+            if i not in have or (have[i].get("tag") or _tag(have[i])) != tag]
+    new = {}
+    for at in range(0, len(lack), CHUNK):
+        got = call(mem, "POST", "api/catalogue/nodes", {"ids": lack[at:at + CHUNK]})
+        new.update({nd["id"]: nd for nd in got.get("nodes") or []})
+    mine, gone, families = set(index.get("mine") or []), set(lack) - set(new), []
+    for f in index["families"]:
+        # One that went away between the two questions is left out; the next index does not name it either.
+        nodes = [{**(new.get(i) or have[i]), "mine": i in mine, "tag": tag} for i, tag in f["nodes"]
+                 if i in new or (i in have and i not in gone)]
+        if nodes:
+            families.append({"id": f["id"], "name": f["name"], "identity": f["identity"], "nodes": nodes})
+    return {"families": families, "at_least": index.get("at_least"), "etag": index["etag"]}
+
+
 def refresh(org: str) -> dict:
     mem = membership(org)
     if mem is None or mem.status != "member":
         raise Refused(f"This Rouh has not joined the {NAME}.")
     try:
-        got = call(mem, "GET", "api/catalogue")
+        try:
+            got = _changes(mem)
+        except Refused as exc:
+            # A Pool on older code has no index, and is asked for all of it as before.
+            log.info("the Pool's index was not read, so the whole catalogue is: %s", exc)
+            whole = call(mem, "GET", "api/catalogue")
+            got = {"families": whole.get("families") or [], "at_least": whole.get("at_least")}
     except Refused as exc:
         _fail(mem, str(exc))
         raise
-    _m().PoolMembership.objects.filter(id=mem.id).update(catalogue={"families": got.get("families") or [],
-                                                                    "at_least": got.get("at_least")},
-                                                         catalogue_at=_now(), error="", updated_at=_now())
-    return got
+    new = {} if got is None else {"catalogue": got}
+    _m().PoolMembership.objects.filter(id=mem.id).update(catalogue_at=_now(), error="", updated_at=_now(), **new)
+    return got or mem.catalogue
 
 
 MATCH_SYSTEM = """You match genes from the Gene Pool to one person's own Rouh, their personal AI assistant.
