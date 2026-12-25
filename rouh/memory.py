@@ -1476,16 +1476,17 @@ class Memory:
         Fork on the box a message is edited in asks the new words in a fork
         rather than here (`rouh/forks.py`). As with an edit asked again in
         place (`another_try`), the words change and the files do not: `root`
-        is the exchange the fork comes off just above, `files` the ids of what
-        the question was asked with, and `uploaded_in` the chat they are kept
-        under. None when there is no such message in this chat.
+        is the exchange the fork comes off just above, `files` what the question
+        was asked with, each with the key it is kept under (two files of one
+        message can be under two), and `uploaded_in` the first of those keys. None when there is no such message in this chat.
         """
         root = self._question_row(session_id, message_id)
         if root is None:
             return None
         was, _note = self._question_of(root)
         marks = attachments.markers_in(was)
-        return {"root": root, "files": [m["id"] for m in marks if m.get("id")],
+        return {"root": root, "files": [{"id": m["id"], "session_id": m.get("session_id") or ""}
+                                        for m in marks if m.get("id")],
                 "uploaded_in": next((m["session_id"] for m in marks if m.get("session_id")), "")}
 
     def versions(self, root: int) -> list[dict]:

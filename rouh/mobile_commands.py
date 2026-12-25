@@ -935,7 +935,9 @@ def _keep_file(rec: dict, cmd: dict, f: dict) -> dict:
         f"phone-{cmd['name'].split('.')[1]}-{time.strftime('%Y-%m-%d-%H%M')}")
     if not name.lower().endswith("." + FILE_TYPES[media]):
         name = f"{name}.{FILE_TYPES[media]}"
-    kind, ident = ("task", cmd["task"]) if _task_path(cmd.get("task") or "") else ("chat", f"phone-{rec['id']}")
+    # A command names its task by its number ("58", "58-03"); its files are kept under the task's id.
+    task = filestore.task_id(cmd["task"]) if _task_path(cmd.get("task") or "") else ""
+    kind, ident = ("task", task) if task else ("chat", f"phone-{rec['id']}")
     folder = filestore.make_dir(filestore.folder_of(kind, ident))
     path = os.path.join(folder, filestore.free_name(folder, name))
     with open(path, "wb") as fh:

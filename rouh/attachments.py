@@ -906,7 +906,9 @@ class Attachments:
             if not sid.startswith(("task-", "project-")):
                 filestore.add_owner(twin.id, "chat", sid)
             log.info("%s is the same as file %s, kept once", name, twin.id)
-            return filestore.record_of(twin)
+            # Under the key it was given here, not the one the first copy came in by: that key is
+            # what the message, the page and the search index find it by from now on.
+            return {**filestore.record_of(twin), "session_id": sid}
         att_id = uuid.uuid4().hex[:16]
         home = filestore.home_of_key(sid)
         filestore.make_dir(home)
@@ -1022,7 +1024,7 @@ class Attachments:
         A file kept before the list (`{data dir}/attachments/{session}/{id}`) is still
         found where it was until it is moved into its home (`manage.py files_migrate`).
         """
-        sid, aid = safe_id(session_id), safe_id(att_id)
+        sid, aid = safe_id(filestore.key(session_id)), safe_id(att_id)
         if not sid or not aid:
             return None
         found = filestore.find(sid, aid)
@@ -1048,6 +1050,15 @@ class Attachments:
         if not isinstance(record, dict) or not os.path.isfile(record.get("path", "")):
             return None
         return record
+
+    def of_marker(self, block: dict) -> dict | None:
+        """The record of a file a stored message carries, wherever it is filed now.
+
+        By the key it was given under, and else by its own id: filed with a task or moved to
+        another, it is still the file the person attached here.
+        """
+        att_id = str(block.get("id") or "")
+        return self.get(str(block.get("session_id") or ""), att_id) or filestore.by_id(att_id)
 
     def listing(self, session_id: str) -> list[dict]:
         """Every file kept under one key, oldest first.
@@ -1450,6 +1461,12 @@ def _path_block(record: dict, why: str) -> dict:
     }
 
 
+def _not_opened(record: dict) -> str:
+    """What the model is told of an attached file that cannot be opened: what is known, and no more."""
+    return (f"Attached file {record.get('name') or 'with no name'} could not be opened: "
+            f"{filestore.why_not(str(record.get('id') or ''))}.")
+
+
 def _seen(record: dict, store: Attachments) -> dict | None:
     """`store.for_model`, with a file that cannot be read back taken as None."""
     try:
@@ -1512,8 +1529,7 @@ def anthropic_blocks(record: dict, store: Attachments, inline: bool = True,
     except OSError:
         return [{
             "type": "text",
-            "text": f"Attached file {record['name']} could not be read back from "
-                    f"{record.get('path', 'disk')}.",
+            "text": _not_opened(record),
         }]
 
     if kind == "image":
@@ -1604,7 +1620,8 @@ def _made_block(record: dict, made: dict, role: str) -> dict:
     at all: the API refuses one.
     """
     name = record.get("name") or "a file"
-    where = record.get("path") or "(no longer on disk)"
+    where = f"Saved at {record['path']}" if record.get("path") else (
+        "It could not be opened now: " + filestore.why_not(str(record.get("id") or "")))
     ident = record.get("id") or ""
     kind = made.get("kind") if isinstance(made, dict) else ""
     if kind == "drawn":
@@ -1622,13 +1639,13 @@ def _made_block(record: dict, made: dict, role: str) -> dict:
             how += " with the person's pictures " + ", ".join(map(str, made["references"]))
         text = (f"[A picture Rouh showed in the chat here: {name} (id {ident}, {size}{how} by "
                 f"{made.get('by') or 'a provider'} {made.get('model') or ''}) from the words: "
-                f"\"{made.get('prompt') or ''}\". Saved at {where}.]")
+                f"\"{made.get('prompt') or ''}\". {where}.]")
     elif kind == "clip":
         sound = "with sound" if made.get("sound") else "without sound"
         text = (f"[A video clip Rouh showed in the chat here: {name} (id {ident}, "
                 f"{made.get('seconds') or '?'} seconds, {sound}, made by {made.get('label') or made.get('model') or 'a model'} "
                 f"on {made.get('by') or 'a provider'}) from the words: \"{made.get('prompt') or ''}\". "
-                f"Saved at {where}.]")
+                f"{where}.]")
     elif kind == "area":
         text = (f"[The person painted an area of picture {made.get('from') or ''} to change, "
                 f"shown to them as {name}.]")
@@ -1636,7 +1653,7 @@ def _made_block(record: dict, made: dict, role: str) -> dict:
         text = f"[The picture {name} (id {ident}), shown again here.]"
     else:
         who = "Rouh" if role == "assistant" else "The person"
-        text = f"[{who} showed the file {name} (id {ident}) here. Saved at {where}.]"
+        text = f"[{who} showed the file {name} (id {ident}) here. {where}.]"
     return {"type": "text", "text": text}
 
 
@@ -1652,12 +1669,16 @@ def expand(content, store: Attachments, budget: int, role: str = "user") -> tupl
     out = []
     for block in content:
         if isinstance(block, dict) and block.get("type") == "attachment":
-            record = store.get(block.get("session_id", ""), block.get("id", "")) or dict(block)
-            record.setdefault("path", "(no longer on disk)")
+            record = store.of_marker(block)
+            missing = record is None
+            record = record or dict(block)
             record.setdefault("size", 0)
             made = block.get("made")
             if isinstance(made, dict) or role == "assistant":
                 out.append(_made_block(record, made if isinstance(made, dict) else {}, role))
+                continue
+            if missing:
+                out.append({"type": "text", "text": _not_opened(record)})
                 continue
             seen = _seen(record, store)
             cost = sent_size(record, store, seen)

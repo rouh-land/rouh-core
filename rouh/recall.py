@@ -118,7 +118,7 @@ def answer(chat_id: str, which: str, offset: int = 0, store=None):
         marker = find_file(chat_id, which[len("file:"):])
         if marker is None:
             return f"No file {which} was attached in this chat or in the conversation it carries."
-        record = store.get(str(marker.get("session_id") or ""), str(marker.get("id") or "")) if store else None
+        record = store.of_marker(marker) if store else None
         said = (f"The {'PDF' if marker.get('kind') == 'pdf' else 'picture'} {marker.get('name') or ''} the person "
                 f"attached earlier, shown again below.")
         return untrusted.Blocks([{"type": "text", "text": said},

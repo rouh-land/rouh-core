@@ -321,15 +321,19 @@ def _keep(rec: dict, task: dict, name: str, media: str, raw: bytes) -> dict:
     import uuid
 
     from . import filestore
+    from .objectindex import task_files_key
     from .tenancy import Identity, speaking
 
-    ident = str(task.get("number") or task.get("id"))
+    # The task's own id, as every other file of a task is kept under. Until 25 December 2026 this was its
+    # number, under the key "task:<number>": the task did not list the file as its own, and a chat the
+    # same file was attached in later could not open it.
+    ident = str(task["id"])
     folder = filestore.make_dir(filestore.folder_of("task", ident))
     path = os.path.join(folder, filestore.free_name(folder, name))
     with open(path, "wb") as fh:
         fh.write(raw)
     os.chmod(path, filestore.FILE_MODE)
-    record = {"id": uuid.uuid4().hex[:16], "session_id": f"task:{ident}", "name": os.path.basename(path),
+    record = {"id": uuid.uuid4().hex[:16], "session_id": task_files_key(ident), "name": os.path.basename(path),
               "media_type": media, "kind": "image" if media.startswith("image/") else
               "pdf" if media == "application/pdf" else "file", "size": len(raw), "ts": time.time(), "path": path}
     with speaking(Identity(user_id=rec["user_id"], org_id=rec["org_id"])):

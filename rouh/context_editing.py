@@ -218,7 +218,7 @@ def file_stub(block: dict, store=None) -> dict:
     record = None
     if store is not None:
         try:
-            record = store.get(str(block.get("session_id") or ""), str(block.get("id") or ""))
+            record = store.of_marker(block)
         except Exception:  # noqa: BLE001 - a line without its place is still a line
             record = None
     where = (record or {}).get("path") or ""

@@ -175,6 +175,18 @@ def task_of_chat(chat_id: str) -> str:
         return ""
 
 
+def task_id(ref) -> str:
+    """The id of the task a number ("58"), a step's two numbers ("58-03") or an id names, or ""."""
+    try:
+        from . import taskrecord
+
+        found = taskrecord.find(taskrecord._store(), str(ref or ""))
+        return str(found.id) if found is not None else ""
+    except Exception:  # noqa: BLE001 - no database is no task
+        log.debug("could not tell which task %s is", ref, exc_info=True)
+        return ""
+
+
 def owner_of_key(session: str) -> tuple[str, str]:
     """What the key a file is given under names: ("task", id), ("project", id) or ("chat", id).
 
@@ -279,6 +291,13 @@ def owners(file_id: str) -> list[tuple[str, str]]:
                 .values_list("kind", "owner_id"))
 
 
+def key(session) -> str:
+    """The key a file is kept under, as it is written now. Rouh for Mac's files were kept under
+    "task:<number>" until 25 December 2026, and messages that carry one still say so."""
+    said = str(session or "")
+    return "task-" + said[5:] if said.startswith("task:") else said
+
+
 def find(session: str, file_id: str) -> dict | None:
     """The record of one file given under `session`, or None.
 
@@ -288,18 +307,59 @@ def find(session: str, file_id: str) -> dict | None:
     got = row(file_id)
     if got is None:
         return None
-    sid = safe_id(session)
-    if got.session != sid:
+    sid = safe_id(key(session))
+    if safe_id(key(got.session)) != sid:
         kind, ident = owner_of_key(sid)
         mine = set(owners(got.id))
         if (kind, ident) not in mine and ("chat", sid) not in mine:
             return None
+        # Under the key it was asked for by, which is how whoever asked finds it again: the key the
+        # first copy came in by may be a task's, or another chat's.
+        found = _opened(got)
+        return {**found, "session_id": sid} if found is not None else None
+    return _opened(got)
+
+
+def _opened(got) -> dict | None:
+    """The record of a file on the list, once it is really there and really in the store."""
     if not os.path.isfile(got.path) and not relocate(got):
         return None
     if not inside(got.path):
         log.warning("file %s points outside the store, at %s; not opened", got.id, got.path)
         return None
     return record_of(got)
+
+
+def by_id(file_id: str) -> dict | None:
+    """The record of one file wherever it is filed now, or None.
+
+    Only for a file a stored message carries (`Attachments.of_marker`): the message is what says
+    the chat may read it, and that does not end when the file is filed with a task or moved to
+    another. An id that came from a page or a request goes through `find`, which asks whose it is.
+    """
+    got = row(file_id)
+    return _opened(got) if got is not None else None
+
+
+def why_not(file_id: str) -> str:
+    """Why a file that was attached cannot be opened now, as the end of a sentence about it, from
+    what is really known: never that it is gone when all that is known is that it was not found."""
+    try:
+        from .models.files import File
+
+        got = File.objects.filter(id=safe_id(file_id)).first()
+    except Exception:  # noqa: BLE001
+        log.debug("could not read the file list", exc_info=True)
+        return "Rouh's list of files could not be read just now"
+    if got is None:
+        return "it is not on Rouh's list of files"
+    if got.deleted_at is not None:
+        if os.path.isfile(got.path):
+            return f"it was put in the bin, where it still is, and can be taken back out (file id {got.id})"
+        return "it was put in the bin, and the bin has been emptied"
+    if not os.path.isfile(got.path):
+        return f"Rouh's list says it is at {got.path}, and it was not found there or anywhere else in Rouh's files"
+    return f"it is at {got.path}, and could not be opened there"
 
 
 def listing(session: str) -> list[dict]:
@@ -324,7 +384,8 @@ def files_of(kind: str, ident: str) -> list[dict]:
 
 
 def relocate(got) -> bool:
-    """A file a job renamed or moved inside its owner's folder, found again by what it is.
+    """A file a job renamed or moved, found again by what it is: in its owners' folders first, then
+    anywhere in the store, where only a file with exactly its bytes counts.
 
     The list stays the authority: the new place is written into it.
     """
@@ -355,6 +416,35 @@ def relocate(got) -> bool:
                     got.path, got.name, got.updated_at = path, name, time.time()
                     got.save(update_fields=["path", "name", "updated_at"])
                     return True
+    return _found_elsewhere(got)
+
+
+def _found_elsewhere(got) -> bool:
+    """A file moved out of its owners' folders by hand, into another task's say, found by its bytes.
+
+    Never by its inode alone, which the disk gives to another file once this one is deleted. A file
+    that is on the list as another one is that one's, and is left to it.
+    """
+    from .models.files import File
+
+    if not got.sha256:
+        return False
+    for kind in FOLDERS.values():
+        for top, _dirs, names in os.walk(os.path.join(root(), kind)):
+            for name in names:
+                path = os.path.join(top, name)
+                try:
+                    if os.path.islink(path) or os.path.getsize(path) != got.size \
+                            or sha256_of(path) != got.sha256:
+                        continue
+                except OSError:
+                    continue
+                if File.objects.filter(path=path, deleted_at__isnull=True).exclude(id=got.id).exists():
+                    continue
+                log.info("file %s was moved to %s; the list says so now", got.id, path)
+                got.path, got.name, got.updated_at = path, name, time.time()
+                got.save(update_fields=["path", "name", "updated_at"])
+                return True
     return False
 
 
@@ -659,8 +749,11 @@ def follow_chat(chat_id: str, task_id: str) -> int:
         except (LookupError, OSError):
             log.exception("file %s could not follow chat %s to task %s", one, chat, task_id)
             continue
-        FileOwner.objects.filter(file_id=one, kind="chat", owner_id=chat).delete()
         if File.objects.filter(id=one, session=chat).exists():
+            # Given in this chat, which its key still says. A file that was kept already when it was
+            # attached here has another key, so the chat stays one of its owners: that is all that
+            # says the chat may open it, and that it goes along when the chat moves again.
+            FileOwner.objects.filter(file_id=one, kind="chat", owner_id=chat).delete()
             # The task the chat belonged to before, if any, lets its files go with it.
             FileOwner.objects.filter(file_id=one, kind="task").exclude(owner_id=task_id).delete()
         moved += 1
