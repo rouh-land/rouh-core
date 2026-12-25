@@ -352,7 +352,7 @@ TYPE_MESSAGE = "rouh-frame-key"
 FIND_MESSAGE = "rouh-frame-find"
 FOUND_MESSAGE = "rouh-page-found"
 FIND_KEY_MESSAGE = "rouh-page-findkey"
-#: Ask Rouh's key (Option+Command+R, Ctrl+Alt+R off a Mac) pressed inside the page: the bar is Rouh's own,
+#: Ask Rouh's key (Option+Command+R; off a Mac Alt+R, or Ctrl+Alt+R) pressed inside the page: the bar is Rouh's own,
 #: around the frame (app/ask_box.js).
 ASK_KEY_MESSAGE = "rouh-page-askkey"
 
@@ -816,7 +816,7 @@ def find_script() -> bytes:
         b"var mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');"
         b"window.addEventListener('keydown',function(e){"
         b"if(e.code==='KeyR'&&e.altKey&&!e.shiftKey&&!e.getModifierState('AltGraph')&&(mac?e.metaKey&&!e.ctrlKey:"
-        b"e.ctrlKey&&!e.metaKey)){e.preventDefault();if(!e.repeat)try{p.postMessage({type:'" + ask_key + b"'},'*')}"
+        b"!e.metaKey)){e.preventDefault();if(!e.repeat)try{p.postMessage({type:'" + ask_key + b"'},'*')}"
         b"catch(err){}return}"
         b"if(e.defaultPrevented||e.altKey||(mac?!e.metaKey||e.ctrlKey:!e.ctrlKey||e.metaKey))return;"
         b"var k=e.key&&e.key.toLowerCase();if(k!=='f'&&k!=='g')return;e.preventDefault();"

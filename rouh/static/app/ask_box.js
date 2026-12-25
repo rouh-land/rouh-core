@@ -5,7 +5,7 @@
  * and beautiful Spotlight-like Design", with no Send, no answer in it and files beside the words: "The only goal
  * here is to get a quick chat going. Immediately after submitting this, it has to switch to that chat."
  *
- * Option+Command+R here (Ctrl+Alt+R off a Mac) opens the bar. Enter starts a new chat in Chats with the words and
+ * Option+Command+R here (Alt+R off a Mac, or Ctrl+Alt+R) opens the bar. Enter starts a new chat in Chats with the words and
  * the files (`POST /api/ask`, `rouh/mac_ask.py`), and the page goes to it.
  *
  * Outside the chain, like app/newcomer.js, and imported by app.js after it.
@@ -183,12 +183,13 @@ function talk(tries) {
 
 /* ---------- the keys ---------- */
 
-/** Option+Command+R on a Mac, Ctrl+Alt+R elsewhere, by the key's place, as Rouh for Mac reads it. Alt Gr says
+/** Option+Command+R on a Mac; elsewhere Alt+R, and Ctrl+Alt+R for when another program has taken Alt+R (the owner,
+ *  25 December 2026: "let's use Alt R and Control Alt R as backup"). By the key's place, as Rouh for Mac reads it. Alt Gr says
  *  Ctrl and Alt too on Windows, and writes a letter there: never this. @param {KeyboardEvent} e */
 function isKey(e) {
   if (e.code !== 'KeyR' || !e.altKey || e.shiftKey) return false;
   if (e.getModifierState && e.getModifierState('AltGraph')) return false;
-  return MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+  return MAC ? e.metaKey && !e.ctrlKey : !e.metaKey;
 }
 
 window.addEventListener('keydown', function (e) {

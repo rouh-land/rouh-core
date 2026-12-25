@@ -27,7 +27,7 @@ Everything but the must-keep list. The bar of 0.5.24, with its answer card, its 
 
 ## Must keep
 
-- Option+Command+R (Ctrl+Alt+R on Windows and Linux) opens it and puts it away; so does Escape, and a press outside. One press opens one bar.
+- Option+Command+R (Alt+R on Windows and Linux, with Ctrl+Alt+R as the backup) opens it and puts it away; so does Escape, and a press outside. One press opens one bar.
 - Cmd+R and Ctrl+R still reload.
 - Enter sends. No Send button, no answer, no New question.
 - Files and pictures: by button, by paste, by dragging in.

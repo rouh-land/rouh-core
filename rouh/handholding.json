@@ -1885,8 +1885,8 @@
        "Search chats, tasks, pages, runs and Rouh's own pages"
       ],
       [
-       "Ctrl+Alt+R",
-       "Ask Rouh from any screen: type, add files if you like and press Enter, and it opens as a new chat in Chats. On a Mac it is Option+Command+R, and with Rouh for Mac it works from any app"
+       "Alt+R",
+       "Ask Rouh from any screen: type, add files if you like and press Enter, and it opens as a new chat in Chats. Ctrl+Alt+R does the same, for when another program has taken Alt+R. On a Mac it is Option+Command+R, and with Rouh for Mac it works from any app"
       ],
       [
        "Ctrl+B",

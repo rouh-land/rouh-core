@@ -5973,7 +5973,7 @@
   },
   "ask-rouh": {
    "name": "Ask Rouh, one bar anywhere",
-   "what": "Option+Command+R (Ctrl+Alt+R on Windows and Linux) opens one bar over whatever is on the screen, on the Mac, in Rouh's window and in a browser: words, files and pictures go with Enter into a new chat in Chats, and Rouh comes forward on it, already answering.",
+   "what": "Option+Command+R (Alt+R on Windows and Linux, with Ctrl+Alt+R as the backup) opens one bar over whatever is on the screen, on the Mac, in Rouh's window and in a browser: words, files and pictures go with Enter into a new chat in Chats, and Rouh comes forward on it, already answering.",
    "files": [
     "rouh/mac_ask.py",
     "rouh/web/ask.py",
