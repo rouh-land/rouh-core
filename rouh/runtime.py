@@ -8758,6 +8758,14 @@ async def startup() -> None:
         await asyncio.to_thread(service_keys.start)
     except Exception:  # noqa: BLE001 - the settings file's still work
         log.exception("the keys kept in Settings could not be taken up")
+    # The setup code of an installation from before it was replaced when its owner was made, and kept out of
+    # the log: replaced once, before any request is answered (`rouh/web/firstrun.py`).
+    try:
+        from rouh.web import firstrun
+
+        await asyncio.to_thread(firstrun.retire_old_code)
+    except Exception:  # noqa: BLE001 - the next start tries again
+        log.exception("the setup code from before could not be replaced")
     # A deploy is the one job that cannot report its own result: the process
     # that started it is the process the restart kills. This process starting
     # is that result, so the card is finished here, before any tab can connect

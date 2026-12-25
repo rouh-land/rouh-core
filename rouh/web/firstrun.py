@@ -81,7 +81,9 @@ any port forward puts a Mac's page on the internet.
 The code is also how the owner signs in again
 from this machine: the file stays once the owner is made, a right code signs
 the owner in, and a new code is written in its place at once, so an address
-that was used is dead. That is Rouh for Mac's Open Rouh, unchanged: it opens
+that was used is dead. The address that opened the first run is one of those:
+a new code is written the moment the owner is made (`retire_code`), and once at
+the first start of an installation from before that (`retire_old_code`). That is Rouh for Mac's Open Rouh, unchanged: it opens
 the coded address for as long as the file is there. Signing in through the
 birth service's accounts replaces it once that service offers them.
 
@@ -229,6 +231,50 @@ def new_code() -> str:
             pass
         raise
     return code
+
+
+#: Which setup codes have been replaced, in `AppState`: "before" once the code of an installation with
+#: no owner yet was, "owner" once it was after the owner was made. Never set while neither has happened.
+RETIRED_KEY = "setup_code_retired"
+
+
+def _retired(said: str) -> None:
+    from rouh.models import AppState
+
+    AppState.objects.update_or_create(key=RETIRED_KEY, defaults={"value": said})
+
+
+def retire_code() -> None:
+    """The owner has just been made: the code that opened the first run is dead, and a new one is in its
+    file for the next sign-in from this machine. Until 25 December 2026 it was replaced only when it was next
+    used, so the code in an old log (`HideSetupCodes`) still signed in as the owner. Never raises: the owner
+    is made, and the next start tries again (`retire_old_code`)."""
+    try:
+        if new_code():
+            _retired("owner")
+    except Exception:  # noqa: BLE001 - the first run goes on
+        log.exception("first run: the setup code could not be replaced after the owner was made")
+
+
+def retire_old_code() -> bool:
+    """At a start, before any request: replace, once, a code that may be in a log from before `HideSetupCodes`.
+    With an owner, unless it was replaced since they were made (`retire_code`); with none yet, once too, because
+    that code could claim the Rouh. Not a hosted Rouh's with no owner: its customer was shown the link with that code
+    once (`rouh/hosted.py`), and it is replaced when they become the owner. Nobody's log is touched, and
+    Rouh for Mac, ``rouh open`` and ``setup_link`` read the new code from the file."""
+    from rouh import hosted
+    from rouh.models import AppState
+
+    if not _code():
+        return False
+    held = AppState.objects.filter(key=RETIRED_KEY).values_list("value", flat=True).first() or ""
+    owner = has_owner()
+    if held == "owner" or (not owner and (held or hosted.enabled() or code_expired())):
+        return False
+    new_code()
+    _retired("owner" if owner else "before")
+    log.info("first run: the setup code from before was replaced, so one in an old log opens nothing")
+    return True
 
 
 #: How long a setup code lasts while the Rouh has no owner (task 176, step 176-25): set by the Linux
@@ -603,6 +649,7 @@ def _make(request: HttpRequest, connected: bool = False) -> tuple[object | None,
                      no_migrate=True, verbosity=0)
     except CommandError as exc:
         return None, said, {"email": str(exc)}
+    retire_code()
     user = accounts.get_user(email)
     user.set_password(password)
     user.save(update_fields=["password"])

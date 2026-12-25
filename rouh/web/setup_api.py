@@ -10,7 +10,8 @@ owner's settings (``firstrun.SETTING``), the same helpers, the same calls to rou
 **Who may call.** Only whoever holds the setup code: Rouh for Mac reads it from the core's file
 (`firstrun.code_file`) through Docker on the Mac, and sends it as ``Authorization: Bearer <code>``.
 Unlike ``/setup?code=``, which ends up in a browser's history and so is used once, the header never
-leaves the Mac, and the code is not replaced by a call here. Everything under ``/setup`` is refused
+leaves the Mac, and the code is not replaced by a call here, except by the one that makes the owner
+(``you``): the app reads the file again when a code is refused. Everything under ``/setup`` is refused
 through the relay (`relay.local_only`), so none of this is reachable from a phone or the internet.
 
 **What an Independent Rouh sends.** Nothing, to anybody: ``you`` with ``kind=independent`` makes
@@ -294,6 +295,11 @@ def _make_owner(said: dict, password: str = "") -> tuple[object | None, dict]:
                      zone=zone.key if zone else "", no_migrate=True, verbosity=0)
     except CommandError as exc:
         return None, {"email": str(exc)}
+    # The code may have been in an address, and so in an old log, before the owner was made. Not for the
+    # terminal: `rouh setup` wrote it afresh a moment ago, sends it in a header only, and keeps it for all its
+    # questions. That one is replaced at the next start (`firstrun.retire_old_code`).
+    if said.get("by") != "terminal":
+        firstrun.retire_code()
     user = accounts.get_user(email)
     if password:
         user.set_password(password)
