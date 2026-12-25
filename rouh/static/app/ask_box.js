@@ -290,4 +290,14 @@ function pasted(dt) {
     history.replaceState(history.state, '', location.pathname + (asked.toString() ? '?' + asked : '') + location.hash);
     talk();
   }
+  // Words ready to send, from another page of the person's own, such as an item of rouh.land's launch room
+  // ("Talk to Rouh about this"): put in the bar for them to read, change and send. Never sent from here.
+  var ready = (asked.get('ask') || '').trim().slice(0, 600);
+  if (ready) {
+    asked.delete('ask');
+    history.replaceState(history.state, '', location.pathname + (asked.toString() ? '?' + asked : '') + location.hash);
+    q.value = ready;
+    keep();
+    open();
+  }
 }());

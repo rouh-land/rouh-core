@@ -1,0 +1,42 @@
+{
+  "id": "launch-room",
+  "name": "Launch room",
+  "title": "Launch room: how Rouh's launch goes on rouh.land, its one queue, its alarms and an hourly review, worked by the Creator Rouh",
+  "aliases": [
+    "launch dashboard",
+    "launch room",
+    "the queue",
+    "how is the launch going",
+    "pulse of the business",
+    "status page",
+    "support queue",
+    "mentions of rouh"
+  ],
+  "group": "machine",
+  "route": null,
+  "icon": "<path d=\"M3 12h4l2.5-7 5 14L17 12h4\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "origin": "requested",
+  "nav": {
+    "place": "none",
+    "opens": "press",
+    "press": "launch_room"
+  },
+  "touches": {
+    "permissions": [
+      "on the Creator Rouh only: asks rouh.land's launch room (POST /launch/keeper), signed with this Rouh's daily key, which rouh.land takes only from a release maker",
+      "reads status.rouh.land/state.json when rouh.land does not answer",
+      "tells the owner at once of a leak, broken payments, a story taking off or a long outage, and of each new question",
+      "starts one background job an hour at most, only when something is new, to sort the queue and prepare answers; it sends nothing",
+      "starts a repair of Rouh's own code only for an item the owner said yes to on rouh.land's page, four a day at most"
+    ],
+    "accounts": [],
+    "tables": [],
+    "jobs": [
+      "the launch room's look, every minute (runtime._launch_room_loop)",
+      "the launch room's hourly review"
+    ],
+    "remove": "Delete rouh/launch_room.py, the launch_room tool and its _launch_room handler in rouh/tools.py, its names in job_policy.py, toolsides.py, toolsearch.py and worklabel.py, _launch_room_loop and _launch_hooks in rouh/runtime.py, the launch-room entry in rouh/genes/owners.json, and this manifest. rouh.land's room and the status page stay."
+  }
+}

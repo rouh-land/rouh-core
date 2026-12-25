@@ -709,6 +709,23 @@ async def _relay_watch_loop() -> None:
         await asyncio.sleep(relay_watch.EVERY)
 
 
+async def _launch_room_loop() -> None:
+    """rouh.land's launch room looked at every minute, its owner told what cannot wait, and its hourly review started
+    when there is something to review (`rouh/launch_room.py`). Only on the Rouh that makes Rouh's releases."""
+    from . import base_patches, launch_room
+
+    await asyncio.sleep(75)
+    while True:
+        try:
+            if await asyncio.to_thread(base_patches.makes_releases):
+                owner = await asyncio.to_thread(telegram.phone_owner, tenancy)
+                if owner is not None:
+                    await launch_room.tick(owner)
+        except Exception:  # noqa: BLE001 - tried again on the next beat
+            log.exception("the look at the launch room failed")
+        await asyncio.sleep(launch_room.EVERY)
+
+
 #: How often the core looks for tries whose runner went away before their ending (`trials.close_stalled`).
 TRIALS_STALLED_EVERY = 5 * 60
 
@@ -1135,6 +1152,16 @@ def _heartbeat_job_hooks() -> None:
 
 
 _heartbeat_job_hooks()
+
+
+def _launch_hooks() -> None:
+    from . import launch_room, starting
+
+    launch_room.hooks.start = lambda **fields: starting.start(
+        cfg=config, crew=crew, one=one, emit=Hub.broadcast, **fields)
+
+
+_launch_hooks()
 
 
 def _chief_hooks() -> None:
@@ -9217,6 +9244,8 @@ async def startup() -> None:
     asyncio.ensure_future(_disk_watch_loop())
     # The rouh.is relay opened from outside every minute, where this Rouh operates it (`rouh/relay_watch.py`).
     asyncio.ensure_future(_relay_watch_loop())
+    # rouh.land's launch room: its alarms and its hourly review, on the Creator Rouh only (`rouh/launch_room.py`).
+    asyncio.ensure_future(_launch_room_loop())
     # A try whose runner went away is given its ending from its kept steps (`trials.close_stalled`).
     asyncio.ensure_future(_trials_stalled_loop())
     # Every app of the person's checked by its address every five minutes (`rouh/apps_hosting.py`).

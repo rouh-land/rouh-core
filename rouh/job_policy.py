@@ -192,6 +192,8 @@ READ_ACTIONS = {
     "rouh_mail": frozenset({"check", "list", "read", "status"}),
     # The hosted Rouhs on rouh.land (`rouh/hosted_rouhs.py`): list reads; delete is for good, so risky.
     "hosted_rouhs": frozenset({"list"}),
+    # rouh.land's launch room (`rouh/launch_room.py`): what is read. Its own queue is worked by OWN_ACTIONS.
+    "launch_room": frozenset({"read", "queue", "item", "mentions"}),
 }
 #: Tools that only read unless one of these arguments is said, which spends or writes:
 #: meeting_people's research_now looks the guests up, at a cost, and keeps what it found on
@@ -209,7 +211,7 @@ READ_UNLESS = {"meeting_people": ("research_now",),
                }
 #: The action a tool takes when none is given, where it has one.
 DEFAULT_ACTION = {"stripe": "status", "page_comments": "list", "payments": "status",
-                  "update_rouh": "check", "shop_catalog": "search", "hosted_rouhs": "list",
+                  "update_rouh": "check", "shop_catalog": "search", "hosted_rouhs": "list", "launch_room": "read",
                   "rouh_mail": "list", "active_list": "list"}
 
 #: Tools that write only inside the job's own work, whatever their arguments.
@@ -246,6 +248,9 @@ OWN_ACTIONS = {
     # rolled back (one step, undone by deploying again) and backed up there. Taking one off the list, and a
     # new server's join line, which gives a machine a way in, are not here: they are risky.
     "apps": frozenset({"add", "edit", "command"}),
+    # The launch room's queue, mentions and costs: notes among its administrators, nothing sent to anybody. repair starts a
+    # run only for an item its owner said yes to on rouh.land's own page, which the tool checks there itself.
+    "launch_room": frozenset({"raise", "move", "mention", "mood", "source", "cost", "repair"}),
 }
 
 #: Tools that write only inside the job's own work when their arguments say so: a private

@@ -1779,7 +1779,7 @@ PLAIN: dict[str, str] = {
     "agent_instructions": "Reading the rules", "skills": "Checking my skills",
     "import_agent": "Bringing in an assistant", "gene_draft": "Drafting a new feature",
     "gene_offer": "Offering a new feature", "reject_gene": "Taking a feature out",
-    "read_capability": "Checking what is allowed", "hosted_rouhs": "Checking hosted Rouhs",
+    "read_capability": "Checking what is allowed", "hosted_rouhs": "Checking hosted Rouhs", "launch_room": "Looking at the launch room",
     "apps": "Checking your apps", "cloudflare": "Checking the website settings",
     "heartbeat": "Checking in", "heartbeat_end": "Checking in", "heartbeat_ask": "Checking in",
     "heartbeat_brief": "Checking in", "heartbeat_ledger": "Checking in", "heartbeat_next": "Checking in",
