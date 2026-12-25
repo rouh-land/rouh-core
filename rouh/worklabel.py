@@ -680,6 +680,18 @@ def _when_said(a) -> str:
     return f"for {at}" if at else ""
 
 
+@_step("active_list")
+def _active_list(a):
+    action = _arg(a, "action").lower() or "list"
+    which = _arg(a, "name") if action == "add" else _arg(a, "group")
+    said = {"list": "Reading your Active list", "history": "Reading Active's History",
+            "add": "Adding to your Active list", "edit": "Changing a group in Active",
+            "move": "Moving a group in Active", "done": "Taking a group out of Active, as done",
+            "dropped": "Taking a group out of Active, as dropped", "put_back": "Putting a group back in Active",
+            "take_out": "Taking one thing out of Active", "undo": "Undoing a change to your Active list"}
+    return said.get(action, "Using your Active list"), which or _arg(a, "what", "find")
+
+
 @_step("schedule")
 def _schedule(a):
     when = _when_said(a)
@@ -1709,6 +1721,7 @@ PLAIN: dict[str, str] = {
     "show_the_gaps": "Finding what is missing", "print_page": "Getting a page ready to print",
     "edit_page": "Editing the page", "read_page_source": "Reading the page",
     "rename_this_chat": "Naming this chat", "pin": "Pinning it",
+    "active_list": "Checking your Active list",
     # Memory and notes
     "remember": "Remembering that", "forget": "Forgetting that", "keep_fact": "Remembering that",
     "list_memory": "Looking in memory", "recall_result": "Looking in memory",

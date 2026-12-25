@@ -37,9 +37,12 @@
       "app_state"
     ],
     "jobs": [],
-    "remove": "Delete rouh/controlslots.py, rouh/models/controlroom.py (with a migration dropping control_slot and control_item), rouh/static/app/controlslots.js and controlslots.css, the Control room section in index.html, rouh/web/control.py, controlroom.js/.css and this manifest."
+    "remove": "Delete rouh/controlslots.py, rouh/activelist.py (with owning.drawn, active_list in tools.py, toolsearch.py, toolsides.py, worklabel.py and job_policy.py, the active step in unrestricted.py and /control in rouhlinks.py), rouh/models/controlroom.py (with a migration dropping control_slot and control_item), rouh/static/app/controlslots.js and controlslots.css, the Control room section in index.html, rouh/web/control.py, controlroom.js/.css and this manifest."
   },
   "uses": {
+    "tools": [
+      "active_list"
+    ],
     "jobs": []
   }
 }

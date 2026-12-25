@@ -153,6 +153,9 @@ READ_ACTIONS = {
     "agent_instructions": frozenset({"list"}),
     "thoughts": frozenset({"list", "read"}),
     "watch_list": frozenset({"list", "read", "tonight", "lists"}),
+    # The Active list (`rouh/activelist.py`): reading it. Changing what the person chose to keep in
+    # front of them is risky, so a job does it on their word or in Unrestricted.
+    "active_list": frozenset({"list", "history"}),
     "shipping": frozenset({"list"}),
     "link_person": frozenset({"show"}),
     # check writes back only the value it just read (`cloudflare._settings_edit`);
@@ -207,7 +210,7 @@ READ_UNLESS = {"meeting_people": ("research_now",),
 #: The action a tool takes when none is given, where it has one.
 DEFAULT_ACTION = {"stripe": "status", "page_comments": "list", "payments": "status",
                   "update_rouh": "check", "shop_catalog": "search", "hosted_rouhs": "list",
-                  "rouh_mail": "list"}
+                  "rouh_mail": "list", "active_list": "list"}
 
 #: Tools that write only inside the job's own work, whatever their arguments.
 OWNS = frozenset({

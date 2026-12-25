@@ -91,7 +91,7 @@ TOOL_TOPICS: dict[str, str] = {
     "read_rouh_link": "rouh_links",
     "read_workspace": "workspace", "show_workspace_page": "workspace",
     "show_canvas": "tasks", "make_a_task": "tasks", "move_task": "tasks", "pin": "tasks",
-    "rename_this_chat": "tasks",
+    "rename_this_chat": "tasks", "active_list": "tasks",
     "decisions": "decisions", "delegate": "decisions",
     "remember": "remember", "forget": "remember",
     "capture_thought": "thoughts", "thoughts": "thoughts",

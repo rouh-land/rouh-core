@@ -30,7 +30,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from . import (agent_import, skill_hub, apple_contacts, artifacts, asking, browser_handoff, browsing, calendar_away, clock, demo,
+from . import (activelist, agent_import, skill_hub, apple_contacts, artifacts, asking, browser_handoff, browsing, calendar_away, clock, demo,
                composing, conversations, filing, imaging, inbox, inbox_grants, inboxes,
                inside_files, instructions, mail_invites, free_busy, busy_guard, holiday_guard, not_twice, past_guard, open_files, share_twice, share_address, share_until, weekday_check, file_lock, file_no_copy, guest_list, mail_placeholder, greeting_name, take_off, link_access, rouh_invited, no_company, sent_twice, same_contact, draft_twice, contact_card, pets, forward_twice, contact_changes, relationships, postal_address, related_people, meeting_hours, meet_link, no_place,
                calendar_link, address_check, attach_promised, public_holidays, away_replies, not_arrived, to_answer, reply_times,
@@ -1371,7 +1371,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "cases (the part after # names the step: #approval-2 is the second decision "
             "the case asked for), the mail approvals, decisions, tasks and their steps "
             "and files, projects, chats, runs, cards, workspace pages and public links, "
-            "reminders, goals, quests, History (the groups of Active), the brief and Synapse. Give the "
+            "reminders, goals, quests, History (the Active list, then the groups taken out), the brief and Synapse. Give the "
             "address whole, with its # part. A kind of page it cannot read yet is said "
             "to be not supported yet: say so in one sentence and never guess what the "
             "page shows.",
@@ -1521,6 +1521,9 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             self._pin,
             brief=FAMILY["task_moves"],
         )
+        # The Active list, read and changed from any chat (`rouh/activelist.py`).
+        self._own(activelist.TOOL, activelist.DESCRIPTION, activelist.SCHEMA, self._active_list,
+                  area="tasks", brief="The Active list: what is on it and what each is doing; add, edit, move, done, undo")
         self._own(
             "decisions",
             "Everything waiting on the person's answer, from every part of Rouh that asks: "
@@ -12464,6 +12467,14 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         with contextlib.suppress(Exception):
             await Hub.broadcast({"type": "tasks", "tasks": await task_list()})
         return f"{done['did']}.\n" + await asyncio.to_thread(pins_now)
+
+    async def _active_list(self, args, emit):
+        """The person's Active list read or changed, every open tab told (`rouh/activelist.py`)."""
+        who = await self._thought_who()
+        if who is None:
+            return "Nobody is signed in, so there is no Active list."
+        chat = (self.memory.answering_chat() or "") if self.memory is not None else ""
+        return await activelist.run(who, args or {}, chat=chat)
 
     async def _rename_task(self, args, emit):
         """A task or a step given the name the person said (`rouh/task_rename.py`), and every

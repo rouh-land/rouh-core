@@ -120,7 +120,7 @@ WORDS: dict[str, str] = {
     "one_answer": "answers a run", "one_take": "takes over a run", "one_give": "hands a run back",
     # Tasks, chats and the workspace
     "make_a_task": "makes a task", "move_task": "moves a task", "rename_task": "renames a task",
-    "move_step": "moves a subtask", "pin": "pins a chat", "rename_this_chat": "renames the chat",
+    "move_step": "moves a subtask", "pin": "pins a chat", "active_list": "your Active list", "rename_this_chat": "renames the chat",
     "read_workspace": "reads the workspace", "show_workspace_page": "opens a page", "edit_page": "edits a page",
     "publish_task": "makes a page public", "check_task_sharing": "who sees a task",
     "share_with_person": "shares a task", "page_asks": "questions on a page", "page_comments": "comments on a page",

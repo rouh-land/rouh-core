@@ -1526,6 +1526,20 @@ def snapshot() -> dict:
     }
 
 
+def drawn(ids: Iterable[str]) -> dict[str, dict]:
+    """These tasks and steps as `snapshot` draws them, each with its steps, by id; one that is archived or not
+    there is left out. Only these are read off the disk (`rouh/activelist.py`)."""
+    st = store()
+    wanted = [i for i in dict.fromkeys(ids) if i]
+    if st is None or not wanted:
+        return {}
+    from . import taskmeta
+
+    with objects.read_once(), taskmeta.read_once():
+        snap = _TaskSnapshot(st)
+        return {i: snap._draw(snap.rows[i], 0) for i in wanted if i in snap.rows and i not in snap.hidden}
+
+
 def _names() -> tuple[str, ...]:
     """What the person this snapshot is for goes by: whoever is on the socket
     it is being made on (`tenancy.speaker`), or, made for no socket - a job

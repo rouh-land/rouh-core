@@ -292,7 +292,11 @@ async def _route(tools, who, path: str, query: dict, fragment: str) -> Got | Non
     if found:
         return await _testing_run(tools, who, int(found.group(1)))
     if path.rstrip("/") == addressing.CONTROL:
-        return await _api(who, "/api/control/slots", "control", title="History, every group of Active")
+        from . import activelist
+
+        # The Active list as the screen shows it, then History, in words rather than raw rows.
+        return Got(True, untrusted.wrap(await activelist.page_text(who), SOURCE["data"]),
+                   title="the Active list and its History", kind="control")
     if path.rstrip("/") == addressing.BRIEF:
         return await _api(who, "/api/brief", "brief", title="today's brief")
     if path.rstrip("/") == addressing.BRIEF + "/past":

@@ -683,6 +683,7 @@ def note_undo(step: dict) -> None:
     - "gmail" {do: "untrash" | "labels", id, add, remove}: out of the bin, labels and archive back;
     - "contact" {do: "card" | "remove", href, ...}: the card as it was, or a card Rouh added
       taken away;
+    - "active" {do, slot, ...}: a change to the Active list (`activelist.put_back`);
     - "slack" {do: "delete", channel, ts}: a message Rouh's bot posted, deleted;
     - "imessage" {do: "unsend", ids, to, at}: what Rouh sent on iMessage, unsent with Apple's Undo
       Send, only within two minutes and only with BlueBubbles' Private API on the Mac."""
@@ -891,6 +892,11 @@ def _put_back(who, step: dict, loop=None) -> list[str]:
         from . import own_asks
 
         return own_asks.put_back(who, step)
+    if kind == "active":
+        # A change to the person's Active list (`rouh/activelist.py`), shown on every open tab.
+        from . import activelist
+
+        return activelist.put_back(who, step, loop)
     if kind == "slack":
         from . import slack
 

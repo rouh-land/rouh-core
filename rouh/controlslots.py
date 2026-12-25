@@ -8,7 +8,8 @@ I delete the tab group and it is 'done' or I give up". And the same evening: "Co
 should be what you call desk. Another word is needed for the full history of active projects
 and past projects" - which is History, at /control, where the old cluster map was.
 
-So a slot is his alone: nothing is ever put in by Rouh, nothing old shows up, and a slot taken
+So a slot is his alone: nothing is put in by Rouh unless he asks it to in a
+chat (`rouh/activelist.py`, 25 December 2026), nothing old shows up, and a slot taken
 out as Done or Dropped is kept and listed in History, from where it can be put back. A slot
 holds one or more chats, runs, tasks or subtasks (a slot can mix them); each is in one slot in the room at most, so putting it
 in a second moves it. Its state (working, your turn, quiet) and its unread count are worked out
@@ -325,16 +326,15 @@ def put_back(who, slot_id, at=None) -> dict:
     slot = _slot(who, slot_id, in_room=False)
     if slot is None:
         return {"ok": False, "why": "That slot is not in History."}
-    kept = 0
-    for item in list(ControlItem.objects.filter(slot=slot)):
-        elsewhere = ControlItem.objects.filter(org_id=org_id, user_id=user_id, kind=item.kind, ref=item.ref,
-                                               slot__taken_out_at=0).exists()
-        if elsewhere:
-            item.delete()
-        else:
-            kept += 1
-    if not kept:
+    items = list(ControlItem.objects.filter(slot=slot))  # bounded: one slot's things
+    moved = [i for i in items if ControlItem.objects.filter(
+        org_id=org_id, user_id=user_id, kind=i.kind, ref=i.ref, slot__taken_out_at=0).exists()]
+    # Refused before anything is taken out of it, so History keeps what it held. Undo (`at`) of a
+    # slot that was empty when it was taken out brings it back empty.
+    if len(moved) == len(items) and (items or at is None):
         return {"ok": False, "why": "Everything in it is in another slot now."}
+    for item in moved:
+        item.delete()
     slot.taken_out_at = 0
     slot.how = ""
     slot.position = _next_position(who)
