@@ -56,6 +56,8 @@ WAITING = ("trying", "writing", "ready")
 CHOICES = ("sent", "loved", "edited", "picked")
 #: How many of ‹his› last messages of the chat a case keeps, and how much of a report.
 SAID_MOST, SAID_CHARS, REPORT_CHARS = 14, 2500, 12000
+#: How many rows of a chat are read at a time, and at most, to find what was said among what tools gave back.
+ROWS_BATCH, ROWS_MOST = 60, 900
 #: The most ‹he› can say of one draft: kept whole or refused, never cut.
 FEEDBACK_CHARS = 12000
 
@@ -154,17 +156,30 @@ def put(who, on=None, limit=None, when=None) -> dict:
 # --- a case -------------------------------------------------------------------------------------
 
 
+def _rows(chat: str, *names: str):
+    """The rows of a chat, newest first, a batch at a time and at most `ROWS_MOST`, without the ones that only
+    carry what a tool gave back: those are kept as the person's too, and one answer can hold a hundred of them."""
+    rows = (_m().TranscriptMessage.objects.filter(session_id=chat, live=True)
+            .exclude(role="user", content__contains='"type": "tool_result"').order_by("-id"))
+    last, seen = None, 0
+    while seen < ROWS_MOST:
+        batch = list((rows if last is None else rows.filter(id__lt=last)).values("id", "role", *names)[:ROWS_BATCH])
+        yield from batch
+        if len(batch) < ROWS_BATCH:
+            return
+        last, seen = batch[-1]["id"], seen + len(batch)
+
+
 def his_messages(chat: str, before: int | None = None, most: int = SAID_MOST) -> list[dict]:
     """What ‹he› said in this chat, oldest first: {"id", "text"}. Never a note, a notice, somebody else's
     words in a shared page's room, or a message sent for ‹him›."""
     from . import rooms
     from .memory import STOP_NOTE, _words
 
-    rows = _m().TranscriptMessage.objects.filter(session_id=chat, role="user", live=True, note=False, notice=False)
-    if before is not None:
-        rows = rows.filter(id__lt=before)
     out = []
-    for r in rows.order_by("-id").values("id", "content")[:most * 3]:
+    for r in _rows(chat, "content", "note", "notice"):
+        if r["role"] != "user" or r["note"] or r["notice"] or (before is not None and r["id"] >= before):
+            continue
         try:
             content = json.loads(r["content"])
         except (TypeError, ValueError):
@@ -202,9 +217,7 @@ def conversation(chat: str, most: int) -> dict | None:
     from .suggested_replies import split
 
     groups: list[dict] = []
-    rows = (_m().TranscriptMessage.objects.filter(session_id=chat, live=True).order_by("-id")
-            .values("id", "role", "content", "note", "notice")[:90])
-    for r in rows:
+    for r in _rows(chat, "content", "note", "notice"):
         if r["role"] not in ("user", "assistant") or (r["role"] == "user" and (r["note"] or r["notice"])):
             continue
         try:
@@ -227,7 +240,7 @@ def conversation(chat: str, most: int) -> dict | None:
             groups.append({"who": by, "text": text, "id": int(r["id"]), "first": int(r["id"])})
     if len(groups) < 2 or groups[0]["who"] != "rouh":
         return None
-    return {"report_id": groups[0]["id"], "first": groups[0]["first"], "report": groups[0]["text"],
+    return {"report_id": groups[0]["id"], "first": groups[0]["first"], "report": groups[0]["text"][-REPORT_CHARS:],
             "talk": [{"who": g["who"], "text": g["text"][:6000]} for g in groups[1:most + 1]][::-1]}
 
 
@@ -266,7 +279,7 @@ def first_said(chat: str) -> list[dict]:
     from .memory import _words
 
     for r in (_m().TranscriptMessage.objects.filter(session_id=chat, role="user", live=True, note=False, notice=False)
-              .order_by("id").values("id", "content")[:3]):
+              .exclude(content__contains='"type": "tool_result"').order_by("id").values("id", "content")[:3]):
         try:
             content = json.loads(r["content"])
         except (TypeError, ValueError):
