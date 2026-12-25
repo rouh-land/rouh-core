@@ -621,6 +621,33 @@ def _control_line(c: dict) -> str:
     return "- " + " ".join(bits)
 
 
+def _part_lines(data: dict) -> list[str]:
+    """The frames of a page (pages inside the page, extension 0.2.6 on), and what of it could not be read."""
+    out = []
+    parts = [p for p in data.get("parts") or [] if isinstance(p, dict)]
+    if parts:
+        out.append("Parts of this page that are pages of their own (a ref that starts with the part's name, such as "
+                   "f2e7, is in that part; use it like any other):")
+    for p in parts[:40]:
+        line = f"- {_short(p.get('part'), 12)} {json.dumps(_short(p.get('title'), 120), ensure_ascii=False)} from {_short(p.get('site'), 200)}"
+        if p.get("inside"):
+            line += f", inside {_short(p['inside'], 12)}"
+        if p.get("read_only"):
+            line += " [read only: a bank or a broker, or inside one]"
+        if p.get("captcha"):
+            line += " [a check that a person is there: ask the person to do it]"
+        out.append(line)
+    unread = [u for u in data.get("unread") or [] if isinstance(u, dict)]
+    for u in unread[:10]:
+        out.append(f"A part of the page from {_short(u.get('site'), 200) or 'another site'} could not be read; a "
+                   "screenshot shows it.")
+    if data.get("still_loading"):
+        out.append("A part of the page is still loading: wait, then read or find again before saying something is missing.")
+    if data.get("frames_cut"):
+        out.append(f"{int(data['frames_cut'])} more parts were not read.")
+    return out
+
+
 def _view_line(v) -> str:
     if not isinstance(v, dict):
         return ""
@@ -645,6 +672,7 @@ def page_words(data: dict) -> str:
     view = _view_line(data.get("view"))
     if view:
         head.append(view)
+    head += _part_lines(data)
     controls = [x for x in (_control_line(c) for c in data.get("controls") or []) if x]
     kept, used = [], 0
     for line in controls:
@@ -674,6 +702,7 @@ def found_words(data: dict) -> str:
     if data.get("tab"):
         out.append(f"Tab: {data.get('tab')}")
     out.append("Searched the whole page, also what is off the screen.")
+    out += _part_lines(data)
     controls = [x for x in (_control_line(c) for c in data.get("controls") or []) if x]
     out.append(f"Controls that match ({len(controls)}):" if controls else "No control matches.")
     out += controls
