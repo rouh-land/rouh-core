@@ -51,8 +51,9 @@ def ours(headers) -> bool:
 
 #: Mail about our own accounts, which also comes to hello@rouh.land: codes and sign-in notices from the companies we use. Petar's
 #: chat, 25 December 2026: it is never filed as support. The first filter is Gmail's, at p@rouh.land; this is the second.
-ACCOUNT = re.compile(r"^(?:no-?_?reply|do-?not-?reply|account-security-noreply|appleid|developer|msa|security|notifications?)(?:[+_.-][^@]*)?"
-                     r"@(?:[\w-]+\.)*(?:apple|microsoft|microsoftonline|google|cloudflare|github|stripe|postmarkapp)\.com$", re.I)
+#: A sender that is a machine is left out whoever it belongs to: a sign-in code is never read by a model or shown as support.
+ACCOUNT = re.compile(r"^(?:[^@]*(?:no|do-?not)[._-]?reply[^@]*@.*|(?:appleid|developer|msa|account|accounts|security|notifications?|billing)(?:[+_.-][^@]*)?"
+                     r"@(?:[\w-]+\.)*(?:apple|microsoft|microsoftonline|azure|google|cloudflare|github|stripe|postmarkapp)\.com)$", re.I)
 
 
 def is_account(raw) -> bool:
