@@ -33,7 +33,7 @@ Everything that names a service is a setting, so an installation can have a rela
 ``ROUH_RELAY_URL`` (the claim endpoint's folder), ``ROUH_RELAY_DOMAIN`` (the relay's domain, rouh.is
 by default: what a name is put on before the claim answers, and the domain a Rouh moves onto, below;
 the claim's hostname is the truth), ``ROUH_RELAY_OLD_DOMAINS`` (domains the relay served before,
-rouh.page), ``ROUH_RELAY=0`` (no relay at all),
+rouh.page: nothing answers there, and a Rouh still on one moves off it), ``ROUH_RELAY=0`` (no relay at all),
 ``ROUH_FRPC`` (the frpc binary), ``ROUH_ACME_DIRECTORY`` and, for tests, ``ROUH_ACME_CA_BUNDLE``
 ``ROUH_RELAY_CHECK_CA`` and ``ROUH_RELAY_HTTP_PORT`` (the relay's plain-HTTP port, 80).
 
@@ -72,11 +72,14 @@ DEFAULT_URL = _site.url("/relay/")
 #: rouh.is since 11 December 2026 (Petar: "I don't really need rouh.page. the important one is that
 #: rouh.is becomes available as the relay"); rouh.page until then.
 DEFAULT_DOMAIN = "rouh.is"
-#: Domains the relay served before. A Rouh whose address is on one asks rouh.land again and moves onto
-#: the relay's domain by itself (`move_over`); the relay carries the old names meanwhile.
+#: Domains the relay served before. Nothing is served on them since 25 December 2026 (Petar: "rouh.page to
+#: stop working, and all rouh.is to work"), and no address is given on one. They are kept here for a Rouh
+#: that was off or on old code since before the move: the relay still lets it in, and it asks rouh.land
+#: again and moves onto the relay's domain by itself (`move_over`). A name typed with one is read as the name.
 DEFAULT_OLD_DOMAINS = ("rouh.page",)
-#: How often a Rouh still on an old domain asks rouh.land again, while rouh.land still gives the old one.
-MOVE_GAP = 3600.0
+#: How often a Rouh still on an old domain asks rouh.land again when that did not move it. It has no
+#: working address until it does, so minutes, not the hour it was while the old one still answered.
+MOVE_GAP = 300.0
 #: The frp release this Rouh runs, and each build's tarball by its sha256 (the release's own
 #: frp_sha256_checksums.txt). Dockerfile.base installs the same one.
 FRP_VERSION = "0.71.1"
@@ -158,6 +161,12 @@ def on_relay_domain(host: str) -> bool:
     """Whether ``host`` is a name on the relay's domain, or on one it served before."""
     host = str(host or "").split(":")[0].strip().lower().rstrip(".")
     return any(host.endswith("." + d) for d in domains())
+
+
+def is_address(host: str) -> bool:
+    """Whether ``host`` is a name on the relay's domain as it is now: one that can be opened."""
+    host = str(host or "").split(":")[0].strip().lower().rstrip(".")
+    return host.endswith("." + domain())
 
 
 def label_for(name: str) -> str:
@@ -577,14 +586,13 @@ def move_over(user=None) -> bool:
         _repoint_peers()
     except Exception:  # noqa: BLE001 - a peer's address is found again when it next says hello
         log.exception("relay: the linked Rouhs' addresses could not be moved over")
-    # Both names, so what the owner reads matches every page: the one they chose, which links use
-    # once its certificate is got, and the born one, its backup, which some pages show.
+    # The address to use first, then what to do about old links, then the born name, which some pages show.
     born, chosen = str(now.get("hostname") or ""), str(now.get("chosen") or "")
-    old_domain = was_host.split(".", 1)[1] if "." in was_host else "the old domain"
-    names = (f"{chosen}, and {born} as its backup address" if chosen and chosen != born else born)
+    old_domain = was_host.split(".", 1)[1] if "." in was_host else "old"
+    backup = f" {born} is its backup address." if chosen and chosen != born else ""
     _tell_owner("Your Rouh has a new address",
-                f"Your Rouh's address moved from {old_domain} to {domain()}: it is now {names}. Every Rouh on "
-                f"rouh.land's relay moved the same way. Links sent on the old {old_domain} address stop working.",
+                f"{chosen or born} is the one to use from now on. Links on its old {old_domain} address no longer "
+                f"work: send a new one to anyone who still needs it.{backup}",
                 key=f"relay-moved:{now.get('hostname')}", phone=True)
     return True
 

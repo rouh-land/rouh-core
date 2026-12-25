@@ -120,3 +120,55 @@ def chosen_name_is_kept() -> None:
             expect(relay.read().get("chosen") == "thor.rouh.is", "a write of another process is not seen")
         finally:
             os.replace = replace
+
+
+@check("relay_switch", "a Rouh still on the relay's old domain moves off it",
+       "a Rouh whose address is on rouh.page, where nothing answers, asks rouh.land again, keeps its first part and "
+       "its chosen name on the relay's domain, and is told so once; when rouh.land cannot be reached it keeps what it has")
+def old_domain_moves() -> None:
+    import httpx
+
+    old = {**HELD, "hostname": "still-heron.rouh.page", "chosen": "maria-home.rouh.page",
+           "cert_for": "still-heron.rouh.page,maria-home.rouh.page"}
+    new = {"state": "granted", "hostname": f"still-heron.{_domain()}", "chosen": f"maria-home.{_domain()}",
+           "aliases": [f"maria-home.{_domain()}"],
+           "relay": {"server_addr": "relay.example", "server_port": 7000, "user": "still-heron", "token": "pass"}}
+    answers, told = [httpx.ConnectError("away"), httpx.Response(200, json=new)], []
+
+    def post(*a, **kw):
+        got = answers.pop(0)
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+    with _own_relay_state(old) as relay:
+        was = {n: getattr(relay, n) for n in ("_identity", "_signed", "_repoint_peers", "_tell_owner", "open_by_itself", "chose_connected")}
+        was_post = httpx.post
+        try:
+            httpx.post = post
+            relay._identity = lambda user: ({"public": "p", "seed": b"", "name": "Still Heron", "tag": "test"},
+                                            SimpleNamespace(birth_statement={}, key_changes=[]))
+            relay._signed = lambda *a: {}
+            relay._repoint_peers = lambda: 0
+            relay._tell_owner = lambda title, body, **kw: told.append(body)
+            relay.open_by_itself = lambda user=None: False
+            relay.chose_connected = lambda user=None: True
+            owner = SimpleNamespace(pk=1, org_id="org-check", email="")
+            expect(relay.on_old_domain(), "an address on rouh.page is not seen as one on the old domain")
+            expect(relay.move_over(owner) is False, "it says it moved while rouh.land was away")
+            expect(relay.read()["hostname"] == old["hostname"], "its address was lost while rouh.land was away")
+            expect(relay.move_over(owner) is True, f"it did not move: {relay.read().get('claim_error')}")
+            expect(relay.hostnames() == [new["hostname"], new["chosen"]], f"after the move it is at {relay.hostnames()}")
+            expect(not relay.on_old_domain(), "it still counts as on the old domain")
+            expect(len(told) == 1 and new["chosen"] in told[0], f"its owner was told {told}")
+            expect(relay.move_over(owner) is False, "it moves again")
+        finally:
+            httpx.post = was_post
+            for n, fn in was.items():
+                setattr(relay, n, fn)
+
+
+def _domain() -> str:
+    from rouh import relay
+
+    return relay.domain()

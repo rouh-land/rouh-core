@@ -1,5 +1,7 @@
 # The rouh.page outage of 10 December 2026, and what stops it now
 
+The relay's domain is rouh.is since 11 December 2026, and nothing is served on rouh.page since 25 December 2026: each address below is now the same name on rouh.is, and the watches named here open `https://mailbox.rouh.is/v1/health`.
+
 Petar, that evening: "This relay is a pretty important thing! People will go crazy if this happens with users."
 
 ## What happened

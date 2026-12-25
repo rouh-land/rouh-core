@@ -48,8 +48,7 @@ def _now() -> float:
 def mailbox_url() -> str:
     from rouh import relay
 
-    # The mailbox beside the relay, on the relay's domain (mailbox.rouh.is; mailbox.rouh.page, the same
-    # mailbox, before 11 December 2026).
+    # The mailbox beside the relay, on the relay's domain: mailbox.rouh.is.
     url = os.environ.get("ROUH_LINK_MAILBOX", "").strip() or f"https://mailbox.{relay.domain()}/"
     return url if url.endswith("/") else url + "/"
 

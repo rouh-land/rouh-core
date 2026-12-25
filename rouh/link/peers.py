@@ -442,6 +442,10 @@ def normal_address(text: str) -> str:
     p = urlsplit(t)
     if not p.hostname:
         raise Problem("That is not a Rouh's address.")
+    host = p.hostname.lower()
+    if relay.on_relay_domain(host) and not relay.is_address(host):
+        # A link from before the relay's domain changed (rouh.page): the same name, where it is now.
+        return f"{p.scheme}://{relay.plain_name(host)}.{relay.domain()}"
     return f"{p.scheme}://{p.netloc}"
 
 
