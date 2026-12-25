@@ -109,6 +109,24 @@ def tool_active_list(s: Stack) -> None:
     expect("Stack test group" not in names(), f"undo left the group there: {got[:400]}")
 
 
+@check("chief-of-staff")
+def chief_of_staff(s: Stack) -> None:
+    """Settings, Chief of Staff (`rouh/chief_of_staff.py`): the switch and how much it may send by itself."""
+    where = "/api/settings/chief-of-staff"
+    code, body, _ = s.get(where)
+    expect(code == 200, f"{where} answered {code}: {body[:200]}")
+    was = json.loads(body)
+    code, got = post(s, where, {"on": True})
+    expect(code == 200 and got.get("on") is True, f"it was not turned on: {code} {str(got)[:300]}")
+    code, got = post(s, where, {"limit": 2})
+    expect(code == 200 and got.get("limit") == 2, f"the limit was not kept: {code} {str(got)[:300]}")
+    code, got = post(s, where, {"limit": 9})
+    expect(json.loads(s.get(where)[1]).get("limit") == 2, f"a limit past three was kept: {code} {str(got)[:300]}")
+    post(s, where, {"limit": was.get("limit") or 0})
+    code, got = post(s, where, {"on": bool(was.get("on"))})
+    expect(code == 200 and got.get("on") == was.get("on"), f"it was not put back: {code} {str(got)[:300]}")
+
+
 @check("tool.thoughts")
 def tool_thoughts(s: Stack) -> None:
     got = fine("capture_thought", s.tool("capture_thought", {"words": "The stack test thinks in plain words",
