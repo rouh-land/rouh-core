@@ -4,7 +4,7 @@ How Rouh runs on a Windows computer, and how far that is proved.
 Since 14 November 2026 (task 186, steps 186-03 to 186-06), on Petar's decision: "we build a and b".
 
 **A preview.** Everything below is built, and tested as far as a computer that is not Windows, and GitHub's Windows machines, can test it.
-GitHub's Windows machines cannot run WSL2 (they offer no nested virtualisation), and Rouh has no Windows test computer yet, so **nothing here has run on a real Windows computer**.
+GitHub's Windows machines cannot run WSL2 (they offer no nested virtualisation), so **nothing here has run on a real Windows computer**.
 rouh.land does not offer Windows to anyone until the Windows release check (below) has passed on one.
 "Proved" in this file means only what a check really did; everything else is said as not proved.
 

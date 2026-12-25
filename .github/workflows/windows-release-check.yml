@@ -1,8 +1,8 @@
 # The Windows release check (task 186, step 186-06), on Rouh's own Windows test computer: GitHub's
 # Windows machines cannot run WSL2, so this runs only on a self-hosted runner labelled
 # [self-hosted, windows, wsl2], and only when started (Actions, Windows release check, Run).
-# There is no such computer yet: until one is registered (deploy/windows/release-check/README.md),
-# a run waits for a runner and is cancelled after its timeout. Nothing starts it by itself.
+# No such computer is registered, and none is needed: a person runs the same check by hand on an
+# ordinary Windows 11 PC (deploy/windows/release-check/README.md). Nothing starts this by itself.
 #
 # What it runs is deploy/windows/release-check/windows-release-check.ps1: install from empty with
 # rouh.land's install.ps1 (or the one given), everything it set up checked from Windows, left idle,
@@ -45,7 +45,7 @@ jobs:
       - name: The check
         shell: powershell
         run: |
-          $flags = @{ Installer = '${{ inputs.installer }}'; IdleMinutes = [int]'${{ inputs.idle_minutes }}'; Out = "$env:RUNNER_TEMP\check" }
+          $flags = @{ Installer = '${{ inputs.installer }}'; IdleMinutes = [int]'${{ inputs.idle_minutes }}'; Out = "$env:RUNNER_TEMP\check"; Yes = $true }
           if ('${{ inputs.sleep }}' -eq 'true') { $flags.Sleep = $true }
           & deploy\windows\release-check\windows-release-check.ps1 @flags
           exit $LASTEXITCODE
