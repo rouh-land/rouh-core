@@ -497,7 +497,8 @@ def still_waiting(names: Any, minutes: int) -> str:
             "ended or broken, carry the job on to its end. If it is late because something is "
             "wrong, find out what and fix it. If it is simply still to come, make sure one "
             "background command that ends when it happens is running, with a plain description, and end "
-            "your turn with one or two plain sentences: what is done, and what you are waiting for. "
+            "your turn with one or two sentences in everyday words: what is done, what you are waiting for "
+            "and about how long it takes. "
             "If the work is in fact finished, stop what you left running and write your last "
             "message as the report you were asked for.")
 

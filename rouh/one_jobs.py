@@ -461,7 +461,7 @@ class OneLander(Lander):
                 return
             title = (run.get("title") or "the job").strip()
             body = entry.get("body") or {}
-            await self._keep(chat, {"title": f"⏳ Waiting: {title}", "details": "",
+            await self._keep(chat, {"title": f"⏳ Still going: {title}", "details": "",
                                     "body": waiting_words(final, str(body.get("for") or ""), bool(body.get("saved")))},
                              run_id)
         except Exception:  # noqa: BLE001 - telling never breaks the listener
