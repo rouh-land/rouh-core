@@ -6,6 +6,45 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.25.0 - 25 December 2026
+
+Commit `ae7de36bae9d`. Changes the database: a Rouh saves a copy of it first.
+
+- Active: a chat shows every run that is current, and lets go of it once its result is seen
+- The containers' test checks the Chief of Staff settings: on, the limit, a limit past three refused, and off
+- Chief of Staff: when work reports back, the next message is drafted on the person's side
+- Files: a file attached in a chat stays readable there wherever it is filed
+- Guide: a change on the Mac is approved from a notification, as Rouh for Mac 0.5.25 no longer lists what waits
+- Updates: a Rouh that is busy takes its due update at the first quiet minute, not at the next half hour that finds it quiet
+
+## Rouh 1.24.0 - 25 December 2026
+
+Commit `e41f26fc0d95`. Changes an installation's settings.
+
+- Rouh: Ask Rouh is one bar over any screen, on Option+Command+R or Ctrl+Alt+R
+- The containers' test checks the Active list tool: added from a chat, listed, and undone
+- Active: Rouh reads and changes the Active list from any chat
+- A run that waits for something is never put away as a success, and a command left running is asked about first
+- A waiting run says how long it expects to wait, in everyday words, and its message says Still going
+- A run waiting for something outside is kept, told once in plain words, and woken until it finishes
+- Rouh: words typed into Ask Rouh on the Mac are answered, never filed as a task nobody reads
+
+## Rouh 1.23.0 - 25 December 2026
+
+Commit `ec80213b37fc`. Changes the database: a Rouh saves a copy of it first.
+
+- The check of a planned restart gives the Rouh it starts its own key, so a database change can be rehearsed again
+- Changelog: Rouh 1.22.0 [skip ci]
+- Chat: answers easier to trust, words quicker to write, twenty genes
+- Rouh: a stop never waits more than 15 seconds for one request, so an update always leaves its word
+- The Active bar: the slot pressed is the open one from the click on, and a stronger square
+- Rouh: a restart for a new version says Evolving again, never Reconnecting, through the relay too
+- Rouhmail: an address is only for a Rouh in a rouh.land account, and Settings says what is missing
+- A Mac stays paired until it is removed, and a reload during an update no longer gets stuck
+- Updates: a whole release comes in with one check and one restart again, and one cut off by a restart goes on
+- Safari no longer pulls a screen to the top when it updates itself; a Mac that cannot be reached is spoken of as a Mac
+- Changelog: Rouh 1.21.0 [skip ci]
+
 ## Rouh 1.22.0 - 25 December 2026
 
 Commit `14af318d735f`. Changes the database: a Rouh saves a copy of it first.
