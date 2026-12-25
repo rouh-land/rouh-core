@@ -1036,7 +1036,10 @@
       case "agent.stopped": return b.paused
         ? ["Waiting", `${b.message ? b.message + " " : ""}It carries on when this reports: ${(b.background || []).join(", ")}`]
         : ["Finished a turn", b.message || ""];
-      case "agent.pause-ended": return ["Stopped waiting", `${b.why}, so its turn was called over`, "bad"];
+      case "agent.waiting": return null;  // the turn it paused on said so already
+      case "agent.woken": return ["Woken", `Asked to look again at what it waits for, after ${b.minutes} minutes`, ""];
+      case "agent.pause-ended": return b.finished ? ["Finished", "Its report was written", ""]
+        : ["Stopped waiting", `${b.why}, so its turn was called over`, "bad"];
       case "agent.api-error": return ["Cut off", `An API error ended its turn (${b.words || b.error})`
         + (b.gave_up ? "; it is being stopped as failed"
           : b.retry_in != null ? `; carrying it on in ${Math.round(b.retry_in)} s, try ${b.tries} of ${b.of}` : ""), "bad"];

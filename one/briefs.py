@@ -158,7 +158,7 @@ Your work only exists if it is committed. {where} Nobody approves it on the way,
 
 So, in this order, every time:
 
-1. **Wait for every command you started.** If something you started is still going, wait for it, however long it takes, and read its result. Never end a turn while a command is still running. "Waiting on it" is not a finish; it is the middle of one.
+1. **Wait for every command you started.** If something you started is still going, wait for it, however long it takes, and read its result. Never end a turn while a command is still running. "Waiting on it" is not a finish; it is the middle of one. If you started something you must wait hours for, such as a release or another service's tests, end the turn only once everything you made so far is committed and landed with `./land.sh` where there is one, with one background command running that ends when the thing happens (give it a plain description), and with one or two plain sentences as your last message: what is done, and what you are waiting for. Not the report: that is only for when the work is over. You are woken when the command ends, and also if it takes too long.
 2. **Commit.** Once your own checks pass, commit everything you changed, with a message that says what changed and why.
 3. **Say so.** Your last message, in the shape under "Your last message", says whether it worked and whether it is live, what you checked and what it said, and what did not go to plan. Only the deployed commit counts: if the landing says the work is on the target and not live, say that plainly and say the reason it gave, and do not call it done.
 
@@ -393,7 +393,8 @@ def session_brief(*, space: str, run_id: str, cwd: str, branch: str | None,
 #: what deployed.
 CARRIED_ON = ("Your process went down with the program ({why}). The program started "
               "you again, in the same conversation and the same checkout. Look at where the work "
-              "stands - a landing you started may already have finished - then carry on.")
+              "stands - a landing you started may already have finished - then carry on. Commands you "
+              "had left running in the background went with it: start again any you still need.")
 
 RESTARTED = ("Your process stopped unexpectedly and the program started it again, in the same "
              "conversation and the same checkout. Look at where the work stands, then carry on.")

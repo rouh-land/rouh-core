@@ -99,6 +99,12 @@ log = logging.getLogger("one.scheduler")
 #: States in which a run of Claude Code is doing work, as opposed to sitting at its prompt.
 BUSY = frozenset({"starting", "working", "asking", "saving"})
 ALIVE = BUSY | {"idle"}
+
+
+def at_work(run: dict) -> bool:
+    """Whether a run holds one of the places for runs at work: not one resting at its prompt while
+    it waits for something outside (``Runs.say_waiting``), which costs almost nothing."""
+    return run["state"] in BUSY and not run.get("resting")
 #: Above this share of the memory the service may use, the run left unwatched
 #: the longest is closed to make room, and new runs wait (D49).
 MEMORY_ROOM = 0.85
@@ -443,7 +449,7 @@ class Scheduler:
         queued run on any screen reads as waiting for something nameable.
         """
         agents = [r for r in self.p.views.runs.values() if r["kind"] == "agent"]
-        busy = sum(1 for r in agents if r["state"] in BUSY) + sum(
+        busy = sum(1 for r in agents if at_work(r)) + sum(
             1 for r in agents if r["state"] == "queued" and self.p.runs.launching(r["id"]))
         if busy >= self.s.max_runs:
             if busy == 1:
@@ -492,7 +498,7 @@ class Scheduler:
         for other in sorted(self.p.views.runs.values(), key=lambda r: str(r.get("requested_at") or "")):
             if other["id"] == run["id"] or other["kind"] != "agent":
                 continue
-            if other["state"] not in BUSY and not self.p.runs.launching(other["id"]):
+            if not at_work(other) and not self.p.runs.launching(other["id"]):
                 continue
             if (other.get("space") or "assistant") != (run.get("space") or "assistant"):
                 continue
@@ -627,13 +633,21 @@ class Scheduler:
                 log.exception("could not clean up run %s", run["id"])
 
     async def end_stale_pauses(self) -> None:
-        """End the turn of every paused run that nothing has woken for too long.
+        """See to every paused run nothing is waking: finished, waiting, or to be woken.
 
-        A run that ended a turn waiting on what it started is working, and is
-        left alone while anything at all happens in it. One silent for
-        ``pause_silence`` is not going to be woken, so its turn is saved and
-        reported as it stands (``Runs.end_stale_pause``), rather than reading
-        as working until six silent hours clean it up (``close_overdue``).
+        A run that ended a turn on what it started is working, and is left alone while anything at
+        all happens in it. Once it is quiet:
+
+        - its closing words are its finished report and only its own commands still run: it is over
+          after ``pause_silence_commands``, saved and reported as done (``Runs.end_stale_pause``);
+        - nothing is half written and it waits on its own commands: it is waiting for something
+          outside, and its chat is told once (``Runs.say_waiting``); with all it made on main it is
+          also no longer counted as at work;
+        - nothing has woken it for ``pause_silence``: it is woken to look for itself
+          (``Runs.wake_waiting``), and only after ``pause_wakes`` of those in a row is its turn
+          called over.
+
+        The person's own session is never written to: its turn is only called over.
         """
         limit = self.s.pause_silence
         if limit <= 0:
@@ -642,35 +656,36 @@ class Scheduler:
         runs = self.p.views.runs
         self._looked_left = {k: v for k, v in self._looked_left.items() if (runs.get(k) or {}).get("waiting_on")}
         for run in list(runs.values()):
+            run_id = run["id"]
             if run["kind"] != "agent" or run["state"] in ENDED or not run.get("waiting_on"):
                 continue
-            if run["id"] in self.p.runs.stopping or run["id"] in self.p.runs.takeovers:
+            if run_id in self.p.runs.stopping or run_id in self.p.runs.takeovers:
                 continue
             silent = now - epoch(run["last_at"])
-            if silent < limit:
-                # Waiting on nothing but its own shell commands, with everything it made saved: its
-                # work is over, so its turn ends after a short quiet (``pause_silence_commands``).
-                short = self.s.pause_silence_commands
-                if not (run.get("commands_only") and 0 < short <= silent):
-                    continue
-                # Asked of git at most once a minute for each run, not on every tick.
-                looked = self._looked_left.get(run["id"], 0.0)
-                if now - looked < 60:
-                    continue
-                self._looked_left[run["id"]] = now
-                try:
-                    left = await self.p.runs.what_is_left(run)
-                except Exception:
-                    log.exception("could not read what paused run %s left", run["id"])
-                    continue
-                if not left or left.get("dirty") or left.get("unsaved"):
-                    continue
-            log.info("run %s has waited %s on %s with nothing happening; ending its turn",
-                     run["id"], hours(silent), ", ".join(run["waiting_on"]))
+            short = self.s.pause_silence_commands
+            finished = bool(run.get("commands_only") and run.get("paused_report") and 0 < short <= silent)
             try:
-                await self.p.runs.end_stale_pause(run["id"], silent_for=silent, saved=silent < limit)
+                if finished or (silent >= limit and (
+                        run.get("interactive") or int(run.get("wakes") or 0) >= self.s.pause_wakes)):
+                    log.info("run %s has waited %s on %s; ending its turn (%s)", run_id, hours(silent),
+                             ", ".join(run["waiting_on"]), "its report is written" if finished else "nothing came")
+                    await self.p.runs.end_stale_pause(run_id, silent_for=silent, finished=finished)
+                elif run.get("interactive") or run.get("question"):
+                    continue
+                elif silent >= limit:
+                    log.info("run %s has waited %s on %s; waking it", run_id, hours(silent),
+                             ", ".join(run["waiting_on"]))
+                    self.p.runs.wake_waiting(run_id, silent_for=silent)
+                elif (run.get("commands_only") and not run.get("quiet")
+                        and 0 < self.s.waiting_said_after <= silent
+                        and now - self._looked_left.get(run_id, 0.0) >= 60):
+                    # Asked of git at most once a minute for each run, not on every tick.
+                    self._looked_left[run_id] = now
+                    left = await self.p.runs.what_is_left(run)
+                    if left and not left.get("dirty"):
+                        self.p.runs.say_waiting(run_id, saved=not left.get("unsaved"))
             except Exception:
-                log.exception("could not end the pause of run %s", run["id"])
+                log.exception("could not see to the pause of run %s", run_id)
 
     def succeeded(self, run: dict, now: float, *, batch: bool = True) -> bool:
         """Whether this run is a success the program should put away now.

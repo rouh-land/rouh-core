@@ -97,6 +97,41 @@ REPORT_SHAPE = """Your last message is the report the person reads when this is 
 Leave out what the person does not need to read: the files you changed, commit ids, undo points, branch names, and their own request said back to them. Rouh keeps those on the run. Where other instructions ask you to name something in your last message, such as a check and what it said, a design tier, a trial that was skipped or a copy you changed, say it in a few words under How, or under Didn't go to plan when it did not happen. A line you are told to put first or last, such as PAGE, a Sources list or LIVE BROWSER NEEDED, stays where it is told to go. Do not write a link to the run's page: Rouh adds it under your report."""
 
 
+#: What a command it started is called when all there is to name it by is its own code.
+A_COMMAND = "a command it started"
+
+#: What only a shell command has in it, and a name written for a person does not.
+_CODE = re.compile(r"[`{}|<>\\]|\$[\w({]|&&|;|(?:^|\s)-{1,2}[A-Za-z]|~/|(?:^|\s)\.{0,2}/\w|\w=\S|"
+                   r"^(?:sleep|bash|sh|python3?|git|ssh|curl|tail|cat|npm|npx|node|while|until|for \w+ in)\b")
+
+
+def plain_name(name: str) -> str:
+    """A background task's name if it is one a person can read, or ``A_COMMAND``.
+
+    Claude Code names a command that was given no description by its own code, and until 25
+    December 2026 that code went onto every screen and into the chat the run came from:
+    "only its own commands were still running (G=~/.local/bin/gh; for i in $(seq 60); ...)".
+    """
+    name = " ".join(str(name or "").split())
+    return A_COMMAND if not name or _CODE.search(name) else name
+
+
+def waited_for(names) -> str:
+    """Names of what a paused run waits for, as one phrase, each said once and none of them code."""
+    # "Wait for the release" is what a command is for; what is waited for is the release.
+    return ", ".join(dict.fromkeys(re.sub(r"^wait(?:ing|s)? (?:for|until) ", "", plain_name(n), flags=re.I)
+                                   for n in (names or []))) or A_COMMAND
+
+
+#: A sentence with a piece of a shell script in it.
+_SCRIPT = re.compile(r"\$[\w({]|&&|\|\s*\w|\w=[$~\"'/]|;\s*(?:do|done|then|fi)\b")
+
+
+def has_script(text: str) -> bool:
+    """Whether words meant for a person carry a command's code."""
+    return bool(_SCRIPT.search(str(text or "")))
+
+
 #: A commit id said in words meant for Rouh (`deployed`), taken out of what a person reads.
 COMMIT = re.compile(r"\s*\b(?:commit\s+)?[0-9a-f]{7,40}\b", re.I)
 

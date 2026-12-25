@@ -22,10 +22,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 from typing import Any, Mapping
 
 from rouh import attachments, browser_handoff
+from rouh.run_report import plain_name, waited_for
 
 from . import billing as _billing
 from .briefs import (
@@ -469,8 +471,35 @@ def still_running(payload: Mapping[str, Any]) -> list[str]:
                           if isinstance(task.get(f), str) and task[f].strip()), "")
         else:
             found = ""
-        names.append(" ".join(found.split())[:120] or "a command with no name")
+        names.append(plain_name(found)[:120])
     return names[:10]
+
+
+#: The label every finished run's last message carries (``run_report.REPORT_SHAPE``).
+_REPORT = re.compile(r"^\W*Result\s*:", re.M | re.I)
+
+
+def is_report(message: Any) -> bool:
+    """Whether a turn's closing words are the run's finished report, or a step handed to the
+    live browser, rather than a word on what it is still waiting for."""
+    text = str(message or "")
+    return bool(_REPORT.search(text)) or browser_handoff.find(text) is not None
+
+
+#: How the message that wakes a waiting run starts, so it is told apart from what it waited for.
+STILL_WAITING = "(The program sent this by itself.) You have been waiting"
+
+
+def still_waiting(names: Any, minutes: int) -> str:
+    """What is typed at the prompt of a run nothing has woken for ``minutes``."""
+    return (f"{STILL_WAITING} {minutes} minutes on this, and nothing has come back: {waited_for(names)}. "
+            "Look now at where it stands. If it has happened, or whatever was watching for it has "
+            "ended or broken, carry the job on to its end. If it is late because something is "
+            "wrong, find out what and fix it. If it is simply still to come, make sure one "
+            "background command that ends when it happens is running, with a plain description, and end "
+            "your turn with one or two plain sentences: what is done, and what you are waiting for. "
+            "If the work is in fact finished, stop what you left running and write your last "
+            "message as the report you were asked for.")
 
 
 #: What a background task's ``status`` says when it is over. Claude Code lists
@@ -507,9 +536,8 @@ def paused_on(payload: Mapping[str, Any]) -> list[str]:
         if not isinstance(cron, Mapping):
             continue
         what = " ".join(str(cron.get("prompt") or "").split())[:80]
-        when = str(cron.get("schedule") or "").strip()
-        label = "a wake-up it scheduled" + (f" ({when})" if when else "")
-        if what and not what.startswith("<<"):
+        label = "a wake-up it scheduled"
+        if what and not what.startswith("<<") and plain_name(what) == what:
             label += f": {what}"
         names.append(label[:120])
     return names[:10]

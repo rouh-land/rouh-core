@@ -319,17 +319,27 @@ class Settings:
     run_lifetime: float = field(default_factory=lambda: _num("ONE_RUN_LIFETIME", 6 * 3600))
     #: How long a run may sit paused - its turn over, waiting on a sub-agent,
     #: a background command, a monitor or a wake-up it scheduled - with
-    #: nothing at all in the list, before the program calls that turn over
-    #: and saves and reports it (`Runs.end_stale_pause`). Seventy-five
+    #: nothing at all in the list, before the program wakes it to look for
+    #: itself (`Runs.wake_waiting`), and after ``pause_wakes`` of those calls
+    #: that turn over and saves and reports it (`Runs.end_stale_pause`). Seventy-five
     #: minutes: past the hour a ScheduleWakeup can be set for, and long
     #: enough for a sub-agent, whose own tool calls count as something. 0 is
     #: never, which leaves only ``run_lifetime``.
     pause_silence: float = field(default_factory=lambda: _num("ONE_PAUSE_SILENCE", 75 * 60))
-    #: The same, for a pause on nothing but its own shell commands (a wait loop, a server left
-    #: running) once everything it made is saved: its work is over, and its block said "Building"
-    #: for twelve minutes after it was live (197-29). If a command does report later, the run
-    #: carries on and its next turn reports again, as after any ended pause.
+    #: How long after a run's finished report a pause on nothing but its own shell commands (a server
+    #: left running) lasts: its work is over, and its block said "Building"
+    #: for twelve minutes after it was live (197-29). A run whose closing words are no report is still
+    #: waiting for something and is never ended by this (run bb93d824, 25 December 2026). If a command
+    #: does report later, the run carries on and its next turn reports again, as after any ended pause.
     pause_silence_commands: float = field(default_factory=lambda: _num("ONE_PAUSE_SILENCE_COMMANDS", 3 * 60))
+    #: How long such a run whose closing words are not its finished report may be quiet before it is
+    #: called waiting: with all it made on main it no longer counts as at work, and its chat is
+    #: told once, in plain words, what is done and what it waits for. It is not stopped.
+    waiting_said_after: float = field(default_factory=lambda: _num("ONE_WAITING_SAID_AFTER", 10 * 60))
+    #: How many times in a row a waiting run is woken to look for itself (every ``pause_silence``)
+    #: before its turn is called over. Eight, which is about ten hours. Anything else that wakes it
+    #: starts the count again.
+    pause_wakes: int = field(default_factory=lambda: int(_num("ONE_PAUSE_WAKES", 8)))
     #: How long a run whose turn ended that way is still not put away (``archive_after``), since putting
     #: it away ends every process it has, its own commands with them. Trial 1041, 3 December 2026: a
     #: run's turn ended on its trial, still driving the browser, and ten minutes later archiving the run

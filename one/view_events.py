@@ -313,6 +313,10 @@ class EventHandlers:
             # Why a pause was called over with nothing having woken it, until
             # the run is prompted again (`Runs.end_stale_pause`).
             "stalled": "",
+            # Quiet at its prompt while it waits for something outside, at rest when all it made is on
+            # main too (it then takes no place among the runs at work), whether its chat was told so
+            # (once in its life), and how many times in a row the program has woken it.
+            "quiet": False, "resting": False, "waiting_said": False, "wakes": 0,
             "land_reason": None, "files": [], "restarts": 0, "carried": 0, "queued_because": None,
             # The runs it is queued behind, ``[{"id", "title"}]``, while it waits for
             # runs working on the same files (``scheduler.collision``).
@@ -473,7 +477,7 @@ class EventHandlers:
                        ended_why=None,
                        checkout=None, checkout_why=None, left="", last_at=e["at"],
                        # Whatever its last process was waiting on went with it.
-                       waiting_on=[], paused_at=None, stalled="",
+                       waiting_on=[], paused_at=None, stalled="", quiet=False, resting=False,
                        # A new process, so a new six hours, and whatever it
                        # does now is the program's to archive again.
                        launched_at=e["at"], archive_settled=False,
@@ -504,6 +508,9 @@ class EventHandlers:
             run["waiting_on_terminal"] = None
             # Woken: what it waited on reported, or somebody said something.
             run["waiting_on"], run["paused_at"], run["stalled"] = [], None, ""
+            run["quiet"] = run["resting"] = False
+            if not str(b.get("text") or "").startswith(agents.STILL_WAITING):
+                run["wakes"] = 0
             run["last_at"] = e["at"]
 
     def _moved_on(self, run: dict[str, Any]) -> None:
@@ -609,10 +616,13 @@ class EventHandlers:
             # Only shell commands of its own (``agents.only_commands``): once its work is saved,
             # such a pause ends soon (``Scheduler.end_stale_pauses``), not after an hour.
             run["commands_only"] = bool(b.get("commands_only"))
+            # Whether its closing words were its finished report (``agents.is_report``).
+            run["paused_report"] = bool(b.get("report"))
+            run["quiet"] = run["resting"] = False
             run["paused_at"] = e["at"]
             if run["state"] not in ("asking",):
                 run["state"] = "working"
-            run["doing"] = "Waiting for " + ", ".join(run["waiting_on"])[:200]
+            run["doing"] = "Waiting for " + agents.waited_for(run["waiting_on"])[:200]
             run["last_at"] = e["at"]
             return
         run["waiting_on"], run["paused_at"] = [], None
@@ -632,14 +642,34 @@ class EventHandlers:
         if not run or run["state"] in ENDED:
             return
         run["waiting_on"], run["paused_at"] = [], None
-        run["stalled"] = str(b.get("why") or "nothing woke it")
+        run["quiet"] = run["resting"] = False
+        # Ended on its finished report, with only a command left running: a finish, not a stall.
+        run["stalled"] = "" if b.get("finished") else str(b.get("why") or "nothing woke it")
         # The turn is over, but its own commands still run (a trial driving a browser for an hour): when
         # that was said, so the run is not put away under them (`Scheduler.succeeded`).
         run["commands_left_at"] = e["at"] if b.get("commands_left") else None
         if not run.get("question"):
             run["state"] = "saving" if b.get("saving") else "idle"
+            if run["state"] == "idle" and b.get("finished"):
+                run["succeeded_at"] = e["at"]
         run["doing"] = ""
         run["last_at"] = e["at"]
+
+    def _on_agent_waiting(self, e, b) -> None:
+        """A paused run is quiet at its prompt, waiting for something outside (`Runs.say_waiting`).
+
+        Its time is left alone: how long nothing has happened is what wakes it."""
+        run = self._run(e)
+        if run and run["state"] not in ENDED and run.get("waiting_on"):
+            run["quiet"], run["resting"] = True, bool(b.get("saved"))
+            run["waiting_said"] = bool(run.get("waiting_said") or b.get("say"))
+
+    def _on_agent_woken(self, e, b) -> None:
+        """The program is waking a run nothing else has woken (`Runs.wake_waiting`)."""
+        run = self._run(e)
+        if run and run["state"] not in ENDED:
+            run["wakes"] = int(run.get("wakes") or 0) + 1
+            run["last_at"] = e["at"]
 
     def _saved(self, e, *, carry_on: bool = False) -> None:
         run = self._run(e)

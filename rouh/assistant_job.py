@@ -1228,7 +1228,8 @@ class Lander:
             why = ("Its work is finished and not saved yet: it collides with newer work, and what to "
                    "keep is asked of you on its own.")
         elif result.get("kind") == "stalled":
-            why = f"It stopped waiting: {str(result.get('reason') or '').rstrip('.')}."
+            why = (f"It stopped waiting: {str(result.get('reason') or '').rstrip('.')}. "
+                   "Ask Rouh to carry it on if you still want it.")
         elif needs_him:
             why = " ".join(str(result.get("reason") or "").split())
         overview = why or overview_from(final) or summary_from(final, limit=OVERVIEW)

@@ -73,8 +73,9 @@ NOT_DEPLOYED = "nothing here could deploy it, so it is on main and not live yet"
 #: 8109f4b5 could be closed to make room with the whole of a fix to Rouh
 #: uncommitted in its checkout, and nothing anywhere said so.
 #:
-#: ``agent.pause-ended`` is a paused turn the program called over because
-#: nothing woke it (`one/runs.py`, ``Runs.end_stale_pause``): reported itself
+#: ``agent.pause-ended`` is a paused turn the program called over, because its
+#: report was written or because what it waited for never came
+#: (`one/runs.py`, ``Runs.end_stale_pause``): reported itself
 #: for a run with nothing to save, and through its saving for any other.
 #: The ``how`` of a run the program stopped because API errors kept cutting
 #: its turns off (``one/views.py``, ``API_ERROR``), said here because Rouh
@@ -274,15 +275,33 @@ NOT_FINISHED = ("This job was interrupted before it finished. Rouh tried to fini
 SETTLE_CLAIM = "settle_left:"
 
 
-def _claim_settle(run_id: str) -> bool:
-    """Take the one carrying-on a run gets to settle its leftover work. True the first time."""
+#: The ``app_state`` key that says a run's chat was told it is waiting for something outside.
+WAITING_CLAIM = "waiting_told:"
+
+
+def waiting_words(final: str, waited: str, saved: bool = True) -> str:
+    """What a waiting run's chat is told, in its own closing words: what is done and what it waits
+    for, never a command's code, and that it carries on by itself (Petar, 25 December 2026)."""
+    said = run_report.no_commits(summary_from(final, limit=600)).replace("`", "")
+    if not said or run_report.has_script(said):
+        name = run_report.waited_for([waited])
+        said = " ".join(x for x in (
+            "What it made so far is saved." if saved else "",
+            f"It is waiting for this to finish: {name}." if name != run_report.A_COMMAND
+            else "" if saved else "It is waiting for something it started to finish.") if x)
+    return f"{said}\n\nIt carries on by itself."
+
+
+def _claim_settle(run_id: str, prefix: str = "") -> bool:
+    """Take the one carrying-on a run gets to settle its leftover work, or with ``prefix`` another
+    thing done once in a run's life. True the first time."""
     from django.db import IntegrityError, transaction
 
     from .models.memory import AppState
 
     try:
         with transaction.atomic():
-            AppState.objects.create(key=f"{SETTLE_CLAIM}{run_id}"[:500], value="1")
+            AppState.objects.create(key=f"{prefix or SETTLE_CLAIM}{run_id}"[:500], value="1")
     except IntegrityError:
         return False
     return True
@@ -395,6 +414,10 @@ class OneLander(Lander):
         if undelivered(entry):
             self._act(entry, self._undelivered(entry))
             return
+        if entry.get("kind") == "agent.waiting" and entry.get("run"):
+            if (entry.get("body") or {}).get("say"):
+                self._act(entry, self._waiting(entry))
+            return
         if not turn_over(entry):
             return
         self._act(entry, self.report(entry))
@@ -417,6 +440,32 @@ class OneLander(Lander):
                 self.heard.close(n)
 
         task.add_done_callback(done)
+
+    async def _waiting(self, entry: dict) -> None:
+        """Tell the chat a run came from, once in its life, that it is waiting and carries on.
+
+        One quiet message there: no notice, nothing on the phone and nothing for Rouh to say,
+        because nothing has ended and nothing is asked of the person. Never raises."""
+        run_id = str(entry.get("run"))
+        try:
+            chat = await asyncio.to_thread(runs.report_chat, run_id)
+            run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
+            if not chat or run.get("by") != self.one.device_id or not run.get("waiting_on"):
+                return
+            final = str(run.get("last_message") or "")
+            if run.get("boxes") and final:
+                from . import boxes
+
+                final = await asyncio.to_thread(boxes.redact_run, run_id, final)
+            if not await asyncio.to_thread(_claim_settle, run_id, WAITING_CLAIM):
+                return
+            title = (run.get("title") or "the job").strip()
+            body = entry.get("body") or {}
+            await self._keep(chat, {"title": f"⏳ Waiting: {title}", "details": "",
+                                    "body": waiting_words(final, str(body.get("for") or ""), bool(body.get("saved")))},
+                             run_id)
+        except Exception:  # noqa: BLE001 - telling never breaks the listener
+            log.exception("could not say that run %s is waiting", run_id)
 
     async def _undelivered(self, entry: dict) -> None:
         """Tell the chat that last sent this run words that a message never reached it.
@@ -533,6 +582,9 @@ class OneLander(Lander):
         except Exception as exc:
             log.warning("could not read run %s to report it: %s", run_id, exc)
             return None
+        if kind == "agent.pause-ended" and not run.get("stalled"):
+            # Called over because its report was written: the end of a turn like any other.
+            kind = "agent.stopped"
         if kind in ("agent.stopped", "work.nothing-new") and (
                 run.get("waiting_on") or run.get("state") in CARRIED_ON):
             # Read back, the run is not where this entry left it: it is paused
@@ -1007,7 +1059,8 @@ class OneLander(Lander):
         meant to do next.
         """
         why = str(run.get("stalled") or "nothing woke it")
-        blocks = [{"block": "text", "text": f"It stopped waiting: {why}."}]
+        blocks = [{"block": "text", "text": f"It stopped waiting: {why}. Ask Rouh to carry it on if you "
+                                              "still want it."}]
         saved = ""
         if landed:
             sha = str(result.get("sha") or "")[:7]

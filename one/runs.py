@@ -190,7 +190,10 @@ class _RunInteraction:
                 "text": agents.plain(text, 4000), "via": "carried on"})
             self._spawn(self.launch(run_id, resume=True, prompt=text))
             return "carried on"
-        if run_id in self.takeovers or run["state"] != "idle" or run_id in self._typing or run_id in self.switching:
+        # A paused run sits at its prompt: what it waits for may be hours away, so a message is typed
+        # there now rather than queued for a turn's end that is not coming.
+        at_prompt = run["state"] == "idle" or (run["state"] == "working" and bool(run.get("waiting_on")))
+        if run_id in self.takeovers or not at_prompt or run_id in self._typing or run_id in self.switching:
             self.pending.setdefault(run_id, []).append(text)
             self.list.append("message.queued", run=run_id, by=by, body={"text": agents.plain(text, 4000)})
             self._unarchive(run_id, by=by, why="it was given a message to work on")
@@ -1376,7 +1379,8 @@ class Runs(_RunInteraction):
                 "message": agents.plain(payload.get("last_assistant_message"), CLOSING_TEXT),
                 "again": bool(payload.get("stop_hook_active")), "saving": False,
                 "paused": True, "background": waiting,
-                "commands_only": agents.only_commands(payload)}, whole=("message",))
+                "commands_only": agents.only_commands(payload),
+                "report": agents.is_report(closing)}, whole=("message",))
             follow_up = None
             if self.pending.get(run_id) and not driving:
                 follow_up = "\n\n".join(self.pending.pop(run_id))
@@ -1540,12 +1544,48 @@ class Runs(_RunInteraction):
         beside = await self._land_beside(run, at_turn_end=at_turn_end and not driving)
         return follow_up or beside
 
-    async def end_stale_pause(self, run_id: str, *, silent_for: float, saved: bool = False) -> None:
-        """A paused run that nothing has woken for too long: its turn is over after all.
+    # -- a run waiting for something outside ----------------------------------------------------
+    #
+    # Petar, 25 December 2026: "what are those messages?" Run bb93d824 was waiting for a release
+    # behind an hour of GitHub's tests. Three minutes into each wait its turn was called over, which
+    # put a "Stopped ... It did not finish" card with a shell command in it into his chat, three
+    # times; and two hours after the last one the run was put away as a success, which ended the
+    # command it waited on, so nothing ever woke it. A run whose closing words are not its finished
+    # report is waiting, not over: it stays open, its chat is told once, and it is woken.
 
-        What it was waiting on has had ``pause_silence`` to report, with no
-        prompt, no tool call and no sub-agent in the list for all of it, so it
-        is not coming: a sub-agent that died without a word, a command whose
+    def say_waiting(self, run_id: str, *, saved: bool) -> None:
+        """A paused run has gone quiet with nothing half written: its chat hears so once, and it is
+        at rest when all it made is on main."""
+        run = self.views.runs.get(run_id)
+        if run is None or run["state"] in ENDED or not run.get("waiting_on") or run.get("quiet"):
+            return
+        self.list.append("agent.waiting", run=run_id, body={
+            "for": agents.waited_for(run["waiting_on"]), "say": not run.get("waiting_said"),
+            "saved": saved})
+        self.p.scheduler.wake()
+
+    def wake_waiting(self, run_id: str, *, silent_for: float) -> None:
+        """Ask a run nothing has woken for too long to look for itself, and carry on."""
+        run = self.views.runs.get(run_id)
+        if run is None or run["state"] in ENDED or not run.get("waiting_on"):
+            return
+        minutes = max(1, int(silent_for // 60))
+        text = agents.still_waiting(run["waiting_on"], minutes)
+        # Written before it is typed, so one that is not taken is tried again a whole wait later.
+        self.list.append("agent.woken", run=run_id, body={
+            "for": agents.waited_for(run["waiting_on"]), "minutes": minutes})
+        if self.pending.get(run_id):
+            text = "\n\n".join([text, *self.pending.pop(run_id)])
+        self._spawn(self._hand_to_prompt(run_id, text, why="a look at what it waits for"))
+
+    async def end_stale_pause(self, run_id: str, *, silent_for: float, finished: bool = False) -> None:
+        """A paused run whose turn is over after all.
+
+        ``finished``: its closing words are its finished report and only a command of its own is
+        still running, so it is saved and reported as the finish it is.
+
+        Otherwise it was woken ``pause_wakes`` times to look for itself, and
+        what it was waiting on never came: a sub-agent that died without a word, a command whose
         notice was lost, a wake-up scheduled too far off to be this run's
         work. Left alone, the run would read as working until the six-hour
         limit cleaned it up, and its work would sit unreported.
@@ -1559,16 +1599,19 @@ class Runs(_RunInteraction):
         run = self.views.runs.get(run_id)
         if run is None or run["state"] in ENDED or not run.get("waiting_on"):
             return
-        waited = ", ".join(run.get("waiting_on") or [])
+        waited = agents.waited_for(run.get("waiting_on"))
         minutes = max(1, int(silent_for // 60))
-        why = (f"its work was saved and only its own commands were still running ({waited})" if saved else
+        wakes = int(run.get("wakes") or 0)
+        why = ("its report was written and only a command it left running was still going" if finished else
+               f"what it was waiting on never came ({waited}), though it looked again {wakes} "
+               f"time{'s' if wakes != 1 else ''}" if wakes else
                f"nothing came back from {waited} in {minutes} minute{'s' if minutes != 1 else ''}")
         self.list.append("agent.pause-ended", run=run_id, body={
             "why": why[:400],
-            "background": list(run.get("waiting_on") or []),
+            "background": [agents.plain_name(n) for n in (run.get("waiting_on") or [])],
             # Its own commands are still running: the run is not put away, which would end them, until
             # they report or ``commands_left_wait`` has passed (`Scheduler.succeeded`).
-            "commands_left": bool(saved),
+            "commands_left": bool(finished), "finished": bool(finished),
             "saving": bool(self.s.space(run["space"]).repo and run.get("repo")
                            and run.get("cwd"))})
         run = self.views.runs.get(run_id) or run

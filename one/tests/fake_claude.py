@@ -18,6 +18,8 @@ What it "does" is written in its prompts, one instruction per line:
                             runs, and when it finishes, <secs> later, the
                             session is prompted again by itself with a task
                             notification, as Claude Code does
+    COMMAND: <secs> <name>  the same for a shell command run in the background, by its
+                            description: what a run waits for outside (a release, a test)
     ONWAKE: <line>          a line the next such notification carries out,
                             such as ONWAKE: COMMIT: done
     WAKEUP: <secs> <prompt> schedule a wake-up, named in every Stop hook's
@@ -817,9 +819,9 @@ class Woken(Exception):
 
 def in_flight():
     """What a Stop hook names: the background work and the scheduled wake-ups."""
-    tasks = list(BACKGROUND) + [{"id": f"t{i}", "type": "subagent", "status": "running",
-                                 "description": what}
-                                for i, (_, what, _, kind) in enumerate(LATER) if kind == "helper"]
+    tasks = list(BACKGROUND) + [{"id": f"t{i}", "type": "shell" if kind == "command" else "subagent",
+                                 "status": "running", "description": what}
+                                for i, (_, what, _, kind) in enumerate(LATER) if kind in ("helper", "command")]
     crons = [{"id": f"c{i}", "schedule": "* * * * *", "recurring": False, "prompt": prompt}
              for i, (_, _, prompt, kind) in enumerate(LATER) if kind == "cron"]
     return tasks, crons
@@ -890,13 +892,15 @@ def work(prompt):
                 # As Claude Code 2.1.316 names a background shell in a Stop hook.
                 BACKGROUND.append({"id": f"b{len(BACKGROUND)}", "type": "shell", "status": "running",
                                    "description": line[12:], "command": line[12:]})
-            elif line.startswith("HELPER: "):
-                secs, _, what = line[8:].partition(" ")
-                lines = "\n".join(ONWAKE) or f"SAY: The helper {what} reported."
+            elif line.startswith(("HELPER: ", "COMMAND: ")):
+                shell = line.startswith("COMMAND: ")
+                secs, _, what = line.partition(": ")[2].partition(" ")
+                lines = "\n".join(ONWAKE) or f"SAY: The {'command' if shell else 'helper'} {what} reported."
                 ONWAKE.clear()
+                who = "Background command" if shell else "Agent"
                 LATER.append([time.time() + float(secs), what,
-                              f"<task-notification>Agent \"{what}\" finished</task-notification>\n"
-                              + lines, "helper"])
+                              f"<task-notification>{who} \"{what}\" finished</task-notification>\n"
+                              + lines, "command" if shell else "helper"])
             elif line.startswith("ONWAKE: "):
                 ONWAKE.append(line[8:])
             elif line.startswith("WAKEUP: "):
