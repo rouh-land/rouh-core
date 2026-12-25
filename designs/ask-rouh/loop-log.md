@@ -1,21 +1,9 @@
-# Loop log
+# Critic log
 
-## Round 1: 4 blockers
-1. Main actions did nothing in the prototype: Open the chat, Voice conversation, Chats, Escape and the key now go somewhere.
-2. Put away early was not drawn: the notice is, and the bar opened again.
-3. The button could leave the screen: the whole panel is held to what the keyboard leaves, and the answer gives way.
-4. The list of keys was not drawn: it is.
+| Round | Blockers | What it found | What was done |
+|---|---|---|---|
+| 1, the prototype | 0 | Dark glass too solid; a held file only a ring; twenty files not capped; sending looked live; three left edges; phone buttons over the page's words | Glass at 50% with what is behind dimmed; the bar lights up and says "Drop to attach"; files capped and scrolling; dimmed while sending; one left edge; phone buttons inside the bar |
+| 2, the real bar | 1 | On a phone nothing said that more files follow; long words began mid-sentence with no sign of more; the Mac named an address, not Rouh; its buttons stayed lit while sending | Files and words fade at the edge they go on past; "Rouh could not be reached"; the buttons rest while sending |
+| 3, the real bar | 0 | The Mac's red too faint for small words; the bar was gone after a press on the wallpaper; the Mac pictures had Reduce transparency on | A darker red in light and a paler one in dark; the bar stays when the desktop is shown; photographed again with the glass on |
 
-Also changed: other words typed over an answer no longer take it away; the main button says that Return presses it; a fade where text goes on; the send button keeps its room; "Sending…" in full ink; one row for a one-line answer; more solid glass on a phone.
-Not changed: visible names on the round buttons. They have titles, a hold explains them, and the bar is opened by a keyboard.
-
-## Round 2: 1 blocker
-The send button was missing on the real page: its id was already another element's there. Every id of the bar is its own now.
-Also changed: more solid glass and a dimmer page behind, notices included; the journey says the newest in Chats, which is where the list has it.
-
-## Round 3: no blocker
-Also changed: a 12 px blur in place of 30, which Chromium drew sharp on so small a box.
-Not changed: names on the round buttons (titles and a hold say them); a second button on Could not answer, because Return with the same words in a new bar asks again.
-
-## Subtraction: 3 found, 3 taken away
-The number after "Rouh is not answering right now", "in the chat" after "There is more", and the Return mark on a phone.
+Taken away in the one round that only subtracts: the size of each file, the frame round its picture, its cross while sending, the Mac's lit buttons while sending, "Not sent" where the bar already says which file to take out. Kept: "Not sent" when it did not go (it alone says so), the kind on a file's tile (a long name is cut before its ending), why a program is refused (the same words wherever files are attached), the ring while a file is held (without it the state is colour only).

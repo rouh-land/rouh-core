@@ -8529,6 +8529,8 @@ a.att-name:hover { text-decoration: underline; }
    above the words. */
 .turn-files { display: flex; flex-wrap: wrap; gap: 6px; }
 .turn.user .turn-files { justify-content: flex-end; }
+/* Files sent with no words: no empty bubble under them. */
+.turn.user .turn-files ~ .turn-body.wordless { display: none; }
 .turn-files .att { background: var(--panel); }
 
 /* ---------- dropping files on the conversation ---------- */

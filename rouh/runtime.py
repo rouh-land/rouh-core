@@ -3698,6 +3698,7 @@ async def announce_chats() -> None:
     # and keeps the strip its move gave it here (23 October 2026: a list
     # worked out before a close laid the fork out again after it).
     marks = [tab_mark(tab) for tab in tabs]
+    moving = [tab.moving for tab in tabs]
 
     # On a thread, all of it: every chat, and each strip of forks a tab lays
     # out. On the loop it held every socket still while it was read, after
@@ -3719,14 +3720,18 @@ async def announce_chats() -> None:
         return mine, keys
 
     mine, keys = await asyncio.to_thread(built)
-    for tab, key, mark in zip(tabs, keys, marks):
+    for tab, key, mark, on_its_way in zip(tabs, keys, marks, moving):
         snapshot = mine[key]
         # The strip can change without a switch - a fork detached or made a
         # task's chat - and whose turns each tab is shown changes with it.
-        if tab_mark(tab) == mark:
+        still = tab_mark(tab) == mark and not on_its_way
+        if still:
             tab.beside = strip_ids(snapshot["forks"])
+        # A move is counted when it is asked for and made a moment later, so a list begun between the two is
+        # stamped as the newest and names the chat being left: the page went back to it in name, and passed over
+        # the answer arriving in the chat it was showing (25 December 2026, a chat opened as it is answered).
         with contextlib.suppress(Exception):
-            await tab.emit(dict(snapshot, type="chats", asked=mark[2]))
+            await tab.emit(dict(snapshot, type="chats", asked=mark[2] if still else mark[2] - 1))
 
 
 async def announce_model_defaults() -> None:
@@ -3903,15 +3908,22 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
             row = dict(row, incognito=True)
         return (active, row, transcript, older, unread, memory.last_message_id(active))
 
+    for tab in tabs:
+        tab.moving += 1
+    try:
+        return await _switched(chat_id, tabs, tip, opened, leaving, redraw=redraw, focus=focus)
+    finally:
+        for tab in tabs:
+            tab.moving -= 1
+
+
+async def _switched(chat_id: str, tabs: list, tip: str | None, opened, leaving: set, *,
+                    redraw: bool, focus: int | None) -> str:
+    """The move itself (`switch_chat`)."""
     got = await asyncio.to_thread(opened)
     if got is None:
         return tabs[0].session_id if tabs else await asyncio.to_thread(memory.active_chat)
     active, row, transcript, older, was_unread, last_id = got
-    # A turn already running in the chat being opened, so a page that walks
-    # back into one shows it still running, with what it has written so far,
-    # and goes on receiving the rest of it live.
-    turn = Turns.of(active)
-    running = turn.picture() if turn is not None else None
     strips: dict[str, dict] = {}
 
     # Where each tab's strip ends now, the forks laid along it and the line under its box, in one trip
@@ -3934,6 +3946,14 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
 
     for tab in tabs:
         end, laid, line = await asyncio.to_thread(laid_out, tab)
+        # The conversation may have gone on since it was read above: a chat opened as its first message is asked
+        # was drawn with no answer when the answer was whole by now, and stayed so (25 December 2026).
+        for _ in range(3):
+            newest = await asyncio.to_thread(memory.last_message_id, active)
+            if newest == last_id:
+                break
+            (transcript, older), last_id = await asyncio.to_thread(
+                lambda: (memory.transcript_page(active, TRANSCRIPT_PAGE), newest))
         strips.setdefault(end, laid)
         tab.tip = end
         tab.session_id = active
@@ -3945,6 +3965,12 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
         # them (`Session.not_finished_yet`).
         tab.stop_waiting()
         tab.pending.clear()
+        # A turn already running in the chat being opened, so a page that walks
+        # back into one shows it still running, with what it has written so far,
+        # and goes on receiving the rest of it live. Read now, when the tab is in the
+        # chat, or what is written before then reaches neither.
+        turn = Turns.of(active)
+        running = turn.picture(last_id) if turn is not None else None
         with contextlib.suppress(Exception):
             said = {"type": "chat_switched", "chat": row,
                     "transcript": transcript, "older": older, "running": running,
@@ -4729,6 +4755,8 @@ class Turn:
         #: arrives in that window would otherwise draw an answer with nothing
         #: above it saying what it answers.
         self.asked = "" if note else self._plain(asked)
+        #: And the files that came with it.
+        self.asked_files = [] if note else attachments.markers_in(asked)
         self.question_written = False
         #: The row of the question this turn wrote, once it has (`took_their_words`), for its record.
         self.message_id: int | None = None
@@ -4896,13 +4924,16 @@ class Turn:
         own_state(value)
         await self.emit({"type": "state", "value": value})
 
-    def picture(self) -> dict:
+    def picture(self, upto: int | None = None) -> dict:
         """This turn, for a page that has just arrived in the middle of it.
 
         Sent when a thread is opened and with the handshake, so coming back to
         a thread that is still being answered shows it still being answered,
         with the words it has written so far, and picks the rest up live.
+        `upto` is the last row the page is handed with it: a question written
+        after that one is not in its history yet.
         """
+        written = self.question_written and (upto is None or not self.message_id or self.message_id <= upto)
         return {"turn_id": self.turn_id, "state": self.state,
                 "said": "".join(self.said), "started_at": self.started_at,
                 # The exchange it is writing into, when it is one being
@@ -4912,7 +4943,8 @@ class Turn:
                 "root": self.slot.root if self.again else None,
                 # The question, only while the conversation does not have it
                 # yet: sending it twice would draw it twice.
-                "asked": "" if self.question_written else self.asked,
+                "asked": "" if written else self.asked,
+                "asked_files": [] if written else self.asked_files,
                 # And its timeline so far, so a page that arrives mid-turn draws it (`turntrace`).
                 "trace": self.trace.snapshot() if self.trace is not None else None,
                 # And what the person sent since that the model has not read
@@ -6257,6 +6289,8 @@ class Session:
         #: the tab's chat and strip carries the one it was worked out after
         #: (`asked`), so the page can tell one that is behind what it did.
         self.asked = 0
+        #: Moves to another chat asked for and not made yet (`switch_chat`).
+        self.moving = 0
         self.capturing = False
         self.buffer = bytearray()
         #: The last state sent down this socket. Read by `state_now`, which is

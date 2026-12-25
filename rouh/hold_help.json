@@ -6,89 +6,44 @@
     "#rabWords"
    ],
    "name": "Ask Rouh",
-   "say": "Type a question, or something for Rouh to do, and press Enter. It starts a new chat in Chats, and the answer shows right under the bar. Enter once more opens that chat. Escape puts the bar away and keeps your words.",
+   "say": "Type a question, or something for Rouh to do, and press Enter. It starts a new chat in Chats and takes you to it, already answering. Paste or drop files and pictures here too. Shift and Enter makes a new line, and Escape puts the bar away and keeps what is in it.",
    "guide": [
     "chat-keys"
    ],
    "area": "chat",
    "where": "in the Ask Rouh bar",
    "first": {
-    "say": "What you type here starts a new chat, and the answer shows under the bar."
+    "say": "What you type here starts a new chat and takes you to it."
    }
   },
-  "ask-bar-send": {
+  "ask-bar-files": {
    "at": [
-    "#rabSend"
+    "#rabAttach"
    ],
-   "name": "Send",
-   "say": "Sends what you typed as the first message of a new chat, like pressing Enter.",
+   "name": "Attach files",
+   "say": "Opens the window for choosing files on this device, one or several, up to 20 for one message. They go to Rouh with your words when you press Enter. You can also drop files on the bar or paste them.",
    "guide": [
     "chat-keys"
    ],
    "area": "chat",
    "where": "in the Ask Rouh bar",
    "first": {
-    "say": "Sends your words as a new chat, like Enter."
+    "say": "Choose files to send along with your words."
    }
   },
-  "ask-bar-talk": {
+  "ask-bar-pictures": {
    "at": [
-    "#rabTalk"
+    "#rabPictures"
    ],
-   "name": "Voice conversation",
-   "say": "Starts a new chat and turns the microphone on, so you can say it instead of typing it. Press the wavy line in the chat to stop.",
+   "name": "Attach images",
+   "say": "The same as Attach files, but it only shows pictures, and on a phone it opens your photos. A screenshot you copied can be pasted straight into the bar instead.",
    "guide": [
     "chat-keys"
    ],
    "area": "chat",
    "where": "in the Ask Rouh bar",
    "first": {
-    "say": "Starts a new chat you speak in instead of typing."
-   }
-  },
-  "ask-bar-chats": {
-   "at": [
-    "#rabChats"
-   ],
-   "name": "Chats",
-   "say": "Puts the bar away and opens Chats, the list of every chat, with the ones you started here at the top.",
-   "guide": [
-    "chat-keys"
-   ],
-   "area": "chat",
-   "where": "in the Ask Rouh bar",
-   "first": {
-    "say": "Opens the list of all your chats."
-   }
-  },
-  "ask-bar-last": {
-   "at": [
-    "#rabLast"
-   ],
-   "name": "Last question",
-   "say": "Brings back the last thing you asked in this bar with its answer, and the way to open its chat.",
-   "guide": [
-    "chat-keys"
-   ],
-   "area": "chat",
-   "where": "in the Ask Rouh bar",
-   "first": {
-    "say": "Shows your last question here and its answer again."
-   }
-  },
-  "ask-bar-main": {
-   "at": [
-    "#rabMain"
-   ],
-   "name": "Open the chat",
-   "say": "Opens the chat your question started, to read all of it and go on. When your words could not be sent it says Try again, and sends the same words once more. Enter does the same.",
-   "guide": [
-    "chat-keys"
-   ],
-   "area": "chat",
-   "where": "in the Ask Rouh bar",
-   "first": {
-    "say": "Opens the chat your question started, to go on there."
+    "say": "Choose pictures to send along with your words."
    }
   },
   "nav:apps": {

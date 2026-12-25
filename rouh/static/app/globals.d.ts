@@ -78,7 +78,7 @@ interface Window {
     file(href: string, name: string): void };
   RouhSettled?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   /** Ask Rouh's bar (app/ask_box.js); Rouh for Mac hands its key on through it. */
-  RouhAsk?: { toggle(): boolean };
+  RouhAsk?: { toggle(): boolean, go(path: string): boolean };
   RouhKnown?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; name(id: string, name: string): string; busySince(id: string, busy: boolean): number; answering(): boolean };
   RouhInstrHost: Record<string, any>;
   RouhApprovalsHost: Record<string, any>;

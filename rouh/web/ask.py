@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Ask Rouh's bar, inside Rouh and on the web (app/ask_box.js, `rouh/mac_ask.py`).
 
-    POST /api/ask        {id, text} -> a new chat, being answered: {ok, chat, path}
-    GET  /api/ask/<id>   how that answer stands, and its words
+    POST /api/ask   {id, text, files: [{id, session_id}]} -> a new chat, being answered: {ok, chat, path}
 """
 from __future__ import annotations
 
@@ -36,11 +35,4 @@ async def ask(request: HttpRequest):
     return await _theirs(request, lambda rec: mac_ask.take(rec, body, source="web"))
 
 
-@only("GET")
-async def ask_state(request: HttpRequest, ident: str):
-    from rouh import mac_ask
-
-    return await _theirs(request, lambda rec: mac_ask.state(rec, ident))
-
-
-__all__ = ["ask", "ask_state"]
+__all__ = ["ask"]

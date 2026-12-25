@@ -488,6 +488,7 @@ function drawWords(node, text) {
   if (!node) return;
   var words = text == null ? '' : String(text);
   node.__raw = words;
+  node.classList.toggle('wordless', !words.trim());
   node.textContent = '';
   var block = null;
   var by = node.closest && node.closest('.turn');
@@ -3041,7 +3042,7 @@ function pickUpRunningTurn(running) {
                    // conversation does not hold yet: a retry writes nothing
                    // down until the model has answered.
                    text: running.asked || '' });
-  } else if (running.asked && !askedOnScreen(running.asked)) {
+  } else if (running.asked ? !askedOnScreen(running.asked) : (running.asked_files || []).length) {
     // A question the conversation does not hold yet (`Turn.picture`), so
     // the history just drawn has no bubble for it. Asked a moment ago -
     // here, by a page that had not yet heard which chat it was in when the
@@ -3049,7 +3050,8 @@ function pickUpRunningTurn(running) {
     // device - it is drawn as it was asked, above the answer to it. Before 21
     // October 2026 it was left out, and only a reload showed it.
     T.typed = newTurn('You', 'user');
-    drawWords(T.typed.body, running.asked);
+    drawTurnFiles(T.typed, running.asked_files);
+    drawWords(T.typed.body, running.asked || '');
     fitActs(T.typed.turn);
   }
   setBusy(true);

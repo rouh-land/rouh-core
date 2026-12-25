@@ -6,8 +6,9 @@ Each is signed by the Mac's device key exactly as a phone's call is (`rouh/mobil
 
     GET  /api/mobile/glance      the menu bar's line: working, waiting or idle, next, approvals waiting
     POST /api/mobile/send        Send to Rouh: {note, text, url, files: [{name, type, b64}]} -> a task
-    POST /api/mobile/ask         Ask Rouh, the menu bar's box: {id, text} -> a chat being answered
-    GET  /api/mobile/ask/<id>    how that answer stands, and its words (`rouh/mac_ask.py`)
+    POST /api/mobile/ask         Ask Rouh's bar: {id, text, files} -> a chat being answered (`rouh/mac_ask.py`)
+    POST /api/mobile/ask/files   a file for it, a piece at a time
+    GET  /api/mobile/ask/<id>    how that answer stands, and its words, for apps before 0.5.26
     POST /api/mobile/events      a watched folder's news: {kind: "files.changed", folder, added, changed}
 
 The commands themselves come to the Mac over `/ws/device` (`rouh/device_socket.py`) and go back on
@@ -77,6 +78,15 @@ async def ask(request: HttpRequest):
 
     body = body_of(request)
     return await _mac(request, lambda rec: mac_ask.take(rec, body))
+
+
+@csrf_exempt
+@only("POST")
+async def ask_files(request: HttpRequest):
+    from rouh import mac_ask
+
+    body = body_of(request)
+    return await _mac(request, lambda rec: mac_ask.take_piece(rec, body))
 
 
 @csrf_exempt

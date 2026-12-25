@@ -1,36 +1,33 @@
-# Handoff: Ask Rouh, one bar
+# Handoff: Ask Rouh, like Spotlight
 
-Built into `rouh/static/app/ask_box.js`, `rouh/static/askbar.css` and the dialog `#rabBar` in `rouh/templates/rouh/index.html`; the server is `rouh/mac_ask.py` and `rouh/web/ask.py`. The Mac's own is `Sources/RouhForMac/Companion/QuickAsk.swift` in rouh-mac.
+One bar, three places: the Mac (macOS's own glass), Rouh's window and a browser (this page's glass). Same shape, same words, same order.
 
-## Journeys and targets
+## Shape
 
-All eight in journeys.md, met in the real page (Playwright, 1440 and 390 px) and in the real app on a Mac.
-
-## The key
-
-- Option+Command+R on a Mac, Ctrl+Alt+R elsewhere, read by the key's place (`KeyR`), never with Shift, and never Alt Gr, which writes a letter on Windows.
-- Cmd+R and Ctrl+R are the reload's, which takes no Alt.
-- One press, one bar: with Rouh for Mac running, macOS gives the key to the app and no page hears it. In front of Rouh's own window the app calls `RouhAsk.toggle()`; elsewhere its own bar opens.
-- Pressed inside a page on the canvas, it is handed up (`ASK_KEY_MESSAGE`, rouh/pages.py).
-
-## Before and now
-
-| Before | Now |
-|---|---|
-| What was typed on the Mac became a task nobody answered | A new chat in Chats, answered at once |
-| The window closed on Return | The words stay, the answer comes under them, Return opens the chat |
-| The key worked only through Rouh for Mac | In Rouh's window and any browser too |
-
-## Data
-
-`POST /api/ask {id, text}` and `GET /api/ask/<id>`; the same id sent again is never asked twice. The bar keeps its words in this tab's sessionStorage.
+| | Desk | Phone |
+|---|---|---|
+| Bar | 56 px high, radius 28, 680 px wide with its buttons, 20% down the screen | 52 px, radius 26, 12 px from each side, 10% down |
+| Words | 24 px on a 30 px line, one to five lines, then it scrolls | 16 px on a 26 px line |
+| Buttons | two circles of 56 px, 10 px apart, beside the bar | 44 px, inside the bar's right corner |
+| Files | chips of 44 px under the words, in line with them, 40% of the screen at most | from the bar's left edge |
 
 ## Tokens
 
-Dark (Rouh's page has no light theme): glass `rgba(24,29,38,.9)`, line `rgba(255,255,255,.16)`, `--text`, `--accent`, soft `#a4b0c0`, bad `#ff9a92`. Bar 60 px tall (52 on a phone), radius 30, card radius 26, gaps 10, text 22 / 16 / 15.
-Light, for the Mac: glass white .86, line `rgba(18,26,51,.16)`, ink `#121a33`, soft `#465069`, bad `#b3261e`. The Mac's one main button is the app's amber.
+| Token | Dark | Light (the Mac only) |
+|---|---|---|
+| Glass | `rgba(38,42,52,.5)`, blur 28, saturate 1.8, brightness .6 | macOS's own |
+| Edge | `rgba(255,255,255,.2)` | macOS's own |
+| Words | `rgba(255,255,255,.95)` | the system's label colour |
+| Quiet words | `rgba(255,255,255,.64)` | the system's secondary label |
+| Chip | `rgba(255,255,255,.11)` | the system's quaternary fill |
+| Not sent | `#ffb3ac` | `#ffb3ab` in dark, `#b30d0d` in light |
+| Held over | accent at 26% in the glass, a 2 px ring | the system's accent |
 
-## Open
+On the Mac: `NSGlassEffectView` from macOS 26, `NSVisualEffectView` (popover) before it. Every colour is the system's.
 
-- No light theme in the page.
-- On a phone the bar needs a keyboard to be opened; Chats' own "New chat…" is one tap away there.
+## What it does
+
+- Enter sends and goes to the chat. Shift+Enter is a new line. Escape, a press outside and the key itself close it and keep what is in it.
+- "Sending…" is said only after 0.6 s.
+- Not sent: why, in the bar, with the words and files still there. Enter tries again and never asks twice.
+- There is no Send, no answer, no New question, no title and no close button.

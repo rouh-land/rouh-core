@@ -112,7 +112,9 @@ function gtNewSession() {
          Math.random().toString(36).slice(2, 10);
 }
 
-function gtFiles(node) {
+/* `opts.most` is the most files the set takes, `opts.bare` leaves their sizes out, and `opts.changed` hears that one was added, taken out or finished. */
+/** @param {any} node @param {{most?: number, bare?: boolean, changed?: () => void}} [opts] */
+function gtFiles(node, opts) {
   var list = [], seq = 0, session = gtNewSession(), onSettled = null;
 
   function draw() {
@@ -133,7 +135,7 @@ function gtFiles(node) {
       else if (a.status === 'uploading') {
         text.appendChild(el('div', 'att-size',
           Math.round(a.pct * 100) + '% of ' + attSize(a.size)));
-      } else text.appendChild(el('div', 'att-size', attSize(a.size)));
+      } else if (!(opts && opts.bare)) text.appendChild(el('div', 'att-size', attSize(a.size)));
       chip.appendChild(text);
       if (a.status === 'failed' && a.retry) chip.appendChild(attRetryButton(a, retry));
       var x = el('button', 'att-x', '×');
@@ -173,10 +175,14 @@ function gtFiles(node) {
       break;
     }
     draw();
+    changed();
   }
+
+  function changed() { if (opts && opts.changed) opts.changed(); }
 
   function add(files) {
     if (!files || !files.length) return;
+    changed();
     for (var i = 0; i < files.length; i++) queue(files[i]);
     draw();
   }
@@ -188,6 +194,11 @@ function gtFiles(node) {
       thumb: null, error: '', xhr: null
     };
     list.push(a);
+    if (opts && opts.most && list.length > opts.most) {
+      a.status = 'failed';
+      a.error = 'One message takes ' + opts.most + ' files at most.';
+      return;
+    }
     var ext = attExt(a.name);
     if (ATT_BLOCKED[ext]) {
       a.status = 'failed';
@@ -267,6 +278,7 @@ function gtFiles(node) {
   function settled(a) {
     a.xhr = null;
     draw();
+    if (a.status === 'ready') changed();
     if (onSettled && !uploading()) { var f = onSettled; onSettled = null; f(); }
   }
 
@@ -279,7 +291,23 @@ function gtFiles(node) {
   // the folder it went into.
   function sent() {
     return list.filter(function (a) { return a.status === 'ready' && a.id; })
-      .map(function (a) { return { session: session, id: a.id }; });
+      .map(function (a) { return { session: a.session || session, id: a.id }; });
+  }
+
+  // What has gone up, as words a tab can keep over a reload, and the same put back.
+  function kept() {
+    return list.filter(function (a) { return a.status === 'ready' && a.id; }).map(function (a) {
+      return { id: a.id, session: a.session || session, name: a.name, size: a.size, media_type: a.media_type, kind: a.kind };
+    });
+  }
+
+  function restore(had) {
+    had.forEach(function (h) {
+      list.push({ key: 'f' + (++seq), name: h.name, size: h.size, status: 'ready', pct: 1, id: h.id, session: h.session,
+        media_type: h.media_type, kind: h.kind, error: '', xhr: null,
+        thumb: ATT_SHOWABLE[h.media_type] ? '/attachments/' + encodeURIComponent(h.session) + '/' + encodeURIComponent(h.id) : null });
+    });
+    draw();
   }
 
   function clear() {
@@ -293,7 +321,9 @@ function gtFiles(node) {
   }
 
   return {
-    add: add, draw: draw, clear: clear, sent: sent, uploading: uploading,
+    add: add, draw: draw, clear: clear, sent: sent, uploading: uploading, kept: kept, restore: restore,
+    // The name of a file that did not go up, or ''.
+    broken: function () { return (list.filter(function (a) { return a.status === 'failed'; })[0] || { name: '' }).name; },
     count: function () { return list.length; },
     // Press Send while something is still going up and the message goes by
     // itself the moment the last upload settles, which is what the composer
@@ -1092,4 +1122,4 @@ window.__rouh = {
   fakeCard: renderCard
 };
 
-export { gtBoardClose, gtBoardOpen, gtBoardRefresh, gtFromPage, gtOpen, gtOver };
+export { gtFiles, gtBoardClose, gtBoardOpen, gtBoardRefresh, gtFromPage, gtOpen, gtOver };

@@ -2180,5 +2180,5 @@ window.addEventListener('pageshow', speakerBackFromAway);
 export { addFiles, ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn,
   attUploading,
   clearAttachments, dragHasFiles, drawAttachments, drawTurnFiles, droppedFiles, dropTypes,
-  editorOpen, isDrawn, onClip, onPicturePartial, onPictures, openImage, PICS, picturesReady, sendPicture,
+  editorOpen, isDrawn, onClip, onPicturePartial, onPictures, openImage, pastedName, PICS, picturesReady, sendPicture,
   speakerNudge, takeInFile, unlockAudio };
