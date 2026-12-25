@@ -78,6 +78,9 @@ _ASKS_HIM = re.compile(
     r"|[€$£]\s?\d|плати|купи|поръчай|изпрати|прати|публикувай|изтрий|достъп|парола|договор", re.I)
 
 
+_PANEL = re.compile(r"\n\n\(Said in the Rouh side panel of my Chrome.*\Z", re.S)
+
+
 def _m():
     from . import models
 
@@ -170,6 +173,12 @@ def _rows(chat: str, *names: str):
         last, seen = batch[-1]["id"], seen + len(batch)
 
 
+def his_own(text: str) -> str:
+    """‹His› words alone: what the Chrome side panel adds under them about the open tabs is its own
+    (`panel_chats._with_tab`, `_with_tabs`)."""
+    return _PANEL.sub("", str(text or "")).strip()
+
+
 def his_messages(chat: str, before: int | None = None, most: int = SAID_MOST) -> list[dict]:
     """What ‹he› said in this chat, oldest first: {"id", "text"}. Never a note, a notice, somebody else's
     words in a shared page's room, or a message sent for ‹him›."""
@@ -186,7 +195,7 @@ def his_messages(chat: str, before: int | None = None, most: int = SAID_MOST) ->
             continue
         if rooms.room_of(content) is not None:
             continue
-        text = _words("user", content).strip()
+        text = his_own(_words("user", content))
         if not text or text == STOP_NOTE:
             continue
         out.append({"id": int(r["id"]), "text": text[:SAID_CHARS]})
@@ -227,6 +236,8 @@ def conversation(chat: str, most: int) -> dict | None:
         if rooms.room_of(content) is not None:
             continue
         text = split(_words(r["role"], content))[0].strip()
+        if r["role"] == "user":
+            text = his_own(text)
         if not text or text == STOP_NOTE:
             continue
         by = "you" if r["role"] == "user" else "rouh"
@@ -284,7 +295,7 @@ def first_said(chat: str) -> list[dict]:
             content = json.loads(r["content"])
         except (TypeError, ValueError):
             continue
-        text = "" if rooms.room_of(content) is not None else _words("user", content).strip()
+        text = "" if rooms.room_of(content) is not None else his_own(_words("user", content))
         if text:
             return [{"id": int(r["id"]), "text": text[:SAID_CHARS]}]
     return []
@@ -366,7 +377,7 @@ def moved_on(chat: str, text: str, pick: dict | None = None) -> dict | None:
     `pick` is the page's: {"draft": id, "choice": "sent" | "loved" | "edited" | "picked"} when it was the draft that was
     sent. A press on a draft that has gone since (another device, an older copy of the page) is only ‹his›
     words, and closes nothing it did not come from."""
-    text = str(text or "").strip()
+    text = his_own(text)
     if not chat or not text:
         return None
     M = _m()
@@ -388,6 +399,29 @@ def moved_on(chat: str, text: str, pick: dict | None = None) -> dict | None:
     done = M.ChiefDraft.objects.filter(id=row.id, state=row.state).update(
         state="acted", choice=choice, final_words=text[:20000], acted_at=time.time())
     return {"id": int(row.id), "choice": choice, "try_run": row.try_run} if done else None
+
+
+def passed_by(since: float, most: int = 20) -> list[int]:
+    """Drafts that gave way to a newer one although ‹he› had answered in between: a message that came in by a way
+    nobody told the draft of. Each is closed with those words, as if they had been heard, and handed back by id."""
+    from .memory import _words
+
+    M = _m()
+    rows = list(M.ChiefDraft.objects.filter(state="superseded", choice="", ready_at__gt=0, feedback_at=0, acted_at__gt=since)
+                .exclude(draft="").order_by("-id").values("id", "chat_id", "ready_at", "acted_at")[:most])
+    done = []
+    for r in rows:
+        said = (M.TranscriptMessage.objects.filter(session_id=r["chat_id"], role="user", live=True, note=False, notice=False,
+                                                   ts__gt=r["ready_at"], ts__lt=r["acted_at"])
+                .exclude(content__contains='"type": "tool_result"').order_by("id").values("content", "ts").first())
+        try:
+            text = his_own(_words("user", json.loads(said["content"]))) if said else ""
+        except (TypeError, ValueError):
+            text = ""
+        if text and M.ChiefDraft.objects.filter(id=r["id"], state="superseded").update(
+                state="acted", choice="own", final_words=text[:20000], acted_at=said["ts"]):
+            done.append(int(r["id"]))
+    return done
 
 
 def feedback(who, draft_id: int, words: str) -> dict | None:

@@ -722,6 +722,7 @@ class Desk:
         for draft_id in rows:
             cls.work(draft_id)
         since = time.time() - 2 * 86400
+        await asyncio.to_thread(chief.passed_by, since)
         unread = await asyncio.to_thread(lambda: list(
             chief._m().ChiefDraft.objects.filter(
                 Q(state="acted", choice="loved", acted_at__gt=since, acted_at__lt=time.time() - 600)

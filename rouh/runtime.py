@@ -5124,8 +5124,9 @@ class Turn:
         person = not self.note and (self.asked_by is not None or self.person
                                     or telegram_chat.FROM_PHONE.get() is not None)
         signups.PERSON_TURN.set(person)
-        if person and telegram_chat.FROM_PHONE.get() is not None:
-            # Written from the phone: whatever was drafted for them in this chat gives way to it.
+        if not self.note and not self.again and not chatkinds.of_case():
+            # Whatever way their words came in - typed, the phone, the Chrome side panel, the Mac's Ask bar, kept while
+            # offline - what was drafted for them in this chat gives way to them. Already done for the page's own.
             await chief_drafter.Desk.moved_on(self.chat, memory_mod._plain(self.asked))
         # What the person says inside this turn besides its question, kept with a run it starts
         # (`his_word.words_now`): an answer of theirs it carries, and what they send while it runs.
