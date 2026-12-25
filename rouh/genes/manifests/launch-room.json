@@ -28,8 +28,9 @@
       "on the Creator Rouh only: asks rouh.land's launch room (POST /launch/keeper), signed with this Rouh's daily key, which rouh.land takes only from a release maker",
       "reads status.rouh.land/state.json when rouh.land does not answer",
       "tells the owner at once of a leak, broken payments, a story taking off or a long outage, and of each new question",
-      "starts one background job an hour at most, only when something is new, to sort the queue and prepare answers; it sends nothing",
-      "starts a repair of Rouh's own code only for an item the owner said yes to on rouh.land's page, four a day at most"
+      "starts one background job an hour at most, only when something is new, to sort the queue and answer support",
+      "starts a repair of Rouh's own code only for an item the owner said yes to on rouh.land's page, four a day at most",
+      "answers the person who wrote to support (form, email or feedback), by email through rouh.land, for ordinary matters only and inside rouh.land's limits; money, law, privacy, security, abuse and press only on the owner's yes; one switch on rouh.land's Queue page stops it"
     ],
     "accounts": [],
     "tables": [],

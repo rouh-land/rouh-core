@@ -346,7 +346,7 @@ Everyone taking part follows our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - Questions and ideas: [GitHub Discussions](https://github.com/rouh-land/rouh-core/discussions)
 - Bugs: [GitHub Issues](https://github.com/rouh-land/rouh-core/issues)
-- Email: hello@rouh.land
+- Support: https://rouh.land/support/ (no account needed; hello@rouh.land reaches the same place)
 
 ## License
 
