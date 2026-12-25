@@ -325,21 +325,35 @@ CLEARS_UP = (
     "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; cd $d; git clone -q x",
     "rm -rf /tmp/look; git clone -q x /tmp/look && ls /tmp/look",
     "rm -f /tmp/list.txt\ngrep -r word /srv",
+    # Asked until that evening, though each only cleared up after itself or only used the words.
+    "d=$(mktemp -d); git clone -q x $d/r; ls $d/r; rm -rf $d/r", "a=$(mktemp -d) b=$(mktemp -d); rm -rf \"$a\" \"$b\"",
+    "cleanup() { rm -rf \"$d\"; }\nd=$(mktemp -d)\ntrap cleanup EXIT\ncd $d; git clone -q x",
+    "T=/tmp/look; mkdir -p $T; git clone -q x $T/r; rm -rf $T", "rm -rf /tmp/a/b", "rm -rf /tmp/look-*",
+    "cd /tmp && rm -rf look && git clone -q x look && ls look", "HOME=$(mktemp -d); rm -rf $HOME",
+    "d=$(mktemp -d); bash <<X\nrm -rf $d\nX", "d=$(mktemp -d); echo `ls`; rm -rf $d",
+    "ssh box 'd=$(mktemp -d); cd $d; ls; rm -rf $d'", "docker exec abc sh -c 'rm -rf /tmp/look'",
+    "ssh box bash -s <<'E'\nd=$(mktemp -d)\nls\nrm -rf $d\nE", "cat > /tmp/q.py <<'E'\nprint(1)\nE\nrm -rf /tmp/q.py",
+    "set -e; d=$(mktemp -d); cd $d; rm -rf *", "find /tmp/look -name '*.pyc' -delete", "git -C /tmp/look reset --hard x",
+    "docker run --rm -v /srv/app:/app alpine ls /app", "grep -rn 'rm -rf' /srv", "git log --grep 'delete from'",
+    "git commit -m 'no more rm -rf'", "cat ~/.ssh/authorized_keys | wc -l",
 )
 #: And ones that may take something of the owner's with them, which still wait.
 MAY_LOSE = (
-    "rm -rf ~/photos", "rm -rf $d", "d=/srv/files; rm -rf $d", "rm -rf /tmp/a/b", "rm -rf /tmp/*",
+    "rm -rf ~/photos", "rm -rf $d", "d=/srv/files; rm -rf $d", "rm -rf /tmp/a/../../b", "rm -rf /tmp/*",
     "rm -rf /tmp/..", "rm -rf /tmp", "d=$(mktemp -d); rm -rf $d ~/photos", "d=$(mktemp -d); rm -rf $d/*",
     "d=$(mktemp -d); rm -rf $d/home", "d=$(mktemp -d); d=/srv; rm -rf $d", "rm -rf $d; d=$(mktemp -d)",
     "d=$(mktemp -d); read d < f; rm -rf $d", "d=$(mktemp -d); for d in /srv/*; do rm -rf $d; done",
     "d=$(mktemp -d); mv ~/photos $d; rm -rf $d", "(d=$(mktemp -d)); rm -rf $d",
-    "d=$(mktemp -d || echo /srv); rm -rf $d", "HOME=$(mktemp -d); rm -rf $HOME",
+    "d=$(mktemp -d || echo /srv); rm -rf $d", "rm -rf $HOME",
     "d=$(mktemp -d); ssh box 'cd /; rm -rf $d'", "d=$(mktemp -d); rm -rf $d; rm -rf ~/photos",
     "d=$(mktemp -d); ls | xargs rm -rf", "d=$(mktemp -d) ls; rm -rf $d",
-    "d=$(mktemp -d); bash <<X\nrm -rf $d\nX", "d=$(mktemp -d); : ${d:=/srv}; rm -rf $d",
+    "bash <<X\nrm -rf /srv\nX", "d=$(mktemp -d); : ${e:=/srv}; rm -rf $e", "echo 'rm -rf ~' | bash",
+    "f() { rm -rf \"$1\"; }; f /srv", "d=$(mktemp -d); trap 'rm -rf $d' EXIT; d=/srv", "echo \"$(rm -rf /srv)\"",
+    "ln -s /srv /tmp/l; rm -rf /tmp/l/x", "docker run --rm -v /srv:/tmp/x alpine rm -rf /tmp/x/old",
+    "cat > x.sh <<E\nrm -rf /srv\nE\nsh x.sh", "cd /nowhere && ls; rm -rf look", "find /srv | xargs rm -rf",
     "d=$(mktemp -d); rsync -a --remove-source-files ~/p $d; rm -rf $d", "rm \\\n  -rf ~/photos",
     "d=$(mktemp -d); rm -rf $d; git push --force", "psql -c 'drop table people'",
-    "d=$(mktemp -d); echo `ls`; rm -rf $d", "git branch -D old", "find /srv -delete",
+    "git branch -D old", "find /srv -delete",
 )
 
 
@@ -355,6 +369,61 @@ def clears_up_after_itself() -> None:
     expect(not let, f"ran without a yes, though it may delete for good: {let}")
     expect(unrestricted.command_still_asks("echo key >> ~/.ssh/authorized_keys")
            == unrestricted.OUTSIDER_ACCESS, "letting somebody else in was not kept for the owner")
+    # A folder of its own cleared so that it could reach past it: written again, and nobody asked.
+    expect(unrestricted.command_held("d=$(mktemp -d); cd $d; rm -rf *").rewrite, "a careless cleanup was asked")
+
+
+#: What the owner reads as the title of the question: what would be deleted, never the command.
+TITLES = (
+    ("set -e; cd /srv; ls; rm -rf ~/photos /srv/old", "Delete photos in your home folder and /srv/old for good"),
+    ("ssh box 'rm -rf /srv/old'", "Delete /srv/old on box for good"),
+    ("psql -c 'drop table people'", "Delete the database table people and everything in it for good"),
+    ("rm -rf \"$x\"", "Delete files it picks only as it runs, for good"),
+    ("unbalanced ' rm -rf /srv", "Delete something for good: Rouh cannot tell what from the command"),
+)
+
+
+@check("unrestricted", "a question about deleting says what is deleted, and the true reason",
+       "the title of the question names what would be deleted in plain words, and the card and the "
+       "decision give the one reason it is asked, never a switch that is off")
+def says_what_is_deleted() -> None:
+    from rouh import permissions, unrestricted
+    from rouh.sources.approvals import GateSource
+    from rouh.sources.base import hooks
+
+    for command, title in TITLES:
+        got = unrestricted.command_held(command)
+        expect(got and got.title == title, f"{command!r} was titled {got and got.title!r}")
+    expect(unrestricted.deletion_title("delete_contact", {"contact_id": "c1", "name": "Ann Lee"})
+           == "Delete the contact Ann Lee for good", "a call that deletes was not titled by what it deletes")
+    why = unrestricted.WHY_ASKED[unrestricted.DELETES_FOR_GOOD]
+    said = permissions.ask_about({"what": "Running rm", "detail": "rm -rf /srv"}, "Delete /srv for good", why)
+    sent: list[dict] = []
+
+    class _Asks:
+        def asks(self):
+            return [{"id": "ask-1", "name": "run_command", "args": {"command": "rm -rf /srv"},
+                     **{k: sent[0][k] for k in ("question", "what", "why", "detail")}}]
+
+    async def ask() -> None:
+        gate = permissions.Gate(timeout=0.01)
+
+        async def emit(message):
+            sent.append(message)
+
+        await gate.ask("run_command", said, emit, args={"command": "rm -rf /srv"})
+
+    asyncio.run(ask())
+    from rouh.sources import approvals
+
+    kept, owner, hooks.gate = hooks.gate, approvals._owner, _Asks()
+    approvals._owner = lambda who: True
+    try:
+        [decision] = GateSource().collect(None)
+    finally:
+        hooks.gate, approvals._owner = kept, owner
+    expect(sent[0]["question"] == "Delete /srv for good?" and sent[0]["why"] == why, f"the card said {sent[0]}")
+    expect(decision.title == "Delete /srv for good" and decision.why == why, f"the decision said {decision}")
 
 
 # --- 5. The debris of 191-02 package 1.7 ------------------------------------------------------

@@ -97,7 +97,23 @@ def question_for(name: str, said: dict) -> str:
     progress on the orb, and no amount of lower-casing turns one of those into
     the middle of a question. Put in front of the asking instead, it reads.
     """
-    return f"{what_for(name, said)}. May I?"
+    return said.get("question") or f"{what_for(name, said)}. May I?"
+
+
+def ask_about(said: dict, title: str = "", why: str = "", why_at: str = "") -> dict:
+    """`said`, with the true reason it is asked, and, for what deletes, a title in plain words.
+
+    Petar, 25 December 2026: "when it really has to ask, tell me in plain words what will be deleted, as
+    the title, instead of the start of a command. The decision page should give the same reason, now it
+    blames a permission switch that is off." So the reason is worked out where the call is held, once,
+    and the card, the decision and its notice all say that one (`why`); `why_at` is the page where what
+    made it ask is set. The call itself stays in `detail`, under them."""
+    out = {**said, "why": why, "why_at": why_at}
+    if title:
+        out.update(what=title, question=f"{title}?")
+        if title.startswith("Delete "):
+            out["undone"] = "Nothing was deleted."
+    return out
 
 
 class Gate:
@@ -113,7 +129,7 @@ class Gate:
         self.timeout = timeout
         self._waiting: dict[str, asyncio.Future] = {}
         #: What each waiting question asks, for the Decisions list (`decision_sources.GateSource`):
-        #: {"id", "name", "question", "what", "detail", "asked_at", "expires_at"}.
+        #: {"id", "name", "question", "what", "why", "why_at", "detail", "args", "asked_at", "expires_at"}.
         self._asked: dict[str, dict] = {}
         #: How each of the last questions ended, by id, for the Decisions list to close its
         #: decision with the right words: ALLOW, REFUSE or NO_ANSWER_AT_ALL.
@@ -170,6 +186,8 @@ class Gate:
         now = time.time()
         self._asked[ask_id] = {"id": ask_id, "name": name, "question": question_for(name, said),
                                "what": what, "detail": said.get("detail") or "",
+                               "why": said.get("why") or "", "why_at": said.get("why_at") or "",
+                               "undone": said.get("undone") or "",
                                "args": dict(args) if isinstance(args, dict) else {},
                                "asked_at": now, "expires_at": now + self.timeout}
         self._moved()
@@ -181,6 +199,7 @@ class Gate:
             "name": name,
             "question": question_for(name, said),
             "what": what,
+            "why": said.get("why") or "",
             "detail": said.get("detail") or "",
             "choices": [ALLOW, REFUSE],
             "seconds": self.timeout,
@@ -208,6 +227,7 @@ class Gate:
                     # The page has one thing to draw either way: it was not
                     # allowed. Why is for the model and for the log.
                     "answer": ALLOW if verdict == ALLOW else REFUSE,
+                    "undone": said.get("undone") or "",
                     "timed_out": verdict == NO_ANSWER_AT_ALL, "where": "rouh"})
         log.info("permission for %s: %s", name, verdict)
         return verdict

@@ -414,8 +414,9 @@ class ApprovalSource(Source):
 
 
 class GateSource(Source):
-    """A tool call held at its permission gate until the owner says yes (`rouh/permissions.py`,
-    `rouh/gates.py`, Anatomy, Behaviour, Permission gates).
+    """A tool call held until the owner says yes (`rouh/permissions.py`): by a gate they switched on
+    (`rouh/gates.py`), or by what every mode asks (`unrestricted.STILL_ASKS`), with the reason the call
+    was held with, the same one its card in the chat gives (`permissions.ask_about`).
 
     The same question is drawn under the turn with Allow and Not now; here it is on the Decisions
     list too, with its notice, so it reaches him wherever he is looking and is never a silent
@@ -423,13 +424,13 @@ class GateSource(Source):
     refused when its time runs out, and its decision closes as expired with the reason."""
 
     kind = "gate"
-    label = "Permission gate"
-    tag = "Gate"
+    label = "Rouh asks first"
+    tag = "Asks first"
 
     def gate(self, who, ask):
         from .. import decision_gate as gate
 
-        return gate.let_through("A tool ‹he› gated is held until ‹he› says yes.")
+        return gate.let_through("A call is held in the conversation until ‹he› says yes.")
 
     def collect(self, who) -> list[Ask] | None:
         if not _owner(who) or hooks.gate is None:
@@ -438,26 +439,29 @@ class GateSource(Source):
         for q in hooks.gate.asks():
             name = str(q.get("name") or "")
             what = str(q.get("what") or f"Run {name}").rstrip(".")
-            detail = str(q.get("detail") or "")
+            detail = "" if q.get("question", "").rstrip("?") == what else str(q.get("detail") or "")
+            why = str(q.get("why") or "")
+            gone = "It is gone for good; Rouh cannot bring it back." if what.startswith("Delete ") else ""
             args = q.get("args") if isinstance(q.get("args"), dict) else {}
             risk = risk_of_tool(name, args)
             body = _args_text(args) if args else ""
             out.append(Ask(
                 source_id=str(q["id"]), key=decisions.key_of("gate", q["id"]),
-                title=f"Permission gate: {what}",
-                question=str(q.get("question") or f"{what}. May I?"),
-                why=f"{name} is gated: it asks you first, on Anatomy, Behaviour, Permission gates.",
-                then="It runs once if you allow it; nothing is done if you do not.",
-                link="/anatomy/behaviour/gates", context=f"Gate · {name}", project="Rouh",
+                # A question that is its title again is drawn once.
+                title=what, question=what if not detail else str(q.get("question") or f"{what}. May I?"),
+                why=why, about=why,
+                link=str(q.get("why_at") or "/anatomy/behaviour/gates"), project="Rouh",
                 batch="gate",
-                options=[{"id": "yes", "label": "Allow", "detail": f"{what}, this once.", "go": True},
-                         {"id": "no", "label": "Not now", "detail": "It is not done."}],
+                options=[{"id": "yes", "label": "Allow", "go": True,
+                          "detail": gone or "This once."},
+                         {"id": "no", "label": "Not now", "detail": str(
+                             q.get("undone") or "It was not done.").replace(" was ", " is ")}],
                 allow_other=False, answer_type="yes_no", urgency="now", kind="decision",
                 due_at=_epoch(q.get("expires_at")), risk=risk,
                 risk_note=f"{what}{': ' + detail if detail else ''}"[:600],
                 prepared=[{"label": "What it would run", "text": f"{name}\n{body}"[:1500]}],
                 asked_at=_epoch(q.get("asked_at")),
-                yes_does=f"Runs {name} once: {what}.",
+                yes_does=gone or f"{what}, this once.",
                 wait_cost="The conversation is held until you answer, and it is not done when "
                           "its time runs out.",
                 blocks=True))
@@ -484,4 +488,5 @@ class GateSource(Source):
         if not hooks.gate.answer(row.source_id, yes):
             return Applied(True, "It had already been answered or had run out of time, so "
                                  "nothing more was done.")
-        return Applied(True, "Allowed: it runs once." if yes else "Not now: it was not done.")
+        return Applied(True, "It runs once." if yes else
+                       "Nothing was deleted." if row.title.startswith("Delete ") else "It was not done.")

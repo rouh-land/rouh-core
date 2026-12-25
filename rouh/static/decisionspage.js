@@ -276,7 +276,8 @@
     draw();
     var body = { choice: [o.id], text: '' };
     if (confirmed) { body.confirm = lead.risk; }
-    actAll(g.items, 'answer', body).then(function (got) { after(g, got, 'Answered: ' + o.label, 'undo'); });
+    actAll(g.items, 'answer', body).then(function (got) { after(g, got, 'Answered: ' + o.label
+      + (!o.go && o.detail ? '. ' + o.detail : ''), 'undo'); });
   }
 
   function delegate(groups) {

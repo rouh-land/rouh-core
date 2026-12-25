@@ -711,10 +711,17 @@ async def _pend(scope: Scope, name: str, args: dict, why: str) -> dict:
     judged = await his_word.judge(scope, name, args, why, await _actions_of(scope, name))
     if judged.covered:
         return await _on_his_word(scope, name, args, why, judged)
-    what = (worklabel.describe_step(name, args).get("what") or f"Run {name}").strip().rstrip(".")
+    from . import unrestricted
+
+    # What would be deleted, in plain words, and else what the call does.
+    what = (await asyncio.to_thread(unrestricted.deletion_title, name, args)
+            or worklabel.describe_step(name, args).get("what") or f"Run {name}").strip().rstrip(".")
     to_whom = ", ".join(_addresses(args))[:300]
-    # The job's own words, which may carry what it read: said as the job's, never as Rouh's.
-    reason = f"The job says: {why}" if why else "The job gave no reason."
+    # Why it is asked, said as Rouh's; then the job's own words, which may carry what it read: said as
+    # the job's, never as Rouh's.
+    kept = await asyncio.to_thread(unrestricted.still_asks, name, args, scope.who)
+    reason = f"{unrestricted.WHY_ASKED[kept]} " if kept else ""
+    reason += f"The job says: {why}" if why else "The job gave no reason."
     if judged.reason and not judged.unasked:
         # Why Rouh did not find the owner's words already ask for it, said as Rouh's.
         reason += f" Rouh's check of your words for this job: {judged.reason}"

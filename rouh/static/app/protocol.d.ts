@@ -197,9 +197,9 @@ export interface ServerMessages {
   /** Ask AI's question and answer, written into the chat it was asked from. */
   askai_said: { rows: any[]; };
   /** A tool asks before it runs (`rouh/permissions.py`). */
-  permission_ask: { id: string; call_id: any; name: string; question: string; what: any; detail: string; choices: string[]; seconds: number; where: string; };
+  permission_ask: { id: string; call_id: any; name: string; question: string; what: any; why: string; detail: string; choices: string[]; seconds: number; where: string; };
   /** That question is over: answered, refused, or out of time. */
-  permission_done: { id: string; answer: string; timed_out?: boolean; where: string; };
+  permission_done: { id: string; answer: string; undone?: string; timed_out?: boolean; where: string; };
   /** A question answered on another screen is gone from this one. */
   permission_gone: { id: string; };
   /** The Chrome tabs paired with a chat through Rouh in Your Browser (`rouh/panel_chats.py`): drawn over the box (app/composer_extras.js). */

@@ -125,6 +125,13 @@ STILL_ASKS_PAGE = {
     OUTSIDER_ACCESS: "giving somebody outside your Rouh a password or access to one of your accounts",
 }
 
+#: Why one of the three is asked, as the card in the chat, the decision and its notice all say it.
+WHY_ASKED = {
+    MONEY_ABOVE_CAPS: "Rouh asks before spending money past your limits, in Unrestricted too.",
+    DELETES_FOR_GOOD: "Rouh asks before anything is deleted for good, in Unrestricted too.",
+    OUTSIDER_ACCESS: "Rouh asks before anybody else is given a way in, in Unrestricted too.",
+}
+
 #: Tools that spend money only after checking the owner's caps in code, refusing above them
 #: (`payments.check_purchase`): these run in Unrestricted; any other money call is asked.
 CAPPED_IN_CODE = frozenset({"place_order"})
@@ -186,39 +193,74 @@ def still_asks(name: str, args: dict | None, who=None) -> str:
     return ""
 
 
-#: A whole command the owner's chat runs in Unrestricted (`tools._run_command`) that still waits
-#: for their yes, by what it does: each pattern, and the `STILL_ASKS` key it is. On the side of
-#: asking for what deletes for good, and nothing else: a command that writes, chains, redirects or
-#: reaches the network runs at once (Petar, 28 November 2026). Each reads one command of a line:
-#: an ``rm`` and the ``-r`` of a ``grep`` on the next line are two.
-_COMMAND_HELD = (
-    (r"\brm\b[^|;&\n]*\s-(?:[a-zA-Z]*[rR][a-zA-Z]*)\b|\brm\b[^|;&\n]*--recursive", DELETES_FOR_GOOD),
-    (r"\b(?:shred|wipefs|mkfs(?:\.\w+)?|blkdiscard)\b", DELETES_FOR_GOOD),
-    (r"\bdd\b[^|;&\n]*\bof=", DELETES_FOR_GOOD),
-    (r"\bfind\b[^|;&\n]*\s-delete\b", DELETES_FOR_GOOD),
-    (r"\bgit\b[^|;&\n]*\bpush\b[^|;&\n]*(?:\s--force\b|\s-f\b|\s--delete\b|\s:[\w/.-]+)", DELETES_FOR_GOOD),
-    (r"\bgit\b[^|;&\n]*\b(?:clean\s+-[a-zA-Z]*f|branch\s+-D|reset\s+--hard|stash\s+(?:drop|clear)|"
-     r"reflog\s+expire|gc\s+--prune)", DELETES_FOR_GOOD),
-    (r"\bdocker\b[^|;&\n]*\b(?:volume\s+(?:rm|prune)|system\s+prune|rm\b[^|;&\n]*\s-v\b|"
-     r"compose\b[^|;&\n]*\bdown\b[^|;&\n]*\s-v\b)", DELETES_FOR_GOOD),
-    (r"(?i)\b(?:drop\s+(?:table|database|schema)|truncate\s+table|delete\s+from)\b", DELETES_FOR_GOOD),
-    (r"\b(?:ssh-copy-id)\b|authorized_keys", OUTSIDER_ACCESS),
-)
+#: What each tool that deletes takes away, for the title of its question.
+DELETED = {
+    "delete_contact": "contact", "delete_calendar_event": "calendar event", "synapse_delete": "item in Rouh's memory",
+    "hosted_rouhs": "hosted Rouh", "forget": "thing Rouh remembers", "modify_mail": "email", "trials": "tester",
+    "page_comments": "comment on a page", "watch_list": "title on your watch list", "goals": "goal",
+    "contact_relationships": "link between contacts", "apps": "app on your list", "schedule": "scheduled item",
+    "skills": "skill", "thoughts": "thought", "manage_drive_file": "Drive file", "remember": "thing Rouh remembers",
+    ("cloudflare", "dns_delete"): "DNS record", ("cloudflare", "email_routing_rule_delete"): "email forwarding rule",
+}
+#: The arguments that name a thing as the person knows it, best first; an id is not one.
+_NAMED_BY = ("name", "title", "label", "subject", "app", "persona", "skill", "domain", "pattern", "event", "contact")
+
+
+def deletion_title(name: str, args: dict | None) -> str:
+    """What a call that deletes would delete, in plain words, as the title of its question: "Delete the
+    contact Ann Lee for good"; "" for a call that deletes nothing, or nothing Rouh can name."""
+    from . import his_word
+
+    args = args if isinstance(args, dict) else {}
+    if name == "run_command":
+        got = command_held(str(args.get("command") or ""))
+        return got.title if got and not got.rewrite else ""
+    action = str(args.get("action") or args.get("act") or "").strip().lower()
+    noun = DELETED.get((name, action)) or DELETED.get(name)
+    if not noun or not (name.startswith("delete_") or his_word.held(name, args) == his_word.DELETION):
+        return ""
+    known = next((" ".join(str(args[k]).split())[:80] for k in _NAMED_BY
+                  if isinstance(args.get(k), str) and args[k].strip()), "")
+    if noun.startswith(("title on", "app on")) and known:
+        thing = f"{known} from {noun.split(' on ', 1)[1]}"
+    else:
+        thing = f"the {noun} {known}" if known else f"{'an' if noun[0] in 'aeiou' else 'a'} {noun}"
+    return f"Delete {thing}" + (" for good" if still_asks(name, args) == DELETES_FOR_GOOD else "")
+
+
+@dataclass(frozen=True)
+class CommandHeld:
+    """Why a whole command does not run at once: the `STILL_ASKS` key it is, what it would do in plain
+    words ("Delete photos in your home folder for good"), and, when it only has to be written more
+    carefully, what its writer is told instead of the owner being asked."""
+
+    key: str
+    title: str
+    rewrite: str = ""
+
+
+def command_held(command: str) -> CommandHeld | None:
+    """What keeps a whole command of the owner's chat from running at once even in Unrestricted
+    (`tools._run_command`), or None. A command that writes, chains, redirects or reaches the network
+    runs at once (Petar, 28 November 2026), and so does one that deletes only its own temporary files
+    (Petar, 25 December 2026, `rouh/deletions.py`). Standard library only."""
+    from . import deletions
+
+    try:
+        found = deletions.held(command)
+    except Exception:  # noqa: BLE001 - what cannot be judged is asked
+        log.exception("a command could not be judged")
+        found = [deletions.Held(deletions.words_of(str(command or "")) or DELETES_FOR_GOOD, "unknown")]
+    if not found:
+        return None
+    key = next((f.key for f in found if f.key == DELETES_FOR_GOOD), found[0].key)
+    return CommandHeld(key, deletions.title(found), deletions.REWRITE if deletions.unchecked(found) else "")
 
 
 def command_still_asks(command: str) -> str:
-    """The `STILL_ASKS` key a whole command is, or "": what the owner's chat asks them first even
-    in Unrestricted (`tools._run_command`). A command clearing up the temporary folder it made
-    itself deletes nothing of theirs (`rouh/throwaway.py`). Standard library only."""
-    import re
-
-    from .throwaway import without_cleanups
-
-    text = without_cleanups(str(command or "").replace("\\\n", " "))
-    for pattern, key in _COMMAND_HELD:
-        if re.search(pattern, text):
-            return key
-    return ""
+    """The `STILL_ASKS` key a whole command is, or "" (`command_held`)."""
+    got = command_held(command)
+    return got.key if got else ""
 
 
 # --- the mode ---------------------------------------------------------------------------------

@@ -341,7 +341,8 @@ class Desk:
         await notices.notify(
             who=who, kind="decision", key=f"decision:{ident}",
             title=f"{decisions.name_of(d)}: {d['title'] or d['question']}",
-            body=d["question"] if d["title"] else (d.get("why") or ""),
+            # The reason, where the question is only the title again.
+            body=d["question"] if d["title"] and d["question"] not in d["title"] else (d.get("why") or ""),
             link=decisions.page_of(d), link_label="Answer it",
             decision_id=int(ident))
 

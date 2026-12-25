@@ -3754,7 +3754,16 @@ function onPermissionAsk(m) {
   var box = el('div', 'ask');
   box.setAttribute('data-ask', m.id || '');
   box.appendChild(el('div', 'ask-q', m.question || 'May I do that?'));
-  if (m.detail) box.appendChild(el('div', 'ask-detail', m.detail));
+  if (m.why) box.appendChild(el('p', 'ask-why', m.why));
+  if (m.detail && m.name === 'run_command') {
+    // The words above say what it does; the command itself is there for whoever wants it.
+    var whole = el('details', 'ask-whole');
+    whole.appendChild(el('summary', '', 'The command'));
+    whole.appendChild(el('pre', '', m.detail));
+    box.appendChild(whole);
+  } else if (m.detail) {
+    box.appendChild(el('div', 'ask-detail', m.detail));
+  }
 
   var buttons = el('div', 'ask-buttons');
   var yes = el('button', 'ask-yes', 'Allow');
@@ -3785,9 +3794,14 @@ function onPermissionDone(m) {
   rec.yes.disabled = rec.no.disabled = true;
   var allowed = m.answer === 'allow';
   rec.box.classList.add(allowed ? 'ask-allowed' : 'ask-refused');
+  // Answered, why it was asked is over, and the command folds away.
+  var why = rec.box.querySelector('.ask-why');
+  if (why) why.remove();
+  var whole = rec.box.querySelector('.ask-whole');
+  if (whole instanceof HTMLDetailsElement) whole.open = false;
   var said = allowed ? 'Allowed.'
-    : m.timed_out ? 'Nobody answered, so it was not done.'
-      : m.gone ? 'Already answered.' : 'Not done.';
+    : m.timed_out ? 'Nobody answered. ' + (m.undone || 'It was not done.')
+      : m.gone ? 'Already answered.' : m.undone || 'Not done.';
   var note = el('div', 'ask-said', said);
   rec.box.replaceChild(note, rec.box.lastChild);
   scrollDown();

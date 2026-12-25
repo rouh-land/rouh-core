@@ -335,7 +335,8 @@
     function draw() {
       d = state.d;
       clearTimeout(state.timer);
-      root.className = 'dq dq-' + d.status + ' dq-u-' + d.urgency + (d.gated ? ' dq-gated' : '')
+      // Answered, it is calm: no edge, no warning, and not why it was asked, only what came of it.
+      root.className = 'dq dq-' + d.status + (waiting(d) ? ' dq-u-' + d.urgency : '') + (d.gated && waiting(d) ? ' dq-gated' : '')
         + (opts.place === 'context' ? ' dq-context' : '') + (state.busy ? ' dq-busy' : '');
       root.textContent = '';
       root.appendChild(head());
@@ -350,7 +351,7 @@
       var q = el('p', 'dq-q', d.question);
       q.id = 'dq-q-' + d.id;
       body.appendChild(q);
-      if (d.why) { body.appendChild(el('p', 'dq-why', d.why)); }
+      if (d.why && (waiting(d) || d.source !== 'gate')) { body.appendChild(el('p', 'dq-why', d.why)); }
       // Somebody he gave authority over this decides it (`rouh/delegation.py`); he can
       // still answer first. And what a delegate recommended on one that stays his.
       if (d.decider && waiting(d)) {
@@ -458,12 +459,15 @@
       }
       var pills = el('span', 'dq-pills');
       if (waiting(d) && (d.urgency === 'now' || d.urgency === 'today')) {
-        pills.appendChild(el('span', 'dq-pill dq-pill-' + d.urgency, d.urgency_words));
+        var soon = el('span', 'dq-pill dq-pill-' + d.urgency, d.urgency_words);
+        // The end of the red dots' trail on a decision's own page (`navgroups.js`).
+        if (d.urgency === 'now' && opts.place === 'page') { soon.setAttribute('data-dot', ''); }
+        pills.appendChild(soon);
       }
       if (d.items && d.items.length > 1) {
         pills.appendChild(el('span', 'dq-pill dq-pill-items', d.items.length + ' in one'));
       }
-      if (d.gated) {
+      if (d.gated && waiting(d)) {
         var r = el('span', 'dq-pill dq-pill-risk', d.risk_words);
         r.title = d.risk_note || d.risk_words;
         pills.appendChild(r);
@@ -523,7 +527,9 @@
 
     function prepared() {
       var box = el('details', 'dq-prep');
-      var s = el('summary', '', 'What Rouh prepared');
+      // One thing to read is named itself, such as the command a yes would run.
+      var only = restOf(d).length === 1 && !restOf(d)[0].href ? restOf(d)[0].label : '';
+      var s = el('summary', '', only || 'What Rouh prepared');
       box.appendChild(s);
       var ul = el('ul');
       restOf(d).forEach(function (p) {
@@ -531,7 +537,7 @@
         if (p.href) {
           li.appendChild(goLink(p.label, '', p.href, host));
         } else {
-          li.appendChild(el('span', 'dq-prep-label', p.label));
+          if (!only) { li.appendChild(el('span', 'dq-prep-label', p.label)); }
         }
         if (p.text) { li.appendChild(el('pre', 'dq-prep-text', p.text)); }
         ul.appendChild(li);
@@ -908,7 +914,11 @@
       } else if (d.status === 'answered') {
         var left = Math.max(0, Math.ceil(d.apply_at - Date.now() / 1000));
         o.appendChild(el('span', '', who + where + ': '));
-        o.appendChild(el('strong', '', said));
+        // And what a no means, in its own words, such as "Nothing is deleted."
+        var means = d.options.filter(function (p) {
+          return !p.go && p.detail && (d.answer.choice || []).indexOf(p.id) >= 0;
+        }).map(function (p) { return '. ' + p.detail; }).join('');
+        o.appendChild(el('strong', '', said + means));
         o.appendChild(el('span', 'dq-going', left > 0 ? ' Goes in ' + left + ' s.' : ' Going now…'));
         if (left > 0) {
           var u = button('Undo', 'small', undoIt);
@@ -921,9 +931,11 @@
         o.appendChild(el('span', 'dq-going', ' Carrying it out…'));
       } else if (d.status === 'applied') {
         o.appendChild(el('span', '', (said ? who + where + ': ' : 'Answered' + where + '.')));
-        if (said) { o.appendChild(el('strong', '', said)); }
+        // What came of a question asked in a chat is the news, said as loudly as the answer.
+        var told = d.source === 'gate' && said && d.result;
+        if (said) { o.appendChild(el('strong', '', told ? said + '. ' + d.result : said)); }
         if (d.decided_words) { o.appendChild(el('span', 'dq-delegate-words', ' \u201c' + d.decided_words + '\u201d')); }
-        if (d.result) { o.appendChild(el('span', 'dq-result', ' ' + d.result)); }
+        if (d.result && !told) { o.appendChild(el('span', 'dq-result', ' ' + d.result)); }
         if (d.can_reopen) {
           var back = button('Undo', 'small', function () { act('reopen', {}); },
             'It was not kept: open it again');

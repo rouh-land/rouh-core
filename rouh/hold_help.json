@@ -12868,6 +12868,24 @@
     "line": "See what this tool was given and returned"
    }
   },
+  "b2-ask-whole": {
+   "at": [
+    ".ask .ask-whole > summary"
+   ],
+   "name": "The command",
+   "say": "Opens the exact command Rouh wants to run, word for word, under the plain sentence that says what it would do. Press it again to fold it away. Reading it allows nothing.",
+   "guide": [
+    "decision",
+    "restricted"
+   ],
+   "line": "Read the exact command first",
+   "area": "chat",
+   "where": "a question under an answer",
+   "first": {
+    "say": "Opens the exact command Rouh wants to run, word for word, under the plain sentence that says what it would do. Press it again to fold it away. Reading it allows nothing.",
+    "line": "Read the exact command first"
+   }
+  },
   "b2-ask-yes": {
    "at": [
     ".ask .ask-buttons > .ask-yes"
@@ -21842,6 +21860,75 @@
    "first": {
     "say": "Puts this question off: it opens a short list of times, such as in an hour or tomorrow morning, and the question leaves the queue until then.",
     "line": "Put the question off for a while"
+   }
+  },
+  "c-dq-prepared": {
+   "at": [
+    "#decisionsBody .dq-prep > summary"
+   ],
+   "name": "What there is to read first",
+   "say": "Opens what there is to look at before you answer, such as the exact command a yes would run or a draft. Reading it answers nothing.",
+   "guide": [
+    "decision"
+   ],
+   "line": "Read it before you answer",
+   "area": "pages",
+   "where": "on a decision's own page",
+   "first": {
+    "say": "Opens what there is to look at before you answer, such as the exact command a yes would run or a draft. Reading it answers nothing.",
+    "line": "Read it before you answer"
+   }
+  },
+  "c-dq-answer": {
+   "at": [
+    "#decisionsBody .dq-opts .dq-opt"
+   ],
+   "name": "An answer",
+   "say": "Gives this answer to the question above. One that spends, sends or deletes asks you once more first; any other can be undone for a few seconds.",
+   "guide": [
+    "decision"
+   ],
+   "line": "Answer with this one",
+   "area": "pages",
+   "where": "on a decision's own page",
+   "own_name": true,
+   "first": {
+    "say": "Gives this answer to the question above. One that spends, sends or deletes asks you once more first; any other can be undone for a few seconds.",
+    "line": "Answer with this one"
+   }
+  },
+  "c-dq-later": {
+   "at": [
+    "#decisionsBody .dq-later > .dq-btn"
+   ],
+   "name": "Later",
+   "say": "Puts this question off without answering it: pick when, and it comes back to you by itself at that time.",
+   "guide": [
+    "decision"
+   ],
+   "line": "Put the question off for a while",
+   "area": "pages",
+   "where": "at the foot of a decision's own page",
+   "first": {
+    "say": "Puts this question off without answering it: pick when, and it comes back to you by itself at that time.",
+    "line": "Put the question off for a while"
+   }
+  },
+  "c-dq-context": {
+   "at": [
+    "#decisionsBody .dq-foot > .dq-go"
+   ],
+   "name": "Show me the context",
+   "say": "Opens the page this question comes from, such as its task, its email or the setting that makes Rouh ask, so you can look before you answer.",
+   "guide": [
+    "decision"
+   ],
+   "line": "See where the question comes from",
+   "area": "pages",
+   "where": "at the foot of a decision's own page",
+   "first": {
+    "say": "Opens the page this question comes from, such as its task, its email or the setting that makes Rouh ask, so you can look before you answer.",
+    "line": "See where the question comes from"
    }
   },
   "c-dc-later-until": {

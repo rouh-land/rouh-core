@@ -10874,6 +10874,26 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             log.exception("whether %s passes under Unrestricted could not be read", name)
             return None
 
+    def _asked_as(self, name: str, args, judged: set[str]) -> dict:
+        """What the person is asked about a held call: what it would do, and the one true reason it is
+        asked - what every mode asks, this server's own settings, the connection's Ask first, or the
+        person's own switch on Permission gates."""
+        from . import gates
+        from .tenancy import SPEAKER
+
+        who, label = SPEAKER.get(), name.replace("_", " ")
+        kept = unrestricted.still_asks(name, args, who) if unrestricted.for_chat(who) else ""
+        if kept:
+            why, at = unrestricted.WHY_ASKED[kept], "/anatomy/behaviour/permissions"
+        elif judged & gates.from_server(self.cfg):
+            why, at = f"This server's own settings make Rouh ask before {label}.", "/anatomy/behaviour/gates"
+        elif self._mcp_asks_first(name):
+            why, at = "This connection is set to ask you first.", "/anatomy/connections/mcp"
+        else:
+            why, at = f"You set {label} to ask you first, on Permission gates.", "/anatomy/behaviour/gates"
+        return permissions.ask_about(worklabel.describe_step(name, args),
+                                     unrestricted.deletion_title(name, args), why, at)
+
     async def call(self, name: str, args, emit, *, call_id: str = ""):
         # A guest's turn calls its grant's tools and nothing else, however it was asked to (`rouh/senders.py`).
         # Before anything else is looked up, so a refused call has no effect of any kind.
@@ -10948,7 +10968,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         judged = {name, mail_sends.as_send(name, args)[0]}
         if (judged & set(await gates.live(self.gated)) or self._mcp_asks_first(name)) and \
                 (free_row := await self._unrestricted_passes(name, args, emit)) is None:
-            said = worklabel.describe_step(name, args)
+            said = await asyncio.to_thread(self._asked_as, name, args, judged)
             verdict = await self.gate.ask(name, said, emit, call_id=call_id,
                                           args=args if isinstance(args, dict) else None)
             if verdict != permissions.ALLOW:
@@ -17037,7 +17057,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         identity, which reaches as far as an owner's free run, the machine Rouh runs on and the
         live workspace among it (one/shell.py `run_free`, `rouh/run_access.py`); on a server here.
         What deletes for good or gives an outsider access still asks first
-        (`unrestricted.command_still_asks`), and every command is a row of What Rouh did."""
+        (`unrestricted.command_held`), and every command is a row of What Rouh did."""
         from .tenancy import SPEAKER
 
         command = str(args.get("command") or "").strip()
@@ -17054,17 +17074,19 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             timeout = 60.0
         timeout = max(1.0, min(timeout, 300.0))
         said = worklabel.describe_step("run_command", {"command": command})
-        held = unrestricted.command_still_asks(command)
+        held = await asyncio.to_thread(unrestricted.command_held, command)
         why = "Your own chat, in Unrestricted: the whole command ran."
+        if held and held.rewrite:
+            # Its own temporary folder, cleared in a way that could reach past it: for whoever wrote it
+            # to write again, never a question for the person.
+            return untrusted.ours(held.rewrite)
         if held:
-            # Why first: the card shows the start of this, and the rest only when opened.
-            said = {**said, "detail": f"Asked even in Unrestricted: {unrestricted.STILL_ASKS[held]}."
-                                      f"\n\n{command}"}
+            said = permissions.ask_about({**said, "detail": command}, held.title,
+                                         unrestricted.WHY_ASKED[held.key], "/anatomy/behaviour/permissions")
             verdict = await self.gate.ask("run_command", said, emit, args={"command": command})
             if verdict != permissions.ALLOW:
                 return untrusted.ours(self.gate.refusal("run_command", said, verdict))
-            why = (f"Your own chat, in Unrestricted, and you said yes: "
-                   f"{unrestricted.STILL_ASKS[held]}.")
+            why = f"Your own chat, in Unrestricted, and you said yes. {held.title}."
         if getattr(self.cfg, "shell_in_worker", False):
             from .one_client import OneUnavailable
 
