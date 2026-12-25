@@ -1125,8 +1125,10 @@
     function add(href, label, title, to) {
       if (!href || seen[href]) return;
       seen[href] = true;
-      out.push({ href: href, word: (to === 'run' && label) || placeWord(href, to || ''),
-        at: placeWord(href, to || ''), title: title || label || '' });
+      var at = placeWord(href, to || '');
+      // A place with no name of its own is called what its notice calls it ("See the trial"), never "Open" or a bare site.
+      var own = to === 'run' || at === 'Open' || href.charAt(0) !== '/';
+      out.push({ href: href, word: (own && label) || at, at: at, title: title || label || '' });
     }
     (n.links || []).forEach(function (p) { if (p && p.href) add(p.href, p.label, p.title, p.to); });
     if (n.link) add(n.link, n.link_label || 'Open it', '', '');
@@ -1227,6 +1229,8 @@
     if (n.group && n.group_name) {
       tags.appendChild(button('nf-tag nf-tag-btn', n.group_name, function () { setView({ sub: n.group }); }, 'Only the jobs in ' + n.group_name));
     }
+    // Which chat or task it came from, or what of Rouh's own made it (`rouh/notice_from.py`). A task's own tag says it already.
+    if (n.from && n.from.kind !== 'task') tags.appendChild(el('span', 'nf-tag', n.from.words));
     (n.tasks || []).slice(0, 2).forEach(function (task) {
       tags.appendChild(button('nf-tag nf-tag-btn', 'Task ' + task.name, function () { setView({ task: task.id }); }, 'Only the ones about ' + task.id));
     });

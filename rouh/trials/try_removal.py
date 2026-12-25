@@ -74,7 +74,7 @@ def delete_try(who, number, *, stopped: bool = False) -> dict:
         trialshare.forget(who, t.number)
     except Exception:  # noqa: BLE001 - the try is gone either way; a link left over opens "not there any more"
         log.exception("the share links of test run %s could not be taken out", t.number)
-    # A notice that pointed at it (Shipped anyway) goes too, rather than open a page that is not there.
+    # A notice that pointed at it (`shipped.py`) goes too, rather than open a page that is not there.
     try:
         from rouh import notices
 

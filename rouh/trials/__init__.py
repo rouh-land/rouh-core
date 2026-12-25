@@ -43,7 +43,7 @@ Gene therapy (`set_verdict`). A problem set aside no longer fails a try.
 
 **Pass** is the persona managing the goal with no blocked or confused problem. A failed trial is
 fixed by the builder and tried again by a new tester (round 2, then 3); after round 3 the change
-ships anyway, its problems stay open, and the owner is told in one line (`_told_shipped`).
+ships anyway, its problems stay open, and the owner is told once it is live (`shipped.py`).
 
 Every row carries `org_id` and `user_id`, and every query names both.
 
@@ -99,8 +99,9 @@ from .roster import (  # noqa: F401
 from .running import (  # noqa: F401
     FAILS, STALLED_AFTER, STALE_ENDING_AFTER, SWEEP_AT_ONCE, THINK_KEPT, ANSWERS_KEPT, TYPED_KEPT, BLIND_TYPED_KEPT,
     start, _history, _observation_text, step, _kept_refusals, _ending_now, _FINISHING, finish, close_stalled, _finish,
-    broken, _close_got_past, _told_shipped,
+    broken, _close_got_past,
 )
+from .shipped import tell as tell_shipped  # noqa: F401
 from .step_names import NAMES, _step_name, name_steps  # noqa: F401
 from .tester_profiles import (  # noqa: F401
     SECTIONS, THEM, _key_for, _tester_counts, testers, testers_page, profile_sections, tester_tries, tester_read,
@@ -118,7 +119,7 @@ from .try_removal import delete_try, void_try, count_again, delete_run  # noqa: 
 
 __all__ = ["DEVICES", "DEVICE_NAMES", "DEVICE_SIZES", "device_of", "outside_url", "page_of", "BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotFound", "Paused", "Refused", "SKIPPED",
            "STAGE", "PAUSED_STAGE", "USE", "build_paused", "paused_all", "pause_state", "set_paused", "is_paused",
-           "broken", "close_stalled", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
+           "broken", "close_stalled", "tell_shipped", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
            "draft_tester", "jobs", "job", "edit_job", "delete_try", "delete_run", "journey_number", "void_try", "count_again", "where_it_went", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",

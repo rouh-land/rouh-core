@@ -26,6 +26,6 @@
       "notices"
     ],
     "jobs": [],
-    "remove": "Delete rouh/notices.py, app/notices.js, notices.css, noticespage.js, noticespage.css, web/notifications.py, the bell in the profile row, the Notifications layer in index.html and this manifest."
+    "remove": "Delete rouh/notices.py, rouh/notice_from.py, app/notices.js, notices.css, noticespage.js, noticespage.css, web/notifications.py, the bell in the profile row, the Notifications layer in index.html and this manifest."
   }
 }

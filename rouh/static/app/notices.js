@@ -473,6 +473,8 @@ function cardFor(n, where) {
   when.title = new Date(n.at * 1000).toLocaleString();
   top.appendChild(when);
   main.appendChild(top);
+  // Which chat or task it came from, or what of Rouh's own made it (`rouh/notice_from.py`).
+  if (n.from) main.appendChild(el('p', 'nt-from', n.from.words));
   // Opened, a decision says its question itself, in its own card; anything else says every
   // word of it, drawn as the markdown it is.
   // Its details, when it has them, under the overview (a finished job's one result).

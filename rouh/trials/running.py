@@ -460,8 +460,6 @@ async def _finish(who, number, *, ending: dict | None = None, gave_up: bool = Fa
         t.save(update_fields=["managed", "state", "nearly_gave_up", "ending", "why", "problems", "ended_at", "seconds"])
         if state == "passed":
             _close_got_past(who, t, {f["problem_id"] for f in found})
-        if state == "failed" and t.round >= ROUNDS and t.mode != "review":
-            _told_shipped(who, t)
         return trial_dict(t, steps=True)
 
     return await asyncio.to_thread(write)
@@ -485,17 +483,3 @@ def _close_got_past(who, t, tripped: set) -> int:
     rows = _m().TrialProblem.objects.filter(**_whose(who), status="open", screen__in=keys).exclude(id__in=tripped)
     return rows.update(status="closed", closed_at=_now(), closed_by=t.id,
                        closed_note=f"Trial {t.number} visited this screen and did not trip on it.")
-
-
-def _told_shipped(who, t) -> None:
-    """After round 3 a change ships anyway, and the owner is told in one line."""
-    try:
-        from rouh import notices
-
-        name = trial_dict(t)["persona_name"]
-        notices.post(who, title=f"Shipped anyway: {name} still struggles with {t.subject or 'a change'} after two "
-                                f"rounds of fixes.",
-                     link=f"/evolution/testing/{t.number}", link_label="See the trial", kind="trials",
-                     key=f"trial-shipped-{t.org_id}-{t.id}")
-    except Exception:  # noqa: BLE001 - the line is worth saying, never worth failing the trial over
-        log.exception("trial %s: the owner could not be told", t.number)

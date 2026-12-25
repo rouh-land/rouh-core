@@ -7,7 +7,7 @@ make wave 2 and 'later'. One shot - everything". What was agreed there: **the pu
 and the Notifications page is the room.**
 
 - **Words.** A push says the notice's title and its short overview (`notices.as_dict`, "body"), never
-  its details. A plain tap opens Rouh Mobile on the Notifications page with that notice open
+  its details, and last which chat or task it came from (`notice_from.py`). A plain tap opens Rouh Mobile on the Notifications page with that notice open
   (`/notifications?open=<id>`), where every word and every place it leads are; on an iPhone a press
   and hold shows the whole of it in the notification itself (the app's content extension asks for it
   with `card`).
@@ -338,6 +338,13 @@ def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> di
     elif shape_of(row) == "chat":
         kind = "message"
     title, short = plain_words(title) or "Rouh", plain_words(short)
+    if kind != "approval":
+        # Which chat or task it came from, or what of Rouh's own made it, as its last line.
+        from . import notice_from
+
+        came = notice_from.of(who, [row]).get(row.id)
+        if came:
+            short = f"{short}\n{came['words']}".strip()
     plain = mobile.plain_of(kind, title, short, open_path(row),
                             decision=decision if kind == "approval" else None,
                             notification_id=f"notice-{int(row.id)}")

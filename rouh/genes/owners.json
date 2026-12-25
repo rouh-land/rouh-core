@@ -1373,6 +1373,7 @@
   "notifications": {
    "files": [
     "rouh/notices.py",
+    "rouh/notice_from.py",
     "rouh/static/notices.css",
     "rouh/static/app/notices.js",
     "rouh/static/noticespage.css",

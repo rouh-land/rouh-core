@@ -80,6 +80,20 @@ def judge(doc: dict | None, now: float, since: float = 0.0) -> dict:
     return {**out, "state": "fail", "failed_step": step, "due": True, "said": f"It stopped at: {step}. {why}".strip()}
 
 
+def words(got: dict, looking: bool) -> dict:
+    """The owner's notice, for somebody who has not followed the work: what this is, whether it touches the Rouh they
+    use, and whether they have to do anything (Petar, 25 December 2026: "I don't understand why test install failed").
+    Pure. `looking`: a run was started to find out why."""
+    what = "Every night a brand-new Rouh is installed on an empty computer, to check that new people can install it."
+    first = "Nothing for you to do: your own Rouh is not affected, and " + (
+        "Rouh is already looking into why." if looking else "Rouh takes this up from the launch room's list.")
+    if got["state"] == "fail":
+        return {"title": "A test install of a new Rouh failed",
+                "body": f"{first} {what} This time it did not pass, so new people may meet the same problem.",
+                "details": f"**What the check said**\n\n{got['said']}"}
+    return {"title": "The nightly test install of a new Rouh did not run", "body": f"{first} {what} {got['said']}", "details": ""}
+
+
 async def look(who, now: float, st: dict) -> dict:
     """One look, at most every ten minutes: the room told what changed. Gives back what to keep in the room's state."""
     from . import launch_room as room, notices
@@ -100,13 +114,15 @@ async def look(who, now: float, st: dict) -> dict:
                                                         what=got["said"], links=links))
         ident = int(made.get("id") or 0)
         keep.update(install_told=mark, install_item=ident)
-        await notices.notify(who=who, title=title, body=got["said"], link=room.page_url(f"item/{ident}/"), link_label="Open the launch room",
-                             kind="rouh", key=f"launch-install-{mark}"[:120], phone_text=f"{title}. {got['said']}"[:600], at_once=False)
+        looking = False
         if got["state"] == "fail":
             try:
-                await room.fault(who, {"id": ident, "title": title, "what": f"{got['said']} The run: {got['run']}", "at": got["at"]})
+                looking = bool(await room.fault(who, {"id": ident, "title": title, "what": f"{got['said']} The run: {got['run']}", "at": got["at"]}))
             except room.Refused as exc:
                 log.warning("nobody looks into the failed install yet: %s", exc)
+        told = words(got, looking)
+        await notices.notify(who=who, link=room.page_url(f"item/{ident}/"), link_label="Open the launch room", kind="rouh",
+                             key=f"launch-install-{mark}"[:120], phone_text=f"{told['title']}. {told['body']}"[:600], at_once=False, quiet=True, **told)
     elif got["state"] == "pass" and st.get("install_item"):
         ident = int(st["install_item"])
         await asyncio.to_thread(lambda: room.ask("move", id=ident, state="done", note=f"It passed again. {got['said']}"))
@@ -114,4 +130,4 @@ async def look(who, now: float, st: dict) -> dict:
     return keep
 
 
-__all__ = ["EVERY", "KEY", "STALE", "fetch", "judge", "look"]
+__all__ = ["EVERY", "KEY", "STALE", "fetch", "judge", "look", "words"]

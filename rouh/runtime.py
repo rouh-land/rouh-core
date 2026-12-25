@@ -743,6 +743,13 @@ async def _trials_stalled_loop() -> None:
                 log.info("trials closed after they stalled: %s", ", ".join(str(n) for n in closed))
         except Exception:  # noqa: BLE001 - tried again on the next beat
             log.exception("the look for stalled trials failed")
+        try:
+            # A change that went live though its last try failed, told now that it is live (`trials/shipped.py`).
+            for who, number in await asyncio.to_thread(trials.tell_shipped):
+                log.info("trial %s: its change is live, and its owner is told", number)
+                await notices.tell(who)
+        except Exception:  # noqa: BLE001 - tried again on the next beat
+            log.exception("the look for tried changes that went live failed")
         await asyncio.sleep(TRIALS_STALLED_EVERY)
 
 

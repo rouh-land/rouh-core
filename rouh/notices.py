@@ -51,6 +51,8 @@ import time
 from typing import Any, Awaitable, Callable
 from urllib.parse import urlsplit
 
+from . import notice_from
+
 log = logging.getLogger("rouh.notices")
 
 #: How long a notice is on the screen, untouched, before its phone copy goes. Petar: "If
@@ -524,7 +526,7 @@ def listing(who) -> dict:
     # settles those first, so the rows read after it say so too.
     unread = unread_count(who)
     rows = list(week.exclude(state=DISMISSED).order_by("-created_at", "-id")[:LISTED])
-    items = without_gone_items(who, [as_dict(r) for r in rows])
+    items = without_gone_items(who, notice_from.put(who, rows, [as_dict(r) for r in rows]))
     return {"type": "notices", "items": items, "unread": unread, "grace": GRACE}
 
 
@@ -1072,12 +1074,14 @@ def browse(who, raw: dict | None = None, now: float | None = None) -> dict:
     page = cards[offset:offset + limit]
     wanted = [r["id"] for card in page for r in card[:1 + STACK_DRAWN]]
     by_id = {r.id: r for r in _model().objects.filter(id__in=wanted)}
+    drawn = {d["id"]: d for d in notice_from.put(who, list(by_id.values()),
+                                                 [as_dict(r) for r in by_id.values()])}
 
     def whole_row(light_row):
         row = by_id.get(light_row["id"])
         if row is None:
             return None
-        one = as_dict(row)
+        one = drawn[row.id]
         one["kind_name"] = kind_name(row.kind)
         one["to"] = sorted(light_row["places"])
         one["tasks"] = [{"id": f, "name": n} for f, n in light_row["tasks"].items()]
@@ -1129,7 +1133,7 @@ def one(who, ident) -> dict | None:
     row = _model().objects.filter(user_id=user_id, org_id=org_id, id=ident).first()
     if row is None:
         return None
-    got = as_dict(row)
+    got = notice_from.put(who, [row], [as_dict(row)])[0]
     got["kind_name"] = kind_name(row.kind)
     places, tasks = _leads({"link": row.link, "links": row.links, "decision_id": row.decision_id})
     got["to"] = sorted(places)

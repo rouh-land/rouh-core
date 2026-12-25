@@ -178,7 +178,7 @@ A **review you asked for** (`review`) is only when the owner asks in their own w
 
 **A trial** ends with whether the persona managed it (yes, partly, no), its steps, its time and where they nearly gave up, in their words.
 It passes when they managed it with no problem that stopped or confused them.
-A failed trial is fixed by the builder and tried again by a new tester with `--round 2`, then `--round 3`; after the third the change ships anyway, its problems stay open, and the owner is told in one notice ("Shipped anyway: ...").
+A failed trial is fixed by the builder and tried again by a new tester with `--round 2`, then `--round 3`; after the third the change ships anyway, its problems stay open, and once it is live the owner is told in one notice ("Live, but it may be confusing: ...", `rouh/trials/shipped.py`).
 
 **Problems accumulate** on one list: each with what the tester expected and what happened instead (said by the tester with the problem), a suggested fix (written by `trial_matcher` for a new problem), its screen (the address with its numbers taken out, `trials.screen_key`), the persona's words, the screenshot, how bad (blocked, confused, annoyed, minor, said on the page as Stopped them, Confused them, Annoyed them and Small), and the trial and gene it came from.
 At a trial's end the Smart model (`trial_matcher`) says which new problem is one already open on the same screen; that one's count goes up and the sighting is kept with it, and when the model cannot be asked, the same screen and the same words are the match.

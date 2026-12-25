@@ -38,7 +38,7 @@
       "keeps each trial's steps, screenshots and ending, and one list of problems, each counted again when seen again and closed when the wave of fixes chosen for it finishes or a later trial gets past it",
       "puts the owner's own confusions on the same list: a term they ask the meaning of in a chat, or saying something in Rouh is confusing",
       "starts a run that only runs a trial when the person asks for one (\"trial this page with Boris\", or Run this trial again), which stands up a test world and changes no code",
-      "after a third try that still fails, posts one notice saying the change shipped anyway",
+      "once a change whose third try failed is live, posts one notice saying so in plain words",
       "lets Rouh and every agent (rouh-trial) run a trial, read trials and problems, put a problem on the list by hand, add a sighting, open a closed one again, read the personas and set who tries every change",
       "keeps the person's testers (`trial_testers`): adds, changes and removes (archives) them from the Testers page, and writes a whole profile from one sentence with the model on \"Trials: writing a new tester\"",
       "pauses and resumes a tester, or all testing at once (`trials_paused`), from the Testers page, a tester's page or the trials tool: a paused tester starts no new try of any kind, and a build that meets the pause skips its trial (`SKIPPED: skipped: tester paused`, exit 0) without failing",
