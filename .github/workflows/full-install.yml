@@ -1,0 +1,126 @@
+# A whole install of Rouh on Linux, as a stranger does it, every night and at each new release
+# (task 196; Petar, 25 December 2026: the launch room "only checks the pieces an install downloads").
+#
+# The machine is GitHub's, made for this one run and thrown away after it: nothing of a live Rouh or of
+# rouh.land's servers is near it, there is nothing to clean up, and it is free for a public repository.
+# Docker, which GitHub's machine carries, is taken off first, so the installer has to bring its own.
+# tests/install/full_install.py does the install and says where it stops and why.
+#
+# The result is written to latest.json on the branch install-checks, also when the run broke before it had
+# one. The Creator Rouh reads it (rouh/launch_install.py): a failure becomes an item in the launch room and
+# a notice, and a result that is too old is "not run", never a pass.
+
+name: Full install
+
+on:
+  schedule:
+    - cron: "37 1 * * *"
+  workflow_dispatch:
+    inputs:
+      why:
+        description: What it was started for
+        default: by hand
+  push:
+    branches: [main]
+    paths: [tests/install/**, .github/workflows/full-install.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-install
+  cancel-in-progress: false
+
+jobs:
+  install:
+    name: The public command, on a clean Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: A clean machine, with an ordinary account
+        run: |
+          set -uo pipefail
+          sudo systemctl stop docker.socket docker containerd 2>/dev/null
+          sudo apt-get purge -y -qq 'docker*' 'containerd*' 'moby*' >/dev/null 2>&1
+          sudo rm -rf /var/lib/docker /var/lib/containerd /etc/docker /usr/local/bin/docker-compose \
+            /usr/local/lib/docker /usr/libexec/docker /usr/lib/docker /etc/apt/sources.list.d/docker*
+          sudo groupdel docker 2>/dev/null
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          set -e
+          hash -r
+          if command -v docker; then echo "::error title=Clean machine::Docker is still here"; exit 1; fi
+          sudo useradd -m -s /bin/bash stranger
+          echo 'stranger ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/stranger >/dev/null
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install playwright==1.56.0
+          nproc; free -g | sed -n 2p; df -h / | tail -1
+
+      - name: Install it, open it, ask it how it is
+        run: |
+          set +e
+          sudo "$RUNNER_TEMP/v/bin/python" tests/install/full_install.py --user stranger --out "$PWD/.install"
+          status=$?
+          sudo chown -R "$USER" .install
+          { echo "### A whole install"; echo; echo '```'; cat .install/result.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" != 0 ]; then
+            # An annotation is the only part of a run that can be read without a login.
+            echo "::error title=$(jq -r .failed_step .install/result.json)::$(jq -r .said .install/result.json | tr '\n' ' ')"
+          fi
+          exit $status
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: full-install
+          path: .install
+          retention-days: 14
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  record:
+    name: Write the result down
+    needs: install
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        continue-on-error: true
+        with:
+          name: full-install
+          path: got
+      - name: latest.json on the branch install-checks
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESULT: ${{ needs.install.result }}
+          WHY: ${{ github.event_name == 'schedule' && 'nightly' || inputs.why || 'the test itself changed' }}
+        run: |
+          set -euo pipefail
+          # No result of its own, or a job that did not end well, is never a pass.
+          [ -s got/result.json ] || echo '{"failed_step": "Before the install began", "said": "GitHub'"'"'s machine gave no result: '"$RESULT"'"}' > got.json
+          [ -s got.json ] || cp got/result.json got.json
+          jq --arg result "$RESULT" --arg why "$WHY" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg os "Ubuntu 24.04" \
+             --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+             '. + {v: 1, ok: (.ok == true and $result == "success"), result: $result, why: $why, at: $at, os: $os, run: $run}' got.json > doc.json
+          cat doc.json
+          git init -q record && cd record
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          for try in 1 2 3 4 5; do
+            if git fetch -q --depth 1 origin install-checks 2>/dev/null; then git checkout -q -B install-checks FETCH_HEAD; else git checkout -q --orphan install-checks; git rm -rfq . 2>/dev/null || true; fi
+            cp ../doc.json latest.json
+            jq -c . latest.json >> history.jsonl
+            tail -n 400 history.jsonl > h && mv h history.jsonl
+            git add latest.json history.jsonl
+            git commit -q -m "full install: $(jq -r 'if .ok then "passed" else "failed at " + .failed_step end' latest.json)"
+            git push -q origin HEAD:install-checks && exit 0
+            git reset -q --hard HEAD~1 2>/dev/null || true
+            sleep $((try * 5))
+          done
+          exit 1

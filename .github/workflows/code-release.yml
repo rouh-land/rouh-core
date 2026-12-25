@@ -17,6 +17,8 @@ on:
 
 permissions:
   contents: write
+  # Only to start "Full install" at a new release: a Release made with this token starts nothing itself.
+  actions: write
 
 concurrency:
   group: code-release
@@ -40,4 +42,8 @@ jobs:
           MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           tools/github/main-push-remote.sh
-          python3 deploy/container/code_release_mirror.py
+          set -o pipefail
+          python3 deploy/container/code_release_mirror.py | tee "$RUNNER_TEMP/mirror.log"
+          # A whole install, as a stranger does it, at each new release (task 196).
+          new=$(sed -n 's/^published the GitHub Release //p' "$RUNNER_TEMP/mirror.log")
+          [ -z "$new" ] || gh workflow run full-install.yml --ref main -f why="Rouh ${new#v} came out" || echo "::warning::Full install was not started; tonight's run covers it"

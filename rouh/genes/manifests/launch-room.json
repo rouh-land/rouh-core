@@ -26,6 +26,7 @@
  "touches": {
   "permissions": [
    "on the Creator Rouh only: asks rouh.land's launch room (POST /launch/keeper), signed with this Rouh's daily key, which rouh.land takes only from a release maker",
+   "reads the nightly whole install's result from the public branch install-checks on GitHub (rouh/launch_install.py), and files an item when it failed or did not run",
    "reads status.rouh.land/state.json when rouh.land does not answer",
    "tells the owner at once of a leak, broken payments, a story taking off or a long outage, and of each new question",
    "takes letters written to rouh.land's published addresses out of creator@rouhmail.com every minute and hands them to rouh.land (POST /launch/mail); the originals stay in the mailbox",
@@ -36,9 +37,10 @@
   "tables": [],
   "jobs": [
    "the launch room's look, every minute (runtime._launch_room_loop)",
-   "reading what is new and preparing answers, every ten minutes at most"
+   "reading what is new and preparing answers, every ten minutes at most",
+   "reading the nightly whole install's result, every ten minutes"
   ],
-  "remove": "Delete rouh/launch_room.py, rouh/launch_reader.py and rouh/launch_mail.py, the launch_reader use in rouh/modeldefaults.py, rouh/model_standard.json and rouh/usage_drill.py, the launch_room line in rouh/untrusted.py, the lines naming launch_mail in rouh/rouhmail_cases.py, the launch_room tool and its _launch_room handler in rouh/tools.py, its names in job_policy.py, toolsides.py, toolsearch.py and worklabel.py, _launch_room_loop and _launch_hooks in rouh/runtime.py, the launch-room entry in rouh/genes/owners.json, and this manifest. rouh.land's room and the status page stay."
+  "remove": "Delete rouh/launch_room.py, rouh/launch_reader.py, rouh/launch_mail.py, rouh/launch_install.py, tests/install/, .github/workflows/full-install.yml and its start in code-release.yml, the launch_reader use in rouh/modeldefaults.py, rouh/model_standard.json and rouh/usage_drill.py, the launch_room line in rouh/untrusted.py, the lines naming launch_mail in rouh/rouhmail_cases.py, the launch_room tool and its _launch_room handler in rouh/tools.py, its names in job_policy.py, toolsides.py, toolsearch.py and worklabel.py, _launch_room_loop and _launch_hooks in rouh/runtime.py, the launch-room entry in rouh/genes/owners.json, and this manifest. rouh.land's room and the status page stay."
  },
  "uses": {
   "purposes": [

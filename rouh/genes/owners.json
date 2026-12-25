@@ -5019,7 +5019,10 @@
    "files": [
     "rouh/launch_room.py",
     "rouh/launch_reader.py",
-    "rouh/launch_mail.py"
+    "rouh/launch_mail.py",
+    "rouh/launch_install.py",
+    "tests/install/full_install.py",
+    ".github/workflows/full-install.yml"
    ]
   },
   "hosted-rouhs": {
