@@ -122,6 +122,7 @@ async def _page(port: int, cookie: str, stop) -> tuple[list[str], int, int]:
        "the code that says so, and its way in still answers that Rouh is down, so the page says Evolving and "
        "never Reconnecting (rouh/restarts.py)", needs_db=True)
 def planned_restart_is_told() -> None:
+    from django.conf import settings
     from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY
     from django.contrib.sessions.backends.db import SessionStore
 
@@ -142,6 +143,10 @@ def planned_restart_is_told() -> None:
             "on": True, "hostname": "still-heron.localhost", "aliases": [], "server_addr": "127.0.0.1",
             "server_port": 1, "user": "still-heron", "mark": "check"}))
         env = dict(os.environ, ROUH_DATA_DIR=str(data), ROUH_HOST="127.0.0.1", ROUH_PORT=str(port),
+                   # The key the session below is signed with. Nothing else gives it one where a database change
+                   # is rehearsed (guard/rouh_guard/updatecheck.py, env): with a data folder of its own the Rouh
+                   # started here made another, and answered the page 4401, not signed in.
+                   ROUH_SECRET_KEY=str(settings.SECRET_KEY),
                    ROUH_APP_DIR=str(CODE), ROUH_VENV=sys.prefix, PYTHONDONTWRITEBYTECODE="1", ROUH_FRPC=str(client), ROUH_RELAY="1", ROUH_RELAY_DOMAIN="localhost",
                    ROUH_RELAY_URL="http://127.0.0.1:1/relay/", ROUH_ACME_DIRECTORY="http://127.0.0.1:1/")
         log = Path(d) / "server.log"
