@@ -59,15 +59,17 @@ var S = (function () {
 var HOLD_MS = 480;
 var MOVE = 10;
 var WAIT_HINT = 1000;
-/* What owns its own hold, or is read rather than pressed. */
+/* What owns its own hold, or is read rather than pressed. A link Rouh itself draws in a chat, not part of
+   what is said there, carries `data-holds` and is held like any button (the ring beside a draft, app/chief.js:
+   the owner, 25 December 2026, held it and nothing said what it was). */
 var OWN = '[draggable="true"], textarea, input, select, [contenteditable=""], [contenteditable="true"], img, video, canvas,'
-  + ' iframe, #orbOpen, #orbBox, .orb-layer, .transcript a, .msg a, .md a, .one-term-wrap, .web-screen,'
+  + ' iframe, #orbOpen, #orbBox, .orb-layer, .transcript a:not([data-holds]), .msg a, .md a, .one-term-wrap, .web-screen,'
   // Back and Forward: held, they list the screens that way (app/bottombar.js).
   + ' .nav-back, .nav-fwd';
 /* What a hold may be about when it has no entry of its own: a control that names itself. */
 var CONTROL = 'button, [role="button"], a[data-inapp], summary, [role="tab"], [role="menuitem"]';
 /* Words someone wrote, drawn as a page: a link or button inside them is theirs, not Rouh's interface. */
-var CONTENT = '.transcript a, .turn-body a, .md a, .canvas-page .md, .card-body .md, iframe';
+var CONTENT = '.transcript a:not([data-holds]), .turn-body a, .md a, .canvas-page .md, .card-body .md, iframe';
 /* Its own layer: never explained, but the practice button is held. */
 var MINE = '.hl-card, .hl-hint, .hl-bar, .hl-line, .hl-help';
 
@@ -103,9 +105,9 @@ function selKey(n) {
   return '';
 }
 
-/** The words a control says of itself. @param {HTMLElement} n */
+/** The words a control says of itself: `data-hold-name` where its label says more than a heading should. @param {HTMLElement} n */
 function ownName(n) {
-  var said = n.getAttribute('aria-label') || n.dataset.tip || n.innerText || n.textContent || n.getAttribute('title') || '';
+  var said = n.dataset.holdName || n.getAttribute('aria-label') || n.dataset.tip || n.innerText || n.textContent || n.getAttribute('title') || '';
   said = String(said).replace(/\s+/g, ' ').trim();
   return said.length > 60 ? said.slice(0, 60).replace(/\s+\S*$/, '') + '…' : said;
 }
@@ -523,6 +525,11 @@ function place(box, by) {
     if (top + h > c.top && top < c.bottom && left + w > c.left && left < c.right) top = c.top - h - 8;
   }
   top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  // Pushed back over the thing by a lack of room above and below: it stands to one side of it instead.
+  if (top < r.bottom && top + h > r.top && left < r.right && left + w > r.left) {
+    if (r.left - w - 8 >= 8) left = r.left - w - 8;
+    else if (r.right + 8 + w <= window.innerWidth - 8) left = r.right + 8;
+  }
   box.style.left = Math.round(left) + 'px';
   box.style.top = Math.round(top) + 'px';
 }

@@ -241,7 +241,8 @@ export function ring(score, size) {
 }
 window.RouhRing = ring;
 
-/** The ring beside a draft: a link to what is behind the number. @param {ChiefDraft} draft */
+/** The ring beside a draft: a link to what is behind the number, and held, it says what the number is
+ *  (`mini-ring` in `rouh/hold_help.json`). @param {ChiefDraft} draft */
 function ringLink(draft) {
   var a = /** @type {HTMLAnchorElement} */ (el('a', 'cos-ring'));
   a.href = PAGE;
@@ -250,6 +251,8 @@ function ringLink(draft) {
     ? draft.score + '% accurate over your last ' + (of === 1 ? 'reply' : of + ' replies')
     : 'No accuracy yet: it needs a reply of yours to compare with';
   a.title = said;
+  a.setAttribute('data-holds', '');
+  a.setAttribute('data-hold-name', typeof draft.score === 'number' ? said : 'No accuracy yet');
   a.setAttribute('aria-label', said + '. Open Mini Me');
   a.appendChild(ring(draft.score));
   a.addEventListener('click', function (e) {

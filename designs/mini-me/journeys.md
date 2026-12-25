@@ -13,3 +13,11 @@ From the owner's message of 25 December 2026. Most frequent: 1 and 2.
 | 7 | Choose when it drafts | Settings, Behaviour, Mini Me | "Too much, only for work" | The three choices | 1 press | 10 s from Settings |
 | 8 | Correct what it believes about him | The Mini Me page | "That is not me" | The note with his own words | This is wrong | 2 presses, with a way back |
 | 9 | Understand the number | The Mini Me page | "How is it worked out?" | A few plain sentences and what does not count | Open it | 1 press, 20 s |
+
+Added later the same day, small tier, from "32% accuracy ... should be able to press and hold and get info on what this circle is":
+
+| # | Journey | Starts | Question in his head | Data that answers it | Action | Target |
+|---|---|---|---|---|---|---|
+| 10 | Know what the circle is, without leaving the chat | The ring beside a draft, or the big one on Mini Me | "32% of what?" | The hold card: his own figure and over how many replies, what it averages, what lifts and lowers it | Hold the ring (or rest the mouse on it; or ? then a click or Enter) | 1 hold, 5 s; a plain press still opens Mini Me |
+
+Must keep: a plain press opens Mini Me; the draft, its buttons and the ring look as they did; links in what is said in a chat keep the phone's own menu.

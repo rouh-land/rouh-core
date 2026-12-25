@@ -30943,13 +30943,27 @@
     ".cos-ring"
    ],
    "name": "How good the drafts are",
-   "say": "How much of what you really said was already in the draft, over your last replies, up to a hundred. Red is under 50, orange from 50, blue from 70, green from 90. Opens Mini Me, with what is behind the number.",
+   "own_name": true,
+   "say": "On average, Rouh's past drafts matched this much of what you really said. It is not about the draft here.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count.\n\nRed is under 50, orange from 50, blue from 70, green from 90. Press the circle to open Mini Me.",
    "guide": [
     "topic:everyday"
    ],
-   "line": "How far to trust the draft",
+   "line": "How close Rouh's drafts come to what you really say.",
    "area": "settings",
    "where": "beside a drafted message in a chat"
+  },
+  "mini-ring-page": {
+   "at": [
+    ".mini-hero > .mm-ring"
+   ],
+   "name": "How good the drafts are",
+   "say": "On average, Rouh's drafts matched this much of what you really said.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count.\n\nRed is under 50, orange from 50, blue from 70, green from 90.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "How close Rouh's drafts come to what you really say.",
+   "area": "settings",
+   "where": "at the top of Mini Me in Settings"
   },
   "mini-alt": {
    "at": [

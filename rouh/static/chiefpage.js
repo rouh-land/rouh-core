@@ -147,12 +147,12 @@
     var n = took.reduce(function (t, x) { return t + x.n; }, 0);
     var mean = n ? Math.round(took.reduce(function (t, x) { return t + x.n * (x.score || 0); }, 0) / n) : null;
     var own = d.did.filter(function (x) { return x.key === 'own'; })[0], fb = d.did.filter(function (x) { return x.key === 'feedback'; })[0];
-    add(side, el('h4', '', 'How much of what you really say was already in the draft'),
+    add(side, el('h4', '', 'How closely Rouh\u2019s drafts matched what you really said'),
       help(a.n < a.of ? 'Over ' + (a.n === 1 ? 'one reply' : a.n + ' replies') + ' so far. It will jump about until there are ' + a.of + '.'
         : 'Over your last ' + a.of + ' replies.'),
-      n ? bar('You sent what it offered, as it was or changed', n, mean) : null,
-      own.n ? bar('You wrote your own', own.n, own.score, ' · the harder test') : null,
-      fb.n ? bar('You gave feedback instead', fb.n, fb.score) : null);
+      n ? bar('Match when you sent or changed the draft', n, mean, n === 1 ? ' reply' : ' replies') : null,
+      own.n ? bar('Match when you wrote your own', own.n, own.score, own.n === 1 ? ' reply' : ' replies') : null,
+      fb.n ? bar('Match when you gave feedback', fb.n, fb.score, fb.n === 1 ? ' time' : ' times') : null);
     return s;
   }
 

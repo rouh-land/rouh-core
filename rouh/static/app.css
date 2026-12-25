@@ -14695,7 +14695,7 @@ body.hl-touch.hl-on a.hl-nocall { -webkit-user-drag: none; -webkit-user-select: 
 .hl-help { width: min(372px, calc(100vw - 24px)); padding: 16px 18px 10px; max-height: 80vh; }
 .hl-card[hidden], .hl-card [hidden], .hl-help[hidden], .hl-help [hidden], .hl-hint[hidden], .hl-bar[hidden], .hl-bar [hidden], .hl-line[hidden] { display: none; }
 .hl-name { margin: 0 0 4px; font-weight: 600; font-size: 15px; }
-.hl-say { margin: 0 0 4px; line-height: 1.45; }
+.hl-say { margin: 0 0 4px; line-height: 1.45; white-space: pre-line; }
 .hl-tip { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
 .hl-acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .hl-more { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
@@ -15127,6 +15127,8 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   }
   /* The words a gap after the icon's circle, which is the chat's edge. */
   #chatCol .crumb-title > .chat-icon + .chat-name { margin-left: var(--top-gap); padding-left: 0; }
+  /* A name with no icon before it keeps its own room, inside the pill. */
+  #chatCol .crumb-title > .chat-name:first-child { margin: 0; padding-left: 14px; }
 
   /* The second row: Included and Add to Active, pills 32 tall on one line 8 under the head, from the
      chat's left edge to its right edge. Their buttons are 44 tall for the thumb, the pill in the middle. */
