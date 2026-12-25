@@ -1381,7 +1381,8 @@ function productsBlock(b) {
     var number = card ? card.getAttribute('data-card') : null;
     var words = 'I pick number ' + (i + 1) + (number ? ' on card ' + number : '') + ': ' +
       (p.title || 'this one') + (p.shop ? ' from ' + p.shop : '') + '.';
-    input.value = words + (input.value.trim() ? '\n\n' + input.value : '');
+    var had = shared.boxHis();
+    input.value = words + (had.trim() ? '\n\n' + had : '');
     growInput();
     sendTyped(false);
   }
@@ -4516,7 +4517,7 @@ function taskSaidIt() {
   // It is said in this chat, so this chat is what is on the screen, never Chats over it, whose box would
   // start a new one with it.
   if (chatsListOn()) document.dispatchEvent(new CustomEvent('rouh:chats-hide'));
-  var kept = input.value;
+  var kept = shared.boxHis();
   input.value = said.text;
   growInput();
   shared.TYPED_ANSWER = said.answers ? { text: said.text, answers: said.answers } : null;
@@ -5461,7 +5462,7 @@ function projectSaidIt(chat) {
   PENDING_SAY = '';
   PENDING_HOLD = false;
   if (!input) return;
-  var kept = input.value;
+  var kept = shared.boxHis();
   input.value = words;
   growInput();
   if (!hold) {

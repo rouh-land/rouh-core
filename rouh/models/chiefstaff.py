@@ -32,7 +32,7 @@ class ChiefDraft(models.Model):
     #: amounts to, or null}.
     offer = models.JSONField(default=dict, blank=True, db_default={})
     #: What he did: sent, loved, edited, picked (took another reply under it), own (his own words while a draft was there), before (his own words
-    #: before the draft was ready), feedback (he said what he thought of it, and it was drafted again). "" while
+    #: before the draft was ready), file (he sent only a file), feedback (he said what he thought of it, and it was drafted again). "" while
     #: nothing, and when it was sent for him.
     choice = models.TextField(blank=True, default="")
 
@@ -54,6 +54,9 @@ class ChiefDraft(models.Model):
     notes_used = models.JSONField(default=list, blank=True)
 
     final_words = models.TextField(blank=True, default="")
+    #: The files that went with his message: [{"name", "kind"}]. Never scored; they let the judge tell a point only the
+    #: file could have given him from one the draft should have seen (`rouh/chief_score.py`).
+    files = models.JSONField(default=list, blank=True, db_default=[])
     #: What he thought of this draft, in his exact words, whole, and when. Kept beside `choice`, because he can say
     #: it of a message that was already sent for him too. Never a message, and never his yes to anything.
     feedback = models.TextField(blank=True, default="", db_default="")
@@ -65,7 +68,8 @@ class ChiefDraft(models.Model):
     missed = models.TextField(blank=True, default="")
     missed_why = models.TextField(blank=True, default="")
     #: How much of what he really said was in the draft, 0 to 100, null while it is not known or does not count
-    #: (`rouh/chief_score.py`); the points it was worked out from, each {"text", "of": both|half|his|draft}; why, in
+    #: (`rouh/chief_score.py`); the points it was worked out from, each {"text", "of": both|half|his|draft|file}, `file` one of his that
+    #: only his file could have given him, which is in no sum; why, in
     #: a sentence; which version of the measure said so, and when it was looked at.
     score = models.IntegerField(null=True, blank=True)
     score_points = models.JSONField(default=list, blank=True, db_default=[])

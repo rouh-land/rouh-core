@@ -3709,7 +3709,7 @@ function orbCatchUp() {
   // Never a loop: a page still behind straight after its own reload waits ten minutes before another.
   if (Date.now() - orbCaughtUp < 600000) return;
   var input = /** @type {HTMLTextAreaElement|null} */ ($('input'));
-  if (input && input.value.trim()) return;
+  if (input && shared.boxHis().trim()) return;
   if (A.stream || MIC.opening) return;
   if (orbPanelOpen() || orbUsageOpen()) return;
   try { sessionStorage.setItem(ORB_REOPEN, String(Date.now())); } catch (e) { return; }

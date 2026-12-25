@@ -71,6 +71,7 @@
  */
 import { $, el, linkTo } from 'app/helpers.js';
 import { send } from 'app/socket.js';
+import { shared } from 'app/shared.js';
 import { A, MIC } from 'app/voice.js';
 import { goToAddress, renderMarkdown } from 'app/cards.js';
 import { sidebarDone } from 'app/controls.js';
@@ -1353,7 +1354,8 @@ var CAUGHT_UP = 'rouh.app.caughtUp';
 /** Whether nothing would be lost by loading the page again now. */
 function safeToReload() {
   var input = /** @type {HTMLTextAreaElement|null} */ ($('input'));
-  if (input && input.value.trim()) return false;
+  // A message Rouh drafted that nobody touched is there again after it (app/chief.js).
+  if (input && shared.boxHis().trim()) return false;
   var typing = /** @type {HTMLInputElement|null} */ (document.activeElement);
   if (typing && /^(INPUT|TEXTAREA)$/.test(typing.tagName) && typing.value) return false;
   if (typing && typing.isContentEditable) return false;

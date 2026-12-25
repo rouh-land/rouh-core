@@ -15,7 +15,7 @@
   var DID = { sent: 'Sent as it was', loved: 'Loved and sent', edited: 'Edited, then sent', picked: 'Took another reply',
               own: 'Wrote your own', feedback: 'Gave feedback instead' };
   var MOMENT = { work: 'Work reported back', talk: 'Discussions', quick: 'Quick answers' };
-  var OF = { both: 'in both', half: 'half there', his: 'only you', draft: 'only the draft' };
+  var OF = { both: 'in both', half: 'half there', his: 'only you', draft: 'only the draft', file: 'only your file could tell, not counted' };
   /** The steps of making a draft, each with how it fails, what is done about it now and what could help. */
   var STEPS = [
     { key: 'saw', name: 'Looks', what: 'Reads what you said in the chat and Rouh’s answer. When work reports back, it also uses the result.',
@@ -328,6 +328,7 @@
     part('Rouh said', c.shown.replace(/\*\*/g, '').replace(/^#+ /gm, ''));
     part('The draft', c.draft);
     if (c.said !== c.draft) part('You said', c.said);
+    part('With it', (c.files || []).join('\n'));
     part('Your feedback', c.feedback);
     if (c.points.length) {
       var ul = el('ul', 'mini-points');
@@ -346,9 +347,15 @@
     var a = add(el('div', 'mini-half'), el('h5', '', 'What you did with it')), b = add(el('div', 'mini-half'), el('h5', '', 'What it answered'));
     d.did.forEach(function (x) { if (x.n) a.appendChild(bar(DID[x.key], x.n, x.score)); });
     d.moments.forEach(function (x) { if (x.n) b.appendChild(bar(MOMENT[x.key], x.n, x.score)); });
-    var not = [d.ignored ? d.ignored + ' you never answered' : '', d.before ? d.before + ' where you were faster than the draft' : ''].filter(Boolean);
+    var not = [d.ignored ? d.ignored + ' you never answered' : '', d.before ? d.before + ' where you were faster than the draft' : '',
+      d.files.alone ? d.files.alone + ' only about a file' : ''].filter(Boolean);
     if (not.length) a.appendChild(help('Not counted: ' + not.join(', ') + '.'));
     s.appendChild(add(t, a, b));
+    if (d.files.points) {
+      add(s, add(el('div', 'mini-set mini-files'), el('h5', '', 'What only your files could tell'),
+        help((d.files.points === 1 ? 'One point in one reply' : d.files.points + ' points in ' + (d.files.replies === 1 ? 'one reply' : d.files.replies + ' replies')) +
+          ' came from a file the draft could not see, so the score leaves ' + (d.files.points === 1 ? 'it' : 'them') + ' out.')));
+    }
     var over = add(el('div', 'mini-set'), el('h5', '', 'Over time'));
     if (d.trend) {
       var g = el('div', 'mini-trend');
@@ -414,12 +421,13 @@
     ['The draft is written before your message exists. When you reply, a separate judge gets only the two messages and what they answer. It is not told which is yours, or how the draft was made.',
      'It lists the points in both. A point in both counts 1, one that is half there counts a half, one that only you or only the draft made counts 0. The score is the average over all of them.',
      'Sent or loved as it was is 100. Feedback that says the draft was wrong is 0. The ring is the average of your last ' + d.accuracy.of + ' replies.',
+     'Only words are scored, so a file you attach changes nothing. A point you could make only because of that file is left out of the score and counted on its own above; anything the conversation already gave away still counts.',
      'Sending as it was lifts the number easily, so your own messages are shown apart.',
      'Not counted: drafts you never answered, and replies you sent before the draft was there. Nor a draft written again from your feedback: you had told it what to say.']
       .forEach(function (t) { body.appendChild(el('p', '', t)); });
     var day = new Date(m.since + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
-    body.appendChild(help(m.version === '1' ? 'First version of the measure, ' + day + '. If it changes, every kept reply is scored again and this line says so.'
-      : 'Version ' + m.version + ' of the measure, since ' + day + '. ' + m.note + (m.again ? ' ' + m.again + ' older replies are still being scored again.' : ' Every kept reply was scored again.')));
+    body.appendChild(help(m.version === '1' ? 'First version of the measure, ' + day + '. If it changes, this line says so and what it changes is scored again.'
+      : 'Version ' + m.version + ' of the measure, since ' + day + '. ' + m.note + (m.again ? ' Still to be scored again: ' + m.again + '.' : '')));
     return add(x, s, body);
   }
 

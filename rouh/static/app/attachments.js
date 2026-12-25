@@ -3,7 +3,7 @@
  * Imports app/controls.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { boxSent, growInput, input, micSays, narrow, sendTyped, sendUploaded, setMic } from 'app/controls.js';
+import { boxAt, boxSent, growInput, input, micSays, narrow, sendTyped, sendUploaded, setMic } from 'app/controls.js';
 import { shared } from 'app/shared.js';
 import { $, el, now, safeParse } from 'app/helpers.js';
 import { cfg } from 'app/settings.js';
@@ -174,7 +174,57 @@ function drawAttachments() {
   });
   if (PICS && PICS.on) picPlaceholder();
   growInput();
+  filesKeep();
 }
+
+/* A file waiting to be sent outlives the page: loaded again, each chat's files are back over its box (Petar, 25 December
+   2026, of a file that has to go with a message drafted for him; `boxGo` keeps them through a change of chat). Which
+   files, never their bytes, and in this tab only: what went up is on the server already. */
+var FILES_KEPT = 'rouh.files';
+/** Whose files have been put back, or looked for: nothing is written over before that. @type {Record<string, boolean>} */
+var FILES_BACK = Object.create(null);
+
+/** @returns {Record<string, any[]>} */
+function filesKept() {
+  try { return JSON.parse(sessionStorage.getItem(FILES_KEPT) || '{}') || {}; } catch (err) { return {}; }
+}
+/** @param {string} chat @param {any[]} list */
+function filesPut(chat, list) {
+  var all = filesKept();
+  if (!list.length && !all[chat]) return;
+  if (list.length) all[chat] = list; else delete all[chat];
+  try { sessionStorage.setItem(FILES_KEPT, JSON.stringify(all)); } catch (err) { /* this page still has them */ }
+}
+/** Not that box's any more. @param {string} chat */
+function filesForget(chat) { filesPut(chat, []); }
+
+function filesKeep() {
+  var chat = boxAt();
+  if (!chat || !FILES_BACK[chat]) return;
+  filesPut(chat, shared.attached.filter(function (a) { return a.status !== 'failed' || a.lost; }).map(function (a) {
+    return { id: a.id, name: a.name, size: a.size, media_type: a.media_type, kind: a.kind, session: a.session, note: a.note || '' };
+  }));
+}
+
+document.addEventListener('rouh:box-moved', function (e) {
+  var chat = String((/** @type {CustomEvent} */ (e).detail || {}).to || '');
+  if (!chat || FILES_BACK[chat] || chat !== boxAt()) return;
+  FILES_BACK[chat] = true;
+  var list = (filesKept()[chat] || []).map(function (k) {
+    var a = { key: 'att' + (++attSeq), name: String(k.name || 'file'), size: k.size || 0, status: 'ready', pct: 1, id: k.id || null,
+              media_type: k.media_type || '', kind: k.kind || '', thumb: null, error: '', xhr: null, session: k.session || '', file: null };
+    if (a.id) attTookIn(a, { unseen: k.note }, a.session || chat);
+    else {
+      a.status = 'failed';
+      /** @type {any} */ (a).lost = true;
+      a.error = 'It was still going up when the page loaded again. Attach it again.';
+    }
+    return a;
+  });
+  if (!list.length) { if (shared.attached.length) filesKeep(); return; }
+  shared.attached = list.concat(shared.attached);
+  drawAttachments();
+});
 
 // A picture shows itself. Anything else shows its extension - ZIP, DOCX, MP3 -
 // in the same square, because that is the one word that says what the file is
@@ -986,7 +1036,7 @@ function picFill() {
 
 function pictureMode(on) {
   on = !!on && !!picProvider();
-  PICS.on = on;
+  if (PICS.on !== on) { PICS.on = on; shared.chiefAside(on); }
   var bar = $('pictureBar'), btn = $('pictureBtn');
   if (bar) bar.hidden = !on;
   if (btn) {
@@ -2178,7 +2228,7 @@ window.addEventListener('pageshow', speakerBackFromAway);
   document.addEventListener(kind, unlockAudio, true);
 });
 
-export { addFiles, ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn,
+export { addFiles, filesForget, ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn,
   attUploading,
   clearAttachments, dragHasFiles, drawAttachments, drawTurnFiles, droppedFiles, dropTypes,
   editorOpen, isDrawn, onClip, onPicturePartial, onPictures, openImage, pastedName, PICS, picturesReady, sendPicture,

@@ -41,4 +41,12 @@ export const shared = {
   chTaskColour: null, // chathome.js
   /** @type {null | ((cc: string) => string)} A project's colour as a card's bar draws it (`chColour`). */
   chColour: null, // chathome.js
+  /** The words of the person's own in the box: '' while it holds a message Rouh drafted that nobody touched
+      (app/chief.js sets this and the two under it, as it runs after the modules that ask). @returns {string} */
+  boxHis: function () { var box = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('input')); return box ? box.value : ''; },
+  /** @type {(text: string) => {pick: import('./protocol').ChiefPick, reply: {offer: number, option: number} | null} | null}
+      What they did with the draft in the message going out now, or null when nothing of one is in it. */
+  chiefPick: function (/** @type {string} */ _text) { return null; }, // chief.js
+  /** @type {(on: boolean) => void} The box asks for a picture now, or no longer does. */
+  chiefAside: function (/** @type {boolean} */ _on) {}, // chief.js
 };

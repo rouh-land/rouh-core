@@ -18,7 +18,7 @@ import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } 
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip } from 'app/chats.js';
 import { ADDR, addrChatIsShowing, addrTouch, FRESH, freshChatFirst } from 'app/address.js';
-import { attReady, attUploading, clearAttachments, drawAttachments, drawTurnFiles, PICS, sendPicture, unlockAudio } from 'app/attachments.js';
+import { attReady, attUploading, clearAttachments, drawAttachments, drawTurnFiles, filesForget, PICS, sendPicture, unlockAudio } from 'app/attachments.js';
 
 /* ----------------------------------------------------------------- 11 */
 
@@ -2727,7 +2727,8 @@ function boxGo(to) {
   if (!input || !to || to === from) return;
   BOX_AT.id = to;
   if (!from) { boxMoved(from, to); return; }
-  var words = input.value, files = shared.attached;
+  // A draft nobody touched is not this chat's words: it is put back from the chat itself (app/chief.js).
+  var words = shared.boxHis(), files = shared.attached;
   if (words.trim() || files.length) BOX_OF[from] = { words: words, files: files, later: shared.sendWhenUploaded };
   else delete BOX_OF[from];
   var back = BOX_OF[to] || { words: '', files: [], later: false };
@@ -2741,6 +2742,9 @@ function boxGo(to) {
   // Send was pressed while a file was going up, and it finished while the box was another chat's.
   if (back.later) setTimeout(function () { if (BOX_AT.id === to) sendUploaded(); }, 0);
 }
+
+/** Whose the box is, as it is, settling nothing. */
+function boxAt() { return BOX_AT.id; }
 
 /** Whose the box is, or '' while that is not settled. */
 function boxWhose() { boxFit(); return BOX_AT.hold ? '' : BOX_AT.id; }
@@ -2766,7 +2770,7 @@ function boxGive(id, text) {
   if (!input) return;
   var here = !id || id === BOX_AT.id;
   var kept = here ? null : BOX_OF[id] || { words: '', files: [], later: false };
-  var had = kept ? kept.words : input.value;
+  var had = kept ? kept.words : shared.boxHis();
   var words = text + (had.trim() ? '\n\n' + had : '');
   if (!kept) { input.value = words; growInput(); boxBack(text); return; }
   kept.words = words;
@@ -2813,7 +2817,7 @@ function sendTyped(asFork) {
   if (!text && !files.length) return;
   // Sent before the conversation it is for is on the screen: it is held, on
   // the screen as the person's own, and goes the moment it is (`earlyHold`).
-  if (!asFork && !files.length && !conversationUp()) { earlyHold(text); return; }
+  if (!asFork && !files.length && !conversationUp()) { earlyHold(text, shared.chiefPick(text)); return; }
   // Sent while an answer is being written, it waits for the model to read it
   // at its next step rather than stopping the answer (`drawWaiting`). A fork
   // is a new chat asked from this one as it stands, which it does not yet.
@@ -2864,6 +2868,11 @@ function sendTyped(asFork) {
   if (!asFork && pick && pick.text === text) {
     /** @type {import('./protocol').ToServer<'text'>} */ (msg).reply_pick = { offer: pick.offer, option: pick.option };
   }
+  // The message Rouh drafted, or what the person made of it, and which of the two it is (app/chief.js).
+  // Sent as a fork it is as much sent: only the press on a reply belongs to the chat that offered it.
+  var drafted = shared.chiefPick(text);
+  if (drafted && asFork) msg.chief_pick = drafted.pick;
+  else if (drafted) chiefSay(/** @type {import('./protocol').ToServer<'text'>} */ (msg), drafted);
   // The page open beside the chat, and what of it was selected or pointed at (`rouh/page_in_chat.py`).
   if (!asFork) {
     var beside = askPageNow();
@@ -2916,6 +2925,14 @@ function sendTyped(asFork) {
   if (steerId) { drawWaiting(text, drawn, steerId); return; }
   drawTyped(text, drawn);
   if (pick && pick.text === text && T.typed) markChosenReply(T.typed.turn, pick.offer);
+  else if (drafted && drafted.reply && T.typed) markChosenReply(T.typed.turn, drafted.reply.offer);
+}
+
+/** What became of the draft, said with the message. @param {import('./protocol').ToServer<'text'>} msg
+ *  @param {NonNullable<ReturnType<typeof shared.chiefPick>>} drafted */
+function chiefSay(msg, drafted) {
+  msg.chief_pick = drafted.pick;
+  if (drafted.reply) msg.reply_pick = drafted.reply;
 }
 
 /* A suggested reply pressed under an answer (`repliesDraw` in app/transcript.js): its words go as the person's
@@ -2924,7 +2941,7 @@ function sendTyped(asFork) {
    Says whether it went. */
 /** @param {number} offer @param {number} option @param {string} text */
 function replyPickSend(offer, option, text) {
-  var kept = input.value;
+  var kept = shared.boxHis();
   shared.REPLY_PICK = { offer: offer, option: option, text: text };
   input.value = text;
   sendTyped();
@@ -2936,33 +2953,6 @@ function replyPickSend(offer, option, text) {
     if (went) boxBack(kept);
   }
   return went;
-}
-
-/* The message drafted for the person, sent (app/chief.js): theirs, exactly as if typed, with which draft it was and
-   what they did with it (`chief_pick`). The box, its words and its files are not touched, because they may be
-   half-way through something else in it. Says whether it went. */
-/** @param {string} text @param {{draft: number, choice: 'sent' | 'loved' | 'edited' | 'picked'}} pick
- *  @param {{offer: number, option: number} | null} [reply] the suggested reply it is, taken in the draft's place */
-function draftSend(text, pick, reply) {
-  if (!text) return false;
-  /** @type {import('./protocol').ToServer<'text'>} */
-  var msg = { type: 'text', text: text, attachments: [], chief_pick: pick,
-              where: (location.pathname + location.search).slice(0, 300) };
-  if (reply) msg.reply_pick = reply;
-  // Sent while an answer is being written, it waits for the model as any message does (`sendTyped`).
-  var steerId = S.busy ? 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : '';
-  if (steerId) msg.steer = steerId;
-  if (!conversationUp() || !send(msg)) {
-    notify('Not connected, so that message was not sent. The draft is still here.', { tone: 'error' });
-    return false;
-  }
-  endUtterance('typed', true);
-  document.dispatchEvent(new CustomEvent('rouh:said'));
-  if (steerId) { drawWaiting(text, [], steerId); return true; }
-  closeAssistant();
-  drawTyped(text, []);
-  if (reply && T.typed) markChosenReply(T.typed.turn, reply.offer);
-  return true;
 }
 
 /* Typed and sent before the conversation was there (23 October 2026).
@@ -2979,7 +2969,7 @@ function draftSend(text, pick, reply) {
    gone somewhere else - another chat pressed meanwhile, or a chat that is
    not there any more - it is not sent anywhere: the words go back into the
    box, and the page says why. */
-var EARLY = { list: /** @type {Array<{text: string, chat: string, path: string, turn: any}>} */ ([]), timer: 0 };
+var EARLY = { list: /** @type {Array<{text: string, chat: string, path: string, turn: any, drafted: ReturnType<typeof shared.chiefPick>}>} */ ([]), timer: 0 };
 
 // Whether a message sent now goes into the conversation the address names, or the chat just pressed.
 function conversationUp() {
@@ -2987,9 +2977,9 @@ function conversationUp() {
     && !ADDR.wanted && !!CHATS.active && !boxComing();
 }
 
-/** @param {string} text */
-function earlyHold(text) {
-  EARLY.list.push({ text: text, chat: tabChatWanted(), path: location.pathname, turn: earlyDraw(text) });
+/** @param {string} text @param {ReturnType<typeof shared.chiefPick>} drafted */
+function earlyHold(text, drafted) {
+  EARLY.list.push({ text: text, chat: tabChatWanted(), path: location.pathname, turn: earlyDraw(text), drafted: drafted });
   input.value = '';
   growInput();
   boxSent(text);
@@ -3035,7 +3025,10 @@ function earlyFlush() {
   var moved = held.some(function (x) {
     return (x.chat && x.chat !== CHATS.active) || x.path !== location.pathname;
   });
-  if (moved || S.busy || !send({ type: 'text', text: text, attachments: [] })) {
+  /** @type {import('./protocol').ToServer<'text'>} */
+  var msg = { type: 'text', text: text, attachments: [] };
+  if (held.length === 1 && held[0].drafted) chiefSay(msg, held[0].drafted);
+  if (moved || S.busy || !send(msg)) {
     // In the box of the chat they were written for, never the one the page went to.
     boxGive(held[0].chat, text);
     notify(moved ? 'Not sent: the page went to another conversation before it was ready. Your words are in the box of the chat you wrote them in.'
@@ -3086,6 +3079,7 @@ function listSend() {
     document.dispatchEvent(new CustomEvent('rouh:chats-list-done'));
     // They are this chat's now, and the new-chat box is empty.
     delete BOX_OF[BOX_NEW];
+    filesForget(BOX_NEW);
     document.dispatchEvent(new CustomEvent('rouh:box-give', { detail: { chat: BOX_NEW, text: '' } }));
     input.value = text;
     shared.attached = files;
@@ -3260,7 +3254,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { draftSend, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxComing, boxFit, boxGive, boxGo, boxHold, boxWhose, boxWords, BOX_NEW, boxSent, sendUploaded, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { boxAt, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxComing, boxFit, boxGive, boxGo, boxHold, boxWhose, boxWords, BOX_NEW, boxSent, sendUploaded, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

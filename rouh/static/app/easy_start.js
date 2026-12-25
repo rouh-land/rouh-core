@@ -15,6 +15,7 @@ import { $, el } from 'app/helpers.js';
 import { CHATS } from 'app/chats.js';
 import { notify } from 'app/notices.js';
 import { ccCommands, ccSend } from 'app/codechat.js';
+import { shared } from 'app/shared.js';
 
 /** @type {{on: string[], slash: {id: string, name: string, also: string}[]}} */
 var EASY = (function () {
@@ -147,7 +148,7 @@ function homeCalm() {
   if (window.RouhKnown && window.RouhKnown.on('home_calm')) {
     var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
     // Words in the box: the cursor left in an empty box after sending is not writing.
-    var writing = !!box && !!box.value.trim();
+    var writing = !!box && !!shared.boxHis().trim();
     var answering = !!(CHATS && CHATS.active && CHATS.answering && CHATS.answering.indexOf(CHATS.active) >= 0);
     if (writing || answering) { HOME.held = true; return 5000; }
   }

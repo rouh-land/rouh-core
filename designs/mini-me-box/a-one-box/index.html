@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The draft in the message box</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0c10;--bg-2:#0e1116;--panel:#12161c;--panel-2:#171c24;--line:#232a34;--text:#e7ecf3;--dim:#8d9aac;--accent:#5ec2ff;--accent-ink:#04121c;--void:#000;--mm:#4f7dff;--r:9px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+.chat{max-width:760px;height:100vh;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--bg-2)}
+.talk{flex:1;min-height:0;overflow:auto;padding:24px 16px;display:flex;flex-direction:column;gap:20px}
+.me{align-self:flex-end;max-width:80%;background:var(--panel-2);padding:10px 14px;border-radius:var(--r)}
+.rouh{max-width:66ch}
+.rouh p{margin:0 0 10px}
+.alts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.alt{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;color:var(--dim);font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{padding:8px 12px 12px;border-top:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.bar button{min-height:44px;padding:0 10px;font-size:14px;color:var(--dim);border-radius:var(--r)}
+.bar button:hover{color:var(--text)}
+.bar .ring{margin-left:auto}
+.bar .love{color:var(--text)}
+.ring{position:relative;width:44px;height:44px;display:grid;place-items:center;text-decoration:none;color:#fff;font-size:12px}
+.ring i{position:absolute;inset:4px;border-radius:50%;background:radial-gradient(var(--void) 63%,transparent 65%),conic-gradient(var(--mm) calc(var(--n)*1%),var(--line) 0)}
+.ring b{position:relative;font-weight:600}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.file{display:flex;align-items:center;gap:8px;background:var(--panel-2);border-radius:var(--r);padding:0 0 0 10px;font-size:13px}
+.file button{width:44px;height:44px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:23px}
+.box.drafted{border:1px dashed var(--accent)}
+.box textarea{display:block;width:100%;background:none;border:0;outline:0;resize:none;color:inherit;font:inherit;font-size:16px;line-height:22px;padding:12px 14px;max-height:var(--cap,40vh)}
+.ctl{display:flex;gap:6px;padding:0 6px 6px}
+.ctl button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;position:relative}
+.ctl button::before{content:"";position:absolute;inset:-3px}
+.ctl .mic{margin-left:auto}
+.ctl .send{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.fb{margin-bottom:8px;display:grid;gap:8px}
+.fb textarea{width:100%;min-height:68px;font:inherit;font-size:16px;color:inherit;background:var(--panel);border:1px solid var(--accent);border-radius:var(--r);padding:10px 12px;resize:none;outline:0}
+textarea::placeholder{color:var(--dim)}
+.fb small{color:var(--dim);font-size:12.5px}
+.fb div{display:flex;justify-content:flex-end;gap:8px}
+.fb button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r)}
+.fb .give{border-color:var(--accent);font-weight:600}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<main class="chat">
+<div class="talk" id="talk"></div>
+<form class="foot" id="foot">
+  <div class="files" id="files" hidden></div>
+  <div class="fb" id="fb" hidden><textarea aria-label="What you thought of this draft" placeholder="What did you think of it?"></textarea><small>Not sent to the chat. You get a new draft from it.</small><div><button type="button" id="back">Back</button><button type="button" class="give" id="give">Give feedback</button></div></div>
+  <div class="bar" id="bar" hidden></div>
+  <div class="box" id="box"><textarea id="in" rows="1" aria-label="Message" placeholder=" "></textarea>
+    <div class="ctl"><button type="button" aria-label="Add a file" id="add">+</button><button type="button" class="mic" aria-label="Dictate" id="mic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="send" aria-label="Send" id="send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>
+</form>
+</main>
+<script>
+/* States by address: #draft (the first), #file, #edited, #cleared, #feedback, #long, #alts, #taken, #none, #noscore, #wait, #own */
+var D = {
+  asked: 'Can the booking page show two weeks at once?',
+  answer: ['The booking page shows two weeks now, side by side at a desk and one above the other on a phone.', 'Days that are full are grey. Pressing a day opens its times.'],
+  draft: 'Good. On the phone the second week starts below the fold and I did not see it at first. Can the two weeks be one list there, with the full days folded, so today and the next free day are the first thing I see?',
+  long: 'Good, this is close. A few things from using it on the phone.\n\nThe second week starts below the fold, so I did not see it at first. Make the two weeks one list there, with the full days folded, so today and the next free day are the first thing I see.\n\nThe grey of a full day is nearly the grey of a day that is over. Somebody will press the wrong one. Keep the days that are over out of the list, there is nothing to do with them.\n\nWhen I press a day its times open under it and push everything down, and when I press another one the page jumps. Keep the day I pressed where it is and let the times open without moving it.\n\nAnd the button at the end says Continue, but the next screen is the payment. Say what it does, so nobody is surprised.\n\nLeave the desk version as it is. I like the two weeks side by side.',
+  others: ['Ship it as it is', 'Show me one week on the phone'], score: 72, of: 41
+};
+var at = (location.hash || '#draft').slice(1), $ = function (i) { return document.getElementById(i); }, input = $('in');
+var s = { draft: at === 'none' || at === 'wait' || at === 'own' ? '' : at === 'long' ? D.long : D.draft, files: at === 'file' || at === 'feedback' || at === 'cleared' ? ['full-day.png'] : [], cleared: at === 'cleared', taken: at === 'taken' ? 0 : -1, touched: false };
+function el(t, c, w) { var n = document.createElement(t); if (c) n.className = c; if (w != null) n.textContent = w; if (t === 'button') n.type = 'button'; return n; }
+function talk() {
+  var t = $('talk'); t.textContent = '';
+  t.append(el('div', 'me', D.asked));
+  var r = el('div', 'rouh'); D.answer.forEach(function (p) { r.append(el('p', '', p)); }); t.append(r);
+  if (at === 'wait') { var w = el('p', '', 'Drafting your reply'); w.style.color = 'var(--dim)'; w.setAttribute('role', 'status'); t.append(w); }
+  if (!s.draft || at === 'long') return;
+  var a = el('div', 'alts'); a.setAttribute('role', 'group'); a.setAttribute('aria-label', 'Other replies');
+  if (s.taken >= 0) a.append(alt(-1, s.draft));
+  D.others.forEach(function (o, i) { if (i !== s.taken) a.append(alt(i, o)); }); t.append(a);
+}
+function alt(i, w) { var b = el('button', 'alt', w); b.onclick = function () { var own = input.value.trim() && !untouched(); s.taken = i; s.cleared = false; input.value = own ? input.value.trim() + ' ' + w : w + ' '; talk(); draw(); }; return b; }
+function words() { return s.taken >= 0 ? D.others[s.taken] : s.draft; }
+function untouched() { return !!s.draft && !s.cleared && input.value.trim() === words().trim(); }
+function draw() {
+  var bar = $('bar'), there = !!s.draft && !s.cleared && !!input.value.trim() && $('fb').hidden, un = untouched();
+  bar.hidden = !there; bar.textContent = '';
+  $('box').classList.toggle('drafted', un);
+  if (there) {
+    var c = el('button', '', 'Clear'); c.onclick = function () { input.value = ''; s.cleared = true; draw(); input.focus(); }; bar.append(c);
+    if (s.taken < 0) { var f = el('button', '', 'Feedback'); f.onclick = function () { $('fb').hidden = false; draw(); $('fb').firstChild.focus(); }; bar.append(f); }
+    if (un && s.taken < 0) { var g = el('a', 'ring'); g.href = '#'; g.setAttribute('aria-label', at === 'noscore' ? 'No accuracy yet: it needs a reply of yours to compare with' : D.score + '% accurate over your last ' + D.of + ' replies'); var i = el('i'); i.style.setProperty('--n', at === 'noscore' ? 0 : D.score); g.append(i, el('b', '', at === 'noscore' ? '–' : D.score + '%')); bar.append(g); }
+    if (un && s.taken < 0) { var l = el('button', 'love', 'Love it, send'); l.onclick = send; bar.append(l); }
+  }
+  var fs = $('files'); fs.hidden = !s.files.length; fs.textContent = '';
+  s.files.forEach(function (n) { var x = el('span', 'file', n), b = el('button', '', '×'); b.setAttribute('aria-label', 'Remove ' + n); b.onclick = function () { s.files = []; draw(); }; x.append(b); fs.append(x); });
+  input.style.setProperty('--cap', !$('fb').hidden ? '78px' : '40vh');
+  $('send').style.visibility = input.value.trim() || s.files.length ? '' : 'hidden';
+  $('give').disabled = !$('fb').firstChild.value.trim();
+  input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px';
+}
+function send(e) { if (e) e.preventDefault(); if (!input.value.trim() && !s.files.length) return; var m = el('div', 'me', (s.files.length ? '[' + s.files.join(', ') + '] ' : '') + input.value.trim()); var a = document.querySelector('.alts'); if (a) a.remove(); $('talk').append(m); input.value = ''; s.files = []; s.draft = ''; draw(); }
+$('foot').onsubmit = send;
+input.oninput = function () { if (!input.value.trim()) s.cleared = true; draw(); };
+$('add').onclick = function () { s.files.push('screenshot.png'); draw(); };
+$('mic').onclick = function () { input.value = input.value.replace(/\s*$/, ' ') + 'And keep the prices.'; draw(); };
+$('fb').firstChild.oninput = draw;
+$('back').onclick = function () { $('fb').hidden = true; draw(); };
+$('give').onclick = function () { $('fb').hidden = true; if (untouched()) input.value = ''; s.draft = ''; talk(); draw(); };
+if (s.draft && !s.cleared) input.value = words() + ' ';
+if (at === 'own') input.value = 'Wait, one more thing about the prices';
+if (at === 'edited') input.value += 'Keep the prices where they are.';
+if (at === 'feedback') $('fb').hidden = false;
+talk(); draw();
+window.addEventListener('hashchange', function () { location.reload(); });
+</script>
+</body>
+</html>

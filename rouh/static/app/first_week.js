@@ -15,6 +15,7 @@
  */
 import { $, chatsListOn, el } from 'app/helpers.js';
 import { BOX_NEW, boxComing, boxWhose } from 'app/controls.js';
+import { shared } from 'app/shared.js';
 import { CHATS } from 'app/chats.js';
 import { S } from 'app/socket.js';
 import { ADDR } from 'app/address.js';
@@ -195,9 +196,11 @@ function draftSave() {
   // Up's copy of the last message sent is not words left unsent.
   if (RECALLED.text && input.value === RECALLED.text) return;
   var chat = draftChat();
-  if (!chat || chat !== DRAFT.chat) { DRAFT.typed = !!input.value.trim(); return; }
+  // Nor is a message Rouh drafted, until they change it (app/chief.js).
+  var his = shared.boxHis();
+  if (!chat || chat !== DRAFT.chat) { DRAFT.typed = !!his.trim(); return; }
   DRAFT.typed = false;
-  keep(DRAFT_PRE + chat, input.value.trim() ? input.value : null);
+  keep(DRAFT_PRE + chat, his.trim() ? his : null);
 }
 
 /* The chat on the screen changed, or became certain: put its own words back in an empty box. */
@@ -211,7 +214,7 @@ function draftPut() {
   // Typed while the page was still finding its chat: they are this chat's, the one now open.
   if (!was && DRAFT.typed && input.value.trim()) { draftSave(); return; }
   DRAFT.typed = false;
-  if (input.value.trim()) return;
+  if (shared.boxHis().trim()) return;
   var words = kept(DRAFT_PRE + chat);
   if (!words) return;
   // Already said, here or anywhere: not unsent, and not kept any longer.
@@ -294,7 +297,7 @@ function draftLeave(from, text) {
 function draftGuard() {
   if (!input) return;
   var v = input.value;
-  if (!v.trim() || v === BOX.typed || (RECALLED.text && v === RECALLED.text)) return;
+  if (!v.trim() || v === BOX.typed || !shared.boxHis() || (RECALLED.text && v === RECALLED.text)) return;
   var restored = BOX.restored && v === BOX.restored;
   if (!saidHas(v) && !(restored && shownSaid(v))) return;
   input.value = '';

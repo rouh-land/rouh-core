@@ -247,7 +247,7 @@ export interface ClientMessages {
     /** A suggested reply pressed under the last answer: which offer, and which of its replies (`rouh/suggested_replies.py`). */
     reply_pick?: { offer: number; option: number; };
     /** The message drafted for the person, sent: which draft, and what they did with it (`rouh/chief_of_staff.py`). */
-    chief_pick?: { draft: number; choice: 'sent' | 'loved' | 'edited' | 'picked'; }; };
+    chief_pick?: ChiefPick; };
   /** Cancel on a message still waiting for the answer being written, by the page's name for it (`text.steer`). */
   steer_cancel: { id: string; };
   dismiss_question: { task: any; asked: any; };
@@ -283,7 +283,9 @@ export interface ClientMessages {
   note_to_parent: { chat: any; text: any; };
   fork: { from: any; text: any; attachments?: any; /** The exchange to fork after, from a message's own Fork. */ root?: any;
     /** The parent's Chat Options as the page draws them: the mode and, on Custom, every switch (`forks._with_options`). */
-    options?: Record<string, any>; };
+    options?: Record<string, any>;
+    /** The message drafted in the parent, or what is left of it, is in the words. */
+    chief_pick?: ChiefPick; };
   close_fork: { id: any; };
   /** Move this chat's list: a handful before anything is typed, the search over tasks, steps and chats after. */
   move_places: { q: string; chat: string; gen: number; };
@@ -539,6 +541,9 @@ export interface ClaudeCodeLine {
   /** What the session has cost at list prices; the plan pays. */ usd?: number; answers?: number;
   commands?: { name: string; arg: string; says: string; }[];
 }
+
+/** What the person did with the draft in the box, as the message goes: none when they cleared it or wrote their own. */
+export interface ChiefPick { draft: number; choice: 'sent' | 'loved' | 'edited' | 'picked'; }
 
 /** The person's next message, drafted for them (`rouh/chief_of_staff.py`). */
 export interface ChiefDraft { id: number; report: number; state: 'trying' | 'writing' | 'ready' | 'failed'; text?: string;

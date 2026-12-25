@@ -331,7 +331,8 @@ def _taste_parts(row, who) -> tuple[list[int], list[str]]:
         told.append(f"{'Rouh answered' if c.reported == 'chat' else 'The work reported'}: "
                     f"{' '.join(str((c.shown or {}).get('report') or '').split())[:500]}\nDrafted: {c.draft}"
                     + (f"\n‹He› told you what ‹he› thought of that draft: {c.feedback}" if c.feedback_at else "")
-                    + (f"\n{did}" + ("." if c.choice == "loved" else f": {c.final_words[:1500]}") if did else ""))
+                    + (f"\n{did}" + (f", with {_files(c)}" if c.files else "")
+                       + ("." if c.choice == "loved" else f": {c.final_words[:1500]}") if did else ""))
     if told:
         parts.append("What ‹he› did with earlier drafts, oldest first. Where ‹he› told you what ‹he› thought, those words "
                      "count most, in this work too:\n\n" + "\n\n---\n\n".join(told))
@@ -340,6 +341,12 @@ def _taste_parts(row, who) -> tuple[list[int], list[str]]:
                      "Write it again from ‹his› words.\n\n" + "\n\n".join(
                          f"<draft>\n{c.draft}\n</draft>\n<feedback>\n{c.feedback}\n</feedback>" for c in again))
     return [int(n.id) for n in good], parts
+
+
+def _files(row) -> str:
+    """The files that went with ‹his› message, for a question: "2 files (plan.pdf, screen.png)"."""
+    names = [str(f.get("name") or "a file") for f in row.files or []]
+    return f"{len(names)} file{'' if len(names) == 1 else 's'} ({', '.join(names[:6])})"
 
 
 def learn_question(row, who) -> str:
@@ -360,6 +367,8 @@ def learn_question(row, who) -> str:
              "What ‹he› had said in the chat:\n" + _numbered(chief.said_in(row.shown or {})),
              f"The draft:\n<draft>\n{row.draft}\n</draft>", did,
              f"‹His› final message:\n<final>\n{row.final_words}\n</final>" if row.final_words else "",
+             f"‹He› sent it with {_files(row)}. Nobody but ‹him› knew of that when the draft was written, so what only it could "
+             "have told is no step's miss." if row.files else "",
              f"What ‹he› thought of the draft:\n<feedback>\n{row.feedback}\n</feedback>" if row.feedback else ""]
     if before is not None:
         parts.append("The message before, in this chat:\n<before>\n" + (before.final_words or before.draft)[:3000] + "\n</before>")
@@ -609,10 +618,10 @@ class Desk:
     # --- ‹he› did something ----------------------------------------------------------------------------------
 
     @classmethod
-    async def moved_on(cls, chat: str, text: str, pick: dict | None = None) -> None:
+    async def moved_on(cls, chat: str, text: str, pick: dict | None = None, files=()) -> None:
         """‹He› said something in this chat: what was drafted there is over. Never raises, never holds it up."""
         try:
-            done = await asyncio.to_thread(chief.moved_on, chat, text, pick)
+            done = await asyncio.to_thread(chief.moved_on, chat, text, pick, files)
             if done is None:
                 return
             await cls.tell(chat)
@@ -647,7 +656,7 @@ class Desk:
         said ‹his› mind, what that shows."""
         await cls.score(draft_id)
         row = await asyncio.to_thread(cls._row, draft_id)
-        if row is None or not (row.feedback_at or row.choice == "loved" or (
+        if row is None or chief_score.only_file(row) or not (row.feedback_at or row.choice == "loved" or (
                 row.choice in ("edited", "own", "picked") and (row.score is None or row.score < chief_score.MISSED_UNDER))):
             return
         await cls.learn(draft_id)

@@ -127,8 +127,11 @@ def print_mode(args):
         # How much of what the owner said was in the draft (`rouh/chief_score.py`).
         a, b = (words.split(f"<{t}>\n", 1)[-1].split(f"\n</{t}>", 1)[0] for t in "AB")
         shared_words = len({w for w in a.lower().split() if len(w) > 3} & {w for w in b.lower().split() if len(w) > 3})
-        said = json.dumps({"points": [{"text": "Start with the first one", "of": "both" if shared_words > 2 else "A"},
-                                      {"text": "How it looks on a phone", "of": "half" if shared_words else "B"}],
+        points = [{"text": "Start with the first one", "of": "both" if shared_words > 2 else "A"},
+                  {"text": "How it looks on a phone", "of": "half" if shared_words else "B"}]
+        if "\n<files>\n" in words and ("screenshot" in a) != ("screenshot" in b):
+            points.append({"text": "What the screenshot shows", "of": "A" if "screenshot" in a else "B", "file": True})
+        said = json.dumps({"points": points,
                            "why": "Both start with the first one, and only one speaks of the phone."})
     elif system.startswith("A message was drafted for somebody"):
         said = json.dumps({"wrong": "good" not in words.split("<their_words>")[-1].lower(), "why": "The words call it off the point."})

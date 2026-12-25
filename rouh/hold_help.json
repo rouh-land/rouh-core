@@ -30833,18 +30833,18 @@
    "area": "chat",
    "where": "Over the message box, after you type over a word"
   },
-  "chief-edit": {
+  "chief-clear": {
    "at": [
-    ".cos-edit"
+    ".cos-clear"
    ],
-   "name": "Edit the drafted message",
-   "say": "Opens the message Rouh drafted for you where it stands, to change it before it is sent. Back leaves it unsent and keeps your changes.",
+   "name": "Clear the drafted message",
+   "say": "Empties the message box so you can write your own words. Files you attached stay, and undo on your keyboard brings the words back.",
    "guide": [
     "topic:everyday"
    ],
-   "line": "Change the draft before sending",
+   "line": "Write your own instead",
    "area": "chat",
-   "where": "under a finished piece of work's report, on your side of a chat"
+   "where": "over the message box, while a draft is in it"
   },
   "chief-tell": {
    "at": [
@@ -30857,7 +30857,7 @@
    ],
    "line": "Say what you thought of the draft",
    "area": "chat",
-   "where": "under a finished piece of work's report, on your side of a chat"
+   "where": "over the message box, while a draft is in it"
   },
   "chief-give": {
    "at": [
@@ -30870,7 +30870,7 @@
    ],
    "line": "Hand the drafter your words",
    "area": "chat",
-   "where": "under a finished piece of work's report, on your side of a chat"
+   "where": "over the message box, after pressing Feedback"
   },
   "chief-leave": {
    "at": [
@@ -30883,46 +30883,20 @@
    ],
    "line": "Leave the feedback for now",
    "area": "chat",
-   "where": "under a finished piece of work's report, on your side of a chat"
-  },
-  "chief-back": {
-   "at": [
-    ".cos-back"
-   ],
-   "name": "Back, from editing a draft",
-   "say": "Closes the edit without sending anything. What you changed is kept: Go on editing opens it again as you left it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Stop editing, keep the changes",
-   "area": "chat",
-   "where": "under a finished piece of work's report, on your side of a chat"
+   "where": "over the message box, after pressing Feedback"
   },
   "chief-love": {
    "at": [
     ".cos-love"
    ],
    "name": "Love it, send",
-   "say": "Sends the drafted message as yours and tells Rouh the draft was just right, so later drafts are more like it. The words sent are the same as with Send.",
+   "say": "Sends the drafted message as yours and tells Rouh the draft was just right, so later drafts are more like it. Attached files go with it, as with Send.",
    "guide": [
     "topic:everyday"
    ],
    "line": "Send it, and say it was right",
    "area": "chat",
-   "where": "under a finished piece of work's report, on your side of a chat"
-  },
-  "chief-send": {
-   "at": [
-    ".cos-send"
-   ],
-   "name": "Send the drafted message",
-   "say": "Sends the words above as your own message, exactly as if you had typed them, and the work goes on from there. Your message box is not touched.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Send the draft as yours",
-   "area": "chat",
-   "where": "under a finished piece of work's report, on your side of a chat"
+   "where": "over the message box, while a draft is in it"
   },
   "chief-fold": {
    "at": [

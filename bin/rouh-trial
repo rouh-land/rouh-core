@@ -372,8 +372,17 @@ def act(page, do: dict, size: dict) -> str:
         if action == "tap":
             target.first.click(timeout=6000)
         elif action == "type":
-            target.first.click(timeout=6000)
-            target.first.fill(str(do.get("text") or ""), timeout=6000)
+            # Pressed only when the cursor is not in it yet: a second press would move it.
+            if not target.first.evaluate("n => n === document.activeElement"):
+                target.first.click(timeout=6000)
+            words = str(do.get("text") or "")
+            # A box of several lines that already holds words is added to where the press left the cursor, as a person's
+            # typing is, unless they typed those words again with their own.
+            held = target.first.evaluate("n => n.tagName === 'TEXTAREA' ? n.value : ''").strip()
+            if held and held not in words:
+                target.first.press_sequentially(words, timeout=20000)
+            else:
+                target.first.fill(words, timeout=6000)
             if do.get("enter"):
                 target.first.press("Enter")
     except Exception as exc:

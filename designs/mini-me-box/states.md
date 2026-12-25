@@ -1,0 +1,17 @@
+# States
+
+MUST
+1. A draft of 40 words, untouched, at 390 px and 1440 px.
+2. The draft with a file waiting.
+3. Changed or added to: no dashed line, no Love it, Clear still there.
+4. Cleared: the box is empty and as it always was; the files stay.
+5. Feedback open over the box, with a file waiting.
+6. A draft of 200 words on a phone with the keyboard open: it scrolls inside the box, every word can be reached, no button over it.
+7. Two other replies; one of them taken into the box.
+8. No draft: nothing of this is on the screen.
+
+SHOULD
+- No score yet: the ring with a dash.
+- The draft on its way: one quiet line in the conversation.
+- His own words in the box when a draft arrives: nothing changes.
+- Further up a long chat nothing is left behind.

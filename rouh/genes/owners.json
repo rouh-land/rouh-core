@@ -10680,6 +10680,8 @@
     "rouh/static/chiefpage.js",
     "rouh/static/chief.css",
     "designs/chief-of-staff/**",
+    "designs/mini-me-box/**",
+    "rouh/migrations/0335_mini_me_files.py",
     "designs/mini-me/**"
    ]
   }

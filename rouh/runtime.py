@@ -5137,7 +5137,7 @@ class Turn:
         if not self.note and not self.again and not chatkinds.of_case():
             # Whatever way their words came in - typed, the phone, the Chrome side panel, the Mac's Ask bar, kept while
             # offline - what was drafted for them in this chat gives way to them. Already done for the page's own.
-            await chief_drafter.Desk.moved_on(self.chat, memory_mod._plain(self.asked))
+            await chief_drafter.Desk.moved_on(self.chat, memory_mod._plain(self.asked), files=self.asked_files)
         # What the person says inside this turn besides its question, kept with a run it starts
         # (`his_word.words_now`): an answer of theirs it carries, and what they send while it runs.
         from . import his_word
@@ -7897,7 +7897,8 @@ class Session:
                                         drafted=isinstance(msg.get("chief_pick"), dict))
             # And the message drafted for the person, sent, changed, or replaced by their own words
             # (`rouh/chief_of_staff.py`). Theirs in every case: they pressed Send on it.
-            await chief_drafter.Desk.moved_on(self.session_id, msg.get("text") or "", msg.get("chief_pick"))
+            with_it = files.resolve(self.session_id, msg["attachments"], who=self.me)[0] if msg.get("attachments") else []
+            await chief_drafter.Desk.moved_on(self.session_id, msg.get("text") or "", msg.get("chief_pick"), with_it)
             try:
                 await self.typed((msg.get("text") or "").strip(), msg.get("attachments"),
                                  steer=str(msg.get("steer") or "")[:64])
@@ -8159,6 +8160,11 @@ class Session:
         events.emit("chat.forked", who=self.me, actor="person", source="web", chat_id=made,
                     object_type="chat", object_id=made,
                     props={"from_chat": parent, "way": "fork"})
+        # The message drafted in the parent, sent here: the draft is over there, and what became of it is known.
+        # Without one the words are the sub-chat's own and the parent's draft still waits.
+        if isinstance(msg.get("chief_pick"), dict):
+            with_it = files.resolve(parent, attached, who=self.me)[0] if attached else []
+            await chief_drafter.Desk.moved_on(parent, text, msg["chief_pick"], with_it)
         await switch_chat(made, self, tip=made)
         await self.typed(text, attached, uploaded_in=uploaded_in)
 

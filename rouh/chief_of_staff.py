@@ -373,22 +373,32 @@ def usual_minutes(row) -> int:
     return max(1, round(took[len(took) // 2] / 60)) if took else (6 if tried else 1)
 
 
-def moved_on(chat: str, text: str, pick: dict | None = None) -> dict | None:
+def files_said(records) -> list[dict]:
+    """The files of a message as a case keeps them: {"name", "kind"}, never what is in them."""
+    return [{"name": str(f.get("name") or "")[:200], "kind": str(f.get("kind") or "file")[:20]}
+            for f in list(records or [])[:20] if isinstance(f, dict)]
+
+
+def moved_on(chat: str, text: str, pick: dict | None = None, files=()) -> dict | None:
     """‹He› said something in this chat. The case waiting there is closed with what ‹he› did, and handed back
     as {"id", "choice", "try_run"}; None when nothing was waiting.
 
     `pick` is the page's: {"draft": id, "choice": "sent" | "loved" | "edited" | "picked"} when it was the draft that was
-    sent. A press on a draft that has gone since (another device, an older copy of the page) is only ‹his›
-    words, and closes nothing it did not come from."""
+    sent, changed or added to; without one, the words are ‹his› own, whatever they say. A press on a draft that has
+    gone since (another device, an older copy of the page) is only ‹his› words, and closes nothing it did not come from.
+
+    `files` are the records of what ‹he› attached. They change nothing about the choice or the score; a message that is
+    only files answers the draft with nothing to compare (`file`)."""
     text = his_own(text)
-    if not chat or not text:
+    files = files_said(files)
+    if not chat or not (text or files):
         return None
     M = _m()
     row = M.ChiefDraft.objects.filter(chat_id=chat, state__in=WAITING).order_by("-id").first()
     if row is None:
         return None
-    choice = "own" if row.state == "ready" else "before"
-    if isinstance(pick, dict) and row.state == "ready":
+    choice = "before" if row.state != "ready" else "own" if text else "file"
+    if isinstance(pick, dict) and row.state == "ready" and text:
         try:
             same = int(pick.get("draft") or 0) == int(row.id)
         except (TypeError, ValueError):
@@ -400,13 +410,14 @@ def moved_on(chat: str, text: str, pick: dict | None = None) -> dict | None:
             elif choice in ("sent", "loved") and text != row.draft.strip():
                 choice = "edited"
     done = M.ChiefDraft.objects.filter(id=row.id, state=row.state).update(
-        state="acted", choice=choice, final_words=text[:20000], acted_at=time.time())
+        state="acted", choice=choice, final_words=text[:20000], files=files, acted_at=time.time())
     return {"id": int(row.id), "choice": choice, "try_run": row.try_run} if done else None
 
 
 def passed_by(since: float, most: int = 20) -> list[int]:
     """Drafts that gave way to a newer one although ‹he› had answered in between: a message that came in by a way
     nobody told the draft of. Each is closed with those words, as if they had been heard, and handed back by id."""
+    from .attachments import markers_in
     from .memory import _words
 
     M = _m()
@@ -418,11 +429,12 @@ def passed_by(since: float, most: int = 20) -> list[int]:
                                                    ts__gt=r["ready_at"], ts__lt=r["acted_at"])
                 .exclude(content__contains='"type": "tool_result"').order_by("id").values("content", "ts").first())
         try:
-            text = his_own(_words("user", json.loads(said["content"]))) if said else ""
+            content = json.loads(said["content"]) if said else ""
+            text = his_own(_words("user", content)) if said else ""
         except (TypeError, ValueError):
             text = ""
         if text and M.ChiefDraft.objects.filter(id=r["id"], state="superseded").update(
-                state="acted", choice="own", final_words=text[:20000], acted_at=said["ts"]):
+                state="acted", choice="own", final_words=text[:20000], files=files_said(markers_in(content)), acted_at=said["ts"]):
             done.append(int(r["id"]))
     return done
 
