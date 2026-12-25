@@ -857,7 +857,7 @@ def shared_public(s: Stack) -> None:
 #: A stand-in registration on rouh.land and relay address, for the checks that share with a person
 #: (step 176-26): only a Connected Rouh shares privately, since the person signs in with rouh.land
 #: (`rouh/landshare.py`). Only the relay's name is set, never "on", so no frpc starts.
-STACK_RELAY = "stack-heron.rouh.page"
+STACK_RELAY = "stack-heron.rouh.is"
 CONNECT = ("import time\nfrom rouh.models import RouhBirth\nfrom rouh import relay\nnow = time.time()\n"
            "RouhBirth.objects.get_or_create(org_id='org-default', state='born', defaults=dict(name='Stack Heron', "
            "tag='test', born_at=now, birth_key='stack', daily_public='stack', daily_private='', daily_since=now, "
