@@ -253,13 +253,24 @@ def logged(access: Access, kind: str, *, inbox: str, query: str = "", message: d
 
 def latest(user_id: str, org_id: str, trusted_id, *, limit: int = LATEST) -> list[dict]:
     """The latest reads done for one contact, newest first, for their page."""
+    return next(iter(latest_of(user_id, org_id, [trusted_id], limit=limit).values()), [])
+
+
+def latest_of(user_id: str, org_id: str, trusted_ids, *, limit: int = LATEST) -> dict:
+    """`latest` for several contacts, by contact id, in one query."""
+    from django.db.models import F, Window
+    from django.db.models.functions import RowNumber
+
     from . import clock
     from .models import InboxRead
 
-    rows = (InboxRead.objects.filter(user_id=user_id, org_id=org_id, contact_id=trusted_id)
-            .order_by("-at", "-id")[:limit])
-    out = []
-    for row in rows:
+    rows = (InboxRead.objects
+            .filter(user_id=user_id, org_id=org_id, contact_id__in=list(trusted_ids))
+            .annotate(place=Window(RowNumber(), partition_by=F("contact_id"),
+                                   order_by=[F("at").desc(), F("id").desc()]))
+            .filter(place__lte=limit).order_by("-at", "-id"))
+    out: dict = {}
+    for row in rows:  # bounded: the latest `limit` of each contact
         moment = clock.moment(row.at)
         if row.kind == "search":
             what = (f"Searched \"{row.query}\"" if row.query else "Listed the newest mail") \
@@ -268,7 +279,8 @@ def latest(user_id: str, org_id: str, trusted_id, *, limit: int = LATEST) -> lis
             what = ("Read a file of " if row.kind == "file" else "Read ") + \
                 (f"\"{row.subject}\"" if row.subject else f"message {row.message_id}") + \
                 (f" from {row.sender}" if row.sender else "")
-        out.append({"when": f"{moment.day} {moment:%b, %H:%M}", "what": what,
+        out.setdefault(row.contact_id, []).append({
+                    "when": f"{moment.day} {moment:%b, %H:%M}", "what": what,
                     "inbox": row.inbox, "scope": trust.INBOX_SCOPES.get(row.scope, ("",))[0],
                     "once": row.source == "once",
                     "case": f"/mail/case/{row.case_key}" if row.case_key else ""})

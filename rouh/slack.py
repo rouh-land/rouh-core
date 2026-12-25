@@ -644,15 +644,28 @@ def name_of(conn, slack_id: str) -> str:
 def linked_senders(user_id: str, org_id: str, addresses) -> list[str]:
     """The Slack accounts in the connected workspace whose confirmed address is one of these, as a
     case names a sender who wrote on Slack: "slack:<id>" (`trusted.Trusted.slack`)."""
+    return linked_senders_of(user_id, org_id, {0: addresses}).get(0, [])
+
+
+def linked_senders_of(user_id: str, org_id: str, addresses: dict) -> dict:
+    """`linked_senders` for several people at once, {whoever: their addresses} answered as
+    {whoever: their Slack accounts}: the connection read once, and one query for everybody."""
     from .models import SlackPerson
 
-    want = sorted({str(a).strip().lower() for a in addresses or () if str(a).strip()})
-    conn = connection(org_id)
-    if not want or conn is None or not conn.team_id or str(conn.user_id) != str(user_id):
-        return []
-    return [SENDER + s for s in SlackPerson.objects.filter(
-        org_id=org_id, team_id=conn.team_id, email__in=want, is_bot=False, deleted=False)
-        .values_list("slack_id", flat=True)]
+    want = {k: {str(a).strip().lower() for a in some or () if str(a).strip()}
+            for k, some in addresses.items()}
+    every = sorted(set().union(*want.values())) if want else []
+    conn = connection(org_id) if every else None
+    if conn is None or not conn.team_id or str(conn.user_id) != str(user_id):
+        return {}
+    out: dict = {}
+    for ident, email in (SlackPerson.objects  # bounded: the members with these addresses
+                         .filter(org_id=org_id, team_id=conn.team_id, email__in=every,
+                                 is_bot=False, deleted=False).values_list("slack_id", "email")):
+        for k, some in want.items():
+            if email in some:
+                out.setdefault(k, []).append(SENDER + ident)
+    return out
 
 
 #: How a case names a sender who wrote on Slack, and how its message id starts.

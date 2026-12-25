@@ -554,12 +554,24 @@ def ensure_seeded(org_id: str) -> None:
 
 
 def tree(org_id: str) -> Tree:
-    """The organisation's grants as they are now."""
+    """The organisation's grants as they are now, read once inside an `objects.holding`."""
+    from . import objects
+
+    return objects.held(("grants", "tree", str(org_id)), lambda: _tree_now(org_id))
+
+
+def _tree_now(org_id: str) -> Tree:
     from .models import Grant
 
-    ensure_seeded(org_id)
-    return Tree.of([_node(r) for r in Grant.objects.filter(org_id=org_id)
-                    .select_related("parent", "merged_into")])
+    def read() -> Tree:
+        return Tree.of([_node(r) for r in  # bounded: an organisation's handful of grants
+                        Grant.objects.filter(org_id=org_id).select_related("parent", "merged_into")])
+
+    found = read()
+    if org_id and any(one["key"] not in found.nodes for one in SEED):
+        ensure_seeded(org_id)
+        found = read()
+    return found
 
 
 def keys(org_id: str) -> set[str]:
@@ -572,11 +584,28 @@ def keys(org_id: str) -> set[str]:
 
 def extra_of(user_id: str, org_id: str, contact_id) -> list[str]:
     """The grants given one contact as rows (`models.ContactGrant`), by key."""
+    return next(iter(extra_of_many(user_id, org_id, [contact_id]).values()), [])
+
+
+def _given_to(user_id: str, org_id: str, contact_ids) -> list[tuple]:
+    """(contact id, grant's key, calendars) for each grant these contacts were given as a row,
+    read once inside an `objects.holding`."""
+    from . import objects
     from .models import ContactGrant
 
-    return sorted(ContactGrant.objects.filter(user_id=user_id, org_id=org_id,
-                                              contact_id=contact_id)
-                  .values_list("grant__key", flat=True))
+    ids = sorted(int(i) for i in contact_ids)
+    return objects.held(("grants", "given", str(user_id), str(org_id), *ids), lambda: list(
+        ContactGrant.objects  # bounded: these contacts' own grants
+        .filter(user_id=user_id, org_id=org_id, contact_id__in=ids)
+        .values_list("contact_id", "grant__key", "calendars")))
+
+
+def extra_of_many(user_id: str, org_id: str, contact_ids) -> dict:
+    """`extra_of` for several contacts, by contact id, in one query."""
+    out: dict = {}
+    for at, key, _calendars in _given_to(user_id, org_id, contact_ids):
+        out.setdefault(at, []).append(key)
+    return {k: sorted(some) for k, some in out.items()}
 
 
 def holders(user_id: str, org_id: str, key: str) -> list[int]:
@@ -709,16 +738,17 @@ def calendar_ids(value) -> list[str]:
 def calendars_of(user_id: str, org_id: str, contact_id) -> dict[str, list[str] | None]:
     """The calendar grants given one contact as rows, by key, each with the calendar ids it
     reaches, or None for every calendar."""
-    from .models import ContactGrant
+    return next(iter(calendars_of_many(user_id, org_id, [contact_id]).values()), {})
 
+
+def calendars_of_many(user_id: str, org_id: str, contact_ids) -> dict:
+    """`calendars_of` for several contacts, by contact id, in one query."""
     found = tree(org_id)
-    out: dict[str, list[str] | None] = {}
-    for key, ids in (ContactGrant.objects.filter(user_id=user_id, org_id=org_id,
-                                                  contact_id=contact_id)
-                     .values_list("grant__key", "calendars")):
+    out: dict = {}
+    for at, key, ids in _given_to(user_id, org_id, contact_ids):
         key = found.resolve(key)
         if key and reaches_calendars(found, key):
-            out[key] = None if ids is None else calendar_ids(ids)
+            out.setdefault(at, {})[key] = None if ids is None else calendar_ids(ids)
     return out
 
 

@@ -28,6 +28,7 @@ if there is none.
 from __future__ import annotations
 
 import logging
+import uuid
 import time
 
 from .. import db
@@ -83,6 +84,30 @@ def etags(user_id: str, org_id: str) -> dict[str, str]:
 def one(user_id: str, org_id: str, contact_id) -> dict | None:
     """A contact by its id: the person's id (c and p in front are allowed), or a card's old number."""
     return card_of(person_by_id(user_id, org_id, contact_id))
+
+
+def people_by_ids(user_id: str, org_id: str, contact_ids) -> dict[str, dict]:
+    """`person_by_id` for several contacts, by the id asked for: one query for all of today's ids."""
+    asked: dict[str, str] = {}
+    out: dict[str, dict] = {}
+    for one in contact_ids:
+        low = str(one or "").strip().lower()
+        try:
+            asked[one] = str(uuid.UUID(low[1:] if len(low) == 37 and low[0] in "cp" else low))
+        except ValueError:
+            got = person_by_id(user_id, org_id, low)
+            if got:
+                out[one] = got
+    from .. import master
+
+    if asked and master.is_owner(user_id):
+        rows = {str(r["id"]): r for r in db.rows(
+            "SELECT i.* FROM synapse.item i JOIN synapse.dataset d ON d.id = i.dataset_id "
+            "WHERE d.org_id = %s AND d.user_id = %s AND d.master AND i.id = ANY(%s::uuid[]) "
+            "AND i.kind = 'person' AND i.deleted_at IS NULL",
+            (str(org_id), str(user_id), sorted(set(asked.values()))))}
+        out.update({one: rows[ident] for one, ident in asked.items() if ident in rows})
+    return out
 
 
 def person_by_id(user_id: str, org_id: str, contact_id) -> dict | None:

@@ -149,6 +149,12 @@ def read_once():
         _READ_NOW.reset(token)
 
 
+def known() -> dict[str, dict | None] | None:
+    """Inside a `read_once`, every task's meta by its folder, None for a task with none: for a
+    walk over all of them that only looks. Shared, so it is never changed in place."""
+    return _READ_NOW.get()
+
+
 def read(folder, root=None) -> dict | None:
     """The meta of the task in this folder, None when it has none or there is no task."""
     root = _root(root)

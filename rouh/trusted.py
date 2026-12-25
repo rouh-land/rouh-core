@@ -385,25 +385,42 @@ class TrustStore:
 
     # --- reading -------------------------------------------------------------
 
-    @staticmethod
-    def _as_trusted(row, groups: dict[int, str]) -> Trusted:
+    @classmethod
+    def _as_trusted(cls, row, groups: dict[int, str]) -> Trusted:
+        return cls._as_many(row.user_id, row.org_id, [row], groups)[0]
+
+    @classmethod
+    def _as_many(cls, user_id: str, org_id: str, rows, groups: dict[int, str]) -> list[Trusted]:
+        """One person's contacts as they are read, what hangs on them in one query a kind for all
+        of them, not one a contact: six contacts were 60 queries, and behind a chat turn each
+        waits for Python's lock (25 December 2026)."""
+        from . import capability_grants, chat_apps, grants, slack, telegram_guests
         from .models import TrustedAddress
 
-        addresses = list(TrustedAddress.objects
-                         .filter(user_id=row.user_id, org_id=row.org_id, contact_id=row.id)
-                         .order_by("address").values_list("address", flat=True))
-        from .telegram_guests import linked_senders
+        if not rows:
+            return []
+        ids = [row.id for row in rows]
+        addresses: dict[int, list[str]] = {i: [] for i in ids}
+        for at, address in (TrustedAddress.objects  # bounded: these contacts' own addresses
+                            .filter(user_id=user_id, org_id=org_id, contact_id__in=ids)
+                            .order_by("address").values_list("contact_id", "address")):
+            addresses[at].append(address)
+        telegram = telegram_guests.linked_senders_of(user_id, org_id, ids)
+        on_slack = slack.linked_senders_of(user_id, org_id, addresses)
+        on_apps = chat_apps.linked_senders_of(user_id, org_id, ids)
+        extra = grants.extra_of_many(user_id, org_id, ids)
+        given = capability_grants.rows_of_many(user_id, org_id, ids)
+        tree = grants.tree(org_id)
+        return [cls._read_as(row, groups, addresses[row.id], telegram.get(row.id, []),
+                             on_slack.get(row.id, []), on_apps.get(row.id, []),
+                             extra.get(row.id, []), given.get(row.id, []), tree)
+                for row in rows]
 
-        telegram = linked_senders(row.user_id, row.org_id, row.id)
-        from .slack import linked_senders as slack_senders
-
-        on_slack = slack_senders(row.user_id, row.org_id, addresses)
-        from .chat_apps import linked_senders as app_senders
-
-        on_apps = app_senders(row.user_id, row.org_id, row.id)
+    @staticmethod
+    def _read_as(row, groups: dict[int, str], addresses, telegram, on_slack, on_apps, extra,
+                 cap_grants, tree) -> Trusted:
         from . import grants
 
-        extra = grants.extra_of(row.user_id, row.org_id, row.id)
         found = Trusted(id=row.id, name=row.name, contact_id=row.contact_id,
                        trusted=row.trusted, levels=with_lower(row.levels),
                        grants=[str(g) for g in row.grants or []],
@@ -417,10 +434,7 @@ class TrustStore:
                        group_name=groups.get(row.group_id or 0, ""), revision=row.revision,
                        note=row.note, updated_at=row.updated_at, telegram=telegram, slack=on_slack, chat_apps=on_apps,
                        extra_grants=extra)
-        tree = grants.tree(row.org_id)
-        from . import capability_grants
-
-        found.cap_grants = capability_grants.rows_of(row.user_id, row.org_id, row.id)
+        found.cap_grants = cap_grants
         found.held_sig = sorted(f"{k}@{tree.nodes[k].revision}" for k in tree.held(found)
                                 if tree.nodes[k].revision > 1 or tree.nodes[k].holding == grants.GRANT)
         # A grant of their own given, taken back, used up or suspended re-reads what of theirs
@@ -431,16 +445,17 @@ class TrustStore:
     def _groups(self, user_id: str, org_id: str) -> dict[int, str]:
         from .models import ContactGroup
 
-        return dict(ContactGroup.objects.filter(user_id=user_id, org_id=org_id)
-                    .values_list("id", "name"))
+        return dict(ContactGroup.objects  # bounded: the queues one person named
+                    .filter(user_id=user_id, org_id=org_id)
+                    .order_by("name").values_list("id", "name"))
 
     def all(self, user_id: str, org_id: str) -> list[Trusted]:
         from .models import TrustedContact
 
         groups = self._groups(user_id, org_id)
-        rows = TrustedContact.objects.filter(user_id=user_id, org_id=org_id).order_by(
-            "-trusted", "name", "id")
-        return [self._as_trusted(row, groups) for row in rows]
+        rows = list(TrustedContact.objects  # bounded: the people one person chose to trust
+                    .filter(user_id=user_id, org_id=org_id).order_by("-trusted", "name", "id"))
+        return self._as_many(user_id, org_id, rows, groups)
 
     def get(self, user_id: str, org_id: str, trusted_id) -> Trusted | None:
         from .models import TrustedContact
@@ -495,14 +510,16 @@ class TrustStore:
     def groups(self, user_id: str, org_id: str) -> list[dict]:
         from django.db.models import Count
 
-        from .models import ContactGroup, TrustedContact
+        from .models import TrustedContact
 
+        named = self._groups(user_id, org_id)
+        if not named:
+            return []
         counts = dict(TrustedContact.objects.filter(user_id=user_id, org_id=org_id)
                       .exclude(group=None).values_list("group_id")
                       .annotate(n=Count("id")).values_list("group_id", "n"))
         return [{"id": gid, "name": name, "members": counts.get(gid, 0)}
-                for gid, name in ContactGroup.objects.filter(user_id=user_id, org_id=org_id)
-                .order_by("name").values_list("id", "name")]
+                for gid, name in named.items()]
 
     # --- writing: every change here is the owner's own press ------------------------------
 

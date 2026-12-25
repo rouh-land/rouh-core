@@ -866,6 +866,31 @@ class Guests:
             rows = list(q.order_by("created_at", "token")[:LIST_MAX])
         return [_person(row) for row in rows]
 
+    def chosen_tasks(self, who, contacts) -> dict[int, list[dict]]:
+        """The tasks a person chose to share with each of these contacts, by contact id, as
+        `with_addresses(tasks_only=True)` says them but without those a tick keeps, in one query,
+        read once inside an `objects.holding`."""
+        from . import objects, task_access, taskshare
+        from .models import PageGuest
+
+        mails = {c.id: {clean_email(e) for e in c.addresses or ()} - {""} for c in contacts}
+        every = sorted(set().union(*mails.values())) if mails else []
+        if not every:
+            return {}
+
+        def read() -> list[dict]:
+            with self._lock:
+                rows = list(PageGuest.objects
+                            .filter(user_id=who.user_id, org_id=who.org_id, email__in=every,
+                                    rel__startswith=taskshare.PREFIX)
+                            .exclude(via=task_access.TICK)
+                            .order_by("created_at", "token")[:LIST_MAX * len(mails)])
+            return [_person(row) for row in rows]
+
+        people = objects.held(("sharing", "chosen", str(who.user_id), str(who.org_id), *every), read)
+        return {at: [p for p in people if p["email"] in some][:LIST_MAX]
+                for at, some in mails.items()}
+
     def remove(self, who, token: str) -> bool:
         """Stop sharing one page with one person. Their link stops at once."""
         from .models import PageGuest

@@ -105,12 +105,22 @@ def _stopped(owner, contact) -> set[str]:
 
     if owner is None or contact is None:
         return set()
-    marks = _emails(contact) | {str(t) for t in getattr(contact, "telegram", ()) or ()}
-    if not marks:
-        return set()
-    return set(RequesterShare.objects.filter(user_id=owner.user_id, org_id=owner.org_id,
-                                             email__in=sorted(marks))
-               .values_list("task_id", flat=True))
+    return _stopped_of(owner, [contact]).get(contact.id, set())
+
+
+def _stopped_of(owner, contacts) -> dict[int, set[str]]:
+    """`_stopped` for several contacts, by contact id, in one query."""
+    from .models import RequesterShare
+
+    marks = {c.id: _emails(c) | {str(t) for t in getattr(c, "telegram", ()) or ()}
+             for c in contacts}
+    every = sorted(set().union(*marks.values())) if marks else []
+    if not every:
+        return {}
+    rows = list(RequesterShare.objects  # bounded: what these contacts asked for
+                .filter(user_id=owner.user_id, org_id=owner.org_id, email__in=every)
+                .values_list("email", "task_id"))
+    return {at: {task for email, task in rows if email in some} for at, some in marks.items()}
 
 
 # --- a quest's goals ------------------------------------------------------------------------
@@ -134,7 +144,7 @@ def _quest_links(tree, root) -> tuple[dict[str, list[str]], dict[str, str]]:
     # (`_quest_metas`) rather than a look on disk in every task's folder: 1,214 of those were
     # most of what the Share panel waited for, and each is a hand-off of Python's lock while a
     # chat turn runs (1 December 2026, "it takes forever to ... read the actual shares").
-    metas = _quest_metas()
+    metas = _quest_metas(tree)
     for ident, row in tree.rows.items():
         if row.get("type") != "task" or not row.get("folder"):
             continue
@@ -155,9 +165,15 @@ def _quest_links(tree, root) -> tuple[dict[str, list[str]], dict[str, str]]:
     return down, up
 
 
-def _quest_metas() -> dict[str, dict] | None:
-    """Every task's meta that has a quest block, by task id, in one query; None when it cannot
-    be read, and then every folder is looked at as before."""
+def _quest_metas(tree) -> dict[str, dict] | None:
+    """Every task's meta that has a quest block, by task id, in one query, or in none inside a
+    `taskmeta.read_once`; None when it cannot be read, and then every folder is looked at as before."""
+    from . import taskmeta
+
+    known = taskmeta.known()
+    if known is not None:
+        return {ident: meta for ident, row in tree.rows.items() if row.get("type") == "task"
+                and isinstance(meta := known.get(row.get("folder") or ""), dict) and "quest" in meta}
     try:
         from .models import Task
 
@@ -188,7 +204,10 @@ class Access:
     edit, which it includes. A contact switched off has nothing.
     """
 
-    def __init__(self, store, root, contact, owner, *, tree=None, emails=()) -> None:
+    def __init__(self, store, root, contact, owner, *, tree=None, emails=(), records=None,
+                 stopped=None) -> None:
+        """`records` and `stopped` are what was shared with them (`Guests.chosen_tasks`) and what
+        was taken away (`_stopped_of`), when the caller read them for several people at once."""
         self.root = root
         self.contact = contact
         self.owner = owner
@@ -206,7 +225,8 @@ class Access:
         if self.on and owner is not None:
             from . import taskshare
 
-            for person in sharing.Guests().with_addresses(owner, mails):
+            for person in (records if records is not None else
+                           sharing.Guests().with_addresses(owner, mails)):
                 if person.get("via") == TICK:
                     continue
                 role = person["role"]
@@ -218,7 +238,8 @@ class Access:
                     self.shares[folder] = higher(self.shares.get(folder, ""), role)
                 elif not taskshare.is_task(person["rel"]):
                     self.pages[person["rel"]] = higher(self.pages.get(person["rel"], ""), role)
-        self.stopped = _stopped(owner, contact) if self.decides else set()
+        self.stopped = set() if not self.decides else \
+            stopped if stopped is not None else _stopped(owner, contact)
         self.ticked: set[str] = set()
         if self.decides and "tasks" in (contact.levels or ()):
             for one in contact.grants or ():
@@ -229,7 +250,9 @@ class Access:
         self._asked = 0
         self._seen: dict[str, tuple[str, str, str]] = {}
         self._links: tuple[dict, dict] | None = None
+        self._lines: dict[str, list[str]] = {}
         self._folders: dict[str, str] | None = None
+        self._ticks: list[tuple[str, set[str]]] | None = None
 
     def meta(self, folder: str) -> dict:
         if folder not in self._meta:
@@ -241,8 +264,8 @@ class Access:
         return self._meta[folder]
 
     def _every_meta(self) -> tuple[dict[str, dict], set[str]] | None:
-        """Every task's meta by its row's folder, and every folder a row has, read in two
-        queries once more than a few have been asked for one at a time. Reading a whole
+        """Every task's meta by its row's folder, and every folder a row has, read in one
+        query once more than a few have been asked for one at a time. Reading a whole
         tree's worth one by one was two queries a task: 2,709 of them, and 5.8 seconds, for
         the four goals the Goals page lists on the first Rouh (23 October 2026). A folder no row
         names is still read on its own, by its `.object.json` (`taskmeta.task_id`)."""
@@ -254,8 +277,12 @@ class Access:
             from .models import Task
 
             try:
-                self._all_meta = (taskmeta.by_folder(),
-                                  set(Task.objects.exclude(folder="").values_list("folder", flat=True)))
+                every = taskmeta.known()
+                if every is None:
+                    every = dict(  # bounded: two columns, for a tree that draws every task
+                        Task.objects.exclude(folder="").values_list("folder", "meta"))
+                self._all_meta = ({f: m for f, m in every.items() if isinstance(m, dict)},
+                                  set(every))
             except Exception:  # noqa: BLE001 - one at a time still answers
                 log.exception("every task's meta could not be read at once")
                 self._all_meta = ({}, set())
@@ -274,7 +301,9 @@ class Access:
         """This task and everything a permission on it is inherited from, nearest first: the
         tasks above it, a step going with its task, and then the quest a goal among them
         belongs to, and what is above that."""
-        out, seen = [], set()
+        if ident in self._lines:
+            return self._lines[ident]
+        asked, out, seen = ident, [], set()
         _down, up = self.links()
         while ident and ident not in seen and self._is_task(ident):
             seen.add(ident)
@@ -283,6 +312,7 @@ class Access:
             if not self._is_task(above):
                 above = up.get(ident, "")
             ident = above
+        self._lines[asked] = out
         return out
 
     def under(self, ident: str) -> set[str]:
@@ -325,13 +355,18 @@ class Access:
                     got = (level, SHARED if at == 0 else INHERITED, one)
                     break
                 if folder and self.decides and one not in self.stopped and \
-                        trust.started_by(self.meta(folder), self.contact):
+                        self._started(folder):
                     got = (EDIT, STARTED, one)
                     break
             if RANK[got[0]] < RANK[READ] and any(one in self.ticked for one in line):
                 got = (READ, TICKED, "")
         self._seen[ident] = got
         return got
+
+    def _started(self, folder: str) -> bool:
+        """`trusted.started_by` for a task's folder: it reads the task's tags, and most have none."""
+        meta = self.meta(folder)
+        return bool(meta.get("tags")) and trust.started_by(meta, self.contact)
 
     def why_above(self, ident: str) -> tuple[str, str, str]:
         """What `why_from` would say with no record on this task itself: what it inherits."""
@@ -345,7 +380,7 @@ class Access:
             if level:
                 return level, INHERITED, one
             if folder and self.decides and one not in self.stopped and \
-                    trust.started_by(self.meta(folder), self.contact):
+                    self._started(folder):
                 return EDIT, STARTED, one
         if any(one in self.ticked for one in line):
             return READ, TICKED, ""
@@ -504,18 +539,23 @@ KIND_WORD = {"task": "Task", "step": "Step", "quest": "Quest", "goal": "Goal"}
 
 
 def kind_of(found: "Access", ident: str) -> str:
-    """What a task row is on the contact's page: a quest, a goal, a step, or a task."""
+    """What a task row is on the contact's page: a quest, a goal, a step, or a task.
+
+    What a quest is, its meta says (`rouh/quests.py`), and a folder is looked in only when the
+    meta names a quest: a look on disk in every task's folder was 1,400 hand-offs of Python's
+    lock each time the contacts' page was read (25 December 2026)."""
     from . import goals
 
     row = found.tree.rows.get(ident) or {}
     if found._is_task(found.tree.owner.get(ident, "")):
         return "step"
     folder = row.get("folder") or ""
-    if folder and (_looks_like_quest(found.root, folder) or
-                   "quest" in [str(t).strip().lower() for t in found.meta(folder).get("tags") or []
-                               if isinstance(t, str)]):
+    meta = found.meta(folder) if folder else {}
+    if folder and ("quest" in [str(t).strip().lower() for t in meta.get("tags") or []
+                               if isinstance(t, str)] or
+                   (meta.get("quest") and _looks_like_quest(found.root, folder))):
         return "quest"
-    if folder and goals.is_goal(found.meta(folder)):
+    if folder and goals.is_goal(meta):
         return "goal"
     return "task"
 
@@ -537,7 +577,17 @@ def named(found: "Access", ident: str) -> str:
     return f"{KIND_WORD[kind_of(found, ident)]} {code}" if code else title
 
 
-def page_tree(owner, *, store=None, root: str | None = None) -> list[dict]:
+def of_owner(owner) -> Access | None:
+    """The owner's tree with nobody in it, read once for `page_tree` and `page_levels` alike;
+    None when the workspace is not open here."""
+    found = access_for(owner, None)
+    if found is not None:
+        # Every task's meta is about to be asked for, so not a few one at a time first (`meta`).
+        found._asked = ONE_BY_ONE
+    return found
+
+
+def page_tree(owner, *, probe: Access | None = None) -> list[dict]:
     """The one tree on a trusted contact's page (Petar, 21 October 2026: "I expected one
     interface"): Work, Personal and Rouh, their projects, and every task with its steps, each
     quest with the goals it names under it, where a permission on it reaches them. Each node is
@@ -545,13 +595,11 @@ def page_tree(owner, *, store=None, root: str | None = None) -> list[dict]:
     left out. The same for every contact: what each may do is `page_levels`."""
     from . import archiving
 
-    store = store if store is not None else _store()
-    root = _root() if root is None else root
-    if store is None or not root:
+    probe = probe if probe is not None else of_owner(owner)
+    if probe is None:
         return []
-    probe = Access(store, root, None, owner)
     tree = probe.tree
-    kept = archiving.archived(store)
+    kept = archiving.archived(_store())
     down, up = probe.links()
 
     def title(row) -> str:
@@ -589,7 +637,28 @@ def page_tree(owner, *, store=None, root: str | None = None) -> list[dict]:
     return [node(r["id"]) for r in tops]
 
 
-def page_levels(owner, contact) -> dict[str, dict]:
+def page_levels(owner, contacts, *, probe: Access | None = None) -> dict[int, dict[str, dict]]:
+    """`_levels_drawn` for each of these contacts, by contact id. The tree, the metas, the quests,
+    what was shared and what was taken away are read once for all of them (`probe` is
+    `of_owner`'s, when the caller has it): each contact read them all again, and followed every
+    shared page on disk, of which this draws nothing (25 December 2026)."""
+    contacts = list(contacts)
+    probe = probe if probe is not None else of_owner(owner)
+    if probe is None or not contacts:
+        return {}
+    shared = sharing.Guests().chosen_tasks(owner, contacts)
+    stopped = _stopped_of(owner, contacts)
+    out = {}
+    for one in contacts:
+        found = Access(None, probe.root, one, owner, tree=probe.tree,
+                       records=shared.get(one.id, []), stopped=stopped.get(one.id, set()))
+        found._links, found._lines = probe.links(), probe._lines
+        found._meta, found._all_meta = probe._meta, probe._all_meta
+        out[one.id] = _levels_drawn(found)
+    return out
+
+
+def _levels_drawn(found: Access) -> dict[str, dict]:
     """What the contact's page draws on each row of its tree (`page_tree`), for every task,
     step, quest and goal they may do something with: {id: {"level", "from", "own", "via",
     "above", "above_via", "promise", "by_rouh"}}.
@@ -599,9 +668,6 @@ def page_levels(owner, contact) -> dict[str, dict]:
     is the level of the record on the row itself, "" when there is none. `via` names what it is
     inherited from ("Quest 128", or the ticked project). When a record on the row overrides what
     is above, `above` and `above_via` say what it would be without it, so it can be cleared."""
-    found = access_for(owner, contact)
-    if found is None:
-        return {}
     from . import taskshare
 
     extra: dict[str, dict] = {}
@@ -639,8 +705,14 @@ def page_levels(owner, contact) -> dict[str, dict]:
 
 def _ticked_by(found: "Access", ident: str) -> str:
     """The title of the ticked project or column a task is read through."""
-    for one in getattr(found.contact, "grants", None) or ():
-        if one in found.tree.rows and ident in found.tree.under(one):
+    if found._ticks is None:
+        # What each tick reaches, worked out once and not once a task: 2,900 walks of the tree
+        # were half of what the contacts' page waited for (25 December 2026).
+        found._ticks = [(one, found.tree.under(one))
+                        for one in getattr(found.contact, "grants", None) or ()
+                        if one in found.tree.rows]
+    for one, reached in found._ticks:
+        if ident in reached:
             return (found.tree.rows[one].get("title") or "").strip() or "a ticked project"
     return "a ticked project"
 

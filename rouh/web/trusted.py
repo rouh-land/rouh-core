@@ -147,14 +147,30 @@ def _sees_now(me, sees) -> list[str]:
     return silos.ordered(me.user_id, me.org_id, silos.others(me.user_id, me.org_id) if sees is None else sees)
 
 
-def _person(one, people, me) -> dict:
-    """One trusted contact as the page draws it, in the list and opened."""
-    card = None
-    if one.contact_id:
-        try:
-            card = people.person(me.user_id, me.org_id, one.contact_id)
-        except Exception:  # noqa: BLE001 - the card is only a help here
-            card = None
+def _cards(me, rows) -> dict:
+    """Each contact's card, by its id."""
+    try:
+        return _people().persons(me.user_id, me.org_id, [r.contact_id for r in rows if r.contact_id])
+    except Exception:  # noqa: BLE001 - the card is only a help here
+        return {}
+
+
+def _persons(me, rows, probe) -> list[dict]:
+    """The trusted contacts as the page draws them, in the list and opened. Everything that hangs
+    on them is read for all of them at once, one query a kind and not one a contact: six people
+    were 554 queries and 12 seconds (25 December 2026)."""
+    cards, reads, telegram = _cards(me, rows), _reads(me, rows), _telegram_states(me, rows)
+    levels, caps = _task_levels(me, rows, probe), _cap_grants(me, rows)
+    calendars, acts = _grant_calendars(me, rows), _authority(me, rows, probe, everybody=rows)
+    return [_person(one, me, cards.get(one.contact_id), {
+        "inbox_reads": reads.get(one.id, []), "telegram": telegram.get(one.id, {}),
+        "task_levels": levels.get(one.id, {}), "cap_grants": caps.get(one.id, []),
+        "grant_calendars": calendars.get(one.id, {}),
+        "authority": {"acts": acts.get(one.id, [])}}) for one in rows]
+
+
+def _person(one, me, card, hangs: dict) -> dict:
+    """One trusted contact as the page draws it, with what hangs on them (`_persons`)."""
     return {"id": one.id, "name": one.name, "contact_id": one.contact_id,
             "trusted": one.trusted, "levels": list(one.levels),
             "addresses": list(one.addresses),
@@ -165,52 +181,48 @@ def _person(one, people, me) -> dict:
             "inbox_scope": one.inbox_scope, "inbox_from": list(one.inbox_from),
             "beyond": one.beyond, "zone": one.zone, "sees": one.sees,
             "sees_now": _sees_now(me, one.sees),
-            "inbox_reads": _reads(me, one.id),
-            "telegram": _telegram_state(me, one.id),
             "group_id": one.group_id, "group_name": one.group_name, "note": one.note,
-            "task_levels": _task_levels(me, one),
-            "extra_grants": _extra(me, one),
-            "cap_grants": _cap_grants(me, one),
-            "grant_calendars": _grant_calendars(me, one),
-            "authority": _authority(me, one)}
+            "extra_grants": _extra(me, one), **hangs}
 
 
-def _task_levels(me, one) -> dict:
-    """What they may do on each row of the tree, by id: read, edit or decide, where it came
-    from, and their own record's level (`task_access.page_levels`)."""
+def _task_levels(me, rows, probe=None) -> dict:
+    """What each contact may do on each row of the tree, by contact and then by id: read, edit or
+    decide, where it came from, and their own record's level (`task_access.page_levels`)."""
     from rouh import task_access
 
     try:
-        return task_access.page_levels(me, one)
+        return task_access.page_levels(me, rows, probe=probe)
     except Exception:  # noqa: BLE001 - the page shows the rest
-        log.exception("the task levels of trusted contact %s could not be read", one.id)
+        log.exception("the task levels of the trusted contacts could not be read")
         return {}
 
 
-def _cap_grants(me, one) -> list[dict]:
-    """Their grants of their own, as data (CAPABILITIES.md): each in its one sentence, with its
+def _cap_grants(me, rows) -> dict:
+    """Each contact's grants of their own, as data (CAPABILITIES.md): each in its one sentence, with its
     state, uses, the message it came from and its history, newest first, the ones in force first."""
     from rouh import capability_grants
     from rouh.mail_cases import case_path
 
     try:
-        rows = capability_grants.page_view(me, one)
+        given = capability_grants.page_views(me, rows)
     except Exception:  # noqa: BLE001 - the page shows the rest
-        log.exception("the grants of trusted contact %s could not be read", one.id)
-        return []
+        log.exception("the grants of the trusted contacts could not be read")
+        return {}
     keep = ("id", "capability", "name", "wording", "state", "state_now", "state_said", "lifetime",
             "until", "scope", "limits", "version", "version_now", "effects", "about", "uses_done",
             "uses_today", "suspended_reason", "reason", "approved_at", "ended_at", "events")
-    return [{**{k: r.get(k) for k in keep},
-             "case_href": case_path(r["case_key"]) if r.get("case_key") else ""} for r in rows]
+    return {at: [{**{k: r.get(k) for k in keep},
+                  "case_href": case_path(r["case_key"]) if r.get("case_key") else ""} for r in some]
+            for at, some in given.items()}
 
 
-def _grant_calendars(me, one) -> dict:
-    """Which calendars each calendar grant given them reaches, by key: a list of ids, or None
-    for every calendar, a grant from before there was a choice (`grants.calendars_of`)."""
+def _grant_calendars(me, rows) -> dict:
+    """Which calendars each calendar grant given a contact reaches, by contact and then by key: a
+    list of ids, or None for every calendar, a grant from before there was a choice
+    (`grants.calendars_of`)."""
     from rouh import grants
 
-    return grants.calendars_of(me.user_id, me.org_id, one.id)
+    return grants.calendars_of_many(me.user_id, me.org_id, [r.id for r in rows])
 
 
 def _extra(me, one) -> list[str]:
@@ -242,26 +254,26 @@ def _more_grants(me) -> list[dict]:
     return out
 
 
-def _authority(me, one) -> dict:
-    """What they did lately where they decide for you (`rouh/delegation.py`), each with its
-    Undo. What they may do is the tree's (`_task_levels`), never listed again here."""
+def _authority(me, rows, probe=None, everybody=None) -> dict:
+    """What each contact did lately where they decide for you (`rouh/delegation.py`), by contact,
+    each with its Undo. What they may do is the tree's (`_task_levels`), never listed again here."""
     from rouh import delegation
 
     try:
-        return {"acts": delegation.acts(me.user_id, me.org_id, contact_id=one.id, most=30,
-                                        theirs=False)}
+        return delegation.acts_of(me.user_id, me.org_id, rows, most=30, everybody=everybody,
+                                  tree=probe.tree if probe is not None else None)
     except Exception:  # noqa: BLE001 - the page shows the rest
-        log.exception("the acts of trusted contact %s could not be read", one.id)
-        return {"acts": []}
+        log.exception("the acts of the trusted contacts could not be read")
+        return {}
 
 
-def _telegram_state(me, trusted_id) -> dict:
+def _telegram_states(me, rows) -> dict:
     from rouh import telegram_guests
 
     try:
-        return telegram_guests.Links().state(me.user_id, me.org_id, trusted_id)
+        return telegram_guests.Links().states(me.user_id, me.org_id, [r.id for r in rows])
     except Exception:  # noqa: BLE001 - the page shows the rest
-        log.exception("the Telegram link of trusted contact %s could not be read", trusted_id)
+        log.exception("the Telegram links of the trusted contacts could not be read")
         return {}
 
 
@@ -282,26 +294,47 @@ def _bot_owner(me) -> str:
     return ""
 
 
-def _reads(me, trusted_id) -> list[dict]:
+def _reads(me, rows) -> dict:
     from rouh import inbox_grants
 
     try:
-        return inbox_grants.latest(me.user_id, me.org_id, trusted_id)
+        return inbox_grants.latest_of(me.user_id, me.org_id, [r.id for r in rows])
     except Exception:  # noqa: BLE001 - the page shows the rest
-        log.exception("the inbox reads of trusted contact %s could not be read", trusted_id)
-        return []
+        log.exception("the inbox reads of the trusted contacts could not be read")
+        return {}
 
 
 def _contacts_view(me) -> dict:
+    """The whole group. The grants' tree and every task's meta are read once for all of
+    it (`objects.holding`, `taskmeta.read_once`)."""
+    from rouh import objects, taskmeta
+
+    with objects.holding(), taskmeta.read_once():
+        return _contacts_now(me)
+
+
+def _probe(me):
+    """The owner's tree, read once for the tree drawn, every contact's levels and their acts."""
+    from rouh import task_access
+
+    try:
+        return task_access.of_owner(me)
+    except Exception:  # noqa: BLE001 - the page shows the rest
+        log.exception("the tree of the trusted contacts page could not be read")
+        return None
+
+
+def _contacts_now(me) -> dict:
     from rouh import delegation, inbox_grants, mail_cases, silos, trusted as trust
 
     store = trust.TrustStore()
-    objs = _object_store()
-    people = _people()
     rows = store.all(me.user_id, me.org_id)
+    probe = _probe(me)
+    # The tree first: what it reads of every task, the levels use again.
+    tree = _tree(me, probe) if probe is not None else []
     return {
         "approvals": APPROVALS,
-        "rows": [_person(one, people, me) for one in rows],
+        "rows": _persons(me, rows, probe),
         "groups": store.groups(me.user_id, me.org_id),
         "levels": [{"key": k, "name": v[0], "said": v[1]} for k, v in trust.LEVELS.items()],
         "inbox_scopes": [{"key": k, "name": trust.INBOX_SCOPES[k][0],
@@ -311,7 +344,7 @@ def _contacts_view(me) -> dict:
         "beyonds": [{"key": k, "name": v[0], "said": v[1]} for k, v in trust.BEYOND.items()],
         "silos": [s.chip() for s in silos.of(me.user_id, me.org_id)],
         "silos_others": silos.others(me.user_id, me.org_id),
-        "tree": _tree(me),
+        "tree": tree,
         "never": list(delegation.NEVER.values()),
         "trusted_count": sum(1 for r in rows if r.trusted),
         "telegram_off": _bot_owner(me),
@@ -320,12 +353,12 @@ def _contacts_view(me) -> dict:
     }
 
 
-def _tree(me) -> list[dict]:
+def _tree(me, probe) -> list[dict]:
     """The one tree on a contact's page (`task_access.page_tree`)."""
     from rouh import task_access
 
     try:
-        return task_access.page_tree(me)
+        return task_access.page_tree(me, probe=probe)
     except Exception:  # noqa: BLE001 - the page shows the rest
         log.exception("the tree of the trusted contacts page could not be read")
         return []
@@ -551,9 +584,10 @@ def _rows_now(me, contact_id, said: str) -> dict:
     one = trust.TrustStore().get(me.user_id, me.org_id, contact_id)
     if one is None:
         return {"said": said, "rows": True}
-    return {"said": said, "rows": True, "id": one.id, "task_levels": _task_levels(me, one),
+    return {"said": said, "rows": True, "id": one.id,
+            "task_levels": _task_levels(me, [one]).get(one.id, {}),
             "grants": list(one.grants), "levels": list(one.levels),
-            "authority": _authority(me, one)}
+            "authority": {"acts": _authority(me, [one]).get(one.id, [])}}
 
 
 def _ticks_kept(me, contact_id, ticked: list, levels_now: dict) -> list[str]:

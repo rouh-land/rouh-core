@@ -111,13 +111,26 @@ def account_said(name: str, username: str, tg_user_id) -> str:
 
 def linked_senders(user_id: str, org_id: str, contact_id) -> list[str]:
     """The Telegram accounts linked and confirmed for one contact, as case senders."""
+    return next(iter(linked_senders_of(user_id, org_id, [contact_id] if contact_id else []).values()), [])
+
+
+def linked_senders_of(user_id: str, org_id: str, contact_ids) -> dict:
+    """`linked_senders` for several contacts, by contact id, in one query."""
+    if not user_id or not org_id or not contact_ids:
+        return {}
+    return {r.contact_id: [sender_of(r.tg_user_id)] for r in _links_of(user_id, org_id, contact_ids)
+            if r.state == LINKED and r.tg_user_id}
+
+
+def _links_of(user_id: str, org_id: str, contact_ids) -> list:
+    """These contacts' links, at most one each, read once inside an `objects.holding`."""
+    from . import objects
     from .models import TelegramLink
 
-    if not user_id or not org_id or not contact_id:
-        return []
-    return [sender_of(x) for x in TelegramLink.objects.filter(
-        user_id=user_id, org_id=org_id, contact_id=contact_id, state=LINKED)
-        .exclude(tg_user_id="").values_list("tg_user_id", flat=True)]
+    ids = sorted(int(i) for i in contact_ids)
+    return objects.held(("telegram", "links", str(user_id), str(org_id), *ids), lambda: list(
+        TelegramLink.objects  # bounded: these contacts' own links
+        .filter(user_id=user_id, org_id=org_id, contact_id__in=ids)))
 
 
 def _bump(user_id: str, org_id: str, contact_id) -> None:
@@ -146,9 +159,16 @@ class Links:
 
     def state(self, user_id: str, org_id: str, contact_id) -> dict:
         """What their page shows: the state, the account, and when, or {} for none."""
-        row = self._q(user_id, org_id).filter(contact_id=contact_id).first()
-        if row is None:
-            return {}
+        return next(iter(self.states(user_id, org_id, [contact_id]).values()), {})
+
+    def states(self, user_id: str, org_id: str, contact_ids) -> dict:
+        """`state` for several contacts, by contact id, in one query; none for one with no link."""
+        if not user_id or not org_id:
+            raise ValueError("a link belongs to a person in an organisation")
+        return {row.contact_id: self._said(row) for row in _links_of(user_id, org_id, contact_ids)}
+
+    @staticmethod
+    def _said(row) -> dict:
         now = time.time()
         if row.state == WAITING and row.code_expires_at <= now:
             return {"state": "lapsed", "made_at": row.made_at,

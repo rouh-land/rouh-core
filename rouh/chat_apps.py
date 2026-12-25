@@ -163,14 +163,22 @@ def _owner():
 
 def linked_senders(user_id: str, org_id: str, contact_id) -> list[str]:
     """The accounts on these apps the owner linked to one contact, as case senders."""
+    return next(iter(linked_senders_of(user_id, org_id, [contact_id]).values()), [])
+
+
+def linked_senders_of(user_id: str, org_id: str, contact_ids) -> dict:
+    """`linked_senders` for several contacts, by contact id, in one query."""
     from .models import ChatAppLink
 
+    out: dict = {}
     try:
-        rows = ChatAppLink.objects.filter(user_id=str(user_id), org_id=str(org_id), contact_id=contact_id)
-        return sorted(sender_of(r.app, r.ident) for r in rows)
+        for r in ChatAppLink.objects.filter(  # bounded: these contacts' own links
+                user_id=str(user_id), org_id=str(org_id), contact_id__in=list(contact_ids)):
+            out.setdefault(r.contact_id, []).append(sender_of(r.app, r.ident))
     except Exception:  # noqa: BLE001 - not migrated yet: nobody linked
         log.debug("the chat app links could not be read", exc_info=True)
-        return []
+        return {}
+    return {k: sorted(some) for k, some in out.items()}
 
 
 def linked_idents(app: str) -> list[str]:

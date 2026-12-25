@@ -276,6 +276,19 @@ class People:
             return self.me(user_id, org_id)
         return _person(contacts.person_by_id(user_id, org_id, said))
 
+    def persons(self, user_id: str, org_id: str, contact_ids) -> dict[str, Person]:
+        """`person` for several contacts, by the id asked for, read together."""
+        from .synapse import contacts
+
+        ids = [i for i in contact_ids if str(i or "").strip()]
+        if not user_id or not org_id or not ids:
+            return {}
+        mine = [i for i in ids if str(i).strip().lower() in ("me", "myself", "self")]
+        out = {i: _person(row) for i, row in contacts.people_by_ids(
+            user_id, org_id, [i for i in ids if i not in mine]).items()}
+        out.update({i: self.me(user_id, org_id) for i in mine})
+        return {i: p for i, p in out.items() if p is not None}
+
     def me(self, user_id: str, org_id: str) -> Person | None:
         """The person's own contact: the card they picked on their profile (`my_card`), else the one marked
         as theirs, else Master's own person."""

@@ -63,10 +63,26 @@ def rows_of(user_id: str, org_id: str, contact_id, *, every: bool = False) -> li
     or with `every` all of them, newest first."""
     if not contact_id:
         return []
-    q = _q(user_id, org_id).filter(contact_id=int(contact_id))
-    if not every:
-        q = q.filter(state__in=(caps.ACTIVE, caps.SUSPENDED))
-    return [_view(r) for r in q.order_by("-id")]
+    return rows_of_many(user_id, org_id, [contact_id], every=every).get(int(contact_id), [])
+
+
+def rows_of_many(user_id: str, org_id: str, contact_ids, *, every: bool = False) -> dict:
+    """`rows_of` for several contacts, by contact id, in one query."""
+    from . import objects
+
+    ids = sorted(int(i) for i in contact_ids)
+
+    def read() -> list:
+        q = _q(user_id, org_id).filter(contact_id__in=ids)
+        if not every and not objects.holding_now():
+            q = q.filter(state__in=(caps.ACTIVE, caps.SUSPENDED))
+        return list(q.order_by("-id"))  # bounded: these contacts' own grants
+
+    out: dict = {}
+    for r in objects.held(("capability_grants", str(user_id), str(org_id), *ids), read):
+        if every or r.state in (caps.ACTIVE, caps.SUSPENDED):
+            out.setdefault(r.contact_id, []).append(_view(r))
+    return out
 
 
 def one(user_id: str, org_id: str, grant_id) -> dict | None:
@@ -615,12 +631,16 @@ def reading_model(case) -> dict:
 # --- what the owner's pages read --------------------------------------------------------------
 
 
-def events_of(user_id: str, org_id: str, grant_id) -> list[dict]:
+def events_of(user_id: str, org_id: str, grant_ids) -> dict[int, list[dict]]:
+    """What happened to each of these grants, oldest first, by grant id."""
     from .models import CapabilityGrantEvent
 
-    return [{"at": e.at, "by": e.by, "kind": e.kind, "detail": e.detail}
-            for e in CapabilityGrantEvent.objects.filter(user_id=user_id, org_id=org_id,
-                                                         grant_id=int(grant_id)).order_by("id")]
+    out: dict[int, list[dict]] = {}
+    for e in CapabilityGrantEvent.objects.filter(  # bounded: the events of the grants shown
+            user_id=user_id, org_id=org_id, grant_id__in=list(grant_ids)).order_by("id"):
+        out.setdefault(e.grant_id, []).append({"at": e.at, "by": e.by, "kind": e.kind,
+                                               "detail": e.detail})
+    return out
 
 
 #: How each state is said on the contact's page.
@@ -629,22 +649,28 @@ STATE_WORDS = {caps.ACTIVE: "In force", caps.SUSPENDED: "Suspended", caps.REVOKE
                caps.PROPOSED: "Proposed"}
 
 
-def page_view(who, contact) -> list[dict]:
-    """A contact's grants of their own, as their page lists them: words, state, uses, where it
-    came from, what it lets Rouh do, and its history; newest first, the ones in force first."""
+def page_views(who, contacts) -> dict[int, list[dict]]:
+    """Each contact's grants of their own, by contact id, as their page lists them: words, state,
+    uses, where it came from, what it lets Rouh do, and its history; newest first, the ones in
+    force first. Read for all of them at once, one query a kind."""
+    from django.db.models import Count
+
     from .models import CapabilityUse
 
-    if contact is None or not getattr(contact, "id", 0):
-        return []
-    found = caps.catalogue()
-    rows = rows_of(who.user_id, who.org_id, contact.id, every=True)
-    ids = [r["id"] for r in rows]
-    uses: dict[int, int] = {}
-    for gid in CapabilityUse.objects.filter(user_id=who.user_id, org_id=who.org_id,
-                                            grant_id__in=ids, state="done").values_list(
-            "grant_id", flat=True):
-        uses[gid] = uses.get(gid, 0) + 1
+    given = rows_of_many(who.user_id, who.org_id, [c.id for c in contacts], every=True)
+    ids = [r["id"] for rows in given.values() for r in rows]
+    if not ids:
+        return {}
+    uses = dict(CapabilityUse.objects.filter(user_id=who.user_id, org_id=who.org_id,
+                                             grant_id__in=ids, state="done")
+                .values_list("grant_id").annotate(n=Count("id")).values_list("grant_id", "n"))
     today = used_today(who.user_id, who.org_id, ids)
+    events = events_of(who.user_id, who.org_id, ids)
+    return {at: _page_rows(rows, uses, today, events) for at, rows in given.items()}
+
+
+def _page_rows(rows: list[dict], uses: dict, today: dict, events: dict) -> list[dict]:
+    found = caps.catalogue()
     out = []
     for r in rows:
         if r["state"] == caps.REJECTED:
@@ -661,7 +687,7 @@ def page_view(who, contact) -> list[dict]:
                     "about": cap.about if cap else "",
                     "version_now": cap.version if cap else 0,
                     "uses_done": uses.get(r["id"], 0), "uses_today": today.get(r["id"], 0),
-                    "events": events_of(who.user_id, who.org_id, r["id"])})
+                    "events": events.get(r["id"], [])})
     out.sort(key=lambda r: (r["state_now"] not in (caps.ACTIVE, caps.SUSPENDED), -r["id"]))
     return out
 
@@ -707,5 +733,5 @@ def migration_status(user_id: str, org_id: str) -> dict:
 
 
 __all__ = ["approve", "check_turn_call", "claim", "clockwork_authorized", "decline", "declined_before", "events_of", "finish", "held_keys",
-           "holds_key", "migration_status", "once", "one", "page_view", "prepared", "revoke",
+           "holds_key", "migration_status", "once", "one", "page_views", "prepared", "revoke",
            "reading_model", "rows_of", "suspend_incompatible", "turn_authorized", "used_today"]
