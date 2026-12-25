@@ -21,7 +21,7 @@ module adds only what is the Mac's own:
   with that signed approval inside what Rouh signed. The Mac checks its own signed copy of the grants,
   and its own switch per folder, again.
 - **What the Mac sends on its own**, signed with its device key like every phone call: a glance for the
-  menu bar (``GET /api/mobile/glance``: working, waiting or idle, the next item, approvals waiting);
+  menu bar (``GET /api/mobile/glance``: what its notifications ask; its menu lists none of it since 0.5.25);
   Send to Rouh from Finder, the share menu and Shortcuts (``POST /api/mobile/send``: it becomes a task,
   the files on it); Ask Rouh, the menu bar's box (``POST /api/mobile/ask``: a chat of its own, answered
   at once, `rouh/mac_ask.py`); and a watched folder's news (``POST
@@ -237,7 +237,7 @@ def _is_mac(rec: dict) -> None:
 
 
 def glance(rec: dict) -> dict:
-    """The menu bar's line: working, waiting or idle; the next item; the approvals waiting."""
+    """What waits for the person, for Rouh for Mac's notifications: since 0.5.25 its menu and window list none of it."""
     _is_mac(rec)
     who = _who(rec)
     approvals = []
