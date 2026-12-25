@@ -1327,6 +1327,14 @@
         ]
       }
     },
+    "launch_reader": {
+      "tier": "smart",
+      "why": "Reads what strangers write to rouh.land: a weak reading could be steered by it.",
+      "order": {
+        "cheaper": ["anthropic"],
+        "smart": ["anthropic"]
+      }
+    },
     "skill_review": {
       "tier": "smart",
       "why": "Reads a stranger's skill before your jobs follow it: a weak reading could let a harmful instruction or script in.",

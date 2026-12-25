@@ -601,6 +601,11 @@ USES: tuple[Use, ...] = (
         "Picks the Gene Pool's genes and branches that fit how you use Rouh, says why, and may "
         "propose how one should be different for you.",
         purposes=("gene_match",), claude_code_on_plan=True),
+    # What strangers write to rouh.land (`rouh/launch_reader.py`, task 196). On Claude Code alone, which is given no tools for
+    # it: never Codex, whose question runs beside a shell, and never the per-use API.
+    Use("launch_reader", "Genes", "Launch room: preparing answers",
+        "Reads one message somebody wrote to rouh.land, with no tools, and prepares an answer for you to read and send.",
+        purposes=("launch_reader",), **_TRIALS_ON_CLAUDE_CODE),
     # Petar, 4 December 2026 (task 197): every skill from ClawHub or the Hermes Skills Hub is read
     # once before it is installed, as quoted data; the model can only make the code's verdict
     # stricter (`rouh/skill_checks.py`).

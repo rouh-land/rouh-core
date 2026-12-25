@@ -213,6 +213,7 @@ USES = {
     "gene_writer": "Writing the gene log",
     "gene_eval": "Judging how useful a gene is",
     "gene_match": "Matching genes from the Gene Pool",
+    "launch_reader": "Preparing answers in the launch room",
     "incubator_score": "Scoring Incubator ideas",
     "incubator_gist": "Summing up Incubator ideas",
     "trial_tester": "Trials: the tester",

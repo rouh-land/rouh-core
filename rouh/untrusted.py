@@ -54,6 +54,8 @@ import secrets
 SOURCES = {
     # The person's own Chrome, through Rouh in Your Browser (`rouh/your_browser.py`).
     "your_browser": "a web page in the person's own browser, written by whoever made the page",
+    # rouh.land's launch room quotes what people wrote to it (`rouh/launch_room.py`).
+    "launch_room": "rouh.land's launch room, which quotes people who wrote to it",
     "read_mail": "an email, written by whoever sent it",
     "read_mail_attachment": "a file attached to an email, written by whoever sent it",
     # A calendar published at a link (`rouh/calendar_link.py`).

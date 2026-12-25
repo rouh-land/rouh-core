@@ -248,11 +248,9 @@ OWN_ACTIONS = {
     # rolled back (one step, undone by deploying again) and backed up there. Taking one off the list, and a
     # new server's join line, which gives a machine a way in, are not here: they are risky.
     "apps": frozenset({"add", "edit", "command"}),
-    # The launch room's queue, mentions and costs: notes among its administrators. reply answers the one person who wrote to
-    # support, on that item: Petar, 25 December 2026, "I won't be answering directly, I don't have the capacity". rouh.land holds its
-    # limits and his yes for money, law, privacy, security, abuse and press, and his switch; answers can only switch it off. repair starts a
-    # run only for an item its owner said yes to on rouh.land's own page, which the tool checks there itself.
-    "launch_room": frozenset({"raise", "move", "sort", "reply", "answers", "mention", "mood", "source", "cost", "repair"}),
+    # The launch room's queue, mentions and costs: notes among its administrators. Nothing here sends: only the owner's press on
+    # rouh.land's own page does. repair starts a run only for an item its owner said yes to there, which the tool checks itself.
+    "launch_room": frozenset({"raise", "move", "sort", "mention", "mood", "source", "cost", "repair"}),
 }
 
 #: Tools that write only inside the job's own work when their arguments say so: a private

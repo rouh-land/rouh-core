@@ -5,13 +5,13 @@ they should be extracted from there to the database", and that day: "let's just 
 addresses rouh.land publishes (`PUBLISHED`) deliver to the Creator Rouh's own mailbox, which keeps every original
 (`RouhMailMessage.raw`, `rouh/rouhmail.py`). Every minute (`launch_room.tick`) what is new there and was written to one of
 them, or answers one of our letters (creator+<token>@), goes to rouh.land signed (`POST /launch/mail`), where it is filed as
-a form message is: sorted, given a number, answered (rouh-land ``launch/desk.py``).
+a form message is: sorted, given a number, an answer prepared for Petar to send (rouh-land ``launch/desk.py``).
 
 - **Never twice.** `upto` is the last message looked at; rouh.land files one Message-ID once besides.
 - **Never lost.** A letter that could not be handed over stops the line, and is tried again the next minute; the original is in
   the mailbox either way. After `TRIES` it is told about, once, and passed so that it does not hold up the rest.
 - **Never answered twice.** Rouh works through other mail to this address by itself (`rouhmail_cases`); support mail is left out
-  there (`is_support`), because the launch room answers it.
+  there (`is_support`), because it goes to the launch room.
 - **Never silent.** Every `SAY` seconds rouh.land is told that the taking goes on. When it hears nothing for 45 minutes it opens
   an item by itself, "Mail to our addresses is not being filed".
 
@@ -22,6 +22,7 @@ from __future__ import annotations
 import base64
 import email
 import email.policy
+import email.utils
 import logging
 import re
 import time
@@ -46,6 +47,21 @@ def ours(headers) -> bool:
     """Whether a letter with these headers was written to a published address, or answers one of our letters."""
     said = " ".join(str(v) for h in HEADS for v in (headers.get_all(h) or [])).lower()
     return any(re.search(rf"(?<![\w.+-]){re.escape(a)}(?![\w-]|\.\w)", said) for a in PUBLISHED) or bool(TOKEN.search(said))
+
+
+#: Mail about our own accounts, which also comes to hello@rouh.land: codes and sign-in notices from the companies we use. Petar's
+#: chat, 25 December 2026: it is never filed as support. The first filter is Gmail's, at p@rouh.land; this is the second.
+ACCOUNT = re.compile(r"^(?:no-?_?reply|do-?not-?reply|account-security-noreply|appleid|developer|msa|security|notifications?)(?:[+_.-][^@]*)?"
+                     r"@(?:[\w-]+\.)*(?:apple|microsoft|microsoftonline|google|cloudflare|github|stripe|postmarkapp)\.com$", re.I)
+
+
+def is_account(raw) -> bool:
+    """Whether a letter is a company's own machine writing about an account of ours."""
+    try:
+        said = email.message_from_bytes(bytes(raw)[:200_000], policy=email.policy.default).get("From")
+        return bool(ACCOUNT.match(email.utils.parseaddr(str(said or ""))[1]))
+    except Exception:  # noqa: BLE001 - one that cannot be read is filed, so that it is seen
+        return False
 
 
 def is_support(raw) -> bool:
@@ -97,7 +113,7 @@ def extract(st: dict, now: float | None = None) -> dict:
     n = 0
     for pk in list(q.filter(pk__gt=st["mail_upto"]).order_by("pk").values_list("pk", flat=True)[:AT_ONCE]):
         raw = bytes(q.filter(pk=pk).values_list("raw", flat=True).first() or b"")
-        if is_support(raw):
+        if is_support(raw) and not is_account(raw):
             try:
                 _hand(raw)
                 n += 1
