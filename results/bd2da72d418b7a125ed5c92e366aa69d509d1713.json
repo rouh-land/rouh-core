@@ -1,0 +1,8 @@
+{
+  "commit": "bd2da72d418b7a125ed5c92e366aa69d509d1713",
+  "ref": "proof/stack-16ffb997",
+  "ok": false,
+  "result": "failure",
+  "at": "2026-12-25T23:38:16Z",
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51863934528"
+}
