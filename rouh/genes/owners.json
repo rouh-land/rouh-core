@@ -10216,6 +10216,426 @@
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
+  },
+  "n84-note-box": {
+   "name": "Notes and warnings stand out",
+   "what": "A note, a tip or a warning Rouh writes as a marked box is drawn as one, instead of as a quote that begins with [!WARNING].",
+   "switch": "note_box",
+   "signals": {
+    "events": {
+     "read": "A note or a warning in an answer was on your screen, drawn as one"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n84-key-caps": {
+   "name": "Keys look like keys",
+   "what": "Keys to press in an answer, such as Ctrl+Shift+T, are drawn as keys, instead of as code or as <kbd> signs.",
+   "switch": "key_caps",
+   "signals": {
+    "events": {
+     "read": "Keys to press in an answer were on your screen, drawn as keys"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n84-code-colour": {
+   "name": "Code in colours, and what a change adds and takes out",
+   "what": "Code in an answer has its words, numbers and notes in different colours, and a change written as code shows added and removed lines apart.",
+   "switch": "code_colour",
+   "signals": {
+    "events": {
+     "read": "A block of code in colours was on your screen"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n84-fold-drawn": {
+   "name": "A folded part of an answer folds",
+   "what": "A part Rouh writes to be opened when wanted is a real fold with its heading, instead of <details> signs in the text.",
+   "switch": "fold_drawn",
+   "signals": {
+    "events": {
+     "opened": "You opened a folded part of an answer"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/cardblocks.js",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-same-name": {
+   "name": "Two chats with one name are told apart",
+   "what": "When two chats have the same name, the list of chats shows under each what you last wrote in it.",
+   "switch": "same_name",
+   "signals": {
+    "events": {
+     "opened": "You opened a chat that shares its name with another"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/chathome.py",
+    "rouh/static/app/chathome.js"
+   ]
+  },
+  "n84-change-check": {
+   "name": "A wrong percentage of change says so",
+   "what": "A rise or a fall in per cent in an answer, such as from 80 to 100, is worked out again; a wrong one says what it is.",
+   "switch": "change_check",
+   "signals": {
+    "events": {
+     "seen": "A line saying a percentage of change is wrong was on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a wrong percentage of change"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/easy_start.js"
+   ]
+  },
+  "n84-span-check": {
+   "name": "A wrong count of days or hours says so",
+   "what": "When an answer says how long it is from one day or time to another, it is counted again; a wrong count says so.",
+   "switch": "span_check",
+   "signals": {
+    "events": {
+     "seen": "A line saying a count of days or hours is wrong was on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a wrong count of days or hours"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n84-twice-check": {
+   "name": "The same thing twice in a list says so",
+   "what": "When a list in an answer names the same thing twice, a line under it says which.",
+   "switch": "twice_check",
+   "signals": {
+    "events": {
+     "seen": "A line saying a list names something twice was on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a list with a repeat"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n84-link-truth": {
+   "name": "A link that leads somewhere else says where",
+   "what": "When a link's words name one site and it opens another, the site it really opens stands beside it.",
+   "switch": "link_truth",
+   "signals": {
+    "events": {
+     "seen": "The real site of a misleading link was on your screen"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n84-iban-check": {
+   "name": "A mistyped bank account number says so",
+   "what": "An IBAN, the long international account number, in your message or in an answer is checked by its own check digits; one with a wrong digit says so.",
+   "switch": "iban_check",
+   "signals": {
+    "events": {
+     "seen": "A line saying a bank account number is mistyped was on your screen",
+     "asked": "You pressed Ask Rouh to fix it under a mistyped bank account number"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n84-flow-draw": {
+   "name": "See a diagram Rouh wrote as code",
+   "what": "A flowchart written as code, in Mermaid's signs, has See the diagram under it, which draws its boxes and arrows.",
+   "switch": "flow_draw",
+   "signals": {
+    "events": {
+     "drawn": "You pressed See the diagram under a flowchart written as code"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-draft-diff": {
+   "name": "What changed in a rewritten text",
+   "what": "When Rouh rewrites a text that is already in the chat, What changed marks the words it put in and took out.",
+   "switch": "draft_diff",
+   "signals": {
+    "events": {
+     "opened": "You pressed What changed under a rewritten text"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-serves-scale": {
+   "name": "A recipe for as many as you are",
+   "what": "Press the number a recipe serves and every amount in its list changes with it.",
+   "switch": "serves_scale",
+   "signals": {
+    "events": {
+     "scaled": "You changed how many a recipe is for"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/transcript.js",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-rows-differ": {
+   "name": "Only the rows that differ",
+   "what": "A comparison opened at full size can leave out every row that says the same for all, so what is left is the difference.",
+   "switch": "rows_differ",
+   "signals": {
+    "events": {
+     "kept": "You pressed Only what differs in a table"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-col-copy": {
+   "name": "Copy one column of a table",
+   "what": "In a table opened at full size, one column can be copied by itself, such as all the email addresses, one on each line.",
+   "switch": "col_copy",
+   "signals": {
+    "events": {
+     "copied": "You copied one column of a table"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-unit-typed": {
+   "name": "Type 5 miles in km",
+   "what": "Type a measure and the one you want, such as 5 miles in km: the answer shows above the box, and Tab writes it in.",
+   "switch": "unit_typed",
+   "signals": {
+    "events": {
+     "written": "You put a measure into your message from the line above the box"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-zone-typed": {
+   "name": "Type 3pm in New York",
+   "what": "Type a time in another city: your own time shows above the box, and Tab writes it in.",
+   "switch": "zone_typed",
+   "signals": {
+    "events": {
+     "written": "You put your own time into your message from the line above the box"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-lines-list": {
+   "name": "Selected lines become a list",
+   "what": "Ctrl+Shift+8 turns the lines you selected in the message box into a list, 7 numbers them and 9 makes them a quote; on a Mac it is the Command key. The same keys take the marks off.",
+   "switch": "lines_list",
+   "signals": {
+    "events": {
+     "listed": "You turned selected lines into a list or a quote with a key"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n84-word-all": {
+   "name": "Change a word everywhere",
+   "what": "Select a word in the message box and type another: a line above the box offers to change it everywhere, and Tab does it.",
+   "switch": "word_all",
+   "signals": {
+    "events": {
+     "changed": "You changed a word everywhere in your message"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n84-up-older": {
+   "name": "Up again for the message before",
+   "what": "Up brings back your last message; pressing it again goes to the one before, and Down comes back.",
+   "switch": "up_older",
+   "signals": {
+    "events": {
+     "recalled": "You went back past your last message with the Up arrow"
+    }
+   },
+   "files": [
+    "rouh/first_true.py",
+    "rouh/web/first_true.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/static/app/first_week.js"
+   ]
   }
  }
 }

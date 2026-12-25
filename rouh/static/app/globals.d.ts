@@ -67,6 +67,11 @@ interface Window {
   RouhExact?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void;
     before(src: string, inline: (s: string) => string): { src: string, after(html: string): string } | null;
     columns(rule: string[], rows: string[][]): string[]; filled(body: any, words: string): string };
+  /** Words put back in the box by the Up arrow, set by app/first_week.js. */
+  RouhRecalled?: (text: string) => void;
+  /** Night 84's genes (`rouh/first_true.py`), set by app/new_here.js; app/cardblocks.js, app/transcript.js and app/chathome.js ask. */
+  RouhTrue?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; note(kind: string, body: string): string;
+    scaled(body: any, words: string): string; sameName(row: HTMLElement, b: HTMLElement, c: any): HTMLElement | null };
   /** Printing, and saving a file, where the window can do neither (app/new_here.js). */
   RouhPaper: { must(): boolean; chat(id: string, title: string, done?: () => void): void;
     part(node: HTMLElement, title: string): void; page(html: string, title: string): void;

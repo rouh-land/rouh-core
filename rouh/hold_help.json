@@ -30536,6 +30536,139 @@
    "area": "pages",
    "where": "in the small windows of Rmail",
    "own_name": true
+  },
+  "n84-see": {
+   "at": [
+    ".tru-see"
+   ],
+   "name": "See the diagram",
+   "say": "Draws the boxes and arrows this code describes, in a window of its own. The code stays as it is.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See a diagram written as code",
+   "area": "chat",
+   "where": "Under a flowchart written as code"
+  },
+  "n84-diff": {
+   "at": [
+    ".tru-diff"
+   ],
+   "name": "What changed",
+   "say": "Shows this text with the words it put in and the ones it took out, next to the version before it. Press again to close.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See what a rewrite changed",
+   "area": "chat",
+   "where": "Under a text Rouh has rewritten"
+  },
+  "n84-serves": {
+   "at": [
+    ".tru-less",
+    ".tru-more"
+   ],
+   "name": "How many it is for",
+   "say": "Makes the recipe for one more or one fewer: every amount in the list changes with it, and Copy takes the new ones.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Change how many a recipe is for",
+   "area": "chat",
+   "where": "Over the list of a recipe"
+  },
+  "n84-only": {
+   "at": [
+    ".tru-only"
+   ],
+   "name": "Only what differs",
+   "say": "Leaves out the rows that say the same in every column, so you see only the differences. Press again for all of them.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See only the rows that differ",
+   "area": "chat",
+   "where": "Under a comparison opened at full size"
+  },
+  "n84-column": {
+   "at": [
+    ".tru-col-copy"
+   ],
+   "name": "Copy one column",
+   "say": "Shows the names of the columns. Press one and everything under it is copied, one on each line.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Copy one column of a table",
+   "area": "chat",
+   "where": "Under a table opened at full size"
+  },
+  "n84-col": {
+   "at": [
+    ".tru-col"
+   ],
+   "name": "A column to copy",
+   "say": "Copies everything under this heading, one on each line, in the order it stands now.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Pick the column to copy",
+   "area": "chat",
+   "where": "Under a table opened at full size",
+   "own_name": true
+  },
+  "n84-fold": {
+   "at": [
+    ".tru-fold > summary"
+   ],
+   "name": "A folded part",
+   "say": "Opens or closes a part of the answer that Rouh folded away, so you read it only when you want it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open a folded part of an answer",
+   "area": "chat",
+   "where": "In an answer",
+   "own_name": true
+  },
+  "n84-unit": {
+   "at": [
+    ".tru-unit_typed-go"
+   ],
+   "name": "Write the measure in",
+   "say": "Writes the worked-out measure after your words. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Write a worked-out measure in",
+   "area": "chat",
+   "where": "Over the message box, after words such as 5 miles in km"
+  },
+  "n84-zone": {
+   "at": [
+    ".tru-zone_typed-go"
+   ],
+   "name": "Write your time in",
+   "say": "Writes the same moment on your own clock after your words. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Write your own time in",
+   "area": "chat",
+   "where": "Over the message box, after words such as 3pm in Tokyo"
+  },
+  "n84-word": {
+   "at": [
+    ".tru-word_all-go"
+   ],
+   "name": "Change them all",
+   "say": "Puts your new word everywhere the old one still stands in this message. Tab does the same, and undo brings them back.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Change a word everywhere in your message",
+   "area": "chat",
+   "where": "Over the message box, after you type over a word"
   }
  },
  "aside": {

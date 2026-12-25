@@ -15692,3 +15692,62 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
   font: inherit; font-weight: 600; cursor: pointer; }
 #notOpened button:hover { filter: brightness(1.08); }
 #notOpened button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ---------- night 84: rouh/first_true.py (app/new_here.js, app/cardblocks.js) ---------- */
+.tru-note { --tru-is: var(--accent); margin: 0 0 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--tru-is) 45%, var(--line)); border-radius: var(--radius-s); background: color-mix(in srgb, var(--tru-is) 8%, transparent); }
+.tru-note-tip { --tru-is: var(--good); }
+.tru-note-warning { --tru-is: var(--warn); }
+.tru-note-caution { --tru-is: var(--bad); }
+.tru-note > .tru-note-head { margin: 0 0 4px; font-weight: 600; color: var(--tru-is); }
+.tru-note > :last-child { margin-bottom: 0; }
+.tru-keys { white-space: nowrap; }
+.tru-key { display: inline-block; min-width: 1.7em; margin: 0 2px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--text) 32%, var(--line)); border-bottom-width: 2px; border-radius: 5px; background: var(--panel-2); color: var(--text); font: 0.86em/1.55 var(--sans); text-align: center; }
+.tru-c-word { color: var(--accent); }
+.tru-c-text { color: var(--good); }
+.tru-c-number { color: var(--warn); }
+.tru-c-name { color: #c4b5ff; }
+.tru-c-note { color: var(--dim); font-style: italic; }
+.tru-c-add, .tru-c-del { display: inline-block; min-width: 100%; margin: 0 -4px; padding: 0 4px; border-radius: 3px; }
+.tru-c-add { background: color-mix(in srgb, var(--good) 17%, transparent); }
+.tru-c-del { background: color-mix(in srgb, var(--bad) 17%, transparent); }
+.tru-fold { margin: 0 0 10px; }
+.tru-fold > summary { min-height: 44px; padding: 11px 0; cursor: pointer; font-weight: 600; }
+.tru-fold > summary::marker { color: var(--dim); }
+.tru-fold-in { padding: 0 0 4px 17px; }
+.tru-diff, .tru-only, .tru-col-copy, .tru-col { min-height: 44px; }
+.tru-diff { display: inline-flex; align-items: center; margin: 0 0 10px; }
+.tru-diff-is { margin: 0 0 10px; }
+.tru-where { color: var(--warn); }
+.tru-diff-is > .tru-diff-from { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
+.tru-diff-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tru-in, .tru-out { padding: 1px 3px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tru-in { background: color-mix(in srgb, var(--good) 24%, transparent); text-decoration: none; }
+.tru-out { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--dim); text-decoration: line-through; }
+.tru-serves { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.tru-serves > .ctl { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; text-align: center; font-size: 18px; }
+.tru-flow-dlg .kn-table-close { margin-left: auto; }
+.tru-serves > b { min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+tr.tru-off { display: none; }
+.tru-only[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.tru-cols { flex-basis: 100%; margin: 0; }
+.tru-cols[hidden] { display: none; }
+.tru-unit_typed-go, .tru-zone_typed-go, .tru-word_all-go { min-height: 44px; }
+.tru-iban p { overflow-wrap: anywhere; }
+.tru-check { color: var(--text); }
+/* What the page worked out is not the answer's own words: each such line begins with a sign. */
+.tru-check, .exa-check:has(> .exa-fix) { position: relative; padding-left: 24px; }
+.tru-check::before, .exa-check:has(> .exa-fix)::before { content: ""; position: absolute; left: 0; top: 2px; width: 17px; height: 17px; background: var(--warn);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+.exa-check > .exa-fix { color: var(--text); }
+.chm-line.tru-said { display: block; font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tru-flow { display: block; margin: 0 auto; }
+.tru-flow-box rect, .tru-flow-box path { fill: var(--panel-2); stroke: color-mix(in srgb, var(--text) 38%, var(--line)); stroke-width: 1.2; }
+.tru-flow-box.ask path { fill: var(--accent-soft); stroke: var(--accent); }
+.tru-flow text { fill: var(--text); font: 14px var(--sans); text-anchor: middle; }
+.tru-flow .tru-flow-said { font-size: 12.5px; }
+.tru-flow-line { fill: none; stroke: var(--dim); stroke-width: 1.5; }
+.tru-flow-line.dash { stroke-dasharray: 5 4; }
+.tru-flow-head { fill: var(--dim); }
+.tru-flow-under { fill: var(--bg-2); }
+.tru-fold > summary:focus-visible, .tru-diff:focus-visible, .tru-serves > .ctl:focus-visible, .tru-only:focus-visible, .tru-col-copy:focus-visible, .tru-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

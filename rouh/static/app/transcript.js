@@ -849,6 +849,8 @@ function turnWords(turn) {
     var said = wordsOf(bodies[i]).trim();
     // A draft's blanks as they were filled in (`rouh/first_exact.py`, blank_fill).
     if (said && window.RouhExact) said = window.RouhExact.filled(bodies[i], said);
+    // A recipe's amounts for as many as were chosen (`rouh/first_true.py`, serves_scale).
+    if (said && window.RouhTrue) said = window.RouhTrue.scaled(bodies[i], said);
     if (said) parts.push(said);
   }
   return parts.join('\n\n');

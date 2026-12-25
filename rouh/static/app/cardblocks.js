@@ -253,6 +253,32 @@ function markdownOf(src) {
     // A rule between two parts (`---`), as a line rather than three dashes: a notice's overview
     // over its details is written so (`notices.js`), and so is a model's answer now and then.
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line) && !para.length) { out.push('<hr>'); continue; }
+    var truly = OWN_WORDS ? null : window.RouhTrue;
+    /* A note, a tip or a warning, marked as models and code sites mark them (`rouh/first_true.py`, note_box). */
+    var noted = truly && truly.on('note_box') ? /^\s*>\s*\[!(note|tip|important|warning|caution)\]\s*(.*)$/i.exec(line) : null;
+    if (truly && noted) {
+      flushPara();
+      var told = noted[2] ? [noted[2]] : [];
+      for (i++; i < lines.length && /^\s*>/.test(lines[i]); i++) told.push(lines[i].replace(/^\s*> ?/, ''));
+      i--;
+      out.push(truly.note(noted[1], renderMarkdown(told.join('\n'))));
+      continue;
+    }
+    /* A part to open when it is wanted, written as a page writes one (fold_drawn). */
+    var folds = truly && truly.on('fold_drawn') ? /^\s*<details(?:\s+open)?>\s*(.*)$/i.exec(line) : null;
+    if (folds) {
+      flushPara();
+      var inside = [folds[1]], deep = 1;
+      for (i++; i < lines.length; i++) {
+        if (/^\s*<details\b/i.test(lines[i])) deep++;
+        if (/<\/details>/i.test(lines[i]) && !--deep) { inside.push(lines[i].replace(/<\/details>[\s\S]*$/i, '')); break; }
+        inside.push(lines[i]);
+      }
+      var whole = inside.join('\n'), named = /<summary>([\s\S]*?)<\/summary>/i.exec(whole);
+      out.push('<details class="tru-fold"><summary>' + mdInline(named ? named[1].replace(/<\/?[a-z][^>]*>/gi, '').replace(/\s+/g, ' ').trim() : 'More') + '</summary><div class="tru-fold-in">' +
+        renderMarkdown(named ? whole.replace(named[0], '') : whole) + '</div></details>');
+      continue;
+    }
     /* A quote: every line that starts with >, drawn as one block with what is in it (quote_look). */
     if (/^\s*>/.test(line) && (readsAs('quote_look') || readsAs('quote_copy'))) {
       flushPara();

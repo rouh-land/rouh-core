@@ -331,6 +331,8 @@ if (input && weekOn('draft_kept')) {
 /* ---------- last_again ---------- */
 
 var RECALLED = { text: '' };
+/* An older message put back by another press of Up (`rouh/first_true.py`, up_older) is one too. */
+window.RouhRecalled = function (text) { RECALLED.text = text; };
 
 if (input && weekOn('last_again')) {
   input.addEventListener('keydown', function (e) {

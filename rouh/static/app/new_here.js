@@ -6999,6 +6999,7 @@ function knownTableOpen(table, from) {
   }
   handyTableDress(dlg, body, copy);
   exaTableDress(dlg, body, copy);
+  if (truOn('rows_differ') || truOn('col_copy')) truTableDress(dlg, body, copy);
   dlg.addEventListener('close', function () { dlg.remove(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   document.body.appendChild(dlg);
@@ -9691,7 +9692,7 @@ function smoHtml(turn) {
     var copy = /** @type {Element} */ (body.cloneNode(true));
     // A formula goes as it was written, which any document takes; a filled blank as its words.
     copy.querySelectorAll('.exa-math').forEach(function (n) { n.replaceWith(/** @type {HTMLElement} */ (n).dataset.tex || ''); });
-    copy.querySelectorAll('.exa-check, .exa-back').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('.exa-check, .exa-back, .tru-serves, .tru-diff-is, .tru-where').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.act, .ctl, .smo-saved, .kind-copy, .kn-table-open, .hd-code-save, .step-tick, .smo-colour, .task-ref-icon, .tap-choices, svg, script, style, img').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.smo-tick').forEach(function (n) { n.replaceWith(n.classList.contains('done') ? '☑ ' : '☐ '); });
     out.append.apply(out, Array.prototype.slice.call(copy.childNodes));
@@ -10393,7 +10394,7 @@ function exaAsked(turn) {
 /** The words of a part of an answer without what Rouh's page put in them. @param {Element} n */
 function exaWords(n) {
   var c = /** @type {Element} */ (n.cloneNode(true));
-  c.querySelectorAll('.smo-yours, .smo-saved, .exa-check, .exa-try, .act, .ctl, .kind-copy, .kn-table-open, .step-tick, .exa-notes, .exa-note, svg').forEach(function (x) { x.remove(); });
+  c.querySelectorAll('.smo-yours, .smo-saved, .exa-check, .exa-try, .tru-serves, .tru-diff-is, .act, .ctl, .kind-copy, .kn-table-open, .step-tick, .exa-notes, .exa-note, svg').forEach(function (x) { x.remove(); });
   c.querySelectorAll('br').forEach(function (b) { b.replaceWith(' '); });
   c.querySelectorAll('p, li, h3, h4, h5, h6, td, th').forEach(function (b) { b.append(' '); });
   return (c.textContent || '').replace(/\s+/g, ' ').trim();
@@ -10864,7 +10865,7 @@ function exaTableDress(dlg, body, table) {
     other.hidden = !as;
     other.textContent = '';
     // The rows kept by the box above, in the order they stand.
-    var rows = handyRows(table).filter(function (r) { return !r.hidden; });
+    var rows = handyRows(table).filter(function (r) { return !r.hidden && !r.classList.contains('tru-off'); });
     if (as === 'turn') {
       var turned = exaTurned(table, rows);
       other.appendChild(turned);
@@ -10887,6 +10888,8 @@ function exaTableDress(dlg, body, table) {
   if (turn) add('turn', 'Swap rows and columns', 'table_turn', 'turned');
   var q = dlg.querySelector('.hd-filter');
   if (q) q.addEventListener('input', function () { if (as) show(as); });
+  // The rows were changed by another button of the window (`rouh/first_true.py`, rows_differ).
+  /** @type {any} */ (dlg).__exaAgain = function () { if (as) show(as); };
 }
 
 /** @param {HTMLTableElement} table @param {HTMLTableRowElement[]} rows */
@@ -11273,3 +11276,1314 @@ if (exaOn('way_round') && handyBox()) {
 }
 
 window.RouhExact = { on: exaOn, used: exaUsed, before: exaBefore, columns: exaColumns, filled: exaFilled };
+
+/* ---------- Night 84: answers easier to trust, words quicker to write (`rouh/first_true.py`) ----------
+
+   Told which are on in `#rouhFirstTrue`; each use is told to the server (`POST /api/first-true`).
+   app/cardblocks.js asks `window.RouhTrue` as it draws an answer (note_box, fold_drawn), app/transcript.js for
+   a recipe's amounts as they stand now (serves_scale), and app/chathome.js for a chat that shares its name. */
+
+/** @type {{on: string[]}} */
+var TRUE_ = (function () {
+  try {
+    var node = document.getElementById('rouhFirstTrue');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function truOn(name) { return TRUE_.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function truUsed(name, event, detail) {
+  if (!truOn(name)) return;
+  gentleFetch('/api/first-true', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* note_box: a marked box, asked for by app/cardblocks.js. Its word says its kind; the colour only makes it quick to find. */
+
+/** @param {string} kind @param {string} body already drawn */
+function truNote(kind, body) {
+  var k = kind.toLowerCase(), said = /** @type {Record<string, string>} */ ({ note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Careful' })[k] || 'Note';
+  return '<div class="tru-note tru-note-' + k + '"><p class="tru-note-head">' + said + '</p>' + body + '</div>';
+}
+
+/* key_caps */
+
+var TRU_MOD = '(?:Ctrl|Control|Cmd|Command|Alt|Option|Opt|Shift|Win|Windows|Super|Meta|Fn|[⌘⌥⇧⌃])';
+var TRU_KEY = '(?:' + TRU_MOD + '|Enter|Return|Esc|Escape|Tab|Space|Spacebar|Backspace|Delete|Del|Insert|Home|End|(?:Page|Pg)\\s?(?:Up|Down|Dn)|(?:Left|Right|Up|Down)(?: arrow)?|Print ?Screen|PrtSc|F(?:1[0-2]|[1-9])|[A-Z0-9]|[←→↑↓\\/.,;`=\\-\\[\\]\\\\])';
+var TRU_CHORD = new RegExp('(?<![\\p{L}\\p{N}+])' + TRU_MOD + '(?:\\s?\\+\\s?' + TRU_KEY + '){1,3}(?![\\p{L}\\p{N}+])', 'gu');
+var TRU_ONE = /^(?:Esc|Escape|Enter|Return|Tab|Backspace|Space ?bar|Page ?Up|Page ?Down|Caps ?Lock|[⌘⌥⇧⌃])$/;
+
+/** @param {string} words */
+function truKeys(words) {
+  var out = el('span', 'tru-keys');
+  words.split(/\s?\+\s?/).forEach(function (k, i) {
+    if (i) out.appendChild(document.createTextNode('+'));
+    out.appendChild(el('kbd', 'tru-key', k.trim()));
+  });
+  return out;
+}
+
+/** @param {Element} body */
+function truKeyCaps(body) {
+  // Written as code, alone: `Ctrl+C`, `Esc`.
+  body.querySelectorAll('code').forEach(function (c) {
+    if (c.closest('pre, a')) return;
+    var said = (c.textContent || '').trim();
+    TRU_CHORD.lastIndex = 0;
+    var m = TRU_CHORD.exec(said);
+    if (TRU_ONE.test(said) || (m && m[0] === said)) c.replaceWith(truKeys(said));
+  });
+  smoTexts(body, 'code, pre, a, button, kbd, samp, textarea, .exa-math, .tap-choices, .card-head, .tool', /<kbd>|\+/i).forEach(function (text) {
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    var both = new RegExp('<kbd>([^<>]{1,24})</kbd>|' + TRU_CHORD.source, 'giu'), sure = new RegExp('^' + TRU_CHORD.source, 'u');
+    while ((m = both.exec(data))) {
+      // As it is written: ctrl+c in small letters is somebody's own words.
+      if (!m[1] && !sure.test(m[0])) continue;
+      frag.append(document.createTextNode(data.slice(last, m.index)), truKeys(m[1] || m[0]));
+      last = m.index + m[0].length;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+}
+
+/* code_colour */
+
+var TRU_WORDS = /** @type {Record<string, string>} */ ({
+  js: 'await async break case catch class const continue default delete do else export extends finally for from function if import in instanceof interface let new null of return static super switch this throw true false try type typeof undefined var void while yield',
+  py: 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda None nonlocal not or pass raise return True False try while with yield self',
+  sh: 'if then else elif fi for in do done while case esac function return export local sudo echo cd set exit',
+  sql: 'select from where and or not in is null as join left right inner outer on group by order having limit offset insert into values update set delete create table index primary key foreign references drop alter add distinct count sum avg min max case when then else end union all like between desc asc',
+  c: 'abstract auto bool boolean break byte case catch char class const constexpr continue default defer delete do double else enum extends extern false final finally float fn for func function go goto if implements impl import in include int interface let long match mod mut namespace new nil null nullptr override package private protected pub public return self short signed static string struct super switch template this throw throws trait true try type typedef typename union unsigned use using val var virtual void volatile where while',
+  rb: 'alias and begin break case class def do else elsif end ensure false for if in module next nil not or redo require rescue retry return self super then true undef unless until when while yield',
+  data: 'true false null', yaml: 'true false null yes no on off' });
+var TRU_LANG = /** @type {Record<string, string>} */ ({ js: 'js', javascript: 'js', jsx: 'js', ts: 'js', typescript: 'js', tsx: 'js', mjs: 'js', py: 'py', python: 'py', python3: 'py', sh: 'sh', bash: 'sh', shell: 'sh', zsh: 'sh', console: 'sh', dockerfile: 'sh', docker: 'sh',
+  sql: 'sql', postgres: 'sql', postgresql: 'sql', mysql: 'sql', sqlite: 'sql', java: 'c', kotlin: 'c', kt: 'c', swift: 'c', c: 'c', cpp: 'c', 'c++': 'c', cs: 'c', csharp: 'c', 'c#': 'c', go: 'c', rust: 'c', rs: 'c', php: 'c', dart: 'c', scala: 'c',
+  rb: 'rb', ruby: 'rb', json: 'data', jsonc: 'data', json5: 'data', yaml: 'yaml', yml: 'yaml', toml: 'yaml', ini: 'yaml', env: 'yaml', html: 'html', xml: 'html', svg: 'html', vue: 'html', css: 'css', scss: 'css', less: 'css', diff: 'diff', patch: 'diff' });
+/** How a note, words in quotes and the rest are written in each. */
+var TRU_NOTE_IN = /** @type {Record<string, string>} */ ({ js: '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)', c: '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)', css: '\\/\\*[\\s\\S]*?(?:\\*\\/|$)',
+  py: '#[^\\n]*', rb: '#[^\\n]*', sh: '(?<=^|\\s)#[^\\n]*', yaml: '(?<=^|\\s)[#;][^\\n]*', sql: '--[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)', data: '\\/\\/[^\\n]*', html: '<!--[\\s\\S]*?(?:-->|$)' });
+
+/** One piece of code as its parts: [what it is, its words]. @param {string} code @param {string} as @returns {[string, string][]} */
+function truParts(code, as) {
+  /** @type {[string, string][]} */
+  var out = [];
+  var words = new Set((TRU_WORDS[as] || '').split(' ')), low = as === 'sql';
+  var quotes = as === 'py' ? '"""[\\s\\S]*?(?:"""|$)|\'\'\'[\\s\\S]*?(?:\'\'\'|$)|' : as === 'js' || as === 'sh' ? '`(?:[^`\\\\]|\\\\[\\s\\S])*`|' : '';
+  var strings = quotes + '"(?:[^"\\\\\\n]|\\\\.)*"' + (as === 'html' || as === 'data' ? '' : '|\'(?:[^\'\\\\\\n]|\\\\.)*\'');
+  var all = as === 'html' ? '(' + TRU_NOTE_IN.html + ')|(<\\/?[A-Za-z][\\w:.-]*|\\/?>)|((?<==)"[^"]*"|(?<==)\'[^\']*\')'
+    : '(' + (TRU_NOTE_IN[as] || '(?!)') + ')|(' + strings + ')|((?<![\\w$.#-])-?(?:0x[\\da-fA-F]+|\\d[\\d_]*(?:\\.\\d+)?(?:e[+-]?\\d+)?)(?![\\w$]))|([A-Za-z_$@][\\w$-]*)';
+  var re = new RegExp(all, 'gm'), last = 0, m;
+  var put = function (/** @type {string} */ kind, /** @type {string} */ s) { if (s) out.push([kind, s]); };
+  while ((m = re.exec(code))) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    put('', code.slice(last, m.index));
+    last = m.index + m[0].length;
+    var after = code.slice(last, last + 24), kind = '';
+    if (m[1]) kind = 'note';
+    else if (as === 'html') kind = m[2] ? 'word' : 'text';
+    // A name before a colon is what a value is called, not a value.
+    else if (m[2]) kind = (as === 'data' || as === 'yaml') && /^\s*:/.test(after) ? 'name' : 'text';
+    else if (m[3]) kind = 'number';
+    else if ((as === 'yaml' && /^\s*[:=]/.test(after)) || (as === 'css' && /^\s*:[^:]/.test(after))) kind = 'name';
+    else if (words.has(low ? m[4].toLowerCase() : m[4])) kind = 'word';
+    else if (/^\s*\(/.test(after) && as !== 'yaml') kind = 'name';
+    put(kind, m[0]);
+  }
+  put('', code.slice(last));
+  return out;
+}
+
+/** @param {Element} body */
+function truColours(body) {
+  body.querySelectorAll('.code-box:not(.smo-words) > pre > code').forEach(function (at) {
+    var code = at.textContent || '', box = /** @type {HTMLElement} */ (at.closest('.code-box')), said = box.dataset.lang || '';
+    if (at.children.length || !code.trim() || code.length > 30000) return;
+    var as = TRU_LANG[said] || '';
+    if (!as && !said) as = /^(?:@@ .* @@|diff --git |--- \S+\n\+\+\+ \S+)/m.test(code) ? 'diff' : TRU_LANG[exaLang(code)] || '';
+    if (!as) return;
+    var frag = document.createDocumentFragment();
+    if (as === 'diff') {
+      code.split('\n').forEach(function (l, i, lines) {
+        var kind = /^(?:\+\+\+|---) /.test(l) ? 'name' : /^@@/.test(l) ? 'note' : l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '';
+        frag.append(kind ? el('span', 'tru-c-' + kind, l) : document.createTextNode(l), i < lines.length - 1 ? '\n' : '');
+      });
+    } else truParts(code, as).forEach(function (p) { frag.append(p[0] ? el('span', 'tru-c-' + p[0], p[1]) : document.createTextNode(p[1])); });
+    if (!frag.querySelector('span')) return;
+    at.textContent = '';
+    at.appendChild(frag);
+    box.classList.add('tru-coloured');
+  });
+}
+
+/* --- what is worked out again --- */
+
+/** A line under what it is about, as last night's checks say theirs. @param {Element} line @param {string} name @param {string} says @param {string} [ask] */
+function truLine(line, name, says, ask) {
+  // In a list its item holds the line; under a table's cell there is room only after the table.
+  var cell = line.closest('table'), at = cell ? cell.closest('.kind-table') || cell : line;
+  if (!cell && line.tagName === 'LI') at = line.lastElementChild && line.lastElementChild.matches('ul, ol, .exa-check') ? line.lastElementChild : line.appendChild(document.createElement('span'));
+  while (at.nextElementSibling && at.nextElementSibling.matches('.exa-check')) at = at.nextElementSibling;
+  var p = el('p', 'exa-check tru-check');
+  p.dataset.tru = name;
+  p.appendChild(el('span', null, says));
+  if (ask) p.dataset.ask = ask;
+  at.after(p);
+}
+
+/** One button for all of an answer's wrong numbers, after the last of them. @param {Element} body */
+function truFix(body) {
+  var lines = Array.prototype.slice.call(body.querySelectorAll('.tru-check[data-ask]')), last = lines[lines.length - 1];
+  if (!last || last.querySelector('.exa-fix')) return;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-fix', lines.length > 1 ? 'Ask Rouh to fix these ' + lines.length : 'Ask Rouh to fix it'));
+  b.type = 'button';
+  b.title = 'Writes it in your message box, for you to send';
+  b.addEventListener('click', function () {
+    var box = handyBox();
+    if (!box) return;
+    var facts = lines.map(function (/** @type {HTMLElement} */ l) { return l.dataset.ask || ''; });
+    var words = facts.length > 1 ? 'Put these right, and everything that follows from them:\n- ' + facts.join('\n- ') : 'Put this right, and everything that follows from it: ' + facts[0], had = box.value.replace(/\s+$/, '');
+    if (had.indexOf(words) < 0) warmPut(box, had.length, box.value.length, (had ? '\n' : '') + words);
+    box.focus();
+    growInput();
+    b.hidden = true;
+    lines.forEach(function (/** @type {HTMLElement} */ l, /** @type {number} */ i) {
+      var name = l.dataset.tru || '';
+      if (lines.findIndex(function (/** @type {HTMLElement} */ x) { return x.dataset.tru === name; }) === i) truUsed(name, 'asked', '');
+    });
+  });
+  last.appendChild(b);
+}
+
+/** The lines of an answer that say something, each once. @param {Element} body @param {(line: Element, words: string) => void} each */
+function truSentences(body, each) {
+  body.querySelectorAll('p, li, td').forEach(function (line) {
+    if (line.querySelector('p, li') || line.closest('.exa-check, .tru-diff-is, .smo-quote, blockquote')) return;
+    var words = exaWords(line);
+    if (/\d/.test(words)) each(line, words);
+  });
+}
+
+/* change_check */
+
+var TRU_AMOUNT = '([€$£]?)\\s?(\\d[\\d.,]*\\d|\\d)\\s?(k|m|bn|b|million|billion|thousand)?(?![\\d:%])(?!\\s?(?:%|per ?cent|percent|am\\b|pm\\b))';
+var TRU_CHANGE = new RegExp('(?:\\bfrom|(?<!\\p{L})от)\\s+(?:about |around |roughly |just )?' + TRU_AMOUNT + '((?:\\s\\p{L}+){0,2}?)\\s+(?:to|на|до)\\s+(?:about |around |roughly |just )?' + TRU_AMOUNT, 'giu');
+var TRU_SCALE = /** @type {Record<string, number>} */ ({ k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 });
+
+/** @param {Element} body */
+function truChanges(body) {
+  var said = 0;
+  truSentences(body, function (line, whole) {
+    whole.split(/(?<=[.!?;])\s+(?=\p{Lu})/u).forEach(function (words) {
+      if (said >= 3 || /\b(?:per (?:year|month|annum|week|day)|a year|a month|each (?:year|month)|every (?:year|month)|annual(?:ly|i[sz]ed)?|yearly|monthly|cagr|compound|average|points?|pp)\b|на година|годишно|средно|пункт/i.test(words)) return;
+      TRU_CHANGE.lastIndex = 0;
+      var m = TRU_CHANGE.exec(words);
+      if (!m || TRU_CHANGE.exec(words)) return;
+      var pcts = words.match(/\d+(?:[.,]\d+)?\s?(?:%|per ?cent\b|percent\b)/gi);
+      if (!pcts || pcts.length !== 1) return;
+      var at = words.indexOf(pcts[0]), end = m.index + m[0].length, between = at > end ? words.slice(end, at) : words.slice(at + pcts[0].length, m.index);
+      // It is said about these two numbers only where nothing else stands between them.
+      if (at < end && at > m.index) return;
+      if (at > end ? !/^(?:\s\p{L}+){0,2}[\s,(:=–—-]*(?:(?:which|that|this|it|is|was|’s|'s|a|an|by|up|down|or|of|about|around|roughly|approximately|nearly|almost|over|more|than|just|change|rise|fall|increase|decrease|growth|jump|drop|gain|cut|това|е|с|около|ръст|спад|увеличение|намаление|от)[\s:]*|[~≈+−–-])*$/iu.test(between)
+        : !/^[\s,(:–—-]*(?:(?:increase|decrease|rise|fall|growth|jump|drop|gain|cut|reduction|discount|higher|lower|more|less|up|down|ръст|спад|увеличение|намаление|повече|по-малко|in|the|price|cost|sales|revenue|its?)[\s,(]*)*$/iu.test(between)) return;
+      if (/^\s?(?:of\b|от\b)/i.test(words.slice(at + pcts[0].length)) && at > end) return;
+      var a = smoSum(m[2] + '+0'), b = smoSum(m[6] + '+0'), is = Number(pcts[0].replace(/[^\d.,]/g, '').replace(',', '.'));
+      if (a == null || b == null || !a) return;
+      // 3 to 4 million: the first is in millions too. 1.000 is a thousand in much of Europe, and is left alone.
+      var ka = (m[3] || '').toLowerCase(), kb = (m[7] || '').toLowerCase();
+      if (/^\d{1,3}\.\d{3}$/.test(m[2]) || /^\d{1,3}\.\d{3}$/.test(m[6])) return;
+      a *= TRU_SCALE[ka || kb] || 1; b *= TRU_SCALE[kb] || 1;
+      if (ka && !kb) return;
+      if (m[1] && m[5] && m[1] !== m[5]) return;
+      // From 2020 to 2024 are years, not amounts.
+      if (!m[1] && !m[5] && !ka && !kb && a >= 1900 && a <= 2100 && b >= 1900 && b <= 2100) return;
+      var right = (b - a) / a * 100, off = Math.abs(Math.abs(right) - is), loose = /about|around|roughly|approx|nearly|almost|over|more than|~|≈|около|почти|над/i.test(words);
+      if (off <= Math.max(loose ? 2 : 0.6, Math.abs(right) * (loose ? 0.12 : 0.02))) return;
+      var good = Math.round(Math.abs(right) * 10) / 10;
+      if (!good && !is) return;
+      said += 1;
+      var from = m[0].replace(/^\S+\s+/, ''), way = right > 0 ? 'a rise of ' : right < 0 ? 'a fall of ' : '';
+      var two = 'From ' + from, got = way ? way + exaSay(good) + '%' : 'no change';
+      truLine(line, 'change_check', two + ' is ' + got + ', not ' + exaSay(is) + '%.', two + ' is ' + got + ', not ' + exaSay(is) + '%.');
+    });
+  });
+}
+
+/* span_check */
+
+var TRU_DAYS = new RegExp('(?:' + SMO_DAY + '|(?<![\\d:.,/-])(\\d{1,2})(?:st|nd|rd|th)?)\\s?(?:to|until|till|through|and|[-–—])\\s?' + SMO_DAY + '([^.!?\\d]{0,28}?)(\\d{1,3})[\\s-](days?|nights?)\\b', 'gi');
+var TRU_HOURS = new RegExp('(?<![\\d:.,])(' + SMO_CLOCK + '\\s?(?:to|until|till|and|[-–—])\\s?' + SMO_CLOCK + ')([^.!?\\d]{0,20}?)(\\d{1,2}(?:[.,]\\d+)?)\\s?(hours?|hrs?|h|minutes?|mins?|min)\\b(?:\\s?(?:and\\s)?(\\d{1,2})\\s?(?:minutes?|mins?|min|m)\\b)?', 'gi');
+
+/** The words that may stand between a span and its length. */
+var TRU_IS_IT = /^[\s,(:=–—-]*(?:(?:is|are|was|that|this|which|a|for|or|total|of|it|’s|'s|makes|lasts|about|exactly|only|just|all|the|full|stay|trip)[\s:,-]*)*$/i;
+/** And those after it that make it another one: 10 to 12 March, 5 days before Easter. */
+var TRU_NOT_IT = /^\s*(?:before|after|later|earlier|ahead|ago|from|notice|in advance|away|apart|of|a week|per|each|every|early|late)\b/i;
+
+/** @param {number} mins */
+function truSpan(mins) {
+  var h = Math.floor(mins / 60), m = mins % 60;
+  return (h ? h + (h === 1 ? ' hour' : ' hours') : '') + (h && m ? ' ' : '') + (m || !h ? m + (m === 1 ? ' minute' : ' minutes') : '');
+}
+
+/** @param {Element} body */
+function truSpans(body) {
+  var said = 0;
+  truSentences(body, function (line, words) {
+    var m;
+    if (/\b(?:business|working|week)[ -]?days?\b|работни/i.test(words)) return;
+    TRU_DAYS.lastIndex = 0;
+    while (said < 3 && (m = TRU_DAYS.exec(words))) {
+      // What stands between must say it is this span's own length: "is 12 days", "(12 days)".
+      if (!TRU_IS_IT.test(m[12]) || TRU_NOT_IT.test(words.slice(m.index + m[0].length))) continue;
+      var got = truDays(m[0]);
+      if (!got) continue;
+      var n = Number(m[13]), nights = /^night/i.test(m[14]);
+      if (n === got.days || (!nights && n === got.days + 1)) continue;
+      said += 1;
+      var is = nights ? got.days + (got.days === 1 ? ' night' : ' nights') : got.days + (got.days === 1 ? ' day' : ' days') + ', or ' + (got.days + 1) + ' counting both';
+      truLine(line, 'span_check', got.said + ' is ' + is + ', not ' + n + '.', got.said + ' is ' + is + ', not ' + n + '.');
+    }
+    if (/\b(?:flight|flies|depart|arriv|layover|break|lunch|local time|time zone|minus|less|with)\w*|полет|почивка|UTC|GMT/i.test(words)) return;
+    TRU_HOURS.lastIndex = 0;
+    while (said < 3 && (m = TRU_HOURS.exec(words))) {
+      if ((!m[3] && !m[4] && !m[6] && !m[7]) || !TRU_IS_IT.test(m[8]) || TRU_NOT_IT.test(words.slice(m.index + m[0].length))) continue;
+      var a = smoMinutes(m[2], m[3], m[4]), b = smoMinutes(m[5], m[6], m[7]);
+      if (a < 0 || b < 0) continue;
+      var says = /^h/i.test(m[10]) ? Number(m[9].replace(',', '.')) * 60 + Number(m[11] || 0) : Number(m[9]);
+      var is_ = ((b - a) % 1440 + 1440) % 1440;
+      // With no am or pm said, or only once, half a day either way may be what was meant.
+      var other = !m[4] || !m[7] ? [is_, (is_ + 720) % 1440] : [is_];
+      var slack = /about|around|roughly|~/i.test(m[8]) || /[.,]/.test(m[9]) ? 16 : 1;
+      if (!is_ || other.some(function (x) { return Math.abs(x - says) <= slack; })) continue;
+      said += 1;
+      var two = m[1].trim(), long = truSpan(!m[4] && m[7] && is_ > 720 ? is_ - 720 : is_);
+      truLine(line, 'span_check', two + ' is ' + long + ', not ' + truSpan(says) + '.', two + ' is ' + long + ', not ' + truSpan(says) + '.');
+    }
+  });
+}
+
+/** The two days of a span as they are written, and how many days lie from one to the other. @param {string} s */
+function truDays(s) {
+  var full = new RegExp(SMO_DAY, 'gi'), got = s.match(full) || [], one = new RegExp('^' + SMO_DAY + '$', 'i');
+  /** @param {string} x */
+  var read = function (x) { var m = one.exec(x.trim()); return m ? { d: m[1] || m[4], mo: m[2] || m[3], y: m[5] } : null; };
+  var last = got.length ? read(got[got.length - 1]) : null, first = got.length === 2 ? read(got[0]) : null;
+  if (!last || got.length > 2) return null;
+  if (!first) {
+    // 3 to 17 March: the month is said once.
+    var short = /(?:^|\D)(\d{1,2})(?:st|nd|rd|th)?\s?(?:to|until|till|through|and|[-–—])\s?/i.exec(s);
+    if (!short) return null;
+    first = { d: short[1], mo: last.mo, y: last.y };
+  }
+  var b = smoDay(last.d, last.mo, last.y), a = smoDay(first.d, first.mo, first.y || last.y);
+  if (!a || !b) return null;
+  var from = Date.UTC(a.y, a.m, a.d), to = Date.UTC(b.y, b.m, b.d);
+  // 28 December to 3 January goes over the new year.
+  if (from > to && !first.y) from = Date.UTC(b.y - 1, a.m, a.d);
+  if (from > to && !last.y) to = Date.UTC(b.y + 1, b.m, b.d);
+  var days = Math.round((to - from) / 86400000), over = from > Date.UTC(b.y, b.m, b.d) || to !== Date.UTC(b.y, b.m, b.d) || from !== Date.UTC(a.y, a.m, a.d);
+  // Over the new year only where it is plainly that, not two days said the wrong way round.
+  if (over && days > 120) return null;
+  if (days <= 0 || days > 400) return null;
+  var ends = s.lastIndexOf(got[got.length - 1]) + got[got.length - 1].length;
+  return { days: days, said: s.slice(0, ends).trim() };
+}
+
+/* twice_check */
+
+/** @param {Element} body @param {string} asked */
+function truTwice(body, asked) {
+  // Only where a list of different things was asked for: the steps of a plan may well repeat.
+  if (!/\b(?:list|ideas?|names?|suggest\w*|recommend\w*|options?|examples?|places?|books?|films?|movies?|songs?|restaurants?|tools?|best|top)\b|идеи|имена|предложи|препоръчай|примери|книги|филми|места/i.test(asked)
+    || /\b(?:steps?|how (?:do|to|can)|recipe|routine|schedule|itinerary|workout|agenda)\bстъпки|рецепта/i.test(asked)) return;
+  body.querySelectorAll('ul, ol').forEach(function (list) {
+    if (list.closest('li, .exa-notes, .smo-quote') || list.children.length < 3 || list.classList.contains('sources-list')) return;
+    var seen = /** @type {Record<string, number>} */ ({}), kids = Array.prototype.slice.call(list.children), found = false;
+    kids.forEach(function (/** @type {Element} */ li, /** @type {number} */ i) {
+      if (found) return;
+      var lead = li.querySelector(':scope > strong:first-child, :scope > p:first-child > strong:first-child'), words = exaWords(li);
+      // Its bold name, where it begins with one; else its words up to where it goes on to explain itself.
+      var name = (lead && words.indexOf(exaWords(lead)) === 0 ? exaWords(lead) : words.split(/\s[–—-]\s|:\s|\s\(/)[0]).replace(/[:.,;–—-]+$/, '').trim();
+      var key = name.toLowerCase().replace(/^(?:the|a|an)\s+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      if (key.length < 3 || name.length > 90) return;
+      if (seen[key]) {
+        found = true;
+        var where = seen[key] + ' and ' + (i + 1), long = kids.length > 6 ? ', at ' + where : '';
+        truLine(list, 'twice_check', '“' + name + '” is in this list twice' + long + '.', '“' + name + '” is in the list twice, at ' + where + '; put something else in place of the second.');
+      } else seen[key] = i + 1;
+    });
+  });
+}
+
+/* link_truth */
+
+var TRU_SITE = /^(?:https?:\/\/)?((?:[\w-]+\.)+(?:com|org|net|io|ai|co|uk|de|fr|bg|eu|gov|edu|app|dev|me|info|biz|es|it|nl|ch|at|pl|ro|gr|us|ca|au|jp|in|be|se|no|dk|fi|pt|ie|cz|tr|tv|shop|store|online|site))(?::\d+)?(?:[/?#]\S*)?$/i;
+
+var TRU_SHORT = /** @type {Record<string, string>} */ ({ 'youtu.be': 'youtube', 'goo.gl': 'google', 'x.com': 'twitter', 't.co': 'twitter', 'fb.com': 'facebook', 'fb.me': 'facebook', 'amzn.to': 'amazon', 'amzn.eu': 'amazon', 'lnkd.in': 'linkedin', 'wa.me': 'whatsapp', 'g.page': 'google', 'redd.it': 'reddit' });
+/** Whose site it is: the name before its ending. @param {string} host */
+function truOwner(host) {
+  var parts = host.split('.'), end = parts.length > 2 && /^(?:co|com|org|net|gov|ac|edu)$/.test(parts[parts.length - 2]) ? 3 : 2;
+  return TRU_SHORT[parts.slice(-2).join('.')] || parts[parts.length - end] || host;
+}
+
+/** @param {Element} body */
+function truLinks(body) {
+  body.querySelectorAll('a[href^="http"]').forEach(function (x) {
+    var a = /** @type {HTMLAnchorElement} */ (x), m = TRU_SITE.exec((a.textContent || '').trim());
+    if (!m || /^(?:asp|vb|ado)\.net$/i.test(m[1]) || a.nextElementSibling && a.nextElementSibling.classList.contains('tru-where')) return;
+    var says = m[1].toLowerCase().replace(/^www\./, ''), goes = a.hostname.toLowerCase().replace(/^www\./, '');
+    // The same company under another ending, or its own short address, is no surprise.
+    if (!goes || goes === says || goes.endsWith('.' + says) || says.endsWith('.' + goes) || truOwner(goes) === truOwner(says)) return;
+    a.title = 'Opens ' + goes;
+    a.after(el('span', 'smo-yours tru-where', ' (opens ' + goes + ')'));
+  });
+}
+
+/* iban_check */
+
+/** How long the number is in each country, by its first two letters (ISO 13616). */
+var TRU_LONG = /** @type {Record<string, number>} */ ({ AD: 24, AE: 23, AL: 28, AT: 20, AZ: 28, BA: 20, BE: 16, BG: 22, BH: 22, BR: 29, CH: 21, CR: 22, CY: 28, CZ: 24, DE: 22, DK: 18, DO: 28, EE: 20, ES: 24, FI: 18, FO: 18, FR: 27, GB: 22, GE: 22, GI: 23, GL: 18, GR: 27, GT: 28,
+  HR: 21, HU: 28, IE: 22, IL: 23, IS: 26, IT: 27, JO: 30, KW: 30, KZ: 20, LB: 28, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MD: 24, ME: 22, MK: 19, MT: 31, NL: 18, NO: 15, PK: 24, PL: 28, PT: 25, QA: 29, RO: 24, RS: 22, SA: 24, SE: 24, SI: 19, SK: 24, SM: 27, TN: 24, TR: 26, UA: 29, XK: 20 });
+var TRU_IBAN = /(?<![A-Za-z0-9])([A-Z]{2}\d{2}(?: ?[A-Z0-9]){8,34})(?![a-z0-9])/g;
+
+/** What is wrong with a bank account number, or ''. @param {string} words the number, and whatever capitals follow it @param {boolean} ended whether it is written to its end */
+function truIban(words, ended) {
+  var long = TRU_LONG[words.slice(0, 2)], groups = words.split(' '), s = '';
+  // An example's own made-up number is not a mistake.
+  if (!long || /X{4}|0{8}/.test(words.replace(/ /g, ''))) return '';
+  for (var i = 0; i < groups.length && s.length < long; i++) s += groups[i];
+  if (s.length < long) return ended && s.length > long - 6 ? 'It has ' + s.length + ' letters and digits, and one that starts with ' + s.slice(0, 2) + ' has ' + long + '.' : '';
+  if (s.length > long) return ended ? 'It has ' + s.length + ' letters and digits, and one that starts with ' + s.slice(0, 2) + ' has ' + long + '.' : '';
+  var turned = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, function (c) { return String(c.charCodeAt(0) - 55); }), left = 0;
+  for (var j = 0; j < turned.length; j++) left = (left * 10 + Number(turned[j])) % 97;
+  return left === 1 ? '' : 'A letter or a digit is wrong.';
+}
+
+/** The first mistyped number in some words. @param {string} words @param {boolean} writing whether the last one may still be being typed */
+function truIbanIn(words, writing) {
+  var m;
+  TRU_IBAN.lastIndex = 0;
+  while ((m = TRU_IBAN.exec(words))) {
+    var why = truIban(m[1], !writing || m.index + m[0].length < words.replace(/\s+$/, '').length);
+    if (why) return { number: m[1].length > 13 ? m[1].slice(0, 4) + ' … ' + m[1].replace(/ /g, '').slice(-4) : m[1], why: why };
+  }
+  return null;
+}
+
+/** @param {Element} body */
+function truBanks(body) {
+  var said = 0;
+  body.querySelectorAll('p, li, td, pre').forEach(function (line) {
+    if (said >= 3 || line.querySelector('p, li')) return;
+    var got = truIbanIn(line.tagName === 'PRE' ? line.textContent || '' : exaWords(line), false);
+    if (!got) return;
+    said += 1;
+    truLine(line.closest('.code-box') || line, 'iban_check', 'The bank account number ' + got.number + ' is mistyped: ' + got.why.charAt(0).toLowerCase() + got.why.slice(1) + ' Check it before you pay.', 'The bank account number ' + got.number + ' is mistyped; write it exactly as it was given to you, and say so if nobody gave it to you.');
+  });
+}
+
+/* --- flow_draw: a flowchart in Mermaid's signs, drawn --- */
+
+/** Its boxes and arrows, or null where a line of it is not understood. @param {string} code
+ * @returns {{across: boolean, back: boolean, nodes: Record<string, {id: string, words: string, shape: string}>, edges: {from: string, to: string, words: string, dash: boolean, head: boolean}[]} | null} */
+function truFlow(code) {
+  var lines = code.replace(/%%[^\n]*/g, '').split(/\n|;/).map(function (l) { return l.trim(); }).filter(Boolean);
+  var top = /^(?:graph|flowchart)(?:\s+(TB|TD|BT|LR|RL))?$/i.exec(lines[0] || '');
+  if (!top) return null;
+  var way = (top[1] || 'TB').toUpperCase();
+  /** @type {Record<string, {id: string, words: string, shape: string}>} */
+  var nodes = {};
+  /** @type {{from: string, to: string, words: string, dash: boolean, head: boolean}[]} */
+  var edges = [];
+  var SHAPE = [[/^\(\[([\s\S]*?)\]\)/, 'round'], [/^\(\(([\s\S]*?)\)\)/, 'round'], [/^\[\[([\s\S]*?)\]\]/, 'box'], [/^\[\(([\s\S]*?)\)\]/, 'round'], [/^\{\{([\s\S]*?)\}\}/, 'round'],
+    [/^\[\/([\s\S]*?)[/\\]\]/, 'box'], [/^\[\\([\s\S]*?)[/\\]\]/, 'box'], [/^\["([\s\S]*?)"\]/, 'box'], [/^\[([^\]]*)\]/, 'box'], [/^\("([\s\S]*?)"\)/, 'round'], [/^\(([^)]*)\)/, 'round'], [/^\{"([\s\S]*?)"\}/, 'ask'], [/^\{([^}]*)\}/, 'ask'], [/^>([^\]]*)\]/, 'box']];
+  /** @param {string} w */
+  var clean = function (w) { return w.trim().replace(/^"|"$/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&quot;|#quot;/g, '"').replace(/&amp;/g, '&').replace(/\*\*/g, '').replace(/\\n/g, '\n').trim(); };
+  var ok = true;
+  lines.slice(1).forEach(function (l) {
+    if (!ok || /^(?:end|style|classDef|class|linkStyle|click|direction|subgraph|accTitle|accDescr)\b/i.test(l)) return;
+    var rest = l;
+    /** @returns {string[] | null} */
+    var some = function () {
+      /** @type {string[]} */
+      var ids = [];
+      for (;;) {
+        rest = rest.trim();
+        var m = /^[\p{L}\p{N}_](?:[\p{L}\p{N}_.]|-(?![-.>]))*/u.exec(rest);
+        if (!m) return null;
+        var id = m[0], got = null;
+        rest = rest.slice(id.length);
+        for (var i = 0; i < SHAPE.length && !got; i++) {
+          got = /** @type {RegExp} */ (SHAPE[i][0]).exec(rest);
+          if (got) { nodes[id] = { id: id, words: clean(got[1]) || id, shape: String(SHAPE[i][1]) }; rest = rest.slice(got[0].length); }
+        }
+        if (!nodes[id]) nodes[id] = { id: id, words: id, shape: 'box' };
+        rest = rest.replace(/^:::\w+/, '').trim();
+        ids.push(id);
+        if (rest[0] !== '&') return ids;
+        rest = rest.slice(1);
+      }
+    };
+    var from = some();
+    if (!from) { ok = false; return; }
+    while (rest) {
+      var a = /^(<)?(--+|==+|-\.+-?)(>|x|o)?(?:\s*\|([^|]*)\|)?/.exec(rest), words = '';
+      var said = /^(--|==|-\.)\s+("[^"]*"|[^\s>|-][^|>]*?)\s*(--+|==+|\.+-)(>|x|o)?/.exec(rest);
+      if (said) { words = clean(said[2]); rest = rest.slice(said[0].length); }
+      else if (a) { words = clean(a[4] || ''); rest = rest.slice(a[0].length); }
+      else { ok = false; return; }
+      var to = some();
+      if (!to) { ok = false; return; }
+      var dash = said ? said[1] === '-.' : /\./.test(/** @type {RegExpExecArray} */ (a)[2]), head = !!(said ? said[4] : /** @type {RegExpExecArray} */ (a)[3]);
+      from.forEach(function (f) { /** @type {string[]} */ (to).forEach(function (t) { edges.push({ from: f, to: t, words: words, dash: dash, head: head }); }); });
+      from = to;
+    }
+  });
+  var count = Object.keys(nodes).length;
+  return ok && edges.length && count > 1 && count <= 80 && edges.length <= 160 ? { across: way === 'LR' || way === 'RL', back: way === 'BT' || way === 'RL', nodes: nodes, edges: edges } : null;
+}
+
+/** Words broken into lines that fit a box. @param {string} words @param {number} most */
+function truWrap(words, most) {
+  /** @type {string[]} */
+  var out = [];
+  words.split('\n').forEach(function (part) {
+    var line = '';
+    part.split(/\s+/).forEach(function (w) {
+      while (w.length > most) { if (line) { out.push(line); line = ''; } out.push(w.slice(0, most - 1) + '-'); w = w.slice(most - 1); }
+      if (line && (line + ' ' + w).length > most) { out.push(line); line = w; } else line = line ? line + ' ' + w : w;
+    });
+    if (line) out.push(line);
+  });
+  return out.length ? out : [''];
+}
+
+/** The flowchart as a picture. @param {NonNullable<ReturnType<typeof truFlow>>} flow @returns {SVGSVGElement} */
+function truFlowSvg(flow) {
+  var ids = Object.keys(flow.nodes), LINE = 19, NS = 'http://www.w3.org/2000/svg';
+  /** @type {Record<string, any>} */
+  var at = {};
+  ids.forEach(function (id) {
+    var n = flow.nodes[id], lines = truWrap(n.words, n.shape === 'ask' ? 18 : 24), long = Math.max.apply(null, lines.map(function (l) { return l.length; }));
+    var w = Math.max(64, long * 7.7 + 28), h = lines.length * LINE + 20;
+    if (n.shape === 'ask') { w = w * 1.3 + 26; h = h * 1.35 + 18; }
+    at[id] = { id: id, lines: lines, shape: n.shape, w: w, h: h, row: 0, out: [], into: [] };
+  });
+  // An arrow back to where the chart has been is drawn, but does not decide who stands above whom.
+  /** @type {Record<string, number>} */
+  var seen = {};
+  /** @type {Set<any>} */
+  var back = new Set();
+  /** @param {string} id */
+  var walk = function (id) {
+    seen[id] = 1;
+    flow.edges.forEach(function (e) { if (e.from !== id) return; if (seen[e.to] === 1) back.add(e); else if (!seen[e.to]) walk(e.to); });
+    seen[id] = 2;
+  };
+  ids.filter(function (id) { return !flow.edges.some(function (e) { return e.to === id && e.from !== id; }); }).concat(ids).forEach(function (id) { if (!seen[id]) walk(id); });
+  for (var pass = 0, moved = true; moved && pass < ids.length + 1; pass++) {
+    moved = false;
+    flow.edges.forEach(function (e) { if (!back.has(e) && at[e.to].row < at[e.from].row + 1) { at[e.to].row = at[e.from].row + 1; moved = true; } });
+  }
+  /** @type {any[][]} */
+  var rows = [];
+  ids.forEach(function (id) { (rows[at[id].row] = rows[at[id].row] || []).push(at[id]); });
+  /** Each arrow as the places it goes through, one a row. @type {{e: any, way: any[]}[]} */
+  var ways = flow.edges.map(function (e) {
+    var a = at[e.from], b = at[e.to], way = [a];
+    if (!back.has(e)) for (var r = a.row + 1; r < b.row; r++) { var d = { gap: true, w: 14, h: 0, row: r, out: [], into: [] }; rows[r].push(d); way.push(d); }
+    way.push(b);
+    if (!back.has(e)) for (var i = 1; i < way.length; i++) { way[i - 1].out.push(way[i]); way[i].into.push(way[i - 1]); }
+    return { e: e, way: way };
+  });
+  rows = rows.filter(Boolean);
+  // Each row in the order of what it hangs from, a few times over, so fewer arrows cross.
+  for (var turn = 0; turn < 6; turn++) {
+    var down = turn % 2 === 0, order = down ? rows.slice(1) : rows.slice(0, -1).reverse();
+    rows.forEach(function (r) { r.forEach(function (n, i) { n.i = i; }); });
+    order.forEach(function (r) {
+      r.forEach(function (n) { var by = down ? n.into : n.out; n.mid = by.length ? by.reduce(function (/** @type {number} */ s, /** @type {any} */ x) { return s + x.i; }, 0) / by.length : n.i; });
+      r.sort(function (a, b) { return a.mid - b.mid || a.i - b.i; });
+      r.forEach(function (n, i) { n.i = i; });
+    });
+  }
+  // Across: how far along its row (x where the chart goes down, y where it goes to the side). Deep: from row to row.
+  var across = flow.across, GAP = 28;
+  /** @param {any} n */
+  var broad = function (n) { return across ? n.h : n.w; };
+  /** @param {any} n */
+  var deep = function (n) { return across ? n.w : n.h; };
+  rows.forEach(function (r) { var x = 0; r.forEach(function (n) { n.x = x + broad(n) / 2; x += broad(n) + GAP; }); });
+  for (var t = 0; t < 14; t++) (t % 2 ? rows.slice().reverse() : rows).forEach(function (r) {
+    r.forEach(function (n) { var by = n.into.concat(n.out); if (by.length) n.want = by.reduce(function (/** @type {number} */ s, /** @type {any} */ x) { return s + x.x; }, 0) / by.length; else n.want = n.x; });
+    r.forEach(function (n, i) { n.x = i ? Math.max(n.want, r[i - 1].x + (broad(r[i - 1]) + broad(n)) / 2 + GAP) : n.want; });
+    for (var i = r.length - 2; i >= 0; i--) r[i].x = Math.min(r[i].x, r[i + 1].x - (broad(r[i + 1]) + broad(r[i])) / 2 - GAP);
+  });
+  var least = Math.min.apply(null, rows.map(function (r) { return Math.min.apply(null, r.map(function (n) { return n.x - broad(n) / 2; })); })), size = 0, y = 12;
+  rows.forEach(function (r, i) {
+    var high = Math.max.apply(null, r.map(deep));
+    // Room for the words on the arrows that leave this row.
+    var said = ways.reduce(function (s, w) { return w.e.words && w.way[0].row === (r[0] && r[0].row) ? Math.max(s, across ? Math.min(w.e.words.length, 24) * 7 + 14 : 18) : s; }, 0);
+    r.forEach(function (n) { n.x = n.x - least + 12; n.y = y + high / 2; size = Math.max(size, n.x + broad(n) / 2); });
+    y += high + (i < rows.length - 1 ? 40 + said : 12);
+  });
+  var loops = ways.filter(function (w) { return back.has(w.e); }).length, wide = size + 12 + (loops ? 30 + loops * 14 : 0), tall = y;
+  /** Where a point stands in the picture. @param {number} x @param {number} d @returns {[number, number]} */
+  var pt = function (x, d) { var dd = flow.back ? tall - d : d; return across ? [dd, x] : [x, dd]; };
+  /** @param {string} tag @param {Record<string, any>} attrs */
+  var svg = function (tag, attrs) { var n = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { n.setAttribute(k, String(attrs[k])); }); return n; };
+  var W = Math.ceil(across ? tall : wide), H = Math.ceil(across ? wide : tall);
+  var out = /** @type {SVGSVGElement} */ (svg('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, 'class': 'tru-flow', role: 'img' }));
+  out.setAttribute('aria-label', 'A flowchart: ' + flow.edges.slice(0, 30).map(function (e) { return flow.nodes[e.from].words + ' to ' + flow.nodes[e.to].words + (e.words ? ' (' + e.words + ')' : ''); }).join('; '));
+  /** @type {Element[]} */
+  var said = [];
+  var loop = 0;
+  /** @param {[number, number][]} p @param {any} e @param {[number, number]} label */
+  var draw = function (p, e, label) {
+    var d = 'M' + p[0].join(' ');
+    for (var i = 1; i < p.length; i += 3) d += 'C' + p[i].join(' ') + ' ' + p[i + 1].join(' ') + ' ' + p[i + 2].join(' ');
+    out.appendChild(svg('path', { d: d, 'class': 'tru-flow-line' + (e.dash ? ' dash' : '') }));
+    var end = p[p.length - 1], near = p[p.length - 2], turn_ = Math.atan2(end[1] - near[1], end[0] - near[0]);
+    if (e.head) out.appendChild(svg('path', { d: 'M0 0L-9 -5L-9 5Z', 'class': 'tru-flow-head', transform: 'translate(' + end.join(' ') + ') rotate(' + (turn_ * 180 / Math.PI) + ')' }));
+    if (!e.words) return;
+    var w = truWrap(e.words, 24), wide_ = Math.max.apply(null, w.map(function (l) { return l.length; })) * 6.6 + 10, g = svg('g', { transform: 'translate(' + label.join(' ') + ')' });
+    g.appendChild(svg('rect', { x: -wide_ / 2, y: -w.length * 8 - 1, width: wide_, height: w.length * 16 + 2, rx: 4, 'class': 'tru-flow-under' }));
+    w.forEach(function (l, i) { var x = svg('text', { y: (i - (w.length - 1) / 2) * 16 + 4, 'class': 'tru-flow-said' }); x.textContent = l; g.appendChild(x); });
+    said.push(g);
+  };
+  /** How deep a box reaches at a place along its side: a question's sides slope. @param {any} n @param {number} x */
+  var edge = function (n, x) { return deep(n) / 2 * (n.shape === 'ask' ? 1 - Math.min(1, Math.abs(x - n.x) / (broad(n) / 2)) : 1); };
+  /** Boxes from one side to the other, so the arrows between them do not cross. @param {any[]} all */
+  var sided = function (all) { return all.slice().sort(function (x, z) { return x.x - z.x; }); };
+  ways.forEach(function (w) {
+    var a = w.way[0], b = w.way[w.way.length - 1];
+    if (back.has(w.e)) {
+      // Round the outside, back to where it came from.
+      var far = size + 24 + 14 * loop++, ax = a.x + broad(a) / 2, bx = b.x + broad(b) / 2;
+      var mid = (a.y + b.y) / 2;
+      if (a === b) draw([pt(ax, a.y - 8), pt(ax + 34, a.y - 26), pt(ax + 34, a.y + 26), pt(ax, a.y + 8)], w.e, pt(ax + 30, a.y));
+      else draw([pt(ax, a.y), pt(far, a.y), pt(far, a.y), pt(far, mid), pt(far, b.y), pt(far, b.y), pt(bx, b.y)], w.e, pt(far - (across ? 0 : 10), mid));
+      return;
+    }
+    // Arrows that share a side leave it and reach it apart.
+    var leave = a.out.length > 1 ? (sided(a.out).indexOf(w.way[1]) - (a.out.length - 1) / 2) * Math.min(22, broad(a) * 0.6 / a.out.length) : 0;
+    var reach = b.into.length > 1 ? (sided(b.into).indexOf(w.way[w.way.length - 2]) - (b.into.length - 1) / 2) * Math.min(22, broad(b) * 0.6 / b.into.length) : 0;
+    /** @type {[number, number][]} */
+    var p = [pt(a.x + leave, a.y + edge(a, a.x + leave))];
+    var x0 = a.x + leave, y0 = a.y + edge(a, x0), first = [0, 0];
+    w.way.slice(1).forEach(function (n, i, all) {
+      var end = i === all.length - 1, x1 = end ? n.x + reach : n.x, y1 = end ? n.y - edge(n, x1) : n.y, half = (y0 + y1) / 2;
+      p.push(pt(x0, half), pt(x1, half), pt(x1, y1));
+      if (!i) first = [(x0 + x1) / 2, half];
+      x0 = x1; y0 = y1;
+    });
+    draw(p, w.e, pt(first[0], first[1]));
+  });
+  ids.forEach(function (id) {
+    var n = at[id], c = pt(n.x, n.y), g = svg('g', { transform: 'translate(' + c.join(' ') + ')', 'class': 'tru-flow-box ' + n.shape });
+    if (n.shape === 'ask') g.appendChild(svg('path', { d: 'M0 ' + -n.h / 2 + 'L' + n.w / 2 + ' 0L0 ' + n.h / 2 + 'L' + -n.w / 2 + ' 0Z' }));
+    else g.appendChild(svg('rect', { x: -n.w / 2, y: -n.h / 2, width: n.w, height: n.h, rx: n.shape === 'round' ? Math.min(n.h, n.w) / 2 : 7 }));
+    n.lines.forEach(function (/** @type {string} */ l, /** @type {number} */ i) { var x = svg('text', { y: (i - (n.lines.length - 1) / 2) * LINE + 5 }); x.textContent = l; g.appendChild(x); });
+    out.appendChild(g);
+  });
+  said.forEach(function (g) { out.appendChild(g); });
+  return out;
+}
+
+/** @param {Element} body */
+function truFlows(body) {
+  body.querySelectorAll('.code-box').forEach(function (box) {
+    var code = (box.querySelector('code') || box).textContent || '', lang = /** @type {HTMLElement} */ (box).dataset.lang || '';
+    if (!/^(?:mermaid|)$/.test(lang) || !/^\s*(?:%%[^\n]*\n\s*)*(?:graph|flowchart)\b/i.test(code) || box.nextElementSibling && box.nextElementSibling.matches('.tru-see')) return;
+    var flow = truFlow(code);
+    if (!flow) return;
+    var f = flow, b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-try tru-see', 'See the diagram'));
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      var old = document.getElementById('truFlowDlg');
+      if (old) old.remove();
+      var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'kn-table-dlg tru-flow-dlg')), head = el('div', 'kn-table-head'), close = /** @type {HTMLButtonElement} */ (el('button', 'ctl small kn-table-close', 'Close')), at = el('div', 'kn-table-body');
+      dlg.id = 'truFlowDlg';
+      dlg.setAttribute('aria-label', 'The diagram');
+      close.type = 'button';
+      close.addEventListener('click', function () { dlg.close(); });
+      head.append(close);
+      at.tabIndex = 0;
+      at.appendChild(truFlowSvg(f));
+      dlg.append(head, at);
+      dlg.addEventListener('close', function () { dlg.remove(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      // One wider than the window opens on its first box.
+      var one = at.querySelector('.tru-flow-box');
+      if (one && at.scrollWidth > at.clientWidth) { var b1 = one.getBoundingClientRect(), b2 = at.getBoundingClientRect(); at.scrollLeft = f.across && !f.back ? 0 : b1.left + b1.width / 2 - b2.left - b2.width / 2; }
+      close.focus();
+      truUsed('flow_draw', 'drawn', Object.keys(f.nodes).length + ' boxes');
+    });
+    box.after(b);
+  });
+}
+
+/* --- draft_diff: the words a rewritten text took out and put in --- */
+
+/** @param {string} s @returns {string[]} */
+function truSplit(s) { return s.match(/\n+|[\p{L}\p{N}][\p{L}\p{N}'’@.,:/-]*[\p{L}\p{N}]|[\p{L}\p{N}]|[^\s\p{L}\p{N}]/gu) || []; }
+
+/** The texts of a message: a quote, a box of words, or all of it. @param {Element} turn @returns {{words: string, at: Element, box: boolean}[]} */
+function truTexts(turn) {
+  /** @type {{words: string, at: Element, box: boolean}[]} */
+  var out = [];
+  answerBodies(turn).forEach(function (body) {
+    if (turn.classList.contains('user')) {
+      var raw = String(/** @type {any} */ (body).__raw || body.textContent || '');
+      // What was asked about the text, said over it, is not part of it.
+      out.push({ words: raw.replace(/^[^\n]{0,160}:\s*\n+/, ''), at: body, box: false });
+      return;
+    }
+    var at = body.querySelector(':scope > .b-text') || body, boxes = at.querySelectorAll('.smo-quote, .code-box.smo-words');
+    boxes.forEach(function (b) { out.push({ words: truBlockWords(b), at: b, box: true }); });
+    if (boxes.length) return;
+    var kids = Array.prototype.filter.call(at.children, function (/** @type {Element} */ k) { return !k.matches('.exa-check, .ctl, hr, .code-box, .tru-diff-is, .tru-serves'); });
+    if (kids.length > 1 && /:$/.test(exaWords(kids[0]))) kids.shift();
+    if (kids.length > 1 && /^(?:want|would you|let me know|i can|if you|do you want|shall i|i(?:’|')ve|changes?:)/i.test(exaWords(kids[kids.length - 1]))) kids.pop();
+    if (kids.length) out.push({ words: kids.map(truKidWords).join('\n'), at: kids[kids.length - 1], box: false });
+  });
+  return out;
+}
+
+/** A part of an answer as words, a list with a line for each of its points. @param {Element} k @returns {string} */
+function truKidWords(k) {
+  if (!k.matches('ul, ol')) return exaWords(k);
+  var dot = k.matches('ul') ? '\u2022 ' : '';
+  return Array.prototype.map.call(k.children, function (/** @type {Element} */ li) { return dot + exaWords(li); }).join('\n');
+}
+
+/** @param {Element} b */
+function truBlockWords(b) {
+  if (b.matches('.code-box')) return ((b.querySelector('code') || b).textContent || '').trim();
+  var kids = b.querySelectorAll('p, li, h3, h4, h5, h6');
+  return kids.length ? Array.prototype.filter.call(kids, function (/** @type {Element} */ k) { return !k.querySelector('p, li'); }).map(exaWords).join('\n') : exaWords(b);
+}
+
+/** How much of the shorter of two texts is in the other, from 0 to 1. @param {string[]} a @param {string[]} b */
+function truLike(a, b) {
+  var have = /** @type {Record<string, number>} */ ({}), both = 0, word = /[\p{L}\p{N}]/u;
+  a.forEach(function (w) { if (word.test(w)) have['$' + w.toLowerCase()] = (have['$' + w.toLowerCase()] || 0) + 1; });
+  b.forEach(function (w) { var k = '$' + w.toLowerCase(); if (have[k] > 0) { have[k] -= 1; both += 1; } });
+  var na = a.filter(function (w) { return word.test(w); }).length, nb = b.filter(function (w) { return word.test(w); }).length;
+  return na && nb ? both / Math.max(Math.min(na, nb), Math.max(na, nb) * 0.45) : 0;
+}
+
+/** What stays, goes and comes, in the order it is read. @param {string[]} a @param {string[]} b @returns {[number, string[]][]} */
+function truChangesOf(a, b) {
+  var n = a.length, m = b.length, grid = new Uint16Array((n + 1) * (m + 1)), i, j;
+  for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) grid[i * (m + 1) + j] = a[i] === b[j] ? grid[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(grid[(i + 1) * (m + 1) + j], grid[i * (m + 1) + j + 1]);
+  /** @type {[number, string[]][]} */
+  var out = [];
+  /** @param {number} k @param {string} w */
+  var put = function (k, w) { var l = out[out.length - 1]; if (l && l[0] === k) l[1].push(w); else out.push([k, [w]]); };
+  for (i = 0, j = 0; i < n || j < m;) {
+    if (i < n && j < m && a[i] === b[j]) { put(0, a[i]); i++; j++; }
+    else if (i < n && (j >= m || grid[(i + 1) * (m + 1) + j] >= grid[i * (m + 1) + j + 1])) put(-1, a[i++]);
+    else put(1, b[j++]);
+  }
+  // One small word left between two changes reads as part of them.
+  for (i = 1; i < out.length - 1; i++) {
+    var o = out[i];
+    if (o[0] === 0 && o[1].length <= 1 && o[1][0] !== '\n' && !/^\n/.test(o[1][0]) && out[i - 1][0] && out[i + 1][0]) { out.splice(i, 1, [-1, o[1].slice()], [1, o[1].slice()]); i++; }
+  }
+  /** @type {[number, string[]][]} */
+  var made = [];
+  for (i = 0; i < out.length;) {
+    if (!out[i][0]) { made.push(out[i++]); continue; }
+    /** @type {string[]} */
+    var gone = [], come = [];
+    for (; i < out.length && out[i][0]; i++) { if (out[i][0] < 0) gone = gone.concat(out[i][1]); else come = come.concat(out[i][1]); }
+    if (gone.length) made.push([-1, gone]);
+    if (come.length) made.push([1, come]);
+  }
+  return made;
+}
+
+/** Words put together again as they are written. @param {string[]} words */
+function truJoin(words) {
+  return words.reduce(function (s, w) { return s + (!s || /^\n/.test(w) || /\n$/.test(s) || /^[.,;:!?)\]”’%…]/.test(w) || /[(\[“‘$€£/@#-]$/.test(s) ? '' : ' ') + w; }, '');
+}
+
+/** @param {Element} turn */
+function truDrafts(turn) {
+  truTexts(turn).forEach(function (mine) {
+    var b = truSplit(mine.words), n = turn.previousElementSibling, looked = 0, best = /** @type {any} */ (null);
+    if (b.length < 20 || b.length > 1600 || mine.at.nextElementSibling && mine.at.nextElementSibling.matches('.tru-diff')) return;
+    for (; n && looked < 12; n = n.previousElementSibling) {
+      if (!n.classList.contains('turn') || n.classList.contains('typing')) continue;
+      looked += 1;
+      var is = n.classList.contains('user');
+      truTexts(n).forEach(function (old) {
+        var a = truSplit(old.words);
+        if (a.length < 20 || a.length > 1600 || a.join(' ') === b.join(' ')) return;
+        var like = truLike(a, b);
+        // The version Rouh wrote before comes first, the nearest; the person's own text is where there was none.
+        if (like >= 0.55 && (!best || (best.his && !is))) best = { a: a, his: is };
+      });
+      if (best && !best.his) break;
+    }
+    if (!best) return;
+    var from = best, go = /** @type {HTMLButtonElement} */ (el('button', 'ctl small tru-diff', 'What changed'));
+    go.type = 'button';
+    go.setAttribute('aria-expanded', 'false');
+    go.addEventListener('click', function () {
+      var open = go.nextElementSibling && go.nextElementSibling.matches('.tru-diff-is') ? go.nextElementSibling : null;
+      if (open) { open.remove(); go.setAttribute('aria-expanded', 'false'); return; }
+      var box = el('div', 'tru-diff-is'), words = el('div', 'tru-diff-words'), all = truChangesOf(from.a, b);
+      box.appendChild(el('p', 'tru-diff-from', from.his ? 'Next to the text you sent' : 'Next to the version before'));
+      all.forEach(function (p, i) {
+        var text = truJoin(p[1]), next = all[i + 1];
+        // A line that only ends elsewhere is not a change to see.
+        if (p[0] && !text.trim()) { if (p[0] > 0) words.appendChild(document.createTextNode(text)); return; }
+        var tag = p[0] < 0 ? 'del' : p[0] > 0 ? 'ins' : 'span';
+        words.appendChild(el(tag, p[0] < 0 ? 'tru-out' : p[0] > 0 ? 'tru-in' : null, text));
+        if (next && !/\n$/.test(text) && !/^[\n.,;:!?)\]”’%…]/.test(next[1][0]) && !/[(\[“‘$€£/@#-]$/.test(text)) words.appendChild(document.createTextNode(' '));
+      });
+      box.appendChild(words);
+      go.after(box);
+      go.setAttribute('aria-expanded', 'true');
+      truUsed('draft_diff', 'opened', b.length + ' words');
+    });
+    mine.at.after(go);
+  });
+}
+
+/* --- serves_scale --- */
+
+var TRU_SERVES = /(?:\b(?:serves|servings?|makes|yields?)[\s:*]*(?:about\s+)?(\d{1,2})\b(?!\s*[-–]\s*\d)|\b(?:for|serves)\s+(\d{1,2})\s+(?:people|persons|servings|portions)\b|\b(\d{1,2})\s+(?:servings|portions)\b|порции\s*[:*]*\s*(\d{1,2})|за\s+(\d{1,2})\s+(?:души|порции|човека))/i;
+var TRU_PARTS = /** @type {Record<string, number>} */ ({ '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 });
+var TRU_HOW = '(\\d+\\s?[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\\d+\\s\\d\\/\\d|\\d\\/\\d|\\d+(?:[.,]\\d+)?)';
+var TRU_MEASURE = 'kg|g|gr|grams?|mg|ml|cl|dl|l|lit(?:er|re)s?|oz|ounces?|lbs?|pounds?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|г|гр|кг|мл|л|ч\\.\\s?л|с\\.\\s?л|ч\\.\\s?ч';
+/** An amount at the start of a line, or after its name: "200 g flour", "Flour: 200 g". */
+var TRU_FIRST = new RegExp('^((?:\\*\\*)?(?:[^\\d½¼¾⅓⅔⅛:–—(]{2,40}(?::|\\s[–—-])(?:\\*\\*)?\\s*)?(?:\\*\\*)?(?:about |around |~)?)' + TRU_HOW + '(?:(\\s?[-–]\\s?|\\sto\\s)' + TRU_HOW + ')?(?!\\s?(?:min|hours?|hrs?|%|°))(?=\\s?(?:' + TRU_MEASURE + ')(?![\\p{L}])|\\s|\\*|$|[x×])', 'iu');
+
+/** @param {string} s */
+function truHow(s) {
+  var whole = /^(\d+)\s?([½¼¾⅓⅔⅛])$/.exec(s), mixed = /^(?:(\d+)\s)?(\d)\/(\d)$/.exec(s);
+  if (TRU_PARTS[s]) return TRU_PARTS[s];
+  if (whole) return Number(whole[1]) + TRU_PARTS[whole[2]];
+  if (mixed) return Number(mixed[1] || 0) + Number(mixed[2]) / Number(mixed[3]);
+  return Number(s.replace(',', '.'));
+}
+
+/** An amount as a cook would write it. @param {number} n @param {boolean} metric */
+function truCook(n, metric) {
+  if (metric && n >= 10) return String(n >= 100 ? Math.round(n / 5) * 5 : Math.round(n));
+  if (metric) return String(Math.round(n * 100) / 100);
+  var whole = Math.floor(n + 0.06), left = n - whole, best = '', near = 0.07;
+  if (n >= 10 || Math.abs(left) <= 0.06) return String(Math.max(1, Math.round(n)));
+  Object.keys(TRU_PARTS).forEach(function (k) { var off = Math.abs(TRU_PARTS[k] - left); if (off < near) { near = off; best = k; } });
+  return best ? (whole || '') + best : String(Math.round(n * 10) / 10);
+}
+
+/** One line of a recipe for another number of people; null where it has no amount to change. @param {string} line @param {number} by */
+function truScale(line, by) {
+  var m = TRU_FIRST.exec(line);
+  if (!m) return null;
+  var rest = line.slice(m[0].length), unit = new RegExp('^\\s?(' + TRU_MEASURE + ')(?![\\p{L}])', 'iu').exec(rest), metric = !!unit && /^(?:kg|g|gr|grams?|mg|ml|cl|dl|l|lit(?:er|re)s?|г|гр|кг|мл|л)$/i.test(unit[1]);
+  // The same amount said a second way goes with it; the size of one tin does not.
+  if (unit) rest = rest.replace(new RegExp('^(' + unit[0].replace(/[.]/g, '\\.') + '\\s*[(/]\\s*(?:about |~)?)' + TRU_HOW + '(\\s?)(' + TRU_MEASURE + ')(?![\\p{L}])', 'iu'), function (_, a, n, gap, u) {
+    return a + truCook(truHow(n) * by, /^(?:kg|g|gr|grams?|mg|ml|cl|dl|l)$/i.test(u)) + gap + u; });
+  return m[1] + truCook(truHow(m[2]) * by, metric) + (m[4] ? m[3] + truCook(truHow(m[4]) * by, metric) : '') + rest;
+}
+
+/** How many a recipe is for now, by the answer's own words, so a drawing over again keeps it. @type {Record<string, {was: number, now: number}>} */
+var TRU_FOR = {};
+
+/** @param {Element} body @param {Element} at */
+function truRecipe(body, at) {
+  if (at.querySelector('.tru-serves')) return;
+  var raw = String(/** @type {any} */ (body).__raw || ''), m = TRU_SERVES.exec(exaWords(at)), was = m ? Number(m[1] || m[2] || m[3] || m[4] || m[5]) : 0;
+  if (!(was >= 1 && was <= 48)) return;
+  var lists = Array.prototype.filter.call(at.querySelectorAll('ul'), function (/** @type {Element} */ l) {
+    if (l.closest('li') || l.children.length < 3) return false;
+    var with_ = Array.prototype.filter.call(l.children, function (/** @type {Element} */ li) { return !!TRU_FIRST.exec(exaWords(li)); }).length;
+    // A list of amounts: most of its lines begin with one, and some are measured as food is.
+    return with_ >= l.children.length * 0.55 && new RegExp('\\d\\s?(?:' + TRU_MEASURE + ')(?![\\p{L}])|\\b(?:cloves?|eggs?|onions?|pinch|handful|tins?|cans?|slices?)\\b|скилидк|яйц|лук', 'iu').test(exaWords(l));
+  });
+  if (!lists.length) return;
+  var key = exaKey(raw), row = el('div', 'tru-serves'), less = /** @type {HTMLButtonElement} */ (el('button', 'ctl small tru-less', '−')), more = /** @type {HTMLButtonElement} */ (el('button', 'ctl small tru-more', '+')), said = el('b', null, '');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'How many the amounts are for');
+  said.setAttribute('role', 'status');
+  less.type = more.type = 'button';
+  less.setAttribute('aria-label', 'For one fewer');
+  more.setAttribute('aria-label', 'For one more');
+  row.append(el('span', null, 'Amounts for'), less, said, more);
+  /** Each line's own amount, the piece of text it stands in. @type {{text: Text, was: string}[]} */
+  var lines = [];
+  lists.forEach(function (/** @type {Element} */ l) {
+    Array.prototype.forEach.call(l.children, function (/** @type {Element} */ li) {
+      var walk = document.createTreeWalker(li, NodeFilter.SHOW_TEXT), t, before = '';
+      while ((t = /** @type {Text | null} */ (walk.nextNode()))) {
+        if (/[\d½¼¾⅓⅔⅛]/.test(t.data)) { lines.push({ text: t, was: t.data }); if (!TRU_FIRST.test(t.data.replace(/^\s+/, ''))) lines.pop(); return; }
+        before += t.data;
+        if (before.length > 60) return;
+      }
+    });
+  });
+  if (!lines.length) return;
+  // The words that say how many it serves change with it.
+  var serves = smoTexts(at, 'li, table, .exa-check, .tru-serves', TRU_SERVES)[0], servesWas = serves ? serves.data : '';
+  var show = function (/** @type {number} */ now_) {
+    TRU_FOR[key] = { was: was, now: now_ };
+    said.textContent = String(now_);
+    less.disabled = now_ <= 1;
+    less.title = now_ <= 1 ? 'It is for one already' : '';
+    more.disabled = now_ >= 60;
+    if (serves) serves.data = truServes(servesWas, now_);
+    lines.forEach(function (x) {
+      var pad = /^\s*/.exec(x.was), got = now_ === was ? null : truScale(x.was.replace(/^\s+/, ''), now_ / was);
+      x.text.data = got == null ? x.was : (pad ? pad[0] : '') + got;
+      var li = x.text.parentElement && x.text.parentElement.closest('li');
+      if (li) li.classList.toggle('tru-scaled', got != null);
+    });
+  };
+  var step = function (/** @type {number} */ by) { show(Math.max(1, Math.min(60, TRU_FOR[key].now + by))); truUsed('serves_scale', 'scaled', 'for ' + TRU_FOR[key].now); };
+  less.addEventListener('click', function () { step(-1); });
+  more.addEventListener('click', function () { step(1); });
+  lists[0].before(row);
+  show(TRU_FOR[key] ? TRU_FOR[key].now : was);
+}
+
+/** @param {string} words @param {number} n */
+function truServes(words, n) { return words.replace(TRU_SERVES, function (w) { return w.replace(/\d{1,2}/, String(n)); }); }
+
+/** An answer's words with its recipe's amounts as they stand on the screen. @param {any} body @param {string} words */
+function truScaled(body, words) {
+  var is = body && truOn('serves_scale') ? TRU_FOR[exaKey(String(body.__raw || ''))] : null;
+  if (!is || is.now === is.was) return words;
+  var by = is.now / is.was;
+  return words.split('\n').map(function (l) {
+    var m = /^(\s{0,3}[-*•+]\s+)(.*)$/.exec(l), got = m ? truScale(m[2], by) : null;
+    return m && got != null ? m[1] + got : l;
+  }).join('\n').replace(/^[\s\S]*$/, function (all) { return truServes(all, /** @type {any} */ (is).now); });
+}
+
+/* --- rows_differ and col_copy, in a table opened at full size --- */
+
+/** @param {HTMLElement} dlg @param {HTMLElement} body @param {HTMLTableElement} table */
+function truTableDress(dlg, body, table) {
+  var head = table.tHead ? table.tHead.rows[0] : null, rows = handyRows(table), foot = dlg.querySelector('.kn-table-foot'), size = dlg.querySelector('.kn-table-size');
+  if (!head || rows.length < 2 || head.cells.length < 2) return;
+  if (!foot) { foot = el('div', 'kn-table-foot'); dlg.appendChild(foot); }
+  var at = foot, titles = Array.prototype.map.call(head.cells, handyCell);
+  /** @param {string} cls @param {string} words */
+  var add = function (cls, words) {
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small ' + cls, words));
+    b.type = 'button';
+    at.appendChild(b);
+    return b;
+  };
+  if (truOn('rows_differ') && titles.length >= 3 && rows.length >= 3) {
+    var same = rows.filter(function (r) {
+      var cells = Array.prototype.slice.call(r.cells, 1).map(function (/** @type {HTMLTableCellElement} */ c) { return handyCell(c).toLowerCase().replace(/[.\s]+$/, ''); });
+      return cells.length >= 2 && !!cells[0] && cells.every(function (/** @type {string} */ c) { return c === cells[0]; });
+    });
+    if (same.length && same.length < rows.length) {
+      var only = add('tru-only', 'Only what differs'), was = '';
+      only.setAttribute('aria-pressed', 'false');
+      only.addEventListener('click', function () {
+        var on = only.getAttribute('aria-pressed') !== 'true';
+        only.setAttribute('aria-pressed', String(on));
+        same.forEach(function (r) { r.classList.toggle('tru-off', on); });
+        if (size) { if (on) was = size.textContent || ''; size.textContent = on ? (rows.length - same.length) + ' of ' + rows.length + ' rows differ' : was; }
+        // The bars or the turned table are drawn from the rows that are left.
+        var again = /** @type {any} */ (dlg).__exaAgain;
+        if (again) again();
+        body.scrollTop = 0;
+        if (on) truUsed('rows_differ', 'kept', same.length + ' rows left out');
+      });
+    }
+  }
+  if (truOn('col_copy')) {
+    var pick = add('tru-col-copy', 'Copy one column'), row = el('div', 'exa-cols tru-cols');
+    pick.setAttribute('aria-expanded', 'false');
+    row.hidden = true;
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Which column to copy');
+    titles.forEach(function (/** @type {string} */ t, /** @type {number} */ i) {
+      if (!t && i) return;
+      var name = t || 'First column', b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small tru-col', name)), back = 0;
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        // The rows that are on the screen, in the order they stand in.
+        var got = handyRows(table).filter(function (r) { return !r.hidden && !r.classList.contains('tru-off') && !handyTotalRow(r); }).map(function (r) { return handyCell(r.cells[i]); }).filter(Boolean);
+        setlCopy(Promise.resolve(got.join('\n'))).then(function (ok) {
+          b.textContent = ok ? 'Copied ' + got.length : 'Not copied';
+          window.clearTimeout(back);
+          back = window.setTimeout(function () { b.textContent = name; }, 5000);
+          if (ok) truUsed('col_copy', 'copied', got.length + ' rows');
+        });
+      });
+      row.appendChild(b);
+    });
+    pick.addEventListener('click', function () { row.hidden = !row.hidden; pick.setAttribute('aria-expanded', String(!row.hidden)); });
+    at.appendChild(row);
+  }
+}
+
+/* same_name, asked by app/chathome.js: what was last written in a chat that shares its name. @param {HTMLElement} row @param {HTMLElement} b @param {any} c */
+function truSameName(row, b, c) {
+  if (!truOn('same_name') || !c.last_said) return null;
+  var line = el('span', 'chm-line tru-said', '“' + c.last_said + '”');
+  line.title = 'What you last wrote in this chat';
+  b.addEventListener('click', function () { truUsed('same_name', 'opened', ''); });
+  row.appendChild(line);
+  return line;
+}
+
+/* --- dressed, and counted as seen --- */
+
+var TRU_READ = /** @type {Record<string, string>} */ ({ note_box: '.tru-note', key_caps: '.tru-key', code_colour: '.tru-coloured', change_check: '[data-tru="change_check"]', span_check: '[data-tru="span_check"]',
+  twice_check: '[data-tru="twice_check"]', link_truth: '.tru-where', iban_check: '[data-tru="iban_check"]' });
+/** @type {IntersectionObserver | null} */
+var TRU_EYE = null;
+var TRU_TOLD = /** @type {Record<string, boolean>} */ ({});
+
+function truWatch() {
+  var tr = $('transcript');
+  if (!tr || !window.IntersectionObserver) return;
+  if (!TRU_EYE) TRU_EYE = new IntersectionObserver(function (rows) {
+    rows.forEach(function (r) {
+      var n = /** @type {any} */ (r.target);
+      window.clearTimeout(n.__truRead);
+      if (!r.isIntersecting) return;
+      n.__truRead = window.setTimeout(function () {
+        var name = n.__truName;
+        if (TRU_TOLD[name] || !n.isConnected || document.visibilityState !== 'visible') return;
+        TRU_TOLD[name] = true;
+        truUsed(name, /^(?:note_box|key_caps|code_colour)$/.test(name) ? 'read' : 'seen', '');
+      }, 2000);
+    });
+  });
+  var eye = TRU_EYE;
+  Object.keys(TRU_READ).forEach(function (name) {
+    if (!truOn(name) || TRU_TOLD[name]) return;
+    var n = 0;
+    tr && tr.querySelectorAll('.turn.assistant > .turn-body').forEach(function (b) {
+      var x = /** @type {any} */ (b.querySelector(TRU_READ[name]));
+      if (!x || x.__truName || n++ > 40) return;
+      x.__truName = name;
+      eye.observe(x);
+    });
+  });
+}
+
+/** @type {WeakSet<Element>} */
+var TRU_DONE = new WeakSet();
+
+function truDress() {
+  answersDone().forEach(function (turn) {
+    /** @type {string | null} */
+    var asked = null;
+    var fresh = false;
+    answerBodies(turn).forEach(function (body) {
+      var at = body.querySelector(':scope > .b-text') || body;
+      if (TRU_DONE.has(at) || !at.textContent) return;
+      TRU_DONE.add(at);
+      fresh = true;
+      if (asked == null) asked = exaAsked(turn);
+      if (truOn('change_check')) truChanges(at);
+      if (truOn('span_check')) truSpans(at);
+      if (truOn('twice_check')) truTwice(at, asked);
+      if (truOn('iban_check')) truBanks(at);
+      truFix(at);
+      if (truOn('link_truth')) truLinks(at);
+      if (truOn('serves_scale')) truRecipe(body, at);
+      if (truOn('flow_draw')) truFlows(at);
+      if (truOn('code_colour')) truColours(at);
+      if (truOn('key_caps')) truKeyCaps(at);
+    });
+    if (fresh && truOn('draft_diff')) truDrafts(turn);
+  });
+  truWatch();
+}
+
+if (TRUE_.on.length && $('transcript')) {
+  (function () {
+    var timer = 0;
+    new MutationObserver(function () {
+      window.clearTimeout(timer);
+      // After last night's checks, which these stand beside.
+      timer = window.setTimeout(truDress, 1200);
+    }).observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+    window.setTimeout(truDress, 1500);
+  }());
+}
+
+if (truOn('fold_drawn')) document.addEventListener('toggle', function (e) {
+  var d = e.target instanceof HTMLDetailsElement && e.target.matches('#transcript .tru-fold') ? e.target : null;
+  if (d && d.open) truUsed('fold_drawn', 'opened', '');
+}, true);
+
+/* --- in the message box: unit_typed, zone_typed, iban_check, lines_list, word_all, up_older --- */
+
+/** Each measure: what it measures, and how many of that one's own it is. */
+var TRU_UNITS = /** @type {[RegExp, string, number, string][]} */ ([
+  [/^(?:km|kilomet(?:er|re)s?|километр[аи]?|км)$/i, 'long', 1000, 'km'], [/^(?:m|met(?:er|re)s?|метр[аи]?|м)$/i, 'long', 1, 'm'], [/^(?:cm|centimet(?:er|re)s?|см)$/i, 'long', 0.01, 'cm'], [/^(?:mm|millimet(?:er|re)s?|мм)$/i, 'long', 0.001, 'mm'],
+  [/^(?:mi|miles?|мил[яи])$/i, 'long', 1609.344, 'miles'], [/^(?:yd|yards?)$/i, 'long', 0.9144, 'yards'], [/^(?:ft|foot|feet)$/i, 'long', 0.3048, 'ft'], [/^(?:in|inch|inches|инча?)$/i, 'long', 0.0254, 'inches'],
+  [/^(?:kg|kilos?|kilograms?|кг|кила?)$/i, 'heavy', 1000, 'kg'], [/^(?:g|grams?|г|гр|грама?)$/i, 'heavy', 1, 'g'], [/^(?:lbs?|pounds?)$/i, 'heavy', 453.59237, 'lb'], [/^(?:oz|ounces?)$/i, 'heavy', 28.349523, 'oz'], [/^(?:stones?)$/i, 'heavy', 6350.29318, 'stone'], [/^(?:tonnes?|tons?|тона?)$/i, 'heavy', 1e6, 'tonnes'],
+  [/^(?:l|lit(?:er|re)s?|л|литр[аи]?)$/i, 'full', 1000, 'L'], [/^(?:ml|millilit(?:er|re)s?|мл)$/i, 'full', 1, 'ml'], [/^(?:gal|gallons?)$/i, 'full', 3785.411784, 'US gallons'], [/^(?:cups?)$/i, 'full', 236.588, 'cups'], [/^(?:tbsp|tablespoons?)$/i, 'full', 14.7868, 'tbsp'], [/^(?:tsp|teaspoons?)$/i, 'full', 4.92892, 'tsp'],
+  [/^(?:kph|km\/h|kmh)$/i, 'fast', 1, 'km/h'], [/^(?:mph)$/i, 'fast', 1.609344, 'mph'], [/^(?:knots?)$/i, 'fast', 1.852, 'knots'],
+  [/^(?:sqm|m2|m²|square met(?:er|re)s?|кв\.? ?м)$/i, 'wide', 1, 'm²'], [/^(?:sqft|sq ft|ft2|ft²|square (?:feet|foot))$/i, 'wide', 0.09290304, 'sq ft'], [/^(?:acres?)$/i, 'wide', 4046.8564, 'acres'], [/^(?:ha|hectares?|хектара?)$/i, 'wide', 10000, 'hectares'],
+  [/^(?:minutes?|mins?|минут[аи]?)$/i, 'time', 60, 'minutes'], [/^(?:hours?|hrs?|часа?)$/i, 'time', 3600, 'hours'], [/^(?:days?|дни|ден|дена)$/i, 'time', 86400, 'days'], [/^(?:weeks?|седмиц[аи])$/i, 'time', 604800, 'weeks'], [/^(?:seconds?|secs?|секунд[аи]?)$/i, 'time', 1, 'seconds'],
+  [/^(?:°?c|celsius|целзий)$/i, 'warm', 0, '°C'], [/^(?:°?f|fahrenheit|фаренхайт)$/i, 'warm', 1, '°F'] ]);
+var TRU_UNIT = '((?:square |sq |кв\\.? ?)?[\\p{L}°][\\p{L}²2/]*)';
+var TRU_INTO = new RegExp('(?:^|[\\s(,;:])([-−]?\\d[\\d.,]*)\\s?' + TRU_UNIT + '\\s+(?:in|to|into|в|във|на)\\s+' + TRU_UNIT + '\\s?\\??$', 'iu');
+
+/** A measure in another, from the words up to the caret, or ''. @param {string} before */
+function truInto(before) {
+  var m = TRU_INTO.exec(before.slice(-80));
+  if (!m) return '';
+  var a = TRU_UNITS.filter(function (u) { return u[0].test(/** @type {any} */ (m)[2]); })[0], b = TRU_UNITS.filter(function (u) { return u[0].test(/** @type {any} */ (m)[3]); })[0];
+  var n = smoSum(m[1].replace('−', '-').replace(/[.,]$/, '') + '+0');
+  if (!a || !b || a === b || a[1] !== b[1] || n == null) return '';
+  var is = a[1] === 'warm' ? (b[2] ? n * 9 / 5 + 32 : (n - 32) * 5 / 9) : n * a[2] / b[2], size = Math.abs(is);
+  return is.toLocaleString(undefined, { maximumFractionDigits: size >= 100 ? 0 : size >= 10 ? 1 : size >= 0.1 ? 2 : 5 }) + ' ' + b[3];
+}
+
+/** Cities and countries people say, with the clock they follow; the rest are the clocks' own cities. */
+var TRU_PLACES = /** @type {Record<string, string>} */ ({ 'san francisco': 'America/Los_Angeles', seattle: 'America/Los_Angeles', 'las vegas': 'America/Los_Angeles', 'san diego': 'America/Los_Angeles', california: 'America/Los_Angeles', la: 'America/Los_Angeles', washington: 'America/New_York', boston: 'America/New_York', miami: 'America/New_York', atlanta: 'America/New_York', philadelphia: 'America/New_York', nyc: 'America/New_York', florida: 'America/New_York',
+  austin: 'America/Chicago', dallas: 'America/Chicago', houston: 'America/Chicago', texas: 'America/Chicago', montreal: 'America/Toronto', hawaii: 'Pacific/Honolulu', mumbai: 'Asia/Kolkata', delhi: 'Asia/Kolkata', 'new delhi': 'Asia/Kolkata', bangalore: 'Asia/Kolkata', bengaluru: 'Asia/Kolkata', kolkata: 'Asia/Kolkata', india: 'Asia/Kolkata', beijing: 'Asia/Shanghai', shenzhen: 'Asia/Shanghai', china: 'Asia/Shanghai', japan: 'Asia/Tokyo', osaka: 'Asia/Tokyo', korea: 'Asia/Seoul', 'south korea': 'Asia/Seoul',
+  uk: 'Europe/London', england: 'Europe/London', scotland: 'Europe/London', manchester: 'Europe/London', edinburgh: 'Europe/London', ireland: 'Europe/Dublin', germany: 'Europe/Berlin', munich: 'Europe/Berlin', hamburg: 'Europe/Berlin', frankfurt: 'Europe/Berlin', france: 'Europe/Paris', lyon: 'Europe/Paris', italy: 'Europe/Rome', milan: 'Europe/Rome', spain: 'Europe/Madrid', barcelona: 'Europe/Madrid', bulgaria: 'Europe/Sofia', varna: 'Europe/Sofia', plovdiv: 'Europe/Sofia', greece: 'Europe/Athens', turkey: 'Europe/Istanbul', poland: 'Europe/Warsaw', netherlands: 'Europe/Amsterdam', switzerland: 'Europe/Zurich', geneva: 'Europe/Zurich', austria: 'Europe/Vienna', sweden: 'Europe/Stockholm', norway: 'Europe/Oslo', denmark: 'Europe/Copenhagen', finland: 'Europe/Helsinki', portugal: 'Europe/Lisbon', kyiv: 'Europe/Kiev',
+  israel: 'Asia/Jerusalem', 'tel aviv': 'Asia/Jerusalem', 'abu dhabi': 'Asia/Dubai', uae: 'Asia/Dubai', 'cape town': 'Africa/Johannesburg', 'south africa': 'Africa/Johannesburg', kenya: 'Africa/Nairobi', nigeria: 'Africa/Lagos', egypt: 'Africa/Cairo', thailand: 'Asia/Bangkok', phuket: 'Asia/Bangkok', bali: 'Asia/Makassar', vietnam: 'Asia/Ho_Chi_Minh', philippines: 'Asia/Manila', 'new zealand': 'Pacific/Auckland', canberra: 'Australia/Sydney', rio: 'America/Sao_Paulo', 'rio de janeiro': 'America/Sao_Paulo', argentina: 'America/Argentina/Buenos_Aires', 'buenos aires': 'America/Argentina/Buenos_Aires',
+  'ню йорк': 'America/New_York', 'лондон': 'Europe/London', 'париж': 'Europe/Paris', 'берлин': 'Europe/Berlin', 'токио': 'Asia/Tokyo', 'дубай': 'Asia/Dubai', 'лос анджелис': 'America/Los_Angeles', 'мадрид': 'Europe/Madrid', 'рим': 'Europe/Rome' });
+
+/** The clock a place follows, or null. @param {string} said @returns {string | number | null} */
+function truPlace(said) {
+  var name = said.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Its own word first, so a name typed as a pattern of the page's is never one.
+  if (Object.prototype.hasOwnProperty.call(TRU_PLACES, name)) return TRU_PLACES[name];
+  if (/^[A-Z]{2,4}$/.test(said) && SMO_ZONES[said] != null) return SMO_ZONES[said];
+  if (!TRU_CITIES) {
+    TRU_CITIES = {};
+    try { /** @type {any} */ (Intl).supportedValuesOf('timeZone').forEach(function (/** @type {string} */ z) { if (z.indexOf('/') > 0 && !/Easter|Eucla/.test(z)) /** @type {any} */ (TRU_CITIES)[String(z.split('/').pop()).replace(/_/g, ' ').toLowerCase()] = z; }); } catch (err) { /* the ones above */ }
+  }
+  return Object.prototype.hasOwnProperty.call(TRU_CITIES, name) ? TRU_CITIES[name] : null;
+}
+/** @type {Record<string, string> | null} */
+var TRU_CITIES = null;
+
+var TRU_THERE = new RegExp('(?:^|[\\s(,;:])' + SMO_CLOCK + '\\s+(?:(?:in|at|в)\\s+)?((?:\\p{L}[\\p{L}.\'’-]*\\s?){1,3}?)(?:\\s+time)?\\s?\\??$', 'iu');
+
+/** A time in another place on the person's own clock, from the words up to the caret, or ''. @param {string} before @param {Date} today */
+function truThere(before, today) {
+  var m = TRU_THERE.exec(before.slice(-70));
+  if (!m || (!m[2] && !m[3])) return '';
+  var zone = truPlace(m[4].trim()), mins = smoMinutes(m[1], m[2], m[3]);
+  if (zone == null || mins < 0) return '';
+  var said = new RegExp(SMO_DAY, 'i').exec(before.slice(-200)), day = said && smoDay(said[1] || said[4], said[2] || said[3], said[5]);
+  // Today there, which late in the evening is not always today here.
+  var there = new Date(today.getTime() + ((typeof zone === 'number' ? zone : smoAhead(zone, today.getTime())) + today.getTimezoneOffset()) * 60000);
+  var on = day || { y: there.getFullYear(), m: there.getMonth(), d: there.getDate() }, at = smoMoment(on, mins, zone), mine = new Date(at);
+  if (-mine.getTimezoneOffset() === (typeof zone === 'number' ? zone : smoAhead(zone, at))) return '';
+  var off = Math.round((Date.UTC(mine.getFullYear(), mine.getMonth(), mine.getDate()) - Date.UTC(on.y, on.m, on.d)) / 86400000);
+  return smoClock(at, !!m[3]) + (off > 0 ? ' the next day' : off < 0 ? ' the day before' : '');
+}
+
+/** A line over the box that says what a few typed words come to, and writes it in.
+ * @param {string} name @param {(before: string) => string} read @param {(got: string) => string} write @param {(got: string) => string} says */
+function truTyped(name, read, write, says) {
+  var box = handyBox(), form = $('composer'), r = box && form ? exaRow('tru-' + name, 'Write it in') : null;
+  if (!box || !form || !r) return;
+  var t = box, row = r, got = '';
+  var look = function () {
+    var at = t.selectionStart;
+    got = at === t.selectionEnd && at ? read(t.value.slice(0, at)) : '';
+    row.row.hidden = !got;
+    if (!got) return;
+    row.says.textContent = '';
+    row.says.append(el('b', null, says(got)));
+  };
+  var put = function () {
+    if (row.row.hidden || !got) return false;
+    var at = t.selectionStart, gap = /\s$/.test(t.value.slice(0, at)) ? '' : ' ', words = write(got);
+    row.row.hidden = true;
+    warmPut(t, at, at, gap + words);
+    truUsed(name, 'written', '');
+    return true;
+  };
+  t.addEventListener('input', look);
+  ['keyup', 'click'].forEach(function (k) { t.addEventListener(k, function () { if (!row.row.hidden) look(); }); });
+  form.addEventListener('submit', function () { row.row.hidden = true; });
+  row.go.addEventListener('click', function () { put(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.target !== t || row.row.hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); row.row.hidden = true; return; }
+    if (e.key === 'Tab' && put()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+}
+
+if (truOn('unit_typed')) truTyped('unit_typed', truInto, function (g) { return '= ' + g; }, function (g) { return g; });
+if (truOn('zone_typed')) truTyped('zone_typed', function (b) { return truThere(b, new Date()); }, function (g) { return '(' + g + ' my time)'; }, function (g) { return g + ' your time'; });
+
+if (truOn('iban_check') && handyBox()) (function () {
+  var t = /** @type {HTMLTextAreaElement} */ (handyBox()), form = $('composer'), inBox = $('composerBox'), timer = 0, told = '';
+  if (!form || !inBox) return;
+  var row = el('div', 'page-about kind-before warm-paste smo-sum tru-iban'), says = el('p');
+  row.hidden = true;
+  row.setAttribute('role', 'status');
+  row.append(says);
+  form.insertBefore(row, inBox);
+  var look = function () {
+    var got = truIbanIn(t.value, true);
+    row.hidden = !got;
+    if (!got) return;
+    says.textContent = 'The bank account number ' + got.number + ' is mistyped: ' + got.why.charAt(0).toLowerCase() + got.why.slice(1);
+    if (told !== got.number) { told = got.number; truUsed('iban_check', 'seen', 'in the message box'); }
+  };
+  // Once the typing rests: a number half typed is not a wrong one.
+  t.addEventListener('input', function () { window.clearTimeout(timer); if (!row.hidden) look(); else timer = window.setTimeout(look, 900); });
+  form.addEventListener('submit', function () { row.hidden = true; });
+}());
+
+/* The keys documents and team chats already use: Ctrl or ⌘ with Shift and 8 a list, 7 numbers, 9 a quote. */
+if (truOn('lines_list') && handyBox()) window.addEventListener('keydown', function (e) {
+  var t = /** @type {HTMLTextAreaElement} */ (handyBox()), as = /** @type {Record<string, string>} */ ({ Digit8: '-', Digit7: '1', Digit9: '>' })[e.code];
+  if (e.target !== t || !as || !e.shiftKey || !(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+  var at = exaLines(t), was = t.value.slice(at.from, at.to).split('\n'), full = was.filter(function (l) { return l.trim(); });
+  if (!full.length) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  var BARE = /^(\s*)(?:[-*•]\s+|\d{1,3}[.)]\s+|>\s?)/, no = 1, has = as === '1' ? /^\s*\d{1,3}[.)]\s/ : as === '>' ? /^\s*>/ : /^\s*[-*•]\s/;
+  // The same keys again take the marks off.
+  var off = full.every(function (l) { return has.test(l); });
+  var made = was.map(function (l) {
+    if (!l.trim()) return as === '>' && !off ? '>' : l;
+    var bare = l.replace(BARE, '$1');
+    return off ? bare : as === '>' ? '> ' + bare : (/^\s*/.exec(bare) || [''])[0] + (as === '1' ? (no++) + '. ' : '- ') + bare.trim();
+  }).join('\n');
+  warmPut(t, at.from, at.to, made);
+  if (was.length > 1) t.setSelectionRange(at.from, at.from + made.length);
+  growInput();
+  truUsed('lines_list', 'listed', off ? 'marks taken off' : as);
+}, true);
+
+if (truOn('word_all')) (function () {
+  var box = handyBox(), form = $('composer'), r = box && form ? exaRow('tru-word_all', 'Change them') : null;
+  if (!box || !form || !r) return;
+  var t = box, row = r;
+  /** The word that was typed over, and where. @type {{was: string, from: number, tail: string} | null} */
+  var over = null;
+  /** Every other place a word stands by itself. @param {string} v @param {string} w @param {number} from @param {number} to */
+  var others = function (v, w, from, to) {
+    /** @type {number[]} */
+    var out = [];
+    var re = new RegExp('(?<![\\p{L}\\p{N}_])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_])', 'gu'), m;
+    while ((m = re.exec(v))) if (m.index + w.length <= from || m.index >= to) out.push(m.index);
+    return out;
+  };
+  t.addEventListener('beforeinput', function (e) {
+    var ev = /** @type {InputEvent} */ (e), from = t.selectionStart, to = t.selectionEnd, v = t.value, was = v.slice(from, to).trim();
+    if (e.defaultPrevented || from === to || !/^(?:insertText|insertFromPaste|insertReplacementText|insertCompositionText|deleteContentBackward|deleteContentForward)$/.test(ev.inputType)) return;
+    if (from >= 0 && was.length >= 2 && was.length <= 60 && !/\n/.test(was) && /[\p{L}\p{N}]/u.test(was) && others(v, was, from, to).length) {
+      var lead = v.slice(from, to).length - v.slice(from, to).replace(/^\s+/, '').length;
+      over = { was: was, from: from + lead, tail: v.slice(to) };
+    } else over = null;
+  });
+  /** What stands there now, where it is still being typed. */
+  var typed = function () {
+    if (!over) return '';
+    var v = t.value;
+    // Everything after it is as it was, so what is between is the new word.
+    if (v.slice(v.length - over.tail.length) !== over.tail) { over = null; return ''; }
+    return v.slice(over.from, v.length - over.tail.length).trim();
+  };
+  var look = function () {
+    var now_ = typed();
+    if (over && (now_.length > 60 || /\n/.test(now_) || now_ === over.was || t.selectionStart < over.from || t.selectionStart > t.value.length - over.tail.length)) { if (now_ !== over.was) over = null; now_ = ''; }
+    var n = over && now_ ? others(t.value, over.was, over.from, t.value.length - over.tail.length).length : 0;
+    row.row.hidden = !n;
+    if (!n || !over) return;
+    row.says.textContent = '';
+    row.says.append(n === 1 ? 'Change the other “' : 'Change the other ' + n + ' “', el('b', null, over.was), '” to “', el('b', null, now_), '”?');
+  };
+  var change = function () {
+    var now_ = typed();
+    if (row.row.hidden || !over || !now_) return false;
+    var o = over, v = t.value, end = v.length - o.tail.length, at = others(v, o.was, o.from, end), first = Math.min(at[0], o.from), last = Math.max(at[at.length - 1] + o.was.length, end);
+    var made = '', here = first, caret = 0;
+    at.concat([o.from]).sort(function (a, b) { return a - b; }).forEach(function (x) {
+      made += v.slice(here, x);
+      if (x === o.from) { made += v.slice(o.from, end); here = end; caret = first + made.length; } else { made += now_; here = x + o.was.length; }
+    });
+    made += v.slice(here, last);
+    over = null;
+    row.row.hidden = true;
+    warmPut(t, first, last, made);
+    t.setSelectionRange(caret, caret);
+    truUsed('word_all', 'changed', at.length + ' places');
+    return true;
+  };
+  t.addEventListener('input', look);
+  ['keyup', 'click'].forEach(function (k) { t.addEventListener(k, function () { if (over) look(); }); });
+  form.addEventListener('submit', function () { over = null; row.row.hidden = true; });
+  row.go.addEventListener('click', function () { change(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.target !== t || row.row.hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); over = null; row.row.hidden = true; return; }
+    if (e.key === 'Tab' && change()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+}());
+
+if (truOn('up_older')) (function () {
+  var box = handyBox();
+  if (!box) return;
+  var t = box, shown = '';
+  /** The person's own messages in this chat, the newest first, each once. @returns {string[]} */
+  var mine = function () {
+    /** @type {string[]} */
+    var out = [];
+    document.querySelectorAll('#transcript .turn.user').forEach(function (turn) {
+      var words = answerBodies(turn).map(function (b) { return String(/** @type {any} */ (b).__raw || b.textContent || ''); }).join('\n').trim();
+      if (words && words !== out[0]) out.unshift(words);
+    });
+    return out.filter(function (w, i) { return out.indexOf(w) === i; });
+  };
+  /** @param {string} words */
+  var put = function (words) {
+    shown = words;
+    // Said before, so never kept as a draft (app/first_week.js), and Escape empties the box.
+    if (window.RouhRecalled) window.RouhRecalled(words);
+    t.value = words;
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+    t.setSelectionRange(words.length, words.length);
+    growInput();
+  };
+  window.addEventListener('keydown', function (e) {
+    if (e.target !== t || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    var v = t.value.trim();
+    if (!v) {
+      shown = '';
+      if (e.key !== 'ArrowUp') return;
+      // The last message is brought back by last_again; where this browser does not have it, by this.
+      window.setTimeout(function () { shown = t.value.trim(); if (!shown && mine().length) put(mine()[0]); }, 0);
+      return;
+    }
+    // Changed since: the arrows move the caret, as they do in any words.
+    if (!shown || v !== shown) { shown = ''; return; }
+    var all = mine(), at = all.indexOf(v), to = e.key === 'ArrowUp' ? at + 1 : at - 1;
+    if (e.key === 'ArrowUp' && to >= all.length) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (at < 0 && e.key === 'ArrowDown') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    put(to < 0 ? '' : all[to]);
+    if (e.key === 'ArrowUp') truUsed('up_older', 'recalled', (to + 1) + ' back');
+  }, true);
+}());
+
+window.RouhTrue = { on: truOn, used: truUsed, note: truNote, scaled: truScaled, sameName: truSameName };

@@ -315,6 +315,8 @@ function chRow(c, depth, subs, up, open) {
     card.classList.add('chm-one');
     b.appendChild(top);
   }
+  // Two chats with one name show what was last written in each (`rouh/first_true.py`, same_name).
+  if (window.RouhTrue && window.RouhTrue.sameName(b, b, c)) card.classList.remove('chm-one');
   b.addEventListener('click', function () {
     if (open) { open(); return; }
     // The row stays pressed while the chat comes, and the browser draws that before the chat is put on

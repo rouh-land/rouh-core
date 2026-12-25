@@ -153,7 +153,8 @@ function homeCalm() {
   }
   // Never over a draft that still has blanks to fill in (`rouh/first_exact.py`, blank_fill, trials 2976
   // and 2977): the next thing they do is press one.
-  if (document.querySelector('.exa-blank-in, .exa-blank:not(.filled)')) return 5000;
+  // Nor over an answer whose wrong numbers are being read (`rouh/first_true.py`, trial 3200).
+  if (document.querySelector('.exa-blank-in, .exa-blank:not(.filled), #transcript .turn:last-child .tru-check')) return 5000;
   // Never beside another notice on the screen (`rouh/first_settled.py`, home_waits, problems 16168 and 11418):
   // one thing on top at a time, and the offer is the one that can wait.
   if (window.RouhSettled && window.RouhSettled.on('home_waits')) {

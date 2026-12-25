@@ -294,6 +294,12 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
             r.setdefault("number", None)
             r.setdefault("task_title", "")
             r.setdefault("color", "")
+    try:
+        from . import first_true
+
+        first_true.tell_apart(who, rows)
+    except Exception:  # noqa: BLE001
+        log.exception("the chats with one name could not be told apart")
     now = _stated(who, rows)
     last = top[-1] if top else None
     # There is no General since 17 December 2026 (`conversations.GENERAL`): "" says so to the page.
