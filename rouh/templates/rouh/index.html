@@ -3208,7 +3208,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  to anybody else. {% endcomment %}
             <section class="setting-card" aria-labelledby="mailHead">
               <h4 id="mailHead">New mail</h4>
-              <p class="settings-help">Rouh reads each new email in your Gmail inbox the moment it arrives. Your own emails are your instructions. Anybody else's it answers by itself when it is ordinary communication, and asks you first about anything sensitive, with a link on Telegram. Newsletters, marketing and automated mail are skipped.</p>
+              <p class="settings-help">Rouh hears of each new email in your Gmail inbox the moment it arrives. Your own emails are your instructions. Your trusted contacts it answers within what you allow them, and it asks you first about the rest, with a link on Telegram. Anybody else gets no answer: their email stays unread for you. Newsletters, marketing and automated mail are skipped.</p>
 
               <p class="settings-help">Who gets more than an answer is under <a href="/anatomy/behaviour/trusted-contacts" data-settings-go="trusted-contacts">Trusted contacts</a>.</p>
 
@@ -3374,11 +3374,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                   <button type="button" id="tcAddBtn" class="ctl small primary" aria-expanded="false" aria-controls="tcAdd">Add a contact</button>
                 </span>
               </div>
-              <p class="settings-help">People you give more than an answer by email. Anyone not listed gets Communication only: Rouh answers them, and nothing more. <span id="tcCount"></span></p>
+              <p class="settings-help">People you give more than an answer by email. Anyone not listed gets no answer: their email stays unread for you. <span id="tcCount"></span></p>
               <details class="tc-rules">
                 <summary>How trust works</summary>
                 <ul>
-                  <li><b>Trusting somebody is how they get more:</b> reading the tasks you pick, or using Rouh for themselves. Rouh answers anybody else by itself - answers, acknowledgements, logistics - and nothing more. Newsletters, marketing and automated mail are skipped.</li>
+                  <li><b>Trusting somebody is how they get more:</b> reading the tasks you pick, or using Rouh for themselves. Rouh does not answer anybody who is not on the list: their email stays unread in your inbox. Newsletters, marketing and automated mail are skipped.</li>
                   <li><b>Only the exact addresses you tick.</b> The same person writing from another address is a stranger until you tick that one too.</li>
                   <li><b>Three levels, each including the one before:</b> communication, reading the tasks you pick, and using Rouh for themselves. Inside what you grant, Rouh does it without asking and tells you afterwards.</li>
                   <li><b>Always waits for you, whoever writes:</b> anything outside their levels, money, your accounts and passwords, private data, legal or health, commitments in your name, anything that cannot be undone, or doubt about who wrote or what they want. Rouh sends you a link on Telegram, and you decide on the case's page.</li>
@@ -3416,7 +3416,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </div>
 
               <ul id="tcList" class="tc-list" aria-label="Trusted contacts"></ul>
-              <p id="tcNobody" class="settings-note tc-nobody" hidden>Nobody yet. Every email is handled as it always was: Rouh answers ordinary communication, and asks you about anything more.</p>
+              <p id="tcNobody" class="settings-note tc-nobody" hidden>Nobody yet. Rouh carries out your own emails and answers nobody else: their email stays unread for you.</p>
               <p id="tcTrouble" class="settings-note bad" hidden></p>
             </section>
 
@@ -3535,7 +3535,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </div>
               <div class="setting-part tc-end">
                 <h5>Stop or remove</h5>
-                <p class="settings-help">Not trusted, everything from them waits for you, whatever is ticked above. Removed, they are answered with Communication only, like anybody else.</p>
+                <p class="settings-help">Not trusted, everything from them waits for you, whatever is ticked above. Removed, they get no answer, like anybody not on the list.</p>
                 <div class="setting-actions">
                   <button type="button" class="ctl small" id="tcToggle"></button>
                   <button type="button" class="ctl small danger" id="tcRemove">Remove</button>
@@ -3758,7 +3758,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  as and the last digits of the phone number, and nothing else. {% endcomment %}
             <section class="setting-card" aria-labelledby="tgAccountHead">
               <h4 id="tgAccountHead">Telegram account</h4>
-              <p class="settings-help">Your own Telegram account, so every fork you make on Telegram with /fork opens in a new group of its own, made as you with Rouh's bot in it, the way your sm project opens a group for an idea. Rouh uses it for that and nothing else, and reads none of your chats.</p>
+              <p class="settings-help">Your own Telegram account, so every sub-chat you make on Telegram with /fork opens in a new group of its own, made as you with Rouh's bot in it. Rouh uses it for that and nothing else, and reads none of your chats.</p>
 
               <div class="setting-part">
                 <h5>Your connection</h5>
@@ -3779,7 +3779,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 <div class="setting-guide" id="tgGuide">
                   <ol class="settings-steps">
                     <li>Go to <a href="https://my.telegram.org" target="_blank" rel="noopener noreferrer">my.telegram.org</a>, sign in with your phone number, and open <strong>API development tools</strong>.</li>
-                    <li>Copy the <strong>App api_id</strong> and <strong>App api_hash</strong>. If your sm project already has an app there, the same pair works here.</li>
+                    <li>Copy the <strong>App api_id</strong> and <strong>App api_hash</strong>. If you already have an app there, the same pair works here.</li>
                     <li>Enter them here with your phone number and press <strong>Send code</strong>. Telegram sends the code to your Telegram app, in a message from Telegram.</li>
                     <li>Type the code here. If your account has two-step verification, Rouh asks for that password next.</li>
                   </ol>

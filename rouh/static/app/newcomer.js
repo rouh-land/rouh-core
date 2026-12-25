@@ -67,7 +67,7 @@ function keysAll() {
     [CMD + 'R', 'Reload Rouh as the newest version, like Reload at the top of the navigation (' + CMD + 'Shift+R is still the browser’s own)'],
     ['Enter', 'Send what you typed'],
     ['Shift+Enter', 'A new line in what you are typing'],
-    [CMD + 'Enter', 'Fork the chat: send it as a side chat of its own'],
+    [CMD + 'Enter', 'Sub-chat: send it as a side chat of its own'],
     ['Ctrl+Shift+Space', 'Start or stop dictation'],
     ['Escape', 'Close what is open over the canvas, one step at a time; while Rouh is answering, stop the answer'],
     ['1 to 4', 'Answer a conflict card with the choice of that number'],

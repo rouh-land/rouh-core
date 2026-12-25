@@ -259,7 +259,7 @@ python3 ~/rouh-core/deploy/container/linux_stack.py restore rouh-20261029-034000
 
 `restore` stops the core, makes one more copy of the database as it is, so the restore itself can be undone, restores the copy you named into a new database and only then puts it in the place of Rouh's own (a restore that fails changes nothing), and starts the core again.
 
-Once a week the core also sends one locked copy off the machine, to Cloudflare R2 or Amazon S3.
+Once a day the core also sends one locked copy off the machine, to Cloudflare R2 or Amazon S3.
 It is the whole Rouh in one file: the newest nightly copy of the database, both keys, the data directory, the workspace, and its own code with its whole git history and its update ledger (which releases it took and which wait), encrypted in age's format, so nothing readable reaches the bucket.
 Nothing is installed on this machine for it.
 
@@ -267,7 +267,7 @@ Set it up in Rouh: Anatomy, Meta, **Copy off this machine**. Choose Cloudflare R
 Rouh lists the bucket and writes and deletes one small file there before it keeps anything, then makes a password and shows it once: put it in your password manager, because it is the only thing that opens a copy on another machine.
 Rouh asks about this once, a few days after it is set up, in a popup; after that the only reminder is the line "No copy off this machine" on Anatomy's board, under Meta.
 A copy set up before 25 November 2026 with `ROUH_OFFSITE_*` in the settings file, an age public key included, keeps working as it is.
-The core sends the first copy within the hour (or press Send a copy now), then one a week, and keeps the newest eight under `rouh-backups/<ROUH_STACK_NAME>/`.
+The core sends the first copy within the hour (or press Send a copy now), then one a day, and keeps 7 daily, 4 weekly and 3 monthly ones (changed on What Rouh keeps and runs) under `rouh-backups/<ROUH_STACK_NAME>/`.
 
 To restore after losing the machine: download the newest copy (from the bucket's page at Cloudflare or Amazon, or `offsite_backup fetch --to FILE` on any Rouh with the same settings), open it, `age -d -o rouh.bundle <the copy>.bundle.age` and the password (or `age -d -i your-key.txt` for an age key), and bring the bundle into a fresh stack as in step 9.
 

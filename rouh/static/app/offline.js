@@ -700,7 +700,7 @@ function countOf(part, got) {
   if (part === 'chats') {
     var forks = (got.chats || []).filter(function (c) { return c.fork_of; }).length;
     return { count: (got.chats || []).length, from: got.from, to: got.to,
-             range: forks ? forks + (forks === 1 ? ' of them a fork' : ' of them forks') : '' };
+             range: forks ? forks + (forks === 1 ? ' of them a sub-chat' : ' of them sub-chats') : '' };
   }
   return { count: 0 };
 }

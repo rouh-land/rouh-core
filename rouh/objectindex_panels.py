@@ -307,11 +307,11 @@ def _pin_button(called: str, pinned: bool) -> str:
     page, and not in the three dots, which are for rarer things. It pins this
     one and nothing above or below it."""
     what = "subtask" if called == "Subtask" else "task"
-    says = (f"Pinned to the old map in History. Press to unpin this {what}" if pinned
-            else f"Pin this {what} to the old map in History")
+    says = (f"Pinned. Press to unpin this {what}" if pinned
+            else f"Pin this {what}, so it stays in view in the Task browser")
     return (f'<button type="button" class="opin" id="tkPin" '
             f'aria-pressed="{"true" if pinned else "false"}" '
-            f'aria-label="{"Unpin from the old map" if pinned else "Pin to the old map"}" '
+            f'aria-label="{"Unpin" if pinned else "Pin"}" '
             f'title="{says}">{PIN_SVG}'
             f'<span class="opin-w">{"Pinned" if pinned else "Pin"}</span></button>')
 

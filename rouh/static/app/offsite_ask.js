@@ -31,7 +31,7 @@ function show() {
   form.appendChild(head);
   form.appendChild(el('p', null, 'Everything Rouh knows lives on this one machine: your chats, tasks, saved logins and its '
     + 'own code. If the machine is lost, stolen or its disk fails, it all goes with it.'));
-  form.appendChild(el('p', null, 'Once a week Rouh can send one locked copy to a bucket of yours. Only you can open it, '
+  form.appendChild(el('p', null, 'Every day Rouh can send one locked copy to a bucket of yours. Only you can open it, '
     + 'with a password Rouh makes for you.'));
   var acts = el('div', 'oa-acts');
   [['r2', 'Cloudflare R2'], ['s3', 'Amazon S3']].forEach(function (k) {

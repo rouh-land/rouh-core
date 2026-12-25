@@ -620,8 +620,8 @@
   if (tkPin && tkBar && !tkBar.hidden) {
     var drawPin = function (on) {
       tkPin.setAttribute('aria-pressed', on ? 'true' : 'false');
-      tkPin.setAttribute('aria-label', on ? 'Unpin from the old map' : 'Pin to the old map');
-      tkPin.title = on ? 'Pinned to the old map in History. Press to unpin' : 'Pin to the old map in History';
+      tkPin.setAttribute('aria-label', on ? 'Unpin' : 'Pin');
+      tkPin.title = on ? 'Pinned. Press to unpin' : 'Pin, so it stays in view in the Task browser';
       tkPin.querySelector('.opin-w').textContent = on ? 'Pinned' : 'Pin';
     };
     tkPin.addEventListener('click', function () {

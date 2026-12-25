@@ -8,7 +8,7 @@
    "name": "Ask Rouh",
    "say": "Type a question, or something for Rouh to do, and press Enter. It starts a new chat in Chats and takes you to it, already answering. Paste or drop files and pictures here too. Shift and Enter makes a new line, and Escape puts the bar away and keeps what is in it.",
    "guide": [
-    "chat-keys"
+    "ask-rouh"
    ],
    "area": "chat",
    "where": "in the Ask Rouh bar",
@@ -23,7 +23,7 @@
    "name": "Attach files",
    "say": "Opens the window for choosing files and pictures on this device, one or several, up to 20 for one message. They go to Rouh with your words when you press Enter. You can also drop files on the bar or paste them, a copied screenshot too.",
    "guide": [
-    "chat-keys"
+    "ask-rouh"
    ],
    "area": "chat",
    "where": "in the Ask Rouh bar",
@@ -273,7 +273,7 @@
    "name": "Change something here",
    "say": "Turns the pointer into a picker: press any part of Rouh's screen and a run, a piece of background work on Rouh's own code, opens with that spot already in its brief. You add what to change and start it.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "first": {
     "say": "Press this, then press the thing on Rouh's screen you want changed. A run, a piece of background work on Rouh's own code, opens with that spot already in its brief, ready to start."
@@ -284,7 +284,7 @@
    "name": "See it on a phone",
    "say": "Opens the screen you are on, live and working, inside a phone-sized frame beside it, so you can check how it looks and behaves on a phone without picking one up. Press again to close the frame.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "first": {
     "say": "Shows the screen you are on, live, in a phone-sized frame beside it, so you can see how it looks on a phone without picking one up."
@@ -295,7 +295,7 @@
    "name": "What went wrong here",
    "say": "Lists every script error and failed request the current screen has had since it loaded, with details. Fix them starts one run, a piece of background work, that tries to repair them all.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "first": {
     "say": "Lists every script error and failed request the screen you are on had, so you can see what went wrong. Fix them starts one run, a piece of background work, to repair them."
@@ -306,7 +306,7 @@
    "name": "Whose screen is this",
    "say": "Names the ability (gene) and the code files behind the screen you are on. From there Start a run opens a run, a piece of background work, on those files so you can ask for a change.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "first": {
     "say": "Shows which ability (gene) and which files make the screen you are on. Start a run from there to change it, a run being a piece of background work."
@@ -317,7 +317,7 @@
    "name": "When did this screen change",
    "say": "Lists the newest commits to the files behind the screen you are on, with when each was made and what it changed. Start a run from there to change the screen again.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "first": {
     "say": "Shows the newest changes to the files of the screen you are on, so you can see what changed and when. Start a run from there to change it again."
@@ -374,7 +374,7 @@
    "name": "Receipts",
    "say": "Shows receipts and invoices Rouh found in your mail, one month at a time, with what each says was paid and its files. One button downloads the whole month for your accountant.",
    "guide": [
-    "settings-money#Receipts"
+    "inbox"
    ],
    "first": {
     "say": "Every receipt and invoice found in your mail, sorted by month, so expenses and your accountant's needs are easy to find."
@@ -4577,11 +4577,11 @@
     "#crClose"
    ],
    "name": "Close History",
-   "say": "Hides History, the map of clusters showing what has been on your mind lately, and takes you back to the canvas, the wide panel where pages appear. Escape does the same.",
+   "say": "Hides History, the list of every group you had in Active, and takes you back to the canvas, the wide panel where pages appear. Escape does the same.",
    "guide": [
     "active#History"
    ],
-   "line": "Hide the map of your topics, back to the canvas",
+   "line": "Hide History, back to the canvas",
    "first": {
     "say": "Closes History and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
     "line": "Close History and go back"
@@ -5047,7 +5047,7 @@
    "name": "Close Receipts",
    "say": "Hides Receipts, the month-by-month list of receipts and invoices found in your mail with amounts paid, and takes you back to the canvas, the wide panel where pages appear. Escape does the same.",
    "guide": [
-    "settings-money#Receipts"
+    "inbox"
    ],
    "line": "Hide receipts and return to the canvas",
    "first": {
@@ -6719,7 +6719,7 @@
    ],
    "name": "Meta",
    "area": "settings",
-   "say": "Facts about this Rouh as a machine: how it is used, what it keeps and runs at night, the weekly locked copy sent off this machine, its code changes with their undo points, shared genes from a registry, and debugging details shown on each reply.",
+   "say": "Facts about this Rouh as a machine: how it is used, what it keeps and runs at night, the daily locked copy sent off this machine, its code changes with their undo points, shared genes from a registry, and debugging details shown on each reply.",
    "guide": [
     "settings-meta",
     "topic:settings"
@@ -11616,7 +11616,7 @@
    "name": "Add them",
    "say": "Puts every brief you saved for later into this run's brief, numbered, so one run on Rouh's code does them all. They are then no longer kept as saved.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11631,7 +11631,7 @@
    "name": "Save for later",
    "say": "Keeps the brief you wrote without starting a run now, and closes this window. The next run on Rouh's code can add it with Add them.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11646,7 +11646,7 @@
    "name": "Stop",
    "say": "Ends pointing at the thing you want changed, without starting a run, and lets you use the screen normally again.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11738,7 +11738,7 @@
    "name": "Copy the details",
    "say": "Copies a written account of everything that went wrong on this screen since it opened, to paste into a message or a brief for whoever fixes Rouh.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11753,7 +11753,7 @@
    "name": "Fix them in one run",
    "say": "Starts a run on Rouh's own code with every problem this screen had already written into its brief, so one run can find and fix them.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11769,7 +11769,7 @@
    "name": "Close",
    "say": "Puts away the list of what went wrong on this screen and returns to it, without copying anything or starting a run.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11784,7 +11784,7 @@
    "name": "Start a run on it",
    "say": "Opens Start a run on Rouh's code with this screen's gene and its files already written into the brief; you only add what to change.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11799,7 +11799,7 @@
    "name": "Close",
    "say": "Puts away the list of genes and files that make this screen, and returns to the screen itself without starting anything.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11814,7 +11814,7 @@
    "name": "Start a run on it",
    "say": "Opens Start a run on Rouh's code with this screen's newest changes and files written into the brief, so you can say what got worse and since when.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11829,7 +11829,7 @@
    "name": "Close",
    "say": "Puts away the list of recent changes to this screen's files, and returns to the screen without starting a run.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11874,7 +11874,7 @@
    "name": "Point at it",
    "say": "Hides Start a run for a moment so you can press the part of the screen you mean; its name and place are then written into the brief for you.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11889,7 +11889,7 @@
    "name": "Stop pointing",
    "say": "Ends pointing at a part of the screen without choosing one, and brings Start a run back with its brief unchanged.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11904,7 +11904,7 @@
    "name": "Fix this",
    "say": "Appears when you select words on one of Rouh's screens. It starts a run on Rouh's own code with those words and where they are already in the brief.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -11921,7 +11921,7 @@
    "name": "Check this screen",
    "say": "Checks the screen behind this window against Rouh's design rules, such as touch targets of 44 pixels, and lists what breaks them, ready to put in the brief.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11936,7 +11936,7 @@
    "name": "What cannot be pressed here",
    "say": "Finds buttons and links on the screen behind that another part covers, so a press never reaches them, and lists them for the brief.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11951,7 +11951,7 @@
    "name": "Check with the keyboard",
    "say": "Finds what on the screen behind a mouse can press but the keyboard's Tab key never reaches, or reaches out of order, and lists it for the brief.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11966,7 +11966,7 @@
    "name": "Check the words",
    "say": "Reads the words on the screen behind against Rouh's writing rules, such as plain English and no long dashes, and lists what breaks them.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11981,7 +11981,7 @@
    "name": "Check the focus",
    "say": "Finds the parts of the screen behind that show no visible sign when the keyboard reaches them, so someone using Tab would lose their place.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -11996,7 +11996,7 @@
    "name": "Check the colours",
    "say": "Finds colours on the screen behind that are not among Rouh's design tokens, the named colours every screen should use, and lists them for the brief.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12011,7 +12011,7 @@
    "name": "Check the requests",
    "say": "Lists what the screen behind asked Rouh's server for since it opened: the slowest requests, the largest answers and anything asked for more than once.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12026,7 +12026,7 @@
    "name": "Check the type",
    "say": "Lists every text size, weight and font used on the screen behind, and points out words that are too small to read comfortably.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12041,7 +12041,7 @@
    "name": "Check the headings",
    "say": "Shows the headings of the screen behind as an outline, and points out a skipped heading level or a heading with no words, which confuse screen readers.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12056,7 +12056,7 @@
    "name": "Put it in the brief",
    "say": "Adds what this check found on the screen, item by item, to the brief of the run you are starting, with a line asking the run to fix each one.",
    "guide": [
-    "gene-therapy#Check this screen"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12079,7 +12079,7 @@
    "name": "Change words here",
    "say": "Lets you edit the words on the screen behind right where they stand; each change you make is written into the brief as from this to that.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12094,7 +12094,7 @@
    "name": "Nudge a part",
    "say": "Lets you pick a part of the screen behind and adjust its size, spacing or position with plus and minus buttons; each change is written into the brief in pixels.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12109,7 +12109,7 @@
    "name": "Start a run",
    "say": "Opens Start a run on Rouh's code with every part you marked on this screen listed in the brief, so you only add what is wrong with each.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -12124,7 +12124,7 @@
    "name": "Clear",
    "say": "Removes every mark you put on parts of this screen with Shift and Alt held, without starting a run.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -12139,7 +12139,7 @@
    "name": "Done",
    "say": "Finishes changing words on the screen: the screen goes back to how it was, and every change you typed is written into the run's brief.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -12154,7 +12154,7 @@
    "name": "Cancel",
    "say": "Stops changing words on the screen and throws your changes away; the screen and the run's brief stay as they were.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -12169,7 +12169,7 @@
    "name": "A nudge",
    "say": "Changes the chosen part one step at a time: more or less room inside or around it, its width, its text size, or where it sits. Each change is kept for the brief.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -12185,7 +12185,7 @@
    "name": "Done",
    "say": "Finishes nudging: the parts go back to how they were, and every size and space change you made is written into the run's brief in pixels.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -12200,7 +12200,7 @@
    "name": "Cancel",
    "say": "Stops nudging and throws the changes away; the parts of the screen and the run's brief stay exactly as they were.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "gene-therapy"
    ],
    "area": "runs",
    "at": [
@@ -12215,7 +12215,7 @@
    "name": "Keep this line",
    "say": "Saves the line of the brief your cursor is on, or the words selected, as one of your usual lines, to add to any later brief with a single press.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12230,7 +12230,7 @@
    "name": "One of your usual lines",
    "say": "A line you kept from an earlier brief. Pressing it adds the whole line to the end of this run's brief.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -12246,7 +12246,7 @@
    "name": "Forget this line",
    "say": "Removes this saved line from your usual lines for good. Briefs it was already added to are not changed.",
    "guide": [
-    "gene-therapy#Change the screen you are on"
+    "running#Start a run"
    ],
    "area": "runs",
    "at": [
@@ -27878,7 +27878,6 @@
    "name": "Texts",
    "say": "The list of every explanation a hold shows, grouped by where it sits on the screen, each A to Z, with a search box. Type in any explanation to change the words the cards show.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "See and change every explanation",
@@ -27896,7 +27895,6 @@
    "name": "Your corrections",
    "say": "Every change you made to an explanation, newest first: what it said before, what you made it say and Rouh's own words then, with downloads of all of it as JSON or a spreadsheet.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Every change you made to the words",
@@ -27914,7 +27912,6 @@
    "name": "Held with no explanation yet",
    "say": "Unfolds the controls people held that had no explanation of their own, with the page each was on and how often. Their card showed what the control says of itself instead; ask Rouh in a chat to write the missing ones.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Controls that still need an explanation",
@@ -27932,7 +27929,6 @@
    "name": "A group of help texts",
    "say": "Opens or folds one group of explanations, such as the menu or the chat and its box, with how many it holds. Each explanation inside can be read and changed in place.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Open or fold this group of explanations",
@@ -27951,7 +27947,6 @@
    "name": "Show what Rouh wrote",
    "say": "Under an explanation you changed, unfolds Rouh's own words for it, so you can compare them with yours before you keep or put them back.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Compare your words with Rouh's",
@@ -27969,7 +27964,6 @@
    "name": "Put back Rouh's words",
    "say": "Throws away your wording for this explanation and shows Rouh's own again on every card. The change is still kept in Your corrections, so nothing of it is lost.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Undo your change to this explanation",
@@ -27987,7 +27981,6 @@
    "name": "Save now",
    "say": "Saves the words you are typing in this explanation at once, instead of waiting the moment it waits by itself. The cards show your words straight away; Ctrl+Enter does the same.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Save your words without waiting",
@@ -28005,7 +27998,6 @@
    "name": "Rouh's first words",
    "say": "In a correction, unfolds the words Rouh first wrote for this explanation, before Rouh's own rewrite, so you can see how the wording changed over time.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "See the first wording of this text",
@@ -28020,7 +28012,6 @@
    "name": "Try again",
    "say": "Asks the server again for the list of help texts after it could not be read, for example while Rouh was restarting. Nothing you typed earlier is lost.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Read the help texts again",
@@ -28035,7 +28026,6 @@
    "name": "Show all help texts",
    "say": "Empties the search box and the Changed by you filter, so the whole list of explanations is shown again after a search found nothing.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Clear the search and the filter",
@@ -28050,7 +28040,6 @@
    "name": "Show the next texts",
    "say": "Draws the next texts of this group, forty at a time, so a long group stays quick to open on a phone. Search finds any text at once, whether it is drawn yet or not.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Draw more texts of this group",
@@ -28193,7 +28182,7 @@
    "name": "The month before",
    "say": "Shows the receipts and invoices of the month before the one on screen, read from your mail, with what each says was paid and its files.",
    "guide": [
-    "settings-money#Receipts"
+    "inbox"
    ],
    "line": "Show the previous month",
    "area": "people",
@@ -28207,7 +28196,7 @@
    "name": "The month after",
    "say": "Shows the receipts and invoices of the month after the one on screen, read from your mail, with what each says was paid and its files.",
    "guide": [
-    "settings-money#Receipts"
+    "inbox"
    ],
    "line": "Show the next month",
    "area": "people",
@@ -28221,7 +28210,7 @@
    "name": "Read again",
    "say": "Reads your mail for this month again, to find receipts that arrived since or that were missed, and redraws the list with what it finds.",
    "guide": [
-    "settings-money#Receipts"
+    "inbox"
    ],
    "line": "Look through this month's mail again",
    "area": "people",
@@ -28235,7 +28224,7 @@
    "name": "Download for the accountant",
    "say": "Downloads one zip of every receipt file of this month, each named by date and sender, with a spreadsheet list of them all, ready to hand to an accountant.",
    "guide": [
-    "settings-money#Receipts"
+    "inbox"
    ],
    "line": "One zip of the month's receipts",
    "area": "people",
@@ -28342,7 +28331,7 @@
    "name": "Apps Rouh may use",
    "say": "Opens or folds the Mac's apps that Rouh may look at or work in. Each one is Off, Read only (Rouh looks at its windows) or Read and act (Rouh also clicks and types there).",
    "guide": [
-    "settings-connections#Devices"
+    "mac-apps"
    ],
    "line": "Choose which apps on the Mac Rouh may use",
    "area": "settings",
@@ -28374,7 +28363,7 @@
    "name": "When Rouh asks for your Touch ID",
    "say": "Opens or folds one switch for each kind of step that cannot be taken back, such as sending a message or deleting. On, Rouh stops and waits for your Touch ID or Face ID. Off, it goes ahead when you ask.",
    "guide": [
-    "settings-connections#Devices"
+    "mac-apps"
    ],
    "line": "Choose which steps on the Mac wait for Touch ID",
    "area": "settings",
@@ -28478,7 +28467,6 @@
    "name": "A Guide link of this text",
    "say": "One place in the Guide that this explanation's card links to: a tip, a section of one, or a whole topic, with where it sits. Press it to open that place in a new tab and check it teaches what the card is about.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Open this place of the Guide to check it",
@@ -28496,7 +28484,6 @@
    "name": "Move up",
    "say": "Puts this Guide link one place higher on the card, so people see it sooner. The first link is the one the card offers first; the change is saved at once and kept in Your corrections.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Show this link sooner on the card",
@@ -28514,7 +28501,6 @@
    "name": "Move down",
    "say": "Puts this Guide link one place lower on the card, after the next one, when another place teaches the thing better. Saved at once and kept in Your corrections.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Show this link later on the card",
@@ -28532,7 +28518,6 @@
    "name": "Remove the link",
    "say": "Takes this place off the card's Guide links, saved at once and kept in Your corrections. A card always links somewhere, so the last link cannot be removed: add another first.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Take this place off the card",
@@ -28550,7 +28535,6 @@
    "name": "Add a Guide link",
    "say": "Opens a list of every topic, tip and section of the Guide, in the Guide's own order, to add one more place to this card's links. A card holds at most five.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Link this card to another part of the Guide",
@@ -28568,7 +28552,6 @@
    "name": "Put back Rouh's links",
    "say": "Throws away your choice of Guide links for this explanation and puts back the places Rouh chose, in Rouh's order. The change is still kept in Your corrections.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Undo your change to this card's links",
@@ -28586,7 +28569,6 @@
    "name": "Which part of the Guide",
    "say": "Every place a card can link to: each topic as a whole, each of its tips, and each tip's sections under it. Places already on this card are greyed out. Pick one, then Add it.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Pick the topic, tip or section to link to",
@@ -28604,7 +28586,6 @@
    "name": "Add it",
    "say": "Adds the place you picked to the end of this card's Guide links, saved at once and kept in Your corrections. Move it up afterwards if it teaches the thing best.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Add the place you picked",
@@ -28622,7 +28603,6 @@
    "name": "Cancel",
    "say": "Closes the list of Guide places without adding anything, so this card keeps exactly the links it had before you opened it.",
    "guide": [
-    "settings-behaviour#Help texts",
     "hold-help"
    ],
    "line": "Close the list without adding a link",
@@ -28942,7 +28922,7 @@
    "name": "Ideas",
    "say": "Opens a list of things Rouh can do for you, grouped by part of life, such as your day, money, travel and home. Each one shows what you will get and what Rouh needs, and starts in a new chat with one press.",
    "guide": [
-    "topic:everyday"
+    "ideas"
    ],
    "first": {
     "say": "Things Rouh can do for you, each one press from a chat that does it. A good place to start when you are not sure what to ask."
@@ -28957,7 +28937,7 @@
    "name": "Close Ideas",
    "say": "Hides the list of things Rouh can do and takes you back to the canvas, the wide panel where pages appear. Escape does the same. Nothing you hid or started is undone.",
    "guide": [
-    "topic:everyday"
+    "ideas"
    ],
    "line": "Hide the ideas and go back",
    "area": "pages",
@@ -29274,7 +29254,7 @@
    "own_name": true,
    "say": "One of the replies Rouh's answer offers, under the answer, the one you are most likely to choose first. Press it and its words are sent as your next message, so the chat goes on with one tap. Round marks mean choose one: once you have, its mark is filled, and the others stay where they are, struck through with no mark, and cannot be pressed any more. Square marks mean choose any: each one you press is sent and ticked, and the rest can still be pressed. If you type your own answer instead, the replies stay live, even under older answers, so you can still tap one later and it goes as your next message then. Rouh never treats a reply you did not press as said: it is told only that you wrote your own and the replies are still there.",
    "guide": [
-    "chat-actions"
+    "chat-replies"
    ],
    "area": "chat",
    "where": "in a conversation, under an answer that offers replies",

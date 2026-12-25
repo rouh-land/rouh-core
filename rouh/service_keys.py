@@ -705,7 +705,7 @@ SERVICES: tuple[Service, ...] = (
     # Set up with its steps on its own page since 25 November 2026 (task 98, gap G18:
     # `rouh/offsite_setup.py`, Anatomy, Meta, Copy off this machine); kept here so the values
     # already saved, and a settings file's, are taken up as before.
-    Service("offsite", "Weekly copy off this machine", "Once a week, an encrypted copy of everything, sent to "
+    Service("offsite", "Copy off this machine", "Every day, an encrypted copy of everything, sent to "
             "Cloudflare R2 or Amazon S3.",
             page="/anatomy/meta/backups",
             fields=(Field("ROUH_OFFSITE_PROVIDER", "Kind", secret=False, required=False, placeholder="r2 or s3"),

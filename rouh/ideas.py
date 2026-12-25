@@ -48,7 +48,7 @@ NEED_NAMES = {"google": "Google", "apple_contacts": "iCloud contacts", "slack": 
               "dreame": "the robot vacuum", "telegram": "Telegram", "cloudflare": "Cloudflare",
               "mcp": "an MCP server", "payments": "payments", "meetings": "the meeting library"}
 #: The Guide's tip that connects each of them, for an idea's "How to connect".
-NEED_LESSONS = {"google": "google", "apple_contacts": "contacts", "slack": "slack", "hue": "lights",
+NEED_LESSONS = {"google": "google", "apple_contacts": "icloud-contacts", "slack": "slack", "hue": "lights",
                 "dreame": "vacuum", "telegram": "telegram", "cloudflare": "cloudflare", "mcp": "mcp",
                 "payments": "payments", "meetings": "meetings"}
 

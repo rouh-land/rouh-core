@@ -37,7 +37,7 @@ var TABS = [['tasks', 'Tasks'], ['mail', 'Mail'], ['calendar', 'Calendar'], ['de
 //: What each kind is called on the panel, and where its own page is, for the ones that have one.
 var KIND_WORDS = { calendar: 'Calendar, a month either side', decisions: 'Decisions waiting on you',
   clockwork: 'Clockwork (Schedule)', goals: 'Goals, with their plans', quests: 'Quests (Long-term projects), with ledgers and budgets',
-  tasks: 'Tasks, whole', chats: 'Chats of two weeks, with forks', mail: 'Email, both inboxes',
+  tasks: 'Tasks, whole', chats: 'Chats of two weeks, with sub-chats', mail: 'Email, both inboxes',
   contacts: 'People' };
 var KIND_PAGES = { clockwork: '/clockwork', goals: '/goals', quests: '/quests', tasks: '/tasks',
   decisions: '/decisions' };
@@ -180,7 +180,7 @@ function statusCard() {
   var left = KINDS.filter(function (k) { return (OFF.meta.parts[k.id] || {}).left; });
   card.appendChild(el('p', 'off-line', 'This ' + OFF.device.name + ' keeps a copy for when there is no '
     + 'connection: the calendar a month either side of today, thirty days of email, two weeks of chats with all '
-    + 'their forks, every task in Active and every pinned one, but not the archived ones, the decisions, and '
+    + 'their sub-chats, every task in Active and every pinned one, but not the archived ones, the decisions, and '
     + 'all of Clockwork (Schedule), the goals and the quests. It is made only when you press Make the copy now.'));
   var last = el('p', 'off-line off-last');
   if (OFF.refreshing) {
@@ -1006,7 +1006,7 @@ function chatsTab() {
   var wrap = el('div', 'off-sec');
   var forks = chats.filter(function (x) { return x.fork_of; }).length;
   wrap.appendChild(el('p', 'off-hint', (chats.length - forks) + ' chats from the last ' + (part.days || 14)
-    + ' days, whole, with ' + forks + (forks === 1 ? ' fork' : ' forks') + ' of them.'));
+    + ' days, whole, with ' + forks + (forks === 1 ? ' sub-chat' : ' sub-chats') + '.'));
   var list = el('ul', 'off-list');
   chats.slice(0, OFFV.shown).forEach(function (c) {
     var li = el('li', 'off-row' + (c.fork_of ? ' off-fork' : ''));
