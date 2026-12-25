@@ -6,6 +6,8 @@ Each is signed by the Mac's device key exactly as a phone's call is (`rouh/mobil
 
     GET  /api/mobile/glance      the menu bar's line: working, waiting or idle, next, approvals waiting
     POST /api/mobile/send        Send to Rouh: {note, text, url, files: [{name, type, b64}]} -> a task
+    POST /api/mobile/ask         Ask Rouh, the menu bar's box: {id, text} -> a chat being answered
+    GET  /api/mobile/ask/<id>    how that answer stands, and its words (`rouh/mac_ask.py`)
     POST /api/mobile/events      a watched folder's news: {kind: "files.changed", folder, added, changed}
 
 The commands themselves come to the Mac over `/ws/device` (`rouh/device_socket.py`) and go back on
@@ -13,16 +15,18 @@ The commands themselves come to the Mac over `/ws/device` (`rouh/device_socket.p
 """
 from __future__ import annotations
 
+import asyncio
+
 from django.http import HttpRequest
 from django.views.decorators.csrf import csrf_exempt
 
-from .common import body_of, only
-from .mobile import _phone
+from .common import answer, body_of, only
+from .mobile import NO_STORE, _phone, _refused, _signed
 
 try:  # The Mac's place in the shared command framework, as soon as the addresses are read.
-    from rouh import mac_companion as _mac
+    from rouh import mac_companion as _companion
 
-    _mac.register()
+    _companion.register()
 except Exception:  # noqa: BLE001 - the routes still answer; register() is called again on use
     pass
 
@@ -40,10 +44,47 @@ async def glance(request: HttpRequest):
 @csrf_exempt
 @only("POST")
 async def send(request: HttpRequest):
-    from rouh import mac_companion
+    from rouh import mac_ask, mac_companion
 
     body = body_of(request)
+    if mac_ask.is_bare_note(body):
+        # Only words: the Ask Rouh box of an app older than 0.5.23, or a Shortcut. A chat that is answered,
+        # never a task nobody reads (25 December 2026).
+        async def ask(rec):
+            if await mac_ask.is_owner(rec):
+                return await mac_ask.from_old_box(rec, body)
+            return await asyncio.to_thread(mac_companion.send, rec, body)
+        return await _mac(request, ask)
     return await _phone(request, lambda rec: mac_companion.send(rec, body))
+
+
+async def _mac(request: HttpRequest, fn):
+    """`_phone` for what has to run on Rouh's own loop, such as a turn: `await fn(rec)`, for a Mac only."""
+    from rouh import mac_companion, mobile
+
+    try:
+        rec = await asyncio.to_thread(_signed, request)
+        mac_companion._is_mac(rec)
+        return answer(await fn(rec), headers=NO_STORE)
+    except mobile.Refused as exc:
+        return _refused(exc)
+
+
+@csrf_exempt
+@only("POST")
+async def ask(request: HttpRequest):
+    from rouh import mac_ask
+
+    body = body_of(request)
+    return await _mac(request, lambda rec: mac_ask.take(rec, body))
+
+
+@csrf_exempt
+@only("GET")
+async def ask_state(request: HttpRequest, ident: str):
+    from rouh import mac_ask
+
+    return await _mac(request, lambda rec: mac_ask.state(rec, ident))
 
 
 @csrf_exempt

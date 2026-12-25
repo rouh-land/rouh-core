@@ -444,6 +444,8 @@ urlpatterns = [
     # Rouh for Mac, the desktop companion (`rouh/mac_companion.py`): signed by the Mac's device key.
     path("api/mobile/glance", mac_web.glance),
     path("api/mobile/send", mac_web.send),
+    path("api/mobile/ask", mac_web.ask),
+    path("api/mobile/ask/<str:ident>", mac_web.ask_state),
     path("api/mobile/events", mac_web.events),
     path("projector", projector_web.wall),
     path("projector/setup", projector_web.setup),

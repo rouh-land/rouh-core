@@ -22,8 +22,9 @@ module adds only what is the Mac's own:
   and its own switch per folder, again.
 - **What the Mac sends on its own**, signed with its device key like every phone call: a glance for the
   menu bar (``GET /api/mobile/glance``: working, waiting or idle, the next item, approvals waiting);
-  Send to Rouh from Finder, the share menu, the quick-ask box and Shortcuts (``POST
-  /api/mobile/send``: it becomes a task, the files on it); and a watched folder's news (``POST
+  Send to Rouh from Finder, the share menu and Shortcuts (``POST /api/mobile/send``: it becomes a task,
+  the files on it); Ask Rouh, the menu bar's box (``POST /api/mobile/ask``: a chat of its own, answered
+  at once, `rouh/mac_ask.py`); and a watched folder's news (``POST
   /api/mobile/events``: a new file in Downloads gets Rouh's suggestion, the move it proposes, as an
   approval).
 - **The tool** Rouh's model uses (`run_tool`, ``mac`` in `rouh/tools.py`).
@@ -267,7 +268,7 @@ def _working(who) -> bool:
 
 
 def send(rec: dict, body: dict) -> dict:
-    """Send to Rouh (Finder, the share menu, the quick-ask box, Shortcuts): a task, the files on it."""
+    """Send to Rouh (Finder, the share menu, Shortcuts): a task, the files on it."""
     _is_mac(rec)
     note = _s(body.get("note"), 2000)
     text = str(body.get("text") or "")[:20000]
@@ -295,7 +296,10 @@ def send(rec: dict, body: dict) -> dict:
     _write_note(task, rec, note, text, url, kept)
     _tell_rouh(rec, task, note, text, url, kept)
     log.info("mac %s sent %d files to task %s", rec["id"], len(kept), task.get("number"))
-    return {"ok": True, "task": task.get("number"), "said": f"Sent to Rouh: task {task.get('number')}, {title}"[:200]}
+    from . import addressing
+
+    return {"ok": True, "task": task.get("number"), "path": addressing.url_for("task", task["id"], task["folder"]),
+            "said": f"Sent to Rouh: task {task.get('number')}, {title}"[:200]}
 
 
 def _make_task(rec: dict, title: str) -> dict:
@@ -339,6 +343,7 @@ def _write_note(task: dict, rec: dict, note: str, text: str, url: str, kept: lis
     try:
         import os
 
+        from . import clock
         from .config import config
 
         root = config.assistant_repo or ""
@@ -346,7 +351,7 @@ def _write_note(task: dict, rec: dict, note: str, text: str, url: str, kept: lis
             return
 
         p = os.path.join(root, task["folder"], "AGENTS.md")
-        lines = [f"\n## Sent from {rec.get('name') or 'the Mac'} ({time.strftime('%d %B %Y, %H:%M')})\n"]
+        lines = [f"\n## Sent from {rec.get('name') or 'the Mac'} ({clock.now().strftime('%d %B %Y, %H:%M')})\n"]
         if note:
             lines.append(f"Note: {note}\n")
         if url:
