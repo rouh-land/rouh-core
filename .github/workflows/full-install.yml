@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   install:
-    name: The public command, on a clean Ubuntu 24.04
+    name: The installer, on a clean Ubuntu 24.04
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

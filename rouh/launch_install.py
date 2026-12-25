@@ -67,7 +67,7 @@ def judge(doc: dict | None, now: float, since: float = 0.0) -> dict:
     doc = doc or {}
     at = _when(doc.get("at"))
     out = {"state": "not run", "at": doc.get("at") or "", "minutes": _minutes(doc.get("install_seconds") or doc.get("seconds")) if doc else "",
-           "failed_step": "", "run": str(doc.get("run") or ""), "stops_at": str(doc.get("stops_at") or ""), "due": False}
+           "failed_step": "", "run": str(doc.get("run") or ""), "stops_at": str(doc.get("stops_at") or ""), "installer": str(doc.get("installer") or ""), "due": False}
     if not at or now - at > STALE or at > now + 3600:
         out["said"] = f"It has not run since {str(doc['at'])[:16].replace('T', ' ')} UTC." if at else "It has not run yet."
         out["due"] = bool(at) or bool(since and now - since > STALE)

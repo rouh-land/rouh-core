@@ -451,7 +451,7 @@ async def tool(args: dict, who) -> str:
 
         st = await asyncio.to_thread(load)
         whole = launch_install.judge(st.get("install_doc"), time.time(), float(st.get("install_since") or 0))
-        got["whole_test_install"] = {k: whole[k] for k in ("state", "said", "at", "minutes", "failed_step", "run", "stops_at")}
+        got["whole_test_install"] = {k: whole[k] for k in ("state", "said", "at", "minutes", "failed_step", "run", "stops_at", "installer")}
     from . import notice_push
 
     if notice_push.JOB.get():

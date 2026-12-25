@@ -7,7 +7,7 @@ downloads" (task 196): what an install fetches was checked every minute, and not
     sudo python3 tests/install/full_install.py --user stranger --out DIR [--chrome google-chrome]
 
 It is run by .github/workflows/full-install.yml, every night and at each new release, on a fresh Ubuntu machine of
-GitHub's. It types the public command into a real terminal of an ordinary account, answers each question with Enter,
+GitHub's. It runs the installer in a real terminal of an ordinary account (a copy of install.sh; see PUBLIC), answers each question with Enter,
 the answer the installer recommends, and goes on to the first screen that wants the person's own details. Then it opens
 the first-run page in a real browser, and asks the installed `rouh` for its own check (`rouh doctor`).
 
@@ -31,9 +31,15 @@ import sys
 import time
 from pathlib import Path
 
-#: Named, so that rouh.land can leave these installs out of its numbers.
+#: The public command. rouh.land counts every GET of install.sh as an installer taken, whatever name it
+#: comes under (seen 25 December 2026), and a test must not count as a person. So until rouh.land leaves
+#: this name out, the test pipes in the copy beside this file, and only `--live` types the public command.
+#: Everything the installer then fetches is live either way. The copy cannot see a later change to
+#: rouh.land's install.sh: take it afresh when that changes, and the result says which was used.
 UA = "Mozilla/5.0 (compatible; RouhInstallTestBot/1.0; +https://rouh.land/)"
-COMMAND = f"curl -fsSL -A '{UA}' https://rouh.land/install.sh | sh"
+PUBLIC = f"curl -fsSL -A '{UA}' https://rouh.land/install.sh | sh"
+COPY, COPIED = Path(__file__).with_name("install.sh"), "25 December 2026"
+HANDED = Path("/tmp/rouh-install.sh")   # where the ordinary user can read it
 STOPS_AT = "the first screen that asks for a name and email: no account, no Rouh and no AI key"
 
 #: The headings the installer prints, and the step each one begins, in the words the launch room shows.
@@ -210,14 +216,19 @@ def main() -> int:
     ap.add_argument("--chrome", default="/usr/bin/google-chrome")
     ap.add_argument("--minutes", type=float, default=35, help="how long the install may take")
     ap.add_argument("--command", help="instead of the public one, for a check of this script")
+    ap.add_argument("--live", action="store_true", help="type the public command; rouh.land counts it as an installer taken")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
+    public = PUBLIC if a.live else f"cat {HANDED} | sh"
+    if not a.live and not a.command:
+        HANDED.write_bytes(COPY.read_bytes())
+        HANDED.chmod(0o644)
     steps, said, why = Steps(), "", ""
     install_seconds = None
-    steps.begin("Start the public command")
+    steps.begin("Start the installer")
     try:
         with open(a.out / "install.log", "w", encoding="utf-8") as log:
-            cmd = ["sh", "-c", a.command] if a.command else ["sudo", "-iu", a.user, "sh", "-c", COMMAND]
+            cmd = ["sh", "-c", a.command] if a.command else ["sudo", "-iu", a.user, "sh", "-c", public]
             said = install(cmd, steps, log, a.minutes * 60, 15 * 60)
         steps.end()
         install_seconds = round(time.time() - steps.began)
@@ -235,6 +246,7 @@ def main() -> int:
     failed = next((r["name"] for r in steps.rows if r["ok"] is False), "")
     doc = {"ok": not failed, "failed_step": failed, "said": why[:500], "install_seconds": install_seconds,
            "seconds": round(time.time() - steps.began), "steps": steps.out(), "stops_at": STOPS_AT,
+           "installer": "rouh.land's own install.sh" if a.live else f"a copy of install.sh taken on {COPIED}",
            "base": got.group(1) if got else "", "release": got.group(2) if got else "", "commit": commit.group(1) if commit else ""}
     (a.out / "result.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     print(json.dumps(doc, indent=1, ensure_ascii=False))
