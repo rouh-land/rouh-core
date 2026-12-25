@@ -197,8 +197,9 @@ def doctor(user: str) -> str:
     r = as_user(user, "rouh", "doctor", timeout=300)
     print(r.stdout[-6000:], flush=True)
     if r.returncode:
-        bad = [" ".join(ANSI.sub("", x).split()) for x in r.stdout.splitlines() if re.match(r"\s*(✗|✘|×|x )", ANSI.sub("", x))]
-        raise Failed("rouh doctor found something to fix: " + ("; ".join(bad) or tail(r.stdout + r.stderr))[:350])
+        # Its mark for a problem is a cross in a terminal and [no] anywhere else (deploy/linux/common.py).
+        bad = [" ".join(x.split())[:200] for x in re.findall(r"(?m)^\s*(?:\u2717|\[no\])\s*(.+)$", ANSI.sub("", r.stdout))]
+        raise Failed("rouh doctor says to fix: " + ("; ".join(bad) or tail(r.stdout + r.stderr))[:400])
     return r.stdout
 
 
