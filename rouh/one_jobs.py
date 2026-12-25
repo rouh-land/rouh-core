@@ -120,6 +120,20 @@ def _left_behind(body: dict) -> str:
     return ""
 
 
+#: The spaces a run works in that hold no code: the person's workspace, and a folder of its own.
+NO_CODE_SPACES = ("assistant", "scratch")
+
+
+def wrote_code(space: str, kind, body: dict, run: dict) -> bool:
+    """Whether a run wrote code: it changed a repository of code, on main yet or not. What names the
+    link to its own page (`run_report.run_words`); a run that only looked something up in one, or
+    worked in the person's workspace, wrote none."""
+    if space in NO_CODE_SPACES:
+        return False
+    return bool(kind in ("work.landed", "work.not-landed") or run.get("landed")
+                or body.get("saved") or _left_behind(body))
+
+
 #: A Python exception's name at the start of a landing's reason ("DocumentsError: ..."), which is
 #: never said to the person (run 2ff454c3, 9 December 2026).
 _RAW_ERROR = re.compile(r"^\s*[A-Z][A-Za-z]*(?:Error|Exception)\s*:\s*")
@@ -640,6 +654,8 @@ class OneLander(Lander):
             from . import boxes
 
             final = await asyncio.to_thread(boxes.redact_run, run_id, final)
+        if wrote_code(space, kind, body, run):
+            self._coded.add(run_id)
         said = fingerprint(final)
         final = self.take_replies(run_id, final)
         if kind in ("agent.stopped", "work.nothing-new") and run_id in self._reported and (

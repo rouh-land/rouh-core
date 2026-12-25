@@ -1097,8 +1097,10 @@
     return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ', ' + t;
   }
 
-  /** What a place is called on the row, in one word, by its address, in the order the row
-   *  says them: Run, Chat, Task and Page first (Petar, 28 November 2026). */
+  /** What a place is called on the row, by its address, in the order the row says them: Run,
+   *  Chat, Task and Page first (Petar, 28 November 2026). A finished job's own page is called
+   *  what its notice calls it, "Coding details" or "See how it was done"
+   *  (`run_report.run_words`, 25 December 2026). */
   var PLACE_WORDS = [['/run/', 'Run'], ['/chat/', 'Chat'], ['/task/', 'Task'], ['/project/', 'Task'],
                      ['/workspace/', 'Page'], ['/decisions', 'Decision'], ['/brief', 'Brief'], ['/mail/', 'Email'],
                      ['/goal', 'Goal'], ['/quests', 'Quest'], ['/work', 'Quest'], ['/meeting', 'Meeting'],
@@ -1116,18 +1118,19 @@
     var got = PLACE_WORDS.filter(function (w) { return href.indexOf(w[0]) === 0; })[0];
     return got ? got[1] : 'Open';
   }
-  /** Every place a notification leads, each once: Run, Chat, Task, Page, then the rest.
+  /** Every place a notification leads, each once: the run, Chat, Task, Page, then the rest.
    *  @param {any} n */
   function placesOf(n) {
     var out = [], seen = {};
     function add(href, label, title, to) {
       if (!href || seen[href]) return;
       seen[href] = true;
-      out.push({ href: href, word: placeWord(href, to || ''), title: title || label || '' });
+      out.push({ href: href, word: (to === 'run' && label) || placeWord(href, to || ''),
+        at: placeWord(href, to || ''), title: title || label || '' });
     }
     (n.links || []).forEach(function (p) { if (p && p.href) add(p.href, p.label, p.title, p.to); });
     if (n.link) add(n.link, n.link_label || 'Open it', '', '');
-    function rank(p) { var i = PLACE_ORDER.indexOf(p.word); return i < 0 ? PLACE_ORDER.length : i; }
+    function rank(p) { var i = PLACE_ORDER.indexOf(p.at); return i < 0 ? PLACE_ORDER.length : i; }
     return out.map(function (p, i) { return { p: p, i: i }; })
       .sort(function (x, y) { return rank(x.p) - rank(y.p) || x.i - y.i; })
       .map(function (x) { return x.p; });

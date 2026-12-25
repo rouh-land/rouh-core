@@ -60,6 +60,12 @@ if it needs my attention." So every item under Didn't go to plan starts with ✅
 resolved and nothing is left for him, or ⚠️ when it is still open and needs him (`RESOLVED`,
 `OPEN`). ⚠️ rather than ☑️, because ☑️ beside ✅ reads as the same thing. A run that did not end
 done says why under it as open (`footer`).
+
+**The link to the run's page says what is there, never "run".** Petar, 25 December 2026, of "More
+on the run's page": "this doesn't mean anything to normal people. I want to keep the link but name
+it something else, not using "run"", and he chose "Coding details". A job that wrote no code, such
+as research, says "See how it was done" there, because "Coding details" would be untrue (`run_words`).
+The notice's own button for the same page says the same.
 """
 from __future__ import annotations
 
@@ -168,6 +174,15 @@ def run_address(run_id: str) -> str:
     return f"/run/{quote(str(run_id), safe='')}" if run_id else ""
 
 
+#: What the link to a finished job's own page says: for one that wrote code, and for any other.
+CODING, HOW_DONE = "Coding details", "See how it was done"
+
+
+def run_words(coded: bool) -> str:
+    """What a finished job's link to its own page says, wherever it is drawn."""
+    return CODING if coded else HOW_DONE
+
+
 def task_address(folder: str) -> str:
     """A task's, a subtask's or a workspace page's address inside Rouh, by its folder."""
     folder = str(folder or "").strip("/")
@@ -175,9 +190,9 @@ def task_address(folder: str) -> str:
 
 
 #: The four places a finished run can lead, in the order Petar listed them, each with the
-#: word its button says. The page it made was "Visual explainer" until fr_fab4f066ea28.
+#: word its button says; the run's is `run_words`. The page it made was "Visual explainer" until fr_fab4f066ea28.
 RUN, CHAT, TASK, VISUAL = "run", "chat", "task", "visual"
-LABELS = {RUN: "Run", CHAT: "Chat", TASK: "Task", VISUAL: "Page"}
+LABELS = {CHAT: "Chat", TASK: "Task", VISUAL: "Page"}
 
 
 def _in_workspace(rel: str) -> str:
@@ -233,10 +248,11 @@ def _task_words(folder: str, row) -> str:
     return f"Open {what}" + (f": {title}" if title else "")
 
 
-def destinations(run_id: str, *, chat: str = "", page: str = "", files=()) -> list[dict]:
+def destinations(run_id: str, *, chat: str = "", page: str = "", files=(),
+                 coded: bool = False) -> list[dict]:
     """Every place a finished run leads, when it is connected to the task system, or [].
 
-    Run, Chat, Task and Page, in that order, each a `{"to", "label", "href",
+    The run's own page, Chat, Task and Page, in that order, each a `{"to", "label", "href",
     "title"}` and each only where it is there: the chat it reports into (`runs.report_chat`,
     which is "" for a chat since deleted), the most specific task it worked on, and the page
     it made. Which task is the first of: the subtask its page is in, the deepest task its
@@ -246,13 +262,13 @@ def destinations(run_id: str, *, chat: str = "", page: str = "", files=()) -> li
     Never raises.
     """
     try:
-        return _destinations(run_id, chat=chat, page=page, files=files)
+        return _destinations(run_id, chat=chat, page=page, files=files, coded=coded)
     except Exception:
         log.exception("where run %s leads could not be worked out", run_id)
         return []
 
 
-def _destinations(run_id: str, *, chat: str, page: str, files) -> list[dict]:
+def _destinations(run_id: str, *, chat: str, page: str, files, coded: bool) -> list[dict]:
     from . import owning
 
     st = owning.store()
@@ -288,8 +304,8 @@ def _destinations(run_id: str, *, chat: str, page: str, files) -> list[dict]:
 
     if not folder and not page:
         return []
-    out = [{"to": RUN, "label": LABELS[RUN], "href": run_address(run_id),
-            "title": "Open the run: what it did and how it ended"}] if run_id else []
+    out = [{"to": RUN, "label": run_words(coded), "href": run_address(run_id),
+            "title": "Open what the job did, step by step, and how it ended"}] if run_id else []
     if chat:
         said = "the chat it reported into"
         out.append({"to": CHAT, "label": LABELS[CHAT], "href": chat_address(chat),
@@ -363,7 +379,8 @@ def facts(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str = 
 
 
 def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str = "",
-           files=(), branch: str = "", where: str = "", touched=()) -> list[dict]:
+           files=(), branch: str = "", where: str = "", touched=(),
+           coded: bool = False) -> list[dict]:
     """The foot of a run's report card: what did not go to plan, when it did not end done, and
     its links.
 
@@ -371,7 +388,8 @@ def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str =
     wrong, and is said under "Didn't go to plan" for a report that did not end done: the title
     already says how it ended, so "Ended" is not said again. `touched` is every file it changed,
     which says which task it worked on and is not listed. What it was asked and what it changed
-    are not drawn any more (`facts`). Never raises: a report without its foot is still a report.
+    are not drawn any more (`facts`). `coded` is whether it wrote code, which names the link to
+    its own page (`run_words`). Never raises: a report without its foot is still a report.
 
     The links are the run's places (`destinations`) but its chat, which is the
     chat this card is in: the run, the task it worked on, the page it made.
@@ -386,9 +404,10 @@ def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str =
                            "text": OPEN + " " + why[:1].upper() + why[1:]
                                    + ("" if why.endswith(".") else ".")})
         places = destinations(run_id, chat=runs.report_chat(run_id) if run_id else "",
-                              page=page, files=list(touched or ()) or list(files or ()))
+                              page=page, files=list(touched or ()) or list(files or ()),
+                              coded=coded)
         if places:
-            words = {RUN: "More on the run's page", TASK: "Open the task",
+            words = {RUN: run_words(coded), TASK: "Open the task",
                      VISUAL: "Open the page"}
             for to in places:
                 if to["to"] in words:
@@ -399,7 +418,7 @@ def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str =
             blocks.append({"block": "link", "text": "Open the page",
                            "href": "/task/" + quote(str(page).strip("/"), safe="/")})
         if run_id:
-            blocks.append({"block": "link", "text": "More on the run's page",
+            blocks.append({"block": "link", "text": run_words(coded),
                            "href": run_address(run_id)})
     except Exception:
         log.exception("the foot of run %s's report could not be written", run_id)

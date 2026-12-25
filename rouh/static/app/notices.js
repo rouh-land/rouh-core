@@ -272,7 +272,7 @@ function count() {
 function leads(n) { return !!(n.link || n.reload || n.run || places(n).length); }
 
 /** Every place a notice leads when it leads to more than one, each a button of its own:
- *  a finished run's Run, Chat, Task and Page, those it has, in that order
+ *  a finished run's own page ("Coding details", or "See how it was done"), Chat, Task and Page, those it has, in that order
  *  (`run_report.destinations`). Petar, 13 October 2026 (fr_677001efaa72): "it should give me
  *  all the buttons ... That way, I can immediately press what I want". [] for a notice that
  *  leads to one place, which keeps its one link. @param {Notice} n */

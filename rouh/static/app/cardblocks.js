@@ -66,7 +66,7 @@ function mdInline(s) {
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
     .replace(/\[([^\]]+)\]\(((?:https?:|mailto:)[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-    // One of Rouh's own addresses, such as a finished job's "More on the run's page"
+    // One of Rouh's own addresses, such as a finished job's "Coding details"
     // (`run_report`, 4 December 2026): opened here, in this tab, like any page of Rouh.
     .replace(/\[([^\]]+)\]\((\/(?!\/)[^\s)]*)\)/g, '<a href="$2">$1</a>');
 }

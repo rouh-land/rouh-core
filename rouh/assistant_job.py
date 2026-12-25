@@ -392,9 +392,9 @@ def without_run_links(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", RUN_LINK_LINE.sub("", str(text or ""))).strip()
 
 
-def kept_text(said: dict, run_id: str = "") -> str:
+def kept_text(said: dict, run_id: str = "", coded: bool = False) -> str:
     """A notice as one message in a chat: its title, its overview, its details under them, and a
-    short link to the run's own page, where everything else it did is (`run_id`)."""
+    short link to the run's own page, where everything else it did is (`run_id`), named by whether it wrote code (`run_report.run_words`)."""
     title = str(said.get("title") or "").strip()
     body = without_run_links(said.get("body") or "")
     details = without_run_links(said.get("details") or "")
@@ -403,7 +403,7 @@ def kept_text(said: dict, run_id: str = "") -> str:
     # labels (`run_report.REPORT_SHAPE`).
     parts = [f"**{title}**" if title else "", body, details]
     if run_id:
-        parts.append(f"[More on the run's page]({run_report.run_address(run_id)})")
+        parts.append(f"[{run_report.run_words(coded)}]({run_report.run_address(run_id)})")
     return "\n\n".join(p for p in parts if p)
 
 
@@ -605,6 +605,10 @@ class Lander:
         #: A report's card that is not drawn, by job, because its words go into the job's one
         #: result instead (`_card`, `_phone`): drawn after all only if that result is not kept.
         self._folded: dict[str, dict] = {}
+        #: The jobs being reported that wrote code, whose link to their own page says so
+        #: (`run_report.run_words`). Set by `one_jobs.OneLander`: a job here works on the person's
+        #: workspace, and writes none.
+        self._coded: set[str] = set()
         # The suggested replies a job's closing words ended with (`rouh/suggested_replies.py`), by job: taken
         # out of its words before they go anywhere, and drawn as buttons under its message in the chat (`_keep`).
         self._replies: dict[str, dict] = {}
@@ -1160,7 +1164,8 @@ class Lander:
             run_report.destinations, job_id, chat=chat,
             page=str(result.get("page") or "") if result.get("kind") == "page" else "",
             # What it changed says which task only once it is on main.
-            files=result.get("files") or () if result.get("kind") in LANDED else ())
+            files=result.get("files") or () if result.get("kind") in LANDED else (),
+            coded=job_id in self._coded)
         try:
             shown = job_phone.message_for(job_id, title, summary, result,
                                           self.public_url, done=True, chat=chat, words=final)
@@ -1215,7 +1220,7 @@ class Lander:
             from . import chief_drafter
 
             await chief_drafter.Desk.reported(chat, row, run_id=job_id, title=title, result=result,
-                                              report=kept_text(said, job_id))
+                                              report=kept_text(said, job_id, job_id in self._coded))
         return bool(row)
 
     def _result_words(self, job_id, final, result, needs_him: bool) -> tuple[str, str]:
@@ -1278,7 +1283,7 @@ class Lander:
 
         # Never a raw replies block in the chat: whatever is left in the words is taken out, and the job's
         # replies are buttons under its message, as under an answer of Rouh's own.
-        text, left = suggested_replies.split(kept_text(said, job_id))
+        text, left = suggested_replies.split(kept_text(said, job_id, job_id in self._coded))
         offer = self._replies.pop(job_id, None) or left
         try:
             row = await asyncio.to_thread(self.memory.add_notice, chat, text, offer)
@@ -1337,7 +1342,8 @@ class Lander:
         if runs.report_stays(job) and not always:
             return None
         if foot is not None and job:
-            blocks = list(blocks) + await asyncio.to_thread(run_report.footer, job, **foot)
+            blocks = list(blocks) + await asyncio.to_thread(run_report.footer, job, **foot,
+                                                           coded=job in self._coded)
         spec = {"title": title, "description": description, "blocks": blocks}
         if foot is not None and job:
             # What it was asked and what it changed, commit and files: kept with the card for
