@@ -6,6 +6,24 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.27.0 - 25 December 2026
+
+Commit `0011e0ee93ec`. Changes the database: a Rouh saves a copy of it first.
+
+- Mini Me: a draft that comes while the person is writing stands over the box, and one press puts it before their words
+- The stack test in five parts at the same time, and a change's own checks side by side
+- A press on a notification goes to the chat or task it came from
+- A finished run's report always reaches its chat, once, however slow the one program is
+- Guide: brought up to date with everything since 23 November 2026
+- Stack test: 150 minutes, as the whole check now takes all of 100
+- Mini Me: the draft is text in the message box, sent with the box's own files
+- Changelog: Rouh 1.26.0 [skip ci]
+- Chat: what Rouh says before each step leaves the answer once the answer is there
+- Design notes: a Rouh keeps its name on the relay, not "the rouh.page name"
+- Rouh: suggested replies stacked, marked choose one or choose any, and they keep their places
+- Stack test: the not-handed check looks the task's folder up again
+- And 19 smaller changes
+
 ## Rouh 1.26.0 - 25 December 2026
 
 Commit `dbd82716b414`. Changes the database: a Rouh saves a copy of it first.
