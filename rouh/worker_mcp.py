@@ -129,7 +129,7 @@ GATEWAY_SECONDS = 900.0
 NIGHTLY = [
     ("nightly_signup", "signup",
      "Before every sign-up: counts the service against this night's two and gives the address "
-     "to sign up with: Rouh's own mailbox with +<service> added to its name, which reaches "
+     "to sign up with: Rouh's own address with +<service> added to its name, which reaches "
      "Rouh's inbox.",
      {"service": {"type": "string", "description": "The service, as one word: stripe, resend."},
       "why": {"type": "string", "description": "What the feature needs it for."}},

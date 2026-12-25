@@ -30,8 +30,10 @@ from __future__ import annotations
 
 import asyncio
 import email
+import email.parser
 import email.policy
 import email.utils
+import html
 import logging
 import re
 import time
@@ -364,6 +366,51 @@ class CaseBox:
             if words and " ".join(one.text.split()).startswith(words):
                 return f"{PREFIX}{one.pk}"
         return ""
+
+
+def _links(raw: bytes) -> list[str]:
+    """The addresses a message's page links to, which its words as text leave out: a "Confirm" button's."""
+    try:
+        part = email.message_from_bytes(raw, policy=email.policy.default).get_body(preferencelist=("html",))
+        found = re.findall(r"""href\s*=\s*["'](https?://[^"'\s]+)""", str(part.get_content()), re.I) if part is not None else []
+    except Exception:  # noqa: BLE001 - the words are still told
+        return []
+    return list(dict.fromkeys(html.unescape(one) for one in found))[:20]
+
+
+def sent_to(who, address: str, *, days: int, most: int = 5) -> list[str]:
+    """The newest messages sent to one plus address of Rouh's (creator+service@), each whole with its links: what a
+    service wrote to an address a night signed up with (`nightly_feature.read_mail`). `to_addr` is without the tag, so
+    the tag is read from the message's own headers. Looks at rouh.land first, so a code just sent is here."""
+    from django.db.models import BinaryField, F, Func, Value
+
+    from . import rouhmail
+    from .models import RouhMailMessage
+
+    if not rouhmail.is_owner(who):
+        return []
+    try:
+        rouhmail.take()
+    except Exception as exc:  # noqa: BLE001 - what is here already is still read
+        log.warning("rouhmail: new mail could not be fetched for a sign-up address: %s", exc)
+    mine = RouhMailMessage.objects.filter(org_id=str(who.org_id), user_id=str(who.user_id), direction="in",
+                                          made_at__gte=time.time() - days * 86400)
+    heads = mine.order_by("-made_at", "-pk").values_list(
+        "pk", Func(F("raw"), Value(1), Value(32768), function="substr", output_field=BinaryField()))[:300]
+    parser, wanted = email.parser.BytesHeaderParser(policy=email.policy.default), address.strip().lower()
+    out: list[str] = []
+    for pk, head in heads:
+        msg = parser.parsebytes(bytes(head or b""))
+        lines = [str(v) for name in ("To", "Cc", "Delivered-To") for v in msg.get_all(name) or []]
+        if wanted not in {a.strip().lower() for _n, a in email.utils.getaddresses(lines)}:
+            continue
+        m = mine.get(pk=pk)
+        links = _links(bytes(m.raw or b""))
+        out.append(f"From: {_said_from(m)}\nTo: {address}\nDate: {rouhmail._header(msg, 'Date')}\nSubject: {m.subject}\n\n"
+                   + (m.text or "")[:4000] + ("\n\nLinks in it:\n" + "\n".join(links) if links else ""))
+        if len(out) >= most:
+            break
+    return out
 
 
 def waiting_in(who, thread_ids) -> dict[int, list[dict]]:

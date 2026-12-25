@@ -118,7 +118,7 @@ ADOPT = "Start the nightly Rouh feature run"
 NIGHT_CAP = Decimal("100")
 MOST_SERVICES = 2
 #: What a sign-up is told when the installation gave Rouh no mailbox of its own.
-NO_MAILBOX = ("Rouh has no mailbox of its own on this installation (ROUH_OWN_MAILBOXES is not set), "
+NO_MAILBOX = ("Rouh has no address of its own here (none on rouhmail.com, and ROUH_OWN_MAILBOXES is not set), "
               "so there is no address to sign up with: sign-ups are not available here.")
 #: How long after its start a night's run may still sign up and pay.
 NIGHT_HOURS = 20
@@ -218,24 +218,44 @@ def built_in() -> str:
     return INSTRUCTIONS.read_text(encoding="utf-8")
 
 
-def mailbox() -> tuple[str, str]:
-    """Rouh's own mailbox as (local part, domain), the one it writes from (`inbox.own`), whose
-    plus addresses are the sign-up addresses; ("", "") when this installation gave it none."""
-    from . import inbox
-
-    own = inbox.own()
-    if not own:
-        return "", ""
-    local, _, domain = own[0].partition("@")
+def _parts(address: str) -> tuple[str, str]:
+    local, _, domain = str(address or "").strip().lower().partition("@")
     local = local.split("+", 1)[0]
     return (local, domain) if local and domain else ("", "")
+
+
+def _rouhmail_address() -> str:
+    """Rouh's own rouhmail.com address, ready or resting, or "" where it never had one."""
+    from . import rouhmail
+
+    row = rouhmail.box() if rouhmail.enabled() else None
+    return str(row.address or "") if row is not None else ""
+
+
+def mailboxes() -> list[tuple[str, str]]:
+    """Rouh's own addresses as (local part, domain), the one it signs up with first: its rouhmail.com
+    address, and after it the Google mailbox it writes from (`inbox.own`), which an earlier night may
+    have signed up with. Empty when it has neither. Sync: it reads the database.
+
+    Petar, 25 December 2026, of the Google mailbox, which is a company's: "that one should not be
+    involved in our rouh operations". So a Rouh with an address of its own never falls back on it."""
+    from . import inbox
+
+    found = [_parts(one) for one in (_rouhmail_address(), *inbox.own()[:1])]
+    return [one for one in found if one[0]]
+
+
+def mailbox() -> tuple[str, str]:
+    """The address whose plus addresses are the sign-up addresses, as (local part, domain); ("", "")
+    when Rouh has none."""
+    return next(iter(mailboxes()), ("", ""))
 
 
 def signup_shape() -> str:
     """How a sign-up address looks here, for the run's brief: "rouh+<service>@example.com"."""
     local, domain = mailbox()
     if not local:
-        return "none here, because Rouh has no mailbox of its own on this installation, so it refuses every sign-up"
+        return "none here, because Rouh has no address of its own on this installation, so it refuses every sign-up"
     return f"{local}+<service>@{domain}"
 
 
@@ -248,7 +268,7 @@ def _word(service) -> str:
 
 def address_for(service: str) -> tuple[str, str]:
     """The service as one lowercase word, and the address it is signed up with: Rouh's own
-    mailbox with the word after a plus. Refused when Rouh has no mailbox of its own here."""
+    address with the word after a plus. Refused when Rouh has no address of its own here."""
     word = _word(service)
     local, domain = mailbox()
     if not local:
@@ -257,13 +277,13 @@ def address_for(service: str) -> tuple[str, str]:
 
 
 def plus_tag(address: str) -> str:
-    """The service word of a plus address of Rouh's own mailbox (rouh+<word>@example.com), or ""."""
-    local, domain = mailbox()
-    if not local:
-        return ""
-    found = re.fullmatch(rf"{re.escape(local)}\+([a-z0-9]+)@{re.escape(domain)}",
-                         str(address or "").strip().lower())
-    return found.group(1) if found else ""
+    """The service word of a plus address of Rouh's own (rouh+<word>@example.com), or ""."""
+    for local, domain in mailboxes():
+        found = re.fullmatch(rf"{re.escape(local)}\+([a-z0-9]+)@{re.escape(domain)}",
+                             str(address or "").strip().lower())
+        if found:
+            return found.group(1)
+    return ""
 
 
 def signup_address_in(user_id: str, org_id: str, to: str, cc: str = "") -> str:
@@ -1054,7 +1074,7 @@ async def start(who, *, trying: bool = False) -> str:
     try:
         agent = await asyncio.to_thread(engine, who)
         got = await hooks.start(
-            brief=owner.say(brief_for(row, folder, earlier, rule, tonight, ideas, pool, own), who), title=f"{TITLE}, night {row.number}",
+            brief=owner.say(await asyncio.to_thread(brief_for, row, folder, earlier, rule, tonight, ideas, pool, own), who), title=f"{TITLE}, night {row.number}",
             # What the night makes is the nightly run's, not his (`rouh/task_origin.py`).
             made_by="process:nightly-feature-run",
             preset="improve_myself", agent=agent, use=USE, org_id=str(who.org_id),
@@ -1315,20 +1335,25 @@ def login(who, row, args: dict) -> str:
 
 
 async def read_mail(who, row, args: dict) -> str:
-    """What was sent to a sign-up address in the last days, from Rouh's own mailbox."""
-    from . import untrusted
+    """What was sent to a sign-up address in the last days, from the mailbox of Rouh's it reaches."""
+    from . import rouhmail_cases, untrusted
 
     service = await asyncio.to_thread(_service_of, who, row, args.get("service"), any_night=True)
+    days = max(1, min(30, int(args.get("days") or 3)))
+    nothing = (f"Nothing has arrived for {service.address} in the last {days} days. Mail can "
+               "take a minute or two: look again shortly.")
+    if _parts(service.address) == _parts(await asyncio.to_thread(_rouhmail_address)):
+        found = await asyncio.to_thread(rouhmail_cases.sent_to, who, service.address, days=days)
+        return untrusted.wrap("\n\n---\n\n".join(found), source=f"mail a service sent to {service.address}") \
+            if found else nothing
     gmail = hooks.gmail(who) if hooks.gmail is not None else None
     if gmail is None:
         raise Refused("Rouh's mailbox is not connected here, so its mail cannot be read.")
-    days = max(1, min(30, int(args.get("days") or 3)))
     query = (f"{{to:{service.address} deliveredto:{service.address} cc:{service.address}}} "
              f"newer_than:{days}d")
     ids, _next = await gmail.listing(query=query, spam_and_trash=True, size=10)
     if not ids:
-        return (f"Nothing has arrived for {service.address} in the last {days} days. Mail can "
-                "take a minute or two: look again shortly.")
+        return nothing
     out = []
     for one in ids[:5]:
         message = await gmail.message(one)
