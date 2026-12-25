@@ -139,7 +139,8 @@
       s.appendChild(el('p', 'settings-help', 'Only drafts it is sure of. Never a yes to money, to sending or publishing, to ' +
         'access, or to deleting: those wait for you, and so does closing the work.'));
     }
-    var did = [['Sent as it was', d.did.sent], ['Loved', d.did.loved], ['Edited', d.did.edited], ['Wrote my own', d.did.own]];
+    var did = [['Sent as it was', d.did.sent], ['Loved', d.did.loved], ['Edited', d.did.edited], ['Wrote my own', d.did.own],
+               ['Gave feedback', d.did.feedback]];
     if (d.sent_for) did.push(['Sent for me', d.sent_for]);
     var all = did.reduce(function (n, x) { return n + x[1]; }, 0);
     if (all) {
@@ -154,7 +155,7 @@
   function learned(d) {
     var s = card('What it has learned about my taste');
     if (!d.notes.length) {
-      s.appendChild(el('p', 'settings-help', 'Nothing yet. When you change a draft or write your own, what that says about your ' +
+      s.appendChild(el('p', 'settings-help', 'Nothing yet. When you give feedback on a draft, change it or write your own, what that says about your ' +
         'taste is noted here, and used in the next drafts.'));
       return s;
     }

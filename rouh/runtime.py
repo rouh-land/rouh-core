@@ -1179,7 +1179,8 @@ def _chief_hooks() -> None:
     async def send_for(row, note: str) -> None:
         """A message sent for the person: on every tab as such, and a turn that is a note's and never theirs."""
         await Pictures.to_chat(row.chat_id, {"type": "transcript_add", "role": "user", "text": row.draft,
-                                             "ts": time.time(), "sent_for": True})
+                                             "ts": time.time(), "sent_for": True,
+                                             "chief_sent": {"draft": int(row.id), "said": False}})
         await Turns.start(row.chat_id, note, asked_by=None, speak=False, answer_now=True, note=True)
 
     chief_drafter.hooks.start = lambda **fields: starting.start(

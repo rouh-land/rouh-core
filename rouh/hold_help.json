@@ -30776,6 +30776,45 @@
    "area": "chat",
    "where": "under a finished piece of work's report, on your side of a chat"
   },
+  "chief-tell": {
+   "at": [
+    ".cos-tell"
+   ],
+   "name": "Feedback on a drafted message",
+   "say": "Opens a box for what you thought of this draft. Your words go to Rouh's drafter only, never into the chat, and a draft still waiting is written again from them.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Say what you thought of the draft",
+   "area": "chat",
+   "where": "under a finished piece of work's report, on your side of a chat"
+  },
+  "chief-give": {
+   "at": [
+    ".cos-give"
+   ],
+   "name": "Give feedback",
+   "say": "Keeps your words with this draft and uses them for the next ones. Nothing is sent to the chat and it agrees to nothing.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Hand the drafter your words",
+   "area": "chat",
+   "where": "under a finished piece of work's report, on your side of a chat"
+  },
+  "chief-leave": {
+   "at": [
+    ".cos-leave"
+   ],
+   "name": "Back, from giving feedback",
+   "say": "Closes the box without giving your feedback. What you wrote is kept for when you press Feedback again.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Leave the feedback for now",
+   "area": "chat",
+   "where": "under a finished piece of work's report, on your side of a chat"
+  },
   "chief-back": {
    "at": [
     ".cos-back"

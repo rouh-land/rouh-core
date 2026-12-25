@@ -50,7 +50,8 @@ export interface ServerMessages {
   /** An offer of suggested replies as it now stands: one pressed, or written past and still open (`Session.replies_moved_on`). */
   replies_state: { replies: SuggestedReplies; chat: string; };
   /** The person's next message, drafted for them: on its way, ready, or gone (`rouh/chief_of_staff.py`, app/chief.js). */
-  chief: { draft: { id: number; report: number; state: 'trying' | 'writing' | 'ready'; text?: string; about?: number; } | null; chat: string; };
+  chief: { draft: { id: number; report: number; state: 'trying' | 'writing' | 'ready' | 'failed'; text?: string; about?: number;
+    /** Written once more, from what they thought of the last one. */ again?: boolean; } | null; chat: string; };
   /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
   claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
   transcript_add: { role: any; text: any; attachments?: any; ts: any; chat: any; id?: number; notice?: boolean;
@@ -58,6 +59,8 @@ export interface ServerMessages {
     replies?: any;
     /** Sent for the person by Rouh, as they allow in Settings (`rouh/chief_of_staff.py`). */
     sent_for?: boolean;
+    /** The draft that message was, for their feedback on it, and whether they gave any. */
+    chief_sent?: { draft: number; said: boolean; };
     /** Said from the phone, on no screen: not drawn in demo mode (`rouh/demo.py`). */
     from_phone?: boolean;
     /** Sent while an answer is being written and not read yet: the page's name for it (`Session.typed`). */

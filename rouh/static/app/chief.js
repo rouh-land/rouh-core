@@ -10,16 +10,23 @@
      one quiet line stands there and says about how long that takes.
    - It never touches the box, what is typed in it, or the scroll of somebody who is reading or typing.
    - Where it is ready it takes the place of the report's own suggested replies (`cos-replaced`).
+   - Feedback says what they thought of the draft (Petar, the same day: "besides send, love it, edit, I need to have
+     feedback button"). It goes by its own road (`/api/chief-of-staff/feedback`) to the drafter alone and never into
+     the chat, and a new draft comes in the same place. What they are writing there is never taken away by a newer
+     report or by a message they send meanwhile: whatever would replace it waits until they are done.
    - A message Rouh sent for them, which they allow in Settings, is marked so, and a run of them with the reports
      they answered folds into one line (`chiefFolds`). */
 import { el } from 'app/helpers.js';
 import { draftSend } from 'app/controls.js';
 import { keepEnd, transcriptEl, updateJump } from 'app/transcript.js';
 
-/** @typedef {{ id: number, report: number, state: 'trying' | 'writing' | 'ready', text?: string, about?: number }} ChiefDraft */
+/** @typedef {{ id: number, report: number, state: 'trying' | 'writing' | 'ready' | 'failed', text?: string, about?: number, again?: boolean }} ChiefDraft */
 
-/** What they changed in a draft so far, by its number (kept through Back), and which folds they opened. */
-var C = { kept: /** @type {Record<string, string>} */ ({}), open: /** @type {Record<string, boolean>} */ ({}) };
+var FEEDBACK = '/api/chief-of-staff/feedback';
+
+/** What they changed in a draft so far and what they were writing about it, by its number (kept through Back), and
+ *  which folds they opened. */
+var C = { kept: /** @type {Record<string, string>} */ ({}), said: /** @type {Record<string, string>} */ ({}), open: /** @type {Record<string, boolean>} */ ({}) };
 
 var CHEVRON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"' +
   ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
@@ -40,6 +47,7 @@ export function chiefState(draft, quiet) {
   var mark = draft ? draft.id + ':' + draft.state : '';
   // Told again what is already there, by a socket opened again or another tab: an open edit stays open.
   if (had && had.getAttribute('data-draft') === mark) return;
+  if (had && held(had, draft || null)) return;
   if (had) had.remove();
   if (!draft) return;
   var node = draft.state === 'ready' ? ready(draft) : wait(draft);
@@ -66,13 +74,26 @@ export function chiefFrom(entries, quiet) {
 /** It is gone the moment they say something, before the server has said so. */
 document.addEventListener('rouh:said', function () {
   var had = chiefNode(transcriptEl());
-  if (had) had.remove();
+  if (had && !held(had, null)) had.remove();
 });
+
+/** Their half-written feedback stays where it is, and what would have taken its place waits for them to be done.
+ *  @param {any} node @param {ChiefDraft | null} next */
+function held(node, next) {
+  var box = /** @type {HTMLTextAreaElement | null} */ (node.querySelector('.cos-said'));
+  if (!box || node.__given || !box.value.trim()) return false;
+  node.__next = next;
+  var hint = node.querySelector('.cos-hint');
+  if (hint) hint.textContent = HINT_LATE;
+  return true;
+}
 
 /** @param {ChiefDraft} draft */
 function wait(draft) {
   var about = ', about ' + (Number(draft.about) || 1) + ' min';
-  var node = el('div', 'cos-wait', (draft.state === 'trying' ? 'Trying the result to draft your reply' : 'Drafting your reply') + about);
+  var node = el('div', 'cos-wait', draft.state === 'failed' ? 'Your feedback is kept, but a new draft could not be written'
+    : (draft.state === 'trying' ? 'Trying the result to draft your reply'
+      : draft.again ? 'Drafting again from your feedback' : 'Drafting your reply') + about);
   node.setAttribute('role', 'status');
   return node;
 }
@@ -83,6 +104,87 @@ function button(text, cls, press) {
   b.type = 'button';
   b.addEventListener('click', press);
   return b;
+}
+
+var HINT = 'Not sent to the chat. You get a new draft from it.';
+var HINT_LATE = 'Not sent to the chat. Rouh uses it for the next drafts.';
+
+/** Where they write what they thought of a draft: put into `into`, under the draft it is about.
+ *  @param {HTMLElement} into @param {number} id @param {string} hint
+ *  @param {() => void} back @param {(again: boolean) => void} given */
+function tell(into, id, hint, back, given) {
+  var box = /** @type {HTMLTextAreaElement} */ (el('textarea', 'cos-words cos-said'));
+  box.id = 'cosSaid' + id;
+  box.rows = 2;
+  box.value = C.said[id] || '';
+  box.placeholder = 'What did you think of it?';
+  box.setAttribute('aria-label', 'What you thought of this draft');
+  var line = el('div', 'cos-hint', hint);
+  line.id = box.id + 'Hint';
+  box.setAttribute('aria-describedby', line.id);
+  var grow = function () { box.style.height = 'auto'; box.style.height = (box.scrollHeight + 3) + 'px'; };
+  var give = button('Give feedback', 'cos-send cos-give', function () {
+    var words = box.value.trim();
+    if (!words || give.disabled) return;
+    give.disabled = box.readOnly = true;
+    var node = /** @type {any} */ (into);
+    node.__given = true;
+    fetch(FEEDBACK, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ draft: id, words: words }) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'The server said ' + r.status + '.');
+        delete C.said[id];
+        given(!!j.again);
+      });
+    }, function () { throw new Error('Rouh could not be reached.'); }).catch(function (e) {
+      node.__given = false;
+      give.disabled = box.readOnly = false;
+      line.textContent = e.message;
+      line.classList.add('cos-bad');
+      line.setAttribute('role', 'alert');
+    });
+  });
+  give.disabled = !box.value.trim();
+  box.addEventListener('input', function () {
+    C.said[id] = box.value;
+    give.disabled = !box.value.trim();
+    grow();
+  });
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); give.click(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); }
+  });
+  var acts = el('div', 'cos-acts');
+  acts.appendChild(button('Back', 'cos-leave', back));
+  acts.appendChild(give);
+  [box, line, acts].forEach(function (n) { into.appendChild(n); });
+  grow();
+  box.focus({ preventScroll: true });
+  keepEnd();
+}
+
+/** Under a message sent for them: Feedback, until they gave it. @param {HTMLElement} turn @param {any} sent */
+export function chiefSent(turn, sent) {
+  if (!sent || !sent.draft || sent.said) return;
+  var foot = el('div', 'cos-about');
+  turn.appendChild(foot);
+  /** @param {boolean} [focus] */
+  function closed(focus) {
+    foot.textContent = '';
+    var open = button('Feedback', 'cos-tell', function () {
+      foot.textContent = '';
+      tell(foot, Number(sent.draft), HINT_LATE, function () { closed(true); }, function () {
+        // Said once, now; read back later, the button is simply gone.
+        foot.textContent = '';
+        var kept = el('div', 'cos-hint', 'Feedback given');
+        kept.setAttribute('role', 'status');
+        foot.appendChild(kept);
+      });
+    });
+    foot.appendChild(open);
+    if (focus) open.focus({ preventScroll: true });
+  }
+  closed();
 }
 
 /** @param {ChiefDraft} draft */
@@ -101,13 +203,39 @@ function ready(draft) {
   function view() {
     node.className = 'cos-draft';
     node.textContent = '';
-    node.appendChild(el('div', 'cos-label', 'Drafted for you, not sent'));
+    node.appendChild(el('div', 'cos-label', draft.again ? 'Drafted again from your feedback, not sent' : 'Drafted for you, not sent'));
     node.appendChild(el('div', 'cos-words', words));
     var acts = el('div', 'cos-acts');
+    acts.appendChild(button('Feedback', 'cos-tell', feedback));
     acts.appendChild(button(C.kept[draft.id] && C.kept[draft.id] !== words ? 'Go on editing' : 'Edit', 'cos-edit', edit));
     acts.appendChild(button('Love it, send', 'cos-love', function () { go(words, 'loved'); }));
     acts.appendChild(button('Send', 'cos-send', function () { go(words, 'sent'); }));
     node.appendChild(acts);
+  }
+
+  function feedback() {
+    node.className = 'cos-draft cos-editing';
+    var acts = node.querySelector('.cos-acts');
+    if (acts) acts.remove();
+    var place = /** @type {any} */ (node);
+    /** What came meanwhile takes this place now, when something did. */
+    var after = function () {
+      if (place.__next === undefined) return false;
+      node.remove();
+      chiefState(place.__next);
+      return true;
+    };
+    tell(node, draft.id, HINT, function () {
+      if (after()) return;
+      view();
+      var first = /** @type {HTMLElement | null} */ (node.querySelector('.cos-tell'));
+      if (first) first.focus({ preventScroll: true });
+    }, function (again) {
+      // The server has usually told every tab by now, and this one is gone with it.
+      if (!node.parentNode || after()) return;
+      node.remove();
+      if (again) chiefState({ id: draft.id, report: draft.report, state: 'writing', again: true });
+    });
   }
 
   function edit() {

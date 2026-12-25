@@ -16,7 +16,7 @@ import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, keysHintPaint, sendKeys } from 'app/chats.js';
 import { replyPickSend, screenHeight } from 'app/controls.js';
-import { chiefFolds, chiefFrom, chiefNode } from 'app/chief.js';
+import { chiefFolds, chiefFrom, chiefNode, chiefSent } from 'app/chief.js';
 import { drawTurnFiles, isDrawn } from 'app/attachments.js';
 import { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove } from 'app/turnline.js';
 
@@ -1980,6 +1980,7 @@ function drawStored(e, before, last) {
     drawWords(turn.body, e.text);
     turn.body.__row = e.id;
   }
+  if (e.sent_for) chiefSent(turn.turn, e.chief_sent);
   // What Master's look-ups did for it, kept for the line in its answer.
   if (mine && e.recall) recallDraw(turn.turn, e.recall, false);
   // And how the answer was made, in one line at the top of its first part
@@ -2387,6 +2388,7 @@ function addTurnFromElsewhere(m) {
   drawWords(turn.body, text);
   // A job's report that ended with suggested replies: buttons under it, as under an answer.
   if (!mine && m.replies) repliesDraw(turn.turn, m.replies);
+  if (m.sent_for) chiefSent(turn.turn, m.chief_sent);
   // Which exchange it is arrives a moment later, with `exchange`, and the row
   // under it grows its arrows then. See onExchange.
   fitActs(turn.turn);

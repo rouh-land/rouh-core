@@ -20,7 +20,7 @@ textarea.cos-words {
 .cos-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .cos-btn {
   min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-s);
-  background: transparent; color: var(--text); font: inherit; cursor: pointer;
+  background: transparent; color: var(--text); font: inherit; cursor: pointer; white-space: nowrap;
   transition: background-color .15s ease, border-color .15s ease;
 }
 .cos-btn:hover:not(:disabled) { border-color: var(--accent); }
@@ -29,6 +29,17 @@ textarea.cos-words {
 .cos-send { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .cos-btn:focus-visible, textarea.cos-words:focus-visible, .cos-fold:focus-visible, .cos-lnk:focus-visible,
 .cos-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Feedback is about the draft and sends nothing, so it stands apart from the three that do. */
+.cos-draft .cos-tell { margin-right: auto; }
+textarea.cos-said { border-style: solid; border-width: 1px; border-color: var(--line); min-height: 68px; }
+.cos-hint { font-size: 12.5px; color: var(--dim); }
+.cos-bad { color: var(--text); font-weight: 600; }
+.cos-about { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); width: 100%; justify-items: end; }
+.cos-about:has(textarea) { margin-top: 7px; }
+/* It repeats down a chat, so it is only the word. */
+.cos-about .cos-tell { border-color: transparent; padding: 0; color: var(--dim); font-size: 13px; }
+.cos-about .cos-tell:hover:not(:disabled) { border-color: transparent; color: var(--text); }
+.cos-about textarea, .cos-about .cos-hint:not(:only-child) { justify-self: stretch; }
 .cos-wait { margin-left: auto; font-size: 12.5px; color: var(--dim); text-align: right; }
 /* The draft stands in for the replies offered under the same report. */
 .cos-replaced > .rp { display: none; }
@@ -95,6 +106,9 @@ textarea.cos-words {
 @media (max-width: 600px) {
   textarea.cos-words { font-size: 16px; }
   .cos-btn { padding: 0 14px; }
+  /* Four do not fit in one line of a phone's chat: the three that send stay together, with this one under them. */
+  .cos-draft .cos-acts { flex-wrap: wrap; }
+  .cos-draft .cos-tell { order: 1; margin-right: 0; }
   .cos-draft { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

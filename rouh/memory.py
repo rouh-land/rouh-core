@@ -2604,6 +2604,14 @@ class Memory:
             for r, row in last_of.items():
                 if row.get("id") not in taken:
                     row["replies"] = offers[r]
+        # What the person can say about a message sent for them needs the draft it was (`rouh/chief_of_staff.py`).
+        if any(row.get("sent_for") for row in out):
+            from . import chief_of_staff
+
+            try:
+                chief_of_staff.sent_drafts(session_id, out)
+            except Exception:  # noqa: BLE001 - the words read back without their Feedback button
+                log.exception("the messages sent for the person in %s could not be matched to their drafts", session_id)
         # And the message drafted for the person under the report it answers (`rouh/chief_of_staff.py`).
         if out and before is None:
             from . import chief_of_staff

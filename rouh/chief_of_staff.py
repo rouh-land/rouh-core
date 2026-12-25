@@ -18,6 +18,10 @@ the message, both apart from the worker whose result it is.
   ask ‹him›, and a draft that touches any of those is never sent by itself (`may_send`).
 - **One draft a chat.** A newer report replaces an older one's, and ‹his› own words, typed, spoken or from the
   phone, replace whatever was drafted.
+- **What ‹he› thought of a draft goes to the drafter alone** (`feedback`, ‹his› ask of the same day). It is no
+  message: the chat never sees it, nor the worker, and it says yes to nothing. ‹His› exact words stay with the
+  draft they are about, the same moment is drafted again from them (`again_of`), and later drafts in every chat
+  are written with them in front.
 - **Every case is kept whole** (`ChiefDraft`): what ‹he› was shown, what trying the result found, every idea
   with why it was kept or dropped, the draft, ‹his› choice, ‹his› final words, and a later undo. The notes on
   ‹his› taste (`ChiefTaste`) are only readings of single cases, each with ‹his› words it came from; the cases
@@ -46,6 +50,8 @@ WAITING = ("trying", "writing", "ready")
 CHOICES = ("sent", "loved", "edited")
 #: How many of ‹his› last messages of the chat a case keeps, and how much of a report.
 SAID_MOST, SAID_CHARS, REPORT_CHARS = 14, 2500, 12000
+#: The most ‹he› can say of one draft: kept whole or refused, never cut.
+FEEDBACK_CHARS = 12000
 
 #: The first words of a message sent for ‹him›, as the chat's record holds it. What comes after the first
 #: blank line of the rest is the message itself (`sent_for`).
@@ -212,8 +218,11 @@ def drafted_under(chat: str, reports: list[int]) -> set[int]:
 
 
 def drawn(row) -> dict:
-    """{"id", "report", "state", "text"?, "about"?}: `about` is how many minutes the wait usually takes."""
+    """{"id", "report", "state", "text"?, "about"?, "again"?}: `about` is how many minutes the wait usually takes,
+    `again` that it is written once more, from what ‹he› thought of the last one."""
     out = {"id": int(row.id), "report": int(row.report_id), "state": row.state}
+    if row.again_of:
+        out["again"] = True
     if row.state == "ready":
         out["text"] = row.draft
     else:
@@ -262,6 +271,61 @@ def moved_on(chat: str, text: str, pick: dict | None = None) -> dict | None:
     return {"id": int(row.id), "choice": choice, "try_run": row.try_run} if done else None
 
 
+def feedback(who, draft_id: int, words: str) -> dict | None:
+    """‹He› said what ‹he› thought of a draft: {"chat", "again": the new case's id, 0 when none is written}, or None
+    when there is no such draft of ‹his›.
+
+    A draft still waiting closes with it, and the same moment is drafted again from the same report and the same
+    try. Of one that is over (sent for ‹him›, or replaced while ‹he› was writing this) only the words are kept."""
+    from django.db import transaction
+
+    words = str(words or "").strip()[:FEEDBACK_CHARS]
+    M = _m()
+    now = time.time()
+    with transaction.atomic():
+        row = M.ChiefDraft.objects.select_for_update().filter(**_whose(who), id=int(draft_id), ready_at__gt=0).first()
+        if row is None or not words:
+            return None
+        waiting_still = row.state == "ready"
+        row.feedback = f"{row.feedback}\n\n{words}" if row.feedback else words
+        row.feedback_at, row.read_at = now, 0
+        if waiting_still:
+            row.state, row.choice, row.acted_at = "acted", "feedback", now
+        row.save(update_fields=["feedback", "feedback_at", "read_at", "state", "choice", "acted_at"])
+        if not waiting_still or not settings(who)["on"]:
+            return {"chat": row.chat_id, "again": 0}
+        new = M.ChiefDraft.objects.create(
+            **_whose(who), chat_id=row.chat_id, report_id=row.report_id, run_id=row.run_id, reported=row.reported,
+            state="writing", shown=row.shown, found=row.found, again_of=row.id, created_at=now)
+    return {"chat": row.chat_id, "again": int(new.id)}
+
+
+def tried_before(row) -> list:
+    """The drafts of this same moment ‹he› gave feedback on, oldest first."""
+    out, at = [], int(row.again_of or 0)
+    while at and len(out) < 12:
+        old = _m().ChiefDraft.objects.filter(org_id=row.org_id, user_id=row.user_id, id=at).first()
+        if old is None:
+            break
+        out.append(old)
+        at = int(old.again_of or 0)
+    return out[::-1]
+
+
+def sent_drafts(chat: str, rows: list[dict]) -> None:
+    """Each message sent for ‹him› among these rows of the chat gets the draft it was, as `chief_sent`:
+    {"draft", "said"}, `said` when ‹he› has given feedback on it."""
+    texts = {str(r.get("text") or "") for r in rows if r.get("sent_for")}
+    if not texts:
+        return
+    held = {text.strip(): {"draft": int(i), "said": bool(at)} for i, text, at in
+            _m().ChiefDraft.objects.filter(chat_id=chat, state="auto", draft__in=texts)  # bounded: the messages on screen
+            .order_by("id").values_list("id", "draft", "feedback_at")}
+    for r in rows:
+        if r.get("sent_for") and str(r.get("text") or "") in held:
+            r["chief_sent"] = held[str(r["text"])]
+
+
 def undone(chat: str, words: str, draft_id: int) -> None:
     """A later message of ‹his› took back what an earlier one of this chat asked for."""
     _m().ChiefDraft.objects.filter(id=draft_id, chat_id=chat, undone_at=0).update(
@@ -299,6 +363,8 @@ def may_send(who, row) -> str:
     held = settings(who)
     if not held["on"] or not held["limit"]:
         return "it may send nothing by itself"
+    if row.again_of:
+        return "the owner is saying what they think of it"
     if row.kind not in ("next", "redirect"):
         return "closing work and answering a question are the owner's"
     if row.needs_yes:
@@ -342,7 +408,7 @@ def page(who) -> dict:
     done = dict(M.ChiefDraft.objects.filter(**_whose(who), state="acted").exclude(choice="before")
                 .values_list("choice").annotate(n=Count("id")))
     out = {**settings(who), "mine": is_owner(who), "why_not": why_not(),
-           "did": {k: int(done.get(k, 0)) for k in ("sent", "loved", "edited", "own")},
+           "did": {k: int(done.get(k, 0)) for k in ("sent", "loved", "edited", "own", "feedback")},
            "sent_for": M.ChiefDraft.objects.filter(**_whose(who), state="auto").count()}
     out.update(taste(who))
     return out
@@ -378,5 +444,5 @@ def why_not() -> str:
         "Rouh writes them on your Claude plan, and Claude is not signed in on one.")
 
 
-__all__ = ["GENE", "PAGE", "begin", "drawn", "edited_later", "his_messages", "is_owner", "may_send", "moved_on",
-           "note_for", "owner", "page", "put", "sent_for", "settings", "taste", "undone", "waiting", "wanted", "wrong"]
+__all__ = ["GENE", "PAGE", "begin", "drawn", "edited_later", "feedback", "his_messages", "is_owner", "may_send", "moved_on",
+           "note_for", "owner", "page", "put", "sent_drafts", "sent_for", "settings", "taste", "tried_before", "undone", "waiting", "wanted", "wrong"]

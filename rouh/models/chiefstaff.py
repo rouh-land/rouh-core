@@ -26,7 +26,8 @@ class ChiefDraft(models.Model):
     #: something, `choice`), auto (sent for him), superseded (newer work reported first), failed.
     state = models.TextField(default="writing")
     #: What he did: sent, loved, edited, own (his own words while a draft was there), before (his own words
-    #: before the draft was ready). "" while nothing, and when it was sent for him.
+    #: before the draft was ready), feedback (he said what he thought of it, and it was drafted again). "" while
+    #: nothing, and when it was sent for him.
     choice = models.TextField(blank=True, default="")
 
     #: What he was shown: {"title", "report", "files", "said": [his messages in the chat, newest last]}.
@@ -47,6 +48,12 @@ class ChiefDraft(models.Model):
     notes_used = models.JSONField(default=list, blank=True)
 
     final_words = models.TextField(blank=True, default="")
+    #: What he thought of this draft, in his exact words, whole, and when. Kept beside `choice`, because he can say
+    #: it of a message that was already sent for him too. Never a message, and never his yes to anything.
+    feedback = models.TextField(blank=True, default="", db_default="")
+    feedback_at = models.FloatField(default=0, db_default=0)
+    #: The case whose feedback this one was drafted again from, 0 for the first draft under a report.
+    again_of = models.BigIntegerField(default=0, db_default=0)
     #: The step that missed when he changed or replaced it: saw (never saw the problem), idea (never had the
     #: idea), choice (had it and dropped it), words (put it badly), other, or "" (nothing missed, or not read yet).
     missed = models.TextField(blank=True, default="")

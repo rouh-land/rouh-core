@@ -118,12 +118,16 @@ def print_mode(args):
                       {"angle": "should go", "idea": "The line under the heading.", "kept": False,
                        "why": "Small, and nobody would miss it."}],
             "kind": "next", "sure": 85, "needs_yes": [],
-            "message": "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
-                       "make all three fit, or something better."})
+            "message": ("Good, that is all, close this." if "<feedback>" in words else
+                        "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
+                        "make all three fit, or something better.")})
     elif "Read the one case and say which step of the drafting missed" in system:
-        final = words.split("<final>\n", 1)[-1].split("\n</final>", 1)[0]
+        said_of_it = "<feedback>\n" in words
+        tag = "feedback" if said_of_it else "final"
+        final = words.split(f"<{tag}>\n", 1)[-1].split(f"\n</{tag}>", 1)[0]
         said = json.dumps({"missed": "idea", "why": "Nobody thought of it.", "quote": final[:60], "undoes_before": False,
-                           "note": "You want the short way of saying things." if "short" in final else ""})
+                           "note": "You want the short way of saying things." if "short" in final else
+                           "You do not want a draft to speak of what you have not seen." if said_of_it else ""})
     else:
         said = "I read: " + words[:200]
     model = arg_value(args, "--model") or "claude-opus-5-5"
