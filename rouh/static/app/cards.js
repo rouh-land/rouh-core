@@ -31,7 +31,7 @@ import { ASK, askDelete, askFromPage, briefClose, briefViewing, BROWSE_ROOT, bro
   tasksFrame, tasksUp, tasksViewing } from 'app/runs.js';
 import { chatById, chatIsTask, CHATS, openChat } from 'app/chats.js';
 import { findShow } from 'app/search.js';
-import { ADDR, ADDR_BROWSER, addrAsk, addrLetGo, addrOnCanvas, addrRead, addrTouch, navGo } from 'app/address.js';
+import { ADDR, ADDR_BROWSER, addrAsk, addrLetGo, addrOnCanvas, addrRead, addrTouch, navGo, placeFrom, placeRef } from 'app/address.js';
 import { BOX_NEW, boxGive, canvasIsWanted, canvasShown, chatIsWanted, growInput, input, narrow, paintPaneButton, pane, sendTyped,
   setPane } from 'app/controls.js';
 import { attSize, editorOpen } from 'app/attachments.js';
@@ -3836,7 +3836,7 @@ function frameShow(frame, u, got) {
     // it has loaded (`pages.HASH_MESSAGE`).
     if (u.hash && u.hash !== '#') {
       frame.addEventListener('load', function () {
-        try { frame.contentWindow.postMessage({ type: 'rouh-frame-hash', hash: u.hash }, '*'); }
+        try { frame.contentWindow.postMessage({ type: 'rouh-frame-hash', hash: u.hash, back: frame === tasksFrame() && placeRef() }, '*'); }
         catch (err) {}
       }, { once: true });
     }
@@ -5712,7 +5712,7 @@ window.addEventListener('message', function (e) {
              && m.type !== 'rouh-page-task' && m.type !== 'rouh-page-feedback'
              && m.type !== 'rouh-page-decision' && m.type !== 'rouh-page-height'
              && m.type !== 'rouh-page-state' && m.type !== 'rouh-page-folder'
-             && m.type !== 'rouh-page-work')) return;
+             && m.type !== 'rouh-page-work' && m.type !== 'rouh-page-place')) return;
   var frame = frameOf(e.source);
   if (!frame) return;
   if (m.type === 'rouh-page-height') {
@@ -5729,6 +5729,10 @@ window.addEventListener('message', function (e) {
   }
   if (m.type === 'rouh-page-ask') {
     askRelay(frame, m);
+    return;
+  }
+  if (m.type === 'rouh-page-place') {
+    if (frame === tasksFrame()) placeFrom(m);
     return;
   }
   if (m.type === 'rouh-page-state') {

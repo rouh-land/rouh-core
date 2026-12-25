@@ -29,7 +29,7 @@
  */
 import { $ } from 'app/helpers.js';
 import { narrow, SB, setPane } from 'app/controls.js';
-import { addrFolder, addrName, FACE_STATE, navCan, navGo, navList } from 'app/address.js';
+import { addrFolder, addrName, FACE_STATE, navCan, navNextName, navGo, navList } from 'app/address.js';
 import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
 import { chShow } from 'app/chathome.js';
 import { pageChatShow } from 'app/chats.js';
@@ -135,10 +135,9 @@ function navButtons() {
 function navPaint() {
   navButtons().forEach(function (b) {
     var can = navCan(b.way);
-    var next = navList(b.way)[0];
     var word = b.way < 0 ? 'Back' : 'Forward';
     b.el.setAttribute('aria-disabled', can ? 'false' : 'true');
-    var label = can && next ? word + ' to ' + String(next.n).slice(0, 60) : (b.way < 0 ? 'Back: nothing before this yet' : 'Forward: nothing ahead');
+    var label = can ? word + ' to ' + (navNextName(b.way).slice(0, 60) || 'where you were') : (b.way < 0 ? 'Back: nothing before this yet' : 'Forward: nothing ahead');
     b.el.setAttribute('aria-label', label);
     b.el.title = label + (narrow() ? '' : (b.way < 0 ? ' (Alt+Left)' : ' (Alt+Right)')) + (can ? '. Hold for the list' : '');
     // Two arrows and nothing more, at every width: where each goes is in its label and its title, and held

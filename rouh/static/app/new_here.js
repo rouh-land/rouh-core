@@ -4986,7 +4986,10 @@ function clearBackBtn() {
   b.title = 'Back to ' + name;
   var to = before;
   b.addEventListener('click', function () {
-    if (navGo(-1)) clearUsed('screen_back', 'back', to.n || to.p);
+    // To the screen named, past any reference followed inside this one (`placeFrom`, app/address.js).
+    var i = NAV.cur - 1;
+    while (i >= 0 && NAV.list[i] && NAV.list[i] !== to) i--;
+    if (navGo(i - NAV.cur)) clearUsed('screen_back', 'back', to.n || to.p);
   });
   head.insertBefore(b, head.firstChild);
 }

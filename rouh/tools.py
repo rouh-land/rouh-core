@@ -239,8 +239,14 @@ PROJECT_SCHEMA = {
 }
 CATEGORY_SCHEMA = {
     "type": "string",
-    "description": "The column the project is in, Work or Personal, only when they said "
-                   "it and the project's name alone could be two projects.",
+    "description": "The column the project is in, Work or Personal: when they said it and the "
+                   "project's name alone could be two projects, when they named no project "
+                   "but the column (\"a task in Work\"), and always with new_project.",
+}
+NEW_PROJECT_SCHEMA = {
+    "type": "boolean",
+    "description": "True to make the project they named, in the column category gives, when "
+                   "there is none by that name: they asked for a new project, or said yes to one.",
 }
 
 
@@ -1434,11 +1440,14 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "the way they said it: Acme, Garden, Health, or a path in the workspace "
             "such as work/acme. Work and Personal are the two columns the projects "
             "sit in, not projects; give one as category only when the project's name "
-            "alone could be two. If the name fits no project, or more than one, "
-            "nothing is made and you are told which projects there are: ask them which "
-            "one, never pick one yourself. With no project it lands unfiled and is "
-            "sorted into a project for them. If this thread is already a task, naming "
-            "a project moves it there.\n\n"
+            "alone could be two, or when they named only the column. If the name fits no "
+            "project, or more than one, nothing is made and you are told which projects "
+            "there are: ask them which one, never pick one yourself. A new project they "
+            "ask for is made with new_project. Having no projects yet is never a reason "
+            "to refuse a task or to ask for a project's name first: call this, and a "
+            "project is made for it where there is none. With no project it lands unfiled "
+            "and is sorted into a project for them. If this thread is already a task, "
+            "naming a project moves it there.\n\n"
             "Only ever on the person's own words - 'make a task out of this', 'this is "
             "work now', 'file that one'. Never because something looks like work, and "
             "never to tidy up after yourself.",
@@ -1453,6 +1462,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
                                              "The thread's own name is used otherwise."},
                     "project": PROJECT_SCHEMA,
                     "category": CATEGORY_SCHEMA,
+                    "new_project": NEW_PROJECT_SCHEMA,
                 },
             },
             self._make_a_task,
@@ -1467,7 +1477,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "once. Use it for a task that landed unfiled or in the wrong project.\n\n"
             "Name the project the way they said it, as for make_a_task. If the name "
             "fits no project, or more than one, nothing moves and you are told which "
-            "projects there are: ask them which one. A task with a job still working "
+            "projects there are: ask them which one. A new project they ask for is made "
+            "with new_project. A task with a job still working "
             "in it is not moved, and you are told so: say it can be moved when the job "
             "is done.\n\n"
             "Only on the person's own words. Say where it is now, in a few words.",
@@ -1476,6 +1487,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
                 "properties": {
                     "project": PROJECT_SCHEMA,
                     "category": CATEGORY_SCHEMA,
+                    "new_project": NEW_PROJECT_SCHEMA,
                     "task": {"type": "integer",
                              "description": "The number of the task to move. Leave it "
                                             "out for the task this thread is."},
@@ -11197,11 +11209,14 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         # Where it goes is found before anything is made, so a name that fits
         # no project, or two, makes nothing at all rather than a task in
         # `unfiled/` the person then has to go and find.
-        home = None
-        if _said(args.get("project")) or _said(args.get("category")):
-            home = await asyncio.to_thread(self._project_named, args)
-            if home.choice is None:
+        # With no project anywhere, one is made for it (`filing.home`): a new
+        # person's first task is never refused for want of a project.
+        named = bool(_said(args.get("project")) or _said(args.get("category")))
+        home = await asyncio.to_thread(self._project_named, args)
+        if home.choice is None:
+            if named:
                 return f"{home.why} Nothing was made."
+            home = None
         # Asked before, because promotion hands back the task a chat already
         # has rather than making a second one, and "it is now task 19" about a
         # thread that has been task 19 all week is a lie the person would
@@ -11210,7 +11225,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         if task is not None and home is not None:
             # "Make this a task in Acme" about a thread that already is one:
             # what is new in that is where it goes, so that is what is done.
-            return await self._put_task(task, home.choice, already=True)
+            return await self._put_task(task, home.choice, already=True) + self._project_made(home)
         made = await asyncio.to_thread(
             self.memory.promote_chat, chat_id, title=str(args.get("title") or ""),
             project=home.choice.id if home else "")
@@ -11230,15 +11245,25 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         if home is not None:
             return (f"This thread is now task {made['number']}, {made['name']}, in "
                     f"{home.choice.name} at {where}. Everything it has drawn went in "
-                    "with it as its numbered steps. Say the number and the project.")
+                    f"with it as its numbered steps.{self._project_made(home)} Say the "
+                    "number and the project.")
         return (f"This thread is now task {made['number']}, {made['name']}, at "
                 f"{where}. Everything it has drawn went in with it as its numbered "
                 "steps. Say the number.")
 
     def _project_named(self, args) -> "filing.Named":
-        """The project `project` and `category` name, or why there is none."""
-        return filing.find(conversations.store(), str(args.get("project") or ""),
-                           str(args.get("category") or ""))
+        """The project `project` and `category` name, one made where there was none, or why not."""
+        return filing.home(conversations.store(), str(args.get("project") or ""),
+                           str(args.get("category") or ""), new=args.get("new_project") is True)
+
+    @staticmethod
+    def _project_made(home: "filing.Named") -> str:
+        """What to say when the project was made for this task. "" when it was there already."""
+        if not home.made:
+            return ""
+        return (f" There was no such project yet, so {home.choice.name} was made in "
+                f"{home.choice.column} for it: say so in a few words, and that it can be moved or "
+                "renamed.")
 
     async def _remember(self, args, emit):
         """Keep a rule, a note or an entry of Vocabulary, and answer with where it went (`rouh/rules.py`)."""
@@ -12686,7 +12711,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
         home = await asyncio.to_thread(self._project_named, args)
         if home.choice is None:
             return f"{home.why} Nothing was moved."
-        return await self._put_task(task, home.choice)
+        return await self._put_task(task, home.choice) + self._project_made(home)
 
     async def _put_task(self, task, choice, *, already: bool = False) -> str:
         """Put one task under one project, and tell every tab. What to say.

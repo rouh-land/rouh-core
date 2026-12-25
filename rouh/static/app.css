@@ -5578,6 +5578,12 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   border: 1.5px solid color-mix(in srgb, var(--accent) 60%, var(--line));
 }
 .goal-how b { color: var(--text); font-weight: 600; }
+/* What a goal is, over the form that asks for one and beside the other words of the menu. */
+.goals-what { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.goal-words { margin: 0; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.5; color: var(--dim); }
+.goal-words div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+.goal-words dt { color: var(--text); font-weight: 600; }
+.goal-words dd { margin: 0; }
 
 .run-head { display: flex; align-items: flex-start; gap: 8px; }
 .run-head .ctl { white-space: nowrap; }

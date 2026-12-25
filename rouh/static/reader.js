@@ -216,6 +216,9 @@
       }
       return;
     }
+    // Where the reader is in the page (`pages.place_script`): kept on this step of the
+    // tab's history, so Back from a reference goes to the words it was pressed in.
+    if (m.type === 'rouh-page-place') { place(m); return; }
     // Another page of the explainer that is shared: opened here, with a step
     // in the tab's history, so Back comes back to the page it was pressed on.
     if (m.type === 'rouh-page-follow' && m.part && !AT) {
@@ -253,9 +256,28 @@
     try { frame.focus(); } catch (err) {}
   }, false);
 
+  // The place to go back to once the page has loaded, and whether a reference opened it.
+  var SPOT = null, REF = 0;
+  function postSpot(spot) {
+    try { frame.contentWindow.postMessage({ type: 'rouh-frame-place', spot: spot }, '*'); } catch (err) {}
+  }
+  function place(m) {
+    if (m.ready) { if (SPOT) postSpot(SPOT); SPOT = null; return; }
+    if (m.back) { history.back(); return; }
+    if (!m.spot || typeof m.spot.y !== 'number') return;
+    if (m.ref) REF = Date.now();
+    var st = history.state && typeof history.state === 'object' ? history.state : {};
+    try {
+      history.replaceState(Object.assign({}, st, { spot: m.spot }), '', location.href);
+      if (m.jump) history.pushState({ part: PART }, '', location.href);
+    } catch (err) {}
+  }
+
   // A place in the page, once it is in the frame (`HASH_MESSAGE` in pages.py).
   function postHash(hash) {
-    try { frame.contentWindow.postMessage({ type: 'rouh-frame-hash', hash: hash }, '*'); } catch (err) {}
+    try {
+      frame.contentWindow.postMessage({ type: 'rouh-frame-hash', hash: hash, back: Date.now() - REF < 10000 }, '*');
+    } catch (err) {}
   }
   function goHash(hash, now) {
     if (!/^#[^\s]{1,200}$/.test(hash)) return;
@@ -277,7 +299,11 @@
 
   window.addEventListener('popstate', function () {
     var found = /[?&]part=([A-Za-z0-9._-]{1,80})(?:&|$)/.exec(location.search || '');
-    openPart(found ? found[1] : '', location.hash || '', false);
+    var part = found ? found[1] : '', spot = history.state && history.state.spot;
+    REF = 0;
+    if (spot && part === PART) { postSpot(spot); return; }
+    SPOT = spot || null;
+    openPart(part, spot ? '' : location.hash || '', false);
   }, false);
 
   load(0, 0, location.hash || '');

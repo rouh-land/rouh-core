@@ -214,7 +214,7 @@
   "page-goals": {
    "name": "Goals",
    "heading": "Goals",
-   "say": "What you want to reach, and the plan Rouh keeps to get there with you.",
+   "say": "What you want to reach, and the plan Rouh keeps to get there with you. A goal is something big or hard, planned with Rouh, and it sits in one of your projects.",
    "lesson": "goal"
   },
   "page-quests": {
@@ -3557,7 +3557,7 @@
       "h": 562
      },
      "summary": [
-      "Say what you want to reach, and Rouh writes the plan and keeps it moving."
+      "Say what you want to reach, and Rouh writes the plan and keeps it moving. It is for something big or hard; for one clear piece of work, ask for a task. Both sit in your projects."
      ],
      "how": [
       "Tell Rouh your goal and when you want to reach it.",

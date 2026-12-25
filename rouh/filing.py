@@ -286,6 +286,13 @@ class Named:
 
     choice: Choice | None
     why: str = ""
+    #: The column's id and name, when what they named is a column (Work) and not a project.
+    column: str = ""
+    column_name: str = ""
+    #: Nothing in the workspace goes by the name they said.
+    unknown: bool = False
+    #: A project was made for this, because there was none to put it in (`home`).
+    made: bool = False
 
 
 def _key(said: str) -> str:
@@ -358,7 +365,7 @@ def find(store, project: str, category: str = "", *, for_tasks: bool = True) -> 
         return Named(None, "No project was named.")
     if store is None or not offered:
         return Named(None, "There are no projects in the workspace on this machine, "
-                           "so there is nowhere to put it.")
+                           "so there is nowhere to put it.", unknown=True)
     rows = {row["id"]: row for row in store.objects() if row["type"] == "project"}
     owner: dict[str, str] = {}
     for _src_type, src_id, dst_type, dst_id in store.owns_edges():
@@ -401,7 +408,8 @@ def find(store, project: str, category: str = "", *, for_tasks: bool = True) -> 
                 f"{row['title']} is a column, not a project: a task goes in one of "
                 "the projects inside it, which are "
                 + (", ".join(_said_as(one) for one in inside) or "none")
-                + ". Ask which one they mean."))
+                + ". Ask which one they mean."),
+                column=ident, column_name=row["title"] or "")
         if for_tasks and not row.get("folder"):
             return Named(None, (
                 f"{row['title']} is one of their projects for chats and has no folder "
@@ -417,7 +425,100 @@ def find(store, project: str, category: str = "", *, for_tasks: bool = True) -> 
                 "mean."))
     return Named(None, (
         f"No project is called “{said}”. The projects are these - "
-        f"{_listing(offered)}. Ask which one they mean, or leave the project out."))
+        f"{_listing(offered)}. Ask which one they mean, or, if they want a new project "
+        "by that name, call this again with new_project true."), unknown=True)
+
+
+#: The project a column's own unsorted tasks go in, made when the column has no project at all.
+CATCH_ALL = "Miscellaneous"
+
+
+def _is_catch_all(one: Choice) -> bool:
+    from .config import config
+
+    known = {_key(CATCH_ALL), _key(str(config.filing_fallback or ""))}
+    return bool({_key(one.name), _key(os.path.basename(one.folder))} & known)
+
+
+def _columns(store) -> list[dict]:
+    """The columns of the board, Work before Personal: the top projects that are folders."""
+    from .objectindex import COLUMNS
+
+    rows = [row for row in store.objects() if row["type"] == "project"]
+    inside = {dst for _st, _src, kind, dst in store.owns_edges() if kind == "project"}
+    top = [row for row in rows if row["id"] not in inside and row.get("folder")]
+
+    def where(row: dict) -> tuple:
+        name = (row["title"] or "").lower()
+        return (COLUMNS.index(name) if name in COLUMNS else len(COLUMNS), name)
+
+    return sorted(top, key=where)
+
+
+def _made(store, title: str, column: str) -> Named:
+    """A project made in a column, as the choice it now is."""
+    from . import owning
+
+    done = owning.make("project", title, column)
+    if not done.get("ok"):
+        return Named(None, f"The project {title} could not be made: {done.get('why')}")
+    ident = str((done.get("made") or {}).get("id") or "")
+    for one in choices(store):
+        if one.id == ident:
+            return Named(one, made=True)
+    return Named(None, f"The project {title} could not be made.")
+
+
+def home(store, project: str, category: str = "", *, new: bool = False) -> Named:
+    """Where a task the person asked for goes, with a project made where there is none to put it in.
+
+    A new person has no projects, and a task they ask for is never refused for that. Until
+    25 December 2026 "make a task in Work" on such a Rouh was answered "Work has no projects yet,
+    so tell me the project name" (feedback 95353d03c3044ac2), and naming one was refused as well,
+    because no project had that name. So:
+
+    - a column and nothing else ("in Work") is its Miscellaneous, made when the column is empty.
+      A column that holds projects and no Miscellaneous is still asked about, as `find` says;
+    - a name nothing goes by is made a project when they asked for a new one (`new`), or when
+      there is no project of their own it could have been meant for;
+    - nothing named, in a workspace with no project at all, is Miscellaneous.
+    """
+    if store is None:
+        return Named(None, "There is no workspace on this machine.")
+    offered = choices(store)
+    if not (_segments(project) or _segments(category)):
+        tops = [] if offered else _columns(store)
+        return _made(store, CATCH_ALL, tops[-1]["id"]) if tops else Named(None)
+    got = find(store, project, category)
+    if got.choice is not None:
+        return got
+    if got.column and not new:
+        rows = {row["id"]: row for row in _columns(store)}
+        under = (rows.get(got.column) or {}).get("folder") or ""
+        inside = [one for one in offered if under and one.folder.startswith(f"{under}/")]
+        own = [one for one in inside if _is_catch_all(one)]
+        if own:
+            return Named(own[0])
+        return _made(store, CATCH_ALL, got.column) if not inside else got
+    if not got.unknown or not (new or all(_is_catch_all(one) for one in offered)):
+        return got
+    # A path's parts and the category name the column; the last part is the project itself.
+    said = [part.strip() for part in re.split(r"[/>›»]", project or "") if _key(part)]
+    if said and _key(said[0]) == "workspace":
+        said = said[1:]
+    if not said:
+        return got
+    want = {_key(category), *(_key(part) for part in said[:-1])} - {""}
+    tops = _columns(store)
+    fits = [row for row in tops
+            if {_key(row["title"] or ""), _key(os.path.basename(row["folder"]))} & want]
+    if want and not fits:
+        return Named(None, (
+            f"There is no column called {' '.join((category or said[0]).split())}. The columns "
+            f"are {', '.join(row['title'] for row in tops) or 'none'}. Ask which one it goes in."))
+    if not tops:
+        return got
+    return _made(store, " ".join(said[-1].split()), (fits or tops)[0]["id"])
 
 
 def about_text(title: str, said: str = "") -> str:

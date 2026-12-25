@@ -4795,15 +4795,16 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <p id="goalsSay" class="settings-say" role="status" hidden></p>
             <form id="goalsForm" class="setting-card clock-form goal-form" autocomplete="off" hidden
                   aria-label="New goal">
+              <p class="goals-what">A goal is something big or hard you want to reach, planned with
+                Rouh. For one clear piece of work, ask for a task in the chat.</p>
               <label class="clock-field"><span>Name</span>
                 <input id="goalsTitle" type="text" maxlength="120" required
                        placeholder="Open a second office"></label>
               <label class="clock-field"><span>Everything you know about it</span>
                 <textarea id="goalsAbout" rows="10" maxlength="20000" required
                           placeholder="What it is and why now. What you have tried, who is involved, dates that matter, what worries you. Dump it all here, as it comes."></textarea></label>
-              <p class="settings-help">Rouh reads it and asks you what it needs to know in the
-                goal&rsquo;s own chat, then lays out the plan as a roadmap on the goal&rsquo;s own
-                task page.</p>
+              <p class="settings-help">Rouh asks you what it needs to know in a chat, then writes the
+                plan with you.</p>
               <p class="settings-help bad" id="goalsError" role="alert" hidden></p>
               <div class="setting-actions">
                 <button class="ctl small primary" type="submit" id="goalsSave">Save goal</button>
@@ -4813,17 +4814,27 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <ul id="goalsList" class="goals-list" aria-label="Your goals"></ul>
           </div>
           <aside class="goals-side" aria-label="About goals">
+            {% comment %} The words the menu uses, side by side: "what is goal and how does it
+                 relate to projects and other stuff" (feedback 5780618110cb4a1f). {% endcomment %}
+            <section class="setting-card clock-intro goals-words lone" aria-labelledby="goalsWordsHead">
+              <h4 id="goalsWordsHead">Goals, tasks and projects</h4>
+              <dl class="goal-words">
+                <div><dt>Goal</dt><dd>Something big or hard you want to reach. Rouh plans it with you, and each step of the plan is a task inside it.</dd></div>
+                <div><dt>Task</dt><dd>One clear piece of work.</dd></div>
+                <div><dt>Project</dt><dd>A folder. Every goal and task sits in one.</dd></div>
+                <div><dt>Long-term project</dt><dd>Also called a quest: Rouh keeps working on it by itself, a bit at a time.</dd></div>
+              </dl>
+            </section>
             <section class="setting-card clock-intro goals-intro lone" id="goalsIntro"
                      aria-labelledby="goalsIntroHead">
               <h4 id="goalsIntroHead">How this works</h4>
               <ol class="goal-how">
                 <li><span><b>You tell it everything.</b> A name, and all you know about
                   it.</span></li>
-                <li><span><b>Rouh asks.</b> What it needs to know, and why this one needs help
-                  rather than just doing.</span></li>
+                <li><span><b>Rouh asks.</b> What it needs to know, and what makes this too big
+                  for one task.</span></li>
                 <li><span><b>The plan.</b> The steps, who does each, what is hard and what to
-                  do about it - kept as a task tagged Goal, with its steps under it and its
-                  roadmap on its page.</span></li>
+                  do about it.</span></li>
                 <li><span><b>Rouh does its steps.</b> Now, at a time you pick, or once another
                   step is done, and helps with the hard ones.</span></li>
               </ol>

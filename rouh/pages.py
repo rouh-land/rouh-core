@@ -333,6 +333,14 @@ FOLLOW_MESSAGE = "rouh-page-follow"
 #: way, the same way a link inside the page does (``follow_script``).
 HASH_MESSAGE = "rouh-frame-hash"
 
+#: Where the reader is in the page, both ways (``place_script``). Up: how far down it
+#: they are, that a reference took them somewhere else in it, or that they pressed Back
+#: to where you were. Down: go back to there. Until 25 December 2026 a footnote pressed
+#: left no way back, and Back opened the page from its top ("I had to start reading from
+#: top again", feedback 5742d054021f4dcd).
+PLACE_MESSAGE = "rouh-page-place"
+PLACED_MESSAGE = "rouh-frame-place"
+
 #: The message a framed page sends when a key Rouh owns is pressed inside it:
 #: Escape, and the two ways of saying "back". Keys pressed inside a frame never
 #: reach the page around it on their own.
@@ -738,6 +746,88 @@ def follow_script() -> bytes:
     )
 
 
+def place_script() -> bytes:
+    """Back to where the reader was, after a reference took them away from it.
+
+    A reference is a link in the page's words to a place: a footnote's number, "see
+    below". Pressed, it leaves the reader somewhere else, in this page or in another
+    page of the same explainer, with nothing on the screen that leads back. So a button
+    stands at the foot of the page then, and goes the moment they are back or have
+    chosen another section themselves. A link in the page's own menu is a choice of
+    section and offers nothing.
+
+    Where they were is said to Rouh too, which makes the reference a step in the tab's
+    history, so its Back, the phone's swipe and the browser's Back go to the same place,
+    and a page left and come back to opens where it was read to (``placeFrom`` in
+    app/address.js). In a page that shows one section at a time the section is brought
+    back first: the place carries the ids around it, and the one that the page answers
+    to by its ``#`` is asked for.
+
+    A page shared by a link that only reads has nothing around it: the button is the same.
+    """
+    up = PLACE_MESSAGE.encode("ascii")
+    down = PLACED_MESSAGE.encode("ascii")
+    hashed = HASH_MESSAGE.encode("ascii")
+    return b"""<script>/* Also put in by Rouh: the way back from a reference to where it was pressed. */
+(function(){var p=null;try{if(window.parent!==window)p=window.parent}catch(e){}
+var gone=null,used=false,timer=0,pill=null,was=null,run=0;
+function say(m){if(!p)return;m.type='UP';try{p.postMessage(m,'*')}catch(err){}}
+function shown(e){return !!(e&&e.getClientRects().length)}
+function root(){return document.scrollingElement||document.documentElement}
+function scroller(e){for(;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){
+var o=getComputedStyle(e).overflowY;if((o==='auto'||o==='scroll')&&e.scrollHeight>e.clientHeight+1)return e}return root()}
+function spot(el){el=el||document.elementFromPoint(innerWidth/2,innerHeight/3)||document.body;
+var s=scroller(el),ids=[],k='',e=el;
+for(;e&&ids.length<8;e=e.parentElement)if(e.id&&e.id.length<=200)ids.push(e.id);
+if(s!==root())k=s.id?'#'+CSS.escape(s.id):s.tagName.toLowerCase()+(s.classList[0]?'.'+CSS.escape(s.classList[0]):'');
+return{y:Math.round(s.scrollTop),k:k,ids:ids}}
+function visible(e){if(!shown(e))return false;var r=e.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}
+function hash(id){var h='#'+encodeURIComponent(id);
+if(location.hash===h)window.dispatchEvent(new HashChangeEvent('hashchange'));
+else try{location.replace(String(location.href).split('#')[0]+h)}catch(err){}}
+function hide(){was=gone=null;if(pill){pill.remove();pill=null}}
+function back(to){hide();clearTimeout(timer);var mine=++run,ids=to.ids||[],left=ids.slice().reverse(),until=Date.now()+2500;
+var inner=ids.length?document.getElementById(ids[0]):null;
+function find(){if(mine!==run)return;if(inner&&!shown(inner)&&left.length){hash(left.shift());setTimeout(find,40);return}hold()}
+function hold(){if(mine!==run)return;var s=null;try{s=to.k?document.querySelector(to.k):root()}catch(err){}
+if(s&&Math.abs(s.scrollTop-to.y)>2)s.scrollTo({top:to.y,behavior:'instant'});
+if(Date.now()<until)setTimeout(hold,100)}find()}
+function offer(press){hide();var b=document.createElement('button');b.type='button';b.setAttribute('data-rouh-back','');
+b.style.cssText='all:initial;box-sizing:border-box;position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483000;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid #6b7687;background:#1b2029;color:#fff;font:600 15px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+b.textContent='Back to where you were';
+b.addEventListener('focus',function(){b.style.outline=b.matches(':focus-visible')?'3px solid #7db4ff':'none';b.style.outlineOffset='2px'});
+b.addEventListener('blur',function(){b.style.outline='none'});
+b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();press()});
+(document.body||document.documentElement).appendChild(b);pill=b}
+function report(){timer=0;if(was&&visible(was))hide();say({spot:spot()})}
+window.addEventListener('scroll',function(){if(used&&!timer)timer=setTimeout(report,250)},{capture:true,passive:true});
+['wheel','touchstart','pointerdown','keydown'].forEach(function(n){
+window.addEventListener(n,function(){used=true;run++},{capture:true,passive:true})});
+window.addEventListener('click',function(e){
+if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||!e.target||!e.target.closest)return;
+if(pill&&pill.contains(e.target))return;
+var menu=e.target.closest('nav,aside,[role=navigation],[role=tablist],[role=menu]');
+if(menu){if(e.target.closest('a,button'))hide();return}
+var a=e.target.closest('a[href]'),u,home;if(!a||(a.target&&a.target!=='_self'))return;
+try{u=new URL(a.href);home=new URL(document.baseURI)}catch(err){return}
+if(u.origin!==home.origin||u.hash.length<2)return;
+var at=spot(a),old=location.hash,raw=a.getAttribute('href')||'';clearTimeout(timer);timer=0;
+if(raw.charAt(0)!=='#'&&u.href.split('#')[0]!==home.href.split('#')[0]){say({spot:at,ref:true});return}
+var from=was,tries=0;
+(function look(){if(from&&visible(from)&&!visible(a)){hide();report();return}
+if(visible(a)){if(++tries<25)setTimeout(look,80);return}
+offer(function(){back(at);say({back:true})});was=a;gone=p?null:{h:old,s:at};say({spot:at,jump:true});timer=setTimeout(report,300)
+})()},true);
+window.addEventListener('message',function(e){if(!p||e.source!==p||!e.data)return;var m=e.data;
+if(m.type==='HASH'&&m.back)offer(function(){hide();say({back:true})});
+if(m.type==='DOWN'&&m.spot&&typeof m.spot.y==='number')back(m.spot)});
+window.addEventListener('hashchange',function(){if(gone&&location.hash===gone.h)back(gone.s)});
+function ready(){say({ready:true})}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
+})();</script>
+""".replace(b"'UP'", b"'" + up + b"'").replace(b"'DOWN'", b"'" + down + b"'").replace(b"'HASH'", b"'" + hashed + b"'")
+
+
 def keys_script() -> bytes:
     """The keyboard, both ways across the frame's edge.
 
@@ -1005,11 +1095,12 @@ def press_script() -> bytes:
 
 
 def frame_script() -> bytes:
-    """The five things a page can only do while Rouh is framing it: follow a
-    link through the page around it, share the keyboard with it, be searched by
+    """The six things a page can only do while Rouh is framing it: follow a
+    link through the page around it, take the reader back to where a reference was
+    pressed, share the keyboard with it, be searched by
     Rouh's find bar, reach Rouh's own routes through it, and take a tap on a
     button while a field has the keyboard."""
-    return follow_script() + keys_script() + find_script() + ask_script() + press_script()
+    return follow_script() + place_script() + keys_script() + find_script() + ask_script() + press_script()
 
 
 def page_script(at: str | None = None, base: bool = True,
@@ -1028,7 +1119,8 @@ def page_script(at: str | None = None, base: bool = True,
         # A page opened at its own address is on its own: the drawer could not
         # reach Rouh from there, because there is no signed-in page around it
         # to carry the request. So it is not offered rather than offered broken.
-        return put
+        # The way back from a reference needs nobody around it.
+        return put + place_script()
     return frame_head(at, base) + put + frame_script() + askai
 
 

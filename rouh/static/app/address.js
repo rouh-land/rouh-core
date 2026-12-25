@@ -23,7 +23,7 @@ import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, control
   crumbLevels, goalsOpen, goalsViewing, goNow, MEMORY, memoryAddress, memoryOpen, memoryViewing, ONE, remindersOpen,
   remindersViewing, renderThreads, runsOpen, RUNSVIEW, runsViewing, SETTINGS, settingsAddress, settingsGroupName, anatomyOnly,
   settingsOpen, settingsRead, settingsViewing, SYNAPSE, synapseOpen, synapseViewing, TASK_PREFIX, tasksOpen,
-  TASKS_VIEW, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects, OBJ, taskUrl,
+  TASKS_VIEW, tasksFrame, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects, OBJ, taskUrl,
   WS, crumbStepRow, projectById, railName } from 'app/runs.js';
 import { chatById, chatOpened, CHATS, chatShow, chatWanted, forkTip, quickKnows, showCrumb } from 'app/chats.js';
 import { offlineOpen, offlineViewing } from 'app/offlineview.js';
@@ -1193,7 +1193,9 @@ var NAV_KEY = 'rouh.navTrail';
 /** How many entries behind the one on the screen are kept, and how many the held Back lists. */
 var NAV_KEEP = 60;
 var NAV_SHOWN = 15;
-/** @typedef {{p: string, n: string, at: number, s: Record<string, number>, pane?: string, e?: string, w?: string, st?: string, cc?: string, o?: string}} NavEntry */
+/** @typedef {{p: string, n: string, at: number, s: Record<string, number>, pane?: string, e?: string, w?: string, st?: string, cc?: string, o?: string, f?: {at: string, s: NavSpot}, j?: number}} NavEntry */
+/** Where a page of the workspace was read to, as the page itself says it (`pages.place_script`).
+    @typedef {{y: number, k: string, ids: string[]}} NavSpot */
 /** @typedef {{cur: number, top: number, list: Record<string, NavEntry>}} NavTrail */
 
 /* Kept past a reload, and past the app being closed (Petar, 19 December 2026: "Every time I refresh or
@@ -1389,6 +1391,8 @@ function navStay(want) {
   NAV.cur = i;
   var was = NAV.list[i];
   NAV.list[i] = { p: want, n: was ? was.n : '', at: Date.now(), s: was ? was.s : {}, pane: was ? was.pane : navPaneNow() };
+  if (was && was.f) NAV.list[i].f = was.f;
+  if (was && was.j) NAV.list[i].j = was.j;
   navSave();
   return Object.assign({}, st && typeof st === 'object' && !st.rouhDrawer ? st : {}, { rn: i });
 }
@@ -1459,7 +1463,62 @@ function navArrived() {
   navTell();
   var e = NAV.list[st.rn];
   if (e) navRestore(e.s || {}, e.pane || '');
+  NAV_PLACE = e && e.f ? { f: e.f, at: Date.now() } : null;
+  placeSend();
 }
+
+/* Where a page of the workspace was read to. The page is in a frame of its own origin, so nothing here can
+   read or move its scroll: it says where it is itself, and is asked to go back there (`pages.place_script`).
+   A reference followed inside a page (a footnote's number) is a step of the history, with the page's own
+   address on it, so every Back there is goes to the words it was pressed in: Maria, 16 December 2026, "I
+   click on the reference and then I cannot go back to the exact place i was on". */
+/** @type {{f: {at: string, s: NavSpot}, at: number} | null} */
+var NAV_PLACE = null;
+/** A page opened by a reference in another page offers the way back too. When it was pressed. */
+var NAV_REF = 0;
+
+function placeSend() {
+  var frame = tasksFrame();
+  if (!NAV_PLACE || Date.now() - NAV_PLACE.at > 10000 || !frame || CANVAS.at !== NAV_PLACE.f.at) return;
+  try { frame.contentWindow.postMessage({ type: 'rouh-frame-place', spot: NAV_PLACE.f.s }, '*'); } catch (err) {}
+}
+
+/** @param {any} s @returns {NavSpot | null} */
+function placeRead(s) {
+  if (!s || typeof s.y !== 'number' || !(s.y >= 0 && s.y < 1e8)) return null;
+  return { y: s.y, k: String(s.k || '').slice(0, 300),
+    ids: (Array.isArray(s.ids) ? s.ids : []).slice(0, 8).map(function (/** @type {any} */ i) { return String(i).slice(0, 200); }) };
+}
+
+/** What the page on the canvas says of its place. @param {any} m */
+function placeFrom(m) {
+  if (m.ready) { placeSend(); return; }
+  var e = NAV.list[NAV.cur];
+  if (!e || ADDR.wanted) return;
+  if (m.back) {
+    // The step the reference made, taken back: whatever the browser's own Back would do.
+    if ((e.j || NAV_REF) && NAV.list[NAV.cur - 1]) { NAV_REF = 0; history.back(); }
+    return;
+  }
+  var spot = placeRead(m.spot);
+  if (!spot) return;
+  NAV_PLACE = null;
+  NAV_INPUT++;
+  e.f = { at: CANVAS.at, s: spot };
+  if (m.ref) NAV_REF = Date.now();
+  if (m.jump && ADDR.settled && !(history.state && history.state.rouhDrawer)) {
+    var here = location.pathname + (location.search || '');
+    try { history.pushState(navStep(here), '', here); } catch (err) { return; }
+    var n = NAV.list[NAV.cur];
+    n.n = e.n; n.e = e.e; n.w = e.w; n.st = e.st; n.cc = e.cc; n.o = e.o;
+    n.j = 1;
+    navTell();
+  }
+  navSaveSoon();
+}
+
+/** Whether the page now being opened was opened by a reference in the one before. */
+function placeRef() { return Date.now() - NAV_REF < 10000; }
 
 /* On a phone one side shows at a time, the chat or what is open, and which is not in the address. An
    entry keeps the side the person was looking at, so Back to a page read beside a chat shows the page,
@@ -1500,12 +1559,31 @@ function navTell() { document.dispatchEvent(new CustomEvent('rouh:nav')); }
     @param {number} dir */
 function navNext(dir) {
   var way = dir < 0 ? -1 : 1, here = NAV.list[NAV.cur], name = here ? here.n : '';
+  // A reference followed inside a page is a step of its own, though the page is the same (`placeFrom`).
+  var jumped = way < 0 ? here : NAV.list[NAV.cur + 1];
+  if (jumped && jumped.j && NAV.list[NAV.cur + way] && NAV.cur + way <= NAV.top) return way;
   for (var d = way; Math.abs(d) <= NAV_KEEP; d += way) {
     var e = NAV.list[NAV.cur + d];
     if (!e || NAV.cur + d < 0 || NAV.cur + d > NAV.top) return 0;
-    if (!name || e.n !== name) return d;
+    if (!name || e.n !== name || navParts(e.p, NAV.list[NAV.cur].p)) return d;
   }
   return 0;
+}
+
+/** Two pages of one explainer, each at its own address in the step's folder: one name, and still two places
+    to go between. The folder's own address and `index.html` are its first page. @param {string} a @param {string} b */
+function navParts(a, b) {
+  var bare = function (/** @type {string} */ p) { return p.split(/[?#]/)[0].replace(/\/(index\.html)?$/, ''); };
+  var x = bare(a), y = bare(b), up = function (/** @type {string} */ p) { return p.slice(0, p.lastIndexOf('/')); };
+  if (x === y || x.indexOf('/task/') !== 0 || y.indexOf('/task/') !== 0) return false;
+  var part = function (/** @type {string} */ p) { return /^[A-Za-z][A-Za-z0-9_-]*$/.test(p.slice(p.lastIndexOf('/') + 1)); };
+  return up(x) === up(y) ? part(x) && part(y) : (up(x) === y && part(x)) || (up(y) === x && part(y));
+}
+
+/** What the next screen that way is called, or "" when it is a place in the one being read. @param {number} way */
+function navNextName(way) {
+  var d = navNext(way), here = NAV.list[NAV.cur], e = NAV.list[NAV.cur + d];
+  return !d || !e || !here || e.n === here.n ? '' : e.n || e.p;
 }
 
 /** Whether there is a screen to go to, back (-1) or forward (1). @param {number} dir */
@@ -1669,6 +1747,7 @@ function addrWhenShown(fn) { (ADDR_SHOWN || (ADDR_SHOWN = [])).push(fn); }
 (function () {
   var st = history.state;
   var e = st && typeof st.rn === 'number' && NAV_BACK_AGAIN ? NAV.list[st.rn] : null;
+  if (e && e.f) NAV_PLACE = { f: e.f, at: Date.now() };
   if (!e || (!e.pane && !Object.keys(e.s || {}).length)) return;
   var side = e.pane || '', spots = e.s || {}, done = false;
   NAV_TRAVEL = { at: Date.now(), input: NAV_INPUT };
@@ -2625,6 +2704,6 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { navCan, navEntry, navGo, navList, navRename, NAV, FACE_STATE,
+export { navCan, navNextName, navEntry, navGo, navList, navRename, NAV, placeFrom, placeRef, FACE_STATE,
   addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatLost, freshChatOpened };

@@ -162,12 +162,12 @@
   },
   "nav:goals": {
    "name": "Goals",
-   "say": "Opens your goals, each with its plan in steps and parallel streams, showing which steps Rouh does alone and which wait on your decision or action. Set a new goal and Rouh drafts the steps and keeps working on them.",
+   "say": "A goal is something big or hard you want to reach. Rouh plans it with you, and each step of the plan is a task inside it. Goals sit in your projects, as tasks do; here you see them all and what waits on you. For one clear piece of work, ask for a task instead.",
    "guide": [
     "goal"
    ],
    "first": {
-    "say": "What you want to reach, and the plan to get there. Set a goal and Rouh breaks it into steps and keeps working towards it with you."
+    "say": "What you want to reach, and the plan to get there. A goal is something big or hard, kept in one of your projects: Rouh plans it with you and keeps working on its steps. For one clear piece of work, ask for a task."
    },
    "area": "menu"
   },
@@ -483,7 +483,7 @@
   },
   "nav:tasks": {
    "name": "Task browser",
-   "say": "Shows every project and task in your workspace as one tree, Work and Personal at the top. Expand a project, open a task to see its steps, pages and chat, move a task elsewhere, or add one with the plus.",
+   "say": "Shows every project and task as one tree, Work and Personal at the top. A project is a folder; a task is one piece of work in it. Expand a project, open a task to see its steps, pages and chat, move a task elsewhere, or add one with the plus.",
    "guide": [
     "projects",
     "task"
