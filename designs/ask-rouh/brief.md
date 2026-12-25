@@ -46,4 +46,4 @@ One to five lines of words; usually no file, at times one to three, at most twen
 
 ## Settled words
 
-Ask Rouh, Chats, chat, Attach files, Attach images.
+Ask Rouh, Chats, chat, Attach files.

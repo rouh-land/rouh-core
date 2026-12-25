@@ -10,7 +10,7 @@ The look is the one of 0.5.24. The owner, 25 December 2026, after using it: "Muc
 |---|---|---|
 | Bar | 60 px high, radius 30, 680 px wide with its buttons, 18% down the screen | 52 px, radius 26, 12 px from each side, 10% down |
 | Words | 22 px on a 28 px line, one to five lines, then it scrolls | 16 px on a 26 px line |
-| Buttons | circles of 60 px, 10 px apart, beside the bar: voice while it is empty, files and images always | files and images, 44 px, inside the bar's right corner |
+| Buttons | one circle of 60 px, Attach files, 10 px beside the bar | the same, 44 px, inside the bar's right corner |
 | Files | chips of 44 px under the words, in line with them, 40% of the screen at most | from the bar's left edge |
 
 ## Tokens

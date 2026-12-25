@@ -21,44 +21,14 @@
     "#rabAttach"
    ],
    "name": "Attach files",
-   "say": "Opens the window for choosing files on this device, one or several, up to 20 for one message. They go to Rouh with your words when you press Enter. You can also drop files on the bar or paste them.",
+   "say": "Opens the window for choosing files and pictures on this device, one or several, up to 20 for one message. They go to Rouh with your words when you press Enter. You can also drop files on the bar or paste them, a copied screenshot too.",
    "guide": [
     "chat-keys"
    ],
    "area": "chat",
    "where": "in the Ask Rouh bar",
    "first": {
-    "say": "Choose files to send along with your words."
-   }
-  },
-  "ask-bar-pictures": {
-   "at": [
-    "#rabPictures"
-   ],
-   "name": "Attach images",
-   "say": "The same as Attach files, but it only shows pictures, and on a phone it opens your photos. A screenshot you copied can be pasted straight into the bar instead.",
-   "guide": [
-    "chat-keys"
-   ],
-   "area": "chat",
-   "where": "in the Ask Rouh bar",
-   "first": {
-    "say": "Choose pictures to send along with your words."
-   }
-  },
-  "ask-bar-talk": {
-   "at": [
-    "#rabTalk"
-   ],
-   "name": "Voice conversation",
-   "say": "Starts a new chat and turns the microphone on, so you can say it instead of typing it. Press the wavy line in the chat to stop.",
-   "guide": [
-    "chat-keys"
-   ],
-   "area": "chat",
-   "where": "in the Ask Rouh bar",
-   "first": {
-    "say": "Starts a new chat you speak in instead of typing."
+    "say": "Choose files or pictures to send along with your words."
    }
   },
   "nav:apps": {

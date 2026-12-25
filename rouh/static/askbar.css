@@ -33,8 +33,6 @@
 .rab.busy textarea, .rab.busy .rab-files { opacity: 0.55; }
 .rab-round { width: var(--rab-h); height: var(--rab-h); padding: 0; flex: none; border-radius: 50%; color: inherit;
   display: grid; place-items: center; cursor: pointer; transition: transform 150ms, background-color 150ms; }
-/* Talking starts a chat of its own, so it is there only while there is nothing to send. */
-.rab.filled #rabTalk { display: none; }
 .rab-round:hover { background-color: rgba(52, 60, 74, 0.9); transform: scale(1.05); }
 .rab-round:active { transform: scale(0.96); }
 .rab-round:disabled { opacity: 0.55; transform: none; cursor: default; }
@@ -59,20 +57,17 @@
 .rab-drop { display: none; position: absolute; font-size: 22px; line-height: 28px; margin: 15px 0 0 46px; pointer-events: none; }
 .rab.over textarea:placeholder-shown ~ .rab-drop { display: block; }
 @media (max-width: 520px) {
-  /* The two buttons are in the bar's own corner: beside it there is no room, and under it they lie on the page's words. */
+  /* The button is in the bar's own corner: beside it there is no room, and under it it lies on the page's words. */
   .rab { --rab-h: 52px; --rab-top: 10dvh; }
-  .rab-line { gap: 9px; padding: 0 100px 0 13px; }
+  .rab-line { gap: 9px; padding: 0 56px 0 13px; }
   .rab-mark { width: 28px; height: 28px; }
   .rab textarea, .rab-drop { font-size: 16px; line-height: 26px; }
   .rab textarea { height: 26px; margin: 12px 0; }
-  /* The message box has a microphone of its own, and two buttons are what fits. */
-  #rabTalk { display: none; }
   .rab-drop { margin: 12px 0 0 37px; }
   .rab-files { padding: 0 12px 12px; }
   .rab-say { padding: 0 16px 13px 14px; }
-  .rab-round { position: absolute; top: 4px; right: 52px; width: 44px; height: 44px; background: none; border: 0; box-shadow: none;
+  .rab-round { position: absolute; top: 4px; right: 6px; width: 44px; height: 44px; background: none; border: 0; box-shadow: none;
     -webkit-backdrop-filter: none; backdrop-filter: none; }
-  #rabPictures { right: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .rab, .rab * { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .rab-glass { background: #1d2129; -webkit-backdrop-filter: none; backdrop-filter: none; } }

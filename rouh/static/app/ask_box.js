@@ -54,7 +54,6 @@ function grow() {
 /** Fades what goes on past an edge: words above, files below. */
 function edge() {
   var f = at('rabFiles');
-  dlg.classList.toggle('filled', !!q.value || !!files.count());
   q.classList.toggle('more', q.scrollTop > 4);
   f.classList.toggle('more', f.scrollHeight - f.clientHeight - f.scrollTop > 4);
 }
@@ -113,7 +112,7 @@ function busy(on) {
   sending = on;
   dlg.classList.toggle('busy', on);
   q.readOnly = on;
-  at('rabTalk').disabled = at('rabAttach').disabled = at('rabPictures').disabled = on;
+  at('rabAttach').disabled = on;
 }
 
 function send() {
@@ -270,14 +269,11 @@ function pasted(dt) {
     e.stopPropagation();
     attach(droppedFiles(e.dataTransfer));
   });
-  [['rabAttach', 'rabPickFiles'], ['rabPictures', 'rabPickPictures']].forEach(function (pair) {
-    var input = at(pair[1]);
-    at(pair[0]).addEventListener('click', function () { input.click(); });
-    input.addEventListener('change', function () { attach(Array.from(input.files)); input.value = ''; });
-    // Closing the window for choosing is not Escape in the bar.
-    input.addEventListener('cancel', function (/** @type {Event} */ e) { e.stopPropagation(); q.focus(); });
-  });
-  at('rabTalk').addEventListener('click', function () { close(); talk(); });
+  var pick = at('rabPickFiles');
+  at('rabAttach').addEventListener('click', function () { pick.click(); });
+  pick.addEventListener('change', function () { attach(Array.from(pick.files)); pick.value = ''; });
+  // Closing the window for choosing is not Escape in the bar.
+  pick.addEventListener('cancel', function (/** @type {Event} */ e) { e.stopPropagation(); q.focus(); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', room);
   dlg.addEventListener('cancel', function (e) { if (e.target === dlg) { e.preventDefault(); close(); } });
   dlg.addEventListener('mousedown', function (e) { if (e.target === dlg) { e.preventDefault(); close(); } });
