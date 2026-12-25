@@ -56,12 +56,14 @@ django.setup()
 # and not Django's for one that went wrong.
 from rouh.mail_alerts import HidePushTokens  # noqa: E402
 from rouh.password_reset import HideResetTokens  # noqa: E402
+from rouh.web.firstrun import HideSetupCodes  # noqa: E402
 
 # And neither does the token in the address Google posts new mail to
 # (`rouh/mail_alerts.py`), which is the only thing that opens it.
 for _name in ("uvicorn.access", "django.request"):
     logging.getLogger(_name).addFilter(HideResetTokens())
     logging.getLogger(_name).addFilter(HidePushTokens())
+    logging.getLogger(_name).addFilter(HideSetupCodes())
 
 # Settings are read now and never again, so the name is taken back out of this
 # process's environment: every job Rouh starts inherits it, and a worker

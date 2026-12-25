@@ -96,6 +96,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import tempfile
 import threading
@@ -113,6 +114,23 @@ from . import claude_signin
 from .common import client_ip
 
 log = logging.getLogger("rouh.firstrun")
+
+#: The setup code in an address of ours, as a log line carries it.
+_CODE_IN_PATH = re.compile(r"(/setup\?(?:[^\s\"#]*&)?code=)[^&\s\"#]+")
+
+
+class HideSetupCodes(logging.Filter):
+    """Keep the setup code out of the log, which the docker group reads: until a new Rouh has its owner, whoever has
+    the code can become it. Opening ``/setup?code=...`` put it in uvicorn's line for the request (found by the nightly
+    whole install, 25 December 2026, task 196). The same shape as `password_reset.HideResetTokens`."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_CODE_IN_PATH.sub(r"\1(code)", one) if isinstance(one, str) else one for one in record.args)
+        if isinstance(record.msg, str):
+            record.msg = _CODE_IN_PATH.sub(r"\1(code)", record.msg)
+        return True
+
 
 PATH = "/setup"
 #: The screens, in order, each at ``/setup/<screen>``.
