@@ -6,6 +6,38 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.26.0 - 25 December 2026
+
+Commit `dbd82716b414`. Changes the database: a Rouh saves a copy of it first.
+
+- Rouh: a machine's report to abuse@ or security@rouh.is is filed for support
+- Mini Me: a reply counts whatever way it came in
+- Mini Me: a draft also comes after an answer that used many tools
+- Rouh: sign-in codes and account mail are never read as support, whoever sends them
+- Mini Me: a draft after every answer, a ring that says how good the drafts are, and its page
+- Rouh: a message that cannot be answered by email is read once, and videos are looked up through YouTube's API
+- Rouh signs up to services with its own rouhmail.com address, never the company's inbox
+- Unrestricted: a command is read before it is asked about, and the question says what is deleted and why
+- Rouh: the launch room prepares answers with a model that has no tools, and only the owner sends
+- Ask Rouh's bar has one button, Attach files
+- The link to a finished job's own page says Coding details, not "run"
+- Trusted contacts: the whole group is read once, not once a contact
+- And 10 smaller changes
+
+## Rouh 1.25.1 - 25 December 2026
+
+Commit `fa4f05515ce0`.
+
+- Rouh: the launch room's review reads mail to hello@rouh.land in Rouh's own inbox
+- Chats: the box there is its own, and every chat keeps its own unsent words
+- Rouh: the launch room on rouh.land, read, alarmed about and reviewed every hour
+- Ask Rouh is on Alt+R on Windows and Linux, with Ctrl+Alt+R as the backup
+- The containers' test checks a push of Rouh's own: no phone said as no phone, and its address leads on
+- Push: Rouh sends its own push notifications, opening what it chooses, from any chat, job or scheduled turn
+- Send to Rouh: what comes with a note is answered in a chat, with its files, never filed as a task nobody reads
+- Ask Rouh is one bar like Spotlight: words and files, Enter, and the chat opens
+- Unrestricted: a command that clears up its own temporary folder runs without asking
+
 ## Rouh 1.25.0 - 25 December 2026
 
 Commit `ae7de36bae9d`. Changes the database: a Rouh saves a copy of it first.
