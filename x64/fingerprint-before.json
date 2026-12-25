@@ -1,0 +1,11 @@
+{
+ "code": "1e36dd3ae5ba24faf5cf75bdfea572283aa33bddc0d0a62d5bc2bea70e011ad4",
+ "core-data": "350f2e7d214c9985dda9c7c5ff4529c4eec2ea262d7d57494dc2d8c70b21a89f",
+ "database_rows": "6dcfc5b0bba810622a9d6b2fd8e694bd9239dda255a1a9f7464e9aaf9b534c6a",
+ "database_tables": 313,
+ "extra": "f42c2bcbbbc0d80cbf890c54f4af8955ecb2f8b71cc8e5a66e4333edbab090ef",
+ "guard-state": "a7d49c2824a4988a48fb93bee19f353809d5ad85a3f18b94589ef83f8a6ed042",
+ "keys": "e6dd7470cbdb66e69f25dce20e529420e389dd833f7872654ea0480a94030d52",
+ "worker-home": "4b21eadfd308eff6b588e815c042c30591e00921d84a2fcafb8881bb2cd7c15b",
+ "workspace": "50dbbc4b40b263e38b674a98b7ab909ff97996dc155164d0ac24cc49aa3277e8"
+}
