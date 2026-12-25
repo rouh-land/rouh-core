@@ -206,6 +206,11 @@ def _conversation(page) -> None:
     if page.screen_width == "phone":
         page.get_by_role("button", name=re.compile("^Chats, ")).click()
         box.wait_for()
+        # The message box is there before the list of chats is, and the list is a step of its own
+        # that Back goes to. Written before it, a first message leaves the step out, and the
+        # Guide's way back then says "New chat" where "Chats" stands.
+        page.wait_for_function("() => document.documentElement.classList.contains('chats-list')"
+                               " && /[?&]chats=1(&|$)/.test(location.search)")
         return
     box.wait_for()
     # A new account opens the Guide now. Close it and put the canvas away,

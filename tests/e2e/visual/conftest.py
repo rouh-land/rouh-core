@@ -151,7 +151,13 @@ HIDDEN = "#orb, #orb3d, .orb3d-labels, #orbRing, .sb-sky { visibility: hidden !i
 #: (app/controls.js) takes the button's offset away, still measures it where it was, and puts it
 #: in the other of its two places each time it is asked: which one a picture showed was how many
 #: times that had been, odd or even. Without the transition it is measured where it really is.
-STEADY = "#sidebarToggle { transition: none !important; }"
+#:
+#: The open orb's numbers (processor, memory, spending) are this machine's and are painted over,
+#: but the wider a number is, the further it pushes its neighbours and their names, every three
+#: seconds on a busy machine. Each stands in a place of one width.
+STEADY = ("#sidebarToggle { transition: none !important; } "
+          "#orbStats .orb-stat-v { display: inline-block; width: 15ch; overflow: hidden; "
+          "vertical-align: bottom; }")
 
 #: The moment the suite pretends it is, for the browser's own clock. Server
 #: times are masked; this keeps a page's "today" and its relative times still.
@@ -344,15 +350,25 @@ TOLD = ("/api/events", "/api/nav/tap", "/api/machine/load")
 
 #: How long the page must stand unchanged, how long after the last nudge, and how long all of
 #: it is waited for, in ms.
-STILL_FOR, STILL_AFTER, STILL_WITHIN = 2_000, 750, 60_000
+STILL_FOR, STILL_AFTER, STILL_WITHIN = 2_000, 1_250, 60_000
 
 #: Today's spending as the page says it, or null where the page has nowhere to say it; "" while
-#: the note of what the last answer cost stands in its place.
+#: the note of what the last answer cost stands in its place. It says it beside the circle only: a
+#: menu or an orb opened before the page first heard the sum leaves "$0.00 today" in it, unseen, for
+#: as long as it is open, which was waited for in vain on a busy machine.
 _SPENT = """() => {
-  const says = document.getElementById('orbCostSays');
-  if (!says) return null;
+  const says = document.getElementById('orbCostSays'), layer = document.getElementById('orbLayer');
+  if (!says || !layer || layer.getAttribute('data-orb') !== 'corner') return null;
   return document.querySelector('.ready-rising') ? '' : (says.textContent || '').trim();
 }"""
+
+
+#: Every finished answer on the page has the button that keeps it at the top of the chat
+#: (`keepButtonsDraw`, app/new_here.js), drawn 0.7 s after the last change to the conversation: on a
+#: busy machine later than everything else. True where the page has no such button to draw.
+_ANSWERS_WHOLE = """() => !document.getElementById('keptAnswers')
+  || [...document.querySelectorAll('#transcript .turn.assistant:not(.typing):not(.partial) > .turn-acts')]
+       .every(row => !row.querySelector('.act-copy') || row.querySelector('.act-keep'))"""
 
 
 def _spending_said(page) -> bool:
@@ -376,31 +392,42 @@ def still(page, mask=()) -> None:
     answer cost, how much a message reads and an answer's last button came in
     after a picture or before it, by how busy the machine was. So a picture waits
     until no question is open to the server, nothing has moved for `STILL_FOR`,
-    and the spending on the page is the server's own. Then the page is told its
-    size again, which is what makes it measure the menu button's place, and it
-    must stand as it did: where that moves something, all of it is waited for
-    once more. Nothing is hidden by this: a page that never comes to rest fails,
-    saying so, rather than being photographed half way.
+    every answer has all its buttons, and the spending on the page is the server's
+    own. Then the page is told its size again, which is what makes it measure the
+    menu button's place, and to ask again what the chat reads (`app/reading.js`),
+    which it asks once for a chat, before or after its first answer was written
+    down, and says in different words for each. It must stand as it did: where
+    that moves something, all of it is waited for once more. Nothing is hidden by
+    this: a page that never comes to rest fails, saying so, rather than being
+    photographed half way.
     """
+    # Off whatever was pressed last: a button under a mouse left resting there brings up its hint,
+    # or not, by how busy the machine is.
+    page.mouse.move(1, 1)
     unseen = ", ".join((*ALWAYS_MASKED, *mask, HIDDEN.split("{")[0].strip()))
     waited, before, unchanged = 0, None, 0
-    nudged = None
+    nudged, moved = None, []
     while waited < STILL_WITHIN:
         now = page.evaluate(_DRAWN, unseen)
+        if before is not None and now != before:
+            moved = sorted(set(now.splitlines()) ^ set(before.splitlines()))
         unchanged = unchanged + 250 if now == before and not page.asking else 0
         before = now
         if nudged is not None and now != nudged:
             nudged = None
         if nudged is not None and unchanged >= STILL_AFTER:
             return
-        if nudged is None and unchanged >= STILL_FOR and _spending_said(page):
-            page.evaluate("() => { window.dispatchEvent(new Event('resize')); }")
+        if nudged is None and unchanged >= STILL_FOR \
+                and page.evaluate(_ANSWERS_WHOLE) and _spending_said(page):
+            page.evaluate("""() => { window.dispatchEvent(new Event('rouh:reading-again'));
+                                     window.dispatchEvent(new Event('resize')); }""")
             nudged, unchanged = now, 0
         page.wait_for_timeout(250)
         waited += 250
     pytest.fail(f"The page did not come to rest within {STILL_WITHIN // 1000} s: "
                 f"still asking {sorted(r.url for r in page.asking)}, "
-                f"spending said {page.evaluate(_SPENT)!r}.")
+                f"spending said {page.evaluate(_SPENT)!r}, last to move {moved[:6]}, "
+                f"every answer whole {page.evaluate(_ANSWERS_WHOLE)}.")
 
 
 def _compare(expected, drawn):
