@@ -1,6 +1,96 @@
 {
  "about": "Hold for help (`rouh/hold_help.py`): one entry for each control of Rouh's main page, each navigation row and each page of Rouh's own, in plain words, from the Guide's own text. Holding a thing, a long click, a resting pointer, ? then a click, and Rouh in the chat all read this one file. `at` is the CSS selectors an entry stands for; a `nav:<gene>` entry stands for that gene's navigation row (`data-nav`) and its page's heading (`heading`, else `name`). `aside` is an element of the page a person never sees or presses, with why. The `help` build check (`rouh/buildchecks.py`) fails when a control of the main page has neither. A control drawn by script, many of a kind, shares one entry whose `at` is a class selector, with `own_name` when each is titled by its own label; a generic one carries `data-help=\"<key>\"` where it is drawn. The screen check (`tools/design/record.py screens`, and `holds` for every screen) fails on a control a hold would explain with nothing of its own. `guide` is the places in the Guide (`rouh/handholding.json`) the card links to, the most relevant first: a tip (`<lesson>`), a section of one by its heading (`<lesson>#<heading>`) or a whole topic (`topic:<stage>`); the same check fails on an entry with none, or with one that goes nowhere.",
  "entries": {
+  "ask-bar-words": {
+   "at": [
+    "#rabWords"
+   ],
+   "name": "Ask Rouh",
+   "say": "Type a question, or something for Rouh to do, and press Enter. It starts a new chat in Chats, and the answer shows right under the bar. Enter once more opens that chat. Escape puts the bar away and keeps your words.",
+   "guide": [
+    "chat-keys"
+   ],
+   "area": "chat",
+   "where": "in the Ask Rouh bar",
+   "first": {
+    "say": "What you type here starts a new chat, and the answer shows under the bar."
+   }
+  },
+  "ask-bar-send": {
+   "at": [
+    "#rabSend"
+   ],
+   "name": "Send",
+   "say": "Sends what you typed as the first message of a new chat, like pressing Enter.",
+   "guide": [
+    "chat-keys"
+   ],
+   "area": "chat",
+   "where": "in the Ask Rouh bar",
+   "first": {
+    "say": "Sends your words as a new chat, like Enter."
+   }
+  },
+  "ask-bar-talk": {
+   "at": [
+    "#rabTalk"
+   ],
+   "name": "Voice conversation",
+   "say": "Starts a new chat and turns the microphone on, so you can say it instead of typing it. Press the wavy line in the chat to stop.",
+   "guide": [
+    "chat-keys"
+   ],
+   "area": "chat",
+   "where": "in the Ask Rouh bar",
+   "first": {
+    "say": "Starts a new chat you speak in instead of typing."
+   }
+  },
+  "ask-bar-chats": {
+   "at": [
+    "#rabChats"
+   ],
+   "name": "Chats",
+   "say": "Puts the bar away and opens Chats, the list of every chat, with the ones you started here at the top.",
+   "guide": [
+    "chat-keys"
+   ],
+   "area": "chat",
+   "where": "in the Ask Rouh bar",
+   "first": {
+    "say": "Opens the list of all your chats."
+   }
+  },
+  "ask-bar-last": {
+   "at": [
+    "#rabLast"
+   ],
+   "name": "Last question",
+   "say": "Brings back the last thing you asked in this bar with its answer, and the way to open its chat.",
+   "guide": [
+    "chat-keys"
+   ],
+   "area": "chat",
+   "where": "in the Ask Rouh bar",
+   "first": {
+    "say": "Shows your last question here and its answer again."
+   }
+  },
+  "ask-bar-main": {
+   "at": [
+    "#rabMain"
+   ],
+   "name": "Open the chat",
+   "say": "Opens the chat your question started, to read all of it and go on. When your words could not be sent it says Try again, and sends the same words once more. Enter does the same.",
+   "guide": [
+    "chat-keys"
+   ],
+   "area": "chat",
+   "where": "in the Ask Rouh bar",
+   "first": {
+    "say": "Opens the chat your question started, to go on there."
+   }
+  },
   "nav:apps": {
    "name": "Apps",
    "say": "Opens a dashboard of the apps Rouh built and hosts for you, such as a game or a work helper: what needs fixing first, each app's address and state, and setup for the apps server they run on. Ask for a new app in the chat.",
@@ -2822,6 +2912,7 @@
    "area": "chat"
   },
   "s2-voice-talk": {
+   "where": "beside the message box",
    "at": [
     "#micBtn"
    ],
@@ -6340,6 +6431,7 @@
    "area": "runs"
   },
   "s5-search-ask": {
+   "where": "in Search, when it finds nothing",
    "at": [
     "#findAskRouh"
    ],

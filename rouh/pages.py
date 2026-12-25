@@ -352,6 +352,9 @@ TYPE_MESSAGE = "rouh-frame-key"
 FIND_MESSAGE = "rouh-frame-find"
 FOUND_MESSAGE = "rouh-page-found"
 FIND_KEY_MESSAGE = "rouh-page-findkey"
+#: Ask Rouh's key (Option+Command+R, Ctrl+Alt+R off a Mac) pressed inside the page: the bar is Rouh's own,
+#: around the frame (app/ask_box.js).
+ASK_KEY_MESSAGE = "rouh-page-askkey"
 
 #: The message a framed page sends when the Ask AI drawer on it wants to ask
 #: Rouh something. A sandboxed page cannot call out at all - ``connect-src
@@ -806,11 +809,15 @@ def find_script() -> bytes:
     ask = FIND_MESSAGE.encode("ascii")
     say = FOUND_MESSAGE.encode("ascii")
     key = FIND_KEY_MESSAGE.encode("ascii")
+    ask_key = ASK_KEY_MESSAGE.encode("ascii")
     return (
         b"<script>/* Also put in by Rouh: its find bar, inside this page. */\n"
         b"(function(){var p;try{p=window.parent}catch(e){return}if(!p||p===window)return;"
         b"var mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');"
         b"window.addEventListener('keydown',function(e){"
+        b"if(e.code==='KeyR'&&e.altKey&&!e.shiftKey&&!e.getModifierState('AltGraph')&&(mac?e.metaKey&&!e.ctrlKey:"
+        b"e.ctrlKey&&!e.metaKey)){e.preventDefault();if(!e.repeat)try{p.postMessage({type:'" + ask_key + b"'},'*')}"
+        b"catch(err){}return}"
         b"if(e.defaultPrevented||e.altKey||(mac?!e.metaKey||e.ctrlKey:!e.ctrlKey||e.metaKey))return;"
         b"var k=e.key&&e.key.toLowerCase();if(k!=='f'&&k!=='g')return;e.preventDefault();"
         b"try{p.postMessage({type:'" + key + b"',key:k,shift:!!e.shiftKey},'*')}catch(err){}},true);"

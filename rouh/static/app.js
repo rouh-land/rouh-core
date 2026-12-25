@@ -132,6 +132,7 @@ import 'app/new_here.js';
 import 'app/nightly_first.js';
 import 'app/build_wait.js';
 import 'app/controlslots.js';
+import 'app/ask_box.js';
 import 'app/bottombar.js';
 import 'app/chathome.js';
 import { addrEarly } from 'app/address.js';

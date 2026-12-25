@@ -1,0 +1,65 @@
+/* Ask Rouh, the bar over whatever is on the screen (app/ask_box.js, designs/ask-rouh/). Rouh's page is dark
+   only, so are these; the Mac's own bar has the light values too. */
+.rab { --rab-h: 60px; --rab-glass: rgba(24, 29, 38, 0.9); --rab-line: rgba(255, 255, 255, 0.16);
+  --rab-soft: #a4b0c0; --rab-bad: #ff9a92;
+  position: fixed; inset: 18dvh 0 auto; margin: 0 auto; width: min(680px, calc(100vw - 24px)); max-width: none;
+  padding: 0; border: 0; background: none; color: var(--text); overflow: visible; gap: 10px;
+  /* What the keyboard leaves of the screen (`room`, app/ask_box.js): the answer gives way, never its button. */
+  grid-template-rows: auto minmax(0, 1fr); max-height: calc(var(--rab-room, 100dvh) - 18dvh - 16px); }
+.rab[open] { display: grid; animation: rab-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+.rab::backdrop { background: rgba(4, 6, 10, 0.5); }
+@keyframes rab-in { from { opacity: 0; transform: scale(0.965); } }
+.rab [hidden] { display: none; }
+.rab-line { display: flex; gap: 10px; align-items: flex-start; }
+.rab-glass { background: var(--rab-glass); border: 1px solid var(--rab-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 24px 70px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); }
+.rab-bar { flex: 1; min-width: 0; min-height: var(--rab-h); border-radius: 30px; display: flex; align-items: flex-start;
+  gap: 10px; padding: 0 7px 0 12px; }
+.rab-mark { width: 36px; height: 36px; margin-top: 11px; flex: none; }
+.rab-core { transform-origin: 27px 24px; }
+.rab-run { opacity: 0; stroke-dasharray: 5 30; }
+.rab.busy .rab-core { animation: rab-beat 1.4s ease-in-out infinite; }
+.rab.busy .rab-run { opacity: 1; animation: rab-run 1.4s linear infinite; }
+@keyframes rab-beat { 50% { transform: scale(1.35); } }
+@keyframes rab-run { from { stroke-dashoffset: 35; } to { stroke-dashoffset: 0; } }
+.rab textarea { flex: 1; min-width: 0; height: 28px; margin: 15px 0; padding: 0; border: 0; border-radius: 0; background: none;
+  color: var(--text); font-family: inherit; font-size: 22px; line-height: 28px; resize: none; outline: 0; box-shadow: none; }
+.rab textarea::placeholder { color: var(--rab-soft); opacity: 1; }
+.rab-send { width: 44px; height: 44px; margin-top: 7px; padding: 0; flex: none; border: 0; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; }
+.rab-round { width: var(--rab-h); height: var(--rab-h); padding: 0; flex: none; border-radius: 50%; color: var(--text);
+  display: grid; place-items: center; cursor: pointer; transition: background-color 150ms; }
+.rab-round:hover { background-color: rgba(52, 60, 74, 0.9); }
+.rab.typed .rab-round { display: none; }
+.rab button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rab-card { border-radius: 26px; padding: 12px 12px 12px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.rab-card.short { flex-direction: row; align-items: center; }
+.rab-card.short .rab-answer { flex: 1; margin: 0; }
+.rab-answer { margin: 4px 0 0; padding-right: 8px; min-height: 0; overflow: auto; white-space: pre-wrap;
+  overflow-wrap: anywhere; font-size: 16px; line-height: 1.5; }
+/* More of it than shows: the edge it goes on past fades. */
+.rab-answer.more { -webkit-mask: linear-gradient(#000 calc(100% - 44px), transparent); mask: linear-gradient(#000 calc(100% - 44px), transparent); }
+.rab textarea.more { -webkit-mask: linear-gradient(transparent, #000 24px); mask: linear-gradient(transparent, #000 24px); }
+.rab-foot { flex: none; display: flex; align-items: center; gap: 14px; min-height: 44px; }
+.rab-state { margin: 0; color: var(--text); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; min-width: 0; }
+.rab-state.bad { color: var(--rab-bad); }
+.rab-state.needs { color: var(--text); font-weight: 600; }
+.rab-main { flex: none; margin-left: auto; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--accent);
+  color: var(--accent-ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 10px; }
+/* Other words are in the bar: Return sends them, so this is no longer the one main button. */
+.rab.changed .rab-main { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--rab-line); }
+.rab.changed .rab-main svg { display: none; }
+.rab-send.away { visibility: hidden; }
+.rab-send:hover, .rab-main:hover { filter: brightness(1.08); }
+@media (max-width: 520px) {
+  .rab { --rab-h: 52px; --rab-glass: rgba(24, 29, 38, 0.95); top: 10dvh; max-height: calc(var(--rab-room, 100dvh) - 10dvh - 16px); }
+  .rab-line { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .rab-bar { flex-basis: 100%; border-radius: 26px; gap: 8px; }
+  .rab-mark { width: 32px; height: 32px; margin-top: 9px; }
+  .rab textarea { height: 26px; margin: 12px 0; font-size: 18px; line-height: 26px; }
+  .rab-send { margin-top: 3px; }
+  .rab-main svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rab, .rab * { animation: none !important; transition: none !important; } }

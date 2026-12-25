@@ -61,6 +61,7 @@ function keysAll() {
   /** @type {[string, string][]} */
   var base = [
     [CMD + 'K', 'Search everything: chats, tasks, pages, runs and Rouh’s own pages'],
+    [MAC ? '⌥⌘R' : 'Ctrl+Alt+R', 'Ask Rouh from any screen: what you type starts a new chat, and the answer shows there'],
     [CMD + 'B', 'Show or hide the navigation'],
     [CMD + 'F', 'Find words on the screen: the chat, the canvas and whatever is open over them. Enter for the next, Shift+Enter for the one before, Escape to close'],
     [CMD + 'R', 'Reload Rouh as the newest version, like Reload at the top of the navigation (' + CMD + 'Shift+R is still the browser’s own)'],

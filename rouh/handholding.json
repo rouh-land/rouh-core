@@ -1885,6 +1885,10 @@
        "Search chats, tasks, pages, runs and Rouh's own pages"
       ],
       [
+       "Ctrl+Alt+R",
+       "Ask Rouh from any screen: what you type starts a new chat in Chats, and the answer shows there. On a Mac it is Option+Command+R, and with Rouh for Mac it works from any app"
+      ],
+      [
        "Ctrl+B",
        "Show or hide the navigation"
       ],

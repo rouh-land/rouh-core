@@ -28,6 +28,7 @@ from rouh.web import your_data as your_data_web
 from rouh.web import anatomy as anatomy_web
 from rouh.web import lean as lean_web
 from rouh.web import backups as backups_web
+from rouh.web import ask as ask_web
 from rouh.web import gates as gates_web
 from rouh.web import permissions as permissions_web
 from rouh.web import silos as silos_web
@@ -444,6 +445,8 @@ urlpatterns = [
     # Rouh for Mac, the desktop companion (`rouh/mac_companion.py`): signed by the Mac's device key.
     path("api/mobile/glance", mac_web.glance),
     path("api/mobile/send", mac_web.send),
+    path("api/ask", ask_web.ask),
+    path("api/ask/<str:ident>", ask_web.ask_state),
     path("api/mobile/ask", mac_web.ask),
     path("api/mobile/ask/<str:ident>", mac_web.ask_state),
     path("api/mobile/events", mac_web.events),

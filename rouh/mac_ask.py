@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Ask Rouh from the Mac's menu bar: a chat of its own, answered at once, and the answer read back there.
+"""Ask Rouh, from the Mac's menu bar or the bar on any screen of Rouh's: a chat of its own, answered at once,
+and the answer read back there.
 
 The owner, 25 December 2026, of the menu bar's Ask Rouh box: "I typed and pressed enter and nothing
 happened. it just disappeared". What was typed had gone to `mac_companion.send`, which files a task
@@ -18,7 +19,10 @@ Rouh for Mac older than 0.5.23 knows neither: its box posts a bare note to ``/ap
 taken here too (`from_old_box`), and its answer comes back as a notice of Rouh's, since that window is gone
 by then. A note that comes with a file, a link or a piece of text is still a task.
 
-Only the owner of this Rouh has chats, so for anybody else's Mac a bare note stays the task it was.
+The same two for the bar inside Rouh and on the web (app/ask_box.js), signed in rather than signed:
+``POST /api/ask`` and ``GET /api/ask/<id>`` (`rouh/web/ask.py`), kept per person as ``web-<user id>``.
+
+From a Mac, only the owner of this Rouh has chats, so for anybody else's Mac a bare note stays the task it was.
 """
 from __future__ import annotations
 
@@ -101,13 +105,13 @@ async def is_owner(rec: dict) -> bool:
     return await panel_chats._owner_ok(rec)
 
 
-async def _ask(rec: dict, chat: str, text: str):
+async def _ask(rec: dict, chat: str, text: str, source: str = "mac"):
     """These words as the person's turn in this chat, on every screen."""
     from . import events, runtime, thoughts
     from .tenancy import SPEAKER, Identity
 
     who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
-    events.emit("chat.message_sent", who=who, actor="person", source="mac", chat_id=chat,
+    events.emit("chat.message_sent", who=who, actor="person", source=source, chat_id=chat,
                 object_type="chat", object_id=chat, count=len(text),
                 props={"files": 0, "voice": False, "messages_n": 1})
     await runtime.announce_chats()
@@ -136,12 +140,13 @@ def _words(text) -> str:
     return words
 
 
-async def take(rec: dict, body: dict) -> dict:
-    """The message from the Mac's box: in a chat of its own, and being answered."""
+async def take(rec: dict, body: dict, *, source: str = "mac") -> dict:
+    """The message from the bar: in a chat of its own, and being answered. From the web it is a person signed
+    in to this Rouh, who may write in its chats anyway; a Mac's has to be the owner's."""
     from . import conversations, runtime
 
     ident, text = _clean_id(body.get("id")), _words(body.get("text"))
-    if not await is_owner(rec):
+    if source == "mac" and not await is_owner(rec):
         raise Refused(NOT_OWNER, 403, "refused")
     async with _lock:
         had = await asyncio.to_thread(_asked, rec["id"], ident)
@@ -153,8 +158,8 @@ async def take(rec: dict, body: dict) -> dict:
             if not chat:
                 chat = await asyncio.to_thread(conversations.fresh)
                 await asyncio.to_thread(_keep, rec["id"], ident, chat)
-            await _ask(rec, chat, text)
-            log.info("mac %s asked in chat %s", rec["id"], chat)
+            await _ask(rec, chat, text, source)
+            log.info("%s asked in chat %s", rec["id"], chat)
     return {"ok": True, "id": ident, "chat": chat, "path": path_of(chat), "said": "Sent. Rouh is answering."}
 
 
@@ -177,7 +182,7 @@ def _read(rec: dict, ident: str) -> dict:
 
     had = _asked(rec["id"], _clean_id(ident))
     if had is None:
-        raise Refused("Rouh has no such message from this Mac.", 404, "unknown_ask")
+        raise Refused("Rouh has no such message from here.", 404, "unknown_ask")
     chat = had["chat"]
     out = {"ok": True, "id": ident, "chat": chat, "path": path_of(chat), "title": "", "answer": "", "more": False,
            "why": ""}
