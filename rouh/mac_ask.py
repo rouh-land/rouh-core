@@ -19,9 +19,10 @@ to 0.5.25 the Mac's window showed the answer itself).
   (`why` says what went wrong, in words) or ``lost`` (Rouh was restarted before it could answer). For Rouh for
   Mac 0.5.23 to 0.5.25 only.
 
-Rouh for Mac older than 0.5.23 knows neither: its box posts a bare note to ``/api/mobile/send``. That is
-taken here too (`from_old_box`), and its answer comes back as a notice of Rouh's, since that window is gone
-by then. A note that comes with a file, a link or a piece of text is still a task.
+``POST /api/mobile/send`` is how the box of an app older than 0.5.23, Send to Rouh before 0.5.27 and Shortcuts
+send. With a note in it that is a request, so it is taken here too (`from_send`), with its files, link and text,
+and its answer comes back as a notice of Rouh's, since that window is gone by then. The owner, 25 December 2026,
+of a ticket sent from Finder with a note: "nothing told me where it went". Files with no note are still a task.
 
 The same for the bar inside Rouh and on the web (app/ask_box.js), signed in rather than signed: ``POST /api/ask``
 (`rouh/web/ask.py`), kept per person as ``web-<user id>``; its files go up as every attached file does.
@@ -308,26 +309,52 @@ async def state(rec: dict, ident: str) -> dict:
     return await asyncio.to_thread(_read, rec, ident)
 
 
-# --- Rouh for Mac before 0.5.23 ---------------------------------------------------------------------
+# --- /api/mobile/send: older apps, and Shortcuts --------------------------------------------------
 
 
-def is_bare_note(body: dict) -> bool:
-    """Whether what came to /api/mobile/send is only words: the box, or a Shortcut's "tell"."""
-    return bool(str(body.get("note") or "").strip()) and not (body.get("text") or body.get("url") or body.get("files"))
+def is_request(body: dict) -> bool:
+    """Whether what came to /api/mobile/send has a note, which Rouh answers."""
+    return bool(str(body.get("note") or "").strip())
 
 
-async def from_old_box(rec: dict, body: dict) -> dict:
-    from . import conversations
+#: Selected text longer than this goes along as a file, so the note stays what is read first.
+TEXT_IN_WORDS = 2000
 
-    text = _words(body.get("note"))
+
+def _sent_with(rec: dict, raws: list) -> list[dict]:
+    from . import attachments, runtime, uploads
+    from .tenancy import speaking
+
+    kept = []
+    with speaking(_who(rec)):
+        for name, media, raw in raws:
+            try:
+                record = runtime.files.save(UPLOADED_IN, name, raw, media)
+            except attachments.AttachmentError as exc:
+                raise Refused(str(exc), 400) from None
+            uploads.read_soon(record)
+            kept.append({"id": record["id"], "session_id": record["session_id"]})
+    return kept
+
+
+async def from_send(rec: dict, body: dict) -> dict:
+    from . import conversations, mac_companion
+
+    text, url = str(body.get("text") or "").strip(), str(body.get("url") or "").strip()[:2000]
+    raws = mac_companion.sent_files(body)
+    if len(text) > TEXT_IN_WORDS:
+        raws.append(("Selected text.txt", "text/plain", text.encode()))
+        text = ""
+    words = _words("\n\n".join(part for part in (str(body["note"]).strip(), url, text) if part))
+    files = await _files(rec, await asyncio.to_thread(_sent_with, rec, raws))
     chat = await asyncio.to_thread(conversations.fresh)
-    turn = await _ask(rec, chat, text)
-    log.info("mac %s asked in chat %s, from a box that cannot show the answer", rec["id"], chat)
+    turn = await _ask(rec, chat, words, files=files)
+    log.info("mac %s sent %d files with a note, answered in chat %s", rec["id"], len(files), chat)
     task = asyncio.get_running_loop().create_task(_say_answered(rec, chat, turn))
     _saying.add(task)
     task.add_done_callback(_saying.discard)
     return {"ok": True, "chat": chat, "path": path_of(chat),
-            "said": "Sent. Rouh is answering in a new chat: open Rouh, then Chats."}
+            "said": "Rouh is answering in a new chat: open Rouh, then Chats."}
 
 
 _saying: set = set()
@@ -352,4 +379,4 @@ async def _say_answered(rec: dict, chat: str, turn) -> None:
                          link=path_of(chat), link_label="Open the chat")
 
 
-__all__ = ["from_old_box", "is_bare_note", "is_owner", "path_of", "state", "take", "take_piece"]
+__all__ = ["from_send", "is_owner", "is_request", "path_of", "state", "take", "take_piece"]

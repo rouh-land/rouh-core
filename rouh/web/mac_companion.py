@@ -5,7 +5,8 @@ Each is signed by the Mac's device key exactly as a phone's call is (`rouh/mobil
 `check_request`), open past the gate for that reason, and answers nothing without it:
 
     GET  /api/mobile/glance      the menu bar's line: working, waiting or idle, next, approvals waiting
-    POST /api/mobile/send        Send to Rouh: {note, text, url, files: [{name, type, b64}]} -> a task
+    POST /api/mobile/send        Send to Rouh: {note, text, url, files: [{name, type, b64}]} -> a chat being
+                                 answered when it has a note, else a task (Shortcuts, and apps before 0.5.27)
     POST /api/mobile/ask         Ask Rouh's bar: {id, text, files} -> a chat being answered (`rouh/mac_ask.py`)
     POST /api/mobile/ask/files   a file for it, a piece at a time
     GET  /api/mobile/ask/<id>    how that answer stands, and its words, for apps before 0.5.26
@@ -48,12 +49,11 @@ async def send(request: HttpRequest):
     from rouh import mac_ask, mac_companion
 
     body = body_of(request)
-    if mac_ask.is_bare_note(body):
-        # Only words: the Ask Rouh box of an app older than 0.5.23, or a Shortcut. A chat that is answered,
-        # never a task nobody reads (25 December 2026).
+    if mac_ask.is_request(body):
+        # A note is a request: answered in a chat, never a task nobody reads (25 December 2026).
         async def ask(rec):
             if await mac_ask.is_owner(rec):
-                return await mac_ask.from_old_box(rec, body)
+                return await mac_ask.from_send(rec, body)
             return await asyncio.to_thread(mac_companion.send, rec, body)
         return await _mac(request, ask)
     return await _phone(request, lambda rec: mac_companion.send(rec, body))

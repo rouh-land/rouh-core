@@ -22,9 +22,10 @@ module adds only what is the Mac's own:
   and its own switch per folder, again.
 - **What the Mac sends on its own**, signed with its device key like every phone call: a glance for the
   menu bar (``GET /api/mobile/glance``: what its notifications ask; its menu lists none of it since 0.5.25);
-  Send to Rouh from Finder, the share menu and Shortcuts (``POST /api/mobile/send``: it becomes a task,
-  the files on it); Ask Rouh, the menu bar's box (``POST /api/mobile/ask``: a chat of its own, answered
-  at once, `rouh/mac_ask.py`); and a watched folder's news (``POST
+  Ask Rouh's bar (``POST /api/mobile/ask``: a chat of its own, answered at once, `rouh/mac_ask.py`), which is
+  Send to Rouh from Finder too since 0.5.27; ``POST /api/mobile/send`` from Shortcuts and older apps, answered
+  the same way when a note came with it (`mac_ask.from_send`), else a task with the files on it;
+  and a watched folder's news (``POST
   /api/mobile/events``: a new file in Downloads gets Rouh's suggestion, the move it proposes, as an
   approval).
 - **The tool** Rouh's model uses (`run_tool`, ``mac`` in `rouh/tools.py`).
@@ -38,6 +39,7 @@ import base64
 import json
 import logging
 import re
+import textwrap
 import threading
 import time
 
@@ -267,15 +269,11 @@ def _working(who) -> bool:
         return False
 
 
-def send(rec: dict, body: dict) -> dict:
-    """Send to Rouh (Finder, the share menu, Shortcuts): a task, the files on it."""
-    _is_mac(rec)
-    note = _s(body.get("note"), 2000)
-    text = str(body.get("text") or "")[:20000]
-    url = _s(body.get("url"), 2000)
-    files = [f for f in (body.get("files") or []) if isinstance(f, dict)][:10]
-    if not (note or text or url or files):
-        raise Refused("There is nothing to send.", 400)
+def sent_files(body: dict) -> list[tuple[str, str, bytes]]:
+    """The files that came in one Send to Rouh: name, type and the file itself."""
+    files = [f for f in (body.get("files") or []) if isinstance(f, dict)]
+    if len(files) > 10:
+        raise Refused("One Send to Rouh takes 10 files at most.", 413)
     raws = []
     for f in files:
         try:
@@ -288,7 +286,19 @@ def send(rec: dict, body: dict) -> dict:
             raise Refused("A file is bigger than 25 MB.", 413)
         name = re.sub(r"[^A-Za-z0-9 ._()-]", "", str(f.get("name") or ""))[:100].strip() or "file"
         raws.append((name, _s(f.get("type"), 80) or "application/octet-stream", raw))
-    title = note.split("\n", 1)[0][:120] if note else (raws[0][0] if raws else (url or text)[:120])
+    return raws
+
+
+def send(rec: dict, body: dict) -> dict:
+    """What was sent with no request in a note, or not by the owner: a task, the files on it."""
+    _is_mac(rec)
+    note = _s(body.get("note"), 2000)
+    text = str(body.get("text") or "")[:20000]
+    url = _s(body.get("url"), 2000)
+    raws = sent_files(body)
+    if not (note or text or url or raws):
+        raise Refused("There is nothing to send.", 400)
+    title = textwrap.shorten(note.split("\n", 1)[0] if note else raws[0][0] if raws else url or text, 120, placeholder=" ...")
     task = _make_task(rec, title or "Sent from the Mac")
     kept = []
     for name, media, raw in raws:

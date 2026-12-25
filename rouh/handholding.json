@@ -2391,7 +2391,7 @@
       "In Rouh for Mac, connect the folders Rouh may reach, such as Downloads and Documents. Listing and searching them is allowed from the start; reading a file asks each time.",
       "Every change, such as moving a file, waits until you approve it with Touch ID, in a notification on the Mac. If you miss it, approve it on your paired phone. Undo is in Folders and Activity.",
       "Watch a folder, and Rouh suggests where each new download belongs within seconds.",
-      "In Finder, right-click a file and choose Services, Send to Rouh: it becomes a task with the file on it. Option-Command-R asks Rouh from anywhere.",
+      "In Finder, right-click one or more files and choose Services, Send to Rouh: they go into the Ask Rouh bar. Add a note, press Enter, and Rouh answers in a new chat. Option-Command-R asks Rouh from anywhere.",
       "If Rouh for Mac has nothing to pair, update it first: Check for Updates in its menu. Using the Mac's own apps for you, app by app, is still being tested."
      ],
      "open": {
