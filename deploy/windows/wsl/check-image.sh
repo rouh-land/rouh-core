@@ -128,16 +128,27 @@ for _ in $(seq 90); do s="$(state || true)"; [ "$(field "$s" running 2>/dev/null
 # As Linux's own proof (176-25): Rouh stopped, its database alone up, so nothing changes under the count.
 as_rouh sh -c 'c="docker compose -p rouh -f $HOME/rouh/stack/stack.json"; $c stop && $c start postgres' >>"$log" 2>&1 || true
 as_rouh rouh fingerprint > "$out/fingerprint-before.json" 2>>"$log" || true
+# What each volume holds, path by path, so a difference is named and not only counted. As kept.py's
+# fingerprint, but a socket: a running program's door, which tar never copies and a start makes again.
+listing() {
+  as_rouh sh -c '. $HOME/rouh/stack/release.env; for n in workspace code extra keys core-data guard-state worker-home; do
+    docker run --rm --network none --user 0:0 -v "rouh_$n:/v:ro" --entrypoint sh "$ROUH_BASE_IMAGE" -c "cd /v && find . ! -type s -printf \"%p %y %m %U %G %l\\n\" && find . -type f -exec sha256sum {} +" \
+      | sed "s#^#$n #"; done' 2>>"$log" | LC_ALL=C sort
+}
+listing > "$out/listing-before.txt" || true
 as_rouh rouh-wsl uninstall-keep >>"$log" 2>&1 && as_rouh test -d /home/rouh/rouh-kept && pass rouh.uninstall-keep || fail rouh.uninstall-keep "no checked copy in ~/rouh-kept"
 # Brought back and not started yet, so the fingerprint is of exactly what came back; then started.
 docker exec -u rouh -w /home/rouh -e HOME=/home/rouh -e ROUH_STOP_AFTER_BRING_BACK=1 rouh-wsl-check rouh-wsl first-start >>"$log" 2>&1 \
   && pass rouh.bring-back || fail rouh.bring-back "first-start after Keep did not bring it back"
 as_rouh sh -c 'docker compose -p rouh -f $HOME/rouh/stack/stack.json start postgres' >>"$log" 2>&1 || true
 as_rouh rouh fingerprint > "$out/fingerprint-after.json" 2>>"$log" || true
+listing > "$out/listing-after.txt" || true
 as_rouh rouh update >>"$log" 2>&1 || true
 s="$(state)"; [ "$(field "$s" running)" = true ] && pass rouh.running-after-bring-back || fail rouh.running-after-bring-back "$s"
-# The same Rouh: what Linux's own proof compares (task 176, step 176-25), key by key.
-python3 - "$out/fingerprint-before.json" "$out/fingerprint-after.json" >> "$log" 2>&1 <<'PY' && pass rouh.same-after-bring-back || fail rouh.same-after-bring-back "the fingerprint differs; check.log names what"
+# The same Rouh: the volumes path by path, and the database as Linux's own proof counts it (task 176,
+# step 176-25). `rouh fingerprint` of the release under test may still count a socket as a difference,
+# so for a volume the listings decide; the rows and tables are the fingerprint's.
+python3 - "$out/fingerprint-before.json" "$out/fingerprint-after.json" "$out/listing-before.txt" "$out/listing-after.txt" >> "$log" 2>&1 <<'PY' && pass rouh.same-after-bring-back || fail rouh.same-after-bring-back "the fingerprint differs; check.log names what"
 import json, sys
 a, b = (json.load(open(p)) for p in sys.argv[1:3])
 def flat(d, pre=""):
@@ -146,11 +157,20 @@ def flat(d, pre=""):
         out.update(flat(v, f"{pre}{k}.") if isinstance(v, dict) else {f"{pre}{k}": v})
     return out
 fa, fb = flat(a), flat(b)
+VOLUMES = {"workspace", "code", "extra", "keys", "core-data", "guard-state", "worker-home"}
+la, lb = (set(open(p).read().splitlines()) for p in sys.argv[3:5])
+listed = {line.split(" ", 1)[0] for line in la}
 diff = sorted(k for k in set(fa) | set(fb) if fa.get(k) != fb.get(k))
 for k in diff:
     print(f"fingerprint {k}: before {str(fa.get(k))[:120]!r}, after {str(fb.get(k))[:120]!r}")
-print(f"fingerprint: {len(fa)} values, {len(diff)} differ")
-sys.exit(1 if diff or not fa else 0)
+gone, new = sorted(la - lb), sorted(lb - la)
+for sign, lines in (("only before", gone), ("only after", new)):
+    for line in lines[:40]:
+        print(f"{sign}: {line}")
+wrong = [k for k in diff if k not in VOLUMES] + gone + new
+print(f"fingerprint: {len(fa)} values, {len(diff)} differ; {len(la)} paths and files listed in {len(listed)} volumes, {len(gone) + len(new)} differ")
+# Nothing to compare is a failure, never a pass: every volume the fingerprint names must be listed.
+sys.exit(1 if wrong or not {"database_rows", "database_tables"} <= set(fa) or not (VOLUMES & set(fa)) <= listed else 0)
 PY
 docker logs rouh-wsl-check > "$out/systemd.log" 2>&1 || true
 docker rm -f rouh-wsl-check >/dev/null 2>&1 || true

@@ -283,8 +283,9 @@ def settings_of(folder: Path) -> Path | None:
 
 #: A volume's fingerprint: every path with its type, mode, owner and link target, and every file's
 #: contents. Not a folder's own size, which on Linux grows with files once deleted from it and is no
-#: part of what the folder holds (a restored git repository's differs from the original's).
-FINGERPRINT = ("cd /v && { find . -printf '%p %y %m %U %G %l\\n' | LC_ALL=C sort; "
+#: part of what the folder holds (a restored git repository's differs from the original's). Nor a
+#: socket: it is a running program's door, made again when it starts, and tar never copies one.
+FINGERPRINT = ("cd /v && { find . ! -type s -printf '%p %y %m %U %G %l\\n' | LC_ALL=C sort; "
                "find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum; } | sha256sum")
 
 
