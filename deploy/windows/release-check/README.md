@@ -54,6 +54,6 @@ A person adds what a script cannot: a restart of Windows with Rouh installed (`-
 
 ## How far the check itself is proved
 
-At GitHub on real Windows 11 on Arm, in Windows PowerShell 5.1, with rouh.land's real installer and signed image and a stand-in for `wsl.exe`: a whole run, the refusals, a failing installer, a run cut off and undone, and a Rouh somebody had set up. Not proved: anything WSL itself does, switching WSL on, and sleep.
+At GitHub on real Windows, Intel (its 40 GB disk rule lowered, for the machine's size) and Arm, in Windows PowerShell 5.1, with rouh.land's real installer and signed image and a stand-in for `wsl.exe`: a whole run, the refusals, a failing installer, a run cut off and undone, and a Rouh somebody had set up. Not proved: anything WSL itself does, switching WSL on, and sleep.
 
 `.github/workflows/windows-release-check.yml` can run the same script on a self-hosted runner. None is registered and none is needed.
