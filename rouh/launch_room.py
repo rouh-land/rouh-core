@@ -254,12 +254,16 @@ Do this, in order, and stop when it is done:
 3. launch_room mentions with mood "unread": read each and give it a mood (good, plain, bad, question, wrong) and, for bad, question
    and wrong, why in one short sentence. A claim that is untrue and spreading (over 10 comments, or on a big site), or a question many
    ask, becomes an item (launch_room raise, area "talk") with the facts.
-4. Look where the server cannot: youtube_search for "rouh.land" and "Rouh AI assistant", newest first, and reddit_search for
+4. Mail to hello@rouh.land: mail_find with inbox "rouh" and query "to:hello@rouh.land newer_than:3d". Each conversation that is not in
+   the queue yet becomes an item: launch_room raise, key "mail:" and the conversation's id, area "support" (or "security", "money"),
+   the sender in person, their words in what. When there is any such mail, launch_room source, key mailbox, ok true. None at all may
+   mean it is not forwarded to you yet: then leave that source alone.
+5. Look where the server cannot: youtube_search for "rouh.land" and "Rouh AI assistant", newest first, and reddit_search for
    "rouh.land". Add what is truly about our Rouh with launch_room mention (place youtube or reddit). Then launch_room source for
-   youtube and for reddit, ok true, said "N found".
-5. Anything that smells of leaked personal data or a stolen key: launch_room raise with a key that begins "leak:", level 1, area
+   youtube and for reddit, ok true, said "N found"; ok false with the reason in a few words when one refuses you.
+6. Anything that smells of leaked personal data or a stolen key: launch_room raise with a key that begins "leak:", level 1, area
    "security". That rings his phone, so only when you have looked and it is real or cannot be ruled out.
-6. launch_room source, key "review", ok true, said in under ten words what this review did.
+7. launch_room source, key "review", ok true, said in under ten words what this review did.
 
 Write nothing in the workspace and change no file. End with one or two plain sentences: what you handled, and what waits on him."""
 
