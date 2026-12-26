@@ -902,13 +902,32 @@ def push_token_of(rec: dict) -> str:
     return _opened(rec.get("push_token") or "")
 
 
+def as_said(question: str) -> str:
+    """A phone write's lines as people write them: "Sun 27 Dec 2026, 10:00" for the time the signed words
+    carry, no line that says nothing, and not the title, which stands above it. For showing only; what is signed stays as it is."""
+    from datetime import datetime
+
+    def when(m):
+        try:
+            at = datetime.fromisoformat(m[0])
+        except ValueError:
+            return m[0]
+        return f"{at:%a} {at.day} {at:%b %Y, %H:%M}"
+    kept = [line for line in str(question or "").split("\n")
+            if not re.fullmatch(r"\s*[\w ]+:\s*|Title: .*|All day: no|Calendar: default|List: default", line)]
+    return "\n".join(re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?([+-]\d\d:\d\d|Z)?", when, line) for line in kept)
+
+
 def decision_words(d: dict) -> tuple[str, str]:
     """The title and the body a decision's notification shows: the amount and the recipient in full,
     because an approval never covers anything the person did not see."""
     from . import decisions
 
     title = f"{decisions.name_of(d)}: {d.get('title') or d.get('question') or 'Rouh needs your answer'}"
-    parts = [d.get("question") if d.get("title") else "", d.get("risk_note") or "", d.get("why") or ""]
+    asked = d.get("question") if d.get("title") else ""
+    if d.get("source") == "phone":
+        asked = as_said(asked)
+    parts = [asked, d.get("risk_note") or "", d.get("why") or ""]
     return title, "\n".join(p for p in parts if p)
 
 

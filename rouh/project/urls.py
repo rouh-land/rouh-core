@@ -424,6 +424,7 @@ urlpatterns = [
     path("devices", mobile_web.page),
     path("api/devices/phones", mobile_web.phones),
     path("api/devices/phones/add", mobile_web.add),
+    path("api/devices/approval-here", mobile_web.approval_here),
     path("api/devices/phones/<str:device_id>/commands", mobile_web.phone_commands),
     path("api/devices/phones/<str:device_id>/command", mobile_web.phone_command_grant),
     path("api/devices/phones/<str:device_id>/ask", mobile_web.phone_ask),

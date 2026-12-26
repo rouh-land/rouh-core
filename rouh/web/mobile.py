@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from functools import wraps
 
 from django.contrib.auth import alogin
@@ -164,6 +165,22 @@ async def add(request: HttpRequest):
         got["address"] = base
         return got
     return answer(await asyncio.to_thread(make), headers=NO_STORE)
+
+
+@only("GET")
+async def approval_here(request: HttpRequest):
+    """What waits for the Face ID of the phone this page is open on: {approval: {id, path} | null}. Only the
+    phone's own web view has one, and only for that phone (`mobile_commands.approval_here`)."""
+    from rouh import mobile, mobile_commands
+
+    device_id = str(request.session.get(SESSION_KEY) or "")
+
+    def find():
+        me, rec = _me(request), mobile._device(device_id) if device_id else None
+        if me is None or rec is None or rec.get("state") != mobile.PAIRED or rec["user_id"] != str(me.user_id):
+            return None
+        return mobile_commands.approval_here(rec)
+    return answer({"approval": await asyncio.to_thread(find)}, headers=NO_STORE)
 
 
 @only("POST")
@@ -410,7 +427,23 @@ async def enter(request: HttpRequest):
     await alogin(request, account, backend=BACKEND)
     request.session[SESSION_KEY] = rec["id"]
     log.info("phone %s signed its web view in for %s", rec["id"], rec["user_id"])
-    return HttpResponseRedirect(mobile.safe_path(nxt), status=303)
+    return HttpResponseRedirect(await asyncio.to_thread(_by_number, rec, mobile.safe_path(nxt)), status=303)
+
+
+def _by_number(rec: dict, path: str) -> str:
+    """A decision opened by the app as a page. Up to build 34 it names the decision's row, and the pages know
+    it by its number (26 December 2026: "There is no Decision 612", which was 609). With ``on=phone`` it is
+    the row for sure; without, only when nothing has that number."""
+    from rouh import decisions
+
+    m = re.fullmatch(r"/decisions/(\d{1,12})(\?on=phone)?", path)
+    if m is None:
+        return path
+    who_ = type("Who", (), {"user_id": rec["user_id"], "org_id": rec["org_id"]})()
+    if not m[2] and decisions.get(who_, m[1]) is not None:
+        return path
+    d = decisions.get(who_, int(m[1]))
+    return decisions.page_of(d) if d else "/decisions" if m[2] else path
 
 
 # --- device commands (`rouh/mobile_commands.py`, PROTOCOL.md section 8) ---------------------------

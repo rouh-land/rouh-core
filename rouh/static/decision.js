@@ -223,6 +223,13 @@
     return '';
   }
 
+  /* A write to this phone takes only its own Face ID, so inside the app its Approve opens the app's
+     sheet for it, never an answer the server can only refuse. True when it did. */
+  function onPhone(d, choice) {
+    if (d.source !== 'phone' || choice.indexOf('yes') < 0 || !window.RouhPhoneSheet) { return false; }
+    return window.RouhPhoneSheet('/decisions/' + d.id + '?on=phone');
+  }
+
   /* One decision. `opts.place` is 'page' on the Decisions page and 'context' where
      it arose; `opts.index` numbers it for the keyboard. */
   function card(d, host, opts) {
@@ -268,6 +275,7 @@
     }
 
     function answer(choice, text) {
+      if (onPhone(d, choice)) { return; }
       var body = { choice: choice, text: text || '' };
       if (d.gated && goes(choice, text)) {
         state.confirming = { body: body };
@@ -1106,7 +1114,7 @@
   /* A source's icon, as every place that names a decision's kind draws it. */
   function sourceIcon(source, cls) { return icon(SOURCE_ICON[source] || SOURCE_ICON.task, cls); }
 
-  window.RouhDecision = { card: card, kept: kept, line: line, numberTag: numberTag, sourceIcon: sourceIcon,
+  window.RouhDecision = { card: card, onPhone: onPhone, kept: kept, line: line, numberTag: numberTag, sourceIcon: sourceIcon,
                           fetchHost: fetchHost, frameHost: frameHost };
 
   /* A task's or a step's page that carries its decision (`objectindex._decision_mount`):

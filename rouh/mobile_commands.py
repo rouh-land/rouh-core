@@ -35,6 +35,7 @@ commands ``mobile:cmds:<device id>``; saved places ``mobile:places:<org>:<user>`
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import logging
 import re
@@ -436,6 +437,7 @@ def shown(cmd: dict, platform: str = "") -> dict:
             "file": ({"id": cmd["file"].get("id"), "name": cmd["file"].get("name")}
                      if isinstance(cmd.get("file"), dict) else None),
             "understood": cmd.get("understood") or None, "decision": cmd.get("decision_id"),
+            "decision_number": _number_of(cmd) if cmd.get("state") == APPROVAL else None,
             "channel": cmd.get("channel") or "", "unreached": bool(cmd.get("push_failed")),
             "device": thing,
             # What another device kind wants shown under the summary (a site, a page title).
@@ -558,6 +560,8 @@ def _push(rec: dict, cmd: dict, *, wake: bool) -> bool:
     title, body = _words_of(cmd)
     plain = mobile.plain_of("command", title, body, f"/devices", notification_id=f"c{cmd['id']}"[:24])
     plain["command"] = _body_of(rec, cmd, wake=wake)
+    if not wake:
+        plain["level"] = "time_sensitive"   # asked for just now, and it waits for them: past a Focus
     plain["category"] = ("photo" if cmd["name"] in ("camera.snap", "camera.scan", "photos.pick", "camera.clip")
                          else "ask" if cmd.get("state") == ASKED else "command")
     return mobile_relay.send(rec, plain, wake=wake)
@@ -784,13 +788,65 @@ def _ask_approval(who, cmd: dict) -> dict:
         # A write to a phone is approved on that phone, which takes no other device's approval. A Mac's
         # write may be approved on any of their phones.
         on = cmd["device_id"] if cmd.get("platform") in mobile.PHONES else ""
-        went = mobile_relay.push_decision_sync(who, d["id"], device_id=on)
+        went = (_notice_of(who, cmd, d) if on else None)
+        if went is None:
+            went = mobile_relay.push_decision_sync(who, d["id"], device_id=on)
     except Exception:  # noqa: BLE001
         log.exception("the approval for phone command %s could not be pushed", cmd["id"])
         went = 0
     if not went and cmd.get("platform") in mobile.PHONES:
         cmd = _update(cmd["id"], push_failed=True) or cmd
     return cmd
+
+
+def _notice_of(who, cmd: dict, d: dict) -> int | None:
+    """A write's approval as a notice like any other decision's: on Rouh's screen, and to that phone with the
+    loudness that passes Focus and its Approve and Decline. How many phones took it, or None when no notice
+    could be written. (26 December 2026: it was a push of its own, with no loudness and nothing on the screen,
+    so a phone that kept it quiet showed nothing anywhere.)"""
+    import asyncio
+
+    from . import decisions, notice_push, notices
+
+    try:
+        # Its phone copy goes from here, so the desk of notices left on the screen has none of its own to send.
+        made = notices.post(who, kind="decision", key=f"decision:{d['id']}", title=f"{decisions.name_of(d)}: {d['title']}",
+                            body=mobile.as_said(d.get("question")), link=decisions.page_of(d), link_label="Open it",
+                            decision_id=int(d["id"]))
+        if made is None or not notices.claim(made["id"]):
+            return None
+        went = notice_push.send(notices._model().objects.get(id=made["id"]), at_once=True, device_id=cmd["device_id"])
+        notices.phoned(made["id"], notices.SENT if went else notices.SKIPPED)
+    except Exception:  # noqa: BLE001 - the plain push still goes
+        log.exception("the approval for phone command %s could not be made a notice", cmd["id"])
+        return None
+    with contextlib.suppress(Exception):
+        asyncio.run(notices.tell(who))
+    return went
+
+
+def approval_here(rec: dict) -> dict | None:
+    """The newest write waiting for this very phone's Face ID, as the page open in its app asks for it
+    (`phoneAsk` in `app/notices.js`): the path that opens the app's own approval sheet."""
+    for cid in reversed([str(x) for x in (mobile._get(CMDS + rec["id"]) or [])][-40:]):
+        cmd = _get(cid)
+        if (cmd and cmd.get("state") == APPROVAL and cmd.get("decision_id")
+                and time.time() < float(cmd.get("expires_at") or 0)):
+            return {"id": int(cmd["decision_id"]), "path": f"/decisions/{int(cmd['decision_id'])}?on=phone"}
+    return None
+
+
+def _number_of(cmd: dict):
+    """A command's decision by the number the person sees, never its row's id."""
+    if not cmd.get("decision_id"):
+        return None
+    try:
+        from . import decisions
+
+        d = decisions.get(type("Who", (), {"user_id": cmd["user_id"], "org_id": cmd["org_id"]})(), int(cmd["decision_id"]))
+        return (d or {}).get("number")
+    except Exception:  # noqa: BLE001 - said without its number
+        return None
 
 
 def approvals_waiting(who) -> list[dict]:
@@ -1353,16 +1409,17 @@ def said_for_tool(got: dict) -> str:
         return (f"The {noun} did not answer in {int(WAIT_S)} seconds"
                 + (" (iPhone sometimes holds back a background wake). The person was asked with a normal "
                    "notification instead." if noun == "phone" else ".") + " No result yet.")
+    which = f"Decision {got['decision_number']}" if got.get("decision_number") else "The approval"
     if st == ASKED:
         return f"Asked on the {noun} for {words}; it waits for the person's tap. No result yet (request {got['id']})."
     if st == APPROVAL and got.get("unreached"):
-        return (f"Decision {got.get('decision') or ''} waits for the person's Face ID, but its notification did not reach "
-                f"the {noun}: they open Rouh on the {noun} and approve it at /decisions/{got.get('decision') or ''}. "
-                "Nothing is added until then.")
+        return (f"{which} waits for the person's Face ID, but its notification did not reach the {noun}: they open "
+                f"the Rouh app on the {noun} and it comes up there by itself. Nothing is added until then.")
     if st == APPROVAL:
-        return (f"Asked for approval (Decision {got.get('decision') or ''}). Nothing is changed "
+        return (f"Asked for approval ({which}). Nothing is changed "
                 + ("until the person approves it with Touch ID on the Mac, or Face ID on the phone." if noun == "Mac"
-                   else "until the person approves it with Face ID on the phone."))
+                   else "until the person approves it with Face ID on the phone: the notification there, or the Rouh "
+                        "app, which opens the request by itself."))
     if st == FAILED:
         return f"The {noun} could not: {got.get('error') or 'it failed'}."
     if st == DECLINED:

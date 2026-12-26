@@ -211,6 +211,8 @@ def push_owner_sync(who, *, kind: str, title: str, body: str = "", path: str = "
     if not phones:
         return 0
     plain = mobile.plain_of(kind, title, body, path, decision=decision)
+    if decision:
+        plain["level"] = "time_sensitive"   # work stops on it, so it comes through a Focus
     return sum(1 for rec in phones if send(rec, plain))
 
 

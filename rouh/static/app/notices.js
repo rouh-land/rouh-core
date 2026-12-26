@@ -254,6 +254,7 @@ function noticesHeard(m) {
   draw();
   // The page of every one (`noticespage.js`) reads its view again.
   if (window.RouhNoticesPage) window.RouhNoticesPage.moved();
+  phoneAsk();
 }
 
 /** The server's and the page's own as one list, newest first, and the count still to read.
@@ -1434,7 +1435,43 @@ document.addEventListener('visibilitychange', function () {
   if (document.hidden) return;
   BACK.at = Date.now();
   catchUp('back in front');
+  phoneAsk();
 });
+
+/* ---------- a write that waits for this phone's Face ID ----------
+   Petar, 26 December 2026: "No notification came." A Focus, a summary or a missed banner keeps a push
+   quiet, and an app cannot see that. So with Rouh open in its app, or opened later, the app's own Face ID
+   sheet comes up by itself for what this phone was asked: once for each, and never over words not yet
+   sent. The app takes it from the link (rouh-mobile, `handleLink`); one older than signin/2 has no sheet
+   for it. */
+var SHEET_SHOWN = 'rouh.app.approvalShown';
+var askSoon = 0;
+
+/** Open the app's own sheet on this path. False where there is none. @param {string} path */
+function phoneSheet(path) {
+  if (!inApp() || !/ signin\/[2-9]/.test(navigator.userAgent)) return false;
+  location.href = 'rouh://open?path=' + encodeURIComponent(path);
+  return true;
+}
+window.RouhPhoneSheet = phoneSheet;
+
+function phoneAsk() {
+  clearTimeout(askSoon);
+  if (document.hidden || !inApp() || !/ signin\/[2-9]/.test(navigator.userAgent)) return;
+  fetch('/api/devices/approval-here', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      var one = j && j.approval;
+      if (!one || document.hidden) return;
+      var shown = '';
+      try { shown = localStorage.getItem(SHEET_SHOWN) || ''; } catch (err) {}
+      if (shown === String(one.id)) return;
+      // Words half written, an open microphone or a dialog: asked again in a moment.
+      if (!safeToReload()) { askSoon = window.setTimeout(phoneAsk, 4000); return; }
+      try { localStorage.setItem(SHEET_SHOWN, String(one.id)); } catch (err) {}
+      phoneSheet(one.path);
+    }).catch(function () {});
+}
 
 (function wireReload() {
   var btn = $('reloadBtn');

@@ -382,11 +382,12 @@ def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> di
     return plain
 
 
-def send(row, *, at_once: bool = False) -> int:
-    """One notice to each of its person's paired phones, now. How many took it."""
+def send(row, *, at_once: bool = False, device_id: str = "") -> int:
+    """One notice to each of its person's paired phones, or to the one named, now. How many took it."""
     from . import mobile, mobile_relay
 
-    phones = mobile.paired_phones(str(row.user_id), str(row.org_id))
+    phones = [r for r in mobile.paired_phones(str(row.user_id), str(row.org_id))
+              if not device_id or r["id"] == device_id]
     if not phones:
         return 0
     plain = plain_for(row, at_once=at_once)

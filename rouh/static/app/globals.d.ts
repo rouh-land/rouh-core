@@ -194,6 +194,8 @@ interface Window {
   RouhThoughts?: any;
   /** The page of every notification (`noticespage.js`): shown, hidden, moved, query. */
   RouhNoticesPage?: any;
+  /** Opens the phone app's own Face ID sheet on a path; false where there is none (app/notices.js). */
+  RouhPhoneSheet?: (path: string) => boolean;
   /** Live (`link/live.js`). */
   RouhLive?: any;
   /** The Box page (boxpage.js). */

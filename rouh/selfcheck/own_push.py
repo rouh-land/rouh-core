@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import time
 import types
 
 from . import check, expect
@@ -207,6 +208,47 @@ def the_phone_is_a_phone() -> None:
                "a tap on a phone's approval opens a page, and no page can approve it")
     finally:
         mobile._ids, mobile._device, mobile_commands._sign = was
+
+
+@check("own_push", "a write that waits for Face ID is loud, on the screen, and named by its number",
+       "the owner, 26 December 2026: \"No notification came\": the push had no loudness, so a Focus hid it; nothing on "
+       "Rouh's screen said it; and it was called Decision 612, which was the row of Decision 609", needs_db=True)
+def a_phone_write_is_seen() -> None:
+    from django.db import connection
+
+    from rouh import decisions, mobile, mobile_commands as mc, notices
+
+    who = _who()
+    with connection.cursor() as q:
+        q.execute("select setval(pg_get_serial_sequence('decisions','id'), "
+                  "(select coalesce(max(id), 0) + 40 from decisions))")
+    now = time.time()
+    cmd = {"id": "check-write-1", "device_id": PHONE["id"], "user_id": str(who.user_id), "org_id": str(who.org_id),
+           "platform": "ios", "device_name": "Check", "name": "calendar.add", "mode": "ask", "created_at": now,
+           "expires_at": now + 900, "state": mc.APPROVAL,
+           "args": {"title": "Check", "start": "2026-12-27T10:00:00+02:00", "end": "2026-12-27T11:00:00+02:00"}}
+    was = mc.approvals_waiting
+    mc._save(cmd)
+    mc._remember(PHONE["id"], cmd["id"])
+    mc.approvals_waiting = lambda _who: [mc._get(cmd["id"])]
+    try:
+        with _phones([PHONE]) as went:
+            got = mc._ask_approval(who, cmd)
+            d = decisions.get(who, int(got["decision_id"]))
+            expect(len(went) == 1, f"the phone was sent {len(went)} pushes for one approval")
+            expect(went[0]["level"] == "time_sensitive", f"it is {went[0].get('level')!r}, which a Focus hides")
+            expect(went[0]["path"] == f"/decisions/{d['id']}?on=phone", f"a tap opens {went[0]['path']!r}")
+            expect("10:00" in went[0]["body"] and "T10:00" not in went[0]["body"], f"its time reads {went[0]['body']!r}")
+        row = notices._model().objects.get(decision_id=d["id"])
+        expect(row.state == notices.NEW and row.phone == notices.SENT and row.link == f"/decisions/{d['number']}",
+               f"on the screen it is {row.state}, {row.phone}, {row.link}")
+        said = mc.said_for_tool(mc.shown(got))
+        expect(f"Decision {d['number']}" in said and str(d["id"]) not in said, f"it is called by its row: {said}")
+        here = mc.approval_here(PHONE)
+        expect(here and here["id"] == d["id"], f"Rouh open on the phone is told {here}")
+    finally:
+        mc.approvals_waiting = was
+        mc._update(cmd["id"], state=mc.DECLINED)
 
 
 def _asks_in(secret: str, platform: str) -> dict:

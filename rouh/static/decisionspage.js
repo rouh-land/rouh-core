@@ -264,6 +264,7 @@
     var o = optionOf(lead, optionId);
     if (!o) { return; }
     if (o.href) { go(o.href); return; }
+    if (window.RouhDecision && window.RouhDecision.onPhone(lead, [o.id])) { return; }
     if (lead.gated && o.go && !confirmed) {
       D.confirming = g.key + ':' + o.id;
       dropToast();
