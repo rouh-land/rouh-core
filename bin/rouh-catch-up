@@ -48,6 +48,8 @@ rouh-guard undo N; then, if the database must go back too, rouh-backup restore <
               lines clash with the release's is never kept whole: the release's file, with only its own
               lines laid over it when they fit, else the release's alone; and when the protected core
               refuses that, the release with only its own new files is handed it as a second choice.
+              When any file's own lines do not fit, each of its own changes comes whole or not at all
+              (26 December 2026: half of one kept in a script stopped a Rouh's page from opening).
               Whatever of its own is left out is named, and stays in its history. The protected core's
               copies of an update step are released content, never counted as its own.
               An own new migration that would leave its app two last migrations beside the release's
@@ -316,6 +318,33 @@ def own_commits(local: str, head: str) -> list[str]:
     return [("released, not its own: " if UPDATE_STEP.search(l) else "") + l for l in lines]
 
 
+def whole_changes(work: Path, folder: Path, local: str, head: str, release: str) -> tuple[str, list[str], list[str]]:
+    """The release with this Rouh's own changes laid over it one commit at a time, each whole or not
+    at all: (the tree, the subjects that came along, the subjects left out).
+
+    Its own lines used to be kept or left out file by file. On 26 December 2026 that kept a Rouh's
+    lines in the page's script and left out the boxes they name in the page, which then never
+    opened: half of a change is worse than none of it."""
+    came, left = [], []
+    git("worktree", "add", "-q", "--detach", str(folder), release, cwd=work, check=True)
+    try:
+        for line in out("log", "--reverse", "--no-merges", "--invert-grep", "--grep=^Rouh-master-change:",
+                        "--format=%H %s", f"{local}..{head}", "--not", release, cwd=work).splitlines():
+            sha, _, subject = line.partition(" ")
+            if UPDATE_STEP.search(subject):
+                continue
+            r = git("cherry-pick", "--allow-empty", "--keep-redundant-commits", sha, cwd=folder)
+            if r.returncode:
+                git("cherry-pick", "--abort", cwd=folder)
+                git("reset", "-q", "--hard", "HEAD", cwd=folder, check=True)
+                left.append(subject)
+            else:
+                came.append(subject)
+        return out("rev-parse", "HEAD^{tree}", cwd=folder), came, left
+    finally:
+        git("worktree", "remove", "--force", str(folder), cwd=work)
+
+
 def catch_up(dry: bool, stuck: bool = False, fresh: bool = False) -> int:
     if not (CODE / ".git").exists():
         raise Refused(f"{CODE} is not a Rouh's code (no git repository).")
@@ -384,6 +413,7 @@ def catch_up(dry: bool, stuck: bool = False, fresh: bool = False) -> int:
         local_release = out("rev-parse", "HEAD", cwd=work)
         git("checkout", "-q", "-B", "catch-up", head, cwd=work, check=True)
         kept, carried, dropped, plain, left_out, misfit = [], [], [], "", [], []
+        left_whole = []
         local_release_commit = ""
         if fresh:
             # --fresh: this Rouh's code becomes the release alone, as a fresh install has it; nothing of its
@@ -443,6 +473,15 @@ def catch_up(dry: bool, stuck: bool = False, fresh: bool = False) -> int:
                 else:
                     git("rm", "-q", "--", f, cwd=work, check=True)
                 kept.append(f)
+            if dropped:
+                # Lines of its own do not fit in at least one file. Each of its own changes then comes
+                # whole or not at all, never the part of it that fits.
+                tree, came, left_whole = whole_changes(work, tmp / "whole", b["local"], head, local_release)
+                git("read-tree", "-u", "--reset", tree, cwd=work, check=True)
+                carried, dropped = [], []
+                say(f"its own lines do not all fit beside the release's, so each of its own changes comes whole or not at "
+                    f"all: {len(came)} came along, {len(left_whole)} left out (still in its history)"
+                    + (": " + "; ".join(left_whole[:12]) if left_whole else ""))
             msg = [f"Rouh {commit[:12]}, the release of {when}, with this Rouh's own changes kept",
                    f"The release's files merged with this Rouh's own {own} change{'s' if own != 1 else ''}, once, by rouh-catch-up."]
             if kept:
@@ -452,6 +491,9 @@ def catch_up(dry: bool, stuck: bool = False, fresh: bool = False) -> int:
             if dropped:
                 msg.append("The release's file, because this Rouh's own lines did not fit beside it (they are in its "
                            "history, before this commit):\n" + "\n".join(f"- {f}" for f in dropped))
+            if left_whole:
+                msg.append("Its own changes left out whole, because their lines did not fit beside the release's (they are "
+                           "in its history, before this commit):\n" + "\n".join(f"- {t}" for t in left_whole))
             misfit = migration_misfits(work, local_release) if stuck else []
             if misfit:
                 git("rm", "-q", "--", *misfit, cwd=work, check=True)
@@ -529,7 +571,7 @@ def catch_up(dry: bool, stuck: bool = False, fresh: bool = False) -> int:
         say(f"to undo: Anatomy, Meta, Changes, Put back on undo point {before}; or rouh-guard undo {before} here.")
     print("ROUH-CATCH-UP " + json.dumps({"ok": True, "release": commit, "commit": merged, "point": n,
                                          "before": before, "own": own, "kept": kept, "carried": carried,
-                                         "dropped": dropped}), flush=True)
+                                         "dropped": dropped, "left_out": left_whole}), flush=True)
     return 0
 
 
