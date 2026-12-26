@@ -186,6 +186,9 @@ class Ask:
     tags: list = field(default_factory=list)
     #: Rouh's recommendation in a few words when it is not one of the options.
     advice: str = ""
+    #: The title and question are signed on a device, which builds the same words itself and refuses any
+    #: other (`rouh/mobile_commands.py`, `write_words`): kept to the byte, its last empty line's space too.
+    signed: bool = False
     #: One sentence on what it is for him, under what it is, when its title alone does not say
     #: (a gene: what it does).
     about: str = ""
@@ -329,8 +332,8 @@ def _fields_of(ask: Ask) -> dict:
     options = options_of(ask.options)
     ids = {o["id"] for o in options}
     return {
-        "title": _cut(ask.title, 300) or "A question",
-        "question": _cut(ask.question, QUESTION_MOST) or _cut(ask.title, 300),
+        "title": ask.title if ask.signed else _cut(ask.title, 300) or "A question",
+        "question": ask.question if ask.signed else _cut(ask.question, QUESTION_MOST) or _cut(ask.title, 300),
         "why": _cut(ask.why, 2000), "then": _cut(ask.then, 600),
         "link": _cut(ask.link, 600), "context": _cut(ask.context, 200),
         "project": _cut(ask.project, 80), "batch": _cut(ask.batch, 200),

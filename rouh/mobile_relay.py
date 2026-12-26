@@ -202,11 +202,12 @@ def _why_not(status: int, rec: dict) -> str:
 
 
 def push_owner_sync(who, *, kind: str, title: str, body: str = "", path: str = "/",
-                    decision: dict | None = None) -> int:
-    """One notification to each of this person's paired phones; how many took it."""
+                    decision: dict | None = None, device_id: str = "") -> int:
+    """One notification to each of this person's paired phones, or to the one named; how many took it."""
     from . import mobile
 
-    phones = mobile.paired_phones(str(who.user_id), str(who.org_id))
+    phones = [r for r in mobile.paired_phones(str(who.user_id), str(who.org_id))
+              if not device_id or r["id"] == device_id]
     if not phones:
         return 0
     plain = mobile.plain_of(kind, title, body, path, decision=decision)
@@ -221,8 +222,9 @@ async def push_owner(who, **kw) -> int:
         return 0
 
 
-def push_decision_sync(who, ident) -> int:
-    """A decision waiting on the person, to their phones, with its answers as the notification's actions."""
+def push_decision_sync(who, ident, device_id: str = "") -> int:
+    """A decision waiting on the person, to their phones (or the one named), with its answers as the
+    notification's actions."""
     from . import decisions, mobile
 
     d = decisions.get(who, ident)
@@ -230,7 +232,7 @@ def push_decision_sync(who, ident) -> int:
         return 0
     title, body = mobile.decision_words(d)
     return push_owner_sync(who, kind="approval", title=title, body=body,
-                           path=mobile._decision_path(d), decision=d)
+                           path=mobile._decision_path(d), decision=d, device_id=device_id)
 
 
 async def push_decision(who, ident) -> int:

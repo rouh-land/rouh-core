@@ -41,7 +41,7 @@
       "signs a paired phone's web view in through a one-time address (/m/enter)",
       "sends sealed notifications to the push relay, which passes them to Apple or Google",
       "gives Rouh's model the push_notification tool: a push in its own words to the owner's own paired phones and nobody else's, opening the place it names, from any chat, job or scheduled turn",
-      "asks a paired phone for device commands (status, photos, place, contacts, calendar, reminders, motion) under a grant per phone and per command, and writes a calendar event or reminder only after the phone's Face ID approval",
+      "asks a paired phone, never a Mac or a browser paired beside it, for device commands (status, photos, place, contacts, calendar, reminders, motion) under a grant per phone and per command, and writes a calendar event or reminder only after the phone's Face ID approval: by itself in the background once approved, or with one more tap when iPhone still has to ask the person",
       "keeps photos a phone sends on the task that asked, and reads them with the model of the use phone_photo_read",
       "the phone tool in Rouh's own turns",
       "answers Rouh for Mac's signed calls under /api/mobile/ (glance, send, events), and sends it commands for the folders the person connected (rouh/mac_companion.py)",

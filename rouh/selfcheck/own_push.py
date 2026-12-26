@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import types
 
 from . import check, expect
@@ -167,3 +168,40 @@ def held_back() -> None:
     expect("push_notification" in mail_turn.NEVER_IN_CASE, "a contact's email case may push")
     got = job_policy.decide("push_notification", {}, job_policy.CONTACT)
     expect(got.verdict == job_policy.REFUSE, f"a contact's job may push: {got}")
+
+
+@check("own_push", "a request for the phone goes to the phone, never to a Mac or a browser seen later",
+       "with a Mac, a browser and a phone paired and the phone seen longest ago, the phone is taken; with no phone "
+       "paired nothing is asked of the Mac; an approved write wakes the phone as one it may do by itself, "
+       "and its words are kept to the byte")
+def the_phone_is_a_phone() -> None:
+    from rouh import decisions, mobile, mobile_commands
+
+    recs = {i: {"id": i, "user_id": WHO[0], "org_id": WHO[1], "platform": p, "state": mobile.PAIRED,
+                "last_seen_at": seen, "cmd_pub": "x"}
+            for i, p, seen in (("check-phone", "ios", 100), ("check-mac", "macos", 900), ("check-web", "chrome", 800))}
+    was = (mobile._ids, mobile._device, mobile_commands._sign)
+    mobile._ids, mobile._device = lambda *_a: list(recs), recs.get
+    mobile_commands._sign = lambda *_a: "sig"
+    try:
+        got = mobile_commands.pick_phone(*WHO)
+        expect(got["id"] == "check-phone", f"the phone's request went to {got['platform']}")
+        phone = recs.pop("check-phone")
+        try:
+            got = mobile_commands.pick_phone(*WHO)
+        except mobile.Refused as exc:
+            expect("No phone is paired" in exc.words, f"with no phone it says: {exc.words}")
+        else:
+            expect(False, f"with no phone paired the request went to {got['platform']}")
+        cmd = {"id": "c", "name": "calendar.add", "args": {}, "created_at": 1, "expires_at": 9e9,
+               "state": mobile_commands.APPROVED, "approval": {"choice": "yes"}}
+        woken = json.loads(mobile_commands._body_of(phone, cmd, wake=True)["body"])
+        expect(woken.get("mode") == "allow" and woken.get("approval"), "an approved event is left undone by the phone")
+        shown = json.loads(mobile_commands._body_of(phone, cmd)["body"])
+        expect("mode" not in shown, "a command the person must see says it may be done without them")
+        title, question = mobile_commands.write_words("calendar.add", {"title": "A  test", "notes": ""})
+        kept = decisions._fields_of(decisions.Ask(source_id="c", key="k", title=title, question=question, signed=True))
+        expect((kept["title"], kept["question"]) == (title, question),
+               "the words approved are kept other than the phone builds them, and it refuses the event")
+    finally:
+        mobile._ids, mobile._device, mobile_commands._sign = was

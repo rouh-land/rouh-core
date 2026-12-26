@@ -19,7 +19,11 @@ The wire formats are section 8 of the app's `PROTOCOL.md` (rouh-land/rouh-mobile
 - **Write commands** (`calendar.add`, `reminders.add`) are a decision first (`PhoneSource` in
   `rouh/decision_sources.py`), shown with exactly what will be written. Only an answer signed on the
   phone with its Face ID key (`mobile.check_approval`) lets Rouh send the write, with that signed
-  approval inside it; the phone checks its own signature again before it writes.
+  approval inside it; the phone checks its own signature again before it writes. When the silent push
+  that carries it does nothing in `WRITE_WAKE_S`, or iPhone has not yet let Rouh use the calendar, the
+  phone shows a notification that opens the app, where the write is one tap (`_write_waits`).
+- **A phone is a phone.** A Mac and a browser are paired in the same list, and a Mac is always the one seen
+  last: a command for the phone goes to a phone (`pick_phone`), and to another device only by its id.
 - **Photos** land on the task that asked (`rouh/filestore.py`), and Rouh reads them with the model
   the Models page has for `phone_photo_read`, so the phone can show what it understood.
 - **The activity list.** Every command is kept, newest first, per phone (`activity`), shown on the
@@ -103,6 +107,11 @@ STATE_WORDS = {QUEUED: "Queued", SENT: "Sent", ASKED: "Waiting for you", APPROVA
 
 #: How long a woken phone has to answer a background command before Rouh asks with a notification.
 WAIT_S = 25.0
+#: How long the silent push that carries an approved write may be used by the phone. After it the phone is
+#: asked with a notification instead, and a silent push iPhone held back until then must not write it twice.
+WRITE_WAKE_S = 45
+#: The clock difference the phone allows on a command's `expires` (PROTOCOL.md, section 8.2).
+PHONE_SKEW_S = 300
 #: How long a command stays answerable on the phone.
 LIFE_S = {"bg": 15 * 60, "screen": 24 * 3600, "write": 24 * 3600}
 #: A snoozed photo request comes back after this long; after `SNOOZES_MOST` it goes to the person's
@@ -383,7 +392,9 @@ def _event(cmd: dict, what: str) -> None:
 
 
 def pick_phone(user_id: str, org_id: str, device_id: str = "") -> dict:
-    """The phone a command goes to: the one named, else the person's paired phone seen last."""
+    """The phone a command goes to: the device named (of any kind), else the person's paired phone seen
+    last. Never a Mac or a browser that was not named: until 26 December 2026 the last seen device of any
+    kind was taken, which is always the Mac, so "on my iPhone" was asked of the Mac."""
     if device_id:
         rec = mobile._mine(user_id, org_id, device_id)
         if rec.get("state") != mobile.PAIRED:
@@ -393,10 +404,11 @@ def pick_phone(user_id: str, org_id: str, device_id: str = "") -> dict:
     for i in mobile._ids(user_id, org_id):
         rec = mobile._device(i)
         if rec and rec.get("user_id") == str(user_id) and rec.get("org_id") == str(org_id) \
-                and rec.get("state") == mobile.PAIRED:
+                and rec.get("state") == mobile.PAIRED and rec.get("platform") in mobile.PHONES:
             phones.append(rec)
     if not phones:
-        raise Refused("No phone is paired with Rouh. Pair one on the Devices page.", 404)
+        raise Refused("No phone is paired with Rouh, so nothing was asked. Pair one on the Devices page "
+                      "(/devices): press Add device there and scan its code with the Rouh app on the phone.", 404)
     phones.sort(key=lambda r: -(r.get("last_seen_at") or 0))
     return phones[0]
 
@@ -486,14 +498,22 @@ def _expire(cmd: dict, now: float | None = None) -> dict:
 # --- sending -------------------------------------------------------------------------------------
 
 
-def _body_of(rec: dict, cmd: dict) -> dict:
-    """The command as the phone gets it: the exact text Rouh signed, and the signature."""
+def _body_of(rec: dict, cmd: dict, *, wake: bool = False) -> dict:
+    """The command as the phone gets it: the exact text Rouh signed, and the signature. ``wake``: it goes
+    in a silent push."""
     body = {"v": 1, "id": cmd["id"], "device_id": rec["id"], "name": cmd["name"], "args": cmd.get("args") or {},
             "why": cmd.get("why") or "", "task": cmd.get("task") or "", "task_title": cmd.get("task_title") or "",
             "at": int(cmd["created_at"]), "expires": int(cmd["expires_at"]), "scope": cmd.get("scope") or "",
             "grants_version": int(rec.get("grants_version") or 1)}
     if cmd.get("approval"):
         body["approval"] = cmd["approval"]
+        if wake and rec.get("platform") in mobile.PHONES and cmd.get("state") == APPROVED:
+            # Woken in the background, the app leaves a command whose mode is "ask" for the person, and a
+            # write's grant is always "ask": without this the approved event was never written until the app
+            # was opened again (26 December 2026). They were asked: the app still checks their own Face ID
+            # signature over exactly these words. Good for WRITE_WAKE_S only, then `_write_waits` asks.
+            body["mode"] = ALLOW
+            body["expires"] = int(time.time()) + WRITE_WAKE_S - PHONE_SKEW_S
     if cmd.get("chat"):
         # Only when there is one, so a command to a device that has never heard of chats is as it was.
         body["chat"] = cmd["chat"]
@@ -517,6 +537,12 @@ def _words_of(cmd: dict) -> tuple[str, str]:
         body = (f"For {cmd['task_title']}." if cmd.get("task_title") else f"For task {cmd['task']}."
                 if cmd.get("task") else "Take it now, choose one, or say not now.")
         return title[:200], body
+    if cmd.get("state") == APPROVED:
+        args = cmd.get("args") or {}
+        what, where = ("event", "calendar") if cmd["name"] == "calendar.add" else ("reminder", "reminders")
+        why = (f"iPhone asks you once whether Rouh may use your {where}. Tap here, press Allow once, then allow it."
+               if cmd.get("waits_for") == "permission" else "You approved it. Tap here, then press Allow once.")
+        return f"One more tap to add the {what}: {args.get('title') or 'Untitled'}"[:200], why
     if cmd.get("state") == TIMEOUT:
         return (f"Rouh asked for {_ask_words(cmd)}", f"Your {thing_of(cmd.get('platform'))} did not answer in the background. "
                 "Tap to answer it now." + (f" Why: {cmd['why']}" if cmd.get("why") else ""))
@@ -531,7 +557,7 @@ def _push(rec: dict, cmd: dict, *, wake: bool) -> bool:
         return False
     title, body = _words_of(cmd)
     plain = mobile.plain_of("command", title, body, f"/devices", notification_id=f"c{cmd['id']}"[:24])
-    plain["command"] = _body_of(rec, cmd)
+    plain["command"] = _body_of(rec, cmd, wake=wake)
     plain["category"] = ("photo" if cmd["name"] in ("camera.snap", "camera.scan", "photos.pick", "camera.clip")
                          else "ask" if cmd.get("state") == ASKED else "command")
     return mobile_relay.send(rec, plain, wake=wake)
@@ -555,7 +581,8 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
     now = time.time()
     cmd = {"id": b64u(secrets.token_bytes(9)), "device_id": rec["id"], "user_id": rec["user_id"],
            "org_id": rec["org_id"], "platform": str(rec.get("platform") or ""),
-           "device_name": _short(rec.get("name"), 60), "name": name, "args": _clean_args(name, args or {}),
+           "device_name": _short(rec.get("name"), 60), "name": name,
+           "args": _timed(who, name, _clean_args(name, args or {})),
            "why": _short(why, 300), "task": _short(task, 20), "task_title": _short(task_title, 120),
            "created_at": now, "by": by, "mode": mode, "snoozes": 0, "scope": _short(scope, 120),
            # The chat it was asked from (the browser's, since 8 December 2026): the chat is where it happens.
@@ -677,6 +704,35 @@ def _clean_args(name: str, args: dict) -> dict:
     return {}
 
 
+#: The arguments that are moments, by command.
+_MOMENTS = {"calendar.add": ("start", "end"), "calendar.events": ("from", "to"), "reminders.add": ("due",)}
+
+
+def _timed(who, name: str, args: dict) -> dict:
+    """The phone's moments written on the person's clock with its offset, "2026-12-27T10:00:00+02:00". The
+    phone reads a time without an offset as its date alone, at midnight UTC, so "tomorrow at 10" could land at
+    two in the morning. Words that are no moment stay as they were, and the phone says so."""
+    from datetime import datetime, timedelta
+
+    from . import clock
+
+    keys = _MOMENTS.get(name)
+    if not keys:
+        return args
+    zone, out, at = clock.zone_of(who), dict(args), {}
+    for k in keys:
+        try:
+            when = datetime.fromisoformat(str(args.get(k) or ""))
+        except ValueError:
+            continue
+        at[k] = when.replace(tzinfo=zone) if when.tzinfo is None else when.astimezone(zone)
+        out[k] = at[k].isoformat(timespec="seconds")
+    if name == "calendar.add" and "start" in at and not args.get("end") and not args.get("all_day"):
+        # The phone makes it an hour when no end is said: the approval shows that hour.
+        out["end"] = (at["start"] + timedelta(hours=1)).isoformat(timespec="seconds")
+    return out
+
+
 def _place_arg(p: dict) -> dict:
     # Coordinates travel as text, so the signed body is the same bytes on every side.
     return {"id": _short(p.get("id"), 40), "name": _short(p.get("name"), 60),
@@ -725,9 +781,15 @@ def _ask_approval(who, cmd: dict) -> dict:
     try:
         from . import mobile_relay
 
-        mobile_relay.push_decision_sync(who, d["id"])
+        # A write to a phone is approved on that phone, which takes no other device's approval. A Mac's
+        # write may be approved on any of their phones.
+        on = cmd["device_id"] if cmd.get("platform") in mobile.PHONES else ""
+        went = mobile_relay.push_decision_sync(who, d["id"], device_id=on)
     except Exception:  # noqa: BLE001
         log.exception("the approval for phone command %s could not be pushed", cmd["id"])
+        went = 0
+    if not went and cmd.get("platform") in mobile.PHONES:
+        cmd = _update(cmd["id"], push_failed=True) or cmd
     return cmd
 
 
@@ -802,12 +864,31 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
             log.exception("the %s transport failed for write %s", rec.get("platform"), cmd["id"])
     if not went:
         went = _push(rec, cmd, wake=True)
+        if rec.get("platform") in mobile.PHONES:
+            _later(WRITE_WAKE_S + 5 if went else 1, _write_waits, cmd["id"])
     _event(cmd, "approved")
     if (noun := mobile.noun(rec)) != "phone":
         return True, (f"Approved: sent to your {noun}." if went else
                       f"Approved: your {noun} does it the next time it is connected.")
     return True, ("Approved with Face ID: sent to your phone to add." if went else
                   "Approved with Face ID: your phone adds it the next time Rouh opens on it.")
+
+
+def _write_waits(cmd_id: str, why: str = "") -> None:
+    """An approved write the phone has not done yet: a notification the person sees, once, whose tap opens
+    the app on it. ``why``: "permission" when iPhone has not let Rouh use the calendar yet, which it asks
+    only with the app on the screen."""
+    with _LOCK:
+        cmd = _get(cmd_id)
+        if cmd is None or cmd.get("state") != APPROVED or cmd.get("waits_for"):
+            return
+        cmd = _update(cmd_id, waits_for=why or "opening") or cmd
+    rec = mobile._device(cmd["device_id"])
+    if rec is None or rec.get("state") != mobile.PAIRED:
+        return
+    if not _push(rec, cmd, wake=False):
+        _update(cmd_id, push_failed=True)
+        _tell_elsewhere(_who(rec), cmd)
 
 
 # --- the phone's side ----------------------------------------------------------------------------
@@ -842,6 +923,12 @@ def result(rec: dict, cmd_id: str, body: dict) -> dict:
     if not body.get("ok"):
         err = _short(body.get("error"), 300) or f"The {mobile.noun(rec)} could not do it."
         code = _short(body.get("code"), 40)
+        if (cmd.get("state") == APPROVED and rec.get("platform") in mobile.PHONES
+                and code in ("no_permission", "expired") and _channel(body) == "background"):
+            # Approved, and only the silent push could not do it: iPhone asks for the calendar only with the
+            # app on the screen, or it held the push back too long. It still waits, and one tap does it.
+            _later(0, _write_waits, cmd["id"], "permission" if code == "no_permission" else "")
+            return {"ok": True, "state": APPROVED, "said": "Open Rouh on the phone to add it."}
         state = DECLINED if code in ("declined", "cancelled") else FAILED
         cmd = _update(cmd["id"], state=state, done_at=now, error=err, code=code, channel=_channel(body)) or cmd
         _event(cmd, state)
@@ -1255,6 +1342,10 @@ def said_for_tool(got: dict) -> str:
                    "notification instead." if noun == "phone" else ".") + " No result yet.")
     if st == ASKED:
         return f"Asked on the {noun} for {words}; it waits for the person's tap. No result yet (request {got['id']})."
+    if st == APPROVAL and got.get("unreached"):
+        return (f"Decision {got.get('decision') or ''} waits for the person's Face ID, but its notification did not reach "
+                f"the {noun}: they open Rouh on the {noun} and approve it at /decisions/{got.get('decision') or ''}. "
+                "Nothing is added until then.")
     if st == APPROVAL:
         return (f"Asked for approval (Decision {got.get('decision') or ''}). Nothing is changed "
                 + ("until the person approves it with Touch ID on the Mac, or Face ID on the phone." if noun == "Mac"

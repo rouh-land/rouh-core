@@ -50,7 +50,10 @@ class PhoneSource(Source):
                 due_at=float(cmd.get("expires_at") or 0) or None, risk="reversible", risk_note="",
                 asked_at=float(cmd.get("created_at") or 0) or None,
                 yes_does=w.get("yes_does") or f"Adds this {what} to your iPhone, after Face ID on the phone.",
-                wait_cost=w.get("wait_cost") or "Nothing is added until you approve it on your phone.", blocks=False))
+                wait_cost=w.get("wait_cost") or "Nothing is added until you approve it on your phone.", blocks=False,
+                # An event with no notes ended in "Notes: ", was kept as "Notes:", and the phone then refused what
+                # the person had just approved with Face ID (26 December 2026).
+                signed=True))
         return out
 
     def settled(self, who, row) -> Settled | None:

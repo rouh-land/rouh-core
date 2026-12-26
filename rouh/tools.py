@@ -3953,7 +3953,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleDriveTools, GoogleDoc
         # permission; a write needs Face ID on the phone; nothing is reported that the phone did not send.
         self._own(
             "phone",
-            "Ask ‹owner›'s paired iPhone (Rouh Mobile) for something. ask: run one command - "
+            "Ask ‹owner›'s paired iPhone (Rouh Mobile) for something. It goes only to a phone, never to the Mac "
+            "or a browser, and says plainly when no phone is paired. ask: run one command - "
             "device.status (battery, network, Focus), location.get (where the phone is), contacts.search "
             "(args.query), calendar.events (args.from, args.to as ISO times), reminders.list, "
             "motion.activity, photos.latest (args.count). Background commands wake the phone; iPhone "
