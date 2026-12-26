@@ -32,65 +32,21 @@ HOLD = Path("/tmp/rouh-check-hold")
 ENV = {**os.environ, "DOCKER_HOST": f"unix://{Path.home()}/.colima/rouh/docker.sock", "DOCKER_CONFIG": str(SUPPORT / "docker"),
        "PATH": f"{SUPPORT}/tools/bin:{os.environ['PATH']}"}
 
-#: The first control of the app whose words hold `want`, pressed; or every control, for the record.
-LOOK = '''
-on told(e)
-  set t to ""
-  tell application "System Events"
-    repeat with k in {"AXTitle", "AXDescription", "AXValue"}
-      try
-        set v to value of attribute (k as text) of e
-        if v is not missing value then set t to t & (v as text) & " | "
-      end try
-    end repeat
-  end tell
-  return t
-end told
-tell application "System Events"
-  set p to first process whose name is "RouhForMac"
-  set frontmost of p to true
-  set out to ""
-  repeat with w in windows of p
-    repeat with e in (entire contents of w)
-      try
-        set r to role of e
-        if WHAT is "" then
-          if r is not "AXSecureTextField" then set out to out & r & " " & (my told(e)) & linefeed
-        else if ROLES contains r and (my told(e)) contains WHAT then
-          if enabled of e then
-            ACT
-            return "done"
-          else
-            set out to "off"
-          end if
-        end if
-      end try
-    end repeat
-  end repeat
-  return out
-end tell
-'''
+#: What works the app's windows (hands.swift, built by the workflow).
+HANDS = "/tmp/hands"
 
 
 class Stop(Exception):
     pass
 
 
-def osa(script: str, timeout: float = 120) -> str:
-    """Given on standard input, so nothing in it is ever an argument of a program."""
+def hands(*lines: str) -> str:
+    """Told on standard input, so a secret is never an argument of a program."""
     try:
-        r = subprocess.run(["osascript", "-"], input=script, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run([HANDS], input="\n".join(lines), capture_output=True, text=True, timeout=60)
     except subprocess.TimeoutExpired:
-        return "error: no answer"
-    return r.stdout.strip() if r.returncode == 0 else "error: " + r.stderr.strip()[-200:]
-
-
-def quoted(s: str) -> str:
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def look(want: str = "", roles: str = "", act: str = "") -> str:
-    return osa(LOOK.replace("WHAT", quoted(want)).replace("ROLES", quoted(roles)).replace("ACT", act))
+        return "the app did not answer"
+    return r.stdout.strip() or f"no answer ({r.returncode})"
 
 
 def ran(*a: str, given: str = "", timeout: float = 180) -> subprocess.CompletedProcess:
@@ -101,7 +57,7 @@ class Person:
     """What a person does in the app, each act tried until the app takes it, with a picture after it."""
 
     def __init__(self, out: Path, clean=lambda s: s) -> None:
-        self.out, self.n, self.clean, self.said = out, 0, clean, ""
+        self.out, self.n, self.clean = out, 0, clean
 
     def say(self, *a) -> None:
         line = time.strftime("%H:%M:%S ") + self.clean(" ".join(map(str, a)))
@@ -117,25 +73,24 @@ class Person:
         end = time.time() + limit
         while time.time() < end:
             got = test()
-            if got is True or got == "done":
+            if got is True or got in ("done", "yes"):
                 self.say("ok", what)
                 return
             time.sleep(3)
         self.shot("stuck")
-        (self.out / "window.txt").write_text(self.clean(look()))
+        (self.out / "window.txt").write_text(self.clean(hands("see")))
         raise Stop(f"{what}: not after {int(limit)} s ({str(got)[:160]})")
 
     def press(self, words: str, limit: float = 240) -> None:
-        self.until(f"press {words}", limit, lambda: look(words, "AXButton AXLink AXRadioButton", "click e"))
+        self.until(f"press {words}", limit, lambda: hands("press", words))
         time.sleep(2)
         self.shot(re.sub(r"\W+", "-", words)[:24])
 
     def shows(self, words: str, limit: float = 90) -> None:
-        self.until(f"shows {words}", limit, lambda: look(words, "AXStaticText AXButton AXHeading", "") == "done")
+        self.until(f"shows {words}", limit, lambda: hands("find", words))
 
     def write(self, box: str, words: str, secret: bool = False) -> None:
-        act = f'set focused of e to true\n delay 0.5\n keystroke "a" using command down\n delay 0.2\n keystroke {quoted(words)}'
-        self.until(f"write {'(hidden)' if secret else words} in {box}", 60, lambda: look(box, "AXTextField AXSecureTextField", act))
+        self.until(f"write {'(hidden)' if secret else words} in {box}", 60, lambda: hands("type", box, words))
         time.sleep(1)
 
 
@@ -153,9 +108,7 @@ def in_applications(me: Person) -> None:
     def past_the_question() -> bool:
         if opening.poll() is not None:
             return True
-        me.said = osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open" of window 1', 20)
-        if me.said.startswith("error"):             # it does not always show itself to System Events
-            subprocess.run(["/tmp/pointer", "click", "1019", "436"], timeout=20)
+        hands("click", "1019", "436")           # Open, where macOS puts it on this screen: the question is in no app
         time.sleep(4)
         return opening.poll() is not None
     time.sleep(10)

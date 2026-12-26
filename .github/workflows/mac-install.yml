@@ -45,7 +45,7 @@ jobs:
         run: |
           df -g /System/Volumes/Data
           sudo security authorizationdb write system.privilege.admin allow
-          swiftc -O tests/install/pointer.swift -o /tmp/pointer
+          swiftc -O tests/install/hands.swift -o /tmp/hands
           python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install playwright==1.56.0
 
       - name: The person's part, and the hand check beside it
