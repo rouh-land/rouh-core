@@ -2,13 +2,13 @@
   "ok": true,
   "failed_step": "",
   "said": "",
-  "install_seconds": 127,
-  "seconds": 142,
+  "install_seconds": 119,
+  "seconds": 136,
   "steps": [
     {
       "name": "Start the installer",
       "ok": true,
-      "seconds": 1
+      "seconds": 0
     },
     {
       "name": "Check the server",
@@ -28,12 +28,12 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 22
+      "seconds": 26
     },
     {
       "name": "Get the updater",
       "ok": true,
-      "seconds": 3
+      "seconds": 2
     },
     {
       "name": "The question about this machine",
@@ -43,12 +43,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 92
+      "seconds": 83
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 5
+      "seconds": 4
     },
     {
       "name": "Setup, first question",
@@ -63,12 +63,12 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 10
+      "seconds": 13
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 5
+      "seconds": 4
     }
   ],
   "stops_at": "the first screen that asks for a name and email: no account, no Rouh and no AI key",
@@ -78,8 +78,8 @@
   "commit": "dbcc770ff0",
   "v": 1,
   "result": "success",
-  "why": "nightly",
-  "at": "2026-12-26T07:49:01Z",
+  "why": "Rouh 1.30.7 came out",
+  "at": "2026-12-26T09:05:37Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51917263951"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51925129352"
 }
