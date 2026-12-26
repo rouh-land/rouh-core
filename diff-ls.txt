@@ -1,0 +1,11 @@
+65a66
+> rouh-mac-check.txt
+197a199
+> com.apple.nbagent
+318a321
+> com.apple.inputAnalytics.serverStats.plist
+335a339
+> com.apple.mlhost.plist
+371a376,377
+> com.apple.siri.ODDI.MetricsWorker.plist
+> com.apple.siri.ODDI.PoirotMetricsWorker.plist

@@ -1,0 +1,26 @@
+Rouh for Mac, hand check
+ok=no passed=6 failed=1 skipped=0
+at=2026-12-26T02:16:58Z minutes=15
+macos=15.8.3 chip=x86_64 memory_gb=14 free_gb=143 model=Macmini6,2 app=0.5.29
+
+download=pass (10 MB)
+download.apple-accepts=pass
+app.in-applications=pass (3 s)
+app.apple-accepts=pass
+app.opens=pass (25 s)
+setup.tools=FAIL: not after 15 minutes
+undo.mac-as-before=pass
+
+The Rouh for Mac check: about 40 minutes, with you there for about 20.
+02:01:25 Downloading Rouh for Mac from rouh.land
+02:01:25 PASS download, 10 MB
+02:01:26 PASS download.apple-accepts
+1. In the window that opened, drag Rouh for Mac onto Applications. Then open it from Applications.
+02:01:30 PASS app.in-applications, 3 s
+02:01:30 PASS app.apple-accepts
+02:01:55 PASS app.opens, 25 s
+2. In the app: Run Rouh on this Mac, then Set Up Rouh, and go on as it says.
+02:16:55 FAIL setup.tools: not after 15 minutes
+02:16:55 It stopped there. The file says where.
+02:16:55 Taking Rouh off this Mac
+02:16:58 PASS undo.mac-as-before

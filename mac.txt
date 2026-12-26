@@ -1,0 +1,30 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+x86_64
+hw.model: Macmini6,2
+hw.memsize: 15032385536
+hw.ncpu: 4
+kern.hv_support: 1
+kern.hv_vmm_present: 1
+Filesystem   1G-blocks Used Available Capacity iused      ifree %iused  Mounted on
+/dev/disk1s1       324  205       104    67% 2259048 1094434360    0%   /System/Volumes/Data
+AC Power:
+ Sleep On Power Button 1
+ standbydelayhigh     4200
+ proximitywake        1
+ standby              0
+ ttyskeepawake        1
+ hibernatemode        0
+ highstandbythreshold 50
+ hibernatefile        /var/vm/sleepimage
+ standbydelaylow      4200
+ displaysleep         0
+ sleep                0
+ autorestart          0
+ disksleep            0
+FileVault is Off.
+uid=501(runner) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),80(admin),264(_webdeveloper),33(_appstore),98(_lpadmin),100(_lpoperator),204(_developer),250(_analyticsusers),395(com.apple.access_ftp),398(com.apple.access_screensharing),399(com.apple.access_ssh),400(com.apple.access_remote_ae)
+Filesystem   1G-blocks Used Available Capacity iused      ifree %iused  Mounted on
+/dev/disk1s1       324  166       143    54% 1316611 1504847160    0%   /System/Volumes/Data
+YES (0)

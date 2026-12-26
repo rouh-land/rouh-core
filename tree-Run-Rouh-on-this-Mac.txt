@@ -1,0 +1,1 @@
+/tmp/tree.applescript:44:98: execution error: System Events got an error: Can’t get process 1 whose bundle identifier = "it.rouh.mac". Invalid index. (-1719)

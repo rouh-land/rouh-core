@@ -1,0 +1,28 @@
+
+[1mThe Rouh for Mac check: about 40 minutes, with you there for about 20.[0m
+  - you set Rouh up in the app, as a stranger would; this window watches, times and checks it
+  - it reads none of your files, and takes Rouh off again at the end
+  - you need: an email address with no rouh.land account yet, an Anthropic or OpenAI API key,
+    and this Mac's password. Keep the Mac plugged in
+
+02:01:25 Downloading Rouh for Mac from rouh.land
+02:01:25 PASS download, 10 MB
+02:01:26 PASS download.apple-accepts
+
+[1m1. In the window that opened, drag Rouh for Mac onto Applications. Then open it from Applications.[0m
+   macOS asks whether you are sure, because it is from the internet: press Open.
+02:01:30 PASS app.in-applications, 3 s
+02:01:30 PASS app.apple-accepts
+02:01:55 PASS app.opens, 25 s
+
+[1m2. In the app: Run Rouh on this Mac, then Set Up Rouh, and go on as it says.[0m
+   Choose a Connected Rouh, and type the email address you kept for this.
+   The Mac asks for its password once. At the Claude plan you may press Go on without a plan.
+02:16:55 FAIL setup.tools: not after 15 minutes
+02:16:55 It stopped there. The file says where.
+02:16:55 Taking Rouh off this Mac
+02:16:58 PASS undo.mac-as-before
+02:16:58 6 passed, 1 failed, 0 skipped
+
+[1mDone. Drop this file into the chat: rouh-mac-check.txt, in your home folder (Finder shows it now).[0m
+exit 1
