@@ -239,7 +239,9 @@ def round_due(st: dict, room: dict, now: float) -> str:
         return ""
     states, talk = room.get("states") or {}, room.get("talk") or {}
     out = ["items"] if int(states.get("new") or 0) or int(states.get("rouh") or 0) else []
-    if int(talk.get("to_read", talk.get("unread")) or 0) and now - float(st.get("talk_at") or 0) >= HOUR:
+    waits = int(talk.get("to_read", talk.get("unread")) or 0)
+    # What only has the word is shown after it is read, so on a loud day (more than one look reads) it does not wait the hour.
+    if waits and now - float(st.get("talk_at") or 0) >= (0 if waits > 40 else HOUR):
         out.append("talk")
     return " ".join(out)
 
