@@ -8,6 +8,8 @@ the notes on the owner's taste, newest first; ``?before=<id>`` gives only the no
 ``POST /api/chief-of-staff/feedback`` ``{"draft": id, "words": "..."}``: what the owner thought of a drafted message.
 It goes to the drafter and nowhere else: not into the chat, not to the worker. Answers ``{"ok", "again"}``, `again`
 when the same moment is being drafted once more.
+``POST /api/chief-of-staff/correct`` ``{"draft": id}``: there was indeed nothing for the owner to do. Nothing is sent and
+nothing starts. Answers ``{"ok"}``.
 The owner's alone: the chats a draft is made in are theirs.
 """
 from __future__ import annotations
@@ -41,6 +43,23 @@ async def feedback(request: HttpRequest):
     if done is None:
         return refuse("That draft is not here any more.", 404)
     return answer({"ok": True, "again": bool(done["again"])}, headers=NO_STORE)
+
+
+@only("POST")
+async def correct(request: HttpRequest):
+    me = await sync_to_async(who)(request)
+    if me is None:
+        return refuse("Sign in to Rouh first.", 401)
+    if not await sync_to_async(chief.is_owner)(me):
+        return refuse("Only this Rouh's owner has drafts here.", 403)
+    draft = body_of(request).get("draft")
+    if not isinstance(draft, int) or isinstance(draft, bool):
+        return refuse("Say which one was correct.", 400)
+    from rouh.chief_drafter import Desk
+
+    if not await Desk.right(me, draft):
+        return refuse("That is not here any more.", 404)
+    return answer({"ok": True}, headers=NO_STORE)
 
 
 @only("GET", "POST")
@@ -86,4 +105,4 @@ async def page(request: HttpRequest):
     return answer(await sync_to_async(chief.page)(me), headers=NO_STORE)
 
 
-__all__ = ["feedback", "page"]
+__all__ = ["correct", "feedback", "page"]

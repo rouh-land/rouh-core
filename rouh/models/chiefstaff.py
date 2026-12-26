@@ -32,8 +32,8 @@ class ChiefDraft(models.Model):
     #: amounts to, or null}.
     offer = models.JSONField(default=dict, blank=True, db_default={})
     #: What he did: sent, loved, edited, picked (took another reply under it), own (his own words while a draft was there), before (his own words
-    #: before the draft was ready), file (he sent only a file), feedback (he said what he thought of it, and it was drafted again). "" while
-    #: nothing, and when it was sent for him.
+    #: before the draft was ready), file (he sent only a file), feedback (he said what he thought of it, and it was drafted again),
+    #: correct (there was nothing to do, and he said that was right). "" while nothing, and when it was sent for him.
     choice = models.TextField(blank=True, default="")
 
     #: Whether he was already writing when it was ready, null when that is not known; and whether he then added it to his own
@@ -50,7 +50,7 @@ class ChiefDraft(models.Model):
     after = models.TextField(blank=True, default="")
     ideas = models.JSONField(default=list, blank=True)
     draft = models.TextField(blank=True, default="")
-    #: next, answer, redirect or close; how sure it was, 0 to 100; what in it needs his own yes.
+    #: next, answer, redirect or close, or nothing: there was nothing for him to do or say, and `draft` is empty; how sure it was, 0 to 100; what in it needs his own yes.
     kind = models.TextField(blank=True, default="")
     sure = models.IntegerField(default=0)
     needs_yes = models.JSONField(default=list, blank=True)

@@ -42,3 +42,16 @@ percentage has no words beside it, the row of small pictures under an answer, th
 Subtraction: 1 named, 1 removed (the page said "came while you were writing" twice). Also taken from it: the opened draft uses
 the whole width, its last line is cut in half where there is more, more air to the box on a phone, and Clear says "Clear
 draft" beside words of his own.
+
+## Bring back, and nothing to do as a label (small tier, no critic loop)
+
+"Left: no press that brings a cleared draft back" above is mended here: Bring back stands where Clear was.
+Found by looking: Bring back and Correct read as plain text beside a label that is no button, so each has a thin border.
+Subtraction: 12 named, 4 removed ("Try again." after "Not saved", the second line under the feedback field, the uncounted
+cases under the kind's own number, "The draft: None" in a reply of that kind).
+Kept: "here" (it says which chat), the ring (the owner asked for it to stay where it is), the border of Correct (it marks the
+button beside the label), "Kept apart" (it is why there are two numbers), and the parts of the page's list every kind shares.
+
+Trial, round 1: done in five steps. "It vanished, I think it worked, but I'm guessing": the label says "Noted" for a moment
+before it goes. Left as the owner asked for them: the word Correct, and the ring in its place.
+Round 2: done in five steps again. "Noted" had gone before it was seen, so it stays 2.5 s.

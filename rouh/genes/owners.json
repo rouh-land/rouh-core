@@ -10686,6 +10686,7 @@
     "designs/mini-me-box/**",
     "rouh/migrations/0335_mini_me_files.py",
     "rouh/migrations/0336_mini_me_late.py",
+    "rouh/migrations/0338_mini_me_nothing.py",
     "designs/mini-me/**"
    ]
   }

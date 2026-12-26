@@ -1034,6 +1034,7 @@ urlpatterns = [
     path("api/settings/chief-of-staff", chief_of_staff.page),
     # What the owner thought of a drafted message, for the drafter alone (`rouh/chief_of_staff.py`).
     path("api/chief-of-staff/feedback", chief_of_staff.feedback),
+    path("api/chief-of-staff/correct", chief_of_staff.correct),
     # Cloudflare's API tokens, one a zone, typed in and sealed (`rouh/web/cloudflare.py`).
     # Meta, Changes: this Rouh's code, its undo points and its protected core (`rouh/web/everychange.py`).
     path("api/settings/changes", changes_web.page),

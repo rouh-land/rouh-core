@@ -26,6 +26,10 @@ conversation (`rouh/chief_talk.py`). How good they are is `rouh/chief_score.py`.
   message: the chat never sees it, nor the worker, and it says yes to nothing. ‹His› exact words stay with the
   draft they are about, the same moment is drafted again from them (`again_of`), and later drafts in every chat
   are written with them in front.
+- **Nothing to do is an answer of its own** (`NOTHING`). ‹owner›, 26 December 2026: "when there is nothing to do, don't
+  make it text to submission. Just put a label above the input. Keep feedback, correct instead of love it and no send."
+  The drafter says so itself, as another outcome than a message, and it is refused while anything waits on ‹him›
+  (`waits_on_him`). Such a case has no words; ‹his› Correct (`correct`) closes it, sends nothing and says yes to nothing.
 - **Every case is kept whole** (`ChiefDraft`): what ‹he› was shown, what trying the result found, every idea
   with why it was kept or dropped, the draft, ‹his› choice, ‹his› final words, and a later undo. The notes on
   ‹his› taste (`ChiefTaste`) are only readings of single cases, each with ‹his› words it came from; the cases
@@ -54,6 +58,10 @@ SURE_ENOUGH = 80
 WAITING = ("trying", "writing", "ready")
 #: What ‹he› can do with a draft on the screen, as the page names it.
 CHOICES = ("sent", "loved", "edited", "picked")
+#: The kind of a case where the drafter found nothing for ‹him› to do or say, and ‹his› press that says it was right.
+NOTHING, CORRECT = "nothing", "correct"
+#: The reports of work that stopped short: always ‹his› to decide about.
+STOPPED = ("stalled", "needs_you", "unfinished", "cut_short")
 #: How many of ‹his› last messages of the chat a case keeps, and how much of a report.
 SAID_MOST, SAID_CHARS, REPORT_CHARS = 14, 2500, 12000
 #: How many rows of a chat are read at a time, and at most, to find what was said among what tools gave back.
@@ -304,6 +312,22 @@ def first_said(chat: str) -> list[dict]:
     return []
 
 
+_NEEDS = re.compile(r"^\W{0,6}needs you\W{0,6}(?P<what>.*)$", re.I)
+
+
+def waits_on_him(row) -> str:
+    """What plainly waits on ‹him› in the report of this case, in a few words, or "": work that stopped short, or a
+    "Needs you" that names anything but nothing (`run_report.REPORT_SHAPE`). While there is any, a case is never one with
+    nothing to do, whatever the drafter thought."""
+    if row.reported in STOPPED:
+        return "the work stopped before it finished"
+    for line in str((row.shown or {}).get("report") or "").splitlines():
+        found = _NEEDS.match(line.strip())
+        if found and not re.match(r"nothing\b", found.group("what").strip(), re.I):
+            return " ".join(line.split())[:300]
+    return ""
+
+
 def said_in(shown: dict) -> list[dict]:
     """What ‹he› had said in the chat, from a case of either kind, oldest first."""
     talk = [m for m in shown.get("talk") or [] if m.get("who") == "you"]
@@ -334,7 +358,8 @@ def drafted_under(chat: str, reports: list[int]) -> set[int]:
 
 
 def drawn(row) -> dict:
-    """{"id", "report", "state", "text"?, "about"?, "again"?, "offer"?, "score"?, "of"?}: `about` is how many minutes
+    """{"id", "report", "state", "text"?, "nothing"?, "about"?, "again"?, "offer"?, "score"?, "of"?}: `nothing` says there is
+    no text because there is nothing for ‹him› to do or say. `about` is how many minutes
     the wait usually takes when work is tried first, `again` that it is written once more, from what ‹he› thought of
     the last one. `offer` is the replies to show small under the draft, {"id", "others": [{"i", "text"}]}, without
     the one it amounts to; `score` how good the drafts have been, null before anything is known, over `of` replies."""
@@ -346,7 +371,9 @@ def drawn(row) -> dict:
 
         out["text"] = row.draft
         held = row.offer or {}
-        if held.get("id"):
+        if row.kind == NOTHING:
+            out["nothing"] = True
+        elif held.get("id"):
             others = [{"i": i, "text": t} for i, t in enumerate(held.get("options") or []) if i != held.get("same")]
             out["offer"] = {"id": held["id"], "others": others}
         now = chief_score.accuracy(_Whose(row.org_id, row.user_id))
@@ -402,7 +429,8 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=(), saw: dict
     if row is None:
         return None
     choice = "before" if row.state != "ready" else "own" if text else "file"
-    if isinstance(pick, dict) and row.state == "ready" and text:
+    nothing = row.kind == NOTHING
+    if isinstance(pick, dict) and row.state == "ready" and text and not nothing:
         try:
             same = int(pick.get("draft") or 0) == int(row.id)
         except (TypeError, ValueError):
@@ -414,7 +442,7 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=(), saw: dict
             elif choice in ("sent", "loved") and text != row.draft.strip():
                 choice = "edited"
     late = None
-    if isinstance(saw, dict) and row.state == "ready" and isinstance(saw.get("late"), bool) and str(saw.get("draft")) == str(row.id):
+    if isinstance(saw, dict) and row.state == "ready" and not nothing and isinstance(saw.get("late"), bool) and str(saw.get("draft")) == str(row.id):
         late = saw["late"]
     done = M.ChiefDraft.objects.filter(id=row.id, state=row.state).update(
         came_late=late, added=bool(late) and choice in CHOICES,
@@ -425,12 +453,14 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=(), saw: dict
 def passed_by(since: float, most: int = 20) -> list[int]:
     """Drafts that gave way to a newer one although ‹he› had answered in between: a message that came in by a way
     nobody told the draft of. Each is closed with those words, as if they had been heard, and handed back by id."""
+    from django.db.models import Q
+
     from .attachments import markers_in
     from .memory import _words
 
     M = _m()
     rows = list(M.ChiefDraft.objects.filter(state="superseded", choice="", ready_at__gt=0, feedback_at=0, acted_at__gt=since)
-                .exclude(draft="").order_by("-id").values("id", "chat_id", "ready_at", "acted_at")[:most])
+                .exclude(~Q(kind=NOTHING), draft="").order_by("-id").values("id", "chat_id", "ready_at", "acted_at")[:most])
     done = []
     for r in rows:
         said = (M.TranscriptMessage.objects.filter(session_id=r["chat_id"], role="user", live=True, note=False, notice=False,
@@ -476,6 +506,14 @@ def feedback(who, draft_id: int, words: str) -> dict | None:
     return {"chat": row.chat_id, "again": int(new.id)}
 
 
+def correct(who, draft_id: int) -> str | None:
+    """‹He› pressed Correct: there was nothing for ‹him› to do. The case closes; the chat it is in is handed back, or None
+    when no such case waits. It is no message, starts nothing, and is ‹his› yes to nothing but that."""
+    rows = _m().ChiefDraft.objects.filter(**_whose(who), id=int(draft_id), state="ready", kind=NOTHING)
+    chat = rows.values_list("chat_id", flat=True).first()
+    return chat if chat and rows.update(state="acted", choice=CORRECT, acted_at=time.time()) else None
+
+
 def tried_before(row) -> list:
     """The drafts of this same moment ‹he› gave feedback on, oldest first."""
     out, at = [], int(row.again_of or 0)
@@ -517,7 +555,7 @@ def edited_later(chat: str, message_id: int, new: str) -> None:
         old = _words("user", json.loads(held)).strip() if held else ""
     except (TypeError, ValueError):
         return
-    row = _m().ChiefDraft.objects.filter(chat_id=chat, state="acted", undone_at=0).order_by("-id").first()
+    row = _m().ChiefDraft.objects.filter(chat_id=chat, state="acted", undone_at=0).exclude(choice=CORRECT).order_by("-id").first()
     if old and row is not None and row.final_words.strip() == old and str(new or "").strip() != old:
         undone(chat, new, row.id)
         # So it is scored on what ‹he› came to say, and read again for what the draft missed.
@@ -547,6 +585,8 @@ def may_send(who, row) -> str:
         return "only drafts about finished work are ever sent by themselves"
     if row.again_of:
         return "the owner is saying what they think of it"
+    if row.kind == NOTHING or not row.draft.strip():
+        return "there is nothing to send"
     if row.kind not in ("next", "redirect"):
         return "closing work and answering a question are the owner's"
     if row.needs_yes:
@@ -624,5 +664,5 @@ def why_not() -> str:
         "Rouh writes them on your Claude plan, and Claude is not signed in on one.")
 
 
-__all__ = ["GENE", "PAGE", "begin", "conversation", "drawn", "edited_later", "feedback", "his_messages", "is_owner", "may_send", "moved_on",
-           "note_for", "offered", "said_in", "owner", "page", "put", "sent_drafts", "sent_for", "settings", "taste", "tried_before", "undone", "waiting", "wanted", "wrong"]
+__all__ = ["CORRECT", "GENE", "NOTHING", "PAGE", "begin", "conversation", "correct", "drawn", "edited_later", "feedback", "his_messages", "is_owner", "may_send", "moved_on",
+           "note_for", "offered", "said_in", "owner", "page", "put", "sent_drafts", "sent_for", "settings", "taste", "tried_before", "undone", "waiting", "waits_on_him", "wanted", "wrong"]

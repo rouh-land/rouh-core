@@ -555,6 +555,7 @@ export interface ChiefSaw { draft: number; late: boolean; }
 
 /** The person's next message, drafted for them (`rouh/chief_of_staff.py`). */
 export interface ChiefDraft { id: number; report: number; state: 'trying' | 'writing' | 'ready' | 'failed'; text?: string;
+  /** There is nothing for them to do or say, so there is no text: a label over the box says it. */ nothing?: boolean;
   /** The minutes a wait usually takes, when finished work is tried first. */ about?: number;
   /** Written once more, from what they thought of the last one. */ again?: boolean;
   /** The other replies the answer offered, small under the draft: each with its place in that offer. */

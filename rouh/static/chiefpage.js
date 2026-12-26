@@ -13,7 +13,7 @@
   var P = { open: false, data: null, error: '', seq: 0, more: false, did: '', step: '', list: 0, opened: {}, how: false };
 
   var DID = { sent: 'Sent as it was', loved: 'Loved and sent', edited: 'Edited, then sent', picked: 'Took another reply',
-              own: 'Wrote your own', feedback: 'Gave feedback instead' };
+              own: 'Wrote your own', feedback: 'Gave feedback instead', nothing: 'Nothing to do' };
   var MOMENT = { work: 'Work reported back', talk: 'Discussions', quick: 'Quick answers' };
   var OF = { both: 'in both', half: 'half there', his: 'only you', draft: 'only the draft', file: 'only your file could tell, not counted' };
   /** The steps of making a draft, each with how it fails, what is done about it now and what could help. */
@@ -24,7 +24,7 @@
     { key: 'idea', name: 'Thinks', what: 'Looks for what is broken, feels off, would please you, follows next, or is the wrong thing to do.',
       miss: 'never had the idea', now: 'It has to try all five before it writes, and sees your last corrections.',
       next: 'Learning from your past chats which ideas you usually have. Rouh asks you before it reads them.' },
-    { key: 'choice', name: 'Chooses', what: 'Keeps the few points you would care about and drops the rest.',
+    { key: 'choice', name: 'Chooses', what: 'Keeps the few points you would care about and drops the rest. With nothing left and nothing waiting on you, it says so instead.',
       miss: 'had it and dropped it', now: 'Your last corrections stand in front of it, your feedback first.',
       next: 'Learning from your past chats what you let pass. Rouh asks you before it reads them.' },
     { key: 'words', name: 'Writes', what: 'Says it the way you write.', miss: 'put it badly',
@@ -111,7 +111,7 @@
     }
     var d = P.data;
     if (!d) return;
-    add(page, hero(d), machine(d), choices(d), replies(d), d.accuracy.n ? numbers(d) : null, learned(d), how(d));
+    add(page, hero(d), machine(d), choices(d), replies(d), d.accuracy.n || d.nothing.n ? numbers(d) : null, learned(d), how(d));
     if (focus) {
       var at = body.querySelector(focus);
       if (at) at.focus({ preventScroll: true });
@@ -252,7 +252,7 @@
   function replies(d) {
     var s = card('Drafts and what you really said');
     s.id = 'miniReplies';
-    if (!d.accuracy.n) return add(s, help('Each one is kept here once you reply.'));
+    if (!d.accuracy.n && !d.nothing.n) return add(s, help('Each one is kept here once you reply.'));
     var f = el('div', 'mini-filters');
     [['did', 'What you did', DID], ['step', 'Where it failed', { saw: 'Did not see it', idea: 'Never had the idea', choice: 'Had it and dropped it', words: 'Put it badly' }]]
       .forEach(function (q) {
@@ -297,7 +297,7 @@
   function one(c) {
     var x = el('details', 'mini-case'), s = el('summary'), t = el('span'), body = el('div', 'mini-in');
     t.style.minWidth = '0';
-    add(t, el('span', 'mini-one', c.said), el('span', 'mini-one', [DID[c.did], when(c.at), c.title].filter(Boolean).join(' · ')));
+    add(t, el('span', 'mini-one', c.said || (c.right ? 'You said it was correct' : '')), el('span', 'mini-one', [DID[c.did], when(c.at), c.title].filter(Boolean).join(' · ')));
     add(s, ring(c.score, 'small'), t);
     s.insertAdjacentHTML('beforeend', CHEVRON);
     add(x, s, body);
@@ -326,8 +326,9 @@
       body.appendChild(s);
     };
     part('Rouh said', c.shown.replace(/\*\*/g, '').replace(/^#+ /gm, ''));
-    part('The draft', c.draft);
+    if (!c.nothing) part('The draft', c.draft);
     if (c.said !== c.draft) part('You said', c.said);
+    if (c.right) part('You pressed', 'Correct');
     if (c.late) part('When it came', c.added ? 'You were already writing, and added it to your words.' : 'You were already writing, and sent your words without it.');
     part('With it', (c.files || []).join('\n'));
     part('Your feedback', c.feedback);
@@ -355,12 +356,14 @@
       late ? late + ' came while you were writing: ' + l.added + ' added, ' + l.missed + ' not added' : ''].filter(Boolean);
     if (came.length) a.appendChild(help('Drafts: ' + came.join('. ') + '.'));
     if (not.length) a.appendChild(help('Not counted: ' + not.join(', ') + '.'));
-    s.appendChild(add(t, a, b));
+    if (d.accuracy.n) s.appendChild(add(t, a, b));
+    if (d.nothing.n) s.appendChild(nothing(d.nothing));
     if (d.files.points) {
       add(s, add(el('div', 'mini-set mini-files'), el('h5', '', 'What only your files could tell'),
         help((d.files.points === 1 ? 'One point in one reply' : d.files.points + ' points in ' + (d.files.replies === 1 ? 'one reply' : d.files.replies + ' replies')) +
           ' came from a file the draft could not see, so the score leaves ' + (d.files.points === 1 ? 'it' : 'them') + ' out.')));
     }
+    if (!d.accuracy.n) return s;
     var over = add(el('div', 'mini-set'), el('h5', '', 'Over time'));
     if (d.trend) {
       var g = el('div', 'mini-trend');
@@ -374,6 +377,13 @@
       add(over, g, help('Ten replies a bar, newest on the right.'));
     } else over.appendChild(help('Drawn once ' + d.trend_needs + ' replies are scored. ' + d.accuracy.n + (d.accuracy.n === 1 ? ' is.' : ' are.')));
     return add(s, over);
+  }
+
+  /** The times it said there was nothing to do: a kind of its own, in no other number here. */
+  function nothing(k) {
+    return add(el('div', 'mini-set mini-nothing'), el('h5', '', 'When it said there was nothing to do'),
+      bar('It was right', k.right + ' of ' + k.n, k.score),
+      help('Kept apart, so it does not change the number at the top.'));
   }
 
   function learned(d) {
@@ -427,6 +437,7 @@
      'It lists the points in both. A point in both counts 1, one that is half there counts a half, one that only you or only the draft made counts 0. The score is the average over all of them.',
      'Sent or loved as it was is 100. Feedback that says the draft was wrong is 0. The ring is the average of your last ' + d.accuracy.of + ' replies.',
      'Only words are scored, so a file you attach changes nothing. A point you could make only because of that file is left out of the score and counted on its own above; anything the conversation already gave away still counts.',
+     'When nothing waits on you, it says so and drafts nothing. That has a number of its own, never part of the ring: Correct counts as right, and feedback that says it was wrong, or a message of yours about that same result, counts as a miss. Leaving it alone, or writing about something else, is not counted.',
      'Sending as it was lifts the number easily, so your own messages are shown apart.',
      'Not counted: drafts you never answered, and replies you sent before the draft was there. Nor a draft written again from your feedback: you had told it what to say.']
       .forEach(function (t) { body.appendChild(el('p', '', t)); });

@@ -30837,13 +30837,39 @@
     ".cos-clear"
    ],
    "name": "Clear the drafted message",
-   "say": "Takes the draft out of the message box so you can write your own words. What you wrote beside it stays, unless you changed something inside the draft: then the whole box is emptied. Files stay, and undo on your keyboard brings the words back.",
+   "say": "Takes the draft out of the message box so you can write your own words. What you wrote beside it stays, unless you changed something inside the draft: then the whole box is emptied. Files stay, and Bring back, which stands here next, returns what went.",
    "guide": [
     "topic:everyday"
    ],
    "line": "Write your own instead",
    "area": "chat",
    "where": "over the message box, while a draft is in it"
+  },
+  "chief-return": {
+   "at": [
+    ".cos-return"
+   ],
+   "name": "Bring back the draft",
+   "say": "Puts back the draft you cleared, with any changes you had made to it. If you have written something since, the draft goes before it. Files stay as they are and nothing is sent.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Puts back the draft Clear took",
+   "area": "chat",
+   "where": "over the message box, after you clear a draft"
+  },
+  "chief-right": {
+   "at": [
+    ".cos-right"
+   ],
+   "name": "Correct",
+   "say": "Tells Rouh it was right that nothing waits on you here. Nothing goes to the chat, nothing starts, and it agrees to nothing else.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Nothing to do was right",
+   "area": "chat",
+   "where": "over the message box, when there is nothing for you to do"
   },
   "chief-add": {
    "at": [
@@ -30876,13 +30902,13 @@
     ".cos-tell"
    ],
    "name": "Feedback on a drafted message",
-   "say": "Opens a box for what you thought of this draft. Your words go to Rouh's drafter only, never into the chat, and a draft still waiting is written again from them.",
+   "say": "Opens a box for what you thought of this draft, or of being told there is nothing to do. Your words go to Rouh's drafter only, never into the chat, and it drafts again from them.",
    "guide": [
     "topic:everyday"
    ],
    "line": "Say what you thought of the draft",
    "area": "chat",
-   "where": "over the message box, while a draft is in it"
+   "where": "over the message box, beside a draft or Nothing to do here"
   },
   "chief-give": {
    "at": [
@@ -30956,7 +30982,7 @@
    ],
    "name": "How good the drafts are",
    "own_name": true,
-   "say": "On average, Rouh's past drafts matched this much of what you really said. It is not about the draft here.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count.\n\nRed is under 50, orange from 50, blue from 70, green from 90. Press the circle to open Mini Me.",
+   "say": "On average, Rouh's past drafts matched this much of what you really said. It is not about the draft here.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count, nor do times with nothing to do.\n\nRed is under 50, orange from 50, blue from 70, green from 90. Press the circle to open Mini Me.",
    "guide": [
     "topic:everyday"
    ],
@@ -30969,7 +30995,7 @@
     ".mini-hero > .mm-ring"
    ],
    "name": "How good the drafts are",
-   "say": "On average, Rouh's drafts matched this much of what you really said.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count.\n\nRed is under 50, orange from 50, blue from 70, green from 90.",
+   "say": "On average, Rouh's drafts matched this much of what you really said.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count, nor do times with nothing to do.\n\nRed is under 50, orange from 50, blue from 70, green from 90.",
    "guide": [
     "topic:everyday"
    ],
@@ -31009,7 +31035,7 @@
     "#mini-did"
    ],
    "name": "What you did",
-   "say": "Shows only the drafts you sent, loved, edited, passed over for another reply, answered with your own words, or gave feedback on.",
+   "say": "Shows only the drafts you sent, loved, edited, passed over for another reply, answered with your own words, or gave feedback on, or the times there was nothing to do.",
    "guide": [
     "topic:everyday"
    ],

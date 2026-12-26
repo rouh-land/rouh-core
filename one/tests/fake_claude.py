@@ -111,7 +111,9 @@ def print_mode(args):
         said = json.dumps({"matches": []})
     elif system.startswith("You write the next message"):
         # The owner's next message, drafted when work reports back (`rouh/chief_drafter.py`).
-        said = json.dumps({
+        # "all done here" in the answer or report replied to: nothing is left for them, but where their feedback, or Rouh, says otherwise.
+        said = json.dumps({"after": "It is over.", "size": "passing", "ideas": [], "waits_on_him": [], "outcome": "nothing",
+                           "message": "", "sure": 90}) if "all done here" in words.split("<answer>" if "<answer>" in words else "<report>")[-1].split("Before that you said")[0].lower() and "<feedback>" not in words and "You answered that there is nothing to do" not in words else json.dumps({
             "after": "A page people understand at a glance, on a phone too.",
             "ideas": [{"angle": "broken", "idea": "The third column is cut at the edge on a phone.", "kept": True,
                        "why": "It was asked to work on a phone."},
@@ -140,6 +142,10 @@ def print_mode(args):
             points.append({"text": "What the screenshot shows", "of": "A" if "screenshot" in a else "B", "file": True})
         said = json.dumps({"points": points,
                            "why": "Both start with the first one, and only one speaks of the phone."})
+    elif system.startswith("Somebody read the end of a conversation"):
+        # Whether their own message answers what they were told needs nothing of them.
+        about = "another subject" not in words.split("<their_message>")[-1].lower()
+        said = json.dumps({"same_matter": about, "why": "It goes on about it." if about else "It begins something else."})
     elif system.startswith("A message was drafted for somebody"):
         said = json.dumps({"wrong": "good" not in words.split("<their_words>")[-1].lower(), "why": "The words call it off the point."})
     elif "Read the one case and say which step of the drafting missed" in system:

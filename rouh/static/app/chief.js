@@ -17,7 +17,12 @@
      that was already on its way (`JUST`).
    - What they did with it is followed as they do it (`follow`): `mask` marks, letter by letter, what in the box is
      still the draft's. Untouched it is not their words yet: not kept as unsent, not a chat with a draft in the list
-     (`boxHis`). Changed, it is. Cleared, or deleted by hand, it does not come back.
+     (`boxHis`). Changed, it is. Cleared, or deleted by hand, it comes back only when they ask for it: Bring back stands
+     where Clear stood (Petar, 26 December 2026: "After clearing I see no button to bring it back. Should have one") until
+     a message is sent or a newer draft comes, and gives back just what was taken, before whatever they wrote since.
+   - Nothing for them to do is no draft: no text in the box, a label over it with Correct and Feedback, and nothing that
+     sends (the same day: "when there is nothing to do, don't make it text to submission. Just put a label above the
+     input"). The server says so (`ChiefDraft.nothing`); it is never read out of the words here.
    - The strip over the box (`bar`) is there only while the draft or what is left of it is: Clear and Feedback,
      with the ring and Love it, send while it is untouched. The dashed line round the box says it is drafted and not sent.
    - The other replies the answer offered stand small at the end of the conversation, in the draft's own node there
@@ -45,14 +50,19 @@ import { shared } from 'app/shared.js';
  *  are or -1 for the draft itself, the box as it was last seen, whose each letter of it is (`1` the draft's), whether
  *  Love it was pressed, and when it came by itself.
  *  @typedef {{ id: number, chat: string, text: string, option: number, was: string, mask: string, loved: boolean, at: number, draft: ChiefDraft,
- *  late?: boolean, his?: string }} InBox `late`: it came while they were writing and they added it, before `his`. */
+ *  late?: boolean, his?: string, back?: Did }} InBox `late`: it came while they were writing and they added it, before `his`.
+ *  `back`: brought back after it was cleared, into a box that held `his`. */
 
-var FEEDBACK = '/api/chief-of-staff/feedback';
+var FEEDBACK = '/api/chief-of-staff/feedback', CORRECT = '/api/chief-of-staff/correct';
 
 /** What they were writing about a draft, by its number, and which folds they opened. */
 var C = { said: /** @type {Record<string, string>} */ ({}), open: /** @type {Record<string, boolean>} */ ({}) };
 /** @type {InBox | null} */
 var B = null;
+/** What stands over the box when no draft is in it: the one they cleared, to bring back, or that there is nothing for them
+ *  to do. `did` is what was cleared, `right` that they pressed Correct.
+ *  @type {{ draft: ChiefDraft, chat: string, did: Did | null, right?: boolean } | null} */
+var OVER = null;
 /** What Clear took, for the browser's own undo. @type {InBox | null} */
 var UNDO = null;
 /** The draft that came while words of theirs were in the box, by its number, and whether it is being put in or taken
@@ -100,7 +110,11 @@ export function chiefState(draft, quiet) {
   }
   if (live && B && (!draft || draft.id !== B.id || draft.state !== 'ready')) letGo();
   if (live && F.node) tellShut();
-  if (live) lateGone();
+  if (live) {
+    lateGone();
+    // Pressed Correct: the server's word that it is over comes at once, and "Noted" is still to be read.
+    if (draft || quiet || !OVER || !OVER.right) overGone();
+  }
   if (had) had.remove();
   host.querySelectorAll('.cos-replaced').forEach(function (t) { t.classList.remove('cos-replaced'); });
   if (!draft) return;
@@ -110,7 +124,7 @@ export function chiefState(draft, quiet) {
   host.appendChild(node);
   if (draft.state !== 'ready') { if (draft.again && draft.state === 'writing') instead(host, draft); }
   else if (live) placeSoon();
-  else rest(node, draft);
+  else if (!draft.nothing) rest(node, draft);
   if (quiet) return;
   // Following the end goes on as it was; somebody reading further up is not moved.
   keepEnd();
@@ -139,7 +153,10 @@ function box() { return /** @type {HTMLTextAreaElement | null} */ ($('input')); 
 /* What they did with the draft waiting in each chat, kept in this browser so a page loaded again still knows: the words
    they changed it to with whose each letter is, or that they cleared it. One per chat, the newest thirty. */
 var KEPT = 'rouh.cos';
-/** @typedef {{ id: number, did: 'edited' | 'cleared', v?: string, m?: string, text?: string, option?: number, late?: boolean }} Did */
+/** `v` and `m` are the words and whose each letter is: of `edited` the whole box, of `cleared` what was taken out, which
+ *  stood at `at` in a box that then held `left`, not said when they took it out by hand. `cleared` without them is over, and is not brought back.
+ *  @typedef {{ id: number, did: 'edited' | 'cleared', v?: string, m?: string, text?: string, option?: number, late?: boolean,
+ *  at?: number, left?: string }} Did */
 /** @returns {Record<string, Did>} */
 function keptAll() {
   try { return JSON.parse(window.localStorage.getItem(KEPT) || '{}') || {}; } catch (err) { return {}; }
@@ -179,7 +196,17 @@ function place() {
   if (!chat || S.switching || chatsListOn() || String(S.sessionId || '') !== chat || whose !== chat) return true;
   if (PICS.on || F.node) return true;
   var did = keptOf(chat, draft.id);
-  if (did && did.did === 'cleared') { instead(host, draft); rest(node, draft); return false; }
+  if (draft.nothing) {
+    // Answered already in this browser, and the server has not said so yet.
+    if (!did) over(draft, chat, null);
+    return false;
+  }
+  if (did && did.did === 'cleared') {
+    instead(host, draft);
+    rest(node, draft);
+    if (did.v) over(draft, chat, did);
+    return false;
+  }
   if (input.value.trim()) {
     // Their own words. Or the draft as they had changed it, back in the box.
     if (did && did.v === input.value && did.m) {
@@ -214,6 +241,7 @@ function placeSoon() {
 document.addEventListener('rouh:box-moved', function () {
   if (F.node) tellShut();
   lateGone();
+  overGone();
   if (B && B.chat !== boxAt()) { B = null; UNDO = null; paint(); }
   placeSoon();
 });
@@ -233,6 +261,7 @@ function put(draft, text, option, at) {
   try { input.setSelectionRange(v.length, v.length); } catch (err) { /* a box may refuse */ }
   B = { id: draft.id, chat: String(CHATS.active || ''), text: text, option: option, was: v, mask: text.replace(/[^]/g, '1') + '0',
         loved: false, at: at, draft: draft };
+  OVER = null;
   lateGone();
   LATE.id = 0;
   UNDO = null;
@@ -336,11 +365,93 @@ function add() {
   keepEnd();
 }
 
+/** Stands over the box, the box and the cursor left as they are. @param {ChiefDraft} draft @param {string} chat @param {Did | null} did */
+function over(draft, chat, did) {
+  if (OVER && OVER.draft.id === draft.id && OVER.did === did) return;
+  var here = !!$('cosBar');
+  OVER = { draft: draft, chat: chat, did: did };
+  paint();
+  // Its room comes from the conversation: whoever was at the end stays there.
+  if (!here) { keepEnd(); updateJump(); }
+}
+
+function overGone() {
+  if (!OVER) return;
+  OVER = null;
+  paint();
+}
+
+/** Bring back: what was cleared, letter for letter with what they had changed in it, where it stood. Before whatever they
+ *  wrote since, on a line of its own, as Add does. Their files are not touched. */
+function bringBack() {
+  var input = box(), o = OVER, did = o && o.did;
+  if (!input || !o || !did || !did.v || B) return;
+  var his = input.value, v = String(did.v), m = String(did.m || ''), at = 0;
+  if (his === did.left) at = Math.min(Number(did.at) || 0, his.length);
+  else if (his.trim()) { v = v.replace(/\s+$/, ''); m = m.slice(0, v.length) + '0'; v += '\n'; }
+  else his = '';
+  var now = his.slice(0, at) + v + his.slice(at), here = document.activeElement === input;
+  var from = input.selectionStart, to = input.selectionEnd;
+  // Known before the words are in it: an untouched draft is not theirs, so nobody keeps it as unsent.
+  B = { id: o.draft.id, chat: o.chat, text: String(did.text || ''), option: Number(did.option), was: now,
+        mask: '0'.repeat(at) + m + '0'.repeat(his.length - at), loved: false, at: 0, draft: o.draft, late: !!did.late, his: input.value, back: did };
+  OVER = null;
+  UNDO = null;
+  LATE.moving = true;
+  if (here) {
+    // As typing of theirs, so the browser's own undo takes it out again.
+    if (his) input.setSelectionRange(at, at); else input.select();
+    try { document.execCommand('insertText', false, v); } catch (err) { /* put in below */ }
+  }
+  if (input.value !== now) {
+    input.value = now;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  LATE.moving = false;
+  if (drafted()) forgetDid(B.chat);
+  follow();
+  if (!here && !touchTyping()) input.focus({ preventScroll: true });
+  if (his) input.setSelectionRange(from + (from >= at ? v.length : 0), to + (to >= at ? v.length : 0));
+  else input.setSelectionRange(now.length, now.length);
+  var node = chiefNode($('transcript'));
+  if (node) rest(node, o.draft);
+  forkBtnPaint();
+  keepEnd();
+}
+
+/** Correct: there was nothing for them to do. Kept with the drafter; nothing is sent and nothing starts.
+ *  @param {ChiefDraft} draft @param {HTMLElement} label */
+function correct(draft, label) {
+  var o = OVER, bar = label.parentElement, held = !!bar && bar.contains(document.activeElement);
+  if (!o || !bar) return;
+  var off = function (/** @type {boolean} */ on) {
+    bar.querySelectorAll('button').forEach(function (b) { b.disabled = on; });
+  };
+  off(true);
+  o.right = true;
+  fetch(CORRECT, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                   body: JSON.stringify({ draft: draft.id }) }).then(function (r) {
+    // 404: answered already, on another device.
+    if (!r.ok && r.status !== 404) throw new Error('');
+    keepDid(o.chat, { id: draft.id, did: 'cleared' });
+    // Said for a moment in the label's own place, so the press is seen to have been taken.
+    label.textContent = 'Noted';
+    bar.classList.add('cos-noted');
+    setTimeout(function () { if (OVER === o) overGone(); }, 2500);
+    var input = box();
+    if (held && input && !touchTyping()) input.focus({ preventScroll: true });
+  }).catch(function () {
+    o.right = false;
+    off(false);
+    label.textContent = 'Not saved';
+  });
+}
+
 /** What of a draft was there to see as this message went: which one, and whether they were already writing when it came.
  *  Null when there was none. @returns {{ draft: number, late: boolean } | null} */
 function chiefSaw() {
   var draft = readyHere(), did = draft && keptOf(boxAt(), draft.id);
-  if (!draft || !(B || did || LATE.id === draft.id)) return null;
+  if (!draft || draft.nothing || !(B || did || LATE.id === draft.id)) return null;
   return { draft: draft.id, late: B ? !!B.late : LATE.id === draft.id || !!(did && did.late) };
 }
 
@@ -357,7 +468,8 @@ function boxHis() {
 }
 
 /** The box as it is now against the box as it was last seen: which letters of the draft are still there.
- *  @param {boolean} [theirs] they did it with their own hands @param {boolean} [out] it was just taken out whole */
+ *  @param {boolean} [theirs] they did it with their own hands
+ *  @param {{ v: string, m: string, at: number }} [out] it was just taken out whole: the words that went, and where from */
 function follow(theirs, out) {
   var input = box();
   if (!B || !input) return;
@@ -372,9 +484,15 @@ function follow(theirs, out) {
     if (out || left < Math.min(4, B.text.replace(/\s+/g, '').length)) {
       // Cleared, or deleted by hand: what they write now is their own, and it does not come back. Words the page itself
       // put there instead are theirs too, and the draft may come once the box is empty again.
-      UNDO = B;
+      var gone = UNDO = B;
       B = null;
-      if (theirs || !v.trim()) keepDid(UNDO.chat, { id: UNDO.id, did: 'cleared', late: UNDO.late });
+      if (theirs || !v.trim()) {
+        var took = out || tookOf(gone, was.length - a - z);
+        var did = /** @type {Did} */ ({ id: gone.id, did: 'cleared', late: gone.late, v: took.v, m: took.m, at: took.at, left: out ? v : undefined,
+                                        text: gone.text, option: gone.option });
+        keepDid(gone.chat, did);
+        OVER = { draft: gone.draft, chat: gone.chat, did: did };
+      }
       paint();
       return;
     }
@@ -386,14 +504,24 @@ function follow(theirs, out) {
   paint();
 }
 
+/** What went when they deleted the draft by hand: the draft alone when it stood whole beside words of theirs, all of the
+ *  text when most of it went at once, and the draft as it was written when they took it out letter by letter.
+ *  @param {InBox} b the box before it @param {number} many how many letters went at once */
+function tookOf(b, many) {
+  var it = wholeIn(b.was, b.mask, b.text);
+  if (it) return { v: b.was.slice(it[0], it[1]), m: b.mask.slice(it[0], it[1]), at: it[0] };
+  if (many * 2 >= b.text.length) return { v: b.was, m: b.mask, at: 0 };
+  return { v: b.text, m: b.text.replace(/[^]/g, '1'), at: 0 };
+}
+
 document.addEventListener('input', function (e) {
   var input = box();
   if (!input || e.target !== input || LATE.moving) return;
-  if (B && B.late && input.value === B.his && /** @type {InputEvent} */ (e).inputType === 'historyUndo') {
-    // Added, and that undone: it stands over the box again.
+  if (B && (B.late || B.back) && input.value === B.his && /** @type {InputEvent} */ (e).inputType === 'historyUndo') {
+    // Added or brought back, and that undone: it stands over the box again.
     UNDO = B;
     B = null;
-    forgetDid(UNDO.chat);
+    if (UNDO.back) keepDid(UNDO.chat, UNDO.back); else forgetDid(UNDO.chat);
     paint();
   }
   if (B) { follow(e.isTrusted); return; }
@@ -401,6 +529,7 @@ document.addEventListener('input', function (e) {
   if (UNDO && input.value === UNDO.was && UNDO.chat === boxAt() && (readyHere() || { id: 0 }).id === UNDO.id) {
     B = UNDO;
     UNDO = null;
+    OVER = null;
     lateGone();
     if (drafted()) forgetDid(B.chat);
     follow();
@@ -476,7 +605,7 @@ function letGo() {
 
 /** The box is to ask for a picture, or is done with it: a draft is no description of one. @param {boolean} on */
 function chiefAside(on) {
-  if (on) lateGone();
+  if (on) { lateGone(); overGone(); }
   if (on && drafted()) letGo(); else placeSoon();
 }
 
@@ -488,13 +617,15 @@ shared.chiefSaw = chiefSaw;
 
 /** Sent, in whatever way: the draft is over in this browser before the server has said so. */
 document.addEventListener('rouh:box-sent', function () {
-  if (!B) return;
-  keepDid(B.chat, { id: B.id, did: 'cleared' });
-  B = null;
+  var chat = B ? B.chat : OVER ? OVER.chat : '', id = B ? B.id : OVER ? OVER.draft.id : 0;
+  if (!id) return;
+  keepDid(chat, { id: id, did: 'cleared' });
+  B = OVER = null;
   paint();
 });
 document.addEventListener('rouh:said', function () {
   lateGone();
+  overGone();
   if (B) letGo();
   UNDO = null;
   if (F.node && halfSaid()) { F.next = null; return; }
@@ -507,17 +638,17 @@ document.addEventListener('rouh:said', function () {
 function paint() {
   var form = $('composer'), frame = $('composerBox'), input = box();
   if (!form || !frame || !input) return;
-  var on = B && !F.node ? B : null, same = drafted();
+  var on = B && !F.node ? B : null, same = drafted(), o = !B && !F.node ? OVER : null;
   frame.classList.toggle('cos-drafted', !!B && same);
   var strip = $('cosBar');
-  var of = on ? on.id + ':' + on.option : '';
+  var of = on ? on.id + ':' + on.option : o ? o.draft.id + (o.did ? ':back' : ':nothing') : '';
   if (strip && strip.getAttribute('data-of') !== of) { strip.remove(); strip = null; }
-  if (on && !strip) {
-    strip = bar(on);
+  if ((on || o) && !strip) {
+    strip = on ? bar(on) : o && o.did ? backBar() : nothingBar(/** @type {NonNullable<typeof o>} */ (o).draft);
     strip.setAttribute('data-of', of);
     form.insertBefore(strip, frame);
   }
-  if (strip) {
+  if (strip && on) {
     strip.querySelectorAll('.cos-ring, .cos-love').forEach(function (n) { /** @type {HTMLElement} */ (n).hidden = !same; });
     // Beside words of theirs it takes only the draft, and says so.
     var off = strip.querySelector('.cos-clear'), does = apart() ? 'Clear draft' : 'Clear';
@@ -549,26 +680,56 @@ function bar(b) {
   return node;
 }
 
+/** One button, where Clear was. */
+function backBar() {
+  var node = el('div', 'cos-bar'), b = button('Bring back', 'cos-return', bringBack);
+  node.id = 'cosBar';
+  // The press leaves the cursor in what they are writing, and the keyboard up on a phone.
+  b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  node.appendChild(b);
+  return node;
+}
+
+/** Nothing for them to do: said, and nothing to send. @param {ChiefDraft} draft */
+function nothingBar(draft) {
+  var node = el('div', 'cos-bar cos-nothing'), says = el('span', 'cos-says', 'Nothing to do here');
+  node.id = 'cosBar';
+  node.setAttribute('role', 'group');
+  node.setAttribute('aria-label', 'Nothing to do here');
+  says.setAttribute('role', 'status');
+  node.appendChild(says);
+  node.appendChild(button('Feedback', 'cos-tell', feedback));
+  node.appendChild(ringLink(draft));
+  node.appendChild(button('Correct', 'cos-right', function () { correct(draft, says); }));
+  // Whatever is pressed here, what they are writing keeps the cursor.
+  node.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  return node;
+}
+
 /** Where the draft stands whole among words of theirs, or null: changed inside, or alone in the box.
  *  @returns {[number, number] | null} */
 function apart() {
   var input = box();
-  if (!B || !input) return null;
-  var v = input.value, from = B.mask.indexOf('1'), to = from + B.text.length;
-  if (from < 0 || v.slice(from, to) !== B.text || B.mask.slice(from, to).indexOf('0') >= 0) return null;
+  return B && input ? wholeIn(input.value, B.mask, B.text) : null;
+}
+
+/** @param {string} v @param {string} mask @param {string} text @returns {[number, number] | null} */
+function wholeIn(v, mask, text) {
+  var from = mask.indexOf('1'), to = from + text.length;
+  if (from < 0 || v.slice(from, to) !== text || mask.slice(from, to).indexOf('0') >= 0) return null;
   if (!(v.slice(0, from) + v.slice(to)).trim()) return null;
   // With the space or the new line that parted the two.
   return [from, /\s/.test(v.charAt(to)) ? to + 1 : to];
 }
 
 /** The draft goes and the files stay. What they wrote themselves stays too while the draft beside it is still whole; once
- *  they changed something in it the two are one text, and all of it goes. Done as a deletion of theirs, so the browser's
- *  own undo brings the words back. */
+ *  they changed something in it the two are one text, and all of it goes. Bring back stands there then; done as a deletion
+ *  of theirs, the browser's own undo brings the words back too. */
 function clear() {
   var input = box();
-  if (!input) return;
+  if (!input || !B) return;
   follow();
-  var it = apart(), v = input.value, at = input.selectionStart;
+  var mask = B.mask, it = apart(), v = input.value, at = input.selectionStart;
   var left = it ? v.slice(0, it[0]) + v.slice(it[1]) : '';
   // Where they were in their own words; at the end of those when they were in the draft.
   if (it) at = at >= it[1] ? at - (it[1] - it[0]) : at < it[0] ? at : left.length;
@@ -582,7 +743,7 @@ function clear() {
   }
   LATE.moving = false;
   if (it) input.setSelectionRange(at, at);
-  follow(true, true);
+  follow(true, it ? { v: v.slice(it[0], it[1]), m: mask.slice(it[0], it[1]), at: it[0] } : { v: v, m: mask, at: 0 });
 }
 
 function love() {
@@ -658,8 +819,8 @@ function tellShut() {
 /** Feedback, over the box: about the draft alone, so the box, its words and its files stay as they are under it. */
 function feedback() {
   var form = $('composer'), frame = $('composerBox');
-  if (!B || !form || !frame) return;
-  var draft = B.draft, node = el('div', 'cos-about cos-over');
+  if (!(B || OVER) || !form || !frame) return;
+  var draft = B ? B.draft : /** @type {NonNullable<typeof OVER>} */ (OVER).draft, chat = String(CHATS.active || ''), node = el('div', 'cos-about cos-over');
   F.node = node;
   F.draft = draft;
   F.given = false;
@@ -675,19 +836,25 @@ function feedback() {
     chiefState(next);
     return true;
   };
-  tell(node, draft.id, HINT, function () {
+  tell(node, draft.id, draft.nothing ? HINT_NOTHING : HINT, function () {
     if (after()) return;
     var first = /** @type {HTMLElement | null} */ (document.querySelector('#cosBar .cos-tell'));
     if (first) first.focus({ preventScroll: true });
   }, function (again) {
     // The server has usually told every tab by now, and the old draft went with it.
     if (F.node !== node) return;
-    if (B) keepDid(B.chat, { id: B.id, did: 'cleared' });
+    if (B || draft.nothing) keepDid(chat, { id: draft.id, did: 'cleared' });
+    OVER = null;
     letGo();
     if (!after() && again && readyHere() && (readyHere() || draft).id === draft.id) {
       chiefState({ id: draft.id, report: draft.report, state: 'writing', again: true });
     }
   }, function () { F.given = true; }, function () { F.given = false; });
+  var said = /** @type {HTMLTextAreaElement | null} */ (node.querySelector('.cos-said'));
+  if (said && draft.nothing) {
+    said.placeholder = 'What is there to do?';
+    said.setAttribute('aria-label', 'What there is to do here, or what you thought of being told there is nothing');
+  }
 }
 
 /** @param {ChiefDraft} draft */
@@ -709,6 +876,7 @@ function button(text, cls, press) {
 }
 
 var HINT = 'Not sent to the chat. You get a new draft from it.';
+var HINT_NOTHING = 'Not sent to the chat.';
 var HINT_LATE = 'Not sent to the chat. Rouh uses it for the next drafts.';
 
 /** As tall as its words, with the conversation left where it was while it is measured.

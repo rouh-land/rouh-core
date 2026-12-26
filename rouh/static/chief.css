@@ -10,6 +10,12 @@
 .cos-bar .cos-btn { padding: 0 10px; border-color: transparent; color: var(--dim); font-size: 14px; }
 .cos-bar .cos-btn:hover:not(:disabled) { border-color: transparent; color: var(--text); }
 .cos-bar .cos-love { color: var(--text); }
+/* Alone after a Clear, or beside a line that is no button, each has to look like one. */
+.cos-bar :is(.cos-return, .cos-right) { border-color: var(--line); color: var(--text); }
+.cos-bar :is(.cos-return, .cos-right):hover:not(:disabled) { border-color: var(--accent); }
+.cos-bar.cos-noted > :not(.cos-says) { visibility: hidden; }
+/* Nothing for them to do: said over the box, which stays empty. */
+.cos-says { min-width: 0; padding-left: 10px; font-size: 14px; line-height: 18px; }
 .cos-bar > [hidden] { display: none; }
 /* A long draft brings the button Bigger box, half above the box's edge: room for it, so it covers neither the words that
    scroll under it nor Love it. */
@@ -230,6 +236,7 @@ textarea.cos-said::placeholder { color: var(--dim); }
   .cos-words { font-size: 16px; }
   .cos-btn { padding: 0 14px; }
   .cos-bar .cos-btn { padding: 0 8px; }
+  .cos-says { padding-left: 8px; }
   .cos-late { margin-bottom: 16px; }
   .cos-pick span { font-size: 13px; }
   .mini-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; }
@@ -252,4 +259,5 @@ textarea.cos-said::placeholder { color: var(--dim); }
 @media (max-width: 380px) {
   .cos-bar { gap: 0; }
   .cos-bar .cos-btn { padding: 0 6px; }
+  .cos-says { padding-left: 6px; }
 }
