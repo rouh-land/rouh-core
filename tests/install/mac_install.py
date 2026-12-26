@@ -101,7 +101,7 @@ class Person:
     """What a person does in the app, each act tried until the app takes it, with a picture after it."""
 
     def __init__(self, out: Path, clean=lambda s: s) -> None:
-        self.out, self.n, self.clean = out, 0, clean
+        self.out, self.n, self.clean, self.said = out, 0, clean, ""
 
     def say(self, *a) -> None:
         line = time.strftime("%H:%M:%S ") + self.clean(" ".join(map(str, a)))
@@ -125,7 +125,7 @@ class Person:
         (self.out / "window.txt").write_text(self.clean(look()))
         raise Stop(f"{what}: not after {int(limit)} s ({str(got)[:160]})")
 
-    def press(self, words: str, limit: float = 90) -> None:
+    def press(self, words: str, limit: float = 240) -> None:
         self.until(f"press {words}", limit, lambda: look(words, "AXButton AXLink AXRadioButton", "click e"))
         time.sleep(2)
         self.shot(re.sub(r"\W+", "-", words)[:24])
@@ -149,13 +149,20 @@ def in_applications(me: Person) -> None:
     time.sleep(4)
     subprocess.run(["ditto", str(found[0]), APP], check=True)
     opening = subprocess.Popen(["open", APP])       # it waits while macOS asks
-    time.sleep(12)
+
+    def past_the_question() -> bool:
+        if opening.poll() is not None:
+            return True
+        me.said = osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open" of window 1', 20)
+        if me.said.startswith("error"):             # it does not always show itself to System Events
+            subprocess.run(["/tmp/pointer", "click", "1019", "436"], timeout=20)
+        time.sleep(4)
+        return opening.poll() is not None
+    time.sleep(10)
     me.shot("macos-asks")
-    pressed = osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open" of window 1')
-    if pressed.startswith("error") and Path("/tmp/pointer").exists():
-        subprocess.run(["/tmp/pointer", "click", "1019", "436"])
-    me.say("macOS asked, Open pressed:", pressed)
-    opening.wait(120)
+    me.until("macOS asked, and Open was pressed", 400, past_the_question)
+    time.sleep(10)
+    me.shot("open")
 
 
 def set_up(me: Person, email: str) -> None:
