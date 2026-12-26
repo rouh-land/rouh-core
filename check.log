@@ -1,0 +1,314 @@
+  WSL version: 3.0.5.0
+  Kernel version: 6.18.58.1-1
+  WSLg version: 1.0.79
+  MSRDC version: 1.2.7391
+  Direct3D version: 1.611.1-81528511
+  DXCore version: 10.0.26100.1-240331-1435.ge-release
+  Windows version: 10.0.26100.34034
+13:08:46 Microsoft Windows Server 2025 Datacenter build 26100, AMD64, 16 GB of memory, 146 GB free, WSL 3.0.5, 0 other Linux
+  Rouh on Windows: one command. It checks this computer, switches WSL2 on, and starts Rouh in its own Linux.
+    [!] A preview: not yet run on a real Windows computer (INSTALL-WINDOWS.md says what is proved).
+  
+  Checking this computer
+    [ok] Microsoft Windows Server 2025 Datacenter, build 26100
+    [ok] 64-bit Intel or AMD processor
+    [ok] 16 GB of memory; Rouh's Linux may use up to 8 GB
+    [ok] 146 GB of free disk
+    [ok] Virtualisation is on
+  
+  What happens now
+    - Get Rouh's own Linux, about 400 MB, checked against rouh.land's signed record
+    - Set WSL to stay up while you are signed in, with a memory cap
+    - Start Rouh: about 2 GB, about 5 minutes the first time
+    - Open Rouh's setup in your browser, on this computer only
+    Nothing of Rouh's listens beyond this computer. Uninstall any time: rouh.ps1 uninstall
+  
+  WSL2, Windows' built-in Linux layer
+    [ok] WSL 3.0.5.0
+  
+  Getting Rouh's own Linux, and checking it
+    [ok] rouh.land's record of Rouh's Linux 20261225163923: signed with Rouh's key
+    Downloading 170 MB...
+  System.Management.Automation.RemoteException
+  #=#=#                                                                          
+  ##O#-#                                                                         
+                                                                             0.0%
+                                                                             1.2%
+  ####                                                                       6.8%
+  ############                                                              17.0%
+  #############                                                             18.3%
+  #################                                                         23.6%
+  #####################                                                     29.5%
+  #########################                                                 35.5%
+  ##############################                                            41.9%
+  #################################                                         47.2%
+  ########################################                                  56.6%
+  ###############################################                           65.3%
+  ###################################################                       70.8%
+  #######################################################                   76.7%
+  ###########################################################               82.6%
+  ###############################################################           88.8%
+  ####################################################################      94.4%
+  ######################################################################## 100.0%
+    [ok] Rouh's Linux 20261225163923 for x64, 170 MB: every byte matches its SHA-256
+    The operation completed successfully. 
+    [ok] Rouh's Linux is in WSL as "Rouh", in D:\la\Rouh\wsl
+  
+  WSL's settings, for a Linux that stays on
+    [ok] (hidden)\.wslconfig: memory up to 8 GB, and WSL stays up when idle (yours before is in .wslconfig.before-rouh)
+  
+  Keeping Rouh running from sign-in
+    [ok] Task Scheduler: "Rouh keeps running", at sign-in, for you only
+  
+  Starting Rouh (the first time downloads about 2 GB, about 5 minutes)
+    Getting Rouh's installer from https://rouh.land...
+    Rouh on Linux: one command. It checks this server, installs what is missing, and starts Rouh.
+    
+    Checking this server
+      ✓ Debian GNU/Linux 13 (trixie), x86_64
+      ✓ 4 processor cores
+      ✓ 8 GB of memory
+      ✓ 955 GB of free disk
+      ✓ Python 3.13.5 for Rouh's updater
+      ✓ Port 8420 is free (Rouh's page, on this machine only)
+      ✓ Reaches rouh.land, ghcr.io and github.com
+    
+    What happens now
+      · Get Rouh's updater (rouh-core) into /home/rouh/rouh-core, at the commit rouh.land signed
+      · Install the rouh command, and turn on the nightly update (03:00 to 05:00, after a backup)
+      · Download and start Rouh: about 2 GB, about 5 minutes
+      Nothing of Rouh's listens beyond this machine. Uninstall any time: rouh uninstall
+    
+    Installing what is missing
+    
+    Checking what rouh.land hands out, before anything is installed
+      ✓ rouh.land's release: signed with Rouh's key
+      ✓ rouh.land's newest tested code: signed with Rouh's key (11bd8bf527)
+      ✓ Docker version 29.10.2, Compose 5.8.1
+    
+    Getting Rouh's updater
+      ✓ Rouh's updater at the signed, tested commit 11bd8bf527
+    Made the settings file /home/rouh/rouh/.env.
+    This machine is taken as not only for Rouh: your runs do not log in to it. Change it: rouh access
+    
+    Starting Rouh (the first time downloads about 2 GB)
+    Downloading Rouh: base 1.0.29, release 20261221005652
+    The graphics card is given to Rouh's worker (/dev/dri, groups none); only the owner's own runs open it, while the switch is Unrestricted.
+    The stack in use is the release's own.
+    Started base 1.0.29 (release 20261221005652): every part is healthy
+    [ok] Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Sun 2026-12-27 04:25:52 UTC
+    [ok] Rouh is running (base 1.0.29, release 20261221005652, signature checked).
+    The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine. If an earlier setup put it in, it waits for sudo to be taken out: run rouh update in a terminal.
+    
+    Next, set your Rouh up in a terminal on this server:
+    
+        rouh setup
+    
+  
+  Rouh is running
+    Open Rouh: http://127.0.0.1:8420/setup?code=...
+13:11:16 install.ps1 took 2 minutes
+13:11:16 PASS install.exit
+  Rouh
+13:11:16 PASS install.distro
+    NAME    STATE           VERSION
+  * Rouh    Running         2
+13:11:16 PASS install.wsl2
+13:11:16 PASS lockdown.no-windows-drives
+  sh: 1: cmd.exe: not found
+13:11:17 PASS lockdown.no-interop
+  sudo: a password is required
+13:11:17 PASS lockdown.no-general-sudo
+  degraded
+13:11:17 PASS linux.systemd
+  29.10.2
+13:11:17 PASS linux.docker
+13:11:17 PASS wslconfig
+13:11:18 PASS keep-running.task
+13:11:18 PASS page.from-windows
+  {"docker": true, "image": {"arch": "amd64", "built": "2026-12-25T16:39:59Z", "compose": "5.8.1-1~debian.13~trixie", "containerd": "2.4.3-1~debian.13~trixie", "debian": "13.7", "docker": "5:29.10.2-1~debian.13~trixie", "python": "3.13.5"}, "installed": true, "owner": false, "port": "8420", "release": {"level": "1.0.29", "line": "1.0", "version": 20261221005652}, "running": true, "schema": 1}
+13:11:23 PASS state.running-no-owner
+  http://127.0.0.1:8420/setup?code=...
+13:11:28 PASS setup.link-opens
+  cat: /sys/kernel/security/lsm: No such file or directory
+13:11:28 FAIL walls.landlock - WSL's kernel has no Landlock switched on
+  10001
+13:11:28 PASS walls.worker
+  enabled
+13:11:28 PASS timer.nightly
+13:11:28 Leaving it alone for 2 minutes
+13:13:28 PASS idle.still-up
+    Up to date: base 1.0.29, release 20261221005652
+    The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine. If an earlier setup put it in, it waits for sudo to be taken out: run rouh update in a terminal.
+13:13:30 PASS update
+13:13:30 SKIP back - a fresh install has one release, so there is none to go back to
+13:13:30 SKIP sleep.wake - not wanted on this PC
+  {
+   "code": "35ff50a0defc3e366172f28a99fc053c48b9b7edb1541ac6c8b93d01525c2413",
+   "core-data": "c4b55eaaf9972655066619c240390eb99cc9075a69046664a7516a6e608384d5",
+   "database_rows": "14cfe8bbc9b328a2ceef706f1a4a6d331009215fa01fe7c6ccd09fb85e76414a",
+   "database_tables": 313,
+   "extra": "10b4d779ba73858c9006e2ce14316d3b58ee564fe7aa7896635386434c790418",
+   "guard-state": "a7f7aa33b661b05b52c1c8ef25baf0edceabc57b2a18ef1a4b5a5b964db0b111",
+   "keys": "acbc28d0900da4eb61150d060714d2243fad205ec00b21d1eec5600d27db2d1b",
+   "worker-home": "1ec26e3fdc94d48edc1aac1cf8e3ae71b68bc500d328bb3c96ca35ae02c40396",
+   "workspace": "16dea3f5bfd31e4f17cfa3902b58a7f8d3bbcf52f557810afd1f773e810f2e79"
+  }
+  
+  Keeping a checked copy of your Rouh
+    
+    What should happen to Rouh's data?
+    
+      K  Keep my data (recommended)
+         Saves a checked copy of everything that makes this Rouh itself: its memory database, your workspace,
+         its own code, its identity and keys, its undo points and its agents' sign-ins, into ~/rouh-kept.
+         Then removes Rouh. Install Rouh again and choose Bring back your Rouh: it comes back as itself.
+    
+      W  Wipe my data
+         Removes Rouh and everything it knows: its memory, your workspace in it, its code and its keys.
+         This cannot be undone. rouh.land is told, so its address stops and its name is free for your other Rouhs.
+         Your rouh.land account and your other Rouhs stay as they are.
+    
+    Either way Docker itself, your other containers and everything else on this server stay.
+    
+    Stopping Rouh, and starting its database alone
+    Saving the database, and checking it by restoring it once into a test database
+    The database: 313 tables, checked
+    Saving and checking your workspace, Rouh's own code, the libraries Rouh added, the keys it seals your logins with, its identity and data folder, its undo points, its agents' sign-ins
+    Kept, and checked: /home/rouh/rouh-kept/20261226-131337 (680.2 MB)
+    
+    Rouh is removed from this server
+      · Rouh's containers, networks and volumes
+      · its 3 images
+      · the nightly update
+      · /home/rouh/rouh (settings, releases, backups)
+      · /usr/local/bin/rouh
+      · /home/rouh/rouh-core (the updater)
+    
+    [ok] Kept, and checked: /home/rouh/rouh-kept/20261226-131337
+    To bring it back: curl -fsSL https://rouh.land/install.sh | sh, and choose Bring back your Rouh.
+    The operation completed successfully. 
+    [ok] Kept: D:\la\Rouh\Kept\Rouh-kept-20261226-131404.tar
+  
+  Rouh is removed from this computer
+    Install it again with irm https://rouh.land/install.ps1 | iex, and it brings your Rouh back.
+    WSL itself, your own Linux and .wslconfig stay as they are.
+13:14:16 PASS keep.saved
+  Rouh on Windows: one command. It checks this computer, switches WSL2 on, and starts Rouh in its own Linux.
+    [!] A preview: not yet run on a real Windows computer (INSTALL-WINDOWS.md says what is proved).
+  
+  Checking this computer
+    [ok] Microsoft Windows Server 2025 Datacenter, build 26100
+    [ok] 64-bit Intel or AMD processor
+    [ok] 16 GB of memory; Rouh's Linux may use up to 8 GB
+    [ok] 142 GB of free disk
+    [ok] Virtualisation is on
+  
+  What happens now
+    - Bring back your Rouh, kept when it was uninstalled: Rouh-kept-20261226-131404.tar
+    - Set WSL to stay up while you are signed in, with a memory cap
+    - Start Rouh: about 2 GB, about 5 minutes the first time
+    - Open Rouh's setup in your browser, on this computer only
+    Nothing of Rouh's listens beyond this computer. Uninstall any time: rouh.ps1 uninstall
+  
+  WSL2, Windows' built-in Linux layer
+    [ok] WSL 3.0.5.0
+  
+  Bringing back your Rouh
+    The operation completed successfully. 
+    [ok] Rouh's Linux is in WSL as "Rouh", in D:\la\Rouh\wsl
+  
+  WSL's settings, for a Linux that stays on
+    [!] kept your own setting wsl2.memory=8GB
+    [!] kept your own setting wsl2.vmIdleTimeout=-1
+    [!] kept your own setting general.instanceIdleTimeout=-1
+    [ok] .wslconfig already says what Rouh needs
+  
+  Keeping Rouh running from sign-in
+    [ok] Task Scheduler: "Rouh keeps running", at sign-in, for you only
+  
+  Starting Rouh (the first time downloads about 2 GB, about 5 minutes)
+    Getting Rouh's installer from https://rouh.land...
+    Rouh on Linux: one command. It checks this server, installs what is missing, and starts Rouh.
+    
+    Checking this server
+      ✓ Debian GNU/Linux 13 (trixie), x86_64
+      ✓ 4 processor cores
+      ✓ 8 GB of memory
+      ✓ 954 GB of free disk
+      ✓ Python 3.13.5 for Rouh's updater
+      ✓ Port 8420 is free (Rouh's page, on this machine only)
+      ✓ Reaches rouh.land, ghcr.io and github.com
+    
+    What happens now
+      · Get Rouh's updater (rouh-core) into /home/rouh/rouh-core, at the commit rouh.land signed
+      · Install the rouh command, and turn on the nightly update (03:00 to 05:00, after a backup)
+      · Download and start Rouh: about 2 GB, about 5 minutes
+      Nothing of Rouh's listens beyond this machine. Uninstall any time: rouh uninstall
+    
+    Installing what is missing
+    
+    Checking what rouh.land hands out, before anything is installed
+      ✓ rouh.land's release: signed with Rouh's key
+      ✓ rouh.land's newest tested code: signed with Rouh's key (11bd8bf527)
+      ✓ Docker version 29.10.2, Compose 5.8.1
+    
+    Getting Rouh's updater
+      ✓ Rouh's updater at the signed, tested commit 11bd8bf527
+    
+    A kept Rouh is on this server
+    Saved 20261226-131337, when Rouh was uninstalled with Keep my data: 313 tables of memory, your workspace, its code and keys.
+    
+      B  Bring back your Rouh (recommended): the same Rouh, as itself.
+      F  Start fresh: a new Rouh. The kept copy stays in /home/rouh/rouh-kept/20261226-131337.
+    
+    
+    Bringing back your Rouh
+    Getting base 1.0.29 (release 20261221005652) ready, without starting it
+    The graphics card is given to Rouh's worker (/dev/dri, groups none); only the owner's own runs open it, while the switch is Unrestricted.
+    The stack in use is the release's own.
+    Checking the kept copy
+    Putting back your workspace, Rouh's own code, the libraries Rouh added, the keys it seals your logins with, its identity and data folder, its undo points, its agents' sign-ins
+    Putting back Rouh's database
+    Your Rouh is back: 7 volumes and the database (313 tables), from /home/rouh/rouh-kept/20261226-131337
+    
+    Starting Rouh (the first time downloads about 2 GB)
+    Downloading Rouh: base 1.0.29, release 20261221005652
+    Base 1.0.29 passed this Rouh's own checks
+    The graphics card is given to Rouh's worker (/dev/dri, groups none); only the owner's own runs open it, while the switch is Unrestricted.
+    refused: Rouh's own stack file could not be read. Compose could not read it: stat /home/rouh/rouh/.env: permission denied
+    The stack in use is the release's own, because Rouh's own was refused.
+    Started base 1.0.29 (release 20261221005652): every part is healthy
+    [ok] Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Sun 2026-12-27 04:25:52 UTC
+    [ok] Rouh is running (base 1.0.29, release 20261221005652, signature checked).
+    The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine. If an earlier setup put it in, it waits for sudo to be taken out: run rouh update in a terminal.
+    
+    Next, set your Rouh up in a terminal on this server:
+    
+        rouh setup
+    
+  
+  Rouh is running
+    Open Rouh: http://127.0.0.1:8420/setup?code=...
+13:18:59 PASS keep.bring-back
+  96c971fe1c154e4fb8d003cef182f4e1
+  {
+   "code": "5fb0777835b037886e96d78490420228712e80c6902c047db90556e1d5fb506a",
+   "core-data": "d24a77e55f04f5d9ed563c5059d09093d26c697dc198b5e9559bd68dbbcc2f62",
+   "database_rows": "14cfe8bbc9b328a2ceef706f1a4a6d331009215fa01fe7c6ccd09fb85e76414a",
+   "database_tables": 313,
+   "extra": "10b4d779ba73858c9006e2ce14316d3b58ee564fe7aa7896635386434c790418",
+   "guard-state": "83739c5208a8d6f3127f3062716bdeaf98911daf7ddc2afacb9cc59c91ac2d97",
+   "keys": "f50de148a0b2c21925c18cb65acc7a955801c82019e3fc92e1abea6edbdc3c93",
+   "worker-home": "bc750e71de8c5ef6a3280b7680316b5206dd0c5da60f695bb6d866405b244a97",
+   "workspace": "16dea3f5bfd31e4f17cfa3902b58a7f8d3bbcf52f557810afd1f773e810f2e79"
+  }
+13:19:05 PASS keep.same-rouh
+  
+  Rouh is removed from this computer
+    [!] rouh.land was not told, because Rouh was not running or is an older one. To let its address go, remove this Rouh on rouh.land, under Your Rouhs. If it had no rouh.land account, there is nothing to do.
+    Your rouh.land account is still there; delete it on rouh.land if you want.
+    WSL itself, your own Linux and .wslconfig stay as they are.
+13:19:15 PASS wipe
+13:19:17 PASS pc.as-before
+13:19:17 22 passed, 1 failed, 2 skipped
