@@ -249,7 +249,7 @@ On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
 | | Self-hosted | [Hosted](https://rouh.land/hosted/) |
 |---|---|---|
 | Price | Free | From EUR 88/month |
-| Where it runs | Your Mac or Linux server | A dedicated server of its own, kept on for you |
+| Where it runs | Your Mac or Linux server | A server of its own, kept on for you |
 | Your data | Stays on your machine | Stays on that server |
 | AI key | Bring your own | Bring your own |
 | Same software | ✅ | ✅ |
