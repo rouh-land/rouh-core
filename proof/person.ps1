@@ -21,16 +21,15 @@ import time
 from rouh.models import RouhBirth
 from rouh.web import firstrun
 u = firstrun.the_owner(); t = time.time()
-RouhBirth.objects.create(org_id=str(u.org_id), name="Stand In", tag="x", born_at=t, birth_key="standin", daily_public="x", daily_private="x", daily_since=t, recovery_public="x")
+RouhBirth.objects.create(org_id=str(u.org_id), name="Stand In", tag="x", born_at=t, birth_key="standin", daily_public="x", daily_private="x", daily_since=t, recovery_public="x", updated_at=t)
 firstrun._save(u, named_at=t); print("born")
 "@
 Start-Sleep 25
 Do-It @"
 import time
-from rouh import providerkeys
-from rouh.web import firstrun
+from rouh.web import claude_signin, firstrun
 u = firstrun.the_owner()
-providerkeys.save(str(u.org_id), "anthropic", "sk-ant-api03-this-is-a-stand-in-and-no-key-at-all", by="stand-in")
+claude_signin.keep_key("sk-ant-api03-this-is-a-stand-in-and-no-key-at-all")
 firstrun._save(u, keys={"anthropic": {"state": "ok", "last4": "tall", "at": time.time()}}, done_at=time.time()); print("key", firstrun.key_states(u))
 "@
 if ($mode -eq 'silent') { exit }

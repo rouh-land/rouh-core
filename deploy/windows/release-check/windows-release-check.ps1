@@ -140,7 +140,7 @@ $LOOK = @'
 import hashlib, json, re
 from rouh import birth
 from rouh.models import Spend, TranscriptMessage as M
-from rouh.web import firstrun
+from rouh.web import claude_signin, firstrun
 A, B, ADDRESS = 1, 2, "x"
 def words(content):
     try:
@@ -151,12 +151,14 @@ def words(content):
 out, u = {"owner": False, "reply": ""}, firstrun.the_owner()
 if u:
     row, keys = birth.current(str(u.org_id)), firstrun.key_states(u)
-    out.update(owner=True, test=(u.email or "").lower() == ADDRESS, born=bool(row), key="ok" in keys.values(), no_credit="no_credit" in keys.values())
+    out.update(owner=True, test=(u.email or "").lower() == ADDRESS, born=bool(row), key="ok" in keys.values() and claude_signin.has_key(), no_credit="no_credit" in keys.values())
     asked = [m for m in M.objects.filter(role="user", note=False).order_by("-id")[:40] if re.search(rf"\b{A}\b.*\b{B}\b", words(m.content), re.S)]
     if asked:
         q = asked[0]
-        said = " ".join(words(m.content) for m in M.objects.filter(root=q.root or q.id, role="assistant", notice=False, live=True).order_by("id")).strip()
-        made = Spend.objects.filter(session_id=q.session_id, ts__gte=q.ts - 600, output_tokens__gt=0).exclude(model="").order_by("-id").first()
+        got = list(M.objects.filter(root=q.root or q.id, role="assistant", notice=False, live=True).order_by("id"))
+        said = " ".join(words(m.content) for m in got).strip()
+        # What an answer cost is written as it ends, so it is this answer's and not an earlier one's.
+        made = got and Spend.objects.filter(session_id=q.session_id, ts__gte=got[-1].ts - 2, output_tokens__gt=0).exclude(model="").order_by("id").first()
         right = bool(re.search(rf"\b{A + B}\b", said)) and "Claude Code stopped:" not in said
         out.update(reply="real" if right and made else "no model" if right else "wrong" if said else "nothing", said=said[:160], model=made.model if made else "")
         same = [row.birth_key if row else "", str(u.pk), q.id, words(q.content), said]
