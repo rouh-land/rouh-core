@@ -8,6 +8,9 @@ in ``latest.json`` on the branch install-checks of the public repository. It is 
 
 - it failed: one item in the room's queue, a notice, and the room's own run that looks into a fault (`launch_room.fault`);
 - there is no result, or the newest is older than `STALE`: the same, said as "not run";
+- it stopped short of the first AI reply through no fault of the install (``stopped``, since 26 December 2026): this
+  month's AI money for it is used up, or Anthropic refuses its key: one item and a notice, and nobody looks for a fault.
+  Anthropic not answering is only on the room's Health page: the next night asks again;
 - it passed after that: the item is closed.
 
 A result that cannot be read just now changes nothing until it is `STALE`.
@@ -46,6 +49,12 @@ def fetch() -> dict | None:
         return None
 
 
+#: Why it can stop short with nothing wrong in the install, and whether somebody must do something about it.
+STOPPED = {"cap": ("This month's AI money for the test install is used up.", True),
+           "key": ("Anthropic refused the test's own key, or its credit is used up.", True),
+           "provider": ("Anthropic, the AI company, was not answering.", False)}
+
+
 def _when(text) -> float:
     try:
         return dt.datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
@@ -62,7 +71,7 @@ def _minutes(seconds) -> str:
 
 
 def judge(doc: dict | None, now: float, since: float = 0.0) -> dict:
-    """What the newest result says: state "pass", "fail" or "not run", with its words. Pure. `since`: when this Rouh
+    """What the newest result says: state "pass", "fail", "short" or "not run", with its words. Pure. `since`: when this Rouh
     first looked, so that a check that has just been put in is not called missed before its first night."""
     doc = doc or {}
     at = _when(doc.get("at"))
@@ -74,9 +83,17 @@ def judge(doc: dict | None, now: float, since: float = 0.0) -> dict:
         return out
     where = f"Rouh {doc.get('release')}, " if doc.get("release") else ""
     if doc.get("ok") is True:
-        return {**out, "state": "pass", "said": f"The whole install worked on {doc.get('os') or 'Linux'}, {where}in {out['minutes']}."}
+        reply = _minutes(doc.get("reply_seconds")) if doc.get("reply_seconds") else ""
+        to = f"to a first AI reply after {reply}" if reply else f"in {out['minutes']}"
+        return {**out, "state": "pass", "said": f"The whole install worked on {doc.get('os') or 'Linux'}, {where}{to}."}
     step = str(doc.get("failed_step") or "a step it did not name")[:80]
     why = " ".join(re.sub(r"[^\w\s.,:;()/'%+-]", " ", str(doc.get("said") or "")).split())[:240]
+    far = " ".join(re.sub(r"[^\w\s.,:;()/'%+-]", " ", str(doc.get("reached") or "")).split())[:80]
+    if doc.get("stopped") in STOPPED:
+        said, due = STOPPED[doc["stopped"]]
+        return {**out, "state": "short", "failed_step": step, "due": due,
+                "said": f"It did not reach a first AI reply. {said}" + (f" It got as far as: {far}." if far else "")}
+    why = f"{why} It got as far as: {far}." if far else why
     return {**out, "state": "fail", "failed_step": step, "due": True, "said": f"It stopped at: {step}. {why}".strip()}
 
 
@@ -91,6 +108,8 @@ def words(got: dict, looking: bool) -> dict:
         return {"title": "A test install of a new Rouh failed",
                 "body": f"{first} {what} This time it did not pass, so new people may meet the same problem.",
                 "details": f"**What the check said**\n\n{got['said']}"}
+    if got["state"] == "short":
+        return {"title": "The nightly test install could not ask the AI", "body": f"{what} {got['said']} Your own Rouh is not affected.", "details": ""}
     return {"title": "The nightly test install of a new Rouh did not run", "body": f"{first} {what} {got['said']}", "details": ""}
 
 
@@ -106,9 +125,10 @@ async def look(who, now: float, st: dict) -> dict:
         doc = st.get("install_doc") or {}
     keep["install_doc"] = doc
     got = judge(doc, now, float(keep["install_since"]))
-    mark = f"{got['state']}:{got['at']}"
+    # Used-up money or a refused key stays so for nights on end: told once, not every night.
+    mark = f"short:{doc.get('stopped')}" if got["state"] == "short" else f"{got['state']}:{got['at']}"
     if got["due"] and st.get("install_told") != mark:
-        title = "The test install failed" if got["state"] == "fail" else "The nightly test install did not run"
+        title = {"fail": "The test install failed", "short": "The test install could not ask the AI"}.get(got["state"], "The nightly test install did not run")
         links = [{"label": "What it said, on GitHub", "href": got["run"]}] if got["run"].startswith("https://github.com/") else []
         made = await asyncio.to_thread(lambda: room.ask("raise", key=KEY, area="health", title=title, level=1 if got["state"] == "fail" else 2,
                                                         what=got["said"], links=links))
@@ -122,7 +142,7 @@ async def look(who, now: float, st: dict) -> dict:
                 log.warning("nobody looks into the failed install yet: %s", exc)
         told = words(got, looking)
         await notices.notify(who=who, link=room.page_url(f"item/{ident}/"), link_label="Open the launch room", kind="rouh",
-                             key=f"launch-install-{mark}"[:120], phone_text=f"{told['title']}. {told['body']}"[:600], at_once=False, quiet=True, **told)
+                             key=f"launch-install-{got['state']}:{got['at']}"[:120], phone_text=f"{told['title']}. {told['body']}"[:600], at_once=False, quiet=True, **told)
     elif got["state"] == "pass" and st.get("install_item"):
         ident = int(st["install_item"])
         await asyncio.to_thread(lambda: room.ask("move", id=ident, state="done", note=f"It passed again. {got['said']}"))
