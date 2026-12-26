@@ -59,7 +59,7 @@ READS = ("read", "queue", "item", "mentions")
 WRITES = ("raise", "move", "sort", "mention", "mood", "source", "cost")
 ACTIONS = (*READS, *WRITES, "repair", "review")
 _FIELDS = ("id", "key", "area", "title", "level", "state", "what", "ask", "draft", "person", "links", "note", "told", "mood", "why", "url", "place",
-           "at", "text", "author", "points", "comments", "ok", "said", "eur_month", "since", "until", "source", "days",
+           "at", "text", "author", "points", "comments", "maybe", "judge", "ok", "said", "eur_month", "since", "until", "source", "days",
            "kind", "weight", "same_as", "on")
 
 
@@ -239,7 +239,7 @@ def round_due(st: dict, room: dict, now: float) -> str:
         return ""
     states, talk = room.get("states") or {}, room.get("talk") or {}
     out = ["items"] if int(states.get("new") or 0) or int(states.get("rouh") or 0) else []
-    if int(talk.get("unread") or 0) and now - float(st.get("talk_at") or 0) >= HOUR:
+    if int(talk.get("to_read", talk.get("unread")) or 0) and now - float(st.get("talk_at") or 0) >= HOUR:
         out.append("talk")
     return " ".join(out)
 
@@ -294,13 +294,18 @@ async def youtube() -> int:
     n = 0
     try:
         for q in ('"rouh.land"', "Rouh AI assistant"):
-            for v in await (yt.search_api(q, key, limit=15) if key else yt.search_scrape(q, limit=15)):
+            # The newest first: by relevance a new video stands behind years of songs called Rouh.
+            for v in await (yt.search_api(q, key, limit=25, order="date") if key else yt.search_scrape(q, limit=25)):
                 words = f"{v.title} {getattr(v, 'description', '') or ''}"
-                if re.search(r"rouh\.land|\brouh\b.{0,60}\b(ai|assistant|agent)\b|\b(ai|assistant|agent)\b.{0,60}\brouh\b", words, re.I | re.S):
-                    await asyncio.to_thread(lambda v=v, w=words: ask("mention", url=v.url, place="youtube", title=str(v.title)[:300],
-                                                                    text=w[:1500], author=str(getattr(v, "channel", "") or "")))
-                    n += 1
-        ok, said = True, f"{n} found"
+                if not re.search(r"rouh", words, re.I):
+                    continue
+                n += 1
+                when = str(getattr(v, "published", "") or "")
+                # rouh.land judges it like whatever else is found, so the word alone waits for the reader.
+                await asyncio.to_thread(lambda v=v, w=words, d=when: ask("mention", url=v.url, place="youtube", title=str(v.title)[:300], judge=True,
+                                                                        text=w[:1500], author=str(getattr(v, "channel", "") or ""),
+                                                                        **({"at": d + "T00:00:00Z"} if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else {})))
+        ok, said = True, f"{n} with the word"
     except Refused:
         raise
     except Exception as exc:  # noqa: BLE001 - said on the page, and looked again in six hours

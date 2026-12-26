@@ -3597,7 +3597,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "on them) or done (told: whether the person was told). sort (id, kind, level, weight, same_as): what it is, corrected. "
             "Nothing here sends anything: an answer goes to state send with its draft, and only the owner's own press on the item's page sends it. "
             "Never offer to send or post one, and never write to such a person by any other tool. "
-            "mentions (mood?): what is said elsewhere; mention (url, place, "
+            "mentions (mood?): what is said elsewhere, which Rouh reads every few minutes; mood other is what has the word and is not about our Rouh; mention (url, place, "
             "title) adds one, mood (id, mood, why) says how it reads. source (key, ok, said): a source you read yourself answered. "
             "cost (what, eur_month, since): something paid monthly. repair (id): a run that does what its owner said yes to on "
             "the item's page. review (on?): whether new messages are read and answers prepared, or switch it. Security is never discussed "
@@ -3608,8 +3608,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
                     "action": {"type": "string", "enum": ["read", "queue", "item", "mentions", "raise", "move", "sort", "mention",
                                                           "mood", "source", "cost", "repair", "review"]},
                     "id": {"type": "integer", "description": "The item's number, or for mood the mention's."},
-                    "key": {"type": "string", "description": "For raise: your own name for what it is about, such as mail:<thread>. For source: youtube, reddit, mailbox or review."},
-                    "area": {"type": "string", "enum": ["start", "accounts", "hosted", "health", "updates", "support", "security", "talk", "money", "polls"]},
+                    "key": {"type": "string", "description": "For raise: your own name for what it is about, such as mail:<thread>. For source: youtube, mailbox or review."},
+                    "area": {"type": "string", "enum": ["start", "accounts", "hosted", "health", "updates", "support", "security", "talk", "money"]},
                     "title": {"type": "string"}, "what": {"type": "string", "description": "What happened, in plain words."},
                     "level": {"type": "integer", "enum": [1, 2, 3], "description": "How soon: 1 now, 2 today, 3 when it fits."},
                     "weight": {"type": "integer", "enum": [1, 2, 3], "description": "How much it matters: 1 much to 3 little."},
@@ -3622,8 +3622,8 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
                     "draft": {"type": "string", "description": "What is ready for their yes: a reply, a statement, or facts."},
                     "told": {"type": "boolean"}, "person": {"type": "string"},
                     "links": {"type": "array", "items": {"type": "object", "properties": {"label": {"type": "string"}, "href": {"type": "string"}}}},
-                    "mood": {"type": "string", "enum": ["good", "plain", "bad", "question", "wrong", "unread"]}, "why": {"type": "string"},
-                    "url": {"type": "string"}, "place": {"type": "string", "description": "hn, reddit, youtube, x, github, news, blog, lobsters, mastodon, bluesky or other."},
+                    "mood": {"type": "string", "enum": ["good", "plain", "bad", "question", "wrong", "other", "unread"]}, "why": {"type": "string"},
+                    "url": {"type": "string"}, "place": {"type": "string", "description": "hn, reddit, youtube, x, github, news, blog, lobsters, mastodon, bluesky, lemmy, podcast, web or other."},
                     "at": {"type": "string"}, "text": {"type": "string", "description": "For mention: its words."}, "author": {"type": "string"},
                     "points": {"type": "integer"}, "comments": {"type": "integer"},
                     "ok": {"type": "boolean"}, "said": {"type": "string"},

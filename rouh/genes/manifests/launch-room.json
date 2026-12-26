@@ -30,7 +30,7 @@
    "reads status.rouh.land/state.json when rouh.land does not answer",
    "tells the owner at once of a leak, broken payments, a story taking off or a long outage, and of each new question",
    "takes letters written to rouh.land's published addresses out of creator@rouhmail.com every minute and hands them to rouh.land (POST /launch/mail); the originals stay in the mailbox",
-   "reads each new message once with a model that has no tools (rouh/launch_reader.py, on the Claude plan only) and prepares an answer; nothing is sent: only the owner's press on rouh.land's page sends",
+   "reads each new message, and each public post that may be about Rouh, once with a model that has no tools (rouh/launch_reader.py, on the Claude plan only), prepares an answer to the message and says how the post reads or that it is about something else; nothing is sent: only the owner's press on rouh.land's page sends",
    "starts a run for what the owner said Yes to on rouh.land's page, eight a day at most, and one to look into an outage its own checks saw, four a day at most; neither is given what people wrote"
   ],
   "accounts": [],
