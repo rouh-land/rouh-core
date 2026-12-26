@@ -6,6 +6,41 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.30.0 - 26 December 2026
+
+Commit `acd4750c77d8`. Changes the database: a Rouh saves a copy of it first.
+
+- The containers check covers connecting a robot from the screen
+- The robot steps start with Raspberry Pi and say what comes first
+- Connect a robot from the Devices page, and the Guide says what one needs
+- Mini Me: a cleared draft can be brought back, and nothing to do is a label over the box, not text in it
+
+## Rouh 1.29.0 - 26 December 2026
+
+Commit `9caafe28dd22`. Changes the database: a Rouh saves a copy of it first.
+
+- A new Rouh's memory reads a calendar from 90 days back, and everything ahead
+
+## Rouh 1.28.0 - 26 December 2026
+
+Commit `a5a03b803d74`. Changes an installation's settings.
+
+- Every job's report is written for somebody who has not followed the work, with links
+- The Beats check passes just after midnight too: its spend is dated now, not 30 seconds ago
+- The checks of main in about 15 minutes, and two commits checked at once
+- An update no longer takes one failed git call for a change put back
+- First run: the code that set a Rouh up is dead once it has its owner, and a sign-in code works once
+- First run: the setup code is replaced as soon as the owner is made, and once on an existing install
+- A file attached to a task opens or saves in Rouh for Mac and the phone apps
+- A download pressed in Rouh for Mac is saved, through the person's browser
+
+## Rouh 1.27.1 - 25 December 2026
+
+Commit `fa4f167a3c82`.
+
+- The nightly test install types the public command, not a saved copy of the installer
+- Changelog: Rouh 1.27.0 [skip ci]
+
 ## Rouh 1.27.0 - 25 December 2026
 
 Commit `0011e0ee93ec`. Changes the database: a Rouh saves a copy of it first.
