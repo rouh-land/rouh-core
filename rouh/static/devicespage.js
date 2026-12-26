@@ -55,13 +55,13 @@
     const d = new Date(t * 1000);
     return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   }
-  const kindOf = (p) => (p.platform === "ios" ? "iPhone" : p.platform === "android" ? "Android phone"
+  const kindOf = (p) => (p.platform === "ios" ? (/^iPad/.test(p.model || "") ? "iPad" : "iPhone") : p.platform === "android" ? "Android phone"
     : p.platform === "macos" ? "Mac" : p.platform === "chrome" ? "Chrome" : "phone");
   // A phone is reached by push and has the phone's permissions; a Mac (Rouh for Mac) keeps a line open
   // to Rouh instead, and its folders are chosen on the Mac itself.
   const isPhone = (p) => p.platform === "ios" || p.platform === "android";
   // "a Mac" / "a phone", and the app that shows the key print.
-  const noun = (p) => (p.platform === "macos" ? "Mac" : p.platform === "chrome" ? "browser" : isPhone(p) ? "phone" : "device");
+  const noun = (p) => (p.platform === "macos" ? "Mac" : p.platform === "chrome" ? "browser" : isPhone(p) ? (/^iPad/.test(p.model || "") ? "iPad" : "phone") : "device");
   const appOf = (p) => (p.platform === "macos" ? "Rouh for Mac" : p.platform === "chrome" ? "Rouh in Your Browser" : "Rouh Mobile");
   // "iPhone 16 Pro", or "iPhone" when the phone did not say its model; never "iPhone, iPhone 16 Pro".
   // An iPhone says its model as Apple's code ("iPhone15,3"); people know it by its name.
@@ -74,7 +74,7 @@
     "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
     "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max", "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus", "iPhone17,5": "iPhone 16e",
   };
-  const modelOf = (p) => IPHONES[p.model] || (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
+  const modelOf = (p) => IPHONES[p.model] || (/^iPad\d/.test(p.model || "") ? "iPad" : "") || (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
     : [kindOf(p), p.model].filter(Boolean).join(", "));
 
   // --- shapes (state is never colour alone) ---------------------------------------------------------
@@ -140,12 +140,12 @@
     const phones = live();
     const relay = DATA.relay || {};
     if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at) && phones.some((p) => isPhone(p) && p.push))
-      return ["Notifications can't reach your phone right now. ", "The service that hands them to Apple and Google is not answering, so they go to Telegram meanwhile. Nothing for you to do: each new one tries the phone again."];
+      return ["Notifications can't reach your devices right now. ", "The service that hands them to Apple and Google is not answering, so they go to Telegram meanwhile. Nothing for you to do: each new one tries again."];
     if (waiting().length) {
       const w = waiting()[0];
       return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
     }
-    if (pairing && pairing.expires_at > now() && inApp) return ["Pairing this phone with your Rouh. ", "The code works once, for 5 minutes."];
+    if (pairing && pairing.expires_at > now() && inApp) return ["Pairing this device with your Rouh. ", "The code works once, for 5 minutes."];
     if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, open it in Rouh for Mac, or copy it as the pairing code for Rouh in Your Browser. ", "It works once, for 5 minutes."];
     if (pairing) return ["The code ran out before a device used it. ", "Make a new one when your device is ready."];
     if (!phones.length) return ["No device is paired yet. ", "Press Add device to start."];
@@ -196,11 +196,11 @@
     if (asked) {
       const left = Math.max(0, Math.round((asked.expires_at || 0) - now()));
       box.replaceChildren(
-        el("h2", { id: "dvPairTitle", text: `A ${noun(asked)} asked to pair` }),
+        el("h2", { id: "dvPairTitle", text: `${noun(asked) === "iPad" ? "An" : "A"} ${noun(asked)} asked to pair` }),
         el("div", { class: "dv-ask" },
           el("p", { class: "dv-ask-title", text: asked.name }),
           el("dl", { class: "dv-facts" },
-            el("dt", { text: noun(asked)[0].toUpperCase() + noun(asked).slice(1) }), el("dd", { text: modelOf(asked) }),
+            ...(modelOf(asked) === noun(asked) ? [] : [el("dt", { text: noun(asked)[0].toUpperCase() + noun(asked).slice(1) }), el("dd", { text: modelOf(asked) })]),
             el("dt", { text: "Asked" }), el("dd", { text: ago(asked.created_at) }),
             el("dt", { text: "Key print" }), el("dd", { class: "dv-mono", text: asked.key_print }),
           ),
@@ -209,7 +209,7 @@
             el("button", { class: "dv-primary", type: "button", id: "dvConfirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, `Confirm this ${noun(asked)}`),
             el("button", { class: "dv-secondary", type: "button", id: "dvRefusePhone", onclick: () => act(asked, "refuse", `Refused. That ${noun(asked)} can't reach your Rouh.`) }, "Refuse"),
           ),
-          el("p", { class: "dv-clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
+          el("p", { class: "dv-clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), "."),
         ),
       );
       return;
@@ -250,16 +250,16 @@
   // In the app: no code to scan, the phone pairs itself through the code's link.
   function drawSelfPair(box, left, gone) {
     box.replaceChildren(
-      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Pair this phone" }),
+      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Pair this device" }),
       el("div", { class: "dv-pair-side" },
         el("p", { class: "dv-clock-words", text: gone
-          ? "A code works once, for 5 minutes. Make a new one to pair this phone."
-          : "This phone pairs itself: Rouh Mobile takes the code, shows a key print, and comes back here for you to confirm it." }),
+          ? "A code works once, for 5 minutes. Make a new one to pair this device."
+          : "This device pairs itself: the app takes the code, shows a key print, and comes back here for you to confirm it." }),
         gone ? null : el("div", { class: "dv-clock" },
           el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left.")),
         el("div", { class: "dv-pair-actions" },
           gone ? el("button", { class: "dv-primary", type: "button", onclick: start }, "Make a new code")
-               : el("a", { class: "dv-primary", id: "dvPairThis", href: pairing.link }, "Pair this phone"),
+               : el("a", { class: "dv-primary", id: "dvPairThis", href: pairing.link }, "Pair this device"),
           gone ? null : el("button", { class: "dv-secondary", type: "button", onclick: stopPairing }, "Close"))),
     );
   }
@@ -270,12 +270,12 @@
     const others = live().filter((p) => isPhone(p) && p.id !== tidy.id);
     box.replaceChildren(
       el("h2", { id: "dvPairTitle", text: `${tidy.name} is paired` }),
-      el("p", { class: "dv-clock-words", text: !others.length ? "No other phone is paired now. Press Done to go back to Rouh."
-        : others.length === 1 ? "Remove your other phone if you no longer use it. A removed phone signs out of Rouh and gets no more notifications."
-        : "Remove the phones you no longer use. A removed phone signs out of Rouh and gets no more notifications." }),
+      el("p", { class: "dv-clock-words", text: !others.length ? "No other phone or tablet is paired now. Press Done to go back to Rouh."
+        : others.length === 1 ? "Remove your other one if you no longer use it. It signs out of Rouh and gets no more notifications."
+        : "Remove the ones you no longer use. Each signs out of Rouh and gets no more notifications." }),
       !others.length ? null : el("ul", { class: "dv-tidy" }, ...others.map((p) => el("li", {},
         el("div", {}, el("p", { class: "dv-ask-title", text: p.name }),
-          el("p", { class: "dv-clock-words", text: `${modelOf(p)}. Last seen ${ago(p.last_seen_at)}.` })),
+          el("p", { class: "dv-clock-words", text: `${modelOf(p) === noun(p) ? "" : `${modelOf(p)}. `}Last seen ${ago(p.last_seen_at)}.` })),
         el("button", { class: "dv-secondary", type: "button", onclick: () => askRemove(p) }, "Remove")))),
       el("div", { class: "dv-pair-actions" },
         el("button", { class: "dv-primary", type: "button", id: "dvTidyDone", onclick: () => { const id = tidy.id; tidy = null; backToApp(id, false); } }, "Done")),
@@ -287,11 +287,11 @@
   const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
   function notifLine(p) {
-    if (!p.push) return state("warn", p.push_off_why ? "Off: the phone's push address ran out" : "Off: not allowed on the phone yet");
+    if (!p.push) return state("warn", p.push_off_why ? "Off: its push address ran out" : "Off: not allowed on it yet");
     // Allowed on the phone, but the service that delivers them is down (the line at the top says so): never a green On.
     const relay = DATA.relay || {};
     if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at))
-      return state("warn", "Allowed on the phone, but not reaching it right now (see the top of this page)");
+      return state("warn", "Allowed on it, but not reaching it right now (see the top of this page)");
     if (p.last_push_at && p.last_push_ok === false) return state("warn", `On, but the last one did not go (${ago(p.last_push_at)})`);
     return state("good", p.last_push_at ? `On, last one ${ago(p.last_push_at)}` : "On");
   }
@@ -299,10 +299,13 @@
   function drawPhones() {
     const list = $("#dvPhoneList");
     const phones = live();
-    $("#dvPhonesTitle").textContent = phones.every(isPhone) ? (phones.length === 1 ? "Your phone" : "Your phones")
+    $("#dvPhonesTitle").textContent = phones.every(isPhone) && !phones.some((p) => noun(p) === "iPad") ? (phones.length === 1 ? "Your phone" : "Your phones")
       : (phones.length === 1 ? `Your ${noun(phones[0])}` : "Your devices");
     $("#dvPhones").hidden = !phones.length;
-    $("#dvEmpty").hidden = Boolean(phones.length || waiting().length || pairing);
+    // In the app the three kinds, and where to get them, are not the question: this device is.
+    $("#dvEmpty").hidden = Boolean(inApp || phones.length || waiting().length || pairing);
+    // The app's own screens (its account, privacy, unpairing) are behind this page: the way back to them.
+    $("#dvApp").hidden = !inApp;
     patch(list, phones.map(phoneBlock));
     const gone = removed();
     $("#dvRemoved").hidden = !gone.length;
@@ -318,7 +321,7 @@
     const perms = el("div", { class: "dv-cmds-slot", "data-phone": p.id, "data-part": `cmds-${p.id}` });
     const head = renaming === p.id
       ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
-          el("label", { for: `dv-name-${p.id}`, text: "Name of this phone" }),
+          el("label", { for: `dv-name-${p.id}`, text: "Name of this device" }),
           el("input", { id: `dv-name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
           el("button", { class: "dv-primary", type: "submit" }, "Save"),
           el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
@@ -425,7 +428,7 @@
     const down = relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at);
     t.hidden = !live().some(isPhone);
     patch(t, [
-      "Notifications go through Rouh's push relay, the small service that hands them to Apple and Google. They are sealed on this Rouh for each phone, so the relay can't read them. ",
+      "Notifications go through Rouh's push relay, the small service that hands them to Apple and Google. They are sealed on this Rouh for each device, so the relay can't read them. ",
       down ? state("warn", `Not answering (last tried ${ago(relay.last_error_at)}); Telegram meanwhile.`)
            : relay.last_ok_at ? state("good", `Answered ${ago(relay.last_ok_at)}.`) : ""]);
   }
@@ -459,7 +462,7 @@
     }
   }
 
-  // The app takes rouh:// itself; the page's "Pair this phone" stays as the way in if it did not.
+  // The app takes rouh:// itself; the page's "Pair this device" stays as the way in if it did not.
   function openLinkInApp(link) {
     if (window.DEVICES_GO) window.DEVICES_GO(link); else location.href = link;
   }
@@ -533,7 +536,7 @@
   }
 
   // The bar above the app (index.html) that offers to pair this phone: "Not now" hides it for this visit.
-  // On Devices itself the page's own panel pairs the phone: one "Pair this phone" on screen, not two.
+  // On Devices itself the page's own panel pairs the phone: one "Pair this device" on screen, not two.
   function barHere(on) {
     const bar = document.getElementById("pairBar");
     if (!bar) return;

@@ -1345,13 +1345,13 @@
    "at": [
     "#pairBarGo"
    ],
-   "name": "Pair this phone",
-   "say": "Opens Devices in Settings to pair this phone with your Rouh. Once paired, the phone stays signed in, gets Rouh's notifications and can approve things with Face ID.",
+   "name": "Pair this device",
+   "say": "Opens Devices in Settings to pair this phone or tablet with your Rouh. Once paired, it stays signed in, gets Rouh's notifications and can approve things with Face ID.",
    "guide": [
     "mobile-pair"
    ],
    "first": {
-    "say": "Starts pairing this phone with your Rouh. A paired phone stays signed in, gets Rouh's notifications and can approve things with Face ID."
+    "say": "Starts pairing this phone or tablet with your Rouh. Once paired, it stays signed in, gets Rouh's notifications and can approve things with Face ID."
    },
    "area": "settings"
   },
@@ -1360,12 +1360,12 @@
     "#pairBarLater"
    ],
    "name": "Not now",
-   "say": "Hides the bar offering to pair this phone until you close this tab or browser session; it may show again next visit. You can pair any time from Settings, under Devices.",
+   "say": "Hides the bar offering to pair this device until you close this tab or browser session; it may show again next visit. You can pair any time from Settings, under Devices.",
    "guide": [
     "mobile-pair"
    ],
    "first": {
-    "say": "Hides the offer to pair this phone for this visit. You can pair it later from Devices in Settings."
+    "say": "Hides the offer to pair this device for this visit. You can pair it later from Devices in Settings."
    },
    "area": "settings",
    "where": "on the bar to pair a phone"
@@ -4402,6 +4402,21 @@
    "first": {
     "say": "Starts pairing a new phone, Mac or Chrome extension with your Rouh. It shows a code that works once for a few minutes: scan it with Rouh Mobile, open it in Rouh for Mac, or copy it into the extension.",
     "line": "Pair a new phone, Mac or browser extension"
+   },
+   "area": "settings"
+  },
+  "s4-devices-app-settings": {
+   "at": [
+    "#dvAppSettings"
+   ],
+   "name": "App settings",
+   "say": "Leaves Rouh for the Rouh app's own settings: your rouh.land account and subscription, what goes to the AI company, reporting a problem, and unpairing this device. Open Rouh there brings you back.",
+   "guide": [
+    "settings-connections#Devices",
+    "mobile-pair"
+   ],
+   "first": {
+    "say": "Opens the Rouh app's own settings: your account, your subscription, what goes to the AI company, and unpairing this device."
    },
    "area": "settings"
   },

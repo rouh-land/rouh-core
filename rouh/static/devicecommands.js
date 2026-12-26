@@ -384,10 +384,10 @@
       el("div", {}, el("p", { class: "dv-place-name", text: pl.name }),
         el("p", { class: "dv-dim", text: [`within ${pl.radius} m`, pl.since ? `${pl.state === "here" ? "Here" : "Left"} ${ago(pl.since)}` : "No arrive or leave yet"].join(" · ") })),
       el("button", { class: "dv-quiet-btn", type: "button", onclick: () => dropPlace(pl) }, "Remove"))))
-      : el("p", { class: "dv-dim", text: "No places yet. Name one, such as Home or Office, and the phone tells Rouh when you arrive or leave, even with the app closed." });
+      : el("p", { class: "dv-dim", text: "No places yet. Name one, such as Home or Office, and your device tells Rouh when you arrive or leave, even with the app closed." });
     patch(box, [
       el("h2", { id: "dvPlacesTitle", text: "Saved places" }),
-      el("p", { class: "dv-dim", text: "Coordinates stay in this Rouh; only place names are ever said to anyone. The phone needs Location: Always for this." }),
+      el("p", { class: "dv-dim", text: "Coordinates stay in this Rouh; only place names are ever said to anyone. The device needs Location: Always for this." }),
       list,
       el("form", { class: "dv-place-form", onsubmit: addPlace },
         el("label", { for: "dvPlName", text: "Name" }), el("input", { id: "dvPlName", required: true, maxlength: "60", placeholder: "Gym", autocomplete: "off" }),

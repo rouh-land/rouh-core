@@ -467,10 +467,10 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
      pair this phone here, without a second screen. In the page's flow above the app, so it pushes it down
      and covers nothing; "Not now" hides it for this visit (devicespage.js). {% endcomment %}
 {% if PHONE_UNPAIRED %}
-<div class="pair-bar" id="pairBar" role="region" aria-label="Pair this phone">
-  <p class="pair-bar-words">This phone isn't paired with <span class="rouh-name">{{ PHONE_UNPAIRED }}</span> yet. <span class="pair-bar-quiet">Pair it to get notifications and approve with Face ID.</span></p>
+<div class="pair-bar" id="pairBar" role="region" aria-label="Pair this device">
+  <p class="pair-bar-words">This device isn't paired with <span class="rouh-name">{{ PHONE_UNPAIRED }}</span> yet. <span class="pair-bar-quiet">Pair it to get notifications and approve with Face ID.</span></p>
   <div class="pair-bar-actions">
-    <a class="pair-bar-go" id="pairBarGo" href="/anatomy/connections/devices?pair=phone">Pair this phone</a>
+    <a class="pair-bar-go" id="pairBarGo" href="/anatomy/connections/devices?pair=phone">Pair this device</a>
     <button type="button" class="pair-bar-later" id="pairBarLater">Not now</button>
   </div>
 </div>
@@ -4329,7 +4329,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  devicespage.js draws it from /api/devices/phones while it shows. {% endcomment %}
             <div class="dv" id="dvPage">
               <header class="dv-head">
-                <p class="dv-verdict" id="dvVerdict" aria-live="polite">Looking for your phones...</p>
+                <p class="dv-verdict" id="dvVerdict" aria-live="polite">Looking for your devices...</p>
                 <div class="dv-add" id="dvAdd">
                   <button type="button" class="dv-primary" id="dvAddPhone" aria-describedby="dvAddKinds">Add device</button>
                   <p class="dv-add-kinds" id="dvAddKinds">Mobile, desktop or browser extension</p>
@@ -4346,6 +4346,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 </ul>
                 <p>Each device holds its own key, and you can remove it here at any time.</p>
               </section>
+              {% comment %} In Rouh Mobile only (devicespage.js): the app's own Settings, step 218-35. {% endcomment %}
+              <p class="dv-travel" id="dvApp" hidden><a class="dv-secondary" id="dvAppSettings" href="rouh://settings">App settings</a></p>
               <section class="dv-phones" id="dvPhones" aria-labelledby="dvPhonesTitle" hidden>
                 <h2 id="dvPhonesTitle">Your phones</h2>
                 <div id="dvPhoneList" class="dv-phones"></div>

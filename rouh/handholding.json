@@ -2295,7 +2295,7 @@
       "On your computer, open the menu, then Anatomy (Settings), then Connections, then Devices, and press Add device. A code appears. It works once, for 5 minutes.",
       "In Rouh on the phone, press Scan the code and point it at the code. If the app shows your Rouhs first, press Scan a code instead.",
       "The phone shows up on Devices with a key print, a short code. Check it is the same as the one on the phone, then press Confirm. Press Refuse for anything you did not just pair.",
-      "No computer near you? Press I have a Rouh on the phone and sign in with the email of your rouh.land account and the six-digit code it gets. Press Pair this phone beside your Rouh, then Confirm this phone on the page that opens.",
+      "No computer near you? Press I have a Rouh on the phone and sign in with the email of your rouh.land account and the six-digit code it gets. Press Pair this device beside your Rouh, then Confirm on the page that opens.",
       "On the phone, allow notifications. Back on Devices, press Send a test: it arrives within a few seconds. The next tip says what notifications bring.",
       "Each phone on Devices has Rename and Remove. Remove cuts it off at once: its next request is refused and it is signed out. Log out inside the app also ends the pairing, so to use that phone again, pair it again.",
       "What Rouh may then ask your phone, and how you limit it, is in the tip What Rouh can ask your phone, later in this topic."
@@ -2468,11 +2468,11 @@
      "minutes": 3,
      "optional": true,
      "summary": [
-      "Name the places that matter, such as Home or Office, and the phone tells Rouh when you arrive or leave, even with the app closed."
+      "Name the places that matter, such as Home or Office, and your device tells Rouh when you arrive or leave, even with the app closed."
      ],
      "how": [
       "On Devices, under Saved places, write a name, the latitude and longitude, and a radius in metres, and press Add place.",
-      "Press Send these places to your phone. The phone needs Location set to Always for this.",
+      "Press Send these places to your phone. The device needs Location set to Always for this.",
       "Each place shows when you last arrived or left.",
       "The coordinates stay in your Rouh. Anyone else is only ever told a place's name, such as arrived at Office, never where it is."
      ],
