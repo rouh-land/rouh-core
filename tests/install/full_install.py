@@ -273,7 +273,10 @@ print(json.dumps({"limit": held["daily"], "stops": held["at_limit"], "still_on":
 MODEL = """
 import json
 from rouh import freechat, modeldefaults, tenancy
+from rouh.config import config
 from rouh.web import firstrun
+# The running Rouh was given the key while it ran, which a process started beside it does not see: here only that there is one.
+object.__setattr__(config, "anthropic_api_key", config.anthropic_api_key or "given")
 me = str(firstrun.the_owner().pk)
 with tenancy.speaking(tenancy.Tenancy().identity_of(me)):
     now = modeldefaults.Now()
