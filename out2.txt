@@ -1,0 +1,83 @@
+**********************
+PowerShell transcript start
+Start time: 20261226050601
+Username: runnervm6bgbx\runneradmin
+RunAs User: runnervm6bgbx\runneradmin
+Configuration Name: 
+Machine: runnervm6bgbx (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\8ff5e4aa-1c7c-4891-9110-f9b3463e7c64.ps1'
+Process ID: 8412
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26200
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+{
+  "channel": "stable",
+  "commit": "4d9107466e01f02589322e6793e4f669d68963f4",
+  "contents": {
+    "arm64": {
+      "arch": "arm64",
+      "built": "2026-12-25T16:40:01Z",
+      "compose": "5.8.1-1~debian.13~trixie",
+      "containerd": "2.4.3-1~debian.13~trixie",
+      "debian": "13.7",
+      "docker": "5:29.10.2-1~debian.13~trixie",
+      "python": "3.13.5",
+      "version": "20261225163923"
+    },
+    "x64": {
+      "arch": "amd64",
+      "built": "2026-12-25T16:39:59Z",
+      "compose": "5.8.1-1~debian.13~trixie",
+      "containerd": "2.4.3-1~debian.13~trixie",
+      "debian": "13.7",
+      "docker": "5:29.10.2-1~debian.13~trixie",
+      "python": "3.13.5",
+      "version": "20261225163923"
+    }
+  },
+  "format": 1,
+  "images": {
+    "arm64": {
+      "file": "rouh-wsl-20261225163923-arm64.wsl",
+      "sha256": "b6b7159ee381d958a03f24b897ed4f014a6dd41e8c447d9d6050363e118cda69",
+      "size": 168661284,
+      "url": "https://github.com/rouh-land/rouh-core/releases/download/wsl-20261225163923/rouh-wsl-20261225163923-arm64.wsl"
+    },
+    "x64": {
+      "file": "rouh-wsl-20261225163923-x64.wsl",
+      "sha256": "5f1856b22d322e152aac4471ba046c2b1dacdb88138b4c25279ef02d7ed68244",
+      "size": 177793185,
+      "url": "https://github.com/rouh-land/rouh-core/releases/download/wsl-20261225163923/rouh-wsl-20261225163923-x64.wsl"
+    }
+  },
+  "kind": "rouh-wsl-image",
+  "min_wsl": "2.0.0",
+  "released": "2026-12-25T16:50:24Z",
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51815940826",
+  "version": 20261225163923
+}
+
+
+
+
+
+
+import exit 1
+
+boot exit 1
+
+
+kernel []
+PS>$global:?
+False
+**********************
+PowerShell transcript end
+End time: 20261226050602
+**********************

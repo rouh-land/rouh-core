@@ -1,0 +1,45 @@
+**********************
+PowerShell transcript start
+Start time: 20261226050547
+Username: runnervm6bgbx\runneradmin
+RunAs User: runnervm6bgbx\runneradmin
+Configuration Name: 
+Machine: runnervm6bgbx (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\33cb4b9b-9c0d-4e40-ac0d-a8f15f1e3453.ps1'
+Process ID: 2388
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26200
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+model Virtual Machine hypervisor True memory 16
+Cobalt 100 vt False slat False
+Microsoft Windows 11 Enterprise
+
+Name         Free
+----         ----
+C    130611814400
+D    236100141056
+Temp 130611814400
+
+
+FeatureName                         State
+-----------                         -----
+VirtualMachinePlatform            Enabled
+Microsoft-Windows-Subsystem-Linux Enabled
+Microsoft-Hyper-V                 Enabled
+
+
+
+
+PS>$global:?
+False
+**********************
+PowerShell transcript end
+End time: 20261226050600
+**********************
