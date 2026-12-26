@@ -3,5 +3,7 @@
 *
 !guard/
 !bin/rouh-catch-up
+!rouh/release_signature.py
+!rouh/code_release_keys.json
 guard/**/__pycache__
 guard/README.md

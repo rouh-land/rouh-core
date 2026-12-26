@@ -34,7 +34,7 @@ var DB = 'rouh-offline';
 var MOST = 5 * 1024 * 1024;
 
 /* The page's own addresses, which are all one page (`rouh/project/urls.py`). */
-var NEVER = /^\/(login|logout|admin|api|auth|hooks|internal|p|shared|join|a|static|healthz|sw\.js|attachments|mail|settings\/mail-alerts\/log|gaps|workspace)(\/|$)/;
+var NEVER = /^\/(login|logout|admin|api|auth|hooks|internal|p|shared|join|a|static|healthz|sw\.js|attachments|mail|settings\/mail-alerts\/log|gaps|workspace|rescue)(\/|$)/;
 /* What the canvas reads, kept for reading with no connection: the task browser, a task's page
    and its steps' pages, the cards, the decisions, Clockwork, the goals, the Control Room, and
    the quests with each quest's own page. */

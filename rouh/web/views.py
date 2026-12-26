@@ -35,7 +35,7 @@ from rouh import (addressing, artifacts, askai, attachments, comments, conversat
                   stopping, switches,
                   turnrecords,
                   uploads, usage, waiting)
-from rouh import restarts
+from rouh import rescuepage, restarts
 from rouh.ai_companies import COMPANIES
 from rouh.config import config, effort_for, luna_ready, model_name
 from rouh.version import BUILD, REVISION, VERSION, get_version
@@ -1719,6 +1719,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         # The number of the release this Rouh's code is on (task 98, gap G10), else main's.
         "VERSION": _release_number() or VERSION,
         "REVISION": REVISION or "local",
+        # Where a screen that does not open sends its person: the protected core's page.
+        "RESCUE": rescuepage.address(),
         # The marker itself has room for a hash and nothing else. The date is
         # what makes the hash mean something, so it goes in the tooltip.
         "BUILD_DETAIL": get_version()["human_readable"],
@@ -3108,9 +3110,12 @@ def server_error(request: HttpRequest):
                             f"Reload to try again. Reference: {ref} ({at}).", status=500,
                             content_type="text/plain; charset=utf-8")
     page = _SERVER_ERROR_PAGE.replace("{ref}", escape(ref)).replace("{at}", escape(at)).replace(
-        "{where}", escape(details["where"]))
+        "{where}", escape(details["where"])).replace("{rescue}", _RESCUE_LINK if rescuepage.address() else "")
     return HttpResponse(page, status=500, content_type="text/html; charset=utf-8")
 
+
+#: The way to the rescue page, where this Rouh's protected core has one (`rouh/rescuepage.py`).
+_RESCUE_LINK = '\n<p>If it stays like this: <a href="/rescue" style="color:var(--accent)">open the rescue page</a>.</p>'
 
 #: The page of a 500 (`server_error`): self-contained, because when the server is failing its templates and
 #: static files may be what failed. Both themes; no request goes anywhere.
@@ -3143,7 +3148,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outlin
 <h1>Something went wrong on Rouh's side.</h1>
 <p>This page could not be shown. Nothing you saved is lost. Reload to try again; if it happens again, give whoever
 helps you the reference below.</p>
-<a class="go" href="">Reload</a>
+<a class="go" href="">Reload</a>{rescue}
 <details><summary>Details</summary>
 <pre>Service: Rouh's server
 Where in Rouh: {where}

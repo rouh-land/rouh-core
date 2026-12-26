@@ -49,6 +49,8 @@ class Doctor:
         self.failing_since: float | None = None
         self.last_ok: float | None = None
         self.acted: dict | None = None
+        #: The look at the screen (opened.py), which knows whether the data fits the version before.
+        self.opened = None
 
     def status(self) -> dict:
         return {"watching": self.url, "patience_minutes": round(PATIENCE / 60, 1),
@@ -83,7 +85,19 @@ class Doctor:
         said = (f"Rouh did not answer for {minutes} minute{'s' if minutes != 1 else ''} after the change “{cur['why'][:120]}” "
                 f"(undo point {cur['n']}), so the doctor put its code back to undo point {back['n']}. "
                 "Your data was not touched. The change is kept, and Changes can put it back.")
+        fit = await self.opened.fits(cur, back) if self.opened is not None else {}
+        if fit.get("unknown"):
+            return None             # the database does not answer either: asked again at the next look
         self.changes.mark_doctored(cur["n"])
+        if self.opened is not None:
+            if not fit.get("ok"):
+                # The version before could not use the data as it is now: it would only stop too, or write wrongly.
+                self.opened.unsafe(cur, fit)
+                return None
+            if fit.get("defaults"):
+                from . import datafit
+
+                await asyncio.to_thread(datafit.make_fit, fit["defaults"])
         got = await self.changes.undo(back["n"], by="the doctor", kind="doctor", said=said)
         self.acted = {"at": now, "from": cur["n"], "to": back["n"], "said": said, "ok": got.get("ok")}
         self.failing_since = None

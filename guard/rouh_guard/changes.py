@@ -146,7 +146,34 @@ class Changes:
         _git("fetch", "-q", str(self.code), f"{commit}:refs/points/{n}", cwd=self.history, check=True)
 
     def _move(self, commit: str) -> None:
-        """/code's main to `commit`, its working files to match, nothing of anyone's lost."""
+        """/code's main to `commit`, its working files to match, nothing of anyone's lost.
+
+        The guard's own record says so while it goes on (``moving``): a machine that stops half way
+        through leaves some of the new files and some of the old, and git's own lock. The next start
+        knows it from work of anyone's, and finishes it (``_finish_move``)."""
+        self.data["moving"] = {"to": commit, "at": _now()}
+        self._save()
+        self._move_now(commit)
+        self.data.pop("moving", None)
+        self._save()
+
+    def _finish_move(self) -> str:
+        """A move that was cut off, brought to the undo point that should run; what was done, in words."""
+        if not self.data.get("moving"):
+            return ""
+        cur = self.point(self.data.get("current"))
+        for name in ("index.lock", "HEAD.lock", "refs/heads/main.lock"):
+            (self.code / ".git" / name).unlink(missing_ok=True)
+        if cur is None:
+            self.data.pop("moving", None)
+            return ""
+        self._move(cur["commit"])
+        said = f"A change was cut off while its files were being put in place, so /code is whole again as undo point {cur['n']}."
+        self._event("whole-again", said, point=cur["n"])
+        self._save()
+        return said
+
+    def _move_now(self, commit: str) -> None:
         if not self.resolve(commit):
             n = next((p["n"] for p in self.data["points"] if p["commit"] == commit), None)
             if n is None:
@@ -198,6 +225,10 @@ class Changes:
                                             "by": "the protected core", "checked": None})
                 self.data["current"] = 1
                 self._event("first", f"Undo point 1 is {head[:12]}, the code this Rouh started with.")
+        try:
+            self._finish_move()
+        except (RuntimeError, OSError) as exc:
+            log.error("a move that was cut off could not be finished yet: %s", exc)
         self._save()
         if self.data["pending"]:
             asyncio.create_task(self._retry_pending())
@@ -342,6 +373,8 @@ class Changes:
 
     async def verify(self, who: str) -> dict:
         """The start scripts ask before they run /code: is it the undo point that should run?"""
+        async with self.lock:
+            whole = self._finish_move()
         cur = self.point(self.data.get("current"))
         head = self.head()
         if not head:
@@ -349,7 +382,7 @@ class Changes:
         if cur is None:
             await self.start()
             cur = self.point(self.data.get("current"))
-        said = []
+        said = [whole] if whole else []
         if not self.clean():
             async with self.lock:
                 kept = self._set_aside("set-aside")

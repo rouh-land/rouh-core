@@ -1,0 +1,14 @@
+# States
+
+MUST
+1. The newest version does not open, an older one did: go back is the filled button.
+2. Going back would not fit the data: it says so, and Update now is the filled button.
+3. Rouh works: Open Rouh is the filled button.
+4. Rouh is not running, or is starting.
+5. Something is going on (going back, updating): no second press possible.
+6. Rouh put itself back already: said plainly.
+7. Signed out; a wrong code.
+8. The repair part does not answer: only start again and the report are offered.
+
+SHOULD
+- No earlier version (a new Rouh). No newer version to take. The database does not answer. A last action that failed, and why.

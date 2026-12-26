@@ -61,6 +61,15 @@ services:
     healthcheck: {start_interval: 1s}
   guard:
     healthcheck: {start_interval: 1s}
+    networks: [db, workers, guard-check, standins]
+    # An install's protected core asks rouh.land and GitHub; this one the stand-ins (checks_updates.py), so no
+    # check ever takes a real release (rescue.release).
+    environment:
+      ROUH_CODE_RELEASE_URL: ${ROUH_CODE_RELEASE_URL}
+      ROUH_CODE_TARBALL: ${ROUH_CODE_TARBALL}
+      ROUH_CODE_MASTER: ${ROUH_CODE_MASTER}
+      ROUH_CODE_RELEASE_KEY: ${ROUH_CODE_RELEASE_KEY}
+      ROUH_GUARD_NEWER_BROKEN: ${ROUH_GUARD_NEWER_BROKEN}
   browser:
     healthcheck: {start_interval: 1s}
 

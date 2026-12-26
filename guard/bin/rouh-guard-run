@@ -83,7 +83,7 @@ def main(argv: list[str]) -> int:
             start = int(opts[opts.index("--since") + 1])
         except (IndexError, ValueError):
             pass
-    child = subprocess.Popen(cmd, start_new_session=True)
+    child, began = subprocess.Popen(cmd, start_new_session=True), time.monotonic()
     stopping = {"why": ""}
     # Started again in place rather than by restarting the container (see above).
     in_place = who == "worker"
@@ -129,6 +129,14 @@ def main(argv: list[str]) -> int:
     if step:
         # A step stopped by Docker must not let the start go on to the server.
         return 143 if stopping["why"] else code
+    if who == "core" and not stopping["why"] and os.path.isdir(os.environ.get("ROUH_RESCUE_RUN", "/run/rouh-rescue")):
+        # Rouh ended by itself. When it hardly ran, the container waits half a minute before it goes, with
+        # the rescue page on Rouh's port (guard/rescue): a Rouh that cannot start has a page that answers.
+        words = "It stopped right after it started." if time.monotonic() - began < 60 else ""
+        if words:
+            stay = subprocess.Popen(["/opt/venv/bin/python", "-I", str(Path(__file__).with_name("rouh-rescue")), "down", words])
+            while stay.poll() is None and not stopping["why"]:
+                time.sleep(0.5)
     return 0 if stopping["why"] else code
 
 

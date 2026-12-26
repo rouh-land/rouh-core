@@ -226,7 +226,7 @@ def deploy_keeps_runs(s: Stack) -> None:
     holder = _alive(s, held)
     program = _alive(s, "^python -m one.program")
     expect(holder and program, f"no holder ({holder}) or program ({program}) to watch")
-    r = s.run("guard", """python3 - <<'PY'
+    bump = """python3 - <<'PY'
 import json, os
 p = os.path.join(os.environ.get("ROUH_GUARD_SIGNAL", "/run/guard-signal"), "state.json")
 d = json.load(open(p))
@@ -235,14 +235,20 @@ open(p + ".t", "w").write(json.dumps(d))
 os.chmod(p + ".t", 0o644)
 os.replace(p + ".t", p)
 print("bumped", d["restart"])
-PY""")
+PY"""
+    r = s.run("guard", bump)
     expect("bumped" in r.stdout, f"the worker's signal could not be moved: {(r.stdout + r.stderr)[-300:]}")
-    end = time.time() + 120
+    end, again = time.time() + 120, time.time() + 20
     now: list[str] = []
     while time.time() < end:
         now = _alive(s, "^python -m one.program")
         if now and now != program:
             break
+        if time.time() > again:
+            # The guard writes this file itself, from its own record, whenever it notes something (a screen that
+            # opened, say), and that may take this check's own mark away before the worker has read it.
+            s.run("guard", bump)
+            again = time.time() + 20
         time.sleep(3)
     expect(now and now != program, f"the one program was not started again: {program} then {now}; "
            f"the worker's log: {s.logs('worker', 40)[-800:]}")

@@ -121,6 +121,21 @@ def _browser(s: Stack, phase: str, expected: list[str] | None = None) -> None:
         Path(s.out / ("updates-" + phase + "-mcp.txt")).write_text("\n\n".join(transcript))
 
 
+#: Signs a stand-in release with the stack test's own key (ROUH_CODE_RELEASE_KEY in settings.env); nothing but
+#: this test believes it.
+SIGN = """
+import hashlib, sys
+sys.path.insert(0, "/code/rouh")
+import release_signature
+def sign(row, database=False):
+    row["number"] = "0.0.%d" % (row["version"] % 1000000)
+    row["signed"] = release_signature.sign_ed25519({"kind": release_signature.KIND, "format": 1, "commit": row["commit"], "number": row["number"],
+        "since": "", "live_since": row["live_since"], "signed_at": row["released_at"], "notes": row["notes"], "database": database, "settings": False},
+        hashlib.sha256(b"rouh stack test releases").digest(), "installation")
+    return row
+"""
+
+
 def _release(s: Stack, n: int, script: str) -> str:
     """A release built in the stand-ins from this Rouh's first commit (n=1) or the release before,
     served at standins:9021; its commit."""
@@ -139,13 +154,15 @@ sha=$(git rev-parse HEAD)
 git -C /tmp/git/rouh-core.git fetch -q /tmp/rel +HEAD:refs/heads/main
 mkdir -p {SERVE}/mac/code {SERVE}/tarball
 git archive --format=tar.gz --prefix=rouh-core-$sha/ $sha > {SERVE}/tarball/$sha
-python3 - "$sha" <<'PY'
+python - "$sha" <<'PY'
+{SIGN}
 import json, sys, os
 sha = sys.argv[1]
 path = "{SERVE}/mac/code/release.json"
 old = json.load(open(path)) if os.path.exists(path) else {{"recent": []}}
 row = {{"commit": sha, "version": 20261112000000 + {n}, "released_at": "2026-11-1{n}T03:00:00Z",
        "live_since": "2026-11-1{n - 1}T03:00:00Z", "notes": ["Stack release {n}"]}}
+sign(row)
 json.dump({{"ok": True, **row, "recent": [row] + old.get("recent", [])}}, open(path, "w"))
 PY
 if ! (exec 3<>/dev/tcp/127.0.0.1/9021) 2>/dev/null; then
@@ -273,8 +290,9 @@ print("chat=" + (AppState.objects.filter(key={_UPDATES_CHAT}).values_list("value
     return found[-1] if found else "conversation"
 
 
-def _general_says(s: Stack, words: str, limit: float = 180) -> str:
-    """The newest message with `words` in the chat Rouh's updates are said in (`_updates_chat`)."""
+def _general_says(s: Stack, words: str, limit: float = 600) -> str:
+    """The newest message with `words` in the chat Rouh's updates are said in (`_updates_chat`). It is said once a
+    browser has opened the screen on the new version, which is a minute or more after Rouh answers."""
     end = time.time() + limit
     while time.time() < end:
         chat = _updates_chat(s)
@@ -575,6 +593,7 @@ def _sensitive(s: Stack) -> None:
            f"no protected backup, rehearsal or counts: {records[-1000:]}")
     copies = s.py("guard", "from pathlib import Path\nprint(list(Path('/guard').glob('rehearsal-*')))").stdout
     expect(copies.strip() == "[]", f"the private real-data copy was not removed: {copies}")
+    _general_says(s, "Adapted for this Rouh:")      # said once the screen has opened on it
     _browser(s, "security-and-database", ["Adapted for this Rouh", "Stack release 3", "Stack release 4"])
 
 

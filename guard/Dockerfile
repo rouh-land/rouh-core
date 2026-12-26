@@ -11,7 +11,7 @@
 #
 #   docker buildx build -f guard/Dockerfile -t rouh-guard .
 #
-# Built from the top of the repository; only guard/ and bin/rouh-catch-up are read
+# Built from the top of the repository; only guard/, bin/rouh-catch-up and the release check are read
 # (guard/Dockerfile.dockerignore).
 
 ARG PYTHON_IMAGE=python:3.12.15-slim-trixie
@@ -23,6 +23,8 @@ RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 COPY --chown=root:root guard /opt/rouh-guard
 # The catch-up the Unstuck button runs (rouh_guard/unstuck.py): the core's own copy, never the Rouh's.
 COPY --chown=root:root bin/rouh-catch-up /opt/rouh-guard/bin/rouh-catch-up
+# What makes a release one of the makers' (rouh_guard/releases.py): the check and its keys, likewise.
+COPY --chown=root:root rouh/release_signature.py rouh/code_release_keys.json /opt/rouh-guard/rouh_guard/
 RUN find /opt/rouh-guard -name __pycache__ -prune -exec rm -rf {} + \
  && rm -rf /opt/rouh-guard/policy/fixtures \
  && chmod -R a+rX,go-w /opt/rouh-guard \

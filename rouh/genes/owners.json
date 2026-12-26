@@ -2120,7 +2120,9 @@
     "deploy/host/model-drops/**",
     "bin/rouh-github",
     "rouh/checkface.py",
-    "rouh/guardface.py"
+    "rouh/guardface.py",
+    "rouh/rescuepage.py",
+    "designs/rescue/**"
    ]
   },
   "changes": {

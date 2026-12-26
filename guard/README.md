@@ -23,6 +23,8 @@ Petar's rule since this day: **a gene may change Rouh in any way except the prot
 | `bin/rouh-core-entrypoint`, `bin/rouh-workers-entrypoint`, `bin/rouh-guard-run` | How the core and the worker start: the core asks the guard first (`verify`), and both run their program under `rouh-guard-run`, which starts it again when the guard puts other code in place. |
 | `rouh_guard/deploywait.py`, `bin/rouh-deploy-wait` | No deploy cuts a chat answer: before a restart, wait until Rouh says no answer is in progress (`rouh/answers_now.py` keeps the count), ten minutes at most; `rouh-guard-run` runs it in the containers and `update-all.sh` on a server (below). |
 | `rouh_guard/unstuck.py`, `bin/rouh-catch-up` | Unstuck (core 1.2, task 98, gap G20): the owner's press on Meta, Changes when the Rouh's update is stuck behind a change it cannot take. A full copy of the database first (`/guard/unstuck/<time>/before.dump`, the newest three kept), then the core's own copy of `bin/rouh-catch-up --stuck`, built into this image (never the Rouh's copy in `/code`), as one undo point through the change step; how it went is in `status`'s `unstuck`. `rouh-guard unstuck-restore <time>`, with the core stopped, puts the database back as it was before. |
+| `rescue/`, `bin/rouh-rescue`, `front/`, `bin/rouh-frpc` | The rescue page, `/rescue` on every Rouh (core 1.3, below): a small service beside Rouh's server in the core's container, the door in front of that server, and frp's client told to it first. |
+| `rouh_guard/opened.py`, `opencheck.py`, `datafit.py`, `releases.py` | Whether the screen of the code that runs opens in a real browser, what follows when it does not, whether the data fits an older version, and which release is the newest signed one (core 1.3, below). |
 | `bin/rouh-propose` | For a run in the worker: hands the commits of its clone of the code to the guard through Rouh, and waits for the answer. |
 | `bin/rouh-code-install` | A Rouh's first start: the newest tested Rouh into `/code`, free, with no account (the commit from rouh.land's signed record or the signed release, the code from the public GitHub repository), and the libraries it needs into `/extra`. |
 | `bin/rouh-keys`, `bin/rouh-extra-pip`, `bin/rouh-guard-install` | Keys into the keys volume; a library into `/extra`; these files into a volume. |
@@ -35,7 +37,7 @@ The Rouh's code never imports it. It talks to it through four numbered contracts
 | Contract | Way | Carries |
 |---|---|---|
 | keys 1 | HTTP, `http://keyproxy:8080/anthropic/...`, `/openai/...`, `/health` | model calls, with the key added on the way out |
-| changes 1 | the socket `/run/guard/guard.sock`, one line of JSON a request and one a reply | `status`, `points`, `propose {commit, why}`, `undo {point}`, `verify {who}`, `gene {fn, ...}`, `unstuck {by}` (1.2) |
+| changes 1 | the socket `/run/guard/guard.sock`, one line of JSON a request and one a reply | `status`, `points`, `propose {commit, why}`, `undo {point}`, `verify {who}`, `gene {fn, ...}`, `unstuck {by}` (1.2), `rescue`, `go_back {by}`, `update_now {by}`, `look`, `open_check`, `open_check_session` (1.3) |
 | check 1 | the last line a check prints, `ROUH-CHECK {json}` | passed, failed with reasons, known gaps |
 | checkface 1 | `rouh/checkface.py` in the Rouh's code | the few calls the frozen security checks make |
 
@@ -111,6 +113,46 @@ Deploys are not grouped: each waits only for the answers in progress when it com
 - A Rouh that keeps no count (not running, not answering, or from before this) is not waited for.
 
 Checked in the containers by `core.deploy-waits-for-answers` (CONTAINERS.md). Not yet waiting: a whole-stack update by `deploy/container/linux_stack.py update`, which replaces the images.
+
+## The rescue page (core 1.3, 26 December 2026)
+
+Petar, 26 December 2026: "Even if the screen is completely broken, there should always be a way to get into a Rouh and fix it, without touching the machine."
+An update stopped partway had left a Rouh that answered every health check while its screen was drawn and nothing on it answered a press.
+
+`/rescue` on a Rouh's own address is drawn by `rescue/page.py` and served by `rescue/service.py`, from this image, so no change of the Rouh's own code reaches it.
+It is plain HTML with its own style and script inside, works with scripts off, and asks for no file of Rouh's.
+
+- **How it is there when Rouh is not.** The service runs in the core's container from the first line of the start script (`bin/rouh-core-entrypoint`). While Rouh's server is not on port 8021 the service is: every other address then says "Rouh is starting" or "Rouh is not running", with the way to `/rescue`. When the server starts, `front/sitecustomize.py` (loaded by Python itself, before any of the Rouh's code) takes the port over from it and hands every request for `/rescue` to the service, before the Rouh's code sees it.
+- **Through the relay too.** While Rouh's own tunnel is not there the service opens it with the settings Rouh last had; `bin/rouh-frpc` ends that one before Rouh's begins.
+- **A server that hangs** holds the port and answers nothing. The service asks it every ten seconds, and after three minutes without an answer starts Rouh again.
+- **Who gets in: the owner, nobody else.** By the code Rouh emails, the password, or a sign-in this browser already has. There is no other key: not the makers', not the machine's, not a link. Every press is a form with a token of that sign-in, from this address only. While the database does not answer, a browser that was signed in before still gets in (`people.py` keeps hashes, never the sign-in itself).
+- **What it offers.** Go back to the last version whose screen opened, update to the newest signed release, start again, and a problem report, shown before it goes. None erases data.
+
+## A change counts once its screen opened (core 1.3)
+
+When a new undo point runs and its server answers, `opened.py` has a real browser (`opencheck.py`, as a user that can write nothing) open the screen on a phone's size and a computer's and press something, then up to two pages of the menu.
+It comes in on a sign-in of fifteen minutes the core makes when asked and ends after, and it writes nothing: every request that would is stopped inside the browser.
+Rouh says that it updated itself only after that.
+
+Three looks that fail in a row, and in this order:
+
+1. files of this version that are missing or changed are put right by starting again;
+2. Rouh goes back by itself to the last version whose screen opened, when the data fits it, once, and says so;
+   the release it left is not taken again by itself (`screen_hold`, `rouh/code_update.py`), only the next one or the owner's own press;
+3. else it asks for a newer signed release every ten minutes, whatever its own hours for updates are, and takes it by itself (`unstuck.py`, with a copy of the database first).
+
+A look that could not be made at all is no reason for anything. `ROUH_GUARD_OPEN=0` in the installation's settings turns the looks off.
+
+## Going back never costs data (core 1.3)
+
+Before anything goes back, by itself, by the doctor or by a press on `/rescue`, `datafit.py` compares the database as it is with what the older version's own migrations make, built empty on the throwaway database.
+A table, a column or a kind of value the older version needs and does not find means that going back is not safe: it is not done, and the reason is said.
+What only the newer version has stays where it is; a new column that would refuse the older version's rows is given a default. Nothing is dropped, and nothing is restored over what is there.
+
+## What is still out of reach
+
+The rescue page is a part of the running stack. With the computer off or asleep, without internet, with Docker stopped, or with the core's container unable to start at all (a full disk, a base image that is gone), nothing on the Rouh's address answers.
+Through rouh.is the person then sees the relay's own page, "No Rouh here", or it is not switched on right now; at the computer, Rouh for Mac's or Docker's own controls start it.
 
 ## Taking a released master change (task 140, step 140-19)
 

@@ -16,6 +16,15 @@
     {"op": "unstuck", "by"}                   core 1.2: the owner's Unstuck press on Meta, Changes: a copy
                                               of the database, then rouh-catch-up --stuck (unstuck.py),
                                               answered at once; status()["unstuck"] says how it goes
+    {"op": "rescue"}                          core 1.3: the rescue page's account of this Rouh (opened.py): the
+                                              versions, whether the screen opened, what can be done and is done
+    {"op": "go_back", "by"}                   core 1.3: back to the last version whose screen opened, when the
+                                              data fits it (datafit.py); answered at once, "rescue" says how it goes
+    {"op": "update_now", "by"}                core 1.3: the newest signed release, as Unstuck brings it
+    {"op": "look", "by"}                      core 1.3: a browser says the screen did not open; look at it now
+    {"op": "open_check"}, {"op": "open_check_session", "id", "session", "none"}
+                                              core 1.3: the core's rescue service asks whether a look wants the
+                                              owner's short sign-in, and hands it over
 
 A reply is {"ok": true, ...}, or {"ok": false, "refused": "<a sentence>"} when the core says no,
 or {"ok": false, "error": "<a sentence>"} when it could not do it. Within contract 1 an op or a
@@ -66,19 +75,23 @@ def _gene(req: dict) -> dict:
 
 
 class Server:
-    def __init__(self, path: str, changes=None, doctor=None, upstream=None, update_step=None, unstuck=None):
+    def __init__(self, path: str, changes=None, doctor=None, upstream=None, update_step=None, unstuck=None, opened=None):
         self.path = path
         self.changes = changes
         self.doctor = doctor
         self.upstream = upstream
         self.update_step = update_step
         self.unstuck = unstuck
+        self.opened = opened
 
     def status(self) -> dict:
         out = {"ok": True, "version": VERSION, "contracts": CONTRACTS,
                "features": {"master_changes": 1, "database_rehearsal": 1, "exact_copies": 1, "update_step": 2}}
         if self.unstuck is not None:
             out["features"]["unstuck"] = 1
+        if self.opened is not None:
+            out["features"]["rescue"] = 1
+            out["opened"] = self.opened.brief()
         if self.changes is not None:
             out.update(self.changes.status())
         if self.doctor is not None:
@@ -120,6 +133,21 @@ class Server:
             if self.unstuck is None:
                 return {"ok": False, "refused": "this protected core cannot unstick this Rouh"}
             return await self.unstuck.start(by=str(req.get("by") or "the Rouh")[:80])
+        if op in ("rescue", "go_back", "update_now", "look", "open_check", "open_check_session"):
+            if self.opened is None:
+                return {"ok": False, "refused": "this protected core does not look at the screen"}
+            by = str(req.get("by") or "the Rouh")[:80]
+            if op == "rescue":
+                return await self.opened.account()
+            if op == "go_back":
+                return await self.opened.go_back(by)
+            if op == "update_now":
+                return await self.opened.update_now(by)
+            if op == "look":
+                return self.opened.look_again()
+            if op == "open_check":
+                return self.opened.ask()
+            return self.opened.session(str(req.get("id") or ""), str(req.get("session") or "")[:100], str(req.get("none") or "")[:200])
         if op == "undo":
             return await self.changes.undo(req.get("point"), by=str(req.get("by") or "the Rouh")[:80])
         if op == "verify":

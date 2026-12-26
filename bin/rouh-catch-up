@@ -158,7 +158,21 @@ def newest() -> dict:
         raise Refused(f"rouh.land could not be reached ({getattr(e, 'reason', e)}).") from None
     if not isinstance(got, dict) or not SHA.fullmatch(str(got.get("commit") or "")):
         raise Refused("rouh.land's answer named no release.")
-    return got
+    return signed(got)
+
+
+def signed(got: dict) -> dict:
+    """The release, only when a key the protected core carries signed it (core 1.3, guard/rouh_guard/releases.py).
+    A core from before that has no list of keys to check with."""
+    if not (GUARD.parents[1] / "rouh_guard" / "releases.py").is_file():
+        return got
+    sys.path.insert(0, str(GUARD.parents[1]))
+    from rouh_guard import releases
+
+    try:
+        return releases.checked(got)
+    except releases.Bad as e:
+        raise Refused(f"the newest release was refused: {e}. Nothing was changed.") from None
 
 
 def download(commit: str) -> bytes:

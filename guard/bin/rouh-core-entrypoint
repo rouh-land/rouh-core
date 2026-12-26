@@ -65,6 +65,8 @@ if [ "$(id -u)" = 0 ]; then
     chmod 0400 /keys/encryption.key
     echo "core: made the encryption key, in the keys volume"
   fi
+  # The rescue page's own folder (guard/rescue), for its two sockets.
+  install -d -o 10001 -g 10001 -m 0700 /run/rouh-rescue || true
   exec "${RUN_AS[@]}" "$0" "$@"
 fi
 
@@ -78,6 +80,24 @@ unset a o
 export ROUH_DB_PASSWORD="${ROUH_DB_PASSWORD:-${POSTGRES_PASSWORD:-}}"
 
 CODE="${ROUH_APP_DIR:-/code}"
+guard_dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+# The rescue page (guard/README.md): before anything of this Rouh's own code is read, so that it is
+# there whatever the rest of this start does, and again within a second if it ever ends. Until Rouh
+# takes its port it answers there: /rescue, and everywhere else that Rouh is starting.
+rescue() { /opt/venv/bin/python -I "$guard_dir/bin/rouh-rescue" "$@" || true; }
+if [ -d /run/rouh-rescue ] && [ -f "$guard_dir/bin/rouh-rescue" ]; then
+  export ROUH_RESCUE_MAIN=$$
+  ( trap - EXIT; while :; do rescue serve; sleep 1; done ) &
+  # Rouh's own tunnel goes before the rescue page's (guard/bin/rouh-frpc), when nothing else is set.
+  [ -n "${ROUH_FRPC:-}" ] || [ ! -x /usr/local/bin/frpc ] || export ROUH_FRPC="$guard_dir/bin/rouh-frpc"
+  # A start that fails says so there, and stays half a minute, so that the page can be used between two tries.
+  rouh_step="It stopped before it could start."
+  trap 'rc=$?; case "$rc" in 0|75|143) ;; *) rescue down "$rouh_step" ;; esac' EXIT
+else
+  rescue() { :; }
+fi
+
 [ -f "$CODE/manage.py" ] && [ -d "$CODE/rouh" ] || {
   echo "core: $CODE holds no Rouh code. The stack's code-init fills it on the first start; its log says why it did not." >&2
   exit 1
@@ -85,7 +105,6 @@ CODE="${ROUH_APP_DIR:-/code}"
 # With a protected core beside it (the stack since 24 October 2026, guard/README.md), /code
 # runs only as an undo point the guard knows: a main moved without it is checked first, and
 # work not committed is kept on a branch of its own, before anything here reads the code.
-guard_dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 if [ -S "${ROUH_GUARD_SOCKET:-/run/guard/guard.sock}" ]; then
   echo "core: asking the protected core whether this code may run"
   python -I "$guard_dir/bin/rouh-guard" verify core | python -c 'import json,sys; r=json.load(sys.stdin); print("core: " + (r.get("said") or "it runs undo point %s" % ((r.get("point") or {}).get("n"))) if r.get("ok") else "core: the protected core said: %s" % (r.get("refused") or r.get("error")))' || true
@@ -97,6 +116,8 @@ cd "$CODE"
 # Rouh (and libraries it needs go into the extra environment, rouh-extra-pip),
 # never something this start or an image brings. Nothing here changes /code.
 
+rouh_step="Its database does not answer."
+rescue say "Waiting for its database."
 echo "core: waiting for PostgreSQL at ${ROUH_DB_HOST}"
 for i in $(seq 1 90); do
   if python - <<'PY' 2>/dev/null
@@ -111,6 +132,8 @@ PY
 done
 
 echo "core: migrating the database"
+rouh_step="It could not bring its data up to the version it is on."
+rescue say "Bringing its data up to the version it is on. Your data stays."
 if [ -n "${guard_seen:-}" ]; then
   # Watched, so that when the guard puts other code in place meanwhile (the doctor, because this
   # took too long), the migration stops and the container starts again on that code (exit 75).
@@ -119,6 +142,8 @@ else
   python manage.py migrate --noinput
 fi
 
+rouh_step="It stopped as it was about to start."
+rescue say "Almost there."
 if [ ! -f /data/workspace/_migration-map.json ]; then
   echo "core: making the empty workspace, first start only"
   python manage.py shell -c "
@@ -171,7 +196,10 @@ for i in $(seq 1 45); do
 done
 
 # With a protected core beside it, Rouh runs under rouh-guard-run, which starts it again
-# whenever the guard puts other code in place.
+# whenever the guard puts other code in place. guard/front puts the rescue page's door in front of its server.
+rescue server
+[ ! -d /run/rouh-rescue ] || export PYTHONPATH="$guard_dir/front${PYTHONPATH:+:$PYTHONPATH}"
+trap - EXIT
 if [ -S "${ROUH_GUARD_SOCKET:-/run/guard/guard.sock}" ]; then
   exec python -I "$guard_dir/bin/rouh-guard-run" core -- "$CODE/deploy/run-server.sh"
 fi

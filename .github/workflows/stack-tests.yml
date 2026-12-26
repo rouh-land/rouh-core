@@ -54,7 +54,7 @@ jobs:
         # The parts of tests/stack/smoke.py, PARTS; one missing here fails "Every part together". The
         # longest first and the shortest last, on both kinds of machine: with two runs at once, the
         # last ones wait for a free machine (GitHub's twenty at once).
-        part: [updates-sensitive, changes, features, updates, genes]
+        part: [updates-sensitive, changes, features, updates, genes, rescue]
         arch: [amd64, arm64]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # A part takes 10 to 13 minutes (26 December 2026). Room well above that, never a check left out: a limit

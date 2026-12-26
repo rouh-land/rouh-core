@@ -1511,6 +1511,8 @@ def reconcile() -> None:
 
 def note(last: dict) -> str:
     """The line said in General about the last update."""
+    if last.get("screen"):
+        return "Rouh's update: " + str(last["said"])
     if last.get("evolution_failure"):
         return ("Rouh could not finish this update: " + str(last.get("said") or "the check could not finish").rstrip(". ")
                 + ". Anatomy, Meta, Changes shows what came in and what is waiting. It will be tried again.")
@@ -1574,8 +1576,21 @@ async def tell() -> None:
         # The walk ended inside a run: the run says how it went (update_done), and the note follows
         # it once, with its link; a run that never says is written down by check_run.
         return
-    from . import conversations, notices
+    from . import conversations, notices, rescuepage
 
+    if last.get("ok"):
+        # Done means that a browser opened the screen on it, not that the server answers (Petar, 26 December
+        # 2026). The protected core looks within a minute or two; the word waits for it, half an hour at most.
+        seen = await asyncio.to_thread(rescuepage.screen)
+        if seen.get("looking") and time.time() - float(last.get("at") or 0) < 1800:
+            return
+        if float(seen.get("went_back") or 0) > float(last.get("at") or 0):
+            # The notice of it is the protected core's own (rouh/codechanges.py); here it is said once more, in the chat.
+            last = {**last, "ok": False, "screen": True, "noticed": True, "said": "The new version came in, but its screen did not open, so Rouh went "
+                    "back to the version before. Nothing of yours was lost."}
+        elif seen.get("failed"):
+            last = {**last, "ok": False, "screen": True, "said": "The new version came in, but its screen does not open. "
+                    "What can be done is on the rescue page, /rescue on this Rouh's address."}
     text = note(last)
     if last.get("run"):
         text += f" [The update's run, step by step]({run_url(last['run'])})."
@@ -1584,7 +1599,7 @@ async def tell() -> None:
             # Said in the standing chat for Rouh's own updates: it was General until 17 December 2026.
             chat = await asyncio.to_thread(conversations.standing, "updates", "\N{CLOCKWISE DOWNWARDS AND UPWARDS OPEN CIRCLE ARROWS} Rouh updates")
             await _say(chat, text)
-    if not last.get("ok"):
+    if not last.get("ok") and not last.get("noticed"):
         with contextlib.suppress(Exception):
             await notices.notify(title="Rouh did not update itself", body=text[:900],
                                  link=f"/run/{last['run']}" if last.get("run") else ROUTE,
@@ -1641,6 +1656,36 @@ async def ride_once() -> str:
     return said
 
 
+def _commit(release) -> str:
+    return str(release.get("commit") or "") if isinstance(release, dict) else str(release or "")
+
+
+def screen_hold() -> str:
+    """The releases Rouh went back from, because its screen did not open on them or the owner chose to, are
+    not taken again by themselves: the same release would break it again, every day. Returns why the newest one
+    waits, or "". The next release goes in as ever, and the owner's own Update now takes any."""
+    from . import rescuepage
+
+    seen = rescuepage.screen()
+    went = float(seen.get("went_back") or 0)
+    s = state()
+    if not went:
+        # No answer from the protected core is no news; an answer without it means that Rouh moved on.
+        if seen and s.get("screen_hold"):
+            _change(screen_hold=None)
+        return ""
+    hold = s.get("screen_hold") or {}
+    if hold.get("at") != went:
+        left = {_commit(seen.get("left")), _commit((s.get("run") or {}).get("release")), _commit((s.get("last") or {}).get("release"))} - {""}
+        hold = {"at": went, "releases": sorted(left)}
+        _change(screen_hold=hold, continue_update=None, retry_release=None)
+    try:
+        rel = newest()
+    except Refused:
+        return "no release"
+    return "the newest release did not work here, so the next one is waited for" if _commit(rel) in hold["releases"] else ""
+
+
 async def _ride_once() -> str:
     await asyncio.to_thread(reconcile)
     await asyncio.to_thread(check_run)
@@ -1649,6 +1694,10 @@ async def _ride_once() -> str:
     if run_going(s):
         # The run drives the walk, one step a call; nothing here takes a change out of its sight.
         return "a run is updating"
+    held = await asyncio.to_thread(screen_hold)
+    if held:
+        return held
+    s = state()
     # A walk that really stopped is not left for anybody to unstick (10 December 2026).
     unstuck_said = await asyncio.to_thread(auto_unstuck)
     if unstuck_said:
@@ -1746,7 +1795,8 @@ class Watch:
                 every = min(every, code_release.LOOK_EVERY)
             s = state()
             out = (s.get("pending") or s.get("continue_update") or ((s.get("run") or {}).get("id") and not s["run"].get("done"))
-                   or ((s.get("run") or {}).get("done") or {}).get("cut_off"))
+                   or ((s.get("run") or {}).get("done") or {}).get("cut_off")
+                   or (s.get("last") or {}).get("told") is False)      # said once its screen has opened (`tell`)
             if not out and said.startswith(BUSY):
                 await quiet_soon(every)
                 continue

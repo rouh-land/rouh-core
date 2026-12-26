@@ -25,6 +25,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 import struct
 from pathlib import Path
@@ -41,7 +42,11 @@ class Bad(ValueError):
 
 
 def keys(path: Path | None = None) -> dict:
-    return json.loads((path or KEYS_FILE).read_text())["keys"]
+    """The keys that are believed: the file's, and one more an installation's own settings may name
+    (ROUH_CODE_RELEASE_KEY, base64 of a raw Ed25519 key), which the stack test signs its releases with."""
+    got = json.loads((path or KEYS_FILE).read_text())["keys"]
+    more = "" if path else os.environ.get("ROUH_CODE_RELEASE_KEY", "").strip()
+    return {**got, "installation": {"type": "ed25519", "key": more}} if more else got
 
 
 def canonical(payload: dict) -> str:

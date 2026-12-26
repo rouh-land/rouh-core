@@ -385,7 +385,7 @@ class Watch:
         with contextlib.suppress(OSError):
             if seen.read_text().strip() == str(notice["id"]):
                 return
-        await notices.notify(title="The doctor put Rouh's code back", body=str(notice.get("said") or "")[:900],
+        await notices.notify(title=str(notice.get("title") or "The doctor put Rouh's code back"), body=str(notice.get("said") or "")[:900],
                              link=ROUTE, link_label="Changes", kind="rouh", key=f"doctor-{notice['id']}",
                              phone_text=str(notice.get("said") or "")[:500])
         seen.parent.mkdir(parents=True, exist_ok=True)
