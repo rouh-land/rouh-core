@@ -130,14 +130,14 @@ def _links(link: str, chat: str) -> list[str]:
 
 
 def page_text(title: str, summary: str, link: str, *, whole: bool = False,
-              chat: str = "") -> str:
+              chat: str = "", head: str = "✅ Done") -> str:
     """The message for a job that finished: a page, files, an answer or a change.
 
     `whole` keeps every word of `summary`: the notice on the screen says all of it when it
     is opened, and only the phone is held to a line or two. `chat` is the address of the
     conversation it was started from, which its report went into, or "".
     """
-    lines = [f"✅ Done: {_short(title, 120) or 'a job'}"]
+    lines = [f"{head}: {_short(title, 120) or 'a job'}"]
     said = _short(summary, None if whole else SUMMARY)
     if said:
         lines.append(said)
@@ -246,7 +246,10 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
         if not done:
             return None
         which = str(result.get("sha") or "")[:12] or turn
-        return f"{kind}:{which}", page_text(title, summary, run, whole=whole, chat=talk)
+        # An update of Rouh that stopped part way ended its run in order and is not done
+        # (26 December 2026: "Done: Update Rouh to ..." over "26 of 75 changes came in").
+        return f"{kind}:{which}", page_text(title, summary, run, whole=whole, chat=talk,
+                                            **({"head": "⚠️ Not finished"} if result.get("short") else {}))
     return None
 
 

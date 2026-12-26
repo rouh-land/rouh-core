@@ -2703,6 +2703,7 @@ function costPaint(v) {
   var lim = COST.lim;
   if (lim) {
     var reached = lim.state === 'reached', near = lim.state === 'near';
+    b.setAttribute('data-read', '');  // A real reading, not the page's own "$0.00 today".
     $('orbCostSays').textContent = lim.said.today + ' today';
     b.classList.toggle('near', near);
     b.classList.toggle('reached', reached);

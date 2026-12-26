@@ -33,7 +33,7 @@ from .own_notices import (
     beats_page_reads_approvals_and_cap, decisions_count_is_level, notices_bell_counts_all,
     undo_points_are_quiet,
 )
-from .own_pages import page_pictures_linked, page_video_linked
+from .own_pages import page_has_what_it_starts_with, page_pictures_linked, page_video_linked
 from .own_tasks import made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
 from .own_trials import (
     trials_numbers_never_reused, trials_one_request_one_job, trials_pause_holds_back_only_automatic,
@@ -125,6 +125,11 @@ _own(server_starts, "Rouh's server starts and answers",
 
 _own(one_program, "the one program starts its parts",
      "the one program's own modules and its page's Django application load")
+
+_own(page_has_what_it_starts_with, "Rouh's page has every part its scripts start with",
+     "every part the page's scripts reach for as they start, without looking whether it is there, is on "
+     "the page or made by a script, so an update that brings half of a change never leaves a screen "
+     "that is drawn and answers nothing")
 
 _own(page_pictures_linked, "a page's pictures are not sent inside it on the canvas",
      "a page Rouh frames names its pictures by signed addresses of their own, fetched as they come into "

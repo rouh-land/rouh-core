@@ -1225,6 +1225,14 @@ async def act(job: str, action: str, args: dict) -> dict:
     return {"ok": False, "text": f"There is no action {action!r}."}
 
 
+def ended_short(run_id: str) -> bool:
+    """Whether this run was an update of Rouh that ended before every change was in: its report is
+    then never headed "Done"."""
+    run = state().get("run") or {}
+    return bool(run_id) and run.get("id") == run_id and \
+        (run.get("done") or {}).get("outcome") in ("stopped", "failed")
+
+
 def check_run() -> str:
     """An update whose run is over without saying so is written down as stopped, with where it got to."""
     s = state()

@@ -6742,6 +6742,56 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
      runs them in this same order, after parsing and before DOMContentLoaded:
      csrf.js and the terminal before app.js, the pages app.js hands a host to
      after it, exactly as when they were all plain scripts. {% endcomment %}
+{% comment %} A part a script reaches for as it starts, and this page does not have, stops every script
+     after it: the screen is drawn and nothing on it answers (26 December 2026: an update kept a
+     Rouh's own lines in app/runs.js and dropped the boxes they name from this page). So the page
+     mends its own opening. The part asked for and not found on the very line that failed is remembered
+     for this build, the page is opened again at once with an empty stand-in for it, hidden, and
+     everything else starts. A textarea, because what a script writes into it comes back out as it
+     was, so a form saved with one missing loses nothing. {% endcomment %}
+<script>
+(function () {
+  var KEY = 'rouh.missing', MOST = 12;
+  var meta = document.querySelector('meta[name="rouh-build"]');
+  var build = meta ? meta.getAttribute('content') : '', ids = [], misses = [];
+  try {
+    var kept = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (kept && kept.build === build && Array.isArray(kept.ids)) ids = kept.ids.slice(0, MOST).map(String);
+    else if (kept) localStorage.removeItem(KEY);
+  } catch (e) { /* no storage: the bar in the head says it did not open */ }
+  var find = Document.prototype.getElementById;
+  ids.forEach(function (id) {
+    if (find.call(document, id)) return;
+    var stand = document.createElement('textarea');
+    stand.id = id;
+    stand.hidden = true;
+    stand.setAttribute('data-stand-in', '');
+    document.body.appendChild(stand);
+  });
+  document.getElementById = function (id) {
+    var got = find.call(document, id);
+    // Where each part that is not there was asked for: other scripts run before the error is told.
+    if (!got && misses.length < 5000) misses.push({ id: String(id), at: String(new Error().stack) });
+    return got;
+  };
+  function done() { delete document.getElementById; window.removeEventListener('error', broke); }
+  function broke(e) {
+    if (window.rouhStarted) { done(); return; }
+    if (!(e.error instanceof TypeError) || !e.filename || ids.length >= MOST) return;
+    var line = e.filename + ':' + e.lineno + ':';
+    var here = misses.filter(function (m) { return m.at.indexOf(line) >= 0; }).pop();
+    if (!here || ids.indexOf(here.id) >= 0) return;
+    var box = find.call(document, 'input');
+    if (box && box.value.trim()) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ build: build, ids: ids.concat(here.id) })); } catch (err) { return; }
+    console.error('Rouh: this page has no “' + here.id + '”, which a script needs to start. Opening again with a stand-in for it.');
+    done();
+    location.reload();
+  }
+  window.addEventListener('error', broke);
+  window.addEventListener('load', function () { if (window.rouhStarted) done(); });
+}());
+</script>
 <script type="importmap">{% importmap %}</script>
 {% modulepreload %}
 <script defer src="{% asset "csrf.js" %}"></script>

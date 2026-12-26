@@ -732,6 +732,9 @@ class OneLander(Lander):
             final = await plain_report.plain(run_id, final, state=(
                 "" if not rouh_landed else "the change is live now" if live
                 else "the change is saved and is not live yet"))
+        from . import code_update
+
+        result["short"] = await asyncio.to_thread(code_update.ended_short, run_id)
         if kind in ("run.ended", "work.not-landed") and not (
                 kind == "run.ended" and _left_behind(body) and stopped_on_purpose(run, body)
         ) and await self._goal_step_done(
@@ -863,13 +866,16 @@ class OneLander(Lander):
     async def _show_done(self, run_id, title, final, result) -> None:
         """A run in a folder of its own, which has nothing to save."""
         text = answer_from(final) or "It finished, and its last message could not be read."
-        card_id = await self._card(f"Done: {title}", [{"block": "text", "text": text}],
-                                   foot={"ended": run_report.DONE})
+        short = bool(result.get("short"))
+        card_id = await self._card(f"{'Not finished' if short else 'Done'}: {title}",
+                                   [{"block": "text", "text": text}],
+                                   foot={"ended": run_report.STOPPED if short else run_report.DONE})
         result.update(kind="answer", card_id=card_id)
         log.info("one run %s finished its turn", run_id)
         spoken = summary_from(final, limit=1500)
         await self._say(
-            f'[A job has finished: "{title}". What it did or found is on the screen as card '
+            f'[A job {"ended without finishing what it was for" if short else "has finished"}: '
+            f'"{title}". What it did or found is on the screen as card '
             f"{card_id}. In its own words: {spoken or 'it said nothing that could be read'} "
             "Tell the person in one or two short sentences. Do not start anything.]"
         )

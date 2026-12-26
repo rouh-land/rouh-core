@@ -6434,6 +6434,9 @@ function readyDollars(text) {
 function readyCostSeen() {
   var says = $('orbCostSays'), pill = $('orbCost');
   if (!says || !pill || READY_COST.busy) return;
+  // The page's own "$0.00 today", before the first reading, is no reading: counted as one, every
+  // opening said the whole day's spending was "just now".
+  if (!pill.hasAttribute('data-read')) return;
   var now = readyDollars(says.textContent || '');
   if (now == null) return;
   var was = READY_COST.last;
