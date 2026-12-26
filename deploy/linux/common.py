@@ -450,10 +450,17 @@ def _older(r: subprocess.CompletedProcess) -> bool:
     return b"Unknown command" in (r.stderr or b"") + (r.stdout or b"")
 
 
+#: Whether this command had the core write the code it holds (`setup_code.MADE`), so it is this command's to put away.
+_made = False
+
+
 def setup_code(renew: bool = False) -> str:
     """The setup code, out of the core by ``docker compose exec``: it reaches this terminal and
-    nothing else. Renewed when asked (``rouh setup`` always asks), or when it has expired."""
+    nothing else. Renewed when asked (``rouh setup`` always asks), or when the one there is dead."""
+    global _made
     r = core_exec("python", "manage.py", "setup_code", *(["--renew"] if renew else []))
+    if b"written afresh" in (r.stderr or b""):
+        _made = True
     if _older(r):
         debug("this Rouh's code has no setup_code; reading its file")
         r = core_exec("python", "-c", OLDER_RENEW if renew else OLDER_READ)
@@ -480,6 +487,21 @@ class Api:
         self.code = code
 
     def call(self, path: str, body: dict | None = None, *, method: str | None = None, timeout: float = 60) -> tuple[int, dict]:
+        """One call; with a refused code, a fresh one is asked for and the call made once more: the code
+        that made the owner is dead from then on (rouh/web/firstrun.py)."""
+        status, doc = self._call(path, body, method=method, timeout=timeout)
+        if status == 401:
+            self.code = setup_code()
+            status, doc = self._call(path, body, method=method, timeout=timeout)
+        return status, doc
+
+    def put_away(self) -> None:
+        """Done with the code, and it is on no screen: the core forgets one this command had it write. One it
+        found there may be in a link somebody was just given, and stays until it is used or a day old."""
+        if _made:
+            self._call("forget", {})
+
+    def _call(self, path: str, body: dict | None = None, *, method: str | None = None, timeout: float = 60) -> tuple[int, dict]:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(local_url(f"/setup/api/{path}"), data=data, method=method or ("POST" if data else "GET"),
                                      headers={"Authorization": f"Bearer {self.code}", "Accept": "application/json",

@@ -71,7 +71,10 @@ def systemd() -> bool:
 def _state() -> dict:
     """What the core's setup API says now, or {} when it cannot be asked."""
     try:
-        return Api(setup_code()).state()
+        api = Api(setup_code())
+        state = api.state()
+        api.put_away()
+        return state
     except Stop:
         return {}
 

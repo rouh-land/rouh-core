@@ -459,6 +459,7 @@ def open_rouh(api: Api, *, wait: bool = False) -> None:
             wait = False
         time.sleep(5)
     if doc.get("where") in ("domain", "relay"):
+        api.put_away()
         minutes = int(doc.get("seconds") or 600) // 60
         say("", f"Open Rouh, on any computer or phone (it signs you in once, for {minutes} minutes):", "",
             f"    {BOLD}{doc['url']}{RESET}", "", qr(doc.get("qr") or []), "",

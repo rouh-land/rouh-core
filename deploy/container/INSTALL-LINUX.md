@@ -35,7 +35,8 @@ It goes in this order, and can be run again at any time:
 7. **Ready**: a one-time sign-in link, with a QR code for a phone. Connected: `https://<its name>.rouh.is/...`. Independent: the `ssh -L` line to type on your own computer, and a link for it.
 
 Stopped half way? `rouh setup` carries on where you left off.
-The setup code is never printed: `rouh setup` asks the core for it and writes a new one each time, a start never puts it in `docker logs`, and on a server it lasts 24 hours while there is no owner (`ROUH_SETUP_CODE_HOURS`).
+The setup code is never printed: `rouh setup` asks the core for it and writes a new one each time, a start never puts it in `docker logs`, and on a server it lasts 24 hours (`ROUH_SETUP_CODE_HOURS`).
+The code that set your Rouh up is dead once you are its owner, and none is kept after that: `rouh open` asks for a fresh one, good for one sign-in.
 
 ## The rouh command
 

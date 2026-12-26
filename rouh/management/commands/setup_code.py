@@ -4,7 +4,7 @@ Task 176, step 176-25. The `rouh` command (deploy/linux/rouh.py) runs this insid
 ``docker compose exec``, so the code goes from the core's file to the owner's terminal and to
 nothing else: not into ``docker logs``, which only the core's own start writes to.
 
-    setup_code             the code, written afresh when there is none or it has expired
+    setup_code             the code, written afresh when there is none, it has expired, or it set this Rouh up
     setup_code --renew     a new code in place of the old one, which stops working at once
     setup_code --status    JSON: whether there is an owner, whether the code has expired, its hours
 
@@ -16,6 +16,9 @@ from __future__ import annotations
 import json
 
 from django.core.management.base import BaseCommand, CommandError
+
+
+MADE = "setup code: written afresh"
 
 
 class Command(BaseCommand):
@@ -40,8 +43,9 @@ class Command(BaseCommand):
                 "code": age is not None, "expired": firstrun.code_expired(),
                 "hours": firstrun.code_hours(), "age_seconds": None if age is None else int(age)}))
             return
-        if opt["renew"] or not firstrun._code() or firstrun.code_expired():
-            code = firstrun.new_code()
-        else:
-            code = firstrun._code()
+        before = firstrun._code()
+        code = firstrun.fresh_code() if opt["renew"] else firstrun.live_code()
+        if code != before:
+            # Read by the rouh command, which has a code it asked for forgotten once it is done with it.
+            self.stderr.write(MADE)
         self.stdout.write(code)

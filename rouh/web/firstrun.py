@@ -79,11 +79,12 @@ any port forward puts a Mac's page on the internet.
 3. Without it the page says in one line how to open it properly.
 
 The code is also how the owner signs in again
-from this machine: the file stays once the owner is made, a right code signs
-the owner in, and a new code is written in its place at once, so an address
-that was used is dead. The address that opened the first run is one of those:
-a new code is written the moment the owner is made (`retire_code`), and once at
-the first start of an installation from before that (`retire_old_code`). That is Rouh for Mac's Open Rouh, unchanged: it opens
+from this machine, never the one that set this Rouh up: that one opens the first
+run as often as it is asked (a reload, a second tab) until the owner is made, and
+is dead from that moment (`retire_code`, `_spent`). A fresh code, which nobody
+has used, takes its place in the file, signs the owner in once, and is replaced
+by another. On a Linux server none is left in the file, because the ``rouh`` command
+asks the core for a fresh one when it needs it (`end_code`). That is Rouh for Mac's Open Rouh, unchanged: it opens
 the coded address for as long as the file is there. Signing in through the
 birth service's accounts replaces it once that service offers them.
 
@@ -94,6 +95,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import hashlib
 import hmac
 import json
 import logging
@@ -233,53 +235,118 @@ def new_code() -> str:
     return code
 
 
-#: Which setup codes have been replaced, in `AppState`: "before" once the code of an installation with
-#: no owner yet was, "owner" once it was after the owner was made. Never set while neither has happened.
-RETIRED_KEY = "setup_code_retired"
+#: Which code may sign the owner in, in `AppState`: the SHA-256 of the one written since they were made, or
+#: "before" once the code of an installation with no owner yet was replaced at a start. Any other code in the
+#: file while there is an owner is one that was there before them, so it may have been used to set this Rouh up.
+FRESH_KEY = "setup_code_retired"
+#: One use of a code at a time, so two requests with the same one cannot both sign in.
+_USING = threading.Lock()
 
 
-def _retired(said: str) -> None:
+def _sum(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+def _fresh() -> str:
     from rouh.models import AppState
 
-    AppState.objects.update_or_create(key=RETIRED_KEY, defaults={"value": said})
+    return AppState.objects.filter(key=FRESH_KEY).values_list("value", flat=True).first() or ""
+
+
+def _mark(said: str) -> None:
+    from rouh.models import AppState
+
+    AppState.objects.update_or_create(key=FRESH_KEY, defaults={"value": said})
+
+
+def _spent(code: str) -> bool:
+    """Whether this code was in the file before the owner was made: it set this Rouh up, and is dead."""
+    return has_owner() and _fresh() != _sum(code)
+
+
+def fresh_code() -> str:
+    """Put a code nobody has used in the file, good for one sign-in once there is an owner."""
+    code = new_code()
+    if code and has_owner():
+        _mark(_sum(code))
+    return code
+
+
+def live_code() -> str:
+    """The code in the file, or a fresh one when there is none or it opens nothing any more."""
+    code = _code()
+    return code if code and not code_expired() and not _spent(code) else fresh_code()
+
+
+def on_a_server() -> bool:
+    """Set up by the Linux installer, whose ``rouh`` command asks the core for a code when it needs one
+    (``manage.py setup_code``, ``setup_link``). Rouh for Mac reads the file instead, so there it always has one."""
+    return code_hours() > 0
+
+
+def forget_code() -> None:
+    """Take the code out of its file."""
+    try:
+        os.unlink(code_file())
+    except FileNotFoundError:
+        pass
+
+
+def end_code() -> None:
+    """The code in the file has been used: on a server none is left, elsewhere a fresh one is written."""
+    if not code_file():
+        return
+    if on_a_server():
+        forget_code()
+    else:
+        fresh_code()
 
 
 def retire_code() -> None:
-    """The owner has just been made: the code that opened the first run is dead, and a new one is in its
-    file for the next sign-in from this machine. Until 25 December 2026 it was replaced only when it was next
-    used, so the code in an old log (`HideSetupCodes`) still signed in as the owner. Never raises: the owner
-    is made, and the next start tries again (`retire_old_code`)."""
+    """The owner has just been made: the code that set this Rouh up is dead (Petar, 25 December 2026: "It should
+    work only once and then be dead"). Never raises: the owner is made, and a code that could not be replaced
+    is refused all the same (`_spent`), until the next start replaces it."""
     try:
-        if new_code():
-            _retired("owner")
+        end_code()
     except Exception:  # noqa: BLE001 - the first run goes on
         log.exception("first run: the setup code could not be replaced after the owner was made")
 
 
 def retire_old_code() -> bool:
-    """At a start, before any request: replace, once, a code that may be in a log from before `HideSetupCodes`.
-    With an owner, unless it was replaced since they were made (`retire_code`); with none yet, once too, because
-    that code could claim the Rouh. Not a hosted Rouh's with no owner: its customer was shown the link with that code
-    once (`rouh/hosted.py`), and it is replaced when they become the owner. Nobody's log is touched, and
-    Rouh for Mac, ``rouh open`` and ``setup_link`` read the new code from the file."""
+    """At a start, before any request: end a code that opens nothing, and once, on an installation with no owner
+    yet, the one that may be in a log from before `HideSetupCodes`, since it could claim the Rouh. Not a hosted
+    Rouh's with no owner: its customer was shown the link with that code once (`rouh/hosted.py`)."""
     from rouh import hosted
-    from rouh.models import AppState
 
-    if not _code():
+    code = _code()
+    if not code:
         return False
-    held = AppState.objects.filter(key=RETIRED_KEY).values_list("value", flat=True).first() or ""
-    owner = has_owner()
-    if held == "owner" or (not owner and (held or hosted.enabled() or code_expired())):
-        return False
-    new_code()
-    _retired("owner" if owner else "before")
+    if has_owner():
+        if not _spent(code) and not code_expired():
+            return False
+        end_code()
+    else:
+        if _fresh() or hosted.enabled() or code_expired():
+            return False
+        new_code()
+        _mark("before")
     log.info("first run: the setup code from before was replaced, so one in an old log opens nothing")
     return True
+
+
+def _use(code: str) -> bool:
+    """Whether this code signs the owner in, which ends it: only once, whoever else brings it."""
+    with _USING:
+        if not _right(code):
+            return False
+        end_code()
+        return True
 
 
 #: How long a setup code lasts while the Rouh has no owner (task 176, step 176-25): set by the Linux
 #: installer to 24 hours, after Portainer's time window on the first claim, so a code that leaked
 #: (an old terminal's scrollback, a log) is dead by the next day. ``rouh setup`` writes a new one.
+#: Once there is an owner it is as long as a sign-in link ``rouh open`` or ``setup_link`` printed lasts.
 #: Unset or 0, a code lasts until it is used, as Rouh for Mac has always had it.
 CODE_HOURS_SETTING = "ROUH_SETUP_CODE_HOURS"
 
@@ -301,13 +368,10 @@ def code_age() -> float | None:
 
 
 def code_expired() -> bool:
-    """A code older than its hours, while no owner exists yet. Once there is an owner the code is
-    how the owner signs in again from this machine, and a fresh one is written at every use."""
+    """A code older than its hours."""
     hours = code_hours()
     age = code_age()
-    if not hours or age is None or age <= hours * 3600:
-        return False
-    return not has_owner()
+    return bool(hours) and age is not None and age > hours * 3600
 
 
 def _right(code: str) -> bool:
@@ -316,6 +380,9 @@ def _right(code: str) -> bool:
         return False
     if code_expired():
         log.warning("first run: a setup code older than %s hours was refused", code_hours())
+        return False
+    if _spent(code):
+        log.warning("first run: the code that set this Rouh up was refused, now that it has its owner")
         return False
     return True
 
@@ -555,8 +622,9 @@ async def setup(request: HttpRequest) -> HttpResponse:
                         client_ip(request))
             return _go("/login")
         # The owner, signed in from this machine; the code that did it is dead at once.
+        if not await asyncio.to_thread(_use, given):
+            return _go(PATH)
         person = await asyncio.to_thread(the_owner)
-        await asyncio.to_thread(new_code)
         await alogin(request, person, backend="rouh.accounts.CaseInsensitiveBackend")
         log.info("first run: the owner %s signed in with the setup code from %s", person.username, client_ip(request))
         where = await asyncio.to_thread(next_path, person)

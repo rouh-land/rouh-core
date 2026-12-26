@@ -32,6 +32,6 @@ class Command(BaseCommand):
         if not firstrun.code_file():
             raise CommandError("This Rouh has no setup code (ROUH_FIRST_RUN_CODE_FILE is not set): its owner "
                                "is made with python manage.py setup, and signs in with a password.")
-        code = firstrun._code() or firstrun.new_code()
+        code = firstrun.live_code()
         port = os.environ.get("ROUH_PUBLISHED_PORT", "").strip() or "8420"
         self.stdout.write(f"http://127.0.0.1:{port}/setup?code={code}")

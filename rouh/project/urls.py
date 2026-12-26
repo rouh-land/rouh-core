@@ -214,6 +214,7 @@ urlpatterns = [
     path("setup/api/names", setup_api.names),
     path("setup/api/address/email", setup_api.address_email),
     path("setup/api/open", setup_api.open_rouh),
+    path("setup/api/forget", setup_api.forget),
     path("setup/api/password", setup_api.password),
     path("setup/api/codex", setup_api.codex),
     # Then Claude Code's sign-in, in the containers only (`rouh/web/claude_signin.py`).

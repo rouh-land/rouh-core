@@ -11,7 +11,7 @@ owner's settings (``firstrun.SETTING``), the same helpers, the same calls to rou
 (`firstrun.code_file`) through Docker on the Mac, and sends it as ``Authorization: Bearer <code>``.
 Unlike ``/setup?code=``, which ends up in a browser's history and so is used once, the header never
 leaves the Mac, and the code is not replaced by a call here, except by the one that makes the owner
-(``you``): the app reads the file again when a code is refused. Everything under ``/setup`` is refused
+(``you``): the app reads the file again, and ``rouh setup`` asks the core again, when a code is refused. Everything under ``/setup`` is refused
 through the relay (`relay.local_only`), so none of this is reachable from a phone or the internet.
 
 **What an Independent Rouh sends.** Nothing, to anybody: ``you`` with ``kind=independent`` makes
@@ -101,8 +101,8 @@ def endpoint(*methods: str):
             if not await asyncio.to_thread(firstrun._right, _bearer(request)):
                 if await asyncio.to_thread(firstrun.code_expired):
                     return _answer({"problem": "The setup code has expired: it lasts "
-                                               f"{firstrun.code_hours():g} hours while Rouh has no owner. "
-                                               "Run rouh setup for a new one.", "expired": True}, 401)
+                                               f"{firstrun.code_hours():g} hours. Run rouh setup, or "
+                                               "rouh open once Rouh has its owner, for a new one.", "expired": True}, 401)
                 log.warning("setup api: a call without the right setup code from %s", client_ip(request))
                 return _answer({"problem": "The setup code is not right. Read it again from the core."}, 401)
             return await view(request, *args, **kwargs)
@@ -295,11 +295,9 @@ def _make_owner(said: dict, password: str = "") -> tuple[object | None, dict]:
                      zone=zone.key if zone else "", no_migrate=True, verbosity=0)
     except CommandError as exc:
         return None, {"email": str(exc)}
-    # The code may have been in an address, and so in an old log, before the owner was made. Not for the
-    # terminal: `rouh setup` wrote it afresh a moment ago, sends it in a header only, and keeps it for all its
-    # questions. That one is replaced at the next start (`firstrun.retire_old_code`).
-    if said.get("by") != "terminal":
-        firstrun.retire_code()
+    # The code that got this far is dead now: Rouh for Mac and `rouh setup` each ask for a fresh one when
+    # their next call is refused.
+    firstrun.retire_code()
     user = accounts.get_user(email)
     if password:
         user.set_password(password)
@@ -596,6 +594,15 @@ async def open_rouh(request: HttpRequest) -> JsonResponse:
     if out.get("url"):
         out["qr"] = qr_rows(out["url"])
     return _answer(out)
+
+
+@endpoint("POST")
+async def forget(request: HttpRequest) -> JsonResponse:
+    """The ``rouh`` command is done with the code it asked for: none is left on a server that has its owner."""
+    if firstrun.on_a_server() and await asyncio.to_thread(firstrun.has_owner):
+        await asyncio.to_thread(firstrun.forget_code)
+        return _answer({"forgotten": True})
+    return _answer({"forgotten": False})
 
 
 # --- for the terminal: password rules, a QR code as rows, Codex's device code --------------------
