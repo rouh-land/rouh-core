@@ -8930,6 +8930,8 @@ async def startup() -> None:
         log.exception("the phone address could not be started")
     # The drafts of the person's next message a restart cut off, taken up again (`rouh/chief_drafter.py`).
     if not getattr(config, "hold", False):
+        if (mine := await asyncio.to_thread(chief_of_staff.owner)) is not None:
+            await asyncio.to_thread(chief_of_staff.take_over, mine)
         _CHIEF_WATCH.append(asyncio.create_task(chief_drafter.Desk.watch()))
     # Rouh's own address on rouhmail.com: its mail taken from rouh.land by itself, and at once when
     # rouh.land nudges (`rouh/rouhmail.py`). Nothing is asked of rouh.land by a Rouh on its own.

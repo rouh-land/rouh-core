@@ -540,6 +540,9 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         raise Cannot(str(exc))
     usage = dict(said.get("usage") or {})
     usage.update(plan="claude_code", list_usd=float(said.get("list_usd") or 0))
+    if said.get("overage"):
+        # Past the plan's own usage: Anthropic bills this one to the account Claude Code is signed in with.
+        usage.update(overage=True, resets_at=float(said.get("resets_at") or 0))
     await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, usage=usage,
                             served=str(said.get("model") or model), text=str(said.get("text") or ""),
                             ms=int(said.get("ms") or 0))

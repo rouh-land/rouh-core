@@ -30,6 +30,11 @@ conversation (`rouh/chief_talk.py`). How good they are is `rouh/chief_score.py`.
   make it text to submission. Just put a label above the input. Keep feedback, correct instead of love it and no send."
   The drafter says so itself, as another outcome than a message, and it is refused while anything waits on ‹him›
   (`waits_on_him`). Such a case has no words; ‹his› Correct (`correct`) closes it, sends nothing and says yes to nothing.
+- **What else ‹he› could say comes from the same drafter** (`others`). ‹owner›, 26 December 2026: "we currently have multiple
+  things that do the same type of job ... all of those need to be unified in 1 feature, the mini me." So one question
+  writes the draft and its other choices together, either/or or to add, and where Mini Me is on the replies an answer
+  used to end with are not asked for, kept or drawn (`take_over`, `rouh/suggested_replies.py`). Pressing one only
+  changes the words in the box; which ones went into ‹his› message is kept with the case (`took`).
 - **Every case is kept whole** (`ChiefDraft`): what ‹he› was shown, what trying the result found, every idea
   with why it was kept or dropped, the draft, ‹his› choice, ‹his› final words, and a later undo. The notes on
   ‹his› taste (`ChiefTaste`) are only readings of single cases, each with ‹his› words it came from; the cases
@@ -52,6 +57,8 @@ SETTING = "chief_of_staff"
 LIMIT_MOST = 3
 #: When it drafts: after every answer in a chat, or only when work reports back.
 WHEN = ("always", "work")
+#: The most other choices shown beside a draft.
+OTHERS_MOST = 6
 #: How sure a draft must be before it is sent by itself.
 SURE_ENOUGH = 80
 #: The states with something on ‹his› side of the chat.
@@ -158,10 +165,65 @@ def put(who, on=None, limit=None, when=None) -> dict:
         held["when"], held["on"] = when, True
     if isinstance(limit, int) and not isinstance(limit, bool):
         held["limit"] = max(0, min(LIMIT_MOST, limit))
+    _keep(who, held)
+    take_over(who)
+    return settings(who)
+
+
+def _keep(who, held: dict) -> None:
     _m().UserSetting.objects.update_or_create(
         user_id=str(who.user_id), name=SETTING,
         defaults={"org_id": str(who.org_id), "value": json.dumps(held, sort_keys=True), "updated_at": time.time()})
-    return settings(who)
+
+
+def in_charge() -> bool:
+    """Whether Mini Me writes the suggestions on this Rouh, so nothing else does (`rouh/suggested_replies.py`)."""
+    who = owner()
+    try:
+        return who is not None and settings(who)["on"]
+    except Exception:  # noqa: BLE001 - not known: the answer's own suggestions stay
+        log.exception("whether Mini Me is on could not be read")
+        return False
+
+
+def take_over(who) -> None:
+    """The rules that ask an answer for suggestions of its own, turned off on the Rules page while Mini Me is on and on
+    again when it is turned off. Which ones it was that did it is kept with ‹his› choices (`replies_off`), so a rule
+    ‹he› turns on or off ‹himself› afterwards stays as ‹he› left it. Never raises."""
+    from . import rules, suggested_replies
+
+    try:
+        held, on = _stored(who), settings(who)["on"]
+        done = held.get("replies_off")
+        if not on and done is None:
+            return
+        ds = rules.master(str(who.user_id), str(who.org_id))
+        if ds is None:
+            return
+        done = done if isinstance(done, list) else []
+        # One that came later, with newer defaults, is taken over as well.
+        refs = [r for r in (f"r:{r['id']}" for r in rules.rules(ds) if suggested_replies.is_rule(r)) if r not in done] if on else done
+        for ref in refs:
+            rules.set_on(ds, str(who.org_id), ref, not on, by="Mini Me")
+        if on:
+            held["replies_off"] = done + refs
+        else:
+            held.pop("replies_off", None)
+        if refs or not on:
+            _keep(who, held)
+    except Exception:  # noqa: BLE001 - looked at again at the next start
+        log.exception("the rule for suggested replies could not be handed over")
+
+
+def replaced_rules(ds: dict) -> set[str]:
+    """The rules, by id, that are off in this Master only because Mini Me is on (`take_over`)."""
+    held = _m().UserSetting.objects.filter(org_id=str(ds["org_id"]), user_id=str(ds["user_id"]), name=SETTING) \
+        .values_list("value", flat=True).first()
+    try:
+        refs = json.loads(held).get("replies_off") if held else None
+    except (TypeError, ValueError, AttributeError):
+        refs = None
+    return {str(ref).partition(":")[2] for ref in refs or []}
 
 
 # --- a case -------------------------------------------------------------------------------------
@@ -266,17 +328,8 @@ def conversation(chat: str, most: int) -> dict | None:
             "talk": [{"who": g["who"], "text": g["text"][:6000]} for g in groups[1:most + 1]][::-1]}
 
 
-def offered(chat: str, first: int, last: int) -> dict:
-    """The open replies the answer between these two rows offered: {"id", "options": [text]}, or {}."""
-    from .models import SuggestedReply
-
-    r = SuggestedReply.objects.filter(session_id=chat, message_id__gte=first, message_id__lte=last,
-                                      closed_at__isnull=True).order_by("-id").first()
-    return {"id": int(r.id), "options": [str(o.get("text") or "") for o in r.options or []]} if r is not None else {}
-
-
 def begin(who, chat: str, report_id: int, *, run_id: str = "", title: str, report: str, reported: str,
-          files=(), trying: bool = False, sha: str = "", page: str = "", talk=None, offer=None):
+          files=(), trying: bool = False, sha: str = "", page: str = "", talk=None):
     """A new case for a report just put in the chat, or for an answer of Rouh's (`talk`, the conversation before
     it). Whatever was waiting there for an older one gives way."""
     now = time.time()
@@ -292,7 +345,7 @@ def begin(who, chat: str, report_id: int, *, run_id: str = "", title: str, repor
     return M.ChiefDraft.objects.create(**_whose(who), chat_id=chat, report_id=int(report_id), run_id=str(run_id or ""),
                                        reported=str(reported or ""), state="trying" if trying else "writing",
                                        shown=shown, moment="work" if talk is None else "talk",
-                                       offer=dict(offer or {}), created_at=now)
+                                       created_at=now)
 
 
 def first_said(chat: str) -> list[dict]:
@@ -358,11 +411,10 @@ def drafted_under(chat: str, reports: list[int]) -> set[int]:
 
 
 def drawn(row) -> dict:
-    """{"id", "report", "state", "text"?, "nothing"?, "about"?, "again"?, "offer"?, "score"?, "of"?}: `nothing` says there is
+    """{"id", "report", "state", "text"?, "nothing"?, "about"?, "again"?, "others"?, "score"?, "of"?}: `nothing` says there is
     no text because there is nothing for ‹him› to do or say. `about` is how many minutes
     the wait usually takes when work is tried first, `again` that it is written once more, from what ‹he› thought of
-    the last one. `offer` is the replies to show small under the draft, {"id", "others": [{"i", "text"}]}, without
-    the one it amounts to; `score` how good the drafts have been, null before anything is known, over `of` replies."""
+    the last one. `others` is what else ‹he› could say, {"mode": "one" | "many", "options": [text]}; `score` how good the drafts have been, null before anything is known, over `of` replies."""
     out = {"id": int(row.id), "report": int(row.report_id), "state": row.state}
     if row.again_of:
         out["again"] = True
@@ -370,12 +422,10 @@ def drawn(row) -> dict:
         from . import chief_score
 
         out["text"] = row.draft
-        held = row.offer or {}
         if row.kind == NOTHING:
             out["nothing"] = True
-        elif held.get("id"):
-            others = [{"i": i, "text": t} for i, t in enumerate(held.get("options") or []) if i != held.get("same")]
-            out["offer"] = {"id": held["id"], "others": others}
+        elif (row.others or {}).get("options"):
+            out["others"] = row.others
         now = chief_score.accuracy(_Whose(row.org_id, row.user_id))
         out["score"], out["of"] = now["score"], now["n"]
     elif row.moment == "work":
@@ -410,8 +460,9 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=(), saw: dict
     """‹He› said something in this chat. The case waiting there is closed with what ‹he› did, and handed back
     as {"id", "choice", "try_run"}; None when nothing was waiting.
 
-    `pick` is the page's: {"draft": id, "choice": "sent" | "loved" | "edited" | "picked"} when it was the draft that was
-    sent, changed or added to; without one, the words are ‹his› own, whatever they say. A press on a draft that has
+    `pick` is the page's: {"draft": id, "choice": "sent" | "loved" | "edited" | "picked", "took": [n]} when it was the draft
+    that was sent, changed or added to, `took` being the other choices that are in the words, by their place in `others`:
+    with any the case is "picked", also when ‹he› changed or loved it; without a pick, the words are ‹his› own, whatever they say. A press on a draft that has
     gone since (another device, an older copy of the page) is only ‹his› words, and closes nothing it did not come from.
 
     `files` are the records of what ‹he› attached. They change nothing about the choice or the score; a message that is
@@ -428,6 +479,7 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=(), saw: dict
     row = M.ChiefDraft.objects.filter(chat_id=chat, state__in=WAITING).order_by("-id").first()
     if row is None:
         return None
+    took: list[int] = []
     choice = "before" if row.state != "ready" else "own" if text else "file"
     nothing = row.kind == NOTHING
     if isinstance(pick, dict) and row.state == "ready" and text and not nothing:
@@ -437,15 +489,19 @@ def moved_on(chat: str, text: str, pick: dict | None = None, files=(), saw: dict
             same = False
         if same and pick.get("choice") in CHOICES:
             choice = str(pick["choice"])
+            options = len((row.others or {}).get("options") or [])
+            took = sorted({i for i in pick.get("took") or [] if isinstance(i, int) and 0 <= i < options})
+            if took:
+                choice = "picked"
             if choice in ("edited", "picked") and text == row.draft.strip():
-                choice = "sent"
+                choice, took = "sent", []
             elif choice in ("sent", "loved") and text != row.draft.strip():
                 choice = "edited"
     late = None
     if isinstance(saw, dict) and row.state == "ready" and not nothing and isinstance(saw.get("late"), bool) and str(saw.get("draft")) == str(row.id):
         late = saw["late"]
     done = M.ChiefDraft.objects.filter(id=row.id, state=row.state).update(
-        came_late=late, added=bool(late) and choice in CHOICES,
+        took=took, came_late=late, added=bool(late) and choice in CHOICES,
         state="acted", choice=choice, final_words=text[:20000], files=files, acted_at=time.time())
     return {"id": int(row.id), "choice": choice, "try_run": row.try_run} if done else None
 
@@ -502,7 +558,7 @@ def feedback(who, draft_id: int, words: str) -> dict | None:
             return {"chat": row.chat_id, "again": 0}
         new = M.ChiefDraft.objects.create(
             **_whose(who), chat_id=row.chat_id, report_id=row.report_id, run_id=row.run_id, reported=row.reported,
-            state="writing", shown=row.shown, found=row.found, moment=row.moment, offer=row.offer, again_of=row.id, created_at=now)
+            state="writing", shown=row.shown, found=row.found, moment=row.moment, again_of=row.id, created_at=now)
     return {"chat": row.chat_id, "again": int(new.id)}
 
 
@@ -538,6 +594,16 @@ def sent_drafts(chat: str, rows: list[dict]) -> None:
     for r in rows:
         if r.get("sent_for") and str(r.get("text") or "") in held:
             r["chief_sent"] = held[str(r["text"])]
+
+
+def only_choices(row) -> bool:
+    """Whether every line ‹he› sent was written by the drafter, at least one of them beside the draft and not in it."""
+    options = (row.others or {}).get("options") or []
+    if row.choice != "picked" or not row.took:
+        return False
+    ours = {line.strip() for text in [row.draft, *(options[i] for i in row.took if 0 <= i < len(options))]
+            for line in text.splitlines()}
+    return all(line.strip() in ours for line in row.final_words.splitlines())
 
 
 def undone(chat: str, words: str, draft_id: int) -> None:
@@ -660,9 +726,14 @@ def why_not() -> str:
     already paid for, never on a key that costs per use."""
     from . import claude_plan
 
-    return "" if claude_plan.on() is not False else (
-        "Rouh writes them on your Claude plan, and Claude is not signed in on one.")
+    from .chief_drafter import Desk
+
+    if claude_plan.on() is False:
+        return "Rouh writes them on your Claude plan, and Claude is not signed in on one."
+    if time.time() < Desk.billed_until:
+        return "Your Claude plan is used up for now, and Rouh writes them on nothing that costs extra."
+    return ""
 
 
-__all__ = ["CORRECT", "GENE", "NOTHING", "PAGE", "begin", "conversation", "correct", "drawn", "edited_later", "feedback", "his_messages", "is_owner", "may_send", "moved_on",
-           "note_for", "offered", "said_in", "owner", "page", "put", "sent_drafts", "sent_for", "settings", "taste", "tried_before", "undone", "waiting", "waits_on_him", "wanted", "wrong"]
+__all__ = ["CORRECT", "GENE", "NOTHING", "PAGE", "begin", "conversation", "correct", "drawn", "edited_later", "feedback", "his_messages", "in_charge", "is_owner", "may_send", "moved_on",
+           "note_for", "said_in", "owner", "page", "put", "replaced_rules", "only_choices", "sent_drafts", "sent_for", "settings", "take_over", "taste", "tried_before", "undone", "waiting", "waits_on_him", "wanted", "wrong"]

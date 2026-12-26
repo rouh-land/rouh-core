@@ -2737,7 +2737,7 @@ if (warmOn('chat_find')) {
   }());
 }
 
-export { choicesIn, newHereOn, newHereUsed, doorOn, plainKeyBox, plainKeyRefused };
+export { newHereOn, newHereUsed, doorOn, plainKeyBox, plainKeyRefused };
 
 /* ---------- night 65: rouh/first_easy.py ---------- */
 
@@ -8138,7 +8138,8 @@ if (settledD('reply_down')) {
       var b = at && at.closest ? at.closest('.rp-opt') : null;
       if (!b || !REPLY_DOWN.armed) return;
       REPLY_DOWN.armed = false;
-      if (/** @type {MouseEvent} */ (e).detail === 0) settledDUsed('reply_down', 'sent', String(b.textContent || '').slice(0, 80));
+      // Mini Me's put words in the box and send nothing.
+      if (/** @type {MouseEvent} */ (e).detail === 0 && !b.classList.contains('cos-opt')) settledDUsed('reply_down', 'sent', String(b.textContent || '').slice(0, 80));
     }, true);
   }());
 }

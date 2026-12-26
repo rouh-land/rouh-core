@@ -95,6 +95,7 @@ def read_answer(out: str) -> dict[str, Any]:
     #: had written before it was stopped, once for each time Claude Code asked it.
     written: dict[str, str] = {}
     why: dict[str, Any] = {}
+    billed: dict[str, Any] = {}
     for line in out.splitlines():
         line = line.strip()
         if not line.startswith("{"):
@@ -121,6 +122,11 @@ def read_answer(out: str) -> dict[str, Any]:
             why["request_id"] = str(event.get("request_id") or "")
         elif event.get("type") == "result":
             result = event
+        elif event.get("type") == "rate_limit_event":
+            info = event.get("rate_limit_info") or {}
+            if info.get("isUsingOverage"):
+                # The plan is used up and this answer is billed on top of it: the core is told, with when it is full again.
+                billed = {"overage": True, "resets_at": int(info.get("resetsAt") or 0)}
     if not result:
         raise rules.Refused("Claude Code gave no answer")
     refused = str(result.get("stop_reason") or stop) == "refusal"
@@ -155,9 +161,9 @@ def read_answer(out: str) -> dict[str, Any]:
                    "said": said.strip().splitlines()[0][:300] if said.strip() else "",
                    "written": [w[:WRITTEN_KEPT] for w in written.values()]}
         return {"text": "", "model": model, "usage": tokens, "list_usd": float(result.get("total_cost_usd") or 0),
-                "ms": int(result.get("duration_ms") or 0), "refusal": refusal}
+                "ms": int(result.get("duration_ms") or 0), "refusal": refusal, **billed}
     return {"text": str(result.get("result") or ""), "model": model, "usage": tokens,
-            "list_usd": float(result.get("total_cost_usd") or 0), "ms": int(result.get("duration_ms") or 0)}
+            "list_usd": float(result.get("total_cost_usd") or 0), "ms": int(result.get("duration_ms") or 0), **billed}
 
 
 async def ask(*, system: str, messages: Any, model: str, effort: str = "", timeout: float = 300,

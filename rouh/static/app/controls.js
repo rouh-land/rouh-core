@@ -2479,6 +2479,9 @@ function growInput() {
   // person sees, so the share of the window is shared with them.
   var below = 0;
   if (composerBox) below = Math.max(0, composerBox.clientHeight - input.offsetHeight);
+  // Over a phone's keyboard Mini Me's row shares it too, or a long draft pushes the row up under the head.
+  var row = $('cosBar');
+  if (row && screenHeight() < 640) below += row.offsetHeight;
   growToLines(input, Math.round(screenHeight() * 0.45) - below);
 }
 
@@ -2869,12 +2872,10 @@ function sendTyped(asFork) {
     /** @type {import('./protocol').ToServer<'text'>} */ (msg).reply_pick = { offer: pick.offer, option: pick.option };
   }
   // The message Rouh drafted, or what the person made of it, and which of the two it is (app/chief.js).
-  // Sent as a fork it is as much sent: only the press on a reply belongs to the chat that offered it.
   var drafted = shared.chiefPick(text);
   var saw = shared.chiefSaw();
   if (saw) msg.chief_saw = saw;
-  if (drafted && asFork) msg.chief_pick = drafted.pick;
-  else if (drafted) chiefSay(/** @type {import('./protocol').ToServer<'text'>} */ (msg), drafted);
+  if (drafted) msg.chief_pick = drafted;
   // The page open beside the chat, and what of it was selected or pointed at (`rouh/page_in_chat.py`).
   if (!asFork) {
     var beside = askPageNow();
@@ -2927,14 +2928,6 @@ function sendTyped(asFork) {
   if (steerId) { drawWaiting(text, drawn, steerId); return; }
   drawTyped(text, drawn);
   if (pick && pick.text === text && T.typed) markChosenReply(T.typed.turn, pick.offer);
-  else if (drafted && drafted.reply && T.typed) markChosenReply(T.typed.turn, drafted.reply.offer);
-}
-
-/** What became of the draft, said with the message. @param {import('./protocol').ToServer<'text'>} msg
- *  @param {NonNullable<ReturnType<typeof shared.chiefPick>>} drafted */
-function chiefSay(msg, drafted) {
-  msg.chief_pick = drafted.pick;
-  if (drafted.reply) msg.reply_pick = drafted.reply;
 }
 
 /* A suggested reply pressed under an answer (`repliesDraw` in app/transcript.js): its words go as the person's
@@ -3029,7 +3022,7 @@ function earlyFlush() {
   });
   /** @type {import('./protocol').ToServer<'text'>} */
   var msg = { type: 'text', text: text, attachments: [] };
-  if (held.length === 1 && held[0].drafted) chiefSay(msg, held[0].drafted);
+  if (held.length === 1 && held[0].drafted) msg.chief_pick = held[0].drafted;
   if (moved || S.busy || !send(msg)) {
     // In the box of the chat they were written for, never the one the page went to.
     boxGive(held[0].chat, text);

@@ -548,7 +548,8 @@ export interface ClaudeCodeLine {
 }
 
 /** What the person did with the draft in the box, as the message goes: none when they cleared it or wrote their own. */
-export interface ChiefPick { draft: number; choice: 'sent' | 'loved' | 'edited' | 'picked'; }
+export interface ChiefPick { draft: number; choice: 'sent' | 'loved' | 'edited' | 'picked';
+  /** Which of the draft's other choices are in the words, by their place in `ChiefDraft.others`; `picked` then. */ took?: number[]; }
 
 /** Which draft was on the screen as a message went, and whether the person was already writing when it came. */
 export interface ChiefSaw { draft: number; late: boolean; }
@@ -558,8 +559,8 @@ export interface ChiefDraft { id: number; report: number; state: 'trying' | 'wri
   /** There is nothing for them to do or say, so there is no text: a label over the box says it. */ nothing?: boolean;
   /** The minutes a wait usually takes, when finished work is tried first. */ about?: number;
   /** Written once more, from what they thought of the last one. */ again?: boolean;
-  /** The other replies the answer offered, small under the draft: each with its place in that offer. */
-  offer?: { id: number; others: { i: number; text: string; }[]; };
+  /** What else they could say, written with the draft: `one` stands in its place, `many` are added under it. */
+  others?: { mode: 'one' | 'many'; options: string[]; };
   /** How much of what they really said the last drafts held, 0 to 100, null while nothing is known, and over how many
    *  replies (`rouh/chief_score.py`). */
   score?: number | null; of?: number; }
@@ -567,7 +568,8 @@ export interface ChiefDraft { id: number; report: number; state: 'trying' | 'wri
 /** The replies one answer offers (`rouh/suggested_replies.py`): `one` is either/or, `many` pick several. Each
  *  reply is `open`, `chosen` or `unused` (another of a `one` was chosen), or, on offers from before 20 December 2026, `passed`. `closed_how` is
  *  `typed` on an offer still open that the person wrote their own reply past, `chosen` once closed by a press, `chosen_later`
- *  when that press came after they had written past it, `drafted` once answered with the message Rouh drafted. */
+ *  when that press came after they had written past it, `drafted` once answered with the message Rouh drafted. None are sent
+ *  where Mini Me is on: what else they could say comes with its draft (`ChiefDraft.others`). */
 export interface SuggestedReplies { id: number; root: number; mode: 'one' | 'many'; open: boolean; closed_how: string;
   options: { text: string; state: 'open' | 'chosen' | 'passed' | 'unused'; at?: number; }[]; }
 

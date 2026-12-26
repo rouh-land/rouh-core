@@ -44,7 +44,7 @@ export const shared = {
   /** The words of the person's own in the box: '' while it holds a message Rouh drafted that nobody touched
       (app/chief.js sets this and the two under it, as it runs after the modules that ask). @returns {string} */
   boxHis: function () { var box = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('input')); return box ? box.value : ''; },
-  /** @type {(text: string) => {pick: import('./protocol').ChiefPick, reply: {offer: number, option: number} | null} | null}
+  /** @type {(text: string) => import('./protocol').ChiefPick | null}
       What they did with the draft in the message going out now, or null when nothing of one is in it. */
   chiefPick: function (/** @type {string} */ _text) { return null; }, // chief.js
   /** @type {() => import('./protocol').ChiefSaw | null} The draft that was there to see as this message goes. */

@@ -1,7 +1,7 @@
 {
   "id": "suggested-replies",
   "name": "Suggested replies",
-  "title": "Suggested replies: an answer that asks where to go next ends with replies as buttons, as many as fit the moment, one tap sends one as your message, now or later, and replies you write past stay live and are told to Rouh, never said",
+  "title": "Suggested replies, where Mini Me is off: an answer that asks where to go next ends with replies as buttons, as many as fit the moment, one tap sends one as your message, now or later, and replies you write past stay live and are told to Rouh, never said",
   "aliases": [
     "suggested replies",
     "reply buttons",
@@ -27,6 +27,6 @@
       "suggested_replies (each offer: its replies, which was chosen, passed over or left, and when)"
     ],
     "jobs": [],
-    "remove": "Turn the rule suggested-replies off on the Rules page and no answer offers replies. To remove it for good delete rouh/suggested_replies.py and this manifest, the SuggestedReply model and its migration (drop the table suggested_replies), run_turn's wrapper in rouh/brain.py, the two hooks in rouh/memory.py, replies_moved_on in rouh/runtime.py, the suggested replies section of app/transcript.js with its styles (.rp) in app.css, replyPickSend in app/controls.js, replies_state in app/socket.js and protocol.d.ts, the hold-help entry chat-suggested-reply, the rule in rule_defaults_fallback.json and the entry in rouh/genes/owners.json."
+    "remove": "They rest by themselves while Mini Me is on (suggested_replies.retired). Turn the rule suggested-replies off on the Rules page and no answer offers replies. To remove it for good delete rouh/suggested_replies.py and this manifest, the SuggestedReply model and its migration (drop the table suggested_replies), run_turn's wrapper in rouh/brain.py, the two hooks in rouh/memory.py, replies_moved_on in rouh/runtime.py, the suggested replies section of app/transcript.js with its styles (.rp) in app.css, replyPickSend in app/controls.js, replies_state in app/socket.js and protocol.d.ts, the hold-help entry chat-suggested-reply, the rule in rule_defaults_fallback.json and the entry in rouh/genes/owners.json."
   }
 }

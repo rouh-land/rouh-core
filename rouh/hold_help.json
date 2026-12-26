@@ -29648,7 +29648,7 @@
   },
   "chat-suggested-reply": {
    "at": [
-    ".rp-opt"
+    ".rp-opt:not(.cos-opt)"
    ],
    "name": "A suggested reply",
    "own_name": true,
@@ -31202,7 +31202,7 @@
     ".cos-clear"
    ],
    "name": "Clear the drafted message",
-   "say": "Takes the draft out of the message box so you can write your own words. What you wrote beside it stays, unless you changed something inside the draft: then the whole box is emptied. Files stay, and Bring back, which stands here next, returns what went.",
+   "say": "Takes the draft and what you added from its choices out of the message box. What you wrote beside them stays, unless you changed something inside them: then the whole box is emptied. Files stay, and Bring back, which stands here next, returns what went.",
    "guide": [
     "topic:everyday"
    ],
@@ -31214,14 +31214,40 @@
    "at": [
     ".cos-return"
    ],
-   "name": "Bring back the draft",
-   "say": "Puts back the draft you cleared, with any changes you had made to it. If you have written something since, the draft goes before it. Files stay as they are and nothing is sent.",
+   "name": "Bring back",
+   "say": "Puts back what you cleared, just as it was, with any changes you had made to it. If you have written something since, it goes before that. Files stay as they are and nothing is sent.",
    "guide": [
     "topic:everyday"
    ],
-   "line": "Puts back the draft Clear took",
+   "line": "Puts back what Clear took",
    "area": "chat",
    "where": "over the message box, after you clear a draft"
+  },
+  "chief-first": {
+   "at": [
+    ".cos-first"
+   ],
+   "name": "Original draft",
+   "say": "Puts the draft back as Rouh first wrote it, whatever you changed, added or chose since. Your own version is kept: the pencil that then stands here brings it back.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "The draft as it first came",
+   "area": "chat",
+   "where": "over the message box, once its words differ from the draft"
+  },
+  "chief-mine": {
+   "at": [
+    ".cos-mine"
+   ],
+   "name": "Back to my version",
+   "say": "Returns the words that were in the box before you pressed Original draft, with everything you had changed and added.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Your changed words again",
+   "area": "chat",
+   "where": "over the message box, after pressing Original draft"
   },
   "chief-right": {
    "at": [
@@ -31232,9 +31258,9 @@
    "guide": [
     "topic:everyday"
    ],
-   "line": "Nothing to do was right",
+   "line": "No answer was needed",
    "area": "chat",
-   "where": "over the message box, when there is nothing for you to do"
+   "where": "over the message box, when no answer is needed"
   },
   "chief-add": {
    "at": [
@@ -31267,13 +31293,13 @@
     ".cos-tell"
    ],
    "name": "Feedback on a drafted message",
-   "say": "Opens a box for what you thought of this draft, or of being told there is nothing to do. Your words go to Rouh's drafter only, never into the chat, and it drafts again from them.",
+   "say": "Opens a box for what you thought of this draft, or of being told that no answer is needed. Your words go to Rouh's drafter only, never into the chat, and it drafts again from them.",
    "guide": [
     "topic:everyday"
    ],
    "line": "Say what you thought of the draft",
    "area": "chat",
-   "where": "over the message box, beside a draft or Nothing to do here"
+   "where": "over the message box, beside a draft or No answer needed"
   },
   "chief-give": {
    "at": [
@@ -31306,7 +31332,7 @@
     ".cos-love"
    ],
    "name": "Love it, send",
-   "say": "Sends the drafted message as yours and tells Rouh the draft was just right, so later drafts are more like it. Attached files go with it, as with Send.",
+   "say": "Sends what is in the box as yours and tells Rouh it was just right, so later drafts are more like it. Attached files go with it, as with Send. It is there while the words are the draft's own; once you change them, Send sends them.",
    "guide": [
     "topic:everyday"
    ],
@@ -31368,19 +31394,19 @@
    "area": "settings",
    "where": "at the top of Mini Me in Settings"
   },
-  "mini-alt": {
+  "mini-choice": {
    "at": [
-    ".cos-alt"
+    ".cos-opt"
    ],
-   "name": "Another reply",
+   "name": "Another thing you could say",
    "own_name": true,
-   "say": "Puts this reply where the draft stands, still not sent, so you can change it or press Send. The draft waits among the others.",
+   "say": "Changes the words in your message box and never sends them. A round mark puts this in the place of what the draft says. A square mark adds it on a line of its own, and pressing it again takes it out. What you wrote yourself stays, and changes you made to one come back when you press it again.",
    "guide": [
     "topic:everyday"
    ],
-   "line": "Use this one instead",
-   "area": "settings",
-   "where": "under a drafted message in a chat"
+   "line": "Fills your message box, sends nothing",
+   "area": "chat",
+   "where": "under the last answer, while a draft is in your message box"
   },
   "mini-see": {
    "at": [
@@ -31400,7 +31426,7 @@
     "#mini-did"
    ],
    "name": "What you did",
-   "say": "Shows only the drafts you sent, loved, edited, passed over for another reply, answered with your own words, or gave feedback on, or the times there was nothing to do.",
+   "say": "Shows only the drafts you sent, loved, edited, took another choice of, answered with your own words, or gave feedback on, or the times no answer was needed.",
    "guide": [
     "topic:everyday"
    ],

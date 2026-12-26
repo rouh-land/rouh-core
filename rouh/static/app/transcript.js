@@ -2990,7 +2990,9 @@ function composerShape() {
   var shown = function (/** @type {string} */ id) { var n = $(id); return !!n && !n.hidden; };
   var busy = typed || (document.activeElement === input && !input.dataset.loadFocus) || SHAPE.kept
     || shown('attachRow') || shown('pictureBar') || shown('dictationNote') || shown('pageAbout') || shown('readingPop')
-    || shown('modelPop');
+    || shown('modelPop')
+    // A draft just cleared: the box keeps its room, so Bring back stands where Clear was pressed (app/chief.js).
+    || !!document.querySelector('#cosBar.cos-off');
   box.classList.toggle('has-text', typed);
   if (box.classList.contains('idle') === !busy && SHAPE.painted) return;
   SHAPE.painted = true;

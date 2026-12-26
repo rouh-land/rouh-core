@@ -120,7 +120,15 @@ def print_mode(args):
                       {"angle": "should go", "idea": "The line under the heading.", "kept": False,
                        "why": "Small, and nobody would miss it."}],
             "kind": "next", "sure": 85, "needs_yes": [], "size": "passing" if "short question" in words else "working",
-            "same_as": 1 if "\n1. " in words else 0,
+            # "either way" in what is replied to gives other messages, "add to it" things to add, "stand alone" none.
+            "others": {"mode": "many", "options": [
+                {"text": "And keep the colours as they are.", "needs_yes": []},
+                {"text": "Show me a picture before it goes live.", "needs_yes": []},
+                {"text": "Send it to the printer too.", "needs_yes": ["sends to other people"]}]} if "add to it" in words.lower() else
+            {"mode": "one", "options": []} if "stand alone" in words.lower() else {"mode": "one", "options": [
+                {"text": "No, leave it as it is and go on to the next thing.", "needs_yes": []},
+                {"text": "Let me look at it tonight first. Keep both versions until then, so I can compare them side by side on my phone.",
+                 "needs_yes": []}]},
             "message": ("Yes, start with the first one, and show me how it looks on a phone." if "in a chat with Rouh" in system else
                         "Good, that is all, close this." if "<feedback>" in words else
                         "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
@@ -191,6 +199,10 @@ def print_mode(args):
             print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": why,
                               "total_cost_usd": 0, "duration_ms": 5, "modelUsage": {}}))
             sys.exit(0)
+    if "EXTRA" in words:
+        # The plan used up, and this answer billed on top of it.
+        print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True,
+                                                                          "resetsAt": int(time.time()) + 3600}}))
     if stop == "refusal":
         # As Claude Code 2.1.316 says a refusal (2 December 2026, task 212): the words the model wrote before its
         # safeguards stopped it, asked once more, then why, and an error as the result.

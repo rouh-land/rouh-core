@@ -1,7 +1,7 @@
 {
   "id": "chief-of-staff",
   "name": "Mini Me",
-  "title": "Your next message, drafted, and how good the drafts are",
+  "title": "Your next message, drafted, with what else you could say, and how good the drafts are",
   "aliases": [
     "chief of staff",
     "drafts",
@@ -12,7 +12,10 @@
     "next message",
     "drafted for you",
     "my taste",
-    "answer for me"
+    "answer for me",
+    "other choices",
+    "bring back the draft",
+    "original draft"
   ],
   "group": "machine",
   "route": "/anatomy/behaviour/mini-me",
@@ -27,7 +30,9 @@
     "opens": "address"
   },
   "touches": {
-    "permissions": [],
+    "permissions": [
+      "while it is on, turns the rule that asks answers for suggested replies off on the Rules page, and on again when it is turned off"
+    ],
     "accounts": [],
     "tables": [
       "chief_draft",

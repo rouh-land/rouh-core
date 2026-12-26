@@ -51,7 +51,11 @@ def on_for(who) -> list[str]:
 
     if who is None:
         return []
-    return [name for name in GENES if switches.on(name, _org(who))]
+    # Mini Me is the one thing that suggests an answer where it is on (‹owner›, 26 December 2026).
+    from . import chief_of_staff
+
+    return [name for name in GENES if switches.on(name, _org(who))
+            and not (name == "tap_choices" and chief_of_staff.in_charge())]
 
 
 def for_page(who) -> dict:

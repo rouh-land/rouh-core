@@ -425,11 +425,15 @@ def _marked(text: str, owner) -> str:
 def export(ds: dict, *, revision: str = "") -> dict:
     """The defaults this Rouh gives every other: each of its rules tagged "defaults" and on, with its
     conditions, place and group, the owner's name in it as a mark. The document `fetch` reads."""
-    from . import owner as owner_mod, rules
+    from . import chief_of_staff, owner as owner_mod, rules
 
     who = owner_mod.of(ds["user_id"])
     out = []
-    for r in rules.rules(ds):
+    # A rule Mini Me turned off here is still every other Rouh's default: there Mini Me is off until somebody turns it on.
+    replaced = chief_of_staff.replaced_rules(ds)
+    for r in rules.rules(ds, every=True):
+        if not r["on"] and r["id"] not in replaced:
+            continue
         if not r["defaults"] or r["for"] or r["unattached"]:
             continue
         key = (r["upstream"] or {}).get("key") or r["key"] or f"rule:{r['id']}"

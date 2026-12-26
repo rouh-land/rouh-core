@@ -6,16 +6,18 @@
    first changed word; what can be done with it stands in one line over the box. */
 #composerBox.cos-drafted { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
 #composerBox.cos-drafted:focus-within { border-color: var(--accent); }
-.cos-bar { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
-.cos-bar .cos-btn { padding: 0 10px; border-color: transparent; color: var(--dim); font-size: 14px; }
-.cos-bar .cos-btn:hover:not(:disabled) { border-color: transparent; color: var(--text); }
-.cos-bar .cos-love { color: var(--text); }
-/* Alone after a Clear, or beside a line that is no button, each has to look like one. */
-.cos-bar :is(.cos-return, .cos-right) { border-color: var(--line); color: var(--text); }
-.cos-bar :is(.cos-return, .cos-right):hover:not(:disabled) { border-color: var(--accent); }
-.cos-bar.cos-noted > :not(.cos-says) { visibility: hidden; }
+/* Every place in it is kept: a button with nothing to do leaves its place empty, so nothing slides under a finger. The
+   buttons are the box's own round ones (`.tog`, app.css). */
+.cos-bar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 6px; }
+.cos-bar .cos-end { margin-left: auto; }
+/* Only for words of the draft's that nobody changed; its place stays, so nothing slides. */
+.cos-bar .cos-love:disabled { visibility: hidden; }
+/* Cleared: the circle stays, without its colour. */
+.cos-off .mm-ring { background: none; --mm: color-mix(in srgb, var(--dim) 45%, transparent); }
+.cos-off .mm-n { color: var(--dim); }
+.cos-bar.cos-noted .tog { visibility: hidden; }
 /* Nothing for them to do: said over the box, which stays empty. */
-.cos-says { min-width: 0; padding-left: 10px; font-size: 14px; line-height: 18px; }
+.cos-says { min-width: 0; font-size: 14px; line-height: 18px; }
 .cos-bar > [hidden] { display: none; }
 /* A long draft brings the button Bigger box, half above the box's edge: room for it, so it covers neither the words that
    scroll under it nor Love it. */
@@ -59,7 +61,7 @@
 .cos-leave { border-color: transparent; color: var(--dim); }
 .cos-leave:hover:not(:disabled) { border-color: transparent; color: var(--text); }
 .cos-give { border-color: var(--accent); font-weight: 600; }
-.cos-btn:focus-visible, .cos-fold:focus-visible, .cos-lnk:focus-visible, .cos-ring:focus-visible, .cos-alt:focus-visible,
+.cos-btn:focus-visible, .cos-fold:focus-visible, .cos-lnk:focus-visible, .cos-ring:focus-visible,
 .mini-page summary:focus-visible, .mini-page select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Typed in, the box's own border is its one outline. */
 textarea.cos-said { min-height: 68px; max-height: 30vh; overflow-y: auto; }
@@ -79,22 +81,23 @@ textarea.cos-said::placeholder { color: var(--dim); }
 .cos-about .cos-tell { border-color: transparent; padding: 0; color: var(--dim); font-size: 13px; }
 .cos-about .cos-tell:hover:not(:disabled) { border-color: transparent; color: var(--text); }
 .cos-about textarea, .cos-about .cos-hint:not(:only-child) { justify-self: stretch; }
-/* The other replies the answer offered: small, at the end of the conversation. */
-.cos-alts:empty { display: none; }
-.cos-alts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.cos-alt { max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; border-radius: 22px; }
-.cos-alt span {
-  display: block; padding: 12px 14px; font-size: 13px; line-height: 18px; color: var(--dim); border: 1px solid var(--line);
-  border-radius: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  transition: border-color .15s ease, color .15s ease;
+/* What else they could say, at the end of the conversation, in the rows of `.rp` (app.css). The mark says what a press does,
+   the brighter row what is in the box; two lines of a long one, the box has all of it. */
+.cos-opts { margin-top: 0; }
+.cos-opts[hidden], .cos-wait[hidden] { display: none; }
+.cos-opt { opacity: 1; }
+.cos-opt.is-chosen { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.cos-opt[disabled] { background: none; border-color: var(--line); color: var(--dim); }
+.cos-opt .rp-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .cos-opt:not(.is-chosen):hover:not([disabled]) { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 80%, var(--line)); }
 }
-@media (hover: hover) { .cos-alt:hover span { border-color: var(--accent); color: var(--text); } }
 
 /* The ring: how much of what they really said the last drafts held. One ring of the orb's family, on black, its arc
    the score and its colour the band; the number is white and never moves. */
 .cos-ring { border-radius: 50%; text-decoration: none; }
 .cos-bar .mm-ring { width: 40px; height: 40px; }
-.cos-bar .cos-ring { padding: 2px; margin-left: auto; }
+.cos-bar .cos-ring { padding: 2px; }
 .cos-bar .mm-float { filter: none; }
 .cos-bar .mm-n { font-size: 11.5px; }
 .mm-ring, .mini-page {
@@ -119,8 +122,7 @@ textarea.cos-said::placeholder { color: var(--dim); }
 .mm-small { width: 44px; height: 44px; }
 .mm-small .mm-n { font-size: 12px; font-weight: 500; }
 .cos-wait { margin-left: auto; font-size: 12.5px; color: var(--dim); text-align: right; }
-/* The draft stands in for the replies offered under the same report. */
-.cos-replaced > .rp, .cos-replaced > .tap-choices, .rp[hidden] { display: none; }
+.rp[hidden] { display: none; }
 
 /* Sent for them: marked, and a run of them folded into one line. */
 .turn.user.cos-auto .turn-body { background: transparent; }
@@ -235,8 +237,6 @@ textarea.cos-said::placeholder { color: var(--dim); }
 @media (max-width: 600px) {
   .cos-words { font-size: 16px; }
   .cos-btn { padding: 0 14px; }
-  .cos-bar .cos-btn { padding: 0 8px; }
-  .cos-says { padding-left: 8px; }
   .cos-late { margin-bottom: 16px; }
   .cos-pick span { font-size: 13px; }
   .mini-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; }
@@ -253,11 +253,6 @@ textarea.cos-said::placeholder { color: var(--dim); }
   .mini-better dd { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cos-btn, .cos-whole svg, .cos-fold svg, .cos-alt span, .mini-page summary svg { transition: none; }
+  .cos-btn, .cos-whole svg, .cos-fold svg, .mini-page summary svg { transition: none; }
   .mm-float { animation: none; }
-}
-@media (max-width: 380px) {
-  .cos-bar { gap: 0; }
-  .cos-bar .cos-btn { padding: 0 6px; }
-  .cos-says { padding-left: 6px; }
 }

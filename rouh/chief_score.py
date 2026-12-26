@@ -15,6 +15,8 @@ One plain meaning, held to on purpose, because a number that flatters is worth n
 - Sent or loved exactly as it stood is 100. Feedback that calls the draft wrong is 0.
 - **Not counted**: a draft ‹he› never answered, a message ‹he› sent before the draft was there, a draft written
   again from ‹his› feedback (‹he› had told it what to say), and feedback that does not say the draft was wrong.
+- **Another choice of the drafter's is a kind of its own** (`picked`). It is still judged against the main draft, because that is
+  what the number is about: the draft was not it. But the idea was there, so the case says which choice ‹he› took.
 - A message of ‹his› about something else altogether counts, and low: the draft did not see it coming.
 - **Only words are scored, never a file.** Sent as it was with a file is as good as without. A point ‹he› could make only
   because of what is in the file (`file`) is no miss of a draft written before the file was there: it is in no sum, and
@@ -336,6 +338,7 @@ def case(who, case_id: int) -> dict | None:
         return None
     return {"id": int(row.id), "shown": (row.shown or {}).get("report") or "", "draft": row.draft,
             "said": row.final_words, "files": [str(f.get("name") or "") for f in row.files or []], "feedback": row.feedback, "points": row.score_points or [], "why": row.score_why, "nothing": row.kind == chief.NOTHING, "right": row.choice == chief.CORRECT,
+            "others": (row.others or {}).get("options") or [], "took": row.took or [], "adds": (row.others or {}).get("mode") == "many",
             "missed": row.missed, "missed_why": row.missed_why, "score": row.score, "late": row.came_late, "added": row.added,
             "chat": row.chat_id if M.Chat.objects.filter(id=row.chat_id).exists() else "",
             "made": max(0, round(row.ready_at - row.created_at)) if row.ready_at else 0}

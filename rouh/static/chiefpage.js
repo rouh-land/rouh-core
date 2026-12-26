@@ -12,8 +12,8 @@
   var ROUTE = '/api/settings/chief-of-staff';
   var P = { open: false, data: null, error: '', seq: 0, more: false, did: '', step: '', list: 0, opened: {}, how: false };
 
-  var DID = { sent: 'Sent as it was', loved: 'Loved and sent', edited: 'Edited, then sent', picked: 'Took another reply',
-              own: 'Wrote your own', feedback: 'Gave feedback instead', nothing: 'Nothing to do' };
+  var DID = { sent: 'Sent as it was', loved: 'Loved and sent', edited: 'Edited, then sent', picked: 'Took another choice',
+              own: 'Wrote your own', feedback: 'Gave feedback instead', nothing: 'No answer needed' };
   var MOMENT = { work: 'Work reported back', talk: 'Discussions', quick: 'Quick answers' };
   var OF = { both: 'in both', half: 'half there', his: 'only you', draft: 'only the draft', file: 'only your file could tell, not counted' };
   /** The steps of making a draft, each with how it fails, what is done about it now and what could help. */
@@ -329,6 +329,8 @@
     if (!c.nothing) part('The draft', c.draft);
     if (c.said !== c.draft) part('You said', c.said);
     if (c.right) part('You pressed', 'Correct');
+    var took = c.took.map(function (i) { return c.others[i]; }).filter(Boolean);
+    if (took.length) part(c.adds ? 'What you added from beside it' : 'The choice you took instead', took.join('\n'));
     if (c.late) part('When it came', c.added ? 'You were already writing, and added it to your words.' : 'You were already writing, and sent your words without it.');
     part('With it', (c.files || []).join('\n'));
     part('Your feedback', c.feedback);
@@ -381,7 +383,7 @@
 
   /** The times it said there was nothing to do: a kind of its own, in no other number here. */
   function nothing(k) {
-    return add(el('div', 'mini-set mini-nothing'), el('h5', '', 'When it said there was nothing to do'),
+    return add(el('div', 'mini-set mini-nothing'), el('h5', '', 'When it said no answer was needed'),
       bar('It was right', k.right + ' of ' + k.n, k.score),
       help('Kept apart, so it does not change the number at the top.'));
   }
@@ -437,7 +439,8 @@
      'It lists the points in both. A point in both counts 1, one that is half there counts a half, one that only you or only the draft made counts 0. The score is the average over all of them.',
      'Sent or loved as it was is 100. Feedback that says the draft was wrong is 0. The ring is the average of your last ' + d.accuracy.of + ' replies.',
      'Only words are scored, so a file you attach changes nothing. A point you could make only because of that file is left out of the score and counted on its own above; anything the conversation already gave away still counts.',
-     'When nothing waits on you, it says so and drafts nothing. That has a number of its own, never part of the ring: Correct counts as right, and feedback that says it was wrong, or a message of yours about that same result, counts as a miss. Leaving it alone, or writing about something else, is not counted.',
+     'When no answer is needed, it says so and drafts nothing. That has a number of its own, never part of the ring: Correct counts as right, and feedback that says it was wrong, or a message of yours about that same result, counts as a miss. Leaving it alone, or writing about something else, is not counted.',
+     'Taking another choice from beside the draft, or adding one, is a kind of its own. It is still compared with the draft alone, so it rarely scores 100: the draft was not quite it. But the idea was there, so it counts as the wrong pick between ideas, never as an idea nobody had. The case shows which one you took.',
      'Sending as it was lifts the number easily, so your own messages are shown apart.',
      'Not counted: drafts you never answered, and replies you sent before the draft was there. Nor a draft written again from your feedback: you had told it what to say.']
       .forEach(function (t) { body.appendChild(el('p', '', t)); });

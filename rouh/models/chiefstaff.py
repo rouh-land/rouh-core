@@ -28,10 +28,13 @@ class ChiefDraft(models.Model):
     state = models.TextField(default="writing")
     #: What kind of moment it was: work (work reported back), talk (a discussion) or quick (a passing question).
     moment = models.TextField(default="work", db_default="work")
-    #: The replies the answer offered (`rouh/suggested_replies.py`): {"id", "options", "same": the one the draft
-    #: amounts to, or null}.
+    #: What else he could say, written with the draft: {"mode": "one" (instead of it) or "many" (added to it), "options":
+    #: [text]}, {} for none; and which of them, by place, were in what he sent.
+    others = models.JSONField(default=dict, blank=True, db_default={})
+    took = models.JSONField(default=list, blank=True, db_default=[])
+    #: Until 26 December 2026, the replies the answer itself offered: {"id", "options", "same"}. Kept, no longer written.
     offer = models.JSONField(default=dict, blank=True, db_default={})
-    #: What he did: sent, loved, edited, picked (took another reply under it), own (his own words while a draft was there), before (his own words
+    #: What he did: sent, loved, edited, picked (another choice beside it is in what he sent, `took`), own (his own words while a draft was there), before (his own words
     #: before the draft was ready), file (he sent only a file), feedback (he said what he thought of it, and it was drafted again),
     #: correct (there was nothing to do, and he said that was right). "" while nothing, and when it was sent for him.
     choice = models.TextField(blank=True, default="")

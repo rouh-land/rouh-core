@@ -7,6 +7,11 @@ it multiple selection, you can still click the other one too. Consider how to ma
 history this is not part of it, so we don't confuse the context, unless I have clicked it. Also- maybe not
 clicked also does carry information."
 
+Since 26 December 2026 this is only for a Rouh, or an owner, without Mini Me. ‹owner›: "all of those need to be unified in 1
+feature, the mini me. So we should basically discard that old feature". Where Mini Me is on (`chief_of_staff.in_charge`)
+the rule that asks for the block is off, and a block that is written all the same is taken out as ever and becomes
+nothing: it is not kept, not drawn, and the model is told nothing of it. Older offers are kept and not drawn either.
+
 So an offer is data, never words of the answer:
 
 - **How the model offers them.** It ends its written answer with one small block (the rule
@@ -55,6 +60,18 @@ _BLOCK = re.compile(r"\s*<replies(?:\s+mode\s*=\s*[\"']?(?P<mode>[a-z]+)[\"']?)?
 _OPEN = "<replies"
 _CLOSE = "</replies"
 _BULLET = re.compile(r"^\s*(?:[-*+•]|\d{1,2}[.)])\s+")
+
+
+def is_rule(rule: dict) -> bool:
+    """Whether a rule asks for this block."""
+    return _OPEN in str(rule.get("text") or "").lower()
+
+
+def retired() -> bool:
+    """Whether Mini Me writes the suggestions here, so none of these are kept or drawn."""
+    from . import chief_of_staff
+
+    return chief_of_staff.in_charge()
 
 
 def _options(body: str) -> list[str]:
@@ -183,7 +200,7 @@ def record(session_id: str, root: int, message_id: int, offer: dict) -> dict | N
     """Keep an offer an answer made. Older offers of the chat stay open: they are pressable until pressed."""
     from .models import SuggestedReply
 
-    if not offer or not offer.get("options") or not session_id:
+    if not offer or not offer.get("options") or not session_id or retired():
         return None
     now = time.time()
     try:
@@ -220,7 +237,7 @@ def of_chat(session_id: str, roots) -> dict[int, dict]:
     from .models import SuggestedReply
 
     roots = [int(x) for x in roots if x is not None]
-    if not roots:
+    if not roots or retired():
         return {}
     out: dict[int, dict] = {}
     for r in SuggestedReply.objects.filter(session_id=session_id, root__in=roots).exclude(  # bounded: the answers on screen
@@ -249,6 +266,8 @@ def moved_on(session_id: str, pick: dict | None, text: str, drafted: bool = Fals
 
     from .models import SuggestedReply
 
+    if retired():
+        return "", []
     now = time.time()
     lines: list[str] = []
     changed: list[dict] = []
