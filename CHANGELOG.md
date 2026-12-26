@@ -6,6 +6,45 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.32.21 - 26 December 2026
+
+Commit `9e76cadefc1c`.
+
+- Files that go missing twice in an hour are put right twice
+- A write waiting for the phone's Face ID is loud, on the screen, and opens its sheet by itself
+
+## Rouh 1.32.20 - 26 December 2026
+
+Commit `a7886bf69e89`.
+
+- One short address for the recovery page, and an update that goes in whole or not at all
+
+## Rouh 1.32.19 - 26 December 2026
+
+Commit `dac7e579b6d8`.
+
+- A tap on + opens only its menu: a press the browser made ends the hold, even when the finger's end comes late
+- Changelog: Rouh 1.32.15 [skip ci]
+
+## Rouh 1.32.18 - 26 December 2026
+
+Commit `3d128993e787`.
+
+- The camera under the chat box: a line at the top drags it over the whole screen and back
+
+## Rouh 1.32.17 - 26 December 2026
+
+Commit `f78fecbb048d`.
+
+- A phone's approval opens Face ID at a tap, and Approve on a page sends the request to the phone again
+- The Mac release check: what is proved, now that the app is fixed
+
+## Rouh 1.32.16 - 26 December 2026
+
+Commit `eb80b389b984`.
+
+- Adding a phone says where the app comes from, and names its buttons as buttons
+
 ## Rouh 1.32.15 - 26 December 2026
 
 Commit `23ca12ec2854`.
