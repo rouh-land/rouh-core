@@ -28289,6 +28289,45 @@
     "say": "Gives this device a name of your choice, such as My iPhone."
    }
   },
+  "s4-devices-robot-connect": {
+   "at": [
+    "#dvRobot .dv-robot-connect"
+   ],
+   "name": "Connect a robot",
+   "say": "Downloads a small program for a Raspberry Pi, or another Linux computer with a microphone and a speaker, so you can talk to Rouh through it. The robot's key is inside the file, and each new file ends the one before.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Download the program for a robot",
+   "area": "settings",
+   "own_name": true
+  },
+  "s4-devices-robot-chat": {
+   "at": [
+    "#dvRobot .dv-robot-chat"
+   ],
+   "name": "Open Robot Chat",
+   "say": "Shows the conversation you have through the robot: the words it heard you say, the answers it spoke, and a box to type in yourself.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Read what was said to the robot",
+   "area": "settings"
+  },
+  "s4-devices-robot-off": {
+   "at": [
+    "#dvRobot .dv-robot-off"
+   ],
+   "name": "Disconnect",
+   "say": "Ends the robot's key, so it can no longer hear or speak for Rouh, and a file you downloaded for it stops working. What was said stays in Robot Chat.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Take the robot off Rouh",
+   "area": "settings",
+   "where": "in Settings, Devices, on the robot's card",
+   "own_name": true
+  },
   "s4-devices-remove": {
    "at": [
     ".dv-phone-actions .dv-remove-btn"

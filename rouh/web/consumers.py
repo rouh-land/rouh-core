@@ -117,6 +117,10 @@ class _Wire:
     async def send_bytes(self, data: bytes) -> None:
         await self._consumer.send(bytes_data=data)
 
+    async def hang_up(self) -> None:
+        """Close a device's line as its key ends (`rouh/web/robotchat.py`), said as a sign-in that is gone."""
+        await self._consumer.close(code=SIGN_IN_AGAIN)
+
 
 class RouhSocket(AsyncWebsocketConsumer):
     """One browser tab."""

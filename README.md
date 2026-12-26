@@ -117,7 +117,7 @@ It became more complex than I wished, and more powerful than anything I have fou
 </td>
 <td width="33%" valign="top">
 <h3>🏠 Home & hardware</h3>
-<ul><li>Controls Philips Hue lights</li><li>Robot vacuum control</li><li>A robot with camera, mic, speaker and a head</li><li>A wall projector, run by a Raspberry Pi</li><li>An Alexa skill, to reach it through Amazon's Alexa</li></ul>
+<ul><li>Controls Philips Hue lights</li><li>Robot vacuum control</li><li>A robot body: a Raspberry Pi with a microphone and a speaker that you talk to</li><li>A wall projector, run by a Raspberry Pi</li><li>An Alexa skill, to reach it through Amazon's Alexa</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>🎬 Music & watching</h3>

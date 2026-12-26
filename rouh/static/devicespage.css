@@ -133,6 +133,14 @@ details.dv-perms > summary .dv-count { color: var(--dim); font-weight: 400; }
 details.dv-removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 14px; font-weight: 600; }
 .dv-removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; font-size: 14px; }
 
+/* A robot of their own: what it needs, the steps on it, then the robot (devicespage.js, drawRobot). */
+.dv-robot-words { margin: 0; font-size: 14px; line-height: 1.5; max-width: 62ch; text-wrap: pretty; }
+.dv-robot-words a { color: var(--accent); }
+.dv-dim { color: var(--dim); }
+.dv-steps li { line-height: 1.5; }
+.dv-robot-code { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--radius-s); background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+
 /* The remove sheet and the toast. */
 dialog.dv-sheet { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: 22px; width: min(100% - 32px, 460px); }
 dialog.dv-sheet::backdrop { background: rgba(0, 0, 0, .55); }

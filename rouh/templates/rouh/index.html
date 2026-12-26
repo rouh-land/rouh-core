@@ -4351,13 +4351,17 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </section>
               <section class="dv-places" id="dvPlaces" aria-labelledby="dvPlacesTitle" hidden></section>
               <div id="deviceExtras"></div>
+              {% comment %} A robot of their own (`rouh/devices.py`, `rouh/web/robotchat.py`). Petar, 26 December
+                   2026, once the Robot row was hidden where there is none: "did you make sure there is a way
+                   for people to know a robot setup is possible and set it up?" {% endcomment %}
+              <section class="dv-phones" id="dvRobot" aria-labelledby="dvRobotTitle" hidden></section>
               <details class="dv-removed" id="dvRemoved" hidden>
                 <summary id="dvRemovedCount">Removed</summary>
                 <ul id="dvRemovedList"></ul>
               </details>
               <dialog class="dv-sheet" id="dvRemoveSheet" aria-labelledby="dvRemoveTitle">
                 <h2 id="dvRemoveTitle">Remove this phone?</h2>
-                <p>It loses access at its next request: Rouh on it signs out and its notifications stop. This can't be undone: to use it again, pair it again.</p>
+                <p id="dvRemoveWhat">It loses access at its next request: Rouh on it signs out and its notifications stop. This can't be undone: to use it again, pair it again.</p>
                 <div class="dv-sheet-actions">
                   <button type="button" class="dv-secondary" id="dvRemoveCancel">Cancel</button>
                   <button type="button" class="dv-primary" id="dvRemoveGo">Remove phone</button>

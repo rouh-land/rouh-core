@@ -14,7 +14,7 @@ How the socket closed is said by its close code, and the page reads two of them.
 The `evolving` message says the same a moment earlier, so a page knows it whatever the way in does to the close.
 Any other close, a dead network or a crash among them, is Reconnecting.
 
-**A device on a key of its own** (`rouh/devices.py`, since 25 November 2026: the robot of task 122) opens the same socket with no cookie and `Authorization: Bearer <key>` on the upgrade, the key made by `manage.py device add`.
+**A device on a key of its own** (`rouh/devices.py`, since 25 November 2026: the robot of task 122) opens the same socket with no cookie and `Authorization: Bearer <key>` on the upgrade, the key made by `manage.py device add`, or on the Devices page (Connect a robot), which hands it over inside a small program that speaks this protocol, `rouh/robot_starter.py`.
 A key that is unknown or revoked is closed with 4401.
 A device is put in its own chat (`robot-<user id>`) whatever its `hello` names, and nothing moves it out; it may send only `hello`, `ping`, `set_mode`, `speech_start`, `speech_end`, `interrupt`, `dictation` and `get_state`, with its microphone as binary frames, and anything else is dropped unanswered.
 It is sent only `ready` (cut to `session_id`, `voice`, `voice_reply`, `ears`, `state`, `asked`, `now`), `mode`, `state`, `turn_end`, `stt`, `assistant_delta`, `assistant_done`, `assistant_retract`, `audio_start`, `audio_end`, `dictation`, `stopped`, `error` and `pong`, with the spoken answer as binary frames.

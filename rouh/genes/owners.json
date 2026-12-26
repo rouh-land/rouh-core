@@ -4598,6 +4598,7 @@
    "what": "A device of the person's own, the robot first, talking to Rouh on a key of its own through the voice, kept to its own Robot chat.",
    "files": [
     "rouh/devices.py",
+    "rouh/robot_starter.py",
     "rouh/management/commands/device.py",
     "rouh/robotchat.py",
     "rouh/web/robotchat.py",

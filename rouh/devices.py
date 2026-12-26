@@ -40,6 +40,12 @@ server (on a server of the owner's), which checks Amazon's signature, the skill 
 on a device key of the kind `echo`. Such a device sends words, not sound: one more message, ``heard`` with its
 ``text``, which only an `echo` may send. It is answered in the same Robot chat, marked `HEARD` like the robot's, and
 never with Rouh's voice (`voice_replies` is held off): Alexa says the answer in its own voice.
+
+**A robot is connected from the Devices page.** Petar, 26 December 2026: "did you make sure there is a way for
+people to know a robot setup is possible and set it up?" Until then a robot's key came only from the command
+above. Now `connect_robot` makes one and hands back a small program (`rouh/robot_starter.py`) with the address
+and the key filled in, for any Linux computer with a microphone and a speaker. Such a key is marked `starter`: it
+counts as a robot only once it has been used, so a file somebody downloaded and never ran shows no Robot row.
 """
 from __future__ import annotations
 
@@ -50,6 +56,7 @@ import logging
 import re
 import secrets
 import time
+from pathlib import Path
 
 log = logging.getLogger("rouh.devices")
 
@@ -64,6 +71,11 @@ NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 #: What a device is: a voice (the robot: talks in its chat) or a display (a projector: only reads it).
 #: Or an echo: an Amazon Echo through the owner's own Alexa skill, sending the words Alexa heard (`heard`).
 KINDS = ("voice", "display", "echo")
+#: The name of a robot connected from the Devices page, and the program it is handed.
+ROBOT_NAME = "robot"
+STARTER = Path(__file__).with_name("robot_starter.py")
+#: Rouh's address as the page says it: a scheme and a host, nothing that could leave the program's quotes.
+ORIGIN = re.compile(r"^https?://[A-Za-z0-9.\-]+(:\d{1,5})?$|^https?://\[[0-9a-fA-F:]+\](:\d{1,5})?$")
 #: Seconds between two writes of when a key was last used: a display asks every two seconds.
 USED_EVERY = 60
 
@@ -164,11 +176,11 @@ def listed(user_id: str, org_id: str) -> list[dict]:
         rec = _get(KEY_PREFIX + h)
         if isinstance(rec, dict) and rec.get("user_id") == user_id and rec.get("org_id") == org_id:
             out.append({k: rec.get(k) for k in ("name", "chat", "created_at", "last_used_at", "revoked_at")}
-                       | {"key_starts": h[:8], "kind": rec.get("kind") or "voice"})
+                       | {"starter": bool(rec.get("starter")), "key_starts": h[:8], "kind": rec.get("kind") or "voice"})
     return out
 
 
-def add(user_id: str, org_id: str, name: str, kind: str = "voice") -> tuple[str, dict]:
+def add(user_id: str, org_id: str, name: str, kind: str = "voice", starter: bool = False) -> tuple[str, dict]:
     """A new key for a device of this person's: (the key, shown once and never kept, its record).
     A live device of the same name is revoked first: one name, one key."""
     name = str(name or "").strip().lower()
@@ -183,6 +195,8 @@ def add(user_id: str, org_id: str, name: str, kind: str = "voice") -> tuple[str,
     h = digest(key)
     rec = {"user_id": str(user_id), "org_id": str(org_id), "name": name, "chat": robot_chat_id(str(user_id)),
            "kind": kind, "created_at": time.time(), "last_used_at": None, "revoked_at": None}
+    if starter:
+        rec["starter"] = True
     _put(KEY_PREFIX + h, rec)
     hashes = [x for x in (_get(_list_key(user_id, org_id)) or []) if x != h] + [h]
     _put(_list_key(user_id, org_id), hashes)
@@ -203,6 +217,38 @@ def revoke(user_id: str, org_id: str, name: str) -> int:
     if ended:
         log.info("device %s revoked for user %s", name, user_id)
     return ended
+
+
+# --- a robot, from the Devices page ---------------------------------------------------------------
+
+
+class AlreadyConnected(Exception):
+    """There is a robot already: it is disconnected first."""
+
+
+def is_robot(d: dict) -> bool:
+    """Whether a row of `listed` is a robot that is there: a live voice key, and one of the starter program's
+    only once the program has run."""
+    return (d.get("kind") == "voice" and not d.get("revoked_at")
+            and (not d.get("starter") or bool(d.get("last_used_at"))))
+
+
+def robots(user_id: str, org_id: str) -> list[dict]:
+    """This person's robots, for the Devices page, the ones whose program has not run yet among them."""
+    return [{"name": d["name"], "chat": d["chat"], "created_at": d["created_at"], "last_used_at": d["last_used_at"],
+             "starter": d["starter"], "waiting": not is_robot(d)}
+            for d in listed(user_id, org_id) if d["kind"] == "voice" and not d["revoked_at"]]
+
+
+def connect_robot(user_id: str, org_id: str, origin: str) -> str:
+    """The starter program with this Rouh's address and a new key in it. The one before, never run, ends."""
+    origin = str(origin or "").strip().rstrip("/")
+    if not ORIGIN.match(origin):
+        raise ValueError("Rouh's address starts with https://.")
+    if any(not r["waiting"] for r in robots(user_id, org_id)):
+        raise AlreadyConnected("A robot is connected already. Disconnect it first.")
+    key, _rec = add(user_id, org_id, ROBOT_NAME, starter=True)
+    return STARTER.read_text(encoding="utf-8").replace("{{ADDRESS}}", origin).replace("{{KEY}}", key)
 
 
 def who(key: str, strict: bool = False) -> dict | None:

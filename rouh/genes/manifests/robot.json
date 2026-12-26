@@ -18,13 +18,15 @@
     "press": "robotRow"
   },
   "touches": {
-    "permissions": [],
+    "permissions": [
+      "makes a key for a robot the person connects on the Devices page, handed over once inside the program it downloads; the robot reaches the Robot Chat by voice and nothing else, until Disconnect"
+    ],
     "accounts": [],
     "tables": [
       "chat",
       "messages"
     ],
     "jobs": [],
-    "remove": "The Robot row beside Chat under the menu button (#robotRow in rouh/templates/rouh/index.html), rouh/robotchat.py with rouh/web/robotchat.py and its route POST /api/robot/chat, and this manifest. Its row is in the dedicated area under the menu button, only for somebody with a robot connected (robotchat.connected, ROBOT_HERE in rouh/web/views.py)."
+    "remove": "The Robot row beside Chat under the menu button (#robotRow in rouh/templates/rouh/index.html), rouh/robotchat.py with rouh/web/robotchat.py and its route POST /api/robot/chat, and this manifest. Its row is in the dedicated area under the menu button, only for somebody with a robot connected (robotchat.connected, ROBOT_HERE in rouh/web/views.py). Connecting one: the robot part of the Devices page (#dvRobot in index.html, drawRobot in devicespage.js), rouh/robot_starter.py, connect_robot in rouh/devices.py and the routes GET /api/robot, POST /api/robot/connect and /api/robot/off."
   }
 }

@@ -86,7 +86,7 @@ def is_robot(chat_id: str | None) -> bool:
 
 def connected(who) -> bool:
     """Whether this person has a robot: a live device key of the kind `voice` (`rouh/devices.py`), made when a
-    robot is connected and ended when it is taken away. A robot that is switched off is still connected. A
+    robot is connected and ended when it is taken away; one made on the Devices page counts once it has been used. A robot that is switched off is still connected. A
     projector or an Echo is no robot. Robot is in the navigation, and in Search, only where this is true.
 
     Petar, 25 December 2026, asked whether to hide Robot on every Rouh with no robot connected, after "Maria
@@ -97,8 +97,7 @@ def connected(who) -> bool:
     if who is None:
         return False
     try:
-        return any(d["kind"] == "voice" and not d["revoked_at"]
-                   for d in devices.listed(str(who.user_id), str(who.org_id)))
+        return any(devices.is_robot(d) for d in devices.listed(str(who.user_id), str(who.org_id)))
     except Exception:  # noqa: BLE001 - the page is drawn whatever happened to the devices
         log.warning("whether a robot is connected could not be read", exc_info=True)
         return False
@@ -153,6 +152,34 @@ _NO_CARDS = "- No cards, tables, lists, headings, links, web addresses, file pat
 _WALL_WORDS = "- In what you say: no tables, lists, headings, links, web addresses, file paths, code, emoji or formatting of any kind."
 
 
+#: The robot somebody connected from the Devices page (`rouh/robot_starter.py`) has a microphone and a speaker, and
+#: none of the body the rules above describe: no wheels, no head, no light, no Bluetooth Rouh can reach.
+_BODY = "The robot's body:\n"
+_STARTER_IS = ("a small computer with a microphone and a speaker that the owner connected",
+               "a small tracked robot (a Waveshare UGV Beast) in the owner's home, with a camera, a microphone and a speaker")
+_STARTER_BODY = """- You hear through its microphone and speak through its speaker, and that is all Rouh can do with it. You cannot move it, see through it, or change its volume or its Bluetooth: if asked, say so in one sentence."""
+
+
+def _starter(user_id: str) -> bool:
+    """Whether this person's robot is one connected from the Devices page. Unreadable reads as no."""
+    from . import devices
+    from .models import User
+
+    try:
+        org = User.objects.filter(pk=user_id).values_list("org_id", flat=True).first()
+        here = [d for d in devices.listed(str(user_id), str(org)) if devices.is_robot(d)]
+        return bool(here) and all(d["starter"] for d in here)
+    except Exception:  # noqa: BLE001 - the rules are told whatever happened to the devices
+        log.warning("which robot this is could not be read", exc_info=True)
+        return False
+
+
+def rules_for(user_id: str) -> str:
+    if not _starter(user_id):
+        return RULES
+    return RULES.replace(_STARTER_IS[1], _STARTER_IS[0]).split(_BODY)[0] + _BODY + _STARTER_BODY
+
+
 def prompt_block(chat_id: str) -> str:
     """In a Robot chat, its rules, with the projector's while one is showing it; "" in any other chat."""
     if not is_robot(chat_id):
@@ -163,6 +190,7 @@ def prompt_block(chat_id: str) -> str:
         on_the_wall = projector.showing(str(chat_id)[len(PREFIX):])
     except Exception:  # noqa: BLE001 - the rules are told whatever happened to the projector
         on_the_wall = False
+    rules = rules_for(str(chat_id)[len(PREFIX):])
     if not on_the_wall:
-        return RULES
-    return RULES.replace(_NO_CARDS, _WALL_WORDS) + "\n\nThe projector:\n" + ON_THE_WALL
+        return rules
+    return rules.replace(_NO_CARDS, _WALL_WORDS) + "\n\nThe projector:\n" + ON_THE_WALL

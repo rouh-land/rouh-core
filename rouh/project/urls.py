@@ -413,6 +413,9 @@ urlpatterns = [
     path("api/incubator/prefs", incubator_web.prefs),
     path("api/incubator/chat", incubator_web.chat),
     path("api/robot/chat", robotchat_web.chat),
+    path("api/robot", robotchat_web.robot),
+    path("api/robot/connect", robotchat_web.connect),
+    path("api/robot/off", robotchat_web.off),
     # The projector: the Robot chat full screen on a wall, shown by a Raspberry Pi on a key of its own
     # (`rouh/projector.py`, `rouh/web/projector.py`).
     # Rouh Mobile (`rouh/mobile.py`, `rouh/web/mobile.py`, task 218): the Devices page for the signed-in

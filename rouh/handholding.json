@@ -3160,16 +3160,23 @@
     },
     {
      "id": "robot",
-     "title": "Talk to Rouh's robot body",
-     "minutes": 1,
+     "title": "Give Rouh a robot body",
+     "minutes": 15,
      "optional": true,
      "summary": [
-      "Some Rouhs have a robot body, a small device in the room that speaks and moves. Robot, under the menu button, opens Robot Chat, the conversation you have with Rouh through it. The button is there once a robot is connected."
+      "Rouh can speak and listen from a small computer in the room. You need a Raspberry Pi, or any other Linux computer, with a microphone and a speaker, and Rouh's voice turned on.",
+      "It listens and speaks, and that is all for now: there is no ready-made program for wheels, a head or a camera."
      ],
      "how": [
-      "Press Robot under the menu button. The chat is made the first time, and the same one opens after that.",
-      "Type or talk to it as you would in any chat; the robot says the answers out loud in the room."
+      "Open Devices, scroll to “Give Rouh a robot body” and press “Connect a robot”. A small program downloads, with the robot's key in it.",
+      "Copy it to the robot and run the two commands the page shows.",
+      "On the robot, press Enter, say something, and press Enter again. Rouh answers out loud.",
+      "Once it has connected, Robot is under the menu button. It opens Robot Chat, where you can read what was said and type too."
      ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
      "glyph": "chip"
     },
     {
@@ -5419,7 +5426,7 @@
       {
        "title": "Devices",
        "text": [
-        "Your phones, Macs and Chrome browsers paired with Rouh, and whether each is online now. The button “Add device” shows a code to pair a new one. “Send a test” checks that notifications reach that phone. “What Rouh may ask” says what Rouh may do on the phone, such as asking where you are, and what it asked lately. Your saved places, such as home and work, are set here too."
+        "Your phones, Macs and Chrome browsers paired with Rouh, and whether each is online now. The button “Add device” shows a code to pair a new one. “Send a test” checks that notifications reach that phone. “What Rouh may ask” says what Rouh may do on the phone, such as asking where you are, and what it asked lately. Your saved places, such as home and work, are set here too. “Connect a robot” lets you talk to Rouh through a small computer with a microphone and a speaker."
        ]
       },
       {
