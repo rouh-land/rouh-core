@@ -48,7 +48,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from . import (artifacts, browser_handoff, citing, conflicts, conversations, follow_through, job_phone, mail_flow,
-               notices, outbox, pages, run_report, runs, task_origin, thought_enrich)
+               notices, outbox, pages, plain_report, run_report, runs, task_origin, thought_enrich)
 from . import steps as steps_module
 from .crew import WorkerProfile, _run, _running_as_root, mode_now as crew_mode_now
 from .memory import ANSWERING, answering_in
@@ -250,6 +250,8 @@ def summary_from(final_text: str, limit: int = 600) -> str:
     """
     text = PAGE_LINE.sub("", final_text or "")
     text = citing.split_sources(text)[0]
+    # Links are for the screen: here a link is its words, and is never cut half way.
+    text = re.sub(r"(?<!!)\[([^\]\n]+)\]\([^)\s]+\)", r"\1", text)
     text = re.sub(r"\s+", " ", text).strip()
     if len(text) > limit:
         text = text[: limit - 1].rsplit(" ", 1)[0] + "..."
@@ -281,11 +283,11 @@ def answer_from(final_text: str, limit: int | None = None) -> str:
 
 
 #: How long a result's overview may be: the two or three sentences a job is asked to close with.
-OVERVIEW = 420
+OVERVIEW = 520
 #: A report's first part, "**Needs you:** ..." (`run_report.REPORT_SHAPE`), however it is marked.
 NEEDS_LINE = re.compile(r"^\W{0,4}needs you\W{0,4}:?\W{0,4}\s", re.I)
 #: How long a Needs you line may be and still go on top of the Result in an overview.
-NEEDS_MOST = 300
+NEEDS_MOST = 600
 #: A line that is nothing but a link to a run's own page, which Rouh adds once (`kept_text`).
 RUN_LINK_LINE = re.compile(r"^\s*\[[^\]]*\]\((?:https?://[^\s)]*)?/run/[^\s)]+\)\s*$", re.M)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(\[])")
@@ -298,30 +300,74 @@ def overview_from(final_text: str, limit: int = OVERVIEW) -> str:
     Petar, 26 November 2026: "there should be one response with short overview and then details
     below it and that should also be the notification." This is the overview: what the notice
     says before it is opened, and the first thing its message in the chat says."""
-    text = answer_from(final_text)
-    text = citing.split_sources(text)[0]
-    first, needs = "", ""
+    text = _lists_apart(citing.split_sources(answer_from(final_text))[0])
+    first, needs = "", []
     for para in re.split(r"\n\s*\n", text):
         line = para.strip()
         # A heading, a rule or a code fence is not an overview.
         if not line or line.startswith(("#", "```", "---", "|")):
             continue
-        line = " ".join(line.split())
+        if _LIST_ITEM.match(line):
+            # What waits on the person may be a list, and belongs to it; no other list is an overview.
+            if needs and not first and len("\n\n".join([*needs, line])) <= NEEDS_MOST:
+                needs.append(line)
+                continue
+            if needs:
+                break
+            line = " ".join(line.split())
+        else:
+            line = " ".join(line.split())
         # A report's Needs you line is always first, and says "nothing" when nothing waits on
         # the person (Petar, 4 December 2026). Said on its own it would be the whole overview,
         # so the Result under it is the overview, and the Needs you line goes on top of it.
-        if not needs and NEEDS_LINE.match(line) and len(line) <= NEEDS_MOST:
-            needs = line
+        if not needs and NEEDS_LINE.match(line + " ") and len(line) <= NEEDS_MOST:
+            needs = [line]
             continue
         first = line
         break
-    if needs:
-        if len(first) > limit:
-            first = _cut_sentences(first, limit)
-        return (needs + "\n\n" + first).strip()
-    if len(first) <= limit:
-        return first
-    return _cut_sentences(first, limit)
+    if len(first) > limit:
+        first = _cut_sentences(first, limit)
+    return "\n\n".join([*needs, first]).strip()
+
+
+#: A line that starts a list's item.
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)]|✅|⚠️)\s+")
+
+
+#: A line that starts a part of a report (`run_report.REPORT_SHAPE`).
+_PART = re.compile(r"^\*\*(?:Needs you|Result|What this is about|How|Didn't go to plan):?\*\*", re.I)
+
+
+def _lists_apart(text: str) -> str:
+    """`text` with a blank line before each part, and between a paragraph and the list right under it. A label with its
+    bullets under it was one paragraph, so an overview flattened both into one line and its details
+    said them a second time (26 December 2026, the report of the nightly test install)."""
+    out: list[str] = []
+    fenced = False
+    for line in str(text or "").split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        if not fenced and out and out[-1].strip() and (_PART.match(line) or (
+                _LIST_ITEM.match(line) and not line.startswith((" ", "\t"))
+                and not _LIST_ITEM.match(out[-1]) and not out[-1].startswith((" ", "\t")))):
+            out.append("")
+        out.append(line)
+    return "\n".join(out)
+
+
+def _after(text: str, lead: str) -> str:
+    """`text` from after `lead`, whatever the spaces and line breaks in either; `text` whole when it
+    does not start with it."""
+    at = 0
+    for ch in lead:
+        if ch.isspace():
+            continue
+        while at < len(text) and text[at].isspace():
+            at += 1
+        if at >= len(text) or text[at] != ch:
+            return text
+        at += 1
+    return text[at:].strip()
 
 
 def _cut_sentences(first: str, limit: int) -> str:
@@ -376,13 +422,8 @@ def details_from(final_text: str, blocks, overview: str = "") -> str:
         parts.insert(0, whole)
     out = "\n\n".join(parts).strip()
     # The closing words start with the overview (its Needs you line and its Result, or one
-    # paragraph): they go on from after it.
-    for lead in (p for p in str(overview or "").split("\n\n") if p.strip()):
-        para, _, rest = out.partition("\n\n")
-        if " ".join(para.split()) != " ".join(lead.split()):
-            break
-        out = rest.strip()
-    return out
+    # paragraph, cut at a sentence when it is long): they go on from after it.
+    return _after(out, str(overview or ""))
 
 
 def without_run_links(text: str) -> str:
@@ -747,6 +788,9 @@ class Lander:
                                           result.get("sha")):
                 result["kind"] = "goal_step"
                 return result
+            if reported is None or (reported != said and final):
+                # Its words as the person reads them, each thing named and linked. The PAGE line stays.
+                final = await plain_report.plain(crew_id, final)
         if result.get("landed"):
             files = [f for f in result.get("files") or [] if f]
             await self._task_made(crew_id, files)

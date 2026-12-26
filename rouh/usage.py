@@ -51,6 +51,7 @@ PURPOSES = {
     "askai": "Ask AI on a page",
     "triage": "Mail triage",
     "run_summary": "Run summaries",
+    "plain_report": "Job reports in plain words",
     "chat_title": "Chat titles",
     "reminder_title": "Reminder titles",
     "picture": "Pictures",

@@ -123,6 +123,13 @@ def print_mode(args):
                         "Good, that is all, close this." if "<feedback>" in words else
                         "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
                         "make all three fit, or something better.")})
+    elif system.startswith("You rewrite a finished job's report"):
+        # The report itself (`rouh/plain_report.py`), with what the work is about and a link to the first thing.
+        said = words.split("<report>\n", 1)[-1].split("\n</report>", 1)[0]
+        if "**What this is about:**" not in said and "NOT finished" not in system:
+            about = "**What this is about:** You asked for it, and I had [asked you something first](L1)."
+            head, how, rest = said.partition("**How:**")
+            said = "\n\n".join(x for x in (head.strip(), about, how + rest) if x)
     elif system.startswith("You compare two messages"):
         # How much of what the owner said was in the draft (`rouh/chief_score.py`).
         a, b = (words.split(f"<{t}>\n", 1)[-1].split(f"\n</{t}>", 1)[0] for t in "AB")

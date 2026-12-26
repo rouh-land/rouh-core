@@ -52,7 +52,7 @@ import logging
 import re
 from typing import Awaitable, Callable
 
-from . import browser_handoff, outbox, run_report, runs, task_origin
+from . import browser_handoff, outbox, plain_report, run_report, runs, task_origin
 from .assistant_job import (Lander, WorkspaceCopy, answer_from, fingerprint,
                             pick_page, saved_files, summary_from)
 from .memory import answering_in
@@ -524,9 +524,10 @@ class OneLander(Lander):
                 return
             title = (run.get("title") or "the job").strip()
             body = entry.get("body") or {}
-            await self._keep(chat, {"title": f"⏳ Still going: {title}", "details": "",
-                                    "body": waiting_words(final, str(body.get("for") or ""), bool(body.get("saved")))},
-                             run_id)
+            words = waiting_words(final, str(body.get("for") or ""), bool(body.get("saved")))
+            said, _, carries_on = words.rpartition("\n\n")
+            words = await plain_report.plain(run_id, said, waiting=True) + "\n\n" + carries_on
+            await self._keep(chat, {"title": f"⏳ Still going: {title}", "details": "", "body": words}, run_id)
         except Exception:  # noqa: BLE001 - telling never breaks the listener
             log.exception("could not say that run %s is waiting", run_id)
 
@@ -724,6 +725,13 @@ class OneLander(Lander):
             result["kind"] = "goal_step"
             self._reported[run_id] = said
             return result
+        if (kind == "work.landed" or run.get("stalled") or (
+                kind in ("agent.stopped", "work.nothing-new") and not _left_behind(body))) and (
+                handoff is None or rouh_landed):
+            # Its words as the person reads them, each thing named and linked. The PAGE line stays.
+            final = await plain_report.plain(run_id, final, state=(
+                "" if not rouh_landed else "the change is live now" if live
+                else "the change is saved and is not live yet"))
         if kind in ("run.ended", "work.not-landed") and not (
                 kind == "run.ended" and _left_behind(body) and stopped_on_purpose(run, body)
         ) and await self._goal_step_done(

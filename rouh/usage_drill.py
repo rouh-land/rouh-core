@@ -185,6 +185,7 @@ USES = {
     "source_check": "Checking a page's sources",
     "triage": "Reading Gene therapy reports",
     "run_summary": "Summing up runs",
+    "plain_report": "Writing job reports in plain words",
     "job_request": "Jobs asking Rouh for things",
     "his_word": "Checking whether you already asked",
     "case_ask": "Questions about a mail case",
@@ -289,7 +290,7 @@ def provider_named(provider: str) -> str:
 ORIGIN_SQL = r"""(CASE
   WHEN session_id <> '' THEN 'chat:' || session_id
   WHEN subject ~ '^job [0-9a-f]{6,}$' THEN 'run:' || substr(subject, 5)
-  WHEN purpose = 'run_summary' AND subject ~ '^[0-9a-f]{8}$' THEN 'run:' || subject
+  WHEN purpose IN ('run_summary', 'plain_report') AND subject ~ '^[0-9a-f]{8}$' THEN 'run:' || subject
   WHEN subject = 'synapse' THEN ''
   WHEN subject ~ '^synapse/[0-9a-f-]{36}' THEN substring(subject from '^synapse/[0-9a-f-]{36}')
   WHEN subject ~ '^trial [0-9]+' THEN substring(subject from '^trial [0-9]+')

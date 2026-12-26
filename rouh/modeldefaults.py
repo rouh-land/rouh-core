@@ -478,6 +478,12 @@ USES: tuple[Use, ...] = (
     Use("run_summary", "Runs and helpers", "Run summaries",
         "The one line on a finished run's card.",
         purposes=("run_summary",), claude_code_on_plan=True),
+    # Petar, 26 December 2026: every job's report in plain words, with a link to each thing it names
+    # (`rouh/plain_report.py`).
+    Use("plain_report", "Runs and helpers", "Job reports in plain words",
+        "Reads each finished job's report as somebody who followed none of it, and writes it so you "
+        "understand it: what each number and name is, with a link to it. Off, the job's own words are shown.",
+        purposes=("plain_report",), claude_code_on_plan=True),
     # Task 232, problem S6 (16 December 2026): a build says as it starts how long it should take
     # (`rouh/build_time.py`).
     Use("build_estimate", "Runs and helpers", "How long a build will take",

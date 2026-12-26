@@ -1,8 +1,8 @@
 {
   "$schema": "model_standard.schema.json",
   "schema": 4,
-  "revision": "2026-12-25.1",
-  "published": "2026-12-25T12:00:00Z",
+  "revision": "2026-12-26.1",
+  "published": "2026-12-26T00:00:00Z",
   "tiers": {
     "cheaper": {
       "models": [
@@ -646,6 +646,24 @@
     "run_summary": {
       "tier": "cheaper",
       "why": "One line on a finished run's card.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
+    "plain_report": {
+      "tier": "smart",
+      "why": "It decides what the person understands of every finished job, and must drop nothing that is still open.",
       "order": {
         "cheaper": [
           "openai",

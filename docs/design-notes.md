@@ -174,7 +174,15 @@ sign-in: a username and a password, on an account of your own.
   (`runs.report_chat`, `rouh/run_report.py`). The notice's own words, title
   and all, are kept in that chat as one of Rouh's messages too, so they can be
   read again once the notice is gone; the model is not sent them twice
-  (`Memory.add_notice`, fr_c8fb46a5a132). A run no conversation started -
+  (`Memory.add_notice`, fr_c8fb46a5a132).
+  Every report is read once more before it is delivered
+  (`rouh/plain_report.py`, 26 December 2026): what it names - a decision, a
+  task, a step, a trial, another job, a page - is looked up, and a model writes
+  it again for somebody who has not followed the work, saying what each thing
+  is. The model only places marks; the code puts the addresses in, so a link
+  leads to something that is there. When the model cannot be asked, or its
+  answer lost a ⚠️ item, a source or what needs the person, the job's own words
+  go out with the links put in. A run no conversation started -
   the Start box, the Gene therapy board's builds, a mail case's work - keeps its
   report on its own card on the Metabolism page, which carries a dot until it is
   opened, and a page it made is on its task's page (`runs.report_stays`). Only

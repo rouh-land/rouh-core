@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from . import artifacts, browser_handoff, mail_flow, outbox, run_report, runs
+from . import artifacts, browser_handoff, mail_flow, outbox, plain_report, run_report, runs
 from .crew import CrewManager
 from .memory import ANSWERING, answering_in
 
@@ -239,6 +239,8 @@ class JobReporter:
                      browser_handoff.statement_json(handoff))
             await browser_handoff.tell_phone(handoff, job=crew_id, title=title)
         elif what == "done":
+            # Its words as the person reads them, each thing named and linked.
+            final = await plain_report.plain(crew_id, final)
             card_id = await self._card(
                 f"Done: {title}",
                 [{"block": "text", "text": _card_text(final) or

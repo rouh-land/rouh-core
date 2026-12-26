@@ -45,7 +45,7 @@ necessary for you to understand and be organized, that's fine, keep those, but d
 people") are no longer shown. They are kept, as the card's `facts` (`facts`), on the run and in
 the lander's result, for Rouh and its jobs. Every job is told to write its last message in one
 shape (`REPORT_SHAPE`): what needs the person first, then whether it worked, a short how, and
-what did not go to plan, in about 120 words; the foot of the card is only its links.
+what did not go to plan, in 150 to 250 words; the foot of the card is only its links.
 
 **Needs you, always.** Petar, the same day: "do we have a section about what needs my
 attention? maybe it should be there and say "nothing" so I know it exists and nothing needs my
@@ -66,6 +66,16 @@ on the run's page": "this doesn't mean anything to normal people. I want to keep
 it something else, not using "run"", and he chose "Coding details". A job that wrote no code, such
 as research, says "See how it was done" there, because "Coding details" would be untrue (`run_words`).
 The notice's own button for the same page says the same.
+
+**For somebody who followed none of it.** Petar, 26 December 2026, of a report that said "595" and
+"its row on the Health page": "I have no idea what you are talking about", and of the answer that
+explained it: "Can we make Rouh always report like this, in plain words, no numbers or internal
+names without saying what they are, and with a link I can click to the thing you mention?" Until
+then a job was told to be plain and about 120 words long, and not who reads it, that a name needs
+saying what it is, or that anything is linked. `REPORT_SHAPE` says all three, with one new part,
+What this is about; and every report is read once more on its way out by `rouh/plain_report.py`,
+which looks up what it names and puts the links in, because a writer deep in the work cannot see
+which of its words the reader lacks.
 """
 from __future__ import annotations
 
@@ -93,14 +103,19 @@ RESOLVED, OPEN = "✅", "⚠️"
 #: How every job is told to write its last message, which is the report a person reads when it
 #: is done (Petar, 4 December 2026). One text for every kind of job: Rouh's workspace jobs, its
 #: server jobs and every run of the one program, whose briefs all use it.
-REPORT_SHAPE = """Your last message is the report the person reads when this is done, so keep it short: about 120 words, never a wall of text. Plain words, in this order, each part a short paragraph that starts with its label in bold:
+REPORT_SHAPE = """Your last message is the report the person reads when this is done. Write it for somebody who asked for this, has followed none of the work since, and remembers no number, name or detail of it: they read it once, on a phone, and must never have to ask "what is that?". Usually 150 to 250 words, never a wall of text, in this order, each part a short paragraph that starts with its label in bold:
 
-**Needs you:** always first, in one line: what waits on the person, with where they answer it (the Decision or Action, or the page). When nothing waits on them, write exactly `**Needs you:** nothing.`, so they can see at a glance that nothing does.
-**Result:** one or two sentences: whether the goal was met, and whether it is live or ready to use now, said in words. If the request was a question, this is the answer.
-**How:** three to five short bullets: what it does now and how you got there, with what you checked folded in briefly, so a wrong turn can be seen without reading every step.
-**Didn't go to plan:** only when something went wrong, or was skipped, or could not be done, read, checked or tested: each with why, and what it means. Put each item on its own line, starting with its mark: `✅` when it was resolved (fixed or worked around, nothing for the person to do), or `⚠️` when it is still open and needs the person's attention. Every item carries one of the two, so an open one stands out at a glance; an item marked `⚠️` is also named under Needs you. Leave this part out when there is nothing.
+**Needs you:** always first: what the person must do, with a link to where they do it. When nothing waits on them, write exactly `**Needs you:** nothing.`, so they can see at a glance that nothing does.
+**Result:** one to three sentences: what is true for them now that was not before, and whether it is ready to use, said in words. If the request was a question, this is the answer.
+**What this is about:** one to three sentences for somebody hearing of it for the first time: what the thing is, why the work exists, and what was wrong or wanted.
+**How:** two to five short bullets: what it does now, and what you checked, in everyday words, each understandable alone, so a wrong turn can be seen without reading every step.
+**Didn't go to plan:** only when something went wrong, or was skipped, or could not be done, read, checked or tested: each with why, and what it means for them. Put each item on its own line, starting with its mark: `✅` when it was resolved (fixed or worked around, nothing for the person to do), or `⚠️` when it is still open and needs the person's attention. Every item carries one of the two, so an open one stands out at a glance; an item marked `⚠️` is also named under Needs you. Leave this part out when there is nothing.
 
-Leave out what the person does not need to read: the files you changed, commit ids, undo points, branch names, and their own request said back to them. Rouh keeps those on the run. Where other instructions ask you to name something in your last message, such as a check and what it said, a design tier, a trial that was skipped or a copy you changed, say it in a few words under How, or under Didn't go to plan when it did not happen. A line you are told to put first or last, such as PAGE, a Sources list or LIVE BROWSER NEEDED, stays where it is told to go. Do not write a link to the run's page: Rouh adds it under your report."""
+**Say what everything is.** Never write a number or an internal name alone: not of a decision, a task, a step, a trial, an item, a page, a row, a check or a job. Say the thing first, in plain words. Not "595 was a yes, so its row is on the Health page", but "you said yes when I [asked whether the job may use the server](/decisions/595), so there is a new line for it on [the page that shows whether each part works](https://status.example/health)".
+**Link the thing you mention**, at its first mention, to exactly that thing: a decision is `/decisions/<number>`, an action `/actions/<number>`, a task, a step or a file in one `/task/<its folder in the workspace>`, a trial `/evolution/testing/<number>`, a page of Rouh its own address, anything on the web its full address. Only an address you opened or know to be right; with none, write no link. Never guess one.
+**Everyday words.** The words of the workshop (deploy, commit, landing, tier, subtraction round, critic round, test world, viewport) are said as what they mean for the person, or left out, and a technical word they do need (a log, a token, a server) is explained in a few words the first time.
+
+Leave out what the person does not need to read: the files you changed, commit ids, undo points, branch names, and their own request said back to them. Rouh keeps those on the run. Where other instructions ask you to name something in your last message, such as a check and what it said, how the design was tested, a trial that was skipped or a copy you changed, say in one plain sentence under How what it means, or under Didn't go to plan when it did not happen. A line you are told to put first or last, such as PAGE, a Sources list or LIVE BROWSER NEEDED, stays where it is told to go. Do not write a link to the run's page: Rouh adds it under your report."""
 
 
 #: What a command it started is called when all there is to name it by is its own code.
