@@ -762,9 +762,13 @@ def decision_for_phone(d: dict) -> dict:
 
 
 def _decision_path(d: dict) -> str:
+    """Where a tap on a decision's notification goes. A write to a phone is approved on that phone only, so its
+    path says ``on=phone``: the app opens its own Face ID sheet for it, and an older app the page."""
     try:
         from . import decisions
 
+        if d.get("source") == "phone":
+            return safe_path(f"/decisions/{int(d['id'])}?on=phone")
         return safe_path(decisions.page_of(d))
     except Exception:  # noqa: BLE001
         return "/decisions"

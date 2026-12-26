@@ -357,7 +357,10 @@ def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> di
         came = notice_from.of(who, [row]).get(row.id)
         if came:
             short = f"{short}\n{came['words']}".strip()
-    plain = mobile.plain_of(kind, title, short, tap_path(row, came),
+    path = tap_path(row, came)
+    if kind == "approval" and decision.get("source") == "phone":
+        path = mobile._decision_path(decision)
+    plain = mobile.plain_of(kind, title, short, path,
                             decision=decision if kind == "approval" else None,
                             notification_id=f"notice-{int(row.id)}")
     plain.update({

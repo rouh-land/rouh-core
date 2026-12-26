@@ -839,8 +839,12 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
     if channel != "phone" or a is None or a.get("choice") != "yes":
         # Answered on the computer or by words: Rouh never writes to the phone without the signed
         # approval made on the phone itself. Left open on the phone.
-        return False, ("Rouh writes to your phone only with your Face ID approval made on the phone. "
-                       "Approve it in the notification on your iPhone.")
+        # Their tap on the notification may have brought them to this page, and used it up: it is sent again.
+        if cmd.get("platform") in mobile.PHONES and cmd.get("state") == APPROVAL:
+            _later(1, _approve_again, who, cmd["id"])
+            return False, ("Only your Face ID adds it. Rouh just sent the request to your phone again: "
+                           "press and hold that notification, then press Approve.")
+        return False, "Only an approval made on your phone does this. Approve it in the notification there."
     rec = mobile._device(cmd["device_id"])
     if rec is None or rec.get("state") != mobile.PAIRED:
         _update(cmd_id, state=FAILED, done_at=time.time(), error=f"The {mobile.noun(rec)} is not signed in to Rouh any more.")
@@ -872,6 +876,15 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
                       f"Approved: your {noun} does it the next time it is connected.")
     return True, ("Approved with Face ID: sent to your phone to add." if went else
                   "Approved with Face ID: your phone adds it the next time Rouh opens on it.")
+
+
+def _approve_again(who, cmd_id: str) -> None:
+    """The approval's notification once more, for a write still waiting for it."""
+    from . import mobile_relay
+
+    cmd = _get(cmd_id)
+    if cmd and cmd.get("state") == APPROVAL and cmd.get("decision_id"):
+        mobile_relay.push_decision_sync(who, cmd["decision_id"], device_id=cmd["device_id"])
 
 
 def _write_waits(cmd_id: str, why: str = "") -> None:

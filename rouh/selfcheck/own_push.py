@@ -203,6 +203,8 @@ def the_phone_is_a_phone() -> None:
         kept = decisions._fields_of(decisions.Ask(source_id="c", key="k", title=title, question=question, signed=True))
         expect((kept["title"], kept["question"]) == (title, question),
                "the words approved are kept other than the phone builds them, and it refuses the event")
+        expect(mobile._decision_path({"id": 7, "source": "phone"}) == "/decisions/7?on=phone",
+               "a tap on a phone's approval opens a page, and no page can approve it")
     finally:
         mobile._ids, mobile._device, mobile_commands._sign = was
 

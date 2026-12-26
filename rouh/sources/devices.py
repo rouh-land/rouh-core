@@ -43,7 +43,7 @@ class PhoneSource(Source):
                 question=question, why=cmd.get("why") or w.get("why") or f"Rouh wants to add this {what} to your iPhone.",
                 then=w.get("then") or f"Your iPhone adds this {what}, exactly as shown.", link="/devices",
                 context=w.get("context") or "Phone", project="Rouh", batch="phone",
-                options=[{"id": "yes", "label": "Approve", "detail": w.get("yes") or f"Adds the {what} on your iPhone.",
+                options=[{"id": "yes", "label": "Approve", "detail": w.get("yes") or f"Face ID on your iPhone adds the {what}. Pressed here, it is sent there again.",
                           "go": True},
                          {"id": "no", "label": "Decline", "detail": w.get("no") or "Nothing is added."}],
                 allow_other=False, answer_type="yes_no", urgency="today", kind="decision",
