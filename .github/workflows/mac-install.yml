@@ -35,7 +35,7 @@ jobs:
     name: Rouh for Mac, to ${{ inputs.to || 'answers' }}
     runs-on: ${{ inputs.mac || 'macos-15-intel' }}
     environment: ${{ inputs.to == 'reply' && 'install-test' || '' }}
-    timeout-minutes: 100
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

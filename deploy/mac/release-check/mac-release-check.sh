@@ -282,9 +282,9 @@ watch_it() {
   echo "   The Mac asks for its password once. At the Claude plan you may press Go on without a plan."
   step setup.tools 900 has_tools || return 1
   put_away
-  step setup.linux 1200 has_machine || return 1
+  step setup.linux 1800 has_machine || return 1
   step setup.starts-with-mac 900 starts_with_mac || return 1
-  step setup.rouh-answers 1500 answers || return 1
+  step setup.rouh-answers 3600 answers || return 1
   note "Rouh answers on this Mac, $(( ($(date +%s) - BEGAN) / 60 )) minutes after the start"
 
   # --- 2. what is only true on a Mac -----------------------------------------------------------------

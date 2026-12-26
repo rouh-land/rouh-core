@@ -34,7 +34,7 @@ on:
         default: ""
   push:
     branches: [main]
-    paths: [tests/install/**, .github/workflows/full-install.yml]
+    paths: [tests/install/full_install.py, .github/workflows/full-install.yml]
 
 permissions:
   contents: read

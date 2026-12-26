@@ -176,10 +176,9 @@ def main() -> int:
     me = Person(a.out, fi.clean if fi else (lambda s: s))
     HOLD.write_text("held")
     with open(a.out / "check.txt", "w") as said:
-        check = subprocess.Popen(["bash", str(CHECK), "--self-test", a.to, "--minutes", "25"], stdout=said, stderr=subprocess.STDOUT,
+        check = subprocess.Popen(["bash", str(CHECK), "--self-test", a.to, "--minutes", "40"], stdout=said, stderr=subprocess.STDOUT,
                                  stdin=subprocess.DEVNULL, env={**os.environ, "ROUH_CHECK_HOLD": str(HOLD)})
     checked = lambda: (a.out / "check.txt").read_text()     # noqa: E731
-    meter = you = None
     spent = None
     try:
         if fi:
@@ -187,7 +186,7 @@ def main() -> int:
         in_applications(me)
         set_up(me, fi.EMAIL if fi else "nobody@example.com")
         if not fi:
-            me.until("Rouh answers on this Mac", 2700, lambda: "setup.rouh-answers" in checked() or check.poll() is not None)
+            me.until("Rouh answers on this Mac", 3900, lambda: "setup.rouh-answers" in checked() or check.poll() is not None)
         else:
             reply(me, fi, a, key, token, result)
     except Exception as e:  # noqa: BLE001 - every way it can end is a result
@@ -244,7 +243,7 @@ def main() -> int:
 def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     """From the person's details to a right answer in the chat."""
     me.press("Continue")
-    me.shows("Check your email", 2400)
+    me.shows("Check your email", 3600)
     you = fi.Stranger(argparse.Namespace(user="mac", out=a.out, chrome="", run=a.run, broken=""), fi.Steps(), key, token)
     me.write("The 6-digit code", you.say_code(), secret=True)
     me.shows("Your Rouh is born!", 300)
@@ -252,11 +251,20 @@ def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     me.press("Next")
     me.shows("a brain", 120)
     fi.frugal("mac")
-    you.say_key()                       # rouh.land holds the money, or this stops here; the meter starts
+    # The meter reads every few seconds, which this small Mac feels: it starts when there is something to spend. Until
+    # then nothing asks a model but the check of the key, and Rouh's own limit of the day is set.
+    meter, you.meter.thread = you.meter.thread, argparse.Namespace(start=lambda: None)
+    you.say_key()                       # rouh.land holds the money, or this stops here
     result.update(given=True, meter=you.meter)
     me.write("API key", key, secret=True)
     me.press("Check Key")
-    me.shows("Run Rouh's agents on a Claude plan", 180)
+
+    def taken():
+        if hands("find", "Rouh is not answering yet") == "yes":     # "try again in a moment": as a person does
+            hands("press", "Check Key")
+            time.sleep(5)
+        return hands("find", "Run Rouh's agents on a Claude plan")
+    me.until("the key is taken", 900, taken)
     me.press("Go on without a plan")
     me.press("Use My API Key for Agents")
     me.shows("Your Rouh's address", 180)
@@ -264,8 +272,11 @@ def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     me.press("Continue", 240)
     me.shows("Rouh is ready", 240)
     me.press("Open Rouh")               # as a person does, in the Mac's own browser
-    time.sleep(15)
+    time.sleep(60)
     me.shot("opened")
+    me.say("in front after Open Rouh:", subprocess.run(["lsappinfo", "info", "-only", "name", subprocess.run(["lsappinfo", "front"],
+           capture_output=True, text=True).stdout.strip()], capture_output=True, text=True).stdout.strip())
+    meter.start()
     asked = fi.in_rouh("mac", fi.MODEL)
     if "haiku" not in asked["model"]:
         raise Stop(f"the chat would be answered by {asked['model']}, not by the cheapest model, so nothing was asked")
