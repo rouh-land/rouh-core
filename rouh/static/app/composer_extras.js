@@ -203,7 +203,58 @@ function camShut() {
   CAM.stream = null;
   var panel = $('cam'), video = /** @type {HTMLVideoElement | null} */ ($('camVideo'));
   if (video) video.srcObject = null;
-  if (panel && !panel.hidden) { panel.hidden = true; footRoom(false); }
+  if (panel && !panel.hidden) { panel.hidden = true; camWhole(false); footRoom(false); }
+}
+
+/** Over the whole screen, or in the keyboard's room. @param {boolean} on */
+function camWhole(on) {
+  $('cam').classList.toggle('is-whole', on);
+  $('camGrab').setAttribute('aria-label', on ? 'Make the camera smaller' : 'Make the camera bigger');
+}
+
+/* The line at the top of the camera (Petar, 26 December 2026: "I should be able to just push it up"), as the photos
+   have in the iPhone app (rouh-mobile, PagePicker.swift): dragged up it covers the screen, dragged down it is half
+   again, and pulled well down from half it closes. A press does what a drag would. */
+function camSized() {
+  var panel = $('cam'), grab = $('camGrab');
+  var from = 0, tall = 0, half = 0, moved = false, last = 0, at = 0, speed = 0, held = false;
+  grab.addEventListener('pointerdown', function (e) {
+    if (e.button) return;
+    held = true; moved = false; speed = 0;
+    from = last = e.clientY; at = e.timeStamp;
+    tall = panel.getBoundingClientRect().height;
+    half = parseFloat(panel.style.getPropertyValue('--cam-h')) || tall;
+    grab.setPointerCapture(e.pointerId);
+  });
+  grab.addEventListener('pointermove', function (e) {
+    if (!held || (!moved && Math.abs(e.clientY - from) < 6)) return;
+    moved = true;
+    panel.classList.add('is-dragged');
+    panel.style.height = Math.max(half * 0.4, tall + from - e.clientY) + 'px';
+    if (e.timeStamp > at) speed = (e.clientY - last) / (e.timeStamp - at);
+    last = e.clientY; at = e.timeStamp;
+  });
+  /** @param {PointerEvent} e */
+  var over = function (e) {
+    if (!held) return;
+    held = false;
+    if (!moved) return;
+    var to = tall + from - last, was = panel.classList.contains('is-whole');
+    if (e.timeStamp - at > 120) speed = 0;
+    void panel.offsetHeight;
+    panel.classList.remove('is-dragged');
+    panel.style.height = '';
+    if (!was && (to < half * 0.6 || (speed > 0.9 && to < half - 24))) { camShut(); return; }
+    // A clear push either way is enough; a small one goes back to where it was, unless it was a flick.
+    var by = to - tall;
+    camWhole(Math.abs(by) > 60 ? by > 0 : Math.abs(speed) > 0.4 ? speed < 0 : was);
+  };
+  grab.addEventListener('pointerup', over);
+  grab.addEventListener('pointercancel', over);
+  grab.addEventListener('click', function () {
+    if (moved) { moved = false; return; }
+    camWhole(!panel.classList.contains('is-whole'));
+  });
 }
 
 /** @param {string} words */
@@ -212,6 +263,8 @@ function camSay(words) {
   if (said) said.hidden = !words;
   if ($('camWords')) $('camWords').textContent = words;
   if (own) own.hidden = !phoneSized();
+  // Nothing to take: only the way to the phone's own camera is offered.
+  $('camShot').hidden = !!words;
 }
 
 function camOpen() {
@@ -235,7 +288,7 @@ function camOpen() {
     if (plays) plays.catch(function () { if (mine === CAM.ask) camSay('The camera did not start.'); });
   }).catch(function (err) {
     if (mine !== CAM.ask) return;
-    camSay(err && err.name === 'NotAllowedError' ? 'Rouh may not use the camera. Allow it in this device\'s settings, for this app or this page.'
+    camSay(err && err.name === 'NotAllowedError' ? 'Rouh may not use the camera. Allow it in this device\'s settings.'
       : err && err.name === 'NotFoundError' ? 'No camera was found on this device.' : 'The camera did not start.');
   });
 }
@@ -258,6 +311,7 @@ function camTake() {
 }
 
 if ($('cam')) {
+  camSized();
   $('camX').addEventListener('click', camShut);
   $('camShot').addEventListener('click', camTake);
   $('camOwn').addEventListener('click', function () { camShut(); choose('cameraInput', 'camera'); });

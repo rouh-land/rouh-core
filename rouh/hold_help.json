@@ -30356,6 +30356,21 @@
     "say": "Turns the camera off without taking anything and gives its room back to the chat."
    }
   },
+  "s1-cam-grab": {
+   "at": [
+    "#camGrab"
+   ],
+   "name": "The line over the camera",
+   "say": "Drag it up and the camera covers the whole screen; drag it down and it is half the screen again. A press on it does the same.",
+   "guide": [
+    "chat-files"
+   ],
+   "area": "chat",
+   "where": "at the top of the live picture",
+   "first": {
+    "say": "Drag it up and the camera covers the whole screen; drag it down and it is half the screen again. A press on it does the same."
+   }
+  },
   "s1-cam-own": {
    "at": [
     "#camOwn"

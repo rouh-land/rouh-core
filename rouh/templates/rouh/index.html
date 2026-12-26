@@ -1594,6 +1594,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <span id="camWords"></span>
             <button type="button" class="ctl small" id="camOwn">Open the phone's camera</button>
           </div>
+          {# Dragged up it covers the screen, down it is half again; a press does the same. #}
+          <button type="button" class="cam-grab" id="camGrab" aria-label="Make the camera bigger"></button>
           <button type="button" class="cam-x" id="camX" aria-label="Close the camera" title="Close the camera">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
