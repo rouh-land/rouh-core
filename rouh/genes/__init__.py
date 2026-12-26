@@ -209,6 +209,12 @@ SECTION_ROUTE = re.compile(r"^/anatomy/([a-z][a-z-]{0,30})/([a-z][a-z0-9-]{0,40}
 MOVED: frozenset[str] = frozenset({"models", "birthday", "genes", "trusted-contacts", "offline", "profile",
                                    "your-profile", "rouh-profile", "phone"})
 
+#: A section that left Anatomy for a page elsewhere in Rouh, by its old name: the group it was in and
+#: where it is now. Its old addresses, `/anatomy/<group>/<name>` and `/settings/<name>`, are sent
+#: there, by the server and by the page (`for_page`). Find an ability went to the Gene Pool on 26
+#: December 2026. Petar: "Find an ability should not be here - it should go to gene pool page."
+WENT: dict[str, tuple[str, str]] = {"skills": ("connections", "/evolution/pool/find")}
+
 #: What a gene may later be shown as a tab on. Declared now, drawn later.
 ATTACHES: tuple[str, ...] = ("task", "step", "person", "meeting", "email")
 MATURITY: tuple[str, ...] = ("lab", "accepted")
@@ -897,6 +903,8 @@ def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] =
         "groups": [{"id": g, "name": n} for g, n in GROUPS],
         "anatomy": anatomy(switch_on),
         "moved": sorted(MOVED),
+        "went": {f"{ANATOMY_ROOT}/{group}/{name}": to for name, (group, to) in WENT.items()}
+                | {f"/settings/{name}": to for name, (_, to) in WENT.items()},
         "genes": [{
             "id": m["id"], "name": m["name"], "group": m["group"], "route": m["route"],
             "aliases": m["aliases"], "icon": m["icon"], "maturity": maturity_now(m),

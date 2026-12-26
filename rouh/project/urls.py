@@ -1347,7 +1347,7 @@ urlpatterns = [
             + r"/mutations/(?:changes|new|trial|passed|failed|unused|month|genome|out|review|rouh|off|rejected|week|deck|log|log/\d+"
             + r"|gene/\d+(?:/(?:essence|trial|versions|history|card|mutations|decisions|questions|learning))?)$",
             views.index),
-    re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/pool/(?:[0-9a-f]{1,16}|yours|yours/\d+|outgoing|outgoing/\d+|incoming)$", views.index),
+    re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/pool/(?:[0-9a-f]{1,16}|yours|yours/\d+|outgoing|outgoing/\d+|incoming|find)$", views.index),
     re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/library(?P<rest>/.*)?$",
             evolution_library_old_address),
     path(addressing.THOUGHTS.lstrip("/"), views.index),
@@ -1374,6 +1374,9 @@ urlpatterns = [
     path(addressing.ANATOMY.lstrip("/"), views.index),
     re_path(r"^" + addressing.ANATOMY.lstrip("/") + r"/(?:" + "|".join(genes.ANATOMY_IDS) + r")$", views.index),
     *[path(_section(name), views.index) for name in genes.SECTIONS],
+    # A section that is a page outside Anatomy now (`genes.WENT`): its old address lands on that page.
+    *[path(f"{addressing.ANATOMY.lstrip('/')}/{group}/{name}", anatomy_web.old_address, {"rest": name})
+      for name, (group, _) in genes.WENT.items()],
     # Services was Meta's for a day, until 15 October 2026, when Petar put it in Money beside
     # Payments: a link from that day lands where it is now.
     path(addressing.ANATOMY.lstrip("/") + "/meta/services", anatomy_web.old_address, {"rest": "services"}),

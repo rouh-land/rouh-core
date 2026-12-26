@@ -141,7 +141,7 @@
 .pool-about { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); }
 .pool-about p { margin: 0; font-size: 13px; color: var(--text); }
 .pool-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
-.pool-way { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: inherit;
+.pool-way { display: grid; align-content: start; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: inherit;
   text-decoration: none; background: var(--panel); min-height: 44px; }
 .pool-way:hover { border-color: var(--accent); }
 .pool-way:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

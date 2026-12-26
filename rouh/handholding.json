@@ -5002,7 +5002,7 @@
       "People share thousands of skills: ready instructions that teach an AI agent one job, such as making a spreadsheet report. Rouh can search them, check them and install one, so every job it starts can use it."
      ],
      "how": [
-      "Open the menu, then Anatomy (Settings), then Connections, then Find an ability.",
+      "Open the menu, then Evolution, then Shared abilities, then Find an ability.",
       "Search in plain words. The results mix genes other Rouhs shared in the Gene Pool (Shared abilities), which Rouh rebuilds here, and skills from the open skill pools, which are installed as they are. Each says which it is.",
       "Press Check on a skill before it comes in: Rouh checks its licence and reads every file for danger. A dangerous one cannot be installed. One with no licence, or that needs a look, is installed only if you press Install anyway and say why.",
       "When nothing fits, Build it, always last in the list, has Rouh build the ability itself.",
@@ -5014,7 +5014,7 @@
      ],
      "open": {
       "label": "Find an ability",
-      "href": "/anatomy/connections/skills"
+      "href": "/evolution/pool/find"
      },
      "talk": true,
      "glyph": "egg"
@@ -5159,7 +5159,8 @@
       {
        "title": "Shared abilities",
        "text": [
-        "Shared abilities, the Gene Pool, is a catalogue of genes other Rouhs share. Install one as it is, or say how to change it; choose which of yours go out, and whether to share how much you use them."
+        "Shared abilities, the Gene Pool, is a catalogue of genes other Rouhs share. Install one as it is, or say how to change it; choose which of yours go out, and whether to share how much you use them.",
+        "“Find an ability”, on the same page, searches two kinds of ready-made abilities to give Rouh: skills, which are written instructions for one kind of work, and shared abilities, which other people's Rouhs learned and offer to share. The tip “Give Rouh a ready-made skill”, in Topic 12, Power user, shows how."
        ]
       },
       {
@@ -5443,10 +5444,9 @@
        ]
       },
       {
-       "title": "Other programs and abilities",
+       "title": "Other programs",
        "text": [
-        "Rouh can also use other programs' tools. A program offers them through an MCP server (a standard way for a program to hand its tools to an AI), and you add one here. The tip “Add an MCP server and use its tools”, in Topic 12, Power user, shows how.",
-        "“Find an ability” searches two kinds of ready-made abilities to give Rouh: skills, which are written instructions for one kind of work, and shared abilities, which other people's Rouhs learned and offer to share. The tip “Give Rouh a ready-made skill”, in the same topic, shows how."
+        "Rouh can also use other programs' tools. A program offers them through an MCP server (a standard way for a program to hand its tools to an AI), and you add one here. The tip “Add an MCP server and use its tools”, in Topic 12, Power user, shows how."
        ]
       }
      ],

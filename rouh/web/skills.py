@@ -1,4 +1,4 @@
-"""Anatomy, Connections, Skills, at /anatomy/connections/skills (`rouh/skill_hub.py`).
+"""Find an ability, a page of the Gene Pool, at /evolution/pool/find (`rouh/skill_hub.py`).
 
     GET  /api/settings/skills                 the skills in the workspace (from a catalog, with source,
                                               licence and version, or the workspace's own), how big

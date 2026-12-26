@@ -1,4 +1,4 @@
-/* Anatomy, Connections, Find an ability, at /anatomy/connections/skills (`rouh/abilities.py`, `rouh/skill_hub.py`,
+/* Find an ability, a page of the Gene Pool, at /evolution/pool/find (`rouh/abilities.py`, `rouh/skill_hub.py`,
    `rouh/web/skills.py`).
 
    ‹owner›, 4 December 2026 (task 197): "setup and build installing skills from the two repositories.
@@ -16,8 +16,8 @@
 
    Everything a catalog or another Rouh wrote is put on the page as text, never as markup. The design:
    designs/skills/ (task 169's standard, full tier). Anatomy's cards and controls (`heartbeatpage.css`); its
-   own in skillspage.css. Drawn into #skillsBody; Anatomy says when it shows and when it is left
-   (`settingsPages` in app/runs.js). */
+   own in skillspage.css. Mounted by `genepoolpage.js` (`drawFind`), and told when it is left by
+   `evolutionpage.js`; it was a section of Settings, Connections until 26 December 2026. */
 (function () {
   'use strict';
 
@@ -598,7 +598,12 @@
 
   /* ---- shown and left ---- */
 
-  function shownNow() {
+  /* Put into the page. The body is the same one each time, so what was typed and found is still there
+     on the way back. */
+  var held = /** @type {HTMLElement | null} */ (null);
+  function mount(wrap) {
+    if (!held) { held = el('div', 'hb-body'); held.id = 'skillsBody'; }
+    wrap.appendChild(held);
     if (S.open) return;
     S.open = true;
     S.error = ''; S.said = '';
@@ -612,5 +617,5 @@
     drawToast();
   }
 
-  window.RouhSkills = { shown: shownNow, hidden: hiddenNow, reload: load };
+  window.RouhSkills = { mount: mount, hidden: hiddenNow, reload: load };
 })();

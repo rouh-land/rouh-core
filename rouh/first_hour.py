@@ -93,7 +93,6 @@ CONNECTIONS: dict[str, dict] = {
     "mcp": {"does": "Rouh works in other apps you use, such as GitHub, Notion or Linear",
             "needs": "Some steps for each app: a key you make in that app",
             "ask": ("What can you do now in the app I just connected?",)},
-    "skills": {"does": "Look for something Rouh cannot do yet, and add it"},
 }
 
 

@@ -40,8 +40,8 @@ import { sidebarDone } from 'app/controls.js';
 // so every device opens on it once (Petar: "by default, unless he picked another group last").
 var NAV_KEPT = 'rouh.navPick';
 
-/** @type {{groups: {id: string, name: string}[], anatomy: any[], moved: string[], genes: any[]}} */
-var REG = { groups: [], anatomy: [], moved: [], genes: [] };
+/** @type {{groups: {id: string, name: string}[], anatomy: any[], moved: string[], went: Object<string, string>, genes: any[]}} */
+var REG = { groups: [], anatomy: [], moved: [], went: {}, genes: [] };
 try {
   var raw = $('rouhGenes');
   if (raw) REG = JSON.parse(raw.textContent || '{}') || REG;
@@ -352,6 +352,12 @@ function anatomyMoved() {
   return /** @type {string[]} */ (REG.moved || []);
 }
 
+/* The old addresses of the sections that are a page outside Anatomy now, each with where it is
+   (`genes.WENT`): Find an ability, a page of the Gene Pool since 26 December 2026. */
+function anatomyWent() {
+  return /** @type {Object<string, string>} */ (REG.went || {});
+}
+
 /* ---------- Creator only: purple marks (`rouh/creator_marks.py`) ----------
 
    Petar, 14 December 2026: what is only on his own Creator Rouh, and never on a Rouh instance, is
@@ -454,4 +460,4 @@ if (CM.on) {
   creatorSweep();
 }
 
-export { anatomyGroups, anatomyMoved, dotsRoll, geneGo, geneIcon, navGroupShow, navMark, navNowCount };
+export { anatomyGroups, anatomyMoved, anatomyWent, dotsRoll, geneGo, geneIcon, navGroupShow, navMark, navNowCount };

@@ -390,11 +390,14 @@ def anatomy_address(rest: str = "") -> str | None:
     """Where an old Settings address, `rest` being what came after `/settings/`, is now: the
     group page of the section it names, with anything under the section kept, or the status
     board for no section or one there is no longer. None for a section moved on 4 November 2026
-    (`genes.MOVED`): Petar asked that a move leaves no forwarding, so that address is not found."""
+    (`genes.MOVED`): Petar asked that a move leaves no forwarding, so that address is not found.
+    A section that went to a page outside Anatomy (`genes.WENT`) is at that page."""
     rest = str(rest or "").strip("/")
     section = rest.split("/")[0]
     if section in genes.MOVED:
         return None
+    if section in genes.WENT:
+        return genes.WENT[section][1]
     group = genes.SECTIONS.get(section)
     return f"{ANATOMY}/{group}/{rest}" if group else ANATOMY
 

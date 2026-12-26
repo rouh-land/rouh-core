@@ -10028,7 +10028,7 @@ function settingsPages(section) {
                 shipping: window.RouhShipping, services: window.RouhServices, signups: window.RouhSignups,
                 cloudflare: window.RouhCloudflare, keys: window.RouhKeys, slack: window.RouhSlack,
                 discord: (window.RouhChatApps || {}).discord, signal: (window.RouhChatApps || {}).signal,
-                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, robot: window.RouhRobot, mcp: window.RouhMcp, skills: window.RouhSkills,
+                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, robot: window.RouhRobot, mcp: window.RouhMcp,
                 'draft-edits': window.RouhDraftEdits, 'mini-me': window.RouhChief, 'help-texts': window.RouhHelpTexts,
                 'gene-pool': window.RouhGenes, changes: window.RouhChanges, silos: window.RouhSilos,
                 stats: window.RouhStats, keeps: window.RouhKeeps, backups: window.RouhBackups, gates: window.RouhGates, permissions: window.RouhPermissions, offline: window.RouhOfflinePanel, 'this-rouh': window.RouhBirth,

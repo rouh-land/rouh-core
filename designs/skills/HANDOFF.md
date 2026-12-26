@@ -1,5 +1,7 @@
 # Handoff: Find an ability (Anatomy, Connections, /anatomy/connections/skills)
 
+**Moved, 26 December 2026:** a page of the Gene Pool now, at `/evolution/pool/find`, opened from a card on `/evolution/pool`; the old addresses are sent there (`genes.WENT`). What follows is as it was built.
+
 ## Second design (the owner's second word, 4 December 2026): what changed
 - One box, Find, answered by rouh.land (`GET /api/settings/skills/find?q=` -> `rouh/abilities.py` -> `https://rouh.land/abilities/search.json`): results mixed, each with its kind first. Gene rows: shared by which Rouh, Rebuild (`POST .../rebuild {id, name, summary, url}`), its page. Skill rows: catalog, publisher, licence and safety pills (with a shape and a word), Check, listing, Report (`POST .../report {catalog, ref, hash, reason}`). Build it last every time (`POST .../build {query}`).
 - Installed rows: "Changed here: <files>" and Offer as a gene (`POST .../offer {name}`) when a skill was improved here; "Installed anyway" with the reason.

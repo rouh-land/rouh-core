@@ -32,7 +32,8 @@
    can choose something else." So no Join and no Leave: the Pool's page says where this Rouh stands
    and opens two pages, Outgoing genes at `pool/outgoing` (the setting and the review list that was
    `pool/yours`) and Incoming genes at `pool/incoming` (the setting, picks, every gene, installed),
-   each with its own setting in the same control (`settingBox`). */
+   each with its own setting in the same control (`settingBox`). Find an ability, at `pool/find`, came
+   from Settings, Connections on 26 December 2026 (`drawFind`). */
 (function () {
   'use strict';
 
@@ -69,6 +70,7 @@
       if (!/^pool\/outgoing\/\d+$/.test(sub)) { P.one = null; }
     }
     P.error = '';
+    if (sub === 'pool/find') { return Promise.resolve(); }
     var one = /^pool\/outgoing\/(\d+)$/.exec(sub);
     var wants = [get(API).then(function (j) { if (fresh() && j) { P.data = j; } })];
     if (sub === 'pool/outgoing') { wants.push(get(API + '/out').then(function (j) { if (fresh() && j) { P.out = j; } })); }
@@ -117,6 +119,7 @@
   }
 
   function draw(wrap, sub, ctx) {
+    if (sub === 'pool/find') { drawFind(wrap, ctx); return; }
     var j = P.data;
     if (P.error) { wrap.appendChild(el('p', 'evo-error', P.error)); }
     if (!j) { wrap.appendChild(el('p', 'evo-loading', 'Reading the Gene Pool (Shared abilities)…')); return; }
@@ -143,6 +146,9 @@
     var ups = j.installed.filter(function (g) { return g.update; }).length;
     if (ups) { inBits.push(ups + (ups === 1 ? ' update waits' : ' updates wait')); }
     var ways = el('div', 'pool-ways');
+    ways.appendChild(wayCard('Find an ability', 'Search shared genes and public skills', '',
+      // Said only beside "this Rouh is not in the Gene Pool", which reads as if nothing here works (trial 3876).
+      (j.join || {}).state === 'member' ? '' : 'You can search and install without being in the ' + j.name + '.', '', '/evolution/pool/find', function () { ctx.go('pool/find'); }));
     ways.appendChild(wayCard('Outgoing genes', 'Your genes, given to other Rouhs', (j.mode_names || {})[j.mode] || 'Manual',
       (j.modes || {})[j.mode] || '', outBits.join(' · '), '/evolution/pool/outgoing', function () { ctx.go('pool/outgoing'); }));
     ways.appendChild(wayCard('Incoming genes', 'Genes of other Rouhs, into yours', (j.incoming_names || {})[j.incoming] || 'Manual',
@@ -207,10 +213,10 @@
     var a = link('', href, 'pool-way', go);
     var top = el('span', 'evo-row-top');
     top.appendChild(el('span', 'pool-way-h', title));
-    top.appendChild(chip(setting, setting === 'Manual' || setting === 'Off' ? 'evo-quiet' : 'glog-shared'));
+    if (setting) { top.appendChild(chip(setting, setting === 'Manual' || setting === 'Off' ? 'evo-quiet' : 'glog-shared')); }
     a.appendChild(top);
     a.appendChild(el('span', 'evo-row-sub', sub));
-    a.appendChild(el('span', 'evo-row-said', words));
+    if (words) { a.appendChild(el('span', 'evo-row-said', words)); }
     if (bits) { a.appendChild(el('span', 'evo-row-sub', bits)); }
     return a;
   }
@@ -300,6 +306,15 @@
   }
 
   function backTo(text, href, go) { return link('← ' + text, href, 'evo-back', go); }
+
+  /* Find an ability, at `pool/find` (`skillspage.js`): the search over genes and public skills, and what
+     is installed. In Settings, Connections until 26 December 2026. Petar: "Find an ability should not be
+     here - it should go to gene pool page." It reads its own answers, so nothing of the Pool is waited for. */
+  function drawFind(wrap, ctx) {
+    wrap.appendChild(backTo((P.data && P.data.name) || 'Gene Pool', '/evolution/pool', function () { ctx.go('pool'); }));
+    if (ctx.host.moved) { ctx.host.moved('pool', 'find', 'Find an ability'); }
+    if (window.RouhSkills) { window.RouhSkills.mount(wrap); }
+  }
 
   function drawOut(wrap, ctx) {
     var j = P.data, o = P.out;

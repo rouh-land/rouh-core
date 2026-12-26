@@ -129,6 +129,8 @@
 
   /* The Gene Pool's page: the Pool's own answer, and Mutations' for the Pool's name. */
   function poolLoad(seq) {
+    // Find an ability needs neither: it reads its own (`skillspage.js`).
+    if (R.sub === 'find') { return Promise.resolve(); }
     return Promise.all([
       R.muts ? Promise.resolve() : call('/mutations').then(function (j) { if (seq === R.seq && j) { R.muts = j; } }),
       ext() ? ext().load(extSub(), function () { return seq === R.seq; }) : Promise.resolve()
@@ -260,6 +262,9 @@
     var body = $('evolutionBody');
     if (!body || !R.open) { return; }
     var keep = body.scrollTop;
+    // Find an ability draws itself: once it is there it is left alone, with what is typed in it.
+    if (R.page !== 'pool' || R.sub !== 'find') { leaveFind(); }
+    else if (body.querySelector('#skillsBody')) { return; }
     body.textContent = '';
     var wrap = el('div', 'evo-in');
     body.appendChild(wrap);
@@ -270,7 +275,7 @@
       title.textContent = R.page === 'parameters' ? 'Nightly build settings (Tuning)'
         : R.page === 'incubator' ? 'Feature ideas (Incubator)' : R.page === 'nightly' ? 'Nightly run' : R.page === 'trials' ? 'Testing'
         : R.page === 'built' ? 'Built for you'
-        : R.page === 'pool' ? 'Shared abilities (' + poolName() + ')'
+        : R.page === 'pool' ? 'Shared abilities (' + ((R.muts && R.muts.pool_name) || 'Gene Pool') + ')'
         : /^log/.test(R.sub) ? 'Gene log' : 'Changes (Mutations)';
       // One gene's page has its back link and its own name, not a title of Mutations as well
       // (fr_fa2525969751).
@@ -2842,8 +2847,12 @@
     load();
   }
 
+  /* Find an ability, a page of the Pool drawn by `skillspage.js`, told when it is left. */
+  function leaveFind() { if (window.RouhSkills) { window.RouhSkills.hidden(); } }
+
   function hidden() {
     R.open = false;
+    leaveFind();
     if (window.RouhIncubator) { window.RouhIncubator.hidden(); }
   }
 

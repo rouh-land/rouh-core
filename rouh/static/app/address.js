@@ -6,7 +6,7 @@
 import { findGo, RUN_WANTED } from 'app/search.js';
 import { shared } from 'app/shared.js';
 import { $, browserTakes, inAppLink, linkTo } from 'app/helpers.js';
-import { navMark } from 'app/navgroups.js';
+import { anatomyWent, navMark } from 'app/navgroups.js';
 import { notify } from 'app/notices.js';
 import { moveAsked, S, send } from 'app/socket.js';
 import { stopPlayback } from 'app/playback.js';
@@ -262,8 +262,8 @@ var ADDR_EVOLUTION = '/evolution';
 // names are still read, and open the view each became (fr_d658dc2bb730).
 var EVO_SUB = /^(new|trial|passed|failed|unused|month|genome|out|review|rouh|off|rejected|week|deck|log|log\/\d+|gene\/\d+(\/(essence|trial|versions|history|card|mutations|decisions|questions|learning))?)$/;
 // The Pool's families by id; since 25 October 2026 its two pages, `outgoing` (with one gene on it) and
-// `incoming`; `yours`, the outgoing list's address from 22 October, still opens it.
-var EVO_POOL = /^([0-9a-f]{1,16}|yours|yours\/\d+|outgoing|outgoing\/\d+|incoming)$/;
+// `incoming`; since 26 December 2026 `find`, Find an ability (`skillspage.js`); `yours`, the outgoing list's address from 22 October, still opens it.
+var EVO_POOL = /^([0-9a-f]{1,16}|yours|yours\/\d+|outgoing|outgoing\/\d+|incoming|find)$/;
 //: Live, Rouh Link's hub, and a live space in it (`addressing.LIVE`); `/link` is its address in
 //: every link sent before 22 November 2026, and a live space's own is still `/link/space/<id>`.
 var ADDR_LIVE = '/live';
@@ -558,6 +558,9 @@ function addrReadPlace(path, query) {
   // it; and Settings' old addresses, each the section it named (`settingsRead`). A name this
   // page does not know is the board, where the groups are there to pick from.
   if (parts.length && ('/' + parts[0] === ADDR_ANATOMY || '/' + parts[0] === ADDR_SETTINGS)) {
+    // A section that is a page outside Anatomy now (`genes.WENT`), named by its old address.
+    var went = anatomyWent()['/' + parts.join('/')];
+    if (went) return addrReadPlace(went, query);
     var at = settingsRead(parts.slice(1), '/' + parts[0] === ADDR_SETTINGS);
     // A moved section's old address is nowhere on this page: the server's, which is not found.
     if (at.gone) return null;
