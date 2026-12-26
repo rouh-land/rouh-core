@@ -247,7 +247,7 @@ def default_choice(chat_id: str | None, cfg=None, now=None, who=None) -> str:
     """What a chat with no choice of its own is on. One of the person's chats (`chooses`) starts on
     the last thing they picked, and on Auto until they pick (Petar, 23 November 2026, review 52 of the
     Guide, problem 358: "default should be on Auto, not Smart. but whatever a person selects is
-    remembered for the future"). Any other chat follows the Models page: Auto when its use is routed
+    remembered for the future"), or on what the Models page says where that decides (`_page_decides`). Any other chat follows the Models page: Auto when its use is routed
     (Balanced), else its use's tier (Best is Smart, Saver is Cheap). "" for a use on a model of its
     own or off, which no three words describe, and which the Models page keeps deciding."""
     now = now or modeldefaults.Now(None, cfg)
@@ -255,8 +255,17 @@ def default_choice(chat_id: str | None, cfg=None, now=None, who=None) -> str:
     page = {modeldefaults.AUTO: AUTO, modeldefaults.CHEAPER: CHEAP,
             modeldefaults.SMART: SMART}.get(kind, "")
     if page and chooses(chat_id):
-        return remembered(who) or AUTO
+        return remembered(who) or (page if _page_decides() else AUTO)
     return page
+
+
+def _page_decides() -> bool:
+    """Whether a chat nobody picked a model for follows the Models page rather than Auto: on a Rouh whose Claude
+    Code is on an API key, where every answer is paid per use whoever gives it (26 December 2026, the install
+    test: a new person on Saver was answered by Opus)."""
+    from . import claude_code_paid
+
+    return claude_code_paid.how() == "api"
 
 
 def choice_now(chat_id: str | None, cfg=None) -> str:

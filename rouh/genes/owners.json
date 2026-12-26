@@ -5693,6 +5693,7 @@
     "bin/rouh-checkout",
     "rouh/chat_landings.py",
     "rouh/claude_code_chats.py",
+    "rouh/claude_code_paid.py",
     "rouh/genes/manifests/free-chat.json",
     "designs/free-chat/**",
     "rouh/static/app/codechat.js",

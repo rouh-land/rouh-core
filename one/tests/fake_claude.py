@@ -420,13 +420,18 @@ def free_chat(args):
                        "GIT_EDITOR=true git rebase --continue; done; git log --oneline -3")
         for n, plan in enumerate(re.findall(r"PLAN:([^|]+)\|", words)):
             # "PLAN: Checking the order.|" writes that line and takes a step after it, as Claude Code does.
+            # With "DEAR" in the message each such step is a call of 20,000 tokens, for the spending limit.
             mid, use = f"msg_p{n}", f"toolu_plan_{n}"
-            out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": mid, "model": model}}})
+            used = {"input_tokens": 20000 if "DEAR" in words else 10, "output_tokens": 5}
+            out({"type": "stream_event", "event": {"type": "message_start",
+                                                   "message": {"id": mid, "model": model, "usage": used}}})
             out({"type": "stream_event", "event": {"type": "content_block_delta",
                                                    "delta": {"type": "text_delta", "text": plan.strip()}}})
             out({"type": "assistant", "message": {"id": mid, "model": model, "content": [
                 {"type": "text", "text": plan.strip()},
                 {"type": "tool_use", "id": use, "name": "Bash", "input": {"command": "ls"}}]}})
+            out({"type": "stream_event", "event": {"type": "message_delta", "delta": {"stop_reason": "tool_use"},
+                                                   "usage": {"output_tokens": 5}}})
             time.sleep(2)
             out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": use,
                                                           "content": "ok", "is_error": False}]}})
@@ -470,7 +475,8 @@ def free_chat(args):
             word = words.split("KNOW:", 1)[1].split()[0].strip(".,?!").lower() if words.split("KNOW:", 1)[1].split() else ""
             heard = word and any(t.startswith("[context]") and word in t.lower() for t in told)
             said += f" I know of {word} from what I was told." if heard else f" Nothing I was told says {word}."
-        out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_2", "model": model}}})
+        out({"type": "stream_event", "event": {"type": "message_start", "message": {
+            "id": "msg_2", "model": model, "usage": {"input_tokens": 10, "output_tokens": 1}}}})
         pieces = said.split(" ")
         i = 0
         while i < len(pieces):

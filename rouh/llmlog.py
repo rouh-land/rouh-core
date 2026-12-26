@@ -270,6 +270,37 @@ def plan_call(*, model: str, effort: str = "", began: float, said: dict | None =
         log.warning("a call on Claude Code could not be written into the cost log", exc_info=True)
 
 
+#: The endpoint of an answer of Claude Code's that was paid on the API key: beside the guests' larger requests
+#: (`guest_requests._record_cost`), and never `PLAN_ENDPOINT`, which every split reads as $0 on the plan.
+KEY_ENDPOINT = "claude-code"
+
+
+def paid_claude_code(who, *, model: str, effort: str = "", began: float, usd: float, usage: dict, calls: int = 0,
+                     session: str = "", status: str = "ok", error: str = "", text: str = "") -> None:
+    """One chat answer of Claude Code on the installation's API key, written into the log at what it cost, so
+    today, the month and the spending limit count it (`rouh/claude_code_paid.py`). One row an answer, however
+    many calls it made (`calls`, in its usage). Raises like any write: the caller says it in Rouh's log."""
+    from .models import LLMRequest
+
+    about, now = current(), time.time()
+    LLMRequest.objects.create(
+        started_at=began, finished_at=now,
+        org_id=str(getattr(who, "org_id", "") or about.get("org_id") or "")[:80],
+        user_id=str(getattr(who, "user_id", "") or about.get("user_id") or "")[:80],
+        session_id=str(about.get("session_id") or session), turn_id=str(about.get("turn_id") or ""),
+        purpose=str(about.get("purpose") or "turn")[:120], subject=str(about.get("subject") or "")[:300],
+        caller=_caller(), provider=PROVIDER, endpoint=KEY_ENDPOINT, model=str(model or ""), effort=str(effort or ""),
+        status=status, served_model=str(model or ""), error=str(error or "")[:2000],
+        text=str(text or "")[:ANSWER_MAX], answered={"text": str(text or "")[:ANSWER_MAX]} if text else None,
+        input_tokens=int(usage.get("input") or 0), output_tokens=int(usage.get("output") or 0),
+        cache_read_tokens=int(usage.get("cache_read") or 0), cache_write_tokens=int(usage.get("cache_write") or 0),
+        usage={"input_tokens": int(usage.get("input") or 0), "output_tokens": int(usage.get("output") or 0),
+               "cache_read_input_tokens": int(usage.get("cache_read") or 0),
+               "cache_creation_input_tokens": int(usage.get("cache_write") or 0),
+               "plan": "api", "list_usd": round(float(usd), 6), "calls": int(calls)},
+        cost_usd=Decimal(str(round(float(usd), 6))), duration_ms=int((now - began) * 1000))
+
+
 @contextlib.contextmanager
 def priced_by_caller(usd: float | None):
     """Say what the requests made inside this block cost, for a provider whose answer says no

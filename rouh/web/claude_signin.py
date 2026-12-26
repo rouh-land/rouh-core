@@ -71,9 +71,10 @@ async def _ask(do: str, timeout: float = 30.0, **fields) -> dict:
     if isinstance(got, dict) and "installed" in got:
         # A status, after a sign-in, a sign-out or a look: whether the uses that run on this Rouh's own
         # Claude plan go there changes at once, not at the next look (`claude_plan`, task 182).
-        from rouh import claude_plan
+        from rouh import claude_code_paid, claude_plan
 
         claude_plan.put(claude_plan.on_plan_from(got), got)
+        claude_code_paid.heard_status(got)
     return got
 
 

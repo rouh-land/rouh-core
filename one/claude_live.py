@@ -695,6 +695,7 @@ class Pool:
                     await one.checkout.ready()
             await one.drain_stale()
             reading = LiveReading(push, own=one.connection == "own")
+            reading.source = one.source         # said once, as the process starts, which may be before this turn
             asked = content
             if one.checkout is not None and one.checkout.unmerged:
                 # Work an earlier answer left that main collides with: the session is told, and merges it first.
@@ -758,7 +759,7 @@ class Pool:
         # Paid how: "plan" on a subscription's sign-in, which bills nothing per use, "api" on an API key, which
         # pays the list price (Petar, 4 December 2026: the price is shown only when it is really paid).
         one.source = reading.source or one.source
-        got["billing"] = "" if not one.source else "plan" if one.source == "none" else "api"
+        got["billing"] = reading.billing()
         one.context = reading.context or one.context
         one.window = reading.window or one.window
         got["context"] = {"used": one.context, "window": one.window}
@@ -812,6 +813,7 @@ class Pool:
         False when it did not finish."""
         await one.drain_stale()
         reading = LiveReading(push, own=one.connection == "own")
+        reading.source = one.source
         await one.write({"type": "user", "message": {"role": "user", "content": content_of(told)}})
         one.written, one.reading = 1, reading
         try:
@@ -823,6 +825,7 @@ class Pool:
         finally:
             one.reading = None
         if not finished:
+            got["cut"] = True
             await one.end(self.holders, "it ended while it merged its work")
         one.session = reading.session or one.session
         more = reading.answer()
@@ -837,6 +840,8 @@ class Pool:
                                ("cache_read", spent["cache_read"]), ("cache_write", spent["cache_write"])):
                 usage[key] = int(usage.get(key) or 0) + int(value)
             got["list_usd"] = round(float(got.get("list_usd") or 0) + spent["usd"], 6)
+        one.source = reading.source or one.source
+        got["billing"], got["model"] = got.get("billing") or reading.billing(), got.get("model") or more["model"]
         one.context = reading.context or one.context
         one.window = reading.window or one.window
         got["context"] = {"used": one.context, "window": one.window}
@@ -938,6 +943,10 @@ class Pool:
             await asyncio.wait_for(one.read_turn(reading), INTERRUPT_WAIT)
             if reading.session:
                 one.session = reading.session
+            if reading.billing() == "api" and float(reading.result.get("total_cost_usd") or 0) >= float(
+                    one.totals.get("usd") or 0):
+                # The core has counted the stopped answer from its calls: its price is not the next answer's too.
+                one.per_turn(reading.result)
             log.info("chat %s: its turn was interrupted; the process %s goes on", one.chat,
                      one.proc.pid if one.proc else "?")
         except Exception:  # noqa: BLE001 - a process that cannot be interrupted is ended

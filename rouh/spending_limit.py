@@ -8,8 +8,9 @@ at it, rather than spending on silently; and a warning before anything unusually
 **What is counted.** Every request made of a model is written down with its price by
 `rouh/llmlog.py` (`llm_requests`, `cost_usd`), so what an organisation spent today and this month
 is the sum of its rows since midnight and since the 1st, on the person's own clock
-(`rouh/clock.py`). Runs of Claude Code and Codex on a plan cost nothing by the token and are not in
-it; a run that pays by the token has its own cap (`one/costcap.py`, ONE_RUN_COST_MAX).
+(`rouh/clock.py`). A chat answered by Claude Code on an API key is in it too, one row an answer
+(`rouh/claude_code_paid.py`). Runs of Claude Code and Codex on a plan cost nothing by the token and are not
+in it; a run that pays by the token has its own cap (`one/costcap.py`, ONE_RUN_COST_MAX) and is not in it either.
 
 **Where it is kept.** Every model call passes `llmlog._Recording.send`, which asks `gate` first.
 At the limit, with "Stop and ask" (the default), the call is not sent: it is answered at once with
@@ -538,6 +539,20 @@ def would_pass(st: dict, usd: float) -> str:
     return ""
 
 
+def reached_with(st: dict, usd: float) -> str:
+    """The words to stop an answer part of the way with, when what it has cost so far (`usd`, not written down
+    yet) takes today or this month to the limit and the limit stops; "" while it may go on. Unlike a clip
+    (`would_pass`), an answer is a call after a call, and is stopped between two of them
+    (`rouh/claude_code_paid.py`)."""
+    if not st["stops"]:
+        return ""
+    day, month = st["today"] + usd, st["month"] + usd
+    for which, spent, cap in (("day", day, st["daily"]), ("month", month, st["monthly"])):
+        if cap > 0 and spent >= cap:
+            return words({**st, "today": day, "month": month, "state": "reached", "which": which})
+    return ""
+
+
 def refusal(request, provider: str, said: str):
     """The answer a refused call gets, without leaving this machine: a 400 in the company's own
     shape, so every caller handles it as the refused call it is, and none tries it again."""
@@ -582,4 +597,4 @@ def for_screen(org_id: str, *, can_change: bool) -> dict:
 
 
 __all__ = ["DAILY", "MONTHLY", "EXPENSIVE", "MORE", "REFUSED", "allow_more", "estimate", "for_screen",
-           "forget", "gate", "put", "refusal", "settings", "status", "words", "words_of"]
+           "forget", "gate", "put", "reached_with", "refusal", "settings", "status", "words", "words_of"]

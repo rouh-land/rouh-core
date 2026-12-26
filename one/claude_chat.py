@@ -321,6 +321,18 @@ class Reading:
         #: What Claude Code said it answers with (``apiKeySource`` of its ``init``): "none" for a subscription's
         #: sign-in, anything else an API key paid per use; "" until it has said.
         self.source = ""
+        #: The usage of the call being answered now, as its stream says it (`_cost`).
+        self.used: dict[str, Any] = {}
+
+    def billing(self) -> str:
+        """"plan" on a subscription's sign-in, "api" on an API key, "" until Claude Code has said."""
+        return "" if not self.source else "plan" if self.source == "none" else "api"
+
+    async def _cost(self, mid: str, model: str, usage: dict, more: bool) -> None:
+        """On an API key, what one call has used so far, for the core to price as the answer goes on
+        (`rouh/claude_code_paid.py` `Meter`); ``more`` when another call follows it. On a plan nothing is sent."""
+        if self.billing() == "api" and mid and usage:
+            await self._send({"k": "cost", "id": mid, "model": model or self.model, "usage": usage, "more": more})
 
     async def _send(self, event: dict) -> None:
         got = self.push(event)
@@ -351,6 +363,8 @@ class Reading:
             inner = event.get("event") or {}
             if inner.get("type") == "message_start":
                 self.current = str((inner.get("message") or {}).get("id") or "")
+                self.used = dict((inner.get("message") or {}).get("usage") or {})
+                await self._cost(self.current, str((inner.get("message") or {}).get("model") or ""), self.used, False)
                 if self.text and not self.text[-1].endswith("\n\n"):
                     # A new message after tools: its words start a paragraph of their own.
                     self.text.append("\n\n")
@@ -361,9 +375,17 @@ class Reading:
                     self.streamed.add(self.current)
                     self.text.append(str(delta["text"]))
                     await self._send({"k": "text", "text": str(delta["text"])})
+            elif inner.get("type") == "message_delta":
+                # The call's end: its last usage, and whether it asked for a tool, so another call follows.
+                self.used.update({k: v for k, v in (inner.get("usage") or {}).items() if v is not None})
+                await self._cost(self.current, "", self.used,
+                                 (inner.get("delta") or {}).get("stop_reason") == "tool_use")
         elif kind == "assistant":
             message = event.get("message") or {}
             mid = str(message.get("id") or "")
+            if event.get("parent_tool_use_id"):
+                # A helper of Claude Code's own, whose calls are not streamed: counted from its messages.
+                await self._cost(mid, str(message.get("model") or ""), message.get("usage") or {}, True)
             self.model = str(message.get("model") or self.model)
             for block in message.get("content") or []:
                 if not isinstance(block, dict):
@@ -434,7 +456,12 @@ class Reading:
             tokens["output_tokens"] += int(u.get("outputTokens") or 0)
         said = limit_words("".join(self.text).strip())
         error = bool(r.get("is_error")) or (bool(self.api_error) and not said)
-        return {"session": self.session, "model": self.model, "text": said or ("" if error else str(r.get("result") or "")),
+        if self.billing() == "api":
+            # Paid by the token: the parts priced apart are said apart.
+            for name, key in (("fresh_input", "inputTokens"), ("cache_read", "cacheReadInputTokens"),
+                              ("cache_write", "cacheCreationInputTokens")):
+                tokens[name] = sum(int(u.get(key) or 0) for u in used.values())
+        return {"billing": self.billing(), "session": self.session, "model": self.model, "text": said or ("" if error else str(r.get("result") or "")),
                 "error": limit_words(str(r.get("result") or self.api_error or r.get("subtype") or "an error"))[:600]
                 if error else "",
                 "usage": tokens, "list_usd": float(r.get("total_cost_usd") or 0), "turns": int(r.get("num_turns") or 0),
@@ -1051,8 +1078,8 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, connection: s
             more = reading.answer()
             got["text"] = "\n\n".join(t for t in (got["text"], more["text"]) if t)
             got["list_usd"] = float(got.get("list_usd") or 0) + more["list_usd"]
-            for k in ("input_tokens", "output_tokens"):
-                got["usage"][k] += more["usage"][k]
+            for k in got["usage"]:
+                got["usage"][k] += int(more["usage"].get(k) or 0)
             got["session"] = more["session"] or got["session"]
             got["landed"] = await checkout.land(words, merged=True)
             if more["error"]:

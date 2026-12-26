@@ -160,13 +160,17 @@ def models() -> list[dict]:
 def defaults(user_id: str | None = None) -> dict:
     """What a new free chat starts on: as a chat set to Smart, on the Smart tier's Anthropic model at
     its standard level, told who the person is; an administrator's in the workspace, allowed everything,
-    as their runs are, and anybody else's in a folder of its own, allowed to edit files there."""
+    as their runs are, and anybody else's in a folder of its own, allowed to edit files there. Where Claude
+    Code is on an API key, the model is the one the Models page says (`rouh/claude_code_paid.py`)."""
     model = ""
     try:
-        from . import chatkinds
+        from . import chatkinds, claude_code_paid
         from .config import config, provider_of, ANTHROPIC
 
-        model = chatkinds.tier_model(chatkinds.GENERAL, "smart", config) or ""
+        if user_id and claude_code_paid.pays(connection_for(str(user_id))):
+            # On an API key, paid per use: the model the Models page says (`claude_code_paid.model_for`).
+            model = claude_code_paid.model_for(chatkinds.GENERAL, config)[0]
+        model = model or chatkinds.tier_model(chatkinds.GENERAL, "smart", config) or ""
         if provider_of(model) != ANTHROPIC:
             model = ""
     except Exception:  # noqa: BLE001 - the first of the list then
@@ -585,6 +589,17 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
     if opts["where"] == "workspace" and not await asyncio.to_thread(may_use_workspace, row.user_id):
         opts["where"] = "own"
     connection = await asyncio.to_thread(connection_for, row.user_id)
+    # On an API key an answer is paid per use: held by the spending limit and counted (`rouh/claude_code_paid.py`).
+    from . import claude_code_chats, claude_code_paid
+
+    await claude_code_chats.know_connection()
+    meter = claude_code_paid.Meter(row, opts["model"], session_id)
+    if claude_code_paid.pays(connection):
+        refused = await claude_code_paid.refusal(row)
+        if refused:
+            question.write()
+            await claude_code_paid.say_refused(emit, refused)
+            return ""
     # An administrator's chat is one of their jobs (module docstring): its id is the job's, and what they
     # asked is kept as their words for it before anything is done for it.
     job = job_of(session_id) if connection == "rouh" else ""
@@ -599,6 +614,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
     system = await asyncio.to_thread(context, row, opts)
     said: list[str] = []
     names: dict[str, str] = {}
+    ended_calls: set[str] = set()
 
     async def keep_session(session: str) -> None:
         if session and row is not None and session != row.session:
@@ -622,6 +638,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
                         "what": step.get("what") or name, "detail": step.get("detail") or "", "where": "claude_code"})
         elif k == "tool_done":
             call = str(m.get("id") or "")
+            ended_calls.add(call)
             out = str(m.get("out") or "")
             end = {"type": "tool_end", "id": call, "name": names.get(call, "tool"), "ok": bool(m.get("ok")),
                    "summary": ("" if m.get("ok") else "failed: ") + (out.splitlines()[0][:120] if out.strip() else "done"),
@@ -629,6 +646,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
             if names.get(call) == "Bash":
                 end["output"] = out
             await emit(end)
+        elif k == "cost":
+            await meter.heard(m)
         elif k == "session":
             await keep_session(str(m.get("session") or ""))
         elif k == "limit":
@@ -662,8 +681,24 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
     _ANSWERING.add(session_id)
     try:
-        waiting = {asking} | ({stopping} if stopping is not None else set())
+        full = asyncio.ensure_future(meter.limit.wait())
+        waiting = {asking, full} | ({stopping} if stopping is not None else set())
         done, _ = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+        full.cancel()
+        if asking not in done and full in done and (stopping is None or stopping not in done):
+            # The spending limit, reached part of the way: what it wrote stays, and the chat says why it stopped.
+            asking.cancel()
+            with contextlib.suppress(BaseException):
+                await asking
+            await claude_code_paid.end_calls(emit, names, ended_calls)
+            note = ("\n\n" if said else "") + claude_code_paid.STOPPED
+            await emit({"type": "assistant_delta", "text": note})
+            text = "".join(said).strip() + note
+            brain.memory.add_message(session_id, "assistant", plan_lines.blocks(text),
+                                     root=question.slot.root, version=question.slot.version)
+            await claude_code_chats._done(brain, session_id, emit, text, {}, opts)
+            await claude_code_paid.say_refused(emit, meter.stopped)
+            return text
         if asking not in done:
             # Stopped: the connection closes, and the program ends the session's process with it.
             asking.cancel()
@@ -720,6 +755,10 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
         for task in (asking, stopping):
             if task is not None and not task.done():
                 task.cancel()
+        if not asking.done() or asking.cancelled() or asking.exception() is not None:
+            # Stopped or failed: what its calls cost is counted all the same.
+            with contextlib.suppress(BaseException):
+                await asyncio.shield(meter.write(status="stopped", text="".join(said)))
     await keep_session(str(got.get("session") or ""))
     text = "".join(said).strip() or str(got.get("text") or "").strip()
     landed = landed_words(got.get("landed"))
@@ -749,9 +788,17 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
     usage = {"input": int(tokens.get("input_tokens") or 0), "output": int(tokens.get("output_tokens") or 0),
              "cache_read": 0, "cache_write": 0, "cache_write_1h": 0, "calls": [], "model": model,
              "plan": "claude_code", "list_usd": float(got.get("list_usd") or 0)}
+    paid = await meter.write(got=got, effort=opts["effort"], text=text)
+    if paid:
+        usage.update(input=int(tokens.get("fresh_input") or 0), cache_read=int(tokens.get("cache_read") or 0),
+                     cache_write=int(tokens.get("cache_write") or 0))
+        usage.pop("plan", None)
     spent = costs.summarise(usage, "")
-    spent.update(cost=0.0, priced=True, money=costs.money(0.0))
-    log.info("a free chat's turn on Claude Code: %s, %s ms, %s tool calls, $%.4f at list prices, on the plan",
-             model, got.get("ms"), got.get("tools"), usage["list_usd"])
+    spent.update(cost=paid, priced=True, money=costs.money(paid))
+    if paid:
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(brain.memory.note_spend, session_id, spent)
+    log.info("a free chat's turn on Claude Code: %s, %s ms, %s tool calls, $%.4f at list prices%s",
+             model, got.get("ms"), got.get("tools"), usage["list_usd"], "" if paid else ", on the plan")
     await emit({"type": "assistant_done", "text": text, "usage": usage, "spent": spent})
     return text

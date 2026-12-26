@@ -171,6 +171,9 @@ async def know_connection() -> bool | None:
         _CONNECTION[:] = [now, None]
         return None
     signed_in = bool(got.get("signed_in"))
+    from . import claude_code_paid
+
+    claude_code_paid.heard_status(got)
     if signed_in != _CONNECTION[1]:
         with _LOCK:
             _SEEN.clear()
@@ -339,14 +342,23 @@ def options_for(chat: str, user_id: str, cfg, picked: str = "", record: dict | N
     """What a chat's session runs with: a free chat's defaults for this person (`freechat.defaults`), which is the
     Smart tier's Anthropic model at its standard level. The chat's Cheap, Smart or Auto beside the message box, and
     a tier the Auto router picked for this answer (`picked`), count for nothing here (Petar, 7 December 2026: on
-    Claude Code "everything is free and you want quality"; the choice is hidden while Claude Code answers). A model
-    or level set with ``/model`` or ``/effort`` (kept in the chat's record) wins. ``wanted`` is the model
+    Claude Code "everything is free and you want quality"; the choice is hidden while Claude Code answers). On an
+    API key it is not free, so there the model is the one the Models page says, `picked` in Balanced, and ``auto``
+    says it is chosen message by message (`claude_code_paid.model_for`). A model or level set with ``/model`` or
+    ``/effort`` (kept in the chat's record) wins. ``wanted`` is the model
     ``/model`` named, said in the chat when Claude Code cannot run it (`_model_note`)."""
-    from . import freechat, modelstandard
+    from . import claude_code_paid, freechat, modelstandard
 
     opts = freechat.defaults(user_id)
     opts["wanted"] = ""
     record = record or {}
+    if claude_code_paid.pays(freechat.connection_for(str(user_id)), record):
+        with contextlib.suppress(Exception):
+            model, auto = claude_code_paid.model_for(chat, cfg, picked, record)
+            if model:
+                opts.update(model=model, auto=auto and str(record.get("model_pick") or "") not in runnable())
+                level = modelstandard.effort(model) or ""
+                opts["effort"] = level if level in dict(freechat.EFFORTS) else ""
     with contextlib.suppress(Exception):
         model = ""
         own = str(record.get("model_pick") or "")
@@ -382,6 +394,8 @@ def applied(reads: dict, opts: dict) -> dict:
     got["off_n"] = len(off)
     got["model"], got["effort"] = str(opts.get("model") or ""), str(opts.get("effort") or "")
     got["wanted"] = str(opts.get("wanted") or "")
+    if opts.get("auto"):
+        got["auto"] = True
     return got
 
 
@@ -408,7 +422,9 @@ def _changes(before: dict, now: dict) -> list[str]:
         n = int(now.get("off_n") or 0)
         said.append(f"{n} rule{'s' if n != 1 else ''} or item{'s' if n != 1 else ''} turned off one by one"
                     if n else "nothing turned off one by one any more")
-    if before.get("model") and before.get("model") != now.get("model"):
+    if now.get("auto") and before.get("auto"):
+        pass                                    # Balanced, on an API key: the router's own choice, message by message
+    elif before.get("model") and before.get("model") != now.get("model"):
         from .config import model_name
 
         said.append("the model " + model_name(now.get("model", "")))
@@ -848,6 +864,16 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     if opts["where"] == "workspace" and not await asyncio.to_thread(freechat.may_use_workspace, str(who.user_id)):
         opts["where"] = "own"
     connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
+    # On an API key an answer is paid per use: held by the spending limit and counted (`rouh/claude_code_paid.py`).
+    from . import claude_code_paid
+
+    meter = claude_code_paid.Meter(who, opts["model"], session_id)
+    if claude_code_paid.pays(connection, record):
+        refused = await claude_code_paid.refusal(who)
+        if refused:
+            question.write()
+            await claude_code_paid.say_refused(emit, refused)
+            return ""
     job = job_of(session_id) if connection == "rouh" else ""
     if job:
         # What the person asked, kept as their words for the chat's job (`freechat._keep_words`).
@@ -910,6 +936,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             + list(message)
     said: list[str] = []
     names: dict[str, str] = {}
+    ended_calls: set[str] = set()
     spoken = {"buffer": ""}
     starting = {"id": "", "at": 0.0, "resuming": False}
     #: Whether the process has the message (`sent`), the session it is in, and the compaction line open.
@@ -947,6 +974,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                         "where": "claude_code"})
         elif k == "sent":
             state["sent"] = True
+        elif k == "cost":
+            await meter.heard(m)
         elif k == "took":
             await took(str(m.get("uuid") or ""))
         elif k == "text":
@@ -982,6 +1011,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                         "where": "rouh" if own else "claude_code"})
         elif k == "tool_done":
             call = str(m.get("id") or "")
+            ended_calls.add(call)
             out = str(m.get("out") or "")
             full = names.get(call, "tool")
             own = full[len(MCP_PREFIX):] if full.startswith(MCP_PREFIX) else ""
@@ -1127,12 +1157,30 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         waiting = {asking} | ({stopping} if stopping is not None else set())
         while True:
             done, _ = await asyncio.wait(waiting, timeout=0.4, return_when=asyncio.FIRST_COMPLETED)
-            if done:
+            if done or meter.stopped:
                 break
             try:
                 await steer_in()
             except Exception:  # noqa: BLE001 - a message not steered is answered next, never lost
                 log.exception("a message sent during a Claude Code answer in %s could not be steered in", session_id)
+        if asking not in done and stopping not in done:
+            # The spending limit, reached part of the way: the answer is interrupted as by Stop, what it wrote
+            # stays, and the chat says why it stopped.
+            asking.cancel()
+            with contextlib.suppress(BaseException):
+                await asking
+            await end_starting(False)
+            ended = "limit"
+            write_question()
+            await claude_code_paid.end_calls(emit, names, ended_calls)
+            note = ("\n\n" if said else "") + claude_code_paid.STOPPED
+            await emit({"type": "assistant_delta", "text": note})
+            text = "".join(said).strip() + note
+            brain.memory.add_message(session_id, "assistant", plan_lines.blocks(text),
+                                     root=question.slot.root, version=question.slot.version)
+            await _done(brain, session_id, emit, text, {}, opts)
+            await claude_code_paid.say_refused(emit, meter.stopped)
+            return text
         if asking not in done:
             # Stop: the connection closes, and the program interrupts the answer and keeps the session.
             asking.cancel()
@@ -1186,6 +1234,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         for task in (asking, stopping):
             if task is not None and not task.done():
                 task.cancel()
+        if ended != "finished":
+            # What the calls of an answer that was stopped or failed cost is counted all the same.
+            with contextlib.suppress(BaseException):
+                await asyncio.shield(meter.write(status="stopped" if ended != "failed" else "error",
+                                                 text="".join(said)))
         if state["sent"] and ended != "finished":
             # The process had the message, whatever became of its answer: the record moves past it, so the next
             # message never sends this exchange again (gap 2 of task 216). Shielded: a turn talked over is
@@ -1224,6 +1277,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         trace.process = {"how": ("ready_" + str(ahead.get("how") or "open")) if ahead else
                          "live" if got.get("live") else "resumed" if got.get("resumed") else "new",
                          **({"ready_s": ahead.get("ready_s")} if ahead else {})}
+    await meter.write(got=got, effort=opts["effort"], text=text)
     # The next new chat's process, now that this one has answered (`warm_spare`): its own chat's turn has taken it.
     if who is not None:
         spare = asyncio.ensure_future(warm_spare(brain, who))
@@ -1355,11 +1409,25 @@ async def land_again(brain, chat: str, who) -> dict:
         asking = await _process_for(brain, chat, who)
         if not asking["job"] or asking["options"].get("where") != "workspace":
             return {"skipped": "it does not work in the workspace"}
-        asking.pop("connection")
+        from . import claude_code_paid
+
+        meter = claude_code_paid.Meter(who, asking["options"].get("model") or "", chat)
+        if claude_code_paid.pays(asking.pop("connection")) and await claude_code_paid.refusal(who):
+            return {"skipped": "the spending limit is reached"}
+
+        async def on_event(m: dict) -> None:
+            if m.get("k") == "cost":
+                await meter.heard(m)
+
+        got: dict = {}
         _WARM[chat] = (time.monotonic(), WarmBridge(brain, chat, _noop, None))
-        return await OneClient(timeout=TURN_SECONDS + 120).stream(
-            "claude_live", lambda _event: None, do="land", chat=chat, user=str(who.user_id), timeout=TURN_SECONDS,
-            **asking)
+        try:
+            got = await OneClient(timeout=TURN_SECONDS + 120).stream(
+                "claude_live", on_event, do="land", chat=chat, user=str(who.user_id), timeout=TURN_SECONDS, **asking)
+        finally:
+            # A merge its session made is paid like an answer; a landing that asked nothing costs nothing.
+            await asyncio.shield(meter.write(got=got, effort=asking["options"].get("effort") or ""))
+        return got
 
 
 async def warm(brain, chat: str, who, why: str = "open") -> dict:
@@ -1784,18 +1852,21 @@ def _set_pick(who, chat: str, record: dict, word: str, rest: str, opts: dict) ->
     from . import freechat
     from .config import model_name
 
+    from . import claude_code_paid
+
     want = rest.strip().lower()
+    usual = "the model your Models page says" if claude_code_paid.pays(
+        freechat.connection_for(str(who.user_id)), record) else "the Smart model"
     if word == "/model":
         models = freechat.models()
         now = opts.get("model") or ""
         if not want:
             return (f"This chat's session runs on **{model_name(now)}**." if now else "") + " Pick another with /model " \
-                "and its name: " + ", ".join(m["name"] for m in models) + ". /model default goes back to the Smart " \
-                "model."
+                "and its name: " + ", ".join(m["name"] for m in models) + f". /model default goes back to {usual}."
         if want in ("default", "auto", "reset", "off"):
             record.pop("model_pick", None)
             _put(who.org_id, who.user_id, RECORD + chat, record)
-            return "Back to the Smart model, from your next message."
+            return f"Back to {usual}, from your next message."
         found = [m for m in models if want == m["id"].lower() or want == m["name"].lower()] or \
             [m for m in models if want in m["id"].lower() or want in m["name"].lower()]
         if not found:
@@ -1877,6 +1948,15 @@ async def _btw(brain, session_id: str, question, words: str, emit, who, record: 
 
     connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
     said: list[str] = []
+    from . import claude_code_paid
+
+    meter = claude_code_paid.Meter(who, str(opts.get("model") or ""), session_id)
+    if claude_code_paid.pays(connection, record):
+        refused = await claude_code_paid.refusal(who)
+        if refused:
+            question.write()
+            await claude_code_paid.say_refused(emit, refused)
+            return ""
     line = f"cc-btw-{int(time.time() * 1000)}"
     await emit({"type": "tool_start", "id": line, "name": "Claude Code", "input": "",
                 "what": "A side question", "plain": "Answering a side question", "detail": "on a copy of the session",
@@ -1888,6 +1968,8 @@ async def _btw(brain, session_id: str, question, words: str, emit, who, record: 
             piece = str(m.get("text") or "")
             said.append(piece)
             await emit({"type": "assistant_delta", "text": piece})
+        elif m.get("k") == "cost":
+            await meter.heard(m)
 
     got: dict = {}
     try:
@@ -1903,6 +1985,8 @@ async def _btw(brain, session_id: str, question, words: str, emit, who, record: 
                 + plain_failure.words(_without_prefix(str(exc)), who="Claude Code"))
         said.append(note)
         await emit({"type": "assistant_delta", "text": note})
+    finally:
+        await asyncio.shield(meter.write(got=got, effort=str(opts.get("effort") or "")))
     await emit({"type": "tool_end", "id": line, "name": "Claude Code", "ok": ok,
                 "summary": "The session itself does not keep it" if ok else "could not answer", "where": "claude_code"})
     text = "".join(said).strip() or str(got.get("text") or "").strip()
