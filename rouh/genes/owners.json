@@ -10699,6 +10699,8 @@
     "rouh/chief_of_staff.py",
     "rouh/chief_drafter.py",
     "rouh/chief_score.py",
+    "rouh/chief_guess.py",
+    "rouh/chief_sure.py",
     "rouh/chief_talk.py",
     "rouh/web/chief_of_staff.py",
     "rouh/models/chiefstaff.py",
@@ -10712,6 +10714,8 @@
     "rouh/migrations/0336_mini_me_late.py",
     "rouh/migrations/0338_mini_me_nothing.py",
     "rouh/migrations/0339_mini_me_others.py",
+    "rouh/migrations/0340_mini_me_confidence.py",
+    "designs/mini-me-confidence/**",
     "designs/mini-me/**"
    ]
   },

@@ -8097,6 +8097,13 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleDriveTools, GoogleDoc
         if held_back:
             log.info("an unattended turn was refused %s: %s", name, held_back)
             return untrusted.ours(held_back)
+        # A turn started by a message Mini Me sent by itself does nothing only the owner can say yes to (`rouh/chief_guess.py`).
+        from . import chief_guess
+
+        held_back = chief_guess.refused(name, args)
+        if held_back:
+            log.info("a turn Mini Me started was refused %s", name)
+            return untrusted.ours(held_back)
         from .synapse import chat as synapse_chat
         if not synapse_chat.visible(name):
             return untrusted.ours(f"{name} works only in a Synapse dataset's own chat.")
@@ -8187,7 +8194,13 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleDriveTools, GoogleDoc
         # forget, and the one that is forgotten is the hole. Which tools are
         # somebody else's is decided in one list, and a tool nobody has thought
         # about is simply not marked rather than quietly trusted.
-        return untrusted.wrap_for(name, out)
+        said = untrusted.wrap_for(name, out)
+        if self.memory is not None and (untrusted.is_wrapped(said) or untrusted.is_wrapped(getattr(out, "said", None))):
+            # Noted for Mini Me, which sends nothing by itself that may follow somebody else's words.
+            from . import chief_of_staff
+
+            await asyncio.to_thread(chief_of_staff.outside_read, self.memory.answering_chat() or "")
+        return said
 
     async def _fix_context(self, brief: str) -> str:
         """The brief of a job to change Rouh, with the screen and the last messages added by code."""
@@ -12518,6 +12531,16 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleDriveTools, GoogleDoc
         It goes on the person's own words stored with the scheduled item, as `his_words`,
         and never on what an email, a page, a file or a tool's result said
         (`protected.own_words`, Petar, 21 October 2026)."""
+        from . import chief_guess
+
+        if chief_guess.GUESSED.get():
+            question = await self._waiting_on_permission(run_id)
+            if question:
+                return untrusted.ours(f"Nothing was sent to {run_id}: it waits for the owner's own answer "
+                                      f"({' '.join(question.split())[:160]}), and the message this turn answers was drafted and "
+                                      "sent by Rouh. Say in this chat what it asks and what you would answer.")
+            await asyncio.to_thread(chief_guess.touched, run_id)
+            return ""
         if not protected.away():
             return ""
         question = await self._waiting_on_permission(run_id)

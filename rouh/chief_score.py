@@ -46,9 +46,9 @@ OF, TREND_NEEDS, TREND_STEP, TREND_BARS = 100, 30, 10, 16
 #: Under this a case missed something worth asking about.
 MISSED_UNDER = 90
 #: What ‹he› did with a draft, as the page groups it, and the steps a draft can fail at.
-DID = ("sent", "loved", "edited", "picked", "own", "feedback")
+DID = ("sent", "loved", "edited", "picked", "own", "feedback", "auto")
 #: What closes a case that can be scored.
-JUDGED = (*DID, chief.CORRECT)
+JUDGED = (*DID[:-1], chief.CORRECT)
 MOMENTS = ("work", "talk", "quick")
 STEPS = ("saw", "idea", "choice", "words")
 CONTEXT_CHARS = 2500
@@ -230,7 +230,7 @@ def accuracy(who) -> dict:
 def did_of(choice: str, state: str, kind: str = "") -> str:
     if kind == chief.NOTHING:
         return chief.NOTHING
-    return "feedback" if state == "auto" else choice
+    return state if state == "auto" else choice
 
 
 def _group(rows: list[dict], key: str, names) -> list[dict]:
@@ -316,7 +316,7 @@ def cases(who, before: int | None = None, did: str = "", step: str = "", most: i
         # Each of these is counted on the page over the drafted messages alone.
         rows = rows.exclude(kind=chief.NOTHING)
     if did in DID:
-        rows = rows.filter(Q(state="auto") | Q(choice="feedback")) if did == "feedback" else rows.filter(state="acted", choice=did)
+        rows = rows.filter(state="auto") if did == "auto" else rows.filter(state="acted", choice=did)
     if step in STEPS:
         rows = rows.filter(missed=step, score__lt=MISSED_UNDER)
     got = list(rows.order_by("-id").annotate(said=Substr("final_words", 1, 240), told=Substr("feedback", 1, 240))
@@ -326,7 +326,7 @@ def cases(who, before: int | None = None, did: str = "", step: str = "", most: i
     return {"more": more, "rows": [
         {"id": int(r["id"]), "score": r["score"], "did": did_of(r["choice"], r["state"], r["kind"]), "right": r["choice"] == chief.CORRECT, "moment": r["moment"],
          "title": titles.get(r["chat_id"]) or "", "at": r["acted_at"],
-         "said": " ".join(((r["told"] if did_of(r["choice"], r["state"]) == "feedback" else r["said"]) or "").split())}
+         "said": " ".join(((r["told"] if did_of(r["choice"], r["state"]) in ("feedback", "auto") else r["said"]) or "").split())}
         for r in got]}
 
 

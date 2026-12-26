@@ -57,6 +57,18 @@ class ChiefDraft(models.Model):
     kind = models.TextField(blank=True, default="")
     sure = models.IntegerField(default=0)
     needs_yes = models.JSONField(default=list, blank=True)
+    #: How likely he was to send it as it stood, 0 to 99, worked out from what became of the drafts before it, and how many
+    #: those were (`rouh/chief_sure.py`); null on the cases from before 27 December 2026.
+    confidence = models.IntegerField(null=True, blank=True)
+    confidence_of = models.IntegerField(default=0, db_default=0)
+    #: The drafter said this draft follows something somebody else wrote. Such a one is never sent by itself.
+    outside = models.BooleanField(default=False, db_default=False)
+    #: When it goes by itself unless he stops it, 0 when it does not; kept on one that went until its message is seen in the
+    #: chat's record (`Desk.look`). `held`: he touched it, or was writing, so it waits for him for good.
+    send_at = models.FloatField(default=0, db_default=0)
+    held = models.BooleanField(default=False, db_default=False)
+    #: The runs a draft sent by itself started or spoke to: [{"run", "at"}] (`rouh/chief_guess.py`).
+    steered = models.JSONField(default=list, blank=True, db_default=[])
     model = models.TextField(blank=True, default="")
     #: Which notes on his taste it was given, by id.
     notes_used = models.JSONField(default=list, blank=True)
@@ -108,6 +120,20 @@ class ChiefDraft(models.Model):
             models.Index(fields=["org_id", "user_id", "-id"], name="chief_draft_scored",
                          condition=models.Q(score__isnull=False)),
         ]
+
+
+class ChiefChat(models.Model):
+    """What sending by itself has to know of one chat: when Rouh last read somebody else's words there, and since when
+    he has words or files of his own in its message box (0: none)."""
+
+    chat_id = models.TextField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    outside_at = models.FloatField(default=0, db_default=0)
+    writing_at = models.FloatField(default=0, db_default=0)
+
+    class Meta:
+        db_table = "chief_chat"
 
 
 class ChiefTaste(models.Model):

@@ -830,7 +830,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     `model` is the model the turn was started on (a tier picked beside the message box, the Auto router's
     decision), `steer` hands over what the person sends while it answers (`runtime.Turn.take_waiting`), and
     `bare` sends the message as it is, with nothing before it: a slash command of Claude Code's own."""
-    from . import attachments, freechat
+    from . import attachments, chief_guess, chief_of_staff, freechat
     from .brain import _split_sentences
     from .one_client import OneClient, OneRefused, OneUnavailable
     from .tenancy import speaker
@@ -855,6 +855,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             from . import his_word
 
             words = freechat._all_words(user_content)
+            if chief_of_staff.sent_for(words):
+                words = ""  # Mini Me sent it by itself: never the owner's words
             if words:
                 await asyncio.to_thread(his_word.keep, job, [(words, his_word.SAID, "")], who)
     if job and not record:
@@ -967,6 +969,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
 
             bridge.saw_call(name, call)
             args = freechat._parse(m.get("input"))
+            if chief_guess.reads_outside(name, args):
+                await asyncio.to_thread(chief_of_staff.outside_read, session_id)
             # One of Rouh's own tools is said as the API's chat says it.
             own = name[len(MCP_PREFIX):] if name.startswith(MCP_PREFIX) else ""
             step = worklabel.describe_step(own or name, args if isinstance(args, dict) else {})

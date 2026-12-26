@@ -2015,6 +2015,10 @@ class Brain:
                                 judging = False
                                 name = getattr(block, "name", "server_tool")
                                 said = worklabel.describe_step(name, getattr(block, "input", None))
+                                if name in ("web_search", "web_fetch"):
+                                    from . import chief_of_staff
+
+                                    await asyncio.to_thread(chief_of_staff.outside_read, session_id)
                                 await emit({
                                     "type": "tool_start",
                                     "id": getattr(block, "id", ""),

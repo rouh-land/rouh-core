@@ -1,7 +1,7 @@
 {
   "id": "chief-of-staff",
   "name": "Mini Me",
-  "title": "Your next message, drafted, with what else you could say, and how good the drafts are",
+  "title": "Your next message, drafted, with how sure it is of it, and sent for you when you allow that",
   "aliases": [
     "chief of staff",
     "drafts",
@@ -15,7 +15,12 @@
     "answer for me",
     "other choices",
     "bring back the draft",
-    "original draft"
+    "original draft",
+    "confidence",
+    "how sure is it",
+    "send for me",
+    "send without asking me",
+    "stop sending for me"
   ],
   "group": "machine",
   "route": "/anatomy/behaviour/mini-me",
@@ -31,15 +36,17 @@
   },
   "touches": {
     "permissions": [
+      "sends the owner's drafted message into their own chat by itself, only once they switch it on and only at or above the confidence they set; such a message is never their yes",
       "while it is on, turns the rule that asks answers for suggested replies off on the Rules page, and on again when it is turned off"
     ],
     "accounts": [],
     "tables": [
       "chief_draft",
-      "chief_taste"
+      "chief_taste",
+      "chief_chat"
     ],
     "jobs": [],
-    "remove": "Delete rouh/chief_of_staff.py, rouh/chief_drafter.py, rouh/chief_talk.py, rouh/chief_score.py, rouh/web/chief_of_staff.py, rouh/models/chiefstaff.py, app/chief.js, chiefpage.js, chief.css and this manifest; take the chief_ uses off the Models page and the calls to chief_drafter out of assistant_job.py, one_jobs.py, runtime.py and memory.py."
+    "remove": "Delete rouh/chief_of_staff.py, rouh/chief_drafter.py, rouh/chief_talk.py, rouh/chief_score.py, rouh/chief_sure.py, rouh/chief_guess.py, rouh/web/chief_of_staff.py, rouh/models/chiefstaff.py, app/chief.js, chiefpage.js, chief.css and this manifest; take the chief_ uses off the Models page and the calls to chief_drafter out of assistant_job.py, one_jobs.py, runtime.py and memory.py, and to chief_guess and outside_read out of tools.py, starting.py, unrestricted.py, job_gateway.py, claude_code_chats.py, brain.py and luna.py."
   },
   "uses": {
     "places": [

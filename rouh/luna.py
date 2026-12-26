@@ -889,6 +889,9 @@ class _Turn:
         name = _web_name(action)
         if call_id not in self.searches:
             await self._started(item)
+        from . import chief_of_staff
+
+        await asyncio.to_thread(chief_of_staff.outside_read, self.session_id)
         args = _web_args(action)
         said = worklabel.describe_step(name, args)
         # What the call was really given, which it did not know when it

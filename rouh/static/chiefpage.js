@@ -1,6 +1,6 @@
 /* Settings, Behaviour, Mini Me, at /anatomy/behaviour/mini-me (`rouh/chief_of_staff.py`, `rouh/chief_score.py`,
    `rouh/web/chief_of_staff.py`): how good the drafts of the owner's next message are, how one is made and at which
-   step they fail, when Rouh drafts and how many it may send, real cases to open, the numbers behind it, what it
+   step they fail, when Rouh drafts, whether and from which confidence it may send, what that confidence rests on, real cases to open, the numbers behind it, what it
    believes about their taste, and how the score is worked out. Every number is counted by the server over the same
    newest hundred replies, and nothing is drawn that is not measured.
 
@@ -10,10 +10,10 @@
   'use strict';
 
   var ROUTE = '/api/settings/chief-of-staff';
-  var P = { open: false, data: null, error: '', seq: 0, more: false, did: '', step: '', list: 0, opened: {}, how: false };
+  var P = { open: false, data: null, error: '', seq: 0, more: false, did: '', step: '', list: 0, opened: {}, how: false, about: '', go: false };
 
   var DID = { sent: 'Sent as it was', loved: 'Loved and sent', edited: 'Edited, then sent', picked: 'Took another choice',
-              own: 'Wrote your own', feedback: 'Gave feedback instead', nothing: 'No answer needed' };
+              own: 'Wrote your own', feedback: 'Gave feedback instead', auto: 'Sent for you, and wrong', nothing: 'No answer needed' };
   var MOMENT = { work: 'Work reported back', talk: 'Discussions', quick: 'Quick answers' };
   var OF = { both: 'in both', half: 'half there', his: 'only you', draft: 'only the draft', file: 'only your file could tell, not counted' };
   /** The steps of making a draft, each with how it fails, what is done about it now and what could help. */
@@ -111,7 +111,11 @@
     }
     var d = P.data;
     if (!d) return;
-    add(page, hero(d), machine(d), choices(d), replies(d), d.accuracy.n || d.nothing.n ? numbers(d) : null, learned(d), how(d));
+    add(page, hero(d), choices(d), sending(d), rests(d), machine(d), replies(d), d.accuracy.n || d.nothing.n ? numbers(d) : null, learned(d), how(d));
+    if (P.go) {
+      P.go = false;
+      $('miniSure').scrollIntoView({ block: 'start' });
+    }
     if (focus) {
       var at = body.querySelector(focus);
       if (at) at.focus({ preventScroll: true });
@@ -143,16 +147,19 @@
       return add(s, add(side, el('h4', '', 'No score yet'),
         help('Once you reply to a draft, a separate judge compares the two, and the number starts here.'))) && s;
     }
-    var took = d.did.filter(function (x) { return x.key !== 'own' && x.key !== 'feedback'; });
+    var took = d.did.filter(function (x) { return x.key !== 'own' && x.key !== 'feedback' && x.key !== 'auto'; });
     var n = took.reduce(function (t, x) { return t + x.n; }, 0);
     var mean = n ? Math.round(took.reduce(function (t, x) { return t + x.n * (x.score || 0); }, 0) / n) : null;
-    var own = d.did.filter(function (x) { return x.key === 'own'; })[0], fb = d.did.filter(function (x) { return x.key === 'feedback'; })[0];
+    var own = d.did.filter(function (x) { return x.key === 'own'; })[0], back = d.did.filter(function (x) { return x.key === 'feedback' || x.key === 'auto'; });
+    // Feedback instead of an answer, and a message it sent that you then said was wrong: together, so the parts add up.
+    var told = back.reduce(function (t, x) { return t + x.n; }, 0);
+    var toldMean = told ? Math.round(back.reduce(function (t, x) { return t + x.n * (x.score || 0); }, 0) / told) : null;
     add(side, el('h4', '', 'How closely Rouh\u2019s drafts matched what you really said'),
       help(a.n < a.of ? 'Over ' + (a.n === 1 ? 'one reply' : a.n + ' replies') + ' so far. It will jump about until there are ' + a.of + '.'
         : 'Over your last ' + a.of + ' replies.'),
       n ? bar('Match when you sent or changed the draft', n, mean, n === 1 ? ' reply' : ' replies') : null,
       own.n ? bar('Match when you wrote your own', own.n, own.score, own.n === 1 ? ' reply' : ' replies') : null,
-      fb.n ? bar('Match when you gave feedback', fb.n, fb.score, fb.n === 1 ? ' time' : ' times') : null);
+      told ? bar('Match when you gave feedback or said it was wrong', told, toldMean, told === 1 ? ' time' : ' times') : null);
     return s;
   }
 
@@ -206,24 +213,82 @@
     return f;
   }
 
+  /** What the settings of it were, and how they are put back when they could not be saved. */
+  function undoOf(d) {
+    var was = { on: d.on, when: d.when, auto: d.auto, bar: d.bar };
+    return function (x) { x.on = was.on; x.when = was.when; x.auto = was.auto; x.bar = was.bar; };
+  }
+
   function choices(d) {
-    var s = card(''), a = el('div', 'mini-set'), b = el('div', 'mini-set');
-    var was = { on: d.on, when: d.when, limit: d.limit };
-    var back = function (x) { x.on = was.on; x.when = was.when; x.limit = was.limit; };
-    add(a, el('h4', '', 'Draft my next message'),
-      pick('cosWhen', ['After every answer', 'Only when work reports back', 'Off'], !d.on ? 2 : d.when === 'work' ? 1 : 0, 'When to draft', false,
-        function (i, focus) {
-          var when = i === 1 ? 'work' : 'always';
-          save(i === 2 ? { on: false } : { when: when }, function (x) { x.on = i !== 2; if (x.on) x.when = when; }, back, focus);
-        }));
-    if (d.on && d.why_not) add(a, el('p', '', 'No new drafts now. ' + d.why_not), link('Sign in with Claude', '/anatomy/connections/keys'));
-    add(b, el('h4', '', 'Send without asking me'),
-      pick('cosLimit', ['Never', '1 in a row', '2 in a row', '3 in a row'], d.limit, 'How many in a row', !d.on, function (i, focus) {
-        save({ limit: i }, function (x) { x.limit = i; }, back, focus);
-      }),
-      d.on ? help('Only drafts about finished work that it is sure of. Money, sending, access and deleting always wait for you.' +
-        (d.sent_for ? ' Sent for you so far: ' + d.sent_for + '.' : '')) : null);
-    return add(s, a, b);
+    var s = card('Draft my next message'), back = undoOf(d);
+    add(s, pick('cosWhen', ['After every answer', 'Only when work reports back', 'Off'], !d.on ? 2 : d.when === 'work' ? 1 : 0, 'When to draft', false,
+      function (i, focus) {
+        var when = i === 1 ? 'work' : 'always';
+        save(i === 2 ? { on: false } : { when: when }, function (x) { x.on = i !== 2; if (x.on) x.when = when; }, back, focus);
+      }));
+    if (d.on && d.why_not) add(s, el('p', '', 'No new drafts now. ' + d.why_not), link('Sign in with Claude', '/anatomy/connections/keys'));
+    return s;
+  }
+
+  /** What it would have done at this bar with the drafts so far. */
+  function would(d) {
+    var got = { same: 0, changed: 0, left: 0 }, n = 0;
+    d.sure.would.forEach(function (w) { if (w[0] >= d.bar) { got[w[1]] += 1; n += 1; } });
+    var all = d.sure.drafts, of = all === 1 ? 'your one draft so far' : 'your last ' + all + ' drafts';
+    if (!all) return 'There are no drafts yet to say what it would have sent.';
+    if (!n) return all === 1 ? 'It would not have sent your one draft so far.' : 'It would have sent none of ' + of + '.';
+    var parts = [got.same ? 'You sent ' + got.same + ' of those just as written' : '', got.changed ? 'changed or replaced ' + got.changed : '',
+      got.left ? 'left ' + got.left + ' alone' : ''].filter(Boolean).join(', ');
+    return 'It would have sent ' + n + ' of ' + of + '. ' + (got.same ? parts : 'You ' + parts) + '.';
+  }
+
+  /** Sending for them: off until they switch it on, and from which confidence. */
+  function sending(d) {
+    var s = card(''), title = 'Send for me when it is sure enough', back = undoOf(d);
+    var on = press('mini-switch', '', function () {
+      save({ auto: !d.auto }, function (x) { x.auto = !x.auto; }, back, '.mini-switch');
+    });
+    on.setAttribute('role', 'switch');
+    on.setAttribute('aria-checked', String(!!d.auto));
+    on.setAttribute('aria-label', title);
+    on.disabled = !d.on;
+    var set = el('div', 'mini-sure'), l = el('label', '', 'Sure enough is'), out = el('output'), r = el('input'), says = el('p');
+    r.id = 'miniBar';
+    l.htmlFor = r.id;
+    r.type = 'range';
+    r.min = 0;
+    r.max = 100;
+    r.value = d.bar;
+    var tell = function () {
+      set.style.setProperty('--b', d.bar + '%');
+      out.textContent = d.bar + '%';
+      r.setAttribute('aria-valuetext', d.bar + '%');
+      says.textContent = would(d);
+    };
+    r.addEventListener('input', function () {
+      d.bar = Math.max(50, Math.min(99, Number(r.value)));
+      r.value = d.bar;
+      tell();
+    });
+    r.addEventListener('change', function () { save({ bar: d.bar }, function () {}, back, '#miniBar'); });
+    tell();
+    return add(s, add(el('div', 'mini-head'), el('h4', '', title), on), add(set, add(l, out), r), says,
+      help('You see it for ten seconds first, and one press or one letter stops it. At most three in a row without a word from you. ' +
+        'Money, sending to others, access, deleting and decisions always wait for you.'),
+      d.sent_for ? el('p', '', 'Sent for you so far: ' + d.sent_for) : null);
+  }
+
+  /** What the second circle's number comes from. */
+  function rests(d) {
+    var s = card('What the confidence rests on'), dl = el('dl', 'mini-rest'), c = d.sure;
+    s.id = 'miniSure';
+    if (P.about) s.appendChild(el('p', '', 'The draft you came from: ' + P.about + '.'));
+    var name = { chat: 'Messages in chats', work: 'Messages about finished work', nothing: 'No answer needed' };
+    s.appendChild(help('How often you sent drafts like it exactly as written. Under ' + c.enough + ' of a kind it stays red.'));
+    c.rests.forEach(function (x) {
+      if (x.n) dl.appendChild(add(el('div'), el('dt', '', name[x.key]), el('dd', '', x.right + ' of ' + x.n + (x.key === 'nothing' ? ' were right' : ' unchanged'))));
+    });
+    return dl.childNodes.length ? add(s, dl) : s;
   }
 
   /* ---- the cases ---- */
@@ -442,7 +507,7 @@
      'When no answer is needed, it says so and drafts nothing. That has a number of its own, never part of the ring: Correct counts as right, and feedback that says it was wrong, or a message of yours about that same result, counts as a miss. Leaving it alone, or writing about something else, is not counted.',
      'Taking another choice from beside the draft, or adding one, is a kind of its own. It is still compared with the draft alone, so it rarely scores 100: the draft was not quite it. But the idea was there, so it counts as the wrong pick between ideas, never as an idea nobody had. The case shows which one you took.',
      'Sending as it was lifts the number easily, so your own messages are shown apart.',
-     'Not counted: drafts you never answered, and replies you sent before the draft was there. Nor a draft written again from your feedback: you had told it what to say.']
+     'Not counted: a message Mini Me sent by itself, unless you gave feedback on it or took it back, and drafts you never answered, and replies you sent before the draft was there. Nor a draft written again from your feedback: you had told it what to say.']
       .forEach(function (t) { body.appendChild(el('p', '', t)); });
     var day = new Date(m.since + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
     body.appendChild(help(m.version === '1' ? 'First version of the measure, ' + day + '. If it changes, this line says so and what it changes is scored again.'
@@ -452,6 +517,8 @@
 
   window.RouhChief = {
     shown: function () { if (P.open) return; P.open = true; draw(); read(); },
-    hidden: function () { P.open = false; }
+    hidden: function () { P.open = false; P.about = ''; },
+    /** Pressed on a draft's own circle: the page opens at what that number comes from, with the number said there. */
+    about: function (said) { P.about = said; P.go = true; if (P.open && P.data) draw(); }
   };
 })();

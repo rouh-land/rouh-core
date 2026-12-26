@@ -617,6 +617,10 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     from . import his_word
 
     await asyncio.to_thread(lambda: his_word.keep(run_id, his_word.words_now(chat)))
+    # Begun by a message Mini Me sent by itself: written down, so nothing it does counts as asked for (`rouh/chief_guess.py`).
+    from . import chief_guess
+
+    await asyncio.to_thread(chief_guess.touched, run_id)
     if took != ONE:
         # A worker here (`rouh/events.py`). A run of the program is told by its feed,
         # which sees every run, however it was started (`OneFeed.on_runs`). A preset is

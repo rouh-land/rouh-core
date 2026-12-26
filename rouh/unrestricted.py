@@ -616,6 +616,10 @@ async def for_job(scope) -> str:
         if not await asyncio.to_thread(_live, scope.run):
             return "this run is not live in Rouh's register"
         words = await his_word.words_of_scope_now(scope)
+        from . import chief_guess
+
+        if await asyncio.to_thread(chief_guess.unsaid, scope.chain or [scope.run]):
+            return "its last direction was sent by Mini Me and not by the owner"
     except Exception:  # noqa: BLE001 - fails closed
         log.exception("whether job %s gets Unrestricted could not be read", scope.run)
         return "whether this run is the owner's could not be read"

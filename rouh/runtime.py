@@ -1187,7 +1187,12 @@ def _chief_hooks() -> None:
         """A message sent for the person: on every tab as such, and a turn that is a note's and never theirs."""
         await Pictures.to_chat(row.chat_id, {"type": "transcript_add", "role": "user", "text": row.draft,
                                              "ts": time.time(), "sent_for": True,
-                                             "chief_sent": {"draft": int(row.id), "said": False}})
+                                             "chief_sent": {"draft": int(row.id), "said": False, "auto": True}})
+        # What this chat's Claude Code may reach narrows before the turn, not some seconds into it (`chief_guess.unsaid`).
+        from . import run_access
+
+        with contextlib.suppress(Exception):
+            await run_access.now()
         await Turns.start(row.chat_id, note, asked_by=None, speak=False, answer_now=True, note=True)
 
     chief_drafter.hooks.start = lambda **fields: starting.start(
@@ -1197,6 +1202,8 @@ def _chief_hooks() -> None:
     chief_drafter.hooks.say = lambda chat, message: Pictures.to_chat(chat, message)
     chief_drafter.hooks.send_for = send_for
     chief_drafter.hooks.busy = lambda chat: Turns.busy(chat)
+    chief_drafter.hooks.writing = lambda chat: any(
+        t.session_id == chat and (t.capturing or t.dictating) for t in list(Hub.sockets) if not t.closed)
 
 
 _chief_hooks()
@@ -5134,6 +5141,11 @@ class Turn:
         person = not self.note and (self.asked_by is not None or self.person
                                     or telegram_chat.FROM_PHONE.get() is not None)
         signups.PERSON_TURN.set(person)
+        # And whether the note is a message Mini Me sent by itself, which is nobody's yes (`rouh/chief_guess.py`).
+        from . import chief_guess
+
+        chief_guess.GUESSED.set(await asyncio.to_thread(
+            chief_guess.draft_of, self.chat, memory_mod._plain(self.asked)) if self.note else 0)
         if not self.note and not self.again and not chatkinds.of_case():
             # Whatever way their words came in - typed, the phone, the Chrome side panel, the Mac's Ask bar, kept while
             # offline - what was drafted for them in this chat gives way to them. Already done for the page's own.
@@ -7932,6 +7944,11 @@ class Session:
             finally:
                 fix_context.WHERE.reset(screen)
                 page_in_chat.NOW.reset(beside)
+
+        elif kind == "chief_writing":
+            # The person has words or files of their own in the box of this chat, or none any more: nothing is sent over
+            # them by itself (`rouh/chief_of_staff.py`).
+            await asyncio.to_thread(chief_of_staff.writing, self.session_id, bool(msg.get("on")))
 
         elif kind == "steer_cancel":
             # Cancel, under a message sent during an answer and not read yet (`Turn.take_back`).

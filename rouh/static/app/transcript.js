@@ -2054,7 +2054,7 @@ function drawStored(e, before, last) {
     return last;
   }
   // One Rouh sent for them, as they allow, is on their side and says so (`rouh/chief_of_staff.py`).
-  var turn = newTurn(e.sent_for ? 'Sent for you' : mine ? 'You' : 'Rouh', mine ? (e.sent_for ? 'user cos-auto' : 'user') : 'assistant', before);
+  var turn = newTurn(e.sent_for ? 'Sent by Mini Me' : mine ? 'You' : 'Rouh', mine ? (e.sent_for ? 'user cos-auto' : 'user') : 'assistant', before);
   if (e.askai) askaiMark(turn, e.askai, mine);
   if (e.room && mine) roomMark(turn, e.room);
   if (e.notice && !mine) noticeMark(turn);
@@ -2484,7 +2484,7 @@ function addTurnFromElsewhere(m) {
   // Sent on another device while the answer here is being written, and not
   // read yet: drawn waiting, as it is there.
   if (mine && m.steer) { drawWaiting(text, files, m.steer); return; }
-  var turn = newTurn(m.sent_for ? 'Sent for you' : mine ? 'You' : 'Rouh', mine ? (m.sent_for ? 'user cos-auto' : 'user') : 'assistant');
+  var turn = newTurn(m.sent_for ? 'Sent by Mini Me' : mine ? 'You' : 'Rouh', mine ? (m.sent_for ? 'user cos-auto' : 'user') : 'assistant');
   if (m.ts != null) turn.turn.__at = Number(m.ts);
   if (m.notice && !mine) {
     noticeMark(turn);

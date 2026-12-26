@@ -3,13 +3,14 @@
 ``GET /api/settings/chief-of-staff``: the choices, how good the drafts are and where they fail, the newest cases, and
 the notes on the owner's taste, newest first; ``?before=<id>`` gives only the notes older than that one,
 ``?cases=1&before=<id>&did=<what they did>&step=<where it failed>`` a page of cases, and ``?case=<id>`` one whole.
-``POST`` ``{"on": bool}``, ``{"when": "always" | "work"}``, ``{"limit": 0..3}`` or ``{"note": id, "wrong": bool}``, one at a time: answers the page.
+``POST`` ``{"on": bool}``, ``{"when": "always" | "work"}``, ``{"auto": bool}``, ``{"bar": 50..99}`` or ``{"note": id, "wrong": bool}``, one at a time: answers the page.
 
 ``POST /api/chief-of-staff/feedback`` ``{"draft": id, "words": "..."}``: what the owner thought of a drafted message.
 It goes to the drafter and nowhere else: not into the chat, not to the worker. Answers ``{"ok", "again"}``, `again`
 when the same moment is being drafted once more.
 ``POST /api/chief-of-staff/correct`` ``{"draft": id}``: there was indeed nothing for the owner to do. Nothing is sent and
 nothing starts. Answers ``{"ok"}``.
+``POST /api/chief-of-staff/hold`` ``{"draft": id}``: Stop, or the owner touched the draft: it is not sent by itself. Answers ``{"ok"}``.
 The owner's alone: the chats a draft is made in are theirs.
 """
 from __future__ import annotations
@@ -62,6 +63,22 @@ async def correct(request: HttpRequest):
     return answer({"ok": True}, headers=NO_STORE)
 
 
+@only("POST")
+async def hold(request: HttpRequest):
+    me = await sync_to_async(who)(request)
+    if me is None:
+        return refuse("Sign in to Rouh first.", 401)
+    if not await sync_to_async(chief.is_owner)(me):
+        return refuse("Only this Rouh's owner has drafts here.", 403)
+    draft = body_of(request).get("draft")
+    if not isinstance(draft, int) or isinstance(draft, bool):
+        return refuse("Say which draft.", 400)
+    from rouh.chief_drafter import Desk
+
+    # Gone already is no failure of the press: what became of it is on the screen.
+    return answer({"ok": await Desk.hold(me, draft)}, headers=NO_STORE)
+
+
 @only("GET", "POST")
 async def page(request: HttpRequest):
     me = await sync_to_async(who)(request)
@@ -71,19 +88,21 @@ async def page(request: HttpRequest):
         return refuse("Only this Rouh's owner has drafts here.", 403)
     if request.method == "POST":
         body = body_of(request)
-        note, on, limit, when = body.get("note"), body.get("on"), body.get("limit"), body.get("when")
+        note, on, when, auto, bar = (body.get(k) for k in ("note", "on", "when", "auto", "bar"))
         if note is not None:
             if not isinstance(note, int) or not isinstance(body.get("wrong"), bool):
                 return refuse("Say which note, and whether it is wrong.", 400)
             if not await sync_to_async(chief.wrong)(me, note, body["wrong"]):
                 return refuse("That note is not here any more.", 404)
-        elif isinstance(on, bool) or when in chief.WHEN or (isinstance(limit, int) and not isinstance(limit, bool)
-                                      and 0 <= limit <= chief.LIMIT_MOST):
-            await sync_to_async(chief.put)(me, on, limit, when)
-            if on is False:
-                from rouh.chief_drafter import Desk
+        elif isinstance(on, bool) or when in chief.WHEN or isinstance(auto, bool) or (
+                isinstance(bar, int) and not isinstance(bar, bool) and chief.BAR_LEAST <= bar <= chief.BAR_MOST):
+            await sync_to_async(chief.put)(me, on, when, auto, bar)
+            from rouh.chief_drafter import Desk
 
+            if on is False:
                 await Desk.switched_off(me)
+            else:
+                await Desk.settings_changed(me)
         else:
             return refuse("Nothing to change was sent.", 400)
     from rouh import claude_plan
@@ -105,4 +124,4 @@ async def page(request: HttpRequest):
     return answer(await sync_to_async(chief.page)(me), headers=NO_STORE)
 
 
-__all__ = ["correct", "feedback", "page"]
+__all__ = ["correct", "feedback", "hold", "page"]

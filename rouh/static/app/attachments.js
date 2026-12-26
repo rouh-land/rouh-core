@@ -136,6 +136,8 @@ function drawAttachments() {
   row.innerHTML = '';
   row.hidden = shared.attached.length === 0;
   attOver();
+  // Files of theirs in the box: Mini Me sends nothing over them (app/chief.js).
+  document.dispatchEvent(new CustomEvent('rouh:files'));
   shared.attached.forEach(function (a) {
     var chip = el('div', 'att' + (a.status === 'uploading' ? ' is-uploading' :
                                   a.status === 'failed' ? ' is-failed' : ''));

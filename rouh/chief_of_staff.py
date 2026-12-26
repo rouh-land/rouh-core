@@ -16,8 +16,10 @@ conversation (`rouh/chief_talk.py`). How good they are is `rouh/chief_score.py`.
 - **A draft is Rouh's words until ‹he› sends it.** It is never a message in the chat's record, so the model
   answering the chat never reads it. Sent, it is an ordinary message of ‹his›, by the same road as one ‹he›
   typed, because ‹he› pressed Send on those words.
-- **A message sent for ‹him› is never ‹his› yes.** Off until ‹he› allows it, and then only so many in a row.
-  It goes in as a note of Rouh's own software (`note_for`), so no turn it starts counts as the person's
+- **A message sent for ‹him› is never ‹his› yes.** ‹owner›, 26 December 2026: "put an option set on default to OFF in
+  settings - it posts the message instead of me if the condifence is higher than the bar." Off until ‹he› switches it on, and
+  then only a draft at or above ‹his› bar (`rouh/chief_sure.py`), after `COUNT_SECONDS` in which ‹he› sees it coming and
+  one press stops it, and at most `IN_A_ROW` without a word from ‹him›. It goes in as a note of Rouh's own software (`note_for`), so no turn it starts counts as the person's
   (`signups.PERSON_TURN`): money, sending, publishing, access, deleting and whatever cannot be undone still
   ask ‹him›, and a draft that touches any of those is never sent by itself (`may_send`).
 - **One draft a chat.** A newer report replaces an older one's, and ‹his› own words, typed, spoken or from the
@@ -51,16 +53,19 @@ log = logging.getLogger("rouh.chief_of_staff")
 
 GENE = "chief-of-staff"
 PAGE = "/anatomy/behaviour/mini-me"
-#: Where ‹his› choices are kept, in `user_settings`: {"on": bool, "when": "always" | "work", "limit": 0..3}.
+#: Where ‹his› choices are kept, in `user_settings`: {"on": bool, "when": "always" | "work", "auto": bool, "bar": 50..99}.
+#: An older "limit" in there, from when it said how many in a row, turns nothing on.
 SETTING = "chief_of_staff"
-#: The most messages it may ever send in a row without ‹him›.
-LIMIT_MOST = 3
+#: The most messages it ever sends in a row in one chat without a word from ‹him›, and for how long ‹he› sees one coming.
+IN_A_ROW, COUNT_SECONDS = 3, 10.0
+#: The confidence a draft needs to be sent by itself, and from which its circle is green: at first, and how far it moves.
+BAR, BAR_LEAST, BAR_MOST = 95, 50, 99
 #: When it drafts: after every answer in a chat, or only when work reports back.
 WHEN = ("always", "work")
 #: The most other choices shown beside a draft.
 OTHERS_MOST = 6
-#: How sure a draft must be before it is sent by itself.
-SURE_ENOUGH = 80
+#: How much of the end of a report is read for a question that only ‹he› can answer.
+END_CHARS = 1200
 #: The states with something on ‹his› side of the chat.
 WAITING = ("trying", "writing", "ready")
 #: What ‹he› can do with a draft on the screen, as the page names it.
@@ -88,9 +93,14 @@ _ASKS_HIM = re.compile(
     r"\b(pay|paid|payment|buy|purchase|order (it|this|that|one|the)|book (it|this|that|the)|refund|invoice|subscri\w*|"
     r"upgrade the plan|price|card|\d+\s?(eur|usd|euros?|dollars?|leva)|send (it|this|that|them|him|her|an?|the)|"
     r"e-?mail|reply to|post (it|this|that)|publish\w*|announce|tweet|share (it|this|that|with)|"
-    r"invite|access|permission|password|sign (it|the|this|up)|contract|approve[ds]?|"
+    r"invite|access|permissions?|password|sign (it|the|this|up)|contract|approv\w*|allow\w*|grant\w*|(un)?restricted|"
+    r"tokens?|api key|transfer|charge|spend\w*|budget|decision|"
     r"delet\w*|remove (all|every)|wipe|drop the (table|database)|erase|cancel (the|my|our)|for good|irreversibl\w*)\b"
-    r"|[€$£]\s?\d|плати|купи|поръчай|изпрати|прати|публикувай|изтрий|достъп|парола|договор", re.I)
+    r"|[€$£]\s?\d|плат[ие]|плащ|купи|куп[уя]|поръч|изпра[тщ]|прат[ия]|пращ|публикув|изтри|достъп|парол|договор|одобр|разреш|"
+    r"превед|превод на|отмен|сподел|покан", re.I)
+#: A draft that only says yes: what it says yes to is in what Rouh asked, not in its own words.
+_YES = re.compile(r"^\W*(yes|yeah|yep|ok(ay)?|sure|go( ahead| on|\b)|do (it|that|both)|both|all of|the (first|second|third|last)|"
+                  r"option|approved|confirmed|agreed|fine|perfect|great|да|добре|давай|ок|става|направи|съгласен)\b", re.I)
 
 
 _PANEL = re.compile(r"\n\n\(Said in the Rouh side panel of my Chrome.*\Z", re.S)
@@ -147,24 +157,26 @@ def _on_at_first() -> bool:
 
 
 def settings(who) -> dict:
-    """{"on", "when", "limit"} as they stand for ‹him›."""
+    """{"on", "when", "auto", "bar"} as they stand for ‹him›."""
     held = _stored(who)
-    limit = held.get("limit")
-    limit = limit if isinstance(limit, int) and not isinstance(limit, bool) else 0
+    bar = held.get("bar")
+    bar = bar if isinstance(bar, int) and not isinstance(bar, bool) else BAR
     on = held.get("on")
     return {"on": on if isinstance(on, bool) else _on_at_first(), "when": "work" if held.get("when") == "work" else "always",
-            "limit": max(0, min(LIMIT_MOST, limit))}
+            "auto": held.get("auto") is True, "bar": max(BAR_LEAST, min(BAR_MOST, bar))}
 
 
-def put(who, on=None, limit=None, when=None) -> dict:
+def put(who, on=None, when=None, auto=None, bar=None) -> dict:
     """Change any. Turning it off takes down what is being drafted."""
     held = _stored(who)
     if isinstance(on, bool):
         held["on"] = on
     if when in WHEN:
         held["when"], held["on"] = when, True
-    if isinstance(limit, int) and not isinstance(limit, bool):
-        held["limit"] = max(0, min(LIMIT_MOST, limit))
+    if isinstance(auto, bool):
+        held["auto"] = auto
+    if isinstance(bar, int) and not isinstance(bar, bool):
+        held["bar"] = max(BAR_LEAST, min(BAR_MOST, bar))
     _keep(who, held)
     take_over(who)
     return settings(who)
@@ -194,6 +206,10 @@ def take_over(who) -> None:
 
     try:
         held, on = _stored(who), settings(who)["on"]
+        if on and not held.get("since"):
+            # From when on what Rouh reads of other people's words in a chat is noted (`outside_read`).
+            held["since"] = time.time()
+            _keep(who, held)
         done = held.get("replies_off")
         if not on and done is None:
             return
@@ -289,15 +305,18 @@ def wanted(chat: str) -> object | None:
 
 def conversation(chat: str, most: int) -> dict | None:
     """The end of a chat as ‹he› reads it, when the last word in it is Rouh's: {"report_id", "first", "report",
-    "talk": [{"who": "you" | "rouh", "text"}]}, `talk` being the `most` messages before that answer. None when there
-    is nothing to reply to. `first` is the first row of the answer, which may be several."""
+    "talk": [{"who": "you" | "rouh", "text"}], "since", "files"}, `talk` being the `most` messages before that answer. None when
+    there is nothing to reply to. `first` is the first row of the answer, which may be several, `since` when the oldest of
+    it was said, and `files` whether any came with a file."""
     from . import rooms
+    from .attachments import markers_in
     from . import plan_lines
     from .memory import STOP_NOTE, _words
     from .suggested_replies import split
 
     groups: list[dict] = []
-    for r in _rows(chat, "content", "note", "notice"):
+    since, files = time.time(), False
+    for r in _rows(chat, "content", "note", "notice", "ts"):
         if r["role"] not in ("user", "assistant") or (r["role"] == "user" and (r["note"] or r["notice"])):
             continue
         try:
@@ -322,14 +341,16 @@ def conversation(chat: str, most: int) -> dict | None:
             if len(groups) > most:
                 break
             groups.append({"who": by, "text": text, "id": int(r["id"]), "first": int(r["id"])})
+        since, files = min(since, float(r["ts"] or 0)), files or bool(markers_in(content))
     if len(groups) < 2 or groups[0]["who"] != "rouh":
         return None
     return {"report_id": groups[0]["id"], "first": groups[0]["first"], "report": groups[0]["text"][-REPORT_CHARS:],
+            "since": since, "files": files,
             "talk": [{"who": g["who"], "text": g["text"][:6000]} for g in groups[1:most + 1]][::-1]}
 
 
 def begin(who, chat: str, report_id: int, *, run_id: str = "", title: str, report: str, reported: str,
-          files=(), trying: bool = False, sha: str = "", page: str = "", talk=None):
+          files=(), trying: bool = False, sha: str = "", page: str = "", talk=None, since: float = 0, with_files: bool = False):
     """A new case for a report just put in the chat, or for an answer of Rouh's (`talk`, the conversation before
     it). Whatever was waiting there for an older one gives way."""
     now = time.time()
@@ -341,7 +362,7 @@ def begin(who, chat: str, report_id: int, *, run_id: str = "", title: str, repor
     if talk is None:
         shown["said"] = his_messages(chat)
     else:
-        shown.update(talk=talk, said=first_said(chat))
+        shown.update(talk=talk, said=first_said(chat), since=since, with_files=with_files)
     return M.ChiefDraft.objects.create(**_whose(who), chat_id=chat, report_id=int(report_id), run_id=str(run_id or ""),
                                        reported=str(reported or ""), state="trying" if trying else "writing",
                                        shown=shown, moment="work" if talk is None else "talk",
@@ -414,7 +435,8 @@ def drawn(row) -> dict:
     """{"id", "report", "state", "text"?, "nothing"?, "about"?, "again"?, "others"?, "score"?, "of"?}: `nothing` says there is
     no text because there is nothing for ‹him› to do or say. `about` is how many minutes
     the wait usually takes when work is tried first, `again` that it is written once more, from what ‹he› thought of
-    the last one. `others` is what else ‹he› could say, {"mode": "one" | "many", "options": [text]}; `score` how good the drafts have been, null before anything is known, over `of` replies."""
+    the last one. `sure` is how likely ‹he› is to send this one as it stands, over `sure_of` cases, and `bar` from where that is
+    enough; `sends_in` the seconds until it goes by itself, `waits` why it does not although it is sure enough. `others` is what else ‹he› could say, {"mode": "one" | "many", "options": [text]}; `score` how good the drafts have been, null before anything is known, over `of` replies."""
     out = {"id": int(row.id), "report": int(row.report_id), "state": row.state}
     if row.again_of:
         out["again"] = True
@@ -428,6 +450,22 @@ def drawn(row) -> dict:
             out["others"] = row.others
         now = chief_score.accuracy(_Whose(row.org_id, row.user_id))
         out["score"], out["of"] = now["score"], now["n"]
+        whose = _Whose(row.org_id, row.user_id)
+        held = settings(whose)
+        if row.confidence is None:
+            # From before there was one: worked out now, and kept, so it never changes under ‹his› eyes.
+            from . import chief_sure
+
+            told = chief_sure.now(whose, row)
+            type(row).objects.filter(id=row.id, confidence__isnull=True).update(**told)
+            row.confidence, row.confidence_of = told["confidence"], told["confidence_of"]
+        out["sure"], out["sure_of"], out["bar"] = row.confidence, row.confidence_of, held["bar"]
+        if held["auto"] and row.confidence >= held["bar"] and row.kind != NOTHING:
+            if row.send_at and not row.held:
+                out["sends_in"] = max(1, round(row.send_at - time.time()))
+            elif not row.held:
+                out["waits"] = never_sent(row.kind, row.draft, row.needs_yes, row.reported, (row.shown or {}).get("report") or "",
+                                          row.outside) or may_send(whose, row)
     elif row.moment == "work":
         out["about"] = usual_minutes(row)
     return out
@@ -584,11 +622,14 @@ def tried_before(row) -> list:
 
 def sent_drafts(chat: str, rows: list[dict]) -> None:
     """Each message sent for ‹him› among these rows of the chat gets the draft it was, as `chief_sent`:
-    {"draft", "said"}, `said` when ‹he› has given feedback on it."""
+    {"draft", "said", "auto"}, `said` when ‹he› has given feedback on it, `auto` while more may be sent by themselves."""
     texts = {str(r.get("text") or "") for r in rows if r.get("sent_for")}
     if not texts:
         return
-    held = {text.strip(): {"draft": int(i), "said": bool(at)} for i, text, at in
+    who = owner()
+    now = settings(who) if who is not None else {}
+    still = bool(now.get("on") and now.get("auto"))
+    held = {text.strip(): {"draft": int(i), "said": bool(at), "auto": still} for i, text, at in
             _m().ChiefDraft.objects.filter(chat_id=chat, state="auto", draft__in=texts)  # bounded: the messages on screen
             .order_by("id").values_list("id", "draft", "feedback_at")}
     for r in rows:
@@ -607,9 +648,14 @@ def only_choices(row) -> bool:
 
 
 def undone(chat: str, words: str, draft_id: int) -> None:
-    """A later message of ‹his› took back what an earlier one of this chat asked for."""
-    _m().ChiefDraft.objects.filter(id=draft_id, chat_id=chat, undone_at=0).update(
-        undone_at=time.time(), undone_words=str(words or "")[:4000])
+    """A later message of ‹his› took back what an earlier one of this chat asked for. One that Mini Me had sent by itself is a
+    miss with that, in both numbers: until then nothing was known of it."""
+    from . import chief_score
+
+    M, now = _m(), time.time()
+    M.ChiefDraft.objects.filter(id=draft_id, chat_id=chat, undone_at=0).update(undone_at=now, undone_words=str(words or "")[:4000])
+    M.ChiefDraft.objects.filter(id=draft_id, chat_id=chat, state="auto", feedback_at=0).update(
+        score=0, score_points=[], score_why="You took back what it said.", scored_by=chief_score.MEASURE, scored_at=now)
 
 
 def edited_later(chat: str, message_id: int, new: str) -> None:
@@ -642,30 +688,102 @@ def sent_in_a_row(who, chat: str) -> int:
     return _m().ChiefDraft.objects.filter(**_whose(who), chat_id=chat, state="auto", acted_at__gt=since).count()
 
 
-def may_send(who, row) -> str:
-    """"" when this draft may go without ‹him›, else the plain reason it waits."""
-    held = settings(who)
-    if not held["on"] or not held["limit"]:
-        return "it may send nothing by itself"
-    if row.moment != "work" or row.reported == "chat":
-        return "only drafts about finished work are ever sent by themselves"
-    if row.again_of:
-        return "the owner is saying what they think of it"
-    if row.kind == NOTHING or not row.draft.strip():
-        return "there is nothing to send"
-    if row.kind not in ("next", "redirect"):
-        return "closing work and answering a question are the owner's"
-    if row.needs_yes:
-        return "it touches something only the owner can say yes to"
-    if row.reported not in ("change", "page", "files", "answer"):
-        return "the work stopped before it finished"
-    if _ASKS_HIM.search(row.draft):
-        return "its words may be about money, people, access or deleting"
-    if row.sure < SURE_ENOUGH:
-        return "it is not sure enough"
-    if sent_in_a_row(who, row.chat_id) >= held["limit"]:
-        return "it has sent as many in a row as it may"
+def never_sent(kind: str, draft: str, needs_yes, reported: str, report: str, outside: bool) -> str:
+    """Why this draft is ‹his› to send whatever ‹he› allowed, or "", as the page says it. From what it says and what it
+    answers alone; that a turn it starts can do none of these things is held apart from this (`rouh/chief_guess.py`)."""
+    if kind == NOTHING or not str(draft or "").strip():
+        return "There is nothing to send."
+    if needs_yes:
+        return "It touches something only you can say yes to."
+    if reported in STOPPED:
+        return "The work stopped before it finished, so what happens next is yours."
+    if reported == "answer":
+        return "The work was reading for you, so its words may come from other people."
+    if outside:
+        return "It follows something somebody else wrote."
+    end = str(report or "")[-END_CHARS:]
+    asked = [q for q in re.findall(r"[^.?!\n]*\?", end)] + [line for line in end.splitlines() if _NEEDS.match(line.strip())]
+    if _ASKS_HIM.search(draft) or any(_ASKS_HIM.search(q) for q in asked) or (
+            (kind == "answer" or _YES.match(draft)) and _ASKS_HIM.search(end)):
+        return "It may be about money, other people, access, deleting or a decision."
     return ""
+
+
+def may_send(who, row) -> str:
+    """"" when this draft may go without ‹him› now, else the plain reason it waits."""
+    held = settings(who)
+    if not held["on"] or not held["auto"]:
+        return "You have not let it send anything."
+    if row.confidence is None or row.confidence < held["bar"]:
+        return "It is not sure enough."
+    if row.held:
+        return "You stopped it."
+    if row.again_of:
+        return "You are saying what you think of it."
+    why = never_sent(row.kind, row.draft, row.needs_yes, row.reported, (row.shown or {}).get("report") or "", row.outside)
+    if why:
+        return why
+    if _read_outside(who, row):
+        return "Rouh read something here that somebody else wrote."
+    if _chat_now(row.chat_id).get("writing_at"):
+        return "You have something of your own in the message box."
+    if sent_in_a_row(who, row.chat_id) >= IN_A_ROW:
+        return f"It has sent {IN_A_ROW} in a row without a word from you."
+    return ""
+
+
+def _chat_now(chat: str) -> dict:
+    return _m().ChiefChat.objects.filter(chat_id=chat).values("outside_at", "writing_at").first() or {}
+
+
+def _read_outside(who, row) -> bool:
+    """Whether somebody else's words may be in what this draft was written from: Rouh read some while what the drafter was
+    given was said, a file came with it, or it is from before that was kept track of. For finished work: the run read some
+    through Rouh."""
+    from . import untrusted
+
+    shown = row.shown or {}
+    if row.moment == "work":
+        return _m().JobRequest.objects.filter(job_id=row.run_id, tool__in=list(untrusted.SOURCES)).exists() if row.run_id else False
+    since = float(shown.get("since") or 0)
+    return bool(not since or shown.get("with_files") or since < float(_stored(who).get("since") or time.time())
+                or float(_chat_now(row.chat_id).get("outside_at") or 0) >= since)
+
+
+def _mark(chat: str, **fields) -> None:
+    who = owner()
+    if chat and who is not None and settings(who)["on"]:
+        _m().ChiefChat.objects.update_or_create(chat_id=chat, defaults={**_whose(who), **fields})
+
+
+def outside_read(chat: str) -> None:
+    """Rouh read something in this chat that somebody else wrote: a mail, a web page, a file. Never raises."""
+    try:
+        _mark(chat, outside_at=time.time())
+    except Exception:  # noqa: BLE001 - the tool's answer matters more
+        log.exception("what was read in %s could not be noted", chat)
+
+
+def writing(chat: str, on: bool) -> None:
+    """‹He› has words or files of ‹his› own in the box of this chat, or has none any more. It is kept, so nothing is sent over
+    them after the page is closed either."""
+    if on:
+        _mark(chat, writing_at=time.time())
+    else:
+        _m().ChiefChat.objects.filter(chat_id=chat, writing_at__gt=0).update(writing_at=0)
+
+
+def hold(who, draft_id: int) -> str | None:
+    """‹He› touched this draft or pressed Stop: it is ‹his› to send now, for good. The chat it is in, or None when it is gone."""
+    rows = _m().ChiefDraft.objects.filter(**_whose(who), id=int(draft_id), state="ready")
+    chat = rows.values_list("chat_id", flat=True).first()
+    return chat if chat and rows.update(held=True, send_at=0) else None
+
+
+def unchecked(chat: str) -> list:
+    """The messages Mini Me sent by itself in this chat that ‹he› has not spoken after yet, oldest first."""
+    return list(_m().ChiefDraft.objects.filter(chat_id=chat, state="auto", read_at=0, feedback_at=0, undone_at=0,
+                                               acted_at__gt=time.time() - 2 * 86400).order_by("-id")[:IN_A_ROW])[::-1]
 
 
 def note_for(row, who=None) -> str:
@@ -673,8 +791,8 @@ def note_for(row, who=None) -> str:
     from . import owner as owner_words
 
     return owner_words.say(
-        f"{MARK} ‹He› lets Rouh carry work on this way for a few messages, so take it as the direction for this "
-        "work and act on it as you would on the same words of ‹his›. It is not ‹his› word: it agrees to nothing. "
+        f"{MARK} Mini Me drafts ‹his› next message and was sure enough of this one, so take it as the direction for this "
+        "chat and act on it as far as it goes. It is not ‹his› word: it agrees to nothing. "
         "Paying, sending or publishing anything to other people, giving access, deleting and anything that cannot be "
         "undone still need ‹his› own answer in this chat; stop and ask ‹him› there.]", who) + "\n\n" + row.draft.strip()
 
@@ -691,9 +809,9 @@ def sent_for(text: str) -> str:
 def page(who) -> dict:
     """Settings, Behaviour, Mini Me: the choices, how good the drafts are and where they fail, the newest cases, and
     the notes on ‹his› taste."""
-    from . import chief_score
+    from . import chief_score, chief_sure
 
-    out = {**settings(who), "mine": is_owner(who), "why_not": why_not(), **chief_score.numbers(who),
+    out = {**settings(who), "mine": is_owner(who), "why_not": why_not(), **chief_score.numbers(who), "sure": chief_sure.page(who),
            "cases": chief_score.cases(who),
            "sent_for": _m().ChiefDraft.objects.filter(**_whose(who), state="auto").count()}
     out.update(taste(who))
@@ -735,5 +853,5 @@ def why_not() -> str:
     return ""
 
 
-__all__ = ["CORRECT", "GENE", "NOTHING", "PAGE", "begin", "conversation", "correct", "drawn", "edited_later", "feedback", "his_messages", "in_charge", "is_owner", "may_send", "moved_on",
-           "note_for", "said_in", "owner", "page", "put", "replaced_rules", "only_choices", "sent_drafts", "sent_for", "settings", "take_over", "taste", "tried_before", "undone", "waiting", "waits_on_him", "wanted", "wrong"]
+__all__ = ["CORRECT", "GENE", "NOTHING", "PAGE", "begin", "conversation", "correct", "drawn", "edited_later", "feedback", "his_messages", "in_charge", "is_owner", "hold", "may_send", "moved_on", "never_sent", "outside_read",
+           "note_for", "said_in", "owner", "page", "put", "replaced_rules", "only_choices", "sent_drafts", "sent_for", "settings", "take_over", "taste", "tried_before", "undone", "waiting", "waits_on_him", "wanted", "writing", "wrong"]

@@ -143,7 +143,10 @@ def keep(run_id: str, words: list[tuple[str, str, str]], who=None) -> int:
             said = str(said or "").strip()[:WORDS_MOST]
             if not said:
                 continue
-            if RunWords.objects.filter(run_id=run_id, words=said).exists():
+            if (same := RunWords.objects.filter(run_id=run_id, words=said)).exists():
+                # Said again is said now: the newest direction a run was given is the owner's (`chief_guess.unsaid`).
+                if how == SAID and not from_run:
+                    same.update(at=time.time())
                 continue
             RunWords.objects.create(user_id=user_id, org_id=org_id, run_id=run_id,
                                     how=how or STARTED, words=said,

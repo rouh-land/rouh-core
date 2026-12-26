@@ -111,18 +111,23 @@ def tool_active_list(s: Stack) -> None:
 
 @check("chief-of-staff")
 def chief_of_staff(s: Stack) -> None:
-    """Settings, Chief of Staff (`rouh/chief_of_staff.py`): the switch and how much it may send by itself."""
+    """Settings, Chief of Staff (`rouh/chief_of_staff.py`): the switch, whether it may send by itself and from which confidence."""
     where = "/api/settings/chief-of-staff"
     code, body, _ = s.get(where)
     expect(code == 200, f"{where} answered {code}: {body[:200]}")
     was = json.loads(body)
     code, got = post(s, where, {"on": True})
     expect(code == 200 and got.get("on") is True, f"it was not turned on: {code} {str(got)[:300]}")
-    code, got = post(s, where, {"limit": 2})
-    expect(code == 200 and got.get("limit") == 2, f"the limit was not kept: {code} {str(got)[:300]}")
-    code, got = post(s, where, {"limit": 9})
-    expect(json.loads(s.get(where)[1]).get("limit") == 2, f"a limit past three was kept: {code} {str(got)[:300]}")
-    post(s, where, {"limit": was.get("limit") or 0})
+    expect(was.get("auto") is False and was.get("bar") == 95, f"sending by itself is not off, at 95, to begin with: {str(was)[:300]}")
+    code, got = post(s, where, {"bar": 80})
+    expect(code == 200 and got.get("bar") == 80, f"the bar was not kept: {code} {str(got)[:300]}")
+    code, got = post(s, where, {"bar": 20})
+    expect(json.loads(s.get(where)[1]).get("bar") == 80, f"a bar under 50 was kept: {code} {str(got)[:300]}")
+    code, got = post(s, where, {"auto": True})
+    expect(code == 200 and got.get("auto") is True, f"sending by itself was not turned on: {code} {str(got)[:300]}")
+    post(s, where, {"bar": 95})
+    code, got = post(s, where, {"auto": False})
+    expect(code == 200 and got.get("auto") is False and got.get("bar") == 95, f"it was not turned off: {code} {str(got)[:300]}")
     code, got = post(s, where, {"on": bool(was.get("on"))})
     expect(code == 200 and got.get("on") == was.get("on"), f"it was not put back: {code} {str(got)[:300]}")
 

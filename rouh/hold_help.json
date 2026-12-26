@@ -31373,7 +31373,7 @@
    ],
    "name": "How good the drafts are",
    "own_name": true,
-   "say": "On average, Rouh's past drafts matched this much of what you really said. It is not about the draft here.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count, nor do times with nothing to do.\n\nRed is under 50, orange from 50, blue from 70, green from 90. Press the circle to open Mini Me.",
+   "say": "On average, Rouh's past drafts matched this much of what you really said. It is not about the draft here: the circle beside it is.\n\nA draft you send as it is scores 100. One you call wrong scores 0. If you change it or write your own, an AI judge scores how many points the two share, and points only one of them made lower it. Drafts you never answer do not count, nor do times with nothing to do.\n\nRed is under 50, orange from 50, blue from 70, green from 90. Press the circle to open Mini Me.",
    "guide": [
     "topic:everyday"
    ],
@@ -31500,19 +31500,85 @@
    "area": "settings",
    "where": "on Mini Me in Settings"
   },
-  "chief-limit": {
+  "chief-auto": {
    "at": [
-    "[name=\"cosLimit\"]"
+    ".mini-switch"
    ],
-   "name": "How many in a row",
-   "own_name": true,
-   "say": "How many messages Rouh may send for you in one chat before it waits for a word of yours. Never means every draft waits for you. It is no yes to paying, sending to people, giving access or deleting.",
+   "name": "Send for me when it is sure enough",
+   "say": "Lets Mini Me send its draft for you once its confidence reaches the bar below. Off, every draft waits for you. You see each one for ten seconds first and can stop it. It is never your yes to paying, sending to people, giving access, deleting or a decision.",
    "guide": [
     "topic:everyday"
    ],
-   "line": "How much it may send alone",
+   "line": "Lets it send for you",
    "area": "settings",
    "where": "on Mini Me in Settings"
+  },
+  "chief-bar": {
+   "at": [
+    "#miniBar"
+   ],
+   "name": "How sure is sure enough",
+   "say": "The confidence a draft needs before its circle is green and, with the switch above on, before it is sent for you. Lower sends more and is wrong more often. The sentence under it says what it would have sent so far.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "The bar for sending by itself",
+   "area": "settings",
+   "where": "on Mini Me in Settings"
+  },
+  "mini-sure": {
+   "at": [
+    ".cos-sure"
+   ],
+   "name": "How sure it is of this draft",
+   "own_name": true,
+   "say": "How likely you are to send this very draft as it stands, from how often you sent drafts like it unchanged. The circle beside it is about past drafts.\n\nGreen is at your bar or over, yellow from 50, red under. It stays red until you have answered 20 of a kind. Press it to open Mini Me and move the bar.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "How likely you send this one as it is.",
+   "area": "settings",
+   "where": "over a drafted message in your message box"
+  },
+  "mini-stop": {
+   "at": [
+    ".cos-stop"
+   ],
+   "name": "Stop",
+   "say": "Mini Me is about to send this draft for you. This keeps it in your box instead, for you to send, change or clear. A letter typed or any press on the draft does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Keeps the draft for you",
+   "area": "chat",
+   "where": "over a drafted message in your message box"
+  },
+  "mini-waits": {
+   "at": [
+    ".cos-waits"
+   ],
+   "name": "Why it waits for you",
+   "own_name": true,
+   "say": "Mini Me is sure enough of this draft and still does not send it: it may touch something only you can say yes to, follow other people's words, or be the fourth in a row. Send it yourself if it is right.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Why this one is not sent for you",
+   "area": "chat",
+   "where": "over a drafted message in your message box"
+  },
+  "mini-never": {
+   "at": [
+    ".cos-never"
+   ],
+   "name": "Stop sending for me",
+   "say": "Turns off sending by itself, in every chat, at once. Drafts still come and wait for you. You can switch it on again on Mini Me in Settings.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Turns sending by itself off",
+   "area": "chat",
+   "where": "under a message Mini Me sent for you"
   },
   "chief-note": {
    "at": [

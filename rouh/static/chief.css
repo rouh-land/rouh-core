@@ -3,13 +3,22 @@
 
 /* ---------- in the chat ---------- */
 /* The draft is text in the box itself. The dashed line round it says it is drafted and not sent, and goes with the
-   first changed word; what can be done with it stands in one line over the box. */
+   first changed word; what can be done with it stands in one line over the box. designs/mini-me-confidence/HANDOFF.md has the two
+   circles, the countdown and the settings for it. */
 #composerBox.cos-drafted { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
 #composerBox.cos-drafted:focus-within { border-color: var(--accent); }
 /* Every place in it is kept: a button with nothing to do leaves its place empty, so nothing slides under a finger. The
    buttons are the box's own round ones (`.tog`, app.css). */
-.cos-bar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 6px; }
-.cos-bar .cos-end { margin-left: auto; }
+.cos-bar { display: flex; align-items: center; gap: 10px; min-height: 54px; margin-bottom: 6px; }
+/* The right end: one thing at a time, so nothing beside it moves when it comes or goes. */
+.cos-end { display: flex; flex: none; align-items: center; gap: 10px; margin-left: auto; }
+.cos-waits { font-size: 13px; color: var(--dim); white-space: nowrap; }
+.cos-bar .cos-stop {
+  display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 22px; background: var(--panel-2); font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cos-stop b { font-weight: 600; }
+.cos-secs { color: var(--dim); }
 /* Only for words of the draft's that nobody changed; its place stays, so nothing slides. */
 .cos-bar .cos-love:disabled { visibility: hidden; }
 /* Cleared: the circle stays, without its colour. */
@@ -18,7 +27,7 @@
 .cos-bar.cos-noted .tog { visibility: hidden; }
 /* Nothing for them to do: said over the box, which stays empty. */
 .cos-says { min-width: 0; font-size: 14px; line-height: 18px; }
-.cos-bar > [hidden] { display: none; }
+.cos-bar [hidden], .cos-under [hidden] { display: none; }
 /* A long draft brings the button Bigger box, half above the box's edge: room for it, so it covers neither the words that
    scroll under it nor Love it. */
 :is(.cos-bar, .cos-late):has(~ #composerBox .cosy-big-btn:not([hidden])) { margin-bottom: 16px; }
@@ -95,17 +104,20 @@ textarea.cos-said::placeholder { color: var(--dim); }
 
 /* The ring: how much of what they really said the last drafts held. One ring of the orb's family, on black, its arc
    the score and its colour the band; the number is white and never moves. */
-.cos-ring { border-radius: 50%; text-decoration: none; }
-.cos-bar .mm-ring { width: 40px; height: 40px; }
-.cos-bar .cos-ring { padding: 2px; }
+.cos-ring {
+  flex: none; display: grid; justify-items: center; gap: 1px; width: 44px; border-radius: 8px; color: var(--dim); font-size: 12px;
+  line-height: 14px; text-decoration: none; white-space: nowrap;
+}
+.cos-sure { width: 52px; }
+.cos-bar .mm-ring { width: 38px; height: 38px; }
 .cos-bar .mm-float { filter: none; }
 .cos-bar .mm-n { font-size: 11.5px; }
 .mm-ring, .mini-page {
-  --mm-red-is: #ff6257; --mm-orange-is: #ffa23e; --mm-blue-is: #4f7dff; --mm-green-is: #63e6a8;
+  --mm-red-is: #ff6257; --mm-orange-is: #ffa23e; --mm-yellow-is: #ffd34d; --mm-blue-is: #4f7dff; --mm-green-is: #63e6a8;
 }
 .mm-ring { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--void); --mm: var(--line); }
 .mm-red { --mm: var(--mm-red-is); } .mm-orange { --mm: var(--mm-orange-is); }
-.mm-blue { --mm: var(--mm-blue-is); } .mm-green { --mm: var(--mm-green-is); }
+.mm-yellow { --mm: var(--mm-yellow-is); } .mm-blue { --mm: var(--mm-blue-is); } .mm-green { --mm: var(--mm-green-is); }
 .mm-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .mm-ring circle { fill: none; stroke-width: 2.5; }
 .mm-track { stroke: var(--line); }
@@ -124,6 +136,10 @@ textarea.cos-said::placeholder { color: var(--dim); }
 .cos-wait { margin-left: auto; font-size: 12.5px; color: var(--dim); text-align: right; }
 .rp[hidden] { display: none; }
 
+/* Under a message Mini Me sent by itself. */
+.cos-under { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 18px; width: 100%; }
+.cos-under .cos-about { width: auto; align-content: center; }
+.cos-under .cos-about:has(textarea) { width: 100%; }
 /* Sent for them: marked, and a run of them folded into one line. */
 .turn.user.cos-auto .turn-body { background: transparent; }
 .turn.user.cos-auto .turn-who { font-size: 12.5px; letter-spacing: 0; text-transform: none; color: var(--dim); }
@@ -165,6 +181,29 @@ textarea.cos-said::placeholder { color: var(--dim); }
 .cos-pick label:first-of-type span { border-left: 0; }
 .cos-pick input:checked + span { background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 600; }
 .cos-pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Sending for them: the switch, and the bar from which the circle is green, on the circle's own three colours. */
+.mini-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; }
+.mini-switch { position: relative; flex: none; width: 52px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.mini-switch::before { content: ""; position: absolute; inset: 8px 0; border-radius: 14px; background: var(--line); transition: background-color .15s ease; }
+.mini-switch::after {
+  content: ""; position: absolute; top: 11px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--text);
+  transition: transform .15s ease;
+}
+.mini-switch[aria-checked="true"]::before { background: var(--accent); }
+.mini-switch[aria-checked="true"]::after { transform: translateX(24px); background: var(--accent-ink); }
+.mini-switch:disabled { opacity: .5; cursor: default; }
+.mini-sure label { display: flex; justify-content: space-between; font-size: 14px; }
+.mini-sure output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mini-sure input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.mini-sure { --bands: linear-gradient(90deg, var(--mm-red-is) 0 50%, var(--mm-yellow-is) 50% var(--b), var(--mm-green-is) var(--b)); }
+.mini-sure input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--bands); }
+.mini-sure input::-moz-range-track { height: 8px; border-radius: 4px; background: var(--bands); }
+.mini-sure input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: #fff; border: 3px solid var(--panel); }
+.mini-sure input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--panel); }
+.mini-sure input:focus-visible, .mini-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.mini-rest { display: grid; gap: 6px; font-size: 14px; }
+.mini-rest div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line-soft); padding-top: 6px; }
+.mini-rest dt { color: var(--dim); }
 
 /* How a draft is made, step by step. */
 .mini-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -238,6 +277,11 @@ textarea.cos-said::placeholder { color: var(--dim); }
   .cos-words { font-size: 16px; }
   .cos-btn { padding: 0 14px; }
   .cos-late { margin-bottom: 16px; }
+  /* Beside the two circles and two buttons there is room for a word or two, so what stands at the right end takes two lines. */
+  .cos-end { flex: 0 1 auto; min-width: 0; }
+  .cos-waits { white-space: normal; text-align: right; line-height: 16px; }
+  .cos-bar .cos-stop { flex: none; flex-direction: column; justify-content: center; gap: 0; padding: 0 14px; line-height: 17px; }
+  .cos-secs { font-size: 12px; }
   .cos-pick span { font-size: 13px; }
   .mini-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .mini-hero > div { width: 100%; }
@@ -253,6 +297,6 @@ textarea.cos-said::placeholder { color: var(--dim); }
   .mini-better dd { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cos-btn, .cos-whole svg, .cos-fold svg, .mini-page summary svg { transition: none; }
+  .cos-btn, .cos-whole svg, .cos-fold svg, .mini-page summary svg, .mini-switch::before, .mini-switch::after { transition: none; }
   .mm-float { animation: none; }
 }

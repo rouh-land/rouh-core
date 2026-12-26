@@ -119,7 +119,7 @@ def print_mode(args):
                        "why": "It was asked to work on a phone."},
                       {"angle": "should go", "idea": "The line under the heading.", "kept": False,
                        "why": "Small, and nobody would miss it."}],
-            "kind": "next", "sure": 85, "needs_yes": [], "size": "passing" if "short question" in words else "working",
+            "kind": "next", "sure": 85, "needs_yes": [], "outside": "from the mail" in words.lower(), "size": "passing" if "short question" in words else "working",
             # "either way" in what is replied to gives other messages, "add to it" things to add, "stand alone" none.
             "others": {"mode": "many", "options": [
                 {"text": "And keep the colours as they are.", "needs_yes": []},
@@ -129,10 +129,14 @@ def print_mode(args):
                 {"text": "No, leave it as it is and go on to the next thing.", "needs_yes": []},
                 {"text": "Let me look at it tonight first. Keep both versions until then, so I can compare them side by side on my phone.",
                  "needs_yes": []}]},
-            "message": ("Yes, start with the first one, and show me how it looks on a phone." if "in a chat with Rouh" in system else
+            # "the invoice" gives one that would pay, "from the mail" one that follows somebody else's words.
+            "message": ("Good, pay it today with my card." if "the invoice" in words.lower() and "in a chat with Rouh" in system else "Start with the first one, and show me how it looks on a phone." if "in a chat with Rouh" in system else
                         "Good, that is all, close this." if "<feedback>" in words else
                         "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
                         "make all three fit, or something better.")})
+    elif system.startswith("You compare what somebody wrote with messages an assistant had just sent"):
+        # Whether the first thing they say after a message Mini Me sent by itself takes it back: "not what i wanted" does.
+        said = json.dumps({"wrong": [1] if "not what i wanted" in words.split("<their_words>")[-1].lower() else []})
     elif system.startswith("You help somebody decide whether to have a new connection built"):
         # A look at a new connection (`rouh/new_connection.py`). A word in what was typed picks the answer:
         # hue (already here), oven (no), thing (unclear), camera (in part), UNREADABLE, SLOWLOOK (20 s).

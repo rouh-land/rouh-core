@@ -59,7 +59,7 @@ from .servicekeys import ServiceCheck, ServiceKey
 from .lean import LeanApplied, LeanChoice, LeanState
 from .offsite import OffsiteSent
 from .gates import PermissionGate
-from .chiefstaff import ChiefDraft, ChiefTaste
+from .chiefstaff import ChiefChat, ChiefDraft, ChiefTaste
 from .controlroom import ControlItem, ControlSlot
 from .holdhelp import HoldHelpEdit, HoldHelpText
 from .buildtime import BuildEstimate
@@ -139,5 +139,5 @@ __all__ = [
     "ConnectionIncident", "ConnectionTrouble",
     "AppCommand", "AppServer", "HostedApp", "HostToken",
     "BuiltMonth",
-    "ChiefDraft", "ChiefTaste", "ControlItem", "ControlSlot", "HoldHelpEdit", "HoldHelpText", "BuildEstimate",
+    "ChiefChat", "ChiefDraft", "ChiefTaste", "ControlItem", "ControlSlot", "HoldHelpEdit", "HoldHelpText", "BuildEstimate",
 ]

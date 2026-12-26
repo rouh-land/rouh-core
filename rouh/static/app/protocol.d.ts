@@ -61,7 +61,7 @@ export interface ServerMessages {
     /** Sent for the person by Rouh, as they allow in Settings (`rouh/chief_of_staff.py`). */
     sent_for?: boolean;
     /** The draft that message was, for their feedback on it, and whether they gave any. */
-    chief_sent?: { draft: number; said: boolean; };
+    chief_sent?: { draft: number; said: boolean; /** Mini Me may still send more by itself. */ auto?: boolean; };
     /** Said from the phone, on no screen: not drawn in demo mode (`rouh/demo.py`). */
     from_phone?: boolean;
     /** Sent while an answer is being written and not read yet: the page's name for it (`Session.typed`). */
@@ -254,6 +254,8 @@ export interface ClientMessages {
     chief_saw?: ChiefSaw; };
   /** Cancel on a message still waiting for the answer being written, by the page's name for it (`text.steer`). */
   steer_cancel: { id: string; };
+  /** Words or files of the person's own came into the box of this chat, or are gone: nothing is sent for them over those. */
+  chief_writing: { on: boolean; };
   dismiss_question: { task: any; asked: any; };
   retry: { root: any; text?: any; tier?: 'cheaper' | 'smart'; };
   pick_version: { root: any; version: any; };
@@ -566,7 +568,13 @@ export interface ChiefDraft { id: number; report: number; state: 'trying' | 'wri
   others?: { mode: 'one' | 'many'; options: string[]; };
   /** How much of what they really said the last drafts held, 0 to 100, null while nothing is known, and over how many
    *  replies (`rouh/chief_score.py`). */
-  score?: number | null; of?: number; }
+  score?: number | null; of?: number;
+  /** How likely they are to send this one just as it stands, 0 to 99, over how many like it, and from where that is sure
+   *  enough (`rouh/chief_sure.py`). */
+  sure?: number; sure_of?: number; bar?: number;
+  /** The seconds until it is sent for them, while that is counting. */ sends_in?: number;
+  /** Why it waits for them although it is sure enough, in a sentence. */ waits?: string;
+  /** The page's own: when it goes, on this browser's clock, or 0. */ goes?: number; }
 
 /** The replies one answer offers (`rouh/suggested_replies.py`): `one` is either/or, `many` pick several. Each
  *  reply is `open`, `chosen` or `unused` (another of a `one` was chosen), or, on offers from before 20 December 2026, `passed`. `closed_how` is

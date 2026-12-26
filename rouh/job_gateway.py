@@ -553,7 +553,10 @@ async def _run(scope: Scope, name: str, args: dict) -> str:
             log.exception("the owner's words for job %s could not be carried on", scope.run)
             words = []
         his_word.CARRY.set(words or None)
-        from . import notice_push
+        from . import chief_guess, notice_push
+
+        # What it starts or speaks to now follows the same guess of Mini Me's as it does itself.
+        chief_guess.STEERS.set(await asyncio.to_thread(chief_guess.unsaid, scope.chain or [scope.run]))
 
         notice_push.JOB.set(str(scope.run or ""))
         return await hooks.registry.call(name, args, noop)
@@ -692,7 +695,12 @@ async def _pend(scope: Scope, name: str, args: dict, why: str) -> dict:
 
     from . import his_word
 
-    rule = await asyncio.to_thread(covered_by_rule, scope, name, args)
+    from . import chief_guess
+
+    # A run whose newest direction Mini Me gave by itself has no yes of the owner's behind it: neither a rule, nor
+    # the mode, nor the judge lets this through, and it waits for them (`rouh/chief_guess.py`).
+    guessed = await asyncio.to_thread(chief_guess.unsaid, scope.chain or [scope.run])
+    rule = "" if guessed else await asyncio.to_thread(covered_by_rule, scope, name, args)
     if rule:
         text = await _run(scope, name, args)
         await asyncio.to_thread(_row, scope, kind="tool", tool=name, why=why[:1000],
@@ -703,12 +711,13 @@ async def _pend(scope: Scope, name: str, args: dict, why: str) -> dict:
     # The owner's mode (`rouh/unrestricted.py`, 20 November 2026): Unrestricted, an owner's own
     # live run's risky call runs now, with no judge and no decision, unless it is one of the few
     # things still asked in every mode (`unrestricted.STILL_ASKS`). Written into What Rouh did.
-    free = await _unrestricted(scope, name, args, why)
+    free = None if guessed else await _unrestricted(scope, name, args, why)
     if free is not None:
         return free
     # The owner's own words for this job, and the jobs above it, judged against the call
     # (`his_word.judge`). Covered, it runs now, as a call a standing rule covers does.
-    judged = await his_word.judge(scope, name, args, why, await _actions_of(scope, name))
+    judged = his_word.Judgement(False, reason=chief_guess.WHY) if guessed else await his_word.judge(
+        scope, name, args, why, await _actions_of(scope, name))
     if judged.covered:
         return await _on_his_word(scope, name, args, why, judged)
     from . import unrestricted

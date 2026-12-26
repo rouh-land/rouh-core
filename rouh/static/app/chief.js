@@ -23,12 +23,18 @@
    - Nothing for them to do is no draft: no text in the box, a label over it with Correct and Feedback, and nothing that
      sends (the same day: "when there is nothing to do, don't make it text to submission. Just put a label above the
      input"). The server says so (`ChiefDraft.nothing`); it is never read out of the words here.
-   - The strip over the box (`row`) has fixed places, and is there only while the draft or what is left of it is. Petar,
-     26 December 2026: "to the far left: circle with percentages + status (no answer needed) or clear. To the right - the
-     buttons: feedback, love it (send)", all of them round as the box's own (`.tog`). The circle never goes: "clearing does
-     not remove the circle with percentages. just makes it colorless and faded". Bring back takes Clear's place, Correct
-     takes Love it's when nothing waits, and a button with nothing to do leaves its place empty. The dashed line round
-     the box says it is Rouh's words and not sent.
+   - The strip over the box (`row`) has fixed places, and is there only while the draft or what is left of it is. What is
+     always there stands at the left: two circles, Feedback, then Clear or the status. The owner, 26 December 2026: "when I clear,
+     the feedback stays but the love it button disappears and the feedback hangs awkwardly ... maybe it should be after the
+     two rings, before the clear/putback". What comes and goes is alone at the right end, one thing at a time (Love it,
+     Correct, or the countdown), so nothing beside it moves. All of them are round as the box's own (`.tog`). The circles never go: "clearing does
+     not remove the circle with percentages. just makes it colorless and faded". Bring back takes Clear's place. The dashed
+     line round the box says it is Rouh's words and not sent.
+   - The first circle is how good past drafts were, the second how likely they are to send this one as it stands
+     (`rouh/chief_sure.py`): green from their bar up, yellow from 50, red below.
+   - Where they let Rouh send what it is sure enough of, the draft says so for ten seconds first, with Stop. Any press on it,
+     any letter, a file, speaking, or words of theirs in the box stop it as well (`hold`); the server sends it, never this page
+     (`rouh/chief_drafter.py`), and knows of words left in the box (`ownWords`).
    - What else they could say comes with the draft, from the same drafter (`draft.others`), and stands at the end of the
      conversation (`choices`), in the rows the old suggested replies had: round marks for one or the other, the draft first
      among them, square ones for what can be added. The same day: "pressing the other suggestions does not automatically
@@ -46,7 +52,7 @@ import { $, chatsListOn, el } from 'app/helpers.js';
 import { boxAt, boxWhose, growInput, screenHeight } from 'app/controls.js';
 import { keepEnd, transcriptEl, updateJump } from 'app/transcript.js';
 import { CHATS, forkBtnPaint, touchTyping } from 'app/chats.js';
-import { S } from 'app/socket.js';
+import { S, send } from 'app/socket.js';
 import { A } from 'app/voice.js';
 import { PICS } from 'app/attachments.js';
 import { shared } from 'app/shared.js';
@@ -65,7 +71,8 @@ import { shared } from 'app/shared.js';
 /** Whose a letter in the box is: `0` theirs, `1` the draft's, then one letter for each other choice. */
 var KEYS = '1abcdefghijklmnop';
 
-var FEEDBACK = '/api/chief-of-staff/feedback', CORRECT = '/api/chief-of-staff/correct';
+var FEEDBACK = '/api/chief-of-staff/feedback', CORRECT = '/api/chief-of-staff/correct',
+    HOLD = '/api/chief-of-staff/hold';
 
 /** What they were writing about a draft, by its number, and which folds they opened. */
 var C = { said: /** @type {Record<string, string>} */ ({}), open: /** @type {Record<string, boolean>} */ ({}) };
@@ -114,11 +121,14 @@ export function chiefState(draft, quiet) {
   var had = chiefNode(host);
   var mark = draft ? draft.id + ':' + draft.state : '';
   // Told again what is already there, by a socket opened again or another tab.
-  if (had && had.getAttribute('data-draft') === mark) { if (live) place(); return; }
+  if (had && had.getAttribute('data-draft') === mark) {
+    if (live && draft) { news(had, draft); place(); }
+    return;
+  }
   if (live && F.node && !F.given && halfSaid()) {
     F.next = draft || null;
     var hint = F.node.querySelector('.cos-hint');
-    if (hint) hint.textContent = HINT_LATE;
+    if (hint) hint.textContent = HINT;
     return;
   }
   if (live && B && (!draft || draft.id !== B.id || draft.state !== 'ready')) letGo();
@@ -132,9 +142,10 @@ export function chiefState(draft, quiet) {
   if (!draft) return;
   var node = /** @type {any} */ (draft.state === 'ready' ? choices(draft) : wait(draft));
   node.__draft = draft;
+  if (draft.state === 'ready') goes(draft);
   node.setAttribute('data-draft', mark);
   host.appendChild(node);
-  if (draft.state === 'ready' && live) placeSoon();
+  if (draft.state === 'ready' && live) { placeSoon(); settled(); }
   if (quiet) return;
   // Following the end goes on as it was; somebody reading further up is not moved.
   keepEnd();
@@ -148,6 +159,86 @@ export function chiefFrom(entries, quiet) {
   (entries || []).forEach(function (e) { if (e && e.chief) found = e.chief; });
   chiefState(found, quiet);
 }
+
+/* ---------- going by itself ---------- */
+
+/** When a draft is to go, on this page's own clock. @param {ChiefDraft} draft */
+function goes(draft) {
+  draft.goes = draft.sends_in ? Date.now() + draft.sends_in * 1000 : 0;
+}
+
+/** The same draft, told again: it is to go by itself now, or not any more. @param {any} node @param {ChiefDraft} draft */
+function news(node, draft) {
+  var d = /** @type {ChiefDraft} */ (node.__draft);
+  if (!d || draft.state !== 'ready') return;
+  d.sends_in = draft.sends_in;
+  d.waits = draft.waits;
+  goes(d);
+  settled();
+  paint();
+}
+
+/** On its way while something here says it is theirs: it stops. */
+function settled() {
+  var d = readyHere();
+  if (d && d.goes && (F.node || PICS.on || S.dictating || A.boxWaiting || ownNow() || (B && B.id === d.id && !drafted()))) halt();
+}
+
+/** They touched it: it is theirs to send now, whatever the bar. @param {boolean} [stop] by Stop: the place under the finger
+ *  stays empty for a moment, so a second press on it is not Love it. */
+function halt(stop) {
+  var d = readyHere();
+  if (!d || !d.goes) return;
+  d.goes = 0;
+  d.sends_in = undefined;
+  if (stop) {
+    REST = Date.now() + 1500;
+    window.setTimeout(paint, 1520);
+  }
+  paint();
+  var id = d.id, tries = 0;
+  /** Said until it is heard: the server is who sends it. */
+  var say = function () {
+    fetch(HOLD, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ draft: id }) }).then(function (r) { if (r.status >= 500) throw new Error(''); })
+      .catch(function () { if (++tries < 8) window.setTimeout(say, 700); });
+  };
+  say();
+}
+
+/** Until when the right end of the strip stays empty after Stop, and the clock that counts down. */
+var REST = 0, CLOCK = 0;
+
+/** The seconds left, in the one place they stand; nothing else is drawn again, so a press on Stop is never lost. */
+function count() {
+  var d = readyHere(), n = document.querySelector('#cosBar .cos-secs');
+  if (!d || !d.goes || !n) { window.clearInterval(CLOCK); CLOCK = 0; return; }
+  var words = 'Sends in ' + Math.max(1, Math.ceil((d.goes - Date.now()) / 1000));
+  if (n.textContent !== words) n.textContent = words;
+}
+
+/** Whether words or files of their own are in this chat's box. */
+function ownNow() { return !!boxHis().trim() || shared.attached.length > 0; }
+
+/** What the server was last told of it, by chat. @type {Record<string, boolean>} */
+var OWN = {};
+/** The server is told when words or files of theirs come into the box and when they are gone: nothing is sent over them. */
+function ownWords() {
+  var chat = String(CHATS.active || '');
+  if (!chat || S.switching || String(S.sessionId || '') !== chat || boxAt() !== chat) return;
+  var on = ownNow();
+  if (on === !!OWN[chat]) return;
+  if (send({ type: 'chief_writing', on: on }) !== false) OWN[chat] = on;
+}
+document.addEventListener('rouh:files', function () { settled(); ownWords(); });
+// A press on the draft, or into its text, and the first letter: before anything else is done with it.
+document.addEventListener('pointerdown', function (e) {
+  var t = /** @type {Element | null} */ (e.target), d = readyHere();
+  if (d && d.goes && t && t.closest && !t.closest('.cos-stop') && t.closest('#cosBar, #cosLate, #input, .cos-opts, #dictateBtn, #micBtn')) halt();
+}, true);
+document.addEventListener('keydown', function (e) {
+  if (e.target === box() && !e.metaKey && !e.ctrlKey && !e.altKey) halt();
+}, true);
 
 /* ---------- in the box ---------- */
 
@@ -248,6 +339,7 @@ document.addEventListener('rouh:box-moved', function () {
   overGone();
   if (B && B.chat !== boxAt()) { B = null; UNDO = null; paint(); }
   placeSoon();
+  window.setTimeout(ownWords, 400);
 });
 document.addEventListener('rouh:chats-list', placeSoon);
 
@@ -307,6 +399,7 @@ function lateShow(node, draft) {
   if (!form || !frame || (had && had.getAttribute('data-of') === String(draft.id))) return;
   lateGone();
   LATE.id = draft.id;
+  halt();
   var it = el('div', 'cos-late'), words = el('div', 'cos-late-words', String(draft.text || '').trim());
   it.id = 'cosLate';
   it.setAttribute('data-of', String(draft.id));
@@ -538,6 +631,7 @@ function follow(theirs, out) {
   var input = box();
   if (!B || !input) return;
   var v = input.value, was = B.was;
+  if (v !== was && !LATE.moving) halt();
   if (v !== was) {
     var a = 0, z = 0, most = Math.min(v.length, was.length);
     while (a < most && v[a] === was[a]) a++;
@@ -600,7 +694,9 @@ function tookOf(b, many) {
 
 document.addEventListener('input', function (e) {
   var input = box();
-  if (!input || e.target !== input || LATE.moving) return;
+  if (!input || e.target !== input) return;
+  window.setTimeout(ownWords, 0);
+  if (LATE.moving) return;
   // Typed: the box is as tall as its words again.
   if (e.isTrusted) ROOM = 0;
   if (B && /^history/.test(/** @type {InputEvent} */ (e).inputType || '')) {
@@ -715,6 +811,7 @@ document.addEventListener('rouh:box-sent', function () {
   B = OVER = null;
   paint();
 });
+document.addEventListener('rouh:box-sent', function () { window.setTimeout(ownWords, 0); });
 document.addEventListener('rouh:said', function () {
   lateGone();
   overGone();
@@ -778,13 +875,19 @@ function paint() {
       return n;
     };
     strip.classList.toggle('cos-off', !on);
+    var going = !!on && same && !!draft.goes, rest = REST > Date.now();
+    at('.cos-stop', going);
+    if (going && !CLOCK) { count(); CLOCK = window.setInterval(count, 200); }
+    var waits = /** @type {HTMLElement} */ (strip.querySelector('.cos-waits'));
+    waits.hidden = !on || !same || !draft.waits;
+    if (draft.waits) { waits.title = draft.waits; waits.setAttribute('data-hold-name', draft.waits); }
     // Beside words of theirs it takes only the draft, and says so.
     named(at('.cos-clear', !!on), apart() ? 'Clear draft' : 'Clear');
     at('.cos-return', !on);
     at('.cos-first', !!on && !first());
     at('.cos-mine', !!on && first() && !!on.own);
-    at('.cos-love', true).disabled = !same;
-    var says = $('cosSays'), words = same ? 'Drafted for you, not sent.' : '';
+    at('.cos-love', !going).disabled = !same || rest;
+    var says = $('cosSays'), words = going ? 'Drafted for you. It is sent in a few seconds unless you stop it.' : same ? 'Drafted for you, not sent.' : '';
     if (says && says.textContent !== words) says.textContent = words;
   }
   room(!!draft && !draft.nothing);
@@ -818,20 +921,30 @@ function hold() {
   if (w) w.addEventListener('resize', function () { if (ROOM) { ROOM = 0; paint(); } });
 });
 
-/** The places of the strip, always the same: the circle, Clear or Bring back, the way back to the draft as it came or to
- *  their own version of it, and at the right end Feedback and Love it. @param {ChiefDraft} draft */
+/** The places of the strip, always the same: the two circles, Feedback, Clear or Bring back, the way back to the draft as it
+ *  came or to their own version of it, and at the right end Love it, or the seconds until it goes and Stop.
+ *  @param {ChiefDraft} draft */
 function row(draft) {
   var node = el('div', 'cos-bar');
   node.id = 'cosBar';
   node.setAttribute('role', 'group');
   node.setAttribute('aria-label', 'The drafted message in the box');
   node.appendChild(ringLink(draft));
+  node.appendChild(sureLink(draft));
   var back = round('Bring back', 'back', 'cos-return', bringBack);
   // The press leaves the cursor in what they are writing, and the keyboard up on a phone.
   back.addEventListener('mousedown', function (e) { e.preventDefault(); });
-  [round('Clear', 'clear', 'cos-clear', clear), back, round('Original draft', 'first', 'cos-first', original),
-   round('Back to my version', 'mine', 'cos-mine', mine), round('Feedback', 'tell', 'cos-tell cos-end', feedback),
-   round('Love it, send', 'love', 'cos-love', love)].forEach(function (b) { node.appendChild(b); });
+  var waits = el('span', 'cos-waits', 'Waits for you'), end = el('div', 'cos-end');
+  waits.setAttribute('data-holds', '');
+  var stop = button('', 'cos-stop', function () { halt(true); });
+  stop.setAttribute('aria-label', 'Stop, do not send this for me');
+  stop.appendChild(el('span', 'cos-secs'));
+  stop.appendChild(el('b', '', 'Stop'));
+  // The box keeps the cursor and a phone its keyboard.
+  stop.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  [waits, stop, round('Love it, send', 'love', 'cos-love', love)].forEach(function (n) { end.appendChild(n); });
+  [round('Feedback', 'tell', 'cos-tell', feedback), round('Clear', 'clear', 'cos-clear', clear), back, round('Original draft', 'first', 'cos-first', original),
+   round('Back to my version', 'mine', 'cos-mine', mine), end].forEach(function (b) { node.appendChild(b); });
   var says = el('span', 'sr-only');
   says.id = 'cosSays';
   says.setAttribute('role', 'status');
@@ -847,9 +960,10 @@ function nothingRow(draft) {
   node.setAttribute('aria-label', 'No answer needed');
   says.setAttribute('role', 'status');
   node.appendChild(ringLink(draft));
+  node.appendChild(sureLink(draft));
+  node.appendChild(round('Feedback', 'tell', 'cos-tell', feedback));
   node.appendChild(says);
-  node.appendChild(round('Feedback', 'tell', 'cos-tell cos-end', feedback));
-  node.appendChild(round('Correct', 'right', 'cos-right', function () { correct(draft, says); }));
+  node.appendChild(within(el('div', 'cos-end'), round('Correct', 'right', 'cos-right', function () { correct(draft, says); })));
   // Whatever is pressed here, what they are writing keeps the cursor.
   node.addEventListener('mousedown', function (e) { e.preventDefault(); });
   return node;
@@ -1102,6 +1216,7 @@ function feedback() {
   F.given = false;
   F.next = undefined;
   form.classList.add('cos-telling');
+  halt();
   paint();
   form.insertBefore(node, frame);
   /** What came meanwhile stands now, when something did. */
@@ -1150,8 +1265,7 @@ function button(text, cls, press) {
   return b;
 }
 
-var HINT = 'Not sent to the chat.';
-var HINT_LATE = 'Not sent to the chat. Rouh uses it for the next drafts.';
+var HINT = 'Not sent to the chat. Mini Me learns from it.';
 
 /** As tall as its words, with the conversation left where it was while it is measured.
  *  @param {HTMLTextAreaElement} box */
@@ -1171,7 +1285,7 @@ function tell(into, id, hint, back, given, going, not) {
   box.id = 'cosSaid' + id;
   box.rows = 2;
   box.value = C.said[id] || '';
-  box.placeholder = 'What did you think of it?';
+  box.placeholder = 'What did you think of the draft?';
   box.setAttribute('aria-label', 'What you thought of this draft');
   var line = el('div', 'cos-hint', hint);
   line.id = box.id + 'Hint';
@@ -1216,18 +1330,44 @@ function tell(into, id, hint, back, given, going, not) {
   keepEnd();
 }
 
-/** Under a message sent for them: Feedback, until they gave it. @param {HTMLElement} turn @param {any} sent */
+/** Under a message Mini Me sent by itself: Feedback, until they gave it, and beside it one press that ends the sending, for as
+ *  long as it is on. @param {HTMLElement} turn @param {any} sent */
 export function chiefSent(turn, sent) {
-  if (!sent || !sent.draft || sent.said) return;
-  var foot = el('div', 'cos-about');
-  turn.appendChild(foot);
+  if (!sent || !sent.draft || (sent.said && !sent.auto)) return;
+  var foot = el('div', 'cos-about'), off = el('div', 'cos-about');
+  var row = el('div', 'cos-under');
+  if (!sent.said) row.appendChild(foot);
+  row.appendChild(off);
+  turn.appendChild(row);
+  if (sent.auto) {
+    var stop = button('Stop sending for me', 'cos-tell cos-never', function () {
+      stop.disabled = true;
+      fetch('/api/settings/chief-of-staff', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+                                              body: JSON.stringify({ auto: false }) }).then(function (r) {
+        if (!r.ok) throw new Error('');
+        // Off everywhere, so the button is gone from every message, and said once, here.
+        document.querySelectorAll('.cos-never').forEach(function (b) { if (b !== stop) b.remove(); });
+        off.textContent = '';
+        var kept = el('div', 'cos-hint', 'It sends nothing by itself now.');
+        kept.setAttribute('role', 'status');
+        off.appendChild(kept);
+      }).catch(function () { stop.disabled = false; stop.textContent = 'Not saved. Try again'; });
+    });
+    off.appendChild(stop);
+  }
+  if (sent.said) return;
   /** @param {boolean} [focus] */
   function closed(focus) {
     foot.textContent = '';
+    off.hidden = false;
     var open = button('Feedback', 'cos-tell', function () {
+      // Writing about the last one: nothing more goes meanwhile.
+      halt();
       foot.textContent = '';
-      tell(foot, Number(sent.draft), HINT_LATE, function () { closed(true); }, function () {
+      off.hidden = true;
+      tell(foot, Number(sent.draft), HINT, function () { closed(true); }, function () {
         // Said once, now; read back later, the button is simply gone.
+        off.hidden = false;
         foot.textContent = '';
         var kept = el('div', 'cos-hint', 'Feedback given');
         kept.setAttribute('role', 'status');
@@ -1242,12 +1382,12 @@ export function chiefSent(turn, sent) {
 
 var PAGE = '/anatomy/behaviour/mini-me';
 
-/** How good the drafts have been: one ring, its arc and colour the score, the number inside.
- *  @param {number | null | undefined} score @param {'' | 'big' | 'small'} [size] */
-export function ring(score, size) {
+/** One of Mini Me's circles, its arc and colour the number inside: how good the drafts have been or, with `bar`, how sure it is
+ *  of this one, green from the bar up. @param {number | null | undefined} score @param {'' | 'big' | 'small'} [size] @param {number} [bar] */
+export function ring(score, size, bar) {
   var known = typeof score === 'number';
   var n = known ? Math.max(0, Math.min(100, Number(score))) : 0;
-  var band = !known ? '' : n < 50 ? ' mm-red' : n < 70 ? ' mm-orange' : n < 90 ? ' mm-blue' : ' mm-green';
+  var band = !known ? '' : bar ? (n < 50 ? ' mm-red' : n < bar ? ' mm-yellow' : ' mm-green') : n < 50 ? ' mm-red' : n < 70 ? ' mm-orange' : n < 90 ? ' mm-blue' : ' mm-green';
   var node = el('span', 'mm-ring' + band + (size ? ' mm-' + size : ''));
   var round = 2 * Math.PI * 23;
   node.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"' + (size === 'small' ? '' : ' class="mm-float"') + '>' +
@@ -1258,24 +1398,47 @@ export function ring(score, size) {
 }
 window.RouhRing = ring;
 
-/** The ring beside a draft: a link to what is behind the number, and held, it says what the number is
- *  (`mini-ring` in `rouh/hold_help.json`). @param {ChiefDraft} draft */
+/** @param {HTMLElement} into @param {HTMLElement} node */
+function within(into, node) { into.appendChild(node); return into; }
+
+/** The first circle beside a draft: how good past ones were. Held, it says what the number is (`mini-ring` in
+ *  `rouh/hold_help.json`). @param {ChiefDraft} draft */
 function ringLink(draft) {
-  var a = /** @type {HTMLAnchorElement} */ (el('a', 'cos-ring'));
-  a.href = PAGE;
   var of = Number(draft.of) || 0;
   var said = typeof draft.score === 'number'
     ? draft.score + '% accurate over your last ' + (of === 1 ? 'reply' : of + ' replies')
     : 'No accuracy yet: it needs a reply of yours to compare with';
+  return circle('cos-ring', 'Past', ring(draft.score), said, typeof draft.score === 'number' ? said : 'No accuracy yet');
+}
+
+/** The second: how likely they are to send this one just as it stands, or that nothing is needed, being right.
+ *  @param {ChiefDraft} draft */
+function sureLink(draft) {
+  var known = typeof draft.sure === 'number', n = draft.sure + '%';
+  var said = !known ? 'No confidence yet' : draft.nothing ? n + ' sure that nothing is needed' : n + ' sure you would send this one as it is';
+  return circle('cos-ring cos-sure', 'This one', ring(draft.sure, '', draft.bar || 95), said, said, function () {
+    // The page opens on this very number and what it comes from.
+    if (known && window.RouhChief) window.RouhChief.about(said);
+  });
+}
+
+/** A circle with the word under it that tells the two apart, and what is behind it a press away.
+ *  @param {string} cls @param {string} word @param {HTMLElement} node @param {string} said @param {string} held
+ *  @param {() => void} [first] what a press does before the page opens */
+function circle(cls, word, node, said, held, first) {
+  var a = /** @type {HTMLAnchorElement} */ (el('a', cls));
+  a.href = PAGE;
   a.title = said;
   a.setAttribute('data-holds', '');
-  a.setAttribute('data-hold-name', typeof draft.score === 'number' ? said : 'No accuracy yet');
+  a.setAttribute('data-hold-name', held);
   a.setAttribute('aria-label', said + '. Open Mini Me');
-  a.appendChild(ring(draft.score));
+  a.appendChild(node);
+  a.appendChild(el('span', 'cos-word', word));
   a.addEventListener('click', function (e) {
     var host = window.RouhHeartbeatHost;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button || !host || !host.go) return;
     e.preventDefault();
+    if (first) first();
     host.go(PAGE);
   });
   return a;
@@ -1319,6 +1482,8 @@ function fold(host, turns, from, lastAuto, end, count) {
     while (to > from && !turns[to].classList.contains('notice')) to--;
     to -= 1;
   }
+  // Answers in a chat, with no report among them: three in a row at most, and all of them stay in sight.
+  if (to < from) return;
   var hid = turns.slice(from, to + 1);
   var key = hid[0].getAttribute('data-msg') || String(from);
   var b = /** @type {HTMLButtonElement} */ (el('button', 'cos-fold'));
