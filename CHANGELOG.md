@@ -6,6 +6,59 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.30.7 - 26 December 2026
+
+Commit `dbcc770ff018`.
+
+- Refactor: the screenshot checks wait for every late part, and hold the open orb's numbers still
+
+## Rouh 1.30.6 - 26 December 2026
+
+Commit `b171746cc42d`.
+
+- Refactor: the scheduler's processor and memory readings, and its sweeps over finished runs, out of one/scheduler.py into one/cgroup_readings.py and one/run_retirement.py
+- Refactor: the runs of the one program by stage: starting, landing and ending move out of one/runs.py into one/run_launching.py, one/run_landing.py and one/run_ending.py
+
+## Rouh 1.30.5 - 26 December 2026
+
+Commit `81d4ad8a146a`.
+
+- Refactor: the case desk by subject, its words, rows, briefs, work, choices and pages in files of their own
+
+## Rouh 1.30.4 - 26 December 2026
+
+Commit `fe84b02afe88`.
+
+- Refactor: what a night of dreaming reads moves to dream_gathering.py, and its stages to dream_stages.py
+- Refactor: the tool registry's Google Drive, Docs and Calendar tools move from rouh/tools.py into rouh/toolsets/
+
+## Rouh 1.30.3 - 26 December 2026
+
+Commit `5ebc9152adbd`.
+
+- Refactor: the meeting library's sync split by subject, out of meetings.py into four modules beside it
+- Refactor: an email case's trace split by stage out of rouh/case_trace.py into eight modules beside it
+- Refactor: the stand-in for the model split by subject, its errands in one table, behind rouh/testing/fake_model.py
+- Refactor: Rouh's own checks have one module per subject, and own.py is the list of them
+- Changelog: Rouh 1.30.0 [skip ci]
+
+## Rouh 1.30.2 - 26 December 2026
+
+Commit `63376e2f6dc7`.
+
+- The Mac release check: a person sets Rouh for Mac up, this watches, checks and takes it off
+
+## Rouh 1.30.1 - 26 December 2026
+
+Commit `507ea5ee7d11`.
+
+- The launch room understands a test install that stops short of the first AI reply
+- Robot stays in the menu for everybody, and with none connected it opens a page that explains one
+- Night 85: twenty genes for a newcomer's first hour
+- Launch room: on a loud day what is said is read every ten minutes, not every hour
+- Nobody is sent to make a Reddit app any more: Reddit gives out no new keys
+- Launch room: a post with only the word Rouh is read before it is shown, and nobody is polled
+
 ## Rouh 1.30.0 - 26 December 2026
 
 Commit `acd4750c77d8`. Changes the database: a Rouh saves a copy of it first.
