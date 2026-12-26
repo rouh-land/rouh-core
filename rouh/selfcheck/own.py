@@ -603,9 +603,10 @@ def beats_page_reads_approvals_and_cap() -> None:
         expect(len(got["beats"][0]["approvals"]) == 1, "the beat's approval is not listed")
         expect(got["cap_paused"] == "", f"nothing is spent and it says {got['cap_paused']!r}")
 
-        # $5.90 spent: a beat that may cost $0.80 is not started.
+        # $5.90 spent: a beat that may cost $0.80 is not started. Spent now, not some seconds ago: just
+        # after midnight that was the day before's, and every change checked then was refused.
         LLMRequest.objects.create(user_id=who.user_id, org_id=who.org_id,
-                                  session_id=row.chat_id, started_at=now - 30,
+                                  session_id=row.chat_id, started_at=time.time(),
                                   purpose="heartbeat_decide", cost_usd=Decimal("5.90"))
         expect(heartbeat.beat_reserve(row) == Decimal("0.80"),
                f"the reserve is {heartbeat.beat_reserve(row)}, not the dearest beat's $0.80")
