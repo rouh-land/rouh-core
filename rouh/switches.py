@@ -196,7 +196,7 @@ def creator_only() -> dict[str, str]:
 #: 15 December 2026).
 CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Zimmer's piece, whose rights are not Rouh's",
                # Petar, 24 December 2026. Before other Rouhs have it: the Rouh Mail Terms and privacy text that say so,
-               # a switch of their owner's in Settings, Rmail, and new mail handled without a Google inbox.
+               # a switch of their owner's in Settings, Connections, Rmail, and new mail handled without a Google inbox.
                "rouhmail_handling": "Rouh works through mail to its own rouhmail.com address by itself, as it does at its "
                                     "Google inbox"}
 

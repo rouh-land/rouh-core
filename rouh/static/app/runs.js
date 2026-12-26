@@ -1,4 +1,4 @@
-import { subscriptionsLoad } from "app/subscriptions.js";
+import { aiRows, aiShow, plansLoad } from "app/subscriptions.js";
 /* Rouh's page, the one program's runs, opened on the canvas; the Start box; your workspace's tasks (section 10b of what was one app.js).
  *
  * Imports app/tasks.js first so that it runs after it, exactly where its
@@ -9779,7 +9779,7 @@ drawCrumb();
 // `page` is the group of Anatomy showing, '' for the status board, and `section` the one of its
 // sections the address names, '' for the page itself (`settingsShowGroup`).
 var SETTINGS = { open: false, data: null, editingClient: false, page: '', section: '', from: null, beats: '',
-                 beatsQuery: '', stats: '', gene: '', call: '', heartbeat: '', googleNeeded: false };
+                 beatsQuery: '', stats: '', gene: '', call: '', ai: '', heartbeat: '', googleNeeded: false };
 
 // The Apple Contacts card's own state (GET /api/settings/apple). Declared up
 // here with SETTINGS rather than beside its handlers, because Settings can be
@@ -9863,6 +9863,13 @@ function settingsGroupName(id) {
   return sec ? sec.section.name : '';
 }
 
+/** One AI company of Connections, by its id in an address, or null (`rouh/ai_companies.py`). @param {string} id */
+function aiCompany(id) {
+  var group = anatomyGroup('connections');
+  var rows = [].concat.apply([], ((group && group.lists) || []).map(function (l) { return l.rows; }));
+  return rows.filter(function (r) { return r.section === 'ai' && r.item === id; })[0] || null;
+}
+
 /* What an address under `/anatomy`, or an old one under `/settings`, names, as `settingsOpen`
    takes it: a group, a section, or '' for the status board, and what is opened inside a
    section that has more than one view (a trusted contact, the beats of one quest, Stats'
@@ -9877,6 +9884,9 @@ function settingsRead(parts, old) {
   if (old) {
     if (moved.indexOf(parts[0] || '') >= 0) return { where: '', item: '', gone: true };
     if (anatomySection(parts[0] || '')) { where = parts[0]; rest = parts.slice(1); }
+  } else if (parts[0] === 'rouh-mail') {
+    // Rmail's own group for two days, until 26 December 2026: a connection now.
+    where = 'rouh-address';
   } else if (anatomyGroup(parts[0] || '')) {
     var sec = anatomySection(parts[1] || '');
     if (sec && sec.group === parts[0]) { where = parts[1]; rest = parts.slice(2); }
@@ -9892,7 +9902,11 @@ function settingsRead(parts, old) {
            /^[a-z][a-z0-9-]{1,62}$/.test(rest[1])) item = rest.join('/');
   // One call on Phone calls, `/anatomy/connections/calls/<call id>`, as its notice opens it (`callspage.js`).
   else if (where === 'calls' && rest.length === 1 && /^pc_[0-9a-f]{20}$/.test(rest[0])) item = rest[0];
+  // One AI company's page, `/anatomy/connections/ai/<company>`.
+  else if (where === 'ai' && rest.length === 1 && aiCompany(rest[0])) item = rest[0];
   else if (rest.length) where = anatomySection(where) ? anatomySection(where).group : '';
+  // The companies are rows of Connections' own list: with none named, that is where they are.
+  if (where === 'ai' && !item) where = 'connections';
   return { where: where, item: item, gone: false };
 }
 
@@ -9902,7 +9916,8 @@ function settingsAddress() {
   var sec = SETTINGS.section;
   var inside = sec === 'trusted-contacts' ? TC.open : sec === 'beats' ? SETTINGS.beats
     : sec === 'heartbeat' ? SETTINGS.heartbeat
-    : sec === 'stats' ? SETTINGS.stats : sec === 'gene-pool' ? SETTINGS.gene : sec === 'calls' ? SETTINGS.call : '';
+    : sec === 'stats' ? SETTINGS.stats : sec === 'gene-pool' ? SETTINGS.gene : sec === 'calls' ? SETTINGS.call
+    : sec === 'ai' ? SETTINGS.ai : '';
   // A group with one section is that section's page, at the group's own address (Your Rouh).
   if (sec && !inside && anatomyOnly(SETTINGS.page) === sec) return '/anatomy/' + SETTINGS.page;
   return '/anatomy' + (SETTINGS.page ? '/' + SETTINGS.page : '') +
@@ -9926,11 +9941,17 @@ function sectionShows(id) {
    page. */
 function settingsShowGroup(where, item, query) {
   if (anatomyOnly(where)) where = anatomyOnly(where);
+  // One AI company's page, or Connections' list for one it does not know.
+  var company = where === 'ai' ? aiCompany(String(item || '')) : null;
+  if (where === 'ai' && !company) where = 'connections';
   var sec = anatomySection(where);
   var page = sec ? sec.group : anatomyGroup(where) ? where : '';
   var section = sec ? where : '';
-  if (page === 'connections' && !section) subscriptionsLoad();
-  var moved = page !== SETTINGS.page || section !== SETTINGS.section;
+  if (page === 'connections' && !section) plansLoad();
+  var ai = company ? company.item : '';
+  var moved = page !== SETTINGS.page || section !== SETTINGS.section || ai !== SETTINGS.ai;
+  SETTINGS.ai = ai;
+  if (ai) aiShow(ai);
   SETTINGS.page = page;
   SETTINGS.section = section;
   var here = function (/** @type {string} */ id) { return !!id && id === section; };
@@ -9950,11 +9971,10 @@ function settingsShowGroup(where, item, query) {
   // The heading names the section, else the group, the person is in. Back above it goes one
   // level up: from a section to its group's menu, and from a group's menu to the board.
   // A page whose menu name is a plain one says both (`genes.PLAIN_NAMES`): "Settings (Anatomy)".
-  $('settingsTitle').textContent = (sec && (sec.section.title || sec.section.name)) || settingsGroupName(page) || 'Settings (Anatomy)';
+  $('settingsTitle').textContent = (company && company.name) || (sec && (sec.section.title || sec.section.name)) || settingsGroupName(page) || 'Settings (Anatomy)';
   $('settingsView').classList.toggle('settings-in', !!page);
-  // Heartbeat's views and Connections' subscription cards use the canvas width,
-  // with Back above them (`heartbeatpage.js`, `beatspage.js`, `subscriptions.js`).
-  $('settingsView').classList.toggle('settings-wide', section === 'beats' || section === 'heartbeat' || (page === 'connections' && !section));
+  // Heartbeat's views use the canvas width, with Back above them (`heartbeatpage.js`, `beatspage.js`).
+  $('settingsView').classList.toggle('settings-wide', section === 'beats' || section === 'heartbeat');
   var back = /** @type {HTMLAnchorElement} */ ($('settingsBack'));
   // From the page of a group with one section, Back goes to the board: its menu would list only it.
   var alone = !!section && anatomyOnly(page) === section;
@@ -9964,8 +9984,10 @@ function settingsShowGroup(where, item, query) {
   back.setAttribute('aria-label', 'Back to ' + up);
   /** @type {HTMLElement} */ (back.querySelector('span')).textContent = up;
   var rows = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#settingsNav .settings-nav-row'));
+  // A page that stands under its group has a row of its own there (Devices), and that one is lit.
+  var own = Array.prototype.some.call(rows, function (r) { return !!section && r.dataset.section === section; });
   for (var j = 0; j < rows.length; j++) {
-    var on = rows[j].dataset.group === page;
+    var on = own ? rows[j].dataset.section === section : rows[j].dataset.group === page && !rows[j].dataset.section;
     rows[j].classList.toggle('on', on);
     if (on) rows[j].setAttribute('aria-current', 'page');
     else rows[j].removeAttribute('aria-current');
@@ -10122,7 +10144,12 @@ function anatomyBoardDraw() {
   var fine = /** @type {Record<string, string>} */ ({});
   (BOARD.groups || []).forEach(function (g) {
     fine[g.id] = g.fine || 'All fine';
-    facts[g.id] = (g.facts || []).map(function (f) { return String(f.text || ''); });
+    (g.facts || []).forEach(function (f) {
+      // What a page with a line of its own has to say is said on that line (Devices), not twice.
+      var own = document.querySelector('#anatomyBoard .anatomy-line[data-section="' + f.section + '"]');
+      var at = own ? 'section:' + f.section : g.id;
+      (facts[at] = facts[at] || []).push(String(f.text || ''));
+    });
   });
   var off = window.RouhOffline;
   if (off && !off.online()) (facts.behaviour = facts.behaviour || []).unshift('Offline');
@@ -10130,7 +10157,7 @@ function anatomyBoardDraw() {
   if (waits) (facts.behaviour = facts.behaviour || []).push(waits + (waits === 1 ? ' action waits' : ' actions wait') + ' to be sent');
   var lines = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#anatomyBoard .anatomy-line'));
   for (var i = 0; i < lines.length; i++) {
-    var said = facts[lines[i].dataset.group || ''] || [];
+    var said = facts[lines[i].dataset.section ? 'section:' + lines[i].dataset.section : lines[i].dataset.group || ''] || [];
     var box = /** @type {HTMLElement} */ (lines[i].querySelector('.anatomy-facts'));
     box.textContent = '';
     lines[i].classList.toggle('needs', said.length > 0);
@@ -10516,7 +10543,7 @@ $('settingsNav').addEventListener('click', function (e) {
   var row = e.target.closest('.settings-nav-row');
   if (!row || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  settingsOpen(row.dataset.group);
+  settingsOpen(row.dataset.section || row.dataset.group);
 });
 
 // Back one level: from a section to its group's menu, or from a group's menu to
@@ -10534,7 +10561,9 @@ $('settingsView').querySelector('.settings-body').addEventListener('click', func
   var line = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('a.anatomy-line'));
   if (!line || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  settingsOpen(line.dataset.section || line.dataset.group || '');
+  // A connection whose page is not one of Settings' (Spotify's is Music).
+  if (!line.dataset.section && !line.dataset.group) { goToAddress(line.getAttribute('href') || ''); return; }
+  settingsOpen(line.dataset.section || line.dataset.group || '', line.dataset.item || '');
 });
 
 $('googleCopyRedirect').addEventListener('click', function () {
@@ -10732,6 +10761,9 @@ function agentsSigninLoad() {
     $('agentClaudeRow').classList.toggle('on', s.state === 'signed_in');
   }).catch(function () { /* the row keeps what it said */ });
 }
+
+/* Google's key saved or taken away on Gemini's own page: the keys, read again. */
+window.addEventListener('rouh:ai-key', function () { modelsLoad(); });
 
 function modelsLoad() {
   if (typeof fetch !== 'function') return Promise.resolve();
@@ -10957,6 +10989,7 @@ function modelsDraw() {
   });
   modelsServiceDraw(d, locked);
   providersDraw(d, locked);
+  aiKeysDraw(d, locked);
   mediaDraw(d, locked);
   sharingDraw(d, locked);
   $('poolRate').textContent = Math.round((d.double_rate || 0) * 1000) / 10 + '%';
@@ -11328,7 +11361,26 @@ function providersDraw(d, locked, into, list) {
   });
   // When each key was last asked, and the key to start with (`rouh/first_settled.py`, piece B).
   var settledB = /** @type {any} */ (window).RouhSettledB;
-  if (settledB && !into) settledB.keys(box, d);
+  if (settledB && (!into || into.dataset.aiKeys)) settledB.keys(box, d);
+}
+
+/* The keys on the AI companies' own pages in Connections, the same rows as Models', and what each
+   company's row in the list says of its key and its plan (`app/subscriptions.js`). */
+function aiKeysDraw(d, locked) {
+  var boxes = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#subscriptions [data-ai-keys]'));
+  Array.prototype.forEach.call(boxes, function (/** @type {HTMLElement} */ box) {
+    var ids = String(box.dataset.aiKeys).split(' ');
+    var list = d.providers.filter(function (/** @type {any} */ p) { return ids.indexOf(p.id) >= 0; });
+    providersDraw(d, locked, box, list);
+    /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (box.parentElement).querySelector('.ai-locked')).hidden = !locked;
+    list.forEach(function (/** @type {any} */ p) {
+      var row = /** @type {HTMLElement} */ (box.querySelector('[data-provider="' + p.id + '"]'));
+      var note = row.querySelector('.ai-fixed');
+      if (p.typed || locked) { if (note) note.remove(); }
+      else if (!note) row.appendChild(el('p', 'settings-help ai-fixed', 'This key is set on the machine Rouh runs on, not here.'));
+    });
+  });
+  aiRows(d.providers);
 }
 
 /* Pictures and video (`rouh/media.py`): fal's key, and one model for each thing Rouh makes,
@@ -11487,17 +11539,18 @@ function serverFill(row, p) {
 /* What a Save or Remove came to, said again under the row's own buttons, where the eye is: the
    line at the top of the page is out of sight on a phone (trial 1103). */
 function serverSaidBeside(provider, said, ok) {
-  var row = document.querySelector('#modelProviders [data-provider="' + provider + '"]');
-  if (!row) return;
-  var line = /** @type {HTMLElement|null} */ (row.querySelector('.prov-said'));
-  if (!line) {
-    line = el('p', 'prov-said');
-    line.setAttribute('role', 'status');
-    var form = row.querySelector('.prov-form');
-    row.insertBefore(line, form ? form.nextSibling : null);
-  }
-  line.textContent = said;
-  line.classList.toggle('bad', !ok);
+  // On Models and on the company's own page in Connections, whichever it was pressed on.
+  document.querySelectorAll(':is(#modelProviders, [data-ai-keys]) [data-provider="' + provider + '"]').forEach(function (row) {
+    var line = /** @type {HTMLElement|null} */ (row.querySelector('.prov-said'));
+    if (!line) {
+      line = el('p', 'prov-said');
+      line.setAttribute('role', 'status');
+      var form = row.querySelector('.prov-form');
+      row.insertBefore(line, form ? form.nextSibling : null);
+    }
+    line.textContent = said;
+    line.classList.toggle('bad', !ok);
+  });
 }
 
 function serverSave(sent) {
@@ -20308,7 +20361,7 @@ window.RouhRmailHost = {
   /** The inbox, from its page in Settings. */
   inbox: function () { goToAddress('/rmail'); },
   /** Where Rouh's address is picked, in Settings. */
-  settings: function () { goToAddress('/anatomy/rouh-mail'); }
+  settings: function () { goToAddress('/anatomy/connections/rouh-address'); }
 };
 (function () {
   var x = $('rmlClose');

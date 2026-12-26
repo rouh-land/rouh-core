@@ -161,9 +161,9 @@
     });
     s.appendChild(idx);
     var models = el('p', 'settings-help keys-models');
-    models.appendChild(document.createTextNode('A model key (Anthropic, OpenAI, Google, xAI) goes in '));
-    var a = el('a', '', 'Behaviour, Models');
-    a.href = '/anatomy/behaviour/models';
+    models.appendChild(document.createTextNode('An AI company\'s key (Anthropic, OpenAI, Google, xAI) goes on its own page in '));
+    var a = el('a', '', 'Connections, under LLMs');
+    a.href = '/anatomy/connections';
     models.appendChild(a);
     models.appendChild(document.createTextNode(', the same way.'));
     s.appendChild(models);

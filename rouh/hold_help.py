@@ -832,7 +832,7 @@ def check(root: str | os.PathLike = ".") -> list[str]:
             missing.append(f"the rail's group {g} has no entry with #navTab-{g} in rouh/hold_help.json")
     # Settings' own groups, drawn in the navigation as #nav-anatomy-<group>.
     try:
-        anatomy = re.findall(r'^\s*\("([\w-]+)", "[^"]+"\),', genes_src.split("ANATOMY: tuple", 1)[1].split(")\n)", 1)[0], re.M)
+        anatomy = re.findall(r'^\s*\("([\w-]+)", "[^"]+"\),', genes_src.split("ANATOMY: tuple", 1)[1].split("\n)", 1)[0], re.M)
     except (IndexError, NameError):
         anatomy = []
     for g in anatomy:

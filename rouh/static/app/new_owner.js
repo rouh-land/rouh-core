@@ -66,10 +66,13 @@ function keyHow(id) {
   return box;
 }
 
+/** Where the keys' rows are: Models, and each AI company's page in Connections. */
+var KEY_BOXES = '#modelProviders, [data-ai-keys]';
+
 function keySteps() {
-  var box = $('modelProviders');
-  if (!box) return;
-  Array.prototype.forEach.call(box.querySelectorAll('.prov-row[data-provider]'), function (/** @type {HTMLElement} */ row) {
+  Array.prototype.forEach.call(document.querySelectorAll(KEY_BOXES.split(', ').map(function (b) {
+    return b + ' .prov-row[data-provider]';
+  }).join(', ')), function (/** @type {HTMLElement} */ row) {
     var id = row.getAttribute('data-provider') || '';
     var how = row.querySelector('.prov-how');
     var want = !row.classList.contains('on') && !!OWNER.steps[id] && !!row.querySelector('.prov-form');
@@ -81,9 +84,9 @@ function keySteps() {
 if (ownerOn('key_steps')) {
   var keyWatch = new MutationObserver(function () { keySteps(); });
   var keyStart = function () {
-    var box = $('modelProviders');
-    if (!box) return;
-    keyWatch.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    document.querySelectorAll(KEY_BOXES).forEach(function (box) {
+      keyWatch.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    });
     keySteps();
   };
   keyStart();

@@ -95,11 +95,11 @@ SAID_REPLIES_ONLY = ("Rouh's own address can only reply, to people who wrote to 
                      "writing to someone new for this Rouh.")
 SAID_NOT_YOURS = "Rouh's own mailbox is its owner's to read and answer, and only theirs."
 SAID_ACCOUNT = ("Rouh has no email address yet: one needs a rouh.land account, which is free. Its owner connects this Rouh in "
-                "Settings, Rmail, and then picks the name there.")
+                "Settings, Connections, Rmail, and then picks the name there.")
 SAID_WHICH = "Say which: check, list, read, reply, write or status."
-SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, Rmail. The first one is free."
+SAID_CHOOSE = "Rouh has no email address yet: its owner picks one in Settings, Connections, Rmail. The first one is free."
 #: Where the page is: the notices open it, and Stripe's page comes back to it.
-PAGE = "/anatomy/rouh-mail"
+PAGE = "/anatomy/connections/rouh-address"
 LATE = PAGE + "/rouh-address"  # the same page: a link of its own, so that notice alone goes when the payment is made
 #: The page again, while the address needs a rouh.land account: so that notice goes once it has one.
 NO_ACCOUNT = f"{PAGE}?account=no"
@@ -700,7 +700,7 @@ def key_text(user) -> dict:
             "text": f"Mail recovery key for {row.address}\n\n{key.text}\n\n"
                     "While Rmail is upgraded, rouh.land keeps a locked copy of each email this Rouh collects, for "
                     f"{((row.plan or {}).get('paid') or {}).get('copy_days') or row.copy_days or 90} days.\nOnly this key opens them. "
-                    "Mail from before the upgrade is not among them.\nIf the machine Rouh runs on is lost, set Rouh up again and open Settings, Rmail,\n"
+                    "Mail from before the upgrade is not among them.\nIf the machine Rouh runs on is lost, set Rouh up again and open Settings, Connections, Rmail,\n"
                     "and enter this key there, under If this machine is lost.\n\n"
                     "Keep it somewhere other than that machine: a password manager, or on paper.\n"}
 
@@ -1454,7 +1454,7 @@ def _said_plan(s: dict) -> str:
         up = p["paid"]
         said += (f" The optional upgrade: {up['addresses']} addresses, up to {up['replies']} replies a day, {_size(up.get('held_bytes') or up['copy_bytes'])} "
                  f"of waiting mail, a locked copy of each email that comes after the upgrade kept {up['copy_days']} days, never asleep, for {p['prices']['month'] / 100:g} euros a month or {p['prices']['year'] / 100:g} a year, VAT included; its owner "
-                 "presses Upgrade in Settings, Rmail.")
+                 "presses Upgrade in Settings, Connections, Rmail.")
     return said
 
 
@@ -1488,7 +1488,7 @@ def _said_safe(s: dict) -> str:
     if s["copy_days"] or s["copies"]:
         said += (f" rouh.land keeps {s['copies']} locked copies of collected mail"
                  f"{', ' + str(s['copy_days']) + ' days each' if s['copy_days'] else ' from the upgrade, for the days after it'}; the mail "
-                 "recovery key that opens them is in Settings, Rmail, and its owner "
+                 "recovery key that opens them is in Settings, Connections, Rmail, and its owner "
                  f"{'has saved it' if s['key_saved_at'] else 'has not said they saved it yet'}.")
     if s["copies_earlier"]:
         said += (f" {s['copies_earlier']} of them are from before this machine and come back with the earlier key: "

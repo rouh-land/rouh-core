@@ -6689,7 +6689,7 @@
    ],
    "name": "Connections",
    "area": "settings",
-   "say": "Everything Rouh is plugged into: your Google mail and calendar, service keys, your phones, chat apps such as Telegram, Slack, WhatsApp and Signal, phone calls, iCloud contacts, Hue lights, the robot vacuum and other programs' tools. Connect or disconnect each one here.",
+   "say": "Everything Rouh is plugged into, under five headings: the AI companies, communication (Rmail, your mail and calendar, Slack, WhatsApp, phone calls), your home, servers, and other things such as keys and devices. Connect or disconnect each one here.",
    "guide": [
     "settings-connections",
     "connections"
@@ -7073,7 +7073,8 @@
   },
   "a-prov-save": {
    "at": [
-    "#modelProviders .prov-save"
+    "#modelProviders .prov-save",
+    "#subscriptions .prov-save"
    ],
    "name": "Save",
    "say": "Saves the key, address or model list typed in this provider's row, sealed so it is never shown again but for its last four characters. Its models can then be asked by any tier or use that lists them.",
@@ -7088,7 +7089,8 @@
   },
   "a-prov-remove": {
    "at": [
-    "#modelProviders .prov-remove"
+    "#modelProviders .prov-remove",
+    "#subscriptions .prov-remove"
    ],
    "name": "Remove",
    "say": "Deletes the key or server you saved for this provider. Its models stop being asked, and every tier or use moves on to the next model on its list that still has a key.",
@@ -11540,7 +11542,8 @@
    ],
    "area": "settings",
    "at": [
-    "#modelProviders .prov-how > summary"
+    "#modelProviders .prov-how > summary",
+    "#subscriptions .prov-how > summary"
    ],
    "where": "under a model company with no key, in Models",
    "own_name": true,
@@ -11557,7 +11560,8 @@
    ],
    "area": "settings",
    "at": [
-    "#modelProviders .prov-how-open"
+    "#modelProviders .prov-how-open",
+    "#subscriptions .prov-how-open"
    ],
    "where": "in No key yet? How to get one",
    "own_name": true,
@@ -15537,18 +15541,18 @@
   },
   "b2-subs-refresh": {
    "at": [
-    "#subscriptionsRefresh"
+    "#subscriptions .ai-refresh"
    ],
    "name": "Refresh",
-   "say": "Reads the sign-ins and keys of Claude Code, Codex and Google Gemini again, with their limits, so the cards show what is true now.",
+   "say": "Reads this plan's sign-in again, with how much of its allowance is used, so the page shows what is true now.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on Subscriptions and keys",
+   "where": "on an AI company's page in Connections",
    "first": {
-    "say": "Reads the sign-ins and keys of Claude Code, Codex and Google Gemini again, with their limits, so the cards show what is true now."
+    "say": "Reads this plan's sign-in again, with how much of its allowance is used, so the page shows what is true now."
    }
   },
   "b2-subs-google-how": {
@@ -15558,11 +15562,11 @@
    "name": "How to get a Google key",
    "say": "Opens the steps to make a free Google AI Studio key: sign in, press Create API key, and paste the key that starts with AIza in the box below.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "models"
    ],
    "area": "settings",
-   "where": "on Subscriptions and keys",
+   "where": "on an AI company's page in Connections",
    "first": {
     "say": "Opens the steps to make a free Google AI Studio key: sign in, press Create API key, and paste the key that starts with AIza in the box below."
    }
@@ -15574,7 +15578,7 @@
    "name": "Open Google AI Studio",
    "say": "Opens Google's own page in a new tab, where you sign in with your Google account and make the key.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "models"
    ],
    "area": "settings",
@@ -15590,11 +15594,11 @@
    "name": "Models",
    "say": "Opens the Models page, where you pick a Gemini model for the chats to answer with once the key is saved.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on the Google Gemini card",
+   "where": "on Gemini's page in Connections",
    "first": {
     "say": "Opens the Models page, where you pick a Gemini model for the chats to answer with once the key is saved."
    }
@@ -15603,11 +15607,11 @@
    "name": "Check and save",
    "say": "Tries the Google key you pasted with Google first, and only keeps it when it works, as your organisation's own key for Gemini models.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "models"
    ],
    "area": "settings",
-   "where": "on the Google Gemini card",
+   "where": "on Gemini's page in Connections",
    "first": {
     "say": "Tries the Google key you pasted with Google first, and only keeps it when it works, as your organisation's own key for Gemini models."
    }
@@ -15616,11 +15620,11 @@
    "name": "Remove the Google key",
    "say": "Deletes the Google key saved here, after you confirm. Chats stop answering with Gemini until a key is saved again.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "models"
    ],
    "area": "settings",
-   "where": "on the Google Gemini card",
+   "where": "on Gemini's page in Connections",
    "first": {
     "say": "Deletes the Google key saved here, after you confirm. Chats stop answering with Gemini until a key is saved again."
    }
@@ -15629,11 +15633,11 @@
    "name": "Sign in",
    "say": "Starts a sign-in of this coding agent with your own plan, in Rouh's worker, for the long jobs. It gives you a sign-in page to open and, for Claude, a code to paste back.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on the Claude Code or Codex card",
+   "where": "on Claude's or ChatGPT's page in Connections",
    "first": {
     "say": "Starts a sign-in of this coding agent with your own plan, in Rouh's worker, for the long jobs. It gives you a sign-in page to open and, for Claude, a code to paste back."
    }
@@ -15642,11 +15646,11 @@
    "name": "Sign out",
    "say": "Signs this coding agent out of the plan in Rouh's worker, after you confirm. New jobs then need a sign-in or a key.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on the Claude Code or Codex card",
+   "where": "on Claude's or ChatGPT's page in Connections",
    "first": {
     "say": "Signs this coding agent out of the plan in Rouh's worker, after you confirm. New jobs then need a sign-in or a key."
    }
@@ -15655,11 +15659,11 @@
    "name": "Copy code",
    "say": "Copies the one-time code shown above, to paste on OpenAI's sign-in page. It expires in fifteen minutes.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on the Codex card while signing in",
+   "where": "on ChatGPT's page while signing in",
    "first": {
     "say": "Copies the one-time code shown above, to paste on OpenAI's sign-in page. It expires in fifteen minutes."
    }
@@ -15668,11 +15672,11 @@
    "name": "Finish sign-in",
    "say": "Sends the code you pasted from Claude's sign-in page to the worker, which completes the sign-in to your plan.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on the Claude Code card while signing in",
+   "where": "on Claude's page while signing in",
    "first": {
     "say": "Sends the code you pasted from Claude's sign-in page to the worker, which completes the sign-in to your plan."
    }
@@ -15681,11 +15685,11 @@
    "name": "Cancel sign-in",
    "say": "Stops the sign-in that is under way and leaves the account as it was before.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on a card while signing in",
+   "where": "on Claude's or ChatGPT's page while signing in",
    "first": {
     "say": "Stops the sign-in that is under way and leaves the account as it was before."
    }
@@ -15697,11 +15701,11 @@
    "name": "Open the sign-in page",
    "say": "Opens Claude's or OpenAI's own sign-in page in a new tab, where you approve Rouh's worker using your plan.",
    "guide": [
-    "settings-connections#Keys and subscriptions",
+    "settings-connections#AI companies, and keys",
     "cost-plans"
    ],
    "area": "settings",
-   "where": "on a card while signing in",
+   "where": "on Claude's or ChatGPT's page while signing in",
    "own_name": true,
    "first": {
     "say": "Opens Claude's or OpenAI's own sign-in page in a new tab, where you approve Rouh's worker using your plan."
@@ -23612,7 +23616,7 @@
    "name": "A service",
    "say": "One service Rouh can use with a key of yours, with its state: not set, set, not checked or failed. Press it to jump to that service's card, and if it is not set, to open the form to paste its key.",
    "guide": [
-    "settings-connections#Keys and subscriptions"
+    "settings-connections#AI companies, and keys"
    ],
    "line": "Go to this service's key",
    "area": "settings",
@@ -23627,7 +23631,7 @@
    "name": "Set up a key",
    "say": "Opens the form for this service with its steps: paste the key or values it needs, then Save. Rouh checks them with the service before keeping any, and keeps secrets sealed.",
    "guide": [
-    "settings-connections#Keys and subscriptions"
+    "settings-connections#AI companies, and keys"
    ],
    "line": "Open the form to paste this key",
    "area": "settings",
@@ -23641,7 +23645,7 @@
    "name": "Change a key",
    "say": "Opens this service's form to type new values. A secret field left empty keeps the one already kept, so you can change one setting, such as a voice, without pasting the key again.",
    "guide": [
-    "settings-connections#Keys and subscriptions"
+    "settings-connections#AI companies, and keys"
    ],
    "line": "Type new values for this service",
    "area": "settings",
@@ -23655,7 +23659,7 @@
    "name": "Check a key again",
    "say": "Asks this service again whether the kept key and values still work, and writes the answer under the card with when it was checked.",
    "guide": [
-    "settings-connections#Keys and subscriptions"
+    "settings-connections#AI companies, and keys"
    ],
    "line": "Ask the service whether the key still works",
    "area": "settings",
@@ -23669,7 +23673,7 @@
    "name": "Remove a key",
    "say": "Makes Rouh forget what was kept on this page for this service after you confirm. If the server's settings file has its own value, Rouh goes back to using that one.",
    "guide": [
-    "settings-connections#Keys and subscriptions"
+    "settings-connections#AI companies, and keys"
    ],
    "line": "Forget what was kept here",
    "area": "settings",
@@ -23683,7 +23687,7 @@
    "name": "Cancel a key change",
    "say": "Closes this service's form without saving, empties every field you typed into, and leaves whatever was kept before exactly as it was.",
    "guide": [
-    "settings-connections#Keys and subscriptions"
+    "settings-connections#AI companies, and keys"
    ],
    "line": "Close the form and keep what was there",
    "area": "settings",
@@ -23700,7 +23704,7 @@
    "name": "Save a key",
    "say": "Sends the values in this form in one request and empties the secret fields. The server checks them with the service first; it keeps them only if they work, and says why under the card if not.",
    "guide": [
-    "settings-connections#Keys and subscriptions"
+    "settings-connections#AI companies, and keys"
    ],
    "line": "Check these values and keep them",
    "area": "settings",
@@ -29044,6 +29048,7 @@
   "n78-key-show": {
    "at": [
     "#modelProviders .plain-key-show",
+    "#subscriptions .plain-key-show",
     "#mediaProviders .plain-key-show"
    ],
    "name": "Show",
@@ -30373,22 +30378,6 @@
    "area": "chat",
    "where": "Over the message box, when your message holds blanks"
   },
-  "anatomy:rouh-mail": {
-   "at": [
-    "#nav-anatomy-rouh-mail"
-   ],
-   "name": "Rmail settings",
-   "area": "settings",
-   "say": "Everything about Rouh's own email address on rouhmail.com: the address, how much of each limit is used, the optional upgrade and going back to free, and what happens to its mail if this machine is lost.",
-   "guide": [
-    "settings-rouh-mail",
-    "topic:settings"
-   ],
-   "first": {
-    "say": "Settings, Rmail"
-   },
-   "where": "in Settings"
-  },
   "s3-rmail-copy": {
    "at": [
     "#rmailAddresses .rmail-copy"
@@ -30416,7 +30405,7 @@
     "say": "Rouh's email address needs a free rouh.land account. This takes you there to make one or sign in, and then back here."
    },
    "area": "people",
-   "where": "in Settings, Rmail"
+   "where": "in Settings, Connections, Rmail"
   },
   "s3-rmail-confirm": {
    "at": [
@@ -30594,7 +30583,7 @@
    ],
    "line": "Open the full inbox",
    "area": "pages",
-   "where": "in Settings, Rmail"
+   "where": "in Settings, Connections, Rmail"
   },
   "rml-tab": {
    "at": [

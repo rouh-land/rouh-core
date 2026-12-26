@@ -9,7 +9,8 @@
   "group": "machine",
   "route": "/anatomy/connections/signal",
   "anatomy": {
-    "order": 22
+    "order": 22,
+    "category": "communication"
   },
   "icon": "<path d=\"M12 4a8 8 0 0 0-6.9 12l-1 3.9 4-1A8 8 0 1 0 12 4z\"/>",
   "attaches_to": [],

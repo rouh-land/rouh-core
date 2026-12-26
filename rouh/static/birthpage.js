@@ -148,14 +148,14 @@
     });
   }
 
-  /** Somebody who pressed Connect in Settings, Rmail (`rouhmailpage.js`) goes back there, to pick Rouh's address. A code
+  /** Somebody who pressed Connect in Settings, Connections, Rmail (`rouhmailpage.js`) goes back there, to pick Rouh's address. A code
       lasts an hour, so an older press is forgotten. */
   function backToMail() {
     var at = 0;
     try { at = Number(localStorage.getItem('rouh-rmail-connect')) || 0; localStorage.removeItem('rouh-rmail-connect'); } catch (err) { /* stays here */ }
     if (Date.now() - at > 3600000) return;
-    if (window.RouhGenesHost) window.RouhGenesHost.go('/anatomy/rouh-mail');
-    else location.href = '/anatomy/rouh-mail';
+    if (window.RouhGenesHost) window.RouhGenesHost.go('/anatomy/connections/rouh-address');
+    else location.href = '/anatomy/connections/rouh-address';
   }
 
   /* What rouh.land sent the person back with. Read once, then taken off the address, so a reload

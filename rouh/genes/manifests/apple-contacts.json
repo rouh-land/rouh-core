@@ -12,7 +12,8 @@
   "group": "machine",
   "route": "/anatomy/connections/apple",
   "anatomy": {
-    "order": 30
+    "order": 30,
+    "category": "communication"
   },
   "icon": "<rect x=\"5\" y=\"3.5\" width=\"14\" height=\"17\" rx=\"2\"/><circle cx=\"12\" cy=\"10\" r=\"2.6\"/><path d=\"M8 17a4 4 0 0 1 8 0\"/>",
   "attaches_to": [

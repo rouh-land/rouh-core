@@ -7290,6 +7290,8 @@ var FSB_KEYS_TOLD = false;
 
 /** @param {HTMLElement} box @param {any} d */
 function fsbStartWith(box, d) {
+  // Which company to start with is Models' to say, over all of them.
+  if (box.dataset.aiKeys) return;
   var sec = box.closest('section') || box.parentElement;
   var had = sec ? sec.querySelector('.fsb-start') : null;
   var s = settledOn('key_start_here') ? d.start_with : null;

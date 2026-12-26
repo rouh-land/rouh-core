@@ -23,7 +23,8 @@
   "group": "machine",
   "route": "/anatomy/connections/devices",
   "anatomy": {
-    "order": 17
+    "order": 39,
+    "category": "other"
   },
   "icon": "<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.5\"/><path d=\"M11 18.5h2\"/>",
   "attaches_to": [],
@@ -31,6 +32,7 @@
   "nav": {
     "place": "list",
     "order": 30,
+    "under": "connections",
     "opens": "address"
   },
   "touches": {

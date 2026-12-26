@@ -1,4 +1,4 @@
-/* Settings, Rmail, at /anatomy/rouh-mail (`rouh/rouhmail.py`, `rouh/web/rouhmail.py`; designs/rouhmail-plan/).
+/* Settings, Connections, Rmail, at /anatomy/connections/rouh-address (`rouh/rouhmail.py`, `rouh/web/rouhmail.py`; designs/rouhmail-plan/).
 
    Petar, 24 December 2026: "rmai becomes its own section the settings, outside of email and connections. in there it says
    the settings, the limits, the upgrade, the downgrade etc." Four cards: the addresses, with picking a name; the plan,

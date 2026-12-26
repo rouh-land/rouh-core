@@ -10,7 +10,8 @@
   "group": "machine",
   "route": "/anatomy/connections/telegram",
   "anatomy": {
-    "order": 20
+    "order": 20,
+    "category": "communication"
   },
   "icon": "<path d=\"M21 4.5 3 11.6l5.6 2 2.1 6.4 3.2-3.9 4.6 3.4z\"/><path d=\"M8.6 13.6 18 7\"/>",
   "attaches_to": [],

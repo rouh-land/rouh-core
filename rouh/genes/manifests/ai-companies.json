@@ -1,0 +1,64 @@
+{
+  "id": "ai-companies",
+  "name": "LLMs",
+  "title": "LLMs: each AI company as a connection of its own, its plan's sign-in and its key on one page",
+  "aliases": [
+    "llms",
+    "llm",
+    "ai companies",
+    "ai providers",
+    "claude",
+    "anthropic",
+    "anthropic key",
+    "claude plan",
+    "claude code sign in",
+    "chatgpt",
+    "openai",
+    "openai key",
+    "chatgpt plan",
+    "codex sign in",
+    "gemini",
+    "google ai key",
+    "grok",
+    "xai",
+    "openrouter",
+    "ollama",
+    "lm studio",
+    "own server",
+    "subscriptions",
+    "subscriptions and keys"
+  ],
+  "group": "machine",
+  "route": "/anatomy/connections/ai",
+  "anatomy": {
+    "order": 2,
+    "category": "llms",
+    "as": "ai"
+  },
+  "icon": "<path d=\"M12 3c.6 5.4 3.6 8.4 9 9-5.4.6-8.4 3.6-9 9-.6-5.4-3.6-8.4-9-9 5.4-.6 8.4-3.6 9-9z\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "reads how each AI company's plan and key stand, and signs in, signs out or changes a key only when an administrator presses it, through the sign-ins of rouh/web/subscriptions.py and the keys of rouh/providerkeys.py"
+    ],
+    "accounts": [
+      "Anthropic",
+      "OpenAI",
+      "Google (AI Studio)",
+      "xAI",
+      "OpenRouter",
+      "a model server of the owner's"
+    ],
+    "tables": [],
+    "jobs": [],
+    "remove": "Delete rouh/ai_companies.py, its lines in rouh/genes/__init__.py (SECTION_AS, section_rows), rouh/web/views.py and rouh/project/urls.py, the ai section in rouh/templates/rouh/subscriptions.html, aiShow and aiRows in rouh/static/app/subscriptions.js with their callers in app/runs.js, the .ai- rules in rouh/static/app.css, and this manifest. The keys stay on Models, and the sign-ins at /setup/claude."
+  },
+  "uses": {
+    "tools": []
+  }
+}

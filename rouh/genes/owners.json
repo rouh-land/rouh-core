@@ -503,9 +503,7 @@
     "rouh/static/password-rules.js",
     "rouh/management/commands/account.py",
     "rouh/management/commands/handover.py",
-    "rouh/web/subscriptions.py",
-    "rouh/templates/rouh/subscriptions.html",
-    "rouh/static/app/subscriptions.js"
+    "rouh/web/subscriptions.py"
    ],
    "needed_by": [
     "apple-contacts",
@@ -6003,6 +6001,17 @@
     "rouh/static/app/ask_box.js",
     "rouh/static/askbar.css",
     "designs/ask-rouh/**"
+   ]
+  },
+  "ai-companies": {
+   "name": "LLMs",
+   "what": "The AI companies in Settings, Connections: a row for each, saying whether its plan or its key works, and a page for each with the plan's sign-in and allowance and the key.",
+   "files": [
+    "rouh/ai_companies.py",
+    "designs/connections/**",
+    "rouh/genes/manifests/ai-companies.json",
+    "rouh/templates/rouh/subscriptions.html",
+    "rouh/static/app/subscriptions.js"
    ]
   },
   "mobile": {

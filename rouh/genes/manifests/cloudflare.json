@@ -13,7 +13,8 @@
   "group": "machine",
   "route": "/anatomy/connections/cloudflare",
   "anatomy": {
-    "order": 40
+    "order": 40,
+    "category": "servers"
   },
   "icon": "<path d=\"M7 18.5h10.5a3.5 3.5 0 0 0 .4-7 5.5 5.5 0 0 0-10.6-1.4A4.2 4.2 0 0 0 7 18.5z\"/>",
   "attaches_to": [],

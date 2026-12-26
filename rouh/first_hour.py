@@ -48,6 +48,7 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
 #: Each row of Connections, by its section: what Rouh can do for the person with it, what setting it up
 #: needs, and two things to ask once it works. No needs: a list or a search, which nothing connects.
 CONNECTIONS: dict[str, dict] = {
+    "rouh-address": {"does": "Rouh's own email address"},
     "email": {"does": "Rouh reads your Gmail and calendar when you ask, writes replies and adds events",
               "needs": "Takes a while the first time: a Google account, and a free app you make at Google",
               "ask": ("What is on my calendar this week?", "Which emails from this week still wait for my answer?")},

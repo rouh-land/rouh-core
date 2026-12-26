@@ -21,7 +21,7 @@ from django.contrib import admin
 from django.http import HttpResponseRedirect
 from django.urls import path, re_path
 
-from rouh import addressing, askai, filelinks, genes, onebridge, pages, picturelinks, sharing
+from rouh import addressing, ai_companies, askai, filelinks, genes, onebridge, pages, picturelinks, sharing
 from rouh.web import agent_instructions as agent_instructions_web
 from rouh.web import link as link_web
 from rouh.web import your_data as your_data_web
@@ -1380,6 +1380,11 @@ urlpatterns = [
     # Services was Meta's for a day, until 15 October 2026, when Petar put it in Money beside
     # Payments: a link from that day lands where it is now.
     path(addressing.ANATOMY.lstrip("/") + "/meta/services", anatomy_web.old_address, {"rest": "services"}),
+    # Rmail was a group of its own from 24 to 26 December 2026; it is a connection now.
+    path(addressing.ANATOMY.lstrip("/") + "/rouh-mail", anatomy_web.old_address, {"rest": "rouh-address"}),
+    path(addressing.ANATOMY.lstrip("/") + "/rouh-mail/rouh-address", anatomy_web.old_address, {"rest": "rouh-address"}),
+    # One AI company's page, its plan and its key (`rouh/ai_companies.py`).
+    re_path(r"^" + _section("ai") + r"/(?:" + "|".join(ai_companies.IDS) + r")$", views.index),
     # Mini Me was Chief of Staff for a few hours of 25 December 2026, and reports of that day link to it.
     path(addressing.ANATOMY.lstrip("/") + "/behaviour/chief-of-staff", anatomy_web.old_address, {"rest": "mini-me"}),
     # Robot was in Connections for a few hours of 26 December 2026, and reports of that day link to it.

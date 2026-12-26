@@ -732,7 +732,7 @@
       "Other people you let into your Rouh have their chats answered through an API key, from Anthropic or OpenAI, until they connect their own Claude plan.",
       "Claude Code runs (Rouh building something new, or doing a background job) use your Claude plan once it is signed in. Without a plan they use your Anthropic key, paid per use, and each one stops at $50 at most (a limit, not a price).",
       "Codex runs use your ChatGPT plan, unless you choose to pay for them per use with your OpenAI key. Once Codex is signed in, it also answers the quick background questions when Claude can't, for example when the Claude plan's limit is reached. The switch for that is Background work on my ChatGPT plan when Claude can't answer, on the Models page.",
-      "To see whether your plan is signed in and how much of its allowance is used: menu, Settings, Connections, the Subscriptions and keys card.",
+      "To see whether your plan is signed in and how much of its allowance is used: menu, Settings, Connections, then Claude or ChatGPT, under LLMs. The row says whether the plan works, and its page how much is used.",
       "Your keys are on the Models page under Providers (menu, Settings, Behaviour, Models). Other services, such as voice and search by meaning, have keys of their own under Anatomy (Settings), Connections, Keys, and bill you on their own accounts."
      ],
      "says": [
@@ -904,9 +904,9 @@
       "Claude Code and Codex can use the monthly plan you already pay for: your runs, Rouh's quick background work such as chat titles and the morning brief, and, for Claude Code, your chats while it answers them. Codex does not answer chats. Today work on a plan adds nothing per use; it uses the plan's allowance instead. That is Anthropic's and OpenAI's rule today, and it can change."
      ],
      "how": [
-      "Sign in Claude Code: open the menu, Settings, Connections, and find the Subscriptions and keys card. Press Sign in under Claude Code, open Claude's page, copy the code it shows, paste it in the box and press Finish sign-in.",
-      "Sign in Codex on the same card, or on the Models page under Your Claude and ChatGPT plans: Sign in Codex with ChatGPT.",
-      "The Subscriptions and keys card shows each plan's 5-hour window and Weekly window, how much is used and when it resets.",
+      "Sign in Claude Code: open the menu, Settings, Connections, and press Claude, under LLMs. Press Sign in under Your Claude plan, open Claude's page, copy the code it shows, paste it in the box and press Finish sign-in.",
+      "Sign in Codex the same way: press ChatGPT there and Sign in under Your ChatGPT plan, or do it on the Models page under Your Claude and ChatGPT plans: Sign in Codex with ChatGPT.",
+      "The pages of Claude and ChatGPT show each plan's 5-hour window and Weekly window, how much is used and when it resets.",
       "When the Claude plan's limit is reached, quick background work goes to Codex on your ChatGPT plan if it is signed in. If that cannot answer either, the work waits; it is not sent to your key.",
       "A Codex run on a plan that runs out pauses and asks before anything goes to your OpenAI key. In Start a run, Paid by chooses the plan or the key for one run.",
       "What the models cost counts runs on plans, but gives them no dollars. For the quick background work, press See which plan answered on the Models page. A Claude Code run that fell back to your Anthropic key is not priced in Rouh at all: only Anthropic's own console shows it."
@@ -1021,7 +1021,7 @@
       "A chat answered by the API needs a key: until one is connected, the chat says Chat is not set up yet. Everything else in Rouh still works."
      ],
      "how": [
-      "For Claude Code: open the menu, then Settings (the cog at its foot), Connections. On the card Subscriptions and keys, press Sign in under Claude Code, open Claude's page, copy the code it shows, paste it in the box and press Finish sign-in.",
+      "For Claude Code: open the menu, then Settings (the cog at its foot), Connections, and press Claude, under LLMs. Press Sign in under Your Claude plan, open Claude's page, copy the code it shows, paste it in the box and press Finish sign-in.",
       "For the API: press Set up chat in the message Chat is not set up yet. It opens the Models page; follow what it says for the AI company you choose. Each answer costs a little, usually a few cents.",
       "If someone else set up Rouh for you, ask them to do this."
      ],
@@ -4395,7 +4395,7 @@
       "Open its terminal, the window you type commands into. At Hostinger, open your VPS and press Browser terminal.",
       "Paste the last line of your note and press Enter.",
       "Type what it asks for: first what is in the note, then the password. It brings back the newest copy.",
-      "Open your Rouh as before. If it says that Claude Code, the program that does much of its work, must be signed in again: open the menu, Settings, Connections, and press Sign in under Claude Code."
+      "Open your Rouh as before. If it says that Claude Code, the program that does much of its work, must be signed in again: open the menu, Settings, Connections, press Claude, and press Sign in under Your Claude plan."
      ],
      "open": {
       "label": "the backup page",
@@ -5397,7 +5397,7 @@
      ],
      "open": {
       "label": "Rmail settings",
-      "href": "/anatomy/rouh-mail"
+      "href": "/anatomy/connections/rouh-address"
      },
      "glyph": "plug"
     },
@@ -5406,7 +5406,8 @@
      "title": "Connections: what Rouh is plugged into",
      "minutes": 3,
      "summary": [
-      "Connections is everything Rouh is plugged into: your mail and calendar, the services it pays for with your keys, your phones, chat apps, phone calls, contacts, smart lights and other programs. Each has a page of its own where you connect it or take it off again."
+      "Connections is everything Rouh is plugged into: your mail and calendar, the services it pays for with your keys, your phones, chat apps, phone calls, contacts, smart lights and other programs. Each has a page of its own where you connect it or take it off again.",
+      "They stand under five headings: LLMs (the AI companies whose models answer you), Communication, Home Automations, Servers and Other. A row says whether its connection works, or what it takes to make it."
      ],
      "sections": [
       {
@@ -5416,10 +5417,11 @@
        ]
       },
       {
-       "title": "Keys and subscriptions",
+       "title": "AI companies, and keys",
        "text": [
-        "A key is like a password for one service, such as the one that gives Rouh its voice, that lets Rouh use that service on your account. The page “Keys” lists every service Rouh uses this way: you set one up, change it, check it still works, or remove it. The AI companies' own keys go on another page, Models, under Behaviour.",
-        "“Subscriptions and keys”, at the top of Connections, is for long coding jobs. Rouh hands those to coding programs (Claude Code, made by Anthropic, and Codex, made by OpenAI), and here you sign them in to the plan you already pay for, so the jobs use your plan rather than a key. It also holds a key for Gemini, Google's AI, with the steps to get one."
+        "A key is like a password for one service that lets Rouh use it on your account. Under LLMs each AI company has a page of its own with its key: Claude, ChatGPT, Gemini, Grok, OpenRouter (hundreds of other companies' models with one key), and a server of your own. The same keys are on Models, under Behaviour, where you pick which AI answers what.",
+        "The pages of Claude and ChatGPT also hold your plan, the subscription you already pay for. Rouh hands long jobs to coding programs (Claude Code, made by Anthropic, and Codex, made by OpenAI), and here you sign them in to your plan, so the jobs use it rather than a key.",
+        "The page “Keys”, under Other, lists every other service Rouh uses with a key, such as the one that gives Rouh its voice: you set one up, change it, check it still works, or remove it."
        ]
       },
       {

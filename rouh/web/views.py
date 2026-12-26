@@ -36,6 +36,7 @@ from rouh import (addressing, artifacts, askai, attachments, comments, conversat
                   turnrecords,
                   uploads, usage, waiting)
 from rouh import restarts
+from rouh.ai_companies import COMPANIES
 from rouh.config import config, effort_for, luna_ready, model_name
 from rouh.version import BUILD, REVISION, VERSION, get_version
 from rouh.web.assets import ASSETS
@@ -959,8 +960,8 @@ def _switch_for(request: HttpRequest):
 
 
 def _subscriptions_here(request: HttpRequest) -> dict:
-    """Which cards Connections' Subscriptions and keys has here, drawn from the first paint so the
-    menu under them never jumps: Google's key for whoever may change the keys, and the worker's
+    """Which cards the AI companies' pages in Connections have here, drawn from the first paint so a
+    page never jumps: Google's key for whoever may change the keys, and the worker's
     Claude Code and Codex sign-ins where this installation has them (`rouh/web/subscriptions.py`)."""
     from . import claude_signin
 
@@ -1833,7 +1834,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),
-        # Connections' Subscriptions and keys: which of its cards are here.
+        # The AI companies' pages in Connections (`rouh/ai_companies.py`), and which of their cards are here.
+        "AI_COMPANIES": COMPANIES,
         "SUBSCRIPTIONS": _subscriptions_here(request),
         # Free Chat, the demo beside the eye: chats answered by a Claude Code session (`rouh/freechat.py`).
         "FREE_CHAT": _free_chat(),

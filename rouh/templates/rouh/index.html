@@ -2723,7 +2723,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         <nav id="settingsNav" class="settings-nav" aria-label="Anatomy (Settings)'s groups">
           <div class="settings-nav-block">
             {% for g in GENES.anatomy %}<a class="sb-row settings-nav-row" href="{{ g.route }}" data-group="{{ g.id }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-row-name">{{ g.name }}</span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
-            {% endfor %}
+            {% for n in g.nested %}<a class="sb-row settings-nav-row sb-nested" href="{{ n.route }}" data-group="{{ g.id }}" data-section="{{ n.id }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ n.icon|safe }}</svg><span class="sb-row-name">{{ n.name }}</span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
+            {% endfor %}{% endfor %}
           </div>
         </nav>
         <div class="settings-body">
@@ -2734,7 +2735,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                a link to its group (`rouh/anatomy.py`, GET /api/anatomy). {% endcomment %}
           <nav id="anatomyBoard" class="anatomy-board" aria-label="Anatomy (Settings)'s status">
             {% for g in GENES.anatomy %}<a class="anatomy-line" href="{{ g.route }}" data-group="{{ g.id }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="anatomy-name">{{ g.name }}</span><span class="anatomy-facts"></span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
-            {% endfor %}
+            {% for n in g.nested %}<a class="anatomy-line anatomy-nested" href="{{ n.route }}" data-group="{{ g.id }}" data-section="{{ n.id }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ n.icon|safe }}</svg><span class="anatomy-name">{{ n.name }}</span><span class="anatomy-facts"></span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
+            {% endfor %}{% endfor %}
           </nav>
 
           {% comment %} A group's own page, at /anatomy/<group>: a menu of its sections, each
@@ -2743,13 +2745,19 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                14 October 2026 (fr_d9e20791f108): "each of the five groups should
                lead to another page with selections. You for example should have
                a menu with the you items, not one single page where everything is
-               put". {% endcomment %}
-          {% for g in GENES.anatomy %}<nav class="anatomy-board anatomy-menu" data-group="{{ g.id }}" aria-label="{{ g.name }}" hidden>
-            {% if g.id == "connections" %}{% include "rouh/subscriptions.html" %}{% endif %}
-            {% for sec in g.sections %}{% if not sec.under %}<a class="anatomy-line anatomy-item" href="{{ sec.route }}" data-section="{{ sec.id }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ sec.icon|safe }}</svg><span class="anatomy-name">{{ sec.name }}</span><span class="anatomy-about">{{ sec.about }}</span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>{% endif %}
+               put". Connections' menu is five lists since 26 December 2026, each under its
+               heading (`genes.CONNECTION_CATEGORIES`). {% endcomment %}
+          {% for g in GENES.anatomy %}<nav class="anatomy-menu" data-group="{{ g.id }}" aria-label="{{ g.name }}" hidden>
+            {% for l in g.lists %}{% if l.id %}<h4 class="conn-cat" id="connCat-{{ l.id }}">{{ l.name }}</h4>
+            {% endif %}<div class="anatomy-board"{% if l.id %} role="group" data-category="{{ l.id }}" aria-labelledby="connCat-{{ l.id }}"{% endif %}>
+              {% for r in l.rows %}<a class="anatomy-line anatomy-item" href="{{ r.route }}"{% if r.section %} data-section="{{ r.section }}"{% if r.item %} data-item="{{ r.item }}"{% endif %}{% endif %}><svg class="anatomy-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ r.icon|safe }}</svg><span class="anatomy-name">{{ r.name }}</span><span class="anatomy-about">{{ r.about }}</span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
+              {% endfor %}
+            </div>
             {% endfor %}
           </nav>
           {% endfor %}
+
+          {% include "rouh/subscriptions.html" %}
 
           <div class="settings-section" data-section="about-you" hidden>
             {% comment %} About You, the person's own profile, opened by Edit behind their name

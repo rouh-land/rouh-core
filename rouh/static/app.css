@@ -4174,6 +4174,14 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
   border-radius: var(--radius); overflow: hidden;
 }
 .anatomy-board[hidden] { display: none; }
+/* A group's menu: one list, or in Connections one under each heading (`genes.CONNECTION_CATEGORIES`). */
+.anatomy-menu { display: flex; flex-direction: column; }
+.anatomy-menu[hidden] { display: none; }
+.conn-cat { margin: 24px 0 8px 2px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.conn-cat:first-child { margin-top: 4px; }
+/* A page that stands under its group, wherever Settings is listed: Devices, under Connections. */
+.anatomy-line.anatomy-nested { padding-left: 46px; }
+.settings-nav-row.sb-nested { padding-left: 33px; }
 .anatomy-line {
   display: grid; grid-template-columns: auto 120px minmax(0, 1fr) auto; align-items: center; gap: 12px;
   padding: 12px 10px 12px 14px; position: relative;
@@ -12114,13 +12122,24 @@ html.demo #notices, html.demo .nt-count { display: none !important; }
 }
 html:not(.demo) .demo-dot:not(.keep) { display: none; }
 
-/* The setup's two brain tiles, in Anatomy Connections. */
-.subscriptions{padding:16px;margin:0;text-align:left;border-bottom:1px solid var(--line)}
-.subscriptions-head{display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:16px}
-.subscriptions h3{font-size:18px;margin:0 0 4px}
-.subscription-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;align-items:start}
-.subscription-card{min-width:0;border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--panel)}
-.subscription-card h4{font-size:18px;margin:0 0 12px}
+/* An AI company's own page in Connections: its plan's sign-in, then its key (app/subscriptions.js). */
+.ai-pages,.ai-page{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.ai-page[hidden]{display:none}
+.ai-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ai-models{margin:0 2px}
+.ai-pages .settings-help{color:var(--dim)}
+.ai-pages .ai-models a{color:var(--accent)}
+.ai-keys .prov-row{padding:0}
+.ai-keys .prov-row+.prov-row{margin-top:14px;padding-top:14px}
+/* The card's heading names the company; only the picture server under it has a name of its own. */
+.ai-keys .prov-row:not([data-provider="local_pictures"]) .prov-name{display:none}
+.ai-keys [data-provider="local_pictures"]>.prov-state{flex-basis:100%}
+/* An empty box says there is no key. */
+.ai-keys .prov-row:not(.on):has(>.prov-form:not(.prov-server))>.prov-state{display:none}
+.ai-keys .prov-form{flex-basis:100%}
+.ai-keys .prov-form:not(.prov-server) .prov-key{flex:1 1 240px}
+.ai-keys .prov-key,.ai-keys .ctl{min-height:44px}
+.ai-keys .prov-state{overflow-wrap:anywhere}
 .subscription-body{display:grid;gap:12px;font-size:14px}
 .subscription-body p{margin:0;overflow-wrap:anywhere}
 .subscription-body .subscription-state{font-weight:600}
@@ -12133,28 +12152,26 @@ html:not(.demo) .demo-dot:not(.keep) { display: none; }
 .subscription-card label{display:grid;gap:6px}
 .subscription-card input,.subscription-card select{box-sizing:border-box;width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);padding:8px 12px;font:inherit}
 .subscription-card :is(button,a,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.subscription-warning{border:1px solid var(--line);border-radius:8px;padding:12px;font-weight:600}
+.subscription-warning{display:flex;align-items:flex-start;gap:8px;color:var(--warn);font-weight:600;overflow-wrap:anywhere}
+.subscription-warning svg{flex:none;width:16px;height:16px;margin-top:3px}
 .subscription-done{margin:0;border:1px solid var(--good);border-radius:8px;padding:12px;font-weight:600;color:var(--good)}
 .subscription-code{display:block;font-size:24px;font-weight:650;letter-spacing:.08em;overflow-wrap:anywhere;user-select:all}
 .subscription-signin{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:12px}
-.subscription-capacity{display:grid;gap:12px;border-block:1px solid var(--line);padding-block:12px}
+.subscription-capacity{display:grid;gap:12px}
 .subscription-meter{height:4px;width:100%;accent-color:var(--accent)}
-@media(max-width:760px){.subscription-grid{grid-template-columns:minmax(0,1fr)}.subscription-card{padding:16px}}
 @media(max-width:760px){
-  /* Keep the phone's subscription fields clear of the ambient corner orb. */
-  .app:has(#settingsView:not([hidden]) .anatomy-menu[data-group="connections"]:not([hidden])) ~ .orb-layer[data-orb="corner"] .orb-box{display:none}
+  /* Keep the fields of an AI company's page clear of the corner orb, its cost and its dot. */
+  .app:has(#settingsView:not([hidden]) .settings-section[data-section="ai"]:not([hidden])) ~ .orb-layer[data-orb="corner"] > *{display:none}
 }
 
 .subscription-meter{appearance:none;background:var(--line);border:0;border-radius:4px}
 .subscription-meter::-webkit-meter-bar{background:var(--line);border:0;border-radius:4px}
 .subscription-meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:4px}
 .subscription-meter::-moz-meter-bar{background:var(--accent);border-radius:4px}
-.subscriptions-head>.ctl{min-height:44px}
 .subscription-card summary{min-height:44px;padding-block:12px;cursor:pointer}
 .subscription-card summary{font-weight:600}
 .subscription-steps{margin:4px 0 0;padding-left:20px;display:grid;gap:8px;line-height:1.45}
 .subscription-steps a,.subscription-body .subscription-muted a{color:var(--accent)}
-.subscription-grid+.settings-help{margin-top:12px}
 
 /* ---------- Chat Options (app/reading.js, rouh/reading.py) ----------
 
@@ -15822,6 +15839,7 @@ tr.tru-off { display: none; }
 .hou-is { grid-column: 2; grid-row: 3; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text); overflow-wrap: anywhere; }
 .anatomy-item:has(> .hou-is) > :is(.anatomy-glyph, .sb-chev) { grid-row: 1 / span 3; }
 .hou-is svg { flex: none; margin-top: 2px; }
+.hou-is:is([data-kind="reading"], .ai-off) { color: var(--dim); }
 .hou-is[data-kind="live"] { color: var(--good); }
 .hou-is[data-kind="attention"] { color: var(--warn); }
 .hou-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }

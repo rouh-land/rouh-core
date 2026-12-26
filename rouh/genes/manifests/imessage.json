@@ -11,7 +11,8 @@
   "group": "machine",
   "route": "/anatomy/connections/imessage",
   "anatomy": {
-    "order": 24
+    "order": 23,
+    "category": "communication"
   },
   "icon": "<path d=\"M12 4.5c-4.7 0-8.5 3.1-8.5 7 0 2.1 1.1 4 2.9 5.3L5.6 20l3.7-1.9c.9.2 1.8.4 2.7.4 4.7 0 8.5-3.1 8.5-7s-3.8-7-8.5-7z\"/>",
   "attaches_to": [],

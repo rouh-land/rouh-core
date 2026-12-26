@@ -160,15 +160,15 @@ COUNTED_GROUP = "now"
 #: itself - its state, its rouh.land connection, its URL, its name and what others can see -
 #: while the person's own sign-in and rouh.land account are You, Your account, Models went to
 #: Behaviour and the gene registry to Meta. What touches rouh.land carries the globe and the
-#: words "rouh.land" on the page. **Rmail** is a group of its own since 24 December 2026 (Petar:
-#: "rmai becomes its own section the settings, outside of email and connections"), and **Robot** since 26 December 2026 ("the robot should be a separate menu
-#: somewhere in settings. under money above meta"). A group with one section is that section's page
+#: words "rouh.land" on the page. **Rmail** was a group of its own for two days, until 26 December
+#: 2026 (Petar: "Rmail should be IN connections"), and **Robot** is one since that day ("the robot
+#: should be a separate menu somewhere in settings. under money above meta"), with a row in
+#: Connections that leads to it (`CONNECTION_LINKS`). A group with one section is that section's page
 #: (`/anatomy/your-rouh`). `/anatomy` itself is the status board.
 ANATOMY_ROOT = "/anatomy"
 ANATOMY: tuple[tuple[str, str], ...] = (
     ("you", "You"),
     ("your-rouh", "Your Rouh"),
-    ("rouh-mail", "Rmail"),
     ("connections", "Connections"),
     ("behaviour", "Behaviour"),
     ("money", "Money"),
@@ -179,14 +179,13 @@ ANATOMY_IDS: tuple[str, ...] = tuple(g for g, _ in ANATOMY)
 #: Each of Anatomy's groups' own glyph, on its link in the navigation, its line on the status
 #: board and its row in the side list, held to the same contract as a gene's icon (Petar, 15
 #: October 2026: "put some icons around"). You a person in a circle, Connections two links of a
-#: chain, Rmail an envelope, Behaviour a dial, Money a banknote, Robot a robot's head as on its row in the menu, Meta an i for what is about Rouh itself, and Your
+#: chain, Behaviour a dial, Money a banknote, Robot a robot's head as on its row in the menu, Meta an i for what is about Rouh itself, and Your
 #: Rouh a globe, the place every Rouh is known by.
 ANATOMY_ICONS: dict[str, str] = {
     "you": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.9"/>'
            '<path d="M6.8 18.2a6 6 0 0 1 10.4 0"/>',
     "your-rouh": '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/>'
                  '<path d="M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>',
-    "rouh-mail": '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7.2l8.5 6 8.5-6"/>',
     "connections": '<path d="M10.2 13.8a3.8 3.8 0 0 0 5.4 0l3-3a3.8 3.8 0 0 0-5.4-5.4l-1.1 1.1"/>'
                    '<path d="M13.8 10.2a3.8 3.8 0 0 0-5.4 0l-3 3a3.8 3.8 0 0 0 5.4 5.4l1.1-1.1"/>',
     "behaviour": '<path d="M4.6 17a8.2 8.2 0 1 1 14.8 0"/><path d="M12 14l3.6-4.2"/>'
@@ -197,6 +196,25 @@ ANATOMY_ICONS: dict[str, str] = {
     "meta": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.4"/><circle cx="12" cy="7.9" r="1" '
             'fill="currentColor"/>',
 }
+#: Connections' own headings, in this order, each connection under the one its manifest names
+#: (`anatomy.category`). Petar, 26 December 2026: "Connections should be categorized. LLMs [...],
+#: Communication (slack, whatsapp…), Home Automations(hue, robots), Servers (cloud flare etc), Other
+#: (keys, mcp servers and other random generic unfiled stuff)".
+CATEGORISED = "connections"
+CONNECTION_CATEGORIES: tuple[tuple[str, str], ...] = (
+    ("llms", "LLMs"),
+    ("communication", "Communication"),
+    ("home", "Home Automations"),
+    ("servers", "Servers"),
+    ("other", "Other"),
+)
+CATEGORY_IDS: tuple[str, ...] = tuple(c for c, _ in CONNECTION_CATEGORIES)
+#: What is connected on a page of its own outside Connections, and is a row there all the same:
+#: the gene, its category, its place there, what it is called there and the line under its name.
+CONNECTION_LINKS: tuple[tuple[str, str, int, str, str], ...] = (
+    ("robot", "home", 30, "Robot", "Talk to Rouh out loud through a small computer in the room, such as a Raspberry Pi"),
+    ("music", "home", 50, "Spotify", "Rouh plays your music on any speaker of yours, when you ask"),
+)
 #: A section's route says both where it is and what it is called there:
 #: `/anatomy/<group>/<section>`, its place on the group's page from `anatomy.order`.
 SECTION_ROUTE = re.compile(r"^/anatomy/([a-z][a-z-]{0,30})/([a-z][a-z0-9-]{0,40})$")
@@ -315,14 +333,19 @@ NEEDS_GUARD = re.compile(r"^(>=|==)?\s*\d{1,3}(\.\d{1,3}){0,2}$")
 #: is not what the section is called, the name its heading has.
 #: `under`: a section that is a view of another section's page (the heartbeat's beats, a view of
 #: the heartbeat), reached from that page's own tabs, so its group's menu does not list it twice.
-ANATOMY_KEYS = {"order", "name", "under"}
+#: `category`: which of Connections' headings it stands under (`CONNECTION_CATEGORIES`).
+#: `as`: drawn as several rows, each with a page of its own under the section's address; `ai` is the
+#: AI companies (`rouh/ai_companies.py`).
+ANATOMY_KEYS = {"order", "name", "under", "category", "as"}
+SECTION_AS: tuple[str, ...] = ("ai",)
 NAV_KEYS = {"place", "order", "opens", "row", "press", "controls", "class", "marks", "plus", "while",
             "counts", "as", "under"}
 #: `under`: a link of Anatomy's that stands inside one of Anatomy's groups in the navigation, drawn
 #: indented right after that group's link (Petar, 21 November 2026: "move synapse to anatomy >
 #: behavior"). Only a plain link of the `machine` group may have one, and its value is the group's id.
-#: Synapse left Behaviour for the top of Knowledge on 15 December 2026 (Petar: "this memory item
-#: I don't think should be there"), so no gene uses it now; the key stays for the next that needs it.
+#: Settings' own page draws the same links under the same groups (`anatomy`, `nested`), so the two
+#: lists are one. Devices stands under Connections since 26 December 2026 (Petar: "if I open the
+#: settings page, devices is not there and should be. Devices should always be under connections").
 #: What a link may be drawn as, in its own place and instead of one link of its own: `anatomy`
 #: is Anatomy's groups (`ANATOMY`), each with its glyph and opening its page. Petar, 14
 #: October 2026 (fr_d9e20791f108): "all the 5 groups under anatomy should be in the navigation
@@ -473,6 +496,13 @@ def problems(m, name: str = "") -> list[str]:
                 bad("anatomy.name is empty")
             if "under" in sec and not (isinstance(sec["under"], str) and sec["under"].strip()):
                 bad("anatomy.under is not a section's name")
+            if "as" in sec and sec["as"] not in SECTION_AS:
+                bad(f"anatomy.as {sec['as']!r} is not one of {', '.join(SECTION_AS)}")
+            grouped = bool(placed) and placed.group(1) == CATEGORISED
+            if grouped and sec.get("category") not in CATEGORY_IDS:
+                bad(f"a connection needs anatomy.category, one of {', '.join(CATEGORY_IDS)}")
+            if not grouped and "category" in sec:
+                bad("anatomy.category is for a section of Connections")
         if not placed:
             bad(f"is a section of Anatomy and its route {route!r} is not /anatomy/<group>/<section>")
     elif placed:
@@ -879,23 +909,58 @@ def about(m: dict) -> str:
     return what[:1].upper() + what[1:]
 
 
+def section_rows(sec: dict) -> list[dict]:
+    """The rows a section is in its group's menu: itself, none for a view of another section
+    (`anatomy.under`), or one for each thing it is drawn as (`anatomy.as`)."""
+    if sec["under"]:
+        return []
+    row = {"section": sec["id"], "item": "", "route": sec["route"], "name": sec["name"],
+           "about": sec["about"], "icon": sec["icon"]}
+    if sec["as"] == "ai":
+        from ..ai_companies import COMPANIES
+
+        return [{**row, "item": c["id"], "route": f"{sec['route']}/{c['id']}", "name": c["name"],
+                 "about": c["about"], "icon": c["icon"]} for c in COMPANIES]
+    return [row]
+
+
 def anatomy(switch_on: Callable[[str], bool] = _always) -> list[dict]:
     """Anatomy's groups, each with its sections in the order its menu lists them: the one
     list the side list, the menus, the pages, their addresses and the status board are all
-    drawn from."""
+    drawn from. `lists` is its menu, one list of rows, or one for each of Connections' headings;
+    `nested` the pages that stand under the group wherever Settings is listed (`nav.under`)."""
     out = []
     for gid, gname in ANATOMY:
-        rows = []
+        rows, nested = [], []
         for m in GENES:
             where = section_of(m)
             if where and where[0] == gid and shown(m, switch_on):
-                rows.append((m["anatomy"]["order"], {"id": where[1], "gene": m["id"], "route": m["route"],
-                                                     "name": m["anatomy"].get("name") or plain_name(m),
-                                                     "title": m["anatomy"].get("name") or page_title(m),
-                                                     "under": m["anatomy"].get("under", ""),
-                                                     "about": about(m), "icon": m["icon"]}))
+                sec = {"id": where[1], "gene": m["id"], "route": m["route"],
+                       "name": m["anatomy"].get("name") or plain_name(m),
+                       "title": m["anatomy"].get("name") or page_title(m),
+                       "under": m["anatomy"].get("under", ""), "as": m["anatomy"].get("as", ""),
+                       "category": m["anatomy"].get("category", ""),
+                       "about": about(m), "icon": m["icon"]}
+                rows.append((m["anatomy"]["order"], sec))
+                if m["nav"].get("under") == gid:
+                    nested.append((m["nav"]["order"], sec))
+        rows.sort(key=lambda r: r[0])
+        lists = [{"id": "", "name": "", "rows": [row for _, sec in rows for row in section_rows(sec)]}]
+        if gid == CATEGORISED:
+            lists = []
+            for cid, cname in CONNECTION_CATEGORIES:
+                here = [(at, row) for at, sec in rows if sec["category"] == cid for row in section_rows(sec)]
+                for gene, category, at, name, says in CONNECTION_LINKS:
+                    m = BY_ID.get(gene)
+                    if category == cid and m and shown(m, switch_on):
+                        here.append((at, {"section": "", "item": "", "route": m["route"], "name": name,
+                                          "about": says, "icon": m["icon"]}))
+                lists.append({"id": cid, "name": cname,
+                              "rows": [row for _, row in sorted(here, key=lambda r: r[0])]})
         out.append({"id": gid, "name": gname, "route": f"{ANATOMY_ROOT}/{gid}", "icon": ANATOMY_ICONS[gid],
-                    "sections": [row for _, row in sorted(rows, key=lambda r: r[0])]})
+                    "sections": [sec for _, sec in rows], "lists": lists,
+                    "nested": [{k: sec[k] for k in ("id", "name", "route", "icon")}
+                               for _, sec in sorted(nested, key=lambda r: r[0])]})
     return out
 
 

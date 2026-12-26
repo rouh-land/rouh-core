@@ -1,17 +1,26 @@
-{% if SUBSCRIPTIONS.may %}<section id="subscriptions" class="subscriptions" aria-labelledby="subscriptionsHeading">
-  <div class="subscriptions-head"><div><h3 id="subscriptionsHeading">Subscriptions and keys</h3>
-    <p class="settings-help">Sign Claude Code in below with your Claude plan, and Rouh's background work runs on that plan at no cost per use. To sign in: press Sign in under Claude Code, open Claude's page, copy the code it shows, paste it in the box and press Finish sign-in. Only what must answer at once, such as phone calls and memory's own reading, still costs per use on a key; <a href="/anatomy/behaviour/models">Models</a> lists each one. Your ChatGPT plan runs Codex jobs. This is what Anthropic and OpenAI allow today, and it can change.</p></div>
-    <button type="button" class="ctl small" id="subscriptionsRefresh">Refresh</button></div>
-  <div class="subscription-grid">
-    {% if SUBSCRIPTIONS.worker %}<article class="subscription-card" data-provider="claude" aria-labelledby="subscriptionClaude">
-      <h4 id="subscriptionClaude">Claude Code</h4><div class="subscription-body"><p role="status">Reading the worker's sign-in…</p></div>
-    </article>
-    <article class="subscription-card" data-provider="codex" aria-labelledby="subscriptionCodex">
-      <h4 id="subscriptionCodex">Codex</h4><div class="subscription-body"><p role="status">Reading the worker's sign-in…</p></div>
-    </article>{% endif %}
-    <article class="subscription-card" data-provider="google" data-has="{{ SUBSCRIPTIONS.google|yesno:'1,' }}" aria-labelledby="subscriptionGoogle">
-      <h4 id="subscriptionGoogle">Google Gemini</h4><div class="subscription-body"><p role="status">Reading the Google key…</p></div>
-    </article>
+{% comment %} Settings, Connections, LLMs: each AI company's own page, at /anatomy/connections/ai/<company>
+     (`rouh/ai_companies.py`), one shown at a time: its plan's sign-in, where it has one and this Rouh
+     signs in to plans (`SUBSCRIPTIONS.worker`), then its key. The keys' rows are Models' own, drawn
+     here by the same code (`providersDraw`); Google's is the card with its steps and its check. {% endcomment %}
+<div class="settings-section" data-section="ai" hidden>
+  <div id="subscriptions" class="ai-pages">
+    {% for c in AI_COMPANIES %}<div class="ai-page" data-company="{{ c.id }}" hidden>
+      {% if c.plan and SUBSCRIPTIONS.worker %}<section class="setting-card subscription-card" data-provider="{{ c.plan }}" aria-labelledby="aiPlan-{{ c.id }}">
+        <div class="ai-top"><h4 id="aiPlan-{{ c.id }}">{{ c.plan_name }}</h4><button type="button" class="ctl small ai-refresh">Refresh</button></div>
+        <p class="settings-help ai-for">{{ c.plan_does }}</p>
+        <div class="subscription-body"><p role="status">Reading the sign-in…</p></div>
+      </section>{% endif %}
+      {% if c.id == "gemini" and SUBSCRIPTIONS.may %}<section class="setting-card subscription-card" data-provider="google" data-has="{{ SUBSCRIPTIONS.google|yesno:'1,' }}" aria-labelledby="aiKey-{{ c.id }}">
+        <h4 id="aiKey-{{ c.id }}">{{ c.key_name }}</h4>
+        <div class="subscription-body"><p role="status">Reading the key…</p></div>
+      </section>{% else %}<section class="setting-card" aria-labelledby="aiKey-{{ c.id }}">
+        <h4 id="aiKey-{{ c.id }}">{{ c.key_name }}</h4>
+        <p class="settings-help">{{ c.key_does }}</p>
+        <div class="prov-list ai-keys" data-ai-keys="{{ c.keys|join:' ' }}"></div>
+        <p class="settings-note ai-locked" hidden>Only an administrator of your organisation can change this.</p>
+      </section>{% endif %}
+    </div>
+    {% endfor %}
+    <p class="settings-help ai-models">Which AI answers what is picked on <a href="/anatomy/behaviour/models" data-settings-go="models">Models</a>.</p>
   </div>
-  {% if SUBSCRIPTIONS.worker %}<p class="settings-help">Claude Code and Codex do the long jobs. New jobs use the current sign-in. Existing jobs reload it before their next message; no manual restart is needed.</p>{% endif %}
-</section>{% endif %}
+</div>

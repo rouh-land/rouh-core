@@ -340,9 +340,10 @@ function geneRoute(/** @type {string} */ id) {
 window.RouhNav = { refresh: navRefresh, route: geneRoute };
 
 /* Anatomy's groups, each with its sections in the order its page stacks them, from the
-   gene manifests (`genes.anatomy`): {id, name, route, sections: [{id, name, gene, route}]}. */
+   gene manifests (`genes.anatomy`): {id, name, route, sections: [{id, name, gene, route}],
+   lists: its menu's lists of rows, five of them in Connections}. */
 function anatomyGroups() {
-  return /** @type {{id: string, name: string, route: string, sections: {id: string, name: string, title?: string, gene: string, route: string}[]}[]} */ (
+  return /** @type {{id: string, name: string, route: string, sections: {id: string, name: string, title?: string, gene: string, route: string}[], lists: {id: string, name: string, rows: {section: string, item: string, name: string, route: string}[]}[]}[]} */ (
     REG.anatomy || []);
 }
 

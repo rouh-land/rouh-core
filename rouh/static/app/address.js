@@ -881,6 +881,7 @@ function addrName() {
     // A section is a page of its own inside its group: "Payments - Money".
     // A group with one section is that section's page, named once (Your Rouh).
     if (SETTINGS.section && anatomyOnly(SETTINGS.page) === SETTINGS.section) return settingsGroupName(SETTINGS.page);
+    if (SETTINGS.section === 'ai') return $('settingsTitle').textContent + ' - Connections';
     if (SETTINGS.section) return settingsGroupName(SETTINGS.section) + ' - ' + settingsGroupName(SETTINGS.page);
     return settingsGroupName(SETTINGS.page) || 'Settings (Anatomy)';
   }

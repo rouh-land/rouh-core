@@ -18,9 +18,10 @@
     "cancel the email plan"
   ],
   "group": "machine",
-  "route": "/anatomy/rouh-mail/rouh-address",
+  "route": "/anatomy/connections/rouh-address",
   "anatomy": {
-    "order": 10,
+    "order": 5,
+    "category": "communication",
     "name": "Rmail"
   },
   "icon": "<rect x=\"3\" y=\"5.5\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3.5 7l8.5 6 8.5-6\"/><circle cx=\"18.5\" cy=\"17.5\" r=\"3\"/>",
@@ -49,7 +50,7 @@
       "rouhmail_messages"
     ],
     "jobs": [],
-    "remove": "Turn off the switch rouhmail_handling, and delete rouh/rouhmail_cases.py with its callers in rouh/mail_alerts.py, rouh/mail_cases.py, rouh/mail_outbox.py, rouh/tools.py, rouh/rouhmail.py and rouh/ghosts.py. Delete rouh/mail_sends.py with its callers (they judge send_mail alone again), rouh/rouhmail.py, rouh/rouhmail_key.py, rouh/web/rouhmail.py and its routes in rouh/project/urls.py, /api/rouhmail/wake in rouh/web/gate.py's TOKEN_PATHS, its start in rouh/runtime.py, rouh/models/rouhmail.py and its import, the Rouh Mail section in rouh/templates/rouh/index.html with rouh/static/rouhmailpage.js and rouhmailpage.css, its line in app/runs.js's settingsPages, its group in genes.ANATOMY, its line in rouh/anatomy.py's CHECKS, the rouh_mail tool in rouh/tools.py, rouh/toolsearch.py and rouh/untrusted.py, its row in CONTAINERS.md, PROTOCOL.md's section \"Rouh's own email address\", and this manifest; drop rouhmail_boxes and rouhmail_messages with a migration. The address itself is rouh.land's, and is given up there; end the upgrade first, on the page or from the link in its letters."
+    "remove": "Turn off the switch rouhmail_handling, and delete rouh/rouhmail_cases.py with its callers in rouh/mail_alerts.py, rouh/mail_cases.py, rouh/mail_outbox.py, rouh/tools.py, rouh/rouhmail.py and rouh/ghosts.py. Delete rouh/mail_sends.py with its callers (they judge send_mail alone again), rouh/rouhmail.py, rouh/rouhmail_key.py, rouh/web/rouhmail.py and its routes in rouh/project/urls.py, /api/rouhmail/wake in rouh/web/gate.py's TOKEN_PATHS, its start in rouh/runtime.py, rouh/models/rouhmail.py and its import, the Rouh Mail section in rouh/templates/rouh/index.html with rouh/static/rouhmailpage.js and rouhmailpage.css, its line in app/runs.js's settingsPages, its line in rouh/anatomy.py's CHECKS, the rouh_mail tool in rouh/tools.py, rouh/toolsearch.py and rouh/untrusted.py, its row in CONTAINERS.md, PROTOCOL.md's section \"Rouh's own email address\", and this manifest; drop rouhmail_boxes and rouhmail_messages with a migration. The address itself is rouh.land's, and is given up there; end the upgrade first, on the page or from the link in its letters."
   },
   "uses": {
     "tools": [

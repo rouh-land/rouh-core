@@ -1,4 +1,4 @@
-"""Rouh's own address on rouhmail.com, in Settings, Rmail (`rouh/rouhmail.py`).
+"""Rouh's own address on rouhmail.com, in Settings, Connections, Rmail (`rouh/rouhmail.py`).
 
     GET  /api/settings/rouh-address           the address, how it stands, and its newest mail
     POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now

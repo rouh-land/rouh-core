@@ -16,7 +16,8 @@
   "group": "machine",
   "route": "/anatomy/connections/dreame",
   "anatomy": {
-    "order": 36
+    "order": 36,
+    "category": "home"
   },
   "icon": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M8 5.5h8\"/>",
   "attaches_to": [],
