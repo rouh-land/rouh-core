@@ -618,6 +618,7 @@
     "rouh/web/people.py",
     "rouh/static/synapse.*",
     "rouh/static/personlinks.*",
+    "rouh/migrations/0337_calendar_since.py",
     "rouh/management/commands/synapse_attempt.py",
     "rouh/management/commands/synapse_bench.py",
     "rouh/management/commands/synapse_restore_drill.py",

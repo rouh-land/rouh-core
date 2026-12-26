@@ -5855,7 +5855,9 @@ class ToolRegistry(IntegrationTools, ClockworkTools):
             "instructions give the time on. A day alone, like 2026-09-25, is the whole "
             "of that day, as a start with no end or as an end; a time is "
             "2026-09-25T15:00. Left out, it lists the next seven days from the start of "
-            "today, or with text a year either side of today. Every event comes back "
+            "today, or with text a year either side of today: for further back, give a "
+            "start and an end, since memory may hold only the recent past of a calendar "
+            "and the calendar has all of it. Every event comes back "
             "with its time, its title, the calendar it is on, and the event id and "
             "calendar id the other calendar tools take; a repeating event comes back "
             "as each occurrence. It reads; it changes nothing.",

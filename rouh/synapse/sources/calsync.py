@@ -9,8 +9,15 @@ of kind `event` in his Synapse Master, kept as the calendar has it:
   `synapse.calendar_sync` each (migration 0083), found again every hour (`discover`), so a calendar shared
   later is kept without anybody asking. A calendar shared as free and busy only has no events to read: it
   has a row that says so and nothing else. One that leaves the list stops being read; what it had stays.
-- **The first time** a calendar is listed a page at a time, every event in it, past and future, with the
-  page token saved after each page, so a restart carries on from the page it was on. A repeating event is
+- **How far back.** The owner, 26 December 2026: "do 90 back and everything forward." Each event goes
+  through a paid model once, so a calendar first connected to a new Rouh is kept from `BACK_DAYS` before
+  that day (its row's `since`, set once and never moved) with everything ahead. Google's whole list is
+  still walked, which costs nothing, and `within` decides here what is kept: one rule for the first
+  listing, the changes and the night's check. An older event stays in the calendar and is read there when
+  somebody asks (`older_note` tells the model asking memory so). An event once kept is never let go for its age.
+  A Rouh that kept whole histories before that day has no `since` on its rows (migration 0337), and goes
+  on as it was, a calendar added to it later included.
+- **The first time** a calendar is listed a page at a time, every event in it, with the page token saved after each page, so a restart carries on from the page it was on. A repeating event is
   one item with its rule; an occurrence moved or changed on its own is an item of its own. Those items go
   on the queue's backfill lane, which never takes a slot live work needs.
 - **Then, every minute**, Google's sync token for that calendar is asked what changed since: new events,
@@ -34,9 +41,10 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 import threading
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from ... import clock
 from .. import db
@@ -58,6 +66,8 @@ DISCOVER_EVERY = 3600
 #: event's text is said in too. It was Sofia, written here, until 20 October 2026.
 RECONCILE_HOUR = 3
 ZONE = clock.DEFAULT
+#: How far back a calendar is kept from the day it was first connected to a new Rouh (days).
+BACK_DAYS = 90
 #: One event's text, at most.
 TEXT_MAX = 20_000
 
@@ -186,10 +196,13 @@ def discover(ds: dict, *, force: bool = False) -> dict:
         readable = c["access"] != "freeBusyReader"
         had = row_of(ds["id"], c["id"])
         if had is None:
-            db.run("INSERT INTO synapse.calendar_sync (dataset_id, calendar_id, name, access, enabled, state, error) "
-                   "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+            # A Rouh with a calendar kept whole (no `since`) is one from before 26 December 2026: it goes on so.
+            db.run("INSERT INTO synapse.calendar_sync (dataset_id, calendar_id, name, access, enabled, state, error, "
+                   "since) SELECT %s::uuid, %s, %s, %s, %s::boolean, %s, %s, CASE WHEN EXISTS (SELECT 1 FROM synapse.calendar_sync "
+                   "WHERE dataset_id = %s::uuid AND since IS NULL) THEN NULL ELSE %s::timestamptz END ON CONFLICT DO NOTHING",
                    (str(ds["id"]), c["id"], c["name"], c["access"], readable, "" if readable else "busy only",
-                    "" if readable else "shared as free and busy only, so its events cannot be read"))
+                    "" if readable else "shared as free and busy only, so its events cannot be read",
+                    str(ds["id"]), _now() - timedelta(days=BACK_DAYS)))
             if readable:
                 added.append(c["name"])
         else:
@@ -241,6 +254,60 @@ def _moment(part: dict | None) -> tuple[str, datetime | None, bool]:
             d = date.fromisoformat(part["date"])
             return part["date"], datetime(d.year, d.month, d.day, tzinfo=ZONE), True
     return "", None, False
+
+
+def _repeats_reach(rules: list[str], start: datetime, lasts: timedelta, since: datetime) -> bool:
+    """Whether a repeating event still happens after `since`. One that cannot be worked out counts as doing so:
+    an event kept for nothing costs a fraction of a cent, one left out is a meeting forgotten."""
+    from dateutil.rrule import rrulestr
+
+    edge = since - lasts
+    for line in rules:
+        name, _, rule = str(line).partition(":")
+        name = name.split(";")[0].strip().upper()
+        if name == "RDATE":
+            days = re.findall(r"\d{8}", rule)
+            if not days or max(days) >= edge.strftime("%Y%m%d"):
+                return True
+        if name != "RRULE":
+            continue
+        until = re.search(r"UNTIL=(\d{8})", rule, re.I)
+        if until:
+            # A day of slack, for the clock the day was said on.
+            if until.group(1) >= (edge - timedelta(days=1)).strftime("%Y%m%d"):
+                return True
+        elif re.search(r"COUNT=\d+", rule, re.I):
+            try:
+                if any(at >= edge for at in rrulestr(rule, dtstart=start)):
+                    return True
+            except (ValueError, TypeError, OverflowError):
+                return True
+        else:
+            return True
+    return False
+
+
+def within(raw: dict, since: datetime | None) -> bool:
+    """Whether an event is one this calendar keeps: it ends after `since`, or repeats past it. No `since` is
+    a calendar kept whole, and an event with no time is kept."""
+    if since is None:
+        return True
+    _text, start, _ = _moment(raw.get("start"))
+    _text, end, _ = _moment(raw.get("end"))
+    if start is None or (end or start) > since:
+        return True
+    return _repeats_reach(raw.get("recurrence") or [], start, max((end or start) - start, timedelta(0)), since)
+
+
+def older_note(ds_id: str) -> str:
+    """What a model asking memory is told where calendars are kept from a day on, or "" where they are whole."""
+    since = db.value("SELECT max(since) FROM synapse.calendar_sync WHERE dataset_id = %s", (str(ds_id),))
+    if since is None:
+        return ""
+    day = since.astimezone(ZONE)
+    return (f"Calendar events that ended before {day.day} {day.strftime('%B %Y')} may not be in memory. They are still "
+            "in the calendar: when the question reaches further back, look there with list_calendar_events, giving "
+            "it a start and an end, before saying there was none.")
 
 
 def _said_when(start: datetime | None, end_text: str, all_day: bool) -> str:
@@ -334,7 +401,8 @@ def _item(ds_id: str, key: str) -> dict | None:
 
 
 def apply(ds: dict, raw: dict, calendar: dict, *, lane: str, by: str, out: dict, owner_email: str = "") -> None:
-    """One event from Google: stored, stored again when it changed, deleted when it went. Never raises."""
+    """One event from Google: stored, stored again when it changed, deleted when it went. One from before the
+    calendar's `since` that is not here already is left in the calendar. Never raises."""
     from .. import datasets, ingest
 
     cal_id = str(calendar.get("calendar_id") or calendar.get("id") or "")
@@ -360,6 +428,9 @@ def apply(ds: dict, raw: dict, calendar: dict, *, lane: str, by: str, out: dict,
             got = ingest.edit(ds, str(old["id"]), {k: v for k, v in payload.items()
                                                     if k not in ("kind", "source", "source_key")}, by=by)
             out["changed" if got.get("ok") else "failed"] = out.get("changed" if got.get("ok") else "failed", 0) + 1
+            return
+        if not within(raw, calendar.get("since")):
+            out["older"] = out.get("older", 0) + 1
             return
         me = datasets.me(ds)
         got = ingest.store(ds, {**payload, "readers": [me], "owner": me}, by=by, lane=lane)
@@ -439,7 +510,8 @@ def read_changes(ds: dict, row: dict) -> dict:
 
 
 def reconcile(ds: dict, row: dict, *, by: str = "nightly") -> dict:
-    """The calendar's whole list against Synapse's items of it: what is missing stored, what is gone deleted."""
+    """The calendar's whole list against Synapse's items of it: what is missing stored, what is gone deleted.
+    What is older than the calendar's `since` and not here is not missing."""
     from .. import ingest
 
     cal, who = _open(ds)
@@ -458,9 +530,11 @@ def reconcile(ds: dict, row: dict, *, by: str = "nightly") -> dict:
         "SELECT id, source_key, deleted_at FROM synapse.item WHERE dataset_id = %s AND source = %s AND "
         "left(source_key, %s) = %s AND strpos(source_key, '#gone-') = 0",
         (str(ds["id"]), SOURCE, len(prefix_of(row["calendar_id"])), prefix_of(row["calendar_id"])))}
-    out: dict = {"by": by, "at": _now().isoformat(), "calendar": len(google),
+    unknown = [k for k in google if k not in have]
+    missing = [k for k in unknown if within(google[k], row.get("since"))]
+    older = len(unknown) - len(missing)
+    out: dict = {"by": by, "at": _now().isoformat(), "calendar": len(google) - older, "older": older,
                  "synapse": sum(1 for r in have.values() if r["deleted_at"] is None)}
-    missing = [k for k in google if k not in have]
     extra = [k for k, r in have.items() if k not in google and r["deleted_at"] is None]
     done: dict = {}
     for k in missing:
@@ -603,11 +677,12 @@ def health(ds_id: str) -> list[dict]:
                     "enabled": r["enabled"], "state": r["state"] or "not started", "listed": r["listed"],
                     "listed_at": r.get("listed_at"), "last_read_at": r.get("last_read_at"), "last_ok_at": ok,
                     "counts": r.get("counts") or {}, "error": r.get("error") or "", "failures": r["failures"],
+                    "since": r.get("since"),
                     "stale": stale, "kept": items.get("kept") or 0, "read_by_model": items.get("read") or 0,
                     "deleted_in_synapse": items.get("deleted") or 0, "reconcile": r.get("reconcile") or {},
                     "last_reconcile_at": r.get("last_reconcile_at")})
     return out
 
 
-__all__ = ["SOURCE", "apply", "beat", "beat_one", "discover", "health", "key_of", "list_first", "payload_of",
-           "read_changes", "reconcile", "row_of", "rows", "start", "wake"]
+__all__ = ["SOURCE", "apply", "beat", "beat_one", "discover", "health", "key_of", "list_first", "older_note",
+           "payload_of", "read_changes", "reconcile", "row_of", "rows", "start", "wake", "within"]

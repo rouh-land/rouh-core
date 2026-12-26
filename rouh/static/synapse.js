@@ -1203,9 +1203,18 @@
   // Every calendar Rouh's Google account can read, kept in Synapse Master (rouh/synapse/calsync.py).
   function homeCalendar(c) {
     var card = el('section', 'syn-card syn-mail');
-    add(card, el('h4', null, 'Calendar'), el('p', 'syn-note', 'Every event on every calendar Rouh’s Google account can ' +
-      'read is kept in Synapse (Memory) Master, past and future: its own calendars and each one shared with it, found again every ' +
-      'hour. Changes are read every ' + Math.round(c.poll_seconds || 60) + ' seconds; an event deleted in the calendar is ' +
+    // A Rouh from before 26 December 2026 keeps its calendars whole; a newer one from a day on (`since`).
+    var recent = !(c.calendars || []).some(function (x) { return !x.since; });
+    var days = {};
+    (c.calendars || []).forEach(function (x) { if (x.since) days[day(x.since)] = true; });
+    days = Object.keys(days);
+    var from = days.length === 1 ? days[0] + ', 90 days before they were connected'
+      : days.length ? '90 days before each was connected' : '90 days before they are connected';
+    add(card, el('h4', null, 'Calendar'), recent && el('p', null, 'Rouh remembers your calendars from ' + from +
+      ', with everything ahead. Older events stay in the calendar, and Rouh looks there when you ask about them.'),
+      el('p', 'syn-note', (recent ? '' : 'Every event on every calendar Rouh’s Google account can read is kept in Synapse ' +
+        '(Memory) Master, past and future: its own calendars and each one shared with it, found again every hour. ') +
+      'Changes are read every ' + Math.round(c.poll_seconds || 60) + ' seconds; an event deleted in the calendar is ' +
       'deleted here, and every night each calendar’s whole list is checked against Synapse (Memory)’s. Nothing here writes to a ' +
       'calendar. You are the only reader.'));
     if (!c.id) { card.appendChild(say('There is no Synapse (Memory) Master yet.', 'note')); return card; }
@@ -1230,7 +1239,8 @@
         (r.missing || r.extra ? ', ' + count(r.missing) + ' stored, ' + count(r.extra) + ' deleted' : ', the same') : 'not yet';
       var rows = [[rowLabel('Now'), state]];
       if (x.enabled) {
-        rows.push([rowLabel('Kept here'), plural(x.kept, 'event') + ', ' + count(x.read_by_model) + ' read by the model' +
+        rows.push([rowLabel('Kept here'), plural(x.kept, 'event') + (x.since ? ' since ' + day(x.since) : '') + ', ' +
+          count(x.read_by_model) + ' read by the model' +
           (x.deleted_in_synapse ? ', ' + count(x.deleted_in_synapse) + ' deleted in Synapse (Memory) on purpose' : '')]);
         rows.push([rowLabel('Checked against the calendar'), checked]);
       }

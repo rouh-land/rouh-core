@@ -158,16 +158,33 @@ def _library_words() -> str:
     return "every meeting in the meeting library with its transcript, " if meetings.visible("meeting_search") else ""
 
 
+def _older_events(ds: dict) -> str:
+    """Where the calendar's older events are, for an answer from memory; "" where memory has them all, and for
+    somebody limited to what they may see, who has no calendar to be sent to."""
+    if _limit() is not None:
+        return ""
+    from .sources import calsync
+
+    try:
+        return calsync.older_note(ds["id"])
+    except Exception:  # noqa: BLE001 - a line of help is never worth the answer
+        log.exception("how far back the calendars go could not be read")
+        return ""
+
+
 def master_block() -> str:
     """For every chat that is not Synapse's: what Synapse Master is and how Rouh uses it."""
     ds = master_for_turn()
     if not ds:
         return ""
+    older = _older_events(ds)
     return (
         f"Synapse Master: your own memory in Synapse, the dataset \"{ds['name']}\": every task "
         "of the person's, with its state, project, the step's ask and outcome and its notes, kept in step with "
         "the tasks every ten minutes, with what is inside them (files, chats, cards), every chat, Rouh's email, every "
-        "event on every calendar Rouh can read (past and future, kept in step every minute), " + _library_words() +
+        "event on every calendar Rouh can read (" + ("all that is ahead and what was recent when it was connected" if older
+                                                  else "past and future") +
+        ", kept in step every minute), " + _library_words() +
         "and everyone the person knows. Use it to remember: when the person asks about past work, a task, a decision, who someone "
         "is, when they last met someone or what happened, call synapse_query with the "
         "question and read what it brings back (it answers with the memory itself, cited by number; quote it, "
@@ -187,7 +204,7 @@ def master_block() -> str:
         "asks a later item answered (by itself, each with Undo), and keeps merges of duplicates, rules that are "
         "facts and sensitivity changes waiting for the person; synapse_dream reads a night (\"what did last night's "
         "dream do\": action read, night latest), what waits (action waiting), or runs one now (action run), and the "
-        "lab's Dreams page shows each night.")
+        "lab's Dreams page shows each night." + (f" {older}" if older else ""))
 
 
 def prompt_block(chat_id: str) -> str:
@@ -540,7 +557,7 @@ def find(args, emit=None):
     _for_the_turn("synapse_find", ds, words=" ".join(words)[:200], ms=int((time.monotonic() - began) * 1000),
                   count=len(rows), ids=[str(r["id"]) for r in rows])
     if not rows:
-        return f"Nothing holds every one of: {' '.join(words)}."
+        return " ".join(filter(None, (f"Nothing holds every one of: {' '.join(words)}.", _older_events(ds))))
     return _found_lines(rows)
 
 
@@ -738,10 +755,11 @@ def query(args, emit=None):
                   cost=float(q.get("cost_usd") or 0))
     if outside:
         text = recall.handed_text(pack)
+        older = _older_events(ds)
         return (f"Query {str(q['id'])[:8]}: {len(found)} items, about {tx.handed(text):,} tokens, in "
                 f"{q.get('ms_total')} ms. The memory it found, best first in each group, numbered (cite by "
                 f"number). For more, ask again more narrowly, or synapse_find an item's words or its id to read "
-                f"it whole:\n" + text)
+                f"it whole.{' ' + older if older else ''}\n" + text)
     lines = [f"Query {str(q['id'])[:8]} asked as {people.name_of(q['asker'])}, {q['mode']}; pack of {len(found)} items, "
              f"{pack.get('tokens', 0)} tokens of {walk.get('budget')}; walk stopped because {walk.get('stop')}; "
              f"{walk.get('expansions')} expansions; {q.get('ms_pack')} ms to the pack, ${float(q.get('cost_usd') or 0):.4f}.",
