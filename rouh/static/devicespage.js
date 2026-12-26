@@ -150,7 +150,7 @@
       return [`${w.name} asks to connect. `, "Confirm it below if it is yours."];
     }
     if (pairing && pairing.expires_at > now() && inApp) return ["One moment. ", "This device is almost ready."];
-    if (pairing && pairing.expires_at > now()) return ["Scan the code below with your phone, open it in Rouh for Mac, or copy it for Rouh in Your Browser. ", "It works once, for 5 minutes."];
+    if (pairing && pairing.expires_at > now()) return ["Scan the code below with the Rouh app, open it in Rouh for Mac, or copy it for Rouh in Your Browser. ", "It works once, for 5 minutes."];
     if (pairing) return ["The code ran out before a device used it. ", "Make a new one when your device is ready."];
     if (!phones.length) return ["No device here yet. ", "Sign in to your Rouh in the Rouh app on your phone, or press Add device."];
     // Come in within the last ten minutes: said on every screen but its own, so nobody comes in unseen.
@@ -232,8 +232,9 @@
           gone
             ? el("p", { class: "dv-clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
             : el("ol", { class: "dv-steps" },
-                el("li", { text: "On your phone, open the Rouh app. Press I have a Rouh, then Scan a code or type an address." }),
-                el("li", { text: "Press Scan the code and point it at this one. The phone is then signed in." })),
+                el("li", {}, "Open the Rouh app on the phone. No app yet? It is in testing: ask the Rouh team for an invite first."),
+                el("li", {}, "Press ", el("strong", { text: "I have a Rouh" }), ", then ", el("strong", { text: "Scan a code or type an address" }), "."),
+                el("li", {}, "Press ", el("strong", { text: "Scan the code" }), " and point it at this one. The phone is then signed in.")),
           // A Mac cannot scan its own screen: Rouh for Mac takes the same code as a link.
           gone ? null : el("div", { class: "dv-mac" },
             el("p", { class: "dv-clock-words" }, el("strong", { text: "On a Mac or in Chrome: " }),
