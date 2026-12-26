@@ -3249,7 +3249,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { boxAt, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxComing, boxFit, boxGive, boxGo, boxHold, boxWhose, boxWords, BOX_NEW, boxSent, sendUploaded, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { boxAt, macApp, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxComing, boxFit, boxGive, boxGo, boxHold, boxWhose, boxWords, BOX_NEW, boxSent, sendUploaded, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

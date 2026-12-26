@@ -6,7 +6,7 @@
 import { actBtn, cardInAnswer, cardInLiveAnswer, copyFrom, dropEmpty, scrollDown, stopTheTurn, T,
   putBackNow, stillSpeaking, turnIsRunning } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
-import { $, chatsListOn, clamp, el, esc, linkTo, scrollerUnsettled, siloChip, siloChips } from 'app/helpers.js';
+import { $, browserTakes, chatsListOn, clamp, el, esc, linkTo, scrollerUnsettled, siloChip, siloChips } from 'app/helpers.js';
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { demoFrame } from 'app/demo.js';
@@ -31,8 +31,8 @@ import { ASK, askDelete, askFromPage, briefClose, briefViewing, BROWSE_ROOT, bro
   tasksFrame, tasksUp, tasksViewing } from 'app/runs.js';
 import { chatById, chatIsTask, CHATS, openChat } from 'app/chats.js';
 import { findShow } from 'app/search.js';
-import { ADDR, ADDR_BROWSER, addrAsk, addrLetGo, addrOnCanvas, addrRead, addrTouch, navGo, placeFrom, placeRef } from 'app/address.js';
-import { BOX_NEW, boxGive, canvasIsWanted, canvasShown, chatIsWanted, growInput, input, narrow, paintPaneButton, pane, sendTyped,
+import { ADDR, ADDR_BROWSER, addrAsk, addrBesideChat, addrLetGo, addrOnCanvas, addrRead, addrTouch, navGo, placeFrom, placeRef } from 'app/address.js';
+import { BOX_NEW, boxGive, canvasIsWanted, canvasShown, chatIsWanted, growInput, input, macApp, narrow, paintPaneButton, pane, sendTyped,
   setPane } from 'app/controls.js';
 import { attSize, editorOpen } from 'app/attachments.js';
 import { gtBoardClose, gtFromPage, gtOver } from 'app/feedback.js';
@@ -3933,6 +3933,31 @@ function goToAddress(path, query) {
   addrAsk();
   return true;
 }
+
+/* A link to a page of Rouh's own, written in a message, opens here.
+
+   Petar, 26 December 2026, of the link to a page in a finished job's report: "on the native app it doesn't
+   do anything - it simply refreshes the app to the same page". The link was a plain one (`mdInline`), so a
+   press loaded the whole of Rouh again at the page's address: seconds of nothing, and then the page's own
+   chat in place of the one the link was in. So it is opened as every other address is, beside the chat it
+   was pressed in, at the place it names (`#item-23-v5`), and nothing is loaded again.
+
+   Written whole, `https://<this Rouh>/...`, a link asks for a new tab. A browser gives it one; Rouh for Mac
+   and the phone apps have no tabs and loaded it over Rouh, so there it opens here too. What the page has no
+   place for (a file, a page the server draws by itself) goes on as the link it is. */
+document.addEventListener('click', function (e) {
+  if (e.defaultPrevented || browserTakes(e) || e.altKey) return;
+  var t = /** @type {Element|null} */ (e.target);
+  var a = t && t.closest ? /** @type {HTMLAnchorElement|null} */ (t.closest('#transcript .turn a[href]')) : null;
+  if (!a || a.hasAttribute('data-inapp') || a.hasAttribute('download')) return;
+  if (a.target && a.target !== '_self' && !macApp() && !/RouhMobile\//.test(navigator.userAgent || '')) return;
+  var raw = a.getAttribute('href') || '', u;
+  if (!raw || raw.charAt(0) === '#') return;
+  try { u = new URL(raw, location.href); } catch (err) { return; }
+  // Asked of the address alone: with a chat beside it, any address at all reads as that chat's.
+  if (u.origin !== location.origin || !addrRead(workspaceAddress(u.pathname, u.search), '')) return;
+  if (goToAddress(addrBesideChat(u))) e.preventDefault();
+});
 
 /* Rouh's address for a path under `/workspace/`, and any other path as it
    is: the workspace's top is the task browser, an object's own page

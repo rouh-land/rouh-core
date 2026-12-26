@@ -784,6 +784,16 @@ function addrWithStrip(addr) {
   return addr + (addr.indexOf('?') === -1 ? '?' : '&') + 'strip=' + encodeURIComponent(tip);
 }
 
+/** The address a link in a message names, with the conversation it was pressed in kept beside it, as the
+    address bar would say it: a page opened from a message is read beside that message. A link that names
+    a conversation, or one beside its page, goes as it is written. @param {URL} u @returns {string} */
+function addrBesideChat(u) {
+  var to = u.pathname + u.search;
+  var here = CHATS && CHATS.active && !ADDR.front && !/^\/chat\//.test(u.pathname) && !u.searchParams.has('chat');
+  if (here) to = addrWithStrip(to + (u.search ? '&' : '?') + 'chat=' + encodeURIComponent(CHATS.active));
+  return to + u.hash;
+}
+
 /* Chats, the list of every chat (app/chathome.js), is a screen of its own on the chat side, so it has an
    address of its own: what is beside it, with `chats=1` after it (`/task/<folder>?chat=<id>&chats=1`), and
    at the front door `/` alone, which is Chats already. Opening it is a step forward like any other screen,
@@ -2709,5 +2719,5 @@ function frontDoorGo() {
 }
 
 export { navCan, navNextName, navEntry, navGo, navList, navRename, NAV, placeFrom, placeRef, FACE_STATE,
-  addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
+  addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrBesideChat, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatLost, freshChatOpened };

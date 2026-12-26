@@ -26,7 +26,7 @@ import { goToAddress, newChatSaying } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, ownName, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
 import { $, el, holdHelpLive, laterOf } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
-import { addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
+import { addrBesideChat, addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE, findShow } from 'app/search.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS, plainError } from 'app/notices.js';
 import { CANVAS, canvasLoad, copyText, threadName, WS } from 'app/runs.js';
@@ -4209,7 +4209,9 @@ function brightBack(canvas) {
   if (canvas || !BRIGHT_PLAIN || location.hash || !last || !last.p) return false;
   if (BRIGHT_CHAT_NAMED && narrow()) return false;
   if (Date.now() - Number(last.at || 0) > 12 * BRIGHT_HOUR) return false;
-  if (!goToAddress(String(last.p))) return false;
+  // Beside the chat the address names, which stays: a page alone opens its task's own chat, so a reload
+  // of a chat read beside another task's page came back to that task's chat (26 December 2026).
+  if (!goToAddress(addrBesideChat(new URL(String(last.p), location.href)))) return false;
   BRIGHT_BACK = { p: String(last.p), at: Date.now(), told: false };
   return true;
 }
