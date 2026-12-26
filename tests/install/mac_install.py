@@ -22,6 +22,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,13 +37,24 @@ ENV = {**os.environ, "DOCKER_HOST": f"unix://{Path.home()}/.colima/rouh/docker.s
 HANDS = "/tmp/hands"
 
 
-#: The one-time link Open Rouh opens (rouh/web/setup_api.py, open_rouh), on the new Rouh's own web address, for a browser this can read.
-LINK = """
-import json
-from rouh import relay
-from rouh.web import firstrun
-print(json.dumps({"link": relay.signin_link(firstrun.the_owner(), "open")["link"]}))
-"""
+def way_in(fi) -> str:
+    """What Open Rouh opens, asked for as the app asks (rouh/web/setup_api.py, open_rouh): a one-time link on the new Rouh's
+    own web address, for a browser this can read."""
+    got = fi.as_user("mac", "docker", "exec", "-w", "/code", fi.container("mac", "core"), "python", "manage.py", "setup_code")
+    code = (got.stdout.strip().splitlines() or [""])[-1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,}", code):
+        raise Stop("Rouh gave no setup code: " + (got.stdout + got.stderr)[-200:])
+    fi.HIDE.append(code)
+    end = time.time() + 150
+    while True:
+        with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8420/setup/api/open", b"{}", {
+                "Content-Type": "application/json", "Authorization": f"Bearer {code}"}), timeout=60) as r:
+            doc = json.load(r)
+        if doc.get("where") == "relay":
+            return doc["url"]
+        if time.time() > end:
+            raise Stop("the new Rouh's own web address was not reachable, so Open Rouh had only this Mac's own")
+        time.sleep(5)
 
 
 class Stop(Exception):
@@ -254,12 +266,10 @@ def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     me.press("Open Rouh")               # as a person does, in the Mac's own browser
     time.sleep(15)
     me.shot("opened")
-    said = fi.as_user("mac", "docker", "exec", "-w", "/code", fi.container("mac", "core"), "python", "manage.py", "signin_link", fi.EMAIL)
-    me.say("manage.py signin_link:", "gave a link" if "http" in said.stdout else (said.stdout + said.stderr)[-300:])
     asked = fi.in_rouh("mac", fi.MODEL)
     if "haiku" not in asked["model"]:
         raise Stop(f"the chat would be answered by {asked['model']}, not by the cheapest model, so nothing was asked")
-    link = fi.in_rouh("mac", LINK)["link"]
+    link = way_in(fi)
     began = time.time()
     result["reply"] = fi.first_reply(link, a.out, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
     result["reply_seconds"] = round(time.time() - began)
