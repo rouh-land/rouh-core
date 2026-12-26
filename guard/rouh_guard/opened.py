@@ -41,6 +41,9 @@ from .doctor import healthy
 log = logging.getLogger("rouh-guard")
 
 EVERY = float(os.environ.get("ROUH_GUARD_OPEN_EVERY", "10"))
+#: Files of the version that runs are put right this often in an hour at most, this many seconds apart: a disk
+#: that goes on losing them does not have Rouh start again for ever.
+WHOLE_MOST, WHOLE_APART = 5, 180
 #: Looks that fail in a row before the screen is said not to open, and the seconds between them.
 LOOKS, AGAIN = 3, float(os.environ.get("ROUH_GUARD_OPEN_AGAIN", "20"))
 #: How often a newer release is looked for while the screen does not open; and otherwise, for the recovery page.
@@ -340,6 +343,11 @@ class Opened:
             return
         m = self.mark(cur["n"])
         if m.get("failed") and not m.get("again"):
+            # Files that go missing again after they were put right once are put right again.
+            if time.monotonic() >= self.next_look:
+                self.next_look = time.monotonic() + AGAIN
+                if await self._whole(cur, m):
+                    return
             await self.mend(cur, m)
             return
         if m.get("opened") and not m.get("again"):
@@ -389,10 +397,15 @@ class Opened:
 
     async def _whole(self, cur: dict, m: dict) -> bool:
         """Files of this very version that are missing or changed, put right; whether that is being done."""
-        if _now() - float(m.get("whole") or 0) > 3600 and not await asyncio.to_thread(self.changes.clean):
+        lately = [t for t in m.get("whole_at") or [] if _now() - t < 3600]
+        if len(lately) < WHOLE_MOST and not await asyncio.to_thread(self.changes.clean):
+            if lately and _now() - lately[-1] < WHOLE_APART:
+                # Just put right, or being so: a missing file is no reason to go back a version.
+                self.next_look = time.monotonic() + AGAIN
+                return True
             # Files of this very version are missing or changed. The start puts them right (``Changes.verify``,
             # which keeps what was there on a branch of its own), and then it is looked at again.
-            m.update(whole=_now(), again=True)
+            m.update(whole_at=[*lately, _now()], again=True)
             m.pop("failed", None)
             self.fails.pop(cur["n"], None)
             self.next_look = time.monotonic() + AGAIN
