@@ -10028,7 +10028,7 @@ function settingsPages(section) {
                 shipping: window.RouhShipping, services: window.RouhServices, signups: window.RouhSignups,
                 cloudflare: window.RouhCloudflare, keys: window.RouhKeys, slack: window.RouhSlack,
                 discord: (window.RouhChatApps || {}).discord, signal: (window.RouhChatApps || {}).signal,
-                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, robot: window.RouhRobot, mcp: window.RouhMcp,
+                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, 'robot-setup': window.RouhRobot, mcp: window.RouhMcp,
                 'draft-edits': window.RouhDraftEdits, 'mini-me': window.RouhChief, 'help-texts': window.RouhHelpTexts,
                 'gene-pool': window.RouhGenes, changes: window.RouhChanges, silos: window.RouhSilos,
                 stats: window.RouhStats, keeps: window.RouhKeeps, backups: window.RouhBackups, gates: window.RouhGates, permissions: window.RouhPermissions, offline: window.RouhOfflinePanel, 'this-rouh': window.RouhBirth,
@@ -10119,7 +10119,9 @@ window.RouhAnatomy = { repaint: function () { if (SETTINGS.open && !SETTINGS.pag
 
 function anatomyBoardDraw() {
   var facts = /** @type {Record<string, string[]>} */ ({});
+  var fine = /** @type {Record<string, string>} */ ({});
   (BOARD.groups || []).forEach(function (g) {
+    fine[g.id] = g.fine || 'All fine';
     facts[g.id] = (g.facts || []).map(function (f) { return String(f.text || ''); });
   });
   var off = window.RouhOffline;
@@ -10133,7 +10135,7 @@ function anatomyBoardDraw() {
     box.textContent = '';
     lines[i].classList.toggle('needs', said.length > 0);
     if (!BOARD.groups && !said.length) continue;
-    if (!said.length) { box.appendChild(el('span', 'anatomy-fine', 'All fine')); continue; }
+    if (!said.length) { box.appendChild(el('span', 'anatomy-fine', fine[lines[i].dataset.group || ''] || 'All fine')); continue; }
     said.forEach(function (text) { box.appendChild(el('span', 'anatomy-fact', text)); });
   }
 }

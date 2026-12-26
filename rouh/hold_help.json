@@ -383,12 +383,12 @@
   },
   "nav:robot": {
    "name": "Robot",
-   "say": "A robot is a small computer in the room that you talk to. With one connected, this opens your Robot Chat: what you said to it and what it answered. With none, it opens a page that explains what one needs and how to connect it.",
+   "say": "If you have a robot, and you connect it to Rouh, this would be your direct communication chat.",
    "guide": [
     "robot"
    ],
    "first": {
-    "say": "With a robot connected, your chat with it. With none, a page that explains what a robot is and how to connect one."
+    "say": "If you have a robot, and you connect it to Rouh, this would be your direct communication chat."
    },
    "area": "menu",
    "where": "in the menu's list of pages"
@@ -1609,12 +1609,12 @@
     "#robotRow"
    ],
    "name": "Robot",
-   "say": "A robot is a small computer in the room that you talk to, and Rouh answers out loud. With one connected, this opens your Robot Chat: what you said to it and what it answered. With none, it opens a page that explains what one needs and how to connect it.",
+   "say": "If you have a robot, and you connect it to Rouh, this would be your direct communication chat.",
    "guide": [
     "robot"
    ],
    "first": {
-    "say": "With a robot connected, opens your Robot Chat. With none, opens a page that explains what a robot is and how to connect one."
+    "say": "If you have a robot, and you connect it to Rouh, this would be your direct communication chat."
    },
    "area": "chat",
    "where": "as a row under the menu button"
@@ -6727,6 +6727,22 @@
    "first": {
     "say": "Settings, Money"
    }
+  },
+  "anatomy:robot": {
+   "at": [
+    "#nav-anatomy-robot"
+   ],
+   "name": "Robot in Settings",
+   "area": "settings",
+   "say": "Explains how talking to Rouh through a robot works: the robot, the projector screen and the control centre, the hardware each one needs, and which you can set up today. You set up a robot here, see whether yours is connected, or disconnect it.",
+   "guide": [
+    "robot",
+    "topic:settings"
+   ],
+   "first": {
+    "say": "How a robot works with Rouh, what you need to buy, and where to set one up."
+   },
+   "where": "in Settings"
   },
   "anatomy:meta": {
    "at": [
@@ -28315,6 +28331,48 @@
    ],
    "line": "Download the program for a robot",
    "area": "settings",
+   "own_name": true
+  },
+  "s4-robot-start": {
+   "at": [
+    "#rbtPage .rbt-start"
+   ],
+   "name": "Set up a robot",
+   "say": "Goes down this page to where you connect a robot, with what your Rouh still needs first and what to do on the robot itself.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Go to the steps for a robot",
+   "area": "settings",
+   "where": "in Settings, Robot"
+  },
+  "s4-robot-part": {
+   "at": [
+    "#rbtPage .rbt-one",
+    "#rbtPage .rbt-parts"
+   ],
+   "name": "A part of the robot",
+   "say": "Goes down this page to where that piece is explained: what it does for you, how it looks in use, and which hardware to buy for it.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Read about this part",
+   "area": "settings",
+   "where": "in Settings, Robot, on each of the three pictures, and in the first of the steps",
+   "own_name": true
+  },
+  "s4-robot-wall": {
+   "at": [
+    "#rbtPage .rbt-wall-go"
+   ],
+   "name": "Set up a projector screen",
+   "say": "Opens the projector's own page, with the steps to make a Raspberry Pi show Robot Chat on a projector or a TV. Once you have one, its state and the button that turns it off are there too.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Open the projector's page",
+   "area": "settings",
+   "where": "in Settings, Robot",
    "own_name": true
   },
   "s4-devices-robot-address": {

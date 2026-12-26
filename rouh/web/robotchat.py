@@ -3,7 +3,8 @@
     POST /api/robot/chat       {chat}: the person's Robot chat, made if it is not there yet; or, with no robot
                                connected, {setup}: the page that explains one, and no chat is made
     GET  /api/robot            their robot, whether it is on the line now, whether Rouh's voice is on, the address a
-                               robot finds Rouh at where this page's own is not it, and the Robot chat there is
+                               robot finds Rouh at where this page's own is not it, the Robot chat there is, and whether there
+                               is a projector
     POST /api/robot/connect    {origin}: the program for a new robot, with its key in it, and the name of its file
     POST /api/robot/off        {name}: end that robot's key, and its line if it is open
 
@@ -69,7 +70,7 @@ def _lines(me, name: str) -> list:
 
 @only("GET")
 async def robot(request: HttpRequest):
-    from rouh import devices, robotchat, runtime
+    from rouh import devices, projector, robotchat, runtime
 
     me = await asyncio.to_thread(_me, request)
     if me is None:
@@ -78,7 +79,9 @@ async def robot(request: HttpRequest):
     here = f"{request.scheme}://{request.get_host()}"
     address, here_only = await asyncio.to_thread(_reachable, here)
     return answer({"here_only": here_only, "address": "" if address == here else address,
-                   "chat": await asyncio.to_thread(robotchat.kept_chat, me), "robots": [r | {"online": bool(_lines(me, r["name"]))} for r in rows],
+                   "chat": await asyncio.to_thread(robotchat.kept_chat, me),
+                   "projector": (await asyncio.to_thread(projector.state, str(me.user_id), str(me.org_id)))["set_up"],
+                   "robots": [r | {"online": bool(_lines(me, r["name"]))} for r in rows],
                    "voice": bool(runtime.ears.ready and runtime.voice.ready)}, headers=NO_STORE)
 
 

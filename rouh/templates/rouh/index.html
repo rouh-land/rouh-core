@@ -1066,7 +1066,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            (`rouh/robotchat.py`, POST /api/robot/chat), opened every time after. With no robot connected it
            opens the page that explains one (Petar, 26 December 2026; `robotchat.SETUP`). {% endcomment %}
       <button id="robotRow" class="sb-row sb-do" type="button" data-nav="robot"
-              title="Robot: talk to Rouh out loud in the room">
+              title="If you have a robot, and you connect it to Rouh, this would be your direct communication chat.">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <rect x="5" y="8" width="14" height="10" rx="2.5"/>
@@ -4355,7 +4355,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </section>
               <section class="dv-places" id="dvPlaces" aria-labelledby="dvPlacesTitle" hidden></section>
               <div id="deviceExtras"></div>
-              <p class="dv-travel">A Raspberry Pi can be a robot you talk to. It connects on <a href="/anatomy/connections/robot">the Robot page</a>.</p>
+              <p class="dv-travel">A Raspberry Pi can be a robot you talk to. It connects on <a href="/anatomy/robot">the Robot page</a>.</p>
               <details class="dv-removed" id="dvRemoved" hidden>
                 <summary id="dvRemovedCount">Removed</summary>
                 <ul id="dvRemovedList"></ul>
@@ -4371,11 +4371,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               <div class="dv-toast" id="dvToast" role="status" aria-live="polite" hidden></div>
             </div>
           </div>
-          <div class="settings-section" data-section="robot" hidden>
-            {% comment %} Robot (`rouh/devices.py`, `rouh/web/robotchat.py`): what a robot is, what one needs and how
-                 to connect it; then the steps on it; then the robot. Robot in the menu opens this where none is
-                 connected. Petar, 26 December 2026: "keep the robot link, but if people don't have one - they will
-                 be forwarded to the robot setup page where there will be explanation". robotpage.js draws it from
+          <div class="settings-section" data-section="robot-setup" hidden>
+            {% comment %} Robot, a group of Settings of its own (`rouh/devices.py`, `rouh/web/robotchat.py`): the robot
+                 there is or how to set one up, and the robot, the projector screen and the control centre
+                 explained. Robot in the menu opens this where none is connected. Petar, 26 December 2026: "the
+                 robot should be a separate menu somewhere in settings. under money above meta". robotpage.js draws it from
                  /api/robot while it shows (designs/robot/). {% endcomment %}
             <div class="dv rbt" id="rbtPage">
               <p class="dv-verdict" id="rbtVerdict" tabindex="-1" aria-live="polite">Looking for your robot...</p>

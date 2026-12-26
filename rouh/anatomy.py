@@ -381,6 +381,17 @@ CHECKS = {
 }
 
 
+def _no_robot(me) -> str:
+    from rouh import robotchat
+
+    return "" if robotchat.connected(me) else "No robot connected"
+
+
+#: What a group with nothing that needs attention says instead of All fine, by the group's id: nobody has to
+#: have a robot, and "All fine" read as if one were there (the trial of 26 December 2026).
+FINE = {"robot": _no_robot}
+
+
 def board(me, switch_on=None) -> dict:
     """The groups in order, each with what needs attention in its sections, in theirs."""
     groups = []
@@ -394,5 +405,12 @@ def board(me, switch_on=None) -> dict:
                 facts += [{"section": sid, "text": text} for sid, text in check(me)]
             except Exception:
                 log.exception("Anatomy could not read %s for %s", section["id"], me.user_id)
-        groups.append({"id": group["id"], "name": group["name"], "route": group["route"], "facts": facts})
+        fine = ""
+        if not facts and group["id"] in FINE:
+            try:
+                fine = FINE[group["id"]](me)
+            except Exception:
+                log.exception("Anatomy could not read %s for %s", group["id"], me.user_id)
+        groups.append({"id": group["id"], "name": group["name"], "route": group["route"], "facts": facts,
+                       "fine": fine})
     return {"groups": groups}

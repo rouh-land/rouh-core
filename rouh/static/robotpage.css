@@ -1,30 +1,70 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Settings, Connections, Robot (robotpage.js, rouh/web/robotchat.py): what a robot is, what it needs, and how to
-   connect one. Its buttons, panels, states and dialog are the Devices page's (`dv-`, devicespage.css); every
+/* Settings, Robot (robotpage.js, rouh/web/robotchat.py): the robot, the projector screen and the control centre,
+   what each needs, and how to set one up. Its buttons, panels, states and dialog are the Devices page's (`dv-`, devicespage.css); every
    class of its own is `rbt-`. */
 
 .rbt { gap: 26px; }
 .rbt .rbt { padding: 0; }
-.rbt h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
+.rbt h2 { margin: 0; font-size: 19px; line-height: 1.3; font-weight: 600; scroll-margin-top: 16px; }
+.rbt dialog h2 { font-size: 17px; }
+.rbt h3 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
 .rbt p { margin: 0; }
 .rbt button { font-weight: 600; }
 .rbt .dv-verdict .dv-state { font-size: inherit; font-weight: inherit; gap: 9px; }
 .rbt .dv-sheet-actions { gap: 12px; }
 .rbt a:not([class]) { color: var(--accent); }
-.rbt-part { display: grid; gap: 10px; min-width: 0; }
+.rbt-part { display: grid; gap: 14px; min-width: 0; }
+.rbt .rbt > .rbt-part + .rbt-part { margin-top: 22px; }
+.rbt-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.rbt a.dv-primary, .rbt a.dv-secondary { text-decoration: none; }
+.rbt-start { min-height: 48px; padding-inline: 24px; font-size: 16px; }
 .rbt-words { font-size: 15px; line-height: 1.5; max-width: 62ch; text-wrap: pretty; }
 .rbt-dim { color: var(--dim); }
 
-/* What one is made of, drawn: four things on one table, not four cards. */
-.rbt-kit { list-style: none; margin: 0; padding: 18px 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+/* The three parts side by side on one table; each goes to its own part of the page. */
+.rbt-three { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-.rbt-kit li { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 0 10px; text-align: center;
-  font-size: 14px; line-height: 1.35; font-weight: 600; min-width: 0; }
-.rbt-kit svg { width: 56px; height: 56px; color: var(--text); }
-.rbt-kit span { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--dim); text-wrap: balance; }
+.rbt-one { display: grid; align-content: start; gap: 2px; height: 100%; padding: 10px 12px 14px; border-radius: var(--radius-s); text-decoration: none;
+  color: var(--text); font-size: 15px; line-height: 1.4; transition: background-color .15s ease; }
+.rbt-one:hover { background: var(--panel-2); }
+.rbt-one strong { font-weight: 600; margin-top: 8px; }
+.rbt-one .rbt-what { color: var(--dim); font-size: 14px; }
+.rbt-one .dv-state { margin-top: 6px; font-size: 13.5px; }
+.rbt .dv-today { color: var(--text); }
+.rbt .dv-later { color: var(--dim); }
+.rbt-one .dv-state { align-items: baseline; }
+.rbt-scene { width: 100%; height: auto; display: block; }
+.rbt-lit { color: var(--accent); stroke: var(--accent); }
+
+/* What each is made of, drawn: things on one shelf, not cards. */
+.rbt-need-list { display: grid; gap: 10px; }
+.rbt-kit { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px 20px; }
+.rbt-kit li { display: grid; align-content: start; gap: 8px; font-size: 14px; line-height: 1.4; font-weight: 600; min-width: 0; }
+.rbt-kit span { display: block; margin-top: 2px; font-weight: 400; color: var(--dim); text-wrap: pretty; }
+.rbt-thing { width: 48px; height: 48px; color: var(--text); }
+
+/* The two screens, drawn with made-up words. */
+.rbt-shot { width: 100%; height: auto; display: block; }
+.rbt-shot text { stroke: none; fill: currentColor; font-family: var(--sans); }
+.rbt-black { fill: var(--void); stroke: var(--line); }
+.rbt-dimline { stroke: var(--dimmer); }
+.rbt-wall { stroke: var(--text); stroke-width: 2.4; }
+.rbt-here { fill: var(--accent); stroke: none; }
+.rbt-t { font-size: 20px; font-weight: 600; }
+.rbt-big { font-size: 28px; } .rbt-thin { fill: var(--dim); }
+.rbt-huge { font-size: 38px; font-weight: 600; }
+.rbt-shot .rbt-quiet { fill: var(--dim); font-weight: 400; }
+.rbt-shot text.rbt-lit { fill: var(--accent); }
+
 @media (max-width: 600px) {
-  .rbt-kit { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 6px; row-gap: 16px; }
-  .rbt-kit svg { width: 44px; height: 44px; }
+  .rbt-three { grid-template-columns: minmax(0, 1fr); }
+  .rbt-one { grid-template-columns: 112px minmax(0, 1fr); column-gap: 14px; align-items: center; align-content: center; padding: 10px 8px; }
+  .rbt-one .rbt-scene { grid-row: 1 / span 3; }
+  .rbt-one strong { margin-top: 0; align-self: end; }
+  .rbt-one .dv-state { align-self: start; margin-top: 2px; }
+  .rbt-kit { grid-template-columns: minmax(0, 1fr); }
+  .rbt-kit li { grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: center; }
+  .rbt-thing { width: 40px; height: 40px; }
 }
 
 .rbt-wave svg { width: 20px; height: 20px; vertical-align: -5px; }
@@ -39,3 +79,4 @@
 .rbt-address { font-family: var(--mono); font-size: 14px; color: var(--text); overflow-wrap: anywhere; user-select: all; }
 .rbt-code { max-width: 62ch; margin: 8px 0; padding: 10px 12px; border-radius: var(--radius-s); background: var(--bg); border: 1px solid var(--line);
   font-family: var(--mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.rbt a.rbt-parts, .rbt-part li a[target] { color: var(--accent); }

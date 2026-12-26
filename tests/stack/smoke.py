@@ -469,7 +469,7 @@ def chat_robot(s: Stack) -> None:
     (`rouh/robotchat.py`). Connecting one on that page gives its program with this Rouh's address and a key, which is
     no robot until the program has run, and Disconnect ends the key. The program itself is run by a person, with a
     microphone."""
-    setup = "/anatomy/connections/robot"
+    setup = "/anatomy/robot"
     code, body, _ = s.get("/")
     expect(code == 200 and 'id="robotRow"' in body, "the navigation has no Robot row")
     code, body, _ = s.get(setup)

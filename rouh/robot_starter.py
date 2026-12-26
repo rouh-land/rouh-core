@@ -11,7 +11,7 @@ Press Enter, say something, press Enter again. Press Enter while it speaks to st
 Ctrl-C ends it. It only listens between your two presses.
 
 ADDRESS and KEY below were filled in by your Rouh when you downloaded this file. The key lets this robot talk
-to Rouh as you, so keep the file to yourself. It works until you press Disconnect in Rouh, on the Robot page (Settings, Connections, Robot).
+to Rouh as you, so keep the file to yourself. It works until you press Disconnect in Rouh, on the Robot page (Settings, Robot).
 
 To give it wheels, a head, a camera or a wake word, change this file: it is all of what a robot has to do to
 talk to Rouh, and it does nothing else. One WebSocket carries it:

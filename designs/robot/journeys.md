@@ -1,18 +1,19 @@
 # Journeys: the Robot page
 
-Derived from the owner's words and the page as it was; he named the first.
+The first three are the owner's, 26 December 2026. The others are derived from them and from the page as it was.
 
-1. **What is this Robot, and is it for me?** (most frequent)
-   Starts: Robot in the menu, or in Search, with no robot connected.
-   Answer: the first two lines and the picture of what one is made of. Target: 1 press, 5 s, no scrolling at either width; no Robot Chat is made.
-2. **What do I need, and what will it not do?**
-   Starts: the same page. Answer: the four parts, and "What it does today". Target: 0 presses, 15 s.
-3. **Connect one.**
-   Starts: the page, with a Raspberry Pi at hand. Question: "where do I press this, here or on the robot?"
-   Answer: "Do this on the robot itself", with the address to open there. Target: 1 press to the file, then three steps in order, each doable without another page.
-4. **I pressed Connect on my phone or laptop; now what?**
-   Starts: the steps. Answer: step 1 says how the program gets onto the robot from there. Target: answered in step 1, 0 presses.
-5. **Talk to it / read what was said.**
-   Starts: Robot in the menu, with a robot connected. Answer: Robot Chat itself. Target: 1 press, as before.
-6. **Is it connected? Take it off.**
-   Starts: Settings, Connections, Robot. Answer: the first line. Target: 0 presses to know, 2 to disconnect (one question). After it, the page explains again, and what was said stays in Robot Chat.
+1. **How does this work, and what is it made of?** (most frequent)
+   Starts: Robot in the menu with no robot connected, or Settings, Robot (between Money and Meta).
+   Answer: the first line, then three pictures side by side: the robot, the projector screen, the control centre. Target: 1 press from the menu, 5 s, all three seen without scrolling at a desk and on a phone.
+2. **Where do I start?**
+   Starts: the page. Answer: Set up a robot, the one primary button at the top. Target: 1 press to the steps, seen in 2 s without scrolling.
+3. **What hardware do I need for each part?**
+   Starts: a press on one of the three pictures, or scrolling. Answer: that part's own list, drawn. Target: 1 press, 10 s.
+4. **What can I set up today, and what can't I yet?**
+   Starts: the three pictures. Answer: a state under each name. Target: 0 presses, 5 s; nobody buys a robot on tracks believing Rouh can drive it.
+5. **Connect a robot.**
+   Starts: the steps. Question: "where do I press this, here or on the robot?" Target: 1 press to the file, then three steps in order.
+6. **Set up a projector screen.**
+   Starts: its part. Target: 1 press to its own setup page, open at the steps for a new one.
+7. **Is mine connected? Talk to it, or take it off.**
+   Starts: Settings, Robot, with a robot. Answer: the first line, with Open Robot Chat and Disconnect. Target: 0 presses to know, 1 to the chat, 2 to disconnect.

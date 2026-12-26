@@ -16,7 +16,7 @@ PROTO = """* { box-sizing: border-box; } body { margin: 0; background: var(--bg)
 .proto-head a { color: var(--accent); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }"""
 NOW = 1798300000
 ROBOT = {"name": "robot", "chat": "robot-7", "starter": True, "waiting": False, "online": True, "last_used_at": NOW - 40, "file": "rouh-robot-3f9c.py"}
-BASE = {"robots": [], "voice": True, "here_only": False, "address": "https://otter.rouh.example", "chat": ""}
+BASE = {"robots": [], "voice": True, "here_only": False, "address": "https://otter.rouh.example", "chat": "", "projector": False}
 STATES = {
     "a-start": BASE,
     "a-not-ready": BASE | {"voice": False, "here_only": True, "address": ""},
@@ -26,6 +26,7 @@ STATES = {
     "a-before": BASE | {"chat": "robot-7"},
     "a-own-key": BASE | {"robots": [ROBOT | {"starter": False, "name": "beast"}], "chat": "robot-7"},
     "a-long-address": BASE | {"address": "https://the-quiet-otter-by-the-long-river.rouh.example:8443"},
+    "a-everything": BASE | {"robots": [ROBOT], "chat": "robot-7", "projector": True},
     "a-ask": BASE | {"robots": [ROBOT], "chat": "robot-7"},
 }
 for name, data in STATES.items():
@@ -37,7 +38,7 @@ for name, data in STATES.items():
 {PROTO}
 {(static / "devicespage.css").read_text()}
 {(here / "src/robotpage.css").read_text()}</style></head><body>
-<div class="proto"><div class="proto-head"><a href="#">&lsaquo; Connections</a><h3>Robot</h3></div>
+<div class="proto"><div class="proto-head"><a href="#">&lsaquo; Settings</a><h3>Robot</h3></div>
 {(here / "src/body.inc").read_text()}</div>
 <script>
 const DATA = {json.dumps(data)}; const ROBOT = {json.dumps(ROBOT)};

@@ -65,7 +65,7 @@ import logging
 log = logging.getLogger("rouh.robotchat")
 
 #: Where Robot leads with no robot connected: what one is, what it needs, and how to connect it.
-SETUP = "/anatomy/connections/robot"
+SETUP = "/anatomy/robot"
 
 #: What the chat is called, in the list and at its head.
 CHAT_TITLE = "Robot Chat"

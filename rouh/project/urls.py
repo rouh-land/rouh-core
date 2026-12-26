@@ -1382,6 +1382,8 @@ urlpatterns = [
     path(addressing.ANATOMY.lstrip("/") + "/meta/services", anatomy_web.old_address, {"rest": "services"}),
     # Mini Me was Chief of Staff for a few hours of 25 December 2026, and reports of that day link to it.
     path(addressing.ANATOMY.lstrip("/") + "/behaviour/chief-of-staff", anatomy_web.old_address, {"rest": "mini-me"}),
+    # Robot was in Connections for a few hours of 26 December 2026, and reports of that day link to it.
+    path(addressing.ANATOMY.lstrip("/") + "/connections/robot", anatomy_web.old_address, {"rest": "robot-setup"}),
     # One trusted contact, opened from the list in its section, or the grants they can be given.
     re_path(r"^" + _section("trusted-contacts") + r"/(?:\d+|grants)$", views.index),
     # The beats filtered to one piece of work, or to the heartbeat's own.

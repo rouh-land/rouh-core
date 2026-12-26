@@ -1,16 +1,20 @@
 {
   "id": "robot",
   "name": "Robot",
-  "title": "Robot: talk to Rouh out loud through a small computer in the room, such as a Raspberry Pi",
+  "title": "Robot: talk to Rouh out loud through a small computer in the room, show the conversation on a projector screen, and what each needs",
   "aliases": [
     "robot chat",
     "robot",
     "robot body",
     "connect a robot",
-    "raspberry pi"
+    "raspberry pi",
+    "robot hardware",
+    "control centre",
+    "control center",
+    "projector screen"
   ],
   "group": "now",
-  "route": "/anatomy/connections/robot",
+  "route": "/anatomy/robot/robot-setup",
   "icon": "<rect x=\"5\" y=\"8\" width=\"14\" height=\"11\" rx=\"3\"/><path d=\"M12 4v4\"/><circle cx=\"9.5\" cy=\"13\" r=\"1\"/><circle cx=\"14.5\" cy=\"13\" r=\"1\"/>",
   "attaches_to": [],
   "maturity": "accepted",
@@ -29,9 +33,9 @@
       "messages"
     ],
     "jobs": [],
-    "remove": "The Robot row beside Chat under the menu button (#robotRow in rouh/templates/rouh/index.html, openRobot in rouh/static/app/runs.js), rouh/robotchat.py with rouh/web/robotchat.py and its route POST /api/robot/chat, and this manifest. Its row is in the dedicated area under the menu button: it opens Robot Chat with a robot connected (robotchat.connected) and the Robot page with none. The Robot page: its section in index.html (data-section=\"robot\"), its link and script there, robot: window.RouhRobot in settingsPages (app/runs.js) and RouhRobot in globals.d.ts, robotpage.js, robotpage.css, designs/robot/, the line that leads to it on the Devices page, rouh/robot_starter.py, connect_robot in rouh/devices.py and the routes GET /api/robot, POST /api/robot/connect and /api/robot/off."
+    "remove": "The Robot row beside Chat under the menu button (#robotRow in rouh/templates/rouh/index.html, openRobot in rouh/static/app/runs.js), rouh/robotchat.py with rouh/web/robotchat.py and its route POST /api/robot/chat, and this manifest. Its row is in the dedicated area under the menu button: it opens Robot Chat with a robot connected (robotchat.connected) and the Robot page with none. The Robot page, Settings' group \"robot\" (genes.ANATOMY, its icon, and anatomy:robot in rouh/hold_help.json): its section in index.html (data-section=\"robot-setup\"), its link and script there, 'robot-setup': window.RouhRobot in settingsPages (app/runs.js) and RouhRobot in globals.d.ts, robotpage.js, robotpage.css, designs/robot/, the line that leads to it on the Devices page, rouh/robot_starter.py, connect_robot in rouh/devices.py and the routes GET /api/robot, POST /api/robot/connect and /api/robot/off."
   },
   "anatomy": {
-    "order": 18
+    "order": 10
   }
 }

@@ -161,7 +161,8 @@ COUNTED_GROUP = "now"
 #: while the person's own sign-in and rouh.land account are You, Your account, Models went to
 #: Behaviour and the gene registry to Meta. What touches rouh.land carries the globe and the
 #: words "rouh.land" on the page. **Rmail** is a group of its own since 24 December 2026 (Petar:
-#: "rmai becomes its own section the settings, outside of email and connections"). A group with one section is that section's page
+#: "rmai becomes its own section the settings, outside of email and connections"), and **Robot** since 26 December 2026 ("the robot should be a separate menu
+#: somewhere in settings. under money above meta"). A group with one section is that section's page
 #: (`/anatomy/your-rouh`). `/anatomy` itself is the status board.
 ANATOMY_ROOT = "/anatomy"
 ANATOMY: tuple[tuple[str, str], ...] = (
@@ -171,13 +172,14 @@ ANATOMY: tuple[tuple[str, str], ...] = (
     ("connections", "Connections"),
     ("behaviour", "Behaviour"),
     ("money", "Money"),
+    ("robot", "Robot"),
     ("meta", "Meta"),
 )
 ANATOMY_IDS: tuple[str, ...] = tuple(g for g, _ in ANATOMY)
 #: Each of Anatomy's groups' own glyph, on its link in the navigation, its line on the status
 #: board and its row in the side list, held to the same contract as a gene's icon (Petar, 15
 #: October 2026: "put some icons around"). You a person in a circle, Connections two links of a
-#: chain, Rmail an envelope, Behaviour a dial, Money a banknote, Meta an i for what is about Rouh itself, and Your
+#: chain, Rmail an envelope, Behaviour a dial, Money a banknote, Robot a robot's head as on its row in the menu, Meta an i for what is about Rouh itself, and Your
 #: Rouh a globe, the place every Rouh is known by.
 ANATOMY_ICONS: dict[str, str] = {
     "you": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="2.9"/>'
@@ -191,6 +193,7 @@ ANATOMY_ICONS: dict[str, str] = {
                  '<circle cx="12" cy="14" r="1.4"/>',
     "money": '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.7"/>'
              '<path d="M6 12h.01M18 12h.01"/>',
+    "robot": '<rect x="5" y="8" width="14" height="10.5" rx="2.5"/><path d="M12 8V4.5M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"/>',
     "meta": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.4"/><circle cx="12" cy="7.9" r="1" '
             'fill="currentColor"/>',
 }

@@ -8,6 +8,7 @@ MUST
 5. Not connected now, last seen days ago (`a-away`).
 6. No robot now, and an old Robot Chat (`a-before`).
 7. Disconnect asked (`a-ask`, the question open).
+8. A robot and a projector screen, both there (`a-everything`): neither is offered as something to set up.
 
 SHOULD
 - `a-own-key`: a robot connected with a key made on Rouh's own computer, not by this page's program (no word of rouh-robot-<four letters>.py).
