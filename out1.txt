@@ -1,0 +1,45 @@
+**********************
+PowerShell transcript start
+Start time: 20261226130547
+Username: runnervm4wwbs\runneradmin
+RunAs User: runnervm4wwbs\runneradmin
+Configuration Name: 
+Machine: runnervm4wwbs (Microsoft Windows NT 10.0.20348.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\c0070a70-23d0-4aac-85bf-931f75c81b0a.ps1'
+Process ID: 6460
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.20348
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+model Virtual Machine hypervisor True memory 16
+AMD EPYC 9V74 80-Core Processor                 vt True slat False
+Microsoft Windows Server 2022 Datacenter
+
+Name         Free
+----         ----
+C     82264207360
+D    236100141056
+Temp  82264207360
+
+
+FeatureName                         State
+-----------                         -----
+Microsoft-Hyper-V                 Enabled
+VirtualMachinePlatform            Enabled
+Microsoft-Windows-Subsystem-Linux Enabled
+
+
+
+
+PS>$global:?
+False
+**********************
+PowerShell transcript end
+End time: 20261226130559
+**********************
