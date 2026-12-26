@@ -2,7 +2,7 @@ name: Proof WSL2 on GitHub Windows
 on:
   push:
     branches: ["proof/windows-wsl2-27795cc6"]
-permissions: {contents: read}
+permissions: {contents: write}
 jobs:
   wsl2:
     strategy:
@@ -15,6 +15,7 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
+          Start-Transcript out1.txt | Out-Null
           $env:WSL_UTF8='1'
           $c = Get-CimInstance Win32_ComputerSystem
           "model $($c.Model) hypervisor $($c.HypervisorPresent) memory $([math]::Round($c.TotalPhysicalMemory/1GB))"
@@ -26,6 +27,7 @@ jobs:
       - name: Import rouh.land's own signed Linux as WSL 2 and boot it
         shell: pwsh
         run: |
+          Start-Transcript out2.txt | Out-Null
           $env:WSL_UTF8='1'; $ProgressPreference='SilentlyContinue'
           $r = Invoke-RestMethod https://rouh.land/windows/wsl/stable.json -UserAgent 'RouhInstallTestBot/1.0'
           $pl = $r.payload | ConvertFrom-Json; $pl | ConvertTo-Json -Depth 6
@@ -39,5 +41,15 @@ jobs:
           "boot exit $LASTEXITCODE"
           wsl --list --verbose
           wsl -d t --exec cat /sys/kernel/security/lsm
-          if ((wsl -d t --exec uname -r) -notmatch 'WSL2') { exit 1 }
-          exit 0
+          $k = "$(wsl -d t --exec uname -r)"
+          "kernel [$k]"
+          if ($k -match 'WSL2') { exit 0 }
+          exit 1
+      - name: Results
+        if: always()
+        shell: bash
+        run: |
+          B="proof-results/windows-wsl2-27795cc6-${{ matrix.os }}"
+          mkdir r; cp out*.txt r/ ; cd r; git init -q; git checkout -q -b x; git add -A
+          git -c user.name=p -c user.email=p@rouh.invalid commit -qm results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/$B
