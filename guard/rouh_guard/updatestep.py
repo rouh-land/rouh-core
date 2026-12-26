@@ -257,8 +257,8 @@ class UpdateStep:
                           said=str(answer.get("refused") or answer.get("error") or "refused")[:600])
 
     async def watch(self, first: float | None = None, every: float | None = None) -> None:
-        first = float(os.environ.get("ROUH_GUARD_UPDATE_STEP_FIRST", "120")) if first is None else first
-        every = float(os.environ.get("ROUH_GUARD_UPDATE_STEP_EVERY", "21600")) if every is None else every
+        first = float(os.environ.get("ROUH_GUARD_UPDATE_STEP_FIRST") or "120") if first is None else first
+        every = float(os.environ.get("ROUH_GUARD_UPDATE_STEP_EVERY") or "21600") if every is None else every
         await asyncio.sleep(first)
         while True:
             try:

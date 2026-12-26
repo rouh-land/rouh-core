@@ -20,7 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 CHECK_USER = 10004
 #: How long one check may take, the frozen and the own checks together.
-TIMEOUT = float(os.environ.get("ROUH_GUARD_CHECK_SECONDS", "1500"))
+TIMEOUT = float(os.environ.get("ROUH_GUARD_CHECK_SECONDS") or "1500")
 
 
 def _db(name: str, make: bool) -> str:

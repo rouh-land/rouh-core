@@ -29,9 +29,9 @@ import urllib.request
 
 log = logging.getLogger("rouh-guard")
 
-EVERY = float(os.environ.get("ROUH_GUARD_DOCTOR_EVERY", "15"))
-PATIENCE = float(os.environ.get("ROUH_GUARD_DOCTOR_PATIENCE", "900"))
-WINDOW = float(os.environ.get("ROUH_GUARD_DOCTOR_WINDOW", "1800"))
+EVERY = float(os.environ.get("ROUH_GUARD_DOCTOR_EVERY") or "15")
+PATIENCE = float(os.environ.get("ROUH_GUARD_DOCTOR_PATIENCE") or "900")
+WINDOW = float(os.environ.get("ROUH_GUARD_DOCTOR_WINDOW") or "1800")
 
 
 def healthy(url: str) -> bool:

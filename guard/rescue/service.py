@@ -37,7 +37,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import land, page, people
 
 RUN = Path(os.environ.get("ROUH_RESCUE_RUN", "/run/rouh-rescue"))
-PORT = int(os.environ.get("ROUH_PORT", "8021"))
+PORT = int(os.environ.get("ROUH_PORT") or "8021")
 HOST = os.environ.get("ROUH_HOST", "0.0.0.0")
 GUARD = os.environ.get("ROUH_GUARD_SOCKET", "/run/guard/guard.sock")
 #: The start script's own process, which becomes rouh-guard-run: its end is the container's.
@@ -45,10 +45,10 @@ MAIN = int(os.environ.get("ROUH_RESCUE_MAIN", "0") or 0)
 BODY = 64 * 1024
 FORM = "rouh_rescue"
 #: A Rouh that was up and answers nothing this many looks in a row, `LOOK` seconds apart, is ended.
-LOOK = float(os.environ.get("ROUH_RESCUE_LOOK", "10"))
-DEAF = int(os.environ.get("ROUH_RESCUE_DEAF", "18"))
+LOOK = float(os.environ.get("ROUH_RESCUE_LOOK") or "10")
+DEAF = int(os.environ.get("ROUH_RESCUE_DEAF") or "18")
 #: How long Rouh's own tunnel may be away before this one opens: Rouh gone, and Rouh there without one.
-TUNNEL_GONE = float(os.environ.get("ROUH_RESCUE_TUNNEL_AFTER", "8"))
+TUNNEL_GONE = float(os.environ.get("ROUH_RESCUE_TUNNEL_AFTER") or "8")
 TUNNEL_MISSING = 90.0
 
 

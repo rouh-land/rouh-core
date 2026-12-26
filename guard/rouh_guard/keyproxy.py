@@ -120,7 +120,7 @@ from urllib.parse import urlsplit
 log = logging.getLogger("keyproxy")
 
 KEYS_DIR = os.environ.get("ROUH_KEYS_DIR", "/keys")
-PORT = int(os.environ.get("ROUH_KEYPROXY_PORT", "8080"))
+PORT = int(os.environ.get("ROUH_KEYPROXY_PORT") or "8080")
 PORTS = {int(p) for p in os.environ.get("ROUH_KEYPROXY_PORTS", "80,443").split(",") if p.strip()}
 ALLOW_PRIVATE = {h.strip().lower() for h in os.environ.get("ROUH_KEYPROXY_ALLOW_PRIVATE", "").split(",")
                  if h.strip()}

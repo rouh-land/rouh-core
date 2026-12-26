@@ -64,7 +64,7 @@ def main() -> int:
         if doctor is not None:
             tasks.append(asyncio.create_task(doctor.watch()))
         if unstuck is not None:
-            tasks.append(asyncio.create_task(unstuck.resume(float(os.environ.get("ROUH_GUARD_RESUME_AFTER", "120")))))
+            tasks.append(asyncio.create_task(unstuck.resume(float(os.environ.get("ROUH_GUARD_RESUME_AFTER") or "120"))))
         if opened is not None and os.environ.get("ROUH_GUARD_OPEN", "1") != "0":
             tasks.append(asyncio.create_task(opened.watch()))
         if step is not None and step_mod.on() and not (upstream is not None and upstream.on):

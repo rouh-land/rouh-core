@@ -48,9 +48,9 @@ from pathlib import Path
 
 log = logging.getLogger("rouh-guard")
 
-EVERY = float(os.environ.get("ROUH_GUARD_UPSTREAM_EVERY", "60"))
+EVERY = float(os.environ.get("ROUH_GUARD_UPSTREAM_EVERY") or "60")
 #: How long Rouh must have answered its health page on a change before the change is pushed.
-SETTLE = float(os.environ.get("ROUH_GUARD_UPSTREAM_SETTLE", "120"))
+SETTLE = float(os.environ.get("ROUH_GUARD_UPSTREAM_SETTLE") or "120")
 BRANCH = "main"
 BASE_BRANCH = re.compile(r"^base-patch/\d{1,3}\.\d{1,3}\.\d{1,4}$")
 BASE_PATHS = ("deploy/container/base/",)

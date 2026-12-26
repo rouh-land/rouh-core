@@ -48,7 +48,7 @@ MOST_EVENTS = 200
 #: A git lock in /code this many seconds old was left by one that was cut off: Rouh's own git writes in seconds.
 LOCK_LEFT = 900
 #: The room on the disk a change needs before anything of it starts: its checks, its files, git's own copies.
-ROOM = int(os.environ.get("ROUH_GUARD_ROOM_MB", "300")) * 1024 ** 2
+ROOM = int(os.environ.get("ROUH_GUARD_ROOM_MB") or "300") * 1024 ** 2
 
 
 def _git(*args: str, cwd: str | Path, as_rouh: bool = True, check: bool = False) -> subprocess.CompletedProcess:

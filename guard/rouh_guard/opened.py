@@ -40,14 +40,14 @@ from .doctor import healthy
 
 log = logging.getLogger("rouh-guard")
 
-EVERY = float(os.environ.get("ROUH_GUARD_OPEN_EVERY", "10"))
+EVERY = float(os.environ.get("ROUH_GUARD_OPEN_EVERY") or "10")
 #: Files of the version that runs are put right this often in an hour at most, this many seconds apart: a disk
 #: that goes on losing them does not have Rouh start again for ever.
 WHOLE_MOST, WHOLE_APART = 5, 180
 #: Looks that fail in a row before the screen is said not to open, and the seconds between them.
-LOOKS, AGAIN = 3, float(os.environ.get("ROUH_GUARD_OPEN_AGAIN", "20"))
+LOOKS, AGAIN = 3, float(os.environ.get("ROUH_GUARD_OPEN_AGAIN") or "20")
 #: How often a newer release is looked for while the screen does not open; and otherwise, for the recovery page.
-NEWER_BROKEN, NEWER = float(os.environ.get("ROUH_GUARD_NEWER_BROKEN", "600")), 6 * 3600.0
+NEWER_BROKEN, NEWER = float(os.environ.get("ROUH_GUARD_NEWER_BROKEN") or "600"), 6 * 3600.0
 PYTHON = "/opt/venv/bin/python"
 
 

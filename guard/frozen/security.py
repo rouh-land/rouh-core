@@ -56,7 +56,7 @@ def check_face() -> None:
     import os
 
     f = face()
-    want = int(os.environ.get("ROUH_CHECKFACE_CONTRACT", "1"))
+    want = int(os.environ.get("ROUH_CHECKFACE_CONTRACT") or "1")
     expect(int(getattr(f, "CONTRACT", 0)) == want,
            f"its check face is contract {getattr(f, 'CONTRACT', 'none')}, and this core tests contract {want}")
 

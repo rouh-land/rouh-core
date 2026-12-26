@@ -36,11 +36,11 @@ from pathlib import Path
 from typing import Callable
 
 #: The longest a deploy waits for answers in progress, in seconds.
-CAP = float(os.environ.get("ROUH_DEPLOY_WAIT_CAP", "600"))
+CAP = float(os.environ.get("ROUH_DEPLOY_WAIT_CAP") or "600")
 #: A state.json older than this is a Rouh that is not answering, and nothing is waited for.
-STALE = float(os.environ.get("ROUH_DEPLOY_WAIT_STALE", "15"))
+STALE = float(os.environ.get("ROUH_DEPLOY_WAIT_STALE") or "15")
 #: How often it looks.
-EVERY = float(os.environ.get("ROUH_DEPLOY_WAIT_EVERY", "1"))
+EVERY = float(os.environ.get("ROUH_DEPLOY_WAIT_EVERY") or "1")
 
 
 def _read(path: Path) -> dict | None:
