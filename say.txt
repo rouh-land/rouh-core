@@ -1,0 +1,9 @@
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+arm64
+hw.model: VirtualMac2,1
+open 1: 1061
+open 2: 1353
+direct: alive
+connect: 1934
