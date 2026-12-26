@@ -1,0 +1,118 @@
+
+The Rouh for Windows check. About an hour. You are needed at the start and again after about 10 minutes, for about 7; leave the PC plugged in.
+  - installs Rouh as a person would (about 2.5 GB of downloads), checks it, then removes it
+  - changes .wslconfig, WSL's settings file, and puts yours back at the end
+  - reads and changes none of your other files, and leaves one text file on the Desktop
+
+13:32:19 Microsoft Windows Server 2025 Datacenter build 26100, AMD64, 16 GB of memory, 219 GB free, WSL 3.0.5, 0 other Linux
+  Rouh on Windows: one command. It checks this computer, switches WSL2 on, and starts Rouh in its own Linux.
+    [!] A preview: not yet run on a real Windows computer (INSTALL-WINDOWS.md says what is proved).
+  
+  Checking this computer
+    [ok] Microsoft Windows Server 2025 Datacenter, build 26100
+    [ok] 64-bit Intel or AMD processor
+    [ok] 16 GB of memory; Rouh's Linux may use up to 8 GB
+    [ok] 219 GB of free disk
+    [ok] Virtualisation is on
+  
+  What happens now
+    - Get Rouh's own Linux, about 400 MB, checked against rouh.land's signed record
+    - Set WSL to stay up while you are signed in, with a memory cap
+    - Start Rouh: about 2 GB, about 5 minutes the first time
+    - Open Rouh's setup in your browser, on this computer only
+    Nothing of Rouh's listens beyond this computer. Uninstall any time: rouh.ps1 uninstall
+  
+  WSL2, Windows' built-in Linux layer
+    [ok] WSL 3.0.5.0
+  
+  Getting Rouh's own Linux, and checking it
+    [ok] rouh.land's record of Rouh's Linux 20261225163923: signed with Rouh's key
+    Downloading 170 MB...
+  System.Management.Automation.RemoteException
+  #=#=#                                                                          
+  ##O#-#                                                                         
+  ########                                                                  11.5%
+  ##################################                                        47.8%
+  #########################################################                 80.0%
+  ######################################################################## 100.0%
+    [ok] Rouh's Linux 20261225163923 for x64, 170 MB: every byte matches its SHA-256
+    The operation completed successfully. 
+    [ok] Rouh's Linux is in WSL as "Rouh", in D:\la\Rouh\wsl
+  
+  WSL's settings, for a Linux that stays on
+    [ok] (hidden)\.wslconfig: memory up to 8 GB, and WSL stays up when idle (yours before is in .wslconfig.before-rouh)
+  
+  Keeping Rouh running from sign-in
+    [ok] Task Scheduler: "Rouh keeps running", at sign-in, for you only
+  
+  Starting Rouh (the first time downloads about 2 GB, about 5 minutes)
+    Getting Rouh's installer from https://rouh.land...
+    Rouh on Linux: one command. It checks this server, installs what is missing, and starts Rouh.
+    
+    Checking this server
+      û Debian GNU/Linux 13 (trixie), x86_64
+      û 4 processor cores
+      û 8 GB of memory
+      û 955 GB of free disk
+      û Python 3.13.5 for Rouh's updater
+      û Port 8420 is free (Rouh's page, on this machine only)
+      û Reaches rouh.land, ghcr.io and github.com
+    
+    What happens now
+      ú Get Rouh's updater (rouh-core) into /home/rouh/rouh-core, at the commit rouh.land signed
+      ú Install the rouh command, and turn on the nightly update (03:00 to 05:00, after a backup)
+      ú Download and start Rouh: about 2 GB, about 5 minutes
+      Nothing of Rouh's listens beyond this machine. Uninstall any time: rouh uninstall
+    
+    Installing what is missing
+    
+    Checking what rouh.land hands out, before anything is installed
+      û rouh.land's release: signed with Rouh's key
+      û rouh.land's newest tested code: signed with Rouh's key (063ac151dd)
+      û Docker version 29.10.2, Compose 5.8.1
+    
+    Getting Rouh's updater
+      û Rouh's updater at the signed, tested commit 063ac151dd
+    Made the settings file /home/rouh/rouh/.env.
+    This machine is taken as not only for Rouh: your runs do not log in to it. Change it: rouh access
+    
+    Starting Rouh (the first time downloads about 2 GB)
+    Downloading Rouh: base 1.0.29, release 20261221005652
+    The graphics card is given to Rouh's worker (/dev/dri, groups none); only the owner's own runs open it, while the switch is Unrestricted.
+    The stack in use is the release's own.
+    Started base 1.0.29 (release 20261221005652): every part is healthy
+    [ok] Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Sun 2026-12-27 04:18:00 UTC
+    [ok] Rouh is running (base 1.0.29, release 20261221005652, signature checked).
+    The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine. If an earlier setup put it in, it waits for sudo to be taken out: run rouh update in a terminal.
+    
+    Next, set your Rouh up in a terminal on this server:
+    
+        rouh setup
+    
+  
+  Rouh is running
+    Open Rouh: http://127.0.0.1:8420/setup?code=...
+13:34:48 install.ps1 took 2 minutes
+13:34:48 PASS install.exit
+13:34:48 PASS install.distro
+13:34:48 PASS install.wsl2
+13:34:48 PASS lockdown.no-windows-drives
+13:34:48 PASS lockdown.no-interop
+13:34:48 PASS lockdown.no-general-sudo
+13:34:48 PASS linux.systemd
+13:34:49 PASS linux.docker
+13:34:49 PASS wslconfig
+13:34:49 PASS keep-running.task
+13:34:49 PASS page.from-windows
+13:34:52 PASS state.running-no-owner
+13:34:56 PASS setup.link-opens
+13:34:56 PASS walls.landlock
+13:34:57 PASS walls.worker
+13:34:57 PASS timer.nightly
+
+Your part, about five minutes. Rouh's setup is open in your browser.
+  1. Press "Choose Connected Rouh".
+  2. Type any name and any password. The email must be  test+windows@rouh.land  (it is copied: Ctrl+V).
+13:35:06 PASS person.account
+
+  3. Rouh emailed a 6-digit code. It arrives in p@rouh.land. Type it, then press Next on the page after it.
