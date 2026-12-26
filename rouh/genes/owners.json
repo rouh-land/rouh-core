@@ -343,6 +343,7 @@
     "deploy/with-rouh-env.sh",
     "deploy/container/**",
     "deploy/linux/**",
+    "deploy/mac/**",
     "deploy/windows/**",
     "rouh/management/commands/creator_watch.py",
     "mac/**",
