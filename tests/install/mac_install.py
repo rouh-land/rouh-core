@@ -36,6 +36,15 @@ ENV = {**os.environ, "DOCKER_HOST": f"unix://{Path.home()}/.colima/rouh/docker.s
 HANDS = "/tmp/hands"
 
 
+#: The one-time link Open Rouh opens (rouh/web/setup_api.py, open_rouh), on the new Rouh's own web address, for a browser this can read.
+LINK = """
+import json
+from rouh import relay
+from rouh.web import firstrun
+print(json.dumps({"link": relay.signin_link(firstrun.the_owner(), "open")["link"]}))
+"""
+
+
 class Stop(Exception):
     pass
 
@@ -245,15 +254,14 @@ def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     me.press("Open Rouh")               # as a person does, in the Mac's own browser
     time.sleep(15)
     me.shot("opened")
+    said = fi.as_user("mac", "docker", "exec", "-w", "/code", fi.container("mac", "core"), "python", "manage.py", "signin_link", fi.EMAIL)
+    me.say("manage.py signin_link:", "gave a link" if "http" in said.stdout else (said.stdout + said.stderr)[-300:])
     asked = fi.in_rouh("mac", fi.MODEL)
     if "haiku" not in asked["model"]:
         raise Stop(f"the chat would be answered by {asked['model']}, not by the cheapest model, so nothing was asked")
-    link = re.search(r"https?://\S+", fi.as_user("mac", "docker", "exec", "-w", "/code", fi.container("mac", "core"),
-                                                 "python", "manage.py", "signin_link", fi.EMAIL).stdout)
-    if not link:
-        raise Stop("Rouh gave no sign-in link")
+    link = fi.in_rouh("mac", LINK)["link"]
     began = time.time()
-    result["reply"] = fi.first_reply(link.group(0), a.out, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    result["reply"] = fi.first_reply(link, a.out, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
     result["reply_seconds"] = round(time.time() - began)
     if not any(c["purpose"] in (fi.CHAT, "turn") and c["status"] == "ok" and c["wrote"] > 0 and c["at"] > began for c in fi.add_up("mac")):
         raise Stop("the chat showed the answer, but Rouh's log has no finished answer of Anthropic's for it")
