@@ -202,31 +202,34 @@
     const novoice = ROBOT.voice ? null : el("p", { class: "dv-robot-words" },
       state("warn", "Rouh's voice is off."), " A robot can't hear or speak without it. ",
       el("a", { href: "/anatomy/connections/keys" }, "Add an ElevenLabs key"));
-    // Rouh with no address of its own outside this computer: a robot elsewhere would find nobody.
-    const near = !ROBOT.here_only || (r && !r.waiting) ? null : el("p", { class: "dv-robot-words" },
-      state("warn", "Only this computer can reach this Rouh."), " A robot has to run on it too, until Rouh has a web address. ",
-      el("a", { href: "/anatomy/your-rouh" }, "Give it one"));
-    patch(box, [el("h2", { id: "dvRobotTitle", text: r && !r.waiting ? "Your robot" : r ? "Finish on the robot" : "Give Rouh a robot body" }),
+    patch(box, [el("h2", { id: "dvRobotTitle", text: r && !r.waiting ? "Your robot" : r ? "Finish on the robot" : "Make a robot from a Raspberry Pi" }),
       el("div", { class: "dv-phone", "data-part": r ? (r.waiting ? "robot-steps" : "robot-here") : "robot-none" },
-        novoice, near, ...(!r ? robotNone() : r.waiting ? robotSteps(r) : robotHere(r)))]);
+        novoice, ...(!r ? robotNone() : r.waiting ? robotSteps(r) : robotHere(r)))]);
   }
 
+  // Opened at 127.0.0.1 with no web address, Rouh can be found by nothing but its own computer: the address first.
   const robotNone = () => [
-    el("p", { class: "dv-robot-words" }, "Talk to Rouh in the room, and it answers out loud. You need a Raspberry Pi, or any other Linux computer, with a microphone and a speaker."),
+    el("p", { class: "dv-robot-words" }, "Talk to Rouh in the room, and it answers out loud. You need a Raspberry Pi, or any other Linux computer, with a microphone, a speaker and a keyboard: you press Enter on it to talk."),
+    ROBOT.here_only ? el("p", { class: "dv-robot-words" }, state("warn", "First, Rouh needs a web address."), " Connecting it to rouh.land, on the page Your Rouh, gives it one.") : null,
     el("p", { class: "dv-robot-words dv-dim" }, "Wheels, a head or a camera take a program you write yourself."),
     el("div", { class: "dv-pair-actions" },
-      el("button", { class: "dv-secondary dv-robot-connect", type: "button", onclick: connectRobot }, "Connect a robot")),
+      ROBOT.here_only ? el("a", { class: "dv-secondary dv-robot-address", href: "/anatomy/your-rouh" }, "Open Your Rouh") : null,
+      el("button", { class: `${ROBOT.here_only ? "dv-quiet-btn" : "dv-secondary"} dv-robot-connect`, type: "button", onclick: connectRobot },
+        ROBOT.here_only ? "Make Rouh's own computer the robot" : "Connect a robot")),
   ];
 
   const robotSteps = (r) => [
     el("ol", { class: "dv-steps" },
-      el("li", {}, "Copy the downloaded file, ", el("code", { text: "rouh-robot.py" }), ", to the robot. It holds the robot's key, so keep it to yourself."),
-      el("li", {}, "In a terminal on the robot, in the file's folder, run:",
-        el("pre", { class: "dv-robot-code", text: "sudo apt install -y python3-websocket alsa-utils\npython3 rouh-robot.py" })),
+      el("li", {}, "Get ", el("code", { text: "rouh-robot.py" }), " onto ", ROBOT.here_only ? "the computer Rouh runs on" : "the robot",
+        ": copy it from your downloads, or open this page in the robot's own browser and press Download a new file. It holds the robot's key, so keep it to yourself."),
+      el("li", {}, "Open a terminal there (the window for typing commands), in the file's folder. Install what the robot needs to hear and speak:",
+        el("pre", { class: "dv-robot-code", text: "sudo apt install -y python3-websocket alsa-utils" }), "Then start it:",
+        el("pre", { class: "dv-robot-code", text: "python3 rouh-robot.py" })),
       el("li", { text: "Press Enter, say something, and press Enter again. Rouh answers out loud." })),
+    el("p", { class: "dv-robot-words dv-dim", text: "Waiting for the robot to connect." }),
     el("div", { class: "dv-pair-actions" },
       el("button", { class: "dv-secondary dv-robot-connect", type: "button", onclick: connectRobot }, "Download a new file"),
-      el("button", { class: "dv-quiet-btn dv-robot-off", type: "button", onclick: () => robotOff(r, "The downloaded file no longer works.") }, "Cancel")),
+      el("button", { class: "dv-quiet-btn dv-robot-off", type: "button", onclick: () => robotOff(r, "The downloaded file no longer works.") }, "Cancel this robot")),
   ];
 
   const robotHere = (r) => [
@@ -244,7 +247,7 @@
       document.body.append(a);
       a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      toast("Only this newest file works.");
+      toast("Downloaded rouh-robot.py. Only this newest file works.");
       await load();
       const t = $("#dvRobotTitle"); if (t) { t.tabIndex = -1; t.focus(); }
     } catch (e) { toast(e.message); }

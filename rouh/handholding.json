@@ -3160,16 +3160,16 @@
     },
     {
      "id": "robot",
-     "title": "Give Rouh a robot body",
+     "title": "Make a robot from a Raspberry Pi",
      "minutes": 15,
      "optional": true,
      "summary": [
-      "Rouh can speak and listen from a small computer in the room. You need a Raspberry Pi, or any other Linux computer, with a microphone and a speaker, and Rouh's voice turned on.",
+      "Rouh can speak and listen from a small computer in the room. You need a Raspberry Pi, or any other Linux computer, with a microphone, a speaker and a keyboard, and Rouh's voice turned on. Rouh also needs a web address, so the robot can find it.",
       "It listens and speaks, and that is all for now: there is no ready-made program for wheels, a head or a camera."
      ],
      "how": [
-      "Open Devices, scroll to “Give Rouh a robot body” and press “Connect a robot”. A small program downloads, with the robot's key in it.",
-      "Copy it to the robot and run the two commands the page shows.",
+      "Open Devices, scroll to “Make a robot from a Raspberry Pi” and press “Connect a robot”. If it says Rouh needs a web address first, get that there. A small program downloads, with the robot's key in it.",
+      "Copy it to the robot, or do this in the robot's own browser, and run the two commands the page shows.",
       "On the robot, press Enter, say something, and press Enter again. Rouh answers out loud.",
       "Once it has connected, Robot is under the menu button. It opens Robot Chat, where you can read what was said and type too."
      ],

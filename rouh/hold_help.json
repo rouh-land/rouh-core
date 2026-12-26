@@ -28302,6 +28302,18 @@
    "area": "settings",
    "own_name": true
   },
+  "s4-devices-robot-address": {
+   "at": [
+    "#dvRobot .dv-robot-address"
+   ],
+   "name": "Open Your Rouh",
+   "say": "Connect to rouh.land, on the page this opens, gives your Rouh an address of its own on the internet. A Raspberry Pi, a phone or another computer needs it to find Rouh. Come back here afterwards.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Let other computers find this Rouh",
+   "area": "settings"
+  },
   "s4-devices-robot-chat": {
    "at": [
     "#dvRobot .dv-robot-chat"
