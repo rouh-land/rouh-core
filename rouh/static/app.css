@@ -6379,11 +6379,14 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .rp-head {
   font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--dim);
 }
-.rp-list { display: grid; gap: 4px; width: fit-content; max-width: 100%; min-width: 0; }
+/* A column, never a grid: Safari keeps the height of a grid's row when only its width changes, so the replies drawn while
+   the keyboard was up stayed a line too short once the bars at the sides were back (Petar, 26 December 2026: "There is no
+   padding on the suggested blue boxes"). */
+.rp-list { display: flex; flex-direction: column; gap: 6px; width: fit-content; max-width: 100%; min-width: 0; }
 .rp-opt {
   appearance: none; font: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; text-align: left;
   display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; min-width: 0;
-  padding: 5px 14px 5px 10px; border-radius: var(--radius-s); cursor: pointer;
+  flex: none; padding: 8px 14px 8px 12px; border-radius: var(--radius-s); cursor: pointer;
   background: var(--accent-soft); color: var(--text);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -6421,7 +6424,10 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   .rp-opt { font-size: 15px; }
 }
 /* Under a finger, a finger's height. */
-@media (max-width: 600px), (pointer: coarse) { .rp-opt { min-height: 44px; } }
+@media (max-width: 600px), (pointer: coarse) {
+  .rp-list { gap: 8px; }
+  .rp-opt { min-height: 44px; padding-top: 11px; padding-bottom: 11px; }
+}
 
 .turn-note {
   margin-top: 6px;
@@ -8206,6 +8212,10 @@ a.pf-co:hover { color: var(--accent); text-decoration: underline; }
 .composer-input::placeholder { color: var(--dimmer); }
 .composer-input:focus { outline: none; }
 .composer-input.scrolls { overflow-y: auto; }
+/* Two lines on a phone while nobody writes in it (`boxFolds`, app/controls.js): the line there is more past fades. */
+.composer-input.folded { --fade: linear-gradient(#000, #000); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.composer-input.folded.more-below { --fade: linear-gradient(#000 calc(var(--air) + var(--line-h)), rgb(0 0 0 / 0.35) calc(100% - var(--air) - 3px), transparent calc(100% - var(--air) + 1px)); }
+.composer-input.folded.more-above { --fade: linear-gradient(transparent calc(var(--air) - 1px), rgb(0 0 0 / 0.35) calc(var(--air) + 3px), #000 calc(var(--air) + var(--line-h))); }
 
 /* The scrollbars of a chat: the messages, and the box once it is fifteen
    lines tall. The browser's own was a wide grey gutter, lighter than the box
@@ -13252,7 +13262,7 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
 .cc-edge-hit { position: absolute; left: var(--cc-side); right: var(--cc-side); top: calc(var(--cc-at) - 9px);
   height: 22px; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; display: block; }
 .cc-edge-line { position: absolute; left: 0; right: 0; top: 9px; height: 3px; overflow: hidden;
-  border-radius: var(--cc-round) var(--cc-round) 0 0 / 3px 3px 0 0; background: var(--line); }
+  border-radius: var(--cc-round); background: var(--line); }
 .cc-edge-line i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 200ms ease; }
 .cc-edge.full .cc-edge-line i { background: var(--warn); }
 .cc-edge-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -13274,7 +13284,7 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
   .cc-pop { max-width: 216px; }
   /* With an attachment or a quoted passage over the box, the line stays on the box's own edge. */
   .composer:has(#cosBar, #cosLate, #attachRow:not([hidden]), #pageAbout:not([hidden]), #dictationNote:not([hidden])) .cc-edge {
-    --cc-at: -1px; --cc-side: -1px; --cc-round: var(--radius); }
+    --cc-at: -1px; --cc-side: var(--cc-straight); --cc-round: 3px; }
 }
 /* Over the orb, which floats over the chat's lower corner (z-index 48), while the list is open. */
 #composer.slash-open { z-index: 49; }
@@ -14239,8 +14249,10 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
    rather than in its column, so neither the idle line's row nor the picture settings above the words can put it
    through the middle of something (Petar, 7 December 2026: the "Any background" row cut in half by it). */
 #composerBox { position: relative; }
-#composerBox .cc-edge { position: absolute; left: 0; right: 0; top: 0; }
-#composerBox.idle .cc-edge { --cc-round: 999px; }
+#composerBox .cc-edge { position: absolute; left: 0; right: 0; top: 0; --cc-straight: calc(var(--ctl-h, 34px) / 2 + var(--ctl-pad)); }
+/* On the straight part of that edge, between the round corners: laid over them it cut the box's outline off at the top. */
+@media (min-width: 900px) { #composerBox .cc-edge { --cc-side: var(--cc-straight); --cc-round: 3px; } }
+#composerBox .cc-pop { right: 6px; }
 
 /* The strips of the forks that are not open, beside the chat, with half circles at the top and the foot, the
    same roundness as the buttons (Petar, 7 December 2026: "Top and bottom should be half circles basically"). */

@@ -386,7 +386,7 @@ function put(draft, v, m, at, did) {
   forkBtnPaint();
   paint();
   // A long one is read from its first word.
-  if (document.activeElement !== input) input.scrollTop = 0;
+  if (document.activeElement !== input || input.classList.contains('folded')) input.scrollTop = 0;
 }
 
 /* ---------- one that came while they were writing ---------- */
@@ -739,7 +739,8 @@ var ENTERS = false, PRESSED = 0;
 document.addEventListener('pointerdown', function (e) {
   // On a phone the box is often still open from the message just sent: the first touch of a new draft counts there too.
   ENTERS = !!e.target && e.target === box() && drafted() && !!B &&
-    (document.activeElement !== box() || (/** @type {PointerEvent} */ (e).pointerType === 'touch' && PRESSED !== B.id));
+    // On a phone the first press opens the folded box, and the cursor goes to the word that was pressed (app/controls.js).
+    !box().classList.contains('folded') && (document.activeElement !== box() || (/** @type {PointerEvent} */ (e).pointerType === 'touch' && PRESSED !== B.id));
   if (B && e.target === box()) PRESSED = B.id;
 }, true);
 // A finger's press ends as `touchend` where the page places the cursor itself (app/controls.js), a mouse's as `click`.
@@ -920,6 +921,7 @@ function hold() {
 [window, window.visualViewport].forEach(function (w) {
   if (w) w.addEventListener('resize', function () { if (ROOM) { ROOM = 0; paint(); } });
 });
+document.addEventListener('rouh:box-folds', function () { if (ROOM) { ROOM = 0; paint(); } });
 
 /** The places of the strip, always the same: the two circles, Feedback, Clear or Bring back, the way back to the draft as it
  *  came or to their own version of it, and at the right end Love it, or the seconds until it goes and Stop.
@@ -1408,7 +1410,7 @@ function ringLink(draft) {
   var said = typeof draft.score === 'number'
     ? draft.score + '% accurate over your last ' + (of === 1 ? 'reply' : of + ' replies')
     : 'No accuracy yet: it needs a reply of yours to compare with';
-  return circle('cos-ring', 'Past', ring(draft.score), said, typeof draft.score === 'number' ? said : 'No accuracy yet');
+  return circle('cos-ring', ring(draft.score), said, typeof draft.score === 'number' ? said : 'No accuracy yet');
 }
 
 /** The second: how likely they are to send this one just as it stands, or that nothing is needed, being right.
@@ -1416,16 +1418,17 @@ function ringLink(draft) {
 function sureLink(draft) {
   var known = typeof draft.sure === 'number', n = draft.sure + '%';
   var said = !known ? 'No confidence yet' : draft.nothing ? n + ' sure that nothing is needed' : n + ' sure you would send this one as it is';
-  return circle('cos-ring cos-sure', 'This one', ring(draft.sure, '', draft.bar || 95), said, said, function () {
+  return circle('cos-ring cos-sure', ring(draft.sure, '', draft.bar || 95), said, said, function () {
     // The page opens on this very number and what it comes from.
     if (known && window.RouhChief) window.RouhChief.about(said);
   });
 }
 
-/** A circle with the word under it that tells the two apart, and what is behind it a press away.
- *  @param {string} cls @param {string} word @param {HTMLElement} node @param {string} said @param {string} held
+/** A circle and nothing else, so it stands on one line with the round buttons (Petar, 26 December 2026: the words under them
+ *  "break the vertical centering of everything"); held, it says which of the two it is, and what is behind it is a press away.
+ *  @param {string} cls @param {HTMLElement} node @param {string} said @param {string} held
  *  @param {() => void} [first] what a press does before the page opens */
-function circle(cls, word, node, said, held, first) {
+function circle(cls, node, said, held, first) {
   var a = /** @type {HTMLAnchorElement} */ (el('a', cls));
   a.href = PAGE;
   a.title = said;
@@ -1433,7 +1436,6 @@ function circle(cls, word, node, said, held, first) {
   a.setAttribute('data-hold-name', held);
   a.setAttribute('aria-label', said + '. Open Mini Me');
   a.appendChild(node);
-  a.appendChild(el('span', 'cos-word', word));
   a.addEventListener('click', function (e) {
     var host = window.RouhHeartbeatHost;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button || !host || !host.go) return;

@@ -9,7 +9,7 @@
 #composerBox.cos-drafted:focus-within { border-color: var(--accent); }
 /* Every place in it is kept: a button with nothing to do leaves its place empty, so nothing slides under a finger. The
    buttons are the box's own round ones (`.tog`, app.css). */
-.cos-bar { display: flex; align-items: center; gap: 10px; min-height: 54px; margin-bottom: 6px; }
+.cos-bar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 6px; }
 /* The right end: one thing at a time, so nothing beside it moves when it comes or goes. */
 .cos-end { display: flex; flex: none; align-items: center; gap: 10px; margin-left: auto; }
 .cos-waits { font-size: 13px; color: var(--dim); white-space: nowrap; }
@@ -105,10 +105,8 @@ textarea.cos-said::placeholder { color: var(--dim); }
 /* The ring: how much of what they really said the last drafts held. One ring of the orb's family, on black, its arc
    the score and its colour the band; the number is white and never moves. */
 .cos-ring {
-  flex: none; display: grid; justify-items: center; gap: 1px; width: 44px; border-radius: 8px; color: var(--dim); font-size: 12px;
-  line-height: 14px; text-decoration: none; white-space: nowrap;
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; text-decoration: none;
 }
-.cos-sure { width: 52px; }
 .cos-bar .mm-ring { width: 38px; height: 38px; }
 .cos-bar .mm-float { filter: none; }
 .cos-bar .mm-n { font-size: 11.5px; }

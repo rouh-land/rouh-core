@@ -31369,7 +31369,7 @@
   },
   "mini-ring": {
    "at": [
-    ".cos-ring"
+    ".cos-ring:not(.cos-sure)"
    ],
    "name": "How good the drafts are",
    "own_name": true,

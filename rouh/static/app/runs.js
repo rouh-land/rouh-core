@@ -7129,8 +7129,9 @@ function askSources(files) {
 
    The fifteen is in here rather than beside it because a box can be grown
    before this part of the file has run. */
-function growToLines(box, room) {
-  var CHAT_LINES = 15;
+function growToLines(box, room, most) {
+  // `most`: fewer lines than a chat's box, while nobody writes in it (`boxFolds`, app/controls.js).
+  var CHAT_LINES = most || 15;
   var cs = getComputedStyle(box);
   var line = parseFloat(cs.lineHeight) || 20;
   var chrome = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) +

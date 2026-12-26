@@ -3832,7 +3832,8 @@ if (cosyOn('big_box')) {
     };
     // Offered only once the box is as tall as it grows and scrolls (`growToLines` marks it `scrolls`).
     var draw = function () {
-      var maxed = !!input.value && input.classList.contains('scrolls');
+      // Folded to two lines on a phone, a press on the words opens it (`boxFolds`, app/controls.js).
+      var maxed = !!input.value && input.classList.contains('scrolls') && !input.classList.contains('folded');
       open.hidden = !maxed;
     };
     input.addEventListener('input', draw);

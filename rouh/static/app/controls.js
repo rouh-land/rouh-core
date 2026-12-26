@@ -16,7 +16,7 @@ import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPart
   emptyWords, markChosenReply, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
-import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip } from 'app/chats.js';
+import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip, touchTyping } from 'app/chats.js';
 import { ADDR, addrChatIsShowing, addrTouch, FRESH, freshChatFirst } from 'app/address.js';
 import { attReady, attUploading, clearAttachments, drawAttachments, drawTurnFiles, filesForget, PICS, sendPicture, unlockAudio } from 'app/attachments.js';
 
@@ -148,7 +148,8 @@ function cancelDictation() {
   if (!S.dictating) return;
   setDictation(false, true);
   var box = $('input');
-  if (box) box.focus();
+  // On a phone the keyboard stays as it was.
+  if (box && !touchTyping()) box.focus();
 }
 
 /** The connection came back while the person was dictating. The server lost the piece it was hearing
@@ -193,8 +194,10 @@ function dictationIntoBox() {
   box.value = before + lead + text + tail + after;
   var caret = (before + lead + text).length;
   box.dispatchEvent(new Event('input', { bubbles: true }));
-  box.focus();
+  // On a phone the keyboard stays as it was, and the newest words are the ones in view.
+  if (mine || !touchTyping()) box.focus();
   try { box.setSelectionRange(caret, caret); } catch (e) {}
+  if (!mine && document.activeElement !== box) box.scrollTop = box.scrollHeight;
 }
 
 // Pressing Dictate is asking to be listened to, so it is one of the two
@@ -1946,6 +1949,10 @@ function screenMetrics() {
 /** Takes the keyboard's room at the foot of a phone's screen for something else of the box's, or gives it back.
     @type {(on: boolean) => number} the height taken, in pixels */
 var footRoom = function () { return 0; };
+/** Whether the message box is being written in on a phone (`boxFolds`): pressed, typed in, or its keyboard up. The cursor
+    alone does not say so: the page can put it there with no keyboard, and Android's Back takes the keyboard and leaves it.
+    `up` is whether its keyboard is up, `left` when the box was last left. */
+var TYPED = { here: false, up: false, left: 0 };
 (function () {
   var vv = window.visualViewport;
   if (!vv) return;
@@ -2032,7 +2039,9 @@ var footRoom = function () { return 0; };
        `interactive-widget=resizes-content` (and in an app whose web view is
        resized for the keyboard) the layout viewport shrinks too. */
     var up = !!KB.until || !!foot || keyboardUp(Math.min(m.seen, Math.round(vv.height) || m.seen));
-    if (up && !foot && !KB.until && KB.full - m.seen > 120) { KB.tall = KB.full - m.seen; KB.none = false; }
+    if (up && !foot && !KB.until && KB.full - m.seen > 120) { KB.tall = KB.full - m.seen; KB.none = false; TYPED.up = TYPED.up || document.activeElement === input; }
+    if (TYPED.up) TYPED.here = up;
+    if (!up) TYPED.up = false;
     if (root.classList.contains('kb-up') !== up) root.classList.toggle('kb-up', up);
     // How tall the text box is allowed to grow is a share of the screen, and
     // the screen has just changed size.
@@ -2168,11 +2177,13 @@ var footRoom = function () { return 0; };
   function wordAt(box, x, y) {
     if (!box.value || !document.caretRangeFromPoint) return box.value ? -1 : 0;
     var b = box.getBoundingClientRect(), cs = getComputedStyle(box), twin = document.createElement('div');
+    // A bigger text size of theirs is a zoom of the box (`text_size`), so of its twin too.
+    var z = box.offsetWidth ? b.width / box.offsetWidth : 1;
     ['font', 'letterSpacing', 'lineHeight', 'padding', 'border', 'boxSizing', 'textAlign'].forEach(function (k) {
       /** @type {any} */ (twin.style)[k] = /** @type {any} */ (cs)[k];
     });
     twin.style.cssText += ';position:fixed;z-index:2147483647;margin:0;opacity:0.01;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word;'
-      + 'left:' + b.left + 'px;top:' + b.top + 'px;width:' + b.width + 'px;height:' + b.height + 'px';
+      + 'zoom:' + z + ';left:' + b.left / z + 'px;top:' + b.top / z + 'px;width:' + b.width / z + 'px;height:' + b.height / z + 'px';
     twin.textContent = box.value;
     document.body.appendChild(twin);
     twin.scrollTop = box.scrollTop;
@@ -2180,6 +2191,15 @@ var footRoom = function () { return 0; };
     var got = at && at.startContainer === twin.firstChild ? at.startOffset : -1;
     twin.remove();
     return got;
+  }
+  /** The nearer edge of the word a finger landed in, which is where an iPhone puts the cursor: what is written next never
+      splits a word. @param {string} text @param {number} at */
+  function wordEdge(text, at) {
+    if (at < 1 || at >= text.length) return at;
+    var a = at, z = at;
+    while (a > 0 && /\S/.test(text[a - 1])) a--;
+    while (z < text.length && /\S/.test(text[z])) z++;
+    return at - a < z - at ? a : z;
   }
   // When a finger last moved anything (`setScreenHeight`), and one more reading once it has let go.
   var from = { x: 0, y: 0 };
@@ -2209,8 +2229,9 @@ var footRoom = function () { return 0; };
     if (Date.now() - was.at > 450 || Math.abs(up.clientX - was.x) > 10 || Math.abs(up.clientY - was.y) > 10) return;
     if (!window.matchMedia('(max-width: 899px)').matches || !touch || !touch.matches || root.classList.contains('zoomed')) return;
     e.preventDefault();
-    var word = t === box ? wordAt(box, up.clientX, up.clientY) : -1;
+    var word = t === box ? wordEdge(box.value, wordAt(box, up.clientX, up.clientY)) : -1;
     makeRoom();
+    TYPED.here = true;
     box.focus({ preventScroll: true });
     if (word >= 0) box.setSelectionRange(word, word);
   }, { passive: false, capture: true });
@@ -2472,11 +2493,53 @@ function growInput() {
   // Over a phone's keyboard Mini Me's row shares it too, or a long draft pushes the row up under the head.
   var row = $('cosBar');
   if (row && screenHeight() < 640) below += row.offsetHeight;
-  growToLines(input, Math.round(screenHeight() * 0.45) - below);
+  var folds = boxFolds(), was = input.classList.contains('folded');
+  // Measured, the words are one line tall for a moment. The block keeps its height meanwhile, laid out before and after
+  // (the two readings): Safari moves a conversation at its end the moment it is given that room, and leaves it there.
+  if (composerBox) { composerBox.style.minHeight = composerBox.offsetHeight + 'px'; void composerBox.offsetHeight; }
+  growToLines(input, Math.round(screenHeight() * 0.45) - below, folds ? 2 : 0);
+  if (composerBox) { void composerBox.offsetHeight; composerBox.style.minHeight = ''; }
+  if (folds !== was) {
+    input.classList.toggle('folded', folds);
+    // Read from its first word, and the rest is scrolled to.
+    if (folds) input.scrollTop = 0;
+    document.dispatchEvent(new CustomEvent('rouh:box-folds'));
+  }
+  boxMore();
+}
+
+/* On a phone the box is two lines while nobody writes in it, whatever is in it, so the conversation has the screen (Petar,
+   26 December 2026: "When I get rid of the keyboard, the input box should shrink to two lines so I can see more of the
+   screen"). It goes by whether the box is being written in, so a tablet with a keyboard attached is as tall as its words
+   while the cursor is in it. A box just left waits a moment: the cursor is often back at once, and what was pressed is not
+   moved from under the finger. On a computer it never folds. */
+function boxFolds() {
+  if (!touchTyping()) return false;
+  if (document.activeElement === input) return !TYPED.here;
+  return Date.now() - TYPED.left > 150;
+}
+
+/** Which way there is more of the words than the folded box shows: that edge fades (`.composer-input.folded`, app.css). */
+function boxMore() {
+  var folded = input.classList.contains('folded'), top = input.scrollTop, over = input.scrollHeight - input.clientHeight;
+  input.classList.toggle('more-below', folded && top < over - 2);
+  // At its end only: between the two, both lines would be half gone.
+  input.classList.toggle('more-above', folded && over > 2 && top >= over - 2);
 }
 
 if (input) {
+  // A press that is no scroll, or a letter: with a keyboard attached nothing else says it is written in.
+  ['click', 'keydown'].forEach(function (kind) {
+    input.addEventListener(kind, function (e) { if (e.isTrusted && !TYPED.here) { TYPED.here = true; growInput(); } });
+  });
   input.addEventListener('input', growInput);
+  input.addEventListener('scroll', boxMore, { passive: true });
+  input.addEventListener('focus', growInput);
+  input.addEventListener('blur', function () {
+    TYPED.up = TYPED.here = false;
+    TYPED.left = Date.now();
+    setTimeout(growInput, 170);
+  });
   input.addEventListener('input', forkBtnPaint);
   input.addEventListener('keydown', function (e) {
     // Enter sends, Shift+Enter is the new line the box makes of it, and
@@ -2502,7 +2565,8 @@ if (composerBox) {
     var t = e.target;
     if (t && t.closest && t.closest('button, select, a, textarea, input, label, .cc-pop')) return;
     e.preventDefault();
-    if (input) input.focus();
+    TYPED.here = true;
+    if (input) { input.focus(); growInput(); }
   });
 }
 
