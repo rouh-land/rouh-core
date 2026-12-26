@@ -15,7 +15,8 @@
 #
 #   --undo      only take off what a cut-off run left     --keep   leave Rouh on this Mac at the end
 #   --minutes N how long to wait for the first reply (90)
-#   --self-test NAME  stop at that step and take everything off, asking nothing (GitHub's Macs)
+#   --self-test answers|reply  on GitHub's Macs: asks nothing, stops there and takes everything off, once
+#                 the file in ROUH_CHECK_HOLD, if any, is gone (tests/install/mac_install.py does the person's part)
 # Written for macOS's own bash 3.2.
 set -u
 export LC_ALL=en_US.UTF-8
@@ -305,7 +306,7 @@ watch_it() {
   echo "   This goes on by itself once Rouh has answered. If it does not, press Return here."
   local from end said=; from=$(date +%s); end=$((from + MINUTES * 60))
   while ! replied; do
-    if read -r -t 3 _ < /dev/tty; then said=1; break; fi
+    if [ -n "$STOP_AT" ]; then sleep 5; elif read -r -t 3 _ < /dev/tty; then said=1; break; fi
     [ "$(date +%s)" -lt "$end" ] || { fail chat.first-reply "no answer after $MINUTES minutes (chat: $(talked))"; return 1; }
   done
   if [ -z "$said" ]; then pass chat.first-reply "$(( $(date +%s) - from )) s after the key"
@@ -319,7 +320,8 @@ watch_it() {
   esac
 
   # --- 4. sleep and wake -------------------------------------------------------------------------------
-  if ask "May the Mac sleep now? Leave it two minutes, then wake it and sign in. Save your work first."; then
+  if [ -n "$STOP_AT" ]; then skip sleep.wake "nobody is here to wake it"
+  elif ask "May the Mac sleep now? Leave it two minutes, then wake it and sign in. Save your work first."; then
     local woke; woke="$(sysctl -n kern.waketime)"
     kill "$AWAKE" 2>/dev/null; sleep 1; pmset sleepnow >/dev/null
     if wait_for 900 sh -c "[ \"\$(sysctl -n kern.waketime)\" != '$woke' ]"; then
@@ -337,6 +339,7 @@ watch_it || {
   note "It stopped there. The file says where."
 }
 crash_check
+while [ -n "$STOP_AT" ] && [ -n "${ROUH_CHECK_HOLD:-}" ] && [ -e "$ROUH_CHECK_HOLD" ]; do sleep 2; done
 
 if [ -n "$KEEP" ]; then
   note "Rouh was left on this Mac (--keep). --undo removes it."

@@ -1,0 +1,71 @@
+# A whole setup of the released Rouh for Mac on a clean Intel Mac of GitHub's, with the hand check beside it
+# (task 176, step 176-34; tests/install/mac_install.py says what it does). Started by hand only, never on a clock.
+#
+# - Free: this repository is public and these are GitHub's ordinary Macs. Its Apple-chip Macs cannot run Rouh's Linux.
+# - `reply` goes to a first AI reply. Its key and token are secrets of the environment `install-test`, which GitHub gives
+#   only to a job that runs on main: no pull request, fork or other branch gets them, whatever it changes here.
+# - A branch proof/mac-install-* runs it to Rouh answering, with no account and no key.
+
+name: Mac install
+
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        type: choice
+        options: [answers, reply]
+        default: answers
+      mac:
+        type: choice
+        options: [macos-15-intel, macos-26-intel]
+        default: macos-15-intel
+  push:
+    branches: ["proof/mac-install-**"]
+
+permissions:
+  contents: read
+
+# The nightly Linux test uses the same address and account: never both at once.
+concurrency:
+  group: ${{ inputs.to == 'reply' && 'full-install' || format('mac-install-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  install:
+    name: Rouh for Mac, to ${{ inputs.to || 'answers' }}
+    runs-on: ${{ inputs.mac || 'macos-15-intel' }}
+    environment: ${{ inputs.to == 'reply' && 'install-test' || '' }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Room on the disk, and nobody to type the Mac's password
+        run: |
+          sudo rm -rf /Applications/Xcode*.app ~/Library/Android
+          df -g /System/Volumes/Data
+          sudo security authorizationdb write system.privilege.admin allow
+          swiftc -O tests/install/pointer.swift -o /tmp/pointer || xcrun swiftc -O tests/install/pointer.swift -o /tmp/pointer || true
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install playwright==1.56.0
+
+      - name: The person's part, and the hand check beside it
+        env:
+          TO: ${{ inputs.to || 'answers' }}
+          KEY: ${{ inputs.to == 'reply' && secrets.ROUH_INSTALL_TEST_ANTHROPIC_KEY || '' }}
+          TOKEN: ${{ inputs.to == 'reply' && secrets.ROUH_INSTALL_TEST_TOKEN || '' }}
+        run: |
+          set +e
+          printf '%s\n%s\n' "$KEY" "$TOKEN" | env -u KEY -u TOKEN "$RUNNER_TEMP/v/bin/python" tests/install/mac_install.py \
+            --out "$PWD/out" --to "$TO" --run "mac-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          status=${PIPESTATUS[1]}
+          [ "$status" = 0 ] || echo "::error title=Mac install::$(tr '\n' ' ' < out/result.json | cut -c1-900)"
+          exit "$status"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: mac-install
+          path: out
+          retention-days: 14
+          if-no-files-found: ignore
