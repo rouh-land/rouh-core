@@ -1,0 +1,32 @@
+# Throwaway (task 176): does the released Rouh for Mac open at all, on each of GitHub's free Macs, and if not, why.
+name: Mac VM probe
+on:
+  push:
+    branches: ["proof/mac-vm-**"]
+permissions:
+  contents: write
+jobs:
+  opens:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel, macos-15, macos-26, macos-14] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - name: Open it
+        run: |
+          set +e; mkdir out; { sw_vers; uname -m; sysctl hw.model; } > out/say.txt
+          curl -fsSL -A 'Mozilla/5.0 (compatible; RouhInstallTestBot/1.0; +https://rouh.land/)' -o r.dmg https://rouh.land/mac/download/latest
+          hdiutil attach -nobrowse r.dmg >/dev/null; ditto "$(ls -d /Volumes/Rouh*/Rouh*.app | head -1)" "/Applications/Rouh for Mac.app"
+          A="/Applications/Rouh for Mac.app"
+          for n in 1 2; do
+            (open "$A" 2>> out/say.txt &) ; sleep 20
+            echo "open $n: $(pgrep -x RouhForMac || echo gone)" >> out/say.txt; screencapture -x out/open-$n.png; pkill -x RouhForMac; sleep 3
+          done
+          "$A/Contents/MacOS/RouhForMac" > out/direct.txt 2>&1 & p=$!; sleep 12; kill -0 $p && echo "direct: alive" >> out/say.txt || echo "direct: gone" >> out/say.txt; kill $p
+          defaults write it.rouh.mac appMode connect; (open "$A" &); sleep 15; echo "connect: $(pgrep -x RouhForMac || echo gone)" >> out/say.txt; screencapture -x out/connect.png
+          sleep 15; cp ~/Library/Logs/DiagnosticReports/Rouh* out/ 2>/dev/null; true
+      - name: What it said, on a branch
+        if: always()
+        env: { T: "${{ github.token }}" }
+        run: |
+          cd out && git init -q -b out && git add -A && git -c user.name=rouh-ci -c user.email=ci@rouh.land commit -qm "opens"
+          git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY.git" out:refs/heads/mac-probe-out-a617a58e-${{ matrix.os }}
