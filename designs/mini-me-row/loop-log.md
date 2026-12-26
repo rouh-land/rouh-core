@@ -18,3 +18,7 @@ the buttons: it now takes a press there. Checking a square choice moved the list
 row. Kept: "Not sent to the chat." (two text boxes are open at once, and the words must not be thought a message), the border of the
 rows (the look he asked to keep), Original draft beside another round choice (he asked for one press back, always in one place), and
 the line on the box's edge (a Claude Code chat's fullness, not part of this row).
+
+**Tried by a tester on a phone**, round 1: another choice, three words added, sent, in 4 steps. Taken: every choice but the draft itself is
+shown whole, so it is read before it is pressed. Not taken: a line saying that a press does not send. The first press shows it, and
+the line would be read on every visit.

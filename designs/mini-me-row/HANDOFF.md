@@ -8,7 +8,7 @@
 - The buttons are the box's own round ones, `.tog`: 34 px at a desk and on a phone, a 44 px target round each on a phone. The box's
   rules for them in `app.css` name `#cosBar` beside `#composerBox`.
 - Cleared is `.cos-off` on the row: the arc is grey, the number stays readable in `--dim`.
-- Rows of choices are the old suggested replies' (`.rp-list`, `.rp-opt`, `.rp-mark`), one under the other, two lines each. The
+- Rows of choices are the old suggested replies' (`.rp-list`, `.rp-opt`, `.rp-mark`), one under the other, the draft in two lines at most and every other whole. The
   mark says what a press does (round: in its place, square: added), the brighter fill what is in the box now.
 - The box keeps the most room it had until he types (`ROOM`). Checking a square one that makes it grow leaves the list where it
   was while there is room under it (`stay`).

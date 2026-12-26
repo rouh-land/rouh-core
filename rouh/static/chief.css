@@ -82,13 +82,13 @@ textarea.cos-said::placeholder { color: var(--dim); }
 .cos-about .cos-tell:hover:not(:disabled) { border-color: transparent; color: var(--text); }
 .cos-about textarea, .cos-about .cos-hint:not(:only-child) { justify-self: stretch; }
 /* What else they could say, at the end of the conversation, in the rows of `.rp` (app.css). The mark says what a press does,
-   the brighter row what is in the box; two lines of a long one, the box has all of it. */
+   the brighter row what is in the box; two lines of the draft, which the box shows whole, and all of every other. */
 .cos-opts { margin-top: 0; }
 .cos-opts[hidden], .cos-wait[hidden] { display: none; }
 .cos-opt { opacity: 1; }
 .cos-opt.is-chosen { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 .cos-opt[disabled] { background: none; border-color: var(--line); color: var(--dim); }
-.cos-opt .rp-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cos-opt[data-k="0"] .rp-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 @media (hover: hover) and (pointer: fine) {
   .cos-opt:not(.is-chosen):hover:not([disabled]) { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 80%, var(--line)); }
 }

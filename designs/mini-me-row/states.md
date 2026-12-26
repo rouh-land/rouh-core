@@ -12,5 +12,5 @@ MUST
 
 SHOULD
 - It came while words of his were in the box: over the box, added before them, then the choices.
-- Files waiting. Six choices. A long choice, cut to two lines.
+- Files waiting. Six choices. A long choice, shown whole; a long draft in two lines of its row.
 - Up the chat, under older answers: nothing is left of any of it.
