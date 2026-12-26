@@ -92,7 +92,8 @@ NAMES: dict[str, Kind] = {
                            "typing; object: field and its key. Never what was typed."),
     "ui.tap": Kind(True, "A tap made while a text field had the focus that did not go as a tap "
                          "should (`rouh/static/press.js`). object: the control; props.why: moved, "
-                         "long, gone, not typing, cancelled, no button (landed beside one: "
+                         "long, gone, not typing, cancelled, end kept back (the browser pressed it "
+                         "before saying the finger had come up), no button (landed beside one: "
                          "props.landed, props.gap), or after keyboard (the browser pressed it soon "
                          "after the field lost the focus: props.since_blur, "
                          "props.taps_while_typing); props.x, y, ms, fingers, and the screen: vvh, "

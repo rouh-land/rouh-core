@@ -272,8 +272,13 @@
 
   // A browser that makes its click anyway gets it swallowed, once.
   document.addEventListener('click', function (e) {
+    if (!e.isTrusted) return;
+    // Pressed by the browser with the finger still down as far as this page was told: an iPhone can keep the
+    // end of a touch back until the next one. That tap is done, and its late end is not a second press, which
+    // would close the menu the first one opened.
+    if (down) { missed(down, 'end kept back', null); down = null; }
     var h = handled;
-    if (!h || !e.isTrusted) return;
+    if (!h) return;
     handled = null;
     // On the button, or on the invisible thing that was over it.
     if (Date.now() - h.at > 800 || !(h.b.contains(targetOf(e)) || unseen(targetOf(e)))) return;
@@ -580,6 +585,8 @@
   }, true);
   // Letting go after the card came is not a press on the thing it is about.
   window.addEventListener('click', function (e) {
+    // A press the browser made is a finger that has come up, even when its end was never told.
+    if (e.isTrusted) drop();
     var path = pathOf(e);
     if (host && path.indexOf(host) >= 0) return;
     if (eat && Date.now() - eat < 2500) {

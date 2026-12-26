@@ -867,6 +867,7 @@ if (easeOn('hold_tip') && !holdHelpLive()) {
     });
     // Letting go after the words were shown is not a press, and a held press opens no menu of the phone's.
     holder.addEventListener('click', function (e) {
+      cancel();
       if (Date.now() - HOLD.shown < 1500) { HOLD.shown = 0; e.preventDefault(); e.stopPropagation(); }
     }, true);
     holder.addEventListener('contextmenu', function (e) {

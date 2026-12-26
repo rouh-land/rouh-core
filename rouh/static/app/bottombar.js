@@ -292,6 +292,8 @@ function navWire(btn, way) {
     btn.addEventListener(k, function () { window.clearTimeout(timer); });
   });
   btn.addEventListener('click', function (e) {
+    // Pressed, so not held, even where the phone never said the finger came up (app/hold_help.js).
+    window.clearTimeout(timer);
     if (held) { held = false; e.preventDefault(); return; }
     if (NAVL.open) navListClose(false);
     // A dimmed one pressed says why it does nothing, beside itself, for a moment.

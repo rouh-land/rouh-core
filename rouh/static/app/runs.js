@@ -16562,6 +16562,7 @@ function memorySheetDraw() {
       });
       b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       b.addEventListener('click', function () {
+        clearTimeout(held);
         if (long) { long = false; return; }
         memoryToggleTag(l.key);
       });

@@ -705,6 +705,11 @@ window.addEventListener('pointercancel', function () { holdCancel(); if (H.shown
 window.addEventListener('scroll', function () { if (H.timer) holdCancel(); }, true);
 // Letting go after the card came is not a press, and a held press opens no menu of the phone's.
 window.addEventListener('click', function (e) {
+  // A press the browser made is a finger that has come up, whether or not it says so. On an iPhone the end of a
+  // touch (pointerup and touchend) can be kept back until the next touch, seen after the app's photo panel had
+  // been open: the click came 0.1 s after the finger went down and its end seconds later, so a tap on + opened
+  // its menu and then this card over it (the owner, 26 December 2026: "I didn't press and hold").
+  if (H.timer && e.isTrusted) holdCancel();
   if (H.shown && Date.now() - H.shown < 2500) {
     H.shown = 0;
     H.hit = null;
