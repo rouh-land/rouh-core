@@ -1156,14 +1156,14 @@
   }
 
   /* Problem, Solution and Method: one line of three labels under the
-     step's title, each showing its words in a tooltip. Petar, 27 September
+     step's title, each showing its words once pressed. Petar, 27 September
      2026 (fr_bb6210d0d47a): "Under the title, above the ROUH and YOU action
      boxes, there should be one line that says: PROBLEM, SOLUTION, METHOD
      each should be with a hover tooltip that shows the content." They are
      the step's challenge, solution and how. A label with nothing to say is
-     left out. The tooltip opens under a pointer resting on the label, on
-     focus from the keyboard, or on a press or a tap, for a finger has no
-     hover; Escape, or a press anywhere else, closes it. It is as wide as
+     left out. Its content opens on a press, never because a pointer rests
+     there (26 December 2026: nothing opens on a hover); Escape, or a press
+     anywhere else, closes it. It is as wide as
      the panel at most and wraps, so it never leaves the screen. Earlier
      (fr_6acc50075110) these were "labels, not buttons", which is why they
      are plain small capitals rather than pills. */
@@ -1181,8 +1181,7 @@
       b.setAttribute('data-keep', 'more-' + key);
       var pop = el('span', 'gp-more-pop');
       pop.id = 'gp-more-' + s.id.replace(/[^\w-]/g, '_') + '-' + m[0];
-      pop.setAttribute('role', 'tooltip');
-      b.setAttribute('aria-describedby', pop.id);
+      b.setAttribute('aria-controls', pop.id);
       pop.appendChild(el('strong', null, m[1]));
       pop.appendChild(document.createTextNode(' ' + m[2]));
       b.addEventListener('click', function () { moreOpen(G.more === key ? '' : key); });
@@ -1191,11 +1190,7 @@
         e.preventDefault();
         e.stopPropagation();
         moreOpen('');
-        wrap.classList.add('shut');
       });
-      // Escape hides a tooltip the focus or the pointer is holding open too.
-      b.addEventListener('blur', function () { wrap.classList.remove('shut'); });
-      wrap.addEventListener('mouseleave', function () { wrap.classList.remove('shut'); });
       wrap.setAttribute('data-more', key);
       wrap.appendChild(b);
       wrap.appendChild(pop);
@@ -1204,7 +1199,7 @@
     return row;
   }
 
-  // The one tooltip held open by a press, or none, without drawing again.
+  // The one held open by a press, or none, without drawing again.
   function moreOpen(key) {
     G.more = key;
     Array.prototype.forEach.call(root.querySelectorAll('.gp-more-w'), function (w) {

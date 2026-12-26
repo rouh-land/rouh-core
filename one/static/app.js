@@ -220,7 +220,7 @@
     li.dataset.id = run.id;
     if (run.id === state.selected) li.setAttribute("aria-current", "true");
     const dot = el("span", `dot ${dotClass(run)}`);
-    dot.title = stateWords(run);
+    dot.dataset.about = stateWords(run);
     // The age is the run's own age, because that is what the list is ordered
     // by: a row saying "just now" sitting under one saying "5 min ago" would
     // make the order look broken. What the run last did is the line below it.
@@ -229,7 +229,7 @@
     const sub = el("span", "sub");
     if (run.archived) {
       const pill = el("span", "pill-archived", "Archived");
-      pill.title = "Put out of the way, and stopped if it was still going. Its checkout is kept.";
+      pill.dataset.about = "Put out of the way, and stopped if it was still going. Its checkout is kept.";
       sub.append(pill);
     }
     const engine = enginePill(run);
@@ -285,7 +285,7 @@
     const want = !run.archived;
     const b = el("button", "row-act");
     b.type = "button";
-    b.title = want ? "Archive this run" : "Unarchive";
+    b.dataset.about = want ? "Archive this run" : "Unarchive";
     b.setAttribute("aria-label",
       (want ? "Archive the run: " : "Unarchive the run: ") + (run.title || run.id));
     b.append(archiveIcon(!!run.archived));
@@ -373,7 +373,7 @@
     const api = billedToKey(run);
     const pill = el("span", "pill-engine" + (api ? " api" : ""),
       `${engineWords(run)} · ${api ? "API key" : "subscription"}`);
-    pill.title = `This run is ${engineWords(run)}, not Claude Code. ${billingWords(run)}.`;
+    pill.dataset.about = `This run is ${engineWords(run)}, not Claude Code. ${billingWords(run)}.`;
     return pill;
   }
 

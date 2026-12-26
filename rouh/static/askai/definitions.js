@@ -14,9 +14,9 @@
  *   which says it is explaining until the explanation comes back, a few
  *   sentences on what the passage means on this page (rouh/definitions.py).
  * - The passage stays underlined, dotted and in teal, which is neither a
- *   highlight's colour wash nor Ask AI's purple. A mouse resting on it, or a
- *   finger tapping it, opens the same tooltip with the explanation as kept,
- *   and nothing is asked again.
+ *   highlight's colour wash nor Ask AI's purple. A press on it opens the same
+ *   card with the explanation as kept, and nothing is asked again; a mouse
+ *   resting on it opens nothing (the owner, 26 December 2026, of every hover).
  * - Whoever pressed Define can have it explained again, or take it off,
  *   from the tooltip.
  * - Everybody who can open the page sees every passage defined on it, as
@@ -476,29 +476,8 @@ function defOf(node) {
   return m ? m.getAttribute("data-df") : null;
 }
 
-/* A mouse resting on an underlined passage opens its tooltip; moving off it,
-   and not onto the tooltip, closes it again unless a press opened it. */
-var hoverTimer = 0;
-document.addEventListener("pointerover", function (e) {
-  if (e.pointerType !== "mouse" || ROOT.contains(e.target)) return;
-  var id = defOf(e.target);
-  clearTimeout(hoverTimer);
-  if (!id) {
-    if (S.tip && !S.pinned) hoverTimer = setTimeout(hide, 250);
-    return;
-  }
-  if (S.pinned && S.tip === id) return;
-  var x = e.clientX, y = e.clientY;
-  hoverTimer = setTimeout(function () { if (S.byId[id]) show(id, false, x, y); }, 160);
-}, true);
-host.addEventListener("pointerover", function () { clearTimeout(hoverTimer); });
-document.documentElement.addEventListener("mouseleave", function () {
-  clearTimeout(hoverTimer);
-  if (S.tip && !S.pinned) hide();
-});
-
-/* A press on an underlined passage, which is how a finger asks: the tooltip,
-   kept open. A press anywhere else puts it away, and lets go of an
+/* A press on an underlined passage is how its explanation is asked for: the
+   card, kept open. A mouse resting there opens nothing (26 December 2026). A press anywhere else puts it away, and lets go of an
    explanation that failed. Links and controls in the passage keep their
    press. */
 document.addEventListener("click", function (e) {
@@ -516,7 +495,6 @@ document.addEventListener("click", function (e) {
   if (sel && !sel.isCollapsed) return;
   if (e.target.closest("a[href], button, input, select, textarea, [contenteditable]")) return;
   if (S.pinned && S.tip === id) { hide(); return; }
-  clearTimeout(hoverTimer);
   show(id, true, e.clientX, e.clientY);
 }, true);
 

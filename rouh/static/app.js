@@ -63,8 +63,6 @@
  *   app/freechat.js         Free Chat: the link beside the eye, a free chat's strip,
  *                           its list and its options (rouh/freechat.py); outside the
  *                           chain, imported after app/reading.js
- *   app/tips.js             the composer's tooltips, what each button does and its
- *                           key after a short wait; needs only app/helpers.js
  *   app/composer_extras.js  the voice button and Cheap, Smart or Auto on the
  *                           composer's line; outside the chain, and needs
  *                           app/chats.js, app/helpers.js, app/notices.js and
@@ -112,8 +110,6 @@ import 'app/focus.js';
 import 'app/composer_extras.js';
 import 'app/reading.js';
 import 'app/freechat.js';
-import 'app/tips.js';
-import 'app/firsttips.js';
 import 'app/newcomer.js';
 import 'app/offsite_ask.js';
 import 'app/first_steps.js';

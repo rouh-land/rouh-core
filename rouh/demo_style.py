@@ -247,8 +247,8 @@ _FRAME_SCRIPT = (
     "function ready(){d.classList.add('demo-font')}"
     "try{document.fonts.load('16px \"Rouh Redact\"','x').then(ready,ready)}catch(e){ready()}"
     "function plain(){if(document.title!=='Rouh')document.title='Rouh';"
-    "if(!d.hasAttribute('data-demo-ok')){var t=document.querySelectorAll('[title]');"
-    "for(var i=0;i<t.length;i++){t[i].setAttribute('data-demo-title','');t[i].removeAttribute('title')}"
+    "if(!d.hasAttribute('data-demo-ok')){var t=document.querySelectorAll('[title],[data-about]');"
+    "for(var i=0;i<t.length;i++){t[i].setAttribute('data-demo-title','');t[i].removeAttribute('title');t[i].removeAttribute('data-about')}"
     "var f=document.querySelectorAll('input,textarea,form');"
     "for(var j=0;j<f.length;j++)f[j].setAttribute('autocomplete','off')}}"
     # A task's or a step's own page: Show in demo beside its pin, one press to show it to the
@@ -268,7 +268,7 @@ _FRAME_SCRIPT = (
     "pin.parentNode.insertBefore(b,pin)}"
     "document.addEventListener('DOMContentLoaded',function(){plain();eye();"
     "new MutationObserver(plain).observe(document.documentElement,{subtree:true,childList:true,"
-    "attributes:true,attributeFilter:['title']})});"
+    "attributes:true,attributeFilter:['title','data-about']})});"
     "})();</script>")
 
 

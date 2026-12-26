@@ -4208,7 +4208,7 @@
       p.appendChild(document.createTextNode(': ' + x[1]));
       s2.appendChild(p);
     });
-    s2.appendChild(el('p', 'tr-dim', 'Each kind has its own icon as well as its colour: a stop sign, a question mark, an angry face and a small i. Point at one to read its name.'));
+    s2.appendChild(el('p', 'tr-dim', 'Each kind has its own icon as well as its colour: a stop sign, a question mark, an angry face and a small i. Hold one to read its name.'));
     grid.appendChild(s2);
     var s3 = section('tr-panel', 'What you can do with a problem');
     [['Talk it over', 'write to Rouh on the problem’s page. Rouh answers there, with the problem, its picture and the whole test run in front of it.'],

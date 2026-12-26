@@ -204,7 +204,12 @@ async def static(request, name: str):
     if (refused := _method(request, "GET")) is not None:
         return refused
     path = (STATIC / name).resolve()
-    if not str(path).startswith(str(STATIC) + os.sep) or not path.is_file():
+    if name == "press.js":
+        # Rouh's own: no tooltip on a hover, and holding a thing says what it is. One copy for both.
+        path = STATIC.parent.parent / "rouh" / "static" / "press.js"
+    elif not str(path).startswith(str(STATIC) + os.sep):
+        return HttpResponse("Not found.", status=404, content_type="text/plain")
+    if not path.is_file():
         return HttpResponse("Not found.", status=404, content_type="text/plain")
     kind = {".js": "application/javascript; charset=utf-8",
             ".css": "text/css; charset=utf-8",

@@ -568,7 +568,6 @@
     "rouh/web/reading.py",
     "rouh/static/app/composer_extras.js",
     "rouh/static/app/reading.js",
-    "rouh/static/app/tips.js",
     "rouh/migrations/0245_chat_model_choice.py",
     "designs/phone-chat-room/**"
    ]
@@ -1123,7 +1122,6 @@
     "rouh/web/handholding.py",
     "rouh/static/handholdingpage.*",
     "rouh/static/handholding/*",
-    "rouh/static/app/firsttips.js",
     "rouh/genes/manifests/handholding.json"
    ]
   },
@@ -4421,7 +4419,7 @@
   },
   "hold-help": {
    "name": "Hold anything for help",
-   "what": "Hold any button, icon, menu row or page name (a long click, a resting pointer or ? then a click at a desk) and a short card says in plain words what it is, why it is there and how to use it, with the Guide's lesson about it. Help in the navigation says how, with a button to try it; a small line reminds you a few times until you have held things on three days, and the owner sees what people hold most in About you.",
+   "what": "Hold any button, icon, menu row or page name (a long click, or ? then a click, at a desk) and a short card says in plain words what it is, why it is there and how to use it, with the Guide's lesson about it. Help in the navigation says how, with a button to try it; a small line reminds you a few times until you have held things on three days, and the owner sees what people hold most in About you.",
    "switch": "hold_help",
    "signals": {
     "events": {
@@ -4438,6 +4436,7 @@
     }
    },
    "files": [
+    "rouh/hover_guard.py",
     "rouh/hold_help.py",
     "rouh/hold_help.json",
     "rouh/web/hold_help.py",

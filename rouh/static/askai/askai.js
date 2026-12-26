@@ -312,7 +312,6 @@ root.innerHTML =
       SLIDERS + '<span class="askai-fbn"></span>' +
     '</button>' +
   '</div>' +
-  '<div id="askai-tip"></div>' +
   (CAN_EDIT ? '<div id="askai-pick-box"><span id="askai-pick-tag"></span></div>' +
     '<div id="askai-pick-hint" role="status"><span>Click the part of the page to change</span>' +
     '<button type="button">Stop</button></div>' +
@@ -379,7 +378,6 @@ var acts   = root.querySelector("#askai-acts");
 var btn    = root.querySelector("#askai-btn");
 var change = root.querySelector("#askai-change");
 var launch = root.querySelector("#askai-launch");
-var tip    = root.querySelector("#askai-tip");
 var msgs   = root.querySelector("#askai-msgs");
 var quote  = root.querySelector("#askai-quote");
 var input  = root.querySelector("#askai-input");
@@ -1302,6 +1300,14 @@ function loadThread(id) {
   var meta = threadMeta[threadId];
   selectedText = (meta && meta.text) ? meta.text : "";
   quote.textContent = selectedText;
+  if (selectedText) {
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy";
+    copy.textContent = "Copy link";
+    copy.addEventListener("click", function () { copyLink(meta.text, copy); });
+    quote.appendChild(copy);
+  }
   quote.classList.toggle("on", !!selectedText);
   open();
   fetch("/api/threads/" + threadId + "?" + Q)
@@ -1606,67 +1612,14 @@ function reloadPage() {
   tellRouh({ what: "reload", thread: Number(threadId) || 0, y: window.scrollY || 0 });
 }
 
-/* ------------------------------------------------------------------ tooltip - */
-/* A tooltip that dismisses on mouseout is unreachable. The grace period plus the
- * mouseenter cancel is what makes it usable. */
-
-var tipTimer = null, tipFor = null;
-
-function showTip(mark) {
-  var id = mark.dataset.thread, meta = threadMeta[id];
-  if (!meta) return;
-  tipFor = id;
-  [].forEach.call(group(id), function (n) { n.classList.add("active"); });
-
-  tip.innerHTML = "";
-  var m = document.createElement("div"); m.className = "meta";
-  m.textContent = "Asked about this \u00B7 " + (meta.count || 0) + " messages";
-  var q = document.createElement("div"); q.className = "q"; q.textContent = meta.question || "";
-  var a = document.createElement("div"); a.className = "a"; a.textContent = meta.answer || "";
-  var acts = document.createElement("div"); acts.className = "acts";
-  var openBtn = document.createElement("button");
-  openBtn.className = "p"; openBtn.textContent = "Open thread";
-  openBtn.addEventListener("click", function () { hideTip(); loadThread(id); });
-  var copy = document.createElement("button");
-  copy.textContent = "Copy link";
-  copy.addEventListener("click", function () { copyLink(meta.text, copy); });
-  acts.appendChild(openBtn); acts.appendChild(copy);
-  tip.appendChild(m); tip.appendChild(q); tip.appendChild(a); tip.appendChild(acts);
-  tip.classList.add("on");
-
-  var r = mark.getBoundingClientRect(), t = tip.getBoundingClientRect();
-  var left = Math.min(Math.max(r.left, 12), window.innerWidth - t.width - 12);
-  var top = r.bottom + 10;
-  if (top + t.height > window.innerHeight - 12) top = r.top - t.height - 10;   /* flip above */
-  /* Clamp regardless: a mark can sit off-screen and the tooltip must not follow. */
-  top = Math.min(Math.max(top, 12), Math.max(12, window.innerHeight - t.height - 12));
-  tip.style.left = Math.max(left, 12) + "px";
-  tip.style.top = top + "px";
-}
-function hideTip() {
-  tip.classList.remove("on");
-  if (tipFor) [].forEach.call(group(tipFor), function (n) { n.classList.remove("active"); });
-  tipFor = null;
-}
-MAIN.addEventListener("mouseover", function (e) {
-  var m = e.target.closest && e.target.closest("mark.askai-hl");
-  if (!m) return;
-  clearTimeout(tipTimer);
-  showTip(m);
-});
-MAIN.addEventListener("mouseout", function (e) {
-  var m = e.target.closest && e.target.closest("mark.askai-hl");
-  if (!m) return;
-  tipTimer = setTimeout(hideTip, 280);
-});
-tip.addEventListener("mouseenter", function () { clearTimeout(tipTimer); });
-tip.addEventListener("mouseleave", function () { tipTimer = setTimeout(hideTip, 200); });
+/* A press on a passage asked about opens its topic, with its link to copy beside the passage. A mouse
+ * resting there opens nothing (the owner, 26 December 2026). */
 MAIN.addEventListener("click", function (e) {
   var m = e.target.closest && e.target.closest("mark.askai-hl");
   if (m) loadThread(m.dataset.thread);
 });
 
-/* Sharing only. The browser's own fragment highlight is not hoverable or
+/* Sharing only. The browser's own fragment highlight cannot be pressed or
  * scriptable, so it complements the marks rather than replacing them. */
 function copyLink(text, button) {
   var t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 140);

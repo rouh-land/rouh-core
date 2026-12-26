@@ -1513,28 +1513,6 @@
     return out;
   }
   var termSeq = 0;
-  /** The hover of a word of Rouh's own: its name and what it means, in the look of every first-use tip. */
-  var TT = { el: null };
-  function termTip(b, key, def) {
-    if (!TT.el) {
-      TT.el = el('div', 'first-tip hh-termtip');
-      TT.el.setAttribute('role', 'tooltip');
-      TT.el.id = 'hh-termtip';
-      document.body.appendChild(TT.el);
-    }
-    var t = TT.el;
-    t.textContent = '';
-    t.appendChild(el('b', 'first-tip-name', key.charAt(0).toUpperCase() + key.slice(1)));
-    t.appendChild(el('span', 'first-tip-text', def.means));
-    t.hidden = false;
-    var r = b.getBoundingClientRect();
-    var w = t.offsetWidth, h = t.offsetHeight;
-    t.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))) + 'px';
-    var y = r.top - h - 8;
-    t.style.top = Math.round(y >= 8 ? y : r.bottom + 8) + 'px';
-    b.setAttribute('aria-describedby', 'hh-termtip');
-  }
-  function termTipHide() { if (TT.el) { TT.el.hidden = true; } }
   function termButton(said, key, def) {
     var id = 'hh-term-' + (++termSeq);
     var b = k(button(said, 'hh-term', function () {
@@ -1542,13 +1520,8 @@
       b.setAttribute('aria-expanded', open ? 'true' : 'false');
       means.hidden = !open;
     }), 'term-' + key.toLowerCase());
-    // Its meaning is its hover at a desk (review 50, problem 348: "keep the words, let's have definitions as
-    // hovers"); on a phone a tap opens it under the paragraph, as a press does anywhere.
-    b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { termTip(b, key, def); } });
-    b.addEventListener('pointerleave', termTipHide);
-    b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { termTip(b, key, def); } });
-    b.addEventListener('blur', termTipHide);
-    b.addEventListener('click', termTipHide);
+    // Its meaning opens under the paragraph on a press, at a desk as on a phone. It was a hover at a desk
+    // (review 50, problem 348) until 26 December 2026, when every hover that explains went.
     b.setAttribute('aria-expanded', 'false');
     b.setAttribute('aria-controls', id);
     var means = el('p', 'hh-term-means');

@@ -558,12 +558,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
          fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
       <path d="M6 6l12 12M18 6L6 18"/>
     </svg>
-    {% comment %} Two lines, because there are two things to say about this corner of
-         the screen and only one of them is what the button does. {% endcomment %}
-    <span class="sb-tip" role="tooltip" aria-hidden="true">
-      <span class="sb-tip-row"><span class="sb-tip-what">Hide sidebar</span><kbd class="sb-key" id="sbKey">⌘B</kbd></span>
-      <span class="sb-tip-sub">Drag to resize</span>
-    </span>
   </button>
 
   {% comment %} The canvas, on a phone: the one way between the two panes.
@@ -1265,19 +1259,14 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                Petar, 21 October 2026 (fr_2c7e491ab5a6): "this should be the
                official header on top. preceded by the fork icon, which on
                hover should show what it forks from, on click it should
-               basically slide to the parent". So the chat it came off is
-               named on the glyph's own tooltip, drawn by hand so it is there
-               the moment the pointer is, and pressing it slides back there
-               (`rouh/forks.py`). {% endcomment %}
+               basically slide to the parent". The chat it came off is named on
+               the card holding it opens (its hover went with every other, 26
+               December 2026), and pressing it slides back there (`rouh/forks.py`). {% endcomment %}
           <a id="crumbFork" class="crumb-fork" data-inapp hidden>
             <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M7 3v18"/><path d="M7 9c0 5 4 8 11 8"/><path d="m15 20 3-3-3-3"/>
             </svg>
-            <span class="crumb-fork-tip" role="tooltip" aria-hidden="true">
-              <span class="crumb-fork-of">Sub-chat of</span>
-              <span class="crumb-fork-name" id="crumbForkName"></span>
-            </span>
           </a>
           {% comment %} In a subtask's chat, the task it is part of, in front of the
                subtask's own chip: the way up a level, which opens that task's
@@ -6730,7 +6719,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 
 {% comment %} Ask Rouh: one bar over whatever is on the screen, on Option+Command+R, or Alt+R off a Mac
      (app/ask_box.js, askbar.css, designs/ask-rouh/). {% endcomment %}
-<dialog class="rab" id="rabBar" aria-label="Ask Rouh" data-own-tip>
+<dialog class="rab" id="rabBar" aria-label="Ask Rouh">
   <div class="rab-bar rab-glass">
     <div class="rab-line">
       <svg class="rab-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true"><defs><radialGradient id="rabInk" gradientUnits="userSpaceOnUse" cx="27" cy="24" r="24"><stop stop-color="#3fb4ec"/><stop offset="1" stop-color="#8f7dff"/></radialGradient></defs>

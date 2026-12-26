@@ -698,8 +698,8 @@ function chatOnScreen() {
   return addrChatIsShowing();
 }
 
-// One fold glyph, fixed in the corner of the window, and it says what
-// pressing it does now: in words, with its key beside it. There were two of
+// One fold glyph, fixed in the corner of the window, and its name says what
+// pressing it does now. There were two of
 // them until 20 September 2026, one in the sidebar and one beside the
 // breadcrumb, so the control moved into the conversation's own panel every
 // time it was used.
@@ -712,13 +712,6 @@ function markFold() {
   // the button is drawn as a cross saying so (the stylesheet, on `over`).
   var says = shown ? (sbState() === 'over' ? 'Close the navigation' : 'Hide sidebar')
     : 'Show sidebar';
-  var what = btn.querySelector('.sb-tip-what');
-  if (what) what.textContent = says;
-  // "Drag to resize" is about the edge beside it, so it is only said where
-  // there is an edge: not while the sidebar is folded away, and not on a
-  // phone, where the sidebar is the screen and has no edge.
-  var sub = btn.querySelector('.sb-tip-sub');
-  if (sub) sub.hidden = !(shown && SB.size !== 'mobile');
   btn.setAttribute('aria-label', says);
 }
 
@@ -932,8 +925,6 @@ window.addEventListener('keydown', function (e) {
    pressing it meant the sidebar. */
 (function () {
   var mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
-  var caps = document.querySelectorAll('.sb-key');
-  for (var i = 0; i < caps.length; i++) caps[i].textContent = mac ? '⌘B' : 'Ctrl+B';
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'b' && e.key !== 'B') return;
     if (e.altKey || e.shiftKey) return;
@@ -1607,8 +1598,7 @@ function paintPaneButton() {
   var label = !open ? (holds ? 'Open the canvas, which has something on it' : 'Open the canvas')
     : layerOpen() || (out && out.querySelector('.card')) ? 'Show the conversation, and keep this open'
       : 'Show the conversation';
-  // While its first-use tip speaks for it (app/firsttips.js), the browser's own waits.
-  if (btn.dataset.firstTitle != null) btn.dataset.firstTitle = label; else btn.title = label;
+  btn.dataset.about = label;
   btn.setAttribute('aria-label', label);
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   btn.classList.toggle('holds', holds);

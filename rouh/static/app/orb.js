@@ -1154,6 +1154,7 @@ function nodeAt(clientX, clientY) {
     var node = nodeAt(e.clientX, e.clientY);
     if (!node) { orbTipHide(); surface.style.cursor = ''; return; }
     surface.style.cursor = 'pointer';
+    // hover: the open orb is a picture with no labels, and this names the branch under the pointer.
     orbTipShow(node, e.clientX, e.clientY);
   });
   surface.addEventListener('pointerleave', function () {
@@ -2216,43 +2217,6 @@ var RINGS = {
   }
 };
 
-// Which ring of the corner circle a pointer at (x, y) is on, by its key, or
-// '' when it is on none of them or that ring has no reading to say. Each
-// ring's band is two and a half units either side of it, so the three
-// bands meet and do not overlap, and the middle of the circle is no ring's.
-function ringAt(x, y) {
-  var box = $('orbBox');
-  if (!box || ORBX.state !== 'corner') return '';
-  var b = box.getBoundingClientRect(), half = b.width / 2;
-  if (!(half > 0)) return '';
-  var u = Math.hypot(x - (b.left + half), y - (b.top + b.height / 2)) / half * 50;
-  var best = '', gap = 2.5;
-  for (var key in RINGS) {
-    var g = Math.abs(u - RINGS[key].r);
-    if (key === 'disk' && u > RINGS.disk.r) g = u <= 51 ? 0 : g;
-    if (g <= gap && RINGS[key].words(LOAD.last)) { best = key; gap = g; }
-  }
-  return best;
-}
-
-// The one line a ring says, over the circle like the tip it replaces while
-// the pointer is on that ring.
-function orbRingTip(key) {
-  var tip = $('orbTip'), box = $('orbBox'), ring = RINGS[key];
-  var words = ring && ring.words(LOAD.last);
-  if (!tip || !box || !words) return false;
-  var col = key === 'ram' ? memColour(LOAD.last.memory.percent_used) : '';
-  tip.innerHTML = '<span class="k">' + escapeHtml(ring.name) + ' ring</span><span class="l ' +
-    ring.shade(LOAD.last) + '"' + (col ? ' style="color:' + col + '"' : '') + '>' +
-    escapeHtml(words) + '</span><div class="d">' + escapeHtml(ring.scale) + '</div>';
-  tip.hidden = false;
-  var s = tipScreen(tip), b = box.getBoundingClientRect(), size = tipSize(tip);
-  var y = b.top - size.h - 8;
-  if (y < s.top + 8) y = b.bottom + 8;
-  tipPut(tip, b.left, y, size, s);
-  return true;
-}
-
 /* The other scale: the one the machine's memory is drawn on, the ring
    round the circle and the number in the readout both.
 
@@ -2633,7 +2597,7 @@ function orbRingShow(on) {
    wherever they go (placed again on every change of the box's style). The
    open orb's sits in the row of its controls. Pointed at, or tapped, either
    says what it means in one line. */
-var PLUG = { power: null, watching: false, held: false, hover: null, timer: 0 };
+var PLUG = { power: null, watching: false, held: false, timer: 0 };
 
 function plugWords(p) {
   if (p.low) return 'On battery power, low: ' + (p.host || 'this machine') + ' will shut down soon';
@@ -2708,20 +2672,13 @@ function plugWatch(on) {
     b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     b.addEventListener('click', function (e) {
       e.stopPropagation();
-      // A mouse already showed it on the way in; a second tap takes it away.
-      if (PLUG.hover === b) { plugSay(b); return; }
+      // A second press takes it away.
       if (PLUG.held === b) { plugSay(null); return; }
       plugSay(b);
       PLUG.timer = setTimeout(function () { plugSay(null); }, 4000);
     });
-    b.addEventListener('pointerenter', function (e) {
-      if (e.pointerType === 'mouse') { PLUG.hover = b; plugSay(b); }
-    });
-    b.addEventListener('pointerleave', function (e) {
-      if (e.pointerType === 'mouse') { PLUG.hover = null; plugSay(null); }
-    });
   });
-  document.addEventListener('pointerdown', function () { if (PLUG.held && !PLUG.hover) plugSay(null); });
+  document.addEventListener('pointerdown', function () { if (PLUG.held) plugSay(null); });
   var box = $('orbBox');
   if (box && window.MutationObserver) {
     new MutationObserver(plugPlace).observe(box, { attributes: true, attributeFilter: ['style', 'class'] });
@@ -3326,23 +3283,6 @@ function orbMenu(on, silent) {
   }
 }
 
-/* The orb's first days (review 49, problem 297, Petar: "in the beginning we should show a tooltip that explains
-   about it until the person clicks it about 20, 30 times. then we get the regular hover tips about machine
-   resources"). Until the circle has been pressed ORB_INTRO_UNTIL times in this browser, pointing at it or
-   focusing it says what it is, and where it is the menu button (a phone) it carries the word Menu. After that
-   the rings' own tips about the machine come back. */
-var ORB_INTRO_KEY = 'rouh.orb.presses';
-var ORB_INTRO_UNTIL = 25;
-function orbPresses() {
-  try { return Number(localStorage.getItem(ORB_INTRO_KEY) || 0) || 0; } catch (err) { return 0; }
-}
-function orbIntro() { return orbPresses() < ORB_INTRO_UNTIL; }
-function orbPressed() {
-  var n = orbPresses();
-  if (n >= ORB_INTRO_UNTIL) return;
-  try { localStorage.setItem(ORB_INTRO_KEY, String(n + 1)); } catch (err) { /* this visit only */ }
-  orbOpenSays();
-}
 /* The menu button at rest (review 49, problem 297). Petar, 22 November 2026: "remove the MENU. put a
    hamburger icon inside instead of the rouh figure when rouh is not doing anything at rest. the moment
    rouh starts answering chat and having background task, rouh is shown and hamburger icon is hidden."
@@ -3373,23 +3313,6 @@ function orbRest() {
   ORB_REST = now;
   if (rest) layer.setAttribute('data-rest', ''); else layer.removeAttribute('data-rest');
 }
-function orbIntroTip() {
-  var tip = $('orbTip'), box = $('orbBox');
-  if (!tip || !box) return;
-  tip.innerHTML = '<span class="k">The orb' + (orbMenuButton() ? ', your menu button' : '') + '</span>' +
-    '<span class="l">This circle is the orb: a live picture of everything Rouh is doing. The rings round it ' +
-    'show how busy this machine is.</span>' +
-    '<div class="d">' + (orbMenuButton() ? 'Press it to open the menu, with every part of Rouh.'
-      : 'Press it to see everything running.') +
-    // Review 50, problem 347: the orb stays where it is, and people are told it can be slid aside.
-    ' In the way? Drag it to the other side of the screen; it stays there until you drag it back.</div>';
-  tip.hidden = false;
-  var s = tipScreen(tip), b = box.getBoundingClientRect(), size = tipSize(tip);
-  var y = b.top - size.h - 8;
-  if (y < s.top + 8) y = b.bottom + 8;
-  tipPut(tip, b.left, y, size, s);
-}
-
 // What the circle is to a screen reader: the menu button wherever the
 // navigation is a drawer, and the way to the orb everywhere else.
 document.addEventListener('rouh:orbdot', function () { orbOpenSays(); });
@@ -3413,50 +3336,23 @@ function orbOpenSays() {
   }
 }
 
-// What the circle in the corner says when it is pointed at or focused: how
-// busy the machine is, and which jobs, each with what it is doing now. At
-// 96 px the lines are too small to point at one by one.
-function orbCornerTip() {
-  var tip = $('orbTip'), box = $('orbBox');
-  // On a phone the circle is the menu button, and the row it opens into
-  // says what is running in its own words.
-  if (!tip || !box || ORBX.state !== 'corner') return;
-  if (orbIntro()) { orbIntroTip(); return; }
-  if (orbMenuButton()) return;
-  var ms = machineSummary(), waiting = 0, jobs = [];
+/* How the machine is doing now, in words: what runs, what waits, and the reading of each ring. It is
+   asked for (? and then the circle, or its (?): app/hold_help.js), never opened by a mouse resting there
+   (the owner, 26 December 2026). */
+function orbSays() {
+  var waiting = 0;
   for (var i = 0; i < ORDER.length; i++) {
     var n = SCENE[ORDER[i]];
-    if (!n || !n.parent || n.closed) continue;
-    if (n.state === 'waiting') waiting++;
-    if (n.kind === 'worker' && n.state !== 'done') jobs.push(n);
+    if (n && n.parent && !n.closed && n.state === 'waiting') waiting++;
   }
-  // A job waiting for the person first, then the newest.
-  jobs.sort(function (a, b) {
-    return (Number(b.state === 'waiting') - Number(a.state === 'waiting')) || (b.opened - a.opened);
+  var said = [waiting ? (waiting === 1 ? 'Something is' : waiting + ' things are') + ' waiting for you' : busyWords(machineSummary()).replace('Idle - ', '')];
+  ['ram', 'cpu', 'disk'].forEach(function (key) {
+    var ring = RINGS[/** @type {'ram' | 'cpu' | 'disk'} */ (key)], words = ring.words(LOAD.last);
+    if (words) said.push(words.replace(' of this machine', '') + '. ' + ring.scale.replace(/\.$/, ''));
   });
-  var line = waiting ? '<span class="w">' + (waiting === 1 ? 'Something is' : waiting + ' things are') +
-      ' waiting for you</span>'
-    : escapeHtml(busyWords(ms));
-  var list = '';
-  for (var j = 0; j < jobs.length && j < 3; j++) {
-    var doing = (jobs[j].raw && jobs[j].raw.doing) || '';
-    list += '<div class="j' + (jobs[j].state === 'waiting' ? ' w' : '') + '">' +
-      escapeHtml(clipWords(jobTitleOf(jobs[j]), 40)) +
-      (doing ? ' - ' + escapeHtml(clipWords(doing, 60)) : '') + '</div>';
-  }
-  if (jobs.length > 3) list += '<div class="j">and ' + (jobs.length - 3) + ' more</div>';
-  tip.innerHTML = '<span class="k">The orb</span><span class="l">' + line + '</span>' + list +
-    '<div class="d">Click to open it over the whole screen</div>';
-  tip.hidden = false;
-  // Above the circle and level with it; below it where there is no room
-  // above, and always inside what can be seen. On a phone the circle can sit
-  // near the top of the screen, and its tip went off it and back over the
-  // circle itself.
-  var s = tipScreen(tip), b = box.getBoundingClientRect(), size = tipSize(tip);
-  var y = b.top - size.h - 8;
-  if (y < s.top + 8) y = b.bottom + 8;
-  tipPut(tip, b.left, y, size, s);
+  return 'Right now: ' + said.join('.\n') + '.';
 }
+window.RouhOrbSays = orbSays;
 
 /* The sound of the open orb (app/orb_sound.js), what the models cost in its
    place (app/orb_costs.js), and the cog wheel and the panel behind it
@@ -3567,22 +3463,8 @@ wireOrbPanel();
   window.addEventListener('storage', function (e) {
     if (e && e.key === KEY_ORB_SIDE) orbSwing(e.newValue === 'right' ? 'right' : 'left', 0);
   });
-  /* The three rings round the corner circle, storage, CPU and memory from
-     the outside in, and a mouse can point at each: pointed at, a ring says
-     what it is, its reading and its colours. That is all a ring does. A
-     click or a tap anywhere on the circle, on a ring or not, is the
-     circle's: the menu where it is the menu button, the orb elsewhere. */
-  btn.addEventListener('pointermove', function (e) {
-    if (e.pointerType !== 'mouse' || flick || ORBX.state !== 'corner') return;
-    if (orbIntro()) { orbIntroTip(); return; }
-    var key = ringAt(e.clientX, e.clientY);
-    if (key && orbRingTip(key)) return;
-    if (orbMenuButton()) orbTipHide();
-    else orbCornerTip();
-  });
   btn.addEventListener('click', function (e) {
     letGo();
-    orbPressed();
     if (orbMenuButton()) sbSet(true);
     else orbExpand(true);
   });
@@ -3595,10 +3477,6 @@ wireOrbPanel();
   });
   $('orbMenuClose').addEventListener('click', function () { sbSet(false); });
   window.addEventListener('resize', orbOpenSays);
-  btn.addEventListener('pointerenter', orbCornerTip);
-  btn.addEventListener('pointerleave', orbTipHide);
-  btn.addEventListener('focus', orbCornerTip);
-  btn.addEventListener('blur', orbTipHide);
   // Escape puts it back - after the card opened from it, if one is open: that
   // card's handler runs first and marks the key as used, so one press closes
   // one thing.

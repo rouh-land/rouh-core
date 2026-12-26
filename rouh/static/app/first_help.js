@@ -12,7 +12,7 @@
  *   which has Ask AI, and never the conversation) offer Ask Rouh, which asks what they mean there.
  * - guide_search is the Guide's own search (`handholdingpage.js`), which reads `#rouhFirstHelp` itself.
  */
-import { $, el, holdHelpLive } from 'app/helpers.js';
+import { $, el, holdHelpLive, holdTip } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, growInput, narrow, sendTyped, setPane } from 'app/controls.js';
 
@@ -114,7 +114,7 @@ function helpSpotsOn() {
     @param {HTMLElement} said @param {string} plain */
 function whatSay(said, plain) {
   said.textContent = plain;
-  if (holdHelpLive()) said.appendChild(el('span', 'page-what-tip', ' Tip: hold anything to see what it does.'));
+  if (holdHelpLive()) said.appendChild(el('span', 'page-what-tip', ' ' + holdTip()));
 }
 
 function whatSetUp() {

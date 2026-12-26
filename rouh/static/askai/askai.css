@@ -202,25 +202,6 @@ mark.askai-hl{
 }
 mark.askai-hl.active{ background:color-mix(in srgb, #6d5cf0 40%, transparent) }
 
-/* ---------- tooltip ---------- */
-#askai-tip{
-  position:fixed; z-index:2147483001; display:none; width:310px;
-  background:var(--askai-surface); border:1px solid var(--askai-border-strong);
-  border-radius:10px; padding:12px 14px; box-shadow:0 12px 34px rgba(0,0,0,.45);
-  font-family:var(--askai-sans); font-size:12.5px; line-height:1.55; color:var(--askai-copy);
-}
-#askai-tip.on{ display:block }
-#askai-tip .meta{ font-family:var(--askai-mono); font-size:10px; letter-spacing:.12em;
-  text-transform:uppercase; color:var(--askai-subtle); margin-bottom:7px }
-#askai-tip .q{ font-weight:600; margin-bottom:5px }
-#askai-tip .a{ color:var(--askai-muted); display:-webkit-box; -webkit-line-clamp:4;
-  line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; margin-bottom:10px }
-#askai-tip .acts{ display:flex; gap:8px }
-#askai-tip button{ font-family:var(--askai-mono); font-size:10.5px; padding:5px 9px;
-  border-radius:6px; cursor:pointer; border:1px solid var(--askai-border-strong);
-  background:var(--askai-panel-2); color:var(--askai-muted) }
-#askai-tip button.p{ background:var(--askai-primary); border-color:var(--askai-primary); color:#fff }
-
 /* ---------- drawer (chat-interface-standard) ---------- */
 #askai-root{ font-family:var(--askai-sans) }
 #askai-drawer{
@@ -263,6 +244,9 @@ body.askai-resizing{ user-select:none }
   border-radius:0 8px 8px 0; font-size:12.5px; color:var(--askai-muted);
   max-height:104px; overflow:auto }
 #askai-drawer .quote.on{ display:block }
+#askai-drawer .quote .copy{ display:block; margin-top:6px; padding:5px 9px; border-radius:6px; cursor:pointer;
+  font-family:var(--askai-mono); font-size:10.5px; color:var(--askai-muted); background:var(--askai-panel-2);
+  border:1px solid var(--askai-border-strong) }
 
 #askai-msgs{ flex:1 1 auto; overflow-y:auto; padding:16px; display:flex;
   flex-direction:column; gap:14px }

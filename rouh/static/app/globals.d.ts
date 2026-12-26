@@ -162,8 +162,10 @@ interface Window {
   RouhActions?: any;
   /** Handholding, the guided way into Rouh (handholdingpage.js). */
   RouhHandholding?: any;
-  /** First-use tips: whether an element is still new and its tip speaks for it (app/firsttips.js). */
-  RouhFirstTips?: { own(b: Element | null): boolean };
+  /** What a thing says about itself, and the whole of a name cut short (press.js). */
+  RouhAbout?: { words(n: Element | null, touch?: boolean): string; cut(n: Element | null): string };
+  /** How the machine is doing now, in words (app/orb.js). */
+  RouhOrbSays?: () => string;
   /** The help icons beside Rouh's own words (app/help_spots.js): whether they are on, and drawing them again. */
   RouhHelpSpots?: { on: boolean; sync(): void };
   RouhHoldHelp?: { on: boolean; explain(t: Element): void; audit(all?: boolean): { name: string; at: string; tip: string; shown: boolean }[]; menus(all?: boolean): string[];

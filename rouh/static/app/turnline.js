@@ -20,7 +20,7 @@
      on that tier, `retry` with `tier`), Details, and Guide, the tip on this line (`answer-line`);
    - opened, across the whole width of the chat: one row per step on one time axis with its
      scale at the top, and each row's time and cost in one fixed column on the right;
-   - each row's details in a popover, on hover with a mouse and on a tap or Enter anywhere;
+   - each row's details in a popover, on a press, a tap or Enter anywhere;
      the memory row opens into its look-ups with their items; Details opens everything kept.
 
    Open or closed is remembered per reply on this device. A reply from before turns were
@@ -938,28 +938,13 @@ function chipsRow(list, lane, m, key) {
 
 // --- the popover --------------------------------------------------------------------------
 
-var POP = { el: /** @type {HTMLElement|null} */ (null), box: null, row: null, key: '', anchor: null, pinned: false, timer: 0 };
-var FINE = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+var POP = { el: /** @type {HTMLElement|null} */ (null), box: null, row: null, key: '', anchor: null, pinned: false };
 
 function wire(node, box) {
   node.addEventListener('click', function () { press(node, box); });
   node.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(node, box); }
   });
-  if (!FINE) return;
-  node.addEventListener('mouseenter', function () {
-    if (POP.pinned) return;
-    clearTimeout(POP.timer);
-    POP.timer = setTimeout(function () { popOpen(node, box, false); }, 140);
-  });
-  node.addEventListener('mouseleave', function () {
-    clearTimeout(POP.timer);
-    if (!POP.pinned) POP.timer = setTimeout(function () { if (!POP.pinned && !popHovered()) popClose(); }, 160);
-  });
-}
-
-function popHovered() {
-  return !!(POP.el && POP.el.matches(':hover'));
 }
 
 /** A press on a row: memory opens or closes its look-ups; any other row pins its popover, or lets it go. */
@@ -984,10 +969,6 @@ function popEl() {
   p.setAttribute('aria-label', 'Details of this step');
   p.hidden = true;
   p.tabIndex = -1;
-  p.addEventListener('mouseleave', function () {
-    if (!POP.pinned) POP.timer = setTimeout(function () { if (!POP.pinned) popClose(); }, 160);
-  });
-  p.addEventListener('mouseenter', function () { clearTimeout(POP.timer); });
   document.body.appendChild(p);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && POP.el && !POP.el.hidden) {
@@ -1037,7 +1018,6 @@ function popOpen(node, box, pinned) {
 }
 
 function popClose() {
-  clearTimeout(POP.timer);
   if (POP.el) POP.el.hidden = true;
   if (POP.anchor) POP.anchor.classList.remove('popped');
   POP.box = null; POP.row = null; POP.key = ''; POP.anchor = null; POP.pinned = false;

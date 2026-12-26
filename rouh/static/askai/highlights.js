@@ -686,7 +686,7 @@ function whoSaid(list) {
 
 /* The label, over the line of the passage the pointer or the finger is on,
    or over the little bar when that is open. Kept in the page's view while
-   it is pinned by a press; a mouse's goes when the mouse moves off. */
+   a press opens it and a press elsewhere puts it away. */
 var W = { mark: null, x: 0, y: 0, pinned: false, key: "" };
 function showWho(list, mark, x, y, pinned) {
   var said = whoSaid(list);
@@ -724,28 +724,6 @@ function placeWho() {
   who.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) + "px";
 }
 
-/* A mouse resting on a passage: who made it, for as long as it rests there.
-   A finger has no such thing; a tap is its way of asking (below). */
-var hoverTimer = 0;
-document.addEventListener("pointerover", function (e) {
-  if (e.pointerType !== "mouse" || ROOT.contains(e.target)) return;
-  clearTimeout(hoverTimer);
-  var list = covering(e.target);
-  if (!list.length) {
-    if (!W.pinned) hoverTimer = setTimeout(hideWho, 120);
-    return;
-  }
-  if (pressed) return;
-  var key = list.map(function (h) { return h.id; }).join(",");
-  if (W.pinned && W.key === key) return;
-  var mark = e.target.closest("mark.askai-mk"), x = e.clientX, y = e.clientY;
-  hoverTimer = setTimeout(function () { showWho(list, mark, x, y, false); }, 150);
-}, true);
-document.documentElement.addEventListener("mouseleave", function () {
-  clearTimeout(hoverTimer);
-  if (!W.pinned) hideWho();
-});
-
 /* Pressing a painted passage says who made it, and opens its little bar
    when it is the reader's own: with the marker on, always; with it off,
    unless the press was meant for a link or a control in it, for Ask AI's
@@ -775,7 +753,6 @@ document.addEventListener("click", function (e) {
     hideWho();
     return;
   }
-  clearTimeout(hoverTimer);
   if (own) openPop(own.id); else closePop();
   showWho(list, m, e.clientX, e.clientY, true);
 }, true);

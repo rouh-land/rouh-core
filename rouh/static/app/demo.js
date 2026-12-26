@@ -15,7 +15,7 @@
  * tabs' word (the `storage` event), and only the server ever takes it off.
  *
  * **What CSS cannot reach is done here**, while demo mode is on: the tab's title is "Rouh"; a
- * native tooltip (`title`) is taken off and put back after; a field remembers nothing; what was
+ * thing's own words about itself (`title`, `data-about`) are taken off and put back after; a field remembers nothing; what was
  * approved is marked `data-demo-ok` and drawn as it is, with a purple dot beside it; and a frame
  * handed over by the page itself starts in demo mode too (`demoFrame`).
  */
@@ -101,11 +101,13 @@ function mark() {
   var section = /^\/anatomy\/[^/]+\/([^/]+)$/.exec(location.pathname);
   var sv = document.getElementById('settingsView');
   if (sv) ok(sv, !!section && (DEMO.shown.settings || []).indexOf(section[1]) >= 0);
-  // A native tooltip is not CSS's to blur: it goes while demo mode is on, and comes back after.
-  Array.prototype.forEach.call(document.querySelectorAll('[title]'), function (el) {
-    if (el.closest('[data-demo-ok], [data-ui], .sb-tool, .menu')) return;
-    el.setAttribute('data-demo-title', el.getAttribute('title') || '');
-    el.removeAttribute('title');
+  // What a thing says when it is held is not CSS's to blur: it goes while demo mode is on, and comes back after.
+  ['title', 'data-about'].forEach(function (name) {
+    Array.prototype.forEach.call(document.querySelectorAll('[' + name + ']'), function (el) {
+      if (el.closest('[data-demo-ok], [data-ui], .sb-tool, .menu')) return;
+      el.setAttribute('data-demo-' + name, el.getAttribute(name) || '');
+      el.removeAttribute(name);
+    });
   });
   // A field remembers nothing and suggests nothing.
   Array.prototype.forEach.call(document.querySelectorAll('input:not([autocomplete="off"]), textarea:not([autocomplete="off"])'),
@@ -120,9 +122,11 @@ function mark() {
 
 /* What demo mode took away, given back when it ends. */
 function unmark() {
-  Array.prototype.forEach.call(document.querySelectorAll('[data-demo-title]'), function (el) {
-    el.setAttribute('title', el.getAttribute('data-demo-title') || '');
-    el.removeAttribute('data-demo-title');
+  ['title', 'data-about'].forEach(function (name) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-demo-' + name + ']'), function (el) {
+      el.setAttribute(name, el.getAttribute('data-demo-' + name) || '');
+      el.removeAttribute('data-demo-' + name);
+    });
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-demo-auto]'), function (el) {
     var was = el.getAttribute('data-demo-auto');
@@ -159,7 +163,7 @@ function watch(on) {
       if (marking) return;
       marking = requestAnimationFrame(function () { marking = 0; mark(); });
     });
-    watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
+    watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title', 'data-about'] });
     var t = document.querySelector('title');
     if (t) watcher.observe(t, { childList: true, characterData: true, subtree: true });
     mark();

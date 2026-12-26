@@ -1,6 +1,6 @@
 /* Rouh's page, three genes for somebody using Rouh for the first time (`rouh/newcomer.py`, night 51).
  *
- * Outside the chain, like app/tips.js, and imported by app.js after it. The page is told which are
+ * Outside the chain, like app/reading.js, and imported by app.js after it. The page is told which are
  * on in `#rouhNewcomer`. (nav_plain, a plain line atop each navigation group, was taken out on
  * 15 December 2026.)
  *

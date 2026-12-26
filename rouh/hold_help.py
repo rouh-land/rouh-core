@@ -9,7 +9,7 @@ longer a link to the Guide but a popup that tells people to hold for info, with 
 
 - **One registry** (`rouh/hold_help.json`): one entry for each control of the main page, each
   navigation row (`nav:<gene>`) and each of Rouh's own pages, written from the Guide's own text.
-  Every way in reads it: a hold on a phone, a long click, a resting pointer and ? then a click at a
+  Every way in reads it: a hold on a phone, a long click, ? then a click at a
   desk (`rouh/static/app/hold_help.js`), a screen reader's description, and Rouh in the chat
   (`answer`, through the Guide's tool). The `help` build check (`rouh/buildchecks.py`, `check`
   here) fails when a control of the main page ships without an entry.

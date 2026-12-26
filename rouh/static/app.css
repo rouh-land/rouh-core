@@ -2423,31 +2423,6 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
   :root { --fold-air: 316px; }
 }
 
-.sb-tip {
-  position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 70;
-  display: none; width: max-content; max-width: 220px;
-  padding: 6px 9px;
-  background: var(--panel-2); border: 1px solid var(--line);
-  border-radius: var(--radius-s); box-shadow: var(--shadow);
-  text-align: left; pointer-events: none;
-}
-.sb-icon:hover .sb-tip, .sb-icon:focus-visible .sb-tip { display: block; }
-/* A touch screen has no hover, and a tap leaves one behind anyway: on an iPad
-   the drawer opened with "Hide sidebar" and "Drag to resize" stuck over its
-   foot until something else was tapped. Petar, 1 October 2026: "Hide sidebar
-   should not be appearing on the iPad". The phone already says the same at
-   its own width, at the foot of this file; this is every touch screen. */
-@media (hover: none) {
-  .sb-tip { display: none !important; }
-}
-.sb-tip-row { display: flex; align-items: center; gap: 10px; }
-.sb-tip-what { font-size: 12px; color: var(--text); white-space: nowrap; }
-.sb-key {
-  font-family: var(--sans); font-size: 11px; color: var(--dimmer);
-  white-space: nowrap;
-}
-.sb-tip-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--dimmer); }
-
 /* ---------- its body ---------- */
 
 /* One surface and one scroll. Everything the column holds - what you press,
@@ -10388,10 +10363,6 @@ a.att-name:hover { text-decoration: underline; }
     -webkit-backdrop-filter: blur(12px);
   }
   .sb-icon:hover, .crumb-act:hover { background: var(--panel-2); }
-  /* The tooltip under the fold glyph is a desk's idea and there is no hover
-     on a phone to bring it out. It would only ever be drawn by a long press
-     landing as a focus, over the top of the drawer it is talking about. */
-  .sb-tip { display: none !important; }
 
   /* The head of the conversation, lifted off the page.
 
@@ -10949,8 +10920,7 @@ a.att-name:hover { text-decoration: underline; }
    it. Petar, 21 October 2026 (fr_2c7e491ab5a6): "this should be the official
    header on top. preceded by the fork icon, which on hover should show what
    it forks from". The glyph is a round press that goes back to the chat it
-   came off, and its tooltip, drawn by hand so it is there the moment the
-   pointer is rather than a second later, names that chat. */
+   came off; holding it names that chat (no hover opens anything, 26 December 2026). */
 .crumb-fork {
   position: relative; flex: 0 0 auto;
   width: 28px; height: 28px; border-radius: 50%;
@@ -10961,21 +10931,6 @@ a.att-name:hover { text-decoration: underline; }
 .crumb-fork:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .crumb-fork[hidden] { display: none; }
 .crumb-fork svg { display: block; }
-.crumb-fork-tip {
-  position: absolute; top: calc(100% + 6px); left: 0; z-index: 70;
-  display: none; width: max-content; max-width: 280px;
-  padding: 6px 9px;
-  background: var(--panel-2); border: 1px solid var(--line);
-  border-radius: var(--radius-s); box-shadow: var(--shadow);
-  font-size: 12px; line-height: 1.35; text-align: left; white-space: normal;
-  pointer-events: none;
-}
-.crumb-fork:hover .crumb-fork-tip, .crumb-fork:focus-visible .crumb-fork-tip { display: block; }
-@media (hover: none) {
-  .crumb-fork-tip { display: none !important; }
-}
-.crumb-fork-of { color: var(--dimmer); }
-.crumb-fork-name { color: var(--text); }
 /* The name itself, at a desk: the largest words at the top of the fork, and
    whole - a long one wraps rather than being cut. Said once: not again
    above the first message. Below a desk's width it is the title pill the
@@ -12534,29 +12489,6 @@ body.chat-incognito .stream-title, body.chat-incognito #crumbLine { display: non
 .incog-mark svg { color: var(--incog); }
 .incog-mark[hidden] { display: none; }
 
-/* The composer's tooltips (app/tips.js): what a button does and its key, after a short wait. */
-.composer-tip {
-  position: fixed; z-index: 400; max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px;
-  border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); box-shadow: var(--shadow);
-  color: var(--text); font-size: 12.5px; line-height: 1.4; pointer-events: none;
-}
-.composer-tip[hidden] { display: none; }
-.composer-tip kbd {
-  font: inherit; font-size: 11.5px; color: var(--dim); border: 1px solid var(--line); border-radius: 5px;
-  padding: 0 4px; white-space: nowrap;
-}
-
-/* First-use tips (app/firsttips.js): what a button is, in words, while it is new to this person. A little
-   larger than a composer tip, with its name on a line of its own, and the accent's edge so it reads as help. */
-.first-tip {
-  position: fixed; z-index: 410; max-width: min(300px, calc(100vw - 16px)); padding: 9px 12px; display: grid; gap: 2px;
-  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--panel-2);
-  box-shadow: var(--shadow); color: var(--text); font-size: 13px; line-height: 1.45; pointer-events: none;
-}
-.first-tip[hidden] { display: none; }
-.first-tip-name { font-weight: 700; font-size: 13px; }
-.first-tip-text { color: var(--text); }
-
 /* The foot of Chat Options: the full list, as a link, and Reset to defaults. */
 .reading-link {
   appearance: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
@@ -13330,8 +13262,6 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
   width: max-content; justify-content: flex-end; padding: 6px 10px; font-size: 12.5px; color: var(--dim);
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.28); }
 .cc-edge.open .cc-pop { display: flex; }
-/* Not on the way to Mini Me's buttons, which stand right over the line: there it takes a press. */
-@media (hover: hover) { .composer:not(:has(#cosBar, #cosLate)) .cc-edge:hover .cc-pop { display: flex; } }
 .cc-share { color: var(--text); font-weight: 600; }
 .cc-edge.full .cc-share { color: var(--warn); }
 .cc-shorten { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
@@ -14748,10 +14678,11 @@ body.hl-touch.hl-on a.hl-nocall { -webkit-user-drag: none; -webkit-user-select: 
 .hl-card, .hl-help { position: fixed; z-index: 1440; width: min(340px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 14px 16px 8px;
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .hl-help { width: min(372px, calc(100vw - 24px)); padding: 16px 18px 10px; max-height: 80vh; }
-.hl-card[hidden], .hl-card [hidden], .hl-help[hidden], .hl-help [hidden], .hl-hint[hidden], .hl-bar[hidden], .hl-bar [hidden], .hl-line[hidden] { display: none; }
+.hl-card[hidden], .hl-card [hidden], .hl-help[hidden], .hl-help [hidden], .hl-bar[hidden], .hl-bar [hidden], .hl-line[hidden] { display: none; }
 .hl-name { margin: 0 0 4px; font-weight: 600; font-size: 15px; }
 .hl-say { margin: 0 0 4px; line-height: 1.45; white-space: pre-line; }
-.hl-tip { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
+.hl-own { margin: 8px 0 4px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.hl-tip { margin: 8px 0 0; }
 .hl-acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .hl-more { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
 .hl-links { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -14768,9 +14699,6 @@ body.hl-touch.hl-on a.hl-nocall { -webkit-user-drag: none; -webkit-user-select: 
   .hl-card:not([hidden]), .hl-help:not([hidden]), .hl-line:not([hidden]) { animation: hl-in 160ms ease-out; }
 }
 @keyframes hl-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.hl-hint { position: fixed; z-index: 1435; max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px; border-radius: 8px; color: var(--text);
-  border: 1px solid var(--line); background: var(--panel-2); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.4; pointer-events: none; }
-.hl-hint em { font-style: normal; color: var(--dim); }
 .hl-bar { position: fixed; z-index: 1445; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); color: var(--text);
   display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 12px;
   border: 1px solid var(--accent); background: var(--panel-2); box-shadow: var(--shadow); white-space: nowrap; }
@@ -14806,8 +14734,7 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   .hl-help { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-height: 85vh;
     border-radius: 18px 18px 0 0; padding: 18px 18px calc(12px + env(safe-area-inset-bottom)); z-index: 1446; }
 }
-.help-card-tip { margin: 6px 0 0; color: var(--dim); font-size: 13px; }
-.page-what-tip { color: var(--dim); }
+.help-card-tip { margin: 6px 0 0; }
 #holdMost h4 { margin: 16px 0 2px; }
 .hl-menu-tip { display: flex; align-items: center; gap: 6px; margin: 4px 8px 8px; padding: 2px 2px 2px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--text); font-size: 13px; line-height: 1.35; }
 .hl-menu-tip[hidden] { display: none; }

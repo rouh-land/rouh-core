@@ -139,6 +139,7 @@
         b.dataset.id = String(x.id);
         b.dataset.w = String(natural(x.uses, max));
         b.setAttribute('aria-label', x.name + (x.from ? ', from ' + x.from : '') + (x.on_trial ? ', on trial' : ''));
+        // hover: the panel already on the page names the band under the pointer; nothing opens over anything.
         b.addEventListener('mouseenter', function () { G.peek = x.id; detail(); });
         b.addEventListener('mouseleave', function () { G.peek = null; detail(); });
         b.addEventListener('click', function () { G.at = x.id; G.peek = null; detail(); });

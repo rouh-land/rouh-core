@@ -1088,7 +1088,8 @@ def frame_head(at: str, base: bool = True) -> bytes:
 #: A button tapped while a field has an on-screen keyboard is pressed on that
 #: one tap. Rouh's own page loads the same file; a page on the canvas has the
 #: same text boxes beside buttons (its Ask AI drawer, its comments, a task's
-#: question), so it gets it too (fr_f180995a3a50).
+#: question), so it gets it too (fr_f180995a3a50). The same file takes away the browser's
+#: tooltips and says their words on the card holding opens, on every page there is.
 PRESS = Path(__file__).resolve().parent / "static" / "press.js"
 
 
@@ -1107,7 +1108,7 @@ def frame_script() -> bytes:
     link through the page around it, take the reader back to where a reference was
     pressed, share the keyboard with it, be searched by
     Rouh's find bar, reach Rouh's own routes through it, and take a tap on a
-    button while a field has the keyboard."""
+    button while a field has the keyboard, or a hold on anything that has more to say."""
     return follow_script() + place_script() + keys_script() + find_script() + ask_script() + press_script()
 
 
@@ -1127,8 +1128,8 @@ def page_script(at: str | None = None, base: bool = True,
         # A page opened at its own address is on its own: the drawer could not
         # reach Rouh from there, because there is no signed-in page around it
         # to carry the request. So it is not offered rather than offered broken.
-        # The way back from a reference needs nobody around it.
-        return put + place_script()
+        # The way back from a reference needs nobody around it, nor does what holding a thing says.
+        return put + place_script() + press_script()
     return frame_head(at, base) + put + frame_script() + askai
 
 

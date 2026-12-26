@@ -251,7 +251,6 @@ function showCrumb() {
     linkFresh(forkChip);
     if (forkOf) {
       var from = forkName(forkOf);
-      $('crumbForkName').textContent = from;
       forkChip.setAttribute('aria-label', 'Sub-chat of ' + from + '. Go back to it');
     }
   }
@@ -2331,14 +2330,11 @@ function forkLook(chat) {
   return look;
 }
 
-/* A copy's head as a fork's own is (`showCrumb`): the fork glyph naming the
-   chat it came off, and its name after it. Nothing of either for a chat
+/* A copy's head as a fork's own is (`showCrumb`): the fork glyph, and its name after it. Nothing of either for a chat
    that is not a fork. */
 function forkHeadInto(look, name, of) {
   var chip = look.querySelector('[data-was="crumbFork"]');
   if (chip) chip.hidden = !of;
-  var from = look.querySelector('[data-was="crumbForkName"]');
-  if (from && of) from.textContent = forkName(of);
   // Every chat's head is its own name (Petar, 1 December 2026), so a copy beside
   // the one talked in says its own, never the name the copy was taken with, and
   // none of what the active chat belongs to.
@@ -3331,7 +3327,7 @@ function sendTip(what) {
 
 /* The keys, said where they are used: Shift+Enter in each box's empty words, and Send's in its
    tooltip, put on again whenever the keyboard changes. Petar, 16 November 2026: not under the box,
-   where it took room at the bottom; each button's tooltip says its key as well (app/tips.js). The
+   where it took room at the bottom; holding a button says its key as well (app/hold_help.js). The
    line of them in the empty chat went with the welcome, 22 November 2026 (review 51). */
 function keysHintPaint() {
   hinted().boxes.forEach(hintPut);
@@ -3342,8 +3338,8 @@ function keysHintPaint() {
 (function () {
   var b = $('forkBtn');
   if (!b) return;
-  // Petar's own words for it, 16 November 2026, with its key, in the composer's tooltip (app/tips.js).
-  // Icon only since 18 November 2026, so the tooltip starts with its name.
+  // Petar's own words for it, 16 November 2026, with its key, on the card holding it opens.
+  // Icon only since 18 November 2026, so it starts with its name.
   b.dataset.tip = 'Fork this chat: branch off this message to a new side chat. You can easily close it or switch '
     + 'to parent chat later. Keeps your parent chat clean of the side topics.';
   b.dataset.key = (onMac() ? '⌘' : 'Ctrl') + '+Enter';

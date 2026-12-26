@@ -281,3 +281,351 @@
     e.stopImmediatePropagation();
   }, true);
 }());
+
+/* Nothing explains itself because a mouse rests on it.
+
+   The owner, 26 December 2026: "there are plenty of hover tips appearing everywhere. They really bug and
+   annoy me ... it is hard NOT positioning your mouse somewhere where things won't popup. I think it is
+   great that everything is labeled with details, but that should be paired with intentionality". So
+   the browser's own tooltip is never drawn, on any page this file is on, and what it would have said
+   is on the card that holding opens, with a mouse as with a finger.
+
+   - While a mouse is over something with a `title`, the attribute is held aside and given back when
+     the mouse leaves. Everything else that reads it (a screen reader, the page's own code) finds it as
+     it was: on the thing itself `title`, `getAttribute`, `setAttribute` and the rest answer as if it
+     had never gone. The title element of a drawing, and the browser's own words on a required or a file
+     box, go the same way.
+   - New code says it in `data-about`, never in `title` (`rouh/hover_guard.py` refuses the other).
+   - On Rouh's own page the card is Hold for help's (app/hold_help.js), which asks `RouhAbout` here for
+     a thing's words. A page in a frame, or with an address of its own, has no Hold for help: this file
+     draws its card there, for the things that have something to say, and answers ? as well. */
+(function () {
+  'use strict';
+  if (window.RouhAbout) return;
+  var P = Element.prototype;
+  var over = [];
+
+  function clean(t) { return String(t == null ? '' : t).replace(/[ \t\r\f\v]+/g, ' ').trim(); }
+  function named(n) {
+    return n.hasAttribute('aria-label') || n.hasAttribute('aria-labelledby') || !!n.getAttribute('alt') ||
+      !!clean(n.textContent) || !!(n.labels && n.labels.length);
+  }
+
+  /* ---------- the browser's tooltip, held aside while a mouse is over the thing ---------- */
+
+  // A drawing says its tooltip in a title element inside it.
+  function drawn(n) {
+    if (!n.ownerSVGElement && n.localName !== 'svg') return null;
+    for (var c = n.firstElementChild; c; c = c.nextElementSibling) if (c.localName === 'title') return c;
+    return null;
+  }
+  // With no title of its own the browser writes one: "Please fill out this field", "No file chosen".
+  function writes(n) {
+    return (n.localName === 'input' || n.localName === 'textarea' || n.localName === 'select') &&
+      (n.required || n.type === 'file' || n.hasAttribute('pattern'));
+  }
+
+  function take(n) {
+    var art = drawn(n);
+    var has = P.hasAttribute.call(n, 'title');
+    if (art ? !art.textContent : !has && !writes(n)) return;
+    var kept = { n: n, art: art, words: art ? art.textContent : has ? P.getAttribute.call(n, 'title') : null, name: '' };
+    n.__rouhTitle = kept;
+    if (kept.words && !named(n)) {
+      kept.name = clean(kept.words);
+      n.setAttribute('aria-label', kept.name);
+    }
+    over.push(kept);
+    if (art) { art.textContent = ''; return; }
+    P.removeAttribute.call(n, 'title');
+    if (writes(n)) P.setAttribute.call(n, 'title', '');
+    var is = function (k) { return String(k).toLowerCase() === 'title'; };
+    n.getAttribute = function (k) { return is(k) ? kept.words : P.getAttribute.call(n, k); };
+    n.hasAttribute = function (k) { return is(k) ? kept.words !== null : P.hasAttribute.call(n, k); };
+    n.setAttribute = function (k, v) { if (is(k)) kept.words = String(v); else P.setAttribute.call(n, k, v); };
+    n.removeAttribute = function (k) { if (is(k)) kept.words = null; else P.removeAttribute.call(n, k); };
+    Object.defineProperty(n, 'title', { configurable: true,
+      get: function () { return kept.words || ''; }, set: function (v) { kept.words = String(v); } });
+  }
+
+  function give(kept) {
+    var n = kept.n;
+    delete n.__rouhTitle;
+    if (kept.art) {
+      if (!kept.art.textContent) kept.art.textContent = kept.words;
+    } else {
+      delete n.getAttribute; delete n.hasAttribute; delete n.setAttribute; delete n.removeAttribute; delete n.title;
+      if (kept.words !== null) n.setAttribute('title', kept.words);
+      else if (P.getAttribute.call(n, 'title') === '') n.removeAttribute('title');
+    }
+    if (kept.name && n.getAttribute('aria-label') === kept.name) n.removeAttribute('aria-label');
+  }
+
+  function pathOf(e) {
+    var path = e.composedPath ? e.composedPath() : [];
+    if (path.length) return path;
+    for (var n = e.target; n; n = n.parentNode) path.push(n);
+    return path;
+  }
+
+  function hovered(e) {
+    if (e.pointerType === 'touch') return;
+    var path = pathOf(e);
+    if (over.length) {
+      over = over.filter(function (kept) {
+        if (path.indexOf(kept.n) >= 0) return true;
+        give(kept);
+        return false;
+      });
+    }
+    for (var i = 0; i < path.length; i++) {
+      var n = path[i];
+      if (n.nodeType === 1 && !n.__rouhTitle) take(n);
+    }
+  }
+  // Both: a mouse moving inside a shadow root is heard out here only as it moves.
+  window.addEventListener('pointerover', hovered, true);  // hover: takes the browser's tooltip away, opens nothing
+  window.addEventListener('pointermove', hovered, true);
+  document.documentElement.addEventListener('pointerleave', function () {
+    over.forEach(give);
+    over = [];
+  });
+
+  /* ---------- what a thing has to say, for whoever asks ---------- */
+
+  /** The words a thing carries about itself, with its key when it has one; '' for none. */
+  function wordsOf(n, touch) {
+    if (!n || n.nodeType !== 1) return '';
+    var kept = n.__rouhTitle, art = !kept && drawn(n), d = n.dataset || {};
+    var said = d.about || (touch && d.tipTouch) || (kept ? kept.words : art ? art.textContent : n.getAttribute('title')) ||
+      d.tip || d.firstTip || '';
+    said = clean(said);
+    if (said && d.key && !touch && d.tip && said.indexOf(d.key) < 0) said += ' (' + d.key + ')';
+    return said;
+  }
+
+  /** The whole of any name in `n` that the screen cuts short; '' when all of it can be read. */
+  function cutOff(n) {
+    if (!n || n.nodeType !== 1 || !n.querySelectorAll) return '';
+    var all = [n].concat(Array.prototype.slice.call(n.querySelectorAll('*'), 0, 80)), got = [];
+    all.forEach(function (x) {
+      if (!(x instanceof HTMLElement) || !x.clientWidth) return;
+      var wide = x.scrollWidth > x.clientWidth + 1, tall = x.scrollHeight > x.clientHeight + 2;
+      if (!wide && !tall) return;
+      var cs = getComputedStyle(x);
+      var clamp = cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
+      if (!((wide && cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible') || (tall && clamp))) return;
+      var t = clean(x.textContent).replace(/\s+/g, ' ');
+      if (t && !got.some(function (g) { return g.indexOf(t) >= 0; })) got.push(t);
+    });
+    return got.join(' · ').slice(0, 600);
+  }
+
+  window.RouhAbout = { words: wordsOf, cut: cutOff };
+
+  /* ---------- the card, on a page without Hold for help ---------- */
+
+  var HOLD_MS = 480, MOVE = 10;
+  var CONTROL = 'button, [role="button"], a[href], summary, [role="tab"], [role="menuitem"], [role="switch"], [role="option"]';
+  // Their own hold, or a place words are typed, chosen or watched.
+  var OWN = 'textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), select,' +
+    ' [contenteditable=""], [contenteditable="true"], video, audio, iframe';
+  // A finger also scrolls, drags, selects words and holds links for the phone's own menu.
+  var FINGER = '[draggable="true"], a[href], p, blockquote, pre, code, h1, h2, h3, h4';
+  var ui = null, press = null, eat = 0, asking = false, back = null;
+
+  function hasOwn() { return !!(window.RouhHoldHelp && window.RouhHoldHelp.on); }
+
+  /** What a hold on this path is about, or null when nothing there has anything to say. */
+  function find(path, touch) {
+    var about = [], first = null, control = null;
+    for (var i = 0, up = 0; i < path.length && up < 9; i++) {
+      var n = path[i];
+      if (n.nodeType !== 1) continue;
+      up++;
+      if (n === host || n.matches(OWN)) return null;
+      if (touch && n.matches(FINGER) && !n.matches('button *')) return null;
+      var said = control && n !== control ? '' : wordsOf(n, touch);
+      if (said) {
+        if (!first) first = n;
+        if (about.indexOf(said) < 0) about.push(said);
+      }
+      if (!control && n.matches(CONTROL)) control = n;
+      if (control || (first && !path.slice(i + 1, i + 7).some(function (x) { return x.nodeType === 1 && x.matches(CONTROL); }))) break;
+    }
+    var el = control || first || null;
+    if (!el) {
+      // Words cut short, with nothing else to say: all of them.
+      var top = path[0] && path[0].nodeType === 1 ? path[0] : null;
+      var whole = top ? cutOff(top) : '';
+      return whole ? { el: top, name: whole, about: '' } : null;
+    }
+    var cut = cutOff(el);
+    var name = clean(el.getAttribute('aria-label') || el.innerText || el.textContent).replace(/\s+/g, ' ');
+    if (name.length > 160) name = name.slice(0, 160).replace(/\s+\S*$/, '') + '…';
+    if (cut && name.indexOf(cut) < 0) about.unshift(cut);
+    // Only what the name does not say already, word for word.
+    var had = ' ' + name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
+    about = about.filter(function (t) {
+      return (t.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).some(function (w) { return w.length > 3 && had.indexOf(' ' + w + ' ') < 0; });
+    });
+    // Words that are on the screen need no card to say them again; an icon has only its name to say.
+    if (!about.length && !cut && (!name || /[\p{L}\p{N}]/u.test(el.innerText || ''))) return null;
+    return { el: el, name: name, about: about.join('\n') };
+  }
+
+  var host = null;
+  function build() {
+    if (ui) return ui;
+    host = document.createElement('div');
+    host.setAttribute('data-ui', '');
+    host.setAttribute('data-rouh-about', '');
+    host.style.cssText = 'all:initial;position:static';
+    var root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<sty' + 'le>' +
+      ':host{--bg:#fff;--ink:#14171c;--dim:#4c5563;--line:#cfd5dd}:host(.dark){--bg:#1b2028;--ink:#eef1f5;--dim:#b4bdc9;--line:#3a4350}' +
+      '[hidden]{display:none!important}' +
+      '.card,.bar{position:fixed;z-index:2147483600;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);' +
+      'border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.card{width:min(340px,calc(100vw - 16px));max-height:60vh;overflow:auto;padding:14px 16px 6px}' +
+      'p{margin:0;overflow-wrap:anywhere;white-space:pre-line}.n{font-weight:650;font-size:15px}.a{margin-top:6px;color:var(--dim)}' +
+      '.f{display:flex;justify-content:flex-end}' +
+      'button{font:inherit;font-weight:600;color:var(--ink);background:none;border:0;border-radius:8px;min-height:44px;padding:0 10px;margin-right:-10px;cursor:pointer}' +
+      'button:hover{text-decoration:underline}button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}' +
+      '.bar{top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:0 6px 0 14px;max-width:calc(100vw - 16px)}.bar button{margin:0}' +
+      '</sty' + 'le><div class="card" role="dialog" aria-labelledby="n" aria-describedby="a" hidden><p class="n" id="n"></p><p class="a" id="a"></p>' +
+      '<div class="f"><button type="button" class="x">Close</button></div></div>' +
+      '<div class="bar" role="status" hidden><span>Click anything to see what it is.</span><button type="button" class="s">Stop</button></div>';
+    (document.body || document.documentElement).appendChild(host);
+    ui = { card: root.querySelector('.card'), n: root.querySelector('.n'), a: root.querySelector('.a'),
+           x: root.querySelector('.x'), bar: root.querySelector('.bar'), s: root.querySelector('.s') };
+    ui.x.addEventListener('click', function () { shut(true); });
+    ui.s.addEventListener('click', function () { ask(false); });
+    return ui;
+  }
+
+  // The page's own ground says whether it is dark: these pages have themes of their own.
+  function dark() {
+    var at = [document.body, document.documentElement];
+    for (var i = 0; i < at.length; i++) {
+      var c = at[i] && /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(getComputedStyle(at[i]).backgroundColor);
+      if (c && c[4] !== '0') return c[1] * 0.3 + c[2] * 0.59 + c[3] * 0.11 < 128;
+    }
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
+  function show(hit, byKey) {
+    var u = build();
+    host.className = dark() ? 'dark' : '';
+    u.n.textContent = hit.name || hit.about;
+    u.a.textContent = hit.name ? hit.about : '';
+    u.a.hidden = !u.a.textContent;
+    u.card.hidden = false;
+    var r = hit.el.getBoundingClientRect(), w = u.card.offsetWidth, h = u.card.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var y = r.bottom + 8 + h <= vh - 8 ? r.bottom + 8 : r.top - h - 8 >= 8 ? r.top - h - 8 : vh - h - 8;
+    u.card.style.left = Math.round(Math.max(8, Math.min(r.left, vw - w - 8))) + 'px';
+    u.card.style.top = Math.round(Math.max(8, y)) + 'px';
+    back = byKey ? hit.el : null;
+    if (byKey) u.x.focus({ preventScroll: true });
+  }
+  function isOpen() { return !!(ui && !ui.card.hidden); }
+  function shut(focus) {
+    if (!isOpen()) return;
+    ui.card.hidden = true;
+    if (focus && back && back.isConnected) back.focus({ preventScroll: true });
+    back = null;
+  }
+  function ask(on) {
+    asking = on;
+    shut();
+    build().bar.hidden = !on;
+    host.className = dark() ? 'dark' : '';
+  }
+  function letGo() {
+    drop();
+    if (eat) eat = Date.now();
+  }
+  function drop() {
+    if (press) clearTimeout(press.timer);
+    press = null;
+  }
+
+  window.addEventListener('pointerdown', function (e) {
+    drop();
+    eat = 0;
+    if (hasOwn()) return;
+    var path = pathOf(e);
+    if (host && path.indexOf(host) >= 0) return;
+    shut();
+    if (asking || e.button || !e.isPrimary) return;
+    var touch = e.pointerType !== 'mouse';
+    var hit = find(path, touch);
+    if (!hit) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: touch, timer: setTimeout(function () {
+      press = null;
+      eat = Infinity;  // until the finger or the button comes up, however long the card is read
+      show(hit);
+    }, HOLD_MS) };
+  }, true);
+  window.addEventListener('pointermove', function (e) {
+    if (press && e.pointerId === press.id && Math.max(Math.abs(e.clientX - press.x), Math.abs(e.clientY - press.y)) > MOVE) drop();
+  }, true);
+  window.addEventListener('pointerup', letGo, true);
+  window.addEventListener('pointercancel', letGo, true);
+  window.addEventListener('scroll', drop, true);
+  window.addEventListener('dragstart', function () { drop(); shut(); }, true);
+  window.addEventListener('contextmenu', function (e) {
+    if ((press && press.touch) || (eat && e.pointerType !== 'mouse' && Date.now() - eat < 2500)) e.preventDefault();
+  }, true);
+  // Letting go after the card came is not a press on the thing it is about.
+  window.addEventListener('click', function (e) {
+    var path = pathOf(e);
+    if (host && path.indexOf(host) >= 0) return;
+    if (eat && Date.now() - eat < 2500) {
+      eat = 0;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (!asking) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var hit = find(path, false);
+    ask(false);
+    if (hit) show(hit);
+  }, true);
+  window.addEventListener('keydown', function (e) {
+    if (hasOwn()) return;
+    if (e.key === 'Escape' && (asking || isOpen())) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (asking) ask(false); else shut(true);
+      return;
+    }
+    if (!asking || (e.key !== 'Enter' && e.key !== ' ')) return;
+    var path = [];
+    for (var n = document.activeElement; n; n = n.parentElement) path.push(n);
+    if (host && path[0] === host) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var hit = find(path, false);
+    ask(false);
+    if (hit) show(hit, true);
+  }, true);
+  // ? is the page's own where it has a use for it (the task browser's list of keys).
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== '?' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || hasOwn()) return;
+    var t = pathOf(e)[0];
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
+    e.preventDefault();
+    ask(!asking);
+  });
+  // A screen reader hears it as the thing takes the focus; `title` it reads by itself.
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (hasOwn() || !t || !t.dataset || t.hasAttribute('aria-description') || !(t.dataset.about || t.dataset.tip)) return;
+    var said = wordsOf(t, false);
+    if (said && said !== t.getAttribute('aria-label')) t.setAttribute('aria-description', said);
+  });
+}());

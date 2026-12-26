@@ -112,7 +112,7 @@
   <form method="post" action="/setup/codex#key" class="field">
    {% csrf_token %}<input type="hidden" name="do" value="openai_key">
    <label for="openaiKey">OpenAI API key (make one at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com</a>)</label>
-   <input id="openaiKey" name="key" type="password" autocomplete="off" spellcheck="false" required>
+   <input id="openaiKey" name="key" type="password" autocomplete="off" spellcheck="false" required title="">
    <button type="submit" class="quiet">Keep the key</button>
   </form>
   {% else %}<p>An OpenAI key is kept. The worker never sees it.</p>{% endif %}

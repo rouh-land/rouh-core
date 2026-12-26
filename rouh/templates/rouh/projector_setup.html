@@ -26,7 +26,7 @@
     <form id="pairForm" class="form pairform" autocomplete="off">
       <div class="field">
         <label for="code">Code on the wall</label>
-        <input id="code" placeholder=" " name="code" required maxlength="9" spellcheck="false" autocapitalize="characters" inputmode="text">
+        <input id="code" placeholder=" " name="code" required title="" maxlength="9" spellcheck="false" autocapitalize="characters" inputmode="text">
       </div>
       <button type="submit" class="primary" id="pairGo">Pair this projector</button>
       <p class="said" id="pairSaid" role="status" hidden></p>
@@ -48,7 +48,7 @@
         <form id="make" class="form" autocomplete="off">
           <div class="field">
             <label for="ssid">Wi-Fi name</label>
-            <input id="ssid" placeholder=" " name="ssid" required maxlength="32" spellcheck="false" autocapitalize="off">
+            <input id="ssid" placeholder=" " name="ssid" required title="" maxlength="32" spellcheck="false" autocapitalize="off">
           </div>
           <div class="field">
             <label for="psk">Wi-Fi password</label>
@@ -61,18 +61,18 @@
           <div class="pair">
             <div class="field">
               <label for="country">Wi-Fi country</label>
-              <input id="country" placeholder=" " name="country" required maxlength="2" pattern="[A-Za-z]{2}" spellcheck="false" autocapitalize="characters">
+              <input id="country" placeholder=" " name="country" required title="" maxlength="2" pattern="[A-Za-z]{2}" spellcheck="false" autocapitalize="characters">
             </div>
             <div class="field">
               <label for="tz">Time zone</label>
-              <input id="tz" placeholder=" " name="tz" required maxlength="64" spellcheck="false">
+              <input id="tz" placeholder=" " name="tz" required title="" maxlength="64" spellcheck="false">
             </div>
           </div>
           <details class="more">
             <summary>Rouh's address</summary>
             <div class="field">
               <label for="origin">The address the projector opens</label>
-              <input id="origin" placeholder=" " name="origin" type="url" required spellcheck="false">
+              <input id="origin" placeholder=" " name="origin" type="url" required title="" spellcheck="false">
             </div>
           </details>
           <button type="submit" class="quiet strong" id="go">Download the setup file</button>

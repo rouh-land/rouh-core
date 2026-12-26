@@ -185,9 +185,6 @@
 .inc-glance-wait { margin: 0; color: var(--dim); font-size: 13px; }
 .inc-glance-alike { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .inc-glance-h { font-size: 12px; color: var(--dim); font-weight: 600; }
-.inc-card { position: fixed; z-index: 5500; max-height: min(70vh, 460px); overflow: auto; box-shadow: var(--shadow); border-radius: var(--radius-s);
-  animation: inc-in .15s ease-out; }
-.inc-card .inc-glance { margin: 0; background: var(--panel); }
 
 /* ---- the toast ---- */
 .inc-toast { position: fixed; z-index: 6000; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center;
@@ -224,11 +221,7 @@
 .inc-stars.big .inc-star svg { width: 23px; height: 23px; }
 @media (hover: none) { .inc-star { width: 32px; height: 36px; } .inc-star svg { width: 20px; height: 20px; } }
 
-.inc-tip { position: fixed; z-index: 5500; width: min(520px, calc(100vw - 24px)); padding: 12px 14px; border-radius: var(--radius-s);
-  border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: var(--shadow); pointer-events: none; display: grid; gap: 8px; }
-.inc-tip[hidden] { display: none; }
-.inc-tip-h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13.5px; }
-.inc-tip-x { color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+.inc-glance-score { display: grid; gap: 6px; }
 .inc-bd { border-collapse: collapse; font-size: 12.5px; width: 100%; }
 .inc-bd th { text-align: left; font-weight: 600; color: var(--dim); padding: 4px 10px 4px 0; white-space: nowrap; vertical-align: top; }
 .inc-bd td { padding: 4px 8px 4px 0; vertical-align: top; }
@@ -411,7 +404,7 @@ button.inc-rel-t { color: var(--accent); }
   .inc-pop { max-width: calc(100vw - 32px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .inc-page, .inc-cmp, .inc-toast, .inc-card { animation: none; }
+  .inc-page, .inc-cmp, .inc-toast { animation: none; }
   .inc-skel-row { animation: none; }
   .inc-row, .inc-more .inc-ic, .inc-filtersum::before { transition: none; }
 }

@@ -10,7 +10,7 @@
  * - Quiet: at most `most.desk` (3) on the main screen at a desk and `most.phone` (2) on a phone, the most
  *   basic first (`rank`); a page's own heading and a run's head always have theirs. Put one away and the
  *   next appears.
- * - Hover at a desk, or the keyboard, shows the card beside the icon; a press pins it; on a phone a tap
+ * - A press, or the keyboard, opens the card beside the icon, never a hover; on a phone a tap
  *   opens it just above the message box. Done (Got it until hold for help) puts that spot away for the person on every device; it
  *   also goes by itself once the thing it sits on was pressed `uses` (5) times in this browser, or once
  *   its tip is ticked in the Guide (the server's). Hide all help, with Undo; Show help again in About you.
@@ -18,7 +18,7 @@
  *
  * Outside the chain, like app/first_help.js, and imported by app.js after it.
  */
-import { $, holdHelpLive } from 'app/helpers.js';
+import { $, holdHelpLive, holdTip } from 'app/helpers.js';
 
 /** @typedef {{name: string, say: string, lesson: string, title: string, route: string, section: string,
  *             rank: number, heading: string}} HelpSpot */
@@ -61,9 +61,6 @@ S.done.forEach(function (id) { DONE[id] = true; });
 
 function phone() {
   return !!(window.matchMedia && window.matchMedia('(max-width: 600px)').matches);
-}
-function canHover() {
-  return !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 }
 /** @param {Element} node */
 function onScreen(node) {
@@ -146,9 +143,9 @@ card.setAttribute('aria-labelledby', 'helpCardName');
 card.setAttribute('aria-describedby', 'helpCardSay');
 card.hidden = true;
 card.innerHTML = '<p class="help-card-name" id="helpCardName"></p><p class="help-card-say" id="helpCardSay"></p>'
-  + '<a class="help-card-more" id="helpCardMore" href="/guide"></a>'
   // Every (?) also says that anything can be held (app/hold_help.js).
-  + (holdHelpLive() ? '<p class="help-card-tip">Tip: hold anything to see what it does.</p>' : '')
+  + (holdHelpLive() ? '<p class="help-card-tip">' + holdTip() + '</p>' : '')
+  + '<a class="help-card-more" id="helpCardMore" href="/guide"></a>'
   + '<div class="help-card-acts"><button type="button" class="help-card-all" id="helpCardAll">Hide all help</button>'
   + '<button type="button" class="ctl small primary help-card-done" id="helpCardDone">Done</button></div>';
 var toast = document.createElement('div');
@@ -159,14 +156,13 @@ toast.innerHTML = '<span>Help icons put away. Bring them back in About you.</spa
   + '<button type="button" class="ctl small" id="helpToastUndo">Undo</button>';
 if (S.on) { document.body.appendChild(card); document.body.appendChild(toast); }
 
-var OPEN = { icon: /** @type {HTMLButtonElement | null} */ (null), id: '', pinned: false, leave: 0, enter: 0,
+var OPEN = { icon: /** @type {HTMLButtonElement | null} */ (null), id: '', pinned: false,
              back: /** @type {Element | null} */ (null) };
 
 /** @param {HTMLButtonElement} icon @param {boolean} pin */
 function show(icon, pin) {
   var id = icon.dataset.spot || '', s = S.spots[id];
   if (!s) return;
-  clearTimeout(OPEN.leave);
   if (OPEN.icon && OPEN.icon !== icon) OPEN.icon.setAttribute('aria-expanded', 'false');
   var first = OPEN.id !== id;
   OPEN.icon = icon;
@@ -209,7 +205,6 @@ function place(icon) {
 }
 /** @param {boolean} [back] put the focus back on the icon */
 function close(back) {
-  clearTimeout(OPEN.leave);
   var icon = OPEN.icon;
   if (!icon) return;
   icon.setAttribute('aria-expanded', 'false');
@@ -220,14 +215,6 @@ function close(back) {
   // The focus put back is not a new arrival: it does not open the card again.
   if (back && icon.isConnected) { OPEN.back = icon; icon.focus({ preventScroll: true }); OPEN.back = null; }
 }
-function leaveSoon() {
-  if (OPEN.pinned) return;
-  clearTimeout(OPEN.leave);
-  OPEN.leave = window.setTimeout(function () { if (!OPEN.pinned) close(); }, 300);
-}
-card.addEventListener('mouseenter', function () { clearTimeout(OPEN.leave); });
-card.addEventListener('mouseleave', leaveSoon);
-
 /** Put one away: here at once, on the server as soon as it answers. @param {string} id @param {string} how */
 function putAway(id, how) {
   if (!id || DONE[id]) return;
@@ -321,19 +308,6 @@ function makeIcon(id) {
   });
   // The orb and the rows under it act on a press of their own: this one is the icon's alone.
   b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-  b.addEventListener('mouseenter', function () {
-    if (!canHover() || phone() || (OPEN.pinned && OPEN.icon !== b)) return;
-    clearTimeout(OPEN.leave);
-    clearTimeout(OPEN.enter);
-    OPEN.enter = window.setTimeout(function () { if (b.isConnected) show(b, false); }, 150);
-  });
-  b.addEventListener('mouseleave', function () { clearTimeout(OPEN.enter); leaveSoon(); });
-  b.addEventListener('focus', function () { if (OPEN.back !== b && !OPEN.pinned && b.matches(':focus-visible')) show(b, false); });
-  b.addEventListener('blur', function () {
-    window.setTimeout(function () {
-      if (!OPEN.pinned && OPEN.icon === b && !card.contains(document.activeElement) && !b.matches(':hover')) close();
-    }, 0);
-  });
   return b;
 }
 

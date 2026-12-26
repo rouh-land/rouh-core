@@ -870,24 +870,18 @@ function toolsRow(side, on, d) {
   return box;
 }
 
-/** The (?)'s list: every tool of one side with a few words each, over the page, beside the (?) pressed or
-    hovered. Hover shows it on a desk; a press (a tap on a phone) keeps it open until Escape, a press
-    elsewhere or the (?) again. */
-var TIP = { el: /** @type {HTMLElement | null} */ (null), side: '', pinned: false, from: /** @type {HTMLElement | null} */ (null),
-            hide: 0 };
+/** The (?)'s list: every tool of one side with a few words each, over the page, beside the (?) pressed. It
+    stays open until Escape, a press elsewhere or the (?) again; a mouse resting on the (?) opens nothing. */
+var TIP = { el: /** @type {HTMLElement | null} */ (null), side: '', pinned: false, from: /** @type {HTMLElement | null} */ (null) };
 
 /** @param {HTMLElement} q @param {boolean} pin */
 function tipShow(q, pin) {
   var side = q.dataset.tools || '';
   var all = (READ.data && READ.data.tools && READ.data.tools[side]) || [];
   if (!all.length) return;
-  clearTimeout(TIP.hide);
   if (!TIP.el) {
     TIP.el = el('div', 'tools-tip');
     TIP.el.id = 'toolsTip';
-    TIP.el.setAttribute('role', 'tooltip');
-    TIP.el.addEventListener('mouseenter', function () { clearTimeout(TIP.hide); });
-    TIP.el.addEventListener('mouseleave', function () { if (!TIP.pinned) tipLater(); });
     document.body.appendChild(TIP.el);
   }
   var t = TIP.el;
@@ -936,36 +930,13 @@ function tipShow(q, pin) {
 }
 
 function tipHide() {
-  clearTimeout(TIP.hide);
   if (TIP.el) TIP.el.hidden = true;
   if (TIP.from) TIP.from.setAttribute('aria-expanded', 'false');
   TIP.pinned = false;
 }
 
-/** Hidden a moment after the pointer leaves, so it can move from the (?) onto the list to scroll it. */
-function tipLater() {
-  clearTimeout(TIP.hide);
-  TIP.hide = window.setTimeout(tipHide, 250);
-}
-
 [pop, full].forEach(function (box) {
   if (!box) return;
-  box.addEventListener('mouseover', function (e) {
-    var q = /** @type {HTMLElement} */ (e.target).closest && /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.reading-tools-q'));
-    if (q && !TIP.pinned) tipShow(q, false);
-  });
-  box.addEventListener('mouseout', function (e) {
-    var q = /** @type {HTMLElement} */ (e.target).closest && /** @type {HTMLElement} */ (e.target).closest('.reading-tools-q');
-    if (q && !TIP.pinned) tipLater();
-  });
-  box.addEventListener('focusin', function (e) {
-    var q = /** @type {HTMLElement} */ (e.target);
-    if (q.classList && q.classList.contains('reading-tools-q') && !TIP.pinned) tipShow(q, false);
-  });
-  box.addEventListener('focusout', function (e) {
-    var q = /** @type {HTMLElement} */ (e.target);
-    if (q.classList && q.classList.contains('reading-tools-q') && !TIP.pinned) tipLater();
-  });
   box.addEventListener('scroll', function () { if (TIP.el && !TIP.el.hidden) tipHide(); }, true);
 });
 document.addEventListener('pointerdown', function (e) {

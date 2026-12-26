@@ -147,7 +147,7 @@ Waiting tasks and the inbox are not links of their own: Decisions is where every
 |---|---|
 | `id` | Lowercase letters, digits and dashes, the same as the file's name. It is also the link's `data-nav`, so presses are counted under it. |
 | `name` | What the link says. |
-| `title` | The link's hover text, and the line under it in Search. |
+| `title` | What holding the link says, and the line under it in Search. |
 | `aliases` | The words people use for it, so Search (and, later, voice) finds it: "inbox" finds Decisions, "reminders" finds Clockwork. |
 | `group` | One of `now`, `work`, `time`, `memory`, `evolution`, `machine`. |
 | `route` | Its address in Rouh, or `null` when it has none (Rules is a page opened from a button). Moving a page's URL is not done by changing this. |

@@ -309,6 +309,13 @@ function scrollerUnsettled(box) {
   return box.clientHeight > window.innerHeight + 2 && box.scrollHeight <= box.clientHeight + 2;
 }
 
+/** How to ask what a thing is, for the hand at this screen. Since nothing opens on a hover (26 December 2026)
+    this line is what teaches it, so it is said in the words' own ink. */
+function holdTip() {
+  return window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+    ? 'Tip: hold your finger on anything to see what it does.'
+    : 'Tip: hold the mouse button down on anything to see what it does.';
+}
 /** Whether hold for help is on (`rouh/hold_help.py`, app/hold_help.js): then the older one-off tips
     and Got it lines step aside for it. */
 function holdHelpLive() {
@@ -349,7 +356,7 @@ function laterOf(input, init) {
     asks this before it is shown on the box, which is a new chat's while the list is up. */
 function chatsListOn() { return document.documentElement.classList.contains('chats-list'); }
 
-export { chatsListOn, laterOf, afterPaint, $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
+export { chatsListOn, laterOf, afterPaint, $, browserTakes, holdHelpLive, holdTip, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
 
 /** Whether a connection that just went, went because Rouh is starting again on purpose, from what the page
  *  knows without asking: it knew already, the close says so, or Rouh said so just before. Petar,

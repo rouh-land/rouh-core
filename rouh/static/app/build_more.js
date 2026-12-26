@@ -3847,7 +3847,7 @@ if (fineOn('dead_press') && !FRAMED) {
         var t = list[i].target;
         var n = t instanceof Element ? t : t.parentElement;
         // A tip that goes at any press, and the notices, are not what a press did.
-        if (!n || n.closest('#ntList, .notices, .nt-card, #firstTip, [role="tooltip"], .tooltip')) continue;
+        if (!n || n.closest('#ntList, .notices, .nt-card, [data-rouh-about]')) continue;
         deadChanged(n);
       }
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });

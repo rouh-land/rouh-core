@@ -891,7 +891,10 @@ new MutationObserver(function (records) {
   var moved = false;
   for (var i = 0; i < records.length; i++) {
     if (inOurs(records[i].target)) continue;
-    if (records[i].type === "attributes") { moved = true; continue; }
+    if (records[i].type === "attributes") {
+      if (records[i].attributeName !== "title") moved = true;   /* held aside under the mouse (press.js) */
+      continue;
+    }
     clearTimeout(settling);
     settling = setTimeout(relocate, 250);
     return;

@@ -309,6 +309,24 @@ def read_bounds(c: Ctx) -> str:
                  f"{_last(said).rstrip('.')}. The first: {_first_fail(said)}", "bounds=false")
 
 
+def hover(c: Ctx) -> str:
+    """Nothing the change adds opens an explanation because a mouse rests on something (`python -m
+    rouh.hover_guard`): the owner, 26 December 2026, "it is hard NOT positioning your mouse somewhere where
+    things won't popup". A diff check: only the lines a change adds are held to it."""
+    if c.tree:
+        return "not a history to compare"
+    if not c.has("rouh/hover_guard.py") or not (c.home / "rouh/hover_guard.py").is_file():
+        return "no hover check in this code"
+    if not c.changed("rouh/static", "rouh/templates", "one/static"):
+        return "nothing it checks is changed"
+    rc, said = c.module(c.home, "-m", "rouh.hover_guard", "changed", "--repo", c.repo, "--before", c.before,
+                        "--after", c.after)
+    if rc == 0:
+        return "nothing opens on a hover"
+    raise Failed("Nothing was pushed: an explanation would open on a hover (python -m rouh.hover_guard): "
+                 f"{_last(said).rstrip('.')}. The first: {_first_fail(said)}", "hover=false")
+
+
 def design(c: Ctx) -> str:
     """The design standard (`rouh/design_standard.py`): a change to the screen lands with a design
     record that passes, or a commit line that says it shows nothing new."""
@@ -480,6 +498,7 @@ CHECKS = (
     Check("genes", "code", "the gene contract", genes),
     Check("owners", "diff", "every file belongs to a gene", owners),
     Check("bounds", "diff", "every reading is bounded", read_bounds),
+    Check("hover", "diff", "nothing opens an explanation on a hover", hover),
     Check("design", "diff", "the design standard", design),
     Check("signals", "code", "how each gene says it was used", signals),
     Check("background", "code", "what the page reads behind the screen", background),

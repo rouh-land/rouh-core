@@ -439,11 +439,11 @@
      Petar, 22 October 2026 (fr_092ef8f8682b): "move those forward right
      after the number of the task. make them without the label steps, just
      the number ... if I hover the 6, it says 6 sub steps". The words are
-     the page's own tip (`data-tip`), there the moment the pointer is. One with none
+     what holding it says (`data-about`). One with none
      keeps the place empty, so every name in a list starts at the same x. A
      press on it opens and closes the steps, as the "6 steps" button did. */
   function countMark(n) {
-    return n ? '<span class="scount" data-n="' + n + '" data-tip="' + plural(n, 'sub step') + '">' + n + '</span>' :
+    return n ? '<span class="scount" data-n="' + n + '" data-about="' + plural(n, 'sub step') + '">' + n + '</span>' :
       '<span class="scount" aria-hidden="true"></span>';
   }
   /* The widths a list's number and count slots take, in characters: its
@@ -728,7 +728,6 @@
   var stepsOf = '';
   function madeKey(o) { return !o || !o.made ? '' : o.made.kind + ':' + (o.made.process || o.made['for'] || ''); }
   function paintSteps(t) {
-    hideTip();
     var a = rows[t.id], list = $('.subs', a), shown = stepsShown(t), keep = keeper(t);
     if (!shown.steps.some(keep)) { shown.open = false; }
     a.classList.toggle('open', shown.open);
@@ -1081,66 +1080,9 @@
     paintLabs();
   }
 
-  /* ------------------------------------------------------------------- tip */
-  /* A few words about whatever the pointer is on, the moment it is on it and
-     over everything else on the page: any element with `data-tip="..."`.
-     The browser's own title waits a second or two and is drawn in its own
-     plain box, and Petar, 22 October 2026, of the step count: "make the
-     hover appear immediately and on top ... make it nice because this hover
-     we will reuse for other things on that page". One element for the whole
-     page, above what it is about and centred on it, below it when there is
-     no room above, and never past the edge of the screen. A mouse shows it,
-     and the keyboard does on whatever has the focus; a finger has no hover,
-     so a phone never leaves one standing. */
-  var tipEl = null, tipFor = null;
-  function showTip(t) {
-    var words = t.getAttribute('data-tip');
-    if (!words) { hideTip(); return; }
-    if (!tipEl) {
-      tipEl = document.createElement('div');
-      tipEl.id = 'tip';
-      tipEl.className = 'tip';
-      tipEl.setAttribute('role', 'tooltip');
-      document.body.appendChild(tipEl);
-    }
-    if (tipFor && tipFor !== t) { tipFor.removeAttribute('aria-describedby'); }
-    tipFor = t;
-    t.setAttribute('aria-describedby', 'tip');
-    tipEl.textContent = words;
-    tipEl.classList.remove('on');
-    var r = t.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, gap = 8,
-      vw = document.documentElement.clientWidth, mid = r.left + r.width / 2,
-      below = r.top - h - gap < 6, x = Math.max(6, Math.min(vw - w - 6, mid - w / 2));
-    tipEl.style.left = Math.round(x) + 'px';
-    tipEl.style.top = Math.round(below ? r.bottom + gap : r.top - h - gap) + 'px';
-    tipEl.style.setProperty('--arrow', Math.round(Math.max(10, Math.min(w - 10, mid - x))) + 'px');
-    tipEl.classList.toggle('below', below);
-    tipEl.classList.add('on');
-  }
-  function hideTip() {
-    if (tipFor) { tipFor.removeAttribute('aria-describedby'); tipFor = null; }
-    if (tipEl) { tipEl.classList.remove('on'); }
-  }
-  document.addEventListener('pointerover', function (e) {
-    if (e.pointerType !== 'mouse') { return; }
-    var t = e.target.closest && e.target.closest('[data-tip]');
-    if (t === tipFor) { return; }
-    if (t) { showTip(t); } else { hideTip(); }
-  });
-  document.documentElement.addEventListener('pointerleave', hideTip);
-  document.addEventListener('focusin', function (e) {
-    var t = e.target.closest && e.target.closest('[data-tip]');
-    if (t && t.matches(':focus-visible')) { showTip(t); }
-  });
-  document.addEventListener('focusout', function (e) { if (tipFor && tipFor.contains(e.target)) { hideTip(); } });
-  document.addEventListener('pointerdown', hideTip, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hideTip(); } }, true);
-  window.addEventListener('scroll', hideTip, true);
-
   /* ---------------------------------------------------------------- render */
   function render(animate) {
     closeMenu(false);
-    hideTip();
     /* The board is emptied and filled again below, and while it is empty the
        page is a screen high: anything that measures in between (the folds,
        the steps) lets the browser pull the scroll up to fit it. Pressing a

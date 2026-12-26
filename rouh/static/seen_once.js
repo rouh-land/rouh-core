@@ -12,8 +12,7 @@
 //   it is sent to the server (POST /api/seen-once), once, and from then on holds on every device.
 //
 // A notice put away calls `window.rouhSeenOnce.tell()` to send it at once; the browser's keeping is
-// also looked at every 20 seconds and when the tab goes to the back, which catches the tips that go
-// by themselves after a number of presses. When the tab comes back to the front the server is asked
+// also looked at every 20 seconds and when the tab goes to the back. When the tab comes back to the front the server is asked
 // again (GET /api/seen-once), so a notice put away on the phone goes from a desk's open tab too, and
 // a notice that draws itself again and again asks `window.rouhSeenOnce.has(name)`.
 //
@@ -35,14 +34,8 @@
     // The Guide's line about sliding the orb aside, Got it (handholdingpage.js).
     guide_orb_note: { key: 'rouh.guide.orbnote.v1', read: function (v) { return !!v; }, put: '1' },
     // Put Rouh on the home screen, offered once on a phone (app/easy_start.js, home_screen).
-    home_screen: { key: 'rouh.es.home', read: function (v) { return !!v; }, put: 'seen' },
-    // What the orb is, until it has been pressed 25 times (app/orb.js, ORB_INTRO_UNTIL).
-    orb_intro: { key: 'rouh.orb.presses', read: function (v) { return Number(v) >= 25; }, put: '25' },
-    // Send's tip, until two messages are sent (app/tips.js, SENT_ENOUGH).
-    send_tip: { key: 'rouh.sent.v1', read: function (v) { return Number(v) >= 2; }, put: '2' }
+    home_screen: { key: 'rouh.es.home', read: function (v) { return !!v; }, put: 'seen' }
   };
-  // The first-use tips, one per button (app/firsttips.js: USES presses or SHOWS showings), as `first:<button>`.
-  var FIRST = { key: 'rouh.first.v1', uses: 10, shows: 20 };
 
   /** @type {Record<string, boolean>} */
   var onServer = {};
@@ -54,43 +47,17 @@
     (Array.isArray(told.seen) ? told.seen : []).forEach(function (k) { onServer[String(k)] = true; });
   } catch (e) { failed = true; }
 
-  /** @returns {Record<string, {u?: number, s?: number}>} */
-  function firsts() {
-    try {
-      var got = JSON.parse(get(FIRST.key) || '{}');
-      return got && typeof got === 'object' && !Array.isArray(got) ? got : {};
-    } catch (e) { return {}; }
-  }
-
   /** Every server key put away on the server and not yet here: written here, as the notice would. */
   function apply() {
     Object.keys(ONCE).forEach(function (name) {
       var o = ONCE[name];
       if (onServer[name] && !o.read(get(o.key))) put(o.key, o.put);
     });
-    var all = firsts();
-    var changed = false;
-    Object.keys(onServer).forEach(function (k) {
-      if (k.indexOf('first:') !== 0) return;
-      var b = k.slice(6);
-      var c = all[b] || {};
-      if ((c.u || 0) >= FIRST.uses || (c.s || 0) >= FIRST.shows) return;
-      c.u = FIRST.uses;
-      all[b] = c;
-      changed = true;
-    });
-    if (changed) put(FIRST.key, JSON.stringify(all));
   }
 
   /** Every key read in this browser. @returns {string[]} */
   function readHere() {
-    var out = Object.keys(ONCE).filter(function (name) { return ONCE[name].read(get(ONCE[name].key)); });
-    var all = firsts();
-    Object.keys(all).forEach(function (b) {
-      var c = all[b] || {};
-      if (/^[A-Za-z0-9_.-]{1,60}$/.test(b) && ((c.u || 0) >= FIRST.uses || (c.s || 0) >= FIRST.shows)) out.push('first:' + b);
-    });
-    return out;
+    return Object.keys(ONCE).filter(function (name) { return ONCE[name].read(get(ONCE[name].key)); });
   }
 
   /** @param {{seen?: string[]}} got */

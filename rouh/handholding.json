@@ -424,7 +424,7 @@
         "Storage: light grey, amber from 65% used, red above 80%.",
         "CPU: green, amber from 50% busy, red above 70%.",
         "Memory: baby blue, purple from half used, red from three quarters.",
-        "When something is waiting on you, the faint edge round them turns red. Point at a ring with the mouse to read it, such as CPU of this machine: 12% busy. Over the whole screen the same numbers sit in the bottom-right corner: cpu, proc, ram and disk, with what was spent today."
+        "When something is waiting on you, the faint edge round them turns red. To read them, press the ? key on your keyboard, outside a box, and then click the orb: it says each one, such as CPU of this machine: 12% busy. Over the whole screen the same numbers sit in the bottom-right corner: cpu, proc, ram and disk, with what was spent today."
        ],
        "image": {
         "src": "handholding/orb-rings.webp",
@@ -612,7 +612,7 @@
       },
       {
        "name": "Back, Forward and the buttons at the top",
-       "text": "At a desk, the two curved arrows at the top left go back and forward through what you had open. Hold one to pick from a list. At the top of a page are its own buttons, and the cross that closes it. Point at a button, or hold it, to see what it is."
+       "text": "At a desk, the two curved arrows at the top left go back and forward through what you had open. Hold one to pick from a list. At the top of a page are its own buttons, and the cross that closes it. Hold a button to see what it is."
       },
       {
        "name": "On a phone: the bar at the foot",
@@ -637,9 +637,9 @@
       {
        "title": "Hold, on a phone or a computer",
        "text": [
-        "On a phone, hold a finger on anything until the ring around it fills; let go and the card stays. On a computer, hold the mouse button down on it the same way, or rest the pointer on it for a moment for a one-line hint.",
-        "At a desk, press ? and then click anything to read its card; Escape stops. The card's links open the Guide in this tab, and a middle click or Ctrl or Cmd with a click opens them in a new one.",
-        "The orb, and Back and Forward, do something of their own when held. At a desk, press ? and then click them to read their cards."
+        "On a phone, hold a finger on anything until the ring around it fills; let go and the card stays. On a computer, hold the mouse button down on it the same way. Holding never presses it, and resting the pointer on something opens nothing: you ask by holding.",
+        "On a computer you can also press the ? key on your keyboard and then click anything to read its card; Escape stops. The card's links open the Guide in this tab, and a middle click or Ctrl or Cmd with a click opens them in a new one.",
+        "The orb (the big round button), and the Back and Forward arrows, do something of their own when held. On a computer, press the ? key and then click them to read their cards."
        ]
       },
       {
@@ -1265,7 +1265,7 @@
       "An incognito chat is always answered by the API.",
       "If someone else runs your Rouh, your chats are answered by the API until you turn Answer with API off, which needs your own Claude plan connected.",
       "Type / in the message box for the chat's commands: /new starts a fresh session, /compact shortens it, /model and /effort pick the model and how hard it thinks, /btw asks a side question the session does not keep, /usage and /status say what it has used and how it runs.",
-      "The thin line along the top edge of the message box shows how full the session is. Point at it, or tap it, to read it, such as 36% full. From 80% full it turns amber and offers Shorten, which keeps a summary of the conversation and makes room."
+      "The thin line along the top edge of the message box shows how full the session is. Press it to read it, such as 36% full. From 80% full it turns amber and offers Shorten, which keeps a summary of the conversation and makes room."
      ],
      "says": [
       "Which of my upcoming meetings need preparing?",
@@ -1616,7 +1616,7 @@
      "title": "Copy, ask again or change a message",
      "minutes": 1,
      "summary": [
-      "Under every message there is a row of small buttons. Point at one, or hold it, to see its name."
+      "Under every message there is a row of small buttons. Hold one to see its name."
      ],
      "how": [
       {
@@ -1729,7 +1729,7 @@
       "To start a chat, type in the box under Chats. To start one about a task, open the task's page and type in the box at its foot, New chat about this task… The task's chats are listed on its page.",
       "Scroll up in Chats for older chats; they load as you go. A chat with sub-chats folds them under it, with their number on its left: press there to see them.",
       "To go back to the list from a chat, press Chats, the strip at the left edge. Words you typed and did not send stay in the chat you typed them in.",
-      "A small mark on the corner of a chat says where it stands: needs you, working, or done. Point at it, or hold it, to read it. A chat filed in a task shows the task on a second line.",
+      "A small mark on the corner of a chat says where it stands: needs you, working, or done. Hold it to read it. A chat filed in a task shows the task on a second line.",
       "To find an old chat, press Search, the magnifying glass at the top of Chats and of the menu, or Ctrl+K.",
       "To rename a chat, press its name at the top and type. The three dots beside it do the rest: Move this chat, Make it a task, Pin, Delete, Copy link, Copy the whole chat, Print this chat and What this chat cost. At a computer, QR code for your phone opens the chat on your phone.",
       "Move this chat puts it in a task or step, under another chat, or back in your Chats on its own. Every message goes with it.",

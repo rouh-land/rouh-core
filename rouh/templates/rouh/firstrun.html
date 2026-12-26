@@ -313,15 +313,15 @@
    <label class="kindpick"><input type="radio" name="kind" value="s3"{% if said.kind == "s3" %} checked{% endif %}><b>Amazon S3</b><span>Region</span></label>
   </fieldset>
   <div class="field"><label for="where" id="whereLabel">{% if said.kind == "s3" %}Region{% else %}Account ID{% endif %}</label>
-   <input id="where" name="where"{% if bad == "where" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} value="{{ said.where }}" placeholder="{% if said.kind == 's3' %}eu-central-1{% else %}32 letters and digits{% endif %}" autocomplete="off" spellcheck="false" required></div>
+   <input id="where" name="where"{% if bad == "where" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} value="{{ said.where }}" placeholder="{% if said.kind == 's3' %}eu-central-1{% else %}32 letters and digits{% endif %}" autocomplete="off" spellcheck="false" required title=""></div>
   <div class="field"><label for="bucket">Bucket</label>
-   <input id="bucket" name="bucket"{% if bad == "bucket" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} value="{{ said.bucket }}" autocomplete="off" spellcheck="false" required></div>
+   <input id="bucket" name="bucket"{% if bad == "bucket" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} value="{{ said.bucket }}" autocomplete="off" spellcheck="false" required title=""></div>
   <div class="field"><label for="key_id">Access key ID</label>
-   <input id="key_id" name="key_id"{% if bad == "keys" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} value="{{ said.key_id }}" autocomplete="off" spellcheck="false" required></div>
+   <input id="key_id" name="key_id"{% if bad == "keys" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} value="{{ said.key_id }}" autocomplete="off" spellcheck="false" required title=""></div>
   <div class="field"><label for="secret">Secret access key</label>
-   <input id="secret" name="secret"{% if bad == "keys" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} type="password" autocomplete="off" required></div>
+   <input id="secret" name="secret"{% if bad == "keys" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} type="password" autocomplete="off" required title=""></div>
   <div class="field"><label for="password">The copy&rsquo;s password</label>
-   <input id="password" name="password"{% if bad == "password" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} type="password" autocomplete="off" placeholder="ABCDE-FGH23-..." required></div>
+   <input id="password" name="password"{% if bad == "password" %} aria-invalid="true" aria-describedby="restoreBad"{% endif %} type="password" autocomplete="off" placeholder="ABCDE-FGH23-..." required title=""></div>
   <p class="small stays"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Used once, here, to fetch and open your copy, and kept nowhere: not on this Rouh, and not by {{ service }}.</span></p>
   <button type="submit">Bring back my Rouh</button>
  </form>
@@ -387,12 +387,12 @@
   </div>
   <div class="field">
    <label for="password2">The same again</label>
-   <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required>{% if problems.password %}
+   <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required title="">{% if problems.password %}
    <p class="missing" id="passwordBad">{{ problems.password }}</p>{% endif %}
   </div>
   <input type="hidden" name="zone" id="zone" value="{{ said.zone }}">{% if connected %}
   <div class="agree">
-   <input type="checkbox" id="terms" name="terms" value="yes" required{% if said.terms %} checked{% endif %}{% if problems.terms %} aria-invalid="true"{% endif %} aria-describedby="termsMissing">
+   <input type="checkbox" id="terms" name="terms" value="yes" required title=""{% if said.terms %} checked{% endif %}{% if problems.terms %} aria-invalid="true"{% endif %} aria-describedby="termsMissing">
    <label for="terms">I agree to {{ service }}&rsquo;s <a href="{{ terms_url }}" target="_blank" rel="noopener">Terms</a> and <a href="{{ privacy_url }}" target="_blank" rel="noopener">Privacy Policy</a>.</label>
   </div>
   <p class="missing" id="termsMissing" role="alert"{% if not problems.terms %} hidden{% endif %}>{% if problems.terms %}{{ problems.terms }}{% else %}Tick the box to agree to {{ service }}&rsquo;s Terms first.{% endif %}</p>{% endif %}
@@ -464,7 +464,7 @@
    {% csrf_token %}<input type="hidden" name="do" value="change">
    <div class="field">
     <label for="newEmail">Your email</label>
-    <input id="newEmail" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254" required
+    <input id="newEmail" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254" required title=""
            value="{% if changing %}{{ typed }}{% else %}{{ email_to }}{% endif %}"{% if changing %} autofocus aria-invalid="true" aria-describedby="newBad"{% endif %}>{% if changing and problem %}
     <p class="missing" id="newBad" role="alert">{{ problem }}</p>{% endif %}
    </div>

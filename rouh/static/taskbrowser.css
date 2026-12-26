@@ -216,19 +216,6 @@ width:calc(var(--numw,3) * (1ch + .02em) + .9em)}
 width:calc(var(--cntw,1) * 1ch);cursor:pointer}
 .scount:not([data-n]){cursor:inherit}
 .scount[data-n]:hover{color:var(--copy)}
-/* The page's own tip (`showTip` in taskbrowser.js): what an element with
-   `data-tip` says, shown the moment the pointer is on it, over everything,
-   with a point at the middle of what it is about. */
-.tip{position:fixed;left:0;top:0;z-index:60;max-width:min(320px,calc(100vw - 12px));padding:5px 9px;
-border-radius:7px;background:#232b37;border:1px solid var(--border-strong);color:var(--copy);
-font-family:var(--sans);font-size:12px;font-weight:550;line-height:1.35;letter-spacing:0;white-space:normal;
-overflow-wrap:anywhere;box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none;
-opacity:0;visibility:hidden;transform:translateY(2px);transition:opacity .08s,transform .08s,visibility 0s .08s}
-.tip.below{transform:translateY(-2px)}
-.tip.on{opacity:1;visibility:visible;transform:none;transition:opacity .08s,transform .08s}
-.tip:after{content:"";position:absolute;left:var(--arrow,50%);top:100%;width:8px;height:8px;margin:-4px 0 0 -4px;
-background:inherit;border:solid var(--border-strong);border-width:0 1px 1px 0;transform:rotate(45deg)}
-.tip.below:after{top:0;border-width:1px 0 0 1px}
 .row:hover .num,.row.on .num{background:var(--bg)}
 .tname{font-weight:600;font-size:14px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tl:hover .tname{color:var(--primary)}
@@ -1725,12 +1712,12 @@ background:conic-gradient(var(--primary) 0 50%,transparent 50% 100%)}
 .gp-mark.m-done{border-color:var(--cat-green);background:var(--cat-green)}
 .gp-mark.m-blocked{border-color:var(--cat-amber);background:var(--cat-amber)}
 /* Problem, Solution, Method: one line of small labels under a step's
-   title, each word's paragraph in a tooltip under it (fr_bb6210d0d47a).
-   The tooltip hangs from the line, as wide as the panel at most, so it
+   title, each word's paragraph under it once it is pressed (fr_bb6210d0d47a).
+   It hangs from the line, as wide as the panel at most, so it
    wraps and never leaves the screen. */
 .gp-more{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:-4px 0 0}
 .gp-more-b{padding:2px 0;border:0;background:none;font:inherit;font-size:11px;font-weight:650;letter-spacing:.06em;
-text-transform:uppercase;color:var(--muted);cursor:help;text-decoration:underline dotted color-mix(in srgb,currentColor 55%,transparent);
+text-transform:uppercase;color:var(--muted);cursor:pointer;text-decoration:underline dotted color-mix(in srgb,currentColor 55%,transparent);
 text-underline-offset:3px}
 .gp-more-w.k-hard .gp-more-b{color:var(--cat-amber)}
 .gp-more-w.k-fix .gp-more-b{color:var(--cat-green)}
@@ -1743,9 +1730,7 @@ box-shadow:0 10px 30px rgba(0,0,0,.18);white-space:normal;overflow-wrap:anywhere
 .gp-more-pop strong{margin-right:4px;font-weight:650;color:var(--muted)}
 .gp-more-w.k-hard .gp-more-pop strong{color:var(--cat-amber)}
 .gp-more-w.k-fix .gp-more-pop strong{color:var(--cat-green)}
-.gp-more-w.open .gp-more-pop,.gp-more-b:focus-visible+.gp-more-pop{display:block}
-@media (hover:hover){.gp-more-w:hover .gp-more-pop{display:block}}
-.gp-more-w.shut:not(.open) .gp-more-pop{display:none}
+.gp-more-w.open .gp-more-pop{display:block}
 /* Do it again's box, in place of the step's buttons. */
 .goal-again-box{display:grid;gap:8px;max-width:640px}
 /* A step's explainer (`objectindex.step_explainer`). */

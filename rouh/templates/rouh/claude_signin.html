@@ -88,7 +88,7 @@
   <form method="post" action="/setup/claude#chats" class="field">
    {% csrf_token %}<input type="hidden" name="do" value="chat_key">
    <label for="chatKey">{% if names_beside %}Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini) API key{% else %}Anthropic, OpenAI or Google API key{% endif %}</label>
-   <input id="chatKey" name="key" type="password" autocomplete="off" spellcheck="false" required>
+   <input id="chatKey" name="key" type="password" autocomplete="off" spellcheck="false" required title="">
    <button type="submit">Save the key for chats</button>
   </form>
   <p>Make one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">console.anthropic.com</a>, <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com</a> or <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</p>{% endif %}
@@ -109,7 +109,7 @@
   <form method="post" action="/setup/claude" class="field">
    {% csrf_token %}<input type="hidden" name="do" value="api_key">
    <label for="key">Anthropic key for Claude Code, paid per use instead of your Claude plan{% if has_key %} (one is kept; a new one replaces it){% endif %}</label>
-   <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" required>
+   <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" required title="">
    <button type="submit" class="quiet">Use this key</button>
   </form>
  </details>

@@ -319,10 +319,10 @@ function goLink(n, href, cls) {
     a.rel = 'noopener noreferrer';
   }
   a.addEventListener('click', function (e) { e.stopPropagation(); follow(n, href); });
-  // On a computer an address of Rouh's own opens beside this page (`openBeside`): said on the link,
-  // as a pointer comes over it and to a screen reader, so nobody wonders whether their page goes.
+  // On a computer an address of Rouh's own opens beside this page (`openBeside`): said on the
+  // card holding it opens, and to a screen reader, so nobody wonders whether their page goes.
   if (besideFits() && href.charAt(0) === '/' && href.charAt(1) !== '/' && href.indexOf('/files/') !== 0 && !n.reload) {
-    a.title = 'Opens in its own tab, or the tab already showing it. This page stays as it is.';
+    a.dataset.about = 'Opens in its own tab, or the tab already showing it. This page stays as it is.';
   }
   return a;
 }

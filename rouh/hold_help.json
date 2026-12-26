@@ -1,5 +1,5 @@
 {
- "about": "Hold for help (`rouh/hold_help.py`): one entry for each control of Rouh's main page, each navigation row and each page of Rouh's own, in plain words, from the Guide's own text. Holding a thing, a long click, a resting pointer, ? then a click, and Rouh in the chat all read this one file. `at` is the CSS selectors an entry stands for; a `nav:<gene>` entry stands for that gene's navigation row (`data-nav`) and its page's heading (`heading`, else `name`). `aside` is an element of the page a person never sees or presses, with why. The `help` build check (`rouh/buildchecks.py`) fails when a control of the main page has neither. A control drawn by script, many of a kind, shares one entry whose `at` is a class selector, with `own_name` when each is titled by its own label; a generic one carries `data-help=\"<key>\"` where it is drawn. The screen check (`tools/design/record.py screens`, and `holds` for every screen) fails on a control a hold would explain with nothing of its own. `guide` is the places in the Guide (`rouh/handholding.json`) the card links to, the most relevant first: a tip (`<lesson>`), a section of one by its heading (`<lesson>#<heading>`) or a whole topic (`topic:<stage>`); the same check fails on an entry with none, or with one that goes nowhere.",
+ "about": "Hold for help (`rouh/hold_help.py`): one entry for each control of Rouh's main page, each navigation row and each page of Rouh's own, in plain words, from the Guide's own text. Holding a thing with a finger or a mouse, ? then a click, and Rouh in the chat all read this one file. `at` is the CSS selectors an entry stands for; a `nav:<gene>` entry stands for that gene's navigation row (`data-nav`) and its page's heading (`heading`, else `name`). `aside` is an element of the page a person never sees or presses, with why. The `help` build check (`rouh/buildchecks.py`) fails when a control of the main page has neither. A control drawn by script, many of a kind, shares one entry whose `at` is a class selector, with `own_name` when each is titled by its own label; a generic one carries `data-help=\"<key>\"` where it is drawn. The screen check (`tools/design/record.py screens`, and `holds` for every screen) fails on a control a hold would explain with nothing of its own. `guide` is the places in the Guide (`rouh/handholding.json`) the card links to, the most relevant first: a tip (`<lesson>`), a section of one by its heading (`<lesson>#<heading>`) or a whole topic (`topic:<stage>`); the same check fails on an entry with none, or with one that goes nowhere.",
  "entries": {
   "ask-bar-words": {
    "at": [
@@ -627,7 +627,7 @@
     "chat-claude-code"
    ],
    "first": {
-    "say": "The thin line on top of the message box fills as this chat's Claude Code session fills up. Point at it or tap it to see how full; when nearly full it offers Shorten, which keeps a summary."
+    "say": "The thin line on top of the message box fills as this chat's Claude Code session fills up. Press it to see how full; when nearly full it offers Shorten, which keeps a summary."
    },
    "area": "chat"
   },
@@ -848,12 +848,12 @@
     "#crumbFork"
    ],
    "name": "Sub-chat of",
-   "say": "Marks this chat as a sub-chat, branched off another without changing it. Point at it to see the original chat's name; press it to go back to that chat.",
+   "say": "Marks this chat as a sub-chat, branched off another without changing it. The name it gives is the original chat; press it to go back there.",
    "guide": [
     "chat-fork"
    ],
    "first": {
-    "say": "Shows this chat is a sub-chat that came off another one. Point at it to see which chat; press it to go back there."
+    "say": "Shows this chat is a sub-chat that came off another one, which is named here. Press it to go back there."
    },
    "area": "chat"
   },
@@ -8256,7 +8256,7 @@
     "#askSources .ask-sources-more"
    ],
    "name": "More sources",
-   "say": "Lists every file this Ask AI answer was grounded in, not just the first three, in the line above the answer. Resting the pointer on it shows their names.",
+   "say": "Lists every file this Ask AI answer was grounded in, not just the first three, in the line above the answer. Holding it says their names.",
    "guide": [
     "canvas#Ask AI on a page"
    ],
@@ -8264,7 +8264,7 @@
    "where": "under an answer in Ask AI",
    "own_name": true,
    "first": {
-    "say": "Lists every file this Ask AI answer was grounded in, not just the first three, in the line above the answer. Resting the pointer on it shows their names."
+    "say": "Lists every file this Ask AI answer was grounded in, not just the first three, in the line above the answer. Holding it says their names."
    }
   },
   "a-ask-topic": {
@@ -8517,7 +8517,7 @@
     "#tierCols .tier-model"
    ],
    "name": "Model",
-   "say": "Adds this model to the end of the list being edited, or takes it off if it is already on. The dot marks the standard's choice, and resting the pointer says why.",
+   "say": "Adds this model to the end of the list being edited, or takes it off if it is already on. The dot marks the standard's choice, and holding it says why.",
    "guide": [
     "models"
    ],
@@ -8525,7 +8525,7 @@
    "where": "in a provider's column of the Models chooser",
    "own_name": true,
    "first": {
-    "say": "Adds this model to the end of the list being edited, or takes it off if it is already on. The dot marks the standard's choice, and resting the pointer says why."
+    "say": "Adds this model to the end of the list being edited, or takes it off if it is already on. The dot marks the standard's choice, and holding it says why."
    }
   },
   "a-tc-queue-remove": {
@@ -10588,7 +10588,7 @@
   },
   "b1-page-ref": {
    "name": "A link to one of Rouh's pages",
-   "say": "The name of one of Rouh's own screens, written in an answer. Pressing it opens that screen here; hover over it to read what the screen is for.",
+   "say": "The name of one of Rouh's own screens, written in an answer. Pressing it opens that screen here; holding it says what the screen is for.",
    "guide": [
     "chat-work"
    ],
@@ -10599,7 +10599,7 @@
    "where": "inside an answer",
    "own_name": true,
    "first": {
-    "say": "The name of one of Rouh's own screens, written in an answer. Pressing it opens that screen here; hover over it to read what the screen is for."
+    "say": "The name of one of Rouh's own screens, written in an answer. Pressing it opens that screen here; holding it says what the screen is for."
    }
   },
   "b1-reply-x": {
@@ -11410,7 +11410,7 @@
   },
   "b1-help-spot": {
    "name": "Help icon",
-   "say": "A small question mark beside something of Rouh's. Hover over it or press it for one sentence on what that thing is, with a link to the Guide; Done puts this icon away for good.",
+   "say": "A small question mark beside something of Rouh's. Press it for one sentence on what that thing is, with a link to the Guide; Done puts this icon away for good.",
    "guide": [
     "hold-help#Help icons and Show me around"
    ],
@@ -11422,7 +11422,7 @@
    "where": "beside a part of Rouh",
    "own_name": true,
    "first": {
-    "say": "A small question mark beside something of Rouh's. Hover over it or press it for one sentence on what that thing is, with a link to the Guide; Done puts this icon away for good.",
+    "say": "A small question mark beside something of Rouh's. Press it for one sentence on what that thing is, with a link to the Guide; Done puts this icon away for good.",
     "line": "Says what the thing beside it is"
    }
   },
@@ -14655,7 +14655,7 @@
     ".reading-tools-q"
    ],
    "name": "All the tools",
-   "say": "Lists every tool of this set with a few words on what each does. On a desk it opens as you point at it; a press keeps it open.",
+   "say": "Lists every tool of this set with a few words on what each does. Press it to open the list, and again to close it.",
    "guide": [
     "chat-options"
    ],
@@ -14663,7 +14663,7 @@
    "where": "beside a set of tools in Chat Options",
    "own_name": true,
    "first": {
-    "say": "Lists every tool of this set with a few words on what each does. On a desk it opens as you point at it; a press keeps it open."
+    "say": "Lists every tool of this set with a few words on what each does. Press it to open the list, and again to close it."
    }
   },
   "b2-content-row": {
@@ -16427,7 +16427,7 @@
     "#handholdingBody .hh-term"
    ],
    "name": "A word of Rouh's own",
-   "say": "A word with a special meaning in Rouh, underlined in the tip. Point at it on a computer, or tap it on a phone, to read what it means in plain words.",
+   "say": "A word with a special meaning in Rouh, underlined in the tip. Press it to read what it means in plain words.",
    "guide": [
     "hold-help#Help icons and Show me around"
    ],
@@ -16436,7 +16436,7 @@
    "where": "on a tip of the Guide",
    "own_name": true,
    "first": {
-    "say": "A word with a special meaning in Rouh, underlined in the tip. Point at it on a computer, or tap it on a phone, to read what it means in plain words.",
+    "say": "A word with a special meaning in Rouh, underlined in the tip. Press it to read what it means in plain words.",
     "line": "What this word means in Rouh"
    }
   },
@@ -28089,7 +28089,7 @@
     ".nt-card .nt-go"
    ],
    "name": "Where a notification leads",
-   "say": "Goes straight to what this notification is about, such as the chat, the run or the page it names, and marks it read. At a desk a page of Rouh's own opens beside this one, so where you were stays as it is.",
+   "say": "Goes straight to what this notification is about, such as a chat, a page or a run (one job Rouh does in the background), and marks it read. It only opens it: nothing starts.",
    "guide": [
     "notifications#The bell and its list"
    ],
@@ -28098,7 +28098,7 @@
    "where": "the link on a notification",
    "own_name": true,
    "first": {
-    "say": "Goes straight to what this notification is about, such as the chat, the run or the page it names, and marks it read. At a desk a page of Rouh's own opens beside this one, so where you were stays as it is.",
+    "say": "Goes straight to what this notification is about, such as a chat, a page or a run (one job Rouh does in the background), and marks it read. It only opens it: nothing starts.",
     "line": "Go to what this notification is about"
    }
   },

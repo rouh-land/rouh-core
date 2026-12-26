@@ -19,7 +19,7 @@
      side by side and Merge either way, Link, or Not the same (kept, so the pair is not offered again).
    - Grasp it: under the title, "In a line" (`rouh/incubator_gist.py`, written once and kept); "At a
      glance" (the problem, who it helps, what it looks like in use, its vision, where it came from and its
-     lookalikes) on hover, Space or the chevron: only what the row does not already show. This replaced the
+     lookalikes) on Space or the chevron: only what the row does not already show. This replaced the
      old preview, which repeated the row. The score's own breakdown is still on its hover.
    - Feedback and chat: the idea's page leads with its vision and its line, then the decisions, then depth,
      then a place for feedback (kept in its history and notes) and its own chat, kept with it.
@@ -284,8 +284,7 @@
     box.appendChild(el('span', 'inc-sbar-n', v.score == null ? 'Not scored' : String(Math.round(v.score))));
     box.setAttribute('aria-label', v.score == null ? 'Not scored yet' :
       'Score ' + Math.round(v.score) + ' of the highest ' + Math.round(S.scale[S.scale.length - 1] || 0) + ', higher than ' + Math.round((r || 0) * 100) + '% of the ideas' + (anyMine(v) ? ', with your changes' : ''));
-    box.addEventListener('mouseenter', function (e) { hoverCard(null); S.hx = e.clientX; S.hy = e.clientY; clearTimeout(S.tipT); S.tipT = setTimeout(function () { showBreakdown(v, box); }, 150); });
-    box.addEventListener('mouseleave', hideTip);
+    box.setAttribute('data-about', 'Each part of this score, whose it is and why: press the arrow at the end of the row, or Space.');
     return box;
   }
 
@@ -564,8 +563,6 @@
   function draw() {
     var root = S.root;
     if (!root || !root.isConnected) { return; }
-    hideTip();
-    hoverCard(null);
     var sc = scroller();
     var keep = sc ? sc.scrollTop : 0;
     root.textContent = '';
@@ -1064,22 +1061,16 @@
     more.addEventListener('click', function (e) { e.stopPropagation(); toggleExpand(v.number); });
     acts.appendChild(more);
     foot.appendChild(acts);
-    if (S.expanded[v.number]) { li.appendChild(glance(v, false)); }
+    if (S.expanded[v.number]) { li.appendChild(glance(v)); }
     li.addEventListener('click', function (e) {
       var t = /** @type {Element} */ (e.target);
       if (t.closest && t.closest('button, a, input, select, label, .inc-glance')) { return; }
       openIdea(v.number);
     });
-    li.addEventListener('mouseenter', function () { hoverSoon(v, li); });
     li.addEventListener('mousemove', function (e) {
       if (e.screenX === S.mx && e.screenY === S.my) { return; }
       S.mx = e.screenX; S.my = e.screenY;
       if (S.sel !== v.number) { select(v.number); }
-    });
-    li.addEventListener('mouseleave', function (e) {
-      clearTimeout(S.cardT);
-      var to = /** @type {Element} */ (e.relatedTarget);
-      if (!(to && to.closest && to.closest('.inc-card'))) { S.cardT = setTimeout(function () { hoverCard(null); }, 160); }
     });
     return li;
   }
@@ -1097,10 +1088,10 @@
 
   /* ---- at a glance: only what the row does not already say ---- */
 
-  function glance(v, floating) {
+  function glance(v) {
     var g = v.gist || {};
-    var box = el('div', 'inc-glance' + (floating ? ' card' : ''));
-    if (!floating) { box.id = 'incGlance-' + v.number; }
+    var box = el('div', 'inc-glance');
+    box.id = 'incGlance-' + v.number;
     if (g.vision) {
       var vis = el('p', 'inc-vision');
       vis.appendChild(el('span', 'inc-p-k', 'Vision'));
@@ -1126,13 +1117,21 @@
       grid.appendChild(sz);
     }
     box.appendChild(grid);
+    // The score taken apart: each part, its value, whose it is and why, and the formula.
+    if (v.score != null) {
+      var sc = el('div', 'inc-glance-score');
+      sc.appendChild(el('span', 'inc-glance-h', 'Score ' + Math.round(v.score) + (anyMine(v) ? ', with your changes' : '')));
+      sc.appendChild(breakdownTable(v));
+      sc.appendChild(el('div', 'inc-formula', ((S.data.facts.score || {}).formula || '') + '\n' + numbersOfScore(v)));
+      box.appendChild(sc);
+    }
     if (!g.line) { box.appendChild(el('p', 'inc-glance-wait', 'Rouh has not summed this idea up yet: its problem, who it helps and its vision come once it has. Open it to read its own words.')); }
     if ((v.alike || []).length) {
       var al = el('div', 'inc-glance-alike');
       al.appendChild(el('span', 'inc-glance-h', 'Looks like'));
       v.alike.forEach(function (o) {
         var b = button('inc-alike', o.code + ' ' + o.title, 'Compare ' + v.code + ' with ' + o.code);
-        b.addEventListener('click', function (e) { e.stopPropagation(); hoverCard(null); openCompare(v.number, o.number); });
+        b.addEventListener('click', function (e) { e.stopPropagation(); openCompare(v.number, o.number); });
         al.appendChild(b);
       });
       box.appendChild(al);
@@ -1151,71 +1150,10 @@
   }
   function toggleExpand(n) {
     if (S.expanded[n]) { delete S.expanded[n]; } else { S.expanded[n] = true; }
-    hoverCard(null);
     var v = ideaByNumber(n);
     if (v) { repaint(v); }
   }
 
-  /* The card on hover, on a desk: At a glance, under the row, after the pointer rests a moment. */
-  var card = null;
-  function hoverSoon(v, li) {
-    clearTimeout(S.cardT);
-    // Only with a mouse, and only where there is room beside the words: at a phone's width the row's arrow opens it.
-    if (S.expanded[v.number] || !window.matchMedia('(hover: hover) and (pointer: fine)').matches || (S.root && S.root.clientWidth < 640)) { return; }
-    S.cardT = setTimeout(function () { if (li.isConnected && li.matches(':hover')) { hoverCard(v, li); } }, 450);
-  }
-  function hoverCard(v, li) {
-    if (!v) {
-      clearTimeout(S.cardT);
-      if (card) { card.remove(); card = null; }
-      return;
-    }
-    if (card) { card.remove(); }
-    card = el('div', 'inc-card');
-    card.setAttribute('role', 'tooltip');
-    card.appendChild(glance(v, true));
-    card.addEventListener('mouseleave', function (e) {
-      var to = /** @type {Element} */ (e.relatedTarget);
-      if (!(to && to.closest && to.closest('.inc-row[data-n="' + v.number + '"]'))) { hoverCard(null); }
-    });
-    document.body.appendChild(card);
-    var main = li.querySelector('.inc-main') || li;
-    var r = main.getBoundingClientRect(), rr = li.getBoundingClientRect();
-    var w = Math.min(560, window.innerWidth - 24);
-    card.style.width = w + 'px';
-    var x = Math.max(12, Math.min(window.innerWidth - w - 12, r.left));
-    var below = window.innerHeight - rr.bottom - 12, above = rr.top - 12;
-    var h = card.offsetHeight, y;
-    if (h <= below || below >= above) { y = rr.bottom + 4; card.style.maxHeight = Math.max(120, below) + 'px'; }
-    else { card.style.maxHeight = Math.max(120, above) + 'px'; h = card.offsetHeight; y = Math.max(8, rr.top - h - 4); }
-    card.style.left = x + 'px';
-    card.style.top = y + 'px';
-  }
-
-  /* The score taken apart on its hover: each part, its value, whose it is and why, and the formula. */
-  var tip = null;
-  function showBreakdown(v, anchor) {
-    if (!tip) { tip = el('div', 'inc-tip'); tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
-    tip.textContent = '';
-    var h = el('div', 'inc-tip-h');
-    h.appendChild(el('b', '', v.code + ' · score ' + (v.score == null ? 'none yet' : Math.round(v.score))));
-    if (anyMine(v)) { h.appendChild(el('span', 'inc-n', 'with your changes')); }
-    tip.appendChild(h);
-    if (v.score == null) {
-      tip.appendChild(el('div', 'inc-tip-x', 'Not scored yet: Rouh scores every idea in the background, a moment after it is added.'));
-    } else {
-      tip.appendChild(breakdownTable(v));
-      tip.appendChild(el('div', 'inc-formula', ((S.data.facts.score || {}).formula || '') + '\n' + numbersOfScore(v)));
-    }
-    tip.hidden = false;
-    var r = anchor.getBoundingClientRect();
-    var w = tip.offsetWidth, hh = tip.offsetHeight;
-    var x = Math.max(8, Math.min(window.innerWidth - w - 12, r.left));
-    var y = r.bottom + 6;
-    if (y + hh > window.innerHeight - 8) { y = Math.max(8, r.top - hh - 6); }
-    tip.style.left = x + 'px';
-    tip.style.top = y + 'px';
-  }
   function breakdownTable(v) {
     var t = el('table', 'inc-bd');
     PARTS.concat(['stars']).forEach(function (key) {
@@ -1233,8 +1171,6 @@
     });
     return t;
   }
-  function hideTip() { clearTimeout(S.tipT); if (tip) { tip.hidden = true; } }
-
   /* ---- deciding: at once on the screen, the toast with Undo ---- */
 
   function decide(v, what) {
@@ -1340,8 +1276,7 @@
     if (li) {
       li.classList.add('sel');
       if (scroll) {
-        hoverCard(null);
-        var sc = scroller();
+            var sc = scroller();
         if (sc) {
           var r = li.getBoundingClientRect(), b = sc.getBoundingClientRect();
           if (r.top < b.top + 8) { sc.scrollTop -= (b.top + 8 - r.top); }
@@ -1370,7 +1305,7 @@
 
   /* ---- comparing two lookalikes ---- */
 
-  function openCompare(a, b) { hoverCard(null); S.compare = { a: a, b: b, q: '' }; draw(); setTimeout(function () { var d = document.querySelector('#incOverlay .inc-cmp'); if (d) { d.focus(); } }, 0); }
+  function openCompare(a, b) { S.compare = { a: a, b: b, q: '' }; draw(); setTimeout(function () { var d = document.querySelector('#incOverlay .inc-cmp'); if (d) { d.focus(); } }, 0); }
   function closeCompare() { S.compare = null; draw(); }
   function drawCompare() {
     var c = S.compare;
@@ -1553,8 +1488,6 @@
   /* ---- one idea's page ---- */
 
   function openIdea(number, quiet) {
-    hideTip();
-    hoverCard(null);
     var first = !S.open;
     if (first) { S.listTop = scroller() ? scroller().scrollTop : 0; }
     S.open = number;
@@ -2058,7 +1991,6 @@
     if (t && t.closest && t.closest('#input')) { return; }
     if (S.menu) { S.menu = ''; draw(); }
     else if (S.compare) { closeCompare(); }
-    else if (card) { hoverCard(null); }
     else if (S.open) { closeIdea(); }
     else { return; }
     e.stopPropagation();
@@ -2096,7 +2028,6 @@
     else { return; }
     e.preventDefault();
   });
-  window.addEventListener('scroll', function () { hoverCard(null); hideTip(); }, true);
   /* A Take still waiting when the page goes away is sent then, as the person left it. */
   window.addEventListener('pagehide', function () {
     Object.keys(S.pending).forEach(function (n) {
@@ -2121,7 +2052,7 @@
       if (!S.data || !S.fresh) { S.fresh = true; load(); }
     },
     hidden: function () {
-      S.fresh = false; hideTip(); hoverCard(null);
+      S.fresh = false;
       S.compare = null; if (S.menu === 'keys') { S.menu = ''; }
       var over = $('incOverlay'); if (over) { over.textContent = ''; }
     },

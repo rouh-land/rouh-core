@@ -31,7 +31,7 @@ import time
 
 #: Where each person's keys are kept, in `user_settings`.
 NAME = "seen_once"
-#: A key: a notice's name, or `first:<button>` for a first-use tip (`app/firsttips.js`).
+#: A key: a notice's name. (`first:<button>`, still in what older pages kept, was a first-use tip's.)
 KEY = re.compile(r"^[a-z][a-z0-9_]{0,40}(:[A-Za-z0-9_.-]{1,60})?$")
 #: The most kept for one person; past it the oldest go first.
 MOST = 500

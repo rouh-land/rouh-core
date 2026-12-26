@@ -209,7 +209,10 @@ function judgeLater(at) {
 
 /** Something in the conversation was drawn, changed or loaded: the conversation moving by itself, not the
     reader (controls.js watches for it). */
-function movedBySelf() {
+/** @param {MutationRecord[] | Event} [what] */
+function movedBySelf(what) {
+  // A tooltip held aside under the mouse (press.js) changes nothing that is laid out.
+  if (Array.isArray(what) && what.every(function (r) { return r.type === 'attributes' && (r.attributeName === 'title' || r.attributeName === 'aria-label'); })) return;
   sizedAt = Date.now();
 }
 
@@ -922,7 +925,7 @@ function sayPlainer(turn) {
 }
 
 /* What each small button under a message does, in plain words, while it is new to this person (review 50,
-   problem 331: "hover for desktop. nothing extra for phones"; app/firsttips.js). */
+   problem 331): said on the card holding the button opens (press.js, `RouhAbout`). */
 var ACT_FIRST = /** @type {Record<string, string>} */ ({
   retry: 'Asks the same again, for a new answer.',
   copy: 'Copies the words, to paste them somewhere else.',

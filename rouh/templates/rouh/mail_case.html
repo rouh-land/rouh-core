@@ -1230,7 +1230,7 @@ html:not(.js) .hp-panel[hidden] { display: block; }
   </div>
 </aside>
 
-<div id="tipBox" role="tooltip" hidden></div>
+<div id="tipBox" role="status" hidden></div>
 <div id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="vTitle">
   <div class="vbox">
     <div class="vhead">
@@ -1272,15 +1272,16 @@ html:not(.js) .hp-panel[hidden] { display: block; }
   const csrf = (document.querySelector("input[name=csrfmiddlewaretoken]") || {}).value || "";
   const casePath = "{{ path|escapejs }}";
 
-  // --- explanations on hover, focus or tap -------------------------------------
+  // --- explanations on a press, or by holding (press.js); never on a hover -----
   const box = $("#tipBox");
   let pinned = null;
-  const textOf = (el) => el.dataset.tiptext || glossary[el.dataset.tip] || el.getAttribute("data-title") || "";
+  const textOf = (el) => el.dataset.about || el.dataset.tiptext || glossary[el.dataset.tip] || "";
   function tips(root = document) {
     for (const el of $$("[data-tip],[data-tiptext]", root)) {
-      if (!textOf(el) || el.hasAttribute("data-title")) continue;
-      // The title is the no-script fallback; the box replaces it once this runs.
-      el.setAttribute("data-title", el.getAttribute("title") || "");
+      const said = el.dataset.tiptext || glossary[el.dataset.tip] || el.getAttribute("title") || "";
+      if (!said || el.dataset.about) continue;
+      // The title is the no-script fallback.
+      el.dataset.about = said;
       el.removeAttribute("title");
       if (!el.hasAttribute("tabindex") && el.tagName !== "BUTTON" && el.tagName !== "A") el.tabIndex = 0;
     }
@@ -1298,11 +1299,6 @@ html:not(.js) .hp-panel[hidden] { display: block; }
     if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 8);
     box.style.left = x + "px"; box.style.top = y + "px";
   }
-  function hide() { if (!pinned) box.hidden = true; }
-  document.addEventListener("mouseover", (e) => { const el = e.target.closest("[data-tip],[data-tiptext]"); if (el && !pinned) show(el); });
-  document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-tip],[data-tiptext]")) hide(); });
-  document.addEventListener("focusin", (e) => { const el = e.target.closest("[data-tip],[data-tiptext]"); if (el) show(el); });
-  document.addEventListener("focusout", hide);
   document.addEventListener("click", (e) => {
     const el = e.target.closest(".tip,.term");
     if (el) {
@@ -1320,6 +1316,11 @@ html:not(.js) .hp-panel[hidden] { display: block; }
   }, true);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !box.hidden) { pinned = null; box.hidden = true; }
+    const el = document.activeElement;
+    if ((e.key === "Enter" || e.key === " ") && el && el.matches("span[data-about]")) {
+      e.preventDefault();
+      if (pinned === el) { pinned = null; box.hidden = true; } else { pinned = el; show(el); }
+    }
   });
 
   // --- the pipeline: a dot, a stage, a pass, a link or the address opens a step ----
@@ -1994,6 +1995,7 @@ html:not(.js) .hp-panel[hidden] { display: block; }
 </script>
 {# Its presses are JSON writes, which carry the CSRF token the way Rouh's own page's do. #}
 <script defer src="{% asset "csrf.js" %}"></script>
+<script defer src="{% asset "press.js" %}"></script>
 <script defer src="{% asset "mailcasepage.js" %}"></script>
 </body>
 </html>

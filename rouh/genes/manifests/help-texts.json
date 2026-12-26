@@ -9,8 +9,7 @@
     "clarifications",
     "help cards",
     "edit help",
-    "my corrections",
-    "tooltips"
+    "my corrections"
   ],
   "group": "machine",
   "route": "/anatomy/behaviour/help-texts",
