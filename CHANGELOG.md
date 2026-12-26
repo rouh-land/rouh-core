@@ -6,6 +6,91 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.32.6 - 26 December 2026
+
+Commit `fd9be45564dd`.
+
+- The Windows release check goes on to a first AI reply, and runs by itself at GitHub without a person
+
+## Rouh 1.32.5 - 26 December 2026
+
+Commit `ac343a6d7999`.
+
+- The whole install says how often the first message had to be sent
+
+## Rouh 1.32.4 - 26 December 2026
+
+Commit `5551faea492e`.
+
+- Rouh for Mac is set up whole at GitHub, to a first AI reply, with the hand check beside it
+
+## Rouh 1.32.3 - 26 December 2026
+
+Commit `925a174461ae`.
+
+- The nightly whole install goes on to a first AI reply
+
+## Rouh 1.32.2 - 26 December 2026
+
+Commit `3a96c01c6ce2`.
+
+- Free Chat: the wait for the spending limit always ends with the answer
+- Claude Code's chats on an API key follow the Models page, are counted as spending, and stop at the spending limit
+
+## Rouh 1.32.1 - 26 December 2026
+
+Commit `f805b7a7cfdb`.
+
+- Nothing explains itself on a hover: holding a thing, with a mouse or a finger, says all of it
+
+## Rouh 1.32.0 - 26 December 2026
+
+Commit `063ac151dd7e`. Changes the database: a Rouh saves a copy of it first.
+
+- Mini Me: how sure it is of this draft, and sending it for the owner above a bar they set
+
+## Rouh 1.31.3 - 26 December 2026
+
+Commit `11bd8bf527c7`.
+
+- An address of a task written in a message is drawn as the task, and the place in it that it opens
+
+## Rouh 1.31.2 - 26 December 2026
+
+Commit `20733e402c4c`.
+
+- A link to a task by its number alone opens the task
+
+## Rouh 1.31.1 - 26 December 2026
+
+Commit `305d927e3a43`.
+
+- A link to one of Rouh's own pages in a message opens beside the chat, with no reload
+
+## Rouh 1.31.0 - 26 December 2026
+
+Commit `a82cda0507c9`. Changes the database: a Rouh saves a copy of it first.
+
+- Mini Me: every choice but the draft itself is shown whole
+- Mini Me: one draft with its other choices, one row of round buttons, and nothing past the plan
+- Add another, in each category of Connections: ask for any connection, see what it takes, have it built
+- The stack test follows Connections: Rmail is no longer a group, and each AI plan has a page of its own
+- Connections in five categories, the AI companies as rows, Rmail and Devices inside it
+- Robot is a group of Settings, between Money and Meta: one page for the robot, its projector screen and the control centre
+
+## Rouh 1.30.9 - 26 December 2026
+
+Commit `64a27117771a`.
+
+- Find an ability is a page of the Gene Pool, not of Settings, Connections
+
+## Rouh 1.30.8 - 26 December 2026
+
+Commit `d70883b28103`.
+
+- Devices, seen from the Rouh app, says device and iPad, and links to the app's own settings
+- Changelog: Rouh 1.30.7 [skip ci]
+
 ## Rouh 1.30.7 - 26 December 2026
 
 Commit `dbcc770ff018`.
