@@ -1,0 +1,45 @@
+**********************
+PowerShell transcript start
+Start time: 20261226130548
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\e23e6f2a-dbd4-4da4-a6cd-a6d5f3350a73.ps1'
+Process ID: 9948
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+model Virtual Machine hypervisor True memory 16
+AMD EPYC 7763 64-Core Processor                 vt True slat False
+Microsoft Windows Server 2025 Datacenter
+
+Name         Free
+----         ----
+C     29865955328
+D    157867970560
+Temp  29865955328
+
+
+FeatureName                         State
+-----------                         -----
+Microsoft-Hyper-V                 Enabled
+VirtualMachinePlatform            Enabled
+Microsoft-Windows-Subsystem-Linux Enabled
+
+
+
+
+PS>$global:?
+False
+**********************
+PowerShell transcript end
+End time: 20261226130722
+**********************
