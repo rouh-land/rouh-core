@@ -88,7 +88,10 @@ class Person:
 
     def shot(self, name: str) -> None:
         self.n += 1
-        subprocess.run(["screencapture", "-x", str(self.out / f"{self.n:02d}-{name}.png")], timeout=30)
+        try:
+            subprocess.run(["screencapture", "-x", str(self.out / f"{self.n:02d}-{name}.png")], timeout=90)
+        except subprocess.TimeoutExpired:       # a slow Mac: a picture is never why a run ends
+            self.say("no picture:", name)
 
     def until(self, what: str, limit: float, test) -> None:
         end = time.time() + limit
@@ -274,15 +277,16 @@ def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     me.press("Open Rouh")               # as a person does, in the Mac's own browser
     time.sleep(60)
     me.shot("opened")
-    me.say("in front after Open Rouh:", subprocess.run(["lsappinfo", "info", "-only", "name", subprocess.run(["lsappinfo", "front"],
-           capture_output=True, text=True).stdout.strip()], capture_output=True, text=True).stdout.strip())
+    me.say("Safari after Open Rouh:", "open" if subprocess.run(["pgrep", "-x", "Safari"], capture_output=True).returncode == 0 else "not open")
+    subprocess.run(["pkill", "-x", "Safari"])       # this small Mac has no room for two browsers beside Rouh
+    time.sleep(20)
     meter.start()
     asked = fi.in_rouh("mac", fi.MODEL)
     if "haiku" not in asked["model"]:
         raise Stop(f"the chat would be answered by {asked['model']}, not by the cheapest model, so nothing was asked")
     link = way_in(fi)
     began = time.time()
-    result["reply"] = fi.first_reply(link, a.out, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    result["reply"] = fi.first_reply(link, a.out, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", patience=4)
     result["reply_seconds"] = round(time.time() - began)
     if not any(c["purpose"] in (fi.CHAT, "turn") and c["status"] == "ok" and c["wrote"] > 0 and c["at"] > began for c in fi.add_up("mac")):
         raise Stop("the chat showed the answer, but Rouh's log has no finished answer of Anthropic's for it")

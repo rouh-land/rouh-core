@@ -495,8 +495,9 @@ class Stranger:
 PRESSED = [0]
 
 
-def first_reply(url: str, out: Path, chrome: str) -> str:
-    """The one-time link in a real browser, one sum asked in the chat, and the right answer to it. What Rouh said."""
+def first_reply(url: str, out: Path, chrome: str, patience: float = 1) -> str:
+    """The one-time link in a real browser, one sum asked in the chat, and the right answer to it. What Rouh said.
+    `patience` makes each wait that much longer, for a slow machine (mac_install.py)."""
     a, b = random.randint(120, 480), random.randint(120, 480)
     ask, want = f"What is {a} plus {b}? Answer with only the number.", str(a + b)
     from playwright.sync_api import sync_playwright
@@ -504,9 +505,10 @@ def first_reply(url: str, out: Path, chrome: str) -> str:
     with sync_playwright() as p:
         br = p.chromium.launch(executable_path=chrome, args=["--no-sandbox"])
         pg = br.new_page(viewport={"width": 1280, "height": 900})
+        pg.set_default_timeout(30000 * patience)
         try:
-            pg.goto(url, timeout=60000)
-            box, end = pg.locator("#input"), time.time() + 60
+            pg.goto(url, timeout=60000 * patience)
+            box, end = pg.locator("#input"), time.time() + 60 * patience
             while not (box.count() and box.is_visible()):
                 if time.time() > end:
                     raise Failed(f"the sign-in link did not lead to the chat; it showed: {' '.join(pg.inner_text('body').split())[:200]}")
@@ -528,7 +530,7 @@ def first_reply(url: str, out: Path, chrome: str) -> str:
                     break
                 PRESSED[0] += 1
                 box.press("Enter")
-            words, end = "", time.time() + 150
+            words, end = "", time.time() + 150 * patience
             while time.time() < end:
                 new = pg.locator(".turn.assistant:not(.typing):not(.partial) > .turn-body").all_inner_texts()
                 words = " ".join(" ".join(new).split())
