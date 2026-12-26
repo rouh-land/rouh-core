@@ -1,0 +1,9 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+arm64
+hw.model: VirtualMac2,1
+open 1: 1055
+open 2: 1319
+direct: alive
+connect: 1729
