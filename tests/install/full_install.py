@@ -275,7 +275,7 @@ import json
 from rouh import freechat, modeldefaults, tenancy
 from rouh.web import firstrun
 me = str(firstrun.the_owner().pk)
-with tenancy.speaking(tenancy.identity_of(me)):
+with tenancy.speaking(tenancy.Tenancy().identity_of(me)):
     now = modeldefaults.Now()
     print(json.dumps({"model": freechat.defaults(me)["model"], "org": now.org, "smart": now.tier("smart")[:3], "keys": [k for k, v in now.keys.items() if v]}))
 """
@@ -617,7 +617,7 @@ def main() -> int:
             model = asked["model"]
             print("the chat will be answered by", asked)
             if "haiku" not in model:
-                raise Failed(f"the chat would be answered by {model}, not by the cheapest model, so nothing was asked")
+                raise Failed(f"the chat would be answered by {model}, not by the cheapest model, so nothing was asked ({asked})")
             reply = first_reply(link, a.out, a.chrome)
             reply_seconds = round(time.time() - steps.began)
             # A chat answered by Claude Code, or by the API: never the title of the chat or another small call beside it.
