@@ -6,6 +6,13 @@
 # Docker, which GitHub's machine carries, is taken off first, so the installer has to bring its own.
 # tests/install/full_install.py does the install and says where it stops and why.
 #
+# It goes all the way to a first AI reply in the chat (Petar, 26 December 2026), with a real sign-up and a real key:
+# - The key and the test's token for rouh.land are secrets of the environment `install-test`, which GitHub gives only to a
+#   job that runs on main. A pull request, a fork and any other branch get neither, whatever they change in this file.
+# - They reach the test on its standard input. It takes them out of everything it writes, and searches its files for them.
+# - rouh.land holds the money: 0.25 dollars a run and 10 a month, or the key is never used (rouh-land launch/install_test.py).
+# - "break" starts a run that fails on purpose at an AI step. Its result goes to history.jsonl and never to latest.json.
+#
 # The result is written to latest.json on the branch install-checks, also when the run broke before it had
 # one. The Creator Rouh reads it (rouh/launch_install.py): a failure becomes an item in the launch room and
 # a notice, and a result that is too old is "not run", never a pass.
@@ -20,6 +27,11 @@ on:
       why:
         description: What it was started for
         default: by hand
+      break:
+        description: Fail on purpose at an AI step, to prove that it is seen
+        type: choice
+        options: ["", key, reply]
+        default: ""
   push:
     branches: [main]
     paths: [tests/install/**, .github/workflows/full-install.yml]
@@ -35,7 +47,8 @@ jobs:
   install:
     name: The installer, on a clean Ubuntu 24.04
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    environment: install-test
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -58,11 +71,18 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install playwright==1.56.0
           nproc; free -g | sed -n 2p; df -h / | tail -1
 
-      - name: Install it, open it, ask it how it is
+      - name: Install it, sign up, give it a key, ask it a sum
+        env:
+          KEY: ${{ secrets.ROUH_INSTALL_TEST_ANTHROPIC_KEY }}
+          TOKEN: ${{ secrets.ROUH_INSTALL_TEST_TOKEN }}
+          BREAK: ${{ inputs.break }}
         run: |
           set +e
-          sudo "$RUNNER_TEMP/v/bin/python" tests/install/full_install.py --user stranger --out "$PWD/.install"
-          status=$?
+          # printf is the shell's own, so neither is ever an argument of a program.
+          printf '%s\n%s\n' "$KEY" "$TOKEN" | env -u KEY -u TOKEN sudo "$RUNNER_TEMP/v/bin/python" tests/install/full_install.py \
+            --user stranger --out "$PWD/.install" --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --break "$BREAK"
+          status=${PIPESTATUS[1]}
+          unset KEY TOKEN
           sudo chown -R "$USER" .install
           { echo "### A whole install"; echo; echo '```'; cat .install/result.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$status" != 0 ]; then
@@ -85,19 +105,29 @@ jobs:
     needs: install
     if: always()
     runs-on: ubuntu-24.04
+    environment: install-test
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - name: Nothing of the test stays on rouh.land, also when its machine died
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.ROUH_INSTALL_TEST_TOKEN }}
+        run: |
+          printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" | curl -fsS --retry 3 -K - -A RouhInstallTestBot/1.0 \
+            -H 'Content-Type: application/json' -d '{"do": "clear"}' https://rouh.land/launch/install-test
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         continue-on-error: true
         with:
           name: full-install
           path: got
       - name: latest.json on the branch install-checks
+        if: github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RESULT: ${{ needs.install.result }}
+          BREAK: ${{ inputs.break }}
           WHY: ${{ github.event_name == 'schedule' && 'nightly' || inputs.why || 'the test itself changed' }}
         run: |
           set -euo pipefail
@@ -114,11 +144,11 @@ jobs:
           git remote add origin "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
           for try in 1 2 3 4 5; do
             if git fetch -q --depth 1 origin install-checks 2>/dev/null; then git checkout -q -B install-checks FETCH_HEAD; else git checkout -q --orphan install-checks; git rm -rfq . 2>/dev/null || true; fi
-            cp ../doc.json latest.json
-            jq -c . latest.json >> history.jsonl
+            jq -c . ../doc.json >> history.jsonl
+            if [ -z "$BREAK" ]; then cp ../doc.json latest.json; fi
             tail -n 400 history.jsonl > h && mv h history.jsonl
             git add latest.json history.jsonl
-            git commit -q -m "full install: $(jq -r 'if .ok then "passed" else "failed at " + .failed_step end' latest.json)"
+            git commit -q -m "full install${BREAK:+, broken on purpose}: $(jq -r 'if .ok then "passed" else "failed at " + .failed_step end' ../doc.json)"
             git push -q origin HEAD:install-checks && exit 0
             git reset -q --hard HEAD~1 2>/dev/null || true
             sleep $((try * 5))
