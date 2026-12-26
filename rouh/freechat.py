@@ -679,12 +679,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
         options={k: opts[k] for k in ("model", "effort", "where", "may", "browser")}, system=system,
         timeout=TURN_SECONDS))
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
+    full = asyncio.ensure_future(meter.limit.wait())
     _ANSWERING.add(session_id)
     try:
-        full = asyncio.ensure_future(meter.limit.wait())
         waiting = {asking, full} | ({stopping} if stopping is not None else set())
         done, _ = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
-        full.cancel()
         if asking not in done and full in done and (stopping is None or stopping not in done):
             # The spending limit, reached part of the way: what it wrote stays, and the chat says why it stopped.
             asking.cancel()
@@ -752,7 +751,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
             return text
     finally:
         _ANSWERING.discard(session_id)
-        for task in (asking, stopping):
+        for task in (asking, stopping, full):
             if task is not None and not task.done():
                 task.cancel()
         if not asking.done() or asking.cancelled() or asking.exception() is not None:
