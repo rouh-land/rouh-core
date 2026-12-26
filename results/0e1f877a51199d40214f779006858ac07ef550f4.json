@@ -1,8 +1,8 @@
 {
   "commit": "0e1f877a51199d40214f779006858ac07ef550f4",
   "ref": "proof/stack-signed-out",
-  "ok": false,
-  "result": "failure",
-  "at": "2026-12-26T20:37:55Z",
+  "ok": true,
+  "result": "success",
+  "at": "2026-12-26T21:05:18Z",
   "run": "https://github.com/rouh-land/rouh-core/actions/runs/51998603976"
 }
