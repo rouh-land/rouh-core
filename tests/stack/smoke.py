@@ -464,7 +464,9 @@ def page_loads(s: Stack) -> None:
 @check("chat.robot")
 def chat_robot(s: Stack) -> None:
     """Robot in the navigation (task 122): its row is on the page only while a robot is connected, and POST
-    /api/robot/chat makes the person's Robot chat once and answers with the same one after (`rouh/robotchat.py`)."""
+    /api/robot/chat makes the person's Robot chat once and answers with the same one after (`rouh/robotchat.py`).
+    Connecting one from Devices gives its program with this Rouh's address and a key, shows no row until that program
+    has run, and Disconnect ends the key. The program itself is run by a person, with a microphone."""
     code, body, _ = s.get("/")
     expect(code == 200 and 'id="robotRow"' not in body, "the navigation has a Robot row with no robot connected")
     who = "from rouh import devices\nfrom rouh.models import User\n" \
@@ -477,16 +479,34 @@ def chat_robot(s: Stack) -> None:
         s.manage(who + "devices.revoke(str(u.id), str(u.org_id), 'stack-robot')")
     token = next((c.split("=", 1)[1] for c in (x.strip() for x in s.cookie.split(";"))
                   if c.startswith("rouh_csrftoken=")), "")
-    got = []
-    for _ in range(2):
-        req = urllib.request.Request(s.url + "/api/robot/chat", data=b"{}", method="POST", headers={
+
+    def post(path: str, body: dict) -> dict:
+        req = urllib.request.Request(s.url + path, data=json.dumps(body).encode(), method="POST", headers={
             "Cookie": s.cookie, "Content-Type": "application/json", "X-CSRFToken": token,
             "Referer": s.url + "/"})
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
-                got.append(json.loads(r.read().decode()))
+                return json.loads(r.read().decode())
         except urllib.error.HTTPError as e:
-            raise Failed(f"/api/robot/chat answered {e.code}: {e.read().decode()[:300]}")
+            raise Failed(f"{path} answered {e.code}: {e.read().decode()[:300]}")
+
+    def robots() -> list:
+        code, body, _ = s.get("/api/robot")
+        expect(code == 200, f"/api/robot answered {code}")
+        return json.loads(body)["robots"]
+
+    program = post("/api/robot/connect", {"origin": "https://stack.example"}).get("file", "")
+    expect('ADDRESS = "https://stack.example"' in program and "{{" not in program,
+           "the robot's program came without this Rouh's address or its key")
+    compile(program, "rouh-robot.py", "exec")
+    waiting = robots()
+    expect(len(waiting) == 1 and waiting[0].get("waiting"), f"a robot never started is not waiting: {waiting}")
+    code, body, _ = s.get("/")
+    expect(code == 200 and 'id="robotRow"' not in body, "the Robot row is there before the robot's program ever ran")
+    post("/api/robot/off", {"name": waiting[0]["name"]})
+    expect(not robots(), "a disconnected robot is still listed")
+
+    got = [post("/api/robot/chat", {}) for _ in range(2)]
     expect(str(got[0].get("chat", "")).startswith("robot-") and got[0].get("title") == "Robot Chat",
            f"the Robot chat was not made: {got[0]}")
     expect(got[1].get("chat") == got[0].get("chat"), f"a second press made another chat: {got}")
