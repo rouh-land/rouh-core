@@ -113,6 +113,21 @@ class Person:
     def shows(self, words: str, limit: float = 90) -> None:
         self.until(f"shows {words}", limit, lambda: hands("find", words))
 
+    def goes_on(self, button: str, words: str, limit: float = 900) -> None:
+        """`words` show. On a slow Mac the app may say first that Rouh is not answering yet, "try again in a moment": then
+        `button` is pressed again, as a person does, and it is said how often."""
+        again = 0
+
+        def test() -> str:
+            nonlocal again
+            if hands("find", "Rouh is not answering yet") == "yes" and hands("press", button) == "done":
+                again += 1
+                time.sleep(8)
+            return hands("find", words)
+        self.until(f"shows {words}", limit, test)
+        if again:
+            self.say(f"it said Rouh was not answering yet; {button} was pressed again {again} times")
+
     def write(self, box: str, words: str, secret: bool = False) -> None:
         self.until(f"write {'(hidden)' if secret else words} in {box}", 60, lambda: hands("type", box, words))
         time.sleep(1)
@@ -249,10 +264,10 @@ def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     me.shows("Check your email", 3600)
     you = fi.Stranger(argparse.Namespace(user="mac", out=a.out, chrome="", run=a.run, broken=""), fi.Steps(), key, token)
     me.write("The 6-digit code", you.say_code(), secret=True)
-    me.shows("Your Rouh is born!", 300)
+    me.goes_on("Confirm", "Your Rouh is born!")
     me.shot("born")
     me.press("Next")
-    me.shows("a brain", 120)
+    me.goes_on("Next", "a brain")
     fi.frugal("mac")
     # The meter reads every few seconds, which this small Mac feels: it starts when there is something to spend. Until
     # then nothing asks a model but the check of the key, and Rouh's own limit of the day is set.
@@ -262,18 +277,13 @@ def reply(me: Person, fi, a, key: str, token: str, result: dict) -> None:
     me.write("API key", key, secret=True)
     me.press("Check Key")
 
-    def taken():
-        if hands("find", "Rouh is not answering yet") == "yes":     # "try again in a moment": as a person does
-            hands("press", "Check Key")
-            time.sleep(5)
-        return hands("find", "Run Rouh's agents on a Claude plan")
-    me.until("the key is taken", 900, taken)
+    me.goes_on("Check Key", "Run Rouh's agents on a Claude plan")
     me.press("Go on without a plan")
     me.press("Use My API Key for Agents")
-    me.shows("Your Rouh's address", 180)
+    me.goes_on("Use My API Key for Agents", "Your Rouh's address")
     me.shot("address")
-    me.press("Continue", 240)
-    me.shows("Rouh is ready", 240)
+    me.press("Continue")
+    me.goes_on("Continue", "Rouh is ready")
     me.press("Open Rouh")               # as a person does, in the Mac's own browser
     time.sleep(60)
     me.shot("opened")
