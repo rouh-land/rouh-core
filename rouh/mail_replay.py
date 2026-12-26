@@ -60,9 +60,13 @@ HERE = Path(__file__).resolve().parent
 OWNER, FIRST = "Alex", "Sam"
 FIXTURES = HERE / "testing" / "mail_replay.json"
 
+#: The case desk: its course, and every part it is kept in (`case_desk_*.py`), a new one too.
+DESK = ("mail_cases.py", *(path.name for path in sorted(HERE.glob("case_desk_*.py"))))
+#: How a case was handled, told after it: the page's reader and its parts (`case_trace_*.py`).
+TRACE = ("case_trace.py", *(path.name for path in sorted(HERE.glob("case_trace_*.py"))))
 #: The modules whose job is somebody else's mail and messages: none may send itself.
-GUARDED = ("mail_cases.py", "telegram_guests.py", "mail_alerts.py", "mail_ledger.py",
-           "case_dry_run.py", "case_fixes.py", "case_trace.py", "decision_sources.py",
+GUARDED = (*DESK, "telegram_guests.py", "mail_alerts.py", "mail_ledger.py",
+           "case_dry_run.py", "case_fixes.py", *TRACE, "decision_sources.py",
            "mail_turn.py", "management/commands/case_follow_up.py", "timekeeper.py",
            "reminders.py", "clockwork_grants.py", "slack_listen.py",
            # What `decision_sources.py` lists: every module of its folder, a new one too.
@@ -732,8 +736,8 @@ def readings() -> list[tuple[str, list[str]]]:
                  "use Ask AI"):
         if want not in said:
             bad.append(f"the reader is not told \"{want}\": {said!r}")
-    source = (HERE / "mail_cases.py").read_text()
-    tree_ = ast.parse(source)
+    tree_ = ast.Module(body=[node for name in DESK for node in ast.parse((HERE / name).read_text()).body],
+                       type_ignores=[])
     for name in ("brief_assess", "brief_carry_out"):
         fn = next((n for n in ast.walk(tree_) if isinstance(n, ast.FunctionDef)
                    and n.name == name), None)
