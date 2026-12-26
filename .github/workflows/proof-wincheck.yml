@@ -36,6 +36,6 @@ jobs:
         if: always()
         shell: bash
         run: |
-          mkdir r; cp -r /d/check/*.json /d/check/*.log /d/console.txt /d/cut.txt /d/person.txt r/ ; cd r; git init -q; git checkout -q -b x; git add -A
+          mkdir r; for f in /d/check/*.json /d/check/*.log /d/console.txt /d/cut.txt /d/person.txt; do [ -f "$f" ] && cp "$f" r/ || true; done; cd r; git init -q; git checkout -q -b x; git add -A
           git -c user.name=p -c user.email=p@rouh.invalid commit -qm results
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/proof-results/wincheck-27795cc6-${{ matrix.mode }}

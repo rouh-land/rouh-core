@@ -438,7 +438,8 @@ try {
     Check 'state.running-no-owner' { $s.running -and ($s.owner -eq $false) } "state: $($s | ConvertTo-Json -Compress)"
     $link = @((InRouh '/usr/local/bin/rouh-wsl link').Out | Where-Object { $_ -match '^http://127\.0\.0\.1:' } | Select-Object -Last 1)
     Check 'setup.link-opens' { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 $link[0]).StatusCode -eq 200 } 'the setup address did not open'
-    Check 'walls.landlock' { (InRouh 'cat /sys/kernel/security/lsm').Out -match 'landlock' } 'WSL''s kernel has no Landlock switched on'
+    # Asked of the kernel itself (landlock_create_ruleset, for its version): /sys/kernel/security is not mounted in WSL.
+    Check 'walls.landlock' { (InRouh 'python3 -c "import ctypes; print(\"landlock\", ctypes.CDLL(None).syscall(444, None, 0, 1))"').Out -match '^landlock [1-9]' } 'WSL''s kernel has no Landlock switched on'
     Check 'walls.worker' { (InRouh 'docker compose -p rouh -f ~/rouh/stack/stack.json exec -T worker id -u').Out -match '^[1-9]' } 'the worker does not run, or runs as root'
     Check 'timer.nightly' { (InRouh 'systemctl is-enabled rouh-update.timer').Out -match '^enabled' } 'the nightly update timer is off'
 
