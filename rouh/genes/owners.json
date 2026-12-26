@@ -4581,6 +4581,15 @@
     "rouh/genes/manifests/agent-import.json"
    ]
   },
+  "new-connection": {
+   "files": [
+    "rouh/new_connection.py",
+    "rouh/web/new_connection.py",
+    "rouh/static/addconnectionpage.*",
+    "rouh/genes/manifests/new-connection.json",
+    "designs/add-connection/**"
+   ]
+  },
   "skills": {
    "files": [
     "rouh/abilities.py",

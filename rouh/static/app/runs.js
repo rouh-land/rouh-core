@@ -9779,7 +9779,7 @@ drawCrumb();
 // `page` is the group of Anatomy showing, '' for the status board, and `section` the one of its
 // sections the address names, '' for the page itself (`settingsShowGroup`).
 var SETTINGS = { open: false, data: null, editingClient: false, page: '', section: '', from: null, beats: '',
-                 beatsQuery: '', stats: '', gene: '', call: '', ai: '', heartbeat: '', googleNeeded: false };
+                 beatsQuery: '', stats: '', gene: '', call: '', ai: '', adding: '', heartbeat: '', googleNeeded: false };
 
 // The Apple Contacts card's own state (GET /api/settings/apple). Declared up
 // here with SETTINGS rather than beside its handlers, because Settings can be
@@ -9904,6 +9904,8 @@ function settingsRead(parts, old) {
   else if (where === 'calls' && rest.length === 1 && /^pc_[0-9a-f]{20}$/.test(rest[0])) item = rest[0];
   // One AI company's page, `/anatomy/connections/ai/<company>`.
   else if (where === 'ai' && rest.length === 1 && aiCompany(rest[0])) item = rest[0];
+  // Add another, from one category of Connections, `/anatomy/connections/add/<category>` (`addconnectionpage.js`).
+  else if (where === 'add' && rest.length === 1 && /^[a-z]{2,20}$/.test(rest[0])) item = rest[0];
   else if (rest.length) where = anatomySection(where) ? anatomySection(where).group : '';
   // The companies are rows of Connections' own list: with none named, that is where they are.
   if (where === 'ai' && !item) where = 'connections';
@@ -9917,7 +9919,7 @@ function settingsAddress() {
   var inside = sec === 'trusted-contacts' ? TC.open : sec === 'beats' ? SETTINGS.beats
     : sec === 'heartbeat' ? SETTINGS.heartbeat
     : sec === 'stats' ? SETTINGS.stats : sec === 'gene-pool' ? SETTINGS.gene : sec === 'calls' ? SETTINGS.call
-    : sec === 'ai' ? SETTINGS.ai : '';
+    : sec === 'ai' ? SETTINGS.ai : sec === 'add' ? SETTINGS.adding : '';
   // A group with one section is that section's page, at the group's own address (Your Rouh).
   if (sec && !inside && anatomyOnly(SETTINGS.page) === sec) return '/anatomy/' + SETTINGS.page;
   return '/anatomy' + (SETTINGS.page ? '/' + SETTINGS.page : '') +
@@ -10025,6 +10027,11 @@ function settingsShowGroup(where, item, query) {
   var recall = !moved && SETTINGS.open && here('calls') && callNow !== SETTINGS.call;
   SETTINGS.call = callNow;
   if (recall && window.RouhCalls) window.RouhCalls.shown(callNow);
+  // The category Add another was pressed in, `/anatomy/connections/add/<category>` (`addconnectionpage.js`).
+  var addNow = section === 'add' ? String(item || '') : '';
+  var readd = !moved && SETTINGS.open && here('add') && addNow !== SETTINGS.adding;
+  SETTINGS.adding = addNow;
+  if (readd && window.RouhAddConnection) window.RouhAddConnection.shown(addNow);
   // The contact card hangs on Apple Contacts, which may have been connected
   // a moment ago on another page: read it again on the way in, and the
   // profile with it, whose name may follow the card.
@@ -10050,7 +10057,7 @@ function settingsPages(section) {
                 shipping: window.RouhShipping, services: window.RouhServices, signups: window.RouhSignups,
                 cloudflare: window.RouhCloudflare, keys: window.RouhKeys, slack: window.RouhSlack,
                 discord: (window.RouhChatApps || {}).discord, signal: (window.RouhChatApps || {}).signal,
-                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, 'robot-setup': window.RouhRobot, mcp: window.RouhMcp,
+                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, 'robot-setup': window.RouhRobot, mcp: window.RouhMcp, add: window.RouhAddConnection,
                 'draft-edits': window.RouhDraftEdits, 'mini-me': window.RouhChief, 'help-texts': window.RouhHelpTexts,
                 'gene-pool': window.RouhGenes, changes: window.RouhChanges, silos: window.RouhSilos,
                 stats: window.RouhStats, keeps: window.RouhKeeps, backups: window.RouhBackups, gates: window.RouhGates, permissions: window.RouhPermissions, offline: window.RouhOfflinePanel, 'this-rouh': window.RouhBirth,
@@ -10061,7 +10068,7 @@ function settingsPages(section) {
     if (name === section) {
       if (name === 'beats') drawn.shown(SETTINGS.beats, SETTINGS.beatsQuery);
       else drawn.shown(name === 'stats' ? SETTINGS.stats : name === 'gene-pool' ? SETTINGS.gene :
-                       name === 'calls' ? SETTINGS.call : name === 'heartbeat' ? SETTINGS.heartbeat : undefined);
+                       name === 'calls' ? SETTINGS.call : name === 'add' ? SETTINGS.adding : name === 'heartbeat' ? SETTINGS.heartbeat : undefined);
     } else drawn.hidden();
   }
   // Your Rouh is drawn by three: its own page (`birthpage.js`), its URL card (`phonepage.js`), and

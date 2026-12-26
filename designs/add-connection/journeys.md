@@ -1,0 +1,8 @@
+# Journeys (Rouh's draft, from the owner's words)
+
+1. **Ask for something not listed** (most frequent). Starts: Add another in a category. In their head: "can it do mine?" Data: one sentence, a box, an example of that category. Action: type, See what it takes. Target: 1 press and a sentence, box visible without scrolling, 15 s.
+2. **Decide whether to have it built** (most frequent). Starts: the evaluation. In their head: "is it worth it, and what will it want from me?" Data: the verdict sentence first, then what you get, how it connects, what you provide, what might not work. Action: Build it. Target: verdict read in 5 s without scrolling; 1 press to build.
+3. **Change it and look again.** Starts: the evaluation. In their head: "nearly, but only read, never send." Action: write the change, Look again. Target: 1 press to the box, a sentence and 1 press, as often as wanted; the earlier words stay visible.
+4. **Find out Rouh does it already.** Starts: the evaluation. In their head: "oh, where?" Action: open that page. Target: 1 press.
+5. **Come back later.** Starts: Add another again, after leaving in the middle or after a build started. In their head: "what became of it?" Data: the evaluation still there; earlier requests with their state. Target: 0 presses to see, 1 to open the work.
+6. **Be told honestly it cannot start here.** Starts: Add another on a Rouh with no AI, that cannot change its own code, or by somebody who is not an administrator. In their head: "what do I do then?" Data: the reason and the one thing to do. Target: seen before typing, and 1 press to the fix where this Rouh holds one (connecting an AI). Where only another person can do it, the sentence says who, and what was worked out can be copied to send them in 1 press.

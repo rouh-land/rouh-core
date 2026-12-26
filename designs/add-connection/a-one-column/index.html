@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add another - prototype</title><style>
+:root { color-scheme: dark; --bg:#0a0c10; --panel:#12161c; --panel-2:#171c24; --line:#232a34; --line-soft:#1b2129; --text:#e7ecf3; --dim:#8d9aac;
+  --accent:#5ec2ff; --accent-ink:#04121c; --good:#57d9a3; --warn:#f2b45e; --bad:#ff7a70; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg:#f6f7f9; --panel:#ffffff; --panel-2:#e9edf2; --line:#cfd6df;
+  --line-soft:#e0e5eb; --text:#121821; --dim:#4f5b6b; --accent:#0a66a6; --accent-ink:#ffffff; --good:#137a4f; --warn:#8a5a00; --bad:#b3261e; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 40px; }
+.back { color: var(--accent); min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+h3 { margin: 0 0 12px; font-size: 20px; }
+.ctl { border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.ctl.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.states { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 0 14px; }
+.states a { color: var(--dim); min-height: 44px; display: inline-flex; align-items: center; }
+</style><style>/* Settings, Connections, Add another (`addconnectionpage.js`, `rouh/new_connection.py`). Rouh's tokens and
+   nothing new. One column; the verdict and its one main button first. The design: designs/add-connection/. */
+
+/* Add another, the last row of each of Connections' lists. */
+.anatomy-line.anatomy-add, .anatomy-line.anatomy-add:where([data-cq~="settings-max-560"] *) { grid-template-columns: auto minmax(0, 1fr); min-height: 48px;
+  box-sizing: border-box; }
+.anatomy-line.anatomy-add .anatomy-name { grid-column: 2; color: var(--accent); }
+.anatomy-line.anatomy-add .anatomy-glyph { grid-row: 1; color: var(--accent); }
+
+.adc-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: start; max-width: 640px; }
+.adc-page > * { max-width: 100%; }
+.adc-page p { margin: 0; }
+.adc-where { font-size: 13px; color: var(--dim); }
+.adc-part, .adc-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; }
+.adc-lead { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere; }
+.adc-lead:focus { outline: none; }
+.adc-h { margin: 0; font-size: 14px; font-weight: 600; }
+.adc-text { font-size: 14px; line-height: 1.5; }
+.adc-note { font-size: 13px; line-height: 1.45; color: var(--dim); }
+.adc-label { font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.adc-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 16 px, so a phone does not zoom in when it is pressed. */
+.adc-box { width: 100%; box-sizing: border-box; min-height: 72px; max-height: 40vh; padding: 12px; resize: none; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 16px; line-height: 1.45; }
+.adc-box::placeholder { color: var(--dim); opacity: 1; }
+.adc-box:focus-visible, .adc-page .ctl:focus-visible, .adc-pastrow:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Inside its own edge: the screen that scrolls would cut it off at the sides. */
+.adc-page .adc-box:focus-visible { outline-offset: -2px; }
+.adc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.adc-page .ctl { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; min-height: 44px;
+  padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; }
+.adc-page .ctl:not(.primary) { color: var(--text); }
+.adc-page .ctl.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.adc-page .ctl.primary:hover { filter: brightness(1.08); }
+.adc-page .ctl:disabled { opacity: 0.45; cursor: not-allowed; }
+.adc-go { justify-self: start; }
+.adc-page .ctl.adc-quiet { background: transparent; border-color: transparent; color: var(--dim); font-weight: 500; padding: 0 12px;
+  margin-left: -12px; }
+.adc-page .ctl.adc-quiet:hover { color: var(--text); }
+.adc-row .ctl.adc-quiet { margin-left: 0; }
+.adc-stop { font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel); overflow-wrap: anywhere; }
+/* No grid here: the app explains a word by wrapping it, and a grid would put it on a line of its own. */
+.adc-stop > * + * { margin-top: 10px; }
+/* The only thing on the screen: nothing to set it apart from. */
+.adc-stop.alone { padding: 0; border: 0; background: none; }
+.adc-stop.bad { color: var(--bad); }
+
+/* What they asked for, in their words, and each change after it. */
+.adc-words { margin: 0; justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 16px; background: var(--panel-2);
+  display: grid; gap: 8px; font-size: 14px; line-height: 1.45; box-sizing: border-box; }
+.adc-words.short p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+.adc-page .ctl.adc-more { justify-self: end; margin: -12px 0 -8px; }
+.adc-words p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.adc-busy { display: flex; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.5; }
+.adc-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: adc-pulse 1.2s ease-in-out infinite; }
+@keyframes adc-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .adc-dot { animation: none; } }
+
+.adc-answer { gap: 14px; }
+.adc-verdict { display: flex; gap: 10px; align-items: flex-start; }
+.adc-mark { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round;
+  stroke-linejoin: round; }
+.adc-mark.yes, .adc-mark.already { color: var(--good); }
+.adc-mark.partly { color: var(--warn); }
+.adc-mark.no { color: var(--bad); }
+.adc-mark.unclear { color: var(--dim); }
+
+.adc-facts { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.adc-fact { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line-soft);
+  font-size: 14px; line-height: 1.5; }
+.adc-fact dt { color: var(--dim); }
+.adc-fact dd { margin: 0; overflow-wrap: anywhere; }
+.adc-fact ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+.adc-past { list-style: none; margin: 0; padding: 0; }
+.adc-pastrow { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; padding: 4px 0;
+  border-top: 1px solid var(--line-soft); color: var(--text); font-size: 14px; text-decoration: none; }
+.adc-pastrow:hover .adc-pastname { text-decoration: underline; }
+.adc-pastname { min-width: 0; overflow-wrap: anywhere; }
+.adc-state { flex: none; font-size: 13px; color: var(--dim); }
+.adc-state.failed { color: var(--warn); }
+
+:where([data-cq~="wl-max-560"] *).adc-fact { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 560px) { .adc-fact { grid-template-columns: minmax(0, 1fr); } }
+</style></head><body><main><a class="back" href="#ask">Connections</a><h3>Add a connection</h3>
+<div id="addConnectionBody"></div><nav class="states" aria-label="States of this prototype"></nav></main><script>
+var DATA = {"ask": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "none", "id": "", "words": "", "changes": [], "look": null, "said": "", "recent": []}, "ask-past": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "none", "id": "", "words": "", "changes": [], "look": null, "said": "", "recent": [{"title": "Sonos speakers", "state": "building", "state_name": "Being built", "href": "#"}, {"title": "Heat pump in the garage", "state": "landed", "state_name": "Ready", "href": "#"}, {"title": "Old doorbell camera", "state": "failed", "state_name": "Not built", "href": "#"}]}, "looking": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "looking", "id": "", "words": "My Sonos speakers, so I can say play music in the kitchen", "changes": [], "look": null, "said": "", "recent": []}, "yes": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "a", "words": "My Sonos speakers, so I can say play music in the kitchen", "changes": [], "look": {"answer": "yes", "headline": "Yes, Rouh can play and control your Sonos speakers.", "get": ["Play, pause and change the volume in any room by asking", "Group rooms, such as kitchen and living room together", "Ask what is playing and where"], "how": "Through Sonos's own sign-in: you approve Rouh once on their page, and it then controls the speakers over the internet.", "need": ["Your Sonos account", "A free developer key from Sonos, which the page will show you how to get"], "risks": ["Sonos may limit how often Rouh can ask", "Searching a music service by voice may need that service connected too"], "here": null, "ask": ""}, "said": "", "recent": []}, "changed": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "b", "words": "My Sonos speakers, so I can say play music in the kitchen", "changes": ["Only the kitchen and the living room", "And never after ten at night", "The living room quieter than the kitchen"], "look": {"answer": "yes", "headline": "Yes: those two rooms, quiet after ten, and the living room lower.", "get": ["Play, pause and change the volume in the kitchen and the living room", "Nothing starts by itself after ten at night"], "how": "Through Sonos's own sign-in: you approve Rouh once on their page, and it then controls the speakers over the internet.", "need": ["Your Sonos account", "A free developer key from Sonos, which the page will show you how to get"], "risks": ["Sonos may limit how often Rouh can ask", "Searching a music service by voice may need that service connected too"], "here": null, "ask": "", "reply": "Lower means Rouh sets the living room a step below the kitchen each time it plays."}, "said": "", "recent": []}, "partly": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "c", "words": "My old doorbell camera, show me who rang", "changes": [], "look": {"answer": "partly", "headline": "In part: Rouh can tell you that somebody rang, but not show the picture.", "get": ["A message when somebody rings"], "how": "Through the smart home hub the doorbell is already in.", "need": [], "risks": ["The maker keeps the picture inside its own app"], "here": null, "ask": ""}, "said": "", "recent": []}, "already": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "d", "words": "Philips Hue lights", "changes": [], "look": {"answer": "already", "headline": "Rouh already connects to Philips Hue.", "get": ["Turn lights on and off, by room or all together", "Set scenes and colours"], "how": "", "need": ["Your Hue account"], "risks": [], "here": {"name": "Philips Hue", "href": "#"}, "ask": ""}, "said": "", "recent": []}, "no": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "e", "words": "Read the display of my 1998 oven", "changes": [], "look": {"answer": "no", "headline": "No, this oven has nothing Rouh could connect to.", "get": [], "how": "It has no network, app or signal.", "need": [], "risks": [], "here": null, "ask": "You could ask for a smart plug that tells you when the oven is on."}, "said": "", "recent": []}, "unclear": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "f", "words": "the thing in the hall", "changes": [], "look": {"answer": "unclear", "headline": "Rouh cannot tell what this is yet.", "get": [], "how": "", "need": [], "risks": [], "here": null, "ask": "What is its maker and model?"}, "said": "", "recent": []}, "no-ai": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": {"why": "Rouh needs an AI to look at this, and none is connected.", "href": "#", "link": "Connect one"}, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "none", "id": "", "words": "", "changes": [], "look": null, "said": "", "recent": []}, "no-build": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": {"why": "This Rouh is set up without the part that changes its own code, so it cannot build connections. Whoever set this Rouh up can add that part.", "href": "", "link": ""}, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "g", "words": "My Sonos speakers, so I can say play music in the kitchen", "changes": [], "look": {"answer": "yes", "headline": "Yes, Rouh can play and control your Sonos speakers.", "get": ["Play, pause and change the volume in any room by asking", "Group rooms, such as kitchen and living room together", "Ask what is playing and where"], "how": "Through Sonos's own sign-in: you approve Rouh once on their page, and it then controls the speakers over the internet.", "need": ["Your Sonos account", "A free developer key from Sonos, which the page will show you how to get"], "risks": ["Sonos may limit how often Rouh can ask", "Searching a music service by voice may need that service connected too"], "here": null, "ask": ""}, "said": "", "recent": []}, "no-build-ask": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": {"why": "This Rouh is set up without the part that changes its own code, so it cannot build connections. Whoever set this Rouh up can add that part.", "href": "", "link": ""}, "uses": "It starts right away and uses your Claude plan.", "state": "none", "id": "", "words": "", "changes": [], "look": null, "said": "", "recent": []}, "not-admin": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": false, "ai": null, "build": {"why": "Only an administrator of this Rouh can add a connection. Tell yours what you would like connected.", "href": "", "link": ""}, "uses": "It starts right away and uses your Claude plan.", "state": "none", "id": "", "words": "", "changes": [], "look": null, "said": "", "recent": []}, "failed": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "failed", "id": "", "words": "My Sonos speakers, so I can say play music in the kitchen", "changes": [], "look": null, "said": "Rouh could not work it out: the AI did not answer in time.", "recent": []}, "long": {"category": {"id": "home", "name": "Home Automations", "example": "Such as: my Sonos speakers, so I can say play music in the kitchen"}, "may": true, "ai": null, "build": null, "uses": "It starts right away and uses your Claude plan.", "state": "ready", "id": "h", "words": "My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. My Sonos speakers, so I can say play music in the kitchen. ", "changes": [], "look": {"answer": "yes", "headline": "Yes, Rouh can play and control your Sonos speakers.", "get": ["Play, pause and change the volume in any room by asking", "Group rooms, such as kitchen and living room together", "Ask what is playing and where"], "how": "Through Sonos's own sign-in: you approve Rouh once on their page, and it then controls the speakers over the internet.", "need": ["Your Sonos account", "A free developer key from Sonos, which the page will show you how to get"], "risks": ["Sonos may limit how often Rouh can ask", "Searching a music service by voice may need that service connected too"], "here": null, "ask": ""}, "said": "", "recent": []}};
+var AT = location.hash.slice(1) || 'ask';
+window.fetch = function (url, o) {
+  var b = o && o.body ? JSON.parse(o.body) : null, got;
+  if (b && /password/i.test(b.words || b.change || '')) return Promise.resolve({ status: 400, ok: false, json: function () {
+    return Promise.resolve(Object.assign({ error: "That looks like it holds a password. Take it out: you add keys and passwords on the connection's own page once it is built." }, DATA[AT])); } });
+  if (b && b.do === 'look') { AT = 'looking'; setTimeout(function () { AT = b.change ? 'changed' : 'yes'; }, 1500); }
+  if (b && b.do === 'reset') AT = 'ask';
+  if (b && b.do === 'build') AT = 'ask-past';
+  got = JSON.parse(JSON.stringify(DATA[AT]));
+  if (b && b.do === 'look') got.words = b.words || got.words;
+  if (b && b.do === 'build') got.started = { title: 'Sonos speakers', said: 'About 40 minutes. Rouh tells you when it is done, and then it is in Connections.', href: '#' };
+  return Promise.resolve({ status: 200, ok: true, json: function () { return Promise.resolve(got); } });
+};
+Object.keys(DATA).forEach(function (k) { var a = document.createElement('a'); a.href = '#' + k; a.textContent = k; document.querySelector('.states').appendChild(a); });
+</script><script>/* Settings, Connections, Add another, at /anatomy/connections/add/<category> (`rouh/new_connection.py`,
+   `rouh/web/new_connection.py`).
+
+   ‹owner›, 26 December 2026: "In each category, there should be a button - "Add another" and it should basically
+   become a request for a new integration - one short sentence should let the person know they can type anything
+   they want and it will get built. Maybe after the first submission a quick overview and evaluation should be
+   displayed and then a button build or input to modify for another evaluation."
+
+   One column that changes with where the request is: ask, looking, the answer (its verdict and Build it first,
+   then what you get, how it connects, what you provide, what might not work, then the change box), started.
+   The request is kept by the server, so leaving in the middle loses nothing. Nothing is built before Build it.
+   Everything a person or a model wrote is put on the page as text, never as markup. The design:
+   designs/add-connection/. Drawn into #addConnectionBody; Anatomy says when it shows (`settingsPages`). */
+(function () {
+  'use strict';
+
+  var URL_ = '/api/settings/new-connection';
+  /** @type {{open: boolean, category: string, data: any, busy: string, error: string, words: string,
+   *          change: string, started: any, seq: number, near: string, all: boolean, changing: boolean}} */
+  var S = { open: false, category: 'other', data: null, busy: '', error: '', words: '', change: '',
+            started: null, seq: 0, near: '', all: false, changing: false };
+  var timer = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  }
+  function csrfToken() {
+    var found = /(?:^|;\s*)rouh_csrftoken=([^;]+)/.exec(document.cookie || '');
+    return found ? decodeURIComponent(found[1]) : '';
+  }
+
+  function call(method, body) {
+    return fetch(URL_ + (method === 'GET' ? '?category=' + encodeURIComponent(S.category) : ''), {
+      method: method, credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+      body: method === 'POST' ? JSON.stringify(Object.assign({ category: S.category }, body)) : undefined
+    }).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; return null; }
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        return { ok: r.ok, body: j || {}, error: r.ok ? '' : ((j && j.error) || 'Rouh could not do that. Try again.') };
+      });
+    }).catch(function () {
+      return { ok: false, body: {}, error: 'Rouh could not be reached. Check the connection and try again.' };
+    });
+  }
+
+  function again() {
+    clearTimeout(timer);
+    if (S.open && S.data && S.data.state === 'looking') timer = window.setTimeout(load, 2000);
+  }
+
+  function load() {
+    var seq = ++S.seq;
+    var was = S.data && S.data.state;
+    return call('GET').then(function (got) {
+      if (!got || seq !== S.seq || !S.open) return;
+      if (got.ok) {
+        S.data = got.body;
+        S.error = '';
+      } else if (!S.data) S.error = got.error;
+      // Still being looked at: nothing on the screen changed, so nothing is drawn again.
+      if (!(was === 'looking' && S.data && S.data.state === 'looking')) draw(was === 'looking');
+      again();
+    });
+  }
+
+  /** @param {string} name @param {any} body @param {(got: any) => void} [then] */
+  function act(name, body, then) {
+    if (S.busy) return;
+    S.busy = name; S.error = ''; S.near = body.change ? 'adcChange' : body.words ? 'adcWords' : '';
+    S.seq++;
+    draw(false);
+    call('POST', Object.assign({ do: name }, body)).then(function (got) {
+      S.busy = '';
+      if (!got) return;
+      if (got.ok) { S.data = got.body; if (then) then(got.body); }
+      else { S.error = got.error; if (got.body && got.body.state) S.data = got.body; }
+      draw(!S.error);
+      again();
+    });
+  }
+
+  function button(text, cls, help, press) {
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl ' + cls, text));
+    b.type = 'button';
+    b.dataset.help = help;
+    b.disabled = !!S.busy;
+    b.addEventListener('click', press);
+    return b;
+  }
+  function link(text, href, cls, help) {
+    var a = /** @type {HTMLAnchorElement} */ (el('a', cls, text));
+    a.href = href;
+    a.dataset.help = help;
+    return a;
+  }
+
+  /* A box with its label and one button, which waits for some words. */
+  function box(o) {
+    var form = el('form', 'adc-form');
+    var lab = /** @type {HTMLLabelElement} */ (el('label', o.quiet ? 'adc-hide' : 'adc-label', o.label));
+    var t = /** @type {HTMLTextAreaElement} */ (el('textarea', 'adc-box'));
+    t.id = o.id; lab.htmlFor = o.id;
+    t.rows = o.rows; t.maxLength = 2000; t.value = o.value; t.placeholder = o.hint || '';
+    var go = /** @type {HTMLButtonElement} */ (el('button', 'ctl ' + (o.primary ? 'primary' : ''), o.go));
+    go.type = 'submit'; go.dataset.help = o.help;
+    var ready = function () { go.disabled = !!S.busy || t.value.trim().length < 2; };
+    // As tall as what is in it, so all of it can be read back.
+    var grow = function () { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = (t.scrollHeight + 2) + 'px'; };
+    t.addEventListener('input', function () { o.kept(t.value); ready(); grow(); });
+    window.requestAnimationFrame(grow);
+    t.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !go.disabled) { e.preventDefault(); o.send(t.value.trim()); }
+    });
+    form.addEventListener('submit', function (e) { e.preventDefault(); if (!go.disabled) o.send(t.value.trim()); });
+    ready();
+    var row = el('div', 'adc-row');
+    row.appendChild(go);
+    if (o.away) row.appendChild(button('Cancel', '', 'd-addc-cancel', o.away));
+    if (S.error && S.near === o.id) {
+      var e = el('p', 'adc-stop bad', S.error);
+      e.setAttribute('role', 'alert');
+      form.append(lab, t, e, row);
+    } else form.append(lab, t, row);
+    if (o.note) row.appendChild(el('p', 'adc-note', o.note));
+    return form;
+  }
+
+  /* Why something cannot be done here, and the one thing to do about it. */
+  function stop(why, alone) {
+    var p = el('div', 'adc-stop' + (alone ? ' alone' : ''));
+    p.appendChild(el('p', '', why.why));
+    if (why.href) p.appendChild(link(why.link, why.href, 'ctl primary adc-go', 'd-addc-fix'));
+    return p;
+  }
+
+  function ask(page) {
+    var d = S.data, sec = el('section', 'adc-part');
+    if (d.may && !d.ai) sec.appendChild(el('h4', 'adc-lead', d.build
+      ? 'Type anything you want Rouh to connect to, and see what it would take.'
+      : 'Type anything you want Rouh to connect to, and it can be built.'));
+    if (d.ai) sec.appendChild(stop(d.ai, true));
+    else if (d.build) sec.appendChild(stop(d.build, !d.may));
+    if (d.may && !d.ai) {
+      sec.appendChild(box({ id: 'adcWords', label: 'What do you want to connect?', quiet: true, rows: 3, value: S.words,
+        hint: d.category.example, go: S.busy === 'look' ? 'One moment…' : 'See what it takes', primary: true,
+        help: 'd-addc-look', note: d.build ? '' : 'Nothing is built until you press Build it.',
+        kept: function (v) { S.words = v; },
+        send: function (v) { act('look', { words: v }, function () { S.words = ''; }); } }));
+    }
+    page.appendChild(sec);
+  }
+
+  /* What was asked for here before, under whatever is on the screen, so a build that runs is always in sight. */
+  function earlier(page) {
+    var d = S.data;
+    if (d.recent && d.recent.length) {
+      var past = el('section', 'adc-part');
+      past.appendChild(el('h4', 'adc-h', 'Asked for before'));
+      var ul = el('ul', 'adc-past');
+      d.recent.forEach(function (r) {
+        var li = el('li'), a = link('', r.href, 'adc-pastrow', 'd-addc-past');
+        a.append(el('span', 'adc-pastname', r.title), el('span', 'adc-state ' + r.state, r.state_name));
+        li.appendChild(a);
+        ul.appendChild(li);
+      });
+      past.appendChild(ul);
+      page.appendChild(past);
+    }
+  }
+
+  function words(page) {
+    var d = S.data, q = el('blockquote', 'adc-words');
+    q.appendChild(el('p', '', d.words));
+    (d.changes || []).forEach(function (c) { q.appendChild(el('p', 'adc-change', c)); });
+    page.appendChild(q);
+    if (d.words.length + (d.changes || []).join('').length > 600) {
+      if (!S.all) q.classList.add('short');
+      page.appendChild(button(S.all ? 'Show less' : 'Show all of it', 'adc-quiet adc-more', 'd-addc-all', function () {
+        S.all = !S.all; draw(false);
+      }));
+    }
+  }
+
+  function looking(page) {
+    words(page);
+    var p = el('p', 'adc-busy');
+    p.setAttribute('role', 'status');
+    p.append(el('span', 'adc-dot'), el('span', '', ((S.data.changes || []).length
+      ? 'Looking again with what you added.' : 'Working out what it takes.') + ' You can leave: the answer is here when you come back.'));
+    page.appendChild(p);
+    page.appendChild(button('Cancel', 'adc-quiet', 'd-addc-over', over));
+  }
+
+  /* Their words go back into the empty box, so nothing they wrote is lost. */
+  function over() {
+    var were = [S.data.words].concat(S.data.changes || []).join('\n');
+    act('reset', {}, function () { S.words = were; S.change = ''; S.changing = false; });
+  }
+
+  var MARK = { yes: 'M5 12.5l4.5 4.5L19 7.5', already: 'M5 12.5l4.5 4.5L19 7.5', partly: 'M12 7v6M12 16.6v.4',
+               no: 'M7 7l10 10M17 7L7 17', unclear: 'M9.4 9.3a2.7 2.7 0 1 1 3.9 2.5c-.9.5-1.3 1-1.3 2M12 16.7v.3' };
+  function mark(kind) {
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('class', 'adc-mark ' + kind);
+    var c = document.createElementNS(ns, 'circle');
+    c.setAttribute('cx', '12'); c.setAttribute('cy', '12'); c.setAttribute('r', '10.2');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', MARK[kind] || MARK.partly);
+    s.append(c, p);
+    return s;
+  }
+
+  function fact(dl, name, what) {
+    var list = Array.isArray(what) ? what : [what];
+    list = list.filter(Boolean);
+    if (!list.length) return;
+    var row = el('div', 'adc-fact'), dd = el('dd');
+    if (list.length === 1) dd.textContent = list[0];
+    else {
+      var ul = el('ul');
+      list.forEach(function (x) { ul.appendChild(el('li', '', x)); });
+      dd.appendChild(ul);
+    }
+    row.append(el('dt', '', name), dd);
+    dl.appendChild(row);
+  }
+
+  /* What was asked and what it takes, as words to send to whoever can add it. */
+  function copyIt() {
+    var b = button('Copy it to send', '', 'd-addc-copy', function () {
+      var d = S.data, k = d.look, out = [d.words].concat(d.changes || [], '', k.headline);
+      [['What you get', k.get], ['How it connects', k.how], ['What you provide', k.need], ['What might not work', k.risks]]
+        .forEach(function (f) { if (f[1] && f[1].length) out.push('', f[0] + ':', [].concat(f[1]).join('\n')); });
+      navigator.clipboard.writeText(out.join('\n')).then(function () { b.textContent = 'Copied'; },
+        function () {
+          // A browser that lets no page copy: the words themselves, to select.
+          var t = /** @type {HTMLTextAreaElement} */ (el('textarea', 'adc-box'));
+          b.disabled = true;
+          t.readOnly = true; t.rows = 6; t.value = out.join('\n'); t.setAttribute('aria-label', 'The words to send');
+          b.parentNode.appendChild(t); t.select();
+        });
+    });
+    return b;
+  }
+
+  function answer(page) {
+    var d = S.data, k = d.look, can = k.answer === 'yes' || k.answer === 'partly';
+    words(page);
+    var sec = el('section', 'adc-part adc-answer');
+    var head = el('div', 'adc-verdict'), h = el('h4', 'adc-lead', k.headline);
+    h.tabIndex = -1; h.id = 'adcVerdict';
+    head.append(mark(k.answer), h);
+    sec.appendChild(head);
+    if (k.reply) sec.appendChild(el('p', 'adc-text', k.reply));
+    if (can && d.build) sec.appendChild(stop(d.build));
+    var both = el('div', 'adc-row');
+    if (k.here) both.appendChild(link('Open ' + k.here.name, k.here.href, 'ctl primary', 'd-addc-here'));
+    var opens = (can || !!k.here) && !d.ai, open = !d.ai && (!opens || S.changing);
+    // While a change is written the main button is Look again: building what is being changed is not on offer.
+    if (can && d.build) both.appendChild(copyIt());
+    if (can && !d.build && !open) both.appendChild(button(S.busy === 'build' ? 'Starting…' : 'Build it', 'primary', 'd-addc-build', function () {
+      act('build', { look: d.id }, function (got) { S.started = got.started; S.change = ''; S.changing = false; });
+    }));
+    if (opens && !open) {
+      var c = button('Change it', '', 'd-addc-change', function () {
+        S.changing = true;
+        draw(false);
+        var t = $('adcChange');
+        if (t) t.focus({ preventScroll: true });
+      });
+      c.id = 'adcChangeIt';
+      both.appendChild(c);
+    }
+    if (both.childElementCount) sec.appendChild(both);
+    if (can && !d.build && !open && d.uses) sec.appendChild(el('p', 'adc-note', d.uses));
+    var dl = el('dl', 'adc-facts');
+    if (k.answer !== 'already') fact(dl, 'What you get', k.get);
+    fact(dl, k.answer === 'no' ? 'Why not' : 'How it connects', k.how);
+    fact(dl, 'What you provide', can && !k.need.length ? 'Nothing.' : k.need);
+    fact(dl, 'What might not work', k.risks);
+    // Why it cannot be, before what else to ask for.
+    if (k.answer === 'no' && dl.childElementCount) sec.appendChild(dl);
+    // Right under the verdict and their own words, so both stay in sight while they write.
+    if (open) {
+      sec.appendChild(box({ id: 'adcChange', label: k.ask || (opens ? 'Ask a question, or say what should be different.' : 'Say more, or ask for it another way.'),
+        rows: 2, value: S.change, go: S.busy === 'look' ? 'One moment…' : 'Look again', primary: !k.here, help: 'd-addc-again',
+        away: opens ? function () { S.changing = false; S.change = ''; S.error = ''; draw(false); } : null,
+        kept: function (v) { S.change = v; },
+        send: function (v) { act('look', { change: v }, function () { S.change = ''; S.changing = false; }); } }));
+    }
+    if (d.ai) sec.appendChild(stop(d.ai));
+    if (k.answer !== 'no' && dl.childElementCount) sec.appendChild(dl);
+    page.appendChild(sec);
+    page.appendChild(button('Start over', 'adc-quiet', 'd-addc-over', over));
+  }
+
+  function failed(page) {
+    words(page);
+    var p = el('p', 'adc-stop alone', S.data.said);
+    p.setAttribute('role', 'alert');
+    page.appendChild(p);
+    if (S.data.ai) page.appendChild(stop(S.data.ai));
+    var row = el('div', 'adc-row');
+    row.append(button('Try again', 'primary', 'd-addc-retry', function () { act('look', { retry: true }); }),
+               button('Start over', 'adc-quiet', 'd-addc-over', over));
+    page.appendChild(row);
+  }
+
+  function started(page) {
+    var s = S.started, sec = el('section', 'adc-part adc-answer'), head = el('div', 'adc-verdict');
+    var h = el('h4', 'adc-lead', 'Being built: ' + s.title);
+    h.tabIndex = -1; h.id = 'adcVerdict';
+    head.appendChild(h);
+    sec.appendChild(head);
+    sec.appendChild(el('p', 'adc-text', s.said));
+    var row = el('div', 'adc-row');
+    row.append(link('See the work', s.href, 'ctl primary', 'd-addc-work'),
+               button('Ask for another', '', 'd-addc-next', function () { S.started = null; S.words = ''; draw(false);
+                 var t = $('adcWords'); if (t) t.focus(); }));
+    sec.appendChild(row);
+    page.appendChild(sec);
+  }
+
+  /* Whether the box an error is about will be on the page, so it is said there and not at the top too. */
+  function boxShows(id) {
+    var d = S.data;
+    if (!d || S.started || d.ai || !d.may) return false;
+    return id === 'adcChange' ? d.state === 'ready' : d.state === 'none';
+  }
+
+  /** @param {boolean} [land] whether to put the reader at what just changed */
+  function draw(land) {
+    var body = $('addConnectionBody');
+    if (!body) return;
+    var held = document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : '';
+    var page = el('div', 'adc-page');
+    if (S.data && S.data.category) page.appendChild(el('p', 'adc-where', S.data.category.name));
+    if (S.error && !(S.near && boxShows(S.near))) {
+      var e = el('p', 'adc-stop bad', S.error);
+      e.setAttribute('role', 'alert');
+      page.appendChild(e);
+    }
+    if (S.started) started(page);
+    else if (!S.data) { if (!S.error) page.appendChild(el('p', 'adc-note', 'One moment…')); }
+    else if (S.data.state === 'looking') looking(page);
+    else if (S.data.state === 'ready' && S.data.look) answer(page);
+    else if (S.data.state === 'failed') failed(page);
+    else ask(page);
+    if (S.data && !S.started) earlier(page);
+    body.replaceChildren(page);
+    var to = land ? $('adcVerdict') : held ? $(held) : null;
+    if (to) to.focus({ preventScroll: !land });
+  }
+
+  window.RouhAddConnection = {
+    /** @param {string} [category] */
+    shown: function (category) {
+      var now = category || 'other';
+      if (now !== S.category || !S.open) { S.data = null; S.started = null; S.error = ''; S.words = ''; S.change = ''; S.changing = false; }
+      S.open = true; S.category = now;
+      draw(false);
+      load();
+    },
+    hidden: function () { S.open = false; clearTimeout(timer); }
+  };
+})();
+</script><script>
+function show() { AT = location.hash.slice(1) || 'ask'; window.RouhAddConnection.hidden(); window.RouhAddConnection.shown('home'); }
+addEventListener('hashchange', show); show();
+</script></body></html>

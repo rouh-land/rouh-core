@@ -125,6 +125,29 @@ def print_mode(args):
                         "Good, that is all, close this." if "<feedback>" in words else
                         "Good, I see at once which one is for me. On my phone the third column is cut at the edge, "
                         "make all three fit, or something better.")})
+    elif system.startswith("You help somebody decide whether to have a new connection built"):
+        # A look at a new connection (`rouh/new_connection.py`). A word in what was typed picks the answer:
+        # hue (already here), oven (no), thing (unclear), camera (in part), UNREADABLE, SLOWLOOK (20 s).
+        typed = words.split("What they typed", 1)[-1].split("What this Rouh can do already", 1)[0].lower()
+        kind = ("already" if "hue" in typed else "no" if "oven" in typed else "unclear" if "thing" in typed
+                else "partly" if "camera" in typed else "yes")
+        time.sleep(20 if "slowlook" in typed else 2)
+        changed = "then changed:" in typed
+        said = "no answer in the shape asked for" if "unreadable" in typed else json.dumps({
+            "answer": kind, "title": "Hue lights" if kind == "already" else "Sonos speakers",
+            "headline": {"yes": "Yes, with what you added." if changed else "Yes, Rouh can play and control your speakers.",
+                         "partly": "In part: Rouh can say who rang, but not show the picture.",
+                         "already": "Rouh already connects to Philips Hue.",
+                         "no": "No, this oven has nothing Rouh could connect to.",
+                         "unclear": "Rouh cannot tell what this is yet."}[kind],
+            "reply": "It costs nothing beyond your plan, and Rouh tells you when it is done." if changed and "?" in typed else "",
+            "get": [] if kind in ("no", "unclear") else ["Play and pause by asking", "Change the volume in a room"],
+            "how": "" if kind in ("already", "unclear") else "Through Sonos's own sign-in, which you approve once.",
+            "need": ["Your Sonos account"] if kind in ("yes", "partly") else [],
+            "risks": ["If you ask for many things quickly, Sonos may answer late"] if kind in ("yes", "partly") else [],
+            "here": "hue" if kind == "already" else "",
+            "ask": {"no": "You could ask for a smart plug that says when the oven is on.",
+                    "unclear": "What is its maker and model?"}.get(kind, "")})
     elif system.startswith("You rewrite a finished job's report"):
         # The report itself (`rouh/plain_report.py`), with what the work is about and a link to the first thing.
         said = words.split("<report>\n", 1)[-1].split("\n</report>", 1)[0]

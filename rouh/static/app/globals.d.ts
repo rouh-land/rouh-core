@@ -141,6 +141,7 @@ interface Window {
   RouhDevices?: any;
   RouhRobot?: any;
   RouhMcp?: any;
+  RouhAddConnection?: any;
   RouhSkills?: any;
   /** Settings, Chief of Staff (chiefpage.js). */
   RouhChief?: any;

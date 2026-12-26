@@ -247,6 +247,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "robotpage.css" %}">
 <link rel="stylesheet" href="{% asset "devicecommands.css" %}">
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
+<link rel="stylesheet" href="{% asset "addconnectionpage.css" %}">
 <link rel="stylesheet" href="{% asset "skillspage.css" %}">
 <link rel="stylesheet" href="{% asset "draftedits.css" %}">
 <link rel="stylesheet" href="{% asset "chief.css" %}">
@@ -2751,7 +2752,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             {% for l in g.lists %}{% if l.id %}<h4 class="conn-cat" id="connCat-{{ l.id }}">{{ l.name }}</h4>
             {% endif %}<div class="anatomy-board"{% if l.id %} role="group" data-category="{{ l.id }}" aria-labelledby="connCat-{{ l.id }}"{% endif %}>
               {% for r in l.rows %}<a class="anatomy-line anatomy-item" href="{{ r.route }}"{% if r.section %} data-section="{{ r.section }}"{% if r.item %} data-item="{{ r.item }}"{% endif %}{% endif %}><svg class="anatomy-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ r.icon|safe }}</svg><span class="anatomy-name">{{ r.name }}</span><span class="anatomy-about">{{ r.about }}</span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
-              {% endfor %}
+              {% endfor %}{% if l.id %}<a class="anatomy-line anatomy-add" href="/anatomy/connections/add/{{ l.id }}" data-help="d-addc-open" aria-label="Add another to {{ l.name }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="anatomy-name">Add another</span></a>{% endif %}
             </div>
             {% endfor %}
           </nav>
@@ -4407,6 +4408,15 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                  kept; tokens are sealed and only their last four come back. mcppage.js draws it
                  from /api/settings/mcp. {% endcomment %}
             <div id="mcpBody" class="hb-body" aria-busy="false"></div>
+          </div>
+          <div class="settings-section" data-section="add" hidden>
+            {% comment %} Add another (`rouh/new_connection.py`). The owner, 26 December 2026: "it should
+                 basically become a request for a new integration - one short sentence should let the
+                 person know they can type anything they want and it will get built", then a quick
+                 evaluation, and Build or a change. Opened from a category of Connections, at
+                 /anatomy/connections/add/<category>. addconnectionpage.js draws it from
+                 /api/settings/new-connection. {% endcomment %}
+            <div id="addConnectionBody" aria-busy="false"></div>
           </div>
           <div class="settings-section" data-section="silos" hidden>
             {% comment %} Silos (`rouh/silos.py`). Petar, 12 October 2026: "Make a silo setting
@@ -6783,6 +6793,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "devicespage.js" %}"></script>
 <script defer src="{% asset "robotpage.js" %}"></script>
 <script defer src="{% asset "mcppage.js" %}"></script>
+<script defer src="{% asset "addconnectionpage.js" %}"></script>
 <script defer src="{% asset "skillspage.js" %}"></script>
 <script defer src="{% asset "draftedits.js" %}"></script>
 <script defer src="{% asset "chiefpage.js" %}"></script>

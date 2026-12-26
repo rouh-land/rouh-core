@@ -1,0 +1,88 @@
+/* Settings, Connections, Add another (`addconnectionpage.js`, `rouh/new_connection.py`). Rouh's tokens and
+   nothing new. One column; the verdict and its one main button first. The design: designs/add-connection/. */
+
+/* Add another, the last row of each of Connections' lists. */
+.anatomy-line.anatomy-add, .anatomy-line.anatomy-add:where([data-cq~="settings-max-560"] *) { grid-template-columns: auto minmax(0, 1fr); min-height: 48px;
+  box-sizing: border-box; }
+.anatomy-line.anatomy-add .anatomy-name { grid-column: 2; color: var(--accent); }
+.anatomy-line.anatomy-add .anatomy-glyph { grid-row: 1; color: var(--accent); }
+
+.adc-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: start; max-width: 640px; }
+.adc-page > * { max-width: 100%; }
+.adc-page p { margin: 0; }
+.adc-where { font-size: 13px; color: var(--dim); }
+.adc-part, .adc-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; }
+.adc-lead { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere; }
+.adc-lead:focus { outline: none; }
+.adc-h { margin: 0; font-size: 14px; font-weight: 600; }
+.adc-text { font-size: 14px; line-height: 1.5; }
+.adc-note { font-size: 13px; line-height: 1.45; color: var(--dim); }
+.adc-label { font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.adc-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 16 px, so a phone does not zoom in when it is pressed. */
+.adc-box { width: 100%; box-sizing: border-box; min-height: 72px; max-height: 40vh; padding: 12px; resize: none; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 16px; line-height: 1.45; }
+.adc-box::placeholder { color: var(--dim); opacity: 1; }
+.adc-box:focus-visible, .adc-page .ctl:focus-visible, .adc-pastrow:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Inside its own edge: the screen that scrolls would cut it off at the sides. */
+.adc-page .adc-box:focus-visible { outline-offset: -2px; }
+.adc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.adc-page .ctl { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; min-height: 44px;
+  padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; }
+.adc-page .ctl:not(.primary) { color: var(--text); }
+.adc-page .ctl.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.adc-page .ctl.primary:hover { filter: brightness(1.08); }
+.adc-page .ctl:disabled { opacity: 0.45; cursor: not-allowed; }
+.adc-go { justify-self: start; }
+.adc-page .ctl.adc-quiet { background: transparent; border-color: transparent; color: var(--dim); font-weight: 500; padding: 0 12px;
+  margin-left: -12px; }
+.adc-page .ctl.adc-quiet:hover { color: var(--text); }
+.adc-row .ctl.adc-quiet { margin-left: 0; }
+.adc-stop { font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel); overflow-wrap: anywhere; }
+/* No grid here: the app explains a word by wrapping it, and a grid would put it on a line of its own. */
+.adc-stop > * + * { margin-top: 10px; }
+/* The only thing on the screen: nothing to set it apart from. */
+.adc-stop.alone { padding: 0; border: 0; background: none; }
+.adc-stop.bad { color: var(--bad); }
+
+/* What they asked for, in their words, and each change after it. */
+.adc-words { margin: 0; justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 16px; background: var(--panel-2);
+  display: grid; gap: 8px; font-size: 14px; line-height: 1.45; box-sizing: border-box; }
+.adc-words.short p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden; }
+.adc-page .ctl.adc-more { justify-self: end; margin: -12px 0 -8px; }
+.adc-words p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.adc-busy { display: flex; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.5; }
+.adc-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: adc-pulse 1.2s ease-in-out infinite; }
+@keyframes adc-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .adc-dot { animation: none; } }
+
+.adc-answer { gap: 14px; }
+.adc-verdict { display: flex; gap: 10px; align-items: flex-start; }
+.adc-mark { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round;
+  stroke-linejoin: round; }
+.adc-mark.yes, .adc-mark.already { color: var(--good); }
+.adc-mark.partly { color: var(--warn); }
+.adc-mark.no { color: var(--bad); }
+.adc-mark.unclear { color: var(--dim); }
+
+.adc-facts { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.adc-fact { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line-soft);
+  font-size: 14px; line-height: 1.5; }
+.adc-fact dt { color: var(--dim); }
+.adc-fact dd { margin: 0; overflow-wrap: anywhere; }
+.adc-fact ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+.adc-past { list-style: none; margin: 0; padding: 0; }
+.adc-pastrow { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; padding: 4px 0;
+  border-top: 1px solid var(--line-soft); color: var(--text); font-size: 14px; text-decoration: none; }
+.adc-pastrow:hover .adc-pastname { text-decoration: underline; }
+.adc-pastname { min-width: 0; overflow-wrap: anywhere; }
+.adc-state { flex: none; font-size: 13px; color: var(--dim); }
+.adc-state.failed { color: var(--warn); }
+
+:where([data-cq~="wl-max-560"] *).adc-fact { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 560px) { .adc-fact { grid-template-columns: minmax(0, 1fr); } }

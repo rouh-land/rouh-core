@@ -1,0 +1,41 @@
+{
+  "id": "new-connection",
+  "name": "Add a connection",
+  "title": "Add a connection: ask for anything Rouh does not connect to yet, see what it would take, and have it built",
+  "aliases": [
+    "add another",
+    "add a connection",
+    "new connection",
+    "new integration",
+    "connect something new",
+    "request an integration",
+    "build a connection"
+  ],
+  "group": "machine",
+  "route": "/anatomy/connections/add",
+  "anatomy": {
+    "order": 59,
+    "under": "connections",
+    "category": "other"
+  },
+  "icon": "<path d=\"M12 5v14M5 12h14\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "origin": "requested",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "asks the person's own AI (their Claude or ChatGPT plan first, a key paid per use only where there is neither) once for each look at what they typed under Add another, with no tools, the names of what this Rouh can do and which connections are connected",
+      "starts an improve_myself run, with the person's words as the request, only when an administrator presses Build it"
+    ],
+    "accounts": [],
+    "tables": [
+      "user_settings"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/new_connection.py, rouh/web/new_connection.py and its route in rouh/project/urls.py, addconnectionpage.js/.css with their lines and section in rouh/templates/rouh/index.html, their places in app/runs.js and globals.d.ts, the Add another rows on Connections, the connection_look use in rouh/modeldefaults.py and rouh/model_standard.json, the connection source in rouh/everychange.py, the d-addc-* entries in rouh/hold_help.json, designs/add-connection/, the new-connection entry in rouh/genes/owners.json and this manifest. Delete the user_settings rows named connection_requests. Connections built from it stay: each is a gene of its own."
+  }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "model_standard.schema.json",
   "schema": 4,
-  "revision": "2026-12-26.1",
+  "revision": "2026-12-26.2",
   "published": "2026-12-26T00:00:00Z",
   "tiers": {
     "cheaper": {
@@ -1354,6 +1354,14 @@
       "order": {
         "cheaper": ["anthropic"],
         "smart": ["anthropic"]
+      }
+    },
+    "connection_look": {
+      "tier": "smart",
+      "why": "The person decides on it whether hours of work are worth it, and a wrong yes wastes them; a request or two for each new connection.",
+      "order": {
+        "cheaper": ["openai", "anthropic", "google", "xai"],
+        "smart": ["anthropic", "openai", "google", "xai"]
       }
     },
     "skill_review": {

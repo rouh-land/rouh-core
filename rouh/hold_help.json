@@ -24209,6 +24209,219 @@
     "line": "Make its tools wait for your yes"
    }
   },
+  "d-addc-open": {
+   "name": "Add another",
+   "say": "Opens a page where you type anything you would like Rouh to connect to in this category. Rouh says what it would take, and you decide whether it gets built.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Ask for a connection that is not here",
+   "area": "settings",
+   "where": "on Connections, at the end of each category",
+   "first": {
+    "say": "Opens a page where you type anything you would like Rouh to connect to in this category. Rouh says what it would take, and you decide whether it gets built.",
+    "line": "Ask for a connection that is not here"
+   }
+  },
+  "d-addc-look": {
+   "name": "See what it takes",
+   "say": "Asks your AI what it would take to connect what you typed: what you would get, how it connects, what you provide and what might not work. Takes up to a minute, and nothing is built.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Look at it first, build nothing",
+   "area": "settings",
+   "where": "on Add a connection, under the box",
+   "first": {
+    "say": "Asks your AI what it would take to connect what you typed: what you would get, how it connects, what you provide and what might not work. Takes up to a minute, and nothing is built.",
+    "line": "Look at it first, build nothing"
+   }
+  },
+  "d-addc-again": {
+   "name": "Look again",
+   "say": "Looks at your request once more with the change you wrote added to it. The words before it stay, and you can do this as often as you like.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Look once more with your change",
+   "area": "settings",
+   "where": "on Add a connection, under the change box",
+   "first": {
+    "say": "Looks at your request once more with the change you wrote added to it. The words before it stay, and you can do this as often as you like.",
+    "line": "Look once more with your change"
+   }
+  },
+  "d-addc-change": {
+   "name": "Change it",
+   "say": "Opens a box, right here, where you write what should be different. Rouh then looks at the whole request again, and nothing is built.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Go to the box for a change",
+   "area": "settings",
+   "where": "on Add a connection, beside Build it",
+   "first": {
+    "say": "Takes you down to the box where you write what should be different. Rouh then looks at the whole request again, and nothing is built.",
+    "line": "Go to the box for a change"
+   }
+  },
+  "d-addc-all": {
+   "name": "Show all of it",
+   "say": "Unfolds everything you typed for this request, with each change after it. Press again to fold it back to its first lines.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Unfold your whole request",
+   "area": "settings",
+   "where": "on Add a connection, under a long request",
+   "first": {
+    "say": "Unfolds everything you typed for this request, with each change after it. Press again to fold it back to its first lines.",
+    "line": "Unfold your whole request"
+   }
+  },
+  "d-addc-copy": {
+   "name": "Copy it to send",
+   "say": "Copies your request, with what it would take, as plain text you can send to whoever looks after this Rouh. Nothing is sent by itself.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Copy the request and its answer",
+   "area": "settings",
+   "where": "on Add a connection, where this Rouh cannot build it",
+   "first": {
+    "say": "Copies your request, with what it would take, as plain text you can send to whoever looks after this Rouh. Nothing is sent by itself.",
+    "line": "Copy the request and its answer"
+   }
+  },
+  "d-addc-cancel": {
+   "name": "Cancel the change",
+   "say": "Closes this box and keeps the answer above it as it was. What you typed in the box is dropped, and nothing is looked at again.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Close the box, keep the answer",
+   "area": "settings",
+   "where": "on Add a connection, beside Look again",
+   "first": {
+    "say": "Closes this box and keeps the answer above it as it was. What you typed in the box is dropped, and nothing is looked at again.",
+    "line": "Close the box, keep the answer"
+   }
+  },
+  "d-addc-build": {
+   "name": "Build it",
+   "say": "Starts the work of building this connection into Rouh, from your own words. It runs in the background, and the connection is in Connections once it is ready.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Start building this connection",
+   "area": "settings",
+   "where": "on Add a connection, under the verdict",
+   "first": {
+    "say": "Starts the work of building this connection into Rouh, from your own words. It runs in the background, and the connection is in Connections once it is ready.",
+    "line": "Start building this connection"
+   }
+  },
+  "d-addc-here": {
+   "name": "Open the page that does it",
+   "say": "Takes you to the existing settings for this connection, where you sign in, check whether it works or change how Rouh uses it.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Go to where Rouh does this",
+   "area": "settings",
+   "where": "on Add a connection, under the verdict, when Rouh does it already",
+   "own_name": true,
+   "first": {
+    "say": "Takes you to the existing settings for this connection, where you sign in, check whether it works or change how Rouh uses it.",
+    "line": "Go to where Rouh does this"
+   }
+  },
+  "d-addc-over": {
+   "name": "Start over",
+   "say": "Stops this request and puts your words back in the first box, to change or clear. Anything already being built carries on.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Drop this and ask afresh",
+   "area": "settings",
+   "where": "on Add a connection, at the end",
+   "first": {
+    "say": "Stops this request and puts your words back in the first box, to change or clear. Anything already being built carries on.",
+    "line": "Drop this and ask afresh"
+   }
+  },
+  "d-addc-retry": {
+   "name": "Try again",
+   "say": "Looks at the same words once more, after a look that did not finish.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Look at the same words again",
+   "area": "settings",
+   "where": "on Add a connection, after a look that failed",
+   "first": {
+    "say": "Looks at the same words once more, after a look that did not finish.",
+    "line": "Look at the same words again"
+   }
+  },
+  "d-addc-fix": {
+   "name": "Put it right",
+   "say": "Opens the settings screen for whatever stops Rouh at this moment, for example signing in your Claude or ChatGPT account.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Go to where this is set",
+   "area": "settings",
+   "where": "on Add a connection, beside the reason nothing can start",
+   "own_name": true,
+   "first": {
+    "say": "Opens the settings screen for whatever stops Rouh at this moment, for example signing in your Claude or ChatGPT account.",
+    "line": "Go to where this is set"
+   }
+  },
+  "d-addc-work": {
+   "name": "See the work",
+   "say": "Opens the background job that is building your connection, where you can watch every step, send it a message or read its report.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Open the job building it",
+   "area": "settings",
+   "where": "on Add a connection, after Build it",
+   "first": {
+    "say": "Opens the background job that is building your connection, where you can watch every step, send it a message or read its report.",
+    "line": "Open the job building it"
+   }
+  },
+  "d-addc-next": {
+   "name": "Ask for another",
+   "say": "Gives you an empty box for the next connection. The one being built carries on.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Ask for one more connection",
+   "area": "settings",
+   "where": "on Add a connection, after Build it",
+   "first": {
+    "say": "Gives you an empty box for the next connection. The one being built carries on.",
+    "line": "Ask for one more connection"
+   }
+  },
+  "d-addc-past": {
+   "name": "An earlier request",
+   "say": "Opens the job behind a connection you asked for here before, and the word at its end says how it stands.",
+   "guide": [
+    "mcp"
+   ],
+   "line": "Open the work behind it",
+   "area": "settings",
+   "where": "on Add a connection, in Asked for before",
+   "own_name": true,
+   "first": {
+    "say": "Opens the job behind a connection you asked for here before, and the word at its end says how it stands.",
+    "line": "Open the work behind it"
+   }
+  },
   "d-skills-find": {
    "at": [
     "#skillsSearch"

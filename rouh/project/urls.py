@@ -35,6 +35,7 @@ from rouh.web import silos as silos_web
 from rouh.web import demo as demo_web
 from rouh.web import dreame as dreame_web
 from rouh.web import mcp as mcp_web
+from rouh.web import new_connection as new_connection_web
 from rouh.web import skills as skills_web
 from rouh.web import claude_signin as claude_signin_web
 from rouh.web import codex_signin as codex_signin_web
@@ -1119,6 +1120,8 @@ urlpatterns = [
     path("api/settings/mcp/enabled", mcp_web.enabled),
     path("api/settings/mcp/ask-first", mcp_web.ask_first),
     path("api/settings/mcp/remove", mcp_web.remove),
+    # Add another, in each category of Connections (`rouh/web/new_connection.py`).
+    path("api/settings/new-connection", new_connection_web.endpoint),
     # Skills from ClawHub and the Hermes Skills Hub: searched, checked, installed, removed (`rouh/web/skills.py`).
     path("api/settings/skills", skills_web.page),
     path("api/settings/skills/search", skills_web.search),
@@ -1395,6 +1398,8 @@ urlpatterns = [
     re_path(r"^" + _section("beats") + r"/(?:\d+|heartbeat)$", views.index),
     # The heartbeat's settings, a view of its own beside Today and the beats (`heartbeatpage.js`).
     path(_section("heartbeat") + "/settings", views.index),
+    # Add another, from one category of Connections (`addconnectionpage.js`).
+    re_path(r"^" + _section("add") + r"/[a-z]{2,20}$", views.index),
     # Stats' Event log tab (`statspage.js`).
     path(_section("stats") + "/events", views.index),
     # One shared gene's page, by its registry id, <publisher>/<name> (`genespage.js`).

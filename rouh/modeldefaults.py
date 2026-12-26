@@ -619,6 +619,11 @@ USES: tuple[Use, ...] = (
         "Reads a skill from ClawHub or the Hermes Skills Hub once, as quoted data, before it is "
         "installed, and says whether following it could harm you; it can only make the checks stricter.",
         purposes=("skill_review",), claude_code_on_plan=True),
+    # Petar, 26 December 2026: Add another, in each category of Connections (`rouh/new_connection.py`).
+    Use("connection_look", "Setting up", "What a new connection takes",
+        "Reads what you ask for under Add another in Connections, with no tools, and says what you would get, "
+        "how it would connect, what you provide and what might not work, before anything is built.",
+        purposes=("connection_look",), claude_code_on_plan=True),
     # Petar, 23 October 2026 (task 141): about a hundred days after its birth a Rouh reads its
     # own history and gives itself a second name, with a short line on why (`rouh/birth.py`).
     Use("second_name", "Genes", "A Rouh's second name",
