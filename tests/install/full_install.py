@@ -308,11 +308,11 @@ from datetime import datetime
 sys.path.insert(0, "/code")
 from rouh import costs
 seen, dear = {}, []
-for root, dirs, files in os.walk("/"):
-    if root in ("/proc", "/sys", "/dev"):
-        dirs[:] = []
-    if "/projects" not in root:
-        continue
+base = os.path.expanduser("~/.claude/projects")
+def shut(e):
+    if not isinstance(e, FileNotFoundError):        # none yet is none spent; one that cannot be read is not
+        raise e
+for root, dirs, files in os.walk(base, onerror=shut):
     for f in files:
         if not f.endswith(".jsonl"):
             continue
@@ -337,7 +337,7 @@ print(json.dumps(out))
 
 
 def claude_calls(user: str) -> list[dict]:
-    r = as_user(user, "docker", "exec", "-i", "-u", "0", "-w", "/code", container(user, "worker"), "python", "-", given=CLAUDE.replace("CHAT", CHAT))
+    r = as_user(user, "docker", "exec", "-i", "-w", "/code", container(user, "worker"), "python", "-", given=CLAUDE.replace("CHAT", CHAT))
     try:
         return json.loads(r.stdout.strip().splitlines()[-1])
     except (IndexError, ValueError):
@@ -348,11 +348,11 @@ def calls(user: str) -> list[dict]:
     """Every request made of a model with the key: the ones in Rouh's own log, and Claude Code's. Claude Code says at the
     end of an answer what the whole of it cost, small calls of its own included, which are in no transcript."""
     ours, its = logged(user), claude_calls(user)
-    if its:
-        said = float(in_database(user, "select coalesce(sum(cost), 0) from spend"))
-        beside = said - sum(c["usd"] for c in its) - sum(c["usd"] for c in ours if c["purpose"] == "turn")
-        if beside > 0:
-            its.append({**its[-1], "purpose": "Claude Code's own small calls", "read": 0, "wrote": 0, "usd": beside})
+    said = float(in_database(user, "select coalesce(sum(cost), 0) from spend"))
+    beside = said - sum(c["usd"] for c in its) - sum(c["usd"] for c in ours if c["purpose"] == "turn")
+    if beside > 0:
+        its.append({"purpose": "Claude Code's own small calls", "model": "claude", "status": "ok", "http_status": 200, "done": True,
+                    "error": "", "read": 0, "wrote": 0, "usd": beside, "at": 0})
     return ours + its
 
 
