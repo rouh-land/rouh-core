@@ -1,13 +1,13 @@
 # Rouh's own WSL Linux for Windows (task 186, step 186-04): built for Intel and Arm, checked on
 # Linux, then attached to the GitHub Release wsl-<version> and its record signed for rouh.land.
 #
-# GitHub's Windows machines cannot run WSL2 (no nested virtualisation), so what is checked here is
+# Windows itself with real WSL2 is windows-release-check.yml's part, on Intel only. What is checked here is
 # what can be checked on Linux (deploy/windows/wsl/check-image.sh): the file itself, and the same
 # root file system booted with systemd as its first process, Docker Engine coming up inside, and
 # Rouh installed in it through rouh-wsl first-start with the live https://rouh.land/install.sh and
 # signed release, as Rouh for Windows does it; then the setup address opening from outside, the
-# nightly timer, an update, a restart, uninstall Keep my data and Bring back. WSL itself, its
-# idle shut-down, sleep and wake and its localhost forwarding are proved only on a real Windows
+# nightly timer, an update, a restart, uninstall Keep my data and Bring back. Sleep and wake
+# and a long idle are proved only on a real Windows
 # computer (deploy/windows/release-check, INSTALL-WINDOWS.md).
 #
 # Runs for every push to main that touches deploy/windows/, for a branch proof/wsl-*, and by hand.

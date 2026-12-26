@@ -3,8 +3,9 @@
 How Rouh runs on a Windows computer, and how far that is proved.
 Since 14 November 2026 (task 186, steps 186-03 to 186-06), on Petar's decision: "we build a and b".
 
-**A preview.** Everything below is built, and tested as far as a computer that is not Windows, and GitHub's Windows machines, can test it.
-GitHub's Windows machines cannot run WSL2 (they offer no nested virtualisation), so **nothing here has run on a real Windows computer**.
+**A preview.** Everything below is built, and has run in real WSL2 on GitHub's Windows Server 2025 machine since 26 December 2026.
+**Nobody has run it on an ordinary Windows 11 PC yet**, and no Rouh on Windows has given a first AI reply.
+(Until that day this file said GitHub's Windows machines cannot run WSL2. Its Intel ones can; its Arm one cannot.)
 rouh.land does not offer Windows to anyone until the Windows release check (below) has passed on one.
 "Proved" in this file means only what a check really did; everything else is said as not proved.
 
@@ -54,7 +55,7 @@ The release Windows follows is the one Linux follows, at the neutral address `ht
 
 ## What is proved, and where
 
-Every row names the check that ran and where; nothing here ran on a real Windows computer.
+Every row names the check that ran and where.
 
 | What | Proved by | Result |
 |---|---|---|
@@ -71,20 +72,21 @@ Every row names the check that ran and where; nothing here ran on a real Windows
 | The neutral release address: `/release/stable.json` the same bytes as `/mac/release/stable.json` on rouh.land; `linux_stack.py` falling back to `/mac/release/` while it was not served | live rouh.land, 14 Nov 2026, release 20261114T091841Z-186-04-windows | passed |
 | Rouh for Windows' `.msi` for x64 and Arm builds; the x64 one installs, the app starts and still runs 20 seconds later (starting the installer's window, as on a first run), and uninstalls | rouh-windows `windows-build.yml`, run 43578752945 | passed |
 
+| On Windows Server 2025 with real WSL2 (Intel): `install.ps1` from empty, systemd, Docker, the walls, no Windows drives or programs inside, `127.0.0.1:8420` from Windows, idle, update, Keep my data and Bring back through `wsl --export`, Wipe, and the machine as before | `windows-release-check.ps1`, run 51962373137 (26 Dec 2026) | passed |
+
 ## What only a real Windows computer can prove
 
-Each is in the Windows release check (`deploy/windows/release-check/windows-release-check.ps1`), and each is unproved until it passes there:
+Unproved until the Windows release check (`deploy/windows/release-check/windows-release-check.ps1`) passes on a Windows 11 PC, or a person tries it:
+
+- The first AI reply, set up in the browser by a person.
 
 - WSL2 switched on by the installer, the administrator's yes and the restart, on Windows 10 and 11.
-- `wsl --import` of the `.wsl` file, and WSL starting systemd in it with `wsl.conf` as written (no drives, no interop).
-- Docker Engine inside WSL's own kernel (Microsoft's kernel, not GitHub's), its iptables, and the worker's Landlock walls in that kernel.
-- WSL's idle shut-down held off by the keep-awake process and `.wslconfig` (microsoft/WSL #13416); the `dbus-launch true` way OpenClaw uses is the one to try if it is not.
-- `127.0.0.1:8420` inside WSL reached from Windows' browser (WSL's localhost forwarding), and the phone relay's held-open connection over WSL's network, overnight and across sleep and wake (186-02: NAT stalls, fixed elsewhere with TCP keepalive).
+- WSL's idle shut-down held off for hours (15 minutes pass at GitHub) by the keep-awake process and `.wslconfig` (microsoft/WSL #13416); the `dbus-launch true` way OpenClaw uses is the one to try if it is not.
+- The phone relay's held-open connection over WSL's network, overnight and across sleep and wake (186-02: NAT stalls, fixed elsewhere with TCP keepalive).
 - Sleep and wake, a restart of Windows, Task Scheduler's task at sign-in, the tray app's Run key.
-- Uninstall Keep and Bring back with `wsl --export` and `--import` of the kept Linux.
 - `compact` with diskpart on a real WSL disk.
 - An Arm (Snapdragon) laptop.
-- The `.msi` on a computer with SmartScreen, unsigned (it warns) and later signed.
+- The signed `.msi` (0.1.0, 26 December 2026) downloaded with a browser: whether SmartScreen warns, its icon by the clock, its menu.
 
 ## Windows' own problems, and the answers in it
 
@@ -98,4 +100,4 @@ From 186-01 and 186-02 (how OpenClaw runs on Windows):
 | The disk file only grows | `rouh.ps1 compact` / Compact disk (not sparse: WSL calls that unsafe for the data) |
 | Arm laptops | Images and the `.wsl` built for Arm from the first version |
 | Administrator rights | Only to switch WSL on (once) and for diskpart's compact; everything else is per user |
-| An unsigned installer meets SmartScreen | Signing through Microsoft's Artifact Signing, ready and waiting for Azure's part (task 186, step 186-09); signed, a new app can still warn until downloads add up |
+| An unsigned installer meets SmartScreen | Signed by TwoGears EOOD through Microsoft's Artifact Signing since 0.1.0 (task 186, step 186-09); signed, a new app can still warn until downloads add up |

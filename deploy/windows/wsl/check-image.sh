@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a built .wsl file on Linux with Docker (task 186, step 186-04): what can be proved of Rouh's
-# own WSL Linux without Windows, since GitHub's Windows machines cannot run WSL2.
+# own WSL Linux without Windows, on Intel and on Arm.
 #
 #     deploy/windows/wsl/check-image.sh FILE.wsl [--static-only] [--out DIR]
 #
