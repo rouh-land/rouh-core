@@ -1,11 +1,13 @@
 name: Proof Windows check on real WSL 2
 on:
   push:
-    branches: ["proof/windows-wsl2-27795cc6"]
+    branches: ["proof/windows-wsl2-27795cc6b"]
 permissions: {contents: write}
-concurrency: {group: proof-wincheck-27795cc6, cancel-in-progress: true}
 jobs:
   check:
+    strategy:
+      fail-fast: false
+      matrix: {mode: [real, canned, error, nothing, silent, cut]}
     runs-on: windows-2025
     timeout-minutes: 100
     steps:
@@ -13,15 +15,27 @@ jobs:
         with: {persist-credentials: false}
       - name: The check
         shell: powershell
+        env: {MODE: "${{ matrix.mode }}"}
         run: |
           New-Item -ItemType Directory -Force D:\la | Out-Null
-          $env:LOCALAPPDATA = 'D:\la'
-          powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\release-check\windows-release-check.ps1 -Yes -NoSleep -IdleMinutes 2 -Out D:\check *>&1 | Tee-Object D:\console.txt
-          exit $LASTEXITCODE
+          $env:LOCALAPPDATA = 'D:\la'; $env:ROUH_CHECK_PERSON = "$PWD\proof\person.ps1"
+          $env:ROUH_CHECK_MODE = if ($env:MODE -eq 'cut') { 'real' } else { $env:MODE }
+          $c = "$PWD\deploy\windows\release-check\windows-release-check.ps1"
+          if ($env:MODE -eq 'cut') {
+            $p = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$c,'-Yes','-NoSleep','-IdleMinutes','60','-Out','D:\cut' -RedirectStandardOutput D:\cut.txt
+            for ($i = 0; $i -lt 240; $i++) { Start-Sleep 5; if ((Test-Path D:\cut.txt) -and (Select-String -Path D:\cut.txt 'Leaving it alone' -Quiet)) { break } }
+            taskkill /F /T /PID $p.Id
+            powershell -NoProfile -ExecutionPolicy Bypass -File $c -Yes -Undo -Out D:\check *>&1 | Tee-Object D:\console.txt
+            "undo exit $LASTEXITCODE; distros: $(wsl --list --quiet); rouh folder: $(Test-Path D:\la\Rouh); task: $([bool](Get-ScheduledTask 'Rouh keeps running' -ErrorAction SilentlyContinue)); wslconfig: $(Test-Path $env:USERPROFILE\.wslconfig)" | Tee-Object -Append D:\console.txt
+          } else {
+            powershell -NoProfile -ExecutionPolicy Bypass -File $c -Yes -NoSleep -IdleMinutes 1 -personMinutes 3 -Out D:\check *>&1 | Tee-Object D:\console.txt
+            "exit $LASTEXITCODE" | Tee-Object -Append D:\console.txt
+          }
+          exit 0
       - name: Results
         if: always()
         shell: bash
         run: |
-          mkdir r; cp -r /d/check/*.json /d/check/*.log /d/console.txt r/ ; cd r; git init -q; git checkout -q -b x; git add -A
+          mkdir r; cp -r /d/check/*.json /d/check/*.log /d/console.txt /d/cut.txt /d/person.txt r/ ; cd r; git init -q; git checkout -q -b x; git add -A
           git -c user.name=p -c user.email=p@rouh.invalid commit -qm results
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/proof-results/wincheck-27795cc6
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/proof-results/wincheck-27795cc6-${{ matrix.mode }}

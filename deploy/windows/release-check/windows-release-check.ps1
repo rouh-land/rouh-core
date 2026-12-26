@@ -1,6 +1,6 @@
 # The Windows release check (task 186): what a real Windows 11 computer proves before rouh.land
-# offers Rouh to Windows, and again for each release. GitHub's Windows machines cannot run WSL2, so
-# a person runs this by hand on an ordinary Windows 11 PC. In PowerShell, not as administrator:
+# offers Rouh to Windows, and again for each release. It goes on to a first AI reply in the chat, which
+# a person sets up in the browser as anybody would. In PowerShell, not as administrator:
 #
 #   irm https://raw.githubusercontent.com/rouh-land/rouh-core/main/deploy/windows/release-check/windows-release-check.ps1 -OutFile "$env:TEMP\rouh-check.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\rouh-check.ps1"
 #
@@ -11,23 +11,31 @@
 # Safe on a PC in use: it stops before changing anything when a Rouh, or a kept copy of one, is
 # there already, when another WSL Linux is running, or when port 8420 is taken. The one thing it
 # shares with other WSL Linuxes is .wslconfig, which it puts back byte for byte. It never removes a
-# Rouh somebody has set up. README.md beside it has the whole list.
+# Rouh that has another owner than the test's own address. README.md beside it has the whole list.
 #
 #   1. from empty: install.ps1 as a person runs it, and everything it set up checked from Windows;
-#   2. left alone for -IdleMinutes, and still up (WSL's idle shut-down);
-#   3. update, and back;
-#   4. sleep and wake: two minutes, and Rouh answers again within two minutes of waking;
-#   5. uninstall, Keep my data, then install again: the same Rouh comes back;
-#   6. uninstall, Wipe my data; then what the check itself left is removed.
-# A step that could not run is said as skipped, never as passed.
+#   2. the first AI reply: the person signs up with the test's address, pastes an AI key into Rouh's own
+#      page and asks one sum in the chat. This script never sees the key. Only the right answer, with a
+#      model's finished answer behind it in Rouh's own record, is a pass;
+#   3. Rouh for Windows, the signed app, when the person has downloaded it (skipped otherwise);
+#   4. left alone for -IdleMinutes, and still up (WSL's idle shut-down);
+#   5. update, and back;
+#   6. sleep and wake: two minutes, and Rouh answers again within two minutes of waking;
+#   7. uninstall, Keep my data, then install again: the same Rouh comes back;
+#   8. uninstall, Wipe my data; then what the check itself left is removed.
+# After 4 to 7 the same Rouh, the same chat and its answer must still be there.
+# A step that could not run is said as skipped, never as passed, and without the reply the check as a
+# whole has not passed.
 #
-#   -Yes  ask nothing      -Sleep / -NoSleep  decide the sleep test without asking
+#   -Yes  ask nothing, and leave out what needs a person (2 and 3)
+#   -Sleep / -NoSleep  decide the sleep test without asking
 #   -Undo  only put things back      -KeepAfter  leave Rouh installed at the end
 #   -Installer PATH|URL    -Out DIR    -IdleMinutes N
 param(
     [string]$Installer = 'https://rouh.land/install.ps1',
     [string]$Out = (Join-Path $env:TEMP ("rouh-release-check-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
     [int]$IdleMinutes = 15,
+    [int]$personMinutes = 25,
     [switch]$Sleep,
     [switch]$NoSleep,
     [switch]$KeepAfter,
@@ -41,10 +49,11 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $log = Join-Path $Out 'check.log'
 $utf8 = New-Object System.Text.UTF8Encoding $false
 $results = [ordered]@{}
+$script:same = $null; $script:warned = $false; $script:poor = $false
 
 # --- saying it, without the person's name or a setup code ------------------------------------------
 function Clean([string]$t) {
-    $t = $t -replace 'code=[^\s"&]+', 'code=...' -replace "`0", ''
+    $t = $t -replace 'code=[^\s"&]+', 'code=...' -replace '\b(sk|AIza)[-_][\w-]{8,}', '(a key)' -replace "`0", ''
     foreach ($n in @($env:USERPROFILE, $env:COMPUTERNAME, $env:USERDOMAIN, $env:USERNAME)) {
         if ($n -and $n.Length -gt 2) { $t = $t -replace [regex]::Escape($n), '(hidden)' }
     }
@@ -69,6 +78,10 @@ $taskName = 'Rouh keeps running'
 $wslconfig = Join-Path $env:USERPROFILE '.wslconfig'
 $mine = Join-Path $env:LOCALAPPDATA 'RouhCheck'     # what was here before, until it is put back
 $before = Join-Path $mine 'before.json'
+$testAddress = 'test+windows@rouh.land'             # rouh.land leaves it out of its launch numbers; its letters reach p@rouh.land
+$agent = 'Mozilla/5.0 (compatible; RouhInstallTestBot/1.0; +https://rouh.land/)'   # and this is no person taking an installer
+$standIn = $env:ROUH_CHECK_PERSON                   # a program in the person's place, for the check's own test: never a pass
+$appName = 'Rouh for Windows'
 $wslExe = if ($env:ROUH_WSL_EXE) { $env:ROUH_WSL_EXE } else { 'wsl.exe' }   # a stand-in, for the check's own test
 
 # Run EXE ARGS: every line it prints, its errors too, and its exit code. In Windows PowerShell 5.1 a
@@ -116,8 +129,176 @@ function RunPs1([string]$file, [string[]]$words) {
 }
 function RunInstaller([string[]]$words) {
     $file = $Installer
-    if ($Installer -match '^https://') { $file = Join-Path $Out 'install.ps1'; Invoke-WebRequest -UseBasicParsing $Installer -OutFile $file -UserAgent 'rouh-release-check/1' }
+    if ($Installer -match '^https://') { $file = Join-Path $Out 'install.ps1'; Invoke-WebRequest -UseBasicParsing $Installer -OutFile $file -UserAgent $agent }
     return RunPs1 $file $words
+}
+
+# --- the first AI reply ------------------------------------------------------------------------------
+# What the Rouh itself knows, asked inside it: how far setup is, and what became of the sum. Read only, but
+# for FRUGAL. No key and no letter is in the answer; `same` is a fingerprint of this Rouh, its chat and the reply.
+$LOOK = @'
+import hashlib, json, re
+from rouh import birth
+from rouh.models import Spend, TranscriptMessage as M
+from rouh.web import firstrun
+A, B, ADDRESS = 1, 2, "x"
+def words(content):
+    try:
+        got = json.loads(content)
+    except ValueError:
+        return str(content)
+    return got if isinstance(got, str) else " ".join(b.get("text") or "" for b in got if isinstance(b, dict) and b.get("type") == "text")
+out, u = {"owner": False, "reply": ""}, firstrun.the_owner()
+if u:
+    row, keys = birth.current(str(u.org_id)), firstrun.key_states(u)
+    out.update(owner=True, test=(u.email or "").lower() == ADDRESS, born=bool(row), key="ok" in keys.values(), no_credit="no_credit" in keys.values())
+    asked = [m for m in M.objects.filter(role="user", note=False).order_by("-id")[:40] if re.search(rf"\b{A}\b.*\b{B}\b", words(m.content), re.S)]
+    if asked:
+        q = asked[0]
+        said = " ".join(words(m.content) for m in M.objects.filter(root=q.root or q.id, role="assistant", notice=False, live=True).order_by("id")).strip()
+        made = Spend.objects.filter(session_id=q.session_id, ts__gte=q.ts - 600, output_tokens__gt=0).exclude(model="").order_by("-id").first()
+        right = bool(re.search(rf"\b{A + B}\b", said)) and "Claude Code stopped:" not in said
+        out.update(reply="real" if right and made else "no model" if right else "wrong" if said else "nothing", said=said[:160], model=made.model if made else "")
+        same = [row.birth_key if row else "", str(u.pk), q.id, words(q.content), said]
+        out["same"] = hashlib.sha256(json.dumps(same).encode()).hexdigest()[:16]
+print(json.dumps(out))
+'@
+# As the nightly test does (tests/install/full_install.py): the cheapest model, no night or background work, and
+# a limit for the day, so the person's key pays for one short answer.
+$FRUGAL = @'
+import json
+from rouh import lean, modeldefaults, spending_limit
+from rouh.web import firstrun
+org, by = str(firstrun.the_owner().org_id), "the Windows check"
+modeldefaults.put_mode(org, "saver", by=by)
+modeldefaults.put_auto(org, False, "tiers", by=by)
+modeldefaults.put_tier(org, "smart", model="claude-haiku-4-5", by=by)
+lean.set_preset("installed", by=by, org_id=org, confirm=True)
+for one in [i.id for i in lean.ITEMS if i.kind == "job" and "off" in i.modes]:
+    if lean.runs(one, org):
+        lean.set_choice(one, "off", by=by, org_id=org)
+held = spending_limit.put(org, daily=0.15, monthly=0.15, at_limit="stop")
+from rouh import freechat
+print(json.dumps({"model": freechat.defaults(str(firstrun.the_owner().pk))["model"], "stops": held["at_limit"]}))
+'@
+$sumA = Get-Random -Minimum 120 -Maximum 480; $sumB = Get-Random -Minimum 120 -Maximum 480
+$question = "What is $sumA plus $sumB? Answer with only the number."
+function AskRouh([string]$python) {
+    $b = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($python -replace "`r", '')))
+    $r = InRouh "echo $b | base64 -d | docker compose -p rouh -f ~/rouh/stack/stack.json exec -T --user 10001:10001 core python manage.py shell"
+    $l = @($r.Out | Where-Object { $_ -match '^\{' } | Select-Object -Last 1)
+    if ($l.Count -eq 0) { return $null }
+    return ($l[0] | ConvertFrom-Json)
+}
+function Look { return AskRouh ($LOOK -replace 'A, B, ADDRESS = 1, 2, "x"', "A, B, ADDRESS = $sumA, $sumB, ""$testAddress"" ") }
+function Say([string]$t) { Write-Host ''; Write-Host $t -ForegroundColor Cyan }
+function Clip([string]$t) { try { Set-Clipboard -Value $t } catch { $null = $_ } }
+function SetupLink { return @((InRouh '/usr/local/bin/rouh-wsl link').Out | Where-Object { $_ -match '^http://127\.0\.0\.1:' } | Select-Object -Last 1) }
+
+# The person's part. Each stage is seen in Rouh itself, so nobody has to say "done", and is named in the result.
+function FirstReply {
+    $names = [ordered]@{ owner = 'person.account'; born = 'person.birth'; key = 'person.ai-key'; asked = 'person.question'; reply = 'ai.first-reply' }
+    $why = @{ owner = 'no account was made'; born = 'the emailed code was not taken, so Rouh was not born'; key = 'no working AI key was given'; asked = 'the sum was not asked in the chat'; reply = 'no answer came' }
+    $say = @{
+        owner = "Your part, about five minutes. Rouh's setup is open in your browser.`n  1. Press ""Choose Connected Rouh"".`n  2. Type any name and any password. The email must be  $testAddress  (it is copied: Ctrl+V)."
+        born  = "  3. Rouh emailed a 6-digit code. It arrives in p@rouh.land. Type it, then press Next on the page after it."
+        key   = "  4. Choose Anthropic and paste your AI key into the page. It shows as dots, and this window never sees it."
+        asked = "  5. Press Start talking, then Continue, then Skip for now.`n  6. In the chat paste this (it is copied: Ctrl+V) and press Enter:`n       $question"
+        reply = '  Rouh has the question. Waiting for its answer.' }
+    try { [Console]::Beep(880, 400) } catch { $null = $_ }
+    if ($standIn) { $null = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$standIn`"", $sumA, $sumB }
+    else { $link = SetupLink; Clip $testAddress; Start-Process $link[0] }
+    $at = 0; $keys = @($names.Keys); $since = Get-Date; $first = $null; $silent = 0
+    Say $say[$keys[0]]
+    while ($at -lt $keys.Count) {
+        $limit = if ($keys[$at] -eq 'reply') { 3 } else { $personMinutes }
+        $s = Look
+        if ($null -eq $s) {
+            if (++$silent -ge 20) { Fail $names[$keys[$at]] 'Rouh stopped saying how far setup is'; break }
+        } else {
+            $silent = 0
+            $done = @{ owner = $s.owner; born = $s.born; key = $s.key; asked = [bool]$s.reply; reply = ($s.reply -eq 'real') }
+            if ($s.owner -and -not $s.test -and -not $script:warned) { $script:warned = $true; Say "  That is not the test's address, so this Rouh counts as a real one on rouh.land, and the check will not remove it by itself." }
+            while ($at -lt $keys.Count -and $done[$keys[$at]]) {
+                Pass $names[$keys[$at]]
+                if ($keys[$at] -eq 'born') {
+                    $f = AskRouh $FRUGAL
+                    if ($f -and $f.model -match 'haiku' -and $f.stops -eq 'stop') { Pass 'cost.cheapest-model' }
+                    else { Skip 'cost.cheapest-model' 'Rouh could not be put on its cheapest model, so the answer may cost up to a dollar' }
+                }
+                if ($keys[$at] -eq 'key') { Clip $question }
+                $at++; $since = Get-Date
+                if ($at -lt $keys.Count) { Say $say[$keys[$at]] }
+            }
+            if ($at -ge $keys.Count) { Note "Rouh answered $question with ""$($s.said)"", from $($s.model)"; return $s.same }
+            if ($s.no_credit -and -not $script:poor) { $script:poor = $true; Say '  Anthropic says that key has no credit. Paste another, or add credit and press Check again.' }
+            # An answer is written before its cost, so an answer that is not a pass is looked at again before it is a failure.
+            if ($s.reply -in 'wrong', 'no model') {
+                if ($null -eq $first) { $first = Get-Date }
+                elseif (((Get-Date) - $first).TotalSeconds -gt 40) {
+                    $said = if ($s.reply -eq 'wrong') { "the chat did not give the right answer: ""$($s.said)"" " } else { 'the chat showed the answer, but no model''s finished answer is in Rouh''s record' }
+                    Fail 'ai.first-reply' $said; break
+                }
+            } else { $first = $null }
+        }
+        if (((Get-Date) - $since).TotalMinutes -gt $limit) { Fail $names[$keys[$at]] "$($why[$keys[$at]]) in $limit minutes"; break }
+        Start-Sleep -Seconds 3
+    }
+    for ($n = 0; $n -lt $keys.Count; $n++) { if (-not $results.Contains($names[$keys[$n]])) { Skip $names[$keys[$n]] 'an earlier stage did not pass' } }
+    return $null
+}
+# The same Rouh, the same chat and its answer, after something was done to it.
+function SameChat([string]$after) {
+    if (-not $script:same) { Skip "$after.same-chat" 'there was no first reply to look for'; return }
+    $s = $null
+    for ($n = 0; $n -lt 20 -and $null -eq $s; $n++) { $s = Look; if ($null -eq $s) { Start-Sleep 6 } }
+    $ok = $null -ne $s -and $s.same -eq $script:same -and $s.key
+    if ($ok) { Pass "$after.same-chat" } else { Fail "$after.same-chat" "the same Rouh, its chat or its AI key is not there (answer: $($s.reply), key: $($s.key))" }
+}
+
+# --- Rouh for Windows, the signed app ------------------------------------------------------------------
+function AppEntry {
+    $at = 'HKCU:', 'HKLM:' | ForEach-Object { "$_\Software\Microsoft\Windows\CurrentVersion\Uninstall\*"; "$_\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*" }
+    return @(Get-ItemProperty $at -ErrorAction SilentlyContinue | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq $appName })[0]
+}
+function AppRun { return Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue | ForEach-Object { $_.PSObject.Properties } | Where-Object { $_.Name -match '^rouh[- ]' -and "$($_.Value)" -match 'rouh-windows|Rouh for Windows' } }
+function AppProcess { return @(Get-Process -Name 'rouh-windows', $appName -ErrorAction SilentlyContinue) }
+function SignedByUs([string]$file) {
+    $g = Get-AuthenticodeSignature -LiteralPath $file
+    return $g.Status -eq 'Valid' -and $null -ne $g.TimeStamperCertificate -and $g.SignerCertificate.Subject -match 'O=TwoGears EOOD' -and $g.SignerCertificate.Issuer -match 'O=Microsoft Corporation'
+}
+function RemoveApp {
+    AppProcess | Stop-Process -Force -ErrorAction SilentlyContinue
+    $e = AppEntry
+    if ($e -and $e.PSChildName -match '^\{') { $null = Start-Process msiexec.exe -ArgumentList '/x', $e.PSChildName, $(if ($standIn) { '/qn' } else { '/passive' }), '/norestart' -Wait -PassThru }
+    foreach ($p in @(AppRun)) { Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name $p.Name -ErrorAction SilentlyContinue }
+    return $null -eq (AppEntry)
+}
+function CheckApp {
+    $folder = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue).'{374DE290-123F-4565-9164-39C4925E467B}'
+    $folder = if ($env:ROUH_CHECK_DOWNLOADS) { $env:ROUH_CHECK_DOWNLOADS } elseif ($folder) { [Environment]::ExpandEnvironmentVariables($folder) } else { Join-Path $env:USERPROFILE 'Downloads' }
+    if (-not $standIn) {
+        Say "Last thing with you here, about two minutes: the Windows app.`n  1. On the page you copied the line from, press ""Download the Windows app"" and open the file.`n  2. If Windows warns, read what it says, then More info, Run anyway. Click through to Finish.`n  3. Start ""Rouh for Windows"" from the Start menu if it did not start by itself."
+        if ((Read-Host 'Press Enter when it runs, or type S to leave this out') -match '^s') { Skip 'app' 'left out by the person'; return }
+    }
+    $msi = @(Get-ChildItem $folder -Filter 'Rouh-for-Windows-*.msi' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)[0]
+    if ($null -eq $msi) { Skip 'app.download-signed' 'no Rouh-for-Windows file in Downloads' }
+    else { Check 'app.download-signed' { SignedByUs $msi.FullName } "$($msi.Name) is not signed by TwoGears EOOD through Microsoft, with a timestamp" }
+    $e = AppEntry
+    if ($null -eq $e) { Fail 'app.installed' "$appName is not among Windows' installed apps"; return }
+    Pass 'app.installed'
+    for ($n = 0; $n -lt 10 -and (AppProcess).Count -eq 0; $n++) { Start-Sleep 2 }
+    $run = AppProcess
+    Check 'app.runs' { $run.Count -gt 0 } 'the app is not running'
+    if ($run.Count -gt 0) { Check 'app.program-signed' { SignedByUs $run[0].Path } 'the installed program is not signed by TwoGears EOOD' }
+    Check 'app.starts-at-sign-in' { @(AppRun).Count -gt 0 } 'the app is not set to start at sign-in'
+    if (-not $standIn) {
+        if (Ask 'Did Windows show a warning before it installed?') { Note 'app: Windows warned before the install' } else { Note 'app: Windows did not warn' }
+        if (Ask "Press Rouh's icon by the clock (perhaps behind the small arrow). Does its menu say Rouh is running?") { Pass 'app.icon-and-menu' } else { Fail 'app.icon-and-menu' 'the person did not see it' }
+        Say '  Removing the app again; Windows asks for your yes once more.'
+    } else { Skip 'app.icon-and-menu' 'only a person can see it' }
+    Check 'app.removed' { RemoveApp } 'the app is still installed'
+    Check 'app.rouh-still-up' { WaitAnswers 120 } 'Rouh stopped answering after the app was removed'
 }
 
 # --- what was here before, and putting it back ----------------------------------------------------
@@ -128,14 +309,20 @@ function SaveBefore($b) { New-Item -ItemType Directory -Force -Path $mine | Out-
 # before.json says there was no Rouh here when the check began. $true when nothing is left.
 function PutBack {
     $b = [IO.File]::ReadAllText($before) | ConvertFrom-Json
+    if ((AppEntry) -and -not (RemoveApp)) { Note "$appName is still installed. Remove it in Settings, Apps."; return $false }
     if ((Distros) -contains 'Rouh') {
         $s = State
         if ($null -ne $s -and $s.owner -eq $true) {
-            Note 'The Rouh on this PC has been set up by somebody since the check began, so nothing of it was touched. Remove it yourself if you want: rouh.ps1 uninstall'
-            return $false
+            $who = Look
+            if ($null -eq $who -or -not $who.test) {
+                Note 'The Rouh on this PC has an owner with another address than the test''s, so nothing of it was touched. Remove it yourself if you want: rouh.ps1 uninstall'
+                return $false
+            }
+            # Wiped the ordinary way, so rouh.land hears that this Rouh is gone.
+            $null = RunInstaller @('uninstall', '-Wipe', '-Yes')
         }
-        if (($null -eq $s -or $s.owner -ne $false) -and -not (Ask 'The Rouh this check installed does not answer. Remove it, with everything in it?')) { return $false }
-        $r = Wsl @('--unregister', 'Rouh')
+        elseif (($null -eq $s -or $s.owner -ne $false) -and -not (Ask 'The Rouh this check installed does not answer. Remove it, with everything in it?')) { return $false }
+        $r = if ((Distros) -contains 'Rouh') { Wsl @('--unregister', 'Rouh') } else { @{ Code = 0 } }
         if ($r.Code -ne 0) { Note 'WSL did not remove Rouh''s Linux. Run: wsl --unregister Rouh'; return $false }
     }
     if (HasTask) { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false }
@@ -194,6 +381,7 @@ $others = @(Distros)
 if ($others -contains 'Rouh') { Refuse 'Rouh is installed on this PC, and this check removes what it installs. Use a PC without Rouh.' }
 if (Test-Path $rouhHome) { Refuse "there is something of Rouh's in $rouhHome, perhaps a kept copy of a Rouh. Use another PC, or move that folder away." }
 if (HasTask) { Refuse "Task Scheduler already has ""$taskName""." }
+if (AppEntry) { Refuse "$appName is installed on this PC, and this check installs and removes it." }
 if (PortTaken) { Refuse 'another program uses port 8420, which Rouh needs.' }
 $on = @(Distros -Running)
 if ($on.Count -gt 0) { Refuse "another WSL Linux is running ($($on -join ', ')). Save your work in it and close it (Docker Desktop: Quit), run ""wsl --shutdown"", then this again." }
@@ -201,8 +389,9 @@ if ($others.Count -gt 0 -and ($null -eq $version -or $version -lt [version]'2.0.
 
 if (-not $carryOn) {
     Write-Host ''
-    Write-Host 'The Rouh for Windows check. About an hour, mostly on its own; leave the PC plugged in.' -ForegroundColor White
+    Write-Host 'The Rouh for Windows check. About an hour. You are needed at the start and again after about 10 minutes, for about 7; leave the PC plugged in.' -ForegroundColor White
     Write-Host '  - installs Rouh as a person would (about 2.5 GB of downloads), checks it, then removes it'
+    if (-not $Yes) { Write-Host '  - beeps when it is your turn: you set Rouh up in the browser and ask it one sum. Have an Anthropic key ready; it costs a few cents' }
     if ($null -eq $version) { Write-Host '  - switches on WSL, Windows'' built-in Linux: Windows asks for an administrator''s yes, and perhaps a restart. WSL stays afterwards' }
     elseif ($version -lt [version]'2.0.0') { Write-Host "  - updates WSL ($version is older than Rouh needs); the update stays afterwards" }
     if ($others.Count -gt 0) { Write-Host "  - your own Linux ($($others -join ', ')) is not opened or changed; do not start it, or Docker Desktop, until the check is done" }
@@ -253,22 +442,33 @@ try {
     Check 'walls.worker' { (InRouh 'docker compose -p rouh -f ~/rouh/stack/stack.json exec -T worker id -u').Out -match '^[1-9]' } 'the worker does not run, or runs as root'
     Check 'timer.nightly' { (InRouh 'systemctl is-enabled rouh-update.timer').Out -match '^enabled' } 'the nightly update timer is off'
 
-    # --- 2. left alone -----------------------------------------------------------------------------
+    # --- 2. the first AI reply, and 3. the app: the person's part ---------------------------------------
+    if ($Yes -and -not $standIn) { Skip 'ai.first-reply' 'nobody at the PC (-Yes)'; Skip 'app' 'nobody at the PC (-Yes)' }
+    else {
+        $script:same = FirstReply
+        if (-not $standIn -or $env:ROUH_CHECK_DOWNLOADS) { CheckApp } else { Skip 'app' 'no app for the stand-in' }
+        if (-not $standIn) { Say 'Your part is done. The rest runs on its own; leave the PC on.' }
+    }
+
+    # --- 4. left alone -----------------------------------------------------------------------------
     if ($IdleMinutes -gt 0) {
         Note "Leaving it alone for $IdleMinutes minutes"
         Start-Sleep -Seconds ($IdleMinutes * 60)
         Check 'idle.still-up' { Answers } "Rouh stopped answering after $IdleMinutes idle minutes"
+        SameChat 'idle'
     } else { Skip 'idle.still-up' '-IdleMinutes 0' }
 
-    # --- 3. update and back ------------------------------------------------------------------------
+    # --- 5. update and back ------------------------------------------------------------------------
     $r = RunPs1 $rouhPs1 @('update')
     Check 'update' { $r.Code -eq 0 -and (WaitAnswers 300) } "rouh.ps1 update exited $($r.Code)"
+    SameChat 'update'
     if ((InRouh 'test -f ~/rouh/releases/previous.json').Code -eq 0) {
         $r = RunPs1 $rouhPs1 @('back')
         Check 'back' { $r.Code -eq 0 -and (WaitAnswers 300) } "rouh.ps1 back exited $($r.Code)"
+        SameChat 'back'
     } else { Skip 'back' 'a fresh install has one release, so there is none to go back to' }
 
-    # --- 4. sleep and wake -------------------------------------------------------------------------
+    # --- 6. sleep and wake -------------------------------------------------------------------------
     if ($Sleep) {
         $wake = (Get-Date).AddMinutes(2); $from = Get-Date
         $a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit'
@@ -288,10 +488,10 @@ try {
         $null = [RouhCheck.Power]::SetThreadExecutionState($stayUp)
         Unregister-ScheduledTask -TaskName 'Rouh release check wake' -Confirm:$false
         if ($null -eq $slept) { Skip 'sleep.wake' 'this PC did not go to sleep when asked' }
-        else { Check 'sleep.wake' { WaitAnswers 120 } 'Rouh did not answer within two minutes of waking' }
+        else { Check 'sleep.wake' { WaitAnswers 120 } 'Rouh did not answer within two minutes of waking'; SameChat 'sleep' }
     } else { Skip 'sleep.wake' 'not wanted on this PC' }
 
-    # --- 5. Keep my data, then Bring back ----------------------------------------------------------
+    # --- 7. Keep my data, then Bring back ----------------------------------------------------------
     # A mark in the workspace, and the database's tables. That every byte comes back is proved on
     # Linux, with Rouh stopped (wsl/check-image.sh); here Rouh runs, so its files move on.
     $mark = [guid]::NewGuid().ToString('N')
@@ -307,9 +507,12 @@ try {
     $has = (InRouh ($inWorkspace + "'cat /v/.rouh-release-check'")).Out -contains $mark
     $tablesAfter = & $tables
     Check 'keep.same-rouh' { $has -and $tablesBefore -and $tablesBefore -eq $tablesAfter } "mark back: $has; database tables $tablesBefore, then $tablesAfter"
+    SameChat 'keep'
 
-    # --- 6. Wipe my data ---------------------------------------------------------------------------
-    if (-not $KeepAfter) {
+    # --- 8. Wipe my data ---------------------------------------------------------------------------
+    $owner = Look
+    if ($owner -and $owner.owner -and -not $owner.test) { Skip 'wipe' 'this Rouh has another owner than the test, so it was left' }
+    elseif (-not $KeepAfter) {
         $r = RunInstaller @('uninstall', '-Wipe', '-Yes')
         Check 'wipe' { $r.Code -eq 0 -and -not ((Distros) -contains 'Rouh') -and -not (HasTask) } 'Rouh is still there after Wipe'
     } else { Skip 'wipe' '-KeepAfter' }
@@ -332,7 +535,9 @@ if (-not $KeepAfter) {
 
 # --- one file to hand back --------------------------------------------------------------------------
 $count = { param($w) @($results.Values | Where-Object { $_ -eq $w }).Count }
-$doc = [ordered]@{ ok = ((& $count 'fail') -eq 0); at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); minutes = [math]::Round(((Get-Date) - $started).TotalMinutes)
+$clean = (& $count 'fail') -eq 0
+$replied = $results['ai.first-reply'] -eq 'pass'
+$doc = [ordered]@{ ok = ($clean -and $replied -and -not $standIn); nothing_failed = $clean; first_ai_reply = $replied; person = $(if ($standIn) { 'a stand-in' } elseif ($Yes) { 'nobody' } else { 'a person' }); at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); minutes = [math]::Round(((Get-Date) - $started).TotalMinutes)
     windows = "$($facts.Caption) $($facts.BuildNumber)"; arch = $env:PROCESSOR_ARCHITECTURE; memory_gb = $memory; wsl = "$version"; results = $results }
 $json = $doc | ConvertTo-Json -Depth 4
 [IO.File]::WriteAllText((Join-Path $Out 'result.json'), $json, $utf8)
@@ -342,5 +547,7 @@ Note ("{0} passed, {1} failed, {2} skipped" -f (& $count 'pass'), (& $count 'fai
 [IO.File]::WriteAllText($file, "$json`r`n`r`n" + [IO.File]::ReadAllText($log), $utf8)
 Write-Host ''
 Write-Host "Done. Give Rouh this file, in the chat: $file" -ForegroundColor White
-if (-not $doc.ok) { exit 1 }
-exit 0
+if ($doc.ok) { Write-Host 'PASSED, from an empty PC to a real AI reply.' -ForegroundColor Green; exit 0 }
+if ($clean -and ($Yes -or $standIn)) { exit 0 }     # as far as it goes without a person; ok stays false in the file
+Write-Host $(if ($clean) { 'NOT PASSED: there was no first AI reply.' } else { 'NOT PASSED. What failed is in the file.' }) -ForegroundColor Yellow
+exit 1
