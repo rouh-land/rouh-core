@@ -21418,9 +21418,24 @@
     "line": "Check now for a newer Rouh release"
    }
   },
+  "c-chg-recovery": {
+   "name": "The recovery page's address",
+   "say": "Opens the recovery page in a new tab: a page of this Rouh that works even when Rouh's own screen is black or Rouh is stopped. There you sign in, and go back to the last version that worked, update, or start Rouh again. Nothing of yours is erased. Keep the address where you find it without Rouh.",
+   "guide": [
+    "recovery"
+   ],
+   "line": "Open the page that brings Rouh back",
+   "area": "settings",
+   "where": "on the Changes page under Meta in Settings",
+   "own_name": true,
+   "first": {
+    "say": "Opens the recovery page in a new tab: a page of this Rouh that works even when Rouh's own screen is black or Rouh is stopped. There you sign in, and go back to the last version that worked, update, or start Rouh again. Nothing of yours is erased. Keep the address where you find it without Rouh.",
+    "line": "Open the page that brings Rouh back"
+   }
+  },
   "c-chg-update": {
    "name": "Update to the newest Rouh",
-   "say": "Starts an update now: a run brings in the newest release, fits each change to this Rouh, checks it and makes an undo point, stopping at the first change that cannot be taken. You can follow the run, and Put back undoes it.",
+   "say": "Starts an update now: a run fits the newest release to this Rouh beside the code that runs, checks it, and brings it in whole, as one undo point, or not at all. You can follow the run, and Put back undoes it.",
    "guide": [
     "settings-meta#Changes and updates"
    ],
@@ -21428,7 +21443,7 @@
    "area": "settings",
    "where": "on the Changes page under Meta in Settings",
    "first": {
-    "say": "Starts an update now: a run brings in the newest release, fits each change to this Rouh, checks it and makes an undo point, stopping at the first change that cannot be taken. You can follow the run, and Put back undoes it.",
+    "say": "Starts an update now: a run fits the newest release to this Rouh beside the code that runs, checks it, and brings it in whole, as one undo point, or not at all. You can follow the run, and Put back undoes it.",
     "line": "Bring in the newest release now"
    }
   },

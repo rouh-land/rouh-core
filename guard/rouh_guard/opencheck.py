@@ -132,7 +132,7 @@ def others(browser, base: str, session: str) -> list[str]:
 
         out = []
         for m in re.finditer(r'<a\b[^>]*\bhref="(/[a-z][a-z0-9/_-]*)"', r.text() if r and r.ok else ""):
-            if m[1] not in out and not m[1].startswith(("/log", "/static", "/one", "/setup", "/rescue")):
+            if m[1] not in out and not m[1].startswith(("/log", "/static", "/one", "/setup", "/recover")):
                 out.append(m[1])
         return out[:2]
     finally:

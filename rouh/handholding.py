@@ -93,10 +93,21 @@ def on_start(who) -> bool:
 def shown() -> dict:
     """`content`, without the lessons about something only a Rouh that already has it uses (`only_if_connected`
     in the data file: the meeting library, one owner's own software), where it is not set up."""
+    from . import rescuepage
+
     data = content()
-    if _key_set("MEETING_LIBRARY_KEY") and _key_set("MEETING_LIBRARY_URL"):
-        return data
-    return {**data, "stages": [{**s, "lessons": [les for les in s.get("lessons", []) if not les.get("only_if_connected")]}
+    gone = {name for name, there in (("only_if_connected", _key_set("MEETING_LIBRARY_KEY") and _key_set("MEETING_LIBRARY_URL")),
+                                     # A Rouh whose protected core is from before 1.3 has no recovery page to open.
+                                     ("only_if_recovery", bool(rescuepage.address()))) if not there}
+    # Its own address, not an example of one (a tester, 26 December 2026: "why doesn't it just show me mine?").
+    where = rescuepage.link().split("://")[-1] or "your Rouh\u2019s address with /recover after it"
+
+    def told(les: dict) -> dict:
+        if not les.get("only_if_recovery"):
+            return les
+        return json.loads(json.dumps(les).replace("{recovery}", json.dumps(where)[1:-1]))
+
+    return {**data, "stages": [{**s, "lessons": [told(les) for les in s.get("lessons", []) if not any(les.get(g) for g in gone)]}
                                for s in data.get("stages", [])]}
 
 

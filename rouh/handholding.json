@@ -4405,6 +4405,32 @@
      "glyph": "repeat"
     },
     {
+     "id": "recovery",
+     "only_if_recovery": true,
+     "title": "When Rouh's screen stays black",
+     "minutes": 1,
+     "summary": [
+      "Your Rouh has a recovery page at {recovery}. Write that down, or save it, before you need it. It opens even when Rouh's own screen is black or frozen, or Rouh does not start. Nothing on it erases your data."
+     ],
+     "how": [
+      "Open {recovery} and sign in as you always do.",
+      "Press Go back, for the last version that worked, or Update now, for the newest one."
+     ],
+     "sections": [
+      {
+       "title": "If the recovery page does not open either",
+       "text": [
+        "Then the computer Rouh lives on is off or asleep, or has no internet, or Docker, the program Rouh runs in, is stopped. Turn the computer on, check its internet, and on a Mac or a Windows computer open Rouh from its icon. Then try the address again."
+       ]
+      }
+     ],
+     "open": {
+      "label": "your recovery page",
+      "href": "/recover"
+     },
+     "glyph": "shield"
+    },
+    {
      "id": "restricted",
      "title": "What Rouh may do without asking",
      "minutes": 3,
@@ -5578,8 +5604,8 @@
       {
        "title": "Changes and updates",
        "text": [
-        "“Code changes” is where a newer Rouh comes in, and you choose how. Ride along, the default, takes each new release by itself, at a quiet moment, at most once a day. Update when I press waits for you. My own path never looks by itself. Look again checks now, and Update to the newest Rouh, shown when there is one, takes it. Rouh starts again for a moment, and changes of your own are kept where they fit.",
-        "If an update stops at a change that does not fit your Rouh, Ride along sorts it out by itself and the page says when. Unstuck does the same at once.",
+        "“Code changes” is where a newer Rouh comes in, and you choose how. Ride along, the default, takes each new release by itself, at a quiet moment, at most once a day; a repair comes in sooner. Update when I press waits for you. My own path takes nothing by itself. Look again checks now, and Update to the newest Rouh, shown when there is one, takes it. Rouh starts again for a moment, and changes of your own are kept where they fit.",
+        "An update comes in whole or not at all. If a change does not fit your Rouh, Rouh runs on as it was, Ride along sorts it out by itself and the page says when. Unstuck does the same at once.",
         "Every change to this Rouh's code has an undo point. Put back to this returns the code to that point, after asking; your data stays as it is."
        ]
       },

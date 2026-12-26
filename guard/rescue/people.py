@@ -1,6 +1,6 @@
-"""Who may come in on the rescue page: this Rouh's owner, signed in as they always sign in.
+"""Who may come in on the recovery page: this Rouh's owner, signed in as they always sign in.
 
-Part of the protected core (guard/README.md, "The rescue page"). Nothing of Rouh's code is used:
+Part of the protected core (guard/README.md, "The recovery page"). Nothing of Rouh's code is used:
 Rouh's own tables are read with plain SQL, and Django (a library of the base image) does the
 signing and the password check exactly as it does inside Rouh.
 

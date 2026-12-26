@@ -15,7 +15,7 @@ and answered nothing. The doctor looks at the server; this looks at the screen.
 3. **When going back is not safe**, or there is nothing to go back to, a newer signed release is looked for
    every ten minutes, whatever Rouh's own update's hours are, and taken by itself (``unstuck.py``: a copy of the
    database first). A release that was tried and did not open is not tried again by itself.
-4. **The rescue page** (``guard/rescue``) reads all of it here, and asks for the same two things on the owner's
+4. **The recovery page** (``guard/rescue``) reads all of it here, and asks for the same two things on the owner's
    press: ``go_back`` and ``update_now``.
 
 Only releases signed by a key this image carries are ever named or taken (``releases.py``). It asks
@@ -43,7 +43,7 @@ log = logging.getLogger("rouh-guard")
 EVERY = float(os.environ.get("ROUH_GUARD_OPEN_EVERY", "10"))
 #: Looks that fail in a row before the screen is said not to open, and the seconds between them.
 LOOKS, AGAIN = 3, float(os.environ.get("ROUH_GUARD_OPEN_AGAIN", "20"))
-#: How often a newer release is looked for while the screen does not open; and otherwise, for the rescue page.
+#: How often a newer release is looked for while the screen does not open; and otherwise, for the recovery page.
 NEWER_BROKEN, NEWER = float(os.environ.get("ROUH_GUARD_NEWER_BROKEN", "600")), 6 * 3600.0
 PYTHON = "/opt/venv/bin/python"
 
@@ -151,7 +151,7 @@ class Opened:
         a, b = self.label(p), self.label(cur)
         return a if a != b else f"{a} as it was before “{str(cur.get('why') or 'the last change')[:60]}”"
 
-    # --- the rescue page's account ------------------------------------------------------------------
+    # --- the recovery page's account ------------------------------------------------------------------
 
     def _newer(self) -> dict | None:
         new, cur = self.data.get("newest"), self.current()
@@ -164,7 +164,7 @@ class Opened:
             return None
 
     async def account(self) -> dict:
-        """What the rescue page shows. Never waits for the internet or the data check: both go on beside it."""
+        """What the recovery page shows. Never waits for the internet or the data check: both go on beside it."""
         cur = self.current()
         if cur is None:
             return {"ok": True, "core": VERSION, "trail": [], "current": {}, "broken": False}
@@ -229,7 +229,7 @@ class Opened:
         cur, back = self.current(), self.target()
         # Asked again now and then: a change's migration runs only as Rouh starts on it, after the change is in place.
         fit = bool(cur and back) and time.monotonic() - self.fit_at > 15
-        ask = time.time() - float(self.data.get("newest_at") or 0) > 600
+        ask = time.time() - float(self.data.get("newest_at") or 0) > 120
         if fit or ask:
             async def both() -> None:
                 if fit:
@@ -432,7 +432,7 @@ class Opened:
             fit = await self.fits(cur, good)
             self.changes.data["notice"] = {"id": int(time.time()), "title": "Rouh’s screen does not open", "point": cur["n"],
                                            "said": "The screen does not open since the last change, and Rouh did not go back by itself: "
-                                                   f"{fit.get('why') or fit.get('warn')} The rescue page, /rescue on Rouh’s address, has what can be done."}
+                                                   f"{fit.get('why') or fit.get('warn')} The recovery page, /recover on Rouh’s address, has what can be done."}
             self.changes._save()
             self._save()
 

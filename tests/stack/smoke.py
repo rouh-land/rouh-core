@@ -54,6 +54,7 @@ PARTS: dict[str, tuple[str, ...]] = {
                 "one.attach-late", "one.deploy-keeps-runs", "core.deploy-waits-for-answers", "import.existing"),
     "updates": ("updates.press", "updates.ride", "updates.history-rewrite"),
     "updates-sensitive": ("updates.security-database-frontier", "updates.stuck"),
+    "updates-cut-off": ("updates.cut-off", "updates.repair", "updates.phone"),
     # What gets a broken Rouh back. rescue.release leaves it on another release, so it is last.
     "rescue": ("rescue.*",),
     "genes": ("gene.*", "page.*", "nightly.synapse"),

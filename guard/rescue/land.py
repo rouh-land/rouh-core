@@ -1,9 +1,9 @@
-"""What the rescue page asks of rouh.land by itself: one sign-in letter, and one problem report.
+"""What the recovery page asks of rouh.land by itself: one sign-in letter, and one problem report.
 
-Part of the protected core (guard/README.md, "The rescue page"). Signed with this Rouh's own key, as
+Part of the protected core (guard/README.md, "The recovery page"). Signed with this Rouh's own key, as
 Rouh signs (``rouh/birth.py``, ``rouh/genepool.py``), and the answer believed only when rouh.land's
 key, pinned with the connection, signed it. It never asks rouh.land who may come in, and rouh.land
-cannot ask anything of the rescue page.
+cannot ask anything of the recovery page.
 """
 from __future__ import annotations
 
@@ -121,7 +121,7 @@ def report(who: dict, text: str, version: str) -> bool:
     now, rid = time.time(), "fb_" + secrets.token_hex(8)
     with people.database() as c:
         c.execute("INSERT INTO feedback_outbox (id, org_id, user_id, author, email, body, page, files, version, state, remote_id, "
-                  "remote_status, created_at, tries, next_try_at, error) VALUES (%s, %s, %s, '', %s, %s, '/rescue', '[]', %s, 'queued', '', '', %s, 0, %s, '')",
+                  "remote_status, created_at, tries, next_try_at, error) VALUES (%s, %s, %s, '', %s, %s, '/recover', '[]', %s, 'queued', '', '', %s, 0, %s, '')",
                   (rid, who["org"], str(who["id"]), (who["emails"] or [""])[0], text, version[:40], now, now + 120))
         row = c.execute("SELECT url, pool_key, rouh_id, public_key, private_key FROM pool_membership "
                         "WHERE org_id = %s AND status = 'member'", (who["org"],)).fetchone()
@@ -134,7 +134,7 @@ def report(who: dict, text: str, version: str) -> bool:
             return False
         got = _call(row[0], row[1], "../feedback/api/send", {
             "local_id": rid, "text": text, "sender": {"id": str(who["id"]), "name": "", "email": (who["emails"] or [""])[0]},
-            "page": "/rescue", "version": version[:40], "at": now, "files": []}, kind="rouh-feedback",
+            "page": "/recover", "version": version[:40], "at": now, "files": []}, kind="rouh-feedback",
             seed=base64.b64decode(unseal(sealed)), headers={"X-Rouh-Id": row[2]} if row[2] else {})
     except Refused as exc:
         print(f"rescue: the report waits in this Rouh's outbox: {exc}", flush=True)

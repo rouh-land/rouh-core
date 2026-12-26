@@ -1,11 +1,11 @@
-"""Puts the rescue page's door in front of Rouh's own server, inside the process that serves it.
+"""Puts the recovery page's door in front of Rouh's own server, inside the process that serves it.
 
-Part of the protected core (guard/README.md, "The rescue page"). The core's start script starts
+Part of the protected core (guard/README.md, "The recovery page"). The core's start script starts
 Rouh's server with this folder on ``PYTHONPATH``, so Python runs this file before anything of
 Rouh's, in that one process and no other. It changes two things of uvicorn's (the web server the
 base image brings), and nothing of Rouh's:
 
-1. **The door.** A request for ``/rescue`` is handed, connection and all, to the rescue service's
+1. **The door.** A request for ``/recover`` is handed, connection and all, to the rescue service's
    own socket, before Rouh's code sees it. Whatever an update did to Rouh's addresses, its sign-in
    or its screens, that address is not theirs. Every other request goes on as it always did, with
    nothing between it and Rouh.
@@ -52,7 +52,7 @@ def _install():
     from uvicorn.protocols.http import auto
 
     Theirs = auto.AutoHTTPProtocol
-    ASKS = tuple(m + b" /rescue" for m in (b"GET", b"HEAD", b"POST"))
+    ASKS = tuple(m + b" /recover" for m in (b"GET", b"HEAD", b"POST"))
 
     def for_rescue(data):
         for a in ASKS:
@@ -100,7 +100,7 @@ def _install():
                 rescue.write(b"ROUH-RESCUE " + str(peer).encode() + b"\n" + bytes(self._early))
                 self._rescue = rescue
             except Exception:  # noqa: BLE001 - said to the browser, never raised into Rouh's loop
-                said = b"The rescue page does not answer just now. Try again in a minute."
+                said = b"The recovery page does not answer just now. Try again in a minute."
                 self.transport.write(b"HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain; charset=utf-8\r\n"
                                      b"Connection: close\r\nContent-Length: %d\r\n\r\n%s" % (len(said), said))
                 self.transport.close()
@@ -125,10 +125,10 @@ def _install():
         return await start(self, *a, **kw)
 
     uvicorn.server.Server.startup = startup
-    # Rouh's page asks this before it sends anyone to /rescue (rouh/rescuepage.py): a protected core
+    # Rouh's page asks this before it sends anyone to /recover (rouh/rescuepage.py): a protected core
     # from before 1.3 has no such page.
     if _tell("hello %d" % os.getpid(), 3.0) == "ok":
-        os.environ["ROUH_RESCUE_PAGE"] = "/rescue"
+        os.environ["ROUH_RESCUE_PAGE"] = "/recover"
 
 
 try:
@@ -137,5 +137,5 @@ try:
     if "uvicorn" in _asked and any(a.endswith("server:app") for a in _asked):
         _install()
 except Exception as exc:  # noqa: BLE001 - Rouh starts whatever happens here
-    print("rescue: the rescue page's door could not be put in (%s: %s); Rouh starts without it"
+    print("rescue: the recovery page's door could not be put in (%s: %s); Rouh starts without it"
           % (type(exc).__name__, exc), flush=True)

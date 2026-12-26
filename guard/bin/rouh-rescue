@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rouh-rescue: the rescue service, and what the start script says to it (guard/README.md, "The rescue page").
+"""rouh-rescue: the rescue service, and what the start script says to it (guard/README.md, "The recovery page").
 
     rouh-rescue serve           the service itself (guard/rescue/service.py)
     rouh-rescue say WORDS       where the start is, in words a person reads

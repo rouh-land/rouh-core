@@ -15,7 +15,8 @@ signature is one of the keys in ``code_release_keys.json``:
 The envelope: ``{"format": 1, "key": <id>, "payload": <the release as canonical JSON>,
 "signature": <base64, or the SSH signature's text>}``. The payload:
 ``{"kind": "rouh-code-release", "format": 1, "commit", "number" ("1.1.3"), "since", "live_since",
-"signed_at", "notes", "database", "settings"}``.
+"signed_at", "notes", "database", "settings", "repair"}``. ``repair`` (26 December 2026) is one line saying
+what a release mends, or "": a Rouh that takes updates by itself takes such a release at its next look.
 
 deploy/container/mac_release.py checks the same envelope with openssl alone (``check_code_release``),
 for the Linux machine's updater, and rouh.land with its own copy of the keys.
@@ -186,4 +187,5 @@ def checked_row(row: dict, trusted: dict | None = None, verify=None) -> dict:
     if row.get("commit") and row["commit"] != got["commit"]:
         raise Bad("the release's row and its signature name different commits")
     return {**row, "commit": got["commit"], "number": got["number"], "notes": [str(n) for n in got["notes"]],
-            "database": bool(got.get("database")), "settings": bool(got.get("settings")), "signed_by": got["signed_by"]}
+            "database": bool(got.get("database")), "settings": bool(got.get("settings")),
+            "repair": str(got.get("repair") or "")[:300], "signed_by": got["signed_by"]}

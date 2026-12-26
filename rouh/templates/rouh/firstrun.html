@@ -78,6 +78,8 @@
   h2{font-size:21px;margin:2px 0 0;line-height:1.25}
   p.lead{color:#c5ccd6;font-size:15px}
   .small{font-size:13px;color:#8b95a3}
+  .small.recovery{font-size:14px;overflow-wrap:anywhere}
+  .small.recovery b{color:#e8ecf1;font-weight:600}
   .field .missing{margin:0}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   /* The Terms box on the you screen: a real checkbox, 44 px to press with its words. */
@@ -633,7 +635,9 @@
    <b>OpenAI</b><span>ChatGPT</span>{% if keys.openai == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% elif ends.openai %}<small>Key saved, ends {{ ends.openai }}</small>{% else %}<small>Chat and terminals</small>{% endif %}</a>
   <a class="tile{% if keys.google == 'ok' %} ok{% endif %}" href="/setup/brain/google">{% if keys.google == 'ok' %}<span class="ck" role="img" aria-label="Works"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{% endif %}
    <b>Google</b><span>Gemini</span>{% if keys.google == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% elif ends.google %}<small>Key saved, ends {{ ends.google }}</small>{% else %}<small>Chat</small>{% endif %}</a>
- </div>{% if keys.anthropic == 'ok' or keys.openai == 'ok' or keys.google == 'ok' %}
+ </div>
+ {% if recovery %}<p class="small recovery">If Rouh&rsquo;s screen ever stays black, open <b>{{ recovery }}</b>. It brings Rouh back, and nothing of yours is erased.</p>{% endif %}
+ {% if keys.anthropic == 'ok' or keys.openai == 'ok' or keys.google == 'ok' %}
  {% if hold_help %}{% comment %} Practise hold for help once before the first chat (`rouh/hold_help.py`,
       designs/hold-help/): every button, icon and name in Rouh says what it is when held. {% endcomment %}
  <div class="hold-try" id="holdTry">

@@ -43,6 +43,9 @@ SCRIPT = HERE.parent / "bin" / "rouh-catch-up"
 LIMIT = 3 * 3600
 #: How many database copies are kept; older folders keep their record and lose their copy.
 KEEP_COPIES = 3
+#: One that was cut off (a power cut, a machine that slept, this container started again) goes on by
+#: itself this many times. Nothing of it had run: only the finished whole becomes an undo point.
+RESUMES = 3
 MARK = "ROUH-CATCH-UP "
 
 
@@ -78,13 +81,31 @@ class Unstuck:
         tmp.replace(self._file())
 
     def _recover(self) -> None:
-        """A press the guard was stopped in the middle of (a base update, the machine) is said so."""
+        """One the guard was stopped in the middle of (the machine went off, a base update) is taken up
+        again by `resume`, RESUMES times at most; after that it is said so."""
         doc = self.last()
         if doc.get("going"):
-            doc.update(going=False, ok=False, finished_at=_now(),
-                       said="The protected core started again while this was going, so it stopped part way. "
-                            "Whatever it had not yet handed to the change step did not run; press Unstuck again.")
+            again = int(doc.get("resumed") or 0) < RESUMES
+            doc.update(going=False, ok=False, finished_at=_now(), cut_off=again,
+                       said="It was cut off, and nothing of it had come in. "
+                            + ("It goes on by itself in a few minutes." if again else "Press Update again."))
             self._save(doc)
+
+    async def resume(self, wait: float = 120.0) -> None:
+        """What was cut off, started once more when the Rouh has had time to come up."""
+        doc = self.last()
+        if not doc.get("cut_off"):
+            return
+        until = _now() + 1800
+        await asyncio.sleep(wait)
+        while _now() < until:
+            if self.last().get("name") != doc.get("name"):
+                return          # somebody started a newer one meanwhile
+            got = await self.start(by=str(doc.get("by") or "the Rouh"), resumed=int(doc.get("resumed") or 0) + 1)
+            if got.get("ok"):
+                log.info("unstuck %s was cut off; it goes on as %s", doc.get("name"), got.get("name"))
+                return
+            await asyncio.sleep(30)
 
     def going(self) -> bool:
         return self.task is not None and not self.task.done()
@@ -98,7 +119,7 @@ class Unstuck:
 
     # --- the press -------------------------------------------------------------------------------
 
-    async def start(self, by: str = "the Rouh") -> dict:
+    async def start(self, by: str = "the Rouh", *, resumed: int = 0) -> dict:
         if not self.script.is_file():
             return {"ok": False, "refused": "this protected core has no copy of rouh-catch-up to run"}
         if self.going():
@@ -109,7 +130,8 @@ class Unstuck:
         folder = self.root / name
         folder.mkdir(parents=True, exist_ok=True)
         os.chmod(folder, 0o700)
-        doc = {"name": name, "by": by[:80], "started_at": _now(), "going": True, "step": "copying the database"}
+        doc = {"name": name, "by": by[:80], "started_at": _now(), "going": True, "step": "copying the database",
+               "resumed": resumed}
         self._save(doc)
         self.task = asyncio.create_task(self._run(doc, folder))
         return {"ok": True, "started": True, "name": name,

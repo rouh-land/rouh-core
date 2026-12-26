@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rouh-frpc ARGS...: frp's client, as Rouh starts it (ROUH_FRPC), told to the rescue service first.
 
-Part of the protected core (guard/README.md, "The rescue page"). While Rouh is not running the rescue
+Part of the protected core (guard/README.md, "The recovery page"). While Rouh is not running the rescue
 service keeps this Rouh's address open with an frpc of its own. The relay takes one line a name, so
 that one ends before Rouh's begins; then this becomes the real frpc, in the same process.
 """

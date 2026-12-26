@@ -414,6 +414,15 @@ def notes(since: str, commit: str) -> list[str]:
     return lines or ["Small fixes"]
 
 
+def repair(since: str, commit: str) -> str:
+    """What the release mends for Rouhs that are broken now, or "": the ``Release-repair:`` line of a
+    commit in it. It goes into what is signed, so nobody but a holder of the key can hurry a Rouh."""
+    if not since:
+        return ""
+    r = _git("log", "--format=%(trailers:key=Release-repair,valueonly,separator=%x0A)", f"{since}..{commit}")
+    return next((ln.strip()[:300] for ln in r.stdout.splitlines() if ln.strip()), "")
+
+
 # --- publishing ----------------------------------------------------------------------------------
 
 
@@ -514,7 +523,8 @@ def signed_release(point: dict, since: str, before: str, seed: bytes, public: st
     payload = {"kind": release_signature.KIND, "format": 1, "commit": point["commit"],
                "number": next_number(before, kind, floor(point["commit"])), "since": since or "",
                "live_since": dt.datetime.fromtimestamp(float(point["at"]), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-               "signed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "notes": notes(since, point["commit"]), **kind}
+               "signed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "notes": notes(since, point["commit"]), **kind,
+               "repair": repair(since, point["commit"])}
     return release_signature.sign_ed25519(payload, seed, key_id)
 
 

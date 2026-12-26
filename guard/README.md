@@ -22,8 +22,8 @@ Petar's rule since this day: **a gene may change Rouh in any way except the prot
 | `rouh_guard/stackpolicy.py`, `policy/` | The stack check: what a Rouh's own stack file may and may not ask for. `policy/stack-policy.json` is the one allow-list: each release signs this commit's copy of it, and both checks read the release's. A Linux machine runs this file out of the release's guard image (`deploy/container/linux_stack.py`). Rouh for Mac's `StackPolicy.swift` (in `rouh-land/rouh-mac`) is its twin; both are held to `policy/fixtures/`, and Rouh for Mac's build stops while its copy of these files is not the one the live release names (`check_sha256`). No file of the machine may reach a stack: `include`, `extends` and `label_file` are refused in the stack file's text, an `env_file` must be the release's settings file or one of the stack's own folder, and Linux resolves the Rouh's own stack sealed; `policy/fixtures/host_files.py` proves it on real Docker on every push to main. |
 | `bin/rouh-core-entrypoint`, `bin/rouh-workers-entrypoint`, `bin/rouh-guard-run` | How the core and the worker start: the core asks the guard first (`verify`), and both run their program under `rouh-guard-run`, which starts it again when the guard puts other code in place. |
 | `rouh_guard/deploywait.py`, `bin/rouh-deploy-wait` | No deploy cuts a chat answer: before a restart, wait until Rouh says no answer is in progress (`rouh/answers_now.py` keeps the count), ten minutes at most; `rouh-guard-run` runs it in the containers and `update-all.sh` on a server (below). |
-| `rouh_guard/unstuck.py`, `bin/rouh-catch-up` | Unstuck (core 1.2, task 98, gap G20): the owner's press on Meta, Changes when the Rouh's update is stuck behind a change it cannot take. A full copy of the database first (`/guard/unstuck/<time>/before.dump`, the newest three kept), then the core's own copy of `bin/rouh-catch-up --stuck`, built into this image (never the Rouh's copy in `/code`), as one undo point through the change step; how it went is in `status`'s `unstuck`. `rouh-guard unstuck-restore <time>`, with the core stopped, puts the database back as it was before. |
-| `rescue/`, `bin/rouh-rescue`, `front/`, `bin/rouh-frpc` | The rescue page, `/rescue` on every Rouh (core 1.3, below): a small service beside Rouh's server in the core's container, the door in front of that server, and frp's client told to it first. |
+| `rouh_guard/unstuck.py`, `bin/rouh-catch-up` | Unstuck (core 1.2, task 98, gap G20): the owner's press on Meta, Changes when the Rouh's update is stuck behind a change it cannot take. A full copy of the database first (`/guard/unstuck/<time>/before.dump`, the newest three kept), then the core's own copy of `bin/rouh-catch-up --stuck`, built into this image (never the Rouh's copy in `/code`), as one undo point through the change step; how it went is in `status`'s `unstuck`. One that was cut off (the machine went off, this container started again) goes on by itself two minutes after the next start, three times at most (`resume`, core 1.3): nothing of it had run, because only the finished whole is handed to the change step. `rouh-guard unstuck-restore <time>`, with the core stopped, puts the database back as it was before. |
+| `rescue/`, `bin/rouh-rescue`, `front/`, `bin/rouh-frpc` | The recovery page, `/recover` on every Rouh (core 1.3, below): a small service beside Rouh's server in the core's container, the door in front of that server, and frp's client told to it first. |
 | `rouh_guard/opened.py`, `opencheck.py`, `datafit.py`, `releases.py` | Whether the screen of the code that runs opens in a real browser, what follows when it does not, whether the data fits an older version, and which release is the newest signed one (core 1.3, below). |
 | `bin/rouh-propose` | For a run in the worker: hands the commits of its clone of the code to the guard through Rouh, and waits for the answer. |
 | `bin/rouh-code-install` | A Rouh's first start: the newest tested Rouh into `/code`, free, with no account (the commit from rouh.land's signed record or the signed release, the code from the public GitHub repository), and the libraries it needs into `/extra`. |
@@ -114,19 +114,23 @@ Deploys are not grouped: each waits only for the answers in progress when it com
 
 Checked in the containers by `core.deploy-waits-for-answers` (CONTAINERS.md). Not yet waiting: a whole-stack update by `deploy/container/linux_stack.py update`, which replaces the images.
 
-## The rescue page (core 1.3, 26 December 2026)
+## The recovery page (core 1.3, 26 December 2026)
 
 Petar, 26 December 2026: "Even if the screen is completely broken, there should always be a way to get into a Rouh and fix it, without touching the machine."
 An update stopped partway had left a Rouh that answered every health check while its screen was drawn and nothing on it answered a press.
 
-`/rescue` on a Rouh's own address is drawn by `rescue/page.py` and served by `rescue/service.py`, from this image, so no change of the Rouh's own code reaches it.
+`/recover` on a Rouh's own address is drawn by `rescue/page.py` and served by `rescue/service.py`, from this image, so no change of the Rouh's own code reaches it.
 It is plain HTML with its own style and script inside, works with scripts off, and asks for no file of Rouh's.
 
-- **How it is there when Rouh is not.** The service runs in the core's container from the first line of the start script (`bin/rouh-core-entrypoint`). While Rouh's server is not on port 8021 the service is: every other address then says "Rouh is starting" or "Rouh is not running", with the way to `/rescue`. When the server starts, `front/sitecustomize.py` (loaded by Python itself, before any of the Rouh's code) takes the port over from it and hands every request for `/rescue` to the service, before the Rouh's code sees it.
+- **How it is there when Rouh is not.** The service runs in the core's container from the first line of the start script (`bin/rouh-core-entrypoint`). While Rouh's server is not on port 8021 the service is: every other address then says "Rouh is starting" or "Rouh is not running", with the way to `/recover`. When the server starts, `front/sitecustomize.py` (loaded by Python itself, before any of the Rouh's code) takes the port over from it and hands every request for `/recover` to the service, before the Rouh's code sees it.
 - **Through the relay too.** While Rouh's own tunnel is not there the service opens it with the settings Rouh last had; `bin/rouh-frpc` ends that one before Rouh's begins.
 - **A server that hangs** holds the port and answers nothing. The service asks it every ten seconds, and after three minutes without an answer starts Rouh again.
 - **Who gets in: the owner, nobody else.** By the code Rouh emails, the password, or a sign-in this browser already has. There is no other key: not the makers', not the machine's, not a link. Every press is a form with a token of that sign-in, from this address only. While the database does not answer, a browser that was signed in before still gets in (`people.py` keeps hashes, never the sign-in itself).
 - **What it offers.** Go back to the last version whose screen opened, update to the newest signed release, start again, and a problem report, shown before it goes. None erases data.
+
+- **Update there works on a phone, and does not wait for the Rouh's once-a-day update.** The page says since when it goes and that it can be closed. The newest release is asked for again every two minutes while somebody has the page open.
+
+**When the updater itself is broken**, three ways round it are not the Rouh's own code: Update on the recovery page runs this image's own `rouh-catch-up`; the update step (core 1.1.1) keeps `rouh/code_evolution.py` at the release's; and this image comes from a signed base level, which the machine's updater installs apart from the Rouh's code.
 
 ## A change counts once its screen opened (core 1.3)
 
@@ -143,15 +147,17 @@ Three looks that fail in a row, and in this order:
 
 A look that could not be made at all is no reason for anything. `ROUH_GUARD_OPEN=0` in the installation's settings turns the looks off.
 
+**A change is put in place whole or not at all.** Nothing starts with less than 300 MB free on the disk (`ROUH_GUARD_ROOM_MB`), and that is said. When the files cannot all be written, the version before is put back at once (`Changes._put`); when the machine goes off in the middle, the next start does it (`_finish_move`). An undo point's number that no record names, and git's own lock files, are leftovers of the same moment: the next change replaces and clears them (`_keep`, `_unlock`). `updates.cut-off` in the stack test ends everything at each of those moments.
+
 ## Going back never costs data (core 1.3)
 
-Before anything goes back, by itself, by the doctor or by a press on `/rescue`, `datafit.py` compares the database as it is with what the older version's own migrations make, built empty on the throwaway database.
+Before anything goes back, by itself, by the doctor or by a press on `/recover`, `datafit.py` compares the database as it is with what the older version's own migrations make, built empty on the throwaway database.
 A table, a column or a kind of value the older version needs and does not find means that going back is not safe: it is not done, and the reason is said.
 What only the newer version has stays where it is; a new column that would refuse the older version's rows is given a default. Nothing is dropped, and nothing is restored over what is there.
 
 ## What is still out of reach
 
-The rescue page is a part of the running stack. With the computer off or asleep, without internet, with Docker stopped, or with the core's container unable to start at all (a full disk, a base image that is gone), nothing on the Rouh's address answers.
+The recovery page is a part of the running stack. With the computer off or asleep, without internet, with Docker stopped, or with the core's container unable to start at all (a full disk, a base image that is gone), nothing on the Rouh's address answers.
 Through rouh.is the person then sees the relay's own page, "No Rouh here", or it is not switched on right now; at the computer, Rouh for Mac's or Docker's own controls start it.
 
 ## Taking a released master change (task 140, step 140-19)

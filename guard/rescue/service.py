@@ -1,14 +1,14 @@
-"""The rescue service: the rescue page, and this Rouh's address while Rouh itself is not there.
+"""The rescue service: the recovery page, and this Rouh's address while Rouh itself is not there.
 
-Part of the protected core (guard/README.md, "The rescue page"). It runs in the core's container
+Part of the protected core (guard/README.md, "The recovery page"). It runs in the core's container
 from the first second of its start until its end, beside Rouh and never inside it, on the protected
 core's own files alone. Three doors, all of which end here:
 
-- ``web.sock``: a request for /rescue that Rouh's own server handed over, connection and all
+- ``web.sock``: a request for /recover that Rouh's own server handed over, connection and all
   (``guard/front/sitecustomize.py``).
 - **Rouh's own port**, whenever Rouh is not on it: while it starts, when it stopped, when it cannot
-  start. /rescue is the same page; every other address says that Rouh is starting or not running, with
-  the way to /rescue. /healthz answers 503, so nothing takes this for Rouh.
+  start. /recover is the same page; every other address says that Rouh is starting or not running, with
+  the way to /recover. /healthz answers 503, so nothing takes this for Rouh.
 - **Rouh's address through the relay**, whenever Rouh's own tunnel is not up: with the settings Rouh
   last used, so the address on a phone answers then too. Rouh's own tunnel always goes first.
 
@@ -212,7 +212,7 @@ class Rescue:
                 cur.get("went_back") or "", "Rouh works") if opened else "Rouh is running"
             s["lead"] = {"auto": "Rouh went back by itself. Nothing was lost. The version that did not open is not installed again by itself.",
                          "owner": "Nothing was lost. The version you left is not installed again by itself."}.get(cur.get("went_back") or "", "") if opened else "Its screen has not been tried yet on this version."
-        s["mark"] = people._keyed("mark", json.dumps([s["headline"], s["main"], s["running"], s["going"] and s["going"].get("step"), s["trail"]]))[:12]
+        s["mark"] = people._keyed("mark", json.dumps([s["headline"], s["main"], s["newer"], s["running"], s["going"] and s["going"].get("step"), s["trail"]]))[:12]
         return s
 
     def starting(self) -> bool:
@@ -251,7 +251,7 @@ class Rescue:
             if self.server is None:
                 with contextlib.suppress(OSError):
                     self.server = await asyncio.start_server(self.from_port, HOST, PORT)
-                    print("rescue: Rouh is not on its port; the rescue page answers there", flush=True)
+                    print("rescue: Rouh is not on its port; the recovery page answers there", flush=True)
 
     async def leave_port(self) -> None:
         async with self.port_lock:
@@ -312,17 +312,17 @@ class Rescue:
             await asyncio.sleep(0.5)
 
     async def probe(self) -> None:
-        """Whether Rouh's server answers at all: its own loop hands /rescue/ping over, or it does not."""
+        """Whether Rouh's server answers at all: its own loop hands /recover/ping over, or it does not."""
         try:
             async def one() -> bytes:
                 r, w = await asyncio.open_connection("127.0.0.1", PORT)
                 try:
-                    w.write(b"GET /rescue/ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                    w.write(b"GET /recover/ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
                     await w.drain()
                     return await r.read(2000)
                 finally:
                     w.close()
-            ok = b"rouh-rescue-pong" in await asyncio.wait_for(one(), 8)
+            ok = b"rouh-recover-pong" in await asyncio.wait_for(one(), 8)
         except (OSError, asyncio.TimeoutError):
             ok = False
         if ok:
@@ -421,7 +421,7 @@ class Rescue:
                     answer = self.simple(ask, "That was not done", str(exc), 400)
                 except Exception as exc:  # noqa: BLE001 - said to the person, and in the log
                     print(f"rescue: {ask.method} {ask.path} broke: {type(exc).__name__}: {exc}", flush=True)
-                    answer = self.simple(ask, "The rescue page stumbled", "Nothing was changed. Try again.", 503)
+                    answer = self.simple(ask, "The recovery page stumbled", "Nothing was changed. Try again.", 503)
                 writer.write(answer.raw(ask.method == "HEAD"))
             elif ask is not None:
                 writer.write(ask.raw())
@@ -455,24 +455,24 @@ class Rescue:
     async def answer(self, ask: Ask) -> Answer:
         n = secrets.token_urlsafe(12)
         path = ask.path
-        if path == "/rescue/ping":
-            return Answer("rouh-rescue-pong", kind="text/plain")
+        if path == "/recover/ping":
+            return Answer("rouh-recover-pong", kind="text/plain")
         if path != page.ROOT and not path.startswith(page.ROOT + "/"):
             return self.not_rouh(ask, n)
         if ask.method not in ("GET", "HEAD", "POST"):
             return Answer("", 405)
         key = ask.cookies.get(people.COOKIE, "")
         who = await asyncio.to_thread(people.signed_in, key)
-        if path == "/rescue/state":
+        if path == "/recover/state":
             if who is None:
                 return Answer(json.dumps({"running": self.running, "mark": ""}), kind="application/json")
             await self.look()
             s = self.about()
             return Answer(json.dumps({"running": s["running"], "mark": s["mark"]}), kind="application/json")
-        if path == "/rescue/sign-in":
+        if path == "/recover/sign-in":
             return await self.sign_in(ask, n) if who is None or ask.method == "POST" else to(page.ROOT)
         if who is None:
-            return to("/rescue/sign-in") if ask.method != "POST" else self.simple(ask, "Sign in first", "You were signed out. Nothing was changed.", 403)
+            return to("/recover/sign-in") if ask.method != "POST" else self.simple(ask, "Sign in first", "You were signed out. Nothing was changed.", 403)
         await self.look(fresh=ask.method == "GET")
         s = self.about()
         token = people.form_token(key)
@@ -486,7 +486,7 @@ class Rescue:
                     await ask_guard("look", by="the page of a browser it did not open in")
                 return Answer(json.dumps({"ok": True}), kind="application/json")
             if not ask.from_here() or not people.right_token(key, ask.form.get("token", "")):
-                return self.simple(ask, "That page was too old", "Nothing was changed. Open the rescue page again and press once more.", 403)
+                return self.simple(ask, "That page was too old", "Nothing was changed. Open the recovery page again and press once more.", 403)
             if what in page.ACTIONS:
                 return await self.act(ask, what, s)
             if what == "report":
@@ -509,7 +509,7 @@ class Rescue:
                 return Answer(page.report(s, text, token=token, nonce=n, ready=False, said="Rouh’s data does not answer, so the report cannot be sent "
                                           "from here. This is what it would say, to copy into an email."), nonce=n)
             return Answer(page.report(s, text, token=token, nonce=n), nonce=n)
-        return self.simple(ask, "There is no such page here", "The rescue page has everything there is.", 404)
+        return self.simple(ask, "There is no such page here", "The recovery page has everything there is.", 404)
 
     def not_rouh(self, ask: Ask, n: str) -> Answer:
         """Any other address of this Rouh, while Rouh is not there to answer it."""
@@ -526,7 +526,7 @@ class Rescue:
         more = []
         if not re.fullmatch(r"[A-Za-z0-9_-]{32}", browser):
             browser = secrets.token_urlsafe(24)
-            more = [("Set-Cookie", f"{FORM}={browser}; Path=/rescue; HttpOnly; SameSite=Lax; Max-Age=3600" + ("; Secure" if ask.https else ""))]
+            more = [("Set-Cookie", f"{FORM}={browser}; Path=/recover; HttpOnly; SameSite=Lax; Max-Age=3600" + ("; Secure" if ask.https else ""))]
         token = people.form_token("sign-in " + browser)
 
         def show(**kw) -> Answer:
@@ -560,7 +560,7 @@ class Rescue:
     def cannot(self, what: str, s: dict) -> str:
         """Why this cannot be done now, in a sentence; "" when it can."""
         if s.get("going"):
-            return "Something is being done already. The rescue page says how it goes."
+            return "Something is being done already. The recovery page says how it goes."
         if what == "restart":
             if self.phase == "starting" and time.time() - self.phase_at < 1200:
                 return "Rouh is starting already. If it is still starting in twenty minutes, it can be started again from here."
@@ -580,7 +580,7 @@ class Rescue:
             self.said = {"said": "Rouh is starting again."}
             asyncio.get_running_loop().call_later(1.0, self.restart)
         else:
-            got = await ask_guard("go_back" if what == "back" else "update_now", 60, by="the owner, on the rescue page")
+            got = await ask_guard("go_back" if what == "back" else "update_now", 60, by="the owner, on the recovery page")
             if not got.get("ok"):
                 self.said = {"said": str(got.get("refused") or got.get("error") or "The part that changes versions did not answer.")[:500], "wrong": True}
         self.guard_at = 0.0
@@ -608,11 +608,11 @@ class Rescue:
         text, words = await self.facts(), ask.form.get("words", "").strip()[:4000]
         if not who["database"]:
             return self.simple(ask, "The report was not sent", "Rouh’s data does not answer, so there is nothing to send it with yet.", 503)
-        sent = await asyncio.to_thread(land.report, who, (words + "\n\n" if words else "") + "From the rescue page:\n" + text,
+        sent = await asyncio.to_thread(land.report, who, (words + "\n\n" if words else "") + "From the recovery page:\n" + text,
                                        str((self.guard.get("current") or {}).get("label") or ""))
         title, said = (("The report is sent", "Rouh’s makers answer to your sign-in email.") if sent else
                        ("The report is saved", "Rouh’s makers could not be reached just now. Rouh sends it by itself once it runs."))
-        return self.simple(ask, title, said, button="Back to the rescue page")
+        return self.simple(ask, title, said, button="Back to the recovery page")
 
     # --- all of it -----------------------------------------------------------------------------------
 
@@ -662,7 +662,7 @@ class Rescue:
             await asyncio.start_unix_server(what, str(path))
             os.chmod(path, 0o600)
         await self.take_port()
-        print("rescue: the rescue page is at /rescue", flush=True)
+        print("rescue: the recovery page is at /recover", flush=True)
         await asyncio.gather(self.watch(), self.look_for_guard(), self.remember())
 
 

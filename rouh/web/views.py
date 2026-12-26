@@ -3114,8 +3114,8 @@ def server_error(request: HttpRequest):
     return HttpResponse(page, status=500, content_type="text/html; charset=utf-8")
 
 
-#: The way to the rescue page, where this Rouh's protected core has one (`rouh/rescuepage.py`).
-_RESCUE_LINK = '\n<p>If it stays like this: <a href="/rescue" style="color:var(--accent)">open the rescue page</a>.</p>'
+#: The way to the recovery page, where this Rouh's protected core has one (`rouh/rescuepage.py`).
+_RESCUE_LINK = '\n<p>If it stays like this: <a href="/recover" style="color:var(--accent)">open the recovery page</a>.</p>'
 
 #: The page of a 500 (`server_error`): self-contained, because when the server is failing its templates and
 #: static files may be what failed. Both themes; no request goes anywhere.

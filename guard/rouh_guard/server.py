@@ -16,7 +16,7 @@
     {"op": "unstuck", "by"}                   core 1.2: the owner's Unstuck press on Meta, Changes: a copy
                                               of the database, then rouh-catch-up --stuck (unstuck.py),
                                               answered at once; status()["unstuck"] says how it goes
-    {"op": "rescue"}                          core 1.3: the rescue page's account of this Rouh (opened.py): the
+    {"op": "rescue"}                          core 1.3: the recovery page's account of this Rouh (opened.py): the
                                               versions, whether the screen opened, what can be done and is done
     {"op": "go_back", "by"}                   core 1.3: back to the last version whose screen opened, when the
                                               data fits it (datafit.py); answered at once, "rescue" says how it goes

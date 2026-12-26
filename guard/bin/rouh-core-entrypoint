@@ -65,7 +65,7 @@ if [ "$(id -u)" = 0 ]; then
     chmod 0400 /keys/encryption.key
     echo "core: made the encryption key, in the keys volume"
   fi
-  # The rescue page's own folder (guard/rescue), for its two sockets.
+  # The recovery page's own folder (guard/rescue), for its two sockets.
   install -d -o 10001 -g 10001 -m 0700 /run/rouh-rescue || true
   exec "${RUN_AS[@]}" "$0" "$@"
 fi
@@ -82,14 +82,14 @@ export ROUH_DB_PASSWORD="${ROUH_DB_PASSWORD:-${POSTGRES_PASSWORD:-}}"
 CODE="${ROUH_APP_DIR:-/code}"
 guard_dir="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 
-# The rescue page (guard/README.md): before anything of this Rouh's own code is read, so that it is
+# The recovery page (guard/README.md): before anything of this Rouh's own code is read, so that it is
 # there whatever the rest of this start does, and again within a second if it ever ends. Until Rouh
-# takes its port it answers there: /rescue, and everywhere else that Rouh is starting.
+# takes its port it answers there: /recover, and everywhere else that Rouh is starting.
 rescue() { /opt/venv/bin/python -I "$guard_dir/bin/rouh-rescue" "$@" || true; }
 if [ -d /run/rouh-rescue ] && [ -f "$guard_dir/bin/rouh-rescue" ]; then
   export ROUH_RESCUE_MAIN=$$
   ( trap - EXIT; while :; do rescue serve; sleep 1; done ) &
-  # Rouh's own tunnel goes before the rescue page's (guard/bin/rouh-frpc), when nothing else is set.
+  # Rouh's own tunnel goes before the recovery page's (guard/bin/rouh-frpc), when nothing else is set.
   [ -n "${ROUH_FRPC:-}" ] || [ ! -x /usr/local/bin/frpc ] || export ROUH_FRPC="$guard_dir/bin/rouh-frpc"
   # A start that fails says so there, and stays half a minute, so that the page can be used between two tries.
   rouh_step="It stopped before it could start."
@@ -196,7 +196,7 @@ for i in $(seq 1 45); do
 done
 
 # With a protected core beside it, Rouh runs under rouh-guard-run, which starts it again
-# whenever the guard puts other code in place. guard/front puts the rescue page's door in front of its server.
+# whenever the guard puts other code in place. guard/front puts the recovery page's door in front of its server.
 rescue server
 [ ! -d /run/rouh-rescue ] || export PYTHONPATH="$guard_dir/front${PYTHONPATH:+:$PYTHONPATH}"
 trap - EXIT

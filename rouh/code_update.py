@@ -12,7 +12,11 @@ brought newer code to it after its first start. This is that, for whoever wants 
   in progress, no run going, no deploy waiting), at most once a day. The default.
 * ``press`` - "Update when I press": nothing comes in until the person presses "Update to the
   newest Rouh", which shows the version they have, the newest, and a short list of what is new.
-* ``own`` - "My own path": this Rouh never asks for releases by itself; the button still works.
+* ``own`` - "My own path": this Rouh never takes a release by itself; the button still works.
+
+A release can say, inside what is signed, that it is a repair (``code_release.repair``). Ride along takes
+that one at its next look at a quiet moment, whatever came in today; under the other two it is not taken,
+and the owner is told once that it is there (``repair_waiting``, 26 December 2026).
 
 A Rouh on its own (Independent, 140-13) asks nobody anything by itself, so it never rides along and
 never looks for a release until its person presses a button here.
@@ -20,16 +24,15 @@ never looks for a release until its person presses a button here.
 **A release** is a checked boundary on the shared main branch of rouh-core (rouh/github_org.py), after its
 changes have run for 10 minutes (``code_release.LIVE_FOR``) on the early-test Rouhs. Collaborators publish on that branch too.
 
-**An update** takes each released change in order (``code_evolution.py``), file by file. A file
+**An update** prepares each released change in order (``code_evolution.py``), file by file, in a copy
+beside the running code, and puts the whole release in as one undo point, or nothing of it. A file
 this Rouh has as the change found it is copied exactly by git, its hash checked against the release
 (a vendored library, a picture or a minified file is only ever copied whole); a file whose other
 lines this Rouh changed takes the change's own lines by a git merge; only a clash goes to a frontier
 model, which adapts it and proves its purpose against this Rouh. Database and security changes need
 frontier checks, a protected rehearsal or a failing-before/passing-after security proof,
-respectively, unless (core 1.1) a security change is nothing but exact copies. Each accepted change
-is a protected undo point. Changes come in strictly in order: the update stops at the first change it
-cannot take, says why, and every later change waits for it (19 November 2026), so a Rouh is never
-left on a mix of code that never ran anywhere.
+respectively, unless (core 1.1) a security change is nothing but exact copies. When a change cannot be
+fitted the release waits, says why, and this Rouh runs on the version it had, whole (26 December 2026).
 
 **Every update is a run** (Petar, 19 November 2026: "updating should be started as a Claude code or
 codex run so you can observe it"). The button, ``update_rouh`` and Ride along all start one
@@ -143,7 +146,10 @@ def _read(path: Path) -> dict:
 def _write(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False))
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(data, indent=1, ensure_ascii=False))
+        fh.flush()
+        os.fsync(fh.fileno())  # on the disk before it takes the old one's place, or a power cut leaves it empty
     os.chmod(tmp, 0o600)
     tmp.replace(path)
 
@@ -173,6 +179,11 @@ def _change(**fields) -> dict:
                 s[k] = v
         _write(folder() / "state.json", s)
         return s
+
+
+def know(name: str) -> None:
+    """Something said to the owner once, not to be said again."""
+    _change(**{name: time.time()})
 
 
 def mode() -> str:
@@ -294,7 +305,7 @@ def _get_json(url: str, where: str = "rouh.land") -> dict:
 GITHUB_RELEASES = os.environ.get("ROUH_CODE_RELEASES_GITHUB") or "https://api.github.com/repos/{org}/rouh-core/releases?per_page=30"
 RELEASE_ASSET = "code-release.json"
 RELEASE_TAG = re.compile(r"^v\d+\.\d+\.\d+$")
-FIELDS = ("commit", "version", "number", "released_at", "live_since", "notes", "signed")
+FIELDS = ("commit", "version", "number", "released_at", "live_since", "notes", "signed", "repair")
 
 
 def _checked(got: dict, *, need_signature: bool) -> dict:
@@ -314,7 +325,7 @@ def _checked(got: dict, *, need_signature: bool) -> dict:
                 raise Refused(f"A release of {str(r.get('commit') or '')[:8] or 'Rouh'} was refused: {exc}.") from None
         if need_signature:
             return None
-        return {k: r.get(k) for k in FIELDS if k != "signed"}
+        return {k: r.get(k) for k in FIELDS if k not in ("signed", "repair")}
 
     top = row(got)
     if top is None:
@@ -410,6 +421,9 @@ def main_why(ahead: int, passed: dict, newest_run: dict, rel: dict) -> str:
     return since
 
 
+_AHEAD_FAILED: dict[str, float] = {}
+
+
 def main_ahead(rel: dict, *, fresh: bool = False, kept_only: bool = False) -> dict:
     """How far rouh-core's shared main is past the newest release `rel`, and why: {"ahead": n,
     "why": "...", "said": "137 changes on main are not released yet: ...", "at": time}, kept with
@@ -423,6 +437,8 @@ def main_ahead(rel: dict, *, fresh: bool = False, kept_only: bool = False) -> di
         kept = {}
     if kept_only or (kept and not fresh and time.time() - float(kept.get("at") or 0) < FRESH):
         return kept
+    if not fresh and time.time() - _AHEAD_FAILED.get(commit, 0) < 300:
+        return kept         # GitHub said no a moment ago: every look at the page asking again only makes it say no longer
     from . import github_org
 
     try:
@@ -438,6 +454,8 @@ def main_ahead(rel: dict, *, fresh: bool = False, kept_only: bool = False) -> di
                            f"not released yet: {got['why']}.")
     except Exception as exc:  # noqa: BLE001 - only a line on the card; the release itself stands
         log.info("how far main is past the release could not be read: %s", exc)
+        _AHEAD_FAILED.clear()
+        _AHEAD_FAILED[commit] = time.time()
         return kept
     _change(main=got)
     return got
@@ -564,7 +582,9 @@ def public(who, *, look: bool = False) -> dict:
             code_evolution.record_start(b)
     evolution = code_evolution.shown()
     own = on_its_own()
-    out = {"mode": mode(), "modes": MODES, "admin": bool(getattr(who, "is_admin", False)), "on_its_own": own,
+    from . import rescuepage
+
+    out = {"recovery": rescuepage.link(), "mode": mode(), "modes": MODES, "admin": bool(getattr(who, "is_admin", False)), "on_its_own": own,
            "guard": _guard(), "how": b.get("how"),
            "busy": s.get("busy") or ({"step": "working through the released changes"} if run_going(s) else None),
            "run": _run_public(s),
@@ -627,7 +647,7 @@ def public(who, *, look: bool = False) -> dict:
 
 # --- Your Rouh is stuck, and Unstuck (task 98, gap G20, 25 November 2026) -------------------------
 #
-# Released changes come in strictly in order, and the walk stops at the first one it cannot fit
+# Released changes come in strictly in order, and a release waits whole at the first one it cannot fit
 # (code_evolution.hold_after; letting later ones come in around it broke Rouhs on 19 November 2026,
 # so there is no lane that skips it, for security fixes either). Meta, Changes says so, as "Your Rouh is
 # stuck", and the owner's Unstuck press runs the catch-up in the protected core (guard/rouh_guard/unstuck.py):
@@ -924,7 +944,7 @@ async def update(who, *, by: str = "a press") -> dict:
         raise Refused(reason)
     run = await start_run(rel, by, who=who)
     return {"said": f"Updating to {label(rel['commit'], rel)}, in the run {run}. It takes a few minutes; "
-                    "Rouh starts again on each change it takes, and says in its Rouh updates chat how it went.",
+                    "Rouh starts again on it once, and says in its Rouh updates chat how it went.",
             "release": rel["commit"], "run": run}
 
 
@@ -990,16 +1010,17 @@ update itself, inside its own core, and you drive it and watch it, so that every
 and where the update stopped are on your record. Your three tools, on the `rouh` MCP server:
 
 - `update_status`: where the update is now, what came in, what waits and why, and what to do next.
-- `update_step`: take the next released change. Rouh copies it exactly (or merges it, or has it
-  adapted), its protected core checks it, and, if it passes, makes it the code that runs and Rouh
-  starts again on it. Changes come in strictly in order, and the update stops at the first change
-  it cannot take, so this Rouh is never left on a mix of code that never ran anywhere.
+- `update_step`: bring the release in. Rouh prepares every released change in a copy beside the
+  code that runs (copied exactly, merged, or adapted), its protected core checks the finished whole,
+  and, if it passes, makes it the code that runs and Rouh starts again on it. A release comes in
+  whole or not at all: when a change cannot be fitted, this Rouh stays as it is and what is ready
+  is kept for the next try. It is normally one step.
 - `update_done`: say, once and last, how the update ended, in plain words.
 
 Do this:
 1. Call `update_status`, then `update_step`.
 2. Then call `update_status` again and follow its "Next:" line exactly. While Rouh starts again on
-   a change it just took, its tools answer that Rouh is not answering: that is expected. Wait with
+   what it just took, its tools answer that Rouh is not answering: that is expected. Wait with
    `sleep 30` in the shell and ask `update_status` again; a start can take up to fifteen minutes,
    so keep waiting while it says so. Never call `update_step` while a step is still going.
 3. Repeat until `update_status` says the update has finished, or has stopped. Then call
@@ -1107,7 +1128,7 @@ def progress(s: dict | None = None) -> dict:
                 "next": "Wait with sleep 30, then call update_status again. Do not call update_step yet."}
     if s.get("continue_update"):
         return {"phase": "ready", "said": f"The last change is in place and Rouh runs it. {said}",
-                "next": "Call update_step for the next change."}
+                "next": "Call update_step once more: it brings in anything left, or says the update is finished."}
     if run.get("passes") and last and float(last.get("at") or 0) >= float(run.get("at") or 0):
         stop = last.get("stopped_at") or {}
         if last.get("ok"):
@@ -1122,7 +1143,7 @@ def progress(s: dict | None = None) -> dict:
                         + ("updated" if phase == "finished" else "stopped") + ", then end."}
     if not run.get("passes"):
         return {"phase": "ready", "said": "Nothing has been taken yet in this run. " + said,
-                "next": "Call update_step to take the first change."}
+                "next": "Call update_step to bring the release in."}
     if first is not None and first.get("reason"):
         said += f" The first change not taken: “{first['purpose']}”: {first['reason']}"
     return {"phase": "ready", "said": said, "next": "Call update_step."}
@@ -1245,6 +1266,9 @@ def check_run() -> str:
         # Between a change going live and Rouh starting again on it nothing is busy, and the run only
         # waits: it is not over (the stack test, 26 November 2026: "update_done was not kept").
         return ""
+    if s.get("pending"):
+        # The finished whole is with the protected core, whose answer ends this update (`reconcile`), run or no run.
+        return ""
     got = progress(s)
     word = run_word(run["id"]) or "gone"
     if got["phase"] in ("finished", "stopped"):
@@ -1262,9 +1286,11 @@ def check_run() -> str:
     rel = run.get("release") or {}
     cut = s.get("cut_off") or {}
     times = int(cut.get("times") or 0) + 1 if cut.get("release") == rel.get("commit") else 1
-    if max(float(run.get("tool_at") or 0), float(run.get("at") or 0)) < STARTED_AT and times <= RESUMES \
+    cut_at = max(STARTED_AT, float(s.get("lost_at") or 0))
+    if max(float(run.get("tool_at") or 0), float(run.get("at") or 0)) < cut_at and times <= RESUMES \
             and mode() == "ride" and not on_its_own():
-        # Rouh was started again while it ran and it has not been heard from since: cut off, not failed,
+        # Rouh was started again while it ran, or the protected core was while it had the whole (`reconcile`),
+        # and it has not been heard from since: cut off, not failed,
         # so there is nothing to tell anybody. It goes on in a minute. Until 25 December 2026 this waited
         # half an hour and said the update had failed, so a laptop that sleeps often never got to the end.
         _change(run={**run, "done": {"outcome": "failed", "said": said, "at": time.time(), "phase": got["phase"],
@@ -1502,7 +1528,7 @@ def reconcile() -> None:
         # its check was cut off (Restart Rouh, or the Mac slept, while it ran). The walk goes on and
         # proposes it again, rather than waiting hours for an answer that will never come.
         log.warning("update: the protected core lost the check of %s; it is proposed again", p["commit"][:12])
-        _change(pending=None, busy=None)
+        _change(pending=None, busy=None, lost_at=time.time())
         return
     if time.time() - float(p.get("at") or 0) > PENDING_MOST:
         _fail({"commit": p["release"]}, p.get("by") or "",
@@ -1527,12 +1553,12 @@ def note(last: dict) -> str:
                 text += "."
         stop = last.get("stopped_at") or {}
         if stop:
-            later = max(0, len(last["waiting"]) - 1)
+            others = max(0, len(last["waiting"]) - 1)
             text += f" It stopped at “{stop.get('purpose')}”: {str(stop.get('reason') or 'it could not be taken').rstrip('.')}."
-            if later:
-                text += (f" The {later} change{'s' if later != 1 else ''} after it wait{'' if later != 1 else 's'} for it,"
-                         " because changes come in in order.")
-            text += " This Rouh runs the code it had before that change, as released."
+            if others:
+                text += (f" The other {others} change{'s' if others != 1 else ''} wait{'' if others != 1 else 's'} with it,"
+                         " because a release comes in whole or not at all.")
+            text += " This Rouh runs on, whole, on the version it had."
         else:
             for row in last["waiting"]:
                 text += (" Urgent security update" if row.get("urgent") else " Waiting") + ": " + row["purpose"] + ": " + row["reason"] + "."
@@ -1590,7 +1616,7 @@ async def tell() -> None:
                     "back to the version before. Nothing of yours was lost."}
         elif seen.get("failed"):
             last = {**last, "ok": False, "screen": True, "said": "The new version came in, but its screen does not open. "
-                    "What can be done is on the rescue page, /rescue on this Rouh's address."}
+                    "What can be done is on the recovery page, /recover on this Rouh's address."}
     text = note(last)
     if last.get("run"):
         text += f" [The update's run, step by step]({run_url(last['run'])})."
@@ -1686,10 +1712,45 @@ def screen_hold() -> str:
     return "the newest release did not work here, so the next one is waited for" if _commit(rel) in hold["releases"] else ""
 
 
+def repair_waiting() -> dict | None:
+    """{"commit", "number", "repair"} when a release this Rouh does not have yet says that it is a repair; the
+    commit is the newest release's, which holds it."""
+    from . import code_evolution
+
+    try:
+        rel = newest()
+    except Refused:
+        return None
+    here = base().get("release") or ""
+    doc = code_evolution.ledger()
+    have = {current(c) for c in (here, doc.get("through"), doc.get("installed")) if c}
+    for row in [rel, *(rel.get("recent") or [])]:
+        if current(row.get("commit")) in have:
+            return None
+        if row.get("repair"):
+            return {"commit": rel["commit"], "number": rel.get("number") or "", "repair": row["repair"]}
+    return None
+
+
+async def tell_repair(mends: dict) -> None:
+    """A repair waits for the owner's own press, by their choice of how releases come: said once."""
+    if (state().get("repair") or {}).get("told") == mends["commit"]:
+        return
+    from . import notices
+
+    await notices.notify(title="A repair for Rouh is ready", body=f"{mends['repair'].rstrip('.')}. Releases come here only when you "
+                         "press, so it waits for you: Update to the newest Rouh.", link=ROUTE, link_label="Changes",
+                         kind="rouh", key=f"code-repair-{mends['commit'][:12]}")
+    _change(repair={**(state().get("repair") or {}), "told": mends["commit"]})
+
+
 async def _ride_once() -> str:
+    from . import rescuepage
+
     await asyncio.to_thread(reconcile)
     await asyncio.to_thread(check_run)
     await tell()
+    await rescuepage.tell_once()
     s = state()
     if run_going(s):
         # The run drives the walk, one step a call; nothing here takes a change out of its sight.
@@ -1713,10 +1774,10 @@ async def _ride_once() -> str:
                 return "Unstuck is bringing this Rouh to the newest release"
             if not s.get("pending") and not quiet():
                 rel = continuation["release"] if continuation else retry
-                if not continuation:
-                    # The newest release, not the one first tried hours ago: several come out in a day.
-                    with contextlib.suppress(Refused):
-                        rel = await asyncio.to_thread(newest) or retry
+                # The newest release, not the one first tried hours ago: several come out in a day, and an
+                # update that was cut off has taken nothing, so nothing holds it to the older one.
+                with contextlib.suppress(Refused):
+                    rel = await asyncio.to_thread(newest) or rel
                 by = continuation.get("by", "riding along") if continuation else "retrying a waiting change"
                 try:
                     await start_run(rel, by, continuing=bool(continuation))
@@ -1724,10 +1785,16 @@ async def _ride_once() -> str:
                     _change(retry_at=time.time() + 1800)
                     return f"refused: {exc}"
                 return "started a run to continue the update"
-    if mode() != "ride" or on_its_own() or not _guard():
+    if on_its_own() or not _guard():
+        return "not riding"
+    mends = await asyncio.to_thread(repair_waiting)
+    if mode() != "ride":
+        if mends:
+            await tell_repair(mends)
         return "not riding"
     s = state()
-    if time.time() - float(s.get("auto_at") or 0) < DAY:
+    if time.time() - float(s.get("auto_at") or 0) < DAY and \
+            (not mends or (s.get("repair") or {}).get("tried") == mends["commit"]):
         return "already today"
     try:
         rel = await asyncio.to_thread(newest)
@@ -1747,7 +1814,7 @@ async def _ride_once() -> str:
     if busy:
         log.info("a newer Rouh is waiting for a quiet moment (%s)", busy)
         return BUSY + busy
-    _change(auto_at=time.time())
+    _change(auto_at=time.time(), **({"repair": {**(s.get("repair") or {}), "tried": mends["commit"]}} if mends else {}))
     try:
         await update(None, by="riding along")
     except Refused as exc:

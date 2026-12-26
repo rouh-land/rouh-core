@@ -1,6 +1,6 @@
-"""What the rescue page looks like: plain HTML made from plain values, and nothing else.
+"""What the recovery page looks like: plain HTML made from plain values, and nothing else.
 
-Part of the protected core (guard/README.md, "The rescue page"). Nothing of Rouh's own screens is
+Part of the protected core (guard/README.md, "The recovery page"). Nothing of Rouh's own screens is
 used here - no script, no style, no picture, no font, no cached file - so nothing that breaks them
 can break this. It works with scripts off; the few lines of script only follow what is going on,
 write times in the reader's own clock, and take Rouh's old files out of this browser.
@@ -14,7 +14,7 @@ import html
 import time
 from urllib.parse import quote
 
-ROOT = "/rescue"
+ROOT = "/recover"
 
 
 def e(value) -> str:
@@ -105,8 +105,8 @@ SCRIPT = """
   if (!to) return;
   var was = document.body.getAttribute('data-mark');
   setInterval(function () {
-    fetch('/rescue/state', { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (s) {
-      if (to === 'rouh' ? s.running : s.mark !== was) { if (to === 'rouh') location.reload(); else location.replace('/rescue'); };
+    fetch('/recover/state', { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (s) {
+      if (to === 'rouh' ? s.running : s.mark !== was) { if (to === 'rouh') location.reload(); else location.replace('/recover'); };
     }).catch(function () {});
   }, 3000);
 }());
@@ -128,7 +128,7 @@ def whole(title: str, body: str, *, nonce: str = "", name: str = "", out: str = 
     meta = f'<noscript><meta http-equiv="refresh" content="{refresh}"></noscript>' if refresh else ""
     n = f' nonce="{e(nonce)}"' if nonce else ""
     data = (f' data-follow="{e(follow)}"' if follow else "") + (f' data-mark="{e(mark)}"' if mark else "")
-    top = f'<p class="who"><span>{e(name) + ", rescue page" if name else "Rouh rescue page"}</span></p>'
+    top = f'<p class="who"><span>{e(name) + ", recovery page" if name else "Rouh recovery page"}</span></p>'
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
             f'{meta}<title>{e(title)}</title><style{n}>{CSS}</style></head><body{data}><main>{top}{body}</main>'
@@ -200,7 +200,7 @@ def home(s: dict, *, token: str, nonce: str = "", said: str = "", wrong: bool = 
     body = (f'<h1>{e(s["headline"])}</h1>{lead}{_note(said, wrong)}{_trail(s.get("trail") or [])}'
             f'{cannot}{f"<div class=acts>{act}</div>" if act else ""}{"<h2>Other things you can do</h2>" if len(lines) > 1 else ""}'
             f'<ul class="more">{rows}</ul>')
-    return whole("Rescue page", body, nonce=nonce, name=s.get("name", ""), follow="state", mark=s.get("mark", ""), refresh=30)
+    return whole("Recovery page", body, nonce=nonce, name=s.get("name", ""), follow="state", mark=s.get("mark", ""), refresh=30)
 
 
 def sure(s: dict, what: str, *, token: str, nonce: str = "") -> str:
@@ -271,7 +271,7 @@ def sign_in(*, nonce: str = "", name: str = "", email: str = "", said: str = "",
                 f'<form method="post" action="{ROOT}/sign-in" novalidate>{hidden}<input type="hidden" name="step" value="email">'
                 f'<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" value="{e(email)}" required>'
                 f'<div class="acts"><button class="main" type="submit">Email me a code</button>{_link(ROOT + "/sign-in?with=password", "Use my password")}</div></form>'
-                + ('<p class="act"><a class="tall" href="/login?next=/rescue">Use a passkey: your fingerprint, face or screen lock</a></p>' if other else ""))
+                + ('<p class="act"><a class="tall" href="/login?next=/recover">Use a passkey: your fingerprint, face or screen lock</a></p>' if other else ""))
     return whole("Sign in to repair Rouh", body, nonce=nonce, name=name)
 
 
@@ -286,5 +286,5 @@ def not_running(s: dict, *, nonce: str = "") -> str:
     itself = "It opens here by itself when it is ready." if starting else "This page opens Rouh by itself once it runs again."
     body = (f'<h1>{e(title)}</h1><p class="lead">{e((s.get("step") or "") + " " + itself)}</p>'
             + ('<div class="bar" aria-hidden="true"><i></i></div>' if starting else "")
-            + f'<div class="acts">{_link(ROOT, "Open the rescue page", main=not starting)}</div>')
+            + f'<div class="acts">{_link(ROOT, "Open the recovery page", main=not starting)}</div>')
     return whole(title, body, nonce=nonce, name=s.get("name", ""), follow="rouh", refresh=5)

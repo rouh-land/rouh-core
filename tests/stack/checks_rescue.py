@@ -1,16 +1,16 @@
-"""CONTAINERS.md: a way into a Rouh that is broken (26 December 2026, guard/README.md "The rescue page").
+"""CONTAINERS.md: a way into a Rouh that is broken (26 December 2026, guard/README.md "The recovery page").
 
 Every row breaks this Rouh on purpose, the way one was or could be broken, and then gets back in as its owner
 would: from a browser the size of a phone, signed in through the real forms, touching nothing on the machine.
 
-    rescue.page       /rescue with a Rouh that works: its owner signs in and nobody else does, it asks for no
+    rescue.page       /recover with a Rouh that works: its owner signs in and nobody else does, it asks for no
                       file of Rouh's own, and a problem report is shown before it goes
-    rescue.screen     a script error blacks the screen out: the dead screen says so and leads to /rescue, and
+    rescue.screen     a script error blacks the screen out: the dead screen says so and leads to /recover, and
                       Rouh goes back by itself to the version whose screen opened
     rescue.files      page files missing, and one from another version: Rouh makes its files whole again
     rescue.cut-off    an update stopped while its files were being put in place, as when a computer is switched
                       off: the next start finishes it
-    rescue.stopped    Rouh's main process ended, then hung, then unable to start at all: /rescue answers in
+    rescue.stopped    Rouh's main process ended, then hung, then unable to start at all: /recover answers in
                       each, and Go back is pressed there
     rescue.release    a change of the data makes going back unsafe: that is said, nothing goes back, a release
                       nobody signed is refused, and a signed one is found and taken by itself
@@ -52,7 +52,7 @@ def _compose(s: Stack, *args: str) -> subprocess.CompletedProcess:
 
 
 def _account(s: Stack, want, limit: float, why: str) -> dict:
-    """The rescue page's own account of this Rouh, until `want` of it is true."""
+    """The recovery page's own account of this Rouh, until `want` of it is true."""
     end, got = time.time() + limit, {}
     while time.time() < end:
         with contextlib.suppress(Failed):
@@ -101,23 +101,23 @@ def _phone(s: Stack, name: str):
 
 
 def _in(s: Stack, pg, limit: float = 120) -> str:
-    """The owner, in on /rescue by the password; the page's words. A page that does not answer yet is opened again."""
+    """The owner, in on /recover by the password; the page's words. A page that does not answer yet is opened again."""
     end = time.time() + limit
     while True:
         try:
-            r = pg.goto(s.url + "/rescue", timeout=15000)
+            r = pg.goto(s.url + "/recover", timeout=15000)
             if r and r.status < 500 and pg.locator("main").count():
                 break
         except Exception as e:  # noqa: BLE001 - the port is changing hands
             if time.time() > end:
-                raise Failed(f"/rescue did not open for {int(limit)} s: {str(e)[:200]}") from None
-        expect(time.time() < end, f"/rescue did not open for {int(limit)} s; the core said: {s.logs('core', 30)[-900:]}")
+                raise Failed(f"/recover did not open for {int(limit)} s: {str(e)[:200]}") from None
+        expect(time.time() < end, f"/recover did not open for {int(limit)} s; the core said: {s.logs('core', 30)[-900:]}")
         time.sleep(2)
-    if "/rescue/sign-in" in pg.url:
-        pg.goto(s.url + "/rescue/sign-in?with=password")
+    if "/recover/sign-in" in pg.url:
+        pg.goto(s.url + "/recover/sign-in?with=password")
         pg.fill("#email", OWNER); pg.fill("#password", smoke.STACK_PASSWORD)
         pg.click("button:has-text('Sign in')")
-        expect(pg.url.rstrip("/").endswith("/rescue"), f"the owner could not sign in on the rescue page: {pg.inner_text('main')[:400]}")
+        expect(pg.url.rstrip("/").endswith("/recover"), f"the owner could not sign in on the recovery page: {pg.inner_text('main')[:400]}")
     return pg.inner_text("main")
 
 
@@ -142,15 +142,15 @@ if not U.objects.filter(username="blake").exists():
         asked = []
         pg.on("request", lambda r: asked.append(r.url))
         for who, word in (("blake@example.com", smoke.STACK_PASSWORD), (OWNER, "not-the-password")):
-            pg.goto(s.url + "/rescue/sign-in?with=password")
+            pg.goto(s.url + "/recover/sign-in?with=password")
             pg.fill("#email", who); pg.fill("#password", word)
             pg.click("button:has-text('Sign in')")
             expect("do not sign the owner" in pg.inner_text("main"), f"{who} was not turned away: {pg.inner_text('main')[:300]}")
-        r = pg.request.post(s.url + "/rescue/restart", form={"token": "x"}, headers={"Origin": s.url})
+        r = pg.request.post(s.url + "/recover/restart", form={"token": "x"}, headers={"Origin": s.url})
         expect(r.status == 403, f"a press by nobody signed in was answered {r.status}")
         words = _in(s, pg)
-        expect("Rouh works" in words, f"the rescue page of a Rouh that works said: {words[:500]}")
-        r = pg.request.post(s.url + "/rescue/restart", form={"token": "x"}, headers={"Origin": s.url})
+        expect("Rouh works" in words, f"the recovery page of a Rouh that works said: {words[:500]}")
+        r = pg.request.post(s.url + "/recover/restart", form={"token": "x"}, headers={"Origin": s.url})
         expect(r.status == 403, f"a press without the page's own token was answered {r.status}")
         pg.click("text=Report a problem")
         pre = pg.inner_text("pre")
@@ -158,9 +158,9 @@ if not U.objects.filter(username="blake").exists():
         pg.fill("#words", "The stack test")
         pg.click("button:has-text('Send the report')")
         expect("The report is saved" in pg.inner_text("main"), f"the report: {pg.inner_text('main')[:300]}")
-        others = [u for u in asked if "/rescue" not in u]
-        expect(not others, f"the rescue page asked for something else: {others[:5]}")
-        expect(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the rescue page scrolls sideways on a phone")
+        others = [u for u in asked if "/recover" not in u]
+        expect(not others, f"the recovery page asked for something else: {others[:5]}")
+        expect(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the recovery page scrolls sideways on a phone")
 
 
 @check("rescue.screen")
@@ -175,12 +175,12 @@ def rescue_screen(s: Stack) -> None:
         pg.screenshot(path=str(s.out / "rescue-dead-screen.png"))
         pg.click("#rouhDead a")
         words = pg.inner_text("main")
-        expect(pg.url.rstrip("/").endswith("/rescue") and "Rouh" in words, f"the dead screen led to {pg.url}: {words[:300]}")
+        expect(pg.url.rstrip("/").endswith("/recover") and "Rouh" in words, f"the dead screen led to {pg.url}: {words[:300]}")
         after = _account(s, lambda g: (g.get("current") or {}).get("went_back") == "auto" and g["current"].get("opened") and not g.get("going"),
                          900, "Rouh did not go back by itself")
         expect(after["current"]["label"] == good["label"], f"it went back to {after['current']}, not {good}")
         words = _in(s, pg)
-        expect("Rouh went back by itself. Nothing was lost." in words and "did not open" in words, f"the rescue page after it went back: {words[:600]}")
+        expect("Rouh went back by itself. Nothing was lost." in words and "did not open" in words, f"the recovery page after it went back: {words[:600]}")
         s.on_newest()
         _works(s, pg)
     head = s.run("guard", f"head -1 /code/{APP}").stdout
@@ -264,7 +264,7 @@ def rescue_stopped(s: Stack) -> None:
         began = time.time()
         time.sleep(5)
         words = _in(s, pg, 420)
-        print(f"      a hung Rouh: /rescue answered after {int(time.time() - began)} s: {words.splitlines()[2:3]}", flush=True)
+        print(f"      a hung Rouh: /recover answered after {int(time.time() - began)} s: {words.splitlines()[2:3]}", flush=True)
         s.on_newest()
         _works(s, pg)
         # It cannot start at all, on this machine only: no check could have seen it.
@@ -277,7 +277,7 @@ def rescue_stopped(s: Stack) -> None:
         while "Rouh is not running" not in words and time.time() < end:
             time.sleep(3)
             words = _in(s, pg, 60)
-        expect("Rouh is not running" in words, f"the rescue page of a Rouh that cannot start said: {words[:500]}")
+        expect("Rouh is not running" in words, f"the recovery page of a Rouh that cannot start said: {words[:500]}")
         pg.screenshot(path=str(s.out / "rescue-not-running.png"))
         pg.click("text=Go back to the last version that worked")
         expect("Your chats, tasks, files and settings stay" in pg.inner_text("main"), "going back does not say what happens to the data")
@@ -311,7 +311,7 @@ def rescue_release(s: Stack) -> None:
     expect("changed how your data is kept" in got["back"]["why"], f"why it is not safe: {got['back']}")
     with _phone(s, "unsafe") as pg:
         words = _in(s, pg)
-        expect("Going back is not safe now" in words and "Go back to the last version" not in words, f"the rescue page: {words[:600]}")
+        expect("Going back is not safe now" in words and "Go back to the last version" not in words, f"the recovery page: {words[:600]}")
     # A release nobody signed is not even named.
     release = f"sed -i '1i /* mended, says the stack test */' {APP}"
     r1 = up._release(s, 1, release)

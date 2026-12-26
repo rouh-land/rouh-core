@@ -15,6 +15,13 @@ built from that same code, as GitHub's tarball of a commit is (`git archive`, wh
                     Changes names it, counts what waits behind it and the security fixes among them,
                     and offers Unstuck from the protected core (checked at that check's stop)
 
+    updates.cut-off    the machine goes off as an update starts, while it is checked and while its files are put in
+                       place: this Rouh is whole on one version after each, and a newer release, published in
+                       between, comes in by itself
+    updates.repair     a release marked as a repair, in what is signed, is taken at the next look, on a day that
+                       has had its update
+    updates.phone      Update now on /recover, from a phone, on such a day: it is cut off half way and goes on by itself
+
 Every update is a run of its own (19 November 2026, `code_update.start_run`), which drives the walk
 with its tools `update_status`, `update_step` and `update_done` (rouh/worker_mcp.py). The stack's
 Claude Code is the stand-in (tests/stack/fake-claude), which cannot follow a brief, so `_drive`
@@ -127,16 +134,16 @@ SIGN = """
 import hashlib, sys
 sys.path.insert(0, "/code/rouh")
 import release_signature
-def sign(row, database=False):
+def sign(row, database=False, repair=""):
     row["number"] = "0.0.%d" % (row["version"] % 1000000)
     row["signed"] = release_signature.sign_ed25519({"kind": release_signature.KIND, "format": 1, "commit": row["commit"], "number": row["number"],
-        "since": "", "live_since": row["live_since"], "signed_at": row["released_at"], "notes": row["notes"], "database": database, "settings": False},
+        "since": "", "live_since": row["live_since"], "signed_at": row["released_at"], "notes": row["notes"], "database": database, "settings": False, "repair": repair},
         hashlib.sha256(b"rouh stack test releases").digest(), "installation")
     return row
 """
 
 
-def _release(s: Stack, n: int, script: str) -> str:
+def _release(s: Stack, n: int, script: str, repair: str = "") -> str:
     """A release built in the stand-ins from this Rouh's first commit (n=1) or the release before,
     served at standins:9021; its commit."""
     extra = '-m "Security: closes an access hole"' if n == 3 else ''
@@ -160,9 +167,9 @@ import json, sys, os
 sha = sys.argv[1]
 path = "{SERVE}/mac/code/release.json"
 old = json.load(open(path)) if os.path.exists(path) else {{"recent": []}}
-row = {{"commit": sha, "version": 20261112000000 + {n}, "released_at": "2026-11-1{n}T03:00:00Z",
-       "live_since": "2026-11-1{n - 1}T03:00:00Z", "notes": ["Stack release {n}"]}}
-sign(row)
+row = {{"commit": sha, "version": 20261112000000 + {n}, "released_at": "2026-11-{10 + n}T03:00:00Z",
+       "live_since": "2026-11-{9 + n}T03:00:00Z", "notes": ["Stack release {n}"]}}
+sign(row, repair={repair!r})
 json.dump({{"ok": True, **row, "recent": [row] + old.get("recent", [])}}, open(path, "w"))
 PY
 if ! (exec 3<>/dev/tcp/127.0.0.1/9021) 2>/dev/null; then
@@ -647,7 +654,165 @@ cat /tmp/commit-map
     expect("'to'" in said, f"the ledger does not say it followed the rewrite: {said[-300:]}")
 
 
+def _code(s: Stack) -> tuple[str, str]:
+    """The commit the code is on, and whatever is not as that commit has it."""
+    out = s.run("guard", f"{CODE} rev-parse HEAD; {CODE} status --porcelain; ls /code/.git/*.lock 2>/dev/null; true").stdout.split("\n", 1)
+    return out[0].strip(), out[1].strip()
+
+
+def _power_cut(s: Stack) -> None:
+    """The machine goes off, and is switched on again: nothing had time to end well."""
+    from checks_rescue import _compose
+
+    _compose(s, "kill", "guard", "core", "worker")
+    time.sleep(3)
+    r = _compose(s, "up", "-d", "--no-deps", "--no-recreate", "guard", "core", "worker")
+    expect(r.returncode == 0, f"the stack did not come up again: {r.stderr[-400:]}")
+
+
+def _run_going(s: Stack, why: str, limit: float = 900, other: str = "") -> str:
+    """The update's run, started by Rouh itself; not `other`, the one that was cut off."""
+    end, got = time.time() + limit, {}
+    while time.time() < end:
+        got = _updates(s)
+        run = got.get("run") or {}
+        if run.get("going") and run.get("id") != other:
+            return str(run["id"])
+        time.sleep(3)
+    raise Failed(f"{why}: no run was started: " + json.dumps({k: got.get(k) for k in ("run", "last", "current", "pending", "why_not", "mode")})[:1200])
+
+
+def _riding(s: Stack, on: bool) -> None:
+    s.manage(f"""
+from rouh import relay
+from rouh.web import firstrun
+firstrun._save(relay.owner(), connected={on})
+""")
+
+
+@check("updates.cut-off")
+def updates_cut_off(s: Stack) -> None:
+    from checks_rescue import _opened
+
+    _updated_once(s) if s.part == "updates-cut-off" else updates_rewrite(s)
+    s.on_newest()
+    _opened(s)
+    was = _code(s)[0]
+    _riding(s, True)
+    _release(s, 7, f"printf 'Exact seven.\\n' > {_OWN}/exact-seven.md\n"
+                   "git add -A && git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Exact master change seven'\n"
+                   f"printf 'New in release 7.\\n' > {_OWN}/release-7.md")
+    _post_again(s, "/api/settings/updates/mode", {"mode": "ride"})
+
+    # 1. As the update starts.
+    run = _run_going(s, "riding along to release 7")
+    _power_cut(s)
+    s.on_newest()
+    expect(_code(s) == (was, ""), f"cut off as it started, the code is not whole: {_code(s)}")
+
+    # 2. While the protected core checks the prepared release. Nobody presses anything: it goes on by itself.
+    run = _run_going(s, "after the first cut", other=run)
+    end = time.time() + 900
+    while time.time() < end and not _updates(s).get("pending"):
+        if "Next: Call update_step" in _tool(s, run, "update_status"):
+            _tool(s, run, "update_step")
+        time.sleep(0.5)
+    expect(_updates(s).get("pending"), "the update was never handed to the protected core")
+    _power_cut(s)
+    s.on_newest()
+    expect(_code(s) == (was, ""), f"cut off while it was checked, the code is not whole: {_code(s)}")
+
+    # A newer release comes out meanwhile, and 3. everything of the protected core is ended while that one's files are put in place.
+    r8 = _release(s, 8, f"printf 'New in release 8.\\n' > {_OWN}/release-8.md")
+    s.run("guard", """cat > /tmp/cut.py <<'PY'
+import json, os, signal, time
+while True:
+    try:
+        m = json.load(open("/guard/points.json")).get("moving")
+    except (OSError, ValueError):
+        m = None
+    if m:
+        open("/guard/stack-cut", "w").write(m["to"])
+        os.kill(-1, signal.SIGKILL)
+    time.sleep(0.002)
+PY
+nohup setsid python -I /tmp/cut.py >/dev/null 2>&1 &""", user="0")
+    # The run may be cut off once more by that; whichever run Rouh starts is driven, as its model would.
+    end = time.time() + 2400
+    while time.time() < end:
+        try:
+            _drive(s, "the newer release after the cuts", 600)
+        except Failed as exc:
+            print(f"      driving goes on: {str(exc)[:200]}", flush=True)
+        if (_updates(s).get("current") or {}).get("commit") == r8:
+            break
+        time.sleep(3)
+    after = _until_updated(s, r8, 1200, "the newer release after the cuts")
+    s.on_newest()
+    _opened(s, 900)
+    cut = s.run("guard", "cat /guard/stack-cut && rm /guard/stack-cut").stdout.strip()
+    expect(re.fullmatch("[0-9a-f]{40}", cut), "the files were never being put in place while it was watched")
+    expect((after.get("last") or {}).get("by") != "a press" and _code(s)[1] == "", f"after the cuts: {after.get('last')} {_code(s)}")
+    files = s.run("core", f"cat /code/{_OWN}/exact-seven.md /code/{_OWN}/release-7.md /code/{_OWN}/release-8.md; head -1 /code/README.md").stdout
+    expect(all(w in files for w in ("Exact seven", "New in release 7", "New in release 8", "this Rouh own words")), f"the release is not whole: {files}")
+    _DONE["cut-off"] = r8
+
+
+def _day_used(s: Stack) -> None:
+    """This Rouh rides along, and has had today's update."""
+    if "cut-off" not in _DONE:
+        raise Failed("updates.cut-off, which this starts from, did not pass")
+    # As Rouh's own user: written by root, the record could not be read by Rouh, which then began a new one.
+    s.manage("import os, time\nos.setgid(10001); os.setuid(10001)\nfrom rouh import code_update as u\nu._change(auto_at=time.time())")
+    _riding(s, True)
+
+
+@check("updates.repair")
+def updates_repair(s: Stack) -> None:
+    _day_used(s)
+    _release(s, 9, f"printf 'New in release 9.\\n' > {_OWN}/release-9.md")
+    time.sleep(75)
+    got = _updates(s)
+    expect(not (got.get("run") or {}).get("going") and (got.get("current") or {}).get("commit") == _DONE["cut-off"],
+           f"an ordinary release was taken on a day that had its update: {got.get('run')} {got.get('current')}")
+    r10 = _release(s, 10, f"printf 'New in release 10.\\n' > {_OWN}/release-10.md", repair="Mends a screen that stays black.")
+    _drive(s, "the repair")
+    _until_updated(s, r10, 1200, "the repair")
+    s.on_newest()
+    _DONE["repair"] = r10
+
+
+@check("updates.phone")
+def updates_phone(s: Stack) -> None:
+    from checks_rescue import _account, _compose, _in, _opened, _phone, _works
+
+    _day_used(s)
+    s.on_newest()
+    _opened(s, 900)
+    r11 = _release(s, 11, f"printf 'New in release 11.\\n' > {_OWN}/release-11.md")
+    with _phone(s, "update") as pg:
+        end = time.time() + 400
+        while "A newer version, Rouh 0.0.11" not in _in(s, pg):
+            expect(time.time() < end, f"/recover does not offer the newer release: {pg.inner_text('main')[:500]}")
+            time.sleep(5)
+        pg.click("a:has-text('Update now')")
+        expect("Your chats, tasks, files and settings stay" in pg.inner_text("main"), "updating does not say what happens to the data")
+        pg.click("button:has-text('Update now')")
+        words = _in(s, pg)
+        expect("Started" in words and "You can close it" in words, f"/recover does not say how the update goes: {words[:500]}")
+        pg.screenshot(path=str(s.out / "rescue-updating.png"))
+        time.sleep(20)
+        _compose(s, "kill", "guard")
+        _compose(s, "up", "-d", "--no-deps", "--no-recreate", "guard")
+        _account(s, lambda g: r11 in s.run("guard", f"{CODE} log -5 --format=%B").stdout and (g.get("current") or {}).get("opened")
+                 and not g.get("going"), 2400, "the update pressed on the phone did not go on after it was cut off")
+        s.on_newest()
+        _in(s, pg)
+        _works(s, pg)
+    expect("New in release 11" in s.run("core", f"cat /code/{_OWN}/release-11.md").stdout, "release 11 is not in the code")
+
+
 smoke.FINAL.update({"updates.press", "updates.ride", "updates.security-database-frontier", "updates.stuck",
-                    "updates.history-rewrite"})
+                    "updates.history-rewrite", "updates.cut-off", "updates.repair", "updates.phone"})
 smoke.LIMIT.update({"updates.press": 3600, "updates.ride": 2700, "updates.security-database-frontier": 5400,
-                    "updates.history-rewrite": 2700})
+                    "updates.history-rewrite": 2700, "updates.cut-off": 5400, "updates.repair": 2400, "updates.phone": 3600})

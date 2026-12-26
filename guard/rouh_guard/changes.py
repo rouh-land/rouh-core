@@ -31,6 +31,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -44,6 +45,10 @@ SAFE = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONF
 #: Paths whose change means the worker's program changed too.
 WORKER_PATHS = ("one/", "deploy/", "bin/", "mcp-servers.json")
 MOST_EVENTS = 200
+#: A git lock in /code this many seconds old was left by one that was cut off: Rouh's own git writes in seconds.
+LOCK_LEFT = 900
+#: The room on the disk a change needs before anything of it starts: its checks, its files, git's own copies.
+ROOM = int(os.environ.get("ROUH_GUARD_ROOM_MB", "300")) * 1024 ** 2
 
 
 def _git(*args: str, cwd: str | Path, as_rouh: bool = True, check: bool = False) -> subprocess.CompletedProcess:
@@ -53,6 +58,18 @@ def _git(*args: str, cwd: str | Path, as_rouh: bool = True, check: bool = False)
     if check and r.returncode:
         raise RuntimeError(f"git {args[0]}: {(r.stderr or r.stdout).strip()[-300:]}")
     return r
+
+
+def _unlock(git_dir: Path, older: float) -> None:
+    """Git's lock files that a stopped machine left behind, taken away: with one there, git refuses every
+    later write to what it locks. `older` seconds keep it off the lock of a git that is at work."""
+    for lock in [*git_dir.glob("*.lock"), *(git_dir / "refs").rglob("*.lock")]:
+        try:
+            if time.time() - lock.stat().st_mtime >= older:
+                lock.unlink()
+                log.warning("%s was left by a git that was cut off, and is taken away", lock)
+        except OSError:
+            continue
 
 
 def _now() -> float:
@@ -90,7 +107,10 @@ class Changes:
     def _save(self) -> None:
         self.data["events"] = self.data["events"][-MOST_EVENTS:]
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=1, ensure_ascii=False))
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(self.data, indent=1, ensure_ascii=False))
+            fh.flush()
+            os.fsync(fh.fileno())  # on the disk before it takes the old one's place, or a power cut leaves it empty
         os.chmod(tmp, 0o600)
         tmp.replace(self.file)
         self._signal()
@@ -142,8 +162,13 @@ class Changes:
         return r.stdout.strip() if r.returncode == 0 else ""
 
     def _keep(self, commit: str, n: int) -> None:
-        """The commit into the guard's own copy of the history, as undo point n."""
-        _git("fetch", "-q", str(self.code), f"{commit}:refs/points/{n}", cwd=self.history, check=True)
+        """The commit into the guard's own copy of the history, as undo point n.
+
+        A machine that stopped while the change before was put in place may have left that one here under
+        this very number, which no record names: it is replaced. Without the "+" git refused, and every
+        later change was refused with it (`updates.cut-off`, 26 December 2026)."""
+        _unlock(self.history, 0)  # only the guard writes here, one change at a time
+        _git("fetch", "-q", str(self.code), f"+{commit}:refs/points/{n}", cwd=self.history, check=True)
 
     def _move(self, commit: str) -> None:
         """/code's main to `commit`, its working files to match, nothing of anyone's lost.
@@ -156,6 +181,31 @@ class Changes:
         self._move_now(commit)
         self.data.pop("moving", None)
         self._save()
+
+    def _room(self) -> str:
+        """Why nothing may be put in place now, or "": a disk with no room stops a move half way."""
+        for where in (self.code, self.state):
+            free = shutil.disk_usage(where).free
+            if free < ROOM:
+                return (f"the disk is nearly full ({free // 1024 ** 2} MB left, and {ROOM // 1024 ** 2} MB are needed), so nothing "
+                        "was started. Make room on the computer Rouh runs on, and it is tried again.")
+        return ""
+
+    def _put(self, commit: str, n: int | None = None) -> str:
+        """`_move`, whole or not at all: what stopped it, with the version that ran before in place again, or ""."""
+        try:
+            if n is not None:
+                self._keep(commit, n)
+            self._move(commit)
+            return ""
+        except Exception as exc:  # noqa: BLE001 - no room, or a disk that fails
+            log.exception("%s could not be put in place", commit[:12])
+            said = f"{commit[:12]} could not be put in place ({str(getattr(exc, 'stderr', '') or exc).strip()[-300:]})"
+        try:
+            self._finish_move()
+        except Exception:  # noqa: BLE001 - the record says it was moving, so the next start finishes it
+            log.exception("the version before could not be put back at once; the next start does it")
+        return said
 
     def _finish_move(self) -> str:
         """A move that was cut off, brought to the undo point that should run; what was done, in words."""
@@ -269,6 +319,10 @@ class Changes:
                 return {"ok": False, "refused": "the code that runs moved on while this was being made; it is tried again later"}
             if cur and cur["commit"] == commit:
                 return {"ok": True, "point": cur, "said": "That is the code that runs already."}
+            _unlock(self.code / ".git", LOCK_LEFT)
+            full = self._room()
+            if full:
+                return {"ok": False, "refused": full}
             needs = self._needs(commit)
             if needs:
                 self.data["pending"] = [p for p in self.data["pending"] if p["commit"] != commit]
@@ -318,9 +372,13 @@ class Changes:
                     return {"ok": False, "refused": said, "failed": proof["failed"]}
                 checked["passed"] += proof["passed"]
             n = max((p["n"] for p in self.data["points"]), default=0) + 1
-            self._keep(commit, n)
             old = cur["commit"] if cur else ""
-            self._move(commit)
+            wrong = self._put(commit, n)
+            if wrong:
+                said = f"{wrong}, so it does not run. The version before runs on."
+                self._event("refused", said, commit=commit, why=why, by=by)
+                self._save()
+                return {"ok": False, "refused": said}
             point = {"n": n, "commit": commit, "at": _now(), "kind": "change", "why": why or self._subject(commit),
                      "by": by, "checked": {"passed": checked["passed"], "seconds": checked.get("seconds")},
                      "before": cur["n"] if cur else None}
@@ -358,7 +416,9 @@ class Changes:
                 kept = self._set_aside("set-aside")
                 self._event("set-aside", f"Work not committed in /code was kept on {kept}.")
             old = self.head()
-            self._move(p["commit"])
+            wrong = self._put(p["commit"])
+            if wrong:
+                return {"ok": False, "refused": wrong + ". The version that ran is still the one that runs."}
             self.data["current"] = n
             p["live"] = _now()
             who = self._restart(old, p["commit"])

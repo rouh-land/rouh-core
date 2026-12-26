@@ -172,9 +172,9 @@
   }
 
   var MODE_LINES = {
-    ride: 'Takes each new release by itself, at a quiet moment, at most once a day.',
+    ride: 'Takes each new release by itself, at a quiet moment, at most once a day. A repair comes in sooner.',
     press: 'Nothing comes in until you press Update to the newest Rouh.',
-    own: 'Never looks for releases by itself. You can still press the button.'
+    own: 'Never takes a release by itself. You can still press the button.'
   };
 
   function updatesHeadline(d) {
@@ -457,9 +457,18 @@
       }
       s.appendChild(lp);
     }
-    s.appendChild(el('p', 'settings-help', 'Every update is a run of its own that you can follow. Each change is ' +
-      'fitted to this Rouh and checked before it becomes an undo point, and the update stops at the first change that ' +
-      'cannot be taken. Database changes are rehearsed on a copy first, with a full backup and checks that existing memory is kept.'));
+    s.appendChild(el('p', 'settings-help', 'A release comes in whole, as one undo point, or not at all. ' +
+      'Before it changes the database, the database is copied.'));
+    if (d.recovery) {
+      var rec = el('p', 'settings-help');
+      rec.appendChild(document.createTextNode('If Rouh\u2019s screen ever stays black, open '));
+      var ra = el('a', '', d.recovery.replace(/^https?:\/\//, ''));
+      ra.id = 'c-chg-recovery'; ra.href = d.recovery; ra.target = '_blank'; ra.rel = 'noopener';
+      ra.setAttribute('aria-label', 'Open the recovery page, ' + ra.textContent);
+      rec.appendChild(ra);
+      rec.appendChild(document.createTextNode('. It goes back to the last version that worked, or updates. Nothing of yours is erased.'));
+      s.appendChild(rec);
+    }
     page.appendChild(s);
   }
 
@@ -483,7 +492,7 @@
       var stop = last.stopped_at;
       var t0 = last.said || 'The record above shows what came in and what is waiting.';
       if (stop && stop.purpose) t0 += ' Stopped at “' + stop.purpose + '”: ' + String(stop.reason || 'it could not be taken').replace(/\.$/, '') +
-        '. Nothing after it was taken, so this Rouh runs the code it had before it.';
+        '. A release comes in whole or not at all, so this Rouh runs on, as it was.';
       return t0;
     }
     if (!last.ok) return 'did not update to ' + (last.label || 'the newest release') + ': ' + (last.said || '');

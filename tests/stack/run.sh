@@ -92,6 +92,11 @@ settings="$work/settings.env" release="$work/release.env"
   echo "ROUH_GOOGLE_AUTH_URL=http://127.0.0.1:$google_port/o/oauth2/v2/auth"; echo "ROUH_HUE_SIGN_IN=http://127.0.0.1:$hue_port"
   echo "ROUH_TEAMS_SIGN_IN=http://127.0.0.1:$teams_port"
   echo "STACK_GOOGLE_PORT=$google_port"; echo "STACK_HUE_PORT=$hue_port"; echo "STACK_TEAMS_PORT=$teams_port"; } > "$settings"
+# updates.cut-off ends everything three times over, and an installed Rouh takes ten minutes each time to be
+# sure that an update was cut off (code_update.LOST_AFTER, RUN_IDLE_MOST): here it takes less.
+if [ "$part" = updates-cut-off ]; then
+  { echo "ROUH_CODE_UPDATE_LOST_AFTER=90"; echo "ROUH_CODE_UPDATE_RUN_IDLE=150"; } >> "$settings"
+fi
 # The weekly copy off the machine is encrypted for a key made here with the real age, which the
 # check opens it with (backup.offsite, tests/stack/checks_backup.py); without age it is not set up.
 if command -v age-keygen >/dev/null 2>&1; then

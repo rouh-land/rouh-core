@@ -1618,6 +1618,8 @@ def _greeting_fallback(user) -> str:
 
 
 async def brain(request: HttpRequest) -> HttpResponse:
+    from rouh import code_update, rescuepage
+
     user, away = await _owner_at(request, "brain")
     if away:
         return away
@@ -1631,6 +1633,10 @@ async def brain(request: HttpRequest) -> HttpResponse:
     if request.GET.get("from") == "born" and not values.get("works"):
         values["kept"] = await asyncio.to_thread(_kept_address, user)
         values["service"] = service_name()
+        # The way in when the screen is broken, told before anything breaks (Petar, 26 December 2026).
+        values["recovery"] = (await asyncio.to_thread(rescuepage.link, request.build_absolute_uri("/"))).split("://")[-1]
+        if values["recovery"]:
+            await asyncio.to_thread(code_update.know, rescuepage.KNOWN)
     return await asyncio.to_thread(_render, request, "brain", **values)
 
 
