@@ -4,7 +4,9 @@ Step 07, section 6: "What it decides, in order: may it start, what may it
 touch, what does it cost, what if it dies, who is watching it." What a run may
 touch is ``rules.py``; what happens when it dies is ``runs.py``. This file is
 whether it may start now, and, when memory runs short, closing the run left
-unwatched the longest.
+unwatched the longest, and the one loop that everything done now and then hangs
+off. What the service is using is read in ``cgroup_readings.py``; which runs are
+closed, put away and forgotten is ``run_retirement.py``.
 
 **The processor.** On 14 September Rouh's live site stopped answering for
 about 11 minutes while ten threads each held a whole processor, and nothing
@@ -38,58 +40,27 @@ the program's processes use more than ``MEMORY_ROOM`` of it, the run left
 unwatched the longest is closed, and the list says so (``closed-for-room``);
 a run somebody is watching or typing into is never closed for room. New runs
 wait while memory is that full.
-
-**What "used" means.** Not ``memory.current``. That is everything the cgroup
-is charged for, and most of it is page cache: file pages the kernel keeps
-because it has the room and drops the instant anything wants it back. On 20
-September 2026 the service read 18.8 GB of its 20 GB cap and queued a run for
-want of memory while the machine had 22.8 GB free; 15.4 GB of that 18.8 was
-file cache and the program and its runs were holding 2.6 GB between them. What
-is counted instead is what the kernel cannot take back on its own, out of
-``memory.stat``: ``anon``, ``shmem`` and ``swap``, plus the small kernel
-allocations (``kernel_stack``, ``slab``, ``sock``, ``percpu``). Both gates read
-the same number, so a run is neither made to wait nor closed for room because
-the program once read a large file.
-
-``shmem`` is shared memory: a page of a tmpfs, which is a filesystem that
-lives in memory and nowhere else. On the server ``/tmp`` is one of those, 16 GB of
-it, and the 3.1 GB of working files the runs have left in there is charged to
-this service as 3.26 GB of ``shmem``. It looks like page cache and is nothing
-like it. The kernel charges a tmpfs page to ``file``, because a filesystem is
-what it belongs to, and then keeps it on the anonymous list, because there is
-no disk behind it to write it back to: dropping the page would lose the file.
-So none of it is reclaimable, and counting it is not the same mistake as
-counting page cache. The reclaimable part of ``file`` is exactly the two file
-lists, ``inactive_file`` and ``active_file``; whatever is left of ``file``
-after those two is ``shmem``, to within a few kilobytes of the reading not
-being taken all at once. Leaving it out understated the service by 3.26 GB on
-20 September, 15% of the 20 GB cap read as free. What it costs to be wrong this
-way round is worse than the other: the cgroup had already been pushed against
-its ceiling 1,748 times and had written nothing to swap, so the kernel was
-holding the line by dropping page cache, and once there is no page cache left
-to drop it kills a process instead of making anybody wait.
-
-One thing follows from this and is not handled here: memory held as files in
-``/tmp`` is not given back by closing a run, and the sentence a queued run
-carries says a run being closed is what ends the wait. A tmpfs that is filling
-up is emptied by deleting files, not by closing runs.
+**What "used" means.** Not ``memory.current``, most of which is page cache the
+kernel drops when anything wants the room: ``cgroup_readings.py`` says what is
+counted instead, and why. Both gates read the same number, so a run is neither
+made to wait nor closed for room because the program once read a large file.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from rouh import browser_handoff
-
+# Some of these are only passed on: they were this module's own, and are still found here.
+from .cgroup_readings import (  # noqa: F401
+    FIELD_ALIASES, IN_USE_FIELDS, CpuMeter, _memory_dir, _own_cgroup, _swapped, memory_in_use,
+)
 from .costcap import CostCap
 from .listfile import epoch
 from .reaper import Reaper
-from .runs import hours
-from .views import ENDED, REAPED
+from .run_retirement import RunRetirement
 
 if TYPE_CHECKING:  # pragma: no cover
     from .program import Program
@@ -112,165 +83,9 @@ MEMORY_ROOM = 0.85
 #: has time to give its memory back.
 ROOM_PAUSE = 10.0
 #: Where cgroup v2 is mounted. Named once so the walk up in ``_memory_dir``
-#: and the derivation in ``_own_cgroup`` cannot drift apart.
+#: and the derivation in ``_own_cgroup`` cannot drift apart; both are in
+#: ``cgroup_readings.py`` and read it from here.
 CGROUP_ROOT = Path("/sys/fs/cgroup")
-#: The lines of ``memory.stat`` that are memory really in use: pages the kernel
-#: cannot take back on its own. ``anon`` is the program's and its runs' own
-#: heaps and stacks, ``shmem`` is their shared memory, and between them they
-#: are nearly all of it; the rest are small and are added when the kernel
-#: reports them. Everything left out is reclaimable, which is the whole point;
-#: the paragraph on what "used" means, at the top of this file, says why. The
-#: half of ``slab`` that is reclaimable is counted here too, which overstates
-#: by about 2% of the cap on the server; that is noise beside the 77% ``file``
-#: was adding, and not worth a second reading of the same file to take out.
-#: ``pagetables`` is left out and is the only thing that keeps this sum from
-#: agreeing exactly with ``memory.current`` less the two file lists: 17 MB of
-#: the 21 GB cap on the server, which is noise of the same kind.
-IN_USE_FIELDS = ("anon", "shmem", "swap", "kernel_stack", "slab", "sock", "percpu")
-#: Where a kernel or a cgroup version calls the same field something else.
-#: cgroup v2 says ``shmem``; ``shm`` is read as the same thing rather than
-#: silently as nothing, because reading shared memory as zero is the fault
-#: being fixed here.
-FIELD_ALIASES = {"shmem": "shm"}
-
-
-class CpuMeter:
-    """How much of the processor the program's service uses, as a share of its limit."""
-
-    def __init__(self, cgroup: Path | None = None, *, named: str = "") -> None:
-        self.dir = cgroup if cgroup is not None else _own_cgroup(named)
-        self._last: tuple[float, int] | None = None
-        self.value: float | None = None
-
-    def limit(self) -> float:
-        """How many processors' worth the service may use."""
-        try:
-            quota, period = (self.dir / "cpu.max").read_text().split()
-            if quota != "max":
-                return int(quota) / int(period)
-        except (OSError, ValueError, AttributeError):
-            pass
-        return float(os.cpu_count() or 1)
-
-    def sample(self) -> float | None:
-        if self.dir is None:
-            return None
-        try:
-            stat = (self.dir / "cpu.stat").read_text()
-            usage = int(next(line.split()[1] for line in stat.splitlines()
-                             if line.startswith("usage_usec")))
-        except (OSError, StopIteration, ValueError, IndexError):
-            return None
-        now = time.monotonic()
-        if self._last is not None and now > self._last[0]:
-            used = (usage - self._last[1]) / 1e6 / (now - self._last[0])
-            self.value = used / self.limit()
-        self._last = (now, usage)
-        return self.value
-
-
-def _own_cgroup(named: str = "") -> Path | None:
-    """The cgroup the processor and memory gates read, or None for neither.
-
-    ``named`` is the ``cgroup`` setting: a folder said by hand, for a program
-    in a throwaway world that must not be told what the whole machine is
-    doing. A folder with no ``cpu.stat`` in it is no cgroup, and both gates
-    are off.
-    """
-    if named:
-        path = Path(named)
-        return path if (path / "cpu.stat").exists() else None
-    try:
-        for line in Path("/proc/self/cgroup").read_text().splitlines():
-            if line.startswith("0::"):
-                path = CGROUP_ROOT / line[3:].lstrip("/")
-                if (path / "cpu.stat").exists():
-                    return path
-    except OSError:
-        pass
-    return None
-
-
-def _memory_dir(cgroup: Path) -> Path:
-    """The nearest cgroup from here upwards that says anything about memory.
-
-    The service has ``Delegate=yes`` and the holders make a ``run-<id>``
-    cgroup under it for every run (``holder.Holder._make_box``). Those
-    children get no memory controller of their own unless somebody turns one
-    on, so a process sitting in one has no memory files beside it, while the
-    service's - one level up, and hierarchical, so they cover every run at
-    once - say exactly what is wanted. Walking up finds them either way.
-
-    The walk stops at ``/sys/fs/cgroup``, and a folder said by hand that is
-    not under it at all is left where it is: a throwaway world in a test must
-    never end up reading the real service.
-    """
-    here = cgroup
-    while not (here / "memory.stat").exists() and not (here / "memory.current").exists():
-        if here == CGROUP_ROOT or CGROUP_ROOT not in here.parents:
-            return cgroup
-        here = here.parent
-    return here
-
-
-def _swapped(cgroup: Path) -> int:
-    """What the cgroup has pushed out to swap, in bytes, or 0 if it cannot say.
-
-    cgroup v1 put a ``swap`` line in ``memory.stat``; v2 keeps the number in a
-    file of its own, and a machine built without swap at all - which the server is
-    - has neither. Nothing to read means nothing swapped.
-    """
-    try:
-        return int((cgroup / "memory.swap.current").read_text())
-    except (OSError, ValueError):
-        return 0
-
-
-def memory_in_use(cgroup: Path) -> int | None:
-    """Bytes the cgroup really holds, from ``memory.stat``, or None if it cannot say.
-
-    ``memory.current`` is the wrong number to gate on: it is everything the
-    cgroup is charged for, page cache included, and page cache is reclaimable -
-    the kernel drops those file pages the moment anything needs the room. On
-    20 September 2026 that read 88% of the service's 20 GB cap and queued run
-    52295e1b, "Fetch Telegram chat id", on a machine with 22.8 GB free; 15.4
-    of the 18.8 GB was file cache and the program's own memory was 2.6 GB. So
-    what is summed here is what the kernel cannot take back on its own.
-
-    Shared memory is part of that, and was left out until 20 September: a
-    tmpfs page is charged to ``file`` and so looked like page cache, while the
-    kernel keeps it on the anonymous list and reclaims none of it. On the server
-    that was 3.26 GB the gate could not see, 15% of the cap, and it is the
-    runs' own working files in ``/tmp``, which is a filesystem in memory. What
-    ``file`` holds beyond the two file lists, ``inactive_file`` and
-    ``active_file``, is exactly this.
-
-    None is the honest answer when ``memory.stat`` is missing or says nothing
-    about ``anon``; the caller falls back to ``memory.current`` rather than
-    guess, because overstating makes runs wait and waiting is the safe way to
-    be wrong.
-    """
-    try:
-        text = (cgroup / "memory.stat").read_text()
-    except OSError:
-        return None
-    fields: dict[str, str] = {}
-    for line in text.splitlines():
-        name, _, value = line.partition(" ")
-        fields[name] = value
-    for name, other in FIELD_ALIASES.items():
-        if name not in fields and other in fields:
-            fields[name] = fields[other]
-    if "anon" not in fields:
-        return None
-    total = 0
-    try:
-        for name in IN_USE_FIELDS:
-            if name in fields:
-                total += int(fields[name])
-    except ValueError:
-        return None
-    return total if "swap" in fields else total + _swapped(cgroup)
 
 
 def _paths(given) -> set[str]:
@@ -317,7 +132,7 @@ def _rounded(share: float) -> str:
     return f"{round(share * 20) / 20:.0%}"
 
 
-class Scheduler:
+class Scheduler(RunRetirement):
     def __init__(self, program: "Program", *, meter: CpuMeter | None = None) -> None:
         self.p = program
         self.s = program.settings
@@ -534,251 +349,6 @@ class Scheduler:
             if behind:
                 body["behind"] = behind
             self.p.list.append("run.queued", run=run["id"], body=body)
-
-    async def close_idle(self) -> None:
-        """Close runs of Claude Code that finished and have sat unwatched for a while.
-
-        Off by default since D49: every run stays open until the person closes
-        it. ``ONE_IDLE_CLOSE`` still sets a time, for a machine with less memory.
-        """
-        if self.s.idle_close <= 0:
-            return
-        now = time.time()
-        for run in list(self.p.views.runs.values()):
-            if run["kind"] != "agent" or run["state"] != "idle":
-                continue
-            if run.get("watchers") or run.get("driver") or self.p.runs.pending.get(run["id"]):
-                continue
-            if now - epoch(run["last_at"]) < self.s.idle_close:
-                continue
-            holding = await self.p.runs.holds_work(run)
-            if holding:
-                # Closing it would throw that work away. Said out loud, so that
-                # a run which is never closed is as easy to explain as one that is.
-                log.info("not closing idle run %s: %s", run["id"], holding)
-                continue
-            log.info("closing run %s: idle and unwatched, and it holds nothing "
-                     "that is not on %s", run["id"], run.get("target") or "main")
-            try:
-                await self.p.runs.stop(run["id"], by="program", how="closed-idle",
-                                       source="the scheduler's idle sweep")
-            except Exception:
-                log.exception("could not close idle run %s", run["id"])
-
-    # -- garbage collection (fr_61710d502d1c) -----------------------------------------
-    #
-    # Petar, 5 October 2026: "Every run that was successful should have a green
-    # status and be archived. The Claude code and all its sub-processes and
-    # browsers should be closed after 6 hours." Two sweeps, on this loop
-    # because it is the one already running when nothing else is.
-    #
-    # Stopping a run is what closes everything it started: its holder empties
-    # the run's own cgroup (``holder.py``), which no process in it can escape,
-    # however it detached, so a Playwright MCP and every Chromium behind it go
-    # with the Claude Code that started them. What escaped the box altogether
-    # is the reaper's (``reaper.py``).
-
-    #: The most runs archived in one pass, so the first pass after this landed,
-    #: with every run that ever ended done to put away, is a trickle of list
-    #: entries rather than a flood to every screen at once.
-    ARCHIVE_BATCH = 20
-
-    async def close_overdue(self) -> None:
-        """Stop every run that nothing has happened in for longer than a run may sit.
-
-        Petar, 30 October 2026: "the 6h limit should be after the run has
-        completed and has not been moving ... not 6h after the run has
-        started". So the limit is counted from the run's last activity
-        (``last_at``): every tool call opened or closed, a sub-agent's as much
-        as its own, a turn ended or woken, a background command or monitor
-        reporting back, a message said to it. A run that is working is never
-        stopped by this, however long it has been going; only one that has
-        been still for the whole of ``run_lifetime`` is. It ends ``reaped``
-        (``views.ended_state``), which every screen calls Cleaned up: not a
-        success and not a crash. Its checkout is kept if it holds anything,
-        and the run is not archived, so it stays in view to be looked at.
-
-        Two waits, both short. A run saving its work is landing it on main this
-        instant, and a run a person has taken over is in their hands; either is
-        stopped the moment that is over.
-        """
-        limit = self.s.run_lifetime
-        if limit <= 0:
-            return
-        now = time.time()
-        runs = self.p.runs
-        for run in list(self.p.views.runs.values()):
-            if run["kind"] != "agent" or run["state"] in ENDED or run["state"] in ("queued", "saving"):
-                continue
-            if self.p.terminals.get(run["id"]) is None or runs.launching(run["id"]):
-                continue  # no process to be alive, or one being started this instant
-            if run["id"] in runs.stopping or run["id"] in runs.takeovers:
-                continue
-            if self.s.archive_after >= 0 and self.succeeded(run, now, batch=False):
-                # A success past the limit is put away as a success, green,
-                # by ``archive_succeeded``, never cleaned up as if it were
-                # stuck. On the day this shipped every run that had finished
-                # well and sat at its prompt for more than six hours was both.
-                continue
-            since = (run.get("last_at") or run.get("launched_at") or run.get("started_at")
-                     or run["requested_at"])
-            if now - epoch(since) < limit:
-                continue
-            log.info("cleaning up run %s: nothing has happened in it for %s",
-                     run["id"], hours(now - epoch(since)))
-            try:
-                await runs.stop(run["id"], by="program", how=REAPED,
-                                source="the scheduler's run lifetime")
-            except Exception:
-                log.exception("could not clean up run %s", run["id"])
-
-    async def end_stale_pauses(self) -> None:
-        """See to every paused run nothing is waking: finished, waiting, or to be woken.
-
-        A run that ended a turn on what it started is working, and is left alone while anything at
-        all happens in it. Once it is quiet:
-
-        - its closing words are its finished report and only its own commands still run: it is over
-          after ``pause_silence_commands``, saved and reported as done (``Runs.end_stale_pause``);
-        - nothing is half written and it waits on its own commands: it is waiting for something
-          outside, and its chat is told once (``Runs.say_waiting``); with all it made on main it is
-          also no longer counted as at work;
-        - nothing has woken it for ``pause_silence``: it is woken to look for itself
-          (``Runs.wake_waiting``), and only after ``pause_wakes`` of those in a row is its turn
-          called over.
-
-        The person's own session is never written to: its turn is only called over.
-        """
-        limit = self.s.pause_silence
-        if limit <= 0:
-            return
-        now = time.time()
-        runs = self.p.views.runs
-        self._looked_left = {k: v for k, v in self._looked_left.items() if (runs.get(k) or {}).get("waiting_on")}
-        for run in list(runs.values()):
-            run_id = run["id"]
-            if run["kind"] != "agent" or run["state"] in ENDED or not run.get("waiting_on"):
-                continue
-            if run_id in self.p.runs.stopping or run_id in self.p.runs.takeovers:
-                continue
-            silent = now - epoch(run["last_at"])
-            short = self.s.pause_silence_commands
-            finished = bool(run.get("commands_only") and run.get("paused_report") and 0 < short <= silent)
-            try:
-                if finished or (silent >= limit and (
-                        run.get("interactive") or int(run.get("wakes") or 0) >= self.s.pause_wakes)):
-                    log.info("run %s has waited %s on %s; ending its turn (%s)", run_id, hours(silent),
-                             ", ".join(run["waiting_on"]), "its report is written" if finished else "nothing came")
-                    await self.p.runs.end_stale_pause(run_id, silent_for=silent, finished=finished)
-                elif run.get("interactive") or run.get("question"):
-                    continue
-                elif silent >= limit:
-                    log.info("run %s has waited %s on %s; waking it", run_id, hours(silent),
-                             ", ".join(run["waiting_on"]))
-                    self.p.runs.wake_waiting(run_id, silent_for=silent)
-                elif (run.get("commands_only") and not run.get("quiet")
-                        and 0 < self.s.waiting_said_after <= silent
-                        and now - self._looked_left.get(run_id, 0.0) >= 60):
-                    # Asked of git at most once a minute for each run, not on every tick.
-                    self._looked_left[run_id] = now
-                    left = await self.p.runs.what_is_left(run)
-                    if left and not left.get("dirty"):
-                        self.p.runs.say_waiting(run_id, saved=not left.get("unsaved"))
-            except Exception:
-                log.exception("could not see to the pause of run %s", run_id)
-
-    def succeeded(self, run: dict, now: float, *, batch: bool = True) -> bool:
-        """Whether this run is a success the program should put away now.
-
-        A run that ended **done** is one: its work is on main, or it had none,
-        and nothing of it was left behind (``views.ended_state``). So is a run
-        of Claude Code at its prompt whose last turn ended well
-        (``succeeded_at``: landed and live, or nothing to save and nothing
-        left) once ``archive_after`` has passed with nothing happening, nobody
-        at its terminal and nothing waiting for it. The person's own session is
-        theirs to close and is never put away open.
-
-        ``batch`` False asks only whether it is a success at all, whatever the
-        wait: ``close_overdue`` leaves those to this rather than reaping them.
-        """
-        if run.get("archived") or run.get("archive_settled"):
-            return False
-        if run["state"] == "done":
-            return True
-        if (run["state"] != "idle" or run["kind"] != "agent" or run.get("interactive")
-                or not run.get("succeeded_at") or run.get("api_error") or run.get("stalled")):
-            # A turn an API error cut off is never a success to put away, nor one that was called over
-            # while it still waited for something.
-            return False
-        if batch and now - epoch(run["succeeded_at"]) < self.s.archive_after:
-            return False
-        if run.get("commands_left_at") and now - epoch(run["commands_left_at"]) < self.s.commands_left_wait:
-            # Its turn ended on its own commands still running, and putting it away would end them.
-            return False
-        if batch and run.get("commands_left_at") and not run.get("left_asked"):
-            # They still run: it is asked whether its work needs them (`archive_succeeded`), never closed
-            # over them unasked. Run bb93d824, 25 December 2026, was, and nothing was left to wake it.
-            return False
-        if (run.get("question") or run.get("conflict") or run.get("watchers")
-                or run.get("driver") or self.p.runs.pending.get(run["id"])
-                or run["id"] in self.p.runs.takeovers):
-            return False
-        # Finished its turn by handing a step to the live browser: it is
-        # waiting on the person, not done (rouh/browser_handoff.py).
-        return browser_handoff.find(run.get("last_message")) is None
-
-    def left_unasked(self, run: dict, now: float) -> bool:
-        """Whether a finished run would be put away now but for a command it left running that it
-        has not been asked about."""
-        return (bool(run.get("commands_left_at")) and not run.get("left_asked")
-                and self.p.terminals.get(run["id"]) is not None
-                and self.succeeded({**run, "left_asked": True}, now))
-
-    async def archive_succeeded(self) -> None:
-        """Put away every run that succeeded: closed, green, and archived.
-
-        A run open at its prompt is closed down the archive's own path, so it
-        ends done, which is the green on every screen, and its checkout goes
-        once nothing in it is unsaved. Archived is out of the way and not gone:
-        "Archived too" in the program's list and "Show archived" in Rouh's
-        bring it back, and a message to it carries it on and brings it back by
-        itself (``Runs._unarchive``). A run somebody brought back is never put
-        away again until it is started again (``archive_settled``).
-        """
-        if self.s.archive_after < 0:
-            return
-        now = time.time()
-        done = 0
-        for run in sorted(self.p.views.runs.values(), key=lambda r: r["requested_at"]):
-            if done >= self.ARCHIVE_BATCH:
-                return
-            if self.left_unasked(run, now):
-                self.p.runs.ask_left(run["id"])
-                continue
-            if not self.succeeded(run, now):
-                continue
-            done += 1
-            if run["state"] != "done":
-                log.info("archiving run %s: its last turn ended well", run["id"])
-            try:
-                await self.p.runs.archive(run["id"], by="program", how="succeeded")
-            except Exception:
-                log.exception("could not archive run %s", run["id"])
-
-    async def forget_due(self) -> None:
-        """Forget every ended run whose person asked for it once it ended (`one forget
-        --when-ended`), as soon as its wait after the end is over."""
-        now = time.time()
-        for run in list(self.p.views.runs.values()):
-            after = run.get("forget_after")
-            if after is None or run["state"] not in ENDED or not run.get("ended_at"):
-                continue
-            if now - epoch(run["ended_at"]) < after:
-                continue
-            try:
-                await self.p.runs.forget(run["id"], by="program")
-            except Exception:
-                log.exception("could not forget run %s", run["id"])
 
     # -- memory (D49) ------------------------------------------------------------------
 
