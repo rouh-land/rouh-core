@@ -410,6 +410,9 @@ LONGEST = 400
 #: name. A step (`56-01.x`) is not one, and has no number of its own.
 _NUMBERED = re.compile(r"^(\d+)\.")
 
+#: A task or a step by its number and nothing else: `197`, `197-09`, `197-9`, `98-23-01`.
+_CALLED = re.compile(r"^\d{1,6}(?:-\d{1,3}){0,4}$")
+
 
 def name_of(kind: str, ident: str, folder: str = "") -> str:
     """What one object is called in an address: its folder, or its id."""
@@ -468,7 +471,13 @@ def at(kind: str, name: str):
               "chat": store.get_chat, "run": store.get_run,
               "artifact": store.get_artifact}[kind]
     try:
-        return getter(name)
+        row = getter(name)
+        if row is None and kind == "task" and _CALLED.match(name):
+            # By its number alone, `/task/197-09` or `/task/197`, as a link in an answer is often
+            # written: found as a number typed into the search is. Until 26 December 2026 such a link
+            # was drawn like any other and led nowhere ("a lot of the links have broken").
+            row = store.task_called([int(part) for part in name.split("-")])
+        return row
     except Exception:
         log.exception("could not look up %s %s", kind, name)
         return None
