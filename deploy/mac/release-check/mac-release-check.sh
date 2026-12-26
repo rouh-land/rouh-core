@@ -239,7 +239,7 @@ id -Gn | tr ' ' '\n' | grep -qx admin || refuse "it needs an account that may ad
 found="$(rouh_here)" && refuse "$found. This check removes what it installs, so it only runs on a Mac without Rouh. Use another Mac."
 chip="$(uname -m)"; FACTS="macos=$os chip=$chip memory_gb=$mem free_gb=$free model=$(sysctl -n hw.model)"
 
-bold "The Rouh for Mac check: about 40 minutes, with you there for about 20."
+bold "The Rouh for Mac check: about 40 minutes, with you there for about 10."
 echo "  - you set Rouh up in the app, as a stranger would; this window watches, times and checks it"
 echo "  - it reads none of your files, and takes Rouh off again at the end"
 echo "  - you need: an email address with no rouh.land account yet, an Anthropic or OpenAI API key,"

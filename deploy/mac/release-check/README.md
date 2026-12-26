@@ -46,13 +46,15 @@ A person adds what a script cannot: a restart with Rouh installed (`--keep` leav
 
 ## How far the check itself is proved
 
-On GitHub's Intel Macs (macOS 15), 26 December 2026, with Rouh for Mac 0.5.29 from rouh.land:
+On GitHub's Intel Macs, 26 December 2026, with a robot doing the person's part in the released app (`tests/install/mac_install.py`, started by hand: Actions, Mac install):
 
-- **Refusals:** beside a start item, an app or a folder of Rouh's it did not start and changed nothing, and `--undo` removed nothing.
-- **The first steps:** the download, Apple's approval, the app put in Applications and opened.
-- **Stopped there, taken off:** the app and its settings were gone afterwards, and the folders listed before and after differed only by the result file and macOS's own files.
-- **The Linux:** Rouh's Linux machine starts on such a Mac with the app's own tools.
+- **The whole of it**, macOS 15, Rouh for Mac 0.5.30: from the download to a right AI answer in the chat in 39 minutes, with a really emailed code and a real key, then everything taken off. 20 passed, sleep skipped.
+- **To Rouh answering**, macOS 15 and 26: 15 of 15, set up and taken off.
+- **Cut off and undone** with `--undo`, also with a Rouh that had an owner and a key.
+- **Refusals:** beside a start item, an app or a folder of Rouh's it did not start and changed nothing.
 
-There the app itself quit unexpectedly within a minute of its first opening, so nothing after that is proved: the setup, the checks of a running Rouh, removing a Rouh that has been set up, `--undo` after a cut-off run, the reply being seen (its question to the database was tried on a made-up one), and sleep. The reason for that crash is not known yet.
+Not proved: an Apple-chip Mac (GitHub's cannot run Rouh's Linux: virtualisation inside theirs is not supported), macOS's own window for the password (the robot's Mac lets it through), and sleep.
 
-GitHub's Apple-chip Macs cannot run Rouh's Linux at all: virtualisation inside theirs is not supported. Its ordinary Intel Macs cost nothing for this public repository.
+GitHub's ordinary Macs cost nothing for this public repository. On them the app sometimes says "Rouh is not answering yet" after the code or the key, for they are slow; pressing the button again goes on.
+
+What it found at first: Rouh for Mac 0.4.0 to 0.5.29 stopped at its first window on a Mac whose graphics chip macOS 15 does not know, such as a virtual one. Fixed in 0.5.30.
