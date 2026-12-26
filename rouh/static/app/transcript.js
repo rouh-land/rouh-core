@@ -839,7 +839,8 @@ function copyFrom(b, text, said) {
   if (!text) return;
   // An answer's own Copy also puts its look on the clipboard (`rouh/first_smooth.py`, copy_rich).
   var rich = window.RouhSmooth ? window.RouhSmooth.rich(b, text) : null;
-  (rich || copyText(text)).then(function () { copied(b, said); })
+  // The blanks still empty in it are named (`rouh/first_hour.py`, copy_blanks).
+  (rich || copyText(text)).then(function () { copied(b, said); if (window.RouhHour) window.RouhHour.blanks(b, text); })
     .catch(function (err) { notify(err.message, { tone: 'error' }); });
 }
 

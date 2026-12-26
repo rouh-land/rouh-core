@@ -31214,6 +31214,195 @@
    "line": "More of what it learned",
    "area": "settings",
    "where": "at the foot of the notes on Mini Me in Settings"
+  },
+  "n85-help": {
+   "at": [
+    ".hou-help"
+   ],
+   "name": "Take me through it in a chat",
+   "say": "Opens a new chat with a request to be taken through this connection one step at a time, with the steps of this page in it. Nothing is sent until you send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Be taken through a connection",
+   "area": "settings",
+   "where": "at the top of a connection that is not set up, in Settings, Connections"
+  },
+  "n85-try": {
+   "at": [
+    ".hou-try"
+   ],
+   "name": "Try it now",
+   "own_name": true,
+   "say": "Puts this question in a new chat's message box, for you to send. It is there once, after a connection starts working.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Ask something with a new connection",
+   "area": "settings",
+   "where": "at the top of a connection that has just started working"
+  },
+  "n85-intro": {
+   "at": [
+    ".hou-intro"
+   ],
+   "name": "Introduce yourself to Rouh",
+   "say": "Opens a new chat with a short introduction to fill in: where you live, what you do, who you talk about and what you want help with. Tab goes from blank to blank, and nothing is sent until you send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Tell Rouh who you are",
+   "area": "settings",
+   "where": "beside Save on About You, in Settings"
+  },
+  "n85-questions": {
+   "at": [
+    ".hou-asks_you"
+   ],
+   "name": "Answer Rouh's questions",
+   "own_name": true,
+   "say": "Puts each question of this answer in your message box with a place for your answer. Tab goes to the next one.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Answer several questions in their places",
+   "area": "chat",
+   "where": "under an answer that ends with several questions"
+  },
+  "n85-tongue": {
+   "at": [
+    ".hou-other_tongue"
+   ],
+   "name": "Ask for it in your language",
+   "own_name": true,
+   "say": "Writes a request in your message box to say this answer again in the language you wrote in, and to go on in it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Ask for the answer in your own language",
+   "area": "chat",
+   "where": "under an answer in another language than your message"
+  },
+  "n85-time": {
+   "at": [
+    ".hou-time"
+   ],
+   "name": "Start a timer",
+   "own_name": true,
+   "say": "Starts a countdown of this length over the message box, and rings when it ends, while Rouh is open.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Start a timer from a step",
+   "area": "chat",
+   "where": "on a time in the steps of an answer"
+  },
+  "n85-pause": {
+   "at": [
+    ".hou-hold"
+   ],
+   "name": "Pause the timer",
+   "own_name": true,
+   "say": "Holds the countdown where it is, so a step can wait while you do something else. Pressing Go on carries on from the same second.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Pause or go on with a timer",
+   "area": "chat",
+   "where": "on a running timer, over the message box"
+  },
+  "n85-stop": {
+   "at": [
+    ".hou-stop"
+   ],
+   "name": "Stop the timer",
+   "own_name": true,
+   "say": "Ends this countdown and takes its line away from over your message box. After this nothing rings, and other countdowns keep running.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "End a countdown early",
+   "area": "chat",
+   "where": "on a timer, over the message box"
+  },
+  "n85-sum": {
+   "at": [
+    ".select-ask.hou-sum"
+   ],
+   "name": "Total of the selected numbers",
+   "own_name": true,
+   "say": "Adds up what you marked in an answer and says the average beside it, so you need no calculator. Pressing it puts the sum on your clipboard, ready to paste.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Total and average of selected numbers",
+   "area": "chat",
+   "where": "beside numbers you select in an answer"
+  },
+  "n85-name": {
+   "at": [
+    ".hou-name-go"
+   ],
+   "name": "Keep the name you gave",
+   "say": "Saves the name from your message as your nickname, which is what Rouh calls you in every chat. You can change it in About You.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Keep what Rouh calls you",
+   "area": "chat",
+   "where": "over the message box, after you write what to call you"
+  },
+  "n85-again": {
+   "at": [
+    ".hou-begin_again-go"
+   ],
+   "name": "Write the rest",
+   "say": "Writes the rest of a message you sent before that began the same way. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Write the rest of an earlier message",
+   "area": "chat",
+   "where": "over the message box, while you begin a message you wrote before"
+  },
+  "n85-clock": {
+   "at": [
+    ".hou-time_typed-go"
+   ],
+   "name": "Write the clock time in",
+   "say": "Writes the time it will be after your words. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Turn in 45 minutes into an hour of the day",
+   "area": "chat",
+   "where": "over the message box, after words such as in 45 minutes"
+  },
+  "n85-emoji": {
+   "at": [
+    ".hou-emoji_typed-go"
+   ],
+   "name": "Write the emoji",
+   "say": "Puts the emoji in the place of the colon and its word. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Write an emoji from its word",
+   "area": "chat",
+   "where": "over the message box, after a colon and a word"
+  },
+  "n85-mine": {
+   "at": [
+    ".hou-mine_typed-go"
+   ],
+   "name": "Write your own in",
+   "say": "Writes your own email, name or company from About You after your words. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Write your email, name or company",
+   "area": "chat",
+   "where": "over the message box, after words such as my email is"
   }
  },
  "aside": {

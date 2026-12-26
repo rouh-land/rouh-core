@@ -10690,6 +10690,418 @@
     "rouh/migrations/0338_mini_me_nothing.py",
     "designs/mini-me/**"
    ]
+  },
+  "n85-conn-plain": {
+   "name": "Connections say what you can do with them",
+   "what": "On Connections each row says in plain words what Rouh can do for you once it is connected, instead of naming its parts.",
+   "switch": "conn_plain",
+   "signals": {
+    "events": {
+     "opened": "You opened a connection from its plain words"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n85-name-case": {
+   "name": "Your name is written as a name",
+   "what": "A name typed on About You in small letters or in all capitals is written with its capital letters; put it back and it stays as you wrote it.",
+   "switch": "name_case",
+   "signals": {
+    "events": {
+     "fixed": "A name you typed was given its capital letters"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n85-pill-words": {
+   "name": "How much a message sends, said in words",
+   "what": "On a phone the line under a new chat's name says how many words Rouh reads with each message, instead of a bare number.",
+   "switch": "pill_words",
+   "signals": {
+    "events": {
+     "opened": "You opened what a chat reads from its words count"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/reading.js"
+   ]
+  },
+  "n85-prompt-copy": {
+   "name": "A copied command runs as it is",
+   "what": "Copy on a command takes only the command, without the $ sign before it and without the lines the example shows it answering.",
+   "switch": "prompt_copy",
+   "signals": {
+    "events": {
+     "copied": "You copied a command without its $ sign"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cards.js"
+   ]
+  },
+  "n85-code-wrap": {
+   "name": "A long command can be read whole",
+   "what": "A command of a line or three that is wider than its box goes on to the next line on the screen, instead of running out of sight; Copy still takes it as one line.",
+   "switch": "code_wrap",
+   "signals": {
+    "events": {
+     "read": "A long command was on your screen, whole"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n85-conn-state": {
+   "name": "Each connection says if it works, or what it needs",
+   "what": "On Connections a row says Connected, or what needs attention, or whether it is quick to set up and what to have at hand.",
+   "switch": "conn_state",
+   "signals": {
+    "events": {
+     "opened": "You opened a connection from what its row says"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css"
+   ]
+  },
+  "n85-conn-ready": {
+   "name": "Just connected: the first things to ask",
+   "what": "The moment a connection starts working its page offers two things to ask with it, and one press puts one in your message box.",
+   "switch": "conn_ready",
+   "signals": {
+    "events": {
+     "shown": "A connection just started working, and its page offered something to ask",
+     "tried": "You put a first question for a new connection in your message box"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-call-me": {
+   "name": "Tell Rouh your name once",
+   "what": "Write \"call me Maria\" in a message, and one press makes it what Rouh calls you everywhere.",
+   "switch": "call_me",
+   "signals": {
+    "events": {
+     "shown": "You wrote what to call you, and Rouh offered to keep it",
+     "saved": "You kept the name Rouh calls you, from a message"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-copy-blanks": {
+   "name": "Copy says which blanks are still empty",
+   "what": "Copy a draft with blanks not filled in, and Rouh names them, so it is not sent with [date] in it.",
+   "switch": "copy_blanks",
+   "signals": {
+    "events": {
+     "seen": "You copied a draft, and its empty blanks were named"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/transcript.js"
+   ]
+  },
+  "n85-other-tongue": {
+   "name": "An answer in another language says so",
+   "what": "When Rouh answers in another language than the one you wrote in, one press writes the request to say it in yours.",
+   "switch": "other_tongue",
+   "signals": {
+    "events": {
+     "seen": "An answer in another language than yours said so",
+     "asked": "You asked for an answer in your own language"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-asks-you": {
+   "name": "Answer Rouh's questions one by one",
+   "what": "When Rouh ends with several questions, one press puts them in your message box, each with its place for the answer.",
+   "switch": "asks_you",
+   "signals": {
+    "events": {
+     "opened": "You answered Rouh's questions in their places"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-my-intro": {
+   "name": "Introduce yourself to Rouh",
+   "what": "On About You, one press puts a short introduction in your message box with blanks for what Rouh should know about you.",
+   "switch": "my_intro",
+   "signals": {
+    "events": {
+     "opened": "You opened an introduction to fill in"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-timer-press": {
+   "name": "Press a time in the steps to start a timer",
+   "what": "A time in steps Rouh gave you, such as simmer for 20 minutes, can be pressed: it counts down over your message box, and rings.",
+   "switch": "timer_press",
+   "signals": {
+    "events": {
+     "started": "You started a timer from a step"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-numbers-sum": {
+   "name": "Select numbers for their total and average",
+   "what": "Select numbers in a table or a list of an answer, and their total and average show beside them; press to copy the total.",
+   "switch": "numbers_sum",
+   "signals": {
+    "events": {
+     "shown": "You selected numbers and saw their total",
+     "copied": "You copied the total of numbers you selected"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-conn-help": {
+   "name": "Rouh takes you through a connection",
+   "what": "On a connection that is not set up, one press writes a request to be taken through its steps one at a time, with those steps in it.",
+   "switch": "conn_help",
+   "signals": {
+    "events": {
+     "opened": "You asked Rouh to take you through a connection"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-begin-again": {
+   "name": "Begin a message you wrote before, and Tab writes the rest",
+   "what": "Begin a message as you began one before, and its rest is offered over the box; Tab writes it.",
+   "switch": "begin_again",
+   "signals": {
+    "events": {
+     "written": "Tab wrote the rest of a message you had written before"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-time-typed": {
+   "name": "Type in 45 minutes, and get the clock time",
+   "what": "After in 45 minutes or in two hours, the time it will be shows over the box, and Tab writes it in.",
+   "switch": "time_typed",
+   "signals": {
+    "events": {
+     "written": "Tab wrote the clock time of words such as in 45 minutes"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-fence-enter": {
+   "name": "Enter makes a new line inside code",
+   "what": "While you write between ``` marks, Enter makes a new line instead of sending half of it.",
+   "switch": "fence_enter",
+   "signals": {
+    "events": {
+     "written": "Enter made a new line inside code you were writing"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n85-emoji-typed": {
+   "name": "Type :smile and Tab for an emoji",
+   "what": "Type a colon and a word, such as :thanks, and Tab writes the emoji.",
+   "switch": "emoji_typed",
+   "signals": {
+    "events": {
+     "written": "Tab wrote an emoji from its word"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n85-mine-typed": {
+   "name": "Type my email is, and Tab writes it",
+   "what": "After my email is, my name is or my company is, Tab writes your own from About You.",
+   "switch": "mine_typed",
+   "signals": {
+    "events": {
+     "written": "Tab wrote your own email, name or company"
+    }
+   },
+   "files": [
+    "rouh/first_hour.py",
+    "rouh/web/first_hour.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
   }
  }
 }

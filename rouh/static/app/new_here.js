@@ -23,13 +23,13 @@
  * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
 import { goToAddress, newChatSaying } from 'app/cards.js';
-import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
+import { chatIsWanted, chatOnScreen, growInput, narrow, ownName, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
 import { $, el, holdHelpLive, laterOf } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
 import { addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE, findShow } from 'app/search.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS, plainError } from 'app/notices.js';
-import { CANVAS, canvasLoad, threadName, WS } from 'app/runs.js';
+import { CANVAS, canvasLoad, copyText, threadName, WS } from 'app/runs.js';
 import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 import { shared } from 'app/shared.js';
@@ -11243,6 +11243,8 @@ if (exaOn('day_typed') || exaOn('blank_jump')) {
     form.addEventListener('submit', function () { window.setTimeout(look, 0); });
     // Words put in by a press, such as an idea's, are looked at too.
     window.setTimeout(look, 1500);
+    // Another chat opened empties the box with no key pressed.
+    window.setInterval(function () { if (blank && !blank.row.hidden && !t.value) look(); }, 700);
     if (day) day.go.addEventListener('click', function () { write(); });
     if (blank) blank.go.addEventListener('click', function () { jump(false); });
     window.addEventListener('keydown', function (e) {
@@ -12676,3 +12678,853 @@ if (truOn('up_older')) (function () {
 }());
 
 window.RouhTrue = { on: truOn, used: truUsed, note: truNote, scaled: truScaled, sameName: truSameName };
+
+/* ---------- Night 85: a newcomer's first hour (`rouh/first_hour.py`) ----------
+
+   Told which are on, and the words of Connections, in `#rouhFirstHour`; each use is told to the server
+   (`POST /api/first-hour`). Through `window.RouhHour`: app/cards.js asks for a command as it is run
+   (prompt_copy), app/transcript.js hands over what was copied (copy_blanks), and app/reading.js asks for the
+   phone's words (pill_words). */
+
+/** @type {{on: string[], connections: Record<string, {does: string, needs: string, ask: string[]}>}} */
+var HOUR = (function () {
+  try {
+    var node = document.getElementById('rouhFirstHour');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], connections: got.connections || {} };
+  } catch (err) { return { on: [], connections: {} }; }
+}());
+
+/** @param {string} name */
+function houOn(name) { return HOUR.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function houUsed(name, event, detail) {
+  if (!houOn(name)) return;
+  gentleFetch('/api/first-hour', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** @param {string} key @param {string} [value] kept in this browser when given */
+function houKept(key, value) {
+  try {
+    if (value !== undefined) window.localStorage.setItem('rouh.hou.' + key, value);
+    return window.localStorage.getItem('rouh.hou.' + key) || '';
+  } catch (err) { return ''; }
+}
+
+/** What is on the screen for two seconds is read: told once while the page is open. @type {IntersectionObserver | null} */
+var HOU_EYE = null;
+var HOU_TOLD = /** @type {Record<string, boolean>} */ ({});
+/** @param {Element} node @param {string} name @param {string} event */
+function houSeen(node, name, event) {
+  if (HOU_TOLD[name] || !window.IntersectionObserver) return;
+  if (!HOU_EYE) HOU_EYE = new IntersectionObserver(function (rows) {
+    rows.forEach(function (r) {
+      var n = /** @type {any} */ (r.target);
+      window.clearTimeout(n.__houRead);
+      if (r.isIntersecting) n.__houRead = window.setTimeout(function () {
+        if (HOU_TOLD[n.__houName] || !n.isConnected || document.visibilityState !== 'visible') return;
+        HOU_TOLD[n.__houName] = true;
+        houUsed(n.__houName, n.__houEvent, '');
+      }, 2000);
+    });
+  });
+  var x = /** @type {any} */ (node);
+  x.__houName = name;
+  x.__houEvent = event;
+  HOU_EYE.observe(node);
+}
+
+/** Words in a new chat's box, not sent, with its first blank chosen; in the box there is where no chat can open.
+ * @param {string} words */
+function houSay(words) {
+  if (narrow()) setPane('chat');
+  if (!newChatSaying(words, true)) {
+    var here = handyBox();
+    if (!here) return;
+    var had = here.value.replace(/\s+$/, '');
+    warmPut(here, had.length, here.value.length, (had ? '\n\n' : '') + words);
+    growInput();
+  }
+  var tries = 0;
+  var pick = function () {
+    var box = handyBox();
+    if (!box) return;
+    if (box.value.indexOf(words) < 0) { if (tries++ < 25) window.setTimeout(pick, 120); return; }
+    // The words are put in the box without a key pressed: the lines over it are told.
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.focus();
+    var first = exaBoxBlanks(box.value)[0];
+    if (first) box.setSelectionRange(first.from, first.to);
+    else box.setSelectionRange(box.value.length, box.value.length);
+  };
+  window.setTimeout(pick, 120);
+}
+
+/* --- Connections: conn_plain, conn_state, conn_ready, conn_help --- */
+
+var HOU_WARN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/></svg>';
+var HOU_CONN = { at: 0, asking: false, is: /** @type {Record<string, {kind: string, words: string}>} */ ({}) };
+
+/** The section of Connections that shows now, or ''. */
+function houSection() {
+  var s = /** @type {HTMLElement | null} */ (document.querySelector('#settingsView .settings-section:not([hidden])'));
+  var id = (s && s.dataset.section) || '';
+  return s && HOUR.connections[id] && s.offsetParent ? id : '';
+}
+
+/** @param {string} id */
+function houTop(id) {
+  var section = document.querySelector('#settingsView .settings-section[data-section="' + id + '"]');
+  if (!section) return;
+  var have = section.querySelector(':scope > .hou-top'), is = HOU_CONN.is[id], about = HOUR.connections[id];
+  var kind = !is ? '' : is.kind === 'off' && about.needs && houOn('conn_help') ? 'help'
+    : is.kind === 'live' && about.ask.length && houOn('conn_ready') && houKept('new.' + id) === '1' ? 'ready' : '';
+  if (((have && /** @type {HTMLElement} */ (have).dataset.kind) || '') === kind) return;
+  if (have) have.remove();
+  if (!kind) return;
+  var name = houName(id), top = el('div', 'hou-top');
+  top.dataset.kind = kind;
+  if (kind === 'help') {
+    var go = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hou-help', 'Take me through it in a chat'));
+    go.type = 'button';
+    go.title = 'Writes it in a new chat, for you to send';
+    go.addEventListener('click', function () {
+      houUsed('conn_help', 'opened', id);
+      houSay(houSteps(id, name));
+    });
+    top.appendChild(go);
+  } else {
+    top.setAttribute('role', 'status');
+    top.appendChild(el('p', null, 'Try it:'));
+    about.ask.forEach(function (words) {
+      var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hou-try', words));
+      b.type = 'button';
+      b.title = 'Writes it in a new chat, for you to send';
+      b.addEventListener('click', function () {
+        houKept('new.' + id, '');
+        top.remove();
+        houUsed('conn_ready', 'tried', id);
+        houSay(words);
+      });
+      top.appendChild(b);
+    });
+    houUsed('conn_ready', 'shown', id);
+  }
+  section.insertBefore(top, section.firstChild);
+}
+
+/** @param {string} id */
+function houName(id) {
+  var n = document.querySelector('.anatomy-menu .anatomy-item[data-section="' + id + '"] .anatomy-name');
+  return (n && n.textContent) || id;
+}
+
+/** The request to be taken through a connection, with the steps its page gives, so none is made up.
+ * @param {string} id @param {string} name */
+function houSteps(id, name) {
+  var section = document.querySelector('#settingsView .settings-section[data-section="' + id + '"]'), left = 1200;
+  /** @type {string[]} */
+  var steps = [];
+  var list = section && Array.prototype.filter.call(section.querySelectorAll('ol'), function (/** @type {HTMLElement} */ o) { return o.offsetParent && o.children.length > 1; })[0];
+  if (list) Array.prototype.forEach.call(list.children, function (/** @type {HTMLElement} */ li) {
+    var words = String(li.innerText || '').replace(/^\s*\d+\s*\n/, '').replace(/\s+/g, ' ').replace(/\bhere\b/g, 'on that page').trim();
+    left -= words.length;
+    if (words && left > 0) steps.push((steps.length + 1) + '. ' + words);
+  });
+  return 'Help me connect ' + name + '. I am on Settings, Connections, ' + name
+    + '. Take me through it one step at a time, and wait for me after each one. If a word is not everyday, say what it means. Keys and passwords I type on that page, never here.'
+    + (steps.length ? '\n\nThe steps on that page:\n' + steps.join('\n') : '');
+}
+
+function houRows() {
+  document.querySelectorAll('.anatomy-menu[data-group="connections"] .anatomy-item').forEach(function (n) {
+    var row = /** @type {HTMLElement} */ (n), about = HOUR.connections[row.dataset.section || ''], is = HOU_CONN.is[row.dataset.section || ''];
+    if (!about) return;
+    var says = row.querySelector('.anatomy-about');
+    if (houOn('conn_plain') && says && says.textContent !== about.does) says.textContent = about.does;
+    if (!houOn('conn_state') || !is || is.kind === 'unknown' || (is.kind === 'off' && !about.needs)) return;
+    var words = is.kind === 'off' ? about.needs : is.words, had = /** @type {HTMLElement | null} */ (row.querySelector('.hou-is'));
+    if (had && had.textContent === words && had.dataset.kind === is.kind) return;
+    if (had) had.remove();
+    var line = el('span', 'hou-is');
+    line.dataset.kind = is.kind;
+    if (is.kind === 'attention') line.innerHTML = HOU_WARN;
+    line.appendChild(el('span', null, words));
+    row.appendChild(line);
+  });
+}
+
+/** How each connection stands, asked again no more often than every few seconds. */
+function houAsk() {
+  if (HOU_CONN.asking || Date.now() - HOU_CONN.at < 4000) return;
+  HOU_CONN.asking = true;
+  gentleFetch('/api/first-hour/connections', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (got) {
+      HOU_CONN.asking = false;
+      HOU_CONN.at = Date.now();
+      if (!got || !got.connections) return;
+      HOU_CONN.is = got.connections;
+      Object.keys(HOU_CONN.is).forEach(function (id) {
+        var kind = HOU_CONN.is[id].kind, was = houKept('conn.' + id);
+        if (kind !== 'live' && kind !== 'off') return;
+        // Only one this browser saw not connected is new: a connection of long ago is never pointed out.
+        if (kind === 'live' && was === 'off') houKept('new.' + id, '1');
+        if (was !== kind) houKept('conn.' + id, kind);
+      });
+      houRows();
+      if (houSection()) houTop(houSection());
+    })
+    .catch(function () { HOU_CONN.asking = false; HOU_CONN.at = Date.now(); });
+}
+
+if ((houOn('conn_plain') || houOn('conn_state') || houOn('conn_ready') || houOn('conn_help')) && $('settingsView')) (function () {
+  var asks = houOn('conn_state') || houOn('conn_ready') || houOn('conn_help'), timer = 0;
+  houRows();
+  var look = function () {
+    var menu = /** @type {HTMLElement | null} */ (document.querySelector('.anatomy-menu[data-group="connections"]')), id = houSection();
+    if (!id && !(menu && menu.offsetParent)) return;
+    houRows();
+    if (id) houTop(id);
+    if (asks) houAsk();
+  };
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(look, 60); })
+    .observe($('settingsView'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
+  // A connection being made on its own page is noticed there, and on coming back from the other site.
+  window.addEventListener('focus', look);
+  window.setInterval(function () {
+    var id = document.visibilityState === 'visible' ? houSection() : '';
+    if (id && (HOU_CONN.is[id] || {}).kind === 'off') look();
+  }, 8000);
+  window.setTimeout(look, 300);
+  document.addEventListener('click', function (e) {
+    var row = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest('.anatomy-menu[data-group="connections"] .anatomy-item')) : null;
+    if (!row) return;
+    houUsed('conn_plain', 'opened', row.dataset.section || '');
+    if (row.querySelector('.hou-is')) houUsed('conn_state', 'opened', row.dataset.section || '');
+  });
+}());
+
+/* --- who you are: name_case, my_intro, call_me, mine_typed --- */
+
+var HOU_SMALL = /^(?:de|da|di|del|della|van|von|der|den|la|le|bin|al|el|y|и)$/i;
+
+/** A name typed in one size of letter, with its capitals; any other as it is. @param {string} name */
+function houCase(name) {
+  var letters = name.replace(/[^\p{L}]/gu, '');
+  var small = letters.length > 1 && letters === letters.toLowerCase();
+  // JD is somebody's initials; MARIA is a held Shift.
+  if (!small && !(letters.length > 3 && letters === letters.toUpperCase())) return name;
+  return name.toLowerCase().replace(/[\p{L}’']+/gu, function (w, /** @type {number} */ at) {
+    if (at && HOU_SMALL.test(w)) return w;
+    return w.replace(/^[\p{L}]|(?<=^[odl][’'])\p{L}/gu, function (c) { return c.toUpperCase(); });
+  });
+}
+
+if (houOn('name_case')) ['profFirst', 'profLast', 'profNick'].forEach(function (id) {
+  var box = /** @type {HTMLInputElement | null} */ ($(id));
+  if (!box) return;
+  var b = box, last = '';
+  b.addEventListener('change', function () {
+    var made = houCase(b.value);
+    // Put back by the person: it stays as they wrote it.
+    if (made === b.value || made === last) return;
+    last = made;
+    b.value = made;
+    houUsed('name_case', 'fixed', id === 'profNick' ? 'nickname' : 'name');
+  });
+});
+
+if (houOn('my_intro') && $('profSave')) (function () {
+  var row = $('profSave').parentElement;
+  if (!row) return;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hou-intro', 'Introduce yourself to Rouh'));
+  b.type = 'button';
+  b.title = 'Opens a short introduction to fill in, in a new chat';
+  b.addEventListener('click', function () {
+    var box = function (/** @type {string} */ id) { return String((/** @type {HTMLInputElement | null} */ ($(id)) || { value: '' }).value || '').trim(); };
+    var name = box('profNick') || box('profFirst');
+    houUsed('my_intro', 'opened', '');
+    houSay('Here is who I am. Please remember it.\n'
+      + '- My name is ' + (name || '[your name]') + '.\n- I live in [your town].\n- My work is [what you do].\n'
+      + '- The people I mention most are [names, and who they are].\n- What takes too much of my time is [what you want help with].\n'
+      + '- I like answers that are [short, or with every detail].\n\nThen tell me the one thing you would do for me first.');
+  });
+  row.appendChild(b);
+}());
+
+/** Who is asking, read once when first needed. @type {Promise<any> | null} */
+var HOU_ME = null;
+function houMe() {
+  if (!HOU_ME) HOU_ME = gentleFetch('/api/settings/profile', { credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { HOU_ME = null; return null; });
+  return HOU_ME;
+}
+
+var HOU_NOT = /^(?:a|an|the|on|when|if|at|back|later|now|today|tomorrow|tonight|by|for|after|before|from|in|to|and|or|not|is|it|this|that|your|my|again|crazy|old|asap|please|mr|mrs|ms|dr|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+
+/** The name somebody says is theirs, or ''. @param {string} words */
+function houCalled(words) {
+  var m = /(?:^|[.!?\n,]\s*|\b(?:hi|hello|hey|and|please|just)[,!]?\s+)(?:my name is|you can call me|call me|i am called|i[’']m called|казвам се|наричай ме|името ми е)\s+([\p{L}][\p{L}’'-]{1,29})(\s+\p{L}+)?/iu.exec(words);
+  if (!m || HOU_NOT.test(m[1])) return '';
+  // "call me" is said of telephones too: only a name as a name is written, or the last word said.
+  if (/call me/i.test(m[0]) && m[1][0] === m[1][0].toLowerCase() && m[2]) return '';
+  return houCase(m[1]);
+}
+
+if (houOn('call_me') && handyBox() && $('composer')) (function () {
+  var t = /** @type {HTMLTextAreaElement} */ (handyBox()), r = exaRow('hou-name', 'Yes');
+  if (!r) return;
+  var row = r, name = '';
+  row.go.title = 'Keeps it as your nickname, in About You';
+  $('composer').addEventListener('submit', function () {
+    row.row.hidden = true;
+    var got = houCalled(t.value);
+    if (!got || houKept('called') === got) return;
+    houMe().then(function (me) {
+      if (!me || [me.nickname, me.nickname ? '' : me.first_name].some(function (n) { return String(n || '').toLowerCase() === got.toLowerCase(); })) return;
+      name = got;
+      houKept('called', got);
+      row.says.textContent = 'Should Rouh call you ' + got + '?';
+      row.row.hidden = false;
+      houUsed('call_me', 'shown', '');
+    });
+  }, true);
+  row.go.addEventListener('click', function () {
+    row.go.disabled = true;
+    gentleFetch('/api/settings/profile', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname: name }) })
+      .then(function (a) { if (!a.ok) throw new Error(String(a.status)); return a.json(); })
+      .then(function () {
+        HOU_ME = null;
+        ownName(name);
+        // The question gone is the answer, and the name at the foot of the navigation is theirs.
+        row.row.hidden = true;
+        houUsed('call_me', 'saved', '');
+      })
+      .catch(function () { row.says.textContent = 'That could not be saved. Try again in a moment.'; })
+      .then(function () { row.go.disabled = false; });
+  });
+}());
+
+/* --- answers: prompt_copy, code_wrap, copy_blanks, other_tongue, asks_you, timer_press, numbers_sum --- */
+
+/** A command as it is run: without the sign before it, and without what the example shows it answering.
+ * @param {Element} b the Copy pressed @param {string} text */
+function houCommand(b, text) {
+  var box = /** @type {HTMLElement | null} */ (b.closest('.code-box')), lang = (box && box.dataset.lang) || '';
+  if (!houOn('prompt_copy') || !box || (lang && !/^(?:sh|bash|shell|zsh|console|terminal|text|txt|shell-session)$/i.test(lang))) return text;
+  var lines = text.split('\n'), going = false;
+  if (!/^\s*\$ \S/.test(lines[0]) && !lines.some(function (l) { return /^\$ \S/.test(l); })) return text;
+  var out = lines.filter(function (l) {
+    var is = /^\s*\$ \S/.test(l) || going;
+    going = is && /\\$/.test(l);
+    return is;
+  }).map(function (l) { return l.replace(/^\s*\$ /, ''); }).join('\n');
+  if (!out) return text;
+  houUsed('prompt_copy', 'copied', '');
+  return out;
+}
+
+/** The blanks still empty in what was just copied from an answer. @param {Element} b @param {string} text */
+function houBlanks(b, text) {
+  if (!houOn('copy_blanks') || !b.closest('.turn.assistant') || (b.closest('.code-box') && !b.closest('.smo-words'))) return;
+  /** @type {string[]} */
+  var names = [];
+  exaBoxBlanks(text).forEach(function (x) { if (names.indexOf(x.name) < 0) names.push(x.name); });
+  if (!names.length) return;
+  notify('Copied with ' + (names.length === 1 ? 'a blank' : 'blanks') + ' to fill: ' + names.slice(0, 4).join(', ') + (names.length > 4 ? ' and more' : '') + '.', { tone: 'warning', now: true });
+  houUsed('copy_blanks', 'seen', String(names.length));
+}
+
+var HOU_TONGUES = /** @type {Record<string, RegExp>} */ ({
+  English: /(?<!\p{L})(?:the|and|is|are|you|your|to|of|that|this|with|for|what|how|can|have|my|it|do|in|at|on|not)(?!\p{L})/giu,
+  German: /(?<!\p{L})(?:der|die|das|und|ist|nicht|ich|sie|ein|eine|mit|für|auf|wie|den|zu|von|kann|haben|wir|bitte|dem|im)(?!\p{L})/giu,
+  French: /(?<!\p{L})(?:le|la|les|et|est|une|des|vous|pour|que|dans|avec|je|pas|sur|votre|mon|du|au|ce|un|en)(?!\p{L})/giu,
+  Spanish: /(?<!\p{L})(?:el|la|los|las|y|es|una|que|para|con|por|usted|está|mi|del|se|como|puede|más|un|en|su)(?!\p{L})/giu,
+  Italian: /(?<!\p{L})(?:il|la|gli|e|è|una|che|per|con|di|non|sono|della|mi|come|può|più|un|nel|si|le)(?!\p{L})/giu });
+
+/** The language of some words, or '' where they are too few or too mixed to say. @param {string} words */
+function houTongue(words) {
+  var letters = (words.match(/\p{L}/gu) || []).length, cyr = (words.match(/\p{Script=Cyrillic}/gu) || []).length;
+  if (letters < 14) return '';
+  if (cyr / letters > 0.7) return /[ыэё]/i.test(words) ? 'Russian' : 'Bulgarian';
+  if (cyr / letters > 0.15) return '';
+  var best = '', most = 0, next = 0, all = (words.match(/\p{L}+/gu) || []).length;
+  Object.keys(HOU_TONGUES).forEach(function (name) {
+    var n = (words.match(HOU_TONGUES[name]) || []).length;
+    if (n > most) { next = most; most = n; best = name; } else if (n > next) next = n;
+  });
+  return most >= 2 && most / all > 0.15 && most > next * 1.5 ? best : '';
+}
+
+/** @param {Element} turn @param {string} asked */
+function houOther(turn, asked) {
+  // Words to be put in another language, or a text pasted to be read, are answered as they were meant.
+  if (!asked || asked.length > 500 || /translat|превед|преведи|übersetz|tradu|\bin (?:english|german|french|spanish|italian|bulgarian|russian)\b|english|german|deutsch|french|spanish|italian|bulgarian|russian|език|на (?:английски|български|немски|руски)/i.test(asked)) return;
+  var said = answerBodies(turn).map(exaWords).join(' '), mine = houTongue(asked), theirs = houTongue(said.slice(0, 1500));
+  if (!mine || !theirs || mine === theirs || said.length < 60) return;
+  var line = houLine(turn, 'other_tongue', 'Ask for it in ' + mine, function () {
+    houPut('Say that again in ' + mine + ', and answer me in ' + mine + ' from now on.');
+    houUsed('other_tongue', 'asked', theirs);
+  });
+  if (line) houSeen(line, 'other_tongue', 'seen');
+}
+
+/** Words added to what is in the message box. @param {string} words */
+function houPut(words) {
+  var box = handyBox();
+  if (!box) return;
+  var had = box.value.replace(/\s+$/, '');
+  if (had.indexOf(words) < 0) warmPut(box, had.length, box.value.length, (had ? '\n' : '') + words);
+  box.focus();
+  growInput();
+}
+
+/** A line under the last answer with one press, gone from sight once it is answered.
+ * @param {Element} turn @param {string} name @param {string} press @param {() => void} run */
+function houLine(turn, name, press, run) {
+  var bodies = answerBodies(turn), at = bodies[bodies.length - 1];
+  if (!at || turn.querySelector('.hou-line[data-hou="' + name + '"]')) return null;
+  var p = el('p', 'hou-line');
+  p.dataset.hou = name;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hou-' + name, press));
+  b.type = 'button';
+  b.title = 'Writes it in your message box, for you to send';
+  b.addEventListener('click', function () { p.hidden = true; run(); });
+  p.appendChild(b);
+  at.after(p);
+  return p;
+}
+
+/** The questions an answer ends with, asked of the person. @param {Element} body @returns {string[]} */
+function houQuestions(body) {
+  var block = body.querySelector(':scope > .b-text') || body;
+  if (body.querySelector('.tap-choices')) return [];
+  var kids = Array.prototype.filter.call(block.children, function (/** @type {Element} */ k) { return !k.matches('.exa-check, .hou-line, hr'); });
+  // They come last: what is asked in the middle is the answer's own.
+  var end = kids.slice(-3).filter(function (/** @type {Element} */ k) { return k.matches('p, ul, ol') && !k.closest('blockquote'); });
+  /** @type {string[]} */
+  var out = [];
+  end.forEach(function (/** @type {Element} */ k) {
+    var parts = k.matches('p') ? [k] : Array.prototype.slice.call(k.children);
+    parts.forEach(function (/** @type {Element} */ n) {
+      (exaWords(n).match(/[^.!?]+(?:\.\d[^.!?]*)*[.!?]+|[^.!?]+$/g) || []).forEach(function (s) {
+        var q = s.trim();
+        if (/\?$/.test(q) && q.split(' ').length > 2 && q.length < 180 && out.indexOf(q) < 0) out.push(q);
+      });
+    });
+  });
+  return out;
+}
+
+var HOU_LONG = /(?<![\d.,:\p{L}])(\d{1,3})(?:\s?(?:-|–|to|до)\s?\d{1,3})?[\s-]?(seconds?|secs?|minutes?|mins?|hours?|hrs?|секунди|минути|мин|часа?)(?![\p{L}\d])(?:\s(?:and\s)?(\d{1,2})[\s-]?(?:minutes?|mins?|минути|мин)(?!\p{L}))?/giu;
+var HOU_DO = /(?<!\p{L})(?:bake|boil|simmer|cook|fry|roast|grill|rest|chill|soak|steep|leave|wait|let|stir|knead|whisk|hold|stretch|rise|cool|heat|marinate|microwave|steam|proof|freeze|dry|set|breathe|plank|focus|write|work|meditate|печи|пече|вари|свари|задуши|остави|изчакай|запържи|почивай|бъркай|охлади)\p{L}*/iu;
+
+/** @param {Element} at */
+function houTimes(at) {
+  smoTexts(at, SMO_SKIP + ', .hou-time, .exa-check, .hou-line, h1, h2, h3, h4, th, blockquote', /\d/).forEach(function (text) {
+    var line = text.parentElement && text.parentElement.closest('li, p, td');
+    if (!line || !line.closest('ol, ul, p, td') || !HOU_DO.test(line.textContent || '')) return;
+    var data = text.data, last = 0, m, frag = document.createDocumentFragment();
+    HOU_LONG.lastIndex = 0;
+    while ((m = HOU_LONG.exec(data))) {
+      var before = data.slice(0, m.index), after = data.slice(m.index + m[0].length);
+      if (/(?:\b(?:in|within|every|ago|per|last|under|total(?: of)?|takes?|serves)|общо)\s*:?\s*$/i.test(before) || /^\s*(?:ago|away|drive|walk|flight|later|per|each way|before|early|late|total)\b/i.test(after)) continue;
+      var unit = /^(?:h|час)/i.test(m[2]) ? 3600 : /^(?:m|мин)/i.test(m[2]) ? 60 : 1, secs = Number(m[1]) * unit + Number(m[3] || 0) * 60;
+      if (secs < 5 || secs > 6 * 3600) continue;
+      var b = el('span', 'hou-time', m[0]);
+      b.setAttribute('role', 'button');
+      b.tabIndex = 0;
+      b.dataset.secs = String(secs);
+      b.dataset.what = houWhat(line, m[0]);
+      b.title = 'Start a timer';
+      b.setAttribute('aria-label', 'Start a timer: ' + m[0]);
+      frag.append(document.createTextNode(data.slice(last, m.index)), b);
+      last = m.index + m[0].length;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    text.replaceWith(frag);
+  });
+}
+
+/** What a time is for: the few words that lead to it. @param {Element} line @param {string} time */
+function houWhat(line, time) {
+  var words = exaWords(line), at = words.indexOf(time);
+  var said = words.slice(0, at < 0 ? 40 : at).split(/[.:;!?]\s/).pop() || '';
+  said = said.replace(/[\s,(]*(?:for|about|around|another|at least|за|около)?\s*(?:about|around|another|at least|около)?[\s,(]*$/i, '').trim();
+  if (said.length > 34) said = said.slice(0, 34).replace(/\s+\S*$/, '') + '…';
+  return said || time;
+}
+
+/** @type {{what: string, end: number, left: number, first?: boolean}[]} left in seconds while paused, else 0; first is this browser's first one */
+var HOU_TIMERS = [];
+var HOU_SOUND = /** @type {AudioContext | null} */ (null);
+
+function houTimersKeep() { try { window.sessionStorage.setItem('rouh.hou.timers', JSON.stringify(HOU_TIMERS)); } catch (err) { /* it runs all the same */ } }
+
+function houRing() {
+  var c = HOU_SOUND;
+  if (!c) return;
+  [0, 0.35, 0.7, 1.6, 1.95, 2.3].forEach(function (at) {
+    var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + 0.3);
+  });
+}
+
+/** @param {number} s */
+function houClock(s) {
+  var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = function (/** @type {number} */ n) { return String(n).padStart(2, '0'); };
+  return (h ? h + ':' + two(m) : String(m)) + ':' + two(s % 60);
+}
+
+/** The timers over the message box, drawn again when one is started, paused or stopped. */
+function houTimersDraw() {
+  var form = $('composer'), inBox = $('composerBox');
+  if (!form || !inBox) return;
+  document.querySelectorAll('.hou-timer').forEach(function (n) { n.remove(); });
+  HOU_TIMERS.forEach(function (x) {
+    var row = el('div', 'page-about kind-before warm-paste smo-sum hou-timer'), says = el('p'), time = el('b', 'hou-left'), hold = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hou-hold')), stop = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hou-stop'));
+    /** @type {any} */ (row).__timer = x;
+    says.append(time, el('span', null, ' ' + x.what + (x.first ? '. It rings while this page is open.' : '')));
+    hold.type = stop.type = 'button';
+    hold.addEventListener('click', function () {
+      var now_ = Date.now();
+      if (x.left) { x.end = now_ + x.left * 1000; x.left = 0; } else x.left = Math.max(1, Math.ceil((x.end - now_) / 1000));
+      houTimersKeep();
+      houTimersTick();
+    });
+    stop.addEventListener('click', function () {
+      HOU_TIMERS = HOU_TIMERS.filter(function (y) { return y !== x; });
+      houTimersKeep();
+      row.remove();
+    });
+    row.append(says, hold, stop);
+    form.insertBefore(row, inBox);
+  });
+  houTimersTick();
+}
+
+/** A phone's screen stays on while a timer runs: one that sleeps cannot ring. @type {any} */
+var HOU_AWAKE = null;
+function houAwake() {
+  var lock = /** @type {any} */ (navigator).wakeLock, want = HOU_TIMERS.some(function (x) { return !x.left && x.end > Date.now(); });
+  if (want && !HOU_AWAKE && lock && document.visibilityState === 'visible') {
+    HOU_AWAKE = {};
+    lock.request('screen').then(function (/** @type {any} */ got) {
+      HOU_AWAKE = got;
+      got.addEventListener('release', function () { HOU_AWAKE = null; });
+    }).catch(function () { /* a low battery refuses it: asked again when another timer starts */ });
+  } else if (!want && HOU_AWAKE) {
+    if (HOU_AWAKE.release) HOU_AWAKE.release().catch(function () {});
+    HOU_AWAKE = null;
+  }
+}
+
+function houTimersTick() {
+  houAwake();
+  document.querySelectorAll('.hou-timer').forEach(function (n) {
+    var x = /** @type {any} */ (n).__timer, left = x.left || Math.ceil((x.end - Date.now()) / 1000), over = left <= 0;
+    var time = /** @type {HTMLElement} */ (n.querySelector('.hou-left')), hold = /** @type {HTMLButtonElement} */ (n.querySelector('.hou-hold')), stop = /** @type {HTMLButtonElement} */ (n.querySelector('.hou-stop'));
+    var words = over ? 'Time is up:' : houClock(left);
+    if (time.textContent !== words) time.textContent = words;
+    if (over && !x.rang) {
+      x.rang = true;
+      n.classList.add('over');
+      if (time.nextSibling) time.nextSibling.textContent = ' ' + x.what;
+      // Said aloud by a screen reader once, at the end, and never every second.
+      n.setAttribute('role', 'alert');
+      houTimersKeep();
+      houRing();
+    }
+    hold.hidden = over;
+    var says = x.left ? 'Go on' : 'Pause', ends = over ? 'Done' : 'Stop';
+    if (hold.textContent !== says) hold.textContent = says;
+    if (stop.textContent !== ends) stop.textContent = ends;
+  });
+}
+
+/** @param {HTMLElement} b */
+function houTimer(b) {
+  var Sound = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
+  // Made in the press, the only moment a browser lets a page have sound.
+  try { if (!HOU_SOUND && Sound) HOU_SOUND = new Sound(); if (HOU_SOUND) HOU_SOUND.resume(); } catch (err) { HOU_SOUND = null; }
+  var what = b.dataset.what || '', secs = Number(b.dataset.secs);
+  if (HOU_TIMERS.some(function (x) { return x.what === what && (x.left || x.end > Date.now()); })) return;
+  HOU_TIMERS = HOU_TIMERS.filter(function (x) { return x.left || x.end > Date.now(); }).slice(-2);
+  HOU_TIMERS.push({ what: what, end: Date.now() + secs * 1000, left: 0, first: !houKept('timed') });
+  houKept('timed', '1');
+  houTimersKeep();
+  houTimersDraw();
+  houUsed('timer_press', 'started', secs + ' seconds');
+}
+
+if (houOn('timer_press') && $('composer')) (function () {
+  try {
+    var kept = JSON.parse(window.sessionStorage.getItem('rouh.hou.timers') || '[]');
+    // One that ended while the page was away is said for ten minutes.
+    HOU_TIMERS = (Array.isArray(kept) ? kept : []).filter(function (x) { return x && x.what && (x.left || x.end > Date.now() - 600000); });
+  } catch (err) { HOU_TIMERS = []; }
+  if (HOU_TIMERS.length) houTimersDraw();
+  window.setInterval(function () { if (HOU_TIMERS.length || HOU_AWAKE) houTimersTick(); }, 500);
+  document.addEventListener('click', function (e) {
+    var b = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest('.hou-time')) : null;
+    if (b) houTimer(b);
+  });
+  document.addEventListener('keydown', function (e) {
+    var b = e.target instanceof HTMLElement && e.target.matches('.hou-time') ? e.target : null;
+    if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); houTimer(b); }
+  });
+}());
+
+/** The numbers of a selection, all of one kind, or null. @param {string} words */
+function houNumbers(words) {
+  /** @type {number[]} */
+  var got = [];
+  var unit = '', pre = '', bad = false, places = 0;
+  words.split(/[\n\t]+/).forEach(function (cell) {
+    var c = cell.trim();
+    if (!/\d/.test(c)) return;
+    var all = c.match(/\d[\d.,\u00a0\u202f ]*/g) || [];
+    var m = /^(?:[^\d€$£]*?[\s:])?([€$£]?)\s?([-−]?\d[\d.,\u00a0\u202f ]*)\s?([%€$£]|\p{L}{1,8}\.?)?$/u.exec(c);
+    // A date, a time or a number inside a sentence is not one to add up.
+    if (all.length !== 1 || !m || /^(?:19|20)\d\d$/.test(m[2].trim()) || /\d:\d/.test(c)) { bad = true; return; }
+    var n = houNumber(m[2]), u = m[3] || '';
+    if (n == null || (got.length && (u !== unit || m[1] !== pre))) { bad = true; return; }
+    unit = u;
+    pre = m[1];
+    places = Math.max(places, (/[.,](\d{1,2})$/.exec(m[2].trim()) || ['', ''])[1].length);
+    got.push(n);
+  });
+  if (bad || got.length < 2 || unit === '%') return null;
+  var total = got.reduce(function (a, b) { return a + b; }, 0), of = got.length;
+  var say = function (/** @type {number} */ n, /** @type {number} */ p) { return pre + n.toLocaleString('en', { minimumFractionDigits: p === places ? p : 0, maximumFractionDigits: p }) + (unit ? (/[€$£]/.test(unit) ? '' : ' ') + unit : ''); };
+  return { total: say(total, places), average: say(total / of, Math.max(places, 1)), many: of };
+}
+
+/** 1,234.50 and 1.234,50 and 1 234 are read alike. @param {string} s @returns {number | null} */
+function houNumber(s) {
+  var c = s.replace(/[\s\u00a0\u202f]/g, '').replace('−', '-'), dot = c.lastIndexOf('.'), comma = c.lastIndexOf(',');
+  if (dot >= 0 && comma >= 0) c = dot > comma ? c.replace(/,/g, '') : c.replace(/\./g, '').replace(',', '.');
+  else if (comma >= 0) c = /^-?\d{1,3}(?:,\d{3})+$/.test(c) ? c.replace(/,/g, '') : c.replace(',', '.');
+  else if (/^-?\d{1,3}(?:\.\d{3}){2,}$/.test(c)) c = c.replace(/\./g, '');
+  var n = Number(c);
+  return Number.isFinite(n) ? n : null;
+}
+
+if (houOn('numbers_sum')) (function () {
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'select-ask hou-sum')), timer = 0, total = '', told = '';
+  b.type = 'button';
+  b.hidden = true;
+  b.title = 'Copy the total';
+  b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  b.addEventListener('click', function () {
+    var words = total;
+    copyText(words).then(function () { b.textContent = 'Copied ' + words; houUsed('numbers_sum', 'copied', ''); })
+      .catch(function (/** @type {Error} */ err) { notify(err.message, { tone: 'error' }); });
+  });
+  document.body.appendChild(b);
+  var hide = function () { b.hidden = true; };
+  var look = function () {
+    var sel = window.getSelection(), body = sel && !sel.isCollapsed ? quoteBodyOf(sel.anchorNode) : null;
+    if (!sel || !body || quoteBodyOf(sel.focusNode) !== body) { hide(); return; }
+    var words = String(sel.toString()), got = words.length < 4000 ? houNumbers(words) : null;
+    if (!got) { hide(); return; }
+    var rect = sel.getRangeAt(0).getBoundingClientRect();
+    total = got.total;
+    b.textContent = 'Total ' + got.total + ' · Average ' + got.average;
+    b.hidden = false;
+    // Room is left at its right for Quote, which stands beside it.
+    var w = b.offsetWidth, h = b.offsetHeight, left = Math.max(8, Math.min(rect.left + rect.width / 2 - w / 2, window.innerWidth - w - 112));
+    b.style.left = Math.round(left) + 'px';
+    b.style.top = Math.round(Math.max(8, rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8)) + 'px';
+    if (told !== words) { told = words; houUsed('numbers_sum', 'shown', got.many + ' numbers'); }
+  };
+  // Before Quote looks, which finds its own place beside this.
+  document.addEventListener('selectionchange', function () { window.clearTimeout(timer); timer = window.setTimeout(look, 220); });
+  window.addEventListener('scroll', hide, true);
+  window.addEventListener('resize', hide);
+}());
+
+/** @type {WeakSet<Element>} */
+var HOU_DONE = new WeakSet();
+
+function houDress() {
+  var all = answersDone(), last = all[all.length - 1];
+  all.forEach(function (turn) {
+    var fresh = false, bodies = answerBodies(turn);
+    bodies.forEach(function (body) {
+      var at = body.querySelector(':scope > .b-text') || body;
+      if (HOU_DONE.has(at) || !at.textContent) return;
+      HOU_DONE.add(at);
+      fresh = true;
+      if (houOn('timer_press')) houTimes(at);
+    });
+    if (houOn('code_wrap')) turn.querySelectorAll('.code-box:not(.smo-words) > pre:not(.hou-wrap)').forEach(function (n) {
+      var pre = /** @type {HTMLElement} */ (n), words = String(pre.textContent || '').replace(/\n+$/, '');
+      if (!pre.clientWidth || pre.scrollWidth <= pre.clientWidth + 1 || words.split('\n').length > 3) return;
+      pre.classList.add('hou-wrap');
+      houSeen(pre, 'code_wrap', 'read');
+    });
+    if (!fresh || turn !== last) return;
+    var next = turn.nextElementSibling;
+    while (next && !next.classList.contains('user')) next = next.nextElementSibling;
+    if (next) return;
+    var asked = exaAsked(turn);
+    if (houOn('other_tongue')) houOther(turn, asked);
+    if (houOn('asks_you') && bodies.length) {
+      var qs = houQuestions(bodies[bodies.length - 1]).filter(function (q) { return asked.indexOf(q) < 0; });
+      // Questions somebody asked Rouh to write are not Rouh's own.
+      if (qs.length > 1 && qs.length < 9 && !/question|въпрос|quiz|interview|survey/i.test(asked)) houLine(turn, 'asks_you', 'Answer these questions', function () {
+        houPut(qs.map(function (q, i) { return (i + 1) + '. ' + q + '\n[answer]'; }).join('\n'));
+        var box = handyBox(), first = box && exaBoxBlanks(box.value)[0];
+        if (box && first) { box.setSelectionRange(first.from, first.to); box.scrollTop = 0; }
+        houUsed('asks_you', 'opened', qs.length + ' questions');
+      });
+    }
+  });
+}
+
+if (HOUR.on.length && $('transcript')) (function () {
+  var timer = 0;
+  // After the nights before, whose lines these stand under.
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(houDress, 1400); })
+    .observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+  window.setTimeout(houDress, 1700);
+}());
+
+if (houOn('pill_words')) document.addEventListener('click', function (e) {
+  var strip = e.target instanceof Element ? e.target.closest('#readingStrip') : null, short = strip && $('readingStripShort');
+  if (short && short.offsetParent && /^Reads /.test(short.textContent || '')) houUsed('pill_words', 'opened', '');
+}, true);
+
+/* --- in the message box: begin_again, time_typed, emoji_typed, mine_typed, fence_enter --- */
+
+/** A line over the box for what the typed words come to; Tab, or a press, writes it.
+ * @param {string} name @param {string} press @param {(before: string, after: string) => {says: string, write: string, over?: number} | null} read over: how many typed characters it takes the place of */
+function houTyped(name, press, read) {
+  var box = handyBox(), form = $('composer'), r = box && form ? exaRow('hou-' + name, press) : null;
+  if (!box || !form || !r) return;
+  var t = box, row = r, got = /** @type {ReturnType<typeof read>} */ (null);
+  var look = function () {
+    var at = t.selectionStart;
+    got = at === t.selectionEnd && at ? read(t.value.slice(0, at), t.value.slice(at)) : null;
+    // One line at a time over the box: the one that is there already keeps Tab.
+    if (got && Array.prototype.some.call(form && form.querySelectorAll('.smo-sum:not([hidden]):not(.hou-timer):not(.exa-next)'), function (/** @type {Element} */ x) { return x !== row.row; })) got = null;
+    row.row.hidden = !got;
+    if (!got) return;
+    row.says.textContent = '';
+    row.says.append(el('b', null, got.says));
+  };
+  var put = function () {
+    if (row.row.hidden || !got) return false;
+    var at = t.selectionStart, words = got.write, over = got.over || 0;
+    row.row.hidden = true;
+    warmPut(t, at - over, at, words);
+    growInput();
+    houUsed(name, 'written', '');
+    return true;
+  };
+  // After the lines of the nights before have said what they have to say.
+  t.addEventListener('input', function () { window.setTimeout(look, 0); });
+  ['keyup', 'click'].forEach(function (k) { t.addEventListener(k, function () { if (!row.row.hidden) look(); }); });
+  form.addEventListener('submit', function () { row.row.hidden = true; });
+  row.go.addEventListener('click', function () { put(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.target !== t || row.row.hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); row.row.hidden = true; return; }
+    if (e.key === 'Tab' && put()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+}
+
+var HOU_COUNT = /** @type {Record<string, number>} */ ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, 'един': 1, 'два': 2, 'три': 3, 'четири': 4, 'пет': 5 });
+var HOU_WAIT = /(?:^|[\s(,])(?:in|след)\s+(?:about\s+|около\s+)?(?:(half an hour|половин час)|(an hour and a half|час и половина)|(\d{1,3}|a|an|one|two|three|four|five|six|един|два|три|четири|пет)\s+(minutes?|mins?|hours?|hrs?|минути|мин|часа?)|(час))\s?$/i;
+
+/** @param {string} before @param {Date} today */
+function houWait(before, today) {
+  var m = HOU_WAIT.exec(before.slice(-50));
+  if (!m) return '';
+  var mins = m[1] ? 30 : m[2] ? 90 : m[5] ? 60 : (Number(m[3]) || HOU_COUNT[m[3].toLowerCase()] || 0) * (/^(?:h|час)/i.test(m[4]) ? 60 : 1);
+  if (!mins || mins > 24 * 60) return '';
+  var at = new Date(today.getTime() + mins * 60000), half = /h1[12]/.test(new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle || '');
+  return smoClock(at.getTime(), half) + (at.getDate() !== today.getDate() ? ' tomorrow' : '');
+}
+
+if (houOn('time_typed')) houTyped('time_typed', 'Write it in', function (before) {
+  var got = houWait(before, new Date());
+  return got ? { says: got, write: (/\s$/.test(before) ? '' : ' ') + '(at ' + got + ')' } : null;
+});
+
+var HOU_EMOJI = 'smile 😄 grin 😁 laugh 😂 joy 😂 wink 😉 love ❤️ heart ❤️ thanks 🙏 pray 🙏 please 🙏 thumbsup 👍 yes 👍 ok 👌 good 👍 thumbsdown 👎 no 👎 clap 👏 bravo 👏 party 🎉 tada 🎉 celebrate 🥳 fire 🔥 star ⭐ sparkles ✨ rocket 🚀 check ✅ done ✅ tick ✅ cross ❌ wrong ❌ warning ⚠️ question ❓ idea 💡 bulb 💡 eyes 👀 look 👀 think 🤔 thinking 🤔 sad 😢 cry 😭 angry 😠 surprised 😮 wow 😮 cool 😎 shrug 🤷 facepalm 🤦 wave 👋 hello 👋 hi 👋 bye 👋 hug 🤗 kiss 😘 sleep 😴 tired 😩 sick 🤒 sweat 😅 relief 😌 strong 💪 muscle 💪 handshake 🤝 deal 🤝 point 👉 up ⬆️ down ⬇️ right ➡️ left ⬅️ home 🏠 house 🏠 work 💼 money 💰 euro 💶 dollar 💵 card 💳 phone 📱 call 📞 mail ✉️ email ✉️ calendar 📅 date 📅 clock 🕐 time ⏰ alarm ⏰ pin 📌 place 📍 map 🗺️ car 🚗 bus 🚌 train 🚆 plane ✈️ flight ✈️ bike 🚲 ship 🚢 hotel 🏨 beach 🏖️ mountain ⛰️ sun ☀️ rain 🌧️ snow ❄️ cloud ☁️ storm ⛈️ hot 🥵 cold 🥶 coffee ☕ tea 🍵 beer 🍺 wine 🍷 pizza 🍕 burger 🍔 bread 🍞 salad 🥗 fruit 🍎 apple 🍎 cake 🎂 birthday 🎂 gift 🎁 christmas 🎄 tree 🌳 flower 🌸 dog 🐶 cat 🐱 bird 🐦 fish 🐟 baby 👶 family 👪 football ⚽ ball ⚽ run 🏃 gym 🏋️ music 🎵 film 🎬 camera 📷 picture 🖼️ book 📖 note 📝 pencil ✏️ file 📄 folder 📁 link 🔗 lock 🔒 key 🔑 search 🔍 chart 📈 bug 🐛 tool 🔧 robot 🤖 light 💡 bell 🔔 new 🆕 stop 🛑 hundred 💯 crown 👑 medal 🏅 trophy 🏆 flag 🚩'.split(' ');
+
+if (houOn('emoji_typed')) houTyped('emoji_typed', 'Write it', function (before) {
+  var m = /(?:^|[\s(])(:([a-z]{2,12}):?)$/i.exec(before.slice(-20));
+  if (!m) return null;
+  var want = m[2].toLowerCase(), at = -1;
+  for (var i = 0; i < HOU_EMOJI.length && at < 0; i += 2) if (HOU_EMOJI[i] === want) at = i;
+  // A word half typed is guessed from three letters on.
+  for (var j = 0; j < HOU_EMOJI.length && at < 0 && want.length > 2 && !/:$/.test(m[1]); j += 2) if (HOU_EMOJI[j].indexOf(want) === 0) at = j;
+  return at < 0 ? null : { says: HOU_EMOJI[at + 1] + ' ' + HOU_EMOJI[at], write: HOU_EMOJI[at + 1], over: m[1].length };
+});
+
+if (houOn('mine_typed')) (function () {
+  var me = /** @type {any} */ (null), t = handyBox();
+  houTyped('mine_typed', 'Write it in', function (before) {
+    var m = /(?:^|[\s(,.])(?:my (e-?mail|name|company)(?: address)? is|(имейлът|името|фирмата) ми е)(:?)\s?$/iu.exec(before.slice(-50));
+    if (!m) return null;
+    if (!me) {
+      houMe().then(function (got) { if (got && !me && t) { me = got; t.dispatchEvent(new Event('input', { bubbles: true })); } });
+      return null;
+    }
+    var what = (m[1] || m[2]).toLowerCase();
+    var is = /mail|имейл/.test(what) ? me.email : /name|името/.test(what) ? [me.first_name, me.last_name].filter(Boolean).join(' ') || me.nickname : me.card_company;
+    return is ? { says: is, write: (/\s$/.test(before) ? '' : ' ') + is } : null;
+  });
+}());
+
+if (houOn('begin_again') && handyBox() && $('composer')) (function () {
+  var t = /** @type {HTMLTextAreaElement} */ (handyBox());
+  var read = function () { try { var got = JSON.parse(houKept('said') || '[]'); return Array.isArray(got) ? got : []; } catch (err) { return []; } };
+  /** @type {string[]} the newest first */
+  var said = read();
+  $('composer').addEventListener('submit', function () {
+    var words = t.value.trim();
+    // Never an incognito chat's words, nor anything that looks like a key or a password.
+    if (words.length < 12 || words.length > 400 || words.indexOf('\n') >= 0 || document.body.classList.contains('chat-incognito') || keyIn(words)) return;
+    said = [words].concat(read().filter(function (w) { return w !== words; })).slice(0, 80);
+    houKept('said', JSON.stringify(said));
+  }, true);
+  houTyped('begin_again', 'Write the rest', function (before, after) {
+    if (after || before.length < 6 || !/\S\s+\S/.test(before) || before.indexOf('\n') >= 0) return null;
+    var low = before.toLowerCase(), hit = said.filter(function (w) { return w.length > before.length + 3 && w.toLowerCase().indexOf(low) === 0; })[0];
+    if (!hit) return null;
+    var rest = hit.slice(before.length);
+    return { says: '…' + (rest.length > 90 ? rest.slice(0, 90).replace(/\s+\S*$/, '') + '…' : rest), write: rest };
+  });
+}());
+
+if (houOn('fence_enter') && handyBox()) window.addEventListener('keydown', function (e) {
+  var t = /** @type {HTMLTextAreaElement} */ (handyBox());
+  if (e.target !== t || e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  var before = t.value.slice(0, t.selectionStart);
+  if ((before.match(/^\s*```/gm) || []).length % 2 === 0) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  // As deep as the line before it.
+  warmPut(t, t.selectionStart, t.selectionEnd, '\n' + (/(?:^|\n)([ \t]*)[^\n]*$/.exec(before) || ['', ''])[1]);
+  growInput();
+  houUsed('fence_enter', 'written', '');
+}, true);
+
+window.RouhHour = { command: houCommand, blanks: houBlanks,
+  reads: function (/** @type {number} */ tokens) { return houOn('pill_words') ? tokens * 0.75 : 0; } };

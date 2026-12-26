@@ -15817,3 +15817,29 @@ tr.tru-off { display: none; }
 .tru-flow-head { fill: var(--dim); }
 .tru-flow-under { fill: var(--bg-2); }
 .tru-fold > summary:focus-visible, .tru-diff:focus-visible, .tru-serves > .ctl:focus-visible, .tru-only:focus-visible, .tru-col-copy:focus-visible, .tru-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- night 85: rouh/first_hour.py (app/new_here.js) ---------- */
+.hou-is { grid-column: 2; grid-row: 3; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text); overflow-wrap: anywhere; }
+.anatomy-item:has(> .hou-is) > :is(.anatomy-glyph, .sb-chev) { grid-row: 1 / span 3; }
+.hou-is svg { flex: none; margin-top: 2px; }
+.hou-is[data-kind="live"] { color: var(--good); }
+.hou-is[data-kind="attention"] { color: var(--warn); }
+.hou-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
+.hou-top > p { margin: 0; font-size: 14px; }
+.hou-top[data-kind="ready"] > p { flex-basis: 100%; }
+.hou-top .ctl, .hou-line .ctl, .hou-intro, .hou-name-go, .hou-hold, .hou-stop, .hou-begin_again-go, .hou-time_typed-go, .hou-emoji_typed-go, .hou-mine_typed-go { min-height: 44px; }
+.hou-help, .hou-try, .hou-line .ctl { color: var(--text); }
+.hou-try { white-space: normal; text-align: left; }
+.hou-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 2px 0 10px; font-size: 13px; }
+.hou-line[hidden], .turn:has(~ .turn.user) .hou-line { display: none; }
+.b-text pre.md-code.hou-wrap, .b-code pre.hou-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hou-time { text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; cursor: pointer; border-radius: 3px; }
+.hou-time:hover { background: var(--accent-soft); }
+.hou-time:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hou-left { font-variant-numeric: tabular-nums; }
+.hou-timer, .hou-name { flex-wrap: nowrap; }
+:is(.hou-timer, .hou-name) > p { flex: 1 1 0; }
+:is(.hou-timer, .hou-name) > .ctl { flex: none; }
+.hou-timer.over { border-color: var(--accent); }
+.hou-hold[hidden], .hou-sum[hidden] { display: none; }
+.hou-sum { font-variant-numeric: tabular-nums; }

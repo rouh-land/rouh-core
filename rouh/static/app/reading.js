@@ -291,6 +291,9 @@ function shortSaid(d, bits) {
   var parents = (d.tree || []).filter(function (c) { return !c.self; });
   var page = ASK.doc ? 1 : 0;
   if (!groups.length && !parents.length) {
+    // In words, which say what is counted (`rouh/first_hour.py`, pill_words).
+    var words = d.sent && d.sent.total && window.RouhHour ? window.RouhHour.reads(d.sent.total) : 0;
+    if (words) return 'Reads ' + kTokens(words) + ' words';
     if (d.sent && d.sent.total) return kTokens(d.sent.total) + ' a message';
     return bits.length === 1 && page ? 'This page' : 'Content';
   }

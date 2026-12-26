@@ -54,6 +54,8 @@ document.addEventListener('click', function (e) {
   var code = b.parentElement && b.parentElement.querySelector('code');
   // The code as it was written: only the newlines a fence leaves at its end go.
   var text = code ? (code.textContent || '').replace(/\n+$/, '') : '';
+  // A command without the sign before it (`rouh/first_hour.py`, prompt_copy).
+  if (window.RouhHour) text = window.RouhHour.command(b, text);
   copyFrom(b, text, 'Copied');
 });
 
