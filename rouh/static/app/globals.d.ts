@@ -139,6 +139,7 @@ interface Window {
   RouhMail?: any;
   RouhDreame?: any;
   RouhDevices?: any;
+  RouhRobot?: any;
   RouhMcp?: any;
   RouhSkills?: any;
   /** Settings, Chief of Staff (chiefpage.js). */

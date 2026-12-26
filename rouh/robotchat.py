@@ -7,8 +7,9 @@ add another link: robot and when we click it a new chat "Robot Chat" appears wit
 for the robot."
 
 So the Robot chat is one chat per person, kept at a fixed id (`robot-<user id>`), made the
-first time Robot is pressed in the navigation and opened every time after. Robot is there only for
-somebody with a robot connected (`connected`, 25 December 2026). It is a chat like any
+first time Robot is pressed in the navigation with a robot connected (`connected`) and opened every
+time after. With none, Robot opens `SETUP`, the page that says what a robot is and how to connect one,
+and no chat is made (Petar, 26 December 2026). It is a chat like any
 other: it is listed, scrolled and typed into. What makes it the Robot chat is `prompt_block`,
 told with every turn in it and in no other chat:
 
@@ -63,8 +64,8 @@ import logging
 
 log = logging.getLogger("rouh.robotchat")
 
-#: Its gene, the Robot row in the navigation.
-GENE = "robot"
+#: Where Robot leads with no robot connected: what one is, what it needs, and how to connect it.
+SETUP = "/anatomy/connections/robot"
 
 #: What the chat is called, in the list and at its head.
 CHAT_TITLE = "Robot Chat"
@@ -86,26 +87,27 @@ def is_robot(chat_id: str | None) -> bool:
 
 def connected(who) -> bool:
     """Whether this person has a robot: a live device key of the kind `voice` (`rouh/devices.py`), made when a
-    robot is connected and ended when it is taken away; one made on the Devices page counts once it has been used. A robot that is switched off is still connected. A
-    projector or an Echo is no robot. Robot is in the navigation, and in Search, only where this is true.
+    robot is connected and ended when it is taken away; one made on the Robot page counts once it has been used.
+    A robot that is switched off is still connected. A projector or an Echo is no robot.
 
-    Petar, 25 December 2026, asked whether to hide Robot on every Rouh with no robot connected, after "Maria
-    doesnt have a robot but has a robot chat": yes. Until then every Rouh had the row, and pressing it made the
-    chat. A Robot chat somebody already has stays in their chats. Never raises: unreadable reads as no robot."""
+    It decides what Robot in the navigation opens: the Robot chat where this is true, `SETUP` where it is not,
+    also for somebody who still has a Robot chat from before (it stays in their chats). Until 25 December 2026
+    every press made the chat, and somebody with no robot had one; for a day the row was then hidden; and Petar,
+    26 December: "keep the robot link, but if people don't have one - they will be forwarded to the robot setup
+    page where there will be explanation". Raises when the devices cannot be read, so nobody with a robot is told
+    they have none."""
     from . import devices
 
-    if who is None:
-        return False
-    try:
-        return any(devices.is_robot(d) for d in devices.listed(str(who.user_id), str(who.org_id)))
-    except Exception:  # noqa: BLE001 - the page is drawn whatever happened to the devices
-        log.warning("whether a robot is connected could not be read", exc_info=True)
-        return False
+    return any(devices.is_robot(d) for d in devices.listed(str(who.user_id), str(who.org_id)))
 
 
-def not_here(who) -> frozenset[str]:
-    """The genes the page leaves out for this person: Robot, with no robot connected."""
-    return frozenset() if connected(who) else frozenset({GENE})
+def kept_chat(who) -> str:
+    """The id of the Robot chat this person already has, with something said in it, or ""."""
+    from . import conversations
+
+    cid = chat_id_for(who)
+    chat = conversations.chat(cid)
+    return cid if chat and chat["messages"] else ""
 
 
 def ensure_chat(who) -> str:
@@ -152,7 +154,7 @@ _NO_CARDS = "- No cards, tables, lists, headings, links, web addresses, file pat
 _WALL_WORDS = "- In what you say: no tables, lists, headings, links, web addresses, file paths, code, emoji or formatting of any kind."
 
 
-#: The robot somebody connected from the Devices page (`rouh/robot_starter.py`) has a microphone and a speaker, and
+#: The robot somebody connected from the Robot page (`rouh/robot_starter.py`) has a microphone and a speaker, and
 #: none of the body the rules above describe: no wheels, no head, no light, no Bluetooth Rouh can reach.
 _BODY = "The robot's body:\n"
 _STARTER_IS = ("a small computer with a microphone and a speaker that the owner connected",
@@ -161,7 +163,7 @@ _STARTER_BODY = """- You hear through its microphone and speak through its speak
 
 
 def _starter(user_id: str) -> bool:
-    """Whether this person's robot is one connected from the Devices page. Unreadable reads as no."""
+    """Whether this person's robot is one connected from the Robot page. Unreadable reads as no."""
     from . import devices
     from .models import User
 

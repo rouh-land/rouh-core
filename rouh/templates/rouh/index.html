@@ -244,6 +244,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "rouhmailpage.css" %}">
 <link rel="stylesheet" href="{% asset "dreamepage.css" %}">
 <link rel="stylesheet" href="{% asset "devicespage.css" %}">
+<link rel="stylesheet" href="{% asset "robotpage.css" %}">
 <link rel="stylesheet" href="{% asset "devicecommands.css" %}">
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
 <link rel="stylesheet" href="{% asset "skillspage.css" %}">
@@ -1062,17 +1063,17 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       {% comment %} Robot, beside Chat (Petar, 26 November 2026, task 122): "next to that link,
            let's add another link: robot and when we click it a new chat "Robot Chat" appears
            with all the rules for the robot." The person's Robot chat, made the first time
-           (`rouh/robotchat.py`, POST /api/robot/chat), opened every time after. Only for somebody with a
-           robot connected (Petar, 25 December 2026; `robotchat.connected`). {% endcomment %}
-      {% if ROBOT_HERE %}<button id="robotRow" class="sb-row sb-do" type="button" data-nav="robot"
-              title="Robot Chat: talk to Rouh's robot body">
+           (`rouh/robotchat.py`, POST /api/robot/chat), opened every time after. With no robot connected it
+           opens the page that explains one (Petar, 26 December 2026; `robotchat.SETUP`). {% endcomment %}
+      <button id="robotRow" class="sb-row sb-do" type="button" data-nav="robot"
+              title="Robot: talk to Rouh out loud in the room">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <rect x="5" y="8" width="14" height="10" rx="2.5"/>
           <path d="M12 8V4.5M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"/>
         </svg>
         <span class="sb-row-name">Robot</span>
-      </button>{% endif %}
+      </button>
       {% comment %} Feedback, Gene therapy from 12 October to 23 November 2026, when Petar
            made it Feedback again: "Where the Gene therapy link/button is now, put a
            Feedback button. It opens the same side panel as today." The same row in the
@@ -4343,7 +4344,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                   <li><strong>Desktop:</strong> Rouh for Mac lets Rouh reach the folders and apps you allow, and approves with Touch ID. It opens the code with Open in Rouh for Mac. <a href="https://rouh.land/mac/" target="_blank" rel="noopener">Get Rouh for Mac</a></li>
                   <li><strong>Browser extension:</strong> Rouh in Your Browser, the Chrome extension, lets Rouh read and act in the tabs you hand it. Install it first (<a href="https://chromewebstore.google.com/detail/mdnnbhklljckkblibednngkgcambhepi" target="_blank" rel="noopener">Chrome Web Store</a>), then press Add device, then Copy pairing code, and paste it into the extension's Pairing code box.</li>
                 </ul>
-                <p>A Raspberry Pi connects too, as a robot you talk to: see below.</p>
                 <p>Each device holds its own key, and you can remove it here at any time.</p>
               </section>
               <section class="dv-phones" id="dvPhones" aria-labelledby="dvPhonesTitle" hidden>
@@ -4353,10 +4353,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </section>
               <section class="dv-places" id="dvPlaces" aria-labelledby="dvPlacesTitle" hidden></section>
               <div id="deviceExtras"></div>
-              {% comment %} A robot of their own (`rouh/devices.py`, `rouh/web/robotchat.py`). Petar, 26 December
-                   2026, once the Robot row was hidden where there is none: "did you make sure there is a way
-                   for people to know a robot setup is possible and set it up?" {% endcomment %}
-              <section class="dv-phones" id="dvRobot" aria-labelledby="dvRobotTitle" hidden></section>
+              <p class="dv-travel">A Raspberry Pi can be a robot you talk to. It connects on <a href="/anatomy/connections/robot">the Robot page</a>.</p>
               <details class="dv-removed" id="dvRemoved" hidden>
                 <summary id="dvRemovedCount">Removed</summary>
                 <ul id="dvRemovedList"></ul>
@@ -4370,6 +4367,27 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 </div>
               </dialog>
               <div class="dv-toast" id="dvToast" role="status" aria-live="polite" hidden></div>
+            </div>
+          </div>
+          <div class="settings-section" data-section="robot" hidden>
+            {% comment %} Robot (`rouh/devices.py`, `rouh/web/robotchat.py`): what a robot is, what one needs and how
+                 to connect it; then the steps on it; then the robot. Robot in the menu opens this where none is
+                 connected. Petar, 26 December 2026: "keep the robot link, but if people don't have one - they will
+                 be forwarded to the robot setup page where there will be explanation". robotpage.js draws it from
+                 /api/robot while it shows (designs/robot/). {% endcomment %}
+            <div class="dv rbt" id="rbtPage">
+              <p class="dv-verdict" id="rbtVerdict" tabindex="-1" aria-live="polite">Looking for your robot...</p>
+              <p class="dv-said-bad" id="rbtLoadSaid" role="alert" hidden></p>
+              <div class="dv rbt" id="rbtBody"></div>
+              <dialog class="dv-sheet" id="rbtOffSheet" aria-labelledby="rbtOffTitle">
+                <h2 id="rbtOffTitle">Disconnect the robot?</h2>
+                <p id="rbtOffWhat"></p>
+                <div class="dv-sheet-actions">
+                  <button type="button" class="dv-secondary" id="rbtOffCancel">Cancel</button>
+                  <button type="button" class="dv-primary" id="rbtOffGo">Disconnect</button>
+                </div>
+              </dialog>
+              <div class="dv-toast" id="rbtToast" role="status" aria-live="polite" hidden></div>
             </div>
           </div>
           <div class="settings-section" data-section="mcp" hidden>
@@ -6761,6 +6779,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "dreamepage.js" %}"></script>
 <script defer src="{% asset "devicecommands.js" %}"></script>
 <script defer src="{% asset "devicespage.js" %}"></script>
+<script defer src="{% asset "robotpage.js" %}"></script>
 <script defer src="{% asset "mcppage.js" %}"></script>
 <script defer src="{% asset "skillspage.js" %}"></script>
 <script defer src="{% asset "draftedits.js" %}"></script>

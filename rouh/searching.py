@@ -171,7 +171,7 @@ def number_of_folder(folder: str) -> str:
 
 
 def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shared=(),
-           only: tuple[str, ...] = (), without=()) -> dict:
+           only: tuple[str, ...] = ()) -> dict:
     """Everything that matches, as the row of lines the page draws.
 
     `kind` is one of `KINDS` or "all". The counts come back for every pill
@@ -182,8 +182,7 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
     own pages as well - Decisions, Clockwork, Payments - found by their names and
     the words people use for them in the gene registry (`gene_lines`).
     They come first, on All alone: there is no pill of their own. `shared` is the shared
-    genes in the organisation's lab (`rouh/genelab.py`), found the same way. `without` names the
-    genes this person has nothing for: Robot, with no robot connected (`robotchat.not_here`).
+    genes in the organisation's lab (`rouh/genelab.py`), found the same way.
 
     `only`, when given, keeps those types alone in the results, before they are cut to `limit`: the box
     a chat is moved from finds tasks, steps and chats, never a run or a file (`rouh/chatmove.py`).
@@ -193,7 +192,7 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
     words = words_of(query)
     out = {"query": str(query or ""), "kind": kind, "results": [],
            "counts": {name: 0 for name in (ALL, *KINDS)}}
-    found_places = gene_lines(query, places, shared, without) if places is not None and words else []
+    found_places = gene_lines(query, places, shared) if places is not None and words else []
     out["counts"][ALL] = len(found_places)
     if kind == ALL:
         out["results"] = found_places
@@ -272,7 +271,7 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
     return out
 
 
-def gene_lines(query: str, switch_on, shared=(), without=()) -> list[dict]:
+def gene_lines(query: str, switch_on, shared=()) -> list[dict]:
     """Rouh's own pages a search names, as rows: "payments" finds Payments, "inbox"
     finds Decisions. Every word typed has to begin a word of the gene's name or of
     one of its aliases (`genes.find`). A row opens the gene as its link in the
@@ -308,8 +307,6 @@ def gene_lines(query: str, switch_on, shared=(), without=()) -> list[dict]:
         return []
     out = []
     for m in found:
-        if m["id"] in without:
-            continue
         # Which tab it is under, and what it is, without its name said twice:
         # "Anatomy - The card vault, the spending caps and Stripe".
         group = dict(genes.GROUPS)[m["group"]] + (", shared" if m.get("shared") else "")

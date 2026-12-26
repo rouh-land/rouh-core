@@ -1,14 +1,16 @@
 {
   "id": "robot",
   "name": "Robot",
-  "title": "Robot: the person's Robot Chat, with the rules for Rouh's robot body",
+  "title": "Robot: talk to Rouh out loud through a small computer in the room, such as a Raspberry Pi",
   "aliases": [
     "robot chat",
     "robot",
-    "robot body"
+    "robot body",
+    "connect a robot",
+    "raspberry pi"
   ],
   "group": "now",
-  "route": null,
+  "route": "/anatomy/connections/robot",
   "icon": "<rect x=\"5\" y=\"8\" width=\"14\" height=\"11\" rx=\"3\"/><path d=\"M12 4v4\"/><circle cx=\"9.5\" cy=\"13\" r=\"1\"/><circle cx=\"14.5\" cy=\"13\" r=\"1\"/>",
   "attaches_to": [],
   "maturity": "accepted",
@@ -19,7 +21,7 @@
   },
   "touches": {
     "permissions": [
-      "makes a key for a robot the person connects on the Devices page, handed over once inside the program it downloads; the robot reaches the Robot Chat by voice and nothing else, until Disconnect"
+      "makes a key for a robot the person connects on the Robot page, handed over once inside the program it downloads; the robot reaches the Robot Chat by voice and nothing else, until Disconnect"
     ],
     "accounts": [],
     "tables": [
@@ -27,6 +29,9 @@
       "messages"
     ],
     "jobs": [],
-    "remove": "The Robot row beside Chat under the menu button (#robotRow in rouh/templates/rouh/index.html), rouh/robotchat.py with rouh/web/robotchat.py and its route POST /api/robot/chat, and this manifest. Its row is in the dedicated area under the menu button, only for somebody with a robot connected (robotchat.connected, ROBOT_HERE in rouh/web/views.py). Connecting one: the robot part of the Devices page (#dvRobot in index.html, drawRobot in devicespage.js), rouh/robot_starter.py, connect_robot in rouh/devices.py and the routes GET /api/robot, POST /api/robot/connect and /api/robot/off."
+    "remove": "The Robot row beside Chat under the menu button (#robotRow in rouh/templates/rouh/index.html, openRobot in rouh/static/app/runs.js), rouh/robotchat.py with rouh/web/robotchat.py and its route POST /api/robot/chat, and this manifest. Its row is in the dedicated area under the menu button: it opens Robot Chat with a robot connected (robotchat.connected) and the Robot page with none. The Robot page: its section in index.html (data-section=\"robot\"), its link and script there, robot: window.RouhRobot in settingsPages (app/runs.js) and RouhRobot in globals.d.ts, robotpage.js, robotpage.css, designs/robot/, the line that leads to it on the Devices page, rouh/robot_starter.py, connect_robot in rouh/devices.py and the routes GET /api/robot, POST /api/robot/connect and /api/robot/off."
+  },
+  "anatomy": {
+    "order": 18
   }
 }

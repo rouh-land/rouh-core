@@ -463,20 +463,19 @@ def page_loads(s: Stack) -> None:
 
 @check("chat.robot")
 def chat_robot(s: Stack) -> None:
-    """Robot in the navigation (task 122): its row is on the page only while a robot is connected, and POST
-    /api/robot/chat makes the person's Robot chat once and answers with the same one after (`rouh/robotchat.py`).
-    Connecting one from Devices gives its program with this Rouh's address and a key, shows no row until that program
-    has run, and Disconnect ends the key. The program itself is run by a person, with a microphone."""
+    """Robot in the navigation (task 122): its row is on every page. With no robot connected, POST /api/robot/chat
+    names the page that explains one and makes no chat; with one, it makes the person's Robot chat once and answers
+    with the same one after; once that robot is disconnected it names the page again, though the chat is still there
+    (`rouh/robotchat.py`). Connecting one on that page gives its program with this Rouh's address and a key, which is
+    no robot until the program has run, and Disconnect ends the key. The program itself is run by a person, with a
+    microphone."""
+    setup = "/anatomy/connections/robot"
     code, body, _ = s.get("/")
-    expect(code == 200 and 'id="robotRow"' not in body, "the navigation has a Robot row with no robot connected")
+    expect(code == 200 and 'id="robotRow"' in body, "the navigation has no Robot row")
+    code, body, _ = s.get(setup)
+    expect(code == 200 and 'id="rbtPage"' in body, f"the Robot page did not open: {code}")
     who = "from rouh import devices\nfrom rouh.models import User\n" \
           "u = User.objects.filter(is_guest=False, is_active=True).order_by('id').first()\n"
-    s.manage(who + "devices.add(str(u.id), str(u.org_id), 'stack-robot')")
-    try:
-        code, body, _ = s.get("/")
-        expect(code == 200 and 'id="robotRow"' in body, "the navigation has no Robot row with a robot connected")
-    finally:
-        s.manage(who + "devices.revoke(str(u.id), str(u.org_id), 'stack-robot')")
     token = next((c.split("=", 1)[1] for c in (x.strip() for x in s.cookie.split(";"))
                   if c.startswith("rouh_csrftoken=")), "")
 
@@ -490,26 +489,40 @@ def chat_robot(s: Stack) -> None:
         except urllib.error.HTTPError as e:
             raise Failed(f"{path} answered {e.code}: {e.read().decode()[:300]}")
 
-    def robots() -> list:
+    def look() -> dict:
         code, body, _ = s.get("/api/robot")
         expect(code == 200, f"/api/robot answered {code}")
-        return json.loads(body)["robots"]
+        return json.loads(body)
+
+    def press_opens_setup(when: str) -> None:
+        got = post("/api/robot/chat", {})
+        expect(got.get("setup") == setup and not got.get("chat"), f"Robot did not lead to its page {when}: {got}")
+
+    press_opens_setup("with no robot connected")
+    s.manage(who + "from rouh import conversations, robotchat\n"
+             "assert conversations.chat(robotchat.PREFIX + str(u.id)) is None, 'a press with no robot made a Robot chat'")
 
     program = post("/api/robot/connect", {"origin": "https://stack.example"}).get("file", "")
     expect('ADDRESS = "https://stack.example"' in program and "{{" not in program,
            "the robot's program came without this Rouh's address or its key")
     compile(program, "rouh-robot.py", "exec")
-    waiting = robots()
+    waiting = look()["robots"]
     expect(len(waiting) == 1 and waiting[0].get("waiting"), f"a robot never started is not waiting: {waiting}")
-    code, body, _ = s.get("/")
-    expect(code == 200 and 'id="robotRow"' not in body, "the Robot row is there before the robot's program ever ran")
+    press_opens_setup("before the robot's program ever ran")
     post("/api/robot/off", {"name": waiting[0]["name"]})
-    expect(not robots(), "a disconnected robot is still listed")
+    expect(not look()["robots"], "a disconnected robot is still listed")
 
-    got = [post("/api/robot/chat", {}) for _ in range(2)]
+    s.manage(who + "devices.add(str(u.id), str(u.org_id), 'stack-robot')")
+    try:
+        got = [post("/api/robot/chat", {}) for _ in range(2)]
+    finally:
+        s.manage(who + "devices.revoke(str(u.id), str(u.org_id), 'stack-robot')")
     expect(str(got[0].get("chat", "")).startswith("robot-") and got[0].get("title") == "Robot Chat",
            f"the Robot chat was not made: {got[0]}")
     expect(got[1].get("chat") == got[0].get("chat"), f"a second press made another chat: {got}")
+    press_opens_setup("once the robot was disconnected")
+    s.manage(who + "from rouh import conversations, robotchat\n"
+             "assert conversations.chat(robotchat.PREFIX + str(u.id)), 'the Robot chat went with the robot'")
 
 
 @check("mobile.pairing")

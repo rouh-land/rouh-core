@@ -6021,7 +6021,8 @@ function openGeneral(alone) {
 }
 
 /* Robot in the navigation: the person's Robot chat, made the first time and opened every time
-   after (`rouh/robotchat.py`). It is a chat like any other once it is open. */
+   after (`rouh/robotchat.py`). It is a chat like any other once it is open. With no robot connected
+   the server names the page that explains one instead, and no chat is made. */
 function openRobot() {
   var csrf = /(?:^|;\s*)rouh_csrftoken=([^;]+)/.exec(document.cookie || '');
   fetch('/api/robot/chat', { method: 'POST', credentials: 'same-origin',
@@ -6029,6 +6030,7 @@ function openRobot() {
     body: '{}' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
+      if (j && j.setup) { sidebarDone(); goToAddress(j.setup); return; }
       if (!j || !j.chat) return;
       openThread(chatById(j.chat) || { id: j.chat, title: j.title || 'Robot Chat' }, true);
       sidebarDone();
@@ -10026,7 +10028,7 @@ function settingsPages(section) {
                 shipping: window.RouhShipping, services: window.RouhServices, signups: window.RouhSignups,
                 cloudflare: window.RouhCloudflare, keys: window.RouhKeys, slack: window.RouhSlack,
                 discord: (window.RouhChatApps || {}).discord, signal: (window.RouhChatApps || {}).signal,
-                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, mcp: window.RouhMcp, skills: window.RouhSkills,
+                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, 'rouh-address': window.RouhMail, dreame: window.RouhDreame, devices: window.RouhDevices, robot: window.RouhRobot, mcp: window.RouhMcp, skills: window.RouhSkills,
                 'draft-edits': window.RouhDraftEdits, 'mini-me': window.RouhChief, 'help-texts': window.RouhHelpTexts,
                 'gene-pool': window.RouhGenes, changes: window.RouhChanges, silos: window.RouhSilos,
                 stats: window.RouhStats, keeps: window.RouhKeeps, backups: window.RouhBackups, gates: window.RouhGates, permissions: window.RouhPermissions, offline: window.RouhOfflinePanel, 'this-rouh': window.RouhBirth,

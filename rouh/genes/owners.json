@@ -4602,6 +4602,8 @@
     "rouh/management/commands/device.py",
     "rouh/robotchat.py",
     "rouh/web/robotchat.py",
+    "rouh/static/robotpage.*",
+    "designs/robot/**",
     "one/robot.py",
     "rouh/genes/manifests/robot.json"
    ]

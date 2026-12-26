@@ -4,7 +4,7 @@
 // drawn into #dvPage; until then a page of its own at /devices, which now sends on here.
 // Anatomy tells it when it shows and when it is left (`settingsPages` in app/runs.js, window.RouhDevices): it reads
 // /api/devices/phones while it shows, every two seconds while a pairing waits for a phone, and every five while a
-// device that stays online (a browser, a Mac, a robot) is listed, so its Now line follows its socket.
+// device that stays online (a browser, a Mac) is listed, so its Now line follows its socket.
 // window.DEVICES_FAKE (the prototype in designs/devices/) stands in for the server with the same answers.
 (function () {
   "use strict";
@@ -185,88 +185,6 @@
     drawPairing();
     drawPhones();
     drawTravel();
-    drawRobot();
-  }
-
-  // --- a robot of their own (rouh/web/robotchat.py) ----------------------------------------------------
-  // What it needs and Connect a robot; then, until its program runs, the steps on the robot; then the robot.
-  // The program is handed over as a file with this Rouh's address and the robot's key in it.
-  let ROBOT = null;             // {robots: [{name, chat, starter, waiting, online, last_used_at}], voice, here_only}
-  const robot = () => (ROBOT && (ROBOT.robots.find((r) => !r.waiting) || ROBOT.robots[0])) || null;
-
-  function drawRobot() {
-    const box = $("#dvRobot");
-    box.hidden = !ROBOT;
-    if (!ROBOT) return;
-    const r = robot();
-    const novoice = ROBOT.voice ? null : el("p", { class: "dv-robot-words" },
-      state("warn", "Rouh's voice is off."), " A robot can't hear or speak without it. ",
-      el("a", { href: "/anatomy/connections/keys" }, "Add an ElevenLabs key"));
-    patch(box, [el("h2", { id: "dvRobotTitle", text: r && !r.waiting ? "Your robot" : r ? "Finish on the robot" : "Make a robot from a Raspberry Pi" }),
-      el("div", { class: "dv-phone", "data-part": r ? (r.waiting ? "robot-steps" : "robot-here") : "robot-none" },
-        novoice, ...(!r ? robotNone() : r.waiting ? robotSteps(r) : robotHere(r)))]);
-  }
-
-  // Opened at 127.0.0.1 with no web address, Rouh can be found by nothing but its own computer: the address first.
-  const robotNone = () => [
-    el("p", { class: "dv-robot-words" }, "Talk to Rouh in the room, and it answers out loud. You need a Raspberry Pi, or any other Linux computer, with a microphone, a speaker and a keyboard: you press Enter on it to talk."),
-    ROBOT.here_only ? el("p", { class: "dv-robot-words" }, state("warn", "First, Rouh needs a web address."), " Connecting it to rouh.land, on the page Your Rouh, gives it one.") : null,
-    el("p", { class: "dv-robot-words dv-dim" }, "Wheels, a head or a camera take a program you write yourself."),
-    el("div", { class: "dv-pair-actions" },
-      ROBOT.here_only ? el("a", { class: "dv-secondary dv-robot-address", href: "/anatomy/your-rouh" }, "Open Your Rouh") : null,
-      el("button", { class: `${ROBOT.here_only ? "dv-quiet-btn" : "dv-secondary"} dv-robot-connect`, type: "button", onclick: connectRobot },
-        ROBOT.here_only ? "Make Rouh's own computer the robot" : "Connect a robot")),
-  ];
-
-  const robotSteps = (r) => [
-    el("ol", { class: "dv-steps" },
-      el("li", {}, "Get ", el("code", { text: "rouh-robot.py" }), " onto ", ROBOT.here_only ? "the computer Rouh runs on" : "the robot",
-        ": copy it from your downloads, or open this page in the robot's own browser and press Download a new file. It holds the robot's key, so keep it to yourself."),
-      el("li", {}, "Open a terminal there (the window for typing commands), in the file's folder. Install what the robot needs to hear and speak:",
-        el("pre", { class: "dv-robot-code", text: "sudo apt install -y python3-websocket alsa-utils" }), "Then start it:",
-        el("pre", { class: "dv-robot-code", text: "python3 rouh-robot.py" })),
-      el("li", { text: "Press Enter, say something, and press Enter again. Rouh answers out loud." })),
-    el("p", { class: "dv-robot-words dv-dim", text: "Waiting for the robot to connect." }),
-    el("div", { class: "dv-pair-actions" },
-      el("button", { class: "dv-secondary dv-robot-connect", type: "button", onclick: connectRobot }, "Download a new file"),
-      el("button", { class: "dv-quiet-btn dv-robot-off", type: "button", onclick: () => robotOff(r, "The downloaded file no longer works.") }, "Cancel this robot")),
-  ];
-
-  const robotHere = (r) => [
-    el("p", { class: "dv-robot-words" }, r.online ? state("good", "Connected") : state("warn", "Not connected"),
-      r.online ? null : el("span", { class: "dv-dim", text: ` It last connected ${ago(r.last_used_at)}.${r.starter ? " Run rouh-robot.py on it to bring it back." : ""}` })),
-    el("div", { class: "dv-phone-actions" },
-      el("a", { class: "dv-secondary dv-robot-chat", href: `/chat/${encodeURIComponent(r.chat)}` }, "Open Robot Chat"),
-      el("button", { class: "dv-quiet-btn dv-robot-off", type: "button", onclick: () => askRobotOff(r) }, "Disconnect")),
-  ];
-
-  async function connectRobot() {
-    try {
-      const got = await call("POST", "/api/robot/connect", { origin: location.origin });
-      const a = el("a", { href: URL.createObjectURL(new Blob([got.file], { type: "text/x-python" })), download: "rouh-robot.py" });
-      document.body.append(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      toast("Downloaded rouh-robot.py. Only this newest file works.");
-      await load();
-      const t = $("#dvRobotTitle"); if (t) { t.tabIndex = -1; t.focus(); }
-    } catch (e) { toast(e.message); }
-  }
-
-  async function robotOff(r, words) {
-    try {
-      await call("POST", "/api/robot/off", { name: r.name });
-      if (words) toast(words);
-      await load();
-      const t = $("#dvRobotTitle"); if (t) { t.tabIndex = -1; t.focus(); }
-    } catch (e) { toast(e.message); }
-  }
-
-  function askRobotOff(r) {
-    askSheet("Disconnect the robot?", r.starter
-      ? "It stops hearing and speaking at once. Robot Chat stays in your chats. To use it again, connect it again with a new file."
-      : "It stops hearing and speaking at once. Robot Chat stays in your chats. It was connected with a key made on Rouh's own computer, and it needs a new key to come back.",
-      "Disconnect", () => robotOff(r));
   }
 
   function drawPairing() {
@@ -527,7 +445,7 @@
   async function load() {
     if (!open) return;
     try {
-      [DATA, ROBOT] = await Promise.all([call("GET", "/api/devices/phones"), call("GET", "/api/robot")]);
+      DATA = await call("GET", "/api/devices/phones");
       $("#dvLoadSaid").hidden = true;
     } catch (e) {
       const s = $("#dvLoadSaid"); s.textContent = e.message; s.hidden = false;
@@ -552,7 +470,7 @@
     if (!wait && poll) { clearInterval(poll); poll = null; }
     if (wait && !tick) tick = setInterval(() => { if (pairing && pairing.expires_at <= now()) { draw(); keepPolling(); } else drawPairing(); }, 1000);
     if (!wait && tick) { clearInterval(tick); tick = null; drawPairing(); }
-    const stays = open && (live().some((p) => "online" in p) || Boolean(robot()));
+    const stays = open && live().some((p) => "online" in p);
     if (stays && !watch) watch = setInterval(() => { if (!document.hidden && !poll && !renaming) load(); }, WATCH_MS);
     if (!stays && watch) { clearInterval(watch); watch = null; }
   }

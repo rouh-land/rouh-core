@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Settings, Connections, Robot (robotpage.js, rouh/web/robotchat.py): what a robot is, what it needs, and how to
+   connect one. Its buttons, panels, states and dialog are the Devices page's (`dv-`, devicespage.css); every
+   class of its own is `rbt-`. */
+
+.rbt { gap: 26px; }
+.rbt .rbt { padding: 0; }
+.rbt h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
+.rbt p { margin: 0; }
+.rbt button { font-weight: 600; }
+.rbt .dv-verdict .dv-state { font-size: inherit; font-weight: inherit; gap: 9px; }
+.rbt .dv-sheet-actions { gap: 12px; }
+.rbt a:not([class]) { color: var(--accent); }
+.rbt-part { display: grid; gap: 10px; min-width: 0; }
+.rbt-words { font-size: 15px; line-height: 1.5; max-width: 62ch; text-wrap: pretty; }
+.rbt-dim { color: var(--dim); }
+
+/* What one is made of, drawn: four things on one table, not four cards. */
+.rbt-kit { list-style: none; margin: 0; padding: 18px 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.rbt-kit li { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 0 10px; text-align: center;
+  font-size: 14px; line-height: 1.35; font-weight: 600; min-width: 0; }
+.rbt-kit svg { width: 56px; height: 56px; color: var(--text); }
+.rbt-kit span { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--dim); text-wrap: balance; }
+@media (max-width: 600px) {
+  .rbt-kit { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 6px; row-gap: 16px; }
+  .rbt-kit svg { width: 44px; height: 44px; }
+}
+
+.rbt-wave svg { width: 20px; height: 20px; vertical-align: -5px; }
+
+/* Something is missing before a robot can work: the shape, the words, and where it is mended. */
+.rbt-need { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); display: grid; gap: 8px; justify-items: start; }
+
+/* The steps, in the order they are done on the robot. */
+.rbt .dv-steps { gap: 18px; max-width: 62ch; }
+.rbt .dv-steps li { line-height: 1.5; padding-left: 4px; }
+.rbt .dv-steps p + p { margin-top: 6px; }
+.rbt-address { font-family: var(--mono); font-size: 14px; color: var(--text); overflow-wrap: anywhere; user-select: all; }
+.rbt-code { max-width: 62ch; margin: 8px 0; padding: 10px 12px; border-radius: var(--radius-s); background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }

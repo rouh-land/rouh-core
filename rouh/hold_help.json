@@ -383,12 +383,12 @@
   },
   "nav:robot": {
    "name": "Robot",
-   "say": "Opens the chat with Rouh's robot body, a physical device that speaks and moves, with the rules it follows. Type or talk to it here as you would in the main chat.",
+   "say": "A robot is a small computer in the room that you talk to. With one connected, this opens your Robot Chat: what you said to it and what it answered. With none, it opens a page that explains what one needs and how to connect it.",
    "guide": [
     "robot"
    ],
    "first": {
-    "say": "The chat with Rouh's robot body, with the rules it keeps. Talk to the robot here as you would in the main chat."
+    "say": "With a robot connected, your chat with it. With none, a page that explains what a robot is and how to connect one."
    },
    "area": "menu",
    "where": "in the menu's list of pages"
@@ -1609,12 +1609,12 @@
     "#robotRow"
    ],
    "name": "Robot",
-   "say": "Opens Robot Chat, the conversation where you talk to Rouh through its robot body. The chat is created the first time you press it, and the same one reopens after that.",
+   "say": "A robot is a small computer in the room that you talk to, and Rouh answers out loud. With one connected, this opens your Robot Chat: what you said to it and what it answered. With none, it opens a page that explains what one needs and how to connect it.",
    "guide": [
     "robot"
    ],
    "first": {
-    "say": "Opens your Robot Chat, where you talk to Rouh's robot body. It is made the first time you press this and opened again after."
+    "say": "With a robot connected, opens your Robot Chat. With none, opens a page that explains what a robot is and how to connect one."
    },
    "area": "chat",
    "where": "as a row under the menu button"
@@ -28291,7 +28291,7 @@
   },
   "s4-devices-robot-connect": {
    "at": [
-    "#dvRobot .dv-robot-connect"
+    "#rbtPage .rbt-connect"
    ],
    "name": "Connect a robot",
    "say": "Downloads a small program for a Raspberry Pi, or another Linux computer with a microphone and a speaker, so you can talk to Rouh through it. The robot's key is inside the file, and each new file ends the one before.",
@@ -28304,10 +28304,10 @@
   },
   "s4-devices-robot-address": {
    "at": [
-    "#dvRobot .dv-robot-address"
+    "#rbtPage .rbt-web"
    ],
-   "name": "Open Your Rouh",
-   "say": "Connect to rouh.land, on the page this opens, gives your Rouh an address of its own on the internet. A Raspberry Pi, a phone or another computer needs it to find Rouh. Come back here afterwards.",
+   "name": "Get a web address",
+   "say": "Opens Your Rouh in Settings. Connect to rouh.land, there, gives your Rouh an address of its own on the internet. A Raspberry Pi, a phone or another computer needs it to find Rouh. Come back here afterwards.",
    "guide": [
     "robot"
    ],
@@ -28316,7 +28316,7 @@
   },
   "s4-devices-robot-chat": {
    "at": [
-    "#dvRobot .dv-robot-chat"
+    "#rbtPage .rbt-chat"
    ],
    "name": "Open Robot Chat",
    "say": "Shows the conversation you have through the robot: the words it heard you say, the answers it spoke, and a box to type in yourself.",
@@ -28326,9 +28326,48 @@
    "line": "Read what was said to the robot",
    "area": "settings"
   },
+  "s4-robot-off-cancel": {
+   "at": [
+    "#rbtOffCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes this question and leaves the robot connected, with its key working as before.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Keep the robot connected",
+   "area": "settings",
+   "where": "in Settings, Robot, in the question Disconnect the robot"
+  },
+  "s4-robot-off-go": {
+   "at": [
+    "#rbtOffGo"
+   ],
+   "name": "Disconnect",
+   "say": "Ends the robot's key at once, so it can no longer hear or speak for Rouh. What was said stays in Robot Chat, and you can connect a robot again on this page.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Take the robot off Rouh now",
+   "area": "settings",
+   "where": "in Settings, Robot, in the question Disconnect the robot"
+  },
+  "s4-robot-voice": {
+   "at": [
+    "#rbtPage .rbt-voice"
+   ],
+   "name": "Add an ElevenLabs key",
+   "say": "Opens the page of keys, where a key from ElevenLabs, the service that gives Rouh its voice, turns the voice on. A robot can't hear you or speak without it.",
+   "guide": [
+    "robot"
+   ],
+   "line": "Turn Rouh's voice on",
+   "area": "settings",
+   "where": "in Settings, Robot"
+  },
   "s4-devices-robot-off": {
    "at": [
-    "#dvRobot .dv-robot-off"
+    "#rbtPage .rbt-off"
    ],
    "name": "Disconnect",
    "say": "Ends the robot's key, so it can no longer hear or speak for Rouh, and a file you downloaded for it stops working. What was said stays in Robot Chat.",
@@ -28337,7 +28376,7 @@
    ],
    "line": "Take the robot off Rouh",
    "area": "settings",
-   "where": "in Settings, Devices, on the robot's card",
+   "where": "in Settings, Robot",
    "own_name": true
   },
   "s4-devices-remove": {

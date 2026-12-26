@@ -1,11 +1,13 @@
 """The Robot chat's addresses (`rouh/robotchat.py`), and connecting a robot (`rouh/devices.py`), all signed in.
 
-    POST /api/robot/chat       the person's Robot chat, made if it is not there yet
-    GET  /api/robot            their robot, whether it is on the line now, and whether Rouh's voice is on
-    POST /api/robot/connect    {origin}: the program for a new robot, with its key in it
+    POST /api/robot/chat       {chat}: the person's Robot chat, made if it is not there yet; or, with no robot
+                               connected, {setup}: the page that explains one, and no chat is made
+    GET  /api/robot            their robot, whether it is on the line now, whether Rouh's voice is on, the address a
+                               robot finds Rouh at where this page's own is not it, and the Robot chat there is
+    POST /api/robot/connect    {origin}: the program for a new robot, with its key in it, and the name of its file
     POST /api/robot/off        {name}: end that robot's key, and its line if it is open
 
-Robot in the navigation calls the first and opens the chat it answers with; the Devices page the others.
+Robot in the navigation calls the first and opens what it answers with; the Robot page (`robotpage.js`) the others.
 """
 from __future__ import annotations
 
@@ -25,6 +27,8 @@ async def chat(request: HttpRequest):
     me = await asyncio.to_thread(who, request)
     if me is None:
         return refuse("Sign in first.", 401)
+    if not await asyncio.to_thread(robotchat.connected, me):
+        return answer({"ok": True, "setup": robotchat.SETUP}, headers=NO_STORE)
     cid = await asyncio.to_thread(robotchat.ensure_chat, me)
     return answer({"ok": True, "chat": cid, "title": robotchat.CHAT_TITLE}, headers=NO_STORE)
 
@@ -65,14 +69,16 @@ def _lines(me, name: str) -> list:
 
 @only("GET")
 async def robot(request: HttpRequest):
-    from rouh import devices, runtime
+    from rouh import devices, robotchat, runtime
 
     me = await asyncio.to_thread(_me, request)
     if me is None:
         return refuse("Sign in first.", 401)
     rows = await asyncio.to_thread(devices.robots, str(me.user_id), str(me.org_id))
-    _, here_only = await asyncio.to_thread(_reachable, f"{request.scheme}://{request.get_host()}")
-    return answer({"here_only": here_only, "robots": [r | {"online": bool(_lines(me, r["name"]))} for r in rows],
+    here = f"{request.scheme}://{request.get_host()}"
+    address, here_only = await asyncio.to_thread(_reachable, here)
+    return answer({"here_only": here_only, "address": "" if address == here else address,
+                   "chat": await asyncio.to_thread(robotchat.kept_chat, me), "robots": [r | {"online": bool(_lines(me, r["name"]))} for r in rows],
                    "voice": bool(runtime.ears.ready and runtime.voice.ready)}, headers=NO_STORE)
 
 
@@ -85,12 +91,12 @@ async def connect(request: HttpRequest):
         return refuse("Sign in first.", 401)
     origin, _ = await asyncio.to_thread(_reachable, str(body_of(request).get("origin") or ""))
     try:
-        text = await asyncio.to_thread(devices.connect_robot, str(me.user_id), str(me.org_id), origin)
+        name, text = await asyncio.to_thread(devices.connect_robot, str(me.user_id), str(me.org_id), origin)
     except ValueError as exc:
         return refuse(str(exc), 422)
     except devices.AlreadyConnected as exc:
         return refuse(str(exc), 409)
-    return answer({"ok": True, "file": text}, headers=NO_STORE)
+    return answer({"ok": True, "name": name, "file": text}, headers=NO_STORE)
 
 
 @only("POST")

@@ -18,10 +18,7 @@
     "rouh for mac",
     "mac companion",
     "connected folders",
-    "send to rouh",
-    "connect a robot",
-    "robot body",
-    "raspberry pi"
+    "send to rouh"
   ],
   "group": "machine",
   "route": "/anatomy/connections/devices",

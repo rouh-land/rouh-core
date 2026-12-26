@@ -41,11 +41,12 @@ on a device key of the kind `echo`. Such a device sends words, not sound: one mo
 ``text``, which only an `echo` may send. It is answered in the same Robot chat, marked `HEARD` like the robot's, and
 never with Rouh's voice (`voice_replies` is held off): Alexa says the answer in its own voice.
 
-**A robot is connected from the Devices page.** Petar, 26 December 2026: "did you make sure there is a way for
-people to know a robot setup is possible and set it up?" Until then a robot's key came only from the command
-above. Now `connect_robot` makes one and hands back a small program (`rouh/robot_starter.py`) with the address
-and the key filled in, for any Linux computer with a microphone and a speaker. Such a key is marked `starter`: it
-counts as a robot only once it has been used, so a file somebody downloaded and never ran shows no Robot row.
+**A robot is connected from the Robot page** (from the Devices page on its first day). Petar, 26 December 2026:
+"did you make sure there is a way for people to know a robot setup is possible and set it up?" Until then a
+robot's key came only from the command above. Now `connect_robot` makes one and hands back a small program
+(`rouh/robot_starter.py`) with the address and the key filled in, for any Linux computer with a microphone and a
+speaker. Such a key is marked `starter`: it counts as a robot only once it has been used, so until the program
+has run, Robot in the menu opens that page and not the Robot chat.
 """
 from __future__ import annotations
 
@@ -71,7 +72,7 @@ NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 #: What a device is: a voice (the robot: talks in its chat) or a display (a projector: only reads it).
 #: Or an echo: an Amazon Echo through the owner's own Alexa skill, sending the words Alexa heard (`heard`).
 KINDS = ("voice", "display", "echo")
-#: The name of a robot connected from the Devices page, and the program it is handed.
+#: The name of a robot connected from the Robot page, and the program it is handed.
 ROBOT_NAME = "robot"
 STARTER = Path(__file__).with_name("robot_starter.py")
 #: Rouh's address as the page says it: a scheme and a host, nothing that could leave the program's quotes.
@@ -219,7 +220,7 @@ def revoke(user_id: str, org_id: str, name: str) -> int:
     return ended
 
 
-# --- a robot, from the Devices page ---------------------------------------------------------------
+# --- a robot, from the Robot page -----------------------------------------------------------------
 
 
 class AlreadyConnected(Exception):
@@ -233,22 +234,29 @@ def is_robot(d: dict) -> bool:
             and (not d.get("starter") or bool(d.get("last_used_at"))))
 
 
+def starter_file(key_starts: str) -> str:
+    """What the program with this key in it is called: a name of its own, so a second download never lands beside
+    the first as "rouh-robot (1).py" and the ended one is never the one that is run. From the key's hash."""
+    return f"rouh-robot-{key_starts[:4]}.py"
+
+
 def robots(user_id: str, org_id: str) -> list[dict]:
-    """This person's robots, for the Devices page, the ones whose program has not run yet among them."""
+    """This person's robots, for the Robot page, the ones whose program has not run yet among them."""
     return [{"name": d["name"], "chat": d["chat"], "created_at": d["created_at"], "last_used_at": d["last_used_at"],
-             "starter": d["starter"], "waiting": not is_robot(d)}
+             "starter": d["starter"], "waiting": not is_robot(d), "file": starter_file(d["key_starts"])}
             for d in listed(user_id, org_id) if d["kind"] == "voice" and not d["revoked_at"]]
 
 
-def connect_robot(user_id: str, org_id: str, origin: str) -> str:
-    """The starter program with this Rouh's address and a new key in it. The one before, never run, ends."""
+def connect_robot(user_id: str, org_id: str, origin: str) -> tuple[str, str]:
+    """(its file name, the program): the starter program with this Rouh's address and a new key in it. The one before, never run, ends."""
     origin = str(origin or "").strip().rstrip("/")
     if not ORIGIN.match(origin):
         raise ValueError("Rouh's address starts with https://.")
     if any(not r["waiting"] for r in robots(user_id, org_id)):
         raise AlreadyConnected("A robot is connected already. Disconnect it first.")
     key, _rec = add(user_id, org_id, ROBOT_NAME, starter=True)
-    return STARTER.read_text(encoding="utf-8").replace("{{ADDRESS}}", origin).replace("{{KEY}}", key)
+    return (starter_file(digest(key)),
+            STARTER.read_text(encoding="utf-8").replace("{{ADDRESS}}", origin).replace("{{KEY}}", key))
 
 
 def who(key: str, strict: bool = False) -> dict | None:

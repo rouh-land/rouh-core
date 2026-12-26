@@ -5,13 +5,13 @@
 It runs on a Raspberry Pi, or any other Linux computer, with a microphone and a speaker:
 
     sudo apt install -y python3-websocket alsa-utils
-    python3 rouh-robot.py
+    python3 <this file>
 
 Press Enter, say something, press Enter again. Press Enter while it speaks to stop it and talk.
 Ctrl-C ends it. It only listens between your two presses.
 
 ADDRESS and KEY below were filled in by your Rouh when you downloaded this file. The key lets this robot talk
-to Rouh as you, so keep the file to yourself. It works until you press Disconnect in Rouh, on the Devices page.
+to Rouh as you, so keep the file to yourself. It works until you press Disconnect in Rouh, on the Robot page (Settings, Connections, Robot).
 
 To give it wheels, a head, a camera or a wake word, change this file: it is all of what a robot has to do to
 talk to Rouh, and it does nothing else. One WebSocket carries it:
@@ -83,7 +83,7 @@ class Robot:
             kind, data = self.ws.recv_data()
             if kind == websocket.ABNF.OPCODE_CLOSE:
                 if int.from_bytes(data[:2], "big") == 4401:
-                    print("This robot was disconnected in Rouh. Connect it again there, on the Devices page.")
+                    print("Rouh no longer takes this file. Press Robot in Rouh's menu, download a new one, and run that.")
                     os._exit(1)
                 print("The line to Rouh closed. Connecting again.")
                 return

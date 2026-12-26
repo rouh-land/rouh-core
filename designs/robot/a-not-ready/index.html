@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot</title>
+<style>:root {
+  /* Rouh is dark, and only dark. Saying so here is what makes the browser
+     draw its own parts - a scrollbar, a tick box, a date picker - to match,
+     whatever the machine underneath prefers. */
+  color-scheme: dark;
+  --bg: #0a0c10;
+  --bg-2: #0e1116;
+  /* The sidebar, and nothing else: a shade darker than the page behind it, so
+     the column reads as the surface underneath everything rather than as a
+     panel laid on top of it. It has no border and no rounded corners, so this
+     is the whole of what separates it from the page. */
+  --sb-bg: #06080c;
+  --panel: #12161c;
+  --panel-2: #171c24;
+  --line: #232a34;
+  --line-soft: #1b2129;
+  --text: #e7ecf3;
+  --dim: #8d9aac;
+  --dimmer: #64707f;
+  --accent: #5ec2ff;
+  --accent-ink: #04121c;
+  --accent-soft: rgba(94, 194, 255, 0.14);
+  --good: #57d9a3;
+  --warn: #f2b45e;
+  --bad: #ff7a70;
+  --user: #9d8cff;
+  /* Today's focus at the top of the navigation (app/focus.js): a sunlit yellow, lighter than
+     --warn and never a button's, with a target and the word Today beside it. */
+  /* The Rouh's own name, orange wherever it is shown once it has one (Petar, 8 November 2026,
+     task 176): `.rouh-name`, here, on Anatomy's Rouh profile and on the first run's screens. */
+  --rouh-name: #ff9a4d;
+  --focus: #ffd76a;
+  --focus-soft: rgba(255, 215, 106, 0.12);
+  --focus-line: rgba(255, 215, 106, 0.38);
+  /* The projects' colours, the task browser's own (`taskbrowser.css`), for
+     what this page draws in a task's project colour: a fork that became a
+     task (`taskMark`). A project's colour is one of these names or a hex. */
+  --cat-blue: #72a6f7; --cat-amber: #e2b04d; --cat-teal: #4cc4b0; --cat-rose: #f07ea2;
+  --cat-violet: #ab8ff3; --cat-green: #7ec86c; --cat-slate: #a3adbb; --cat-none: #5c5c63;
+  /* The scale the two memory rings are drawn on, and the two memory lines of
+     the readout with them. Three bands, not a blend from end to end: baby blue
+     from nothing to half, purple from half to three quarters, red above that,
+     each colour flat across the whole of its own band so a third of the box
+     reads the same as a twentieth of it. Only the few per cent either side of
+     a threshold are mixed, so a ring creeping past one changes rather than
+     jumps (`memColour` in app.js, and MEM_WARM, MEM_HOT and MEM_BLEND beside
+     it).
+
+     Plain six-digit hex, and nothing else, because the script takes them apart
+     itself to mix them at those thresholds. */
+  --mem-cool: #89cff0;
+  --mem-mid: #a97bf5;
+  --mem-hot: #ff7a70;
+  /* The storage ring's colour while the disk has room: a light grey. */
+  --disk-ok: #c3cad4;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 30px rgba(0, 0, 0, 0.35);
+  /* The space between the columns, and round the two of them that are not the
+     sidebar. One number: the conversation and the canvas carry it as a margin
+     of their own, and the edge that is dragged is exactly this wide and sits
+     in the gap between the sidebar and the conversation. */
+  --gutter: 12px;
+  /* The canvas itself: empty space with nothing drawn on it. It is not a panel
+     and has no frame, so it needs a colour of its own. The orb is drawn on it
+     and paints the gaps where its lines cross in this colour. */
+  --void: #000000;
+  --radius: 14px;
+  --radius-s: 9px;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", sans-serif;
+}
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+.proto { width: min(100% - 32px, 820px); margin: 0 auto; padding: 16px 0; display: grid; gap: 14px; }
+.proto-head { display: flex; align-items: center; gap: 12px; font-size: 15px; } .proto-head h3 { margin: 0; font-size: 16px; }
+.proto-head a { color: var(--accent); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Anatomy, Connections, Devices: the person's phones with Rouh Mobile (devicespage.js, rouh/web/mobile.py,
+   rouh/mobile.py, task 218). A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13):
+   until then a page of its own at /devices, with tokens of its own. Now Rouh's tokens (`app.css`) and
+   Anatomy's scale, as Your Rouh (`birthpage.css`): one accent, good and warn only beside a shape and a word.
+   Every class is `dv-`, so nothing here reaches the rest of the page. */
+
+.dv { display: grid; gap: 18px; max-width: 760px; padding: 2px 2px 40px; min-width: 0; }
+.dv :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.dv [tabindex="-1"]:focus { outline: none; }
+
+/* The head: the verdict first, then the one primary action. */
+.dv-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
+.dv-verdict { margin: 0; font-size: 17px; line-height: 1.45; color: var(--text); max-width: 56ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.dv-verdict .dv-quiet { color: var(--dim); }
+/* Add device, with the kinds it pairs said under it (Petar, 11 December 2026). */
+.dv-add { display: grid; gap: 4px; justify-items: end; }
+.dv-add[hidden] { display: none; }
+.dv-add-kinds { margin: 0; color: var(--dim); font-size: 12.5px; line-height: 1.4; text-align: right; }
+@media (max-width: 600px) {
+  .dv-head { grid-template-columns: minmax(0, 1fr); }
+  .dv-add { justify-items: start; }
+  .dv-add-kinds { text-align: left; }
+}
+
+.dv button { font: inherit; cursor: pointer; }
+.dv-primary, .dv-secondary, .dv-quiet-btn {
+  min-height: 44px; padding: 8px 16px; border-radius: var(--radius-s); font-weight: 600; font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.dv-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.dv-primary:hover { filter: brightness(1.08); }
+.dv-primary:active, .dv-secondary:active, .dv-quiet-btn:active { transform: translateY(1px); }
+.dv-secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.dv-secondary:hover { border-color: var(--dim); background: var(--panel-2); }
+.dv-quiet-btn { background: transparent; color: var(--accent); border: 1px solid transparent; padding-inline: 12px; }
+.dv-quiet-btn:hover { background: var(--panel-2); }
+.dv button:disabled { opacity: .55; cursor: default; }
+.dv button:disabled:hover { background: transparent; border-color: var(--line); }
+
+.dv-pairing h2, .dv-phones h2, .dv-empty h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
+
+/* The pairing: the QR and its time, then the phone that asked. */
+.dv-pairing { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 18px; min-width: 0; }
+.dv-pair-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 600px) { .dv-pair-body { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
+/* The code is always dark on white, whatever Rouh's colours, so any phone's camera reads it. */
+.dv-qr { width: 216px; height: 216px; background: #ffffff; color: #0a0c10; border-radius: 12px; padding: 0; display: grid; place-items: center; overflow: hidden; }
+/* The quiet zone is inside the SVG (4 modules each side), so the box adds no padding of its own. */
+.dv-qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
+.dv-qr.dv-gone { color: transparent; background: var(--panel-2); border: 1px dashed var(--line); }
+.dv-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; }
+.dv-steps li::marker { color: var(--dim); font-weight: 600; }
+.dv-clock { display: grid; gap: 6px; }
+.dv-clock-words { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.dv-clock-words strong { color: var(--text); }
+.dv-clock-words a { color: var(--accent); }
+.dv-bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.dv-bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
+.dv-pair-side { display: grid; gap: 16px; min-width: 0; }
+.dv-pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.dv-ask { display: grid; gap: 12px; }
+.dv-ask-title { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.dv-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
+.dv-facts dt { color: var(--dim); }
+.dv-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dv-mono { font-family: var(--mono); font-size: 14px; }
+
+/* The phones. */
+.dv-phones { display: grid; gap: 12px; }
+.dv-phone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.dv-phone-top { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
+.dv-glyph { width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; color: var(--dim); }
+.dv-glyph svg { width: 22px; height: 22px; }
+.dv-phone-name { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.dv-phone-model { margin: 2px 0 0; color: var(--dim); font-size: 13.5px; }
+.dv-state { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.dv-state svg { width: 12px; height: 12px; flex: none; }
+.dv-state.dv-good { color: var(--good); }
+.dv-state.dv-warn { color: var(--warn); }
+.dv-state.dv-bad { color: var(--bad); }
+.dv-lines { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 14px; }
+.dv-lines dt { color: var(--dim); }
+.dv-lines dd { margin: 0; min-width: 0; }
+@media (max-width: 480px) {
+  .dv-lines, .dv-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dv-lines dd, .dv-facts dd { margin-bottom: 8px; }
+}
+.dv-phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) { .dv-phone-actions { gap: 4px; } .dv-phone-actions .dv-secondary { padding-inline: 14px; white-space: nowrap; } .dv-phone-actions .dv-quiet-btn { padding-inline: 10px; } }
+.dv-rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dv-rename input {
+  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px;
+}
+.dv-rename label { flex: 1 0 100%; color: var(--dim); font-size: 13.5px; }
+
+details.dv-perms { border-top: 1px solid var(--line); padding-top: 4px; }
+details.dv-perms > summary {
+  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; font-size: 14px;
+}
+details.dv-perms > summary::-webkit-details-marker { display: none; }
+details.dv-perms > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
+  transform: rotate(-45deg); transition: transform .15s ease; margin-right: 4px;
+}
+details.dv-perms[open] > summary::before { transform: rotate(45deg); }
+details.dv-perms > summary .dv-count { color: var(--dim); font-weight: 400; }
+.dv-perm-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.dv-perm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; font-size: 14px; }
+.dv-perm label { cursor: pointer; }
+.dv-perm .dv-sub { display: block; color: var(--dim); font-size: 13px; }
+.dv-switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--panel-2);
+  border: 1px solid var(--line); position: relative; cursor: pointer; margin: 8px 0; transition: background-color .15s ease; }
+.dv-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--dim); transition: transform .15s ease, background-color .15s ease; }
+.dv-switch:checked { background: var(--accent); border-color: var(--accent); }
+.dv-switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.dv-perm-note { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
+
+.dv-travel { margin: 0; color: var(--dim); font-size: 13.5px; line-height: 1.5; max-width: 70ch; }
+.dv-travel a { color: var(--accent); }
+.dv-travel .dv-state { font-size: 13.5px; }
+
+/* No device yet: the three kinds that pair here. */
+.dv-empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 10px; justify-items: start; }
+.dv-empty p { margin: 0; color: var(--dim); max-width: 60ch; font-size: 14px; line-height: 1.5; }
+.dv-kinds { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--dim); max-width: 60ch; font-size: 14px; line-height: 1.5; }
+.dv-kinds strong { color: var(--text); font-weight: 600; }
+.dv-kinds a { color: var(--accent); white-space: nowrap; }
+
+details.dv-removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 14px; font-weight: 600; }
+.dv-removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; font-size: 14px; }
+
+/* The remove sheet and the toast. */
+dialog.dv-sheet { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: 22px; width: min(100% - 32px, 460px); }
+dialog.dv-sheet::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.dv-sheet h2 { margin: 0 0 8px; font-size: 17px; overflow-wrap: anywhere; }
+dialog.dv-sheet p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-height: 1.5; }
+.dv-sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.dv-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(100% - 32px, 520px);
+  justify-content: space-between; z-index: 60;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; font-size: 14px; box-shadow: var(--shadow); }
+.dv-toast[hidden] { display: none; }
+.dv-toast p { margin: 0; }
+.dv-toast button { background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; min-height: 44px; padding: 0 12px; cursor: pointer; }
+.dv-said-bad { color: var(--bad); margin: 0; font-size: 14px; }
+.dv [hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .dv *, .dv-toast { transition: none !important; } }
+
+/* Rouh for Mac (the desktop companion): the same code, opened as a link on the Mac itself. */
+.dv-mac { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+a.dv-secondary, a.dv-quiet-btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+
+/* In Rouh Mobile, after Confirm: the other phones, each with Remove (task 218, step 218-23). */
+.dv-tidy { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dv-tidy li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel-2); min-width: 0; }
+.dv-tidy li > div { min-width: 0; display: grid; gap: 2px; }
+a.dv-primary { text-decoration: none; }
+
+/* Rouh Mobile's web view, not signed in through a paired phone: the offer to pair it, above the app in the
+   page's flow, so it pushes the app down and covers nothing (index.html, task 218, step 218-23). */
+.pair-bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-bottom: 1px solid var(--line); color: var(--text); }
+.pair-bar[hidden] { display: none; }
+/* Rouh's round chat button sits in the top right corner over whatever is first: keep the words clear of it. */
+@media (max-width: 760px) { .pair-bar { padding-right: max(64px, env(safe-area-inset-right, 0px)); } }
+.pair-bar-words { margin: 0; font-size: 14px; line-height: 1.45; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.pair-bar-quiet { color: var(--dim); }
+.pair-bar-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.pair-bar-go, .pair-bar-later { min-height: 44px; padding: 8px 16px; border-radius: var(--radius-s); font: inherit; font-weight: 600; font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; }
+.pair-bar-go { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.pair-bar-later { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.pair-bar-go:focus-visible, .pair-bar-later:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Settings, Connections, Robot (robotpage.js, rouh/web/robotchat.py): what a robot is, what it needs, and how to
+   connect one. Its buttons, panels, states and dialog are the Devices page's (`dv-`, devicespage.css); every
+   class of its own is `rbt-`. */
+
+.rbt { gap: 26px; }
+.rbt .rbt { padding: 0; }
+.rbt h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
+.rbt p { margin: 0; }
+.rbt button { font-weight: 600; }
+.rbt .dv-verdict .dv-state { font-size: inherit; font-weight: inherit; gap: 9px; }
+.rbt .dv-sheet-actions { gap: 12px; }
+.rbt a:not([class]) { color: var(--accent); }
+.rbt-part { display: grid; gap: 10px; min-width: 0; }
+.rbt-words { font-size: 15px; line-height: 1.5; max-width: 62ch; text-wrap: pretty; }
+.rbt-dim { color: var(--dim); }
+
+/* What one is made of, drawn: four things on one table, not four cards. */
+.rbt-kit { list-style: none; margin: 0; padding: 18px 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.rbt-kit li { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 0 10px; text-align: center;
+  font-size: 14px; line-height: 1.35; font-weight: 600; min-width: 0; }
+.rbt-kit svg { width: 56px; height: 56px; color: var(--text); }
+.rbt-kit span { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--dim); text-wrap: balance; }
+@media (max-width: 600px) {
+  .rbt-kit { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 6px; row-gap: 16px; }
+  .rbt-kit svg { width: 44px; height: 44px; }
+}
+
+.rbt-wave svg { width: 20px; height: 20px; vertical-align: -5px; }
+
+/* Something is missing before a robot can work: the shape, the words, and where it is mended. */
+.rbt-need { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); display: grid; gap: 8px; justify-items: start; }
+
+/* The steps, in the order they are done on the robot. */
+.rbt .dv-steps { gap: 18px; max-width: 62ch; }
+.rbt .dv-steps li { line-height: 1.5; padding-left: 4px; }
+.rbt .dv-steps p + p { margin-top: 6px; }
+.rbt-address { font-family: var(--mono); font-size: 14px; color: var(--text); overflow-wrap: anywhere; user-select: all; }
+.rbt-code { max-width: 62ch; margin: 8px 0; padding: 10px 12px; border-radius: var(--radius-s); background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+</style></head><body>
+<div class="proto"><div class="proto-head"><a href="#">&lsaquo; Connections</a><h3>Robot</h3></div>
+            <div class="dv rbt" id="rbtPage">
+              <p class="dv-verdict" id="rbtVerdict" tabindex="-1" aria-live="polite">Looking for your robot...</p>
+              <p class="dv-said-bad" id="rbtLoadSaid" role="alert" hidden></p>
+              <div class="dv rbt" id="rbtBody"></div>
+              <dialog class="dv-sheet" id="rbtOffSheet" aria-labelledby="rbtOffTitle">
+                <h2 id="rbtOffTitle">Disconnect the robot?</h2>
+                <p id="rbtOffWhat"></p>
+                <div class="dv-sheet-actions">
+                  <button type="button" class="dv-secondary" id="rbtOffCancel">Cancel</button>
+                  <button type="button" class="dv-primary" id="rbtOffGo">Disconnect</button>
+                </div>
+              </dialog>
+              <div class="dv-toast" id="rbtToast" role="status" aria-live="polite" hidden></div>
+            </div>
+</div>
+<script>
+const DATA = {"robots": [], "voice": false, "here_only": true, "address": "", "chat": ""}; const ROBOT = {"name": "robot", "chat": "robot-7", "starter": true, "waiting": false, "online": true, "last_used_at": 1798299960, "file": "rouh-robot-3f9c.py"};
+window.ROBOT_NOW = 1798300000000;
+window.ROBOT_FAKE = async (method, url) => {
+  if (url.endsWith("/connect")) { DATA.robots = [{ ...ROBOT, waiting: true, online: false, last_used_at: null }]; return { name: ROBOT.file, file: "# made up" }; }
+  if (url.endsWith("/off")) DATA.robots = [];
+  return structuredClone(DATA);
+};
+</script>
+<script>// SPDX-License-Identifier: Apache-2.0
+// Settings, Connections, Robot, at /anatomy/connections/robot (rouh/web/robotchat.py, rouh/devices.py).
+// Petar, 26 December 2026: "keep the robot link, but if people don't have one - they will be forwarded to the
+// robot setup page where there will be explanation". Robot in the menu opens Robot Chat with a robot connected
+// and this page with none (`openRobot` in app/runs.js), so whoever arrives may never have heard of one: what it
+// is comes first, then what it needs and does today, then how to connect it. Until then this was a card at the
+// bottom of Devices. Then the steps on the robot, until its program runs; then the robot.
+// `settingsPages` (app/runs.js) says when it shows; it is read again every five seconds while it does and a robot
+// is there or awaited, so it follows the robot's line. window.ROBOT_FAKE (designs/robot/) stands in for the server.
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    node.append(...kids.flat().filter((kid) => kid !== null && kid !== undefined && kid !== false));
+    return node;
+  };
+
+  async function call(method, url, body) {
+    if (window.ROBOT_FAKE) return window.ROBOT_FAKE(method, url, body);
+    const r = await fetch(url, {
+      method, credentials: "same-origin",
+      headers: method === "GET" ? {} : { "Content-Type": "application/json" },
+      body: method === "GET" ? undefined : JSON.stringify(body || {}),
+    });
+    if (r.status === 401) { location.href = "/login"; return {}; }
+    let data = {};
+    try { data = await r.json(); } catch (e) { data = {}; }
+    if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
+    return data;
+  }
+
+  function ago(t) {
+    const s = Math.max(0, (window.ROBOT_NOW || Date.now()) / 1000 - t);
+    if (s < 60) return "just now";
+    if (s < 3600) { const m = Math.round(s / 60); return `${m} minute${m === 1 ? "" : "s"} ago`; }
+    if (s < 86400) { const h = Math.round(s / 3600); return `${h} hour${h === 1 ? "" : "s"} ago`; }
+    const d = new Date(t * 1000), thisYear = d.getFullYear() === new Date(window.ROBOT_NOW || Date.now()).getFullYear();
+    return "on " + d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: thisYear ? undefined : "numeric" }).replace(/ /g, "\u00a0");
+  }
+
+  // --- drawings: the four parts, and the warning's shape ---------------------------------------------
+  const DRAWN = {
+    computer: '<rect x="6" y="14" width="36" height="22" rx="3"/><rect x="18" y="20" width="9" height="9" rx="1"/><path d="M11 18.5h.01M14 18.5h.01M11 31.5h.01M42 19h-5v5h5M42 27h-5v5h5"/>',
+    mic: '<rect x="18.5" y="7" width="11" height="20" rx="5.5"/><path d="M12.5 21.5a11.5 11.5 0 0 0 23 0M24 33v7M17.5 40h13"/>',
+    speaker: '<path d="M9 19.5h6.5L25 12v24l-9.5-7.5H9z"/><path d="M31 19a7 7 0 0 1 0 10M35.5 14.5a13.5 13.5 0 0 1 0 19"/>',
+    keyboard: '<rect x="5" y="14" width="38" height="21" rx="3"/><path d="M11 20h.01M17 20h.01M23 20h.01M29 20h.01M11 25h.01M17 25h.01M23 25h.01M29 25h.01M16 30h15M37 20v5h-3"/>',
+  };
+  function drawing(name) {
+    const box = el("div");
+    box.innerHTML = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DRAWN[name]}</svg>`;
+    return box.firstChild;
+  }
+  // The voice conversation's own mark, as on its button beside the message box.
+  function wave() {
+    const s = el("span", { class: "rbt-wave", role: "img", "aria-label": "Voice conversation" });
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12C3.3 12 3.6 10 4.5 10C5.6 10 5.9 14 7 14C8.1 14 8.4 6.5 9.5 6.5C10.7 6.5 10.8 17.5 12 17.5C13.2 17.5 13.3 6.5 14.5 6.5C15.6 6.5 15.9 14 17 14C18.1 14 18.4 10 19.5 10C20.4 10 20.7 12 22 12"/></svg>';
+    return s;
+  }
+  // A state is a shape and its words, as on Devices.
+  function state(kind, ...words) {
+    const s = el("span", { class: `dv-state dv-${kind}` });
+    s.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true">${kind === "good" ? '<circle cx="6" cy="6" r="5" fill="currentColor"/>' : '<path d="M6 1 11 11H1Z" fill="currentColor"/>'}</svg>`;
+    s.append(...words);
+    return s;
+  }
+
+  // --- the page ----------------------------------------------------------------------------------------
+  let R = null;     // {robots: [{name, chat, starter, waiting, online, last_used_at, file}], voice, here_only, address, chat}
+  let open = false, watch = null, drawn = "";
+  const robot = () => (R && (R.robots.find((r) => !r.waiting) || R.robots[0])) || null;
+  const p = (cls, ...kids) => el("p", { class: "rbt-words" + (cls ? " " + cls : "") }, ...kids);
+  const chatLink = (id) => el("a", { href: `/chat/${encodeURIComponent(id)}` }, "Robot Chat");
+  // Where the robot's own browser finds this Rouh.
+  const address = () => el("span", { class: "rbt-address" }, (R.address || location.origin).replace(/^https:\/\//, ""));
+
+  function say(loud, quiet) {
+    $("rbtVerdict").replaceChildren(loud, " ", el("span", { class: "dv-quiet" }, quiet));
+  }
+
+  function draw() {
+    // Drawn again only when something changed, so a look every five seconds never moves what is being read.
+    const now = JSON.stringify([R, robot() && !robot().online && ago(robot().last_used_at || 0)]);
+    if (now === drawn) return;
+    drawn = now;
+    const r = robot();
+    $("rbtBody").replaceChildren(...(!r ? none() : r.waiting ? steps(r) : here(r)).filter(Boolean));
+  }
+
+  // What Rouh itself still needs, each with where to mend it. The first one missing has the page's one primary button.
+  const voiceOff = (primary) => (R.voice ? null : el("div", { class: "rbt-need" }, state("warn", "Rouh's voice is off"),
+    p("", "A robot can't hear or speak without it. The voice comes from ElevenLabs."),
+    el("a", { class: `${primary ? "dv-primary" : "dv-secondary"} rbt-voice`, href: "/anatomy/connections/keys" }, "Add an ElevenLabs key")));
+  const noAddress = () => (R.here_only ? el("div", { class: "rbt-need" }, state("warn", "First, give Rouh a web address"),
+    p("", "A robot finds Rouh by it, and this Rouh has none yet. It gets one when you connect it to rouh.land, Rouh's own website."),
+    el("a", { class: `${R.voice ? "dv-primary" : "dv-secondary"} rbt-web`, href: "/anatomy/your-rouh" }, "Get a web address")) : null);
+  // Pressed on a phone, the program lands on the phone, so there the button is not the loud one.
+  const onPhone = () => Boolean(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+  const run = (r) => el("pre", { class: "rbt-code" }, `python3 ~/Downloads/${r.file}`);
+
+  function none() {
+    say("A robot is a small computer in the room that you talk to.", "You speak, and Rouh answers out loud. You don't have one connected.");
+    const part = (name, what, more) => el("li", {}, drawing(name), el("div", {}, what, more ? el("span", {}, more) : null));
+    return [
+      // Whoever has none can talk to Rouh now: said before anything there is to buy.
+      el("div", { class: "rbt-part" },
+        R.voice ? p("", "You don't need one to talk to Rouh: on this device, press ", wave(), " by the message box. A robot does the same from its own place in a room.") : null,
+        p("", "Rouh doesn't sell robots: you buy the parts and put one together yourself.")),
+      el("section", { class: "rbt-part", "aria-labelledby": "rbtDoes" },
+        el("h2", { id: "rbtDoes" }, "What it does today"),
+        p("", "Press Enter on its keyboard, say something, and press Enter again. Rouh answers through the speaker, and you can read it all in Robot Chat."),
+        p("", "It can't listen by itself, move, turn a head or see."),
+        p("", "Nobody has tried it on a real Raspberry Pi yet, the small computer it is made for. If a step fails, ask Rouh in the chat.")),
+      el("section", { class: "rbt-part", "aria-labelledby": "rbtKit" },
+        el("h2", { id: "rbtKit" }, "What you need"),
+        el("ul", { class: "rbt-kit" },
+          part("computer", "A Raspberry Pi", "a small, cheap computer, or any other that runs Linux"),
+          part("mic", "A microphone"),
+          part("speaker", "A speaker"),
+          part("keyboard", "A keyboard and a screen", "you press Enter to talk; the screen is only for setting it up")),
+        R.voice && !R.here_only ? p("rbt-dim", "Rouh's own side is ready: its voice is on, and it has a web address.") : null),
+      el("section", { class: "rbt-part", "aria-labelledby": "rbtHow" },
+        el("h2", { id: "rbtHow" }, "Connect one"),
+        voiceOff(true),
+        noAddress(),
+        R.here_only
+          ? p("", "Or use the computer Rouh runs on as the robot, if it runs Linux and you can sit at it. This downloads the program and shows the steps.")
+          : p("", "Do this on the robot itself, so its program lands there. In its browser, open ", address(), ", sign in, press Robot in the menu, and then Connect a robot."),
+        el("div", { class: "dv-pair-actions" },
+          el("button", { class: `${R.here_only || !R.voice || onPhone() ? "dv-secondary" : "dv-primary"} rbt-connect`, type: "button", onclick: connect },
+            R.here_only ? "Use Rouh's own computer" : "Connect a robot"))),
+      R.chat ? p("", "What was said to a robot before is still in ", chatLink(R.chat), ".") : null,
+    ];
+  }
+
+  function steps(r) {
+    say("Your robot hasn't connected yet.", "Do these three steps on it. This page changes by itself once it connects.");
+    return [
+      voiceOff(true),
+      el("ol", { class: "dv-steps" },
+        el("li", {}, el("p", {}, "Get the program, ", el("code", {}, r.file), R.here_only ? ", onto the computer Rouh runs on." : ", onto the robot."),
+          R.here_only
+            ? el("p", { class: "rbt-dim" }, "If you pressed the button there, it is in its Downloads folder.")
+            : el("p", { class: "rbt-dim" }, "If you pressed the button on the robot, it is in its Downloads folder. If you pressed it anywhere else, open ", address(), " in the robot's browser, sign in, press Robot in the menu, and press Download a new file there."),
+          el("p", { class: "rbt-dim" }, "Keep the file to yourself: whoever has it can talk to Rouh as you.")),
+        el("li", {}, el("p", {}, "On the robot, open Terminal, the window for typing commands. Install what it needs to hear and speak:"),
+          el("pre", { class: "rbt-code" }, "sudo apt install -y python3-websocket alsa-utils"),
+          el("p", {}, "Then start the program:"),
+          run(r)),
+        el("li", {}, el("p", {}, "When it says Connected to Rouh, press Enter, say something, and press Enter again."))),
+      el("div", { class: "dv-pair-actions" },
+        el("button", { class: "dv-secondary rbt-connect", type: "button", onclick: connect }, "Download a new file"),
+        el("button", { class: "dv-quiet-btn rbt-off", type: "button", onclick: () => off(r, "The downloaded file no longer works.") }, "Cancel this robot")),
+    ];
+  }
+
+  function here(r) {
+    if (r.online) say(state("good", "Your robot is connected."), r.starter ? "Press Enter on it, say something, and press Enter again." : "");
+    else say(state("warn", "Your robot is not connected right now."), `It last connected ${ago(r.last_used_at)}.`);
+    return [
+      voiceOff(false),
+      !r.online && r.starter ? el("div", {}, p("", "To bring it back, open Terminal on the robot and run:"), run(r),
+        p("rbt-dim", "If that file is gone, press Disconnect, and connect the robot again with a new one.")) : null,
+      el("div", { class: "dv-pair-actions" },
+        el("a", { class: "dv-primary rbt-chat", href: `/chat/${encodeURIComponent(r.chat)}` }, "Open Robot Chat"),
+        el("button", { class: "dv-quiet-btn rbt-off", type: "button", onclick: () => askOff(r) }, "Disconnect")),
+    ];
+  }
+
+  // --- what a press does -------------------------------------------------------------------------------
+  let toastTimer = 0;
+  function toast(words) {
+    const t = $("rbtToast");
+    t.replaceChildren(el("p", {}, words));
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+  }
+
+  // What was pressed is gone once the page is drawn again: the first line, which says what is so now, is read next.
+  async function again() {
+    await load();
+    const v = $("rbtVerdict");
+    v.focus({ preventScroll: true });
+    v.scrollIntoView({ block: "nearest" });
+  }
+
+  async function connect() {
+    try {
+      const got = await call("POST", "/api/robot/connect", { origin: location.origin });
+      const a = el("a", { href: URL.createObjectURL(new Blob([got.file], { type: "text/x-python" })), download: got.name });
+      document.body.append(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      toast(`Downloaded ${got.name}. Only this newest file works.`);
+      await again();
+    } catch (e) { toast(e.message); }
+  }
+
+  async function off(r, words) {
+    try {
+      await call("POST", "/api/robot/off", { name: r.name });
+      toast(words);
+      await again();
+    } catch (e) { toast(e.message); }
+  }
+
+  function askOff(r) {
+    $("rbtOffWhat").textContent = "It stops hearing and speaking at once. Robot Chat stays in your chats. " + (r.starter
+      ? "To use it again, connect it again with a new file."
+      : "It was connected with a key made on Rouh's own computer, and it needs a new key to come back.");
+    const sheet = $("rbtOffSheet");
+    $("rbtOffCancel").onclick = () => sheet.close();
+    $("rbtOffGo").onclick = () => { sheet.close(); off(r, "Disconnected."); };
+    sheet.showModal();
+  }
+
+  async function load() {
+    if (!open) return;
+    try {
+      R = await call("GET", "/api/robot");
+      if (!open) return;
+      $("rbtLoadSaid").hidden = true;
+      draw();
+    } catch (e) {
+      const s = $("rbtLoadSaid");
+      s.textContent = e.message;
+      s.hidden = false;
+      if (!R) $("rbtVerdict").textContent = "Your robot could not be looked up.";
+    }
+    clearInterval(watch);
+    watch = open && (!R || robot()) ? setInterval(() => { if (!document.hidden) load(); }, 5000) : null;
+  }
+
+  window.RouhRobot = {
+    shown() { open = true; load(); },
+    hidden() { open = false; clearInterval(watch); watch = null; },
+  };
+  if (window.ROBOT_FAKE) window.RouhRobot.shown();
+})();
+</script><script></script>
+</body></html>

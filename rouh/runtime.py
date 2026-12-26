@@ -6684,11 +6684,10 @@ class Session:
 
         def _search(q: str, kind: str):
             # And the shared genes in the organisation's lab (`rouh/genelab.py`).
-            from . import genelab, robotchat
+            from . import genelab
 
             shared = genelab.shared_manifests(org) if places is not None else []
-            without = robotchat.not_here(me) if places is not None else ()
-            return searching.search(q, kind=kind, places=places, shared=shared, without=without)
+            return searching.search(q, kind=kind, places=places, shared=shared)
         got = await asyncio.to_thread(
             _search, str(msg.get("q") or "")[:400], str(msg.get("kind") or searching.ALL))
         # `box` says which box on the page asked, and comes back with

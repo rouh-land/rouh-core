@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Callable, Container, Iterable
+from typing import Callable, Iterable
 
 #: The groups, in the order their boxes stand in the navigation's rail,
 #: top to bottom. Fixed: nothing reorders them, by use or otherwise.
@@ -890,11 +890,9 @@ def anatomy(switch_on: Callable[[str], bool] = _always) -> list[dict]:
     return out
 
 
-def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] = (),
-             without: Container[str] = ()) -> dict:
+def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] = ()) -> dict:
     """What the page is handed as JSON: the groups, and every gene it can open, the shared
-    genes of the organisation's lab (`extra`) among them. `without` names the genes this person
-    has nothing for, such as Robot with no robot connected (`robotchat.not_here`)."""
+    genes of the organisation's lab (`extra`) among them."""
     return {
         "groups": [{"id": g, "name": n} for g, n in GROUPS],
         "anatomy": anatomy(switch_on),
@@ -906,7 +904,7 @@ def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] =
             "press": m["nav"].get("press", ""),
             "row": row_id(m) if m["nav"]["place"] == "list" else "",
             "shared": bool(m.get("shared")),
-        } for m in (*GENES, *extra) if m["id"] not in without and shown(m, switch_on)],
+        } for m in (*GENES, *extra) if shown(m, switch_on)],
     }
 
 
