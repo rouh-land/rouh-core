@@ -272,9 +272,12 @@ print(json.dumps({"limit": held["daily"], "stops": held["at_limit"], "still_on":
 #: The model the chat will be answered on, asked before a word is sent.
 MODEL = """
 import json
-from rouh import freechat
+from rouh import freechat, modeldefaults, tenancy
 from rouh.web import firstrun
-print(json.dumps({"model": freechat.defaults(str(firstrun.the_owner().pk))["model"]}))
+me = str(firstrun.the_owner().pk)
+with tenancy.speaking(tenancy.identity_of(me)):
+    now = modeldefaults.Now()
+    print(json.dumps({"model": freechat.defaults(me)["model"], "org": now.org, "smart": now.tier("smart")[:3], "keys": [k for k, v in now.keys.items() if v]}))
 """
 #: Anthropic's own addresses (docs: "IP addresses"), for `--break reply`.
 ANTHROPIC = "160.79.104.0/23"
@@ -610,7 +613,9 @@ def main() -> int:
             steps.begin(REPLY)
             if a.broken == "reply":
                 cut_off()
-            model = in_rouh(a.user, MODEL)["model"]
+            asked = in_rouh(a.user, MODEL)
+            model = asked["model"]
+            print("the chat will be answered by", asked)
             if "haiku" not in model:
                 raise Failed(f"the chat would be answered by {model}, not by the cheapest model, so nothing was asked")
             reply = first_reply(link, a.out, a.chrome)
