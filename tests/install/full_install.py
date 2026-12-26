@@ -491,6 +491,10 @@ class Stranger:
         return "3"
 
 
+#: How often Enter was pressed before the first message went: 2 or more means that Rouh did not take it at once.
+PRESSED = [0]
+
+
 def first_reply(url: str, out: Path, chrome: str) -> str:
     """The one-time link in a real browser, one sum asked in the chat, and the right answer to it. What Rouh said."""
     a, b = random.randint(120, 480), random.randint(120, 480)
@@ -514,16 +518,16 @@ def first_reply(url: str, out: Path, chrome: str) -> str:
             pg.screenshot(path=str(out / "chat-first.png"))
             box.click()
             box.fill(ask)
-            presses = 1
+            PRESSED[0] = 1
             box.press("Enter")
-            # Pressed before the page is ready, Enter does nothing and the words stay in the box: a person presses again.
+            # Seen once in six runs (51954157034): the message was not sent and its words stayed in the box. A person presses again,
+            # so the test does too, and the result says how often (`enter_pressed`).
             for _ in range(8):
                 pg.wait_for_timeout(2500)
                 if ask not in (box.input_value() if box.evaluate("e => 'value' in e") else box.inner_text()):
                     break
-                presses += 1
+                PRESSED[0] += 1
                 box.press("Enter")
-            print("Enter was pressed", presses, "times")
             words, end = "", time.time() + 150
             while time.time() < end:
                 new = pg.locator(".turn.assistant:not(.typing):not(.partial) > .turn-body").all_inner_texts()
@@ -679,7 +683,7 @@ def main() -> int:
     commit = re.search(r"signed, tested commit ([0-9a-f]{10})", said)
     done = [r["name"] for r in steps.rows if r["ok"]]
     doc = {"ok": not failed, "failed_step": failed, "stopped": stopped, "said": clean(why)[:500], "reached": done[-1] if done else "",
-           "install_seconds": you.first_question or None, "reply_seconds": reply_seconds or None, "reply": clean(reply),
+           "install_seconds": you.first_question or None, "reply_seconds": reply_seconds or None, "reply": clean(reply), "enter_pressed": PRESSED[0] or None,
            "cost_usd": round(sum(c["usd"] for c in spent), 6) if spent is not None else None, "month_usd": you.money.get("month"),
            "model_calls": [{k: c[k] for k in ("purpose", "model", "status", "http_status", "read", "wrote", "usd")} for c in spent or []],
            "broken_on_purpose": a.broken, "seconds": round(time.time() - steps.began), "steps": steps.out(), "stops_at": STOPS_AT,
