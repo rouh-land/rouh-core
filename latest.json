@@ -4,11 +4,11 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 123,
-  "reply_seconds": 169,
-  "reply": "460",
-  "cost_usd": 0.06059,
-  "month_usd": 0.723015,
+  "install_seconds": 143,
+  "reply_seconds": 203,
+  "reply": "599",
+  "cost_usd": 0.060746,
+  "month_usd": 0.783761,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -25,15 +25,15 @@
       "status": "ok",
       "http_status": 200,
       "read": 197,
-      "wrote": 11,
-      "usd": 0.000252
+      "wrote": 10,
+      "usd": 0.000247
     },
     {
       "purpose": "synapse_message_seeds",
       "model": "voyage-4-nano",
-      "status": "error",
-      "http_status": 503,
-      "read": 0,
+      "status": "ok",
+      "http_status": 200,
+      "read": 26,
       "wrote": 0,
       "usd": 0
     },
@@ -69,13 +69,13 @@
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47036,
-      "wrote": 59,
-      "usd": 0.0590875
+      "read": 47152,
+      "wrote": 62,
+      "usd": 0.0592475
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 190,
+  "seconds": 224,
   "steps": [
     {
       "name": "Start the installer",
@@ -100,7 +100,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 22
+      "seconds": 26
     },
     {
       "name": "Get the updater",
@@ -115,12 +115,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 91
+      "seconds": 106
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 4
+      "seconds": 6
     },
     {
       "name": "Setup, first question",
@@ -135,7 +135,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 4
+      "seconds": 18
     },
     {
       "name": "Your details are taken",
@@ -145,7 +145,7 @@
     {
       "name": "The emailed code",
       "ok": true,
-      "seconds": 8
+      "seconds": 10
     },
     {
       "name": "The account and the birth",
@@ -155,7 +155,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 4
+      "seconds": 5
     },
     {
       "name": "The question about a plan",
@@ -165,28 +165,28 @@
     {
       "name": "Setup finishes",
       "ok": true,
-      "seconds": 12
+      "seconds": 7
     },
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 19
+      "seconds": 20
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 4
+      "seconds": 5
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
   "base": "1.0.29",
   "release": "20261221005652",
-  "commit": "3a96c01c6c",
+  "commit": "925a174461",
   "v": 1,
   "result": "success",
   "why": "the test itself changed",
-  "at": "2026-12-26T14:41:19Z",
+  "at": "2026-12-26T14:55:28Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51962150500"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/51962733078"
 }
