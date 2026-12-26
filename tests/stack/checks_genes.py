@@ -250,7 +250,7 @@ def anatomy_page(s: Stack) -> None:
     page(s, "/anatomy")
     groups = api(s, "/api/anatomy", "groups")["groups"]
     expect(len(groups) == 7, f"Anatomy has {len(groups)} groups, not seven")
-    for g in ("you", "your-rouh", "rouh-mail", "connections", "behaviour", "money", "meta"):
+    for g in ("you", "your-rouh", "connections", "behaviour", "money", "robot", "meta"):
         page(s, f"/anatomy/{g}")
     # What moved on 4 November 2026 left nothing behind: its old addresses are not found, and
     # rouh.land's own return address answers only a return with a code (`addressing.ROUH_LAND_RETURN`).

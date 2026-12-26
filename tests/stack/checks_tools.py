@@ -405,12 +405,10 @@ def agent_subscriptions(s: Stack) -> None:
         expect(not any(k in body for k in ('access_token', 'refresh_token', 'id_token', 'accessToken')),
                "subscription response contains credential fields")
     with signed_in(s) as pg:
-        pg.goto(s.url + "/anatomy/connections")
-        pg.locator("#subscriptions:not([hidden])").wait_for(timeout=45000)
-        pg.get_by_role("heading", name="Claude Code", exact=True).wait_for()
-        pg.get_by_role("heading", name="Codex", exact=True).wait_for()
-        for width in (1440, 390):
-            pg.set_viewport_size({"width": width, "height": 900})
-            expect(pg.locator("#subscriptions button").filter(has_text="Sign in").count() == 2,
-                   "the two subscription sign-in buttons are missing")
-            pg.screenshot(path=str(s.out / f"subscriptions-{width}.png"))
+        for company, plan in (("claude", "Your Claude plan"), ("chatgpt", "Your ChatGPT plan")):
+            pg.goto(s.url + "/anatomy/connections/ai/" + company)
+            pg.get_by_role("heading", name=plan, exact=True).wait_for(timeout=45000)
+            pg.locator("#subscriptions button:visible").filter(has_text="Sign in").wait_for()
+            for width in (1440, 390):
+                pg.set_viewport_size({"width": width, "height": 900})
+                pg.screenshot(path=str(s.out / f"subscriptions-{company}-{width}.png"))
