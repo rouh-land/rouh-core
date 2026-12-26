@@ -6,6 +6,65 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.32.15 - 26 December 2026
+
+Commit `23ca12ec2854`.
+
+- A way into a Rouh whose screen is broken: the rescue page, and an update counts once its screen opened
+
+## Rouh 1.32.14 - 26 December 2026
+
+Commit `b2c6bce25633`.
+
+- Signing in on the phone is enough: no pairing step, and the phone is a device of this Rouh at once
+
+## Rouh 1.32.13 - 26 December 2026
+
+Commit `c5447b36f587`.
+
+- The Mac's whole setup presses again when the app says to
+
+## Rouh 1.32.12 - 26 December 2026
+
+Commit `7261a30cb440`.
+
+- README: a hosted Rouh has a server of its own, not a dedicated one
+
+## Rouh 1.32.11 - 26 December 2026
+
+Commit `70265ff9f7ea`.
+
+- What is asked of the phone goes to the phone, and an event approved with Face ID is really added
+
+## Rouh 1.32.10 - 26 December 2026
+
+Commit `dc4e7df51fe1`.
+
+- The Mac's whole setup: a picture never ends the run, and the chat gets the time a slow Mac needs
+- What the owner sends from a notification's Reply or the Mac's bar carries their administrator mark
+
+## Rouh 1.32.9 - 26 December 2026
+
+Commit `8b50f8a2f58a`.
+
+- Suggested boxes keep their room, the two circles lose their words, and a phone's message box folds to two lines
+
+## Rouh 1.32.8 - 26 December 2026
+
+Commit `f73a0d38cb47`.
+
+- The Mac's whole setup waits as long as a slow Mac needs, and so does the hand check
+- Unstuck brings each of a Rouh's own changes whole or not at all
+- A page missing a part its scripts need mends its own opening, and no update may bring one
+- Changelog: Rouh 1.32.6 [skip ci]
+
+## Rouh 1.32.7 - 26 December 2026
+
+Commit `d3201a815732`.
+
+- The Mac's whole setup asks for its way in as the app does
+- The Mac's whole setup asks its question by the link Open Rouh opens
+
 ## Rouh 1.32.6 - 26 December 2026
 
 Commit `fd9be45564dd`.
