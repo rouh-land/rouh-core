@@ -58,6 +58,7 @@ import json
 import logging
 import os
 import re
+from urllib.parse import unquote, urlsplit
 
 from . import addressing, genes, objects, objectindex, pages, steps, uploads
 
@@ -853,6 +854,81 @@ def refs(numbers) -> dict[str, dict]:
                          number=number or said,
                          url=addressing.url_for("task", row.id, row.folder or ""))
     return out
+
+
+#: How many addresses one ask may name, and the most of one that is read.
+LINKS_MOST = 60
+LINK_LONGEST = 2000
+
+
+def links(addresses, read: bool = False) -> list[dict]:
+    """What each of these addresses of a task or a step is, for a message it is written in with no
+    words of its own: the task's number, icon and name, and what the page it goes on to calls the
+    place it names.
+
+    Petar, 26 December 2026, of a link to one item of a step's page: "can it also has its icon and
+    name? ... as long as just pasting the link gives me the task name". An address is one of Rouh's
+    own, whole or from `/task/` on. One that names no task is left out and stays as it was written.
+
+    A page is never read here unless ``read``: `more` says its place is not known yet, and the page
+    has the name of the task drawn by the time the same ask is answered again with it.
+    """
+    from . import page_places, rouhlinks, taskicons
+    from .config import config
+
+    store = _store()
+    if store is None:
+        return []
+    root = config.assistant_repo
+    out: list[dict] = []
+    for said in list(dict.fromkeys(str(a or "") for a in addresses or ()))[:LINKS_MOST]:
+        if len(said) > LINK_LONGEST or not (said.startswith("/task/") or rouhlinks.own(said, config)):
+            continue
+        try:
+            parts = urlsplit(said)
+            name = unquote(parts.path)
+            if not name.startswith("/task/"):
+                continue
+            name = name[len("/task/"):].strip("/")
+            row, rest = addressing.at("task", name), ""
+            if row is None:
+                kind, row, rest = addressing.inside("task", name) or ("", None, "")
+                if kind != "task":
+                    continue
+            folder = str(getattr(row, "folder", "") or "").strip("/")
+            title, icon = row.title or "", row.icon
+            number = str(row.number) if row.number is not None else number_of_folder(folder)
+            # A step a job wrote as a folder has no row of its own (`_inside_line`).
+            at, inside = objectindex.subtask_within(root, folder, rest)
+            if at != folder:
+                title, icon, number = objectindex._step_title(root, at)[0], "", number_of_folder(at)
+            if not title:
+                continue
+            place, more = "", False
+            if parts.fragment and at:
+                place = page_places.title_at(root, f"{at}/{inside or 'index.html'}", parts.fragment, read)
+                place, more = place or "", place is None
+            if not place and not more and inside and inside.lower() != "index.html":
+                place = _file_said(root, f"{at}/{inside}")
+            if " ".join(place.lower().split()) == " ".join(title.lower().split()):
+                place = ""
+            out.append(dict(taskicons.shown(icon, title), asked=said, title=title, number=number,
+                            url=addressing.url_for("task", row.id, at), place=place, more=more))
+        except Exception:
+            log.exception("could not look up the address %s", said[:200])
+    return out
+
+
+def _file_said(root, rel: str) -> str:
+    """A file of a task that is not its page, as its link says it: a page by its title, anything else
+    by its name without the step's number in front, which the link has already."""
+    if pages.clean_file(root, rel).lower().endswith((".html", ".htm")):
+        try:
+            # A page of an explainer has the explainer's own name after its own.
+            return pages.title_of(pages.check(root, rel)).split(" · ")[0]
+        except pages.Refused:
+            return ""
+    return re.sub(r"^\d+(?:-\d+)*\.(?=.)", "", rel.rsplit("/", 1)[-1])
 
 
 def spoken(sentence: str) -> str:

@@ -7135,8 +7135,10 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 }
 /* The gap after the number is the same 0.3em of the words as after the icon,
    written in the number's own smaller em. */
-.task-ref-num { margin-right: calc(0.3em / 0.82); font-size: 0.82em; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.task-ref-num { white-space: nowrap; margin-right: calc(0.3em / 0.82); font-size: 0.82em; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
 .task-ref-icon { margin-right: 0.3em; }
+/* What the page calls the place an address goes on to (`linkRefs`). */
+.task-ref-sep { color: var(--dim); }
 .task-ref-icon img { width: 1.05em; height: 1.05em; vertical-align: -0.15em; border-radius: 3px; object-fit: cover; }
 /* A chat's link drawn by its name (`chatRefs`): the chat's own mark in the colour of the words. */
 .task-ref-icon svg { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--dim); }

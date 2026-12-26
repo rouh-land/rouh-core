@@ -6360,6 +6360,8 @@ class Session:
         self.waiting: asyncio.Task | None = None
         self.voice_replies = config.voice_replies
         self.closed = False
+        #: The pages being read for what they call a place (`_on_link_refs`), held so none is dropped half way.
+        self._reading_places: set[asyncio.Task] = set()
         #: Whether the person is dictating: press to start, press to finish.
         #: While it is on, nothing they pause on ends their turn, so nothing
         #: waits on a clock either - Finish is what answers.
@@ -6717,6 +6719,28 @@ class Session:
         await self.emit({"type": "task_refs",
                          "asked": [str(n)[:20] for n in numbers[:searching.REFS_MOST]],
                          "refs": got})
+
+    async def _on_link_refs(self, msg: dict) -> None:
+        # Addresses of tasks written in a message with no words of their own, each to be drawn as
+        # the task's number, icon and name (`searching.links`, `linkRefs`). The names go at once; a
+        # place whose page has to be read for its name follows as a second answer, behind the tab's
+        # other messages, so neither the chat nor anything pressed meanwhile waits for a page.
+        asked = [str(a)[:searching.LINK_LONGEST + 1] for a in (msg.get("links") or [])[:searching.LINKS_MOST]] \
+            if isinstance(msg.get("links"), list) else []
+        got = await asyncio.to_thread(searching.links, asked)
+        await self.emit({"type": "link_refs", "asked": asked, "links": got})
+        later = [one["asked"] for one in got if one["more"]]
+        if not later:
+            return
+
+        async def places() -> None:
+            named = await asyncio.to_thread(searching.links, later, True)
+            if not self.closed:
+                await self.emit({"type": "link_refs", "asked": later, "links": named})
+
+        work = asyncio.create_task(places())
+        self._reading_places.add(work)
+        work.add_done_callback(self._reading_places.discard)
 
     async def _on_find_object(self, msg: dict) -> None:
         # A tab opened at `/?open=chat:<id>`. The address names one object
@@ -7324,6 +7348,9 @@ class Session:
 
         elif kind == "task_refs":
             await self._on_task_refs(msg)
+
+        elif kind == "link_refs":
+            await self._on_link_refs(msg)
 
         elif kind == "find_object":
             await self._on_find_object(msg)

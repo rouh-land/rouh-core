@@ -12,7 +12,7 @@ import { debug, endUtterance } from 'app/voice.js';
 import { onAudioChunk, onAudioEnd, onAudioStart, PB, stopPlayback } from 'app/playback.js';
 import { applyTree, noteServerClock, ORB_SOUND, orbExpand, orbFromServer, setState } from 'app/orb.js';
 import { addTurnFromElsewhere, askaiSaid, closeEmptyAssistant, endTurnOnScreen, markStopped,
-  deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onPlan, onRetract, onTrace, repliesState,
+  deltasNow, noteTurnSign, onDelta, onDone, onLinkRefs, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onPlan, onRetract, onTrace, repliesState,
   onRetryStart, onStt, onSteerCancelled, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
   catchUp, olderFrom, openTheStream, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
 import { chiefState } from 'app/chief.js';
@@ -945,6 +945,10 @@ function handleMessage(m) {
     case 'task_refs':
       // What the task numbers in an answer are, to draw each as its name.
       onTaskRefs(m);
+      break;
+    case 'link_refs':
+      // What the addresses of tasks written in a message are, to draw each the same way.
+      onLinkRefs(m);
       break;
     case 'search_labels':
       // The task numbers for the list the box shows before anything is typed.

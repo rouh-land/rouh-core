@@ -9,7 +9,7 @@ import { $, browserTakes, chatsListOn, el, linkTo, now, scrollerUnsettled } from
 import { cfg } from 'app/settings.js';
 import { errorFold, notify, techLines } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
-import { ADDR } from 'app/address.js';
+import { ADDR, addrBesideChat } from 'app/address.js';
 import { PB, readAloud, stopPlayback } from 'app/playback.js';
 import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderBlock, resetCanvas, resetStreamCards, svgEl } from 'app/cards.js';
 import { copyText, growToLines, threadName } from 'app/runs.js';
@@ -504,6 +504,8 @@ function drawWords(node, text) {
   if (!turn || !turn.classList.contains('user')) taskRefs(node);
   // A chat's link, pasted or written, by its name (`chatRefs`), in either's words.
   chatRefs(node);
+  // And a task's address, the same way (`linkRefs`).
+  linkRefs(node);
 }
 
 /* ---------- a chat's link, as its name ------------------------------------
@@ -613,8 +615,9 @@ function refNumbers(text) {
   return out;
 }
 
-/** @param {{title: string, number: string, url: string, icon: string, img: string}} info */
-function refLink(info) {
+/** @param {{title: string, number: string, url: string, icon: string, img: string}} info
+    @param {() => void} [go] what a press does, when it is more than opening the task */
+function refLink(info, go) {
   var a = /** @type {HTMLAnchorElement} */ (el('a', 'task-ref'));
   linkTo(a, info.url);
   a.title = info.title + ' (' + info.number + ')';
@@ -634,7 +637,8 @@ function refLink(info) {
   a.addEventListener('click', function (e) {
     if (browserTakes(e)) return;
     e.preventDefault();
-    goToAddress(info.url);
+    if (go) go();
+    else goToAddress(info.url);
   });
   return a;
 }
@@ -693,6 +697,132 @@ function onTaskRefs(m) {
   var roots = REFS.waiting;
   REFS.waiting = [];
   roots.forEach(function (r) { if (r.isConnected) taskRefs(r); });
+}
+
+/* ---------- a task's address, as its name ----------------------------------
+
+   Petar, 26 December 2026, of a link into one item of a step's page: "if it is
+   a deep link of a task, can it also has its icon and name? ... maybe that
+   should remain like that as long as just pasting the link gives me the task
+   name". So a link with words of its own keeps them, and an address with none -
+   pasted by the person, or written out by Rouh - is drawn as the task's number,
+   icon and name, and after them what the page calls the place it goes on to:
+   "197-09 [icon] Every place people meet Rouh > LinkedIn post". It opens what
+   the address says, whole.
+
+   Rouh says what each address is (`link_refs`, `searching.links`), all of a
+   chat's asked together and each once for as long as the page is open. The
+   place can come a moment after the name, when its page has to be read. An
+   address that is no task of this Rouh's stays as it was written. */
+var TASK_LINK = /(?:https?:\/\/[^\s<>()"'`\/]+|(?<![\w.:\/~-]))\/task\/[^\s<>"'`]+/g;
+var LINKS = { known: {}, none: {}, asked: {}, waiting: [], ask: [], timer: 0 };
+
+/** An address without what closes the sentence it is in. @param {string} said */
+function linkAlone(said) {
+  for (;;) {
+    var cut = said.replace(/[.,;:!?*\]]+$/, '');
+    if (/\)$/.test(cut) && cut.split('(').length < cut.split(')').length) cut = cut.slice(0, -1);
+    if (cut === said) return said;
+    said = cut;
+  }
+}
+
+/** What Rouh is asked about an address: from its path on when it is on the name this page is on. @param {string} said */
+function linkAsked(said) {
+  if (said.charAt(0) === '/') return said;
+  try {
+    var u = new URL(said);
+    return u.host === location.host ? u.pathname + u.search + u.hash : said;
+  } catch (err) { return ''; }
+}
+
+/** @param {{title: string, number: string, url: string, icon: string, img: string, place: string}} info @param {string} said */
+function linkLink(info, said) {
+  var u = new URL(said, location.href), to = u.pathname + u.search + u.hash;
+  var a = refLink(Object.assign({}, info, { url: to }), function () { goToAddress(addrBesideChat(new URL(to, location.href))); });
+  a.dataset.address = linkAsked(said);
+  linkPlace(a, info);
+  return a;
+}
+
+/** @param {HTMLAnchorElement} a @param {{title: string, number: string, place: string}} info */
+function linkPlace(a, info) {
+  if (!info.place || a.querySelector('.task-ref-place')) return;
+  var sep = el('span', 'task-ref-sep', '\u203a');
+  sep.setAttribute('aria-hidden', 'true');
+  a.append(' ', sep, ' ', el('span', 'task-ref-place', info.place));
+  a.title = info.title + ' (' + info.number + '), at ' + info.place;
+}
+
+/** @param {Element} root */
+function linkRefs(root) {
+  if (!root || !root.querySelectorAll || (root.textContent || '').indexOf('/task/') < 0) return;
+  var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  var hits = [], node, waits = false, at = Date.now();
+  while ((node = walk.nextNode())) {
+    var up = node.parentElement;
+    if ((node.nodeValue || '').indexOf('/task/') < 0 || !up || up.closest('code, pre, button, sup.cites, .sources-list, .turn-acts, .card-head, .tool, .task-ref')) continue;
+    hits.push(node);
+  }
+  hits.forEach(function (text) {
+    var said = text.nodeValue || '', parts = document.createDocumentFragment(), last = 0, m;
+    // A link whose words are the address it goes to has no words of its own, so it is the whole of what is drawn over.
+    var link = text.parentElement && /** @type {HTMLAnchorElement|null} */ (text.parentElement.closest('a'));
+    if (link && (linkAlone(said.trim()) !== said.trim() || link.textContent !== said || linkAsked(said.trim()) !== linkAsked(link.getAttribute('href') || ''))) return;
+    TASK_LINK.lastIndex = 0;
+    while ((m = TASK_LINK.exec(said))) {
+      var one = linkAlone(m[0]), ask = linkAsked(one);
+      TASK_LINK.lastIndex = m.index + one.length;
+      if (!ask || LINKS.none[ask]) continue;
+      var info = LINKS.known[ask];
+      if (info) {
+        parts.appendChild(document.createTextNode(said.slice(last, m.index)));
+        parts.appendChild(linkLink(info, one));
+        last = m.index + one.length;
+        continue;
+      }
+      waits = true;
+      if (LINKS.asked[ask] && at - LINKS.asked[ask] < REF_ASK_AGAIN) continue;
+      LINKS.asked[ask] = at;
+      LINKS.ask.push(ask);
+    }
+    if (!last) return;
+    parts.appendChild(document.createTextNode(said.slice(last)));
+    var old = link || text;
+    if (old.parentNode) old.parentNode.replaceChild(parts, old);
+  });
+  if (waits && LINKS.waiting.indexOf(root) < 0) LINKS.waiting.push(root);
+  // A chat's messages are drawn one after another, and ask together.
+  if (LINKS.ask.length && !LINKS.timer) LINKS.timer = window.setTimeout(linksAsk, 0);
+}
+
+function linksAsk() {
+  LINKS.timer = 0;
+  while (LINKS.ask.length) {
+    // Drawn before the socket was up, as a chat kept on this machine is: asked as soon as it is.
+    if (!send({ type: 'link_refs', links: LINKS.ask.slice(0, 60) })) { LINKS.timer = window.setTimeout(linksAsk, 1000); return; }
+    LINKS.ask.splice(0, 60);
+  }
+}
+
+/** @param {import('./protocol').FromServer<'link_refs'>} m */
+function onLinkRefs(m) {
+  var got = {};
+  (m.links || []).forEach(function (one) { got[one.asked] = one; });
+  (m.asked || []).forEach(function (ask) {
+    delete LINKS.asked[ask];
+    if (!got[ask]) { if (!LINKS.known[ask]) LINKS.none[ask] = true; return; }
+    LINKS.known[ask] = got[ask];
+    if (!got[ask].place) return;
+    // Drawn already with the task's name: the place its page was read for goes after it.
+    document.querySelectorAll('a.task-ref[data-address]').forEach(function (a) {
+      var h = /** @type {HTMLAnchorElement} */ (a);
+      if (h.dataset.address === ask) linkPlace(h, got[ask]);
+    });
+  });
+  var roots = LINKS.waiting;
+  LINKS.waiting = [];
+  roots.forEach(function (r) { if (r.isConnected) linkRefs(r); });
 }
 
 /* ---------- what a message can do -------------------------------------
@@ -3904,7 +4034,7 @@ function onToolEnd(m) {
   scrollDown();
 }
 
-export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerOn, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
+export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerOn, branchFocus, onLinkRefs, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, dropPartial, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,

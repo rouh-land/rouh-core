@@ -963,6 +963,7 @@
    "what": "Every chat, run, task, project and artifact in Rouh has its own URL so it can be bookmarked, shared or reopened directly",
    "files": [
     "rouh/addressing.py",
+    "rouh/page_places.py",
     "rouh/static/app/address.js",
     "rouh/web/addresses.py"
    ]

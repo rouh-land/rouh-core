@@ -168,6 +168,8 @@ export interface ServerMessages {
   search_results: { query: any; kind: any; gen: any; counts: any; results: any[]; /** Which box asked: '' for the search over everything, 'detach' for detaching a fork. */ box?: string; };
   search_labels: { kind: any; labels: any; };
   task_refs: { asked: string[]; refs: Record<string, { title: string; number: string; url: string; icon: string; img: string }>; };
+  link_refs: { asked: string[]; links: Array<{ asked: string; title: string; number: string; url: string; icon: string; img: string;
+    /** What the page it goes on to calls the place it names, or ''. */ place: string; /** The place is still being read: a second answer brings it. */ more: boolean }>; };
   object_found: { ok: any; row?: any; why?: any; };
   object_changed: { ok: any; act: any; kind: any; id: any; why?: any; pinned?: any; };
   delete_plan: { ok: any; kind: any; id: any; folder: any; label?: any; counts?: any; also?: any; sentence?: any; running?: any; total?: any; why?: any; /** What the server calls it: a task, a subtask, a project. */ what?: string; };
@@ -310,6 +312,7 @@ export interface ClientMessages {
   search: { q: any; kind?: any; gen?: any; /** Which box is asking, said back on the answer. */ box?: string; };
   search_labels: { kind: any; ids: any[]; };
   task_refs: { numbers: string[]; };
+  link_refs: { links: string[]; };
   find_object: { kind: any; id: any; };
   pin_object: { kind: any; id: any; on: any; };
   rename_object: { kind?: any; id?: any; folder?: any; title?: any; };

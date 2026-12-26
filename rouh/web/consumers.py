@@ -39,7 +39,7 @@ def _kind(text: str) -> str:
 #: The messages that carry lists a demo copy could be in, and are looked through for one
 #: outside demo mode (`demo.hide_copies`).
 _LISTS = ('"type": "objects"', '"type": "workspace"', '"type": "search_results"', '"type": "tree"',
-          '"type": "task_refs"', '"type": "chats"', '"type": "ready"', '"type": "tasks"')
+          '"type": "task_refs"', '"type": "link_refs"', '"type": "chats"', '"type": "ready"', '"type": "tasks"')
 
 #: The close code the page reads as "sign in again".
 SIGN_IN_AGAIN = 4401
