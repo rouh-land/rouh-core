@@ -1,0 +1,27 @@
+name: Proof Windows check on real WSL 2
+on:
+  push:
+    branches: ["proof/windows-wsl2-27795cc6"]
+permissions: {contents: write}
+concurrency: {group: proof-wincheck-27795cc6, cancel-in-progress: true}
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - name: The check
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force D:\la | Out-Null
+          $env:LOCALAPPDATA = 'D:\la'
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\release-check\windows-release-check.ps1 -Yes -NoSleep -IdleMinutes 2 -Out D:\check *>&1 | Tee-Object D:\console.txt
+          exit $LASTEXITCODE
+      - name: Results
+        if: always()
+        shell: bash
+        run: |
+          mkdir r; cp -r /d/check/*.json /d/check/*.log /d/console.txt r/ ; cd r; git init -q; git checkout -q -b x; git add -A
+          git -c user.name=p -c user.email=p@rouh.invalid commit -qm results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/proof-results/wincheck-27795cc6
