@@ -6,11 +6,15 @@ alongside) that shows Rouh's own web interface and adds what a page cannot do - 
 approvals, voice, the share sheet. "build that. go." This is Rouh's half of milestones 1 and 2; the
 wire formats are the app's `PROTOCOL.md` (rouh-land/rouh-mobile), and every name below is from it.
 
-- **Pairing.** On the Devices page the person presses Add device; `start_pairing` makes a secret of 32
-  random bytes that works once, for five minutes (`PAIR_S`), and the page shows it as a QR of
-  ``rouh://pair?u=...&s=...&e=...&n=...``. The app sends its three public keys with a proof made by its
-  device key (`pair`); the secret is spent then, whatever happens next. The phone waits until the person
-  confirms it on the computer (`confirm`), and a phone left unconfirmed for `PAIR_S` is forgotten.
+- **A phone comes in by signing in** (Petar, 26 December 2026: "If I sign in on my phone, it's my phone.
+  Signing in should be enough"). Somebody with an account here who signs in inside the app needs nothing
+  more: the page asks for a secret of 32 random bytes that works once, for five minutes (`start_pairing`,
+  `PAIR_S`), hands it to the app as ``rouh://pair?u=...&s=...&e=...&n=...``, and the app sends its three
+  public keys with a proof made by its device key (`pair`). The phone is theirs at once, and the sign-in
+  the secret was made in is the phone's from then on, so removing the phone ends that too. The QR that
+  Add device shows on a computer is the same secret, made by the same sign-in. No guest gets one.
+- **A Mac or a browser** still waits until the person confirms it on the Devices page (`confirm`), and one
+  left unconfirmed for `PAIR_S` is forgotten.
 - **Keys.** Rouh keeps each phone's device key (it signs every request: `check_request`) and its approval
   key (only usable after Face ID on the phone: `answer_decision`). It never holds a private key of the
   phone's. For each phone it makes a box key of its own, derives the push key with ECDH and HKDF, and keeps
@@ -339,8 +343,11 @@ def listed(user_id: str, org_id: str) -> dict:
 # --- pairing -------------------------------------------------------------------------------------
 
 
-def start_pairing(user_id: str, org_id: str, base_url: str, rouh_name: str) -> dict:
-    """A new pairing secret for this person, and the link the QR holds. Any older open one ends."""
+def start_pairing(user_id: str, org_id: str, base_url: str, rouh_name: str, session_key: str = "") -> dict:
+    """A new pairing secret for this person, and the link the QR holds. Any older open one ends.
+
+    `session_key` is the sign-in inside the app that asked for its own phone: it becomes the phone's
+    (`_tie_session`)."""
     if not user_id or not org_id:
         raise ValueError("A phone belongs to one person in one organisation.")
     now = time.time()
@@ -352,7 +359,7 @@ def start_pairing(user_id: str, org_id: str, base_url: str, rouh_name: str) -> d
     h = hashlib.sha256(secret.encode()).hexdigest()
     expires = int(now + PAIR_S)
     _put(PAIRING + h, {"user_id": str(user_id), "org_id": str(org_id), "made_at": now,
-                       "expires_at": expires, "used_at": None})
+                       "expires_at": expires, "used_at": None, "session": str(session_key or "")})
     _put(mine, h)
     base = str(base_url or "").rstrip("/")
     link = (f"rouh://pair?u={quote(base, safe='')}&s={secret}&e={expires}"
@@ -385,21 +392,21 @@ def pair(body: dict) -> dict:
     from cryptography.hazmat.primitives.asymmetric import ec
 
     if not isinstance(body, dict) or body.get("v") != 1:
-        raise Refused("This app speaks a different version. Update Rouh Mobile.", 400)
+        raise Refused("This app speaks a different version. Update the Rouh app.", 400)
     secret = str(body.get("secret") or "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", secret):
-        raise Refused("That is not a pairing code from Rouh.", 400)
+        raise Refused("That is not a code from Rouh.", 400)
     h = hashlib.sha256(secret.encode()).hexdigest()
     now = time.time()
     rec = _get(PAIRING + h)
     if not isinstance(rec, dict):
-        raise Refused("That pairing code is not known here. Press Add device again and scan the new code.", 404)
+        raise Refused("That code is not known here. Press Add device again for a new one.", 404)
     if rec.get("used_at"):
-        raise Refused("That pairing code was already used. Press Add device again for a new one.", 409)
+        raise Refused("That code was already used. Press Add device again for a new one.", 409)
     rec["used_at"] = now
     _put(PAIRING + h, rec)
     if now > float(rec.get("expires_at") or 0):
-        raise Refused("That pairing code ran out after 5 minutes. Press Add device again.", 410)
+        raise Refused("That code ran out after 5 minutes. Press Add device again for a new one.", 410)
 
     platform = str(body.get("platform") or "")
     if platform not in PLATFORMS:
@@ -431,18 +438,54 @@ def pair(body: dict) -> dict:
         "state": WAITING, "created_at": now, "paired_at": None, "last_seen_at": now, "revoked_at": None,
         "grants": {g: False for g in GRANTS},
     }
+    if platform in PHONES:
+        # The secret came from a sign-in here, so the phone is theirs: nothing more to press.
+        dev["state"], dev["paired_at"] = PAIRED, now
     _save(dev)
     ids = [i for i in _ids(rec["user_id"], rec["org_id"]) if i != device_id] + [device_id]
     _put(_list_key(rec["user_id"], rec["org_id"]), ids[-50:])
-    log.info("phone %s (%s) asked to pair with user %s", device_id, platform, rec["user_id"])
+    log.info("device %s (%s) %s user %s", device_id, platform,
+             "signed in as" if dev["state"] == PAIRED else "asked to pair with", rec["user_id"])
+    if dev["state"] == PAIRED:
+        from . import mobile_relay
+
+        _tie_session(str(rec.get("session") or ""), dev)
+        if push_token:
+            mobile_relay.tie_later(dev)
     from . import config as _config
 
     from . import mobile_commands
 
-    return {"state": WAITING, "device_id": device_id, "rouh_box_key": b64u(_public_raw(own.public_key())),
-            "rouh_name": _rouh_name(_config), "words": "Confirm this phone on your computer.",
+    return {"state": dev["state"], "device_id": device_id, "rouh_box_key": b64u(_public_raw(own.public_key())),
+            "rouh_name": _rouh_name(_config),
+            "words": "This phone is signed in." if dev["state"] == PAIRED else "Confirm it on the Devices page.",
             # The key Rouh signs this phone's commands and grants with (PROTOCOL.md section 8): pinned now.
             "rouh_cmd_key": mobile_commands.rouh_key(dev)}
+
+
+def _tie_session(session_key: str, dev: dict) -> None:
+    """The sign-in in the app's web view that brought this phone in is the phone's own from now on: the gate
+    ends it when the phone is removed (`session_ok`), so a removed phone never comes back by itself."""
+    if not session_key:
+        return
+    from importlib import import_module
+
+    from django.conf import settings
+    from django.contrib.auth import SESSION_KEY as USER_KEY
+
+    try:
+        store = import_module(settings.SESSION_ENGINE).SessionStore(session_key=session_key)
+        if str(store.get(USER_KEY) or "") != dev["user_id"]:
+            return
+        store["mobile_device"] = dev["id"]
+        store.save()
+    except Exception:  # noqa: BLE001 - signed out meanwhile: there is no sign-in to tie
+        log.warning("phone %s: the sign-in it came from could not be tied to it", dev["id"], exc_info=True)
+
+
+def seen_before(user_id: str, org_id: str) -> bool:
+    """Whether this person ever had a phone or a tablet here, removed ones too."""
+    return any((_device(i) or {}).get("platform") in PHONES for i in _ids(user_id, org_id))
 
 
 def _rouh_name(_config=None) -> str:
@@ -468,7 +511,7 @@ def confirm(user_id: str, org_id: str, device_id: str) -> dict:
     if rec.get("state") == PAIRED:
         return shown(rec, now)
     if rec.get("state") != WAITING:
-        raise Refused("That pairing ended. Press Add device and pair again.", 410)
+        raise Refused("That code ran out. Press Add device for a new one.", 410)
     rec["state"] = PAIRED
     rec["paired_at"] = now
     _save(rec)
@@ -525,7 +568,7 @@ def set_grant(user_id: str, org_id: str, device_id: str, grant: str, on: bool) -
         raise Refused("There is no such permission.", 400)
     rec = _mine(user_id, org_id, device_id)
     if rec.get("state") != PAIRED:
-        raise Refused("Only a paired phone has permissions.", 409)
+        raise Refused("Only a phone that is signed in has permissions.", 409)
     rec.setdefault("grants", {})[grant] = bool(on)
     _save(rec)
     return shown(rec)
@@ -583,7 +626,9 @@ def check_request(method: str, path: str, headers, body: bytes, *, waiting_ok: b
     rec = _expire(rec, now)
     state = rec.get("state")
     if state == REVOKED:
-        raise Refused(f"This {noun(rec)} was removed from Rouh. Pair it again on the Devices page.", 403, "removed")
+        raise Refused(f"This {noun(rec)} was removed from Rouh. " + (
+            "Sign in on it again to use it." if rec.get("platform") in PHONES
+            else "Pair it again on the Devices page."), 403, "removed")
     if state == REFUSED:
         raise Refused("This pairing was refused or ran out. Pair again on the Devices page.", 403, "refused")
     if state == WAITING and not waiting_ok:

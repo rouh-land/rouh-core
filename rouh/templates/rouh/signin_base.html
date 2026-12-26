@@ -102,7 +102,8 @@
 </style>
 <main{% block main_attrs %}{% endblock %}>
  <div class="head"><span class="dot" aria-hidden="true"></span><h1>Rouh</h1></div>
- {% block body %}{% endblock %}
+ {% block body %}{% endblock %}{% if in_app %}
+ <p class="back"><a href="rouh://open?path=/">Not your Rouh? Go back</a></p>{% endif %}
 </main>
 <script>
 /* Nobody is signed in here, so whatever this browser kept of anybody's Rouh for

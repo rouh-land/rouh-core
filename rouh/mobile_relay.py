@@ -195,8 +195,8 @@ def deliver(rec: dict, plain: dict, *, wake: bool = False) -> tuple[bool, str]:
 
 def _why_not(status: int, rec: dict) -> str:
     maker = "Google" if rec.get("platform") == "android" else "Apple"
-    return {410: f"{maker} says this phone's push address ran out: opening Rouh Mobile on it renews it",
-            404: "the push relay does not know this phone: opening Rouh Mobile on it ties it again",
+    return {410: f"{maker} says this phone's push address ran out: opening the Rouh app on it renews it",
+            404: "the push relay does not know this phone: opening the Rouh app on it ties it again",
             429: "too many pushes in a minute",
             502: f"{maker} did not take it"}.get(status, f"the push relay refused it ({status})")
 
@@ -250,7 +250,7 @@ def test_push(user_id: str, org_id: str, device_id: str) -> bool:
 
     rec = mobile._mine(user_id, org_id, device_id)
     if rec.get("state") != mobile.PAIRED:
-        raise mobile.Refused("Only a paired phone can be sent a test.", 409)
+        raise mobile.Refused("Only a phone that is signed in can be sent a test.", 409)
     if not rec.get("push_token"):
         raise mobile.Refused("This phone has not turned notifications on yet. Open Rouh on it and allow them.", 409)
     plain = mobile.plain_of("needs_you", "Test from Rouh", "If you can read this, your phone gets Rouh's "

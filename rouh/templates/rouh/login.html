@@ -8,7 +8,7 @@
    browser are kept in this browser alone (`rouh-passkeys`), so the server is never asked whether
    an address has one.{% endcomment %}
 {% block body %}
- <p>Sign in to carry on.</p>{% if note %}
+ {% if in_app %}<p>Sign in to <strong>{{ host }}</strong>. It asks once on each device.</p>{% else %}<p>Sign in to carry on.</p>{% endif %}{% if note %}
  <p class="{% if note_good %}good{% else %}bad{% endif %}" role="{% if note_good %}status{% else %}alert{% endif %}">{{ note }}</p>{% endif %}
  <form class="login" method="post" action="/login" id="emailForm">
   {% csrf_token %}<input type="hidden" name="step" value="email">{% if next_to != "/" %}
@@ -26,7 +26,7 @@
   <p class="bad" id="passkeySaid" role="alert" hidden></p>
   <p class="back"><a href="#" id="linkInstead">{% if can_send %}Send me a link instead{% else %}Use my password instead{% endif %}</a></p>
  </div>
- {% if phone_way and owner_way %}
+ {% if phone_way and owner_way and not in_app %}
  <p>This Rouh's owner: on your computer, open Rouh, go to Anatomy (Settings), Your Rouh, press <strong>Show sign-in code</strong> under Your Rouh's URL, and scan the code with this phone's camera.</p>
  {% endif %}
 <script>

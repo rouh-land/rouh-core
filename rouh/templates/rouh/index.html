@@ -464,14 +464,15 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
   <span>Loading…</span>
 </div>
 
-{% comment %} Rouh Mobile's web view, not signed in through a paired phone (task 218, step 218-23): offer to
-     pair this phone here, without a second screen. In the page's flow above the app, so it pushes it down
-     and covers nothing; "Not now" hides it for this visit (devicespage.js). {% endcomment %}
-{% if PHONE_UNPAIRED %}
-<div class="pair-bar" id="pairBar" role="region" aria-label="Pair this device">
-  <p class="pair-bar-words">This device isn't paired with <span class="rouh-name">{{ PHONE_UNPAIRED }}</span> yet. <span class="pair-bar-quiet">Pair it to get notifications and approve with Face ID.</span></p>
+{% comment %} Rouh Mobile's web view, signed in on a phone Rouh does not know yet (task 218). Signing in is
+     enough: devicespage.js hands the phone to the app by itself (data-how="auto"), and this bar shows only
+     if the app did not take it, or on an app from before that. In the page's flow above the app, so it
+     pushes it down and covers nothing. {% endcomment %}
+{% if PHONE_HERE %}
+<div class="pair-bar" id="pairBar" data-how="{{ PHONE_HERE }}" role="region" aria-label="Notifications and approvals on this phone"{% if PHONE_HERE == "auto" %} hidden{% endif %}>
+  <p class="pair-bar-words">Notifications and approvals aren't on for this device.</p>
   <div class="pair-bar-actions">
-    <a class="pair-bar-go" id="pairBarGo" href="/anatomy/connections/devices?pair=phone">Pair this device</a>
+    <a class="pair-bar-go" id="pairBarGo" href="/anatomy/connections/devices?pair=phone">Turn them on</a>
     <button type="button" class="pair-bar-later" id="pairBarLater">Not now</button>
   </div>
 </div>
@@ -4319,8 +4320,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           </div>
           <div class="settings-section" data-section="devices" hidden>
             {% comment %} Devices: the person's phones, Macs and browsers (`rouh/mobile.py`,
-                 `rouh/web/mobile.py`, task 218): pair one by a QR that works once for 5
-                 minutes, confirm it by its key print, rename, remove, its five permissions and
+                 `rouh/web/mobile.py`, task 218): a phone comes in by signing in, or by a QR that
+                 works once for 5 minutes; a Mac or browser is confirmed here; rename, remove, its five permissions and
                  a test notification. A page of its own at /devices until 5 December 2026, when
                  Petar asked for it inside Rouh's layout ("can the devices be an embedded page as
                  part of the entire framework?", step 218-13); /devices sends on here.
@@ -4336,9 +4337,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               <p class="dv-said-bad" id="dvLoadSaid" role="alert" hidden></p>
               <section class="dv-pairing" id="dvPairing" aria-labelledby="dvPairTitle" hidden></section>
               <section class="dv-empty" id="dvEmpty" hidden>
-                <h2>You can pair three kinds of device</h2>
+                <h2>You can add three kinds of device</h2>
                 <ul class="dv-kinds">
-                  <li><strong>Mobile:</strong> Rouh Mobile on an iPhone or Android phone brings Rouh's notifications to the lock screen and approves with Face ID or your fingerprint. It scans the code that Add device shows. It is in testing: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</li>
+                  <li><strong>Mobile:</strong> the Rouh app on an iPhone or Android phone brings Rouh's notifications to the lock screen and approves with Face ID or your fingerprint. Sign in to your Rouh in the app and the phone shows up here, or let it scan the code that Add device shows. It is in testing: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</li>
                   <li><strong>Desktop:</strong> Rouh for Mac lets Rouh reach the folders and apps you allow, and approves with Touch ID. It opens the code with Open in Rouh for Mac. <a href="https://rouh.land/mac/" target="_blank" rel="noopener">Get Rouh for Mac</a></li>
                   <li><strong>Browser extension:</strong> Rouh in Your Browser, the Chrome extension, lets Rouh read and act in the tabs you hand it. Install it first (<a href="https://chromewebstore.google.com/detail/mdnnbhklljckkblibednngkgcambhepi" target="_blank" rel="noopener">Chrome Web Store</a>), then press Add device, then Copy pairing code, and paste it into the extension's Pairing code box.</li>
                 </ul>
@@ -4360,7 +4361,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </details>
               <dialog class="dv-sheet" id="dvRemoveSheet" aria-labelledby="dvRemoveTitle">
                 <h2 id="dvRemoveTitle">Remove this phone?</h2>
-                <p id="dvRemoveWhat">It loses access at its next request: Rouh on it signs out and its notifications stop. This can't be undone: to use it again, pair it again.</p>
+                <p id="dvRemoveWhat">It loses access at its next request: Rouh on it signs out and its notifications stop. To use it again, sign in on it again.</p>
                 <div class="dv-sheet-actions">
                   <button type="button" class="dv-secondary" id="dvRemoveCancel">Cancel</button>
                   <button type="button" class="dv-primary" id="dvRemoveGo">Remove phone</button>
@@ -4618,6 +4619,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               <form method="post" action="/logout" class="signout">{% csrf_token %}
                 <button id="signOutBtn" class="ctl small" type="submit">Sign out</button>
               </form>
+              {% comment %} In the Rouh app only (devicespage.js): the app's own settings hold notifications, the subscription and deleting the account. {% endcomment %}
+              <p id="accApp" hidden><a class="ctl small" id="accAppSettings" href="rouh://settings">App settings</a> <span class="settings-help">Notifications, your subscription, and deleting your rouh.land account.</span></p>
             </section>
             {% comment %} Your rouh.land account (141-17): whether you have one and this Rouh is
                  in it, what rouh.land keeps about you, what is public, and what is done only

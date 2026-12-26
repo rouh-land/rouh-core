@@ -2134,7 +2134,7 @@
       "Two ways to have Rouh on your phone: the Rouh Mobile app on an iPhone, or Rouh's own address in the phone's browser, which works on any phone."
      ],
      "how": [
-      "On an iPhone, install Rouh Mobile and pair it at Connections, Devices: menu, Anatomy (Settings), Connections, Devices, then Add device, and scan the code with the app. The topic Mobile and your devices has every step.",
+      "On an iPhone, install the Rouh app, press I have a Rouh and sign in. That is all it needs. The topic Mobile and your devices has every step.",
       "For the browser: open the menu, then Anatomy (Settings), then Your Rouh. Your Rouh's URL is on from birth. If it says Off, press Turn on URL.",
       "Press Show sign-in code and scan it with your phone's camera: it signs you in once, for ten minutes. Then use Share, Add to Home Screen, to keep it like an app.",
       "On the phone, the chat and the canvas take turns, and the orb at the bottom left, just above the box you type in opens the menu, as on a desk."
@@ -2263,7 +2263,7 @@
    "id": "mobile",
    "n": 5,
    "title": "Mobile and your devices",
-   "topics": "The Rouh Mobile app, pairing, notifications, Face ID approvals, what Rouh may ask your phone, photos, saved places, what it cannot do yet, Ask Rouh from any screen, Rouh for Mac, apps on your Mac and your own Chrome",
+   "topics": "The Rouh Mobile app, signing in on a phone, notifications, Face ID approvals, what Rouh may ask your phone, photos, saved places, what it cannot do yet, Ask Rouh from any screen, Rouh for Mac, apps on your Mac and your own Chrome",
    "lessons": [
     {
      "id": "mobile-install",
@@ -2277,7 +2277,7 @@
      "how": [
       "Install TestFlight from the App Store.",
       "Ask the Rouh team for an invite. Open the TestFlight invite for Rouh Lives, sent to the email of your Apple ID, and press Install. TestFlight offers each newer version by itself.",
-      "Open Rouh on the phone. It offers Get a Rouh and I have a Rouh. You have one, so press I have a Rouh; the next tip pairs the two."
+      "Open Rouh on the phone. It offers Get a Rouh and I have a Rouh. You have one, so press I have a Rouh; the next tip signs you in."
      ],
      "connection": {
       "key": "",
@@ -2287,22 +2287,22 @@
     },
     {
      "id": "mobile-pair",
-     "title": "Pair your phone with Rouh",
+     "title": "Sign in on your phone",
      "minutes": 3,
      "summary": [
-      "Pairing keeps your phone signed in to your Rouh, and makes it the only phone that can approve things as you. It uses a key made inside the phone's secure chip, which never leaves it."
+      "Signing in is all there is. Your phone then stays signed in, gets Rouh's notifications and can approve things as you with Face ID. It does that with a key made inside the phone's secure chip, which never leaves it."
      ],
      "how": [
       "On your computer, open the menu, then Anatomy (Settings), then Connections, then Devices, and press Add device. A code appears. It works once, for 5 minutes.",
-      "In Rouh on the phone, press Scan the code and point it at the code. If the app shows your Rouhs first, press Scan a code instead.",
-      "The phone shows up on Devices with a key print, a short code. Check it is the same as the one on the phone, then press Confirm. Press Refuse for anything you did not just pair.",
-      "No computer near you? Press I have a Rouh on the phone and sign in with the email of your rouh.land account and the six-digit code it gets. Press Pair this device beside your Rouh, then Confirm on the page that opens.",
+      "In the Rouh app on the phone, press I have a Rouh, then Scan a code or type an address, then Scan the code, and point it at the one on the computer.",
+      "That is all: the phone is signed in, and shows up on Devices. If a phone you do not know shows up there, press Remove: it is signed out at once.",
+      "No computer near you? Press I have a Rouh on the phone and type the email of your rouh.land account, then the six-digit code it gets. The app opens your Rouh, which asks for its own sign-in once: your email, and a code or your password.",
       "On the phone, allow notifications. Back on Devices, press Send a test: it arrives within a few seconds. The next tip says what notifications bring.",
-      "Each phone on Devices has Rename and Remove. Remove cuts it off at once: its next request is refused and it is signed out. Log out inside the app also ends the pairing, so to use that phone again, pair it again.",
+      "Each phone on Devices has Rename and Remove. Remove cuts it off at once: its next request is refused and it is signed out. Log out inside the app does the same. To use that phone again, sign in on it again.",
       "What Rouh may then ask your phone, and how you limit it, is in the tip What Rouh can ask your phone, later in this topic."
      ],
      "says": [
-      "Is my phone paired, and when did you last reach it?"
+      "Is my phone signed in, and when did you last reach it?"
      ],
      "open": {
       "label": "Devices",
@@ -2317,7 +2317,7 @@
      "title": "Get Rouh's notifications on your phone",
      "minutes": 2,
      "summary": [
-      "Once your phone is paired, what Rouh would tell you reaches it as a notification: a decision waiting for you, a finished job, a reminder, a message."
+      "Once your phone is signed in, what Rouh would tell you reaches it as a notification: a decision waiting for you, a finished job, a reminder, a message."
      ],
      "how": [
       "Each notification is sealed (encrypted) for your phone alone before it leaves Rouh. It travels to Apple through a small server of Rouh's, and neither of them can read it. Only your phone can open it.",
@@ -2364,7 +2364,7 @@
      "title": "What Rouh can ask your phone",
      "minutes": 4,
      "summary": [
-      "Rouh can ask your paired iPhone for 15 things, each only when a piece of work needs it. Every request passes two locks: the iPhone's own permission, which it asks for the first time, and yours on Devices, set for each phone and each of the 15. Everything starts at Ask each time, so nothing Rouh asks for runs until you say yes on the phone (the app also tells Rouh where it is when you open it: see Location below); the next tip shows where you change that.",
+      "Rouh can ask your iPhone for 15 things, each only when a piece of work needs it. Every request passes two locks: the iPhone's own permission, which it asks for the first time, and yours on Devices, set for each phone and each of the 15. Everything starts at Ask each time, so nothing Rouh asks for runs until you say yes on the phone (the app also tells Rouh where it is when you open it: see Location below); the next tip shows where you change that.",
       "Here they are, in the groups Devices shows them in."
      ],
      "sections": [
@@ -2495,7 +2495,7 @@
       "Android is not ready yet: there is only a test build, which you ask the Rouh team for. Do not count on its notifications.",
       "No iPhone app may read other apps' notifications or your text messages, so Rouh cannot either.",
       "Waking the phone in the background is up to iPhone. When the phone does not answer within 25 seconds, Rouh sends you a normal notification instead.",
-      "Pairing, sealed notifications and opening a notification's page have been tried on a real iPhone. The 15 requests have been tried on a simulated phone, not yet on a real one: if one misbehaves, say so in a chat.",
+      "Signing in, sealed notifications and opening a notification's page have been tried on a real iPhone. The 15 requests have been tried on a simulated phone, not yet on a real one: if one misbehaves, say so in a chat.",
       "If your app lacks something this topic describes, look for a newer version in TestFlight. Newer versions reach some testers later than others. Devices shows which one your phone has, beside App."
      ],
      "glyph": "flag"
@@ -2529,16 +2529,16 @@
       "Rouh for Mac, in the menu bar, joins your Mac to your Rouh the way the phone app does. Rouh can then find, read and file documents in the folders you connect, and nowhere else."
      ],
      "how": [
-      "Get it from Devices: with nothing paired yet, the page has the link Get Rouh for Mac. It is also at rouh.land/mac.",
+      "Get it from Devices: with no device yet, the page has the link Get Rouh for Mac. It is also at rouh.land/mac.",
       "The first time you open it, it asks how this Mac will use Rouh. Connect to my Rouh is for a Rouh you already have. Run Rouh on this Mac sets a new one up on the Mac itself, and pairs with it on its own.",
       "To connect to a Rouh you have, press Add device on Devices, then Open in Rouh for Mac (or Copy pairing code), and press Confirm this Mac when the key prints match.",
       "It lives in the menu bar. To see its window, open the app again: it shows whether this Mac is connected, your folders and the apps Rouh may use. What waits for your yes comes as a notification, and is on Decisions in Rouh.",
       "In Rouh for Mac, connect the folders Rouh may reach, such as Downloads and Documents. Listing and searching them is allowed from the start; reading a file asks each time.",
-      "Every change, such as moving a file, waits until you approve it with Touch ID, in a notification on the Mac. If you miss it, approve it on your paired phone. Undo is in Folders and Activity, for 30 days.",
+      "Every change, such as moving a file, waits until you approve it with Touch ID, in a notification on the Mac. If you miss it, approve it on your phone. Undo is in Folders and Activity, for 30 days.",
       "Watch a folder, and Rouh suggests where each new download belongs within seconds.",
       "In Finder, right-click one or more files and choose Services, Send to Rouh: they go into the Ask Rouh bar. Add a note if you like, press Enter, and Rouh answers in a new chat.",
       "If your Rouh runs on this Mac, Settings, General in Rouh for Mac has the switch Your runs may use this Mac; Permissions in Rouh has it too. On, the jobs you start may run commands on the Mac, but only while Rouh is Unrestricted. A command that needs an administrator asks for your Mac password each time.",
-      "If Devices says Not connected, the Mac is asleep or off, or Rouh for Mac is not running. It connects again by itself: there is no need to pair it again.",
+      "If Devices says Not connected, the Mac is asleep or off, or Rouh for Mac is not running. It connects again by itself: there is no need to add it again.",
       "If something here is missing on your Mac, update first: Check for Updates in Rouh for Mac's menu."
      ],
      "open": {
@@ -2575,7 +2575,7 @@
      ],
      "connection": {
       "key": "",
-      "needs": "A Mac with Rouh for Mac, paired on Devices."
+      "needs": "A Mac with Rouh for Mac, added on Devices."
      },
      "open": {
       "label": "Devices",
@@ -2594,7 +2594,7 @@
      ],
      "how": [
       "Install it first: Rouh in Your Browser is in the Chrome Web Store, and Devices has the link. Chrome asks you to let it reach every website; where Rouh works is still up to you, as below.",
-      "Pair it like a phone: on Devices press Add device, press Copy pairing code, and paste it into the box Pairing code or link in the extension's side panel. Press Confirm this browser on Devices. Its card there says Online while Chrome is open.",
+      "On Devices press Add device, press Copy pairing code, and paste it into the box Pairing code or link in the extension's side panel. Press Confirm this browser on Devices. Its card there says Online while Chrome is open.",
       "On a page you want help with, press the Rouh icon in Chrome's toolbar. The tab joins a tab group called Rouh and the side panel opens. Rouh works only in that group; drag a tab out of it and Rouh can no longer see it.",
       "The side panel is a chat. Continue a conversation finds one you have, by its name or its link; Start new conversation begins one. It is the same chat you see in Rouh, where a line above the message box names the Chrome tab, with Unpair from Chrome.",
       "Three protections are on from the start: Rouh never types passwords or card numbers, it waits for your Approve in the browser before it sends, pays, submits or deletes, and it only reads the sites of banks and brokers. The switches are on Permissions (menu, Settings, Behaviour), and only you can change them.",
@@ -4298,11 +4298,11 @@
        "title": "What reaches Rouh's makers",
        "text": [
         "No usage analytics and no crash reports: there are none in Rouh.",
-        "A Connected Rouh tells rouh.land three things about its own code, about every six hours: its version, when it last updated, and whether an update is stuck. That shows Rouh's makers how many Rouhs are behind. It is not anonymous: it is tied to your rouh.land account. Beside it, it says what it runs on and which apps you paired, each with its version, its system and the day it was last used, so a problem you report can be looked into. Never a device's name or place, a chat, a task or how you use Rouh. Each has its own switch in Your Rouh, under rouh.land.",
+        "A Connected Rouh tells rouh.land three things about its own code, about every six hours: its version, when it last updated, and whether an update is stuck. That shows Rouh's makers how many Rouhs are behind. It is not anonymous: it is tied to your rouh.land account. Beside it, it says what it runs on and which apps you added, each with its version, its system and the day it was last used, so a problem you report can be looked into. Never a device's name or place, a chat, a task or how you use Rouh. Each has its own switch in Your Rouh, under rouh.land.",
         "It also sends its birth (its name and a public key) and your email, for your account. A gene, a new ability, leaves only when you approve it, with names, addresses and numbers taken out. For genes you gave or installed, Rouh sends counts of how much each is used, never a word of a chat.",
         "Its address, your-name.rouh.is, passes your pages through still locked: only your Rouh can open them, so the relay sees the address and how much passed, not what. You can close it at the foot of the Your Rouh page, with Close my Rouh to the internet.",
         "Rouh's own email address, at rouhmail.com, if you take one: each email to it waits at rouh.land until your Rouh has saved it, and is then deleted there. While it waits it is not locked. With the paid upgrade a copy is kept there for 90 days, locked so that only your Rouh can open it.",
-        "Notifications to a paired phone go through a small server of Rouh's makers and through Apple, sealed so that only your phone can open them.",
+        "Notifications to your phone go through a small server of Rouh's makers and through Apple, sealed so that only your phone can open them.",
         "Every Rouh downloads the list of models, its starting rules and its updates from rouh.land and GitHub. Those downloads send nothing of yours.",
         "A Rouh on its own, not Connected, has no account, no relay and no Gene Pool (Shared abilities), and updates only when you tell it to."
        ]
@@ -5428,7 +5428,7 @@
       {
        "title": "Devices",
        "text": [
-        "Your phones, Macs and Chrome browsers paired with Rouh, and whether each is online now. The button “Add device” shows a code to pair a new one. “Send a test” checks that notifications reach that phone. “What Rouh may ask” says what Rouh may do on the phone, such as asking where you are, and what it asked lately. Your saved places, such as home and work, are set here too. A robot to talk to has its own page, Robot in Settings."
+        "Your phones, Macs and Chrome browsers connected to Rouh, and whether each is online now. The button “Add device” shows a code to add a new one. “Send a test” checks that notifications reach that phone. “What Rouh may ask” says what Rouh may do on the phone, such as asking where you are, and what it asked lately. Your saved places, such as home and work, are set here too. A robot to talk to has its own page, Robot in Settings."
        ]
       },
       {

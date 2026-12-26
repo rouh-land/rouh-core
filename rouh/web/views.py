@@ -1691,20 +1691,13 @@ def _release_number() -> str:
         return ""
 
 
-def _phone_unpaired(request: HttpRequest) -> str:
-    """The Rouh's name when this page is open in Rouh Mobile (its user agent says "RouhMobile/") on a web
-    view that was not signed in through a paired phone's one-time address (/m/enter keeps the phone in the
-    session), else "". The page then offers "Pair this phone" (task 218, step 218-23: a hosted Rouh's first
-    run, or a sign-in, done inside the app, pairs the same phone without a second screen)."""
+def _phone_here(request: HttpRequest) -> str:
+    """Whether this page is open in Rouh Mobile on a phone Rouh does not know yet, and what to do about it
+    (`rouh/web/mobile.py`, `phone_here`): "auto", "ask" or ""."""
     try:
-        if "RouhMobile/" not in request.META.get("HTTP_USER_AGENT", ""):
-            return ""
-        from rouh import mobile
-        from rouh.web.mobile import SESSION_KEY
+        from rouh.web.mobile import phone_here
 
-        if request.session.get(SESSION_KEY):
-            return ""
-        return mobile._rouh_name() or "Rouh"
+        return phone_here(request)
     except Exception:  # noqa: BLE001 - only an offer
         return ""
 
@@ -1858,9 +1851,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "OWNER": offline_owner(who(request)),
         # Demo mode's style and first script, the first thing in the head (`rouh/demo_style.py`).
         "DEMO_HEAD": demo_style.head(),
-        # Rouh Mobile's web view, signed in but not through a paired phone (task 218, step 218-23): the bar
-        # that offers to pair this phone (`_phone_unpaired`), with the Rouh's own name.
-        "PHONE_UNPAIRED": _phone_unpaired(request),
+        # Rouh Mobile's web view, signed in on a phone Rouh does not know yet (task 218): brought in by itself.
+        "PHONE_HERE": _phone_here(request),
     })
     response["Cache-Control"] = "no-store, must-revalidate"
     # Said to the service worker too, which keeps this page for opening with no connection

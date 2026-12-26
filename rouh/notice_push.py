@@ -423,13 +423,13 @@ def reach(user_id, org_id) -> dict:
     out = []
     for p in phones:
         why = "" if p["push"] else (p.get("push_off_why") or
-                                    "notifications are off in Rouh Mobile on it: opening the app and "
+                                    "notifications are off in the Rouh app on it: opening the app and "
                                     "allowing them turns them on")
         out.append({"id": p["id"], "name": p["name"], "why": why, "last_push_at": p.get("last_push_at"),
                     "last_push_ok": p.get("last_push_ok")})
     return {"phones": out, "none": "" if out else
-            "no phone is paired with this Rouh. One is paired on the Devices page "
-            "(/anatomy/connections/devices), with the Rouh Mobile app"}
+            "no phone is signed in to this Rouh. Signing in with the Rouh app on a phone is enough; it then "
+            "shows on the Devices page (/anatomy/connections/devices)"}
 
 
 def _same_push(who, title: str, body: str, link: str):

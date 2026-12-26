@@ -5,8 +5,9 @@ The Devices page, for the signed-in person on their computer:
 
     GET  /devices                              sends on to Anatomy, Connections, Devices (devicespage.js)
     GET  /api/devices/phones                   their phones, the permissions there are, the relay's state
-    POST /api/devices/phones/add               a new pairing: its link and its QR, for 5 minutes
-    POST /api/devices/phones/<id>/confirm      yes, that phone is mine
+    POST /api/devices/phones/add               a new device: its link and its QR, for 5 minutes ({here: true}
+                                               inside the app: for the very phone this page is open on)
+    POST /api/devices/phones/<id>/confirm      yes, that Mac or browser is mine (a phone needs no confirming)
     POST /api/devices/phones/<id>/refuse       no, it is not
     POST /api/devices/phones/<id>/revoke       remove it: it ends at its next request
     POST /api/devices/phones/<id>/rename       {name}
@@ -83,6 +84,30 @@ def from_the_app(view):
     return wrapped
 
 
+def in_the_app(request: HttpRequest) -> bool:
+    """Whether this page is open inside Rouh Mobile, which says so in its user agent."""
+    return "RouhMobile/" in request.META.get("HTTP_USER_AGENT", "")
+
+
+def phone_here(request: HttpRequest) -> str:
+    """What the page does about the phone it is open on, when Rouh Mobile's web view was signed in here but
+    the phone itself is not known yet: "auto", it is brought in by itself (Petar, 26 December 2026: "If I
+    sign in on my phone, it's my phone"), or "ask", with one press. "" when there is nothing to do.
+
+    An app that says ``signin/2`` always takes it by itself. Build 32 and older stop on an error when they
+    still hold keys from before, so there it is by itself only for a person who never had a phone here."""
+    if not in_the_app(request) or request.session.get(SESSION_KEY):
+        return ""
+    me = _me(request)
+    if me is None:
+        return ""
+    from rouh import mobile
+
+    if "signin/2" in request.META.get("HTTP_USER_AGENT", ""):
+        return "auto"
+    return "ask" if mobile.seen_before(str(me.user_id), str(me.org_id)) else "auto"
+
+
 def _me(request: HttpRequest):
     user = getattr(request, "user", None)
     if user is None or not getattr(user, "is_authenticated", False) or getattr(user, "is_guest", False):
@@ -129,9 +154,12 @@ async def add(request: HttpRequest):
     if me is None:
         return refuse("Sign in first.", 401)
     base = public_base(request)
+    # Signed in inside the app: the phone this very sign-in is on.
+    here = in_the_app(request) and body_of(request).get("here") is True
 
     def make():
-        got = mobile.start_pairing(str(me.user_id), str(me.org_id), base, mobile._rouh_name())
+        key = (request.session.session_key or "") if here and not request.session.get(SESSION_KEY) else ""
+        got = mobile.start_pairing(str(me.user_id), str(me.org_id), base, mobile._rouh_name(), key)
         got["qr"] = mobile.qr_svg(got["link"])
         got["address"] = base
         return got

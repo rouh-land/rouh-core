@@ -137,7 +137,7 @@ def tool_push(s: Stack) -> None:
     """A push Rouh sends itself (`rouh/notice_push.py`). No phone is paired here, so it must say so rather than
     say it was sent; a phone taking one is held by `rouh/selfcheck/own_push.py` and by a person."""
     got = s.tool("push_notification", {"title": "Stack test push", "body": "Nothing to do.", "opens": "/clockwork"})
-    expect("No phone got it" in got and "no phone is paired" in got, f"with no phone paired it said: {got[:400]}")
+    expect("No phone got it" in got and "no phone is signed in" in got, f"with no phone signed in it said: {got[:400]}")
     found = re.search(r"number (\d+)", got)
     expect(found is not None, f"it did not say which notification it is: {got[:400]}")
     code, body, _ = s.get(f"/api/notifications/one?id={found.group(1)}")

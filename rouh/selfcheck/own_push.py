@@ -78,7 +78,7 @@ def honest() -> None:
     expect(row.state == notices.NEW, "a push no phone took does not drop in on the screen either")
     with _phones([]):
         said = _push(title="The third oven is ready")
-    expect(not said.startswith("Sent") and "no phone is paired" in said, f"with no phone it was said as: {said}")
+    expect(not said.startswith("Sent") and "no phone is signed in" in said, f"with no phone it was said as: {said}")
     with _phones([dict(PHONE, push=False)]):
         said = _push(title="The fourth oven is ready")
     expect(not said.startswith("Sent") and "notifications are off" in said, f"with notifications off: {said}")
@@ -190,7 +190,7 @@ def the_phone_is_a_phone() -> None:
         try:
             got = mobile_commands.pick_phone(*WHO)
         except mobile.Refused as exc:
-            expect("No phone is paired" in exc.words, f"with no phone it says: {exc.words}")
+            expect("No phone is signed in" in exc.words, f"with no phone it says: {exc.words}")
         else:
             expect(False, f"with no phone paired the request went to {got['platform']}")
         cmd = {"id": "c", "name": "calendar.add", "args": {}, "created_at": 1, "expires_at": 9e9,
@@ -205,3 +205,69 @@ def the_phone_is_a_phone() -> None:
                "the words approved are kept other than the phone builds them, and it refuses the event")
     finally:
         mobile._ids, mobile._device, mobile_commands._sign = was
+
+
+def _asks_in(secret: str, platform: str) -> dict:
+    """What a device sends with a one-time code: three keys of its own, and a proof made by the first."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from rouh import mobile
+
+    made = [ec.generate_private_key(ec.SECP256R1()) for _ in range(3)]
+    device, approval, box = (mobile.b64u(mobile._public_raw(k.public_key())) for k in made)
+    said = "\n".join(["rouh-pair-v1", secret, device, approval, box])
+    return {"v": 1, "secret": secret, "platform": platform, "name": f"Check {platform}", "device_key": device,
+            "approval_key": approval, "box_key": box,
+            "proof": mobile.b64u(made[0].sign(said.encode(), ec.ECDSA(hashes.SHA256())))}
+
+
+@check("own_push", "signing in on a phone is all it takes, and removing the phone ends that sign-in",
+       "the owner, 26 December 2026: \"If I sign in on my phone, it's my phone. Signing in should be enough\": the "
+       "phone is in at once, its page's sign-in is the phone's own, a removed phone does not come back by itself, "
+       "a code works once, and a Mac still waits for its Confirm")
+def signing_in_is_enough() -> None:
+    from importlib import import_module
+    from urllib.parse import parse_qs, urlsplit
+
+    from django.conf import settings
+
+    from rouh import mobile, mobile_relay
+
+    def code(session=""):
+        link = mobile.start_pairing(*WHO, "https://check.example", "Check", session)["link"]
+        return parse_qs(urlsplit(link).query)["s"][0]
+
+    Store = import_module(settings.SESSION_ENGINE).SessionStore
+    was, mobile_relay.tie_later = mobile_relay.tie_later, lambda _rec: None
+    signed, other = Store(), Store()
+    for page, whose in ((signed, str(WHO[0])), (other, "somebody-else")):
+        page.create()
+        page["_auth_user_id"] = whose
+        page.save()
+    try:
+        first = code(signed.session_key)
+        got = mobile.pair(_asks_in(first, "ios"))
+        phone = got["device_id"]
+        expect(got["state"] == mobile.PAIRED, f"a phone signed in on is left {got['state']}")
+        expect(Store(signed.session_key).get("mobile_device") == phone, "its page's sign-in is not the phone's")
+        expect(mobile.session_ok(phone), "its page's sign-in does not hold")
+        try:
+            mobile.pair(_asks_in(first, "ios"))
+        except mobile.Refused as exc:
+            expect(exc.status == 409, f"a code used twice is answered {exc.status}")
+        else:
+            expect(False, "a code let a second phone in")
+        mobile.revoke(*WHO, phone)
+        expect(not mobile.session_ok(phone), "a removed phone's page stays signed in")
+        mobile.pair(_asks_in(code(other.session_key), "ios"))
+        expect(not Store(other.session_key).get("mobile_device"), "another person's sign-in was tied to a phone")
+        mac = mobile.pair(_asks_in(code(), "macos"))
+        expect(mac["state"] == mobile.WAITING, "a Mac came in without its Confirm")
+    finally:
+        mobile_relay.tie_later = was
+        signed.delete()
+        other.delete()
+        for i in mobile._ids(*WHO):
+            mobile._drop(mobile.DEVICE + i)
+        mobile._drop(mobile._list_key(*WHO))

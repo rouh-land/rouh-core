@@ -37,7 +37,7 @@
   },
   "touches": {
     "permissions": [
-      "answers the paired phone's signed requests, and a pairing request on a one-time secret, under /api/mobile/",
+      "answers a phone's signed requests under /api/mobile/, and takes a phone in on a one-time secret made by a sign-in here: signing in inside the app is all it takes, with nothing to confirm, and removing the phone on Devices ends that sign-in too (a Mac or a browser is still confirmed on Devices)",
       "signs a paired phone's web view in through a one-time address (/m/enter)",
       "sends sealed notifications to the push relay, which passes them to Apple or Google",
       "gives Rouh's model the push_notification tool: a push in its own words to the owner's own paired phones and nobody else's, opening the place it names, from any chat, job or scheduled turn",

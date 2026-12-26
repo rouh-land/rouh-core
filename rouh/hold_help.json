@@ -235,13 +235,13 @@
   },
   "nav:mobile": {
    "name": "Devices",
-   "say": "Lists your paired devices, such as phones with the Rouh Mobile app and Rouh for Mac, with whether each is online. Pair a new one here with a code, so it gets Rouh's notifications and can approve things with Face ID.",
+   "say": "Lists your devices, such as phones signed in to the Rouh app and Rouh for Mac, with whether each is online. Add a new one here with a code, or remove one, which signs it out.",
    "guide": [
     "settings-connections#Devices",
     "mobile-pair"
    ],
    "first": {
-    "say": "Your phones with the Rouh Mobile app, and other devices such as Rouh for Mac. Pair one here to get Rouh's notifications on it and approve things with Face ID."
+    "say": "Your phones signed in to the Rouh app, and other devices such as Rouh for Mac. Add one here with a code, or remove one, which signs it out."
    },
    "area": "menu"
   },
@@ -1345,13 +1345,13 @@
    "at": [
     "#pairBarGo"
    ],
-   "name": "Pair this device",
-   "say": "Opens Devices in Settings to pair this phone or tablet with your Rouh. Once paired, it stays signed in, gets Rouh's notifications and can approve things with Face ID.",
+   "name": "Turn them on",
+   "say": "Finishes signing this phone or tablet in, so it stays signed in, gets Rouh's notifications and can approve things with Face ID. It usually happens by itself; this is for when it did not.",
    "guide": [
     "mobile-pair"
    ],
    "first": {
-    "say": "Starts pairing this phone or tablet with your Rouh. Once paired, it stays signed in, gets Rouh's notifications and can approve things with Face ID."
+    "say": "Finishes signing this phone or tablet in, so it gets Rouh's notifications and can approve things with Face ID. It usually happens by itself."
    },
    "area": "settings"
   },
@@ -1360,15 +1360,15 @@
     "#pairBarLater"
    ],
    "name": "Not now",
-   "say": "Hides the bar offering to pair this device until you close this tab or browser session; it may show again next visit. You can pair any time from Settings, under Devices.",
+   "say": "Hides this bar for now; it may show again next visit. Rouh works without it: only notifications and approvals with Face ID wait on this device.",
    "guide": [
     "mobile-pair"
    ],
    "first": {
-    "say": "Hides the offer to pair this device for this visit. You can pair it later from Devices in Settings."
+    "say": "Hides this bar for this visit. Rouh works without it; only notifications and approvals with Face ID wait."
    },
    "area": "settings",
-   "where": "on the bar to pair a phone"
+   "where": "on the bar for notifications on a phone"
   },
   "s1-pic-background": {
    "at": [
@@ -4393,30 +4393,31 @@
     "#dvAddPhone"
    ],
    "name": "Add device",
-   "say": "Starts pairing a phone, Mac or Chrome extension. A code appears that works once, for five minutes: scan it with Rouh Mobile, open it in Rouh for Mac, or paste it into the extension, then confirm the device here.",
+   "say": "Shows a code that adds a phone, Mac or Chrome extension. It works once, for five minutes: scan it with the Rouh app and the phone is signed in; open it in Rouh for Mac or paste it into the extension, then confirm that one here.",
    "guide": [
     "settings-connections#Devices",
     "mobile-pair"
    ],
-   "line": "Show a one-time code to pair a device",
+   "line": "Show a one-time code to add a device",
    "first": {
-    "say": "Starts pairing a new phone, Mac or Chrome extension with your Rouh. It shows a code that works once for a few minutes: scan it with Rouh Mobile, open it in Rouh for Mac, or copy it into the extension.",
-    "line": "Pair a new phone, Mac or browser extension"
+    "say": "Adds a new phone, Mac or Chrome extension to your Rouh. It shows a code that works once for a few minutes: scan it with the Rouh app, open it in Rouh for Mac, or copy it into the extension.",
+    "line": "Add a new phone, Mac or browser extension"
    },
    "area": "settings"
   },
   "s4-devices-app-settings": {
    "at": [
-    "#dvAppSettings"
+    "#dvAppSettings",
+    "#accAppSettings"
    ],
    "name": "App settings",
-   "say": "Leaves Rouh for the Rouh app's own settings: your rouh.land account and subscription, what goes to the AI company, reporting a problem, and unpairing this device. Open Rouh there brings you back.",
+   "say": "Leaves Rouh for the Rouh app's own settings: your rouh.land account and subscription, what goes to the AI company, reporting a problem, and signing out. Open Rouh there brings you back.",
    "guide": [
     "settings-connections#Devices",
     "mobile-pair"
    ],
    "first": {
-    "say": "Opens the Rouh app's own settings: your account, your subscription, what goes to the AI company, and unpairing this device."
+    "say": "Opens the Rouh app's own settings: your account, your subscription, what goes to the AI company, and signing out."
    },
    "area": "settings"
   },
@@ -4425,13 +4426,13 @@
     "#dvRemoveCancel"
    ],
    "name": "Cancel",
-   "say": "Closes the Remove question and leaves the device paired, with its access and notifications exactly as before.",
+   "say": "Closes the Remove question and leaves the device as it is, with its access and notifications exactly as before.",
    "guide": [
     "settings-connections#Devices",
     "mobile-pair"
    ],
    "first": {
-    "say": "Keeps the phone paired and closes this question. Nothing changes."
+    "say": "Keeps the phone signed in and closes this question. Nothing changes."
    },
    "area": "settings",
    "where": "in Settings, Devices"
@@ -4441,13 +4442,13 @@
     "#dvRemoveGo"
    ],
    "name": "Remove phone",
-   "say": "Revokes this device's access: Rouh on it signs out at its next request and its notifications stop. It moves to the Removed list, and using it again means pairing it from scratch.",
+   "say": "Revokes this device's access: Rouh on it signs out at its next request and its notifications stop. It moves to the Removed list, and using it again means signing in on it again.",
    "guide": [
     "settings-connections#Devices",
     "mobile-pair"
    ],
    "first": {
-    "say": "Takes away this phone's access. Rouh on it signs out at its next request and its notifications stop. This cannot be undone: to use the phone again, pair it again."
+    "say": "Takes away this phone's access. Rouh on it signs out at its next request and its notifications stop. To use the phone again, sign in on it again."
    },
    "area": "settings"
   },
@@ -4456,13 +4457,13 @@
     "#dvRemovedCount"
    ],
    "name": "Removed devices",
-   "say": "Opens or folds the list of devices you removed earlier; the number shows how many. They have no access, and to use one again you pair it anew with Add device.",
+   "say": "Opens or folds the list of devices you removed earlier; the number shows how many. They have no access, and to use one again, sign in on it, or add it with Add device.",
    "guide": [
     "settings-connections#Devices",
     "mobile-pair"
    ],
    "first": {
-    "say": "A list of devices you removed earlier. Press it to open or fold the list. A removed device has no access; to use it again, pair it again with Add device."
+    "say": "A list of devices you removed earlier. Press it to open or fold the list. A removed device has no access; to use it again, sign in on it, or add it with Add device."
    },
    "area": "settings"
   },
@@ -25926,17 +25927,17 @@
     "#yrTellApps"
    ],
    "name": "Tell rouh.land your apps and when you last used them",
-   "say": "A switch. On, this Rouh tells rouh.land what it runs on and which apps you paired, each with its version, its system and the day it was last used, so a problem you report can be looked into. Never a device's name or place. Tied to your account, so not anonymous. Off, none of it is sent.",
+   "say": "A switch. On, this Rouh tells rouh.land what it runs on and which apps you added, each with its version, its system and the day it was last used, so a problem you report can be looked into. Never a device's name or place. Tied to your account, so not anonymous. Off, none of it is sent.",
    "guide": [
     "settings-your-rouh",
     "privacy"
    ],
-   "line": "Let rouh.land know which apps you paired",
+   "line": "Let rouh.land know which apps you added",
    "area": "settings",
    "where": "on the Your Rouh page, rouh.land card, while its version is told",
    "first": {
-    "say": "When on, this Rouh tells rouh.land what it runs on and which apps you paired, with their versions, so a problem you report can be looked into. Never a device's name or place. Press to switch it.",
-    "line": "Let rouh.land know which apps you paired"
+    "say": "When on, this Rouh tells rouh.land what it runs on and which apps you added, with their versions, so a problem you report can be looked into. Never a device's name or place. Press to switch it.",
+    "line": "Let rouh.land know which apps you added"
    }
   },
   "d-yr-disconnect": {
@@ -28506,7 +28507,7 @@
     ".dv-phone-actions .dv-test-btn"
    ],
    "name": "Send a test",
-   "say": "Sends one test notification to this phone now, through the push relay, and says here whether it got there. Greyed when notifications are off in Rouh Mobile on the phone.",
+   "say": "Sends one test notification to this phone now, through the push relay, and says here whether it got there. Greyed when notifications are off in the Rouh app on the phone.",
    "guide": [
     "mobile-notify",
     "settings-connections#Devices"
@@ -28674,7 +28675,7 @@
     ".dv-phone-actions .dv-remove-btn"
    ],
    "name": "Remove",
-   "say": "Asks once, then takes this device's access away: Rouh on it signs out at its next request and its notifications stop. To use it again you pair it again with Add device.",
+   "say": "Asks once, then takes this device's access away: Rouh on it signs out at its next request and its notifications stop. To use it again, sign in on it, or add it with Add device.",
    "guide": [
     "settings-connections#Devices",
     "mobile-pair"

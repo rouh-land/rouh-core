@@ -91,6 +91,10 @@ def _page(request: HttpRequest, template: str = "rouh/login.html", *, status: in
         # phone address, with the QR code that machine shows (`rouh/relay.py`).
         "owner_way": firstrun.owner_way_in(),
         "phone_way": _through_relay(request),
+        # Inside Rouh Mobile the page has no address bar and no way back, so it says which Rouh this is
+        # and offers the way back to the app's own screens.
+        "in_app": "RouhMobile/" in request.META.get("HTTP_USER_AGENT", ""),
+        "host": request.get_host(),
         **more,
     }
     response = render(request, template, context, status=status)

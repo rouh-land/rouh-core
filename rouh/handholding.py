@@ -277,7 +277,7 @@ def _checks(who) -> dict:
         "app": (lambda: HostedApp.objects.filter(**me).exists(), "You have an app on Apps."),
         "apps_server": (lambda: AppServer.objects.filter(**me, state="ready").exists(),
                         "Your apps server has called in."),
-        "phone_paired": (lambda: _phone_paired(who), "You have a phone paired on Devices."),
+        "phone_paired": (lambda: _phone_paired(who), "You have a phone signed in, on Devices."),
     }
 
 

@@ -156,13 +156,9 @@ dialog.dv-sheet p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-h
 a.dv-secondary, a.dv-quiet-btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 
-/* In Rouh Mobile, after Confirm: the other phones, each with Remove (task 218, step 218-23). */
-.dv-tidy { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.dv-tidy li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel-2); min-width: 0; }
-.dv-tidy li > div { min-width: 0; display: grid; gap: 2px; }
 a.dv-primary { text-decoration: none; }
 
-/* Rouh Mobile's web view, not signed in through a paired phone: the offer to pair it, above the app in the
+/* Rouh Mobile's web view, on a phone Rouh does not know yet: the offer to turn notifications and approvals on, above the app in the
    page's flow, so it pushes the app down and covers nothing (index.html, task 218, step 218-23). */
 .pair-bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));

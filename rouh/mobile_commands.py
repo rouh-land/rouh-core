@@ -323,7 +323,7 @@ def set_mode(rec: dict, name: str, mode: str, *, by: str = "screen", scope: str 
     if mode not in modes_of(name):
         raise Refused("That command cannot be set like that.", 400)
     if rec.get("state") != mobile.PAIRED:
-        raise Refused("Only a paired phone has permissions.", 409)
+        raise Refused("Only a phone that is signed in has permissions.", 409)
     with _LOCK:
         fresh = mobile._device(rec["id"]) or rec
         fresh.setdefault("commands", {})[key] = mode
@@ -398,7 +398,7 @@ def pick_phone(user_id: str, org_id: str, device_id: str = "") -> dict:
     if device_id:
         rec = mobile._mine(user_id, org_id, device_id)
         if rec.get("state") != mobile.PAIRED:
-            raise Refused(f"That {mobile.noun(rec)} is not paired.", 409)
+            raise Refused(f"That {mobile.noun(rec)} is not signed in to Rouh.", 409)
         return rec
     phones = []
     for i in mobile._ids(user_id, org_id):
@@ -407,8 +407,8 @@ def pick_phone(user_id: str, org_id: str, device_id: str = "") -> dict:
                 and rec.get("state") == mobile.PAIRED and rec.get("platform") in mobile.PHONES:
             phones.append(rec)
     if not phones:
-        raise Refused("No phone is paired with Rouh, so nothing was asked. Pair one on the Devices page "
-                      "(/devices): press Add device there and scan its code with the Rouh app on the phone.", 404)
+        raise Refused("No phone is signed in to this Rouh, so nothing was asked. Open the Rouh app on the phone, "
+                      "press I have a Rouh and sign in; it then shows on the Devices page (/devices).", 404)
     phones.sort(key=lambda r: -(r.get("last_seen_at") or 0))
     return phones[0]
 
@@ -843,8 +843,8 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
                        "Approve it in the notification on your iPhone.")
     rec = mobile._device(cmd["device_id"])
     if rec is None or rec.get("state") != mobile.PAIRED:
-        _update(cmd_id, state=FAILED, done_at=time.time(), error=f"The {mobile.noun(rec)} is not paired any more.")
-        return False, f"The {mobile.noun(rec)} is not paired any more."
+        _update(cmd_id, state=FAILED, done_at=time.time(), error=f"The {mobile.noun(rec)} is not signed in to Rouh any more.")
+        return False, f"The {mobile.noun(rec)} is not signed in to Rouh any more."
     signer = mobile._device(str(a.get("device_id") or rec["id"]))
     if (signer is None or signer.get("state") != mobile.PAIRED or signer.get("user_id") != rec["user_id"]
             or signer.get("org_id") != rec["org_id"]
