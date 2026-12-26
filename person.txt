@@ -1,0 +1,3 @@
+13:40:51 ok the disk image is open
+13:41:18 ok macOS asked, and Open was pressed
+13:45:32 STOPPED: press Run Rouh on this Mac: not after 240 s ()

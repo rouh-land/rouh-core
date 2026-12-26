@@ -1,0 +1,3 @@
+13:45:33 Taking Rouh off this Mac
+13:45:40 PASS undo.mac-as-before
+This Mac is as it was before that check.
