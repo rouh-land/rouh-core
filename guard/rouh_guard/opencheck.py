@@ -66,6 +66,17 @@ def press(page) -> str:
     return f"nothing on the screen answers a press ({len(found)} buttons were tried)"
 
 
+def text(page) -> str:
+    """The page's own text, from the page as it stands and never as the answer to a request: the browser lets go of
+    an answer when it needs the room or the page loads itself again, and the look then learned nothing, every time."""
+    for _ in range(3):
+        try:
+            return page.content()
+        except Exception:  # noqa: BLE001 - it is loading itself again
+            page.wait_for_timeout(1500)
+    return page.content()
+
+
 def look(browser, base: str, session: str, path: str, size, pressing: bool = True) -> str:
     """"" when this screen opened; else why not."""
     name, w, h, touch = size
@@ -91,7 +102,7 @@ def look(browser, base: str, session: str, path: str, size, pressing: bool = Tru
         if urlsplit(page.url).path.startswith(("/login", "/setup")):
             raise SignedOut(urlsplit(page.url).path)
         said = "; ".join(dict.fromkeys(errors))
-        if "rouhStarted" in r.text():
+        if "rouhStarted" in text(page):
             try:
                 # Broken or missing scripts are given a third of the time a slow start gets: nothing more is coming.
                 page.wait_for_function("() => window.rouhStarted === true", timeout=START * 1000 / 3)
@@ -128,10 +139,9 @@ def others(browser, base: str, session: str) -> list[str]:
         # the page's own text is asked for.
         page = ctx.new_page()
         page.route("**/*", lambda route: route.continue_() if route.request.resource_type == "document" else route.abort())
-        r = page.goto(base + "/", wait_until="commit", timeout=60_000)
-
+        r = page.goto(base + "/", wait_until="domcontentloaded", timeout=60_000)
         out = []
-        for m in re.finditer(r'<a\b[^>]*\bhref="(/[a-z][a-z0-9/_-]*)"', r.text() if r and r.ok else ""):
+        for m in re.finditer(r'<a\b[^>]*\bhref="(/[a-z][a-z0-9/_-]*)"', text(page) if r and r.ok else ""):
             if m[1] not in out and not m[1].startswith(("/log", "/static", "/one", "/setup", "/recover")):
                 out.append(m[1])
         return out[:2]
