@@ -315,8 +315,8 @@ def _check_reddit(v: dict) -> tuple[dict, str]:
     except ValueError:
         ok = False
     if not ok:
-        raise Refused(f"Reddit did not accept that app (it answered {r.status_code}). Copy the id under the "
-                      "app's name at reddit.com/prefs/apps, and its secret for a script or web app.")
+        raise Refused(f"Reddit did not accept that key (it answered {r.status_code}). Check its id, and its "
+                      f"secret if it has one. {reddit.CLOSED}.")
     return v, "Reddit gave Rouh a token for that app"
 
 
@@ -641,10 +641,13 @@ SERVICES: tuple[Service, ...] = (
             steps=("In console.apify.com, open Settings, API & Integrations, and copy the personal API token.",),
             fields=(Field("APIFY_API_TOKEN", "API token", placeholder="apify_api_...", config="apify_api_token"),),
             check=_check_apify, after=_after_apify),
-    Service("reddit", "Reddit search", "Rouh searches Reddit when Reddit turns this server away.",
-            steps=("At reddit.com/prefs/apps, create an app of the kind script, with any redirect address.",
-                   "Paste the id under its name and its secret here."),
-            fields=(Field("REDDIT_CLIENT_ID", "Client id", secret=False, placeholder="Under the app's name"),
+    Service("reddit", "Reddit search", "There is nothing for you to do here. Rouh can seldom search Reddit, because "
+            "Reddit usually turns it away and has given out no new keys since 31 October 2026; Rouh tells you when that "
+            "happens. Only a key from before helps, until Reddit ends them all in March 2027.",
+            steps=("If you have a key from before, register it at https://developers.reddit.com/app-registration. "
+                   "From 12 January 2027 Reddit turns away keys that are not registered.",
+                   "Paste its client id and its secret here."),
+            fields=(Field("REDDIT_CLIENT_ID", "Client id", secret=False),
                     Field("REDDIT_CLIENT_SECRET", "Secret", required=False)),
             check=_check_reddit),
     Service("shopify_catalog", "Shopify Catalog", "Rouh finds products in Shopify's catalog at higher limits. "

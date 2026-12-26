@@ -173,7 +173,7 @@ def upload_from_a_job() -> None:
 
 
 @check("tools_191", "reddit_search reads Reddit's API, and its posts are boxed",
-       "the public JSON is read, a refusal is said with how to give Rouh a Reddit app, an app's token "
+       "the public JSON is read, a refusal sends nobody to make a Reddit app, an app's token "
        "is used when Reddit refuses, the posts are somebody else's words, and it is a read")
 def reddit_search() -> None:
     import httpx
@@ -203,7 +203,8 @@ def reddit_search() -> None:
             asyncio.run(reddit.search({"query": "rouh"}, client_factory=make))
             expect(False, "a refusal with no Reddit app was not said")
         except reddit.Refused as exc:
-            expect("reddit.com/prefs/apps" in str(exc), "the refusal does not say how to give Rouh an app")
+            expect("prefs/apps" not in str(exc) and reddit.CLOSED in str(exc),
+                   "the refusal sends the person to make a Reddit app, which Reddit no longer allows")
         os.environ[reddit.CLIENT_ID], os.environ[reddit.CLIENT_SECRET] = "check-app", "check-secret"
         reddit._token.clear()
         got = asyncio.run(reddit.search({"query": "rouh"}, client_factory=make))

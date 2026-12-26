@@ -10,13 +10,18 @@ boxed as somebody else's words (`rouh/untrusted.py`, `SOURCES["reddit_search"]`)
 **Two ways in, the second only when the first is refused.** Reddit's public JSON
 (`/search.json`, `/r/<community>/search.json`) answers some machines and refuses others, which it
 does to most servers (a 403, or a redirect to its login page). When it refuses and the owner has
-given Rouh a Reddit app (Anatomy, Connections, Keys, Reddit search: an app's client id, made at
-reddit.com/prefs/apps, and its secret for a "script" or "web" app), Rouh asks Reddit for an
+given Rouh a Reddit app (Anatomy, Connections, Keys, Reddit search: an app's client id, and its
+secret for a "script" or "web" app), Rouh asks Reddit for an
 app-only token with them (`/api/v1/access_token`, client credentials, or the installed-client
 grant when there is no secret) and searches `oauth.reddit.com` with it, which Reddit answers from
 any machine. The token is kept in this process for as long as Reddit says it lasts, never written
-anywhere, and never in an answer. With no app, the answer says plainly that Reddit refused and how
-the owner gives Rouh one.
+anywhere, and never in an answer. With no app, the answer says plainly that Reddit refused and that
+there is nothing to set up.
+
+**No new app can be had** (26 December 2026). Reddit's changelog of 8 October 2026: no new requests
+for API access since 31 October 2026; from 12 January 2027 it takes access from apps that are not
+registered at developers.reddit.com/app-registration; in March 2027 the last access ends. So nobody
+is told to make an app any more, and an app Rouh was given before works until Reddit ends it.
 
 `ROUH_REDDIT_API`, `ROUH_REDDIT_OAUTH` and `ROUH_REDDIT_TOKEN_URL` point it all at a stand-in.
 Standard library and httpx only.
@@ -42,6 +47,8 @@ TIMES = ("hour", "day", "week", "month", "year", "all")
 #: The settings a Reddit app is given in (Anatomy, Connections, Keys; `rouh/service_keys.py`).
 CLIENT_ID, CLIENT_SECRET = "REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"
 KEYS_PAGE = "/anatomy/connections/keys"
+#: Said with a refusal: what became of Reddit's API, so nobody is sent to make an app.
+CLOSED = "Reddit has given out no new keys since 31 October 2026 and ends them all in March 2027"
 
 DESCRIPTION = (
     "Search Reddit for posts about something, newest or most relevant first, in all of Reddit or "
@@ -88,8 +95,9 @@ async def _bearer(http: httpx.AsyncClient) -> str:
     except (httpx.HTTPError, ValueError) as exc:
         raise Refused(f"Reddit could not be asked for a token ({type(exc).__name__}).") from None
     if not got.get("access_token"):
-        raise Refused(f"Reddit did not accept the Reddit app kept in {KEYS_PAGE} (it answered "
-                      f"{r.status_code}{': ' + str(got.get('error')) if got.get('error') else ''}).")
+        raise Refused(f"Reddit did not accept the Reddit key kept in {KEYS_PAGE} (it answered "
+                      f"{r.status_code}{': ' + str(got.get('error')) if got.get('error') else ''}). "
+                      f"{CLOSED}; from 12 January 2027 it also turns away keys that are not registered with it.")
     _token.update({"for": cid, "value": got["access_token"],
                    "until": time.time() + float(got.get("expires_in") or 3600)})
     return _token["value"]
@@ -141,9 +149,9 @@ async def search(args: dict, client_factory=None) -> list[dict]:
             from . import owner
 
             raise Refused(owner.say(
-                f"{why}, as it does to most servers, and Rouh has no Reddit app to ask it with. ‹owner› "
-                f"makes one at reddit.com/prefs/apps (a \"script\" app is enough) and gives its client id "
-                f"and secret in Anatomy, Connections, Keys ({KEYS_PAGE}), Reddit search; then this works."))
+                f"{why}, as it does to most servers, and Rouh has no Reddit key to ask it with. A new one "
+                f"cannot be had: {CLOSED}. So there is nothing for ‹owner› to set up: say plainly that "
+                f"Reddit could not be read, and do not suggest getting a key."))
         try:
             r = await http.get(OAUTH + path, params=params, headers={"Authorization": f"Bearer {token}"})
         except httpx.HTTPError as exc:
