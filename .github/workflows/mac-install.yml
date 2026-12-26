@@ -23,7 +23,7 @@ on:
     branches: ["proof/mac-install-**"]
 
 permissions:
-  contents: read
+  contents: write
 
 # The nightly Linux test uses the same address and account: never both at once.
 concurrency:
@@ -33,7 +33,7 @@ concurrency:
 jobs:
   install:
     name: Rouh for Mac, to ${{ inputs.to || 'answers' }}
-    runs-on: ${{ inputs.mac || 'macos-15-intel' }}
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     environment: ${{ inputs.to == 'reply' && 'install-test' || '' }}
     timeout-minutes: 100
     steps:
@@ -69,3 +69,9 @@ jobs:
           path: out
           retention-days: 14
           if-no-files-found: ignore
+
+      - if: always()
+        env: { T: "${{ github.token }}" }
+        run: |
+          cd out && git init -q -b out && git add -A && git -c user.name=rouh-ci -c user.email=ci@rouh.land commit -qm out
+          git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY.git" out:refs/heads/mac-install-out-a617a58e
