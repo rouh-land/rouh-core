@@ -630,6 +630,7 @@ REPLY_MOST = 4000
 def reply_target(rec: dict, notice_id, text: str) -> tuple:
     """Check a reply written in a push: (who, chat, text, row). Refused when there is no chat."""
     from . import mobile
+    from .tenancy import Tenancy
 
     text = str(text or "").strip()[:REPLY_MOST]
     if not text:
@@ -638,7 +639,7 @@ def reply_target(rec: dict, notice_id, text: str) -> tuple:
     chat = chat_of(row)
     if not chat:
         raise mobile.Refused("This notification has no chat to reply in. Open it in Rouh.", 409)
-    return _who(rec["user_id"], rec["org_id"]), chat, text, row
+    return Tenancy().person_of(rec), chat, text, row
 
 
 async def reply(rec: dict, notice_id, text: str) -> dict:

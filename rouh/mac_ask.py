@@ -121,9 +121,10 @@ async def is_owner(rec: dict) -> bool:
 
 
 def _who(rec: dict):
-    from .tenancy import Identity
+    """The person, as `Tenancy.person_of` knows them. Sync: it reads the database."""
+    from .tenancy import Tenancy
 
-    return Identity(user_id=rec["user_id"], org_id=rec["org_id"])
+    return Tenancy().person_of(rec)
 
 
 async def _ask(rec: dict, chat: str, text: str, source: str = "mac", files: list[dict] | None = None):
@@ -131,7 +132,7 @@ async def _ask(rec: dict, chat: str, text: str, source: str = "mac", files: list
     from . import attachments, events, runtime, thoughts, uploads
     from .tenancy import SPEAKER
 
-    who, files = _who(rec), files or []
+    who, files = await asyncio.to_thread(_who, rec), files or []
     events.emit("chat.message_sent", who=who, actor="person", source=source, chat_id=chat,
                 object_type="chat", object_id=chat, count=len(text),
                 props={"files": len(files), "voice": False, "messages_n": 1})

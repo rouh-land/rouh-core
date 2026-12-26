@@ -186,6 +186,17 @@ class Tenancy:
                 return None
         return self._identity(user)
 
+    def person_of(self, rec: dict) -> Identity:
+        """Whose words these are, from a paired device's record or a signed-in page: the account as it is
+        now, administrator or not, so what the owner sends from a notification or the Mac's bar
+        may do what the same words may in the chat (26 December 2026: "update yourself to the newest Rouh"
+        was refused from a phone's Reply as nobody's administrator). An account that is gone or in another
+        organisation is nobody's administrator."""
+        found = self.identity_of(str(rec["user_id"]))
+        if found is not None and found.org_id == str(rec["org_id"]):
+            return found
+        return Identity(user_id=str(rec["user_id"]), org_id=str(rec["org_id"]))
+
     def organisation_name(self, org_id: str) -> str:
         from .models import Organisation
 
