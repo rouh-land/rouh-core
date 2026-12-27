@@ -6,6 +6,47 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.32.27 - 27 December 2026
+
+Commit `a5e31fa4457c`.
+
+- Refactor: the registry's integration tools are one file for each group of services
+
+## Rouh 1.32.26 - 27 December 2026
+
+Commit `630c288eb998`.
+
+- Refactor: the Clockwork tools become four parts, for the schedule, goals, the heartbeat and buying
+- Refactor: the stand-in for OpenAI split by subject, behind rouh/testing/fake_openai.py
+- Windows check: a window WSL opens by itself fails it, the removal's own one left out
+
+## Rouh 1.32.25 - 27 December 2026
+
+Commit `bed3b15ec81c`.
+
+- Night 86: twenty genes for a newcomer's first hour, set up and relied on
+- Windows: checked every Monday from its public download, and a failure reaches the launch room
+
+## Rouh 1.32.24 - 27 December 2026
+
+Commit `a4c278aee305`.
+
+- Rouh base 1.0.30: protected core 1.3.0, with the recovery page at /recover
+- The check on the protected core's image knows the recovery page's two folders
+
+## Rouh 1.32.23 - 27 December 2026
+
+Commit `65f7717847f1`.
+
+- The look at a Rouh's screen reads the page itself, not the browser's kept answer
+- Changelog: Rouh 1.32.21 [skip ci]
+
+## Rouh 1.32.22 - 26 December 2026
+
+Commit `543485365e63`.
+
+- An empty setting no longer keeps the protected core from starting
+
 ## Rouh 1.32.21 - 26 December 2026
 
 Commit `9e76cadefc1c`.
