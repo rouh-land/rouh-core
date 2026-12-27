@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 134,
-  "reply_seconds": 202,
-  "reply": "343",
+  "install_seconds": 143,
+  "reply_seconds": 213,
+  "reply": "726",
   "enter_pressed": 1,
-  "cost_usd": 0.060613,
-  "month_usd": 1.454415,
+  "cost_usd": 0.060649,
+  "month_usd": 1.515064,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -70,13 +70,13 @@
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47046,
-      "wrote": 62,
-      "usd": 0.059115
+      "read": 47051,
+      "wrote": 68,
+      "usd": 0.05915125
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 231,
+  "seconds": 242,
   "steps": [
     {
       "name": "Start the installer",
@@ -101,7 +101,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 26
+      "seconds": 29
     },
     {
       "name": "Get the updater",
@@ -116,7 +116,7 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 97
+      "seconds": 102
     },
     {
       "name": "Setup opens",
@@ -136,7 +136,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 13
+      "seconds": 12
     },
     {
       "name": "Your details are taken",
@@ -156,7 +156,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 5
+      "seconds": 6
     },
     {
       "name": "The question about a plan",
@@ -166,12 +166,12 @@
     {
       "name": "Setup finishes",
       "ok": true,
-      "seconds": 12
+      "seconds": 13
     },
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 35
+      "seconds": 36
     },
     {
       "name": "Rouh's own check (rouh doctor)",
@@ -183,11 +183,11 @@
   "installer": "rouh.land's own install.sh",
   "base": "1.0.31",
   "release": "20261227083207",
-  "commit": "78cfdde2cc",
+  "commit": "84063b75c9",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.32.37 came out",
-  "at": "2026-12-27T10:08:39Z",
+  "why": "Rouh 1.32.39 came out",
+  "at": "2026-12-27T21:28:58Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52091936802"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52173406017"
 }
