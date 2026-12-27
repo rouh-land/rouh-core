@@ -7,3 +7,5 @@
 | 3 | 1, then 0 | The prototype's buttons led nowhere: a press now opens the state it leads to. Also: the rows say what they are in whole words; the version line reads "Installed ..., did not open"; after a failed going back the filled button is the newer version; the stopped page says it opens by itself; the "report is saved" state is drawn. The same reader pressed them all again: none left. |
 
 Subtraction round (a new helper, screenshots only): 17 found, 15 taken away. Kept: how long a restart takes, and that the data stays, on the restart's own question.
+
+27 December 2026, a small change after the owner's first look on an iPhone: room for the clock and the home bar, Back to Rouh on every view, versions told apart, "on the newest version". Subtraction round (a new helper, screenshots only): 18 found, 3 taken away (the time said twice before going back, the password step's lead, the text box's corner mark on a phone). Kept: what the owner asked for by name (the newest version, the title and the time, the way back on every step), and the words before a press that say what happens to the data.

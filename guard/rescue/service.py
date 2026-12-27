@@ -212,6 +212,9 @@ class Rescue:
                 cur.get("went_back") or "", "Rouh works") if opened else "Rouh is running"
             s["lead"] = {"auto": "Rouh went back by itself. Nothing was lost. The version that did not open is not installed again by itself.",
                          "owner": "Nothing was lost. The version you left is not installed again by itself."}.get(cur.get("went_back") or "", "") if opened else "Its screen has not been tried yet on this version."
+            if opened and not s["newer"]:
+                s["lead"] = " ".join(x for x in (s["lead"], f"It is on the newest version, {g['newest']}." if g.get("newest") else
+                                                 "Whether there is a newer version is not known: rouh.land did not answer." if g.get("newest_unknown") else "") if x)
         s["mark"] = people._keyed("mark", json.dumps([s["headline"], s["main"], s["newer"], s["running"], s["going"] and s["going"].get("step"), s["trail"]]))[:12]
         return s
 

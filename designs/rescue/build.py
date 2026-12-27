@@ -29,6 +29,12 @@ STATES = {
                                  "lead": ""}, token="t"),
     "works": p.home({**base, "main": "open", "back": BACK, "headline": "Rouh works", "lead": "",
                      "trail": [WORKED, {"label": "Rouh 1.32.5, running now", "said": "Opened {at}", "at": T - 5400, "mark": "good"}]}, token="t"),
+    # The same release twice, told apart by what the newer has more; and on the newest version there is.
+    "works-one-release": p.home({**base, "main": "open", "newer": "", "headline": "Rouh works", "lead": "It is on the newest version, Rouh 1.32.5.",
+                                 "back": {"ok": True, "label": "Rouh 1.32.5 without “The shopping list keeps what you ticked off”", "until": T - 5460},
+                                 "trail": [{**WORKED, "label": "Rouh 1.32.5"}, {"label": "Rouh 1.32.5, running now", "said": "Opened {at}", "at": T - 5400, "mark": "good",
+                                           "new": "New in it: “The shopping list keeps what you ticked off”"}]}, token="t"),
+    "sure-back-one-release": p.sure({**base, "back": {"ok": True, "label": "Rouh 1.32.5 without “The shopping list keeps what you ticked off”", "until": T - 5460}}, "back", token="t"),
     "put-itself-back": p.home({**base, "main": "open", "back": None, "headline": "Rouh works, on the version before",
                                "lead": "Rouh went back by itself. Nothing was lost. The version that did not open is not installed again by itself.",
                                "trail": [{"label": "Rouh 1.32.5", "said": "Installed {at}, did not open", "at": T - 5400, "mark": "bad"},

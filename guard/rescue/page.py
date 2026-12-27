@@ -29,8 +29,13 @@ CSS = """
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-main { max-width: 600px; margin: 0 auto; padding: 32px 20px 48px; }
-.who { margin: 0 0 24px; color: var(--dim); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; }
+/* The page is drawn under the clock and the home bar where there is no browser round it (Rouh's iPhone app), so it
+   keeps clear of them itself; what scrolls passes behind a strip there, never behind the clock. */
+main { --t: 20px; --s: 20px; --b: 48px; max-width: calc(600px + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)); margin: 0 auto;
+  padding: calc(var(--t) + env(safe-area-inset-top, 0px)) calc(var(--s) + env(safe-area-inset-right, 0px)) calc(var(--b) + env(safe-area-inset-bottom, 0px)) calc(var(--s) + env(safe-area-inset-left, 0px)); }
+body::before { content: ""; position: fixed; z-index: 1; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); }
+.who { margin: 0 0 16px; color: var(--dim); font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 44px; }
+.who a { flex: none; font-weight: 600; font-size: 16px; }
 h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; text-wrap: pretty; }
 h2 { margin: 32px 0 0; font-size: 16px; line-height: 1.5; font-weight: 600; }
 p { margin: 0 0 16px; text-wrap: pretty; }
@@ -71,7 +76,8 @@ pre { margin: 8px 0 0; padding: 12px 16px; border: 1px solid var(--line); border
 .bar i { display: block; width: 32%; height: 100%; border-radius: 2px; background: var(--accent); animation: go 1.8s ease-in-out infinite alternate; }
 @keyframes go { from { margin-left: 0; } to { margin-left: 68%; } }
 @media (prefers-reduced-motion: reduce) { .bar i { animation: none; } button:active, .btn:active { transform: none; } }
-@media (max-width: 480px) { main { padding: 24px 20px 40px; } h1 { font-size: 24px; } .acts > *, .acts button { width: 100%; } }
+@media (max-width: 480px) { main { --t: 8px; --b: 40px; } h1 { font-size: 24px; } .acts > *, .acts button { width: 100%; } }
+@media (pointer: coarse) { textarea { resize: none; } }
 [hidden] { display: none !important; }
 """
 
@@ -87,7 +93,7 @@ SCRIPT = """
   document.querySelectorAll('time').forEach(function (t) {
     var d = new Date(t.dateTime); if (isNaN(d) || document.body.getAttribute('data-clock') === 'utc') return;
     var today = new Date().toDateString() === d.toDateString();
-    t.textContent = d.toLocaleString([], today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    t.textContent = d.toLocaleString([], today ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
   });
   var fresh = document.getElementById('fresh');
   if (fresh && window.caches) {
@@ -123,14 +129,15 @@ def when(at, now: float | None = None) -> str:
 
 
 def whole(title: str, body: str, *, nonce: str = "", name: str = "", out: str = "", follow: str = "",
-          mark: str = "", refresh: int = 0) -> str:
-    """One whole page. `out` is the sign-out form's token when somebody is signed in."""
+          mark: str = "", refresh: int = 0, way: bool = True) -> str:
+    """One whole page. `way` is the way back to Rouh on top: always, but where the page has it as a button already.
+    In Rouh's phone app there is no browser round the page, so without it there is no way out."""
     meta = f'<noscript><meta http-equiv="refresh" content="{refresh}"></noscript>' if refresh else ""
     n = f' nonce="{e(nonce)}"' if nonce else ""
     data = (f' data-follow="{e(follow)}"' if follow else "") + (f' data-mark="{e(mark)}"' if mark else "")
-    top = f'<p class="who"><span>{e(name) + ", recovery page" if name else "Rouh recovery page"}</span></p>'
+    top = f'<p class="who"><span>{e(name) + ", recovery page" if name else "Rouh recovery page"}</span>{'<a class="tall" href="/">Back to Rouh</a>' if way else ""}</p>'
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
             f'{meta}<title>{e(title)}</title><style{n}>{CSS}</style></head><body{data}><main>{top}{body}</main>'
             f'<script{n}>{SCRIPT}</script></body></html>')
 
@@ -155,7 +162,8 @@ def _trail(rows: list) -> str:
     for r in rows:
         kind = r.get("mark") if r.get("mark") in MARKS else "plain"
         out.append(f'<li><div class="{kind}">{MARKS[kind]}</div><div><strong>{e(r["label"])}</strong>'
-                   f'<span>{when(r.get("at")).join(e(r.get("said")).split("{at}"))}</span></div></li>')
+                   f'<span>{when(r.get("at")).join(e(r.get("said")).split("{at}"))}</span>'
+                   + (f'<span>{e(r["new"])}</span>' if r.get("new") else "") + '</div></li>')
     return f'<ul class="trail">{"".join(out)}</ul>'
 
 
@@ -185,13 +193,13 @@ def home(s: dict, *, token: str, nonce: str = "", said: str = "", wrong: bool = 
     if main != "open" and s.get("running"):
         lines.append(("Try the screen again as it is", _link("/", "Open Rouh")))
     if back.get("ok") and main != "back":
-        lines.append((f"The version before, {back['label']}", _link(f"{ROOT}/back", "Go back")))
+        lines.append((f"The version before, {back['label']}", _link(f"{ROOT}/back", "Go back"), back.get("until")))
     if s.get("newer") and main != "update":
         lines.append((f"A newer version, {s['newer']}", _link(f"{ROOT}/update", "Update now")))
     if main != "restart":
         lines.append(("The same version, stopped and started", _link(f"{ROOT}/restart", "Start again")))
     lines.append(("Tell Rouh’s makers", _link(f"{ROOT}/report", "Report a problem")))
-    rows = "".join(f"<li><span>{e(a)}</span>{b}</li>" for a, b in lines)
+    rows = "".join(f"<li><span>{e(a)}{f', which ran until {when(at[0])}' if at and at[0] else ''}</span>{b}</li>" for a, b, *at in lines)
     if s.get("running"):
         rows += ('<li id="fresh" hidden><span>When Rouh opens elsewhere, but not in this browser</span>'
                  '<button type="button">Load it afresh</button></li>')
@@ -200,7 +208,8 @@ def home(s: dict, *, token: str, nonce: str = "", said: str = "", wrong: bool = 
     body = (f'<h1>{e(s["headline"])}</h1>{lead}{_note(said, wrong)}{_trail(s.get("trail") or [])}'
             f'{cannot}{f"<div class=acts>{act}</div>" if act else ""}{"<h2>Other things you can do</h2>" if len(lines) > 1 else ""}'
             f'<ul class="more">{rows}</ul>')
-    return whole("Recovery page", body, nonce=nonce, name=s.get("name", ""), follow="state", mark=s.get("mark", ""), refresh=30)
+    return whole("Recovery page", body, nonce=nonce, name=s.get("name", ""), follow="state", mark=s.get("mark", ""), refresh=30,
+                 way=not s.get("running"))
 
 
 def sure(s: dict, what: str, *, token: str, nonce: str = "") -> str:
@@ -251,7 +260,7 @@ def sign_in(*, nonce: str = "", name: str = "", email: str = "", said: str = "",
             token: str = "", other: bool = False) -> str:
     """Email, then the code from the letter, or the password."""
     head = f'<h1>{"Check your email" if step == "code" else "Sign in to repair Rouh"}</h1>'
-    only = "" if wrong else ('<p class="lead">With the email and password you sign in to Rouh with.</p>' if step == "password" else
+    only = "" if wrong else ("" if step == "password" else
                              '<p class="lead">With the email you sign in to Rouh with. A 6-digit code comes to it. Nothing here erases anything of yours.</p>')
     hidden = f'<input type="hidden" name="token" value="{e(token)}">'
     if step == "code":
@@ -287,4 +296,4 @@ def not_running(s: dict, *, nonce: str = "") -> str:
     body = (f'<h1>{e(title)}</h1><p class="lead">{e((s.get("step") or "") + " " + itself)}</p>'
             + ('<div class="bar" aria-hidden="true"><i></i></div>' if starting else "")
             + f'<div class="acts">{_link(ROOT, "Open the recovery page", main=not starting)}</div>')
-    return whole(title, body, nonce=nonce, name=s.get("name", ""), follow="rouh", refresh=5)
+    return whole(title, body, nonce=nonce, name=s.get("name", ""), follow="rouh", refresh=5, way=False)

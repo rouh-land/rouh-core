@@ -27,6 +27,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -49,6 +50,8 @@ LOOKS, AGAIN = 3, float(os.environ.get("ROUH_GUARD_OPEN_AGAIN") or "20")
 #: How often a newer release is looked for while the screen does not open; and otherwise, for the recovery page.
 NEWER_BROKEN, NEWER = float(os.environ.get("ROUH_GUARD_NEWER_BROKEN") or "600"), 6 * 3600.0
 PYTHON = "/opt/venv/bin/python"
+#: What stands where a change was given no title: never shown to a person.
+NO_TITLE = re.compile(r"(a run['’]s change|a change|rouh-core['’]s main moved on|wip)\b[^a-z]*$", re.I)
 
 
 def _now() -> float:
@@ -69,6 +72,7 @@ class Opened:
             self.data.update(json.loads(self.file.read_text()))
         except (OSError, ValueError):
             pass
+        self.data.setdefault("newest_ok", self.data["newest_at"] if self.data["newest"] else 0)
         self.wanted = ""            # the id of a look that waits for its sign-in
         self.got: asyncio.Future | None = None
         self.ended: list[str] = []  # sign-ins to end
@@ -78,6 +82,8 @@ class Opened:
         self.unknown = 0
         self.fit_known: dict = {}
         self.fit_taken: dict = {}   # the migrations the database had taken when each was worked out
+        self.labels: dict = {}      # what a version is called, by its commit and the releases known then
+        self.titles: dict = {}      # what one version has and another has not
         self.fit_at = -60.0
         self.fit_lock = asyncio.Lock()
         self.task: asyncio.Task | None = None
@@ -122,14 +128,18 @@ class Opened:
     def label(self, p: dict | None) -> str:
         if p is None:
             return ""
-        m = self.mark(p["n"])
-        if not m.get("label"):
-            base = self._release_of(p["commit"])
-            number = (self.data["numbers"] or {}).get(base, "")
-            if not number:
+        # Worked out again whenever a release came out: a version that runs here before it is released has the
+        # number of the release before until then, and that name used to stay on it for good.
+        key = (p["commit"], (self.data.get("newest") or {}).get("commit"), len(self.data["numbers"] or {}))
+        if key not in self.labels:
+            m = self.mark(p["n"])
+            number = (self.data["numbers"] or {}).get(self._release_of(p["commit"]), "")
+            if number:
+                m["label"] = f"Rouh {number}"
+            elif not m.get("label"):
                 return "Rouh of " + time.strftime("%-d %B", time.gmtime(p["at"]))
-            m["label"] = f"Rouh {number}"
-        return m["label"]
+            self.labels[key] = m["label"]
+        return self.labels[key]
 
     def _release_of(self, commit: str) -> str:
         """The released commit this code is on: what its last update, or its install, says."""
@@ -152,7 +162,34 @@ class Opened:
     def back_label(self, p: dict, cur: dict) -> str:
         """The version going back goes to, told apart from the one it leaves when both are of one release."""
         a, b = self.label(p), self.label(cur)
-        return a if a != b else f"{a} as it was before “{str(cur.get('why') or 'the last change')[:60]}”"
+        if a != b:
+            return a
+        out, more = self._changed(p, cur), self._changed(cur, p)
+        if out:
+            return f"{a} without {self._named(out, 1)}"
+        return f"{a} with {self._named(more, 1)}" if more else f"{a} as it was before the last change"
+
+    def _changed(self, old: dict, new: dict) -> list[str]:
+        """What `new` has and `old` has not: the changes' own titles, the newest first."""
+        from .changes import _git
+
+        key = (old["commit"], new["commit"])
+        if key not in self.titles:
+            r = _git("log", "-n200", "--no-merges", "--format=%s", f"{old['commit']}..{new['commit']}", cwd=self.changes.code)
+            got = [re.sub(r"^Master change: ", "", ln.strip()) for ln in r.stdout.splitlines() if ln.strip()]
+            # A release's own note in the changelog changes nothing. A change without a title is only counted.
+            self.titles[key] = ["" if NO_TITLE.match(t) else t for t in got if not t.startswith("Changelog:")]
+        return self.titles[key]
+
+    @staticmethod
+    def _named(titles: list[str], most: int, room: int = 60) -> str:
+        """“One title”, “another” and 3 more changes; without any title, how many changes."""
+        named = [t for t in titles if t][:most]
+        rest = len(titles) - len(named)
+        if not named:
+            return "the last change" if rest == 1 else f"the last {rest} changes"
+        said = ", ".join(f"“{t if len(t) <= room else t[:room - 1].rsplit(' ', 1)[0].rstrip(' ,;:-') + '…'}”" for t in named)
+        return said + (f" and {rest} more change{'' if rest == 1 else 's'}" if rest else "")
 
     # --- the recovery page's account ------------------------------------------------------------------
 
@@ -182,18 +219,29 @@ class Opened:
             trail.append({"label": self.label(shown), "said": "Installed {at}, did not open" if sm.get("failed") else "Opened {at}" if sm.get("opened") else "Ran before, from {at}",
                           "at": shown["at"] if sm.get("failed") else sm.get("opened") or shown["at"],
                           "mark": "bad" if sm.get("failed") else "good" if sm.get("opened") else "plain"})
+        # Two versions of one release are told apart by what the newer of them has more.
+        same = shown if shown and self.label(shown) == self.label(cur) else None
+        if same and any(more := self._changed(cur, same)):
+            trail[-1]["new"] = f"It also has {self._named(more, 2, 90)}"
         trail.append({"label": f"{self.label(cur)}, running now",
                       "said": "Installed {at}, did not open" if m.get("failed") else "Opened {at}" if m.get("opened") else "Installed {at}, not tried yet",
                       "at": m.get("opened") if m.get("opened") and not m.get("failed") else cur["at"],
                       "mark": "bad" if m.get("failed") else "good" if m.get("opened") else "plain"})
+        if same and any(more := self._changed(same, cur)):
+            trail[-1]["new"] = f"New in it: {self._named(more, 2, 90)}"
         newer = await asyncio.to_thread(self._newer)
         out = {"ok": True, "core": VERSION, "trail": trail, "broken": bool(m.get("failed")), "why": m.get("why") or "",
-               "current": {"label": self.label(cur), "opened": None if m.get("again") else m.get("opened"), "update": "update" in str(cur.get("why") or "").lower(),
+               "current": {"label": self.label(cur), "opened": None if m.get("again") else m.get("opened"), "update": str(cur.get("why") or "").startswith(("Rouh’s update", "Rouh's update", "Master change")),
                            "went_back": ("auto" if went.get("by") == "itself" else "owner") if went.get("to") == cur["n"] else ""},
-               "newer": f"Rouh {newer['number']}" if newer else "", "going": self.going(), "failed": self.data.get("failed") or ""}
+               "newer": f"Rouh {newer['number']}" if newer else "",
+               # The newest there is, and whether that is known: rouh.land answered within the last six hours.
+               "newest": f"Rouh {self.data['newest']['number']}" if self.data.get("newest") and not newer
+               and time.time() - float(self.data.get("newest_ok") or 0) < NEWER else "",
+               "newest_unknown": float(self.data.get("newest_at") or 0) - float(self.data.get("newest_ok") or 0) > NEWER / 2, "going": self.going(), "failed": self.data.get("failed") or ""}
         if back:
             fit = self.fit_known.get((cur["n"], back["n"])) or {}
-            out["back"] = {"ok": fit.get("ok", True), "label": self.back_label(back, cur), "warn": fit.get("warn") or "", "detail": fit.get("detail") or "",
+            after = [p["at"] for p in self.changes.data["points"] if p["n"] > back["n"]] if back["n"] < cur["n"] else []
+            out["back"] = {"ok": fit.get("ok", True), "label": self.back_label(back, cur), "until": after[0] if after else None, "warn": fit.get("warn") or "", "detail": fit.get("detail") or "",
                            "why": f"Going back is not safe now. {fit.get('why', '')}".strip() if fit.get("ok") is False else ""}
         return out
 
@@ -273,7 +321,7 @@ class Opened:
             self._save()
             return
         self.data["numbers"] = got.pop("numbers", {}) or self.data["numbers"]
-        self.data["newest"] = got
+        self.data["newest"], self.data["newest_ok"] = got, time.time()
         self._save()
 
     # --- the sign-in of a look ------------------------------------------------------------------------

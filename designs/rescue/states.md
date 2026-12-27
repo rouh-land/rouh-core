@@ -12,3 +12,5 @@ MUST
 
 SHOULD
 - No earlier version (a new Rouh). No newer version to take. The database does not answer. A last action that failed, and why.
+- Two versions of one release (27 December 2026): told apart by the newer one's own changes, by title. On the newest version: said. Whether there is a newer one not known: said.
+- Inside Rouh's phone app: the clock over the top, the home bar at the foot, the notch at the side, and no browser bar, so every view has a way back to Rouh.

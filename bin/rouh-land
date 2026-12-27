@@ -310,7 +310,7 @@ def land_code(a, path: str, tries: int = 3) -> int:
     record = design_record(path)
     try:
         _, result = hand(PROPOSALS, ["HEAD", f"^{base}"], path,
-                         {"why": a.title or "a run's change", "by": f"run {a.run}" if a.run else "a run",
+                         {"why": a.title or git("log", "-1", "--format=%s", cwd=path).stdout.strip()[:200] or "a run's change", "by": f"run {a.run}" if a.run else "a run",
                           # The design record travels with the change, so the core checks it too.
                           "design_record": record})
     except RuntimeError as e:

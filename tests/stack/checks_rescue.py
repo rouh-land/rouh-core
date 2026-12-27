@@ -148,8 +148,18 @@ if not U.objects.filter(username="blake").exists():
             expect("do not sign the owner" in pg.inner_text("main"), f"{who} was not turned away: {pg.inner_text('main')[:300]}")
         r = pg.request.post(s.url + "/recover/restart", form={"token": "x"}, headers={"Origin": s.url})
         expect(r.status == 403, f"a press by nobody signed in was answered {r.status}")
+        # Inside Rouh's phone app there is no browser round the page: it keeps clear of the clock and the home bar
+        # by itself, and every step has the way back to Rouh.
+        room = {"top": 59, "bottom": 34, "left": 0, "right": 0}
+        pg.context.new_cdp_session(pg).send("Emulation.setSafeAreaInsetsOverride", {"insets": room})
+        for step in ("/recover/sign-in", "/recover/sign-in?with=password"):
+            pg.goto(s.url + step)
+            expect(pg.evaluate("document.querySelector('main').firstElementChild.getBoundingClientRect().top") >= room["top"],
+                   f"{step} is drawn under the phone's clock")
+            expect(pg.get_attribute("a:has-text('Back to Rouh')", "href") == "/", f"{step} has no way back to Rouh")
         words = _in(s, pg)
-        expect("Rouh works" in words, f"the recovery page of a Rouh that works said: {words[:500]}")
+        expect("Rouh works" in words and any(w in words for w in ("newest version", "Update now", "not known")),
+               f"the recovery page of a Rouh that works said: {words[:500]}")
         r = pg.request.post(s.url + "/recover/restart", form={"token": "x"}, headers={"Origin": s.url})
         expect(r.status == 403, f"a press without the page's own token was answered {r.status}")
         pg.click("text=Report a problem")
@@ -181,6 +191,8 @@ def rescue_screen(s: Stack) -> None:
         expect(after["current"]["label"] == good["label"], f"it went back to {after['current']}, not {good}")
         words = _in(s, pg)
         expect("Rouh went back by itself. Nothing was lost." in words and "did not open" in words, f"the recovery page after it went back: {words[:600]}")
+        # Both versions are of one release here: what differs is said by the change's own title.
+        expect("It also has “A change that blacks the screen out”" in words, f"the two versions are not told apart: {words[:600]}")
         s.on_newest()
         _works(s, pg)
     head = s.run("guard", f"head -1 /code/{APP}").stdout

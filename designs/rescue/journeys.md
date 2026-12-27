@@ -7,3 +7,5 @@
 5. **It is going back or updating: is it done?** The page follows by itself and ends with Open Rouh. Target: 0 presses.
 6. **Tell the makers.** See exactly what is sent, change my own words, send. Target: 2 presses.
 7. **I came here and nothing is wrong.** The page says Rouh works and the filled button opens it. Target: 1 press back.
+8. **I pressed a link to it in the phone app and only want back.** Back to Rouh is on top of every view, signed out too. Target: 1 press.
+9. **What would I go back to?** The same number twice says nothing: the row names the change it is without, and until when it ran. Target: 0 presses, 5 s.
