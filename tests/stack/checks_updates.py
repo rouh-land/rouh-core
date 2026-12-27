@@ -732,7 +732,12 @@ while True:
     except (OSError, ValueError):
         m = None
     if m:
-        open("/guard/stack-cut", "w").write(m["to"])
+        # Said once and whole: this goes round again until the container itself is gone, and one that ended
+        # while the note was being written anew left it empty.
+        if not os.path.exists("/guard/stack-cut"):
+            with open("/guard/stack-cut.new", "w") as f:
+                f.write(m["to"])
+            os.rename("/guard/stack-cut.new", "/guard/stack-cut")
         os.kill(-1, signal.SIGKILL)
     time.sleep(0.002)
 PY
