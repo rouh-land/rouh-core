@@ -18,7 +18,7 @@ left behind and never from whether it is scheduled:
 - **The queue**: live work waiting longer than `LIVE_WAIT_H`, jobs stuck past their last try, and work
   that gave up in the last day.
 - **Deletions**: one that cannot finish is said as that, by how many items, not by how many times it was
-  tried; one still unfinished a day on is said too (`deletions`).
+  tried, with what it was and when it was deleted; one still unfinished a day on is said too (`deletions`).
 
 Each is an entry of the same shape as `job_watch`'s, keyed `memory.*`, so the half-hourly check keeps it,
 server_health says it, Clockwork's card shows it, the morning alarm on the phone says it once (and the
@@ -286,38 +286,51 @@ def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
                    + (f", the oldest since {q['stuck_oldest']:%d %b}" if q.get("stuck_oldest") else ""))
     if int(q.get("gave_up") or 0) > GAVE_UP_DAY:
         why.append(f"{q['gave_up']} jobs gave up in the last day")
-    unfinished, detail = deletions(ds)
-    why += unfinished
     out.append(_entry("memory.queue", "Memory's work queue", not why, "; ".join(why),
-                      said=f"{q.get('waiting') or 0} waiting ({q.get('live') or 0} live)" + detail))
+                      said=f"{q.get('waiting') or 0} waiting ({q.get('live') or 0} live)"))
+    out.append(deletions(ds))
     return out
 
 
-def deletions(ds: dict) -> tuple[list[str], str]:
-    """What is wrong with the deletions, in plain words, and the errors' names for whoever mends it. Every one
-    unfinished in this dataset or another of the same person's is given a job to finish it (`finish_soon`), so an
-    update that mends the erasing finishes the old ones with nobody doing anything."""
+#: What a deleted item is called to the person who deleted it, by its kind.
+DELETED_AS = {"mail": "email", "event": "event", "person": "contact", "meeting": "meeting", "task": "task",
+              "file": "file", "note": "note", "rule": "rule", "chat_turn": "chat message"}
+
+
+def deletions(ds: dict) -> dict:
+    """Whether every deletion finished. Every one unfinished in this dataset or another of the same person's is
+    given a job to finish it (`finish_soon`), so an update that mends the erasing finishes the old ones with
+    nobody doing anything. One that cannot finish is said by what it was and when it was deleted, never by its
+    title, which is among the words to go."""
     from . import db, ingest
 
     others = [str(r["id"]) for r in db.rows("SELECT id FROM synapse.dataset WHERE org_id = %s AND user_id = %s AND "
                                             "NOT frozen AND id <> %s", (ds["org_id"], ds["user_id"], ds["id"]))]
-    kinds: list[str] = []
+    cannot: dict[str, str] = {}
     late = 0
     for ds_id in [str(ds["id"]), *others]:
         got = ingest.finish_soon(ds_id)
-        kinds += got["cannot"].values()
+        cannot.update(got["cannot"])
         if got["left"]:
             late += len(set(ingest.unfinished_deletes(ds_id, 86400)) - set(got["cannot"]))
     why = []
-    if kinds:
-        n = len(kinds)
-        why.append(("1 deletion can't finish: words of the deleted item are" if n == 1 else
-                    f"{n} deletions can't finish: words of the deleted items are")
-                   + " still in Rouh's saved records. Rouh tries again by itself once a week, and after an update "
-                     "that changes how it erases")
+    if cannot:
+        n = len(cannot)
+        rows = db.rows("SELECT source, kind, deleted_at FROM synapse.item WHERE id = ANY(%s::uuid[]) ORDER BY deleted_at",
+                       (list(cannot),))
+        names = {"file" if r["source"] == "rouh-file" else DELETED_AS.get(r["kind"], "item") for r in rows}
+        name = names.pop() if len(names) == 1 else "item"
+        first, last = (_day(f"{r['deleted_at']:%Y-%m-%d}") for r in (rows[0], rows[-1]))
+        when = f"on {first}" if first == last else f"between {first} and {last}"
+        why.append((f"1 deletion can't finish, of {'an' if name[0] in 'aei' else 'a'} {name} deleted {when}. It is" if n == 1
+                    else f"{n} deletions can't finish, of {name}s deleted {when}. They are")
+                   + " out of every search, but some of the words are still in this Rouh's own saved records. Rouh tries "
+                     "again by itself every week, and after an update to how it erases")
     if late:
         why.append(f"{late} deletion{'s' if late != 1 else ''} asked for over a day ago still being finished")
-    return why, f"; deletions stopped by {', '.join(sorted(set(kinds)))}" if kinds else ""
+    # Which errors stopped them, for whoever mends it: never their text, which can quote a record.
+    said = f"stopped by {', '.join(sorted(set(cannot.values())))}" if cannot else "" if late else "every deletion finished"
+    return _entry("memory.deletions", "Memory erasing what you deleted", not why, "; ".join(why), said=said)
 
 
 def failed_count(ds: dict) -> int:
