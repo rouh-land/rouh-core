@@ -16,11 +16,14 @@ it answers everybody else, are unchanged.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
+from pathlib import Path
 from urllib.parse import quote, urlencode
 
 from asgiref.sync import iscoroutinefunction, markcoroutinefunction, sync_to_async
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 
 from rouh import accounts, dbwork, filelinks, pages, picturelinks, sharing
@@ -42,9 +45,14 @@ log = logging.getLogger("rouh.gate")
 #:   account is refused there unless somebody is (`rouh/web/google.py`);
 #: - signing out, which is about ending a cookie and cannot need a live one;
 #: - the health check, which systemd, the deploy and the rollback all read
-#:   before anybody has signed in to anything;
-#: - the front-end files. They are the same bytes for everyone and carry
-#:   nothing of the person's; the page they belong to is behind the gate.
+#:   before anybody has signed in to anything. Signed out it says only whether
+#:   Rouh is up (`views.healthz`);
+#: - the few files the pages in front of the gate are drawn with, by name
+#:   (`rouh/open_doors.json`), and no other. Until 26 December 2026 every
+#:   front-end file was open, as "the same bytes for everyone". They are not:
+#:   a Rouh changes its own code, and what it changed can say things about its
+#:   person. Petar that day: "People's content, code and everything should not
+#:   be seen, downloadable on the login page";
 #: - a page the person deliberately made public, and only such a page. This is
 #:   the one prefix here that carries something of theirs, and it is the whole
 #:   reason the token in the address is 32 random characters rather than a
@@ -153,9 +161,6 @@ OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/s
                         # Its pairing (`rouh/projector.py`, pair_start and pair_take): a code to show and a
                         # secret ticket, and the key for that ticket once the signed-in person typed the code.
                         "/api/projector/pair", "/api/projector/pair/take",
-                        # The service worker: the same script for everybody, holding nothing of
-                        # anybody's, checked by the browser for an update signed in or not.
-                        "/sw.js",
                         # Rouh Link (`rouh/web/link.py`): the Rouh card, at A2A's two addresses, other
                         # Rouhs' locked envelopes, and other agents' A2A messages. Each is checked by
                         # its view: signatures and keys, never a sign-in.
@@ -163,7 +168,7 @@ OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/s
                         # The phone's one-time address that signs its web view in (`rouh/web/mobile.py`): the
                         # token in it is the credential, made by a signed request, good once for 60 seconds.
                         "/m/enter"})
-OPEN_PREFIXES = ("/a/", "/static/", "/internal/", "/login/reset/", "/login/link/", "/hooks/gmail/", "/.well-known/acme-challenge/",
+OPEN_PREFIXES = ("/internal/", "/login/reset/", "/login/link/", "/hooks/gmail/", "/.well-known/acme-challenge/",
                  "/hooks/stripe/",
                  # Rouh Phone: the vendors' signed webhooks and the call brain on its secret (`rouh/web/calls.py`).
                  "/hooks/phone/", "/phone/brain/",
@@ -183,6 +188,84 @@ OPEN_PREFIXES = ("/a/", "/static/", "/internal/", "/login/reset/", "/login/link/
                  # Rouh Mobile's phone (`rouh/web/mobile.py`, task 218): pairing on a one-time secret, and
                  # every other call signed by the phone's own device key, checked by its view.
                  "/api/mobile/")
+
+#: What is open with no sign-in, written down with why: every address (`routes`, as `project/urls.py`
+#: spells it) and every file (`files`), and the files a guest's own pages need besides (`guest_files`).
+#: The files are let through from here. The addresses are let through by the lists above, and
+#: `rouh/selfcheck/signed_out.py` refuses a change that opens one that is not written there, a new
+#: address under a prefix that is already open included.
+DOORS = json.loads((Path(__file__).resolve().parent.parent / "open_doors.json").read_text(encoding="utf-8"))
+OPEN_FILES = frozenset(DOORS["files"])
+GUEST_FILES = OPEN_FILES | frozenset(DOORS["guest_files"])
+
+
+def file_asked(path: str) -> str | None:
+    """The front-end file an address names (`assets.asset`, `assets.static_file`, the service
+    worker), or None for any other address."""
+    if path == "/sw.js":
+        return "sw.js"
+    if path.startswith("/a/"):
+        return path[3:].partition("/")[2]
+    if path.startswith("/static/"):
+        return path[len("/static/"):]
+    return None
+
+
+#: The sign-ins this gate let in a moment ago: {session key: (until, whether a guest)}. Rouh's page
+#: asks for some 150 files as it opens; each asking the database who is there would be 150 more
+#: chances to find it busy, and one file missing is a black screen. The page itself has just been
+#: through the whole gate, so its files go on that for `PASS_SECONDS`. Only for files.
+_PASSES: dict[str, tuple[float, bool]] = {}
+PASS_SECONDS = 60.0
+
+
+def _session_key(request: HttpRequest) -> str:
+    return request.COOKIES.get(settings.SESSION_COOKIE_NAME) or ""
+
+
+def _let_in(request: HttpRequest, guest: bool) -> None:
+    key = _session_key(request)
+    if not key:
+        return
+    now = time.monotonic()
+    if len(_PASSES) > 500:
+        for old in [k for k, (until, _) in _PASSES.items() if until <= now]:
+            _PASSES.pop(old, None)
+    _PASSES[key] = (now + PASS_SECONDS, guest)
+
+
+def _passed(request: HttpRequest) -> bool | None:
+    """Whether the gate let this sign-in in a moment ago: None when not, else whether it is a guest."""
+    until, guest = _PASSES.get(_session_key(request), (0.0, False))
+    return guest if until > time.monotonic() else None
+
+
+def file_refused(status: int = 401) -> HttpResponse:
+    return answer({"error": "Sign in to Rouh first.", "sign_in": "/login"}, status=status,
+                  headers={"Cache-Control": "no-store"})
+
+
+async def the_owners(request: HttpRequest) -> bool:
+    """Whether somebody whose Rouh this is, not a guest, is signed in: for an open address that says
+    more to them (`views.healthz`). False when the database cannot say."""
+    passed = _passed(request)
+    if passed is not None:
+        return not passed
+    if not _session_key(request):
+        return False
+    try:
+        user = await request.auser()
+        device = request.session.get("mobile_device") if user.is_authenticated else None
+        await sync_to_async(dbwork.release)()
+        if device:
+            from rouh import mobile
+
+            if not await asyncio.to_thread(mobile.session_ok, str(device)):
+                return False
+    except Exception:  # noqa: BLE001 - no database, nobody known
+        return False
+    return bool(user.is_authenticated) and not getattr(user, "is_guest", False)
+
 
 #: Where a guest may go, past the addresses open to everybody. A guest is an
 #: account made from an invitation to one shared page, and what it may reach
@@ -415,8 +498,15 @@ class SignInRequired:
             if not await asyncio.to_thread(firstrun.has_owner):
                 return HttpResponse("This Rouh is not set up yet. Its owner sets it up on the server, with: rouh setup",
                                     status=503, content_type="text/plain")
-        if open_to_everyone(request.path):
+        wanted = file_asked(request.path)
+        if wanted is None and open_to_everyone(request.path):
+            if request.path == "/logout":
+                _PASSES.pop(_session_key(request), None)
             return await self.get_response(request)
+        if wanted is not None:
+            passed = _passed(request)
+            if wanted in OPEN_FILES or passed is False or (passed and wanted in GUEST_FILES):
+                return await self.get_response(request)
         if request.path in TOKEN_PATHS and (request.headers.get("authorization") or "") \
                 .lower().startswith("bearer "):
             return await self.get_response(request)
@@ -432,6 +522,8 @@ class SignInRequired:
         await sync_to_async(dbwork.release)()
         if not user.is_authenticated:
             log.info("%s %s without a sign-in", request.method, request.path)
+            if wanted is not None:
+                return file_refused()
             hop = await asyncio.to_thread(hop_first, request)
             if hop is not None:
                 return hop
@@ -458,7 +550,11 @@ class SignInRequired:
                 await alogout(request)
                 return await shared_sign_in_first(request)
         self._renew(request)
-        if getattr(user, "is_guest", False) and not a_guest_may(request.path):
+        guest = bool(getattr(user, "is_guest", False))
+        _let_in(request, guest)
+        if wanted is not None:
+            return file_refused(403) if guest and wanted not in GUEST_FILES else await self.get_response(request)
+        if guest and not a_guest_may(request.path):
             return guest_refused(request)
         return await self.get_response(request)
 

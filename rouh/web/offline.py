@@ -11,9 +11,10 @@
     GET  /api/offline/outbox        what became of his actions, from both devices: ?since=
     GET  /sw.js                     the service worker that keeps the page and its copy
 
-Everything but the service worker is the signed-in person's own and nobody else's. The
-service worker is the same script for everybody, holds nothing of anybody's, and is open
-like the page's other files, so the browser can check it for an update whoever is signed in.
+Everything here is the signed-in person's own and nobody else's, the service worker included
+since 26 December 2026: it names every file of this Rouh's page, which are not for a visitor
+(`rouh/web/gate.py`). A browser that asks for a newer one signed out is refused and keeps the
+one it has until somebody signs in.
 """
 from __future__ import annotations
 
@@ -104,7 +105,7 @@ async def service_worker(request: HttpRequest):
     text = text.replace('"__ROUH_BUILD__"', json.dumps(assets.ASSETS))
     text = text.replace('"__ROUH_SHELL__"', json.dumps(shell_files()))
     return HttpResponse(text, content_type="application/javascript; charset=utf-8",
-                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+                        headers={"Cache-Control": "private, no-cache", "Service-Worker-Allowed": "/"})
 
 
 #: The page's files the service worker keeps ahead of time. Not the speech model and its

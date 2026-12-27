@@ -63,6 +63,8 @@
     "COPYRIGHT-HEADERS.md",
     "third_party/**",
     "rouh/web/gate.py",
+    "rouh/open_doors.json",
+    "rouh/selfcheck/signed_out.py",
     "rouh/workspace.py",
     "rouh/fileutil.py",
     "rouh/gitutil.py",

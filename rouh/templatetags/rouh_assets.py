@@ -25,10 +25,12 @@ def build() -> str:
 
 
 @register.simple_tag
-def importmap() -> str:
+def importmap(*only: str) -> str:
     """The page's import map: every module under rouh/static/app/ by the name
-    the others import it by, ``app/socket.js``, to its hashed address."""
-    return mark_safe(import_map())
+    the others import it by, ``app/socket.js``, to its hashed address. A page a
+    visitor can open names the modules it uses, and gets those alone: the whole
+    map is the list of this Rouh's files."""
+    return mark_safe(import_map(only))
 
 
 @register.simple_tag

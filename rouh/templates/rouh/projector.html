@@ -38,7 +38,7 @@
 </div>
 {% comment %}A card is drawn with the canvas's own blocks (app/cardblocks.js), the same as on Rouh's page (task 200,
    200-06). The module and the two scripts after it run in this order, once the page is read.{% endcomment %}
-<script type="importmap">{% importmap %}</script>
+<script type="importmap">{% importmap "app/cardblocks.js" "app/helpers.js" %}</script>
 <script type="module">import * as blocks from 'app/cardblocks.js'; window.RouhCardBlocks = blocks;</script>
 <script defer src="{% asset "projector-orb.js" %}"></script>
 <script defer src="{% asset "projector-live.js" %}"></script>

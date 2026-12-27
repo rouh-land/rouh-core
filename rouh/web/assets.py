@@ -5,7 +5,10 @@ Every front-end file lives in `rouh/static/` and is served at
 ``/a/<hash>/<name>``, where the hash is a short hash of that one file's own
 content, taken when the process starts. An address therefore names one exact
 set of bytes for ever, and is served with a year's immutable caching: the
-browser, Cloudflare and anything in between may keep it without asking again.
+browser may keep it without asking again. Only the few files the pages in front of
+the sign-in need (`gate.OPEN_FILES`) may be kept by anything in between, such as
+Cloudflare: the rest are for whoever is signed in (`rouh/web/gate.py`), and a shared
+cache would hand them to anybody.
 A deploy that changes one file changes that file's address and no other, so a
 phone that has Rouh cached downloads what changed and nothing else, and the
 page itself, which is never cached, names the new addresses at once - no hard
@@ -174,7 +177,7 @@ def _modules() -> list[str]:
     return sorted(n for n in FILES if n.startswith(MODULES) and n.endswith(".js"))
 
 
-def import_map() -> str:
+def import_map(only: tuple[str, ...] = ()) -> str:
     """The import map that resolves ``import ... from 'app/socket.js'`` to that
     module's hashed address, as JSON safe inside a ``<script>`` element.
 
@@ -183,11 +186,14 @@ def import_map() -> str:
     own address, and with each module under a hash of its own there is no one
     folder they share. With the names mapped here, no module's text contains
     another's hash, so changing one module changes one address.
+
+    ``only`` is the modules a page in front of the sign-in uses, and all it is told of.
     """
     import json
 
-    imports = {name: address(name) for name in _modules()}
-    imports.update(_three())
+    imports = {name: address(name) for name in only or _modules()}
+    if not only:
+        imports.update(_three())
     return json.dumps({"imports": imports}, indent=1).replace("</", "<\\/")
 
 
@@ -261,6 +267,8 @@ KINDS = {
 #: An address naming the file as it is now: kept for a year, never asked for
 #: again. Anything else: the current file, kept nowhere.
 FOREVER = "public, max-age=31536000, immutable"
+#: The same for a file only a signed-in person gets: their own browser keeps it, nothing between does.
+FOREVER_THEIRS = "private, max-age=31536000, immutable"
 NOT_KEPT = "no-store"
 
 
@@ -274,9 +282,12 @@ async def asset(request, stamp: str, filename: str):
     if filename not in FILES or not os.path.isfile(FILES[filename]):
         return HttpResponse('{"error":"not found"}', status=404,
                             content_type="application/json")
+    from .gate import OPEN_FILES
+
     ext = os.path.splitext(filename)[1]
+    forever = FOREVER if filename in OPEN_FILES else FOREVER_THEIRS
     kind = KINDS.get(ext) or mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    headers = {"Cache-Control": FOREVER if stamp == file_hash(filename) else NOT_KEPT}
+    headers = {"Cache-Control": forever if stamp == file_hash(filename) else NOT_KEPT}
     if _rewritten(filename):
         return HttpResponse(body(filename), content_type=kind, headers=headers)
     response = file_response(FILES[filename], kind)
@@ -303,7 +314,9 @@ async def static_file(request, path: str):
         raise Http404
     kind = KINDS.get(os.path.splitext(found)[1]) or mimetypes.guess_type(found)[0] \
         or "application/octet-stream"
-    return file_response(found, kind)
+    response = file_response(found, kind)
+    response["Cache-Control"] = "private, max-age=300"
+    return response
 
 
 async def favicon(request):

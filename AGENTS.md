@@ -571,6 +571,7 @@ Every route and every tool goes through it rather than assuming, which is what l
 
 ## The rest of the house rules
 
+- **Nothing is open to a visitor unless it is written down.** Petar, 26 December 2026: "People's content, code and everything should not be seen, downloadable on the login page." Every address and file that answers with no sign-in is in `rouh/open_doors.json` with why, and `rouh/selfcheck/signed_out.py` refuses any other (`docs/design-notes.md`, "Signing in"). A file listed there carries nothing of the person's.
 - Never use the em dash. A plain dash instead.
 - Do not put an agent's name in a commit message as a co-author.
 - Commit only once you have proved the change. What a run leaves uncommitted is not saved.

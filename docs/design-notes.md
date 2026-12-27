@@ -2305,6 +2305,13 @@ Opus 5 is not offered anywhere any more: since 24 September 2026 a model setting
 Every address Rouh answers on is behind an account.
 There is no shared word and no way to turn the sign-in off - until 16 September 2026 there was one shared passphrase in the environment, and an empty one meant "open to anyone", which is not a switch that should exist on a machine that is on the internet.
 
+**What somebody not signed in gets** is written down in `rouh/open_doors.json`, every address and every file with why, and is nothing else since 26 December 2026.
+Until then every file of the page was given to anybody, as the same bytes for everyone; they are not, because each Rouh changes its own code, and what it changed can say things about its person (Petar: "People's content, code and everything should not be seen, downloadable on the login page").
+`rouh/web/gate.py` lets a visitor have only the files the pages in front of the sign-in are drawn with; the rest, and `/sw.js`, which names them all, are for the signed-in person, kept by their own browser and by nothing in between (`Cache-Control: private`).
+`/healthz` tells a visitor `{"ok": true}` and nothing else; which build this is, its tools and what is missing are said to the signed-in person and to a process on the same machine.
+So a check from outside that needs the version signs in, or reads it from inside the core.
+`rouh/selfcheck/signed_out.py` asks the real application, signed out, for every address and every file, and refuses a change that opens one not written there: a new open address or file goes into `open_doors.json` with its reason, in the same commit.
+
 Accounts are Django's, in PostgreSQL, with the organisation a person is in and whether they manage it added on top (`rouh/models/accounts.py`).
 A password is stored by Django's scrypt hasher with its own salt and the cost written into the stored string; nothing anywhere can turn one back into a password.
 The hashes the SQLite accounts table held were carried over as they were and are read by `rouh.accounts.LegacyScryptHasher`, which Django rewrites into its own format the first time each is used.

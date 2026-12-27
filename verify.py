@@ -227,32 +227,7 @@ async def reachable(run: Run) -> None:
             health = r.json()
             check(r.status_code == 200, "health endpoint answers", f"HTTP {r.status_code}")
             check(health.get("ok") is True, "reports itself healthy")
-            check(
-                not health.get("missing_config"),
-                "no missing settings",
-                ", ".join(health.get("missing_config") or []) or "all set",
-            )
-            check(health.get("voice_ready") is True, "text to speech configured")
-            check(health.get("ears_ready") is True, "speech to text configured")
-            check(
-                health.get("delegation") is True,
-                "background workers available",
-                "" if health.get("delegation") else "crew module not loaded",
-            )
-            check(
-                "show_on_screen" in (health.get("tools") or []),
-                "screen tool registered",
-                f"{len(health.get('tools') or [])} tools",
-            )
-            # The whole point of the version string: after a deploy, this line
-            # prints which commit is answering, so "did that go out" stops
-            # being a guess.
-            git = health.get("git") or {}
-            check(
-                bool(git.get("short_sha")) and git.get("short_sha") != "unknown",
-                "the live site says which build it is running",
-                git.get("human_readable") or "no version reported",
-            )
+            check(set(health) == {"ok"}, "and tells somebody not signed in nothing else", ", ".join(sorted(health))[:90])
         except Exception as exc:
             check(False, "health endpoint answers", str(exc)[:90])
             return
@@ -296,6 +271,38 @@ async def reachable(run: Run) -> None:
                        if h.startswith("rouh_session=")), "")
         check("HttpOnly" in set_on and "Secure" in set_on and "Path=/" in set_on,
               "and the cookie is HttpOnly, Secure and on the whole site", set_on[:70])
+        # From here on as the signed-in person: the page's files and the rest of the health answer are
+        # for nobody else.
+        nobody = await c.get(f"{run.base}/static/app.js")
+        check(nobody.status_code == 401, "the page's files are refused without a cookie", f"HTTP {nobody.status_code}")
+        c.cookies.set("rouh_session", cookie)
+        health = (await c.get(f"{run.base}/healthz")).json()
+        check(
+            not health.get("missing_config"),
+            "no missing settings",
+            ", ".join(health.get("missing_config") or []) or "all set",
+        )
+        check(health.get("voice_ready") is True, "text to speech configured")
+        check(health.get("ears_ready") is True, "speech to text configured")
+        check(
+            health.get("delegation") is True,
+            "background workers available",
+            "" if health.get("delegation") else "crew module not loaded",
+        )
+        check(
+            "show_on_screen" in (health.get("tools") or []),
+            "screen tool registered",
+            f"{len(health.get('tools') or [])} tools",
+        )
+        # The whole point of the version string: after a deploy, this line
+        # prints which commit is answering, so "did that go out" stops
+        # being a guess.
+        git = health.get("git") or {}
+        check(
+            bool(git.get("short_sha")) and git.get("short_sha") != "unknown",
+            "the live site says which build it is running",
+            git.get("human_readable") or "no version reported",
+        )
         page = await c.get(f"{run.base}/", headers={"Cookie": f"rouh_session={cookie}"})
         check(page.status_code == 200 and "<" in page.text, "the page is served with the cookie")
         for asset in ("app.js", "app.css", "mic-worklet.js"):

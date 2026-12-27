@@ -175,9 +175,11 @@ class Stack:
             r = self.run("guard", "git -c safe.directory='*' -C /code rev-parse HEAD", timeout=30)
             head = r.stdout.strip() if r.returncode == 0 else ""
             try:
-                code, body, _ = self.get("/healthz", cookie=False)
-                now = json.loads(body) if code == 200 else {}
-            except (OSError, ValueError):
+                # From inside the core: a caller from outside is told only `ok`, and a check that puts a
+                # backup back has no sign-in to count on.
+                now = json.loads(self.run("core", "curl -s --max-time 10 http://127.0.0.1:8021/healthz",
+                                          timeout=30).stdout or "{}")
+            except (ValueError, subprocess.TimeoutExpired):
                 now = {}
             on = str(now.get("revision") or "")
             if head and on and head.startswith(on) and now.get("ok"):

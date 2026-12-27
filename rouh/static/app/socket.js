@@ -166,7 +166,7 @@ function evolvingSoon() {
    deploy never sees uvicorn's 1012, and neither does a socket that dies
    while Rouh is already down. Petar, 27 October 2026 (fr_4ba66bbb733a):
    "make sure all upgrades and changes we do go through evolving, not
-   reconnecting". So `/healthz`, which answers with no sign-in, is asked:
+   reconnecting". So `/healthz`, which tells the signed-in page when Rouh started, is asked:
    the proxy in front answering 5xx is Rouh down while the way to it works,
    which is Rouh starting again; a Rouh that answers and has evolved since
    (`probeOnPurpose`) is the same. Anything else - no answer at all, the same

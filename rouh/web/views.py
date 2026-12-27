@@ -67,9 +67,16 @@ async def healthz(request: HttpRequest):
     ``ok`` is only true when the database answers and has every migration in
     it: a deploy that came up on a schema it does not match is not healthy, and
     saying so here is what makes the deploy roll it back rather than leave it.
+
+    Whoever is not signed in gets ``ok`` and nothing else, which is all that anything outside
+    reads: the relay's check, the Mac app, the containers' health check, the doctor. Which build
+    this is, the tools it has, how many accounts and what is missing are for the person signed in
+    and for this machine itself (`_health_for`), since 26 December 2026.
     """
     rt = _rt()
     database = await asyncio.to_thread(_database_state)
+    if not await _health_for(request):
+        return answer({"ok": database["ok"]}, headers=NO_STORE)
     people = database.get("accounts", 0)
     return answer({
         "ok": database["ok"],
@@ -111,10 +118,22 @@ async def healthz(request: HttpRequest):
         # was built from had been edited.
         "git": get_version(),
         # Whether this Rouh's update can follow a rewrite of shared main's
-        # history, and whether it has (task 98, step 98-26): only yes or no, so
-        # whoever rewrites it can see from outside which Rouhs are ready.
+        # history, and whether it has (task 98, step 98-26): only yes or no.
         "updates": _updates_said(),
     })
+
+
+async def _health_for(request: HttpRequest) -> bool:
+    """Whether this caller is told more than that Rouh is up: its person, signed in, or a process on
+    this machine (the deploy, `land.sh`, a check's own server). The relay's client runs beside Rouh
+    and calls from this machine too, so whatever came through it, or through the edge, is outside."""
+    from rouh import relay
+
+    from . import gate
+
+    if from_this_machine(request) and not relay.through(request) and not gate.through_edge(request):
+        return True
+    return await gate.the_owners(request)
 
 
 def _updates_said() -> dict:

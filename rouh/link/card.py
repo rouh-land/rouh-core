@@ -55,12 +55,6 @@ def skills(org: str) -> list[dict]:
 
 
 def unsigned(me) -> dict:
-    from rouh import version as _version
-
-    try:
-        ver = _version.git_revision()[:12]
-    except Exception:  # noqa: BLE001
-        ver = ""
     base = me.address
     return {
         "protocolVersion": PROTOCOL_VERSION,
@@ -69,7 +63,8 @@ def unsigned(me) -> dict:
                         "Rouhs in live shared spaces; anything that binds its person is theirs to agree."),
         "url": f"{base}/link/a2a",
         "preferredTransport": "JSONRPC",
-        "version": ver or "1",
+        # The card is open to everybody, so it does not say which build this Rouh runs.
+        "version": "1",
         "capabilities": {
             "streaming": False,
             "pushNotifications": False,

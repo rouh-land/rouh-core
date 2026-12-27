@@ -7,8 +7,9 @@
    What it keeps, and for whom:
 
    - The page's own files, at their hashed addresses (`rouh/web/assets.py`). They are
-     the same for everybody and hold nothing of anybody's, so they are kept as they are,
-     one cache per build, and the old builds' caches go when a new worker takes over.
+     this Rouh's program and no more, so they are kept as they are, one cache per build,
+     and the old builds' caches go when a new worker takes over. The server gives them, and
+     this worker, only to whoever is signed in (`rouh/web/gate.py`).
 
    - The page itself, and what the canvas reads (a task's page, the task browser, the
      cards, the decisions), each kept when it was last fetched with a connection and

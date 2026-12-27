@@ -291,7 +291,7 @@ PY""")
 
 def _started(s: Stack) -> float:
     try:
-        code, body, _ = s.get("/healthz", cookie=False)
+        code, body, _ = s.get("/healthz")  # signed in: a visitor is told only `ok`
     except OSError:
         return 0.0
     if code != 200 or '"ok":true' not in body.replace(" ", ""):
