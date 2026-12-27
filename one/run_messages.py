@@ -85,6 +85,7 @@ class RunMessages:
         if not text:
             raise RunError("the message is empty")
         if files:
+            await self._tidied(run_id)
             kept = await self._keep_files(run, files, by=by)
             text = f"{text}\n\n{drops.typed([k['path'] for k in kept]).strip()}"
         if run["state"] in ENDED:
@@ -95,6 +96,7 @@ class RunMessages:
             self.list.append("run.restarted", run=run_id, by=by, body={"why": "carried on"})
             self.list.append("message.sent", run=run_id, by=by, body={
                 "text": agents.plain(text, 4000), "via": "carried on"})
+            self._unheard[run_id] = text
             self._spawn(self.launch(run_id, resume=True, prompt=text))
             return "carried on"
         # A paused run sits at its prompt: what it waits for may be hours away, so a message is typed
@@ -417,6 +419,28 @@ class RunMessages:
             self.list.append("message.failed", run=run_id, by="program", body={
                 "text": agents.plain("\n\n".join(left), 4000), "via": "queued",
                 "why": f"It was queued for the end of the run's turn, and {why}."})
+
+    def _never_heard(self, run_id: str) -> None:
+        """Write down the message a run was carried on with, when it ended before it was given it."""
+        text = self._unheard.pop(run_id, None)
+        if text:
+            self.list.append("message.failed", run=run_id, by="program", body={
+                "text": agents.plain(text, 4000), "via": "carried on",
+                "why": "The run was started again with it, and ended before it was given it."})
+
+    @staticmethod
+    def unheard_in(entries: list[dict[str, Any]]) -> str:
+        """The message a run was carried on with and never given, out of its entries in the list,
+        for a program that went down in between."""
+        text = ""
+        for entry in entries:
+            kind, body = entry.get("kind"), entry.get("body") or {}
+            if kind == "message.sent" and body.get("via") == "carried on":
+                text = str(body.get("text") or "")
+            elif kind in ("agent.prompted", "tool.opened", "agent.stopped", "message.failed",
+                          "run.ended"):
+                text = ""
+        return text
 
     @staticmethod
     def messages_left(entries: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, list[str]]:

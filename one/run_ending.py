@@ -481,6 +481,7 @@ class RunEnding:
         # Its boxes go first, done, failed or stopped, before anything else is read or said.
         await self._shred_boxes(run)
         self._not_handed_over(run_id, "the run ended before its turn did")
+        self._never_heard(run_id)
         died_badly = ended_state(run, how or "exited", code, sig) == "failed"
         if run["kind"] == "shell" and self.s.space(run["space"]).repo and run.get("repo"):
             await self._land(run, driving=False)
@@ -606,11 +607,27 @@ class RunEnding:
         """
         if run_id in self._tidying:
             return
-        self._tidying.add(run_id)
+        over = self._tidying[run_id] = asyncio.Event()
         try:
             await self._tidy_once(run_id)
         finally:
-            self._tidying.discard(run_id)
+            del self._tidying[run_id]
+            over.set()
+
+    async def _tidied(self, run_id: str) -> None:
+        """Wait until nothing is taking this run's checkout away.
+
+        On 27 December 2026 a message sent to a run the moment it ended was lost this way: the
+        run was started again in the checkout its own end was still removing, died with it, and
+        was started once more without the message.
+        """
+        over = self._tidying.get(run_id)
+        if over is not None:
+            await over.wait()
+
+    def _going_again(self, run_id: str) -> bool:
+        """Whether a run being tidied was carried on meanwhile, so its checkout stays."""
+        return (self.views.runs.get(run_id) or {}).get("state") not in ENDED
 
     async def _tidy_once(self, run_id: str) -> None:
         """Take an ended run's checkout away once nothing in it is unsaved.
@@ -641,6 +658,8 @@ class RunEnding:
                                                 landed_head=run.get("landed_head"))
                 if not status.get("ok") or not status.get("exists", True):
                     return
+                if self._going_again(run_id):
+                    return
                 if status.get("dirty") or status.get("unsaved"):
                     why = ("it has changes that were never committed" if status.get("dirty")
                            else f"it has {status['unsaved']} commit(s) that are not on main")
@@ -648,6 +667,8 @@ class RunEnding:
                     return
                 self._keep_debug_log(run_id, run.get("own") or f"{cwd}/.one")
                 await asyncio.to_thread(self._keep_proof, run)
+                if self._going_again(run_id):
+                    return
                 got = await self.docs.remove(cwd, run.get("branch"), space=run["space"])
                 gone = cwd
             else:
@@ -664,6 +685,8 @@ class RunEnding:
                     return
                 self._keep_debug_log(run_id, own)
                 await asyncio.to_thread(self._keep_proof, run)
+                if self._going_again(run_id):
+                    return
                 got = await self.docs.remove_folder(gone, space=run["space"])
             if got.get("ok"):
                 self.list.append("checkout.removed", run=run_id, body={"cwd": gone})
@@ -825,6 +848,8 @@ class RunEnding:
                         self._spawn(self._land_again(run_id))
                     continue
                 self._messages_left(run, terminal, entries[run_id])
+                if self.unheard_in(entries[run_id]):
+                    self._unheard[run_id] = self.unheard_in(entries[run_id])
                 if agents.engine_of(run.get("engine")) == "codex":
                     self._watch_codex(run_id)
                 if run["state"] == "saving":
@@ -836,6 +861,11 @@ class RunEnding:
                 # left to adopt: that is how it was left, and still is.
                 continue
             info = read_exit(self.p.terminals.folder(run_id))
+            unheard = self.unheard_in(entries[run_id]) if not wanted else ""
+            if unheard:
+                # It was being carried on with a message it was never given: how its last
+                # process ended says nothing of this one.
+                self._unheard[run_id], info = unheard, None
             if info is not None and (wanted or not still_waiting(run)):
                 self.list.append("run.ended", run=run_id, body={
                     "how": wanted or "exited", "code": info.get("code"),
@@ -863,7 +893,7 @@ class RunEnding:
                     "why": f"its process went down with the program ({cause}), and it was carried on",
                     "with_program": True, "cause": cause})
                 self._spawn(self.launch(run_id, resume=True,
-                                        prompt=agents.CARRIED_ON.format(why=cause)))
+                                        prompt=unheard or agents.CARRIED_ON.format(why=cause)))
             else:
                 # Lost, and said why, through the same end as every other run,
                 # so what it left is read and the person is told.

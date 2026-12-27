@@ -111,6 +111,8 @@ class RunHooks:
             return {}
         entry_kind, body = found
         self.list.append(entry_kind, run=run_id, by="run", body=body)
+        if kind == "prompt":
+            self._unheard.pop(run_id, None)
         if kind == "prompt" and run_id in self._typing:
             self._typing[run_id].set()
         if kind == "prompt" and run_id in self.takeovers:

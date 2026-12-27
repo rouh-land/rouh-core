@@ -120,8 +120,12 @@ class Runs(RunLaunching, RunLanding, RunEnding, RunMessages, RunHooks, RunRecove
         #: hook says the conversation was found: one that exits before that
         #: could not be carried on, and is not started again in a loop.
         self._codex_resuming: set[str] = set()
-        #: Runs whose checkout is being tidied this instant (``_tidy``).
-        self._tidying: set[str] = set()
+        #: Runs whose checkout is being tidied this instant (``_tidy``), each with what is set
+        #: once that is over, which a run carried on meanwhile waits for (``_tidied``).
+        self._tidying: dict[str, asyncio.Event] = {}
+        #: The message an ended run is being carried on with, until the run says it was given
+        #: it: a start that dies first is started again with it (``launch``).
+        self._unheard: dict[str, str] = {}
         #: What a Codex run is told about how it works, until its SessionStart
         #: hook arrives to carry it: Codex has no way to be given it up front.
         self._context: dict[str, str] = {}

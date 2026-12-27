@@ -79,6 +79,9 @@ class RunLaunching:
         conversation it had, as Claude Code's ``--resume`` does; ``fresh``
         is the one case that starts a new one, because the person said so.
         """
+        if resume and not prompt:
+            # Started again before it was given the message it was carried on with.
+            prompt = self._unheard.get(run_id)
         # A new process says who it is again when it is up, and its state follows.
         self._session_seen.discard(run_id)
         self._launching.add(run_id)
@@ -93,6 +96,7 @@ class RunLaunching:
             log.exception("run %s could not start", run_id)
             self.list.append("run.ended", run=run_id, body={
                 "how": "failed-to-start", "code": None, "why": f"{type(exc).__name__}: {exc}"[:600]})
+            self._never_heard(run_id)
             run = self.views.runs.get(run_id)
             if run is not None:
                 await self._shred_boxes(run)
@@ -131,6 +135,7 @@ class RunLaunching:
 
     async def _checkout(self, run: dict[str, Any]) -> dict[str, Any]:
         """The run's folder: the one it has, or a fresh one in its space."""
+        await self._tidied(run["id"])
         cwd = run.get("cwd")
         own = run.get("own") or (f"{cwd}/.one" if cwd else None)
         # A folder is not enough for a run with a repository. On 22 December 2026 run 5e75b4bc was
