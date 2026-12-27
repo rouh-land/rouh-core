@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 128,
-  "reply_seconds": 183,
-  "reply": "648",
-  "enter_pressed": 2,
-  "cost_usd": 0.06059,
-  "month_usd": 1.271023,
+  "install_seconds": 186,
+  "reply_seconds": 252,
+  "reply": "344",
+  "enter_pressed": 1,
+  "cost_usd": 0.060629,
+  "month_usd": 1.331652,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -26,8 +26,8 @@
       "status": "ok",
       "http_status": 200,
       "read": 197,
-      "wrote": 10,
-      "usd": 0.000247
+      "wrote": 11,
+      "usd": 0.000252
     },
     {
       "purpose": "synapse_message_seeds",
@@ -70,13 +70,13 @@
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47044,
-      "wrote": 58,
-      "usd": 0.0590925
+      "read": 47047,
+      "wrote": 64,
+      "usd": 0.05912625
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 204,
+  "seconds": 278,
   "steps": [
     {
       "name": "Start the installer",
@@ -86,7 +86,7 @@
     {
       "name": "Check the server",
       "ok": true,
-      "seconds": 2
+      "seconds": 1
     },
     {
       "name": "Install what is missing",
@@ -101,7 +101,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 22
+      "seconds": 78
     },
     {
       "name": "Get the updater",
@@ -121,7 +121,7 @@
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 4
+      "seconds": 5
     },
     {
       "name": "Setup, first question",
@@ -136,7 +136,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 10
+      "seconds": 5
     },
     {
       "name": "Your details are taken",
@@ -156,7 +156,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 4
+      "seconds": 6
     },
     {
       "name": "The question about a plan",
@@ -171,23 +171,23 @@
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 21
+      "seconds": 36
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 4
+      "seconds": 8
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
-  "base": "1.0.29",
-  "release": "20261221005652",
-  "commit": "543485365e",
+  "base": "1.0.30",
+  "release": "20261227003333",
+  "commit": "a5e31fa445",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.32.21 came out",
-  "at": "2026-12-26T23:39:05Z",
+  "why": "Rouh 1.32.27 came out",
+  "at": "2026-12-27T02:54:19Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52025558532"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52046478371"
 }
