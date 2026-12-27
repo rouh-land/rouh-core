@@ -15817,3 +15817,33 @@ tr.tru-off { display: none; }
 .hou-timer.over { border-color: var(--accent); }
 .hou-hold[hidden], .hou-sum[hidden] { display: none; }
 .hou-sum { font-variant-numeric: tabular-nums; }
+
+/* ---------- night 86: rouh/first_fair.py (app/new_here.js) ---------- */
+.fai-tag:is(sup, sub) { font-size: .75em; line-height: 0; }
+.settings-steps a.fai-place { color: var(--accent); }
+.fai-step { position: relative; }
+.settings-steps > .fai-step, .tms-steps > .fai-step { padding-right: 44px; }
+.fai-tick { position: absolute; right: 0; top: -12px; width: 44px; height: 44px; margin: 0; }
+.sk-step-list > .fai-step, .pcl-steps > .fai-step { padding-right: 48px; }
+.settings-steps > .fai-step { min-height: 24px; }
+/* A step done goes quiet, so the eye lands on the next one. */
+.sk-step:has(> .fai-tick > input:checked) > :not(.sk-step-head, .fai-tick) { display: none; }
+.fai-sees { margin: 0; font-size: 14px; }
+.hou-top:has(+ .fai-sees) { margin: 0; }
+.fai-sees > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--accent); list-style: none; }
+.fai-sees > summary::-webkit-details-marker { display: none; }
+.fai-sees > summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 10px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.fai-sees[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+.fai-sees > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.fai-sees dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 4px 0 0; line-height: 20px; }
+.fai-sees dt { color: var(--dim); }
+.fai-sees dd { margin: 0; }
+.fai-sees dd a { color: var(--accent); text-underline-offset: 2px; }
+.fai-pick { justify-self: start; align-self: start; min-height: 44px; margin: 0; }
+.fai-wrong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--warn); }
+.fai-move, .fai-file, .fai-ask, .fai-text { min-height: 44px; }
+.fai-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 2px 0 10px; font-size: 13px; }
+.ctl:is(.fai-ask, .fai-move, .fai-file, .fai-pick, .fai-text) { color: var(--text); }
+.fai-line[hidden], .turn:has(~ .turn.user) .fai-line { display: none; }
+.fai-text { display: inline-flex; align-items: center; margin: 0 0 10px; text-decoration: none; }
+:is(.hou-nights_typed-go, .hou-age_typed-go, .hou-week_typed-go, .hou-wrong_keys-go, .hou-caps_typed-go) { min-height: 44px; }

@@ -12727,8 +12727,9 @@ function houKept(key, value) {
 /** What is on the screen for two seconds is read: told once while the page is open. @type {IntersectionObserver | null} */
 var HOU_EYE = null;
 var HOU_TOLD = /** @type {Record<string, boolean>} */ ({});
-/** @param {Element} node @param {string} name @param {string} event */
-function houSeen(node, name, event) {
+/** @param {Element} node @param {string} name @param {string} event
+ * @param {(name: string, event: string, detail: string) => void} [used] who counts it: `houUsed` */
+function houSeen(node, name, event, used) {
   if (HOU_TOLD[name] || !window.IntersectionObserver) return;
   if (!HOU_EYE) HOU_EYE = new IntersectionObserver(function (rows) {
     rows.forEach(function (r) {
@@ -12737,13 +12738,14 @@ function houSeen(node, name, event) {
       if (r.isIntersecting) n.__houRead = window.setTimeout(function () {
         if (HOU_TOLD[n.__houName] || !n.isConnected || document.visibilityState !== 'visible') return;
         HOU_TOLD[n.__houName] = true;
-        houUsed(n.__houName, n.__houEvent, '');
+        n.__houTell(n.__houName, n.__houEvent, '');
       }, 2000);
     });
   });
   var x = /** @type {any} */ (node);
   x.__houName = name;
   x.__houEvent = event;
+  x.__houTell = used || houUsed;
   HOU_EYE.observe(node);
 }
 
@@ -13421,8 +13423,9 @@ if (houOn('pill_words')) document.addEventListener('click', function (e) {
 /* --- in the message box: begin_again, time_typed, emoji_typed, mine_typed, fence_enter --- */
 
 /** A line over the box for what the typed words come to; Tab, or a press, writes it.
- * @param {string} name @param {string} press @param {(before: string, after: string) => {says: string, write: string, over?: number} | null} read over: how many typed characters it takes the place of */
-function houTyped(name, press, read) {
+ * @param {string} name @param {string} press @param {(before: string, after: string) => {says: string, write: string, over?: number} | null} read over: how many typed characters it takes the place of
+ * @param {(name: string, event: string, detail: string) => void} [used] who counts it: `houUsed` */
+function houTyped(name, press, read, used) {
   var box = handyBox(), form = $('composer'), r = box && form ? exaRow('hou-' + name, press) : null;
   if (!box || !form || !r) return;
   var t = box, row = r, got = /** @type {ReturnType<typeof read>} */ (null);
@@ -13442,7 +13445,7 @@ function houTyped(name, press, read) {
     row.row.hidden = true;
     warmPut(t, at - over, at, words);
     growInput();
-    houUsed(name, 'written', '');
+    (used || houUsed)(name, 'written', '');
     return true;
   };
   // After the lines of the nights before have said what they have to say.
@@ -13538,3 +13541,651 @@ if (houOn('fence_enter') && handyBox()) window.addEventListener('keydown', funct
 
 window.RouhHour = { command: houCommand, blanks: houBlanks,
   reads: function (/** @type {number} */ tokens) { return houOn('pill_words') ? tokens * 0.75 : 0; } };
+
+
+/* ---------- Night 86: set-ups and answers a newcomer can rely on (`rouh/first_fair.py`) ----------
+
+   Told which are on, and what each connection sees, in `#rouhFirstFair`; each use is told to the server
+   (`POST /api/first-fair`). Through `window.RouhFair` app/cardblocks.js asks whether to draw links, tags and
+   stars whole (link_whole, tags_drawn, stars_right). A key typed on a connection's page is only ever moved
+   between that page's own boxes here: it is never sent, kept or counted. */
+
+/** @type {{on: string[], sees: Record<string, {sees: string, does: string, ends: string, asks?: string}>, asks: boolean}} */
+var FAIR = (function () {
+  try {
+    var node = document.getElementById('rouhFirstFair');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], sees: got.sees || {}, asks: !!got.asks };
+  } catch (err) { return { on: [], sees: {}, asks: false }; }
+}());
+
+/** @param {string} name */
+function faiOn(name) { return FAIR.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] never a key, nor any of its letters */
+function faiUsed(name, event, detail) {
+  if (!faiOn(name)) return;
+  gentleFetch('/api/first-fair', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+window.RouhFair = { on: faiOn };
+
+/* --- Connections: google_links, setup_ticks, conn_sees, conn_pick --- */
+
+var FAI_GOOGLE = 'https://console.cloud.google.com/';
+/** The page at Google each step is about, by the words of the step that name it. */
+var FAI_PLACES = /** @type {[RegExp, string, string][]} */ ([
+  [/^Create a project/, '', 'projectcreate'],
+  [/^Open Google Auth Platform/, 'Google Auth Platform', 'auth/overview'],
+  [/^External only/, 'Audience', 'auth/audience'],
+  [/^In Clients/, 'Clients', 'auth/clients'],
+  [/^Enable the Cloud Pub\/Sub API/, 'Cloud Pub/Sub API', 'flows/enableapi?apiid=pubsub.googleapis.com'],
+  [/^Create a topic/, '', 'cloudpubsub/topic/list'],
+  [/^Create a subscription/, '', 'cloudpubsub/subscription/list']]);
+var FAI_APIS = 'flows/enableapi?apiid=' + ['gmail', 'drive', 'docs', 'sheets', 'slides', 'calendar-json'].map(function (a) { return a + '.googleapis.com'; }).join(',');
+
+/** @param {string} words @param {string} path */
+function faiPlace(words, path) {
+  var a = /** @type {HTMLAnchorElement} */ (el('a', 'fai-place', words));
+  a.href = FAI_GOOGLE + path;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.addEventListener('click', function () { faiUsed('google_links', 'opened', path.split('?')[0]); });
+  return a;
+}
+
+function faiPlaces() {
+  var apis = $('googleApis');
+  document.querySelectorAll('#settingsView .settings-section[data-section="email"] .settings-steps > li:not([data-fai-place])').forEach(function (n) {
+    var li = /** @type {HTMLElement} */ (n), says = String(li.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!says) return;
+    li.dataset.faiPlace = '1';
+    if (apis && li.contains(apis)) { li.append('. ', faiPlace('Turn on all six at once', FAI_APIS)); return; }
+    FAI_PLACES.forEach(function (p) {
+      if (!p[0].test(says)) return;
+      var strong = Array.prototype.filter.call(li.querySelectorAll('strong'), function (/** @type {Element} */ s) { return p[1] && s.textContent === p[1]; })[0];
+      if (strong) { strong.textContent = ''; strong.appendChild(faiPlace(p[1], p[2])); return; }
+      // "Create a project": the step's own first words are the link.
+      var text = Array.prototype.filter.call(li.childNodes, function (/** @type {Node} */ c) { return c.nodeType === 3 && /\S/.test(c.nodeValue || ''); })[0];
+      var m = text && /Create a (?:project|topic|subscription)/.exec(text.nodeValue || '');
+      if (!text || !m) return;
+      var rest = /** @type {Text} */ (text).splitText(m.index);
+      rest.nodeValue = (rest.nodeValue || '').slice(m[0].length);
+      li.insertBefore(faiPlace(m[0], p[2]), rest);
+    });
+  });
+}
+
+/** The steps of a set-up, each with a box to tick, kept in this browser under the connection's name.
+ * @param {HTMLElement} section @param {string} id */
+function faiTicks(section, id) {
+  section.querySelectorAll('ol.settings-steps, ol.sk-step-list, ol.tms-steps, ol.pcl-steps').forEach(function (list, /** @type {number} */ nth) {
+    if (list.hasAttribute('data-fai') || list.children.length < 2) return;
+    list.setAttribute('data-fai', '1');
+    var key = 'fai.' + id + '.' + nth, done = houKept(key).split(',');
+    Array.prototype.forEach.call(list.children, function (/** @type {HTMLElement} */ li, /** @type {number} */ i) {
+      var box = el('label', 'step-tick fai-tick'), tick = /** @type {HTMLInputElement} */ (el('input'));
+      tick.type = 'checkbox';
+      tick.checked = done.indexOf(String(i)) >= 0;
+      tick.setAttribute('aria-label', 'Step ' + (i + 1) + ' done');
+      tick.addEventListener('change', function () {
+        var now = houKept(key).split(',').filter(function (x) { return x && x !== String(i); });
+        if (tick.checked) now.push(String(i));
+        houKept(key, now.join(','));
+        if (tick.checked) faiUsed('setup_ticks', 'ticked', id);
+      });
+      box.appendChild(tick);
+      li.classList.add('fai-step');
+      li.insertBefore(box, li.firstChild);
+    });
+  });
+}
+
+/** @param {HTMLElement} section @param {string} id */
+function faiSees(section, id) {
+  var is = FAIR.sees[id];
+  if (!is || section.querySelector(':scope > .fai-sees')) return;
+  var fold = /** @type {HTMLDetailsElement} */ (el('details', 'fai-sees')), list = el('dl');
+  fold.appendChild(el('summary', null, 'What Rouh can see and do there'));
+  [['Sees', is.sees], ['Does', is.does], ['To end it', is.ends]].forEach(function (r) {
+    var dd = el('dd', null, r[1]);
+    if (r[0] === 'Does' && is.asks) {
+      var a = /** @type {HTMLAnchorElement} */ (el('a', null, 'Permissions'));
+      a.href = '/anatomy/behaviour/permissions';
+      dd.append(FAIR.asks ? ' It asks you before it sends. You can change that on ' : ' It does not ask you again before it sends what you asked for. You can change that on ', a, '.');
+    }
+    list.append(el('dt', null, r[0]), dd);
+  });
+  fold.appendChild(list);
+  fold.addEventListener('toggle', function () { if (fold.open) faiUsed('conn_sees', 'opened', id); });
+  var top = section.querySelector(':scope > .hou-top');
+  if (top) top.after(fold); else section.insertBefore(fold, section.firstChild);
+}
+
+/** Asked once at the head of Connections, while nothing is connected. */
+function faiPick() {
+  var menu = document.querySelector('.anatomy-menu[data-group="connections"]'), have = menu && menu.querySelector('.fai-pick');
+  if (!menu) return;
+  var is = HOU_CONN.is, ids = Object.keys(is).filter(function (k) { return k !== 'devices'; });
+  var none = ids.length > 0 && !ids.some(function (k) { return is[k].kind === 'live' || is[k].kind === 'attention'; });
+  if (!none) { if (have) have.remove(); return; }
+  if (have) return;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-pick', 'Help me choose the first one'));
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    faiUsed('conn_pick', 'opened', '');
+    var rows = ids.map(function (id) {
+      var about = HOUR.connections[id];
+      return '- ' + houName(id) + (about && about.needs ? '. ' + about.needs : '');
+    });
+    houSay('None of my accounts is connected to you yet. Which one should I connect first? Ask me two short questions, about what I use every day and what takes my time. Then name one, say what it will do for me this week, and link its page.'
+      + '\n\nWhat I can connect, and what each takes:\n' + rows.join('\n'));
+  });
+  menu.insertBefore(b, menu.firstChild);
+}
+
+if (['google_links', 'setup_ticks', 'conn_sees', 'conn_pick'].some(faiOn) && $('settingsView')) (function () {
+  var timer = 0;
+  var look = function () {
+    var section = /** @type {HTMLElement | null} */ (document.querySelector('#settingsView .settings-section:not([hidden])'));
+    var id = (section && section.offsetParent && section.dataset.section) || '';
+    if (section && id) {
+      if (faiOn('google_links') && id === 'email') faiPlaces();
+      if (faiOn('setup_ticks')) faiTicks(section, id);
+      if (faiOn('conn_sees')) faiSees(section, id);
+    }
+    var menu = /** @type {HTMLElement | null} */ (document.querySelector('.anatomy-menu[data-group="connections"]'));
+    if (faiOn('conn_pick') && menu && menu.offsetParent) { houAsk(); faiPick(); }
+  };
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(look, 90); })
+    .observe($('settingsView'), { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+  window.setTimeout(look, 400);
+}());
+
+/* --- the keys of a connection: token_found, wrong_box, google_json --- */
+
+/** The boxes that take a key, what each key looks like, what it is called, and the page they share. */
+var FAI_KEYS = /** @type {Record<string, {re: RegExp, name: string, page: string}>} */ ({
+  tgBotToken: { re: /\b\d{6,12}:[A-Za-z0-9_-]{30,50}/, name: 'the bot token', page: 'telegram' },
+  tgApiHash: { re: /\b[0-9a-f]{32}\b/i, name: 'App api_hash', page: 'telegram' },
+  googleClientId: { re: /[\w-]+\.apps\.googleusercontent\.com/, name: 'the client id', page: 'google' },
+  googleClientSecret: { re: /GOCSPX-[\w-]{16,}/, name: 'the client secret', page: 'google' },
+  'skToken-bot': { re: /\bxoxb-[\w-]{10,}/, name: 'the bot token', page: 'slack' },
+  'skToken-user': { re: /\bxoxp-[\w-]{10,}/, name: 'your own user token', page: 'slack' },
+  'skToken-app': { re: /\bxapp-[\w-]{10,}/, name: 'the app-level token', page: 'slack' },
+  applePassword: { re: /\b[a-z]{4}(?:-[a-z]{4}){3}\b/, name: 'the password', page: 'apple' } });
+
+/** What of some pasted words is the key itself, for that box. @param {string} id @param {string} words */
+function faiKey(id, words) {
+  var own = FAI_KEYS[id], m = own && own.re.exec(words);
+  if (m) return m[0];
+  // No key of this box's kind: only the quotes and the spaces round it go.
+  return words.trim().replace(/^["'“”`]+|["'“”`]+$/g, '').trim();
+}
+
+/** Words put in one of the settings' boxes as if typed. @param {HTMLInputElement} box @param {string} words */
+function faiPut(box, words) {
+  box.value = words;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+if (faiOn('token_found')) document.addEventListener('paste', function (e) {
+  var box = /** @type {HTMLInputElement} */ (e.target);
+  if (!(box instanceof HTMLInputElement) || !FAI_KEYS[box.id] || !e.clipboardData) return;
+  var words = e.clipboardData.getData('text'), key = faiKey(box.id, words);
+  if (!key || key === words) return;
+  e.preventDefault();
+  e.stopPropagation();
+  faiPut(box, key);
+  faiUsed('token_found', 'cleaned', FAI_KEYS[box.id].page);
+}, true);
+
+/** Said under a box, or taken away with no words. @param {HTMLInputElement} box @param {string} says @param {string} [press] @param {() => void} [run] */
+function faiWrong(box, says, press, run) {
+  var old = box.parentElement && box.parentElement.querySelector('.fai-wrong[data-for="' + box.id + '"]');
+  if (old && says && /** @type {HTMLElement} */ (old).dataset.says === says) return;
+  if (old) old.remove();
+  if (!says) return;
+  var p = el('div', 'fai-wrong');
+  p.dataset.for = box.id;
+  p.dataset.says = says;
+  p.setAttribute('role', 'status');
+  p.appendChild(el('span', null, says));
+  if (press && run) {
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-move', press));
+    b.type = 'button';
+    b.addEventListener('click', run);
+    p.appendChild(b);
+  }
+  box.after(p);
+  faiUsed('wrong_box', 'seen', '');
+}
+
+if (faiOn('wrong_box')) {
+  document.addEventListener('input', function (e) {
+    var box = /** @type {HTMLInputElement} */ (e.target);
+    if (!(box instanceof HTMLInputElement) || !box.offsetParent) return;
+    var v = box.value.trim(), own = FAI_KEYS[box.id];
+    if (box.id === 'tmsSecret') {
+      faiWrong(box, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v) ? 'This is the secret’s ID. Microsoft shows two: copy the one under Value.' : '');
+      return;
+    }
+    if (!own && box.id !== 'tgApiId') return;
+    var page = own ? own.page : 'telegram';
+    var at = own && own.re.test(v) ? '' : Object.keys(FAI_KEYS).filter(function (id) {
+      var m = id !== box.id && FAI_KEYS[id].page === page && FAI_KEYS[id].re.exec(v);
+      return !!m && m[0] === v;
+    })[0];
+    var to = at ? /** @type {HTMLInputElement | null} */ ($(at)) : null;
+    if (!at || !to || !to.offsetParent) { faiWrong(box, ''); return; }
+    var other = to, says = 'This is ' + FAI_KEYS[at].name + '. It goes in the other box.';
+    if (page === 'slack') says = 'This is ' + FAI_KEYS[at].name + '. It goes in the box that says ' + other.placeholder.slice(0, 5) + '…';
+    if (other.value.trim()) { faiWrong(box, says); return; }
+    faiWrong(box, 'This is ' + FAI_KEYS[at].name + '.', 'Move it to its box', function () {
+      faiPut(other, v);
+      faiPut(box, '');
+      box.focus();
+      faiUsed('wrong_box', 'moved', page);
+    });
+  });
+  document.addEventListener('change', function (e) {
+    var box = /** @type {HTMLInputElement} */ (e.target);
+    if (!(box instanceof HTMLInputElement) || box.id !== 'applePassword') return;
+    var v = box.value.trim();
+    faiWrong(box, v && !/^[a-z]{4}(?:-?[a-z]{4}){3}$/.test(v) ? 'This does not look like the password Apple makes for an app, which is four groups of four small letters. Your Apple ID’s own password does not work here.' : '');
+  });
+}
+
+if (faiOn('google_json') && $('googleClientForm') && $('googleSaveClient')) (function () {
+  var save = $('googleSaveClient'), acts = save.parentElement, said = $('googleClientSaid');
+  if (!acts) return;
+  var file = /** @type {HTMLInputElement} */ (el('input')), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-file', 'Use Google’s file'));
+  file.type = 'file';
+  file.accept = '.json,application/json';
+  file.hidden = true;
+  file.id = 'faiGoogleFile';
+  file.setAttribute('aria-label', 'The file Google gave you');
+  b.type = 'button';
+  b.addEventListener('click', function () { file.click(); });
+  var say = function (/** @type {string} */ words) { said.textContent = words; said.hidden = !words; };
+  file.addEventListener('change', function () {
+    var f = file.files && file.files[0];
+    if (!f) return;
+    file.value = '';
+    f.text().then(function (words) {
+      var got = JSON.parse(words), web = got && got.web;
+      if (got && got.installed) return say('This client was made as a Desktop app. At Google, make one of the type Web application, and use its file.');
+      if (!web || !web.client_id || !web.client_secret) return say('This file has no client id and secret in it. At Google, open your client and press Download JSON.');
+      faiPut(/** @type {HTMLInputElement} */ ($('googleClientId')), String(web.client_id));
+      faiPut(/** @type {HTMLInputElement} */ ($('googleClientSecret')), String(web.client_secret));
+      var back = String(($('googleRedirect') || {}).textContent || '').trim(), list = Array.isArray(web.redirect_uris) ? web.redirect_uris : [];
+      say(back && list.indexOf(back) < 0 ? 'One thing is missing at Google: this client does not have Rouh’s address yet. Add the one from step 5 to its Authorised redirect URIs.' : '');
+      faiUsed('google_json', 'filled', '');
+      save.focus();
+    }).catch(function () { say('That is not the file Google gives. It ends in .json and begins with client_secret.'); });
+  });
+  acts.append(b, file);
+}());
+
+/* --- answers: later_truth, from_memory, days_check, weekday_said, text_open --- */
+
+/** A line under an answer that says what the page noticed, with a press that writes to Rouh.
+ * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
+function faiLine(turn, name, says, press, words) {
+  var bodies = answerBodies(turn), at = bodies[bodies.length - 1];
+  if (!at || turn.querySelector('.fai-line[data-fai="' + name + '"]')) return;
+  var p = el('div', 'fai-line'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-ask', press));
+  p.dataset.fai = name;
+  p.setAttribute('role', 'status');
+  p.appendChild(el('span', null, says));
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    houPut(words);
+    // The words in the box say it now.
+    p.hidden = true;
+    faiUsed(name, 'asked', '');
+  });
+  p.appendChild(b);
+  at.after(p);
+  houSeen(p, name, 'seen', faiUsed);
+}
+
+var FAI_LATER = new RegExp('\\b(?:I(?:[’\']ll| will| am going to|[’\']m going to)|let me)\\b[^.!?\\n]{0,70}?(?:get back to you|come back to you|(?:let you know|update you|message you|notify you|tell you)[^.!?\\n]{0,20} (?:when|once|as soon as)|in the background|have (?:it|this|that|them|everything|the [\\w ]{2,30}) ready (?:for you )?(?:in|by|shortly|soon|within)|(?:send|share|deliver)[^.!?\\n]{0,40} (?:shortly|soon|within (?:the|an|\\d)|in (?:a few|about|\\d)))'
+  + '|\\bgive me (?:a few|some|about|\\d+|a couple of) (?:more )?(?:minutes|moments|hours|days)|\\bI(?:[’\']m| am) (?:now )?working on (?:it|this|that) (?:now|and will)'
+  + '|(?:ще (?:ти|ви) (?:пиша|се обадя|кажа) (?:щом|когато|скоро))', 'i');
+var FAI_MEMORY = /\b(?:(?:as of|since|up to|until) my (?:last|latest|most recent) (?:knowledge |training )?(?:update|training|cut-?off)|my (?:training data|knowledge|information|training)(?: cut-?off| only)?(?: is| was| goes| ends| only goes| may| might| stops)|(?:don[’']t|do not|can[’']t|cannot) (?:have (?:access to )?|access |check |browse |look up |see )(?:the )?(?:real[- ]time|live|current|up-to-date|latest|internet|web)\b)/i;
+
+/** Whether an answer's turn used a tool or started work: then what it says of later may be true. @param {Element} turn */
+function faiWorked(turn) {
+  var n = /** @type {Element | null} */ (turn);
+  while (n && !(n.classList.contains('user') && !n.classList.contains('steered'))) {
+    if (n.classList.contains('tools') || n.querySelector('.tools, .tool, .run-card, [data-run]')) return true;
+    n = n.previousElementSibling;
+  }
+  return false;
+}
+
+/** The words of an answer that are its own: no code, no quotation. @param {Element[]} bodies */
+function faiOwn(bodies) {
+  return bodies.map(function (b) {
+    var c = /** @type {Element} */ (b.cloneNode(true));
+    c.querySelectorAll('pre, code, blockquote, .code-box').forEach(function (x) { x.remove(); });
+    return exaWords(c);
+  }).join(' ');
+}
+
+var FAI_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+var FAI_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var FAI_MONTH = '(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|януари|февруари|март|април|май|юни|юли|август|септември|октомври|ноември|декември)';
+var FAI_BG = ['януари', 'февруари', 'март', 'април', 'май', 'юни', 'юли', 'август', 'септември', 'октомври', 'ноември', 'декември'];
+
+/** @param {string} word @returns {number} the month from 0, or -1 */
+function faiMonth(word) {
+  var w = word.toLowerCase(), bg = FAI_BG.indexOf(w);
+  if (bg >= 0) return bg;
+  for (var i = 0; i < 12; i++) if (FAI_MONTHS[i].toLowerCase().indexOf(w.slice(0, 3)) === 0) return i;
+  return -1;
+}
+
+/** A day of a month, or null when there is no such day. @param {number} year @param {number} month @param {number} day */
+function faiDay(year, month, day) {
+  var d = new Date(year, month, day);
+  return month >= 0 && d.getMonth() === month && d.getDate() === day ? d : null;
+}
+
+/** The days a plan is laid out by, from the first words of its parts; null where one part covers a stretch.
+ * @param {Element} body @returns {{days: number[], numbers: number[]} | null} */
+function faiPlan(body) {
+  /** @type {number[]} */
+  var days = [];
+  /** @type {number[]} */
+  var numbers = [];
+  var stretch = false;
+  body.querySelectorAll('h1, h2, h3, h4, h5, li, p, td:first-child, th').forEach(function (n) {
+    if (n.closest('blockquote, pre, .fai-line') || (n.tagName === 'P' && !n.querySelector(':scope > strong:first-child'))) return;
+    var strong = n.querySelector(':scope > strong:first-child'), head = exaWords(strong || n).slice(0, 60).split(/[:–—(]| - /)[0];
+    if (/\b(?:to|through|till|until)\b|\b(?:week(?:day|end)s?)\b/i.test(head) || /^\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s*[-–—]\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(exaWords(n))) { stretch = stretch || /day|week/i.test(head); return; }
+    var m = /^\s*(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?s?\b/i.test(head) ? head.match(/\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?=[a-z]*\b)/gi) || [] : [];
+    m.forEach(function (w) {
+      var at = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(w.toLowerCase());
+      if (days.indexOf(at) < 0) days.push(at);
+    });
+    var d = /^\s*(?:Day|Ден)\s+(\d{1,2})\b/i.exec(head);
+    if (d && numbers.indexOf(Number(d[1])) < 0) numbers.push(Number(d[1]));
+  });
+  return stretch ? null : { days: days, numbers: numbers };
+}
+
+/** What a plan leaves out, in words, or ''. @param {Element} body @param {string} asked */
+function faiMissing(body, asked) {
+  if (!/\b(?:week(?:ly)?|every day|each day|daily|7[- ]days?|seven[- ]days?|\d{1,2}[- ]days?|plan|schedule|timetable|itinerary)\b/i.test(asked)) return '';
+  var plan = faiPlan(body);
+  if (!plan) return '';
+  var gone = /** @type {string[]} */ ([]);
+  if (plan.numbers.length >= 3) {
+    var want = /\b(\d{1,2})[- ]days?\b/i.exec(asked), top = Math.max.apply(null, plan.numbers), seven = /\bweek\b|seven[- ]day/i.test(asked) ? 7 : 0;
+    var end = Math.max(top, want && Number(want[1]) <= 31 ? Number(want[1]) : seven);
+    for (var i = 1; i <= end; i++) if (plan.numbers.indexOf(i) < 0) gone.push('Day ' + i);
+  } else if (plan.days.length >= 4) {
+    var week = /\b(?:week ?days?|working (?:days?|week)|work ?week|school (?:days?|week)|monday (?:to|through|till) friday)\b/i.test(asked) ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 0];
+    var out = week.filter(function (d) { return plan.days.indexOf(d) < 0; });
+    // A plan for the working days leaves the weekend out on purpose.
+    if (out.length === 2 && out[0] === 6 && out[1] === 0) return '';
+    gone = out.map(function (d) { return FAI_DAYS[d]; });
+  }
+  return gone.length && gone.length <= 2 ? gone.join(' and ') : '';
+}
+
+/** The first date of an answer that stands beside a weekday it does not fall on: the day it is, and the one written.
+ * A date with no year is the nearest one to today. @param {string} words @param {Date} today */
+function faiWeekday(words, today) {
+  var day = '(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)', tail = '(?:,?\\s+(\\d{4}))?(?!\\d)';
+  var found = /** @type {{said: string, day: number, month: number, year: number}[]} */ ([]);
+  var a = new RegExp('\\b' + day + ',?\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?' + FAI_MONTH + '\\b' + tail, 'gi');
+  var b = new RegExp('\\b' + day + ',?\\s+' + FAI_MONTH + '\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b' + tail, 'gi');
+  words.replace(a, function (all, d, n, m, y) { found.push({ said: d, day: Number(n), month: faiMonth(m), year: Number(y) || 0 }); return all; });
+  words.replace(b, function (all, d, m, n, y) { found.push({ said: d, day: Number(n), month: faiMonth(m), year: Number(y) || 0 }); return all; });
+  var years = words.match(/\b(?:19|20)\d\d\b/g) || [];
+  for (var i = 0; i < found.length; i++) {
+    var f = found[i], at = f.year ? faiDay(f.year, f.month, f.day) : null;
+    if (!f.year) {
+      [-1, 0, 1].forEach(function (k) {
+        var c = faiDay(today.getFullYear() + k, f.month, f.day);
+        if (c && (!at || Math.abs(c.getTime() - today.getTime()) < Math.abs(at.getTime() - today.getTime()))) at = c;
+      });
+      // The answer speaks of another year: which one the date is in is not known.
+      var is = at;
+      if (is && years.some(function (y) { return Number(y) !== is.getFullYear(); })) continue;
+    }
+    if (at && FAI_DAYS[at.getDay()].toLowerCase() !== f.said.toLowerCase()) return { at: at, said: f.said };
+  }
+  return null;
+}
+
+/** The one drafted text message of an answer, or ''. @param {Element} body @param {string} asked */
+function faiText(body, asked) {
+  if (!/\b(?:(?:write|draft|word|compose|prepare|reply|answer|send|make)\b[^.!?\n]{0,60}\b(?:text(?: message)?|sms|imessage)|text (?:to|for) \S|sms)\b/i.test(asked) || /\be-?mail\b/i.test(asked)) return null;
+  if (body.querySelector('.smo-mail')) return null;
+  var parts = Array.prototype.filter.call(body.querySelectorAll('blockquote, .code-box > pre'), function (/** @type {Element} */ n) { return !n.parentElement?.closest('blockquote'); });
+  if (parts.length !== 1) return null;
+  var n = parts[0].cloneNode(true);
+  n.querySelectorAll('button, .act, .ctl').forEach(function (/** @type {Element} */ x) { x.remove(); });
+  var code = n.querySelector('code'), kids = code ? [code] : n.querySelectorAll('p').length ? Array.prototype.slice.call(n.querySelectorAll('p')) : [n];
+  var words = kids.map(function (/** @type {Element} */ k) {
+    k.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
+    return String(k.textContent || '').trim();
+  }).join('\n').replace(/^[“"]|[”"]$/g, '').trim();
+  return words && words.length <= 900 ? { words: words, after: parts[0].closest('.code-box, .smo-quote') || parts[0] } : null;
+}
+
+var FAI_DONE = new WeakSet();
+var FAI_MESSAGES = /iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent);
+
+function faiDress() {
+  var all = answersDone(), last = all[all.length - 1];
+  all.forEach(function (turn) {
+    var fresh = false, bodies = answerBodies(turn);
+    bodies.forEach(function (body) {
+      var at = body.querySelector(':scope > .b-text') || body;
+      if (FAI_DONE.has(at) || !at.textContent) return;
+      FAI_DONE.add(at);
+      fresh = true;
+      var tag = at.querySelector('.fai-tag'), star = at.querySelector('.fai-star');
+      if (tag) houSeen(tag, 'tags_drawn', 'read', faiUsed);
+      if (star) houSeen(star, 'stars_right', 'read', faiUsed);
+    });
+    if (!fresh || !bodies.length) return;
+    var asked = exaAsked(turn), body = bodies[bodies.length - 1];
+    if (faiOn('text_open') && FAI_MESSAGES) {
+      var text = faiText(body, asked);
+      if (text && !turn.querySelector('.fai-text')) {
+        var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text', 'Open in Messages'));
+        // Both signs: an iPhone reads the words after the second, Android after the first.
+        a.href = 'sms:?&body=' + encodeURIComponent(text.words);
+        a.addEventListener('click', function () { faiUsed('text_open', 'opened', ''); });
+        text.after.after(a);
+      }
+    }
+    var next = turn.nextElementSibling;
+    while (next && !next.classList.contains('user')) next = next.nextElementSibling;
+    if (turn !== last || next) return;
+    var own = faiOwn(bodies), worked = faiWorked(turn);
+    if (faiOn('later_truth') && !worked && FAI_LATER.test(own)) {
+      faiLine(turn, 'later_truth', 'Nothing was started with this answer.', 'Do it now',
+        'You said you would do this later, but nothing was started. Do it now, or tell me what you need from me first.');
+    } else if (faiOn('from_memory') && !worked && FAI_MEMORY.test(own)) {
+      faiLine(turn, 'from_memory', 'Rouh answered this from memory. It did not look anything up.', 'Look it up now',
+        'Look this up on the web now, and tell me what is true today, with where you found it.');
+    }
+    if (faiOn('days_check')) {
+      var gone = faiMissing(body, asked);
+      if (gone) faiLine(turn, 'days_check', gone + (/ and /.test(gone) ? ' are' : ' is') + ' not in this plan.', 'Ask for ' + (/ and /.test(gone) ? 'them' : 'it'),
+        gone + (/ and /.test(gone) ? ' are' : ' is') + ' missing from the plan. Add ' + (/ and /.test(gone) ? 'them' : 'it') + ', and keep the rest as it is.');
+    }
+    if (faiOn('weekday_said')) {
+      var off = faiWeekday(own, new Date());
+      if (off) {
+        var date = off.at.getDate() + ' ' + FAI_MONTHS[off.at.getMonth()] + ' ' + off.at.getFullYear(), is = FAI_DAYS[off.at.getDay()];
+        faiLine(turn, 'weekday_said', date + ' is a ' + is + ', not a ' + off.said + '.', 'Ask which is right',
+          date + ' is a ' + is + ', not a ' + off.said + '. Which did you mean, the date or the day? Check it, and put your answer right.');
+      }
+    }
+  });
+}
+
+if (FAIR.on.length && $('transcript')) (function () {
+  var timer = 0;
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(faiDress, 1500); })
+    .observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+  window.setTimeout(faiDress, 1800);
+  if (faiOn('link_whole')) document.addEventListener('click', function (e) {
+    var a = e.target instanceof Element ? e.target.closest('.b-text a[href*="%28"]') : null;
+    if (a) faiUsed('link_whole', 'opened', '');
+  });
+}());
+
+/* --- the message box: wrong_keys, caps_typed, nights_typed, age_typed, week_typed --- */
+
+/** Three Cyrillic keyboards, each the letters on the keys of `FAI_QWERTY` in turn: Bulgarian as it sounds, the
+ * Bulgarian typewriter's, and Russian. */
+var FAI_QWERTY = "qwertyuiop[]asdfghjkl;'zxcvbnm,./`\\";
+var FAI_BOARDS = [
+  'явертъуиопшщасдфгхйкл;\'зьцжбнм,./чю',
+  'чшертъуиопящасдфгхйкл;\'зжцвбнм,./ю\\',
+  ',уеишщксдзц;ьяаожгтнвмчюйъэфхпрлб(„',
+  'йцукенгшщзхъфывапролджэячсмитьбю.ё\\'];
+var FAI_KNOWN = {
+  en: ' the and is are you your to of that this with for what how can have my it do in at on not me when where who please did does show find write send give tell make about from was be all any next week today tomorrow meeting email mail day list need want will would could should there which if or but they we our hello thanks ',
+  cy: ' и в на за се да не от са си по как какво кога къде кой моля ми ме ти аз мога може искам имам има дай кажи покажи напиши намери изпрати днес утре това тази ще ли но или до при със във беше колко защо здравей что я мне это с для у к из где когда кто пожалуйста можно хочу есть найди сегодня завтра мой моя все так если он она мы вы ' };
+
+/** How many of some words are everyday ones of a language, and how many words there are.
+ * @param {string} words @param {'en' | 'cy'} tongue */
+function faiCount(words, tongue) {
+  var all = words.toLowerCase().split(/[^\p{L}’']+/u).filter(Boolean);
+  return { known: all.filter(function (w) { return FAI_KNOWN[tongue].indexOf(' ' + w + ' ') >= 0; }).length, all: all.length };
+}
+
+/** A sentence typed with the wrong keyboard on, as it was meant, or ''. @param {string} words */
+function faiMeant(words) {
+  var cyr = (words.match(/[Ѐ-ӿ]/g) || []).length, lat = (words.match(/[a-z]/gi) || []).length;
+  if (words.length > 400 || (cyr && lat)) return '';
+  var from = /** @type {'en' | 'cy'} */ (cyr ? 'cy' : 'en'), to = /** @type {'en' | 'cy'} */ (cyr ? 'en' : 'cy');
+  var best = '', most = 0, own = faiCount(words, from).known;
+  FAI_BOARDS.forEach(function (board, /** @type {number} */ nth) {
+    // Latin letters that sound like the word are how many people write Cyrillic on purpose: left alone.
+    if (!cyr && nth < 2) return;
+    var a = cyr ? board : FAI_QWERTY, b = cyr ? FAI_QWERTY : board;
+    var made = words.replace(/[\s\S]/g, function (c) {
+      var at = a.indexOf(c.toLowerCase());
+      if (at < 0) return c;
+      return c !== c.toLowerCase() ? b[at].toUpperCase() : b[at];
+    });
+    var got = faiCount(made, to);
+    if (got.all >= 3 && got.known >= 2 && got.known / got.all >= 0.4 && got.known >= 2 * own + 1 && got.known > most) { best = made; most = got.known; }
+  });
+  return best;
+}
+
+/** A sentence typed with Caps Lock on, as it should read, or ''. @param {string} words */
+function faiCaps(words) {
+  var up = (words.match(/\p{Lu}/gu) || []).length, low = (words.match(/\p{Ll}/gu) || []).length;
+  if (up < 12 || words.length > 400 || words.trim().split(/\s+/).length < 3 || /[A-Z0-9]_[A-Z0-9]|```/.test(words)) return '';
+  var turned = low > 0 && (words.match(/(?:^|\s)\p{Ll}\p{Lu}+/gu) || []).length > 0;
+  if (low && !(turned && up > low * 2)) return '';
+  // Capitals where Shift was held came out small: turning every letter over keeps names their capitals.
+  if (turned) return words.replace(/\p{L}/gu, function (c) { return c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase(); });
+  return words.toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)(\p{L})/gu, function (_, a, c) { return a + c.toUpperCase(); }).replace(/\bi(?=[\s’',.!?]|$)/g, 'I');
+}
+
+/** Said in the language it is typed in. */
+var FAI_CYR = /[Ѐ-ӿ]/;
+var FAI_BG_DAYS = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+var FAI_ON = '(?:\\s*(?:to|till|until|do|до|-|–|—)\\s*)';
+var FAI_STAY = [
+  new RegExp('(?<![\\d.,])(\\d{1,2})(?:st|nd|rd|th)?\\s+' + FAI_MONTH + FAI_ON + '(\\d{1,2})(?:st|nd|rd|th)?\\s+' + FAI_MONTH + '\\s?$', 'i'),
+  new RegExp('(?<![\\d.,])(\\d{1,2})(?:st|nd|rd|th)?' + FAI_ON + '(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?' + FAI_MONTH + '\\s?$', 'i'),
+  new RegExp('\\b' + FAI_MONTH + '\\s+(\\d{1,2})(?:st|nd|rd|th)?' + FAI_ON + FAI_MONTH + '\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s?$', 'i'),
+  new RegExp('\\b' + FAI_MONTH + '\\s+(\\d{1,2})(?:st|nd|rd|th)?' + FAI_ON + '(\\d{1,2})(?:st|nd|rd|th)?\\s?$', 'i')];
+
+/** The nights between two dates just typed, where the sentence is of a stay, or null. @param {string} before @param {Date} today */
+function faiNights(before, today) {
+  var line = before.slice(-300);
+  if (!/\b(?:hotel|room|apartment|airbnb|hostel|flat|villa|cabin|stay(?:ing)?|trip|holiday|vacation|travel(?:ling|ing)?|away|flights?|fly(?:ing)?|nights?|book(?:ing)?|visit(?:ing)?|rent)\b|хотел|стая|апартамент|пътува|почивка|нощувк|полет/i.test(line)) return null;
+  /** @type {number[] | null} month, day, month, day */
+  var got = null;
+  var m = FAI_STAY[0].exec(line);
+  if (m) got = [faiMonth(m[2]), Number(m[1]), faiMonth(m[4]), Number(m[3])];
+  else if ((m = FAI_STAY[1].exec(line))) got = [faiMonth(m[3]), Number(m[1]), faiMonth(m[3]), Number(m[2])];
+  else if ((m = FAI_STAY[2].exec(line))) got = [faiMonth(m[1]), Number(m[2]), faiMonth(m[3]), Number(m[4])];
+  else if ((m = FAI_STAY[3].exec(line))) got = [faiMonth(m[1]), Number(m[2]), faiMonth(m[1]), Number(m[3])];
+  if (!got) return null;
+  var year = today.getFullYear(), a = faiDay(year, got[0], got[1]);
+  if (a && a.getTime() < today.getTime() - 86400000) a = faiDay(++year, got[0], got[1]);
+  var b = a && faiDay(year, got[2], got[3]);
+  if (a && b && b.getTime() < a.getTime() && got[2] < got[0]) b = faiDay(year + 1, got[2], got[3]);
+  var nights = a && b ? Math.round((b.getTime() - a.getTime()) / 86400000) : 0;
+  if (!a || !b || nights < 1 || nights > 120) return null;
+  if (FAI_CYR.test(line)) return nights + (nights === 1 ? ' нощувка, ' : ' нощувки, ') + FAI_BG_DAYS[a.getDay()] + ' до ' + FAI_BG_DAYS[b.getDay()];
+  return nights + (nights === 1 ? ' night, ' : ' nights, ') + FAI_DAYS[a.getDay()].slice(0, 3) + ' to ' + FAI_DAYS[b.getDay()].slice(0, 3);
+}
+
+/** The age today of who was born on the date just typed, or ''. @param {string} before @param {Date} today */
+function faiAge(before, today) {
+  var said = before.slice(-60);
+  var m = new RegExp('(?:\\bborn(?: on)?|роден[аи]?(?: на)?)\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?' + FAI_MONTH + ',?\\s+(\\d{4})\\s?$', 'i').exec(said);
+  var day = m ? Number(m[1]) : 0, month = m ? faiMonth(m[2]) : -1, year = m ? Number(m[3]) : 0;
+  if (!m) {
+    m = new RegExp('\\bborn(?: on)?\\s+' + FAI_MONTH + '\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\s?$', 'i').exec(said);
+    if (m) { day = Number(m[2]); month = faiMonth(m[1]); year = Number(m[3]); }
+  }
+  var at = m ? faiDay(year, month, day) : null;
+  if (!at || at.getTime() > today.getTime()) return '';
+  var months = (today.getFullYear() - year) * 12 + today.getMonth() - month - (today.getDate() < day ? 1 : 0), years = Math.floor(months / 12);
+  if (years > 120 || months < 1) return '';
+  if (FAI_CYR.test(said)) return months < 24 ? months + ' мес.' : years + ' години';
+  return months < 24 ? months + (months === 1 ? ' month old' : ' months old') : years + ' years old';
+}
+
+/** The dates of a week number just typed, as calendars in Europe count them; the nearest one ahead where no year is
+ * given. @param {string} before @param {Date} today */
+function faiWeek(before, today) {
+  var m = /(?:^|[\s(,])(?:week|wk|cw|kw|седмица)\s?(\d{1,2})(?:,?\s+(20\d\d))?\s?$/i.exec(before.slice(-40));
+  if (!m) return '';
+  var n = Number(m[1]);
+  if (n < 1 || n > 53) return '';
+  var first = function (/** @type {number} */ year) {
+    // Week 1 is the one with 4 January in it, and a week begins on Monday.
+    var d = new Date(year, 0, 4);
+    return new Date(year, 0, 4 - ((d.getDay() + 6) % 7) + (n - 1) * 7);
+  };
+  var year = Number(m[2]) || today.getFullYear(), a = first(year);
+  if (!m[2] && a.getTime() + 7 * 86400000 < today.getTime()) a = first(++year);
+  var thu = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 3), b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6);
+  if (thu.getFullYear() !== year) return '';
+  if (FAI_CYR.test(m[0])) return a.getDate() + (a.getMonth() === b.getMonth() ? '' : ' ' + FAI_BG[a.getMonth()]) + ' до ' + b.getDate() + ' ' + FAI_BG[b.getMonth()] + ' ' + b.getFullYear();
+  return a.getDate() + (a.getMonth() === b.getMonth() ? '' : ' ' + FAI_MONTHS[a.getMonth()]) + ' to ' + b.getDate() + ' ' + FAI_MONTHS[b.getMonth()] + ' ' + b.getFullYear();
+}
+
+/** A line of its own words in brackets after what was typed. @param {string} name @param {(before: string, today: Date) => string | null} read */
+function faiTyped(name, read) {
+  if (faiOn(name)) houTyped(name, 'Write it in', function (before) {
+    var says = read(before, new Date());
+    return says ? { says: says, write: (/\s$/.test(before) ? '' : ' ') + '(' + says + ')' } : null;
+  }, faiUsed);
+}
+faiTyped('nights_typed', faiNights);
+faiTyped('age_typed', faiAge);
+faiTyped('week_typed', faiWeek);
+
+/** A whole message put right: said over the box, and written in its place. @param {string} name @param {(words: string) => string} read */
+function faiWhole(name, read) {
+  if (faiOn(name)) houTyped(name, 'Use this', function (before, after) {
+    if (after || keyIn(before)) return null;
+    var made = read(before);
+    return made && made !== before ? { says: made.length > 120 ? made.slice(0, 120).replace(/\s+\S*$/, '') + '…' : made, write: made, over: before.length } : null;
+  }, faiUsed);
+}
+faiWhole('wrong_keys', faiMeant);
+faiWhole('caps_typed', faiCaps);

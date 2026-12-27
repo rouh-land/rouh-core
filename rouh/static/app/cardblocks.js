@@ -58,9 +58,53 @@ function mdMarks(s) {
     .replace(/\uE000(\d+)\uE001/g, function (_, n) { return kept[Number(n)]; });
 }
 
+/** Whether one of night 86's repairs of what is drawn is on (`rouh/first_fair.py`). @param {string} name */
+function fairly(name) { return !!window.RouhFair && window.RouhFair.on(name); }
+
+var MD_LINK = /`[^`]+`|(!?)\[([^\]]+)\]\(\s*(?:&lt;((?:https?:|mailto:)[^\s]*?)&gt;|((?:https?:|mailto:)(?:[^\s()]|\([^\s()]*\))+))(?:\s+(?:&quot;.*?&quot;|'[^']*'))?\s*\)/g;
+var MD_TAG = /`[^`]+`|&lt;(sup|sub|b|i|u|s|strong|em|mark|small)&gt;((?:(?!&lt;\1&gt;).)*?)&lt;\/\1&gt;/gi;
+var MD_BARE = /`[^`]+`|&lt;((?:https?:\/\/|mailto:)(?:(?!&gt;|\s).)+)&gt;/g;
+
+/** A link whose address has brackets, a title or angle brackets, as the plain link it stands for; a picture's link
+ * without its sign (link_whole). @param {string} s already escaped */
+function mdLinks(s) {
+  return s.replace(MD_LINK, function (all, pic, words, angled, plain) {
+    return words ? '[' + words + '](' + (angled || plain).replace(/\(/g, '%28').replace(/\)/g, '%29') + ')' : all;
+  });
+}
+
+/** The few plain tags a model writes for looks, drawn; one with anything more in it stays as it is written, and so
+ * does code (tags_drawn). @param {string} s already escaped */
+function mdTags(s) {
+  for (var i = 0; i < 3; i++) {
+    s = s.replace(MD_TAG, function (all, tag, inner) {
+      var t = String(tag || '').toLowerCase();
+      return tag ? '<' + t + ' class="fai-tag">' + inner + '</' + t + '>' : all;
+    });
+  }
+  return s.replace(MD_BARE, function (all, url) { return url ? '[' + url.replace(/^mailto:/, '') + '](' + url + ')' : all; });
+}
+
+/** The stars that are not marks, kept as stars: those of code, of an address and between two numbers; then bold
+ * with slanted words inside it (stars_right). @param {string} s already escaped */
+function mdStars(s) {
+  return s.replace(/`[^`]+`|\]\([^\s)]+\)/g, function (all) { return all.replace(/\*/g, '&#42;'); })
+    .replace(/([\d)])\*(?=[\d(])/g, '$1<span class="fai-star">&#42;</span>')
+    .replace(/\*\*(?!\s)((?:[^*]|\*(?!\*(?!\*)))+?)\*\*(?!\*)/g, function (_, inner) {
+      return '<strong' + (inner.indexOf('*') >= 0 ? ' class="fai-star"' : '') + '>' + inner + '</strong>';
+    })
+    // A star with a space after it opens nothing: 5 * 3 * 2 is a sum.
+    .replace(/(^|[^*])\*(?![\s*])([^*\n]*[^\s*])\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/\*/g, '&#42;');
+}
+
 function mdInline(s) {
   var safe = esc(s);
-  return (!OWN_WORDS && readsAs('marks_look') ? mdMarks(safe) : safe)
+  if (fairly('link_whole')) safe = mdLinks(safe);
+  if (!OWN_WORDS && fairly('tags_drawn')) safe = mdTags(safe);
+  if (!OWN_WORDS && readsAs('marks_look')) safe = mdMarks(safe);
+  if (fairly('stars_right')) safe = mdStars(safe);
+  return safe
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')

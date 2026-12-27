@@ -31840,6 +31840,177 @@
    "line": "Write your email, name or company",
    "area": "chat",
    "where": "over the message box, after words such as my email is"
+  },
+  "n86-tick": {
+   "at": [
+    ".fai-tick"
+   ],
+   "name": "Tick off this step",
+   "say": "Marks this step of the set-up as done, so you find your place when you come back from the other site. It is kept in this browser only, and changes nothing in the connection.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Tick off the steps of a set-up",
+   "area": "settings",
+   "where": "beside each step of a connection, in Settings, Connections"
+  },
+  "n86-sees": {
+   "at": [
+    ".fai-sees > summary"
+   ],
+   "name": "What Rouh can see and do there",
+   "say": "Opens three lines: what Rouh reads through this connection, what it does with it, and how you end it. Reading them connects nothing.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Know what a connection lets Rouh see",
+   "area": "settings",
+   "where": "at the top of a connection, in Settings, Connections"
+  },
+  "n86-pick": {
+   "at": [
+    ".fai-pick"
+   ],
+   "name": "Help me choose the first one",
+   "say": "Opens a new chat with a request to help you choose a first connection: Rouh asks two short questions and names one. Nothing is sent until you send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Choose a first connection",
+   "area": "settings",
+   "where": "at the top of Connections, while nothing is connected"
+  },
+  "n86-place": {
+   "at": [
+    ".fai-place"
+   ],
+   "name": "Open this page at Google",
+   "own_name": true,
+   "say": "Opens the exact page of Google's console this step is about, in a new tab, so you need not look for it in Google's menus.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Open the page a step is about",
+   "area": "settings",
+   "where": "in the steps for connecting Google, in Settings, Connections"
+  },
+  "n86-move": {
+   "at": [
+    ".fai-move"
+   ],
+   "name": "Move it to its own box",
+   "say": "Takes this key out of the box it was put in and puts it in the one it belongs in, on this page. Nothing is saved until you press Save.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Put a key in its own box",
+   "area": "settings",
+   "where": "under a box that holds another box's key, in Settings, Connections"
+  },
+  "n86-file": {
+   "at": [
+    ".fai-file"
+   ],
+   "name": "Use Google's file",
+   "say": "Lets you choose the file Google offers as Download JSON when you make a client, and fills both boxes from it. The file stays on your computer; nothing is saved until you press Save.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Fill Google's two boxes from its file",
+   "area": "settings",
+   "where": "beside Save in the Google steps, in Settings, Connections"
+  },
+  "n86-ask": {
+   "at": [
+    ".fai-ask"
+   ],
+   "name": "Write it to Rouh",
+   "own_name": true,
+   "say": "Writes a short request about this line in your message box, for you to send or change. Nothing is sent until you send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Have Rouh put an answer right",
+   "area": "chat",
+   "where": "under an answer that promised work, came from memory, skipped a day or named a wrong day"
+  },
+  "n86-text": {
+   "at": [
+    ".fai-text"
+   ],
+   "name": "Open in Messages",
+   "say": "Opens the Messages app on this phone or Mac with the drafted words in a new message. You choose who it goes to, and send it there.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Send a drafted text message",
+   "area": "chat",
+   "where": "under a text message Rouh drafted for you"
+  },
+  "n86-nights": {
+   "at": [
+    ".hou-nights_typed-go"
+   ],
+   "name": "Write the nights in",
+   "say": "Writes how many nights the stay is, and the days it begins and ends on, after the dates. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Count the nights of a stay",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n86-age": {
+   "at": [
+    ".hou-age_typed-go"
+   ],
+   "name": "Write the age in",
+   "say": "Writes the age today of who was born on that date, after the date. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Turn a date of birth into an age",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n86-week": {
+   "at": [
+    ".hou-week_typed-go"
+   ],
+   "name": "Write the week's dates in",
+   "say": "Writes the Monday and the Sunday of that week after its number. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Turn a week number into dates",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n86-keys": {
+   "at": [
+    ".hou-wrong_keys-go"
+   ],
+   "name": "Use the words you meant",
+   "say": "Puts the line shown in the place of what you typed with the wrong keyboard on. Pressing Tab does the same, and Undo brings yours back.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Put right a line typed on the wrong keyboard",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n86-caps": {
+   "at": [
+    ".hou-caps_typed-go"
+   ],
+   "name": "Use it without Caps Lock",
+   "say": "Puts the line shown in the place of what you typed with Caps Lock on. Pressing Tab does the same, and Undo brings yours back.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Put right a line typed with Caps Lock on",
+   "area": "chat",
+   "where": "over the message box, while you type"
   }
  },
  "aside": {

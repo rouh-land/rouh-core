@@ -18,9 +18,9 @@
   var S = { open: false, data: null, busy: false, error: '', said: '', seq: 0, editing: false,
             replacing: {}, timer: 0 };
   var KINDS = [
-    ['bot', 'Bot token', 'xoxb-', 'OAuth & Permissions: Bot User OAuth Token'],
-    ['user', 'Your user token', 'xoxp-', 'OAuth & Permissions: User OAuth Token. It reads only your own direct messages.'],
-    ['app', 'App-level token', 'xapp-', 'Basic Information: App-Level Tokens, with the connections:write scope']
+    ['bot', 'Bot token', 'xoxb-', 'In Slack, under OAuth & Permissions: Bot User OAuth Token'],
+    ['user', 'Your user token', 'xoxp-', 'In Slack, under OAuth & Permissions: User OAuth Token. It reads only your own direct messages. Leave it empty to keep them out.'],
+    ['app', 'App-level token', 'xapp-', 'In Slack, under Basic Information: App-Level Tokens, with the connections:write scope']
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -235,11 +235,11 @@
       'The bot may read the channels it is in and the messages people send it, see who people are, and post as Rouh: ' + d.bot_scopes.join(', ') + '.',
       'Your own token may only read your own direct messages: ' + d.user_scopes.join(', ') + '. It can never post as you.',
       'If Slack opens with an empty manifest, press Copy the manifest, then in Slack choose Create New App, From an app manifest, and paste it.']));
-    ol.appendChild(step(2, 'In Install App, press Install to Workspace, then Allow', null, [
-      'Allow covers both the bot and your own read-only access to your direct messages.']));
-    ol.appendChild(step(3, 'In Basic Information, App-Level Tokens, press Generate Token and Scopes, and add connections:write', null, [
+    ol.appendChild(step(2, 'In Slack, under Install App, press Install to Workspace, then Allow', null, [
+      'Allow makes two tokens at Slack: the bot’s and your own. Rouh reads your direct messages only if you paste your own in step 4.']));
+    ol.appendChild(step(3, 'In Slack, under Basic Information, App-Level Tokens, press Generate Token and Scopes, and add connections:write', null, [
       'Any name will do. This token opens the connection Slack sends its events down.']));
-    ol.appendChild(step(4, 'Paste the three tokens below and press Save', null, null));
+    ol.appendChild(step(4, 'Paste the tokens below and press Save. Yours may stay empty', null, null));
     ol.appendChild(step(5, 'Invite @Rouh to each channel it should read', null, [
       'In the channel, type /invite @Rouh. A private channel can only be joined this way; Rouh can join a public one itself when you ask it to.']));
     s.appendChild(ol);

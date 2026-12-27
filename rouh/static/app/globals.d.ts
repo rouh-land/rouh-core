@@ -72,6 +72,8 @@ interface Window {
   /** Night 84's genes (`rouh/first_true.py`), set by app/new_here.js; app/cardblocks.js, app/transcript.js and app/chathome.js ask. */
   /** A newcomer's first hour (app/new_here.js, `rouh/first_hour.py`). */
   RouhHour?: { command(b: Element, text: string): string; blanks(b: Element, text: string): void; reads(tokens: number): number };
+  /** Set-ups and answers a newcomer can rely on (app/new_here.js, `rouh/first_fair.py`). */
+  RouhFair?: { on(name: string): boolean };
   RouhTrue?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; note(kind: string, body: string): string;
     scaled(body: any, words: string): string; sameName(row: HTMLElement, b: HTMLElement, c: any): HTMLElement | null };
   /** Printing, and saving a file, where the window can do neither (app/new_here.js). */

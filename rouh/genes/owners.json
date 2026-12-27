@@ -11133,6 +11133,425 @@
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
+  },
+  "n86-link-whole": {
+   "name": "Links in an answer lead where they should",
+   "what": "A link in an answer whose address has brackets or a title in it is whole and opens the right page, instead of being cut at the first bracket.",
+   "switch": "link_whole",
+   "signals": {
+    "events": {
+     "opened": "You opened a link whose address has brackets in it"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n86-tags-drawn": {
+   "name": "Small raised letters and marks are drawn",
+   "what": "H2O, m2, bold and underline that Rouh writes with page code are drawn as they are meant to look, instead of showing the code.",
+   "switch": "tags_drawn",
+   "signals": {
+    "events": {
+     "read": "An answer's page code was drawn as it is meant to look"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n86-stars-right": {
+   "name": "A sum keeps its signs",
+   "what": "2*3*4 in an answer keeps its stars, and slanted words inside bold ones are drawn, with no stray stars left over.",
+   "switch": "stars_right",
+   "signals": {
+    "events": {
+     "read": "An answer with stars in it was drawn right"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n86-google-links": {
+   "name": "Each step of connecting Google opens its page",
+   "what": "In the steps for connecting Google, each step's name is a link to that exact page at Google, and one link turns on all six parts together.",
+   "switch": "google_links",
+   "signals": {
+    "events": {
+     "opened": "You opened a Google page straight from its step"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n86-token-found": {
+   "name": "Paste the whole message, and only the key goes in",
+   "what": "Paste everything BotFather, Slack, Google or Apple showed you into a connection's box, and only the key itself goes in.",
+   "switch": "token_found",
+   "signals": {
+    "events": {
+     "cleaned": "Only the key was taken from what you pasted"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n86-later-truth": {
+   "name": "Later, said and not started",
+   "what": "When Rouh answers that it will get back to you and that answer started nothing, a line under it says so, with Do it now.",
+   "switch": "later_truth",
+   "signals": {
+    "events": {
+     "seen": "You were told that nothing had been started",
+     "asked": "You asked for it to be done at once"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-from-memory": {
+   "name": "An answer from memory says so",
+   "what": "When Rouh says it has no current information and did not look, a line offers to look it up now.",
+   "switch": "from_memory",
+   "signals": {
+    "events": {
+     "seen": "You were told an answer was from memory",
+     "asked": "You had an answer looked up"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-wrong-box": {
+   "name": "A key in the wrong box is noticed",
+   "what": "Put a key in another key's box while connecting a service and Rouh says which box it belongs in, and moves it there.",
+   "switch": "wrong_box",
+   "signals": {
+    "events": {
+     "seen": "A key in the wrong box was noticed",
+     "moved": "You had a key moved to its own box"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-days-check": {
+   "name": "A plan that skips a day says which",
+   "what": "Ask for a plan for the week, and when a day is missing from the answer a line says which one.",
+   "switch": "days_check",
+   "signals": {
+    "events": {
+     "seen": "You were told which day a plan skips",
+     "asked": "You asked for the missing day"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-weekday-said": {
+   "name": "A date on the wrong day is caught",
+   "what": "When an answer names a weekday that does not fall on its date, a line says which day it really is.",
+   "switch": "weekday_said",
+   "signals": {
+    "events": {
+     "seen": "A date on the wrong weekday was caught",
+     "asked": "You had a wrong date put right"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-conn-sees": {
+   "name": "What Rouh can see there",
+   "what": "On a connection's page, open What Rouh can see and do there: what it reads, what it does, and how to end it, before you connect.",
+   "switch": "conn_sees",
+   "signals": {
+    "events": {
+     "opened": "You read what Rouh can see in a connection"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-setup-ticks": {
+   "name": "Tick off the steps of a set-up",
+   "what": "The steps for connecting a service each have a box to tick, kept in this browser, so you find your place after a visit to the other site.",
+   "switch": "setup_ticks",
+   "signals": {
+    "events": {
+     "ticked": "You ticked off a step of a set-up"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-conn-pick": {
+   "name": "Which connection first?",
+   "what": "With nothing connected yet, press Help me choose the first one on Connections, and Rouh asks two questions and names the one to start with.",
+   "switch": "conn_pick",
+   "signals": {
+    "events": {
+     "opened": "You asked which connection to begin with"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/web/first_hour.py",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-google-json": {
+   "name": "Use the file Google gives you",
+   "what": "Choose the file Google lets you download, and both boxes are filled from it, with a word if it was made the wrong way.",
+   "switch": "google_json",
+   "signals": {
+    "events": {
+     "filled": "Both boxes were filled from Google's file"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-text-open": {
+   "name": "Open a drafted text in Messages",
+   "what": "When Rouh drafts a text message for you, press Open in Messages under it, on a phone or a Mac, and its words are there to send.",
+   "switch": "text_open",
+   "signals": {
+    "events": {
+     "opened": "You opened a drafted text in Messages"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-wrong-keys": {
+   "name": "Typed with the wrong keyboard on",
+   "what": "Type a sentence with the wrong keyboard on, and the words you meant are shown over the box; Tab puts them in.",
+   "switch": "wrong_keys",
+   "signals": {
+    "events": {
+     "written": "A sentence typed with the wrong keyboard was put right"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-caps-typed": {
+   "name": "Typed with Caps Lock on",
+   "what": "Type a sentence with Caps Lock on, and it is shown as it should read; Tab puts it in.",
+   "switch": "caps_typed",
+   "signals": {
+    "events": {
+     "written": "A sentence typed with Caps Lock on was put right"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-nights-typed": {
+   "name": "Type the dates of a stay, and get the nights",
+   "what": "Write a hotel or a trip from 3 to 9 March, and Tab adds how many nights it is and the days it begins and ends on.",
+   "switch": "nights_typed",
+   "signals": {
+    "events": {
+     "written": "The nights of a stay were written in for you"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-age-typed": {
+   "name": "Type born and a date, and get the age",
+   "what": "Write born 14 May 1988, and Tab adds the age today.",
+   "switch": "age_typed",
+   "signals": {
+    "events": {
+     "written": "An age was worked out and written in for you"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n86-week-typed": {
+   "name": "Type week 7, and get its dates",
+   "what": "Write week 7, and Tab adds the dates it runs from and to.",
+   "switch": "week_typed",
+   "signals": {
+    "events": {
+     "written": "The dates of a week number were written in for you"
+    }
+   },
+   "files": [
+    "rouh/first_fair.py",
+    "rouh/web/first_fair.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
   }
  }
 }
