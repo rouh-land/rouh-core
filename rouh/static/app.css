@@ -14219,6 +14219,14 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 #micBtn:not(.off):not(.needs-press) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .tog.dictate[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 #micBtn:focus-visible, #dictateBtn:focus-visible, #attachBtn:focus-visible, #forkBtn:focus-visible,
+/* Pressed on Chats, and the new chat is on its way (`freshAsk`, app/address.js): a turning ring in place of the arrow. */
+#sendBtn[aria-busy="true"] > svg { visibility: hidden; }
+#sendBtn[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { #sendBtn[aria-busy="true"]::after { animation-duration: 3s; } }
+#composerControls #sendBtn { position: relative; }
 #sendBtn:focus-visible, #stopBtn:focus-visible, :is(#composerBox, #cosBar) .tog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Send only once there is something to send; the wave holds that spot until then, and stays while it is on. */
 #composerBox:not(.has-text) #sendBtn { display: none; }

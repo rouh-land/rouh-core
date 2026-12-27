@@ -2657,6 +2657,17 @@ bootWatch();
     @typedef {(() => void) & { lost?: (late?: boolean) => void }} FreshGo */
 var FRESH = { asked: false, waiting: /** @type {FreshGo[]} */ ([]) };
 
+/* Asked for, or no longer. Send says so for as long as it lasts: on Chats the words stay in the box until the new
+   chat is there, about a second on a phone, and until then nothing on the screen had changed, so the press looked
+   lost (27 December 2026: Send pressed four times in 1.3 seconds). */
+/** @param {boolean} on */
+function freshAsk(on) {
+  FRESH.asked = on;
+  var go = $('sendBtn');
+  if (!go || go.hasAttribute('aria-busy') === on) return;
+  if (on) go.setAttribute('aria-busy', 'true'); else go.removeAttribute('aria-busy');
+}
+
 /* A conversation to say it in, before this is done.
  *
  * Returns true when it has taken the work over, so the caller stops: it is
@@ -2677,7 +2688,7 @@ function freshChatFirst(go) {
     // Not connected: the caller is left to fail in its own words, which say
     // more than anything that could be said here.
     if (!send({ type: 'new_chat' })) return false;
-    FRESH.asked = true;
+    freshAsk(true);
   }
   if (go) FRESH.waiting.push(go);
   return true;
@@ -2688,7 +2699,7 @@ function freshChatFirst(go) {
 // front door.
 function freshChatOpened() {
   var waiting = FRESH.waiting;
-  FRESH.asked = false;
+  freshAsk(false);
   FRESH.waiting = [];
   for (var i = 0; i < waiting.length; i++) waiting[i]();
 }
@@ -2700,7 +2711,7 @@ function freshChatOpened() {
 /** @param {boolean} [late] nothing else was opened: the new chat was asked for and never came (`switchLate`) */
 function freshChatLost(late) {
   var waiting = FRESH.waiting;
-  FRESH.asked = false;
+  freshAsk(false);
   FRESH.waiting = [];
   waiting.forEach(function (go) { if (go.lost) go.lost(late); });
 }
@@ -2740,4 +2751,4 @@ function frontDoorGo() {
 
 export { navCan, navNextName, navEntry, navGo, navList, navRename, NAV, placeFrom, placeRef, FACE_STATE,
   addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrBesideChat, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
-  addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatLost, freshChatOpened };
+  addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshAsk, freshChatFirst, freshChatLost, freshChatOpened };

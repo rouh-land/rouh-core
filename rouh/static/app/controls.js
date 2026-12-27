@@ -17,7 +17,7 @@ import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPart
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip, touchTyping } from 'app/chats.js';
-import { ADDR, addrChatIsShowing, addrTouch, FRESH, freshChatFirst } from 'app/address.js';
+import { ADDR, addrChatIsShowing, addrTouch, FRESH, freshAsk, freshChatFirst } from 'app/address.js';
 import { attReady, attUploading, clearAttachments, drawAttachments, drawTurnFiles, filesForget, PICS, sendPicture, unlockAudio } from 'app/attachments.js';
 
 /* ----------------------------------------------------------------- 11 */
@@ -3132,7 +3132,7 @@ function listSend() {
     return;
   }
   var files = shared.attached.slice();
-  FRESH.asked = true;
+  freshAsk(true);
   var go = /** @type {import('./address.js').FreshGo} */ (function () {
     document.dispatchEvent(new CustomEvent('rouh:chats-list-done'));
     // They are this chat's now, and the new-chat box is empty.

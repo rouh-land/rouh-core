@@ -29,7 +29,7 @@ import { applyChats, chatById, CHATS, quickConfirms, quickGlanced, quickKeep, QU
   onNoteSent } from 'app/chats.js';
 import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
   findMsgReveal } from 'app/search.js';
-import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH, freshChatLost } from 'app/address.js';
+import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH, freshAsk, freshChatLost } from 'app/address.js';
 import { boxComing, boxFit, boxGo, boxHold, dictated, dictationReconnected, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, voiceKeyed } from 'app/controls.js';
 import { onClip, onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
 import { gtBoardRefresh } from 'app/feedback.js';
@@ -452,7 +452,7 @@ function connect() {
     // A conversation asked for at the front door and never answered died
     // with this socket, and so did whatever was waiting on it. What was
     // typed is still in the box: pressing send again asks again (see 10g).
-    FRESH.asked = false;
+    freshAsk(false);
     FRESH.waiting = [];
     inboxLost();
     endUtterance('socket', true);

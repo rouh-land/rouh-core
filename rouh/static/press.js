@@ -247,6 +247,51 @@
                            x: Math.round(p.clientX), y: Math.round(p.clientY), fingers: n });
   }
 
+  /* ---------- a tap the page was never told of (27 December 2026)
+
+     On Chats, in the iPhone app with the keyboard up, Send did nothing for nine seconds: the page went on
+     running and the finger was on the button, and not one touch, press or click reached it until another window
+     had been over the app and gone. A page cannot press what it is not told of, so the app says it: it follows
+     each finger on its own web view, and once a tap is over it gives the place and when the finger went down,
+     by the phone's clock (`TapWatch` in the app). A tap heard here in the usual way is left alone. One that was
+     not is pressed here, and written down; and if iOS hands the page that same finger after all, it is dropped,
+     so nothing is pressed twice. Answers 'heard', 'pressed', 'frame' or 'nothing'. */
+  var heard = [], rescued = 0, late = false;
+  ['pointerdown', 'touchstart', 'click'].forEach(function (kind) {
+    window.addEventListener(kind, function (e) {
+      if (!e.isTrusted) return;
+      heard.push(Date.now());
+      if (heard.length > 12) heard.shift();
+      if (kind === 'click') return;
+      // Both by the page's own clock, which may stand still while the phone sleeps, and only for a while.
+      late = !!rescued && e.timeStamp < rescued && performance.now() - rescued < 15000;
+      if (late) e.stopImmediatePropagation();
+    }, { capture: true, passive: true });
+  });
+  ['pointerup', 'touchend'].forEach(function (kind) {
+    window.addEventListener(kind, function (e) {
+      if (!late || !e.isTrusted) return;
+      e.stopImmediatePropagation();
+      if (kind === 'touchend' && e.cancelable) e.preventDefault();
+    }, { capture: true, passive: false });
+  });
+  window.RouhTap = function (x, y, at) {
+    if (heard.some(function (h) { return h >= at - 30; })) return 'heard';
+    var vv = window.visualViewport;
+    if (vv) { x += vv.offsetLeft; y += vv.offsetTop; }
+    var t = document.elementFromPoint(x, y), b = pressable(t);
+    if (!t) return 'nothing';
+    // A frame hears its own fingers, and what is in it is not this page's to press.
+    if (t.tagName === 'IFRAME') return 'frame';
+    var ms = Math.round(Date.now() - at);
+    remember({ t: keyOf(b || t), why: 'never came', x: Math.round(x), y: Math.round(y), ms: ms, n: 1 });
+    emit(b || t, { why: 'never came', landed: keyOf(t), x: Math.round(x), y: Math.round(y), ms: ms, fingers: 1 });
+    if (!b || unseen(b)) return 'nothing';
+    rescued = performance.now();
+    b.click();
+    return 'pressed';
+  };
+
   document.addEventListener('focusout', function (e) {
     var t = e.target;
     if (t && /^(TEXTAREA|INPUT)$/.test(t.tagName || '')) blurAt = Date.now();
