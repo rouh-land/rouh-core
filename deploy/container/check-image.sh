@@ -60,7 +60,7 @@ if [ "$kind" = base ]; then
   done
 else
   # 1. The protected core's folder is exactly guard/'s top level.
-  allowed="Dockerfile Dockerfile.dockerignore VERSION bin frozen level.env policy rouh_guard"
+  allowed="Dockerfile Dockerfile.dockerignore VERSION bin front frozen level.env policy rescue rouh_guard"
   top="$(grep -E "^$code/[^/]+$" "$work/files" | sed "s|^$code/||" | sort -u | tr '\n' ' ' | sed 's/ $//')"
   [ "$top" = "$allowed" ] || bad "$code holds [$top], not exactly [$allowed]"
   # 2. No Rouh code anywhere in it.
