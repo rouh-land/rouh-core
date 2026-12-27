@@ -3,7 +3,8 @@
 `delete` tombstones the item at once, then removes its passages, vectors, links, readers and use rows, hides and
 rebuilds every layer claim that cited it, redacts it from the stored packs, the logged prompts and the debugger's
 records, rebuilds the map, deletes the raw copy last, and searches every table for its phrases (`phrase_check`).
-A delete cut off in the middle is found by `unfinished_deletes` and finished by `finish_delete`.
+A delete cut off in the middle is found by `unfinished_deletes` and finished by `finish_delete`,
+queued by `finish_soon` from the half-hourly check of memory (`health.py`).
 
 The searches of every record run in a process of their own (`redaction.py`), which calls the `_<name>_here` half
 of each redactor by its name on `ingest`.
@@ -14,11 +15,14 @@ may be imported first.
 """
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
 import logging
 import re
 import threading
 import time
+from pathlib import Path
 
 from . import datasets, db, people
 from .db import Json
@@ -164,6 +168,50 @@ def unfinished_deletes(ds_id: str, older_s: int = 3600) -> list[str]:
         "ORDER BY deleted_at", (ds_id, older_s))]
 
 
+#: How long a forget that failed waits before it is tried again with the same code.
+AGAIN_DAYS = 7
+
+
+@functools.cache
+def erasing_code() -> str:
+    """Which code this Rouh erases with: a digest of the two files that do it, written on each `finish_delete` job.
+    A forget that failed is not tried again and again with the code that failed on it, and an update that
+    changes the erasing tries every one again by itself, with nobody remembering to say so."""
+    here = Path(__file__).resolve().parent
+    return hashlib.sha256(b"".join((here / name).read_bytes() for name in ("ingest_removal.py", "redaction.py"))
+                          ).hexdigest()[:16]
+
+
+def finish_soon(ds_id: str) -> dict:
+    """Every unfinished forget of a dataset given a job to finish it, but one that failed every try with this very
+    code in the last week (`AGAIN_DAYS`, in case what failed was a passing trouble). Jobs from before an update
+    never hold one back. Returns the items `left`, and those of them that `cannot` finish, each with the kind of
+    error it failed with, never its text, which can quote the record it stopped at."""
+    left = unfinished_deletes(ds_id)
+    if not left:
+        return {"left": [], "cannot": {}}
+    waiting = {str(r["item_id"]) for r in db.rows(
+        "SELECT item_id FROM synapse.job WHERE dataset_id = %s AND kind = 'finish_delete' AND done_at IS NULL",
+        (ds_id,))}
+    # A job closed because its worker had stopped says nothing about the erasing (`worker.release_dead`).
+    failed = {str(r["item_id"]): r["error"] for r in db.rows(
+        "SELECT DISTINCT ON (item_id) item_id, error FROM synapse.job WHERE dataset_id = %s AND kind = 'finish_delete' "
+        "AND error <> '' AND error NOT LIKE 'gave up: out of tries%%' AND error NOT LIKE 'gave up: given back%%' "
+        "AND payload->>'code' = %s AND done_at > now() - make_interval(days => %s) ORDER BY item_id, done_at DESC",
+        (ds_id, erasing_code(), AGAIN_DAYS))}
+    cannot = {i: _error_kind(failed[i]) for i in left if i in failed and i not in waiting}
+    for item_id in [i for i in left if i not in waiting and i not in cannot][:100]:
+        db.run("INSERT INTO synapse.job (dataset_id, kind, item_id, lane, priority, payload) VALUES (%s, "
+               "'finish_delete', %s, 'backfill', 6, %s::jsonb)", (ds_id, item_id, Json({"code": erasing_code()})))
+    return {"left": left, "cannot": cannot}
+
+
+def _error_kind(error: str) -> str:
+    """The last error a failure names, such as `django.db.utils.DataError`."""
+    named = re.findall(r"^([A-Za-z_][\w.]*(?:Error|Exception)):", error or "", re.M)
+    return named[-1] if named else "an error with no name"
+
+
 def finish_delete(ds: dict, item_id: str, *, by: str = "worker") -> dict:
     """A forget that was cut off, finished: every step of `delete` after the tombstone done again (each is safe to
     do twice), then its own words wiped. Its words are taken out of the logs and records unless it was a move
@@ -274,6 +322,19 @@ def _words_of(item: dict) -> dict:
     return {"raw": item.get("raw") or "", "body": item.get("body") or "", "xray": item.get("xray") or {}}
 
 
+def _kept_names(ds_id: str, lines: list[str]) -> frozenset[str]:
+    """The strings of a JSON file's lines that are the title of an item still kept: a task's own `.object.json`
+    names the task, and forgetting the file must not take the task's name out of every list it stands in."""
+    from .redaction import values_in
+
+    values = values_in(lines)
+    if not values:
+        return frozenset()
+    return frozenset(r["title"] for r in db.rows(
+        "SELECT DISTINCT title FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND title = ANY(%s)",
+        (ds_id, values)))
+
+
 def redact_traces(ds: dict, item: dict, keep_trace: str) -> dict:
     """The store, edit and query records showed the item's words; they go too. Every record is read, so it
     runs in a process of its own, one at a time (`redaction.py`, 20 December 2026)."""
@@ -283,17 +344,17 @@ def redact_traces(ds: dict, item: dict, keep_trace: str) -> dict:
 
 
 def _redact_traces_here(ds_id: str, item: dict, keep_trace: str) -> dict:
-    from .redaction import Matcher
+    from .redaction import JsonEraser
 
     lines = _item_lines(item)
-    variants = Matcher(lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines])
+    erase = JsonEraser(lines, _kept_names(ds_id, lines))
     steps = _redaction_rows("SELECT id, data::text AS data FROM synapse.trace_step WHERE dataset_id = %s AND trace_id <> %s",
                             (ds_id, keep_trace))
     changed = 0
     rest = _Gentle()
     for st in steps:
         rest()
-        new, hits = _redact_json(st["data"], variants, STEP_GONE)
+        new, hits = erase(st["data"])
         if hits:
             db.run("UPDATE synapse.trace_step SET data = %s::jsonb WHERE id = %s", (new, st["id"]))
             changed += 1
@@ -301,7 +362,7 @@ def _redact_traces_here(ds_id: str, item: dict, keep_trace: str) -> dict:
     answered = 0
     for q in answers:
         rest()
-        new, hits = _redact_json(q["answer"] or "", variants, ANSWER_GONE)
+        new, hits = erase(q["answer"] or "")
         if hits:
             db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (new, q["id"]))
             answered += 1
@@ -318,10 +379,10 @@ def redact_question_traces(ds: dict, item_id: str, texts: list[str], keep_trace:
 
 
 def _redact_question_traces_here(ds_id: str, item_id: str, texts: list[str], keep_trace: str) -> dict:
-    from .redaction import Matcher
+    from .redaction import JsonEraser
 
     lines = _item_lines({"raw": "\n".join(texts)})
-    variants = Matcher(lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines])
+    erase = JsonEraser(lines, _kept_names(ds_id, lines))
     steps = _redaction_rows("SELECT s.id, s.data::text AS data FROM synapse.trace_step s JOIN synapse.query q ON "
                             "q.trace_id = s.trace_id WHERE q.dataset_id = %s AND s.trace_id <> %s AND q.pack::text LIKE %s",
                             (ds_id, keep_trace, f"%{item_id}%"))
@@ -329,7 +390,7 @@ def _redact_question_traces_here(ds_id: str, item_id: str, texts: list[str], kee
     rest = _Gentle()
     for st in steps:
         rest()
-        new, hits = _redact_json(st["data"], variants, STEP_GONE)
+        new, hits = erase(st["data"])
         if hits:
             db.run("UPDATE synapse.trace_step SET data = %s::jsonb WHERE id = %s", (new, st["id"]))
             changed += 1
@@ -337,7 +398,7 @@ def _redact_question_traces_here(ds_id: str, item_id: str, texts: list[str], kee
     for q in _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
                              (ds_id, f"%{item_id}%")):
         rest()
-        new, hits = _redact_json(q["answer"] or "", variants, ANSWER_GONE)
+        new, hits = erase(q["answer"] or "")
         if hits:
             db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (new, q["id"]))
             answered += 1
@@ -367,50 +428,6 @@ def _redact_text(text: str, lines: list[str]) -> tuple[str, int]:
     return text, hits
 
 
-#: What a record is replaced by when the words cannot be taken out of it and leave it whole.
-STEP_GONE = {"redacted": "this step held a deleted item's words"}
-#: An answer keeps the shape everything that shows one reads.
-ANSWER_GONE = {"answer": "[deleted]", "cited": [], "cited_ids": [], "not_in_memory": False,
-               "redacted": "this answer held a deleted item's words"}
-
-
-def _storable(text: str) -> bool:
-    """Whether PostgreSQL takes this text as jsonb. It refuses the null character, which Python's reader
-    allows; a doubled backslash cut in half can leave one spelled out."""
-    try:
-        json.dumps(json.loads(text), ensure_ascii=False).encode()
-    except ValueError:
-        return False
-    return "\\u0000" not in text
-
-
-def _redact_json(text: str, variants, gone: dict) -> tuple[str, int]:
-    """`_redact_text` on a record's JSON, always leaving JSON the database takes.
-
-    The words are looked for in the JSON as it is written, so taking them out can cut it in the wrong place: a line
-    that ends with a backslash leaves the string it was in open. An answer cut that way was refused by the
-    database, and the forget failed on every try, with the item's own words still kept (27 December 2026).
-    Then the words are taken out of each text inside the record instead, and a record that still holds them, as
-    one whose own structure they match, goes whole for `gone`."""
-    new, hits = _redact_text(text, variants.candidates(text))
-    if not hits or _storable(new):
-        return new, hits
-
-    def clean(value):
-        if isinstance(value, str):
-            return _redact_text(value, variants.candidates(value))[0]
-        if isinstance(value, list):
-            return [clean(v) for v in value]
-        if isinstance(value, dict):
-            return {clean(k): clean(v) for k, v in value.items()}
-        return value
-
-    new = json.dumps(clean(json.loads(text)), ensure_ascii=False)
-    if _redact_text(new, variants.candidates(new))[1]:
-        new = json.dumps(gone)
-    return new, hits
-
-
 def redact_logs(ds: dict, item_id: str, item: dict) -> dict:
     """Find every logged model request that held the item, and take its words out (D60, step 5)."""
     traces = [r["trace_id"] for r in db.rows(
@@ -420,21 +437,23 @@ def redact_logs(ds: dict, item_id: str, item: dict) -> dict:
     lines = _item_lines(item)
     if not subjects or not lines:
         return {"requests": 0, "pieces": 0, "note": "no logged request held it"}
-    return _redact_requests(subjects, lines)
+    return _redact_requests(subjects, lines, str(ds["id"]))
 
 
-def _redact_requests(subjects: list[str], lines: list[str]) -> dict:
-    """Every logged request of these subjects searched for the lines, in a process of its own (`redaction.py`)."""
+def _redact_requests(subjects: list[str], lines: list[str], ds_id: str = "") -> dict:
+    """Every logged request of these subjects searched for the lines, in a process of its own (`redaction.py`).
+    `ds_id` is the dataset whose other items stay, and "" when the whole dataset goes."""
     from . import redaction
 
-    return redaction.apart("redact_requests", subjects=list(subjects), lines=list(lines))
+    return redaction.apart("redact_requests", subjects=list(subjects), lines=list(lines), ds_id=ds_id)
 
 
-def _redact_requests_here(subjects: list[str], lines: list[str]) -> dict:
-    from .redaction import Matcher
+def _redact_requests_here(subjects: list[str], lines: list[str], ds_id: str = "") -> dict:
+    from .redaction import JsonEraser, Matcher
 
     plain = Matcher(lines)
-    both = Matcher(lines + [json.dumps(l, ensure_ascii=False)[1:-1] for l in lines])
+    # A piece is JSON, and one that no longer reads as JSON is dropped by whoever opens it.
+    erase = JsonEraser(lines, _kept_names(ds_id, lines) if ds_id else frozenset())
     requests = _redaction_rows("SELECT id, system_piece, message_pieces, text FROM llm_requests WHERE subject = ANY(%s)",
                                (subjects,))
     pieces_done, hits_total, requests_done = set(), 0, 0
@@ -454,7 +473,7 @@ def _redact_requests_here(subjects: list[str], lines: list[str]) -> dict:
             if not piece:
                 continue
             body = piece["body"] if isinstance(piece["body"], str) else json.dumps(piece["body"], ensure_ascii=False)
-            new_body, hits = _redact_text(body, both.candidates(body))
+            new_body, hits = erase(body)
             if hits:
                 hits_total += hits
                 db.run("UPDATE llm_pieces SET body = %s WHERE hash = %s", (new_body, digest))

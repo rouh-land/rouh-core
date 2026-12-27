@@ -316,8 +316,17 @@ def _finish(job: dict) -> None:
         run_job(job)
         db.run("UPDATE synapse.job SET done_at = now(), locked_by = NULL, error = '' WHERE id = %s", (job["id"],))
     except Exception as exc:  # noqa: BLE001
-        from . import ai
+        from . import ai, redaction
 
+        if isinstance(exc, redaction.CutOff):
+            # Ended by a restart, not by anything wrong with it: the try is given back, as `release_dead` does.
+            log.info("Synapse job %s (%s) was cut off and waits for its next turn", job["id"], job["kind"])
+            try:
+                db.run("UPDATE synapse.job SET tries = greatest(0, tries - 1), locked_by = NULL, error = %s, "
+                       "not_before = now() + interval '1 minute' WHERE id = %s", (f"given back: {exc}", job["id"]))
+            except Exception:  # noqa: BLE001
+                pass
+            return
         if isinstance(exc, ai.PlanBusy):
             # The owner's Claude plan cannot answer now (task 85, item 4): the job waits 20 minutes and keeps its
             # tries, so a plan at its limit never fails an item and never sends it to the paid API.

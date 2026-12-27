@@ -17,6 +17,8 @@ left behind and never from whether it is scheduled:
 - **Failed items**: more than `FAILED_JUMP` items failed since the day before.
 - **The queue**: live work waiting longer than `LIVE_WAIT_H`, jobs stuck past their last try, and work
   that gave up in the last day.
+- **Deletions**: one that cannot finish is said as that, by how many items, not by how many times it was
+  tried; one still unfinished a day on is said too (`deletions`).
 
 Each is an entry of the same shape as `job_watch`'s, keyed `memory.*`, so the half-hourly check keeps it,
 server_health says it, Clockwork's card shows it, the morning alarm on the phone says it once (and the
@@ -265,9 +267,13 @@ def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
         "SELECT count(*) FILTER (WHERE done_at IS NULL AND tries < %s) AS waiting, "
         "count(*) FILTER (WHERE done_at IS NULL AND tries < %s AND lane = 'live') AS live, "
         "min(not_before) FILTER (WHERE done_at IS NULL AND tries < %s AND lane = 'live' AND locked_by IS NULL) AS live_oldest, "
-        "count(*) FILTER (WHERE done_at IS NULL AND tries >= %s) AS stuck, "
-        "min(made_at) FILTER (WHERE done_at IS NULL AND tries >= %s) AS stuck_oldest, "
-        "count(*) FILTER (WHERE done_at > now() - interval '1 day' AND error <> '') AS gave_up "
+        # One on its last try now is running, not stuck.
+        "count(*) FILTER (WHERE done_at IS NULL AND tries >= %s AND (locked_by IS NULL OR locked_at < now() - "
+        "interval '20 minutes')) AS stuck, "
+        "min(made_at) FILTER (WHERE done_at IS NULL AND tries >= %s AND (locked_by IS NULL OR locked_at < now() - "
+        "interval '20 minutes')) AS stuck_oldest, "
+        # A deletion's jobs are said by `deletions`, as the deletions they are.
+        "count(*) FILTER (WHERE done_at > now() - interval '1 day' AND error <> '' AND kind <> 'finish_delete') AS gave_up "
         "FROM synapse.job WHERE dataset_id = %s",
         (worker.MAX_TRIES,) * 5 + (ds["id"],)) or {}
     why = []
@@ -280,24 +286,38 @@ def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
                    + (f", the oldest since {q['stuck_oldest']:%d %b}" if q.get("stuck_oldest") else ""))
     if int(q.get("gave_up") or 0) > GAVE_UP_DAY:
         why.append(f"{q['gave_up']} jobs gave up in the last day")
-    # Forgets cut off before their last step are finished by the worker (task 85, item 6); one still unfinished a
-    # day after it was asked is a failure.
-    from . import ingest
-
-    left = ingest.unfinished_deletes(ds["id"])
-    if left:
-        queued = {str(r["item_id"]) for r in db.rows(
-            "SELECT item_id FROM synapse.job WHERE dataset_id = %s AND kind = 'finish_delete' AND done_at IS NULL",
-            (ds["id"],))}
-        for item_id in [i for i in left if i not in queued][:100]:
-            db.run("INSERT INTO synapse.job (dataset_id, kind, item_id, lane, priority) VALUES (%s, 'finish_delete', %s, "
-                   "'backfill', 6)", (ds["id"], item_id))
-        old = len(ingest.unfinished_deletes(ds["id"], 86400))
-        if old:
-            why.append(f"{old} forgotten items still hold their words a day on (being finished: {len(left)})")
+    unfinished, detail = deletions(ds)
+    why += unfinished
     out.append(_entry("memory.queue", "Memory's work queue", not why, "; ".join(why),
-                      said=f"{q.get('waiting') or 0} waiting ({q.get('live') or 0} live)"))
+                      said=f"{q.get('waiting') or 0} waiting ({q.get('live') or 0} live)" + detail))
     return out
+
+
+def deletions(ds: dict) -> tuple[list[str], str]:
+    """What is wrong with the deletions, in plain words, and the errors' names for whoever mends it. Every one
+    unfinished in this dataset or another of the same person's is given a job to finish it (`finish_soon`), so an
+    update that mends the erasing finishes the old ones with nobody doing anything."""
+    from . import db, ingest
+
+    others = [str(r["id"]) for r in db.rows("SELECT id FROM synapse.dataset WHERE org_id = %s AND user_id = %s AND "
+                                            "NOT frozen AND id <> %s", (ds["org_id"], ds["user_id"], ds["id"]))]
+    kinds: list[str] = []
+    late = 0
+    for ds_id in [str(ds["id"]), *others]:
+        got = ingest.finish_soon(ds_id)
+        kinds += got["cannot"].values()
+        if got["left"]:
+            late += len(set(ingest.unfinished_deletes(ds_id, 86400)) - set(got["cannot"]))
+    why = []
+    if kinds:
+        n = len(kinds)
+        why.append(("1 deletion can't finish: words of the deleted item are" if n == 1 else
+                    f"{n} deletions can't finish: words of the deleted items are")
+                   + " still in Rouh's saved records. Rouh tries again by itself once a week, and after an update "
+                     "that changes how it erases")
+    if late:
+        why.append(f"{late} deletion{'s' if late != 1 else ''} asked for over a day ago still being finished")
+    return why, f"; deletions stopped by {', '.join(sorted(set(kinds)))}" if kinds else ""
 
 
 def failed_count(ds: dict) -> int:

@@ -51,7 +51,7 @@ from .ingest_links import (add_link, attach, _candidate_line, code_links, contra
                            link_candidates, link_rows, older_claims_wanted, _parents_say, person_for,
                            recheck_without_model, relink_senders, short_item_links,
                            write_judgement_links)
-from .ingest_removal import (delete, finish_delete, _Gentle, _item_lines, phrase_check,  # noqa: F401
+from .ingest_removal import (delete, finish_delete, finish_soon, _Gentle, _item_lines, phrase_check,  # noqa: F401
                              _phrases, redact_logs, redact_logs_for_dataset, redact_query,
                              redact_question_traces, _redact_question_traces_here, _redact_requests,
                              _redact_requests_here, _redact_text, redact_traces, _redact_traces_here,
