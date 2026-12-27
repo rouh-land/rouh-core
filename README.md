@@ -240,7 +240,7 @@ Installation-wide settings are environment variables, all listed with their reas
 |---|---|
 | Rouh | **$0**, Apache 2.0 |
 | AI | Paid directly to Anthropic or OpenAI. A typical month is about **$40**: a $20 Claude Pro or ChatGPT Plus plan plus $20 of prepaid API credit |
-| Hosting | Your own machine, or [hosted](https://rouh.land/hosted/) from EUR 88/month |
+| Hosting | Your own machine, or [hosted](https://rouh.land/hosted/) from EUR 101/month |
 
 On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
 
@@ -248,7 +248,7 @@ On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
 
 | | Self-hosted | [Hosted](https://rouh.land/hosted/) |
 |---|---|---|
-| Price | Free | From EUR 88/month |
+| Price | Free | From EUR 101/month |
 | Where it runs | Your Mac or Linux server | A server of its own, kept on for you |
 | Your data | Stays on your machine | Stays on that server |
 | AI key | Bring your own | Bring your own |
