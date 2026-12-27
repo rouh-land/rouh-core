@@ -30,6 +30,8 @@ A birthday is found in two places, and each person is said once:
 
 A contact and an event that are the same person on the same day are one line.
 
+Under each day's birthdays are its Bulgarian name days (`rouh/name_days.py`, 27 December 2026).
+
 **Whose.** Every contact and every link is read with both the person's
 `user_id` and `org_id` (`AGENTS.md`, "Whose data is it").
 """
@@ -40,7 +42,7 @@ import re
 import time
 from datetime import date, datetime, timedelta
 
-from . import vcard
+from . import name_days, vcard
 
 log = logging.getLogger("rouh.birthdays")
 
@@ -297,6 +299,12 @@ def gather(who, today: date, events: list[dict] | None, zone=None) -> dict:
             continue
         people.append(entry)
 
+    try:
+        named = name_days.gather(who, days)
+    except Exception:
+        log.exception("the brief's name days failed")
+        named = None
+
     out = []
     for key, words, _gap in DAYS:
         day = days[key]
@@ -305,8 +313,9 @@ def gather(who, today: date, events: list[dict] | None, zone=None) -> dict:
                                                    vcard.normalise(p["name"] or p["guess"])))
         out.append({"key": key, "words": words, "date": day.isoformat(),
                     "date_words": f"{day.strftime('%A')} {day.day} {day.strftime('%B')}",
-                    "people": people})
-    return {"ok": True, "days": out}
+                    "people": people, "name_day": named["days"][key] if named else None})
+    # None when they could not be read, so the brief asks again the next time it is opened.
+    return {"ok": True, "days": out, "name_days": named["on"] if named else None}
 
 
 async def make(who, services, today: date, zone) -> dict:
@@ -337,6 +346,8 @@ async def make(who, services, today: date, zone) -> dict:
     if not part["contacts"]:
         notes.append("Apple Contacts is not connected, so birthdays are only read from your "
                      "calendar. Connect it in Settings to link them to people.")
+    if part["name_days"] is None:
+        notes.append("The name days could not be read just now.")
     part["notes"] = notes
     part["source"] = SOURCE
     return part

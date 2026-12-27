@@ -198,6 +198,28 @@ def all_cards(user_id: str, org_id: str, *, with_birthday: bool = False) -> list
             if c and c["kind"] == "individual"]
 
 
+def with_a_name_of(user_id: str, org_id: str, words) -> dict:
+    """The contacts with one of these words in their name (lower case), light: what a list of
+    people needs and how much Synapse says each matters, never their whole card. Beside them, how
+    many contacts there are and how many are plainly Bulgarian, both counted by the database."""
+    empty = {"cards": 0, "bulgarian": 0, "found": []}
+    ds = master_of(user_id, org_id, make=False)
+    if ds is None:
+        return empty
+    where = ("FROM synapse.item WHERE dataset_id = %s AND kind = 'person' AND deleted_at IS NULL "
+             "AND meta ? 'icloud' AND coalesce(meta->'icloud'->>'kind', 'individual') = 'individual' ")
+    counted = db.row("SELECT count(*) AS cards, count(*) FILTER (WHERE title ~ '[а-яА-Я]' "
+                     "OR meta->'phones' @? '$[*] ? (@ like_regex \"^[+]359\")') AS bulgarian " + where, (ds["id"],))
+    rows = db.rows(
+        "SELECT id, coalesce(nullif(meta->>'name', ''), title) AS name, meta->>'organisation' AS company, "
+        "meta->'phones' AS phones, meta->'emails' AS emails, meta->>'relationship' AS relationship, "
+        "meta->>'value' AS value, meta->'value_parts'->>'latest' AS latest " + where +
+        "AND EXISTS (SELECT 1 FROM regexp_split_to_table(lower(title), '[^[:alpha:]]+') AS word "
+        "WHERE word = ANY(%s))", (ds["id"], list(words))) if words else []
+    me = str(ds.get("me_id") or "")
+    return {**(counted or empty), "found": [{**r, "id": str(r["id"]), "me": str(r["id"]) == me} for r in rows]}
+
+
 def by_uid(user_id: str, org_id: str, uid: str) -> dict | None:
     if not uid:
         return None
@@ -422,4 +444,4 @@ def run_job(ds: dict, job: dict) -> None:
 
 
 __all__ = ["CARD_FIELDS", "all_cards", "by_href", "by_uid", "card_of", "changes_for_icloud", "count", "delete_soon",
-           "etags", "forget", "gone", "keep", "master_of", "one", "person_by_id", "push_soon", "run_job", "search"]
+           "etags", "forget", "gone", "keep", "master_of", "one", "person_by_id", "push_soon", "run_job", "search", "with_a_name_of"]

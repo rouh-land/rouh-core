@@ -55,7 +55,9 @@ So it is, in this order:
    2026 (fr_d3ea4a374d50): yesterday's, today's and tomorrow's, from his
    contacts and the birthdays on his calendars, each person once
    (`rouh/birthdays.py`). A calendar birthday with no contact behind it can be
-   linked to one from the page, and reads as that contact from then on.
+   linked to one from the page, and reads as that contact from then on. Under
+   each day's birthdays is whose Bulgarian name day it is (`rouh/name_days.py`),
+   as he asked on 27 December 2026.
 9. **Needs you in Slack** - drawn right after the mail, as Petar asked on 16 October 2026: what
    waits on him in Slack since the last brief, each line who, where, a few words of what they
    asked, how long it has waited and a link to it in Slack (`rouh/slack_brief.py`). Only what he

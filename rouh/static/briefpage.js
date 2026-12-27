@@ -4796,7 +4796,8 @@
   // on his calendar with no contact behind it is the event as it says itself,
   // with Link contact beside it, which opens a picker of his contacts
   // (`linkOpen`); once linked it is the contact, in this brief and every one
-  // after (`rouh/birthdays.py`).
+  // after (`rouh/birthdays.py`). Name days are in the same three days, under
+  // the birthdays (`nameDay`).
 
   var BD_EMPTY = { yesterday: 'Nobody had a birthday yesterday.',
                    today: 'Nobody has a birthday today.',
@@ -4836,18 +4837,58 @@
     return li;
   }
 
+  // Whose Bulgarian name day it is, under the day's birthdays: the feast, the
+  // few people he is really in touch with, and everybody else folded away
+  // (`rouh/name_days.py` picks and orders them).
+  var ND_OPEN = {};
+  function nameDay(group, day) {
+    var nd = day.name_day;
+    if (!nd) return;
+    group.appendChild(el('p', 'bf-nd-feast', 'Name day: ' + nd.feast));
+    function list(people) {
+      var ul = el('ul', 'bf-bd-list');
+      people.forEach(function (one) {
+        var li = el('li', 'bf-bd-row');
+        var main = el('div', 'bf-bd-main');
+        main.appendChild(el('span', 'bf-bd-name', one.name));
+        if (one.company) main.appendChild(el('span', 'bf-bd-sub', one.company));
+        li.appendChild(main);
+        ul.appendChild(li);
+      });
+      return ul;
+    }
+    group.appendChild(list(nd.people));
+    if (nd.more.length) {
+      var more = el('details', 'bf-nd-more');
+      var press = more.appendChild(el('summary'));
+      var say = function () { press.textContent = more.open ? 'Show fewer' : nd.more.length + ' more'; };
+      more.appendChild(list(nd.more));
+      // The brief is drawn again as its calendar and mail come in: what he opened stays open.
+      more.open = ND_OPEN[day.date] === true;
+      say();
+      more.addEventListener('toggle', function () { ND_OPEN[day.date] = more.open; say(); });
+      group.appendChild(more);
+    }
+  }
+
   function drawBirthdays(body, part) {
-    var sec = section('birthdays', 'Birthdays', part);
+    var names = part.name_days || (part.days || []).some(function (day) { return day.name_day; });
+    var sec = section('birthdays', names ? 'Birthdays and name days' : 'Birthdays', part);
     body.appendChild(sec);
     if (!part.ok) return;
     (part.days || []).forEach(function (day) {
       var group = dayGroup(sec, day);
-      if (!day.people.length) group.appendChild(el('p', 'bf-three-none', BD_EMPTY[day.key] || ''));
-      else {
+      if (day.people.length) {
+        // Said only where a name day follows: with no age, the two would read as one list.
+        if (day.name_day) group.appendChild(el('p', 'bf-nd-feast', 'Birthday'));
         var list = el('ul', 'bf-bd-list');
         day.people.forEach(function (one) { list.appendChild(birthdayRow(day, one)); });
         group.appendChild(list);
+      } else if (!day.name_day) {
+        group.appendChild(el('p', 'bf-three-none', names ? 'No birthdays or name days.'
+          : BD_EMPTY[day.key] || ''));
       }
+      nameDay(group, day);
     });
     (part.notes || []).forEach(function (t) { sec.appendChild(el('p', 'bf-note', t)); });
   }
@@ -6277,7 +6318,7 @@
 
   // The parts an Update names, in the order the page draws them.
   var CHANGES = { weather: 'Weather', calendar: 'Calendar', slack: 'Slack', world: 'World News',
-                  ai: 'AI', history: 'Today in history', birthdays: 'Birthdays' };
+                  ai: 'AI', history: 'Today in history', birthdays: 'Birthdays and name days' };
 
   // What the last Update found, in a line at the top of today's brief.
   function drawUpdate(body, d) {

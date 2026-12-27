@@ -144,8 +144,9 @@ async def brief_today(request: HttpRequest):
         # Kept for a place the person has since left, by their location:
         # only the weather is read again.
         await morning_brief.weather_again(me, zone=zone, brief=brief)
-    if "birthdays" not in brief:
-        # Kept before the brief had birthdays: only they are read, not the rest.
+    bdays = brief.get("birthdays")
+    if bdays is None or (bdays.get("ok") and bdays.get("name_days") is None):
+        # Kept before the brief had birthdays, or their name days: only they are read, not the rest.
         await morning_brief.birthdays_again(me, google=_google(), zone=zone, brief=brief)
     # Rouh's own rows, read again every time: one set since seven is there too.
     await morning_brief.reminders_again(me, zone=zone, brief=brief)

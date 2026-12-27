@@ -1205,6 +1205,7 @@
    "files": [
     "rouh/morning_brief.py",
     "rouh/birthdays.py",
+    "rouh/name_days.py",
     "rouh/web/brief.py",
     "rouh/static/briefpage.*",
     "rouh/static/briefdoodle.js",

@@ -27610,6 +27610,24 @@
     "line": "Say whose birthday this is"
    }
   },
+  "d-bf-nd-more": {
+   "at": [
+    "#briefBody .bf-nd-more > summary"
+   ],
+   "name": "More name days",
+   "say": "Shows everyone else in your contacts whose name day it is. The people you are in touch with are already named above; press again to fold the rest away.",
+   "guide": [
+    "brief#Today in history and birthdays"
+   ],
+   "line": "See everyone else with a name day",
+   "area": "pages",
+   "where": "in the morning brief, Birthdays and name days",
+   "own_name": true,
+   "first": {
+    "say": "Shows everyone else in your contacts whose name day it is. The people you are in touch with are already named above; press again to fold the rest away.",
+    "line": "See everyone else with a name day"
+   }
+  },
   "d-bf-link-x": {
    "at": [
     "#bfLinkDialog .bf-dlg-x"
