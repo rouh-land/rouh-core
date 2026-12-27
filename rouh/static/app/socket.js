@@ -29,7 +29,7 @@ import { applyChats, chatById, CHATS, quickConfirms, quickGlanced, quickKeep, QU
   onNoteSent } from 'app/chats.js';
 import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
   findMsgReveal } from 'app/search.js';
-import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH } from 'app/address.js';
+import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH, freshChatLost } from 'app/address.js';
 import { boxComing, boxFit, boxGo, boxHold, dictated, dictationReconnected, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, voiceKeyed } from 'app/controls.js';
 import { onClip, onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
 import { gtBoardRefresh } from 'app/feedback.js';
@@ -227,6 +227,25 @@ var MOVES = { hello: true, open_chat: true, new_chat: true, open_thread: true, c
               fork: true, fork_chat: true, answer_chat: true, detach_fork: true, place_chat: true, delete_chat: true,
               delete_folder: true, delete_object: true };
 
+/* A move that was never answered (27 December 2026). A task that is not there any more is answered with nothing, and
+   an answer can be lost. Until then this page is between two chats, and a message sent was held as "Sending" for
+   good, and on Chats Send did nothing at all, with not a word. So after SWITCH_WAIT the chat on the screen is asked
+   for again, which settles which chat the server has this page in, and what was held goes there; and a new chat
+   that never came is let go, so Send asks for it again. Longer than a pressed chat's own two tries (`moveWatch`). */
+var SWITCH_WAIT = 10000;
+var SWITCH_LATE = 0;
+function switchLate() {
+  if (!S.ws || S.ws.readyState !== 1 || MOVE_ASKED.timer) return;
+  if (FRESH.asked) {
+    S.switching = false;
+    freshChatLost(true);
+    notify('The new chat did not open. Your words are still in the box: press Send again.', { tone: 'warning' });
+    return;
+  }
+  if (!S.switching || !CHATS || !CHATS.active || ADDR.front) return;
+  if (send({ type: 'open_chat', id: CHATS.active, strip: forkTip() })) moveAsked(CHATS.active);
+}
+
 /** @param {import('./protocol').ClientMessage} obj */
 function send(obj) {
   if (S.ws && S.ws.readyState === 1) {
@@ -236,6 +255,8 @@ function send(obj) {
     // the forks beside it go, and the answer is `chats`, not a switch.
     if (SWITCHES[obj.type] && !(obj.type === 'open_thread' && obj.alone && obj.id === CHATS.active)) {
       S.switching = true;
+      clearTimeout(SWITCH_LATE);
+      SWITCH_LATE = window.setTimeout(switchLate, SWITCH_WAIT);
     }
     return true;
   }

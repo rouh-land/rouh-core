@@ -1691,6 +1691,9 @@ function navScrolled(e, frame) {
   if (!doc) return;
   var part = t === doc || t === doc.documentElement || t === doc.body ? doc.scrollingElement : t;
   if (!part || typeof (/** @type {any} */ (part)).scrollTop !== 'number') return;
+  // Never the conversation: a chat always opens at its very end (Petar, 27 December 2026: "the chat doesn't load at
+  // the very end. I have to always scroll to the bottom manually"), and put back here it fought with that.
+  if (/** @type {Element} */ (part).id === 'transcript') return;
   var key = frame ? 'frame|' + navPartKey(frame) : (part === document.scrollingElement ? 'page' : navPartKey(/** @type {Element} */ (part)));
   var entry = NAV.list[NAV.cur];
   if (!entry) return;
@@ -1730,7 +1733,8 @@ function navPart(key) {
    for two and a half seconds, or until the person scrolls or presses something themselves. */
 /** @param {Record<string, number>} spots @param {string} side */
 function navRestore(spots, side) {
-  var keys = Object.keys(spots || {});
+  // One noted before the conversation was left out is in this tab's history still.
+  var keys = Object.keys(spots || {}).filter(function (k) { return k !== '#transcript'; });
   if (!keys.length && !side) return;
   var until = Date.now() + 2500, input = NAV_INPUT;
   NAV_USER = 0;
@@ -2635,7 +2639,7 @@ bootWatch();
 //: More than one thing can be: a file going up and the message it was
 //: attached to are two presses and one conversation to put them both in.
 /** What waits for the new chat, and what is done instead when another chat opens first.
-    @typedef {(() => void) & { lost?: () => void }} FreshGo */
+    @typedef {(() => void) & { lost?: (late?: boolean) => void }} FreshGo */
 var FRESH = { asked: false, waiting: /** @type {FreshGo[]} */ ([]) };
 
 /* A conversation to say it in, before this is done.
@@ -2678,11 +2682,12 @@ function freshChatOpened() {
    waited was for the new chat, and is never done in this one. Until 25 December 2026 it was, so a message
    sent from Chats went into whichever chat was opened next (Petar: "sometimes I submit text in the wrong
    chat"). The server passes over its answer to the first ask, so the new chat is not coming. */
-function freshChatLost() {
+/** @param {boolean} [late] nothing else was opened: the new chat was asked for and never came (`switchLate`) */
+function freshChatLost(late) {
   var waiting = FRESH.waiting;
   FRESH.asked = false;
   FRESH.waiting = [];
-  waiting.forEach(function (go) { if (go.lost) go.lost(); });
+  waiting.forEach(function (go) { if (go.lost) go.lost(late); });
 }
 
 /* Back to the front door: `/`, with nothing on it.

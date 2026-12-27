@@ -6135,7 +6135,12 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   overscroll-behavior-y: contain;
   display: grid; gap: 12px; align-content: start;
   grid-template-columns: minmax(0, 1fr);
+  /* The page keeps the line being read in place itself, the same in every browser (`placeHold` in
+     app/transcript.js): Safari has nothing of the kind, and Chrome's own would do it twice. */
+  overflow-anchor: none;
 }
+/* What came in above the line being read while a finger moves the conversation: a scroll then would stop it. */
+.transcript.place-held > * { translate: 0 var(--held, 0); }
 .empty { color: var(--dimmer); font-size: 13px; margin: 0; }
 /* A chat pressed with nothing kept of it yet: three quiet lines where its messages will be, until
    the server's answer draws them (`quickOpening` in app/chats.js). Shapes, not words: the chat's

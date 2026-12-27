@@ -3137,8 +3137,9 @@ function forkBtnPaint() {
   b.disabled = !can || !typed || !!S.busy;
   // The same two buttons on every message being edited, by the same rule:
   // Fork where there is something above the message to fork from, and
-  // pressable once there are words in the box; neither while an answer is
-  // being written, when the main box's Send is not either.
+  // pressable once there are words in the box and no answer is being
+  // written. Send is always pressable: a press it cannot carry out yet says
+  // why (`askAgain`), where a dimmed one looked broken (27 December 2026).
   var open = t ? t.querySelectorAll('.turn.editing') : [];
   for (var i = 0; i < open.length; i++) {
     var turn = open[i];
@@ -3147,7 +3148,6 @@ function forkBtnPaint() {
     while (above && !above.classList.contains('turn')) above = above.previousElementSibling;
     turn.__editFork.hidden = !can || (!above && !FORKS.bare);
     turn.__editFork.disabled = !turn.__editing.value.trim() || !!S.busy;
-    turn.__editSend.disabled = !!S.busy;
   }
   // Typing, or clearing the box, swaps Stop and Send in their one spot.
   showStop();

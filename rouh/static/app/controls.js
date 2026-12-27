@@ -12,7 +12,7 @@ import { movingTo, S, send, tabChatWanted } from 'app/socket.js';
 import { A, acquireMic, beginUtterance, endUtterance, MIC, micWhy, releaseMic } from 'app/voice.js';
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
-import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPartial, fitActs, keepEnd, newTurn, onTranscriptScroll, fingerOn, readerHand,
+import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPartial, fitActs, keepEnd, newTurn, onTranscriptScroll, fingerOn, fingerSeen, readerHand,
   emptyWords, markChosenReply, mineGo, minePaint, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
@@ -2829,7 +2829,7 @@ function boxGive(id, text) {
   var kept = here ? null : BOX_OF[id] || { words: '', files: [], later: false };
   var had = kept ? kept.words : shared.boxHis();
   var words = text + (had.trim() ? '\n\n' + had : '');
-  if (!kept) { input.value = words; growInput(); boxBack(text); return; }
+  if (!kept) { input.value = words; growInput(); showStop(); boxBack(text); return; }
   kept.words = words;
   BOX_OF[id] = kept;
   document.dispatchEvent(new CustomEvent('rouh:box-give', { detail: { chat: id, text: words } }));
@@ -2845,6 +2845,13 @@ function sendUploaded() {
 
 document.addEventListener('rouh:chats-list', function () { boxFit(); showStop(); });
 if (input) input.addEventListener('input', function () { if (!BOX_AT.id) boxFit(); });
+
+/* Send with no words and no file that went up: said when a file is what is in the box, or it looks broken. */
+function sendNothing() {
+  if (!shared.attached.length) return;
+  notify(shared.attached.length === 1 ? 'That file did not upload.'
+    : 'Those files did not upload.', { tone: 'warning', now: true });
+}
 
 function sendTyped(asFork) {
   asFork = asFork === true;
@@ -2866,15 +2873,16 @@ function sendTyped(asFork) {
   // never into the one being left.
   if ((input.value.trim() || shared.attached.length) && boxComing()) {
     shared.sendWhenUploaded = asFork ? 'fork' : true;
-    notify('Sending as soon as the chat opens.', { tone: 'info' });
+    notify('Sending as soon as the chat opens.', { tone: 'info', now: true });
     return;
   }
   var files = attReady();
-  // A message can be a screenshot with nothing typed under it.
-  if (!text && !files.length) return;
+  // A message can be a screenshot with nothing typed under it. One still going up is waited for
+  // (below), and one that did not go up says so: Send never does nothing while there is something in the box.
+  if (!text && !files.length && !attUploading()) { sendNothing(); return; }
   // Sent before the conversation it is for is on the screen: it is held, on
   // the screen as the person's own, and goes the moment it is (`earlyHold`).
-  if (!asFork && !files.length && !conversationUp()) { earlyHold(text, shared.chiefPick(text)); return; }
+  if (!asFork && text && !files.length && !conversationUp()) { earlyHold(text, shared.chiefPick(text)); return; }
   // Sent while an answer is being written, it waits for the model to read it
   // at its next step rather than stopping the answer (`drawWaiting`). A fork
   // is a new chat asked from this one as it stands, which it does not yet.
@@ -2896,7 +2904,7 @@ function sendTyped(asFork) {
   // pressed and go by itself the moment the last one settles.
   if (attUploading()) {
     shared.sendWhenUploaded = asFork ? 'fork' : true;
-    notify('Sending as soon as the upload finishes.', { tone: 'info' });
+    notify('Sending as soon as the upload finishes.', { tone: 'info', now: true });
     return;
   }
   var broken = shared.attached.length - files.length;
@@ -2999,6 +3007,7 @@ function replyPickSend(offer, option, text) {
   if (!went || kept) {
     input.value = kept;
     growInput();
+    showStop();
     if (went) boxBack(kept);
   }
   return went;
@@ -3111,13 +3120,13 @@ function drawTyped(text, files) {
    it then (`rouh:chats-list-done`). Nothing is lost when Rouh is not connected: it stays in the box. */
 function listSend() {
   var text = input.value.trim();
-  if (!text && !attReady().length) return;
+  if (!text && !attReady().length && !attUploading()) { sendNothing(); return; }
   if (attUploading()) {
     shared.sendWhenUploaded = true;
-    notify('Starting the chat as soon as the upload finishes.', { tone: 'info' });
+    notify('Starting the chat as soon as the upload finishes.', { tone: 'info', now: true });
     return;
   }
-  if (FRESH.asked) return;
+  if (FRESH.asked) { notify('Starting the chat. Your message goes as soon as it opens.', { tone: 'info', now: true }); return; }
   if (!send({ type: 'new_chat' })) {
     notify('Not connected, so the chat was not started. Your words are still in the box.', { tone: 'error' });
     return;
@@ -3137,7 +3146,8 @@ function listSend() {
     sendTyped();
   });
   // Another chat was opened first: they stay in the box they were typed in, and go nowhere else.
-  go.lost = function () {
+  go.lost = function (late) {
+    if (late) return;
     notify('Not sent: you opened another chat before the new one was ready. Your words are still in the box on Chats.',
       { tone: 'warning' });
   };
@@ -3275,6 +3285,9 @@ transcriptEl().addEventListener('scroll', onTranscriptScroll, { passive: true })
   transcriptEl().addEventListener(kind, readerHand, { passive: true });
 ['touchstart', 'touchmove'].forEach(function (kind) {
   transcriptEl().addEventListener(kind, fingerOn, { passive: true });
+});
+['touchstart', 'touchend', 'touchcancel'].forEach(function (kind) {
+  window.addEventListener(kind, fingerSeen, { passive: true, capture: true });
 });
 });
 ['pointerup', 'pointercancel'].forEach(function (kind) {

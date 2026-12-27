@@ -3,7 +3,7 @@
  * Imports app/transcript.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { actBtn, cardInAnswer, cardInLiveAnswer, copyFrom, dropEmpty, scrollDown, stopTheTurn, T,
+import { actBtn, cardInAnswer, cardInLiveAnswer, copyFrom, dropEmpty, keepEnd, scrollDown, stopTheTurn, T,
   putBackNow, stillSpeaking, turnIsRunning } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
 import { $, browserTakes, chatsListOn, clamp, el, esc, linkTo, scrollerUnsettled, siloChip, siloChips } from 'app/helpers.js';
@@ -6026,8 +6026,13 @@ function cardsUnpark() {
   }
   parked.forEach(function (node) {
     var was = node.__parked;
+    // Moved, a page drawn in it is loaded again and says its height from the start. It keeps the room it had while
+    // it does, so a card being looked at does not fold up and open again under the reader (27 December 2026).
+    var pages = [].map.call(node.querySelectorAll('iframe'), function (f) { return { el: f, tall: f.offsetHeight }; });
     node.remove();
     placeByAnchor(node, was.after, was.at);
+    pages.forEach(function (/** @type {{ el: HTMLElement, tall: number }} */ f) { if (f.tall) f.el.style.minHeight = f.tall + 'px'; });
+    setTimeout(function () { pages.forEach(function (/** @type {{ el: HTMLElement }} */ f) { f.el.style.minHeight = ''; }); }, 2500);
   });
 }
 
@@ -7250,13 +7255,12 @@ function loadOlderCards() {
     // older than the oldest message on screen ends up under the note at the
     // top, in the order it was drawn.
     CARDS.restoring++;
-    var keep = keepTheScroll();
     try {
       for (var i = 0; i < list.length; i++) {
         renderCard(list[i], true);
         if (list[i].card_id) CARDS.oldest = list[i].card_id;
       }
-    } finally { CARDS.restoring--; keep(); }
+    } finally { CARDS.restoring--; keepEnd(); }
     CARDS.more = !!(data && data.more) && list.length > 0;
     if (opening) {
       var stays = CARDS.keepCanvas;
@@ -7287,24 +7291,18 @@ function loadOlderCards() {
 }
 
 // The note going up or coming down is a line above the reader too, and is
-// measured from the bottom the same way (`keepTheScroll`).
+// answered for the same way.
 function noteShown(note, on) {
   if (note.hidden === !on) return;
-  var keep = keepTheScroll();
   note.hidden = !on;
-  keep();
+  keepEnd();
 }
 
 // Putting something in above the reader moves everything they are looking at
-// down by its height. Measured from the bottom rather than from the top, the
-// reader stays exactly where they were - which is also what stops one page of
-// older cards from scrolling the top into view and asking for the next.
-function keepTheScroll() {
-  var host = streamEl();
-  if (!host) return function () {};
-  var fromTheBottom = host.scrollHeight - host.scrollTop;
-  return function () { host.scrollTop = host.scrollHeight - fromTheBottom; };
-}
+// down by its height. The conversation puts that right itself, for its end and
+// for a line being read (`keepEnd` in app/transcript.js) - which is also what
+// stops one page of older cards from scrolling the top into view and asking for
+// the next. Measured from the bottom here, a card drawn below the reader moved them.
 
 // Take every card off the screen: the ones placed among the words, and the
 // one opened at full width. What goes back in their place is the caller's

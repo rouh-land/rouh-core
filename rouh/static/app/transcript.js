@@ -118,6 +118,11 @@ var touchY = null;      // where a finger on it started
 var FINGER = { down: false, moved: false, last: 0, owed: false, timer: 0 };
 var GLIDE_MS = 160;
 function fingerMoves() { return FINGER.down || Date.now() - FINGER.last < GLIDE_MS; }
+/** No finger is on the conversation any more, whatever was last heard of one. An iPhone can keep the end of a
+    touch back until the next one, and a finger left behind like that held the end off for good: the chat opened
+    next stayed where it was. So opening, sending and Latest say it, and so does a touch that starts anywhere
+    else or the last finger lifting (controls.js). */
+function fingerGone() { FINGER.down = false; FINGER.last = 0; }
 function fingerRests() {
   clearTimeout(FINGER.timer);
   FINGER.timer = window.setTimeout(function () {
@@ -142,6 +147,143 @@ function fingerOff(e) {
   FINGER.down = false;
   FINGER.last = FINGER.moved ? Date.now() : 0;
   fingerRests();
+}
+/** Every touch of the page, wherever it is: a finger the conversation still believes in, and is not there.
+    @param {TouchEvent} e */
+function fingerSeen(e) {
+  if (!FINGER.down) return;
+  if (e.type === 'touchstart') {
+    var t = transcriptEl();
+    if (e.touches.length === 1 && t && !(e.target instanceof Node && t.contains(e.target))) { fingerGone(); fingerRests(); }
+  } else fingerOff(e);
+}
+
+/* The line being read stays where it is (Petar, 27 December 2026: "when I open a chat and start reading or
+   scrolling the chat jumps multiple times. Something loads or changes").
+
+   What is above the reader goes on changing after they have scrolled up: a page of older messages, the cards that
+   belong among them, a drawn page growing to its height a second later, a picture. Chrome keeps the line being
+   read in place by itself while that happens, and Safari - every iPhone, and Rouh for Mac - never has: measured in
+   its engine, the line went down by 1,200 pixels in five jumps after one page of older messages. Nothing here
+   answered for it, and the earlier work on a chat that jumps (10, 18 and 22 December) was all about its end.
+
+   So the conversation does it itself, the same in every browser (`overflow-anchor: none` in app.css keeps Chrome from
+   doing it twice). While it is not following its end, the first thing whole on the screen is noted with how
+   deep in the conversation it is (`placeNote`), at each scroll and after each change. When it is found deeper or
+   less deep than that (`placeHold`: at each size change, each scroll, and once what was drawn above is in), the
+   conversation moves by exactly the difference, before the change is painted.
+
+   Not under a finger, or the glide it left: a place put then stops the glide or fights the finger. The difference is
+   taken by drawing everything in it that much higher instead (`--held`, `.place-held` in app.css), which scrolls
+   nothing, and it becomes a scroll once the finger rests. */
+var READ = { kid: /** @type {Element | null} */ (null), chain: /** @type {{ el: Element, y: number }[]} */ ([]),
+             at: 0, top: 0, tall: 0, held: 0 };
+var READ_LINE = 72;   // what is read starts below this much of the top, which on a phone the chat's head covers
+
+/** @param {Element | null} n */
+function placeOk(n) {
+  if (!n || !n.getClientRects().length || /** @type {HTMLElement} */ (n).offsetHeight < 1) return false;
+  var how = getComputedStyle(n).position;
+  return how !== 'sticky' && how !== 'absolute' && how !== 'fixed';
+}
+
+/** The line being read now, noted. @param {Element | null} [on] what was just pressed: it is what stays still */
+function placeNote(on) {
+  var t = transcriptEl();
+  READ.chain = [];
+  if (!t || HOST.el || shared.stick || scrollerUnsettled(t)) return;
+  var box = t.getBoundingClientRect(), line = box.top + READ_LINE, at = t.scrollTop;
+  READ.at = at;
+  READ.top = box.top;
+  READ.tall = box.height;
+  /** @type {Element | null} */
+  var pick = on && t.contains(on) && on !== t ? on : null;
+  if (!pick) {
+    var kid = READ.kid && READ.kid.parentNode === t ? READ.kid : t.firstElementChild;
+    for (var back = kid && kid.previousElementSibling; back; back = back.previousElementSibling) {
+      var r = back.getBoundingClientRect();
+      if (r.height && r.bottom <= line) break;
+      if (r.height) kid = back;
+    }
+    while (kid && (kid.getBoundingClientRect().bottom <= line || !placeOk(kid))) kid = kid.nextElementSibling;
+    READ.kid = kid;
+    pick = kid;
+    // Into it, while it began above the line: a long answer is read from its middle, and what grew may be over that.
+    for (var deep = 0; pick && deep < 8 && pick.getBoundingClientRect().top < line; deep++) {
+      var in_ = pick.firstElementChild;
+      while (in_ && (in_.getBoundingClientRect().bottom <= line || !placeOk(in_))) in_ = in_.nextElementSibling;
+      if (!in_) break;
+      pick = in_;
+    }
+    // Still something across the line, a drawn page say, which can change its own height: what comes right after it is
+    // what stays still, as long as that is on the screen.
+    if (pick && pick.getBoundingClientRect().top < line) {
+      for (var up = /** @type {Element | null} */ (pick); up && up !== t; up = up.parentElement) {
+        var after = up.nextElementSibling;
+        while (after && !placeOk(after)) after = after.nextElementSibling;
+        if (!after) continue;
+        if (after.getBoundingClientRect().top < box.bottom - 40) pick = after;
+        break;
+      }
+    }
+  }
+  // With what holds it and what comes after it, for when it is drawn again and gone.
+  for (var n = pick; n && n !== t; n = n.parentElement) READ.chain.push({ el: n, y: n.getBoundingClientRect().top - box.top + at });
+  var next = READ.kid && READ.kid.nextElementSibling;
+  if (next && placeOk(next)) READ.chain.push({ el: next, y: next.getBoundingClientRect().top - box.top + at });
+}
+
+/** What is left on the screen of the line being read, or null. */
+function placeLeft() {
+  var t = transcriptEl();
+  return (t && READ.chain.filter(function (c) { return t.contains(c.el) && c.el.getClientRects().length > 0; })[0]) || null;
+}
+
+/** How much deeper in the conversation the line being read is than it was noted; 0 when nothing of it is left. */
+function placeMoved() {
+  var t = transcriptEl(), c = placeLeft();
+  return t && c ? c.el.getBoundingClientRect().top - t.getBoundingClientRect().top + t.scrollTop - c.y : 0;
+}
+
+/** What was held back from the scroll while a finger moved, scrolled now: nothing on the screen moves. */
+function placeLand() {
+  var t = transcriptEl();
+  if (!t || !READ.held) return;
+  var by = READ.held;
+  READ.held = 0;
+  t.classList.remove('place-held');
+  t.style.removeProperty('--held');
+  t.scrollTop += by;
+  lastTop = t.scrollTop;
+  // As deep as it really is again, so what was held back is not taken for something new.
+  READ.at += by;
+  READ.chain.forEach(function (c) { c.y += by; });
+}
+
+/** The line being read, back where it was on the screen if anything moved it. */
+function placeHold() {
+  var t = transcriptEl();
+  if (!t || HOST.el) return;
+  if (shared.stick) { READ.chain = []; return; }
+  if (scrollerUnsettled(t)) return;
+  var moving = fingerMoves();
+  // At rest, or come to the end, past which there is only the room it was drawn out of.
+  var foot = READ.held && t.lastElementChild ? t.lastElementChild.getBoundingClientRect().bottom : Infinity;
+  if (!moving || foot < t.getBoundingClientRect().bottom) placeLand();
+  var extra = 0, box = t.getBoundingClientRect(), down = box.top - READ.top;
+  // Something came in over the conversation and took its room from the top: the words stay where they are all the same.
+  if (READ.chain.length && Math.abs(down) >= 1 && Math.abs(box.height - READ.tall + down) < 2) extra = down;
+  var by = placeMoved() + extra;
+  if (Math.abs(by) >= 1) {
+    if (moving) {
+      READ.held += by;
+      t.style.setProperty('--held', -READ.held + 'px');
+      t.classList.add('place-held');
+      FINGER.owed = true;
+    } else t.scrollTop += by;
+    lastTop = t.scrollTop;
+  }
+  placeNote();
 }
 var HAND_MS = 600;
 var SIZE_MS = 300;
@@ -178,8 +320,10 @@ function onTranscriptScroll() {
   var now = Date.now();
   var byHand = handHeld || now - handAt < HAND_MS;
   // A little slack, because "all the way down" by hand is rarely exact, and
-  // a smooth scroll can stop a pixel short.
-  if (atBottom(28)) shared.stick = true;
+  // a smooth scroll can stop a pixel short. Less of it going up: the first
+  // small move of somebody going up to read was taken for the end, and the
+  // next thing that loaded put them back there.
+  if (atBottom(up && byHand ? 12 : 28)) shared.stick = true;
   else if (up && byHand) shared.stick = false;
   else if (up && shared.stick && now - sizedAt > SIZE_MS) {
     // Left where it went until it is judged: `updateJump` would put a chat that is following back at its end.
@@ -187,6 +331,7 @@ function onTranscriptScroll() {
     return;
   }
   else if (shared.stick) keepEnd();
+  placeHold();
   if (t.clientHeight) fromEnd = t.scrollHeight - t.scrollTop - t.clientHeight;
   updateJump();
   olderNear();
@@ -209,6 +354,7 @@ function judgeLater(at) {
       if (!t) return;
       if (toldAt >= at || atBottom(28)) { keepEnd(); return; }
       shared.stick = false;
+      placeNote();
       if (t.clientHeight) fromEnd = t.scrollHeight - t.scrollTop - t.clientHeight;
       updateJump();
       olderNear();
@@ -293,10 +439,9 @@ function olderHintSay() {
     t.insertBefore(hint, older && older.parentNode === t ? older : t.firstChild);
   }
   if (hint.hidden === !on) return;
-  // Going up or down above the reader, measured from the end, so nothing moves under them.
-  var fromTheBottom = t.scrollHeight - t.scrollTop;
+  // Going up or down above the reader: nothing moves under them.
   hint.hidden = !on;
-  if (!scrollerUnsettled(t)) t.scrollTop = t.scrollHeight - fromTheBottom;
+  if (!scrollerUnsettled(t)) keepEnd();
 }
 
 // A chat back on the screen as it was left: it goes on from where it had got to.
@@ -344,7 +489,6 @@ function olderLoad() {
       var t = transcriptEl();
       if (!t || HOST.el) { OLDER.loading = false; return; }
       var first = /** @type {HTMLElement | null} */ (t.querySelector('.turn'));
-      var fromTheBottom = t.scrollHeight - t.scrollTop;
       var entries = (data && data.transcript) || [];
       var last = null;
       for (var i = 0; i < entries.length; i++) {
@@ -354,9 +498,8 @@ function olderLoad() {
       cardsUnpark();
       forkMarksDraw();
       chiefFolds();
-      // Exactly where the reader was, measured from the end, which nothing above moves.
-      t.scrollTop = t.scrollHeight - fromTheBottom;
-      lastTop = t.scrollTop;
+      // The reader stays on exactly the line they were reading.
+      keepEnd();
       OLDER.before = (data && data.older) || '';
       OLDER.marks[chat] = OLDER.before;
       OLDER.loading = false;
@@ -393,9 +536,13 @@ function readerHand(e) {
   // Only a reach that can move the conversation up marks it as the reader's: a wheel still
   // coasting down after the fingers left the trackpad is not one (Petar, 10 December 2026).
   if (kind === 'pointerdown') {
-    handAt = Date.now();
+    // A tap moves nothing up: a finger that does says so as it moves (below).
+    if (e.pointerType !== 'touch') handAt = Date.now();
     // On the scroller itself rather than on anything in it: its scrollbar.
-    if (e.target === t) handHeld = true;
+    if (e.target === t && e.pointerType !== 'touch') handHeld = true;
+    // What is pressed stays where it is, whatever the press opens or closes over it.
+    var on = !shared.stick && e.target && e.target.closest ? e.target.closest('button, summary, a, [role="button"]') : null;
+    if (on) { placeHold(); placeNote(on); }
     return;
   }
   if (kind === 'keydown') { handAt = Date.now(); return; }
@@ -414,11 +561,12 @@ function readerHand(e) {
     if (n.scrollTop > 0 && n.scrollHeight > n.clientHeight) return;
   }
   shared.stick = false;
+  placeNote();
   updateJump();
 }
 
 function scrollDown(force) {
-  if (force) shared.stick = true;
+  if (force) { shared.stick = true; fingerGone(); }
   keepEnd();
   updateJump();
 }
@@ -436,6 +584,9 @@ function scrollDown(force) {
 // following and otherwise to the place the reader left it, measured from the
 // end, because whatever arrived meanwhile above or below is not the reader
 // moving. Read as a scroll of 0, that place was the very top of the history.
+//
+// And while it is not following, the line being read stays where it is
+// (`placeHold`), whatever changed above it.
 function keepEnd() {
   var t = transcriptEl();
   if (!t) return;
@@ -443,8 +594,14 @@ function keepEnd() {
   // Nor while it has no height of its own yet (`scrollerUnsettled`): a place
   // put then is cut to the top, and the next measure takes the top for it.
   if (scrollerUnsettled(t)) { unseen = true; return; }
-  if (shared.stick) { if (fingerMoves()) FINGER.owed = true; else t.scrollTop = t.scrollHeight; }
-  else if (unseen) t.scrollTop = t.scrollHeight - t.clientHeight - fromEnd;
+  if (shared.stick) {
+    if (fingerMoves()) FINGER.owed = true;
+    else { placeLand(); t.scrollTop = t.scrollHeight; }
+  } else if (unseen) {
+    placeLand();
+    t.scrollTop = placeLeft() ? READ.at + placeMoved() : t.scrollHeight - t.clientHeight - fromEnd;
+    placeNote();
+  } else placeHold();
   unseen = false;
   lastTop = t.scrollTop;
   fromEnd = t.scrollHeight - t.scrollTop - t.clientHeight;
@@ -459,6 +616,8 @@ function keepEnd() {
 /** @param {number} above @param {boolean} follow */
 function putBack(above, follow) {
   shared.stick = !!follow;
+  fingerGone();
+  READ.chain = [];
   fromEnd = Math.max(0, above || 0);
   unseen = true;
   keepEnd();
@@ -1394,7 +1553,7 @@ function askAgain(turn, text, tier) {
     return false;
   }
   if (S.busy) {
-    notify('Rouh is still answering. Stop it first, then ask again.', { tone: 'warning' });
+    notify('Rouh is still answering. Stop it first.', { tone: 'warning', now: true });
     return false;
   }
   /* Petar, 4 November 2026: "I later edited the message below, but it submitted
@@ -2321,6 +2480,7 @@ function openTheStream(entries, cut) {
       shared.stick = false;
       on.scrollTop = on.scrollHeight - fromEnd;
       lastTop = on.scrollTop;
+      placeNote();
       updateJump();
     }
     return;
@@ -3590,7 +3750,8 @@ function updateJump() {
     lastTop = t.scrollTop;
     fromEnd = t.scrollHeight - t.scrollTop - t.clientHeight;
   }
-  j.hidden = shared.stick;
+  // Within a line of the end there is nowhere to be taken to.
+  j.hidden = shared.stick || !!(t && t.clientHeight && atBottomOf(t, 28));
   mineSoon();
 }
 
@@ -4198,5 +4359,5 @@ export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerO
   onSteerCancelled, onSteerTaken, onTrace,
   onPermissionAsk, onPermissionDone, onPlan, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,
   onToolUpdate, onTranscriptScroll, onTurnEnd, onVersionPicked, openTheStream,
-  composerShape, keepEnd, mineGo, minePaint, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, setBusy, showStop,
+  composerShape, fingerGone, fingerSeen, keepEnd, mineGo, minePaint, placeNote, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, setBusy, showStop,
   stillSpeaking, stopTheTurn, T, transcriptEl, turnIsRunning, updateJump, watchTheTurn, wipeTranscript };
