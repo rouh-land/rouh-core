@@ -293,19 +293,15 @@ def _redact_traces_here(ds_id: str, item: dict, keep_trace: str) -> dict:
     rest = _Gentle()
     for st in steps:
         rest()
-        new, hits = _redact_text(st["data"], variants.candidates(st["data"]))
+        new, hits = _redact_json(st["data"], variants, STEP_GONE)
         if hits:
-            try:
-                json.loads(new)
-            except ValueError:
-                new = json.dumps({"redacted": "this step held a deleted item's words"})
             db.run("UPDATE synapse.trace_step SET data = %s::jsonb WHERE id = %s", (new, st["id"]))
             changed += 1
     answers = _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s", (ds_id,))
     answered = 0
     for q in answers:
         rest()
-        new, hits = _redact_text(q["answer"] or "", variants.candidates(q["answer"] or ""))
+        new, hits = _redact_json(q["answer"] or "", variants, ANSWER_GONE)
         if hits:
             db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (new, q["id"]))
             answered += 1
@@ -333,19 +329,15 @@ def _redact_question_traces_here(ds_id: str, item_id: str, texts: list[str], kee
     rest = _Gentle()
     for st in steps:
         rest()
-        new, hits = _redact_text(st["data"], variants.candidates(st["data"]))
+        new, hits = _redact_json(st["data"], variants, STEP_GONE)
         if hits:
-            try:
-                json.loads(new)
-            except ValueError:
-                new = json.dumps({"redacted": "this step held a deleted item's words"})
             db.run("UPDATE synapse.trace_step SET data = %s::jsonb WHERE id = %s", (new, st["id"]))
             changed += 1
     answered = 0
     for q in _redaction_rows("SELECT id, answer::text AS answer FROM synapse.query WHERE dataset_id = %s AND pack::text LIKE %s",
                              (ds_id, f"%{item_id}%")):
         rest()
-        new, hits = _redact_text(q["answer"] or "", variants.candidates(q["answer"] or ""))
+        new, hits = _redact_json(q["answer"] or "", variants, ANSWER_GONE)
         if hits:
             db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (new, q["id"]))
             answered += 1
@@ -373,6 +365,50 @@ def _redact_text(text: str, lines: list[str]) -> tuple[str, int]:
             hits += text.count(line)
             text = text.replace(line, "[deleted]")
     return text, hits
+
+
+#: What a record is replaced by when the words cannot be taken out of it and leave it whole.
+STEP_GONE = {"redacted": "this step held a deleted item's words"}
+#: An answer keeps the shape everything that shows one reads.
+ANSWER_GONE = {"answer": "[deleted]", "cited": [], "cited_ids": [], "not_in_memory": False,
+               "redacted": "this answer held a deleted item's words"}
+
+
+def _storable(text: str) -> bool:
+    """Whether PostgreSQL takes this text as jsonb. It refuses the null character, which Python's reader
+    allows; a doubled backslash cut in half can leave one spelled out."""
+    try:
+        json.dumps(json.loads(text), ensure_ascii=False).encode()
+    except ValueError:
+        return False
+    return "\\u0000" not in text
+
+
+def _redact_json(text: str, variants, gone: dict) -> tuple[str, int]:
+    """`_redact_text` on a record's JSON, always leaving JSON the database takes.
+
+    The words are looked for in the JSON as it is written, so taking them out can cut it in the wrong place: a line
+    that ends with a backslash leaves the string it was in open. An answer cut that way was refused by the
+    database, and the forget failed on every try, with the item's own words still kept (27 December 2026).
+    Then the words are taken out of each text inside the record instead, and a record that still holds them, as
+    one whose own structure they match, goes whole for `gone`."""
+    new, hits = _redact_text(text, variants.candidates(text))
+    if not hits or _storable(new):
+        return new, hits
+
+    def clean(value):
+        if isinstance(value, str):
+            return _redact_text(value, variants.candidates(value))[0]
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        if isinstance(value, dict):
+            return {clean(k): clean(v) for k, v in value.items()}
+        return value
+
+    new = json.dumps(clean(json.loads(text)), ensure_ascii=False)
+    if _redact_text(new, variants.candidates(new))[1]:
+        new = json.dumps(gone)
+    return new, hits
 
 
 def redact_logs(ds: dict, item_id: str, item: dict) -> dict:
