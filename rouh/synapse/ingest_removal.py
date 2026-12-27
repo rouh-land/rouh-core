@@ -406,8 +406,9 @@ def _redact_question_traces_here(ds_id: str, item_id: str, texts: list[str], kee
 
 
 def redact_query(ds_id: str, query_id: str, item_id: str) -> None:
-    """A stored pack held the item: its lines go, from the list and from the text."""
-    q = db.row("SELECT pack FROM synapse.query WHERE id = %s", (query_id,))
+    """A stored pack held the item: its lines go, from the list and from the text, and its title from the
+    answer's own lists of what it was given and used."""
+    q = db.row("SELECT pack, answer FROM synapse.query WHERE id = %s", (query_id,))
     pack = (q or {}).get("pack") or {}
     for part in (pack, pack.get("more") or {}):
         for entry in part.get("items") or []:
@@ -417,6 +418,14 @@ def redact_query(ds_id: str, query_id: str, item_id: str) -> None:
                 entry["lines"] = "[deleted]"
                 entry["title"] = "[deleted]"
     db.run("UPDATE synapse.query SET pack = %s::jsonb WHERE id = %s", (Json(pack), query_id))
+    answer = (q or {}).get("answer")
+    if isinstance(answer, dict):
+        named = [e for held in answer.values() if isinstance(held, list) for e in held
+                 if isinstance(e, dict) and e.get("id") == item_id and e.get("title") not in (None, "[deleted]")]
+        for entry in named:
+            entry["title"] = "[deleted]"
+        if named:
+            db.run("UPDATE synapse.query SET answer = %s::jsonb WHERE id = %s", (Json(answer), query_id))
 
 
 def _redact_text(text: str, lines: list[str]) -> tuple[str, int]:
