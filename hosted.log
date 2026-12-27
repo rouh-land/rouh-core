@@ -5,15 +5,15 @@
   Direct3D version: 1.611.1-81528511
   DXCore version: 10.0.26100.1-240331-1435.ge-release
   Windows version: 10.0.26100.34034
-01:31:29 Microsoft Windows Server 2025 Datacenter build 26100, AMD64, 16 GB of memory, 219 GB free, WSL 3.0.5, 0 other Linux
+04:13:51 Microsoft Windows Server 2025 Datacenter build 26100, AMD64, 16 GB of memory, 146 GB free, WSL 3.0.5, 0 other Linux
   Rouh on Windows: one command. It checks this computer, switches WSL2 on, and starts Rouh in its own Linux.
-    [!] A preview: tested on automatic Windows machines, not yet on an ordinary PC. If it stops, tell us what it said: https://rouh.land/support/
+    If it stops, tell us what it said: https://rouh.land/support/
   
   Checking this computer
     [ok] Microsoft Windows Server 2025 Datacenter, build 26100
     [ok] 64-bit Intel or AMD processor
     [ok] 16 GB of memory; Rouh's Linux may use up to 8 GB
-    [ok] 219 GB of free disk
+    [ok] 146 GB of free disk
     [ok] Virtualisation is on
   
   What happens now
@@ -27,53 +27,19 @@
     [ok] WSL 3.0.5.0
   
   Getting Rouh's own Linux, and checking it
-    [ok] rouh.land's record of Rouh's Linux 20261226150721: signed with Rouh's key
+    [ok] rouh.land's record of Rouh's Linux 20261227013111: signed with Rouh's key
     Downloading 170 MB...
   System.Management.Automation.RemoteException
   #=#=#                                                                          
-                                                                             0.0%
-  #                                                                          2.0%
-  ##                                                                         3.6%
-  ####                                                                       5.9%
-  ######                                                                     9.3%
-  ########                                                                  11.8%
-  ###########                                                               15.3%
-  ############                                                              17.7%
-  ##############                                                            20.4%
-  ################                                                          22.3%
-  #################                                                         23.6%
-  ####################                                                      28.4%
-  #####################                                                     29.7%
-  ########################                                                  34.7%
-  #########################                                                 35.8%
-  ###########################                                               38.6%
-  #############################                                             41.3%
-  ###############################                                           44.2%
-  #################################                                         47.1%
-  ###################################                                       49.7%
-  ######################################                                    53.1%
-  #########################################                                 57.3%
-  ##########################################                                59.5%
-  #############################################                             63.0%
-  ##############################################                            65.3%
-  #################################################                         68.6%
-  ##################################################                        70.8%
-  ####################################################                      73.5%
-  ######################################################                    76.0%
-  #######################################################                   76.7%
-  ########################################################                  78.2%
-  ##########################################################                81.6%
-  ###########################################################               83.1%
-  #############################################################             85.9%
-  ###############################################################           88.5%
-  ###############################################################           88.6%
-  ################################################################          89.1%
-  ################################################################          90.1%
-  ###################################################################       94.1%
-  ####################################################################      95.2%
-  ######################################################################    98.1%
+  ##O#-#                                                                         
+  ######                                                                     9.0%
+  ##################                                                        25.9%
+  ############################                                              39.0%
+  #########################################                                 57.6%
+  ######################################################                    75.8%
+  ######################################################################    97.9%
   ######################################################################## 100.0%
-    [ok] Rouh's Linux 20261226150721 for x64, 170 MB: every byte matches its SHA-256
+    [ok] Rouh's Linux 20261227013111 for x64, 170 MB: every byte matches its SHA-256
     The operation completed successfully. 
     [ok] Rouh's Linux is in WSL as "Rouh", in D:\local\Rouh\wsl
   
@@ -106,11 +72,11 @@
     
     Checking what rouh.land hands out, before anything is installed
       ✓ rouh.land's release: signed with Rouh's key
-      ✓ rouh.land's newest tested code: signed with Rouh's key (bed3b15ec8)
+      ✓ rouh.land's newest tested code: signed with Rouh's key (cd49398470)
       ✓ Docker version 29.10.2, Compose 5.8.1
     
     Getting Rouh's updater
-      ✓ Rouh's updater at the signed, tested commit bed3b15ec8
+      ✓ Rouh's updater at the signed, tested commit cd49398470
     Made the settings file /home/rouh/rouh/.env.
     This machine is taken as not only for Rouh: your runs do not log in to it. Change it: rouh access
     
@@ -119,7 +85,7 @@
     The graphics card is given to Rouh's worker (/dev/dri, groups none); only the owner's own runs open it, while the switch is Unrestricted.
     The stack in use is the release's own.
     Started base 1.0.30 (release 20261227003333): every part is healthy
-    [ok] Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Sun 2026-12-27 04:07:06 UTC
+    [ok] Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Mon 2026-12-28 04:38:53 UTC
     [ok] Rouh is running (base 1.0.30, release 20261227003333, signature checked).
     The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine. If an earlier setup put it in, it waits for sudo to be taken out: run rouh update in a terminal.
     
@@ -130,56 +96,56 @@
   
   Rouh is running
     Open Rouh: http://127.0.0.1:8420/setup?code=...
-01:33:56 install.ps1 took 2 minutes
-01:33:56 PASS install.exit
+04:16:19 install.ps1 took 2 minutes
+04:16:19 PASS install.exit
   Rouh
-01:33:56 PASS install.distro
+04:16:19 PASS install.distro
     NAME    STATE           VERSION
   * Rouh    Running         2
-01:33:56 PASS install.wsl2
-01:33:56 PASS lockdown.no-windows-drives
+04:16:19 PASS install.wsl2
+04:16:20 PASS lockdown.no-windows-drives
   sh: 1: cmd.exe: not found
-01:33:56 PASS lockdown.no-interop
+04:16:20 PASS lockdown.no-interop
   sudo: a password is required
-01:33:56 PASS lockdown.no-general-sudo
+04:16:20 PASS lockdown.no-general-sudo
   degraded
-01:33:56 PASS linux.systemd
+04:16:20 PASS linux.systemd
   29.10.2
-01:33:57 PASS linux.docker
-01:33:57 PASS wslconfig
-01:33:57 PASS keep-running.task
-01:33:57 PASS page.from-windows
-  {"docker": true, "image": {"arch": "amd64", "built": "2026-12-26T15:07:59Z", "compose": "5.8.1-1~debian.13~trixie", "containerd": "2.4.3-1~debian.13~trixie", "debian": "13.7", "docker": "5:29.10.2-1~debian.13~trixie", "python": "3.13.5"}, "installed": true, "owner": false, "port": "8420", "release": {"level": "1.0.30", "line": "1.0", "version": 20261227003333}, "running": true, "schema": 1}
-01:34:00 PASS state.running-no-owner
+04:16:20 PASS linux.docker
+04:16:20 PASS wslconfig
+04:16:21 PASS keep-running.task
+04:16:21 PASS page.from-windows
+  {"docker": true, "image": {"arch": "amd64", "built": "2026-12-27T01:33:24Z", "compose": "5.8.1-1~debian.13~trixie", "containerd": "2.4.3-1~debian.13~trixie", "debian": "13.7", "docker": "5:29.10.2-1~debian.13~trixie", "python": "3.13.5"}, "installed": true, "owner": false, "port": "8420", "release": {"level": "1.0.30", "line": "1.0", "version": 20261227003333}, "running": true, "schema": 1}
+04:16:25 PASS state.running-no-owner
   http://127.0.0.1:8420/setup?code=...
-01:34:04 PASS setup.link-opens
+04:16:29 PASS setup.link-opens
   landlock 7
-01:34:04 PASS walls.landlock
+04:16:29 PASS walls.landlock
   10001
-01:34:04 PASS walls.worker
+04:16:29 PASS walls.worker
   enabled
-01:34:04 PASS timer.nightly
-01:34:04 SKIP ai.first-reply - nobody at the PC (-Yes)
-01:34:04 SKIP app - nobody at the PC (-Yes)
-01:34:04 Leaving it alone for 15 minutes
-01:49:04 PASS idle.still-up
-01:49:04 SKIP idle.same-chat - there was no first reply to look for
+04:16:29 PASS timer.nightly
+04:16:29 SKIP ai.first-reply - nobody at the PC (-Yes)
+04:16:29 SKIP app - nobody at the PC (-Yes)
+04:16:29 Leaving it alone for 15 minutes
+04:31:29 PASS idle.still-up
+04:31:29 SKIP idle.same-chat - there was no first reply to look for
     Up to date: base 1.0.30, release 20261227003333
     The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine. If an earlier setup put it in, it waits for sudo to be taken out: run rouh update in a terminal.
-01:49:06 PASS update
-01:49:06 SKIP update.same-chat - there was no first reply to look for
-01:49:06 SKIP back - a fresh install has one release, so there is none to go back to
-01:49:06 SKIP sleep.wake - not wanted on this PC
+04:31:31 PASS update
+04:31:31 SKIP update.same-chat - there was no first reply to look for
+04:31:32 SKIP back - a fresh install has one release, so there is none to go back to
+04:31:32 SKIP sleep.wake - not wanted on this PC
   {
-   "code": "ea415a58e59a595f43fea8c1a47810058706fe6e515094451aec180cf344363b",
-   "core-data": "014f8a2c4187d28c1bd32813677148915858bd6ee756f3f7de8c94c660266920",
+   "code": "c40ffb8d577cb36d6512a4aad373da765cb140e0ad4e3c2fa951ce2ba70677de",
+   "core-data": "18d61201c07d33f6607421379f371917f64b75b12547bfedef626a64604a0da4",
    "database_rows": "94860865ecbae750c4ec823f962d5e81e2b04b5db5bef4221071fd12c5c4079d",
    "database_tables": 314,
-   "extra": "a1c1182ce2ffb9b9095e469270b342d1a205cc8aad7ad64391dcf7e48c6cb9af",
-   "guard-state": "b62939952daa1e82721373d113c9b41e4193332fd2b5d287fba92fcb31817c04",
-   "keys": "1de939609e21a1496d0da7a9a48c71dd715ff40c100d20503d3c6ef44e73b21e",
-   "worker-home": "54e5db1bc99d86cedd4748d74453156907bbf359a6017803f3a18f7398ea9b51",
-   "workspace": "fc010c91511b9bc9ac6ee710ced2c82a4c2e88a656808fe596800a7d1272acb6"
+   "extra": "c0fa118b8bbd50a27e0eacd57f02febfcda7a302317e81db5296ae19882555fe",
+   "guard-state": "e18cbc6f0ac0a5b07ba3aac2de8ecd058c02b15fe1d679ea7e51b5aa143161e2",
+   "keys": "538431d1f7d06e0ca065e41978e12c137bf811a83a6df577699e9163712ead0d",
+   "worker-home": "5afb71e5917dabaf116f869abd771550e31208a8f012987815e92d3d0328216e",
+   "workspace": "6cae873ad67b5c4653ef39c7f41cd8299972835f954b0c8ca2bcf3bcfdf4f7cb"
   }
   
   Keeping a checked copy of your Rouh
@@ -202,7 +168,7 @@
     Saving the database, and checking it by restoring it once into a test database
     The database: 314 tables, checked
     Saving and checking your workspace, Rouh's own code, the libraries Rouh added, the keys it seals your logins with, its identity and data folder, its undo points, its agents' sign-ins
-    Kept, and checked: /home/rouh/rouh-kept/20261227-014912 (703.4 MB)
+    Kept, and checked: /home/rouh/rouh-kept/20261227-043138 (708.0 MB)
     
     Rouh is removed from this server
       · Rouh's containers, networks and volumes
@@ -212,27 +178,27 @@
       · /usr/local/bin/rouh
       · /home/rouh/rouh-core (the updater)
     
-    [ok] Kept, and checked: /home/rouh/rouh-kept/20261227-014912
+    [ok] Kept, and checked: /home/rouh/rouh-kept/20261227-043138
     To bring it back: curl -fsSL https://rouh.land/install.sh | sh, and choose Bring back your Rouh.
     The operation completed successfully. 
-    [ok] Kept: D:\local\Rouh\Kept\Rouh-kept-20261227-014937.tar
+    [ok] Kept: D:\local\Rouh\Kept\Rouh-kept-20261227-043208.tar
   
   Rouh is removed from this computer
     Install it again with irm https://rouh.land/install.ps1 | iex, and it brings your Rouh back.
     WSL itself, your own Linux and .wslconfig stay as they are.
-01:49:49 PASS keep.saved
+04:32:21 PASS keep.saved
   Rouh on Windows: one command. It checks this computer, switches WSL2 on, and starts Rouh in its own Linux.
-    [!] A preview: tested on automatic Windows machines, not yet on an ordinary PC. If it stops, tell us what it said: https://rouh.land/support/
+    If it stops, tell us what it said: https://rouh.land/support/
   
   Checking this computer
     [ok] Microsoft Windows Server 2025 Datacenter, build 26100
     [ok] 64-bit Intel or AMD processor
     [ok] 16 GB of memory; Rouh's Linux may use up to 8 GB
-    [ok] 218 GB of free disk
+    [ok] 144 GB of free disk
     [ok] Virtualisation is on
   
   What happens now
-    - Bring back your Rouh, kept when it was uninstalled: Rouh-kept-20261227-014937.tar
+    - Bring back your Rouh, kept when it was uninstalled: Rouh-kept-20261227-043208.tar
     - Set WSL to stay up while you are signed in, with a memory cap
     - Start Rouh: about 2 GB, about 5 minutes the first time
     - Open Rouh's setup in your browser, on this computer only
@@ -277,17 +243,17 @@
     
     Checking what rouh.land hands out, before anything is installed
       ✓ rouh.land's release: signed with Rouh's key
-      ✓ rouh.land's newest tested code: signed with Rouh's key (bed3b15ec8)
+      ✓ rouh.land's newest tested code: signed with Rouh's key (cd49398470)
       ✓ Docker version 29.10.2, Compose 5.8.1
     
     Getting Rouh's updater
-      ✓ Rouh's updater at the signed, tested commit bed3b15ec8
+      ✓ Rouh's updater at the signed, tested commit cd49398470
     
     A kept Rouh is on this server
-    Saved 20261227-014912, when Rouh was uninstalled with Keep my data: 314 tables of memory, your workspace, its code and keys.
+    Saved 20261227-043138, when Rouh was uninstalled with Keep my data: 314 tables of memory, your workspace, its code and keys.
     
       B  Bring back your Rouh (recommended): the same Rouh, as itself.
-      F  Start fresh: a new Rouh. The kept copy stays in /home/rouh/rouh-kept/20261227-014912.
+      F  Start fresh: a new Rouh. The kept copy stays in /home/rouh/rouh-kept/20261227-043138.
     
     
     Bringing back your Rouh
@@ -297,7 +263,7 @@
     Checking the kept copy
     Putting back your workspace, Rouh's own code, the libraries Rouh added, the keys it seals your logins with, its identity and data folder, its undo points, its agents' sign-ins
     Putting back Rouh's database
-    Your Rouh is back: 7 volumes and the database (314 tables), from /home/rouh/rouh-kept/20261227-014912
+    Your Rouh is back: 7 volumes and the database (314 tables), from /home/rouh/rouh-kept/20261227-043138
     
     Starting Rouh (the first time downloads about 2 GB)
     Downloading Rouh: base 1.0.30, release 20261227003333
@@ -306,7 +272,7 @@
     refused: Rouh's own stack file could not be read. Compose could not read it: stat /home/rouh/rouh/.env: permission denied
     The stack in use is the release's own, because Rouh's own was refused.
     Started base 1.0.30 (release 20261227003333): every part is healthy
-    [ok] Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Sun 2026-12-27 04:07:06 UTC
+    [ok] Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Mon 2026-12-28 04:38:53 UTC
     [ok] Rouh is running (base 1.0.30, release 20261227003333, signature checked).
     The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine. If an earlier setup put it in, it waits for sudo to be taken out: run rouh update in a terminal.
     
@@ -317,21 +283,21 @@
   
   Rouh is running
     Open Rouh: http://127.0.0.1:8420/setup?code=...
-01:53:53 PASS keep.bring-back
-  bf188ff266934e7e92778cc5f2b7e771
+04:36:55 PASS keep.bring-back
+  13eddf300e9d4d4888a263d8c8c47b82
   {
-   "code": "f580d921c154290228ec6ea5c886987ec922620af592118f2fcb866f01447065",
-   "core-data": "fecbe8143337c258f1d764f018ab23dbef3da6643d04c7feaa97367daea3a2b1",
+   "code": "f3e02a2dc78fa549c91cef35e04e86a0ffe010bcc9f7719bea698442705fe118",
+   "core-data": "409722726a139ea3178762b4bffe396d42a628c85960912ad881bed4484d5b1d",
    "database_rows": "94860865ecbae750c4ec823f962d5e81e2b04b5db5bef4221071fd12c5c4079d",
    "database_tables": 314,
-   "extra": "a1c1182ce2ffb9b9095e469270b342d1a205cc8aad7ad64391dcf7e48c6cb9af",
-   "guard-state": "bc459bba818c07a88c638d841593caa7fd954f69e5e5648ed48b492aa68698fa",
-   "keys": "f247a0216cd76856f74f149d1513fc8933fa64af884978ac67b7dc2146fd209b",
-   "worker-home": "f90e429381c437ed9a1163c0d0f6699423ac6c38070332013a00584ad76f44f8",
-   "workspace": "fc010c91511b9bc9ac6ee710ced2c82a4c2e88a656808fe596800a7d1272acb6"
+   "extra": "c0fa118b8bbd50a27e0eacd57f02febfcda7a302317e81db5296ae19882555fe",
+   "guard-state": "72bd5d03b6dffb26945e5caf31d9c802e54a09610094c07d1814f69856ae3ef5",
+   "keys": "88dc933636709f3d7130dad9c4ca5cb4b8da3a70cb34135f0755abbc98b864d5",
+   "worker-home": "f1f6ac6e1ad07c9eccbd2deec19d82d59c077ccf6ec554e31415c4609f492813",
+   "workspace": "6cae873ad67b5c4653ef39c7f41cd8299972835f954b0c8ca2bcf3bcfdf4f7cb"
   }
-01:53:57 PASS keep.same-rouh
-01:53:57 SKIP keep.same-chat - there was no first reply to look for
+04:37:01 PASS keep.same-rouh
+04:37:01 SKIP keep.same-chat - there was no first reply to look for
   261 objects imported automatically (use -v 2 for details).
   
   {"owner": false, "reply": ""}
@@ -340,6 +306,6 @@
     [!] rouh.land was not told, because Rouh was not running or is an older one. To let its address go, remove this Rouh on rouh.land, under Your Rouhs. If it had no rouh.land account, there is nothing to do.
     Your rouh.land account is still there; delete it on rouh.land if you want.
     WSL itself, your own Linux and .wslconfig stay as they are.
-01:54:07 PASS wipe
-01:54:09 PASS pc.as-before
-01:54:09 23 passed, 0 failed, 7 skipped
+04:37:14 PASS wipe
+04:37:16 PASS pc.as-before
+04:37:16 23 passed, 0 failed, 7 skipped
