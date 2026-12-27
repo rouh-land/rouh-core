@@ -949,7 +949,7 @@ wheels = [
 
 [[package]]
 name = "rouh"
-version = "1.32.37"
+version = "1.32.39"
 source = { virtual = "." }
 dependencies = [
     { name = "anthropic" },

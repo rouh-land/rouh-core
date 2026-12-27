@@ -6,6 +6,21 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.32.39 - 27 December 2026
+
+Commit `84063b75c974`.
+
+- Name days for everybody: each contact keeps the calendar of the country they are from
+
+## Rouh 1.32.38 - 27 December 2026
+
+Commit `3db724dda9e3`.
+
+- Name days in the morning brief, with the birthdays
+- Changelog: Rouh 1.32.37 [skip ci]
+- A chat opens and stays at its end, the line being read stays still, and Send never does nothing
+- Rouh base 1.0.31: protected core 1.3.1, the recovery page in the phone app
+
 ## Rouh 1.32.37 - 27 December 2026
 
 Commit `78cfdde2cc53`.
