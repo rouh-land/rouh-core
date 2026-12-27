@@ -90,9 +90,7 @@ jobs:
       - name: From the public download to the setup page, and off again
         shell: powershell
         run: |
-          $d = if (Test-Path D:\) { 'D:' } else { $env:RUNNER_TEMP }
-          New-Item -ItemType Directory -Force "$d\local" | Out-Null
-          $env:LOCALAPPDATA = "$d\local"
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\release-check\app-from-the-public.ps1 -What ${{ matrix.what }} -Out "$env:GITHUB_WORKSPACE\app-check"
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

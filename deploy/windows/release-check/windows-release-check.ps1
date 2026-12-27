@@ -1,5 +1,5 @@
-# The Windows release check (task 186): what a real Windows 11 computer proves, before Windows
-# stops being a preview on rouh.land and again for each release. It goes on to a first AI reply in the chat, which
+# The Windows release check (task 186): what a real Windows 11 computer proves,
+# for each release. It goes on to a first AI reply in the chat, which
 # a person sets up in the browser as anybody would. In PowerShell, not as administrator:
 #
 #   irm https://raw.githubusercontent.com/rouh-land/rouh-core/main/deploy/windows/release-check/windows-release-check.ps1 -OutFile "$env:TEMP\rouh-check.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\rouh-check.ps1"
@@ -287,7 +287,8 @@ function SignedByUs([string]$file) {
 function RemoveApp {
     AppProcess | Stop-Process -Force -ErrorAction SilentlyContinue
     $e = AppEntry
-    if ($e -and $e.PSChildName -match '^\{') { $null = Start-Process msiexec.exe -ArgumentList '/x', $e.PSChildName, $(if ($standIn) { '/qn' } else { '/passive' }), '/norestart' -Wait -PassThru }
+    # Silently: its own uninstaller then asks nothing about Rouh, which this check looks at next.
+    if ($e -and "$($e.UninstallString)" -match '^"?(.+?uninstall\.exe)"?') { $null = Start-Process $Matches[1] -ArgumentList '/S' -Wait -PassThru; for ($n = 0; $n -lt 30 -and (AppEntry); $n++) { Start-Sleep 1 } }
     foreach ($p in @(AppRun)) { Remove-ItemProperty $p.At -Name $p.Name -ErrorAction SilentlyContinue }
     return $null -eq (AppEntry) -and @(AppRun).Count -eq 0
 }
@@ -295,12 +296,12 @@ function CheckApp {
     $folder = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue).'{374DE290-123F-4565-9164-39C4925E467B}'
     $folder = if ($env:ROUH_CHECK_DOWNLOADS) { $env:ROUH_CHECK_DOWNLOADS } elseif ($folder) { [Environment]::ExpandEnvironmentVariables($folder) } else { Join-Path $env:USERPROFILE 'Downloads' }
     if (-not $standIn) {
-        Say "Last thing with you here, about two minutes: the Windows app.`n  1. Download it at https://rouh.land/start/#windows (the button Download Rouh for Windows) and open the file.`n  2. If Windows warns, read what it says, then More info, Run anyway. Click through to Finish.`n  3. Start ""Rouh for Windows"" from the Start menu if it did not start by itself."
+        Say "Last thing with you here, about two minutes: the Windows app.`n  1. Download it at https://rouh.land/start/#windows (the button Download Rouh for Windows) and open the file, Rouh-Setup.exe.`n  2. If Windows warns, read what it says, then More info, Run anyway. The app opens by itself."
         if ((Read-Host 'Press Enter when it runs, or type S to leave this out') -match '^s') { Skip 'app' 'left out by the person'; return }
     }
-    $msi = @(Get-ChildItem $folder -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^Rouh-for-Windows-.*\.msi$' } | Sort-Object LastWriteTime -Descending)[0]
-    if ($null -eq $msi) { Skip 'app.download-signed' 'no Rouh-for-Windows file in Downloads' }
-    else { Check 'app.download-signed' { SignedByUs $msi.FullName } "$($msi.Name) is not signed by TwoGears EOOD through Microsoft, with a timestamp" }
+    $setup = @(Get-ChildItem $folder -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^Rouh-Setup(-Arm)?( ?\(\d+\))?\.exe$' } | Sort-Object LastWriteTime -Descending)[0]
+    if ($null -eq $setup) { Skip 'app.download-signed' 'no Rouh-Setup file in Downloads' }
+    else { Check 'app.download-signed' { SignedByUs $setup.FullName } "$($setup.Name) is not signed by TwoGears EOOD through Microsoft, with a timestamp" }
     $e = AppEntry
     if ($null -eq $e) { Fail 'app.installed' "$appName is not among Windows' installed apps"; return }
     Pass 'app.installed'
@@ -312,7 +313,7 @@ function CheckApp {
     if (-not $standIn) {
         if (Ask 'Did Windows show a warning before it installed?') { Note 'app: Windows warned before the install' } else { Note 'app: Windows did not warn' }
         if (Ask "Press Rouh's icon by the clock (perhaps behind the small arrow). Does its menu say Rouh is running?") { Pass 'app.icon-and-menu' } else { Fail 'app.icon-and-menu' 'the person did not see it' }
-        Say '  Removing the app again; Windows asks for your yes once more.'
+        Say '  Removing the app again.'
     } else { Skip 'app.icon-and-menu' 'only a person can see it' }
     Check 'app.removed' { RemoveApp } 'the app is still installed'
     Check 'app.rouh-still-up' { WaitAnswers 120 } 'Rouh stopped answering after the app was removed'

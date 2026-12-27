@@ -3,8 +3,9 @@
 #
 #   -What clean    WSL taken off as on a new computer; the download, its signature, the install; the app by itself
 #                  switches WSL on and takes Rouh to its setup page; then all of it removed
-#   -What update   the version before the newest, installed; it offers the newest, "Install" is pressed, and the same
-#                  Rouh answers afterwards. Passes at once while there is no version before
+#   -What update   the version before the newest: it refuses a newer one with a wrong signature, sets Rouh up, and then
+#                  takes the newest by itself, with nothing pressed and no administrator, the same Rouh answering on.
+#                  Passes at once while there is no version before
 #   -What install  the download, its signature, the install, the app running, removed (Arm, which has no WSL2 at GitHub)
 #
 # result.json in -Out: ok, failed_step, said, version, seconds. Screenshots beside it, for a person.
@@ -34,10 +35,9 @@ function Wait([int]$seconds, [scriptblock]$test) {
     while ((Get-Date) -lt $till) { try { if (& $test) { return $true } } catch { $null = $_ }; Start-Sleep 5 }
     return $false
 }
-function Entry {
-    @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Rouh for Windows' })[0]
-}
+# Installed for one person: nothing of it may be the whole computer's, which would need an administrator.
+$home1 = "$env:LOCALAPPDATA\Rouh for Windows"; $log = "$env:LOCALAPPDATA\Rouh\app-updates.log"
+function Entry { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Rouh for Windows' -ErrorAction SilentlyContinue }
 function App { @(Get-Process -Name 'rouh-windows', 'Rouh for Windows' -ErrorAction SilentlyContinue) }
 function Signed([string]$file) {
     $g = Get-AuthenticodeSignature -LiteralPath $file
@@ -45,21 +45,21 @@ function Signed([string]$file) {
     $g.Status -eq 'Valid' -and $null -ne $g.TimeStamperCertificate -and $g.SignerCertificate.Subject -match 'O=TwoGears EOOD' -and $g.SignerCertificate.Issuer -match 'O=Microsoft Corporation'
 }
 function Fetch([string]$address) {
-    $to = "$Out\get\$([guid]::NewGuid().ToString('N').Substring(0, 6)).msi"; New-Item -ItemType Directory -Force "$Out\get" | Out-Null
+    $to = "$Out\get\$([guid]::NewGuid().ToString('N').Substring(0, 6)).exe"; New-Item -ItemType Directory -Force "$Out\get" | Out-Null
     & curl.exe -fsSL --retry 3 --max-time 300 -A $agent -o $to $address
     Need ($LASTEXITCODE -eq 0) "the download of $address stopped (curl said $LASTEXITCODE)"
     Say "$address -> $((Get-Item $to).Length) bytes, SHA-256 $((Get-FileHash $to).Hash.ToLower())"
     return $to
 }
-function Install([string]$msi) {
-    $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$Out\msi.log`"" -Wait -PassThru
-    Need ($p.ExitCode -eq 0) "Windows' installer said $($p.ExitCode)"
-    $e = Entry; Need $e 'the app is not among the installed apps'
-    Say "installed: $($e.DisplayName) $($e.DisplayVersion), $($e.Publisher)"
+# As a person does: the file is opened with no words after it. It asks nothing, and the app opens by itself.
+function Install([string]$setup) {
+    Start-Process $setup
+    Need (Wait 120 { (Entry) -and (App).Count -gt 0 }) 'the setup file did not end with the app open'
+    $e = Entry; Say "installed: $($e.DisplayName) $($e.DisplayVersion), $($e.Publisher), and the app is open"
     return $e.DisplayVersion
 }
 function StartApp {
-    $exe = @(Get-ChildItem "$env:ProgramFiles\Rouh for Windows" -Filter *.exe)[0].FullName
+    $exe = @(Get-ChildItem $home1 -Filter *.exe | Where-Object Name -ne 'uninstall.exe')[0].FullName
     Need (Signed $exe) 'the installed program is not signed by TwoGears EOOD'
     Start-Process $exe
     Need (Wait 60 { (App).Count -gt 0 }) 'the app did not start'
@@ -99,9 +99,10 @@ function RemoveAll {
     App | Stop-Process -Force -ErrorAction SilentlyContinue
     $ps1 = Join-Path $env:LOCALAPPDATA 'Rouh\rouh.ps1'
     if (Test-Path $ps1) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 uninstall -Wipe -Yes | ForEach-Object { Say "  $_" } }
-    $e = Entry
-    $p = Start-Process msiexec.exe -ArgumentList '/x', $e.PSChildName, '/qn', '/norestart' -Wait -PassThru
-    Need ($p.ExitCode -eq 0 -and -not (Entry)) "the app is still installed (Windows' installer said $($p.ExitCode))"
+    $null = Start-Process "$home1\uninstall.exe" -ArgumentList '/S' -Wait -PassThru
+    Need (Wait 60 { -not (Entry) -and -not (Test-Path "$home1\rouh-windows.exe") }) 'the app is still installed'
+    $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    Need (-not ($run.PSObject.Properties | Where-Object { "$($_.Value)" -match 'Rouh for Windows' })) 'the app would still start at sign-in'
     Need (-not ((Wsl '--list', '--quiet') -contains 'Rouh')) "Rouh's Linux is still there"
 }
 # A button in the app's own dialog, pressed: by its window's own click, wherever another window lies over it, and with
@@ -147,26 +148,42 @@ try {
             Need (-not (Test-Path 'C:\Program Files\WSL\wsl.exe')) 'WSL is still there'
         }
         Step 'the download'
-        $from = if ($What -eq 'update') { "$site/windows/download/Rouh-for-Windows-$before-x64.msi" } elseif ($arm) { "$site/windows/download/arm" } else { "$site/windows/download/latest" }
-        $msi = Fetch $from
+        # What a person downloads may be older than the newest: the app then brings itself up to date, before it asks anything.
+        $setup = Fetch $(if ($What -eq 'update') { "$site/windows/app/$before/Rouh-Setup.exe" } elseif ($arm) { "$site/windows/download/arm" } else { "$site/windows/download/latest" })
         Step 'its signature'
-        Need (Signed $msi) 'the download is not signed by TwoGears EOOD through Microsoft, with a timestamp'
-        Step 'the install'
-        $v = Install $msi
-        Need ($v -eq $(if ($What -eq 'update') { $before } else { $new })) "it installed $v"
-        Step 'the app starts'
-        StartApp
-        if ($What -eq 'install') { Start-Sleep 20; Need ((App).Count -gt 0) 'the app did not stay up'; Shot 'running' }
-        else { Step 'the setup page, by itself'; SetUp }
+        Need (Signed $setup) 'the download is not signed by TwoGears EOOD through Microsoft, with a timestamp'
         if ($What -eq 'update') {
-            Step 'the offer of the newer version'
-            Need (Wait 300 { Press 'A newer Rouh for Windows is ready' 'Install' }) 'the app did not offer the newer version'
-            Step 'the newer version, installed by the app'
-            $ok = Wait 300 { (Entry).DisplayVersion -eq $new }
+            Step 'a newer version with a wrong signature, refused'
+            # rouh.land's wrong.json offers a version 999 whose signature is another file's.
+            # Installed with /S, which does not open the app, so that its first look is at this one.
+            $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru; Need ($p.ExitCode -eq 0) "the setup file said $($p.ExitCode)"
+            $env:ROUH_UPDATE_FROM = "$site/windows/app/wrong.json"; StartApp
+            Need (Wait 90 { (Get-Content $log -ErrorAction SilentlyContinue) -match '999\.0\.0 was not installed' }) 'the app did not say that it refused the wrong one'
+            Get-Content $log | ForEach-Object { Say "  $_" }
+            Start-Sleep 5; Need ((Entry).DisplayVersion -eq $before) "it is $((Entry).DisplayVersion) after a wrong signature"
+            Need ((App).Count -gt 0) 'the app stopped after refusing'
+            Step 'the setup page, by the version before'
+            SetUp
+            Step 'the newer version, by itself'
+            $env:ROUH_UPDATE_FROM = ''; App | Stop-Process -Force; $page = Page; Say "Rouh answers before: $page"
+            $down = 0; $t = Get-Date
+            StartApp
+            $ok = $false
+            while (((Get-Date) - $t).TotalSeconds -lt 120 -and -not $ok) { if (-not (Page)) { $down++ }; $ok = (Entry).DisplayVersion -eq $new -and (App).Count -gt 0; Start-Sleep 1 }
             Shot 'updated'; Need $ok "it is still $((Entry).DisplayVersion)"
-            Need (Wait 120 { (App).Count -gt 0 }) 'the newer version did not start'
-            Need (Wait 180 { Page }) 'Rouh stopped answering after the update'
+            Say "it is $new after $([int]((Get-Date) - $t).TotalSeconds) seconds, with nothing pressed; Rouh did not answer $down times"
+            Get-Content $log | ForEach-Object { Say "  $_" }
+            Start-Sleep 60; Need ((App).Count -eq 1) "$((App).Count) copies of the app run after the update"
+            Need (Page) 'Rouh stopped answering after the update'
+            $s = RouhState; Need ($s.running) 'Rouh is not running after the update'
             Need (Signed (App)[0].Path) 'the newer program is not signed by TwoGears EOOD'
+        } else {
+            Step 'the setup file, opened'
+            Say "it installed $(Install $setup)"
+            Need (Wait 90 { (Entry).DisplayVersion -eq $new -and (App).Count -gt 0 }) "it did not bring itself to $new; it is $((Entry).DisplayVersion)"
+            Say "the app is $new"; Need (Signed (App)[0].Path) 'the installed program is not signed by TwoGears EOOD'
+            if ($What -eq 'install') { Start-Sleep 20; Need ((App).Count -gt 0) 'the app did not stay up'; Shot 'running' }
+            else { Step 'the setup page, by itself'; SetUp }
         }
         Step 'removed again'
         RemoveAll

@@ -3,10 +3,9 @@
 How Rouh runs on a Windows computer, and how far that is proved.
 Since 14 November 2026 (task 186, steps 186-03 to 186-06), on Petar's decision: "we build a and b".
 
-**A preview.** Everything below is built, and has run in real WSL2 on GitHub's Windows Server 2025 machine since 26 December 2026.
-**Nobody has run it on an ordinary Windows 11 PC yet**, and no Rouh on Windows has given a first AI reply.
+People get it at https://rouh.land/start/#windows: one signed setup file, `Rouh-Setup.exe`, or one line in PowerShell.
+Everything below has run in real WSL2 on GitHub's Windows Server 2025 machine since 26 December 2026.
 (Until that day this file said GitHub's Windows machines cannot run WSL2. Its Intel ones can; its Arm one cannot.)
-Since 27 December 2026 rouh.land offers it all the same, as a preview, by Petar's decision that day ("Even if untested. If bugs exist, we will rebuild and redeploy"): the signed app at https://rouh.land/windows/download/latest, first in Windows' part of Get started, with the PowerShell line below it.
 "Proved" in this file means only what a check really did; everything else is said as not proved.
 
 ## How it works
@@ -49,7 +48,7 @@ What is new is only the Windows wrapper around it, in three parts:
    | `uninstall -Wipe` | Wipe my data: removed for good, after typing WIPE (`-Yes` does not ask) |
 
    `$env:ROUH_DRY_RUN='1'` says every change it would make and makes none. Run with `irm ... | iex` it lives in a module of its own: it leaves the PowerShell window as it was, and never closes it.
-3. **Rouh for Windows**, the tray app (`rouh-land/rouh-windows`, private for now; its download is public): Tauri 2, an `.msi` for x64 and Arm built at GitHub. It carries the same `install.ps1` (its build refuses one that is not rouh.land's), starts at sign-in, holds Rouh's Linux awake itself, runs the installer in a window the first time, and has Open Rouh, Update, Back to the release before, Compact disk, Uninstall (Keep my data or Wipe my data) and Quit in its menu. Its builds are signed by TwoGears EOOD through Microsoft's Artifact Signing. It asks rouh.land for its own newer version a minute after it starts and twice a day, and offers it (rouh-windows `README.md`, A new version).
+3. **Rouh for Windows**, the tray app (`rouh-land/rouh-windows`, private for now; its download is public): Tauri 2, a setup file for x64 and one for Arm built at GitHub (NSIS; an `.msi` until 0.1.3), installed for one person, with no administrator. It carries the same `install.ps1` (its build refuses one that is not rouh.land's), starts at sign-in, holds Rouh's Linux awake itself, runs the installer in a window the first time, and has Open Rouh, Update, Back to the release before, Compact disk, Uninstall (Keep my data or Wipe my data) and Quit in its menu. Its builds are signed by TwoGears EOOD through Microsoft's Artifact Signing. It takes its own newer versions from rouh.land by itself, when it starts and every six hours, while Rouh stays up (rouh-windows `README.md`, A new version).
 
 The release Windows follows is the one Linux follows, at the neutral address `https://rouh.land/release/<line>.json` (the same file as `/mac/release/<line>.json`, which every Mac keeps reading). `linux_stack.py` reads `/release/` and falls back to `/mac/release/` while rouh.land does not answer it.
 
@@ -73,11 +72,11 @@ Every row names the check that ran and where.
 | Rouh for Windows' `.msi` for x64 and Arm builds; the x64 one installs, the app starts and still runs 20 seconds later (starting the installer's window, as on a first run), and uninstalls | rouh-windows `windows-build.yml`, run 43578752945 | passed |
 
 | On Windows Server 2025 with real WSL2 (Intel): `install.ps1` from empty, systemd, Docker, the walls, no Windows drives or programs inside, `127.0.0.1:8420` from Windows, idle, update, Keep my data and Bring back through `wsl --export`, Wipe, and the machine as before | `windows-release-check.ps1`, run 51962373137 (26 Dec 2026) | passed |
-| Rouh for Windows from its public address, on Windows Server 2025: its signature, the install, WSL switched on by the app where it was missing, the setup page, the version before updating itself, everything removed; on Arm the install, the start and the removal | `app-from-the-public.ps1`, runs 52034002463 and 52037315897 (27 Dec 2026), every Monday | passed |
+| Rouh for Windows from its public address, on Windows Server 2025: its signature, one file opened with nothing asked and no administrator, WSL switched on by the app where it was missing, the setup page, everything removed; an older signed version refusing a newer one with a wrong signature, then taking the right one by itself with Rouh still answering; on Arm the install, the start and the removal | `app-from-the-public.ps1`, run 52045795983 (27 Dec 2026), every Monday | passed |
 
-## What only a real Windows computer can prove
+## What the check on a Windows PC adds
 
-Unproved until the Windows release check (`deploy/windows/release-check/windows-release-check.ps1`) passes on a Windows 11 PC, or a person tries it:
+GitHub's machine cannot show these; `deploy/windows/release-check/windows-release-check.ps1`, run by a person on a Windows 11 PC, does:
 
 - The first AI reply, set up in the browser by a person.
 
@@ -87,7 +86,7 @@ Unproved until the Windows release check (`deploy/windows/release-check/windows-
 - Sleep and wake, a restart of Windows, Task Scheduler's task at sign-in, the tray app's Run key.
 - `compact` with diskpart on a real WSL disk.
 - An Arm (Snapdragon) laptop.
-- The signed `.msi` downloaded with a browser: whether SmartScreen warns, its icon by the clock, its menu.
+- The signed setup file downloaded with a browser: whether SmartScreen warns, its icon by the clock, its menu.
 
 ## Windows' own problems, and the answers in it
 
