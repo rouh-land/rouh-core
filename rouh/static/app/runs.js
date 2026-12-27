@@ -20235,6 +20235,56 @@ function musicMark() {
 // What `musicpage.js` is handed: closing the layer.
 window.RouhMusicHost = { close: musicClose };
 
+/* ------------------------------------------------------------------ birthdays
+
+   Birthdays and name days (`rouh/greetings.py`), at `/birthdays`, one person's day at `/birthdays/<n>` and
+   who Rouh writes for at `/birthdays/people`, drawn by `greetingspage.js`. This is the layer's side. */
+
+var GREETINGS = { open: false, view: '' };
+
+function greetingsViewing() { return GREETINGS.open; }
+function greetingsAddress() { return '/birthdays' + (GREETINGS.view ? '/' + GREETINGS.view : ''); }
+
+/** @param {string} [view] '' for the list, one day's number, or 'people' */
+function greetingsOpen(view) {
+  if (ORBX.open) orbExpand(false);
+  GREETINGS.view = String(view || '');
+  if (window.RouhGreetings) window.RouhGreetings.shown(GREETINGS.view);
+  if (GREETINGS.open) {
+    showLayer('greetingsView');
+    addrTouch();
+    return;
+  }
+  GREETINGS.open = true;
+  showLayer('greetingsView');
+  greetingsMark();
+  if (!narrow()) $('greetingsView').focus({ preventScroll: true });
+}
+
+function greetingsClose() {
+  if (!GREETINGS.open) return;
+  GREETINGS.open = false;
+  GREETINGS.view = '';
+  if (window.RouhGreetings) window.RouhGreetings.hidden();
+  showLayer(null);
+  greetingsMark();
+}
+
+function greetingsMark() {
+  var b = $('nav-greetings');
+  if (!b) return;
+  b.classList.toggle('on', GREETINGS.open);
+  if (GREETINGS.open) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+}
+
+// What `greetingspage.js` is handed.
+window.RouhGreetingsHost = { close: greetingsClose, go: greetingsOpen };
+
+(function () {
+  var x = $('greetingsClose');
+  if (x) x.addEventListener('click', function () { greetingsClose(); });
+})();
+
 /* ------------------------------------------------------------------ ideas
 
    Things Rouh can do for the person, at `/ideas`, and one idea's sheet at `/ideas/<id>`, drawn by
@@ -21232,7 +21282,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,
-  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
+  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, greetingsAddress, greetingsClose, greetingsOpen, greetingsViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
   APPROVALS, approvalsClose, approvalsOpen, approvalsViewing,
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,

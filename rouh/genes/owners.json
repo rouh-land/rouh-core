@@ -8202,6 +8202,21 @@
     "rouh/hold_help.json"
    ]
   },
+  "greetings": {
+   "name": "Birthdays",
+   "what": "A ready birthday or name day message for each person who matters, to copy and send yourself, present ideas for the family, and a notification on the day; who matters is worked out from who you are really in touch with.",
+   "files": [
+    "rouh/greetings.py",
+    "rouh/greetings_words.py",
+    "rouh/greetings_ideas.py",
+    "rouh/closeness.py",
+    "rouh/web/greetings.py",
+    "rouh/models/greetings.py",
+    "rouh/static/greetingspage.*",
+    "designs/greetings/**",
+    "rouh/genes/manifests/greetings.json"
+   ]
+  },
   "ideas": {
    "name": "Ideas",
    "what": "A page of things Rouh can do for the person, each in Rouh's own words: each idea shows what you get, what Rouh needs and its state, and starts in a chat with one press; Not for me hides it.",

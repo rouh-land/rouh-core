@@ -1,0 +1,127 @@
+/* Birthdays and name days (`greetingspage.js`, `rouh/greetings.py`), at /birthdays: every style of the page is
+   here, under the prefix `gree-`. Colours come from Rouh's tokens (app.css). The message is the biggest thing. */
+
+.gree-view { --gree-max: 720px; --gree-hover: rgba(255, 255, 255, 0.045); }
+.gree-view:focus { outline: none; }
+.gree-wrap { flex: 1 1 0; min-height: 0; display: flex; }
+.gree-body { flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 5px 128px; }
+.gree-page { display: grid; gap: 32px; max-width: var(--gree-max); grid-template-columns: minmax(0, 1fr); }
+.gree-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+
+.gree-lede { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 650; color: var(--text); text-wrap: balance; }
+.gree-page h2 { margin: 0 0 6px; font-size: 16px; font-weight: 650; color: var(--text); }
+.gree-small { margin: 0; font-size: 14px; line-height: 1.5; color: var(--dim); }
+
+/* ---- a person and their message, in a list ---- */
+.gree-list { list-style: none; margin: 0; padding: 0; }
+.gree-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center;
+  padding: 14px 0; border-top: 1px solid var(--line-soft); }
+.gree-list > .gree-row:first-child { border-top: 0; }
+.gree-who { min-width: 0; font-size: 14px; line-height: 1.4; color: var(--dim); }
+.gree-name { display: inline-flex; align-items: center; min-height: 44px; margin: -11px 0; padding: 0; border: 0; background: none; font: inherit;
+  font-weight: 600; color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere;
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.gree-name:hover { text-decoration-color: currentColor; }
+.gree-fname { font-weight: 600; font-size: 15px; color: var(--text); }
+.gree-words { margin: 0; font-size: 18px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.gree-row .gree-btn { grid-column: 2; grid-row: 1 / span 2; }
+.gree-row.plain { grid-template-columns: minmax(0, 1fr) auto; }
+.gree-row.plain .gree-btn { grid-row: 1; }
+
+.gree-lede + .gree-list { margin-top: -20px; }
+
+/* ---- buttons ---- */
+.gree-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px;
+  padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: border-color .15s, background-color .15s, transform .15s; }
+.gree-btn:hover { border-color: var(--dim); }
+.gree-btn:active { transform: scale(0.97); }
+.gree-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.gree-btn.primary:hover { filter: brightness(1.08); }
+.gree-btn.quiet { border-color: transparent; background: transparent; color: var(--dim); padding: 0 12px; }
+.gree-btn.quiet:hover { color: var(--text); background: var(--gree-hover); }
+.gree-btn[hidden] { display: none; }
+.gree-btn:disabled { opacity: .6; cursor: default; }
+.gree-view :is(button, a, input, textarea, summary):focus-visible, .gree-seg input:focus-visible + span {
+  outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A way on, not a caption: underlined as a name is. */
+.gree-btn.on { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; color: var(--text); }
+.gree-foot { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: -12px; }
+
+/* ---- one person's day ---- */
+.gree-back { justify-self: start; margin: -4px 0 -20px -12px; }
+.gree-head h2 { margin: 0; font-size: 24px; line-height: 1.25; }
+.gree-letter { display: grid; gap: 14px; }
+.gree-letter textarea { width: 100%; min-height: 104px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 21px; line-height: 1.4; resize: none; overflow: hidden;
+  field-sizing: content; }
+.gree-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.gree-acts .main { min-width: 168px; }
+
+/* ---- present ideas ---- */
+.gree-ideas { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
+.gree-idea { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  background: var(--panel); }
+.gree-idea img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; }
+.gree-idea > div { display: grid; gap: 6px; padding: 14px 14px 6px; align-content: start; grid-template-rows: auto auto 1fr auto; }
+.gree-idea h3 { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
+.gree-idea p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--dim); }
+.gree-idea .price { color: var(--text); }
+.gree-idea a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--accent); overflow-wrap: anywhere; }
+
+/* ---- who counts ---- */
+.gree-letter #greeSaid:empty { display: none; }
+.gree-seg { display: inline-flex; justify-self: start; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 2px; margin: 0; }
+.gree-seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.gree-seg label { position: relative; cursor: pointer; }
+.gree-seg input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.gree-seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px;
+  color: var(--dim); white-space: nowrap; }
+.gree-seg input:checked + span { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.gree-why { display: grid; gap: 10px; justify-items: start; padding-top: 20px; border-top: 1px solid var(--line-soft); }
+.gree-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 12px 0;
+  border-top: 1px solid var(--line-soft); }
+.gree-person b { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.gree-find { display: grid; gap: 8px; padding: 0 3px; }
+.gree-find input { width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 16px; }
+.gree-find label { font-size: 14px; color: var(--dim); }
+
+/* ---- earlier ---- */
+.gree-fold summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 14px; color: var(--text); }
+.gree-fold summary::-webkit-details-marker { display: none; }
+.gree-fold summary::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.gree-fold[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+.gree-fold summary:hover { color: var(--text); }
+.gree-past { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 14px; color: var(--dim); }
+.gree-past b { font-weight: 600; color: var(--text); }
+.gree-past .gree-ico { color: var(--good); margin-top: 1px; }
+
+.gree-empty { display: grid; gap: 12px; justify-items: start; }
+.gree-toast { position: sticky; bottom: 14px; margin: 16px auto 0; width: fit-content; max-width: 100%; z-index: 4; padding: 12px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+  box-shadow: var(--shadow); font-size: 14px; }
+
+@media (max-width: 640px) {
+  .gree-lede { font-size: 20px; }
+  .gree-words { font-size: 17px; }
+  .gree-row .gree-btn:not(.quiet) { padding: 0 12px; }
+  .gree-letter textarea { font-size: 20px; padding: 16px; }
+  .gree-acts .main { flex: 1 1 100%; min-height: 52px; font-size: 16px; }
+  .gree-ideas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .gree-idea > div { padding: 12px 12px 4px; }
+  .gree-person { grid-template-columns: minmax(0, 1fr); }
+  .gree-seg { max-width: 100%; }
+  .gree-seg span { padding: 0 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .gree-btn { transition: none; } }
+
+/* ---- today's message under a name in the morning brief (`messageLine`) ---- */
+.gree-line { flex: 1 1 100%; width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.gree-line p { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 18px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.gree-line .gree-btn { flex: none; }
+/* As wide saying Copied as saying Copy, so the words beside it do not move. */
+.gree-row .gree-btn[data-copy], .gree-line .gree-btn { min-width: 104px; }

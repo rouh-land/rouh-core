@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birthdays - prototype</title>
+<style>
+:root { color-scheme: dark; --bg:#0a0c10; --panel:#12161c; --line:#232a34; --line-soft:#1b2129; --text:#e7ecf3; --dim:#8d9aac;
+  --dimmer:#6f7b8b; --accent:#5ec2ff; --accent-ink:#04121c; --accent-soft:rgba(94,194,255,.14); --good:#57d9a3; --warn:#f2b45e;
+  --focus:#ffd76a; --shadow:0 1px 2px rgba(0,0,0,.5),0 12px 30px rgba(0,0,0,.35); --radius:14px; --radius-s:9px;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg:#f4f6f9; --panel:#ffffff; --line:#d5dbe3; --line-soft:#e4e8ee;
+  --text:#111821; --dim:#4f5b6b; --dimmer:#5f6b7a; --accent:#0b6aa8; --accent-ink:#ffffff; --accent-soft:rgba(11,106,168,.10);
+  --good:#137a4f; --warn:#8a5600; --focus:#b07800; --shadow:0 1px 2px rgba(0,0,0,.08),0 12px 30px rgba(0,0,0,.12); }
+  .gree-view { --gree-hover: rgba(0,0,0,.045) !important; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+.layer { display: flex; flex-direction: column; min-height: 100vh; max-width: 980px; margin: 0 auto; padding: 0 20px; }
+.run-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 10px; }
+.run-head h1 { margin: 0; font-size: 18px; }
+.layer-x { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 22px; cursor: pointer; }
+[hidden] { display: none !important; }
+.b { max-width: 640px; display: grid; gap: 14px; } .b h2 { font-size: 17px; margin: 0; }
+.b .when { margin: 0 0 8px; font-size: 13px; color: var(--accent); font-weight: 600; } .b .when span { color: var(--dim); font-weight: 400; }
+.b .card { padding: 14px 16px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: var(--panel); }
+.b .feast { margin: 0 0 8px; font-size: 14px; color: var(--dim); } .b .gree-name { font-size: 15px; }
+.b .other { margin-left: 18px; font-size: 13.5px; color: var(--dim); } .b .other p { margin: 0 0 4px; }
+@media (max-width: 640px) { .layer { padding: 0 16px; } }
+/* Birthdays and name days (`greetingspage.js`, `rouh/greetings.py`), at /birthdays: every style of the page is
+   here, under the prefix `gree-`. Colours come from Rouh's tokens (app.css). The message is the biggest thing. */
+
+.gree-view { --gree-max: 720px; --gree-hover: rgba(255, 255, 255, 0.045); }
+.gree-view:focus { outline: none; }
+.gree-wrap { flex: 1 1 0; min-height: 0; display: flex; }
+.gree-body { flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 5px 128px; }
+.gree-page { display: grid; gap: 32px; max-width: var(--gree-max); grid-template-columns: minmax(0, 1fr); }
+.gree-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+
+.gree-lede { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 650; color: var(--text); text-wrap: balance; }
+.gree-page h2 { margin: 0 0 6px; font-size: 16px; font-weight: 650; color: var(--text); }
+.gree-small { margin: 0; font-size: 14px; line-height: 1.5; color: var(--dim); }
+
+/* ---- a person and their message, in a list ---- */
+.gree-list { list-style: none; margin: 0; padding: 0; }
+.gree-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center;
+  padding: 14px 0; border-top: 1px solid var(--line-soft); }
+.gree-list > .gree-row:first-child { border-top: 0; }
+.gree-who { min-width: 0; font-size: 14px; line-height: 1.4; color: var(--dim); }
+.gree-name { display: inline-flex; align-items: center; min-height: 44px; margin: -11px 0; padding: 0; border: 0; background: none; font: inherit;
+  font-weight: 600; color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere;
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.gree-name:hover { text-decoration-color: currentColor; }
+.gree-fname { font-weight: 600; font-size: 15px; color: var(--text); }
+.gree-words { margin: 0; font-size: 18px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.gree-row .gree-btn { grid-column: 2; grid-row: 1 / span 2; }
+.gree-row.plain { grid-template-columns: minmax(0, 1fr) auto; }
+.gree-row.plain .gree-btn { grid-row: 1; }
+
+.gree-lede + .gree-list { margin-top: -20px; }
+
+/* ---- buttons ---- */
+.gree-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px;
+  padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: border-color .15s, background-color .15s, transform .15s; }
+.gree-btn:hover { border-color: var(--dim); }
+.gree-btn:active { transform: scale(0.97); }
+.gree-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.gree-btn.primary:hover { filter: brightness(1.08); }
+.gree-btn.quiet { border-color: transparent; background: transparent; color: var(--dim); padding: 0 12px; }
+.gree-btn.quiet:hover { color: var(--text); background: var(--gree-hover); }
+.gree-btn[hidden] { display: none; }
+.gree-btn:disabled { opacity: .6; cursor: default; }
+.gree-view :is(button, a, input, textarea, summary):focus-visible, .gree-seg input:focus-visible + span {
+  outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A way on, not a caption: underlined as a name is. */
+.gree-btn.on { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; color: var(--text); }
+.gree-foot { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: -12px; }
+
+/* ---- one person's day ---- */
+.gree-back { justify-self: start; margin: -4px 0 -20px -12px; }
+.gree-head h2 { margin: 0; font-size: 24px; line-height: 1.25; }
+.gree-letter { display: grid; gap: 14px; }
+.gree-letter textarea { width: 100%; min-height: 104px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 21px; line-height: 1.4; resize: none; overflow: hidden;
+  field-sizing: content; }
+.gree-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.gree-acts .main { min-width: 168px; }
+
+/* ---- present ideas ---- */
+.gree-ideas { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
+.gree-idea { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  background: var(--panel); }
+.gree-idea img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; }
+.gree-idea > div { display: grid; gap: 6px; padding: 14px 14px 6px; align-content: start; grid-template-rows: auto auto 1fr auto; }
+.gree-idea h3 { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
+.gree-idea p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--dim); }
+.gree-idea .price { color: var(--text); }
+.gree-idea a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--accent); overflow-wrap: anywhere; }
+
+/* ---- who counts ---- */
+.gree-letter #greeSaid:empty { display: none; }
+.gree-seg { display: inline-flex; justify-self: start; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 2px; margin: 0; }
+.gree-seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.gree-seg label { position: relative; cursor: pointer; }
+.gree-seg input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.gree-seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px;
+  color: var(--dim); white-space: nowrap; }
+.gree-seg input:checked + span { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.gree-why { display: grid; gap: 10px; justify-items: start; padding-top: 20px; border-top: 1px solid var(--line-soft); }
+.gree-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 12px 0;
+  border-top: 1px solid var(--line-soft); }
+.gree-person b { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.gree-find { display: grid; gap: 8px; padding: 0 3px; }
+.gree-find input { width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 16px; }
+.gree-find label { font-size: 14px; color: var(--dim); }
+
+/* ---- earlier ---- */
+.gree-fold summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 14px; color: var(--text); }
+.gree-fold summary::-webkit-details-marker { display: none; }
+.gree-fold summary::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.gree-fold[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+.gree-fold summary:hover { color: var(--text); }
+.gree-past { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 14px; color: var(--dim); }
+.gree-past b { font-weight: 600; color: var(--text); }
+.gree-past .gree-ico { color: var(--good); margin-top: 1px; }
+
+.gree-empty { display: grid; gap: 12px; justify-items: start; }
+.gree-toast { position: sticky; bottom: 14px; margin: 16px auto 0; width: fit-content; max-width: 100%; z-index: 4; padding: 12px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+  box-shadow: var(--shadow); font-size: 14px; }
+
+@media (max-width: 640px) {
+  .gree-lede { font-size: 20px; }
+  .gree-words { font-size: 17px; }
+  .gree-row .gree-btn:not(.quiet) { padding: 0 12px; }
+  .gree-letter textarea { font-size: 20px; padding: 16px; }
+  .gree-acts .main { flex: 1 1 100%; min-height: 52px; font-size: 16px; }
+  .gree-ideas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .gree-idea > div { padding: 12px 12px 4px; }
+  .gree-person { grid-template-columns: minmax(0, 1fr); }
+  .gree-seg { max-width: 100%; }
+  .gree-seg span { padding: 0 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .gree-btn { transition: none; } }
+
+/* ---- today's message under a name in the morning brief (`messageLine`) ---- */
+.gree-line { flex: 1 1 100%; width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.gree-line p { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 18px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.gree-line .gree-btn { flex: none; }
+/* As wide saying Copied as saying Copy, so the words beside it do not move. */
+.gree-row .gree-btn[data-copy], .gree-line .gree-btn { min-width: 104px; }
+
+</style></head>
+<body>
+<article class="layer gree-view" id="page" aria-label="Birthdays">
+  <div class="run-head"><h1>Birthdays and name days</h1><button class="layer-x" type="button" aria-label="Close and go back to the canvas">&times;</button></div>
+  <div class="gree-wrap"><div id="greetingsBody" class="gree-body"></div></div>
+</article>
+<article class="layer gree-view" id="brief" aria-label="Morning brief" hidden>
+  <div class="run-head"><h1>Morning brief</h1><button class="layer-x" type="button" aria-label="Close and go back to the canvas">&times;</button></div>
+  <div class="b"><h2>Birthdays and name days</h2>
+    <div class="other"><p>Yesterday</p><p>No birthdays or name days.</p></div>
+    <div class="card"><p class="when">Today <span>Wednesday, 7 January</span></p><p class="feast">Name day: Ivanovden</p>
+      <div id="briefList" style="display:grid;gap:18px"></div></div>
+    <div class="other"><p>Tomorrow</p><p>Danail Brandt, will be 41</p></div>
+    <p style="margin:0"><a class="gree-btn quiet on" style="margin-left:-12px" href="#">All birthdays and messages</a></p>
+  </div>
+</article>
+<script>
+var DATA = {"book": [{"key": "p31", "name": "Elena", "as": "family", "why": "Your mother, from her contact card."}, {"key": "p32", "name": "Marko", "as": "family", "why": "Your brother, from his contact card."}, {"key": "p33", "name": "Sofia", "as": "family", "why": "Your sister, as you wrote on the contact."}, {"key": "p11", "name": "Iva Moreno", "as": "close", "why": "You have met 14 times this year, last on 3 January."}, {"key": "p16", "name": "Ivaylo Haugen", "as": "close", "why": "In your mail 21 times in the last year."}, {"key": "p12", "name": "Danail Brandt", "as": "close", "why": "In your calendar 9 times in the last year, and their birthday is in your calendar."}, {"key": "p13", "name": "Tatyana Okafor", "as": "close", "why": "In your calendar 6 times in the last year."}, {"key": "p14", "name": "Bartholomew Fitzgerald-Oyelaran", "as": "close", "why": "Their birthday is on the contact, and you wrote down who they are to you."}, {"key": "p15", "name": "Gregor Vance", "as": "brief", "why": "You picked this."}, {"key": "p61", "name": "Barthold Nyström", "as": "brief", "why": "Seldom in touch in the last year."}, {"key": "p62", "name": "Tamsin Reyes", "as": "brief", "why": "Seldom in touch in the last year."}, {"key": "p63", "name": "Oskar Lindgren", "as": "brief", "why": "Seldom in touch in the last year."}], "list": {"today": [{"id": 11, "name": "Iva Moreno", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ива! Днес кафето е от мен 😄", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p11", "name": "Iva Moreno", "as": "close", "why": "You have met 14 times this year, last on 3 January."}}, {"id": 16, "name": "Ivaylo Haugen", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ивайло!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p16", "name": "Ivaylo Haugen", "as": "close", "why": "In your mail 21 times in the last year."}}], "soon": [{"id": 12, "name": "Danail Brandt", "occasion": "birthday", "day": "d1", "when": "tomorrow", "text": "Честит рожден ден, Дани! Още много километри на две колела.", "copied": false, "feast": "", "age": 41, "example": false, "ideas": null, "person": {"key": "p12", "name": "Danail Brandt", "as": "close", "why": "In your calendar 9 times in the last year, and their birthday is in your calendar."}}, {"id": 13, "name": "Tatyana Okafor", "occasion": "name_day", "day": "d5", "when": "Monday, 12 January", "text": "Честит имен ден, Таня! Да си жива, здрава и все така усмихната.", "copied": false, "feast": "Tatyanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p13", "name": "Tatyana Okafor", "as": "close", "why": "In your calendar 6 times in the last year."}}, {"id": 14, "name": "Bartholomew Fitzgerald-Oyelaran", "occasion": "birthday", "day": "d5", "when": "Monday, 12 January", "text": "Happy birthday, Bart! I hope today has good food, good people and not one single slide about quarterly planning in it.", "copied": false, "feast": "", "age": 50, "example": false, "ideas": null, "person": {"key": "p14", "name": "Bartholomew Fitzgerald-Oyelaran", "as": "close", "why": "Their birthday is on the contact, and you wrote down who they are to you."}}], "family": [{"id": 31, "name": "Elena", "when": "Tuesday, 24 February", "age": 70, "ideas": true}, {"id": 0, "name": "Marko", "when": "Monday, 16 March", "age": 0, "ideas": false}, {"id": 0, "name": "Sofia", "when": "", "age": 0, "ideas": false}], "earlier": [{"id": 1, "name": "Stefka Lindqvist", "occasion": "name_day", "day": "e", "when": "27 December", "text": "Честит имен ден, Стефке!", "copied": true, "feast": "Stefanovden", "age": 0, "example": false, "ideas": null, "person": null}, {"id": 2, "name": "Stefan Arden", "occasion": "name_day", "day": "e", "when": "27 December", "text": "Честит имен ден, Стефане! Да си жив и здрав!", "copied": false, "feast": "Stefanovden", "age": 0, "example": false, "ideas": null, "person": null}]}, "items": {"11": {"id": 11, "name": "Iva Moreno", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ива! Днес кафето е от мен 😄", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p11", "name": "Iva Moreno", "as": "close", "why": "You have met 14 times this year, last on 3 January."}}, "16": {"id": 16, "name": "Ivaylo Haugen", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ивайло!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p16", "name": "Ivaylo Haugen", "as": "close", "why": "In your mail 21 times in the last year."}}, "12": {"id": 12, "name": "Danail Brandt", "occasion": "birthday", "day": "d1", "when": "tomorrow", "text": "Честит рожден ден, Дани! Още много километри на две колела.", "copied": false, "feast": "", "age": 41, "example": false, "ideas": null, "person": {"key": "p12", "name": "Danail Brandt", "as": "close", "why": "In your calendar 9 times in the last year, and their birthday is in your calendar."}}, "13": {"id": 13, "name": "Tatyana Okafor", "occasion": "name_day", "day": "d5", "when": "Monday, 12 January", "text": "Честит имен ден, Таня! Да си жива, здрава и все така усмихната.", "copied": false, "feast": "Tatyanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p13", "name": "Tatyana Okafor", "as": "close", "why": "In your calendar 6 times in the last year."}}, "14": {"id": 14, "name": "Bartholomew Fitzgerald-Oyelaran", "occasion": "birthday", "day": "d5", "when": "Monday, 12 January", "text": "Happy birthday, Bart! I hope today has good food, good people and not one single slide about quarterly planning in it.", "copied": false, "feast": "", "age": 50, "example": false, "ideas": null, "person": {"key": "p14", "name": "Bartholomew Fitzgerald-Oyelaran", "as": "close", "why": "Their birthday is on the contact, and you wrote down who they are to you."}}, "31": {"id": 31, "name": "Elena", "occasion": "birthday", "day": "m", "when": "Tuesday, 24 February", "text": "Честит рожден ден, мамо! Да си ни жива и здрава. Тортата е от мен, свещите ги броиш ти 😄", "copied": false, "feast": "", "age": 70, "example": true, "ideas": {"state": "ready", "known": "Little is known about her taste: she liked the argan oil you brought back, she keeps a garden, and she is in most of your family photos.", "items": [{"title": "Argan face oil, 50 ml", "price": "€24", "why": "The kind she already uses. A safe one.", "shop": "oils.example", "url": "https://oils.example/argan", "picture": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%22172%22%20y%3D%2240%22%20width%3D%2256%22%20height%3D%2240%22%20rx%3D%226%22%20fill%3D%22%233a2f28%22/%3E%3Crect%20x%3D%22150%22%20y%3D%2280%22%20width%3D%22100%22%20height%3D%22180%22%20rx%3D%2214%22%20fill%3D%22%23b8783a%22/%3E%3Crect%20x%3D%22162%22%20y%3D%22130%22%20width%3D%2276%22%20height%3D%2280%22%20fill%3D%22%23f3e9da%22/%3E%3C/svg%3E"}, {"title": "Wool shawl, handwoven", "price": "€68", "why": "She is cold in the evenings and sits outside anyway.", "shop": "weavers.example", "url": "https://weavers.example/shawl", "picture": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M70%2060h260l-40%20190H110z%22%20fill%3D%22%237a2f45%22/%3E%3Cpath%20d%3D%22M96%2090h208M102%20130h196M110%20170h180%22%20stroke%3D%22%23e7c7a0%22%20stroke-width%3D%228%22/%3E%3C/svg%3E"}, {"title": "A framed photo from last summer", "price": "from €19", "why": "You have the photo. She does not.", "shop": "prints.example", "url": "https://prints.example/frame", "picture": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2290%22%20y%3D%2240%22%20width%3D%22220%22%20height%3D%22220%22%20fill%3D%22%236b4a2f%22/%3E%3Crect%20x%3D%22110%22%20y%3D%2260%22%20width%3D%22180%22%20height%3D%22180%22%20fill%3D%22%23dfe8ee%22/%3E%3Ccircle%20cx%3D%22170%22%20cy%3D%22140%22%20r%3D%2228%22%20fill%3D%22%238aa4b4%22/%3E%3Ccircle%20cx%3D%22235%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%235f7d8f%22/%3E%3C/svg%3E"}, {"title": "Dwarf lemon tree in a clay pot", "price": "€45", "why": "For the garden, and it can come indoors in winter.", "shop": "garden.example", "url": "https://garden.example/lemon", "picture": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M130%20130h140l-18%20130H148z%22%20fill%3D%22%23c2623f%22/%3E%3Cpath%20d%3D%22M200%20130C150%2090%20170%2050%20200%2030c30%2020%2050%2060%200%20100z%22%20fill%3D%22%233f7d4f%22/%3E%3C/svg%3E"}, {"title": "Two tickets for the opera on 28 February", "price": "", "why": "Only a guess: nothing Rouh has read says she likes opera.", "shop": "opera.example", "url": "https://opera.example", "picture": ""}]}, "person": {"key": "p31", "name": "Elena", "as": "family", "why": "Your mother, from her contact card."}}, "50": {"id": 50, "name": "Ivan Petersen", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Иване!", "copied": true, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p50", "name": "Ivan Petersen", "as": "close", "why": "In your calendar 5 times in the last year."}}, "51": {"id": 51, "name": "Yoana Castellanos", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Йоана!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p51", "name": "Yoana Castellanos", "as": "close", "why": "In your calendar 5 times in the last year."}}, "52": {"id": 52, "name": "Ivanka Dlamini", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ванче!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p52", "name": "Ivanka Dlamini", "as": "close", "why": "In your calendar 5 times in the last year."}}, "53": {"id": 53, "name": "Yordan Lindgren", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Йордане!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p53", "name": "Yordan Lindgren", "as": "close", "why": "In your calendar 5 times in the last year."}}, "54": {"id": 54, "name": "Yanko Whitfield", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Янко!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p54", "name": "Yanko Whitfield", "as": "close", "why": "In your calendar 5 times in the last year."}}, "55": {"id": 55, "name": "Vanya Sørensen", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ваня!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p55", "name": "Vanya Sørensen", "as": "close", "why": "In your calendar 5 times in the last year."}}, "56": {"id": 56, "name": "Ivo Marchetti", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Иво!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p56", "name": "Ivo Marchetti", "as": "close", "why": "In your calendar 5 times in the last year."}}, "57": {"id": 57, "name": "Yoan Abernathy", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Йоане!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p57", "name": "Yoan Abernathy", "as": "close", "why": "In your calendar 5 times in the last year."}}, "58": {"id": 58, "name": "Ivana Kowalczyk", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ивана!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p58", "name": "Ivana Kowalczyk", "as": "close", "why": "In your calendar 5 times in the last year."}}, "59": {"id": 59, "name": "Jan Verstraete", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Яне!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p59", "name": "Jan Verstraete", "as": "close", "why": "In your calendar 5 times in the last year."}}}, "people": {"people": [{"key": "p31", "name": "Elena", "as": "family", "why": "Your mother, from her contact card."}, {"key": "p32", "name": "Marko", "as": "family", "why": "Your brother, from his contact card."}, {"key": "p33", "name": "Sofia", "as": "family", "why": "Your sister, as you wrote on the contact."}, {"key": "p11", "name": "Iva Moreno", "as": "close", "why": "You have met 14 times this year, last on 3 January."}, {"key": "p16", "name": "Ivaylo Haugen", "as": "close", "why": "In your mail 21 times in the last year."}, {"key": "p12", "name": "Danail Brandt", "as": "close", "why": "In your calendar 9 times in the last year, and their birthday is in your calendar."}, {"key": "p13", "name": "Tatyana Okafor", "as": "close", "why": "In your calendar 6 times in the last year."}, {"key": "p14", "name": "Bartholomew Fitzgerald-Oyelaran", "as": "close", "why": "Their birthday is on the contact, and you wrote down who they are to you."}, {"key": "p15", "name": "Gregor Vance", "as": "brief", "why": "You picked this."}]}, "many": [{"id": 50, "name": "Ivan Petersen", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Иване!", "copied": true, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p50", "name": "Ivan Petersen", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 51, "name": "Yoana Castellanos", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Йоана!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p51", "name": "Yoana Castellanos", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 52, "name": "Ivanka Dlamini", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ванче!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p52", "name": "Ivanka Dlamini", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 53, "name": "Yordan Lindgren", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Йордане!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p53", "name": "Yordan Lindgren", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 54, "name": "Yanko Whitfield", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Янко!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p54", "name": "Yanko Whitfield", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 55, "name": "Vanya Sørensen", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ваня!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p55", "name": "Vanya Sørensen", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 56, "name": "Ivo Marchetti", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Иво!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p56", "name": "Ivo Marchetti", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 57, "name": "Yoan Abernathy", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Йоане!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p57", "name": "Yoan Abernathy", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 58, "name": "Ivana Kowalczyk", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Ивана!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p58", "name": "Ivana Kowalczyk", "as": "close", "why": "In your calendar 5 times in the last year."}}, {"id": 59, "name": "Jan Verstraete", "occasion": "name_day", "day": "d0", "when": "today", "text": "Честит имен ден, Яне!", "copied": false, "feast": "Ivanovden", "age": 0, "example": false, "ideas": null, "person": {"key": "p59", "name": "Jan Verstraete", "as": "close", "why": "In your calendar 5 times in the last year."}}]};
+var mode = '';
+function everybody() { var o = DATA.list.today.concat(DATA.list.soon, DATA.many); for (var k in DATA.items) o.push(DATA.items[k]); return o; }
+function wanted(l) { return l.filter(function (g) { return !g.person || g.person.as !== 'brief'; }); }
+window.fetch = function (path, opts) {
+  var p = path.replace('/api/greetings', ''), body = opts && opts.body ? JSON.parse(opts.body) : null, out;
+  if (mode === 'fail') return Promise.resolve({ ok: false, status: 500, json: function () { return Promise.resolve({ error: 'The birthdays could not be read.' }); } });
+  if (p === '') out = mode === 'none' ? Object.assign({}, DATA.list, { today: [] }) : mode === 'many' ? Object.assign({}, DATA.list, { today: DATA.many })
+    : mode === 'empty' ? { today: [], soon: [], family: [], earlier: [] } : Object.assign({}, DATA.list, { today: wanted(DATA.list.today), soon: wanted(DATA.list.soon) });
+  else if (p === '/people') out = DATA.people;
+  else if (p.indexOf('/find') === 0) out = { people: DATA.book.filter(function (x) { return x.name.toLowerCase().indexOf(decodeURIComponent(p.split('q=')[1]).toLowerCase()) >= 0; }) };
+  else if (p === '/person') { out = { ok: true }; everybody().forEach(function (x) { if (x.person && x.person.key === body.key) x.person.as = body.as; }); DATA.book.concat(DATA.people.people).forEach(function (x) { if (x.key === body.key) x.as = body.as; }); }
+  else {
+    out = DATA.items[p.slice(1)];
+    var same = everybody().filter(function (g) { return g.id === out.id; });
+    if (body && body.act === 'copied') same.forEach(function (g) { g.copied = true; });
+    if (body && body.act === 'edit') same.forEach(function (g) { g.text = body.text; g.copied = false; });
+    if (body && body.act === 'other') { same.forEach(function (g) { g.text = 'Честит празник! Да си жива и здрава!'; g.copied = false; }); }
+    if (mode === 'looking') out = Object.assign({}, out, { ideas: { state: 'looking' } });
+    if (mode === 'failed') out = Object.assign({}, out, { ideas: { state: 'failed', note: 'Rouh found nothing worth showing this time.' } });
+  }
+  return new Promise(function (ok) { setTimeout(ok, body && body.act === 'other' ? 700 : 0); }).then(function () {
+    return { ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(JSON.stringify(out))); } }; });
+};
+window.RouhGreetingsHost = { go: function (v) { location.hash = v; } };
+</script>
+<script>/* Birthdays and name days (`rouh/greetings.py`, `rouh/web/greetings.py`), at /birthdays: a ready message for each
+   person who matters on their day, to copy and paste into WhatsApp or Viber by hand.
+
+   The owner, 27 December 2026: "I will be copy pasting manually. Just store them somewhere so that I know where to
+   find them." `/birthdays` is today, the next two weeks and the family's dates; `/birthdays/<n>` is one person's
+   day (the notification opens it), with present ideas for a family birthday; `/birthdays/people` is who Rouh writes
+   for and why. Nothing here sends anything. The morning brief draws today's messages with `messageLine`.
+
+   Reads `GET /api/greetings...` when shown; writes `POST /api/greetings...`. Styles are in greetingspage.css. */
+(function () {
+  'use strict';
+
+  var API = '/api/greetings';
+  /** @type {any} */
+  var S = { shown: false, view: '', list: null, item: null, people: null, found: null, q: '', error: '', busy: '',
+    toast: null, toastTimer: 0, saveTimer: 0, before: null, said: '', findTimer: 0, seq: 0, unsaved: null };
+
+  var TICK = '<svg class="gree-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  var BACK = '<svg class="gree-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg>';
+
+  /** @param {any} s */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return /** @type {any} */ ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function body() { return document.getElementById('greetingsBody'); }
+  function host() { return /** @type {any} */ (window).RouhGreetingsHost || {}; }
+
+  /** @param {string} path @param {any} [payload] @returns {Promise<any>} */
+  function call(path, payload) {
+    /** @type {any} */
+    var opts = { method: payload ? 'POST' : 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } };
+    if (payload) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(payload); opts.keepalive = true; }
+    return fetch(API + path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'Rouh answered with an error (' + r.status + ').');
+        return j;
+      });
+    });
+  }
+
+  function load() {
+    var view = S.view, seq = ++S.seq;
+    S.error = '';
+    draw();
+    call(view ? '/' + view : '').then(function (j) {
+      if (seq !== S.seq) return;
+      if (!view) S.list = j; else if (view === 'people') S.people = j; else S.item = j;
+      draw();
+      if (view && view !== 'people' && j.ideas && j.ideas.state === 'looking') setTimeout(again, 15000, seq);
+    }).catch(function (e) {
+      if (seq !== S.seq) return;
+      S.error = e.message || 'Rouh could not be reached.';
+      draw();
+    });
+  }
+  /** @param {number} seq */
+  function again(seq) { if (S.shown && seq === S.seq && !S.unsaved) load(); }
+
+  /* ---- copying ---- */
+
+  /** The browser's own copy where the clipboard is refused. @param {string} text */
+  function copyOld(text) {
+    var box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(box);
+    box.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    box.remove();
+    return ok;
+  }
+  /** @param {string} text @param {(ok: boolean) => void} done */
+  function copy(text, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(copyOld(text)); });
+    } else done(copyOld(text));
+  }
+  /** @param {any} g @param {HTMLElement} btn @param {string} text */
+  function copyIt(g, btn, text) {
+    copy(text, function (ok) {
+      if (!ok) { btn.textContent = 'Press and hold the words'; return; }
+      g.copied = true;
+      keepWords(g.id, text, true);
+      btn.classList.remove('primary');
+      btn.textContent = 'Copied';
+      call('/' + g.id, { act: 'copied' }).catch(function () { /* the message is copied all the same */ });
+    });
+  }
+  /** The button before a press; one copied on an earlier visit says so. @param {boolean} copied */
+  function copyWords(copied) { return copied ? 'Copy again' : 'Copy'; }
+
+  /* ---- drawing ---- */
+
+  /** @param {any} g @param {boolean} [day] */
+  function said(g, day) {
+    var what = g.occasion === 'birthday' ? (g.age ? 'turns\u00a0' + g.age : 'birthday') : (g.feast || 'name day');
+    return what + (day ? ', ' + g.when : '');
+  }
+  /** @param {string} s */
+  function first(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  /** @param {any} g @param {boolean} primary @param {any} [above] the row above: a feast is said once for a day */
+  function row(g, primary, above) {
+    var what = above && above.day === g.day && above.feast === g.feast && g.occasion !== 'birthday' ? '' : said(g);
+    return '<li class="gree-row"><div class="gree-who"><button type="button" class="gree-name" data-go="' + g.id + '">' + esc(g.name) +
+      '</button> ' + esc(what) + '</div><p class="gree-words">' + esc(g.text) + '</p>' +
+      '<button type="button" class="gree-btn' + (primary && !g.copied ? ' primary' : '') + '" data-copy="' + g.id + '" aria-label="Copy the message for ' +
+      esc(g.name) + '">' + copyWords(g.copied) + '</button></li>';
+  }
+  /** @param {any[]} rows */
+  function byDay(rows) {
+    /** @type {any[]} */
+    var days = [];
+    rows.forEach(function (g) {
+      var last = days[days.length - 1];
+      if (!last || last.day !== g.day) days.push(last = { day: g.day, when: g.when, rows: [] });
+      last.rows.push(g);
+    });
+    return days;
+  }
+  /** @param {any} d */
+  function lede(d) {
+    var n = d.today.length;
+    if (n) return n === 1 ? 'One message for today.' : n + ' messages for today.';
+    if (d.soon.length) return 'Nobody today.';
+    return d.family.length ? 'Nobody in the next two weeks.' : 'No birthdays or name days yet.';
+  }
+  /** @param {any} f */
+  function familyRow(f) {
+    var ideas = f.ideas && f.id ? '<button type="button" class="gree-btn" data-go="' + f.id + '">Present ideas</button>' : '';
+    return '<li class="gree-row plain"><div class="gree-who"><b class="gree-fname">' + esc(f.name) + '</b> ' +
+      esc(f.when ? (f.age ? 'turns\u00a0' + f.age + ', ' : '') + f.when : 'no birthday on the contact yet') + '</div>' + ideas + '</li>';
+  }
+
+  function drawList() {
+    var d = S.list, h = '<div class="gree-page"><p class="gree-lede">' + esc(lede(d)) + '</p>';
+    if (d.today.length) h += '<ul class="gree-list">' + d.today.map(function (/** @type {any} */ g, /** @type {number} */ n) { return row(g, d.today.length === 1, d.today[n - 1]); }).join('') + '</ul>';
+    if (!d.today.length && !d.soon.length && !d.family.length) {
+      h += '<p class="gree-small">Rouh reads them from your contacts and your calendar. Connect them in Anatomy, Connections, ' +
+        'and the people close to you appear here.</p>';
+    }
+    byDay(d.soon).forEach(function (/** @type {any} */ day) {
+      h += '<section><h2>' + esc(first(day.when)) + '</h2><ul class="gree-list">' + day.rows.map(function (/** @type {any} */ g, /** @type {number} */ n) { return row(g, false, day.rows[n - 1]); }).join('') + '</ul></section>';
+    });
+    if (d.family.length) {
+      h += '<section><h2>Family birthdays</h2><ul class="gree-list">' + d.family.map(familyRow).join('') + '</ul></section>';
+    }
+    if (d.earlier.length) {
+      h += '<details class="gree-fold"' + (S.earlier ? ' open' : '') + '><summary>Earlier</summary>' + d.earlier.map(function (/** @type {any} */ g) {
+        return '<div class="gree-past">' + (g.copied ? TICK.replace('aria-hidden="true"', 'role="img" aria-label="Copied"') : '<span></span>') +
+          '<span><b>' + esc(g.name) + '</b> ' + esc(said(g, true)) + '<br>' + esc(g.text) + '</span></div>';
+      }).join('') + '</details>';
+    }
+    if (!d.today.length && !d.soon.length && !d.family.length && !d.earlier.length) return h + '</div>';
+    h += '<div class="gree-foot"><button type="button" class="gree-btn quiet on" data-go="people">Who Rouh writes for</button></div></div>';
+    return h;
+  }
+
+  /** @param {any} person @param {string} name */
+  function seg(person, name) {
+    return '<fieldset class="gree-seg"><legend>' + esc(name) + '</legend>' + [['family', 'Family'], ['close', 'Message'], ['brief', 'No message']]
+      .map(function (o) {
+        return '<label><input type="radio" name="as-' + esc(person.key) + '" value="' + o[0] + '" data-as="' + esc(person.key) + '"' +
+          (person.as === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>';
+      }).join('') + '</fieldset>';
+  }
+  /** @param {any} g */
+  function ideas(g) {
+    var i = g.ideas;
+    if (!i) return '';
+    var h = '<section><h2>Present ideas</h2>';
+    if (i.state === 'looking') return h + '<p class="gree-small" role="status">Rouh is looking. It takes about ten minutes, and you can leave this page.</p></section>';
+    if (i.state !== 'ready') {
+      return h + '<p class="gree-small">' + esc(i.note || 'None yet.') + '</p><p><button type="button" class="gree-btn" data-act="find">Look for ideas</button></p></section>';
+    }
+    return h + '<p class="gree-small">' + esc(i.known) + '</p><ul class="gree-ideas">' + i.items.map(function (/** @type {any} */ one) {
+      return '<li class="gree-idea">' + (one.picture ? '<img src="' + esc(one.picture) + '" alt="" loading="lazy">' : '') + '<div><h3>' + esc(one.title) + '</h3>' +
+        '<p class="price">' + esc(one.price || 'Price not shown') + '</p><p>' + esc(one.why) + '</p>' +
+        '<a href="' + esc(one.url) + '" target="_blank" rel="noopener noreferrer">' + esc(one.shop) + '</a></div></li>';
+    }).join('') + '</ul></section>';
+  }
+
+  function drawItem() {
+    var g = S.item;
+    return '<div class="gree-page"><button type="button" class="gree-btn quiet gree-back" data-go="">' + BACK + 'All birthdays</button>' +
+      '<div class="gree-head"><h2>' + esc(g.name) + '</h2><p class="gree-small">' + esc(first(said(g, true))) +
+      (g.example ? '. An early example, so you can see how it works.' : '') + '</p></div>' +
+      '<div class="gree-letter"><textarea id="greeText" rows="2" aria-label="The message, yours to change">' + esc(g.text) + '</textarea>' +
+      '<div class="gree-acts"><button type="button" class="gree-btn main' + (g.copied ? '' : ' primary') + '" data-copy="' + g.id + '">' + copyWords(g.copied) + '</button>' +
+      '<button type="button" class="gree-btn" data-act="other"' + (S.busy === 'other' ? ' disabled' : '') + '>' +
+      (S.busy === 'other' ? 'Writing…' : 'Write another') + '</button>' +
+      '<button type="button" class="gree-btn quiet" data-act="before"' + (S.before && S.before.id === g.id && !S.busy ? '' : ' hidden') + '>Undo</button></div>' +
+      '<p id="greeSaid" class="gree-small" role="status">' + esc(S.said) + '</p></div>' + ideas(g) +
+      (g.person ? '<div class="gree-why"><h2>What Rouh does on their day</h2><p class="gree-small">' + esc(g.person.why) + '</p>' + seg(g.person, 'What Rouh does for ' + g.name) +
+        (g.person.as === 'family' ? '<p class="gree-small">Three days before a birthday Rouh tells you, with present ideas.</p>' : '') + '</div>' : '') + '</div>';
+  }
+
+  /** @param {any} p */
+  function personRow(p) {
+    return '<li class="gree-person"><div><b>' + esc(p.name) + '</b><p class="gree-small">' + esc(p.why) + '</p></div>' + seg(p, 'What Rouh does for ' + p.name) + '</li>';
+  }
+  function drawPeople() {
+    var rows = S.found || S.people.people;
+    return '<div class="gree-page"><button type="button" class="gree-btn quiet gree-back" data-go="">' + BACK + 'All birthdays</button>' +
+      '<div><p class="gree-lede">Rouh writes for ' + S.people.people.filter(function (/** @type {any} */ p) { return p.as !== 'brief'; }).length + ' people.</p></div>' +
+      '<div class="gree-find"><label for="greeFind">Find somebody in your contacts</label>' +
+      '<input id="greeFind" type="search" autocomplete="off" value="' + esc(S.q) + '"></div>' +
+      (rows.length ? '<ul class="gree-list">' + rows.map(personRow).join('') + '</ul>' : '<p class="gree-small">No contact has that name.</p>') + '</div>';
+  }
+
+  function draw() {
+    var b = body();
+    if (!b) return;
+    var had = S.view === '' ? S.list : S.view === 'people' ? S.people : S.item && String(S.item.id) === S.view && S.item;
+    var active = /** @type {any} */ (document.activeElement), focus = active && active.id;
+    var focused = active && active.dataset && active.dataset.as ? active : null;
+    if (!had) {
+      b.innerHTML = S.error ? '<div class="gree-page"><div class="gree-empty" role="alert"><p class="gree-lede">' + esc(S.error) +
+        '</p><button type="button" class="gree-btn" data-act="reload">Try again</button></div></div>' : '<div class="gree-page" aria-busy="true"></div>';
+      return;
+    }
+    b.innerHTML = (S.view === '' ? drawList() : S.view === 'people' ? drawPeople() : drawItem()) + (S.toast ? '<div class="gree-toast" role="status"><span>' +
+      esc(S.toast) + '</span></div>' : '');
+    var on = focused && b.querySelector('[data-as="' + focused.dataset.as + '"][value="' + focused.value + '"]');
+    if (on) /** @type {HTMLElement} */ (on).focus({ preventScroll: true });
+    if (focus === 'greeFind') {
+      var f = /** @type {HTMLInputElement|null} */ (document.getElementById('greeFind'));
+      if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+    }
+  }
+  /** What went wrong, for a moment. @param {string} text */
+  function toast(text) {
+    clearTimeout(S.toastTimer);
+    S.toast = text;
+    S.toastTimer = setTimeout(function () { S.toast = null; if (!S.unsaved) draw(); }, 7000);
+    draw();
+  }
+
+  /* ---- doing ---- */
+
+  /** @param {string} id */
+  function find(id) {
+    if (S.item && String(S.item.id) === id && S.view === id) return S.item;
+    var d = S.list || { today: [], soon: [] };
+    return d.today.concat(d.soon).filter(function (/** @type {any} */ g) { return String(g.id) === id; })[0];
+  }
+  /** The same words on the list, which is drawn at once when the person goes back.
+      @param {number} id @param {string} text @param {boolean} copied */
+  function keepWords(id, text, copied) {
+    if (!S.list) return;
+    S.list.today.concat(S.list.soon).forEach(function (/** @type {any} */ g) {
+      if (g.id === id) { g.text = text; g.copied = copied; }
+    });
+  }
+  function save() {
+    clearTimeout(S.saveTimer);
+    var u = S.unsaved;
+    if (!u) return Promise.resolve();
+    S.unsaved = null;
+    keepWords(u.id, u.text, false);
+    return call('/' + u.id, { act: 'edit', text: u.text }).then(function () { tellBox(u.back ? 'The words from before are back.' : 'Saved.'); }).catch(function (e) { S.unsaved = S.unsaved || u; toast(e.message); });
+  }
+  /** What came of the words, under their buttons. @param {string} text */
+  function tellBox(text) {
+    S.said = text;
+    var p = document.getElementById('greeSaid');
+    if (p) p.textContent = text;
+  }
+  function other() {
+    var g = S.item, was = g.text;
+    S.busy = 'other';
+    S.said = '';
+    save().then(function () { draw(); return call('/' + g.id, { act: 'other' }); }).then(function (j) {
+      S.busy = '';
+      S.before = { id: j.id, text: was };
+      S.item = j;
+      S.said = '';
+      keepWords(j.id, j.text, false);
+      draw();
+    }).catch(function (e) { S.busy = ''; S.said = e.message; draw(); });
+  }
+  /** @param {string} key @param {string} as */
+  function setAs(key, as) {
+    /** @type {any[]} */
+    var all = [];
+    if (S.item && S.item.person) all.push(S.item.person);
+    all = all.concat(S.found || [], (S.people && S.people.people) || []);
+    var mine = all.filter(function (p) { return p.key === key; });
+    if (!mine.length) return;
+    var was = mine[0].as;
+    mine.forEach(function (p) { p.as = as; });
+    // Somebody found by name joins the list at once, so the count is right.
+    if (S.people && !S.people.people.some(function (/** @type {any} */ p) { return p.key === key; })) S.people.people.push(mine[0]);
+    draw();
+    call('/person', { key: key, as: as }).catch(function (e) { mine.forEach(function (p) { p.as = was; }); toast(e.message); });
+  }
+  /** @param {string} view */
+  function go(view) { save().then(function () { if (host().go) host().go(view); else shown(view); }); }
+
+  /** @param {any} e */
+  function press(e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    var d = t.dataset;
+    if (d.go !== undefined) go(d.go);
+    else if (d.copy) {
+      var g = find(d.copy), box = /** @type {HTMLTextAreaElement|null} */ (document.getElementById('greeText'));
+      if (g) { var said = box ? box.value : g.text; save().then(function () { copyIt(g, t, said); }); }
+    } else if (d.act === 'other') other();
+    else if (d.act === 'before') {
+      S.item.text = S.before.text;
+      S.item.copied = false;
+      S.unsaved = { id: S.item.id, text: S.before.text, back: true };
+      S.before = null;
+      draw();
+      save();
+    } else if (d.act === 'reload') load();
+    else if (d.act === 'find') {
+      t.disabled = true;
+      call('/' + S.item.id, { act: 'find' }).then(function (j) { S.item = j; draw(); setTimeout(again, 15000, S.seq); }).catch(function (x) { toast(x.message); });
+    }
+  }
+  /** @param {any} e */
+  function typed(e) {
+    if (e.target.id === 'greeText') {
+      // What was there before the first change, one press away.
+      if (!S.before || S.before.id !== S.item.id) S.before = { id: S.item.id, text: S.item.text };
+      var back = document.querySelector('[data-act="before"]');
+      if (back) back.removeAttribute('hidden');
+      tellBox('');
+      S.item.text = e.target.value;
+      S.item.copied = false;
+      var c = document.querySelector('.gree-acts .main');
+      if (c) { c.innerHTML = copyWords(false); c.classList.add('primary'); }
+      S.unsaved = { id: S.item.id, text: e.target.value };
+      clearTimeout(S.saveTimer);
+      S.saveTimer = setTimeout(save, 700);
+      grow();
+    } else if (e.target.id === 'greeFind') {
+      S.q = e.target.value;
+      clearTimeout(S.findTimer);
+      if (!S.q.trim()) { S.found = null; draw(); return; }
+      S.findTimer = setTimeout(function () {
+        var q = S.q;
+        call('/find?q=' + encodeURIComponent(q)).then(function (j) { if (q === S.q) { S.found = j.people; draw(); } }).catch(function (x) { toast(x.message); });
+      }, 200);
+    }
+  }
+  /** Where the box does not grow by itself. */
+  function grow() {
+    var t = document.getElementById('greeText');
+    if (t && !(window.CSS && CSS.supports('field-sizing', 'content'))) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
+  }
+
+  /** @param {string} view '' the list, a number, or 'people' */
+  function shown(view) {
+    var b = body();
+    if (!b) return;
+    if (!b.dataset.wired) {
+      b.dataset.wired = '1';
+      b.addEventListener('click', press);
+      b.addEventListener('input', typed);
+      b.addEventListener('change', function (e) {
+        var t = /** @type {HTMLInputElement} */ (e.target);
+        if (t.dataset.as) setAs(t.dataset.as, t.value);
+      });
+      b.addEventListener('toggle', function (e) { S.earlier = /** @type {HTMLDetailsElement} */ (e.target).open; }, true);
+    }
+    if (S.view !== view || !S.shown) { S.q = ''; S.found = null; S.toast = null; S.said = ''; S.before = null; b.scrollTop = 0; }
+    S.shown = true;
+    S.view = view;
+    load();
+  }
+
+  /** The ready message under somebody's name in the morning brief: the words, Copy, and the way to change them.
+      @param {any} g @returns {HTMLElement} */
+  function messageLine(g) {
+    var box = document.createElement('div');
+    box.className = 'gree-line';
+    var p = document.createElement('p');
+    p.textContent = g.text;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'gree-btn';
+    b.setAttribute('aria-label', 'Copy the message for ' + g.name);
+    b.innerHTML = copyWords(g.copied);
+    b.addEventListener('click', function () { copyIt(g, b, g.text); });
+    box.appendChild(p);
+    box.appendChild(b);
+    return box;
+  }
+
+  /** @type {any} */ (window).RouhGreetings = { shown: shown, hidden: function () { save(); S.shown = false; }, messageLine: messageLine,
+    drawn: grow };
+})();
+</script>
+<script>
+function route() {
+  var h = location.hash.slice(1), m = { none: '', many: '', fail: '', empty: '', looking: '31', failed: '31' };
+  document.getElementById('page').hidden = h === 'brief';
+  document.getElementById('brief').hidden = h !== 'brief';
+  mode = h in m ? h : '';
+  if (h !== 'brief') return window.RouhGreetings.shown(h in m ? m[h] : h);
+  var l = document.getElementById('briefList');
+  l.innerHTML = '';
+  DATA.list.today.forEach(function (g) {
+    var d = document.createElement('div');
+    d.innerHTML = '<a class="gree-name" href="#' + g.id + '">' + g.name + '</a>';
+    d.appendChild(window.RouhGreetings.messageLine(g));
+    l.appendChild(d);
+  });
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body></html>

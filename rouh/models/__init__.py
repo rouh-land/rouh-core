@@ -60,6 +60,7 @@ from .lean import LeanApplied, LeanChoice, LeanState
 from .offsite import OffsiteSent
 from .gates import PermissionGate
 from .chiefstaff import ChiefChat, ChiefDraft, ChiefTaste
+from .greetings import Greeting, GreetingPerson
 from .controlroom import ControlItem, ControlSlot
 from .holdhelp import HoldHelpEdit, HoldHelpText
 from .buildtime import BuildEstimate
@@ -139,5 +140,5 @@ __all__ = [
     "ConnectionIncident", "ConnectionTrouble",
     "AppCommand", "AppServer", "HostedApp", "HostToken",
     "BuiltMonth",
-    "ChiefChat", "ChiefDraft", "ChiefTaste", "ControlItem", "ControlSlot", "HoldHelpEdit", "HoldHelpText", "BuildEstimate",
+    "ChiefChat", "ChiefDraft", "ChiefTaste", "ControlItem", "ControlSlot", "Greeting", "GreetingPerson", "HoldHelpEdit", "HoldHelpText", "BuildEstimate",
 ]

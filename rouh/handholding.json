@@ -2854,7 +2854,7 @@
       {
        "title": "Today in history and birthdays",
        "text": [
-        "Choose the topics picks what Today in history is about, from examples or your own. A birthday line can be linked to the right contact, so it is right next year too. Under each day's birthdays is whose name day it is, the people you are in touch with first. Each contact goes by the calendar of the country they are from, for Bulgaria, Greece, Cyprus, Czechia, Slovakia, Sweden and Latvia."
+        "Choose the topics picks what Today in history is about, from examples or your own. A birthday line can be linked to the right contact, so it is right next year too. Under each day's birthdays is whose name day it is, the people you are in touch with first. Each contact goes by the calendar of the country they are from, for Bulgaria, Greece, Cyprus, Czechia, Slovakia, Sweden and Latvia. For those close to you a message is there to copy."
        ]
       },
       {
@@ -3087,6 +3087,44 @@
      },
      "talk": true,
      "glyph": "globe"
+    },
+    {
+     "id": "birthdays",
+     "title": "Have a birthday message ready",
+     "minutes": 2,
+     "summary": [
+      "On the birthday or name day of somebody you are close to, Rouh tells you and has a short message ready. You copy it and send it yourself, in WhatsApp, Viber or anywhere. It is in the menu, under Work, and in the Morning brief."
+     ],
+     "sections": [
+      {
+       "title": "Copy, change, send",
+       "text": [
+        "Press Copy, then paste it where you write to them. Type over the words to change them, and they are kept as you type. Write another gives you a different one, and Undo takes you back. Rouh never sends any of these itself."
+       ]
+      },
+      {
+       "title": "Your family",
+       "text": [
+        "Three days before a birthday in your family, Rouh looks for present ideas: each with its picture, its price, why it fits and where it is sold. It says so when it knows little about what they like. It buys nothing."
+       ]
+      },
+      {
+       "title": "Who Rouh writes for",
+       "text": [
+        "Rouh works out who is close to you from your calendar, mail and chats, and from what you wrote about them on their contact. Everybody else is only named in the Morning brief. Open Who Rouh writes for to see why, and pick Family, Message or No message for anybody.",
+        "You are told of three people a day at most. A birthday counts from the contact, or from an event on your calendar such as Sam birthday."
+       ]
+      }
+     ],
+     "says": [
+      "Whose birthday is next?"
+     ],
+     "open": {
+      "label": "Birthdays",
+      "href": "/birthdays"
+     },
+     "talk": true,
+     "glyph": "calendar"
     },
     {
      "id": "watch-list",

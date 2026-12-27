@@ -1057,6 +1057,42 @@
         ]
       }
     },
+    "greeting_words": {
+      "tier": "smart",
+      "why": "A short message in somebody's own language and way of writing, with a wink that must never be invented. A few a week, so what it costs hardly counts.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
+    "present_ideas": {
+      "tier": "smart",
+      "why": "It has to weigh what a person might like against real shops and prices, a few times a year.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
     "chief_try": {
       "tier": "smart",
       "why": "It has to notice what a careful person would notice when using the thing, in ten minutes.",

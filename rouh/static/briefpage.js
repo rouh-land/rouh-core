@@ -4808,6 +4808,25 @@
     return (key === 'yesterday' ? 'turned ' : key === 'today' ? 'turns ' : 'will be ') + age;
   }
 
+  // Today's ready message under a name (`rouh/greetings.py`), with Copy; the name opens that day's page.
+  function withWords(li, main, one) {
+    var g = one.greeting, page = window.RouhGreetings;
+    if (!g || !page || keptOnly()) return;
+    li.classList.add('with-words');
+    var name = main.querySelector('.bf-bd-name');
+    if (name) {
+      var a = el('a', 'bf-bd-name gree-name', name.textContent);
+      a.href = '/birthdays/' + g.id;
+      a.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || !window.RouhGreetingsHost) return;
+        e.preventDefault();
+        window.RouhGreetingsHost.go(String(g.id));
+      });
+      name.replaceWith(a);
+    }
+    li.appendChild(page.messageLine(g));
+  }
+
   function birthdayRow(day, one) {
     var li = el('li', 'bf-bd-row' + (one.contact_uid ? '' : ' unlinked'));
     var main = el('div', 'bf-bd-main');
@@ -4823,7 +4842,7 @@
         ', not linked to a contact'));
     }
     li.appendChild(main);
-    if (one.event_key && (!one.contact_uid || one.linked === 'you') && !keptOnly()) {
+    if (one.event_key && (!one.contact_uid || one.linked === 'you' || one.linked === 'guess') && !keptOnly()) {
       var b = el('button', one.contact_uid ? 'bf-bd-change' : 'bf-btn bf-bd-link',
                  one.contact_uid ? 'Change' : 'Link contact');
       b.type = 'button';
@@ -4834,6 +4853,7 @@
       b.addEventListener('click', function () { linkOpen(day, one, b); });
       li.appendChild(b);
     }
+    withWords(li, main, one);
     return li;
   }
 
@@ -4852,6 +4872,7 @@
         main.appendChild(el('span', 'bf-bd-name', one.name));
         if (one.company) main.appendChild(el('span', 'bf-bd-sub', one.company));
         li.appendChild(main);
+        withWords(li, main, one);
         ul.appendChild(li);
       });
       return ul;
@@ -4895,6 +4916,17 @@
       }
       nameDay(group, day);
     });
+    sec.querySelectorAll('.bf-three-today').forEach(function (d) { d.classList.toggle('has-words', !!d.querySelector('.with-words')); });
+    if (part.messages && !keptOnly()) {
+      var all = el('a', 'gree-btn quiet on bf-bd-all', 'All birthdays and messages');
+      all.href = '/birthdays';
+      all.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || !window.RouhGreetingsHost) return;
+        e.preventDefault();
+        window.RouhGreetingsHost.go('');
+      });
+      sec.appendChild(all);
+    }
     (part.notes || []).forEach(function (t) { sec.appendChild(el('p', 'bf-note', t)); });
   }
 

@@ -357,6 +357,9 @@ BOX = "/box"
 #: The watch list (`rouh/watchlist.py`): the films and shows the person keeps, at `/watch`, and one
 #: title at `/watch/<its number>`. Since 28 November 2026.
 WATCH = "/watch"
+#: Birthdays and name days (`rouh/greetings.py`): the ready messages and present ideas, at `/birthdays`, one
+#: person's day at `/birthdays/<its number>`, and who Rouh writes for at `/birthdays/people`. Since 27 December 2026.
+BIRTHDAYS = "/birthdays"
 #: Offline (`rouh/offline.py`): what this device keeps for when there is no connection, what
 #: it did offline and what became of it, and everything it holds to read, search and act on
 #: with no connection. Since 12 October 2026 (card 1457).

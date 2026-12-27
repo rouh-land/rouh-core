@@ -293,6 +293,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "homepage.css" %}">
 <link rel="stylesheet" href="{% asset "musicpage.css" %}">
 <link rel="stylesheet" href="{% asset "ideaspage.css" %}">
+<link rel="stylesheet" href="{% asset "greetingspage.css" %}">
 <link rel="stylesheet" href="{% asset "rmailpage.css" %}">
 <link rel="stylesheet" href="{% asset "homevacuum.css" %}">
 <link rel="stylesheet" href="{% asset "approvalspage.css" %}">
@@ -5092,6 +5093,23 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </div>
     </article>
 
+    {% comment %} Birthdays and name days (`greetingspage.js`, `rouh/greetings.py`): a ready message for each person
+         who matters, at `/birthdays`, one person's day at `/birthdays/<n>` and who Rouh writes for at
+         `/birthdays/people`. {% endcomment %}
+    <article id="greetingsView" class="canvas-layer settings-view clock-view gree-view" hidden
+             tabindex="-1" aria-label="Birthdays and name days">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3>Birthdays and name days</h3>
+        </div>
+        <button id="greetingsClose" class="layer-x" type="button"
+                data-about="Close (Esc)" aria-label="Close and go back to the canvas">&times;</button>
+      </div>
+      <div class="gree-wrap">
+        <div id="greetingsBody" class="gree-body"></div>
+      </div>
+    </article>
+
     {% comment %} Ideas (`ideaspage.js`, `rouh/web/ideas.py`): things Rouh can do for the person, at `/ideas`, and
          one idea's sheet at `/ideas/<id>`. ideaspage.js draws everything under the heading; its styles are all
          in ideaspage.css. {% endcomment %}
@@ -6890,6 +6908,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <script defer src="{% asset "homepage.js" %}"></script>
 <script defer src="{% asset "musicpage.js" %}"></script>
 <script defer src="{% asset "ideaspage.js" %}"></script>
+<script defer src="{% asset "greetingspage.js" %}"></script>
 <script defer src="{% asset "rmailpage.js" %}"></script>
 <script defer src="{% asset "homevacuum.js" %}"></script>
 <script defer src="{% asset "approvalspage.js" %}"></script>

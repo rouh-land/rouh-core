@@ -210,6 +210,246 @@
    "area": "menu",
    "where": "in the menu's list of pages"
   },
+  "nav:greetings": {
+   "name": "Birthdays",
+   "say": "Opens the ready messages for the birthdays and name days of people you are close to, today and in the next two weeks, with your family's dates and present ideas.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "menu",
+   "first": {
+    "say": "Short messages, ready to copy, for the birthdays and name days of people you are close to."
+   }
+  },
+  "gr-close": {
+   "at": [
+    "#greetingsClose"
+   ],
+   "name": "Close",
+   "say": "Closes the birthdays and shows the canvas behind them again. What you typed in a message is kept. Escape does the same.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Closes the birthdays and shows the canvas behind them again. What you typed in a message is kept. Escape does the same."
+   }
+  },
+  "gr-name": {
+   "at": [
+    ".gree-name"
+   ],
+   "name": "Their day",
+   "say": "Opens this person's day on its own: the message to change or have written again, present ideas for family, and why Rouh picked them.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page and in the morning brief",
+   "own_name": true,
+   "first": {
+    "say": "Opens this person's day on its own: the message to change or have written again, present ideas for family, and why Rouh picked them."
+   }
+  },
+  "gr-copy": {
+   "at": [
+    ".gree-btn[data-copy]"
+   ],
+   "name": "Copy",
+   "say": "Copies this message, so you can paste it into WhatsApp, Viber or anywhere. Rouh sends nothing itself. It can be copied again.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Copies this message, so you can paste it into WhatsApp, Viber or anywhere. Rouh sends nothing itself. It can be copied again."
+   }
+  },
+  "gr-copy-brief": {
+   "at": [
+    ".gree-line .gree-btn"
+   ],
+   "name": "Copy",
+   "say": "Copies the message written for this person's day, for you to paste where you write to them. Their name opens it to change the words.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "in the morning brief",
+   "first": {
+    "say": "Copies the message written for this person's day, for you to paste where you write to them. Their name opens it to change the words."
+   }
+  },
+  "gr-other": {
+   "at": [
+    ".gree-btn[data-act=\"other\"]"
+   ],
+   "name": "Write another",
+   "say": "Puts a different message in the box, one you have not seen yet. A new one can take some seconds to write. Undo brings yours back.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Puts a different message in the box, one you have not seen yet. A new one can take some seconds to write. Undo brings yours back."
+   }
+  },
+  "gr-before": {
+   "at": [
+    ".gree-btn[data-act=\"before\"]"
+   ],
+   "name": "Undo",
+   "say": "Puts back the words that were in the box before you pressed Write another, also when you had typed them yourself.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Puts back the words that were in the box before you pressed Write another, also when you had typed them yourself."
+   }
+  },
+  "gr-find-ideas": {
+   "at": [
+    ".gree-btn[data-act=\"find\"]"
+   ],
+   "name": "Look for ideas",
+   "say": "Has Rouh search the web for present ideas for this birthday, from what it knows of the person. It takes about ten minutes and buys nothing.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Has Rouh search the web for present ideas for this birthday, from what it knows of the person. It takes about ten minutes and buys nothing."
+   }
+  },
+  "gr-again": {
+   "at": [
+    ".gree-btn[data-act=\"reload\"]"
+   ],
+   "name": "Try again",
+   "say": "Asks Rouh for the birthdays once more, after they could not be read. Nothing you wrote is lost.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Asks Rouh for the birthdays once more, after they could not be read. Nothing you wrote is lost."
+   }
+  },
+  "gr-go": {
+   "at": [
+    ".gree-btn[data-go]"
+   ],
+   "name": "Open",
+   "say": "Opens another part of the Birthdays page: all of them, somebody's present ideas, or the list of who Rouh writes for.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "own_name": true,
+   "first": {
+    "say": "Opens another part of the Birthdays page: all of them, somebody's present ideas, or the list of who Rouh writes for."
+   }
+  },
+  "gr-text": {
+   "at": [
+    "#greeText"
+   ],
+   "name": "The message",
+   "say": "The words you will copy. Type over them and they are kept as you type; Rouh never changes what you typed.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "The words you will copy. Type over them and they are kept as you type; Rouh never changes what you typed."
+   }
+  },
+  "gr-as": {
+   "at": [
+    ".gree-seg input"
+   ],
+   "name": "What Rouh does for them",
+   "say": "Family: told three days before a birthday, with present ideas, and on the day. Message: told on the day. No message: only named in the morning brief.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "own_name": true,
+   "first": {
+    "say": "Family: told three days before a birthday, with present ideas, and on the day. Message: told on the day. No message: only named in the morning brief."
+   }
+  },
+  "gr-find": {
+   "at": [
+    "#greeFind"
+   ],
+   "name": "Find somebody",
+   "say": "Finds any of your contacts by name, so you can have Rouh write for somebody it left out, or stop for somebody it picked.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Finds any of your contacts by name, so you can have Rouh write for somebody it left out, or stop for somebody it picked."
+   }
+  },
+  "gr-earlier": {
+   "at": [
+    ".gree-fold summary"
+   ],
+   "name": "Earlier",
+   "say": "Shows or folds away the messages of the last two months. A tick is beside each one you copied.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Shows or folds away the messages of the last two months. A tick is beside each one you copied."
+   }
+  },
+  "gr-shop": {
+   "at": [
+    ".gree-idea a"
+   ],
+   "name": "Where it is sold",
+   "say": "Opens the shop's own page for this present in a new tab. Nothing is put in a basket or bought.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "own_name": true,
+   "first": {
+    "say": "Opens the shop's own page for this present in a new tab. Nothing is put in a basket or bought."
+   }
+  },
+  "gr-brief-all": {
+   "at": [
+    ".bf-bd-all"
+   ],
+   "name": "All birthdays and messages",
+   "say": "Opens the Birthdays page: today's messages, the next two weeks, your family's dates, and who Rouh writes for.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "in the morning brief, under the birthdays",
+   "first": {
+    "say": "Opens the Birthdays page: today's messages, the next two weeks, your family's dates, and who Rouh writes for."
+   }
+  },
   "nav:incubator": {
    "name": "Feature ideas",
    "say": "Opens a scored list of ideas for new abilities (genes) and changes, yours and Rouh's, in their original words. Take one to have a run build it, or park, drop, merge or star ideas until one is worth building.",

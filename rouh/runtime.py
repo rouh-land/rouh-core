@@ -50,7 +50,7 @@ from pathlib import Path
 from . import (accounts as auth, addressing, answered_in_chat, answering, artifacts, askai, asking, attachments,
                boxes, browsing, chatkinds, chief_drafter, chief_of_staff, clock, codechanges, composing, conflicts, conversations, costs,
                decision_desk, decision_sources, decisions, events,
-               gene_therapy as gene_therapy_mod, genelab, filing, forks, heartbeat, imaging, inbox, inboxes, linkedin,
+               gene_therapy as gene_therapy_mod, genelab, filing, forks, greetings, greetings_ideas, heartbeat, imaging, inbox, inboxes, linkedin,
                llmlog, location, meeting_brief, meeting_contacts, meeting_next, meeting_people, meeting_prep, modeldefaults, modeloutcomes, morning_brief, notices, owning,
                pageplaces, protected,
                redaction, reminder_titles, replymode, reminders, runs, runsummary,
@@ -1199,6 +1199,8 @@ def _chief_hooks() -> None:
         cfg=config, crew=crew, one=one, emit=Hub.broadcast, **fields)
     chief_drafter.hooks.run = run
     chief_drafter.hooks.stop = stop
+    # The run that looks for present ideas is started, read and stopped the same way (`rouh/greetings_ideas.py`).
+    greetings_ideas.hooks.start, greetings_ideas.hooks.run, greetings_ideas.hooks.stop = chief_drafter.hooks.start, run, stop
     chief_drafter.hooks.say = lambda chat, message: Pictures.to_chat(chat, message)
     chief_drafter.hooks.send_for = send_for
     chief_drafter.hooks.busy = lambda chat: Turns.busy(chat)
@@ -1533,6 +1535,10 @@ brief_google = ((lambda who, clients=GoogleClients(google_auth, config): clients
 mornings = morning_brief.Mornings(tenancy=tenancy, telegram=tools.telegram,
                                   public_url=config.public_url, google=brief_google,
                                   mailboxes=mailbox_auth)
+
+#: Birthdays and name days: the ready messages, the present ideas and telling the person of them
+#: (`rouh/greetings.py`).
+greetings_beat = greetings.Greetings(tenancy=tenancy, public_url=config.public_url)
 
 #: Before you meet: each outside meeting's note on the phone an hour before it
 #: (`rouh/meeting_prep.py`, behind its switch `meeting_prep`).
@@ -9283,6 +9289,8 @@ async def startup() -> None:
     synapse_dreaming.orb = OwnWork.note
     # The morning brief, at each person's time (`rouh/morning_brief.py`).
     mornings.start()
+    # Birthdays and name days with a ready message (`rouh/greetings.py`).
+    greetings_beat.start()
     # Before you meet, an hour before each outside meeting (`rouh/meeting_prep.py`).
     meeting_notes.start()
     # What to raise, an hour before each outside meeting (`rouh/meeting_brief.py`).
@@ -9816,6 +9824,7 @@ async def _stop_all() -> None:
     await code_changes.stop()
     await code_updates.stop()
     await mornings.stop()
+    await greetings_beat.stop()
     await meeting_notes.stop()
     await meeting_raises.stop()
     await meeting_followups.stop()

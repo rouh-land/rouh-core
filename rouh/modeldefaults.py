@@ -639,6 +639,14 @@ USES: tuple[Use, ...] = (
         fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
     # 25 December 2026: the owner's next message, drafted when work reports back in a chat
     # (`rouh/chief_drafter.py`). All three on the plan he already has, never a paid call.
+    Use("greeting_words", "Goals and the brief", "Birthdays: the ready messages",
+        "Writes the short message for the birthday or name day of somebody you are close to, for you to copy and "
+        "send yourself.", purposes=("greeting_words",), **_TRIALS_ON_CLAUDE_CODE),
+    Use("present_ideas", "Goals and the brief", "Birthdays: present ideas",
+        "The run that looks for present ideas before a birthday in your family. It reads the web and what Rouh "
+        "knows of them, and buys nothing.",
+        can_ask=(ANTHROPIC, LOCAL), needs=LOCAL_RUNS_CAN_NOT, subscription=True, needs_key=False,
+        fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
     Use("chief_try", "Chats", "Mini Me: trying a result",
         "The run that opens what a piece of work just finished and uses it as you would, so your next "
         "message is drafted from what is really there. It can save nothing.",
@@ -1662,6 +1670,7 @@ NOT_ON_PLAN = {
     "trial_writer": "already on Claude Code", "trial_discuss": "already on Claude Code",
     "trial_step_names": "already on Claude Code",
     "chief_try": "a run of its own: already on the subscription",
+    "present_ideas": "a run of its own: already on the subscription", "greeting_words": "already on Claude Code",
     "chief_draft": "already on Claude Code", "chief_learn": "already on Claude Code",
     "chief_chat": "already on Claude Code", "chief_judge": "already on Claude Code",
     "general": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",

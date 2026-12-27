@@ -76,7 +76,7 @@ import logging
 from asgiref.sync import sync_to_async
 from django.http import HttpRequest
 
-from rouh import (answer_waiting, birthdays, flight_open, gone_quiet, my_word, invite_missing, no_place, not_answered, not_said_yes, raise_attached, location, meeting_brief, meeting_prep, morning_brief, new_comments,
+from rouh import (answer_waiting, birthdays, flight_open, gone_quiet, greetings, my_word, invite_missing, no_place, not_answered, not_said_yes, raise_attached, location, meeting_brief, meeting_prep, morning_brief, new_comments,
                   next_meeting, not_handed, not_opened, task_dates, notes_missing, one_thing, others_changed, owed_to_you,
                   shared_with_you, slack_brief, talk_deck)
 
@@ -212,6 +212,11 @@ async def _with_one_thing(me, brief: dict) -> dict:
     await not_answered.again(me, brief, getattr(runtime, "brief_google", None))
     # And the companies he met regularly who have stopped, with nothing booked (`rouh/gone_quiet.py`).
     await gone_quiet.again(me, brief, getattr(runtime, "brief_google", None))
+    # And today's birthdays and name days with their ready message, as it now is (`rouh/greetings.py`).
+    try:
+        await sync_to_async(greetings.in_brief)(me, brief.get("birthdays"))
+    except Exception:
+        log.exception("today's ready messages could not be put in the brief")
     return {**brief, "one_thing": await sync_to_async(one_thing.chosen)(me),
             "second_zone": second.key if second else ""}
 

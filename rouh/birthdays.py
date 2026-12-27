@@ -25,10 +25,13 @@ A birthday is found in two places, and each person is said once:
    (`BirthdayLink`), or when Rouh put it there from the contact
    (`rouhContactUid` in the event's private properties), or when its title,
    less the word birthday, is the name of a contact whose card has a birthday
-   on the same day. A tied event is the contact; the rest are shown as the
+   on the same day, or can only mean one person he knows
+   (`closeness.Known.named`). A tied event is the contact; the rest are shown as the
    event says it, with Link contact beside them.
 
 A contact and an event that are the same person on the same day are one line.
+
+Today's come with a message to copy, put there as the page is asked for (`greetings.in_brief`).
 
 Under each day's birthdays are its name days (`rouh/name_days.py`, 27 December 2026).
 
@@ -241,6 +244,23 @@ def _event_day(event: dict, zone) -> date | None:
     return start if isinstance(start, date) else None
 
 
+def _known(who):
+    """Who the person knows and how well, or None when it could not be read: the days are said all the same."""
+    from . import closeness
+
+    try:
+        return closeness.people(who)
+    except Exception:
+        log.exception("who the person is close to could not be read")
+        return None
+
+
+def _contact(who, contact_id: str) -> dict | None:
+    from .synapse import contacts
+
+    return contacts.one(str(who.user_id), who.org_id or "", contact_id)
+
+
 def gather(who, today: date, events: list[dict] | None, zone=None) -> dict:
     """The three days' birthdays out of the contacts and the calendar events given.
 
@@ -249,6 +269,7 @@ def gather(who, today: date, events: list[dict] | None, zone=None) -> dict:
     not be read. `zone` is the clock a moment's day is read on.
     """
     days = {key: today + timedelta(days=gap) for key, _words, gap in DAYS}
+    known = _known(who)
     contacts = _contacts_with_birthdays(who)
     links = _links(who)
     found: dict[str, list[dict]] = {key: [] for key in days}
@@ -281,6 +302,11 @@ def gather(who, today: date, events: list[dict] | None, zone=None) -> dict:
             if len(same) == 1:
                 contact = {"uid": same[0]["contact_uid"]}
                 how = "name"
+        if contact is None and known is not None:
+            # Or the one person its name can only mean (`closeness.Known.named`), which he can change.
+            meant = known.named(entry["guess"])
+            contact = _contact(who, meant.id) if meant else None
+            how = "guess"
         if contact is not None:
             already = next((p for p in people if p["contact_uid"] == contact["uid"]), None)
             if already is None:
@@ -290,8 +316,8 @@ def gather(who, today: date, events: list[dict] | None, zone=None) -> dict:
             already.update({"title": entry["title"], "calendar": entry["calendar"],
                             "calendar_id": entry["calendar_id"], "event_key": entry["event_key"],
                             "link": entry["link"]})
-            if how == "you":
-                already["linked"] = "you"
+            if how in ("you", "guess"):
+                already["linked"] = how
             continue
         # The same untied event twice (one calendar shared twice) is one line.
         if any(not p["contact_uid"] and p["title"].lower() == entry["title"].lower()
@@ -300,7 +326,7 @@ def gather(who, today: date, events: list[dict] | None, zone=None) -> dict:
         people.append(entry)
 
     try:
-        named = name_days.gather(who, days)
+        named = name_days.gather(who, days, known.points if known else None)
     except Exception:
         log.exception("the brief's name days failed")
         named = None

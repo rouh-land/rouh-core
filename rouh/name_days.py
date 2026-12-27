@@ -29,11 +29,9 @@ most people in. With no such sign it is the country of their phone or address, a
 is a first name and nothing else goes by the person's own (`homes`). Where the person is today
 is never asked. Somebody whose contacts have no name days sees none.
 
-**Who is said first.** Nobody has to mark anything: Synapse already works out how much each
-contact matters from the mail, meetings and messages they are on (`synapse/people.py`,
-`value`). The people the person was in touch with in the last year, or whose relationship is
-known, come first, at most `MOST` of them; with fewer than `LEAST` the others fill up to that,
-and the rest are only counted and folded away.
+**Who is said first.** Nobody has to mark anything: the closest to the person come first, by what the
+two of them really had in common (`closeness.py`), at most `MOST` of the ones they know; with fewer
+than `LEAST` the others fill up to that, and the rest are only counted and folded away.
 
 **Whose.** The contacts are read by the person's `user_id` and `org_id`, through their Master.
 """
@@ -236,9 +234,9 @@ def _shown(card: dict) -> dict:
     return {"name": card["name"], "company": called(card) or card.get("company") or "", "contact_id": card["id"]}
 
 
-def keepers(day: date, cards: list[dict], book: dict[str, float], origin: str = "") -> list[tuple[dict, str, str]]:
-    """Whose name day it is, the ones the person is in touch with first: each card, the country
-    whose calendar it keeps and what that day is called there."""
+def keepers(day: date, cards: list[dict], book: dict[str, float], origin: str = "", points=None) -> list[tuple[dict, str, str]]:
+    """Whose name day it is, the ones the person is closest to first (`points`, `closeness.py`): each
+    card, the country whose calendar it keeps and what that day is called there."""
     found = {code: feasts(code, day) for code in countries()}
     spelled = {code: set().union(*(spellings(code, n) for _feast, names in on for n in names))
                for code, on in found.items() if on}
@@ -256,7 +254,7 @@ def keepers(day: date, cards: list[dict], book: dict[str, float], origin: str = 
         if code in keeps:
             feast = next((f for f, names in found[code] if any(first in spellings(code, n) for n in names)), "")
             theirs.append((card, code, feast))
-    ordered = sorted(theirs, key=lambda one: (not in_touch(one[0], day), -float(one[0].get("value") or 0),
+    ordered = sorted(theirs, key=lambda one: (-(points(one[0]["id"]) if points else 0), not in_touch(one[0], day),
                                               vcard.normalise(one[0]["name"])))
     # Two cards of the same person, by the whole name, are one line.
     seen: set[str] = set()
@@ -270,13 +268,15 @@ def keepers(day: date, cards: list[dict], book: dict[str, float], origin: str = 
     return people
 
 
-def of_day(day: date, people: list[tuple[dict, str, str]], abroad: bool) -> dict | None:
+def of_day(day: date, people: list[tuple[dict, str, str]], abroad: bool, points=None) -> dict | None:
     """A day's name days as the brief says them: by the country whose day it is, who is named and
     who is folded away under them. `abroad` says the country, which goes without saying while all
     of them are the person's own."""
     if not people:
         return None
-    close = sum(1 for card, *_ in people if in_touch(card, day))
+    from .closeness import KNOWN
+
+    close = sum(1 for card, *_ in people if (points(card["id"]) >= KNOWN if points else in_touch(card, day)))
     named = max(min(close, MOST), min(LEAST, len(people)))
     groups: dict[str, dict] = {}
     for n, (card, code, feast) in enumerate(people):
@@ -295,8 +295,9 @@ def of_day(day: date, people: list[tuple[dict, str, str]], abroad: bool) -> dict
     return {"groups": list(groups.values())}
 
 
-def gather(who, days: dict[str, date]) -> dict:
-    """The name days of the days given, by their keys, and whether they are for this person."""
+def whose(who, days: dict[str, date], points=None) -> tuple[dict, dict[str, float], str]:
+    """Whose name day each of these days is (`keepers`), how much of the address book each country
+    is, and where the person is from."""
     from .synapse.sources import contacts
 
     wanted = sorted({way for day in days.values() for code in countries() for _feast, names in feasts(code, day)
@@ -305,8 +306,13 @@ def gather(who, days: dict[str, date]) -> dict:
                                    {code: (one["phones"], one["domains"]) for code, one in _signs().items()})
     book = {code: n / read["cards"] for code, n in read["from"].items()} if read["cards"] else {}
     origin = country_of(read["me"], book) if read["me"] else ""
+    return {key: keepers(day, read["found"], book, origin, points) for key, day in days.items()}, book, origin
+
+
+def gather(who, days: dict[str, date], points=None) -> dict:
+    """The name days of the days given, by their keys, and whether they are for this person."""
+    theirs, book, origin = whose(who, days, points)
     own = homes(book, origin)
-    theirs = {key: keepers(day, read["found"], book, origin) for key, day in days.items()}
     seen = {code for people in theirs.values() for _card, code, _feast in people}
     abroad = len(seen) > 1 or not seen <= {origin, *own}
-    return {"on": bool(own), "days": {key: of_day(day, theirs[key], abroad) for key, day in days.items()}}
+    return {"on": bool(own), "days": {key: of_day(day, theirs[key], abroad, points) for key, day in days.items()}}
