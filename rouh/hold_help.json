@@ -1196,6 +1196,30 @@
    "area": "top",
    "where": "at the foot of the conversation"
   },
+  "s1-mine-up": {
+   "at": [
+    "#mineUp"
+   ],
+   "name": "Your previous message",
+   "say": "Goes up to the beginning of your own message before what you are reading. In a long answer that is the message it answers; press again for the one before that.",
+   "guide": [
+    "talk"
+   ],
+   "area": "top",
+   "where": "in the middle of the right edge of a phone's chat"
+  },
+  "s1-mine-down": {
+   "at": [
+    "#mineDown"
+   ],
+   "name": "Your next message",
+   "say": "Goes down to the beginning of your next message in this chat. It is not there when you have none further down.",
+   "guide": [
+    "talk"
+   ],
+   "area": "top",
+   "where": "in the middle of the right edge of a phone's chat"
+  },
   "s1-model": {
    "at": [
     "#modelBtn"

@@ -8697,6 +8697,29 @@ a.att-name:hover { text-decoration: underline; }
 /* On the smallest phone the day's cost reaches the middle: the arrow stands just above it. */
 @media (max-width: 374px) { #jumpLatest { bottom: 44px; } }
 .jump[hidden] { display: none; }
+/* Up and down between the person's own messages, at the middle of a phone's right wall (Petar, 27 December
+   2026; app/transcript.js `mineGo`). In the middle of the conversation's own box, so a message box growing
+   under it moves both up by half of it. An arrow with nowhere to go keeps its place. */
+.mine-jump { display: none; }
+@media (max-width: 899px) {
+  .mine-jump {
+    position: absolute; right: 1px; top: 50%; transform: translateY(-50%); z-index: 5;
+    display: grid; gap: 10px; pointer-events: none;
+  }
+  .mine-jump[hidden], html.kb-up .mine-jump { display: none; }
+  .mine-jump > button {
+    position: relative; width: 34px; height: 34px; padding: 0; display: grid; place-items: center;
+    appearance: none; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+    border-radius: 50%; border: 1px solid var(--line); color: var(--text);
+    background: color-mix(in srgb, var(--panel-2) 97%, transparent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  }
+  .mine-jump > button::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+  .mine-jump > button:active { background: var(--line); }
+  .mine-jump > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mine-jump > button.is-none { visibility: hidden; }
+  .mine-jump > button[aria-busy="true"] > svg { animation: dot-pulse 1.3s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .mine-jump > button[aria-busy="true"] > svg { animation: none; } }
 
 /* ---------- phone and narrow tablet: one pane at a time ---------- */
 

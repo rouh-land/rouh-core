@@ -13,7 +13,7 @@ import { A, acquireMic, beginUtterance, endUtterance, MIC, micWhy, releaseMic } 
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
 import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPartial, fitActs, keepEnd, newTurn, onTranscriptScroll, fingerOn, readerHand,
-  emptyWords, markChosenReply, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
+  emptyWords, markChosenReply, mineGo, minePaint, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip, touchTyping } from 'app/chats.js';
@@ -3263,6 +3263,13 @@ if (jumpBtn) {
     if (had) transcriptEl().focus({ preventScroll: true });
   });
 }
+// To the person's own message before and after (app/transcript.js `mineGo`). The press takes no focus.
+[$('mineUp'), $('mineDown')].forEach(function (b) {
+  if (!b) return;
+  b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  b.addEventListener('click', function () { mineGo(b.id === 'mineUp'); });
+});
+window.addEventListener('resize', minePaint);
 transcriptEl().addEventListener('scroll', onTranscriptScroll, { passive: true });
 ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(function (kind) {
   transcriptEl().addEventListener(kind, readerHand, { passive: true });
