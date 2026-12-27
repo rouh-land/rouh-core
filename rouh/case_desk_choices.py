@@ -322,7 +322,8 @@ class Choices:
         declined, with `reason` only when he wrote one, and only if it changed since the last.
 
         With `itself` it is Rouh's own run of a resting case that has nothing for him to
-        choose (D29, `sync_decision`): only while that is still so.
+        choose (D29, `sync_decision`): only while that is still so. An answer the reading left
+        unwritten is then read for again.
         """
         case = await self._db(self.store.by_key, who.user_id, who.org_id, key)
         if case is None:
@@ -348,6 +349,11 @@ class Choices:
             asks = await self._db(self._asks, who, case.id, every=True)
             reread = bool(text) or not ledger.live(asks) or \
                 any(a.source == "whole" and not a.gone for a in asks)
+            if itself and not (case.proposed_reply or "").strip() and any(
+                    a.answer_only and a.status == ledger.FAILED for a in ledger.live(asks)):
+                # The answer was never written, and only a reading writes one: trying again
+                # without it could only fail the same way.
+                reread = True
             # The settled reading goes with every attempt, with the words it was read with (D34).
             settled = settled_reading(case)
             reading = {"reading": (case.assessment or {}).get("reading") or {

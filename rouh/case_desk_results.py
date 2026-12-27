@@ -246,7 +246,9 @@ class Results:
             kind = outbox.GATE
             text = ledger.first_email(content, asks, language=lang, owner=owner, first=first)
         if not text.strip():
-            if answers and kind == outbox.GATE and not content:
+            if answers and not content:
+                # Counted whichever message this would have been: a run by itself is a "decided"
+                # one, and while its empty answer was not counted the case ran again without end.
                 answers = [ledger.failed_as(a, "Rouh wrote no answer to send.",
                                             attempt=case.attempt_no) for a in answers]
                 await self._db(ledger.write, who.user_id, who.org_id, case.id, answers)
