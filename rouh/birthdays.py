@@ -30,7 +30,7 @@ A birthday is found in two places, and each person is said once:
 
 A contact and an event that are the same person on the same day are one line.
 
-Under each day's birthdays are its Bulgarian name days (`rouh/name_days.py`, 27 December 2026).
+Under each day's birthdays are its name days (`rouh/name_days.py`, 27 December 2026).
 
 **Whose.** Every contact and every link is read with both the person's
 `user_id` and `org_id` (`AGENTS.md`, "Whose data is it").

@@ -4837,14 +4837,13 @@
     return li;
   }
 
-  // Whose Bulgarian name day it is, under the day's birthdays: the feast, the
-  // few people he is really in touch with, and everybody else folded away
-  // (`rouh/name_days.py` picks and orders them).
+  // Whose name day it is, under the day's birthdays: the few people he is
+  // really in touch with, under the day of the country they are from, and
+  // everybody else folded away (`rouh/name_days.py` picks and orders them).
   var ND_OPEN = {};
   function nameDay(group, day) {
     var nd = day.name_day;
     if (!nd) return;
-    group.appendChild(el('p', 'bf-nd-feast', 'Name day: ' + nd.feast));
     function list(people) {
       var ul = el('ul', 'bf-bd-list');
       people.forEach(function (one) {
@@ -4857,18 +4856,24 @@
       });
       return ul;
     }
-    group.appendChild(list(nd.people));
-    if (nd.more.length) {
+    // A brief kept from the first day of name days has one feast and no groups.
+    (nd.groups || [{ label: 'Name day: ' + nd.feast, people: nd.people, more: nd.more }]).forEach(function (one) {
+      group.appendChild(el('p', 'bf-nd-feast', one.label));
+      if (one.people.length) group.appendChild(list(one.people));
+      if (!one.more.length) return;
       var more = el('details', 'bf-nd-more');
       var press = more.appendChild(el('summary'));
-      var say = function () { press.textContent = more.open ? 'Show fewer' : nd.more.length + ' more'; };
-      more.appendChild(list(nd.more));
-      // The brief is drawn again as its calendar and mail come in: what he opened stays open.
-      more.open = ND_OPEN[day.date] === true;
+      var say = function () { press.textContent = more.open ? 'Show fewer' : one.more.length + ' more'; };
+      more.appendChild(list(one.more));
+      // The brief is drawn again as its calendar and mail come in: what he opened stays open,
+      // kept as it is pressed, because the fold only says so a moment after.
+      var key = day.date + ' ' + one.label;
+      more.open = ND_OPEN[key] === true;
       say();
-      more.addEventListener('toggle', function () { ND_OPEN[day.date] = more.open; say(); });
+      press.addEventListener('click', function () { ND_OPEN[key] = !more.open; });
+      more.addEventListener('toggle', say);
       group.appendChild(more);
-    }
+    });
   }
 
   function drawBirthdays(body, part) {

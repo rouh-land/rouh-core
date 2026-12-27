@@ -1,0 +1,14 @@
+[
+ {"country": "Russia", "signs": {"phones": ["+7"], "domains": ["ru"], "letters": "[ыэё]", "shared": "(?:[oe]v|[oe]va|ов|ев|ова|ева|ски|ска)$", "letters_shared": "[а-я]"}},
+ {"country": "Ukraine", "signs": {"phones": ["+380"], "domains": ["ua"], "letters": "[іїєґ]", "shared": "(?:[oe]v|[oe]va|ов|ев|ова|ева|ски|ска)$", "letters_shared": "[а-я]"}},
+ {"country": "Belarus", "signs": {"phones": ["+375"], "domains": ["by"], "letters": "ў", "shared": "(?:[oe]v|[oe]va|ов|ев|ова|ева|ски|ска)$", "letters_shared": "[а-я]"}},
+ {"country": "Serbia", "signs": {"phones": ["+381"], "domains": ["rs"], "letters": "[ђјљњћџ]", "shared": "(?:ić|ic)$", "letters_shared": "[а-я]"}},
+ {"country": "North Macedonia", "signs": {"phones": ["+389"], "domains": ["mk"], "letters": "[ќѓѕ]", "shared": "(?:ski|ska|ски|ска)$", "letters_shared": "[а-я]"}},
+ {"country": "Montenegro", "signs": {"phones": ["+382"], "domains": ["me"], "shared": "(?:ić|ic)$", "letters_shared": "[а-я]"}},
+ {"country": "Bosnia and Herzegovina", "signs": {"phones": ["+387"], "domains": ["ba"], "shared": "(?:ić|ic)$", "letters_shared": "[а-я]"}},
+ {"country": "Poland", "signs": {"phones": ["+48"], "domains": ["pl"], "letters": "[łżśźń]|(?:wski|wska|cki|cka|icz)$", "shared": "(?:ski|ska)$"}},
+ {"country": "Iceland", "signs": {"phones": ["+354"], "domains": ["is"], "letters": "[ðþ]", "shared": "sson$"}},
+ {"country": "Norway", "signs": {"phones": ["+47"], "domains": ["no"], "shared": "(?:strom|ström)$"}},
+ {"country": "Finland", "signs": {"phones": ["+358"], "domains": ["fi"], "shared": "(?:sson|ström|strom|qvist|kvist|löf|sjö)$"}},
+ {"country": "Lithuania", "signs": {"phones": ["+370"], "domains": ["lt"], "shared": "(?:ins)$"}}
+]

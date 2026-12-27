@@ -198,26 +198,38 @@ def all_cards(user_id: str, org_id: str, *, with_birthday: bool = False) -> list
             if c and c["kind"] == "individual"]
 
 
-def with_a_name_of(user_id: str, org_id: str, words) -> dict:
-    """The contacts with one of these words in their name (lower case), light: what a list of
-    people needs and how much Synapse says each matters, never their whole card. Beside them, how
-    many contacts there are and how many are plainly Bulgarian, both counted by the database."""
-    empty = {"cards": 0, "bulgarian": 0, "found": []}
+def with_a_name_of(user_id: str, org_id: str, words, countries: dict) -> dict:
+    """The contacts with one of these words (lower case) in their name, or in what they are to the
+    person, light: what a list of people needs and how much Synapse says each matters, never their
+    whole card. Beside them the person's own card (`me`), how many contacts there are, and how many
+    each country has by the start of a number or the end of an address (`countries`, by its code:
+    the numbers' starts and the addresses' ends), all counted by the database."""
+    empty = {"cards": 0, "from": {}, "me": None, "found": []}
     ds = master_of(user_id, org_id, make=False)
     if ds is None:
         return empty
     where = ("FROM synapse.item WHERE dataset_id = %s AND kind = 'person' AND deleted_at IS NULL "
              "AND meta ? 'icloud' AND coalesce(meta->'icloud'->>'kind', 'individual') = 'individual' ")
-    counted = db.row("SELECT count(*) AS cards, count(*) FILTER (WHERE title ~ '[а-яА-Я]' "
-                     "OR meta->'phones' @? '$[*] ? (@ like_regex \"^[+]359\")') AS bulgarian " + where, (ds["id"],))
-    rows = db.rows(
-        "SELECT id, coalesce(nullif(meta->>'name', ''), title) AS name, meta->>'organisation' AS company, "
-        "meta->'phones' AS phones, meta->'emails' AS emails, meta->>'relationship' AS relationship, "
-        "meta->>'value' AS value, meta->'value_parts'->>'latest' AS latest " + where +
-        "AND EXISTS (SELECT 1 FROM regexp_split_to_table(lower(title), '[^[:alpha:]]+') AS word "
-        "WHERE word = ANY(%s))", (ds["id"], list(words))) if words else []
+    light = ("SELECT id, coalesce(nullif(meta->>'name', ''), title) AS name, meta->>'organisation' AS company, "
+             "meta->'phones' AS phones, meta->'emails' AS emails, meta->>'relationship' AS relationship, "
+             "meta->>'value' AS value, meta->'value_parts'->>'latest' AS latest ")
+    cards = db.row("SELECT count(*) AS n " + where, (ds["id"],))["n"]
+    signs = [(code, way) for code, (starts, ends) in countries.items()
+             for way in [f"{s}%" for s in starts] + [f"%@%.{e}" for e in ends]]
+    theirs = db.rows(
+        "WITH reach AS (SELECT id, CASE WHEN said LIKE '%%@%%' THEN lower(said) ELSE "
+        "regexp_replace(regexp_replace(said, '[^0-9+]', '', 'g'), '^00', '+') END AS at FROM "
+        "(SELECT id, jsonb_array_elements_text(coalesce(nullif(meta->'phones', 'null'), '[]') || "
+        "coalesce(nullif(meta->'emails', 'null'), '[]')) AS said " + where + ") AS one) "
+        "SELECT code, count(DISTINCT id) AS n FROM reach JOIN unnest(%s::text[], %s::text[]) AS sign(code, way) "
+        "ON at LIKE way GROUP BY code", (ds["id"], [c for c, _w in signs], [w for _c, w in signs]))
     me = str(ds.get("me_id") or "")
-    return {**(counted or empty), "found": [{**r, "id": str(r["id"]), "me": str(r["id"]) == me} for r in rows]}
+    rows = db.rows(light + where + "AND (id::text = %s OR EXISTS (SELECT 1 FROM regexp_split_to_table("
+                   "lower(title || ' ' || coalesce(meta->>'relationship', '')), '[^[:alpha:]]+') AS word "
+                   "WHERE word = ANY(%s)))", (ds["id"], me, list(words)))
+    found = [{**r, "id": str(r["id"])} for r in rows]
+    return {"cards": cards, "from": {r["code"]: r["n"] for r in theirs},
+            "me": next((r for r in found if r["id"] == me), None), "found": [r for r in found if r["id"] != me]}
 
 
 def by_uid(user_id: str, org_id: str, uid: str) -> dict | None:
