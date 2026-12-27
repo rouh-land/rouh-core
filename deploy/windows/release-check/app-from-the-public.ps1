@@ -16,7 +16,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $env:WSL_UTF8 = '1'
 $site = 'https://rouh.land'
 $agent = 'Mozilla/5.0 (compatible; RouhInstallTestBot/1.0; +https://rouh.land/)'   # rouh.land leaves it out of its counts
-$began = Get-Date; $script:step = 'start'; $script:shot = 0; $script:tick = 0; $script:asked = $false; $script:stray = ''
+$began = Get-Date; $script:step = 'start'; $script:shot = 0; $script:tick = 0; $script:asked = $false; $script:stray = ''; $script:opened = $began
 $result = [ordered]@{ what = $What; ok = $false; failed_step = ''; said = ''; version = ''; arch = $env:PROCESSOR_ARCHITECTURE; seconds = 0; setup_seconds = 0 }
 
 function Say([string]$t) { $l = "$(Get-Date -Format HH:mm:ss) $t"; Write-Host $l; Add-Content "$Out\app.log" $l }
@@ -54,6 +54,7 @@ function Fetch([string]$address) {
 # As a person does: the file is opened with no words after it. It asks nothing, and the app opens by itself.
 function Install([string]$setup) {
     Start-Process $setup
+    $script:opened = (Get-Date).AddSeconds(2)   # an app cannot be up sooner
     Need (Wait 120 { (Entry) -and (App).Count -gt 0 }) 'the setup file did not end with the app open'
     $e = Entry; Say "installed: $($e.DisplayName) $($e.DisplayVersion), $($e.Publisher), and the app is open"
     return $e.DisplayVersion
@@ -69,12 +70,12 @@ function Page { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 http://1
 function Wsl([string[]]$words) { $ErrorActionPreference = 'Continue'; @(& wsl.exe @words 2>$null) }
 function RouhState { $l = @(Wsl '-d', 'Rouh', '-u', 'rouh', '--cd', '~', '--', '/usr/local/bin/rouh-wsl', 'state' | Where-Object { $_ -match '^\s*\{' })[-1]; if ($l) { $l | ConvertFrom-Json } }
 function Installing { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'rouh\.ps1' -and $_.CommandLine -match 'install' } }
-# Before the person has said yes, nothing of WSL's own may stand on the screen (its "press any key" window).
+# Before the person has said yes, the app must not make Windows open WSL's own black window ("press any key to install").
+# Windows opens the same one by itself after the removal below, now or many seconds later, so only one begun after the
+# app was opened counts.
 function StrayWindow {
-    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-    $all = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition)
-    $names = @($all | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'wsl\.exe' })
-    if ($names) { $script:stray = $names -join ', ' }
+    $w = @(Get-CimInstance Win32_Process -Filter "Name='wsl.exe'" | Where-Object { $_.CommandLine -match 'prompt-before-exit' -and $_.CreationDate -gt $script:opened })
+    if ($w) { $script:stray = "$($w[0].CommandLine) since $($w[0].CreationDate.ToString('HH:mm:ss')); the app was opened at $($script:opened.ToString('HH:mm:ss'))" }
 }
 # The setup is over when the app says so: its window has gone and the page answers in Windows.
 function SetUp {
@@ -95,6 +96,20 @@ function SetUp {
     Need ($page.StatusCode -eq 200) 'the setup page did not open from its one-time address'
     Say "the setup page answers after $($result.setup_seconds) seconds"
 }
+# As a person removes it in Windows' Settings: the uninstaller asks whether Rouh goes too, and Yes keeps a copy of the data.
+function RemoveAsAPerson {
+    $title = 'Rouh for Windows Uninstall'
+    Start-Process "$home1\uninstall.exe"
+    Need (Wait 60 { Press $title 'Uninstall' -Stays }) 'the uninstaller did not open'
+    Need (Wait 60 { Press $title 'Yes' -Stays }) 'the uninstaller did not ask about Rouh'
+    Need (Wait 900 { -not (Entry) }) 'the app is still installed'
+    Shot 'uninstalled'
+    Need (-not ((Wsl '--list', '--quiet') -contains 'Rouh')) "Rouh's Linux is still there"
+    $kept = @(Get-ChildItem "$env:LOCALAPPDATA\Rouh\Kept" -Recurse -File -ErrorAction SilentlyContinue)
+    Need ($kept.Count -gt 0) 'no copy of the data was kept'
+    Say "removed, with a copy of the data kept: $($kept.Count) files, $([int](($kept | Measure-Object Length -Sum).Sum / 1MB)) MB"
+    Need ((App).Count -eq 0) 'the app still runs'
+}
 function RemoveAll {
     App | Stop-Process -Force -ErrorAction SilentlyContinue
     $ps1 = Join-Path $env:LOCALAPPDATA 'Rouh\rouh.ps1'
@@ -107,22 +122,29 @@ function RemoveAll {
 }
 # A button in the app's own dialog, pressed: by its window's own click, wherever another window lies over it, and with
 # Enter (the first button is the default one) when it has no window of its own.
-function Press([string]$title, [string]$button) {
+# -Stays: the window goes on after the press, so its closing says nothing.
+function Press([string]$title, [string]$button, [switch]$Stays) {
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
     if (-not ('Rouh.Win' -as [type])) {
-        Add-Type -Namespace Rouh -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);'
+        Add-Type -Namespace Rouh -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w); [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr w, uint f); [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr w);'
     }
     $A = [Windows.Automation.AutomationElement]; $S = [Windows.Automation.TreeScope]
-    $w = $A::RootElement.FindFirst($S::Children, (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $title))
-    if (-not $w) { return $false }
-    $b = $w.FindFirst($S::Descendants, (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $button))
+    # By its trimmed title: the uninstaller's ends in a space, and its question is a second window of the same name.
+    $w = $null; $b = $null
+    foreach ($one in $A::RootElement.FindAll($S::Children, [Windows.Automation.Condition]::TrueCondition)) {
+        if ("$($one.Current.Name)".Trim() -ne $title) { continue }
+        $b = $one.FindFirst($S::Descendants, (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $button))
+        if ($b) { $w = $one; break }
+    }
     if (-not $b) { return $false }
     $h = [IntPtr]$b.Current.NativeWindowHandle; $over = [IntPtr]$w.Current.NativeWindowHandle
     foreach ($e in $w.FindAll($S::Descendants, [Windows.Automation.Condition]::TrueCondition)) { Say "  in the dialog: $($e.Current.Name -replace '\s+', ' ')" }
     $null = [Rouh.Win]::SetForegroundWindow($over); Start-Sleep 1; Shot 'dialog'
-    if ($h -ne [IntPtr]::Zero) { $null = [Rouh.Win]::PostMessage($h, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }
+    # A question over the uninstaller's window takes the command its button sends, also while another window is in front.
+    if ($Stays) { $null = [Rouh.Win]::PostMessage([Rouh.Win]::GetAncestor($h, 2), 0x111, [IntPtr][Rouh.Win]::GetDlgCtrlID($h), $h) }
+    elseif ($h -ne [IntPtr]::Zero) { $null = [Rouh.Win]::PostMessage($h, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }
     else { [Windows.Forms.SendKeys]::SendWait('{ENTER}') }
-    Start-Sleep 3
+    Start-Sleep 3; if ($Stays) { Say "  pressed $button"; return $true }
     $gone = $null -eq $A::RootElement.FindFirst($S::Children, (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $title))
     if (-not $gone -and $h -ne [IntPtr]::Zero) { $null = [Rouh.Win]::SetForegroundWindow($over); [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 3
         $gone = $null -eq $A::RootElement.FindFirst($S::Children, (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $title)) }
@@ -142,9 +164,7 @@ try {
             Step 'WSL taken off, as on a new computer'
             $null = Wsl '--uninstall'
             Get-AppxPackage -AllUsers *SubsystemForLinux* | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
-            # Windows answers the removal with a window of its own that offers WSL again; closed, so a later one is the app's.
-            Start-Sleep 8; Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
-            StrayWindow; Need (-not $script:stray) 'the window Windows opened at the removal would not close'
+            Start-Sleep 5
             Need (-not (Test-Path 'C:\Program Files\WSL\wsl.exe')) 'WSL is still there'
         }
         Step 'the download'
@@ -186,7 +206,7 @@ try {
             else { Step 'the setup page, by itself'; SetUp }
         }
         Step 'removed again'
-        RemoveAll
+        if ($What -eq 'clean') { RemoveAsAPerson } else { RemoveAll }
         $result.ok = $true
     }
 } catch {
