@@ -1,0 +1,50 @@
+{
+ "at": "2026-12-27T01:14:36Z",
+ "ok": true,
+ "failed_step": "",
+ "said": "",
+ "version": "0.1.2",
+ "setup_seconds": 382,
+ "parts": {
+  "clean": {
+   "what": "clean",
+   "ok": true,
+   "failed_step": "",
+   "said": "",
+   "version": "0.1.2",
+   "arch": "AMD64",
+   "seconds": 422,
+   "setup_seconds": 382,
+   "name": "The app, on a clean computer"
+  },
+  "update": {
+   "what": "update",
+   "ok": true,
+   "failed_step": "",
+   "said": "",
+   "version": "0.1.2",
+   "arch": "AMD64",
+   "seconds": 186,
+   "setup_seconds": 161,
+   "name": "The app updating itself"
+  },
+  "install": {
+   "what": "install",
+   "ok": true,
+   "failed_step": "",
+   "said": "",
+   "version": "0.1.2",
+   "arch": "ARM64",
+   "seconds": 34,
+   "setup_seconds": 0,
+   "name": "The app on Arm"
+  },
+  "script": {
+   "name": "The PowerShell line, and a kept, brought back and wiped Rouh",
+   "ok": true,
+   "failed_step": "",
+   "said": ""
+  }
+ },
+ "run": "https://github.com/rouh-land/rouh-core/actions/runs/52034002463"
+}
