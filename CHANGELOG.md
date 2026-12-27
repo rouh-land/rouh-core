@@ -6,6 +6,77 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.32.37 - 27 December 2026
+
+Commit `78cfdde2cc53`.
+
+- README: hosted Rouh is from EUR 101 a month
+
+## Rouh 1.32.36 - 27 December 2026
+
+Commit `15996ae6cb29`.
+
+- Chat on a phone: two arrows at the right wall, to your previous and next message
+
+## Rouh 1.32.35 - 27 December 2026
+
+Commit `ea5c8a89e918`.
+
+- A deleted item's title leaves the lists of the answers that used it
+
+## Rouh 1.32.34 - 27 December 2026
+
+Commit `1ed51d04c369`.
+
+- Memory's check of deletions is its own line, saying what could not be erased and since when
+- A deletion never breaks a saved record, finishes by itself after an update, and is said as what it is
+
+## Rouh 1.32.33 - 27 December 2026
+
+Commit `c2b630eb7f67`.
+
+- A message sent to a run that has just ended reaches it
+- An email case whose answer was left empty no longer runs again without end
+- A forgotten item's words leave every stored answer: a forget no longer fails on an answer they cut in half
+- The recovery page in the phone app: clear of the clock, a way back on every step, and versions told apart
+- The cut-off check writes down once what it cut, so its note cannot be left empty
+
+## Rouh 1.32.32 - 27 December 2026
+
+Commit `574041b1aae1`.
+
+- Somebody not signed in gets nothing of a Rouh but what the sign-in needs
+
+## Rouh 1.32.31 - 27 December 2026
+
+Commit `a121b1085463`.
+
+- Windows check: the uninstaller as a person uses it
+- Windows: one setup file that updates itself, checked so every Monday; no preview words
+
+## Rouh 1.32.30 - 27 December 2026
+
+Commit `cd4939847009`.
+
+- Refactor: the rest of the one program's runs by subject: messages, hooks, recovery and billing move out of one/runs.py into one/run_messages.py, one/run_hooks.py, one/run_recovery.py and one/run_billing.py
+- Refactor: Synapse's scale benchmark split into its meter, its made-up data, its measuring and its warming
+
+## Rouh 1.32.29 - 27 December 2026
+
+Commit `e9c6ee63d210`.
+
+- Refactor: the tool registry's mail and contact tools move from rouh/tools.py into rouh/toolsets/
+- Refactor: the case desk's turns, answers, results and follow-ups in files of their own
+
+## Rouh 1.32.28 - 27 December 2026
+
+Commit `57f4abb7c907`.
+
+- Refactor: Synapse's signals, links, X-ray, topics, rules and editing move out of ingest.py into a module each
+- Refactor: the Google Calendar and Drive clients split by subject into the parts they inherit
+- Changelog: Rouh 1.32.27 [skip ci]
+- Refactor: automatic recall's reading, look-ups, ranking and wording are modules of their own
+
 ## Rouh 1.32.27 - 27 December 2026
 
 Commit `a5e31fa4457c`.
