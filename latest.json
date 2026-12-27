@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 126,
-  "reply_seconds": 181,
-  "reply": "733",
+  "install_seconds": 134,
+  "reply_seconds": 202,
+  "reply": "343",
   "enter_pressed": 1,
-  "cost_usd": 0.06215,
-  "month_usd": 1.393802,
+  "cost_usd": 0.060613,
+  "month_usd": 1.454415,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -48,15 +48,6 @@
       "usd": 0.001218
     },
     {
-      "purpose": "brief_world",
-      "model": "claude-haiku-4-5",
-      "status": "ok",
-      "http_status": 200,
-      "read": 1469,
-      "wrote": 20,
-      "usd": 0.001569
-    },
-    {
       "purpose": "synapse_embed_passages",
       "model": "voyage-4-nano",
       "status": "ok",
@@ -79,13 +70,13 @@
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47048,
-      "wrote": 55,
-      "usd": 0.0590825
+      "read": 47046,
+      "wrote": 62,
+      "usd": 0.059115
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 218,
+  "seconds": 231,
   "steps": [
     {
       "name": "Start the installer",
@@ -125,7 +116,7 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 90
+      "seconds": 97
     },
     {
       "name": "Setup opens",
@@ -145,7 +136,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 5
+      "seconds": 13
     },
     {
       "name": "Your details are taken",
@@ -165,7 +156,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 6
+      "seconds": 5
     },
     {
       "name": "The question about a plan",
@@ -175,28 +166,28 @@
     {
       "name": "Setup finishes",
       "ok": true,
-      "seconds": 7
+      "seconds": 12
     },
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 31
+      "seconds": 35
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 16
+      "seconds": 6
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
-  "base": "1.0.30",
-  "release": "20261227003333",
-  "commit": "574041b1aa",
+  "base": "1.0.31",
+  "release": "20261227083207",
+  "commit": "78cfdde2cc",
   "v": 1,
   "result": "success",
-  "why": "nightly",
-  "at": "2026-12-27T07:49:07Z",
+  "why": "Rouh 1.32.37 came out",
+  "at": "2026-12-27T10:08:39Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52076625008"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52091936802"
 }
