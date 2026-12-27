@@ -6,7 +6,7 @@ Since 14 November 2026 (task 186, steps 186-03 to 186-06), on Petar's decision: 
 **A preview.** Everything below is built, and has run in real WSL2 on GitHub's Windows Server 2025 machine since 26 December 2026.
 **Nobody has run it on an ordinary Windows 11 PC yet**, and no Rouh on Windows has given a first AI reply.
 (Until that day this file said GitHub's Windows machines cannot run WSL2. Its Intel ones can; its Arm one cannot.)
-rouh.land does not offer Windows to anyone until the Windows release check (below) has passed on one.
+Since 27 December 2026 rouh.land offers it all the same, as a preview, by Petar's decision that day ("Even if untested. If bugs exist, we will rebuild and redeploy"): the signed app at https://rouh.land/windows/download/latest, first in Windows' part of Get started, with the PowerShell line below it.
 "Proved" in this file means only what a check really did; everything else is said as not proved.
 
 ## How it works
@@ -49,7 +49,7 @@ What is new is only the Windows wrapper around it, in three parts:
    | `uninstall -Wipe` | Wipe my data: removed for good, after typing WIPE (`-Yes` does not ask) |
 
    `$env:ROUH_DRY_RUN='1'` says every change it would make and makes none. Run with `irm ... | iex` it lives in a module of its own: it leaves the PowerShell window as it was, and never closes it.
-3. **Rouh for Windows**, the tray app (`rouh-land/rouh-windows`, private for now): Tauri 2, an `.msi` for x64 and Arm built at GitHub. It carries the same `install.ps1` (its build refuses one that is not rouh.land's), starts at sign-in, holds Rouh's Linux awake itself, runs the installer in a window the first time, and has Open Rouh, Update, Back to the release before, Compact disk, Uninstall (Keep my data or Wipe my data) and Quit in its menu. Its builds are signed by TwoGears EOOD through Microsoft's Artifact Signing once that is switched on there (rouh-windows `README.md`, Signing).
+3. **Rouh for Windows**, the tray app (`rouh-land/rouh-windows`, private for now; its download is public): Tauri 2, an `.msi` for x64 and Arm built at GitHub. It carries the same `install.ps1` (its build refuses one that is not rouh.land's), starts at sign-in, holds Rouh's Linux awake itself, runs the installer in a window the first time, and has Open Rouh, Update, Back to the release before, Compact disk, Uninstall (Keep my data or Wipe my data) and Quit in its menu. Its builds are signed by TwoGears EOOD through Microsoft's Artifact Signing. It asks rouh.land for its own newer version a minute after it starts and twice a day, and offers it (rouh-windows `README.md`, A new version).
 
 The release Windows follows is the one Linux follows, at the neutral address `https://rouh.land/release/<line>.json` (the same file as `/mac/release/<line>.json`, which every Mac keeps reading). `linux_stack.py` reads `/release/` and falls back to `/mac/release/` while rouh.land does not answer it.
 
@@ -65,7 +65,7 @@ Every row names the check that ran and where.
 | Rouh installed in it by `rouh-wsl first-start`: the live `https://rouh.land/install.sh`, the signed release (base 1.0.14) and signed code checked, the updater at the signed commit, every part healthy | same run, both processors | passed |
 | `rouh-wsl state` (running, no owner yet), `http://127.0.0.1:8420/healthz` from outside the Linux, the setup address opening, the nightly timer on, `rouh update`, a restart of the Linux with Rouh back by itself | same run, both processors | passed |
 | Keep my data, then Bring back: all seven volumes, path by path, and the database's 313 tables identical | `wsl-image.yml`, run 51797331039 (25 Dec 2026, 30 of 30 checks), both processors | passed |
-| The installer's 23 tests, with a stand-in `wsl.exe`: install from empty, Arm, bad signature, wrong key, wrong file, old Windows, little memory, small disk, no virtualisation, WSL off and the restart, old WSL, the person's own `.wslconfig` kept, their running Linux not stopped, run again, Bring back, the tray app's way, no answer on 127.0.0.1, a failed first start, dry run, open, status, update, back, uninstall Keep (and a copy that does not check out), Wipe, compact, an unknown word, and `irm \| iex` leaving the window as it was | rouh-windows `windows-test.yml` on GitHub's Windows machine in Windows PowerShell 5.1 and PowerShell 7, and on Linux | 23 of 23 passed in each |
+| The installer's tests, with a stand-in `wsl.exe`: install from empty, Arm, bad signature, wrong key, wrong file, old Windows, little memory, small disk, no virtualisation, WSL off and the restart, old WSL, the person's own `.wslconfig` kept, their running Linux not stopped, run again, Bring back, the tray app's way, no answer on 127.0.0.1, a failed first start, dry run, open, status, update, back, uninstall Keep (and a copy that does not check out), Wipe, compact, an unknown word, and `irm \| iex` leaving the window as it was | rouh-windows `windows-test.yml` on GitHub's Windows machine in Windows PowerShell 5.1 and PowerShell 7, and on Linux | all passed in each |
 | The Ed25519 check in PowerShell: rouh.land's real release with the real key, RFC 8032's vectors, 12 random signatures, and each changed by a byte or a bit | PowerShell 7 on Linux (this run) | all good ones accepted, all changed ones refused |
 | A record signed by `wsl_image.py` accepted by rouh.land's code and by `install.ps1`; tampered and misshapen records refused by rouh.land | the site's tests (114 passed, on the server too) and this run | passed |
 | `install.ps1` lint for PowerShell 5.1 and 7 | PSScriptAnalyzer, on GitHub's Windows machine | no errors |
@@ -80,13 +80,13 @@ Unproved until the Windows release check (`deploy/windows/release-check/windows-
 
 - The first AI reply, set up in the browser by a person.
 
-- WSL2 switched on by the installer, the administrator's yes and the restart, on Windows 10 and 11.
+- The administrator's yes and the restart when WSL2 is switched on, on Windows 10 and 11 (switched on without either at GitHub, by the app).
 - WSL's idle shut-down held off for hours (15 minutes pass at GitHub) by the keep-awake process and `.wslconfig` (microsoft/WSL #13416); the `dbus-launch true` way OpenClaw uses is the one to try if it is not.
 - The phone relay's held-open connection over WSL's network, overnight and across sleep and wake (186-02: NAT stalls, fixed elsewhere with TCP keepalive).
 - Sleep and wake, a restart of Windows, Task Scheduler's task at sign-in, the tray app's Run key.
 - `compact` with diskpart on a real WSL disk.
 - An Arm (Snapdragon) laptop.
-- The signed `.msi` (0.1.0, 26 December 2026) downloaded with a browser: whether SmartScreen warns, its icon by the clock, its menu.
+- The signed `.msi` downloaded with a browser: whether SmartScreen warns, its icon by the clock, its menu.
 
 ## Windows' own problems, and the answers in it
 

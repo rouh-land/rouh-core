@@ -5,9 +5,15 @@
 # It is not the whole check. This machine is Windows Server, WSL is on it already, nobody signs up, no AI key is
 # given, nothing sleeps and nobody sees a screen, so `ok` in its result is always false and `person` is "nobody".
 # The first AI reply and the rest are proved by a person on a Windows 11 PC, with the same script
-# (deploy/windows/release-check/README.md). Only that result may put Windows on rouh.land's Get started.
+# (deploy/windows/release-check/README.md).
 #
-# The result goes on the branch windows-checks: hosted.json and hosted.log, the newest run's.
+# Since 27 December 2026 (step 186-13) it also takes Rouh for Windows, the app, from rouh.land's public address
+# (app-from-the-public.ps1): on a machine with WSL taken off, all the way to the setup page; the version before the
+# newest, updating itself; and the Arm one, installed only.
+#
+# The result goes on the branch windows-checks: latest.json, the whole week's answer, written however the rest ended;
+# hosted.json and hosted.log, the script's. The launch room reads latest.json (rouh/launch_windows.py): a failure, or a
+# week without a run, is an item there.
 
 name: Windows release check
 
@@ -51,7 +57,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\release-check\windows-release-check.ps1 -Yes -NoSleep -IdleMinutes 15 -Installer $env:INSTALLER -Out D:\check
           exit $LASTEXITCODE
 
-      - name: The result, on the branch windows-checks
+      - name: The script's result, on the branch windows-checks
         if: always()
         shell: bash
         env:
@@ -65,3 +71,78 @@ jobs:
           git -C "$d" add -A
           git -C "$d" -c user.name=windows-check -c user.email=windows-check@rouh.invalid commit -q -m "Windows check without a person, run $GITHUB_RUN_ID"
           git -C "$d" push -q origin HEAD:windows-checks
+
+  app:
+    name: Rouh for Windows from rouh.land (${{ matrix.what }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: clean, os: windows-2025 }
+          - { what: update, os: windows-2025 }
+          - { what: install, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: From the public download to the setup page, and off again
+        shell: powershell
+        run: |
+          $d = if (Test-Path D:\) { 'D:' } else { $env:RUNNER_TEMP }
+          New-Item -ItemType Directory -Force "$d\local" | Out-Null
+          $env:LOCALAPPDATA = "$d\local"
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\release-check\app-from-the-public.ps1 -What ${{ matrix.what }} -Out "$env:GITHUB_WORKSPACE\app-check"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: app-${{ matrix.what }}
+          path: |
+            app-check/*.json
+            app-check/*.log
+            app-check/*.png
+
+  result:
+    name: The week's answer, for the launch room
+    needs: [check, app]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        continue-on-error: true
+        with:
+          path: got
+      - name: latest.json, on the branch windows-checks
+        env:
+          TOKEN: ${{ github.token }}
+          CHECK: ${{ needs.check.result }}
+          APP: ${{ needs.app.result }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          git clone -q --depth 1 -b windows-checks "$url" branch
+          python3 - <<'P'
+          import datetime, json, os, pathlib
+          parts = {}
+          for what, name in (("clean", "The app, on a clean computer"), ("update", "The app updating itself"), ("install", "The app on Arm")):
+              try:
+                  parts[what] = json.loads(pathlib.Path(f"got/app-{what}/result.json").read_text())
+              except (OSError, ValueError):
+                  parts[what] = {"ok": False, "failed_step": "the check itself", "said": "It broke off and left no result."}
+              parts[what]["name"] = name
+          parts["script"] = {"name": "The PowerShell line, and a kept, brought back and wiped Rouh", "ok": os.environ["CHECK"] == "success",
+                             "failed_step": "" if os.environ["CHECK"] == "success" else "the script's own check", "said": ""}
+          bad = [p for p in parts.values() if not p["ok"]]
+          pathlib.Path("branch/latest.json").write_text(json.dumps({
+              "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "ok": not bad,
+              "failed_step": "; ".join(f"{p['name']}: {p['failed_step']}" for p in bad), "said": " ".join(p["said"] for p in bad if p.get("said"))[:400],
+              "version": parts["clean"].get("version", ""), "setup_seconds": parts["clean"].get("setup_seconds", 0), "parts": parts,
+              "run": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"}, indent=1) + "\n")
+          P
+          cat branch/latest.json
+          git -C branch add latest.json
+          git -C branch -c user.name=windows-check -c user.email=windows-check@rouh.invalid commit -q -m "Windows, the week's answer, run $GITHUB_RUN_ID"
+          git -C branch push -q origin HEAD:windows-checks

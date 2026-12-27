@@ -5039,6 +5039,7 @@
     "rouh/launch_reader.py",
     "rouh/launch_mail.py",
     "rouh/launch_install.py",
+    "rouh/launch_windows.py",
     "tests/install/**",
     ".github/workflows/full-install.yml"
    ]

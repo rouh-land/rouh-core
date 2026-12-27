@@ -1,6 +1,6 @@
 # The Windows release check
 
-`windows-release-check.ps1` is what a real Windows 11 computer proves before rouh.land offers Rouh to Windows, and again for each release (task 186).
+`windows-release-check.ps1` is what a real Windows 11 computer proves before Windows stops being a preview on rouh.land, and again for each release (task 186).
 A person runs it by hand on an ordinary Windows 11 PC, because it goes on to a first AI reply in the chat: that needs a sign-up, a real AI key and eyes on the screen.
 GitHub's free Windows machine runs the same script without a person, every week and when the script changes (last section).
 The PC does not become a GitHub runner, and nothing of the check stays on it.
@@ -58,7 +58,7 @@ Before the key is given, the script puts this Rouh on its cheapest model, switch
 
 1. **From empty:** install.ps1 as a person runs it, then from Windows: the Linux is WSL 2, no Windows drive inside, no Windows program runs from inside, no general sudo, systemd and Docker up, `.wslconfig`, the task at sign-in, `http://127.0.0.1:8420` answering in Windows, no owner yet, the setup address opening, Landlock in WSL's kernel, the worker running as a user, the nightly timer.
 2. **The first AI reply**, stage by stage: `person.account`, `person.birth`, `person.ai-key`, `person.question`, `ai.first-reply`. The last passes only when the chat shows the right sum **and** Rouh's own record has a finished answer of a model behind it, with its tokens. An error, an empty answer, a wrong answer or the right words with no model behind them fail.
-3. **Rouh for Windows**, the signed `.msi`, when the person has downloaded it: signed by TwoGears EOOD through Microsoft and timestamped, installed, running, starting at sign-in, its icon and menu seen, removed again with Rouh still up. Whether Windows warned is written down.
+3. **Rouh for Windows**, the signed `.msi`, when the person has downloaded it from https://rouh.land/start/#windows: signed by TwoGears EOOD through Microsoft and timestamped, installed, running, starting at sign-in, its icon and menu seen, removed again with Rouh still up. Whether Windows warned is written down.
 4. **Left alone** for 15 minutes (`-IdleMinutes`): still answering.
 5. **Update**, and **Back** when there is a release before.
 6. **Sleep and wake**, asked first: two minutes, then answering again. Skipped, not passed, when Windows' log shows the PC never slept.
@@ -73,7 +73,16 @@ A person adds what a script cannot: a restart of Windows with Rouh installed (`-
 
 `.github/workflows/windows-release-check.yml` runs it with `-Yes` on GitHub's `windows-2025`, free for a public repository: real WSL2, real installer, real Rouh.
 It leaves out the first AI reply, the app and sleep, so `ok` in its result is false by design and the run is green when nothing failed.
-Its newest result is `hosted.json` on the branch `windows-checks`. Nothing alerts on it: GitHub shows a red run, and no more.
+Its newest result is `hosted.json` on the branch `windows-checks`.
+
+The same run takes Rouh for Windows, the app, from rouh.land's public address (`app-from-the-public.ps1`, since 27 December 2026):
+
+- **clean**: WSL is taken off as on a new computer; the download, its signature, the install; the app switches WSL on by itself and reaches Rouh's setup page; all of it removed.
+- **update**: the version before the newest is installed, sets Rouh up, and offers the newest; Install is pressed in its dialog, and the same Rouh answers in the newer app.
+- **install**, on Arm: the download, its signature, the install, the app running, removed. GitHub's Arm machine has no WSL2.
+
+`latest.json` on that branch is the whole run's answer, written also when a part broke off.
+The launch room reads it (`rouh/launch_windows.py`): a failure, or more than a week without a run, is an item there and a notice, and a failure is looked into by itself.
 
 ## How far the check itself is proved
 

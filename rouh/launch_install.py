@@ -33,19 +33,19 @@ EVERY = 10 * 60.0
 STALE = 30 * 3600.0
 
 
-def fetch() -> dict | None:
-    """The newest result, {} when there is none yet, or None when it could not be read."""
+def fetch(url: str = "") -> dict | None:
+    """The newest result, {} when there is none yet, or None when it could not be read. `url`: another check's."""
     import httpx
 
     try:
-        got = httpx.get(os.environ.get(SETTING) or URL, timeout=20)
+        got = httpx.get(url or os.environ.get(SETTING) or URL, timeout=20)
         if got.status_code == 404:
             return {}
         got.raise_for_status()
         doc = got.json()
         return doc if isinstance(doc, dict) else {}
     except (httpx.HTTPError, ValueError) as exc:
-        log.warning("the whole install's result could not be read: %s", type(exc).__name__)
+        log.warning("%s result could not be read: %s", "a check's" if url else "the whole install's", type(exc).__name__)
         return None
 
 

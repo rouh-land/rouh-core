@@ -218,14 +218,15 @@ async def tick(who, now: float | None = None) -> dict:
         await asyncio.to_thread(lambda: save({**load(), **{k: v for k, v in st.items() if k.startswith("mail_")}}))
     except Exception:  # noqa: BLE001 - tried again in a minute; rouh.land raises an item when it goes on
         log.exception("letters could not be taken out of the mailbox")
-    from . import launch_install
+    from . import launch_install, launch_windows
 
-    try:        # the nightly whole install, run by GitHub: its result into the room
-        kept = await launch_install.look(who, now, await asyncio.to_thread(load))
-        if kept:
-            await asyncio.to_thread(lambda: save({**load(), **kept}))
-    except Exception:  # noqa: BLE001 - tried again in a minute
-        log.exception("the whole install's result could not be told to the launch room")
+    for check in (launch_install, launch_windows):
+        try:        # the nightly whole install and Monday's Windows one, run by GitHub: their results into the room
+            kept = await check.look(who, now, await asyncio.to_thread(load))
+            if kept:
+                await asyncio.to_thread(lambda kept=kept: save({**load(), **kept}))
+        except Exception:  # noqa: BLE001 - tried again in a minute
+            log.exception("%s: a check's result could not be told to the launch room", check.__name__)
     did = await round_(who, room, now) if room else ""
     return {"told": [t["title"] for t in tell], "round": did}
 
@@ -454,11 +455,13 @@ async def tool(args: dict, who) -> str:
     got.pop("ok", None)
     if do == "read":
         got = {"room": _slim(got.get("room") or {}), "may_ring": [i.get("title") for i in got.get("ring") or []]}
-        from . import launch_install
+        from . import launch_install, launch_windows
 
         st = await asyncio.to_thread(load)
         whole = launch_install.judge(st.get("install_doc"), time.time(), float(st.get("install_since") or 0))
         got["whole_test_install"] = {k: whole[k] for k in ("state", "said", "at", "minutes", "failed_step", "run", "stops_at", "installer")}
+        windows = launch_windows.judge(st.get("windows_doc"), time.time(), float(st.get("windows_since") or 0))
+        got["windows_test_install"] = {k: windows[k] for k in ("state", "said", "at", "version", "failed_step", "run")}
     from . import notice_push
 
     if notice_push.JOB.get():

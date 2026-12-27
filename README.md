@@ -158,7 +158,7 @@ The install itself takes about 5 minutes and downloads about 2 GB. Google (mail,
 |---|---|
 | **Mac** | Apple silicon or Intel, macOS 14+, 8 GB RAM, 40 GB free disk |
 | **Linux** | 64-bit (x86 or ARM), 4 cores, 8 GB RAM, 64 GB disk, Docker (installed for you if missing) |
-| **Windows** | Not supported yet. Run Rouh on a Mac, on Linux or [hosted](https://rouh.land/hosted/), and open it from a Windows browser |
+| **Windows** | A preview: [download the signed app](https://rouh.land/start/#windows). Windows 11, or 10 from version 2004, 8 GB RAM, 20 GB free disk. Tested on automatic Windows machines, not yet on an ordinary PC |
 | **AI key** | An Anthropic, OpenAI or Google (Gemini) API key with credit (about $20 is a good start) |
 | **Plan, strongly recommended** | A Claude plan (Pro or Max) or a ChatGPT plan (Plus or Pro), so background jobs and nightly builds run on the plan instead of your key |
 | **Google** | Your own Google Cloud app for Gmail, Calendar and Drive (free, about 20–30 minutes once) |
@@ -296,7 +296,7 @@ On our test install, a busy first day cost $7.24, and builds cost $1–14 each.
 
 ## Roadmap
 
-- Windows support (an installer exists but hasn't been tested on real Windows hardware or signed yet)
+- Windows out of preview, once it has passed on ordinary Windows PCs
 - Independent Rouh (no rouh.land account)
 - Phone calls through Twilio (in testing)
 - **Gene Pool.** Once born, every Rouh drifts away from this code, so features can't be shared as code. Instead Rouhs will share *ideas* in a short contract format, and each Rouh writes its own version.

@@ -546,7 +546,7 @@ Only a real Windows computer checks these (`deploy/windows/release-check/windows
 | `windows.sleep-wake` | Rouh answers again after the computer sleeps and wakes | untested | manual | the release check with `-Sleep` | not checked |
 | `windows.update-back` | Update and Back to the release before, from Windows | untested | manual | the release check's step 3 | not checked |
 | `windows.keep-bring-back` | Uninstall, Keep my data, then install again: the same Rouh comes back | untested | manual | the release check's step 5, `rouh fingerprint` before and after | not checked |
-| `windows.tray` | Rouh for Windows, the tray app: starts at sign-in, holds WSL up, its menu | untested | manual | a person, on the test computer; its `.msi` is built, installed and uninstalled on GitHub's Windows machine (rouh-windows `windows-build.yml`) | not checked |
+| `windows.tray` | Rouh for Windows, the tray app: starts at sign-in, holds WSL up, its menu, its own updates | untested | manual | a person, on the test computer; every Monday GitHub takes it from rouh.land's download to the setup page, and from the version before to the newest (`windows-release-check.yml`) | not checked |
 
 ## Checks a person makes
 

@@ -1,5 +1,5 @@
-# The Windows release check (task 186): what a real Windows 11 computer proves before rouh.land
-# offers Rouh to Windows, and again for each release. It goes on to a first AI reply in the chat, which
+# The Windows release check (task 186): what a real Windows 11 computer proves, before Windows
+# stops being a preview on rouh.land and again for each release. It goes on to a first AI reply in the chat, which
 # a person sets up in the browser as anybody would. In PowerShell, not as administrator:
 #
 #   irm https://raw.githubusercontent.com/rouh-land/rouh-core/main/deploy/windows/release-check/windows-release-check.ps1 -OutFile "$env:TEMP\rouh-check.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\rouh-check.ps1"
@@ -295,16 +295,10 @@ function CheckApp {
     $folder = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue).'{374DE290-123F-4565-9164-39C4925E467B}'
     $folder = if ($env:ROUH_CHECK_DOWNLOADS) { $env:ROUH_CHECK_DOWNLOADS } elseif ($folder) { [Environment]::ExpandEnvironmentVariables($folder) } else { Join-Path $env:USERPROFILE 'Downloads' }
     if (-not $standIn) {
-        Say "Last thing with you here, about two minutes: the Windows app.`n  1. On the page you copied the line from, press ""Download the Windows app"", open the file, and open Rouh-for-Windows inside it.`n  2. If Windows warns, read what it says, then More info, Run anyway. Click through to Finish.`n  3. Start ""Rouh for Windows"" from the Start menu if it did not start by itself."
+        Say "Last thing with you here, about two minutes: the Windows app.`n  1. Download it at https://rouh.land/start/#windows (the button Download Rouh for Windows) and open the file.`n  2. If Windows warns, read what it says, then More info, Run anyway. Click through to Finish.`n  3. Start ""Rouh for Windows"" from the Start menu if it did not start by itself."
         if ((Read-Host 'Press Enter when it runs, or type S to leave this out') -match '^s') { Skip 'app' 'left out by the person'; return }
     }
-    $msi = @(Get-ChildItem $folder -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^Rouh-for-Windows-.*\.(msi|zip)$' } | Sort-Object LastWriteTime -Descending)[0]
-    if ($msi -and $msi.Extension -eq '.zip') {
-        $out = Join-Path $mine 'app'
-        Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
-        Expand-Archive -LiteralPath $msi.FullName -DestinationPath $out
-        $msi = @(Get-ChildItem $out -Recurse -Filter '*.msi')[0]
-    }
+    $msi = @(Get-ChildItem $folder -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^Rouh-for-Windows-.*\.msi$' } | Sort-Object LastWriteTime -Descending)[0]
     if ($null -eq $msi) { Skip 'app.download-signed' 'no Rouh-for-Windows file in Downloads' }
     else { Check 'app.download-signed' { SignedByUs $msi.FullName } "$($msi.Name) is not signed by TwoGears EOOD through Microsoft, with a timestamp" }
     $e = AppEntry
