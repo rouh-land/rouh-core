@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $env:WSL_UTF8 = '1'
 $site = 'https://rouh.land'
 $agent = 'Mozilla/5.0 (compatible; RouhInstallTestBot/1.0; +https://rouh.land/)'   # rouh.land leaves it out of its counts
-$began = Get-Date; $script:step = 'start'; $script:shot = 0; $script:tick = 0; $script:asked = $false
+$began = Get-Date; $script:step = 'start'; $script:shot = 0; $script:tick = 0; $script:asked = $false; $script:stray = ''
 $result = [ordered]@{ what = $What; ok = $false; failed_step = ''; said = ''; version = ''; arch = $env:PROCESSOR_ARCHITECTURE; seconds = 0; setup_seconds = 0 }
 
 function Say([string]$t) { $l = "$(Get-Date -Format HH:mm:ss) $t"; Write-Host $l; Add-Content "$Out\app.log" $l }
@@ -69,16 +69,24 @@ function Page { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 http://1
 function Wsl([string[]]$words) { $ErrorActionPreference = 'Continue'; @(& wsl.exe @words 2>$null) }
 function RouhState { $l = @(Wsl '-d', 'Rouh', '-u', 'rouh', '--cd', '~', '--', '/usr/local/bin/rouh-wsl', 'state' | Where-Object { $_ -match '^\s*\{' })[-1]; if ($l) { $l | ConvertFrom-Json } }
 function Installing { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'rouh\.ps1' -and $_.CommandLine -match 'install' } }
+# Before the person has said yes, nothing of WSL's own may stand on the screen (its "press any key" window).
+function StrayWindow {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $all = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition)
+    $names = @($all | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'wsl\.exe' })
+    if ($names) { $script:stray = $names -join ', ' }
+}
 # The setup is over when the app says so: its window has gone and the page answers in Windows.
 function SetUp {
     $t = Get-Date; $n = 0
     $done = Wait (60 * $SetupMinutes) {
-        if (-not $script:asked) { $script:asked = Press 'Set up Rouh on this computer?' 'Set up Rouh'; if ($script:asked) { Say 'pressed Set up Rouh' } }
+        if (-not $script:asked) { StrayWindow; $script:asked = Press 'Set up Rouh on this computer?' 'Set up Rouh'; if ($script:asked) { Say 'pressed Set up Rouh' } }
         if (($script:tick++) % 24 -eq 0) { Shot 'setting-up'; Say "  the page: $(Page); at work: $(@(Installing).Count)" }
         (App).Count -gt 0 -and (Page) -and @(Installing).Count -eq 0
     }
     Shot 'after-setup'
     Need $done "Rouh's setup page did not answer within $SetupMinutes minutes"
+    Need (-not $script:stray) "a window of WSL's own opened by itself: $($script:stray)"
     $result.setup_seconds = [int]((Get-Date) - $t).TotalSeconds
     $s = RouhState; Say "Rouh: $($s | ConvertTo-Json -Compress -Depth 4)"
     Need ($s.running -and $s.owner -eq $false) 'Rouh is not running and waiting for its owner'
@@ -133,7 +141,9 @@ try {
             Step 'WSL taken off, as on a new computer'
             $null = Wsl '--uninstall'
             Get-AppxPackage -AllUsers *SubsystemForLinux* | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
-            Start-Sleep 3
+            # Windows answers the removal with a window of its own that offers WSL again; closed, so a later one is the app's.
+            Start-Sleep 8; Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+            StrayWindow; Need (-not $script:stray) 'the window Windows opened at the removal would not close'
             Need (-not (Test-Path 'C:\Program Files\WSL\wsl.exe')) 'WSL is still there'
         }
         Step 'the download'

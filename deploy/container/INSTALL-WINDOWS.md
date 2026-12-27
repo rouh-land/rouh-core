@@ -73,6 +73,7 @@ Every row names the check that ran and where.
 | Rouh for Windows' `.msi` for x64 and Arm builds; the x64 one installs, the app starts and still runs 20 seconds later (starting the installer's window, as on a first run), and uninstalls | rouh-windows `windows-build.yml`, run 43578752945 | passed |
 
 | On Windows Server 2025 with real WSL2 (Intel): `install.ps1` from empty, systemd, Docker, the walls, no Windows drives or programs inside, `127.0.0.1:8420` from Windows, idle, update, Keep my data and Bring back through `wsl --export`, Wipe, and the machine as before | `windows-release-check.ps1`, run 51962373137 (26 Dec 2026) | passed |
+| Rouh for Windows from its public address, on Windows Server 2025: its signature, the install, WSL switched on by the app where it was missing, the setup page, the version before updating itself, everything removed; on Arm the install, the start and the removal | `app-from-the-public.ps1`, runs 52034002463 and 52037315897 (27 Dec 2026), every Monday | passed |
 
 ## What only a real Windows computer can prove
 
