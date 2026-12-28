@@ -739,8 +739,10 @@ def openai_stopped(got) -> str:
 PLAN_BACKEND = "claude_code"
 #: And one asked of Codex on the owner's ChatGPT plan.
 CODEX_BACKEND = "codex"
-#: How many readings are on a plan at once: each is a process of its own in the worker, beside the owner's jobs.
-_PLAN_AT_ONCE = threading.BoundedSemaphore(2)
+#: How many readings are on each plan at once: each is a process of its own in the worker, beside the owner's jobs.
+#: One count a plan: a reading of 15 to 40 seconds on Codex kept the memory test's 5 second questions to Claude
+#: Code waiting for it (28 December 2026).
+_PLAN_AT_ONCE = {CODEX_BACKEND: threading.BoundedSemaphore(2), PLAN_BACKEND: threading.BoundedSemaphore(2)}
 
 
 def roads(use: str, owner: dict | None, model: str) -> list[str]:
@@ -806,7 +808,7 @@ def _on_a_plan(ways: list[str], model: str, instructions: str, text: str, schema
                 from . import reread
 
                 reread.spent(way)
-            with _PLAN_AT_ONCE:
+            with _PLAN_AT_ONCE[way]:
                 return run(_generate_plan(model, instructions, text, schema, effort, use, said, timeout, way),
                            timeout + 30)
         except Exception as exc:  # noqa: BLE001 - the next plan is asked; a real failure is said over a busy plan

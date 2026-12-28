@@ -97,7 +97,7 @@ def _look(messages: list, ds: dict):
     if not ways:
         return ai.run(asking, 120)
     try:
-        with ai._PLAN_AT_ONCE:
+        with ai._PLAN_AT_ONCE[ways[0]]:
             return ai.run(asking, 200)
     except llm.Cannot as exc:
         raise ai.PlanBusy(str(exc)) from exc
