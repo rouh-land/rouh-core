@@ -79,28 +79,35 @@ def _picture(path: str, ext: str) -> tuple[str, str] | None:
 def _look(messages: list, ds: dict):
     """The eyes' answer: on the owner's own plan while it has room, waiting (`ai.PlanBusy`) while it has not and
     never paying instead; with no plan here, or for somebody else's memory, the per-use API."""
-    from .. import llm, plan_state
+    from .. import codex_plan, llm, modeldefaults, plan_state
     from . import ai, datasets
 
     owner = datasets.owner_of(ds) or {}
     model, ways = ai._reader("synapse_vision", owner, "")
     who = SimpleNamespace(user_id=str(owner.get("user_id") or ""), org_id=str(ds.get("org_id") or ""))
-    if ways:
-        provider = plan_state.CODEX if ways[0] == ai.CODEX_BACKEND else plan_state.CLAUDE
-        ai.run(plan_state.look(provider), 60)
-        full = plan_state.room(provider)
-        if full:
-            raise ai.PlanBusy(full)
-        ai._plan_room("synapse_vision", ways[0])
-    asking = llm.ask("synapse_vision", messages=messages, max_tokens=900, who=who, purpose="synapse_picture",
-                     read_only=True)
     if not ways:
-        return ai.run(asking, 120)
-    try:
-        with ai._PLAN_AT_ONCE[ways[0]]:
-            return ai.run(asking, 200)
-    except llm.Cannot as exc:
-        raise ai.PlanBusy(str(exc)) from exc
+        return ai.run(llm.ask("synapse_vision", messages=messages, max_tokens=900, who=who, purpose="synapse_picture",
+                              read_only=True), 120)
+    said = {"purpose": "synapse_picture", "org_id": who.org_id, "user_id": who.user_id}
+    why = "no plan can be asked here now"
+    for way in ways:
+        provider = plan_state.CODEX if way == ai.CODEX_BACKEND else plan_state.CLAUDE
+        try:
+            ai.run(plan_state.look(provider), 60)
+            full = plan_state.room(provider)
+            if full:
+                raise ai.PlanBusy(full)
+            ai._plan_room("synapse_vision", way)
+            with ai._PLAN_AT_ONCE[way]:
+                if way == ai.CODEX_BACKEND:
+                    return ai.run(codex_plan.ask(model, system="", messages=messages, timeout=170, use="synapse_vision",
+                                                 effort=codex_plan.reads_level("synapse_vision"), said=said,
+                                                 why="memory's reading asks it"), 200)
+                return ai.run(llm.ask_claude_code(model, modeldefaults.reads_effort(model), messages=messages,
+                                                  timeout=170, use="synapse_vision", said=said, codex=False), 200)
+        except (ai.PlanBusy, llm.Cannot) as exc:
+            why = str(exc)
+    raise ai.PlanBusy(why)
 
 
 def read(ds: dict, item: dict, trace=None) -> dict:

@@ -434,7 +434,7 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
         reads = modeldefaults.BY_ID[use].plan_reads
         return await codex_plan.ask(pair.model, system=system, messages=messages, timeout=timeout, use=use,
                                     subject=subject, effort=modeldefaults.READS_EFFORT if reads else "",
-                                    why="memory's reading asks it first" if reads else
+                                    why="memory's reading asks it" if reads else
                                     "Claude Code is not signed in on a Claude plan here",
                                     said={"purpose": purpose or use, "subject": subject, "org_id": org or "",
                                           "user_id": str(getattr(who, "user_id", "") or ""),
@@ -513,7 +513,8 @@ async def plan_known(use: str) -> None:
 
 
 async def ask_claude_code(model: str, effort: str, *, system: str = "", messages, timeout: float | None = None,
-                          use: str = "", subject: str = "", said: dict | None = None) -> Answer:
+                          use: str = "", subject: str = "", said: dict | None = None,
+                          codex: bool = True) -> Answer:
     """Ask Claude Code one question on the worker's own Claude sign-in, through the one program
     (`one/claude_ask.py`), for a use the Models page runs on Claude Code (`Use.claude_code`: Trials,
     Petar, 1 December 2026). Nothing is asked of the per-use API, and nothing is written to the log
@@ -528,7 +529,8 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
 
     Since 20 December 2026 (task 182), when Claude Code says the plan's limit was reached or it is not signed in,
     a use moved onto the subscription is asked once of Codex on the owner's own ChatGPT plan instead, on every Rouh
-    whose owner consents (`codex_plan`): the answer then says `usage["plan"]` "codex" and its model is OpenAI's."""
+    whose owner consents (`codex_plan`): the answer then says `usage["plan"]` "codex" and its model is OpenAI's. `codex=False` for a caller that goes on
+    to Codex by itself, at its own level and within its own ceiling (memory's reading, `synapse/ai.py`)."""
     from .config import effort_for
     from .one_client import OneClient, OneRefused, OneUnavailable
 
@@ -550,12 +552,13 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, error=str(exc))
         from . import codex_plan
 
-        if codex_plan.plan_out(str(exc)) and await asyncio.to_thread(
+        if codex and codex_plan.plan_out(str(exc)) and await asyncio.to_thread(
                 codex_plan.allowed, use, about.get("org_id"), str(about.get("user_id") or "")):
             # The Claude plan is at its limit, or Claude Code is not signed in: with the owner's consent the same
             # question goes once to Codex on their own ChatGPT plan, never to the per-use API (`codex_plan`, task 182).
             return await codex_plan.ask(model, system=system, messages=messages, timeout=timeout, use=use,
-                                        subject=subject, said=said_by, why=str(exc))
+                                        subject=subject, said=said_by, why=str(exc),
+                                        effort=codex_plan.reads_level(use))
         raise Cannot(str(exc))
     usage = dict(said.get("usage") or {})
     usage.update(plan="claude_code", list_usd=float(said.get("list_usd") or 0))

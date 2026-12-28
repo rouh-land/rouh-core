@@ -256,6 +256,82 @@ def sections_of(body: str, size: int = SECTION_TOKENS) -> list[str]:
     return out
 
 
+#: The most characters read in one go. An item of fewer than `long_doc_words` words was read only as far as its
+#: 16,000th character until 29 December 2026, and what came after was never read at all; past this many it is read
+#: section by section like any long document.
+WHOLE_CHARS = 32000
+#: A text of fewer characters than this is not cut further when its reading runs out of room.
+PART_LEAST = 1200
+
+
+def joined(answers: list[dict]) -> dict:
+    """The answers over the parts of one text as one answer: every fact once, in the order of the text."""
+    out: dict = {"gist": " ".join(g for g in ((a.get("gist") or "").strip() for a in answers) if g),
+                 "claims": without_repeats([c for a in answers for c in a.get("claims") or []])}
+    named, seen = [], set()
+    for n in (n for a in answers for n in a.get("named") or []):
+        key = tx.norm(str(n.get("name") or ""))
+        if key and key not in seen:
+            seen.add(key)
+            named.append(n)
+    out["named"] = named
+    out.update(mentions.merge(answers))
+    return out
+
+
+def without_repeats(claims: list[dict]) -> list[dict]:
+    """These claims without any that says again what an earlier one said: the same words, or the same quote with
+    the same kind."""
+    said, quoted = set(), set()
+    out = []
+    for c in claims:
+        words, quote = tx.norm(c.get("c") or ""), (tx.norm(c.get("q") or ""), c.get("k"))
+        again = words in said or (quote[0] and quote in quoted)
+        said.add(words)
+        quoted.add(quote)
+        if not again:
+            out.append(c)
+    return out
+
+
+def read_in_parts(text: str, ask) -> dict:
+    """`ask(text)`, and when the model runs out of room even on its second try (`ai.generate`), the text cut in
+    two, each part read by itself (and cut again if need be), and the answers joined. Any other failure, or a text
+    too short to cut, is raised."""
+    try:
+        return ask(text)
+    except ai.Unanswered as exc:
+        parts = halves(text) if exc.why == "cut" else []
+        if not parts:
+            raise
+        return joined([read_in_parts(p, ask) for p in parts])
+
+
+def halves(text: str) -> list[str]:
+    """A text cut in about two at a paragraph, else at a line, a sentence, a space, or anywhere; [] for one too
+    short to cut."""
+    if len(text) < PART_LEAST:
+        return []
+    middle = len(text) // 2
+    for at in (r"\n\s*\n", r"\n", r"(?<=[.!?])\s+", r"\s+"):
+        cuts = [m.end() for m in re.finditer(at, text) if len(text) * 0.2 < m.end() < len(text) * 0.8]
+        if cuts:
+            cut = min(cuts, key=lambda c: abs(c - middle))
+            break
+    else:
+        cut = middle
+    return [p for p in (text[:cut].strip(), text[cut:].strip()) if p]
+
+
+def no_longer_than(parts: list[str], most: int = WHOLE_CHARS) -> list[str]:
+    """These parts, with any of more than `most` characters cut until none is: words are what `sections_of` counts,
+    and a table or a line of code can be one very long word."""
+    out = []
+    for p in parts:
+        out.extend(no_longer_than(halves(p), most) if len(p) > most else [p])
+    return out
+
+
 def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s, trace, owner,
               *, editing: dict | None = None, signals: str = "") -> tuple[dict, dict]:
     from .ingest import area_line, model_sensitivity
@@ -264,10 +340,20 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
     n_words = tx.words(body)
     target = max(int(s.claims_min), min(int(s.claims_max), int(round(n_words / max(1, int(s.claims_per_words))))))
     sections, section_people = [], []
-    if n_words > int(s.long_doc_words):
-        # A long document: X-rayed per section, then once as a whole (D8). A section an edit left as it was is
-        # not read again: its reading is taken from the X-ray before (`sections_of`, task 182, step 182-36).
-        parts = sections_of(body, SECTION_TOKENS)
+
+    def ask_part(part: str, label: str) -> dict:
+        # Its own use on the Models page (217-02), and only what a section's reading is used for: its gist,
+        # claims, people and named things, never the item's tier, sensitivity, area or silos.
+        return ai.generate(
+            model=s.section_model, name="section_xray", purpose="xray_section", trace=trace, items=[item["id"]],
+            owner=owner, instructions=xray_instructions(attributes=False).format(
+                words=s.claim_words, n=int(s.claims_max), lo=2, hi=int(s.claims_max), links=0,
+                tier_words=int(s.tier_reason_words), me=owner_first_name(ds)),
+            text=f"ITEM SECTION {label}:\n{part}\n\nCANDIDATES: none",
+            schema=xray_schema(attributes=False), max_tokens=6000)
+
+    def read_sections(parts: list[str]) -> str:
+        """Every part X-rayed by itself; the text the whole is then read from."""
         # Never one left blank by a reading that failed (`reread.py`): only one that said it holds nothing.
         before = {x["h"]: x for x in (editing or {}).get("sections") or [] if isinstance(x, dict) and x.get("h")
                   and (x.get("gist") or x.get("claims") or x.get("nothing"))}
@@ -279,31 +365,45 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
                                  **{k: was[k] for k in (*SECTION_KEPT, "nothing") if was.get(k)}, "kept": True})
                 section_people.append({k: was.get(k) or [] for k in SECTION_KEPT})
                 continue
-            # Its own use on the Models page (217-02), and only what a section's reading is used for: its gist,
-            # claims, people and named things, never the item's tier, sensitivity, area or silos.
-            got = ai.generate(
-                model=s.section_model, name="section_xray", purpose="xray_section", trace=trace, items=[item["id"]],
-                owner=owner, instructions=xray_instructions(attributes=False).format(
-                    words=s.claim_words, n=int(s.claims_max), lo=2, hi=int(s.claims_max), links=0,
-                    tier_words=int(s.tier_reason_words), me=owner_first_name(ds)),
-                text=f"ITEM SECTION {i + 1} of {len(parts)}:\n{part}\n\nCANDIDATES: none",
-                schema=xray_schema(attributes=False))
+            got = read_in_parts(part, lambda t, i=i: ask_part(t, f"{i + 1} of {len(parts)}"))
             sections.append({"n": i + 1, "gist": got.get("gist", ""), "claims": got.get("claims") or [], "h": h,
                              **{k: got[k] for k in SECTION_KEPT if got.get(k)},
                              **({} if got.get("gist") or got.get("claims") else {"nothing": True})})
             section_people.append(got)
         doc_text = "\n".join(f"Section {x['n']}: {x['gist']}" for x in sections)
-        content = f"DOCUMENT (in {len(parts)} sections), section gists:\n{doc_text}\n\nBEGINNING:\n{body[:6000]}"
+        return f"DOCUMENT (in {len(parts)} sections), section gists:\n{doc_text}\n\nBEGINNING:\n{body[:6000]}"
+
+    def ask_whole(content: str) -> tuple[dict, dict]:
+        asked = xray_prompt(ds, item, candidates, older, s, content=content, target=target,
+                            hi=int(s.claims_max) if not sections else int(s.doc_claims_max), editing=editing,
+                            signals=signals)
+        return asked, ai.generate(model=s.helper_model, name="xray", purpose="xray", trace=trace,
+                                  items=[item["id"]] + [c["item_id"] for c in candidates], owner=owner,
+                                  instructions=asked["instructions"], text=asked["text"], schema=XRAY_SCHEMA,
+                                  max_tokens=6000)
+
+    split = False
+    if n_words > int(s.long_doc_words) or len(body) > WHOLE_CHARS:
+        # A long document: X-rayed per section, then once as a whole (D8). A section an edit left as it was is
+        # not read again: its reading is taken from the X-ray before (`sections_of`, task 182, step 182-36).
+        content = read_sections(no_longer_than(sections_of(body, SECTION_TOKENS)))
         target = int(s.doc_claims_max)
     else:
-        content = body[:16000]
-    asked = xray_prompt(ds, item, candidates, older, s, content=content, target=target,
-                        hi=int(s.claims_max) if not sections else int(s.doc_claims_max), editing=editing,
-                        signals=signals)
+        content = body
+    try:
+        asked, got = ask_whole(content)
+    except ai.Unanswered as exc:
+        parts = halves(body) if exc.why == "cut" and not sections else []
+        if not parts:
+            raise
+        # Out of room twice over the whole text: its parts are read by themselves, and the whole from what they
+        # said. The facts are the parts', every one of them, below: the last reading would pick a few of them and
+        # say them again in other words.
+        split, target = True, int(s.doc_claims_max)
+        asked, got = ask_whole(read_sections(parts))
+    if split:
+        got["claims"] = without_repeats([c for x in sections for c in x["claims"]]) or got.get("claims") or []
     shown, areas, text, instructions = asked["shown"], asked["areas"], asked["text"], asked["instructions"]
-    got = ai.generate(model=s.helper_model, name="xray", purpose="xray", trace=trace,
-                      items=[item["id"]] + [c["item_id"] for c in candidates], owner=owner,
-                      instructions=instructions, text=text, schema=XRAY_SCHEMA, max_tokens=6000)
     xray = {"x": 1, "gist": got.get("gist", ""), "claims": got.get("claims") or [],
             "about": [t["name"] for t in got.get("topics") or []], "said_at": str(item.get("said_at") or ""),
             "_links": got.get("links") or [], "_topics": got.get("topics") or [],
@@ -325,7 +425,7 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
     if sections:
         xray["sections"] = sections
     out = {"model": got.get("_model"), "asked_claims": target, "candidates_shown": len(candidates),
-           "sections": len(sections), "sections_kept": sum(1 for x in sections if x.get("kept")),
+           "sections": len(sections), "split_for_room": split, "sections_kept": sum(1 for x in sections if x.get("kept")),
            "areas_shown": [area_line(a) for a in areas],
            "topics_shown": [t["name"] for t in shown["topics"]],
            "proposals_shown": [t["name"] for t in shown["proposals"]],

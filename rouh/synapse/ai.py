@@ -554,9 +554,11 @@ async def _generate_claude(model: str, instructions: str, text: str, schema: dic
             output["effort"] = effort
         said = _with_schema(instructions, schema) if unheld else instructions
         system = [{"type": "text", "text": said, "cache_control": {"type": "ephemeral"}}] if cache else said
-        return await _anthropic().messages.create(
-            model=model, max_tokens=min(room, CLAUDE_ROOM_MOST), system=system,
-            messages=[{"role": "user", "content": text}], **({"output_config": output} if output else {}))
+        # Streamed, because Anthropic takes an answer with this much room only so; it is read whole at its end.
+        async with _anthropic().messages.stream(
+                model=model, max_tokens=min(room, CLAUDE_ROOM_MOST), system=system,
+                messages=[{"role": "user", "content": text}], **({"output_config": output} if output else {})) as stream:
+            return await stream.get_final_message()
 
     with about:
         try:
@@ -583,11 +585,13 @@ async def _generate_claude(model: str, instructions: str, text: str, schema: dic
 
 #: The models that refused a schema for its size, with the schema: asked for it in words from then on.
 _TOO_LARGE: set = set()
-#: The most a Claude call may write, its thinking included: past about 21,000 Anthropic wants a stream.
-CLAUDE_ROOM_MOST = 20000
+#: The most a Claude call may write, its thinking included. It was 20,000 until 29 December 2026, which left the
+#: second try of a reading that had thought its room away hardly more room than the first.
+CLAUDE_ROOM_MOST = 64000
 #: What a call may write beside its answer, for the thinking of a model that thinks: a ceiling, never a target.
-#: Without it a reading's thinking used up the answer's own room (`Unanswered`).
-THINKING_ROOM = 8000
+#: Without it a reading's thinking used up the answer's own room (`Unanswered`). No provider lets the two be
+#: limited apart, so this is kept well above what a reading was seen to think.
+THINKING_ROOM = 20000
 
 
 def _shape(schema: dict) -> int:
@@ -746,8 +750,9 @@ _PLAN_AT_ONCE = {CODEX_BACKEND: threading.BoundedSemaphore(2), PLAN_BACKEND: thr
 
 
 def roads(use: str, owner: dict | None, model: str) -> list[str]:
-    """The plans this use's call may go on here, first asked first: "codex" (the owner's ChatGPT plan), then
-    "claude_code" (their Claude plan). Empty: the per-use API. Never raises: empty, when it cannot be told."""
+    """The plans this use's call may go on here, first asked first: "claude_code" (the owner's Claude plan) for a
+    Claude model, then, for one of memory's readings, "codex" (their ChatGPT plan); "codex" alone where it is asked
+    instead. Empty: the per-use API. Never raises: empty, when it cannot be told."""
     owner = owner or {}
     org, user = str(owner.get("org_id") or "") or None, str(owner.get("user_id") or "")
     try:
@@ -758,6 +763,8 @@ def roads(use: str, owner: dict | None, model: str) -> list[str]:
         # A judge or a held-out test names its own use and is the creator's (`claude_code_on_own`), as before.
         if modeldefaults.on_claude_code(use, org, model, user if reads else ""):
             out.append(PLAN_BACKEND)
+            if reads and CODEX_BACKEND not in out and codex_plan.reads_after(use, org, user):
+                out.append(CODEX_BACKEND)
         return out
     except Exception:  # noqa: BLE001 - the per-use API, as before
         log.exception("whether %s runs on a plan could not be told", use)
@@ -790,10 +797,11 @@ def _reader(use: str, owner: dict | None, model: str) -> tuple[str, list[str]]:
 
 
 def _on_a_plan(ways: list[str], model: str, instructions: str, text: str, schema: dict, effort: str, use: str,
-               said: dict, timeout: float) -> tuple[dict, dict, str]:
+               said: dict, timeout: float, level=None) -> tuple[dict, dict, str]:
     """One reading on the first of the owner's plans with room for it (`plan_state.room`) that answers. Raises
-    `PlanBusy` when none can now, so the work waits: never the per-use API."""
-    from .. import plan_state
+    `PlanBusy` when none can now, so the work waits: never the per-use API. `level(model)` is how deeply a model
+    thinks over it, for the plan whose model is not `model`: Codex reads on OpenAI's (`codex_plan.model_for`)."""
+    from .. import codex_plan, plan_state
 
     why: Exception | None = None
     for way in ways:
@@ -808,8 +816,12 @@ def _on_a_plan(ways: list[str], model: str, instructions: str, text: str, schema
                 from . import reread
 
                 reread.spent(way)
+            asked, deep = model, effort
+            if way == CODEX_BACKEND and (not model or is_claude(model)):
+                asked = codex_plan.model_for(model, said.get("org_id") or None, use) or model
+                deep = effort if level is None else level(asked) or codex_plan.reads_level(use)
             with _PLAN_AT_ONCE[way]:
-                return run(_generate_plan(model, instructions, text, schema, effort, use, said, timeout, way),
+                return run(_generate_plan(asked, instructions, text, schema, deep, use, said, timeout, way),
                            timeout + 30)
         except Exception as exc:  # noqa: BLE001 - the next plan is asked; a real failure is said over a busy plan
             why = exc if why is None or isinstance(why, PlanBusy) else why
@@ -907,10 +919,11 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
         if way == CODEX_BACKEND:
             got = await codex_plan.ask(model, system=system, messages=text, timeout=timeout, use=use,
                                        subject=said.get("subject") or "", said=said, effort=effort or "",
-                                       why="memory's reading asks it first")
+                                       why="memory's reading asks it")
         else:
             got = await llm.ask_claude_code(model, effort or "", system=system, messages=text, timeout=timeout,
-                                            use=use, subject=said.get("subject") or "", said=said)
+                                            use=use, subject=said.get("subject") or "", said=said,
+                                            codex=False)
     except llm.Cannot as exc:
         raise PlanBusy(str(exc)) from exc
     u = got.usage or {}
@@ -925,7 +938,7 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
 
 #: Memory's questions to each of the owner's plans in a day, at most: past it, memory's work waits for the next day,
 #: so it never crowds out the owner's own use of the plan (task 85, item 4), however little the plan says of its
-#: limits. Fewer on the Claude plan, where one of Sonnet's readings is a larger share and chats and jobs run. The
+#: limits. Fewer on the Claude plan, where chats and jobs run too; past it the readings go on to the ChatGPT plan. The
 #: judge and the held-out test are not counted against it.
 PLAN_CALLS_PER_DAY = {CODEX_BACKEND: 1500, PLAN_BACKEND: 300}
 _plan_count: dict = {}
@@ -978,8 +991,20 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
         # asked from (task 85, item 4).
         use = modeldefaults.use_of(f"synapse_{purpose}")
     began = time.time()
+
+    def level(m: str) -> str:
+        """How deeply a model thinks over this one, where the caller named no level."""
+        if reads and not purpose.startswith("layer"):
+            # Reading what an item says takes little thinking, on a plan and on a key alike; a summary of many
+            # items (a layer) is written at its model's own level, which it lost on the plans on 28 December 2026
+            # and was marked lower for (task 182, steps 182-43 and 182-44).
+            return modeldefaults.reads_effort(m)
+        own = modelstandard.effort(m)
+        return "" if own == "none" and is_claude(m) else own
+
+    reads = bool(use) and modeldefaults.BY_ID[use].plan_reads
     ways: list[str] = []
-    if use and modeldefaults.BY_ID[use].plan_reads:
+    if reads:
         given = model
         model, ways = _reader(use, owner, model)
         if not ways and not model:
@@ -995,16 +1020,9 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
                     raise PlanBusy("your plans have no more room today for reading old items again")
             elif free_only():
                 raise PlanBusy("reading old items again on a paid key waits for its owner to start it")
-        if effort is None and not purpose.startswith("layer"):
-            # Reading what an item says takes little thinking, on a plan and on a key alike; a summary of many
-            # items (a layer) is written at its model's own level, which it lost on the plans on 28 December 2026
-            # and was marked lower for (task 182, steps 182-43 and 182-44).
-            effort = modeldefaults.reads_effort(model)
     elif use:
         ways = roads(use, owner, model)
-    if effort is None:
-        effort = modelstandard.effort(model)
-        effort = "" if effort == "none" and is_claude(model) else effort
+    said_level, effort = effort, level(model) if effort is None else effort
     from . import openai_batch
 
     lane = openai_batch.lane_for(purpose, model) if not ways else None
@@ -1026,7 +1044,8 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
         try:
             if plan:
                 parsed, usage, served = _on_a_plan(ways, model, instructions, text, schema, effort or "", use,
-                                                   _said(trace, purpose, owner), timeout)
+                                                   _said(trace, purpose, owner), timeout,
+                                                   level if said_level is None else None)
             else:
                 parsed, usage, served = run(_generate(model, instructions, text, schema, name, effort, max_tokens,
                                                       _about(trace, purpose, owner), cache_key), timeout)

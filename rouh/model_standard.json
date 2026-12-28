@@ -1,8 +1,8 @@
 {
   "$schema": "model_standard.schema.json",
   "schema": 4,
-  "revision": "2026-12-28.1",
-  "published": "2026-12-28T00:00:00Z",
+  "revision": "2026-12-29.1",
+  "published": "2026-12-29T00:00:00Z",
   "tiers": {
     "cheaper": {
       "models": [
@@ -1443,11 +1443,11 @@
     },
     "synapse_helper": {
       "tier": "cheaper",
-      "why": "Many small reading jobs on every item Synapse keeps: they have to be cheap. Where Anthropic's is the only key, Haiku 5.5: it read as well as Luna, at the same list price (task 182, step 182-43).",
+      "why": "Many small reading jobs on every item Synapse keeps: they have to be cheap. Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
         "cheaper": [
-          "openai",
           "claude-haiku-5-5",
+          "openai",
           "anthropic",
           "google",
           "xai"
@@ -1462,10 +1462,10 @@
     },
     "synapse_sections": {
       "tier": "cheaper",
-      "why": "The parts of a long file, read before the whole: the largest single cost of Synapse in November 2026. Luna, thinking little (the use's own level): measured on 15 real sections, it kept 11.5 facts a section for $0.0012 where its usual level kept 1.2 for $0.0021; GPT-4.1 nano answered none (task 217, step 217-02). Where Anthropic's is the only key, Haiku 5.5: it read as well as Luna, at the same list price (task 182, step 182-43).",
+      "why": "The parts of a long file, read before the whole: the largest single cost of Synapse in November 2026. Luna, thinking little (the use's own level): measured on 15 real sections, it kept 11.5 facts a section for $0.0012 where its usual level kept 1.2 for $0.0021; GPT-4.1 nano answered none (task 217, step 217-02). Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
-        "cheaper": ["openai",
-          "claude-haiku-5-5", "anthropic", "google", "xai"],
+        "cheaper": ["claude-haiku-5-5",
+          "openai", "anthropic", "google", "xai"],
         "smart": ["anthropic", "openai", "google", "xai"]
       }
     },
@@ -1479,10 +1479,10 @@
     },
     "synapse_vision": {
       "tier": "cheaper",
-      "why": "A picture read into words once, when it is kept: a cheap model that sees is enough to say what it shows and copy its text (task 217, step 217-02). Where Anthropic's is the only key, Haiku 5.5: it read as well as Luna, at the same list price (task 182, step 182-43).",
+      "why": "A picture read into words once, when it is kept: a cheap model that sees is enough to say what it shows and copy its text (task 217, step 217-02). Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
-        "cheaper": ["openai",
-          "claude-haiku-5-5", "anthropic", "google", "xai"],
+        "cheaper": ["claude-haiku-5-5",
+          "openai", "anthropic", "google", "xai"],
         "smart": ["anthropic", "openai", "google", "xai"]
       }
     },
@@ -1573,11 +1573,11 @@
     },
     "synapse_dream": {
       "tier": "cheaper",
-      "why": "Proposes changes that a gate then tests, so a cheap model is enough. Where Anthropic's is the only key, Haiku 5.5: it read as well as Luna, at the same list price (task 182, step 182-43).",
+      "why": "Proposes changes that a gate then tests, so a cheap model is enough. Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
         "cheaper": [
-          "openai",
           "claude-haiku-5-5",
+          "openai",
           "anthropic",
           "google",
           "xai"

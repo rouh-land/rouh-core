@@ -10,7 +10,8 @@ asked of Claude Code on the owner's Claude plan goes once to Codex on the owner'
 in that Rouh's own worker, `one/codex_ask.py`), on an OpenAI model of the same tier (`model_for`):
 
 - when Claude Code is not signed in on a Claude plan there at all (`instead`),
-- first, ahead of Claude Code, for memory's reading (`Use.plan_reads`, 28 December 2026), and
+- for memory's reading (`Use.plan_reads`), also when the Claude plan has no more room for it that day
+  (`reads_after`), and
 - when Claude Code answers that the plan's limit or a rate limit was hit, or that it is not signed in (`plan_out`).
 
 The conditions kept from the Sign in with ChatGPT terms (step 182-40):
@@ -174,10 +175,9 @@ def instead(use_id: str, org_id: str | None, model: str, user_id: str = "") -> b
         if use is None or not use.claude_code_on_plan or use.claude_code:
             return False
         if use.plan_reads and claude_plan.on() is True:
-            # Memory's reading asks Codex first even beside a Claude plan: the same model as on the API, at a small
-            # share of the plan (`Use.plan_reads`). A list of the owner's own that starts with a Claude model stands.
-            now = modeldefaults.Now(org_id)
-            if modeldefaults.is_custom(now.choice(use_id)) and modeldefaults.company(model) == modeldefaults.ANTHROPIC:
+            # Beside a Claude plan memory's reading goes where its model is: Haiku on the Claude plan first, and
+            # Codex after it (`reads_after`); a list of the owner's own with OpenAI's model first, on Codex.
+            if modeldefaults.company(model) == modeldefaults.ANTHROPIC:
                 return False
             return on() is True and allowed(use_id, org_id, user_id)
         if claude_plan.on() is True:
@@ -190,6 +190,27 @@ def instead(use_id: str, org_id: str | None, model: str, user_id: str = "") -> b
     except Exception:  # noqa: BLE001 - cannot be told: as before
         log.exception("whether %s goes to Codex here could not be told", use_id)
         return False
+
+
+def reads_after(use_id: str, org_id: str | None, user_id: str = "") -> bool:
+    """Whether one of memory's readings may be asked of Codex on the owner's ChatGPT plan once the Claude plan has no
+    room for it (`Use.plan_reads`). Never raises: no."""
+    try:
+        from . import modeldefaults
+
+        return bool(modeldefaults.BY_ID[use_id].plan_reads) and on() is True and allowed(use_id, org_id, user_id)
+    except Exception:  # noqa: BLE001 - cannot be told: not asked
+        log.exception("whether %s may go on to Codex here could not be told", use_id)
+        return False
+
+
+def reads_level(use_id: str) -> str:
+    """The level Codex reads for memory at, or "" for any other use: its model's own. Luna at its own level left a
+    quarter of the readings blank (task 182, step 182-43)."""
+    from . import modeldefaults
+
+    use = modeldefaults.BY_ID.get(use_id)
+    return modeldefaults.READS_EFFORT if use is not None and use.plan_reads else ""
 
 
 def put_consent(org_id: str, on_: bool, by: str = "") -> bool:

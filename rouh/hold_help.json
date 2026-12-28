@@ -30146,7 +30146,7 @@
     "#agentsCodexOn"
    ],
    "name": "Background work on my ChatGPT plan",
-   "say": "Your consent for Rouh's quick background work to go to Codex on your own ChatGPT plan whenever Claude Code can't answer on your Claude plan: not signed in, or at its limit. Reading for memory goes to ChatGPT first, and leaves the last quarter of that plan to you. Only your own sign-in is used, never a guest's question, and never the paid API. Off: Codex is never asked for it.",
+   "say": "Your consent for Rouh's quick background work to go to Codex on your own ChatGPT plan whenever Claude Code can't answer on your Claude plan: not signed in, or at its limit. Reading for memory goes to ChatGPT once it has had its share of your Claude plan for the day, and leaves the last quarter of that plan to you. Only your own sign-in is used, never a guest's question, and never the paid API. Off: Codex is never asked for it.",
    "guide": [
     "cost-plans"
    ],

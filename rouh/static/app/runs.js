@@ -10910,13 +10910,13 @@ function modelsDraw() {
   var plansSaid = $('agentsPlansSaid');
   var cx = d.codex || { may: false, on: false, signed_in: null, claude: null };
   if (plansSaid) plansSaid.textContent = 'Rouh\'s quick background work, such as chat titles and reading for memory, ' +
-    'also runs on these plans, at $0 per use' + (cx.may && cx.on && cx.signed_in && cx.claude === false ? ': on your ChatGPT plan now, because Claude Code is not signed in. ' +
+    'runs on these plans, at $0 per use' + (cx.may && cx.on && cx.signed_in && cx.claude === false ? ': on your ChatGPT plan now, because Claude Code is not signed in. ' +
         'Memory stops reading before the plan is full. Never for guests. Codex runs you start yourself are not affected.'
       : !cx.may ? '.'
       : !cx.on ? ': on your Claude plan only. Codex runs you start yourself are not affected.'
       : cx.signed_in === false ? ': Claude first. Sign Codex in with ChatGPT above, and it answers whenever Claude Code can\'t, ' +
         'and reads for memory.'
-      : ': Claude first, and Codex whenever Claude Code can\'t answer. Reading for memory goes to Codex first, and ' +
+      : ': Claude first, and Codex whenever Claude Code can\'t answer. Reading for memory ' +
         'stops before either plan is full. Never for guests. Codex runs you start yourself are not affected.');
   var cxRow = $('agentsCodexChoice'), cxOn = $('agentsCodexOn');
   if (cxRow && cxOn) {

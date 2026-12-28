@@ -253,10 +253,9 @@ class Use:
     #: Petar, 28 December 2026, of $20 a day of `code_adapt` on a Rouh hardly used: "Not api calls".
     plan_only: bool = False
     #: Whether it is memory's reading (with `claude_code_on_plan`): the most calls Rouh makes, none waited for, so
-    #: Codex on the owner's ChatGPT plan is asked first, on the same model the per-use API was asked, then Claude
-    #: Code on their Claude plan, on Sonnet (`plan_reader`), and it waits while either is nearly full
-    #: (`plan_state.room`, `synapse/ai.py`). Measured 28 December 2026 on 16 real readings (task 182, step
-    #: 182-42): both answered all 16; the ChatGPT plan's meter still said 0% after 32 of them.
+    #: Claude Code on the owner's Claude plan is asked first, on Haiku 5.5 (`plan_reader`), up to its ceiling a day
+    #: (`synapse/ai.py`, `PLAN_CALLS_PER_DAY`), then Codex on their ChatGPT plan, on Luna, and it waits while both
+    #: are nearly full (`plan_state.room`). Luna first until 29 December 2026.
     plan_reads: bool = False
 
     @property
@@ -1668,12 +1667,13 @@ def reads_effort(model: str) -> str:
 
 
 def plan_reader() -> str:
-    """The Claude model memory's readings are asked of on a Claude plan: the newest Sonnet on the list. The Cheaper
-    tier's Haiku misquoted what it read in a third of the claims, or thought for two minutes a reading, which used
-    as much of the plan as Sonnet does (28 December 2026, 16 real readings; Sonnet quoted every one right)."""
-    from .config import ANTHROPIC_CHOICES
+    """The Claude model memory's readings are asked of on a Claude plan: Haiku 5.5, the one measured to need a level
+    of its own (`config.READS_LEVEL`). Petar, 28 December 2026: "I saw better results on haiku 5.5 so that should
+    be the default model if we have both companies": on 176 real readings two blind judges marked it above Luna,
+    and it quoted every claim right (task 182, step 182-43). Sonnet until then."""
+    from .config import READS_LEVEL
 
-    return next((m for m, name in ANTHROPIC_CHOICES if name.startswith("Sonnet")), "")
+    return next((m for m in READS_LEVEL if company(m) == ANTHROPIC), "")
 
 
 def per_use_model(use_id: str, org_id: str | None = None) -> str:
@@ -1704,10 +1704,11 @@ CODEX_FALLBACK_SAID = ("if the plan cannot answer, Codex on your ChatGPT plan is
 ON_CODEX_SAID = ("On this Rouh this is asked through Codex on your own ChatGPT plan, at $0 per use, because Claude "
                  "Code is not signed in on a Claude plan; if Codex cannot answer, it waits rather than paying.")
 
-#: What it says beside memory's reading (`Use.plan_reads`), which asks Codex first even beside a Claude plan.
-READS_ON_CODEX_SAID = "At $0 per use. Once your ChatGPT plan is {used}% used, it {then}."
-#: And the same reading on the Claude plan alone.
-READS_ON_CLAUDE_SAID = "At $0 per use. Once your Claude plan is {used}% used, it waits."
+#: What it says beside memory's reading (`Use.plan_reads`) where Codex is asked first: with no Claude plan, or on a
+#: list of the owner's own with OpenAI's model first.
+READS_ON_CODEX_SAID = "At $0 per use. Once your ChatGPT plan is {used}% used, it waits."
+#: And the same reading on the Claude plan, with the ChatGPT plan after it or alone.
+READS_ON_CLAUDE_SAID = "At $0 per use. Once your Claude plan is {used}% used, or has read {most} in a day, it {then}."
 
 #: What the Models page says beside the same use on a Rouh whose Claude Code is not signed in on a plan.
 FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Connections and this runs on your "
@@ -1804,10 +1805,14 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
 
     if _codex_instead(use, now, model):
         return ON_CODEX_SAID if not use.plan_reads else READS_ON_CODEX_SAID.format(
-            used=f"{plan_state.HOLD[plan_state.CODEX]:.0f}",
-            then="asks your Claude plan, then waits" if now.on_plan() else "waits")
+            used=f"{plan_state.HOLD[plan_state.CODEX]:.0f}")
     if use.plan_reads and on_claude_code(use.id, now.org, model):
-        return READS_ON_CLAUDE_SAID.format(used=f"{plan_state.HOLD[plan_state.CLAUDE]:.0f}")
+        from . import codex_plan
+        from .synapse import ai
+
+        return READS_ON_CLAUDE_SAID.format(
+            used=f"{plan_state.HOLD[plan_state.CLAUDE]:.0f}", most=ai.PLAN_CALLS_PER_DAY[ai.PLAN_BACKEND],
+            then="asks your ChatGPT plan, then waits" if codex_plan.reads_after(use.id, now.org) else "waits")
     if use.claude_code_on_own and on_claude_code(use.id, now.org, model):
         return _with_codex(use, now, ON_OWN_PLAN_SAID)
     if use.claude_code_on_plan:
