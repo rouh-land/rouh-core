@@ -354,16 +354,12 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
 
     first_claims = int(getattr(s, "handed_first_claims", 0) or 0) if s is not None else 0
 
-    # An item handed with its own words needs fewer of the claims made from them (`handed_whole_claims`).
-    whole_claims = int(getattr(s, "handed_whole_claims", 0) or 0) if s is not None and fit else 0
-
-    asked = tx.question_stems(query) if first_claims or whole_claims else set()
+    asked = tx.question_stems(query) if first_claims else set()
 
     def line_of(n, g, refs, level=2):
         """An item's lines: whole (level 2), with its own words; or, to fit a budget, without them (1), and with
         no more of an item no model has read than `BARE_CHARS` of its text; or less again (0), only its first
-        `handed_first_claims` claims (attempt 40). In a fitted pack, `handed_whole_claims` keeps an item that
-        has its own words to that many claims (attempt 108)."""
+        `handed_first_claims` claims (attempt 40)."""
         f, extra = facts[g["id"]], words.get(g["id"]) if level >= 2 else None
         if level <= 0 and first_claims:
             return tx.compact(n, f, raw_chars=BARE_CHARS, refs=refs, claims_at_most=first_claims,
@@ -372,8 +368,7 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
             return tx.compact(n, f, raw_chars=BARE_CHARS, refs=refs)
         if extra and extra.startswith("    WORDS:") and not (f.get("xray") or {}).get("claims"):
             return tx.compact(n, f, raw_chars=int(s.pack_words_short_chars), refs=refs)
-        return (tx.compact(n, f, refs=refs, claims_at_most=whole_claims if extra else 0, claims_for=asked)
-                + ("\n" + extra if extra else ""))
+        return tx.compact(n, f, refs=refs) + ("\n" + extra if extra else "")
 
     level: dict = {}
     if fit:
