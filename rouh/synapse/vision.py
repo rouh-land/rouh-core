@@ -76,6 +76,15 @@ def _picture(path: str, ext: str) -> tuple[str, str] | None:
         return None
 
 
+async def _ask_next(model: str, messages: list, who):
+    """The picture shown to the next company's model on its key, while the first one's cannot answer (`ai.next_key`)."""
+    from .. import llm, llmlog, modeldefaults
+
+    with llmlog.about(who, purpose="synapse_picture"):
+        return await llm.ask_model(model, modeldefaults.reads_effort(model), messages=messages, max_tokens=8000,
+                                   org_id=who.org_id or None)
+
+
 def _look(messages: list, ds: dict):
     """The eyes' answer: on the owner's own plan while it has room, waiting (`ai.PlanBusy`) while it has not and
     never paying instead; with no plan here, or for somebody else's memory, the per-use API."""
@@ -88,8 +97,16 @@ def _look(messages: list, ds: dict):
     if not ways:
         if ai.limited():
             ai._key_room(owner)
-        return ai.run(llm.ask("synapse_vision", messages=messages, max_tokens=8000, who=who, purpose="synapse_picture",
-                              read_only=True), 120)
+        if model != modeldefaults.per_use_model("synapse_vision", who.org_id or None):
+            return ai.run(_ask_next(model, messages, who), 120)  # the first company's key failed a moment ago
+        try:
+            return ai.run(llm.ask("synapse_vision", messages=messages, max_tokens=8000, who=who,
+                                  purpose="synapse_picture", read_only=True), 120)
+        except Exception as exc:
+            other = ai.next_key("synapse_vision", owner, model, exc)
+            if not other:
+                raise
+            return ai.run(_ask_next(other, messages, who), 120)
     said = {"purpose": "synapse_picture", "org_id": who.org_id, "user_id": who.user_id}
     why = "no plan can be asked here now"
     for way in ways:

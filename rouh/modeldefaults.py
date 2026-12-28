@@ -1695,6 +1695,15 @@ def per_use_model(use_id: str, org_id: str | None = None) -> str:
     return NONE if choice == OFF else next((m for m in now.candidates(use, choice) if now.can_ask(m)), NONE)
 
 
+def next_on_key(use_id: str, org_id: str | None, model: str) -> str:
+    """The model after this one on a use's own list, of another company with a key here, or "": who reads for memory
+    while the first company's key cannot (`synapse/ai.py`, `key_failed`)."""
+    now, use = Now(org_id), BY_ID[use_id]
+    models = now.candidates(use, now.choice(use_id))
+    after = models[models.index(model) + 1:] if model in models else []
+    return next((m for m in after if company(m) != company(model) and now.can_ask(m)), "")
+
+
 #: What the Models page says beside a use asked of Claude Code on this Rouh only (`claude_code_on_own`).
 ON_OWN_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Code on your Claude subscription, "
                     "never the per-use API; if the plan cannot answer, it waits rather than paying.")

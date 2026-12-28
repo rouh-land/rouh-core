@@ -801,7 +801,45 @@ def _reader(use: str, owner: dict | None, model: str) -> tuple[str, list[str]]:
     if not out:
         # Not on a plan: no plan here, or somebody else's memory, which never goes on the owner's.
         model = modeldefaults.per_use_model(use, org)
+        if model and _key_down.get((org or "", modeldefaults.company(model)), 0) > time.monotonic():
+            model = modeldefaults.next_on_key(use, org, model) or model
     return model, out
+
+
+#: The companies whose key could not answer memory a moment ago, by organisation, and until when the next company on
+#: the use's list is asked first. In memory only: a restart asks the first one again.
+_key_down: dict = {}
+#: How long that is, in seconds.
+KEY_REST = 300.0
+
+
+def key_failed(exc: BaseException) -> bool:
+    """Whether a company's key could not answer at all: refused, out of credit, over its rate, the company down, slow
+    or out of reach. Never a request or an answer that was wrong in itself: another model would fail on it too."""
+    status = getattr(exc, "status_code", None)
+    if isinstance(status, int):
+        return status in (401, 402, 403, 408, 429) or status >= 500 or (
+            status == 400 and any(w in str(exc).lower() for w in ("credit balance", "billing", "usage limit")))
+    names = {k.__name__ for k in type(exc).__mro__}
+    return isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or bool(
+        names & {"APIConnectionError", "TransportError", "TimeoutException"})
+
+
+def next_key(use: str, owner: dict | None, model: str, exc: BaseException) -> str:
+    """The model that reads for memory instead when this one's key failed, or "": the next company with a key on the
+    use's own list, on its key and never on a plan (Petar, 28 December 2026, task 182, step 182-45). The failed one
+    is left alone for `KEY_REST`, so a pile of readings does not wait on it one by one."""
+    from .. import modeldefaults
+
+    if not key_failed(exc):
+        return ""
+    org = str((owner or {}).get("org_id") or "") or None
+    other = modeldefaults.next_on_key(use, org, model)
+    if other:
+        _key_down[(org or "", modeldefaults.company(model))] = time.monotonic() + KEY_REST
+        log.warning("memory's %s could not be read on %s's key (%s: %s), so %s reads it", use, model,
+                    type(exc).__name__, str(exc)[:200], other)
+    return other
 
 
 def _key_room(owner: dict | None) -> None:
@@ -1055,6 +1093,7 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
             return got
     # Asked again when the answer cannot be used: once, and never for somebody who waits on a clock of their own.
     tries = 2 if timeout is None else 1
+    timed, swapped = timeout is None, False
     timeout = GENERATE_LIMIT if timeout is None else timeout
     plan = bool(ways)
     while True:
@@ -1078,6 +1117,11 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
                            tokens_in=spent.get("input_tokens", 0) + spent.get("cache_read_input_tokens", 0),
                            tokens_out=spent.get("output_tokens", 0), cost=0.0 if plan else price(spent, model),
                            error=f"{type(exc).__name__}: {exc}")
+            # A caller with a clock of its own has no time for a second company.
+            other = next_key(use, owner, model, exc) if reads and not plan and not swapped and timed else ""
+            if other:
+                model, effort, tries, swapped = other, level(other), 2, True
+                continue
             if not unanswered or exc.why == "refused" or not tries:
                 raise
             if exc.why == "cut":
