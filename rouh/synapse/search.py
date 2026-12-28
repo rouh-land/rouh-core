@@ -41,11 +41,19 @@ Rules are never searched (D59); they load with what they govern.
 """
 from __future__ import annotations
 
+import contextlib
+import json
+import logging
 import math
+import os
 import re
+import threading
 import time
+from pathlib import Path
 
 from . import db, text as tx
+
+log = logging.getLogger("rouh.synapse.search")
 
 NEVER_SEARCHED = ["rule"]
 NO_IDS = ["00000000-0000-0000-0000-000000000000"]
@@ -252,20 +260,78 @@ def _words_capped(query: str, terms: list[dict], n_passages: int, *, keep: int, 
     return got, info
 
 
-_avgdl_seen: dict[tuple, tuple[float, float]] = {}
+#: Each scope's average, and until when it is good.
+_avgdl_seen: dict[str, tuple[float, float]] = {}
+_avgdl_lock = threading.Lock()
+_avgdl_going: set[str] = set()
+#: How long the average is good, in seconds: of a whole sample, and of a memory still smaller than one.
+AVGDL_KEEP, AVGDL_KEEP_SMALL = 6 * 3600, 600
+
+
+def _avgdl_file() -> Path:
+    from ..config import config
+
+    return Path(config.data_dir) / "synapse" / "avgdl.json"
 
 
 def avgdl(scope_ids: list[str]) -> float:
-    """The average passage length BM25 normalises by: distinct words per passage over the latest
-    5,000 passages of the scope, worked out again every ten minutes."""
-    key = tuple(sorted(scope_ids))
+    """The average passage length BM25 normalises by: distinct words per passage over the latest 5,000 passages
+    of the scope. No question waits for it but the very first: it is kept across restarts, and worked out again
+    in the background once it is `AVGDL_KEEP` old.
+
+    Until 28 December 2026 it was worked out while a question waited, every ten minutes and after every restart:
+    5,000 passages read from all over the disk, 11 seconds on Synapse Master and 88 on the benchmark's copy, whose
+    passages come after all the newer ones, when they were not in memory already."""
+    key = ",".join(sorted(str(i) for i in scope_ids))
+    if key not in _avgdl_seen:
+        with contextlib.suppress(OSError, ValueError, TypeError):
+            for k, (value, until) in json.loads(_avgdl_file().read_text()).items():
+                _avgdl_seen.setdefault(k, (float(value), float(until)))
     seen = _avgdl_seen.get(key)
-    if seen and time.time() - seen[1] < 600:
-        return seen[0]
-    got = float(db.value("SELECT avg(length(words)) FROM (SELECT words FROM synapse.passage WHERE "
-                         "dataset_id = ANY(%s::uuid[]) ORDER BY id DESC LIMIT 5000) x", (scope_ids,)) or 0) or 100.0
-    _avgdl_seen[key] = (got, time.time())
+    if seen is None:
+        return _avgdl_now(key, scope_ids)
+    if time.time() > seen[1]:
+        with _avgdl_lock:
+            start = key not in _avgdl_going
+            _avgdl_going.add(key)
+        if start:
+            threading.Thread(target=_avgdl_again, args=(key, list(scope_ids)), name="synapse-avgdl", daemon=True).start()
+    return seen[0]
+
+
+def _avgdl_again(key: str, scope_ids: list[str]) -> None:
+    from django.db import connection
+
+    try:
+        # A frozen copy never changes, so neither does its average.
+        if db.value("SELECT bool_and(frozen) FROM synapse.dataset WHERE id = ANY(%s::uuid[])", (scope_ids,)):
+            _avgdl_keep(key, _avgdl_seen[key][0], AVGDL_KEEP)
+        else:
+            _avgdl_now(key, scope_ids)
+    except Exception:  # noqa: BLE001 - the last average still serves, and the next question tries again
+        log.exception("the average passage length could not be worked out again")
+    finally:
+        _avgdl_going.discard(key)
+        connection.close()
+
+
+def _avgdl_now(key: str, scope_ids: list[str]) -> float:
+    row = db.row("SELECT avg(length(words)) AS mean, count(*) AS n FROM (SELECT words FROM synapse.passage WHERE "
+                 "dataset_id = ANY(%s::uuid[]) ORDER BY id DESC LIMIT 5000) x", (scope_ids,)) or {}
+    got = float(row.get("mean") or 0) or 100.0
+    _avgdl_keep(key, got, AVGDL_KEEP if int(row.get("n") or 0) >= 5000 else AVGDL_KEEP_SMALL)
     return got
+
+
+def _avgdl_keep(key: str, value: float, seconds: float) -> None:
+    with _avgdl_lock:
+        _avgdl_seen[key] = (value, time.time() + seconds)
+        with contextlib.suppress(OSError):
+            path = _avgdl_file()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            part = path.with_suffix(f".{os.getpid()}.part")
+            part.write_text(json.dumps(_avgdl_seen))
+            os.replace(part, path)
 
 
 #: Words that meet in a passage: at most this many of the question's commoner words are combined.
