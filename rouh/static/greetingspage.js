@@ -6,6 +6,10 @@
    day (the notification opens it), with present ideas for a family birthday; `/birthdays/people` is who Rouh writes
    for and why. Nothing here sends anything. The morning brief draws today's messages with `messageLine`.
 
+   Each day is a greeting card: rose paper and a cake, whose candles are the age, for a birthday; green paper and a
+   bunch of flowers for a name day. The family are photos on a string. (28 December 2026: "make it prettier, fairly
+   basic right now - bare bones".)
+
    Reads `GET /api/greetings...` when shown; writes `POST /api/greetings...`. Styles are in greetingspage.css. */
 (function () {
   'use strict';
@@ -13,7 +17,7 @@
   var API = '/api/greetings';
   /** @type {any} */
   var S = { shown: false, view: '', list: null, item: null, people: null, found: null, q: '', error: '', busy: '',
-    toast: null, toastTimer: 0, saveTimer: 0, before: null, said: '', findTimer: 0, seq: 0, unsaved: null };
+    toast: null, toastTimer: 0, saveTimer: 0, before: null, said: '', findTimer: 0, seq: 0, unsaved: null, typing: '', word: '' };
 
   var TICK = '<svg class="gree-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   var BACK = '<svg class="gree-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg>';
@@ -86,29 +90,98 @@
       g.copied = true;
       keepWords(g.id, text, true);
       btn.classList.remove('primary');
-      btn.textContent = 'Copied';
+      btn.innerHTML = copyWords(true);
+      tellBox('');
       call('/' + g.id, { act: 'copied' }).catch(function () { /* the message is copied all the same */ });
     });
   }
-  /** The button before a press; one copied on an earlier visit says so. @param {boolean} copied */
-  function copyWords(copied) { return copied ? 'Copy again' : 'Copy'; }
+  /** The button before a press; one copied, now or on an earlier visit, is ticked. @param {boolean} copied */
+  function copyWords(copied) { return copied ? TICK + 'Copied' : 'Copy'; }
 
   /* ---- drawing ---- */
 
-  /** @param {any} g @param {boolean} [day] */
-  function said(g, day) {
-    var what = g.occasion === 'birthday' ? (g.age ? 'turns\u00a0' + g.age : 'birthday') : (g.feast || 'name day');
-    return what + (day ? ', ' + g.when : '');
+  /** What a card says of the day: "Turns 41", or the feast. @param {any} g */
+  function said(g) {
+    return g.occasion === 'birthday' ? (g.age ? 'Turns ' + g.age : 'Birthday') : (g.feast || 'Name day');
   }
+  /** @param {any} g */
+  function past(g) { return (g.occasion === 'birthday' && g.age ? 'Turned\u00a0' + g.age : said(g)) + ', ' + g.when; }
   /** @param {string} s */
   function first(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  /** @param {any} g @param {boolean} primary @param {any} [above] the row above: a feast is said once for a day */
-  function row(g, primary, above) {
-    var what = above && above.day === g.day && above.feast === g.feast && g.occasion !== 'birthday' ? '' : said(g);
-    return '<li class="gree-row"><div class="gree-who"><button type="button" class="gree-name" data-go="' + g.id + '">' + esc(g.name) +
-      '</button> ' + esc(what) + '</div><p class="gree-words">' + esc(g.text) + '</p>' +
-      '<button type="button" class="gree-btn' + (primary && !g.copied ? ' primary' : '') + '" data-copy="' + g.id + '" aria-label="Copy the message for ' +
-      esc(g.name) + '">' + copyWords(g.copied) + '</button></li>';
+
+  /** The same numbers for the same person every time, so their flowers do not change. @param {number} seed */
+  function dice(seed) {
+    var n = seed | 0;
+    return function () {
+      n = (n + 0x6D2B79F5) | 0;
+      var t = Math.imul(n ^ (n >>> 15), 1 | n);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /** One flower of a bunch. @param {number} x @param {number} y @param {number} size @param {number} petals @param {string} kind @param {number} turn */
+  function flower(x, y, size, petals, kind, turn) {
+    var h = '<g transform="translate(' + x + ' ' + y + ') rotate(' + turn + ')">';
+    for (var i = 0; i < petals; i++) {
+      h += '<ellipse class="' + kind + '" cx="0" cy="' + (-size * 0.62) + '" rx="' + (size * 0.34).toFixed(1) + '" ry="' + (size * 0.5).toFixed(1) +
+        '" transform="rotate(' + (360 / petals * i).toFixed(1) + ')"/>';
+    }
+    return h + '<circle class="heart" r="' + (size * 0.27).toFixed(1) + '"/></g>';
+  }
+  /** A bunch of flowers, for a name day. @param {number} id */
+  function bunch(id) {
+    var r = dice(id + 7), spots = [[120, 48, 30], [70, 68, 26], [170, 66, 27], [96, 104, 25], [148, 106, 25], [44, 112, 20], [196, 110, 20]];
+    var kinds = ['a', 'b', 'c'], from = Math.floor(r() * 3), step = 1 + Math.floor(r() * 2), h = '<g class="stem">', tops = '';
+    spots.forEach(function (/** @type {number[]} */ s, /** @type {number} */ i) {
+      var x = Math.round(s[0] + (r() - 0.5) * 22), y = Math.round(s[1] + (r() - 0.5) * 18);
+      h += '<path d="M' + x + ' ' + y + 'Q' + (120 + (x - 120) * 0.35).toFixed(0) + ' 150 ' + (120 + (120 - x) * 0.16).toFixed(0) + ' 214"/>';
+      tops += flower(x, y, Math.round(s[2] * (0.85 + r() * 0.3)), 5 + Math.floor(r() * 4), kinds[(from + i * step) % 3], Math.round(r() * 60));
+    });
+    return h + '</g><g class="leaf"><path d="M92 150C66 152 48 144 38 130c22-4 44 0 54 20z"/><path d="M150 152c24 2 42-6 52-20-22-4-42 0-52 20z"/></g>' + tops +
+      '<path class="bow" d="M120 172c-10-14-30-14-30-2s20 12 30 2c10 10 30 10 30-2s-20-12-30 2zM118 172l-14 26M122 172l14 26"/>';
+  }
+  /** A cake whose candles are the age, for a birthday. @param {number} age */
+  function cake(age) {
+    var marks = age ? String(age).split('') : ['', '', ''], wide = age ? 42 : 30, from = 120 - wide * (marks.length - 1) / 2;
+    var h = marks.map(function (m, i) {
+      var x = from + wide * i, top = m ? 40 : 52;
+      return '<path class="flame" d="M' + x + ' ' + (top - 30) + 'c8 9 9 14 9 18a9 9 0 0 1-18 0c0-4 1-9 9-18z"/><path class="wick" d="M' + x + ' ' + (top - 5) + 'v9"/>' +
+        (m ? '<text class="num" x="' + x + '" y="96" text-anchor="middle">' + m + '</text>' : '<rect class="num" x="' + (x - 5) + '" y="' + top + '" width="10" height="50" rx="4"/>');
+    }).join('');
+    return h + '<rect class="tier" x="66" y="98" width="108" height="50" rx="10"/><path class="ice" d="M66 110a12 12 0 0 1 12-12h84a12 12 0 0 1 12 12v8c0 9-13 9-13 0 0-6-12-6-12 0v8c0 9-14 9-14 0v-6c0-7-13-7-13 0 0 8-14 8-14 0v-2c0-7-13-7-13 0v6c0 9-15 9-15 0 0-8-14-7-14-2z"/>' +
+      '<rect class="tier low" x="40" y="146" width="160" height="56" rx="12"/><g class="dots"><circle cx="64" cy="174" r="5"/><circle cx="92" cy="174" r="5"/><circle cx="120" cy="174" r="5"/><circle cx="148" cy="174" r="5"/><circle cx="176" cy="174" r="5"/></g>' +
+      '<path class="plate" d="M22 206h196"/>';
+  }
+  /** @param {any} g */
+  function art(g) {
+    // The cake says the age itself, so nothing beside it repeats it.
+    return '<svg class="gree-art" viewBox="0 0 240 220" ' + (g.occasion === 'birthday' && g.age ? 'role="img" aria-label="Turns ' + g.age + '"' : 'aria-hidden="true"') + '>' + (g.occasion === 'birthday' ? cake(g.age) : bunch(g.id)) + '</svg>';
+  }
+  /** Somebody's photo, or their initial on card paper. @param {any} p @param {string} [size] */
+  function face(p, size) {
+    return '<span class="gree-face' + (size ? ' ' + size : '') + '" aria-hidden="true">' +
+      (p.photo ? '<img src="' + esc(p.photo) + '" alt="" loading="lazy">' : esc((p.name || '?').trim().charAt(0).toUpperCase())) + '</span>';
+  }
+
+  /** One person's card in the list. @param {any} g @param {boolean} big @param {boolean} feast whether the day's heading already says the feast */
+  function card(g, big, feast) {
+    var bday = g.occasion === 'birthday', what = bday ? (g.age || big ? '' : 'Birthday') : (feast && !big) || (big && !g.feast) ? '' : said(g);
+    return '<li class="gree-card ' + (g.occasion === 'birthday' ? 'rose' : 'leaf') + (big ? ' big' : '') + '">' + art(g) +
+      '<div class="gree-who">' + (g.photo ? face(g) : '') + '<div><h3><button type="button" class="gree-name" data-go="' + g.id + '">' + esc(g.name) + (big ? (bday ? '’s birthday is today' : '’s name day is today') : '') + '</button></h3>' +
+      (what ? '<p>' + esc(what) + '</p>' : '') + '</div></div>' +
+      '<p class="gree-words">' + esc(g.text) + '</p><div class="gree-acts">' +
+      '<button type="button" class="gree-btn' + (big && !g.copied ? ' primary' : '') + '" data-copy="' + g.id + '" aria-label="Copy the message for ' + esc(g.name) + '">' + copyWords(g.copied) + '</button>' +
+      '<button type="button" class="gree-btn quiet" data-change="' + g.id + '" aria-label="Change the message for ' + esc(g.name) + '">Change words</button></div></li>';
+  }
+  /** The one feast every name day of a day shares, or "". @param {any[]} rows */
+  function feastOf(rows) {
+    var names = rows.filter(function (g) { return g.occasion !== 'birthday'; }).map(function (g) { return g.feast; });
+    return names.length && names.every(function (n) { return n === names[0]; }) ? names[0] : '';
+  }
+  /** @param {any[]} rows @param {boolean} big */
+  function cards(rows, big) {
+    var feast = feastOf(rows);
+    return '<ul class="gree-cards' + (big ? ' one' : rows.length > 4 ? ' many' : '') + '">' + rows.map(function (g) { return card(g, big, !!feast); }).join('') + '</ul>';
   }
   /** @param {any[]} rows */
   function byDay(rows) {
@@ -121,42 +194,51 @@
     });
     return days;
   }
+  /** @param {number} n @param {string} one */
+  function many(n, one) { return n === 1 ? 'a ' + one : n + ' ' + one + 's'; }
   /** @param {any} d */
   function lede(d) {
-    var n = d.today.length;
-    if (n) return n === 1 ? 'One message for today.' : n + ' messages for today.';
-    if (d.soon.length) return 'Nobody today.';
-    return d.family.length ? 'Nobody in the next two weeks.' : 'No birthdays or name days yet.';
+    var t = d.today, b = t.filter(function (/** @type {any} */ g) { return g.occasion === 'birthday'; }).length, n = t.length - b;
+    if (t.length) return first([b ? many(b, 'birthday') : '', n ? many(n, 'name day') : ''].filter(Boolean).join(' and ')) + ' today';
+    if (d.soon.length) return 'Nobody to congratulate today';
+    return d.family.length ? 'Nobody to congratulate in the next two weeks' : 'No birthdays or name days yet';
   }
-  /** @param {any} f */
-  function familyRow(f) {
-    var ideas = f.ideas && f.id ? '<button type="button" class="gree-btn" data-go="' + f.id + '">Present ideas</button>' : '';
-    return '<li class="gree-row plain"><div class="gree-who"><b class="gree-fname">' + esc(f.name) + '</b> ' +
-      esc(f.when ? (f.age ? 'turns\u00a0' + f.age + ', ' : '') + f.when : 'no birthday on the contact yet') + '</div>' + ideas + '</li>';
+  /** One of the family, a photo on the string. @param {any} f */
+  function pegged(f) {
+    var in_ = '<svg class="gree-cord" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4Q50 24 100 4"/></svg>' +
+      '<span class="gree-print">' + face(f, 'print') + '</span><b>' + esc(f.name) + '</b>' +
+      '<span>' + esc(f.when ? first(f.when.replace(/^[A-Z]\w+day, /, '')) : 'No birthday on the contact') + '</span>' + (f.when && f.age ? '<span>turns ' + f.age + '</span>' : '');
+    return '<li>' + (f.ideas && f.id ? '<button type="button" class="gree-peg" data-go="' + f.id + '">' + in_ + '<em>Present ideas</em></button>' : '<div class="gree-peg">' + in_ + '</div>') + '</li>';
   }
 
   function drawList() {
-    var d = S.list, h = '<div class="gree-page"><p class="gree-lede">' + esc(lede(d)) + '</p>';
-    if (d.today.length) h += '<ul class="gree-list">' + d.today.map(function (/** @type {any} */ g, /** @type {number} */ n) { return row(g, d.today.length === 1, d.today[n - 1]); }).join('') + '</ul>';
+    var d = S.list, one = d.today.length === 1, feast = feastOf(d.today);
+    // One today says it all on its own card.
+    var h = '<div class="gree-page"><section>' + (one ? '' : '<p class="gree-lede">' + esc(lede(d)) + '</p>') + (feast && !one ? '<p class="gree-small">' + esc(feast) + '</p>' : '');
+    if (d.today.length) h += cards(d.today, one);
     if (!d.today.length && !d.soon.length && !d.family.length) {
-      h += '<p class="gree-small">Rouh reads them from your contacts and your calendar. Connect them in Anatomy, Connections, ' +
-        'and the people close to you appear here.</p>';
+      h = h.replace('<section>', '<section class="gree-none"><svg class="gree-art" viewBox="0 0 240 220" aria-hidden="true">' + bunch(3) + '</svg>');
+      h += '<p class="gree-small">Rouh reads them from your contacts and your calendar. Connect them, and the people close to you appear here.</p>' +
+        '<p><a class="gree-btn primary" href="/anatomy/connections">Open Connections</a></p>';
     }
+    h += '</section>';
     byDay(d.soon).forEach(function (/** @type {any} */ day) {
-      h += '<section><h2>' + esc(first(day.when)) + '</h2><ul class="gree-list">' + day.rows.map(function (/** @type {any} */ g, /** @type {number} */ n) { return row(g, false, day.rows[n - 1]); }).join('') + '</ul></section>';
+      var more = feastOf(day.rows);
+      h += '<section><h2>' + esc(first(day.when)) + (more ? ' <span>' + esc(more) + '</span>' : '') + '</h2>' + cards(day.rows, false) + '</section>';
     });
     if (d.family.length) {
-      h += '<section><h2>Family birthdays</h2><ul class="gree-list">' + d.family.map(familyRow).join('') + '</ul></section>';
+      h += '<section><h2>Family birthdays</h2><ul class="gree-string">' + d.family.map(pegged).join('') + '</ul></section>';
     }
     if (d.earlier.length) {
-      h += '<details class="gree-fold"' + (S.earlier ? ' open' : '') + '><summary>Earlier</summary>' + d.earlier.map(function (/** @type {any} */ g) {
-        return '<div class="gree-past">' + (g.copied ? TICK.replace('aria-hidden="true"', 'role="img" aria-label="Copied"') : '<span></span>') +
-          '<span><b>' + esc(g.name) + '</b> ' + esc(said(g, true)) + '<br>' + esc(g.text) + '</span></div>';
-      }).join('') + '</details>';
+      h += '<details class="gree-fold"' + (S.earlier ? ' open' : '') + '><summary>Earlier messages</summary><ul>' + d.earlier.map(function (/** @type {any} */ g, /** @type {number} */ n) {
+        // The day and its feast once, not on every row that shares them.
+        var what = past(g), same = n > 0 && past(d.earlier[n - 1]) === what;
+        return '<li class="gree-past">' + (g.copied ? TICK.replace('aria-hidden="true"', 'role="img" aria-label="Copied"') : '<span></span>') +
+          '<div><button type="button" class="gree-name" data-go="' + g.id + '">' + esc(g.name) + '</button>' + (same ? '' : ' <span>' + esc(what) + '</span>') + '<p>' + esc(g.text) + '</p></div></li>';
+      }).join('') + '</ul></details>';
     }
     if (!d.today.length && !d.soon.length && !d.family.length && !d.earlier.length) return h + '</div>';
-    h += '<div class="gree-foot"><button type="button" class="gree-btn quiet on" data-go="people">Who Rouh writes for</button></div></div>';
-    return h;
+    return h + '<div class="gree-foot"><button type="button" class="gree-btn" data-go="people">Who Rouh writes for</button></div></div>';
   }
 
   /** @param {any} person @param {string} name */
@@ -167,6 +249,17 @@
           (person.as === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>';
       }).join('') + '</fieldset>';
   }
+
+  var PRESENT = '<svg class="gree-gift" viewBox="0 0 120 90" aria-hidden="true"><rect class="tier" x="28" y="36" width="64" height="44" rx="5"/><rect class="tier low" x="22" y="26" width="76" height="16" rx="5"/>' +
+    '<path class="bow" d="M60 26v54M60 26c-6-14-24-16-24-6s16 8 24 6c8 2 24 4 24-6s-18-8-24 6z"/></svg>';
+  /** One present idea; the first is the best, and is drawn larger. @param {any} one */
+  function idea(one) {
+    return '<li class="gree-idea"><a href="' + esc(one.url) + '" target="_blank" rel="noopener noreferrer">' +
+      '<span class="gree-pic">' + (one.picture ? '<img src="' + esc(one.picture) + '" alt="" loading="lazy">' : PRESENT) + '</span>' +
+      '<span class="gree-about"><b>' + esc(one.title) + '</b><span class="gree-tags"><span class="gree-price">' + esc(one.price) + '</span>' +
+      (one.guess ? '<span class="gree-guess">A guess</span>' : '') + '</span>' +
+      '<span class="gree-reason">' + esc(one.why) + '</span><span class="gree-shop">' + esc(one.shop) + '</span></span></a></li>';
+  }
   /** @param {any} g */
   function ideas(g) {
     var i = g.ideas;
@@ -176,39 +269,45 @@
     if (i.state !== 'ready') {
       return h + '<p class="gree-small">' + esc(i.note || 'None yet.') + '</p><p><button type="button" class="gree-btn" data-act="find">Look for ideas</button></p></section>';
     }
-    return h + '<p class="gree-small">' + esc(i.known) + '</p><ul class="gree-ideas">' + i.items.map(function (/** @type {any} */ one) {
-      return '<li class="gree-idea">' + (one.picture ? '<img src="' + esc(one.picture) + '" alt="" loading="lazy">' : '') + '<div><h3>' + esc(one.title) + '</h3>' +
-        '<p class="price">' + esc(one.price || 'Price not shown') + '</p><p>' + esc(one.why) + '</p>' +
-        '<a href="' + esc(one.url) + '" target="_blank" rel="noopener noreferrer">' + esc(one.shop) + '</a></div></li>';
-    }).join('') + '</ul></section>';
+    return h + '<p class="gree-small">' + esc(i.known) + '</p><ul class="gree-ideas">' + i.items.map(idea).join('') + '</ul></section>';
   }
 
   function drawItem() {
-    var g = S.item;
+    // Opened to change its words, there is nothing yet that was copied.
+    var g = S.item, bday = g.occasion === 'birthday', done = g.copied && !S.typing;
+    var when = g.when.replace(/ (?=[A-Z]\w+$)/, '\u00a0');
+    var day = bday ? (g.age ? 'Turns ' + g.age + ' ' + (/^(today|tomorrow|yesterday)$/.test(g.when) ? '' : 'on ') + when : 'Birthday ' + when) : said(g) + ', ' + when;
     return '<div class="gree-page"><button type="button" class="gree-btn quiet gree-back" data-go="">' + BACK + 'All birthdays</button>' +
-      '<div class="gree-head"><h2>' + esc(g.name) + '</h2><p class="gree-small">' + esc(first(said(g, true))) +
-      (g.example ? '. An early example, so you can see how it works.' : '') + '</p></div>' +
-      '<div class="gree-letter"><textarea id="greeText" rows="2" aria-label="The message, yours to change">' + esc(g.text) + '</textarea>' +
-      '<div class="gree-acts"><button type="button" class="gree-btn main' + (g.copied ? '' : ' primary') + '" data-copy="' + g.id + '">' + copyWords(g.copied) + '</button>' +
+      '<section class="gree-card open ' + (bday ? 'rose' : 'leaf') + '">' + art(g) +
+      '<div class="gree-who">' + (g.photo ? face(g, 'large') : '') + '<div><h2>' + esc(g.name) + '</h2><p>' + esc(day) + '</p></div></div>' +
+      '<div class="gree-letter"><label for="greeText">Press a word to change it, or type over it all</label><textarea id="greeText" rows="2">' + esc(g.text) + '</textarea>' +
+      '<div class="gree-acts"><button type="button" class="gree-btn main' + (done ? '' : ' primary') + '" data-copy="' + g.id + '">' + copyWords(done) + '</button>' +
       '<button type="button" class="gree-btn" data-act="other"' + (S.busy === 'other' ? ' disabled' : '') + '>' +
       (S.busy === 'other' ? 'Writing…' : 'Write another') + '</button>' +
       '<button type="button" class="gree-btn quiet" data-act="before"' + (S.before && S.before.id === g.id && !S.busy ? '' : ' hidden') + '>Undo</button></div>' +
-      '<p id="greeSaid" class="gree-small" role="status">' + esc(S.said) + '</p></div>' + ideas(g) +
-      (g.person ? '<div class="gree-why"><h2>What Rouh does on their day</h2><p class="gree-small">' + esc(g.person.why) + '</p>' + seg(g.person, 'What Rouh does for ' + g.name) +
-        (g.person.as === 'family' ? '<p class="gree-small">Three days before a birthday Rouh tells you, with present ideas.</p>' : '') + '</div>' : '') + '</div>';
+      '<p id="greeSaid" role="status">' + esc(S.said) + '</p></div>' +
+      (g.example ? '<p class="gree-early">This is an early example, so you can see how it works.</p>' : '') + '</section>' + ideas(g) +
+      (g.person ? '<section class="gree-why"><h2>What Rouh does on their day</h2><p class="gree-small">' + esc(g.person.why) + '</p>' + seg(g.person, 'What Rouh does for ' + g.name) + '</section>' : '') + '</div>';
   }
 
   /** @param {any} p */
   function personRow(p) {
-    return '<li class="gree-person"><div><b>' + esc(p.name) + '</b><p class="gree-small">' + esc(p.why) + '</p></div>' + seg(p, 'What Rouh does for ' + p.name) + '</li>';
+    return '<li class="gree-person">' + face(p) + '<div><b>' + esc(p.name) + '</b><p class="gree-small">' + esc(p.why) + '</p></div>' + seg(p, 'What Rouh does for ' + p.name) + '</li>';
   }
+  var GROUPS = [['family', 'Family', 'A message on the day, and present ideas three days before a birthday.'],
+    ['close', 'Message', 'A message on their birthday and name day.'], ['brief', 'No message', 'Only named in the morning brief.']];
   function drawPeople() {
-    var rows = S.found || S.people.people;
-    return '<div class="gree-page"><button type="button" class="gree-btn quiet gree-back" data-go="">' + BACK + 'All birthdays</button>' +
-      '<div><p class="gree-lede">Rouh writes for ' + S.people.people.filter(function (/** @type {any} */ p) { return p.as !== 'brief'; }).length + ' people.</p></div>' +
+    var all = S.people.people, h = '<div class="gree-page"><button type="button" class="gree-btn quiet gree-back" data-go="">' + BACK + 'All birthdays</button>' +
+      '<p class="gree-lede">Rouh writes for ' + all.filter(function (/** @type {any} */ p) { return p.as !== 'brief'; }).length + ' people</p>' +
       '<div class="gree-find"><label for="greeFind">Find somebody in your contacts</label>' +
-      '<input id="greeFind" type="search" autocomplete="off" value="' + esc(S.q) + '"></div>' +
-      (rows.length ? '<ul class="gree-list">' + rows.map(personRow).join('') + '</ul>' : '<p class="gree-small">No contact has that name.</p>') + '</div>';
+      '<input id="greeFind" type="search" autocomplete="off" value="' + esc(S.q) + '"></div>';
+    if (S.found) return h + (S.found.length ? '<ul class="gree-people">' + S.found.map(personRow).join('') + '</ul>' : '<p class="gree-small">No contact has that name.</p>') + '</div>';
+    GROUPS.forEach(function (o) {
+      // Where they were when the page was read: nobody jumps away from under the finger that picked.
+      var rows = all.filter(function (/** @type {any} */ p) { return (p.was || p.as) === o[0]; });
+      if (rows.length) h += '<section><h2>' + o[1] + '</h2><p class="gree-small">' + o[2] + '</p><ul class="gree-people">' + rows.map(personRow).join('') + '</ul></section>';
+    });
+    return h + '</div>';
   }
 
   function draw() {
@@ -226,6 +325,12 @@
       esc(S.toast) + '</span></div>' : '');
     var on = focused && b.querySelector('[data-as="' + focused.dataset.as + '"][value="' + focused.value + '"]');
     if (on) /** @type {HTMLElement} */ (on).focus({ preventScroll: true });
+    // Change words was pressed on a card: what is lit is what typing replaces, and here that is all of it.
+    if (S.typing && S.typing === S.view) {
+      S.typing = '';
+      var t = /** @type {HTMLTextAreaElement|null} */ (document.getElementById('greeText'));
+      if (t) { t.focus(); t.setSelectionRange(0, t.value.length); }
+    }
     if (focus === 'greeFind') {
       var f = /** @type {HTMLInputElement|null} */ (document.getElementById('greeFind'));
       if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
@@ -245,13 +350,13 @@
   function find(id) {
     if (S.item && String(S.item.id) === id && S.view === id) return S.item;
     var d = S.list || { today: [], soon: [] };
-    return d.today.concat(d.soon).filter(function (/** @type {any} */ g) { return String(g.id) === id; })[0];
+    return d.today.concat(d.soon, d.earlier || []).filter(function (/** @type {any} */ g) { return String(g.id) === id; })[0];
   }
   /** The same words on the list, which is drawn at once when the person goes back.
       @param {number} id @param {string} text @param {boolean} copied */
   function keepWords(id, text, copied) {
     if (!S.list) return;
-    S.list.today.concat(S.list.soon).forEach(function (/** @type {any} */ g) {
+    S.list.today.concat(S.list.soon, S.list.earlier || []).forEach(function (/** @type {any} */ g) {
       if (g.id === id) { g.text = text; g.copied = copied; }
     });
   }
@@ -261,7 +366,7 @@
     if (!u) return Promise.resolve();
     S.unsaved = null;
     keepWords(u.id, u.text, false);
-    return call('/' + u.id, { act: 'edit', text: u.text }).then(function () { tellBox(u.back ? 'The words from before are back.' : 'Saved.'); }).catch(function (e) { S.unsaved = S.unsaved || u; toast(e.message); });
+    return call('/' + u.id, { act: 'edit', text: u.text }).then(function () { tellBox(u.back ? '' : 'Saved.'); }).catch(function (e) { S.unsaved = S.unsaved || u; toast(e.message); });
   }
   /** What came of the words, under their buttons. @param {string} text */
   function tellBox(text) {
@@ -269,13 +374,17 @@
     var p = document.getElementById('greeSaid');
     if (p) p.textContent = text;
   }
+  /** Words that were there, for Undo, one on top of another. @param {number} id @param {string} text @param {boolean} typed */
+  function kept(id, text, typed) {
+    S.before = { id: id, text: text, typed: typed, under: S.before && S.before.id === id ? S.before : null };
+  }
   function other() {
     var g = S.item, was = g.text;
     S.busy = 'other';
     S.said = '';
     save().then(function () { draw(); return call('/' + g.id, { act: 'other' }); }).then(function (j) {
       S.busy = '';
-      S.before = { id: j.id, text: was };
+      kept(j.id, was, false);
       S.item = j;
       S.said = '';
       keepWords(j.id, j.text, false);
@@ -292,8 +401,9 @@
     if (!mine.length) return;
     var was = mine[0].as;
     mine.forEach(function (p) { p.as = as; });
-    // Somebody found by name joins the list at once, so the count is right.
-    if (S.people && !S.people.people.some(function (/** @type {any} */ p) { return p.key === key; })) S.people.people.push(mine[0]);
+    // Somebody found by name joins the list at once, under what was just picked, so the count is right.
+    mine.forEach(function (p) { p.was = p.was || was; });
+    if (S.people && !S.people.people.some(function (/** @type {any} */ p) { return p.key === key; })) { mine[0].was = as; S.people.people.push(mine[0]); }
     draw();
     call('/person', { key: key, as: as }).catch(function (e) { mine.forEach(function (p) { p.as = was; }); toast(e.message); });
   }
@@ -305,7 +415,8 @@
     var t = e.target.closest('button');
     if (!t) return;
     var d = t.dataset;
-    if (d.go !== undefined) go(d.go);
+    if (d.change) { S.typing = d.change; go(d.change); }
+    else if (d.go !== undefined) go(d.go);
     else if (d.copy) {
       var g = find(d.copy), box = /** @type {HTMLTextAreaElement|null} */ (document.getElementById('greeText'));
       if (g) { var said = box ? box.value : g.text; save().then(function () { copyIt(g, t, said); }); }
@@ -314,7 +425,7 @@
       S.item.text = S.before.text;
       S.item.copied = false;
       S.unsaved = { id: S.item.id, text: S.before.text, back: true };
-      S.before = null;
+      S.before = S.before.under;
       draw();
       save();
     } else if (d.act === 'reload') load();
@@ -327,7 +438,7 @@
   function typed(e) {
     if (e.target.id === 'greeText') {
       // What was there before the first change, one press away.
-      if (!S.before || S.before.id !== S.item.id) S.before = { id: S.item.id, text: S.item.text };
+      if (!S.before || S.before.id !== S.item.id || !S.before.typed) kept(S.item.id, S.item.text, true);
       var back = document.querySelector('[data-act="before"]');
       if (back) back.removeAttribute('hidden');
       tellBox('');
@@ -349,6 +460,19 @@
       }, 200);
     }
   }
+  /** A press in the message lights the word under it, so typing changes that word and nothing else. The same word
+   *  pressed again, or the end of the message, only puts the cursor there. @param {any} e */
+  function pickWord(e) {
+    var t = e.target;
+    if (t.id !== 'greeText' || t.selectionStart !== t.selectionEnd) return;
+    var at = t.selectionStart, from = at, to = at, letter = /[\p{L}\p{M}\p{N}'’-]/u;
+    while (from > 0 && letter.test(t.value[from - 1])) from--;
+    while (to < t.value.length && letter.test(t.value[to])) to++;
+    var word = from + '-' + to + t.value;
+    if (from === to || at === t.value.length || word === S.word) { S.word = ''; return; }
+    S.word = word;
+    t.setSelectionRange(from, to);
+  }
   /** Where the box does not grow by itself. */
   function grow() {
     var t = document.getElementById('greeText');
@@ -362,6 +486,12 @@
     if (!b.dataset.wired) {
       b.dataset.wired = '1';
       b.addEventListener('click', press);
+      b.addEventListener('click', pickWord);
+      // A finger on words already lit moves no cursor: they go dark as it lands, so the press finds its word.
+      b.addEventListener('pointerdown', function (e) {
+        var t = /** @type {HTMLTextAreaElement} */ (e.target);
+        if (t.id === 'greeText' && t === document.activeElement) t.setSelectionRange(t.selectionStart, t.selectionStart);
+      });
       b.addEventListener('input', typed);
       b.addEventListener('change', function (e) {
         var t = /** @type {HTMLInputElement} */ (e.target);

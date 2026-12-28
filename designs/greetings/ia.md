@@ -1,17 +1,18 @@
 # Structure
 
-One link in the menu, **Birthdays**, under Work beside Morning brief, at `/birthdays`.
+One link in the menu, **Birthdays**, under **Other** beside Music and Watch list (28 December 2026: "Let's move this to other section"), at `/birthdays`, the same address as before.
 
-- `/birthdays`: a sentence (how many today, or who is next); **Today**; **Coming up** (14 days, by day); **Family** (each one's next birthday, and Present ideas once made); then two folded or quiet things: Earlier, and Who Rouh writes for.
-- `/birthdays/<n>`: one person's day. The message, Copy, Other words; present ideas under it for a family birthday; and at the foot why Rouh picked them, with the three choices. The notification opens this.
-- `/birthdays/people`: Who Rouh writes for. Everybody who counts, why, and the three choices; Find somebody missing.
-- **Morning brief, Birthdays and name days**: today's ready messages sit under each name with Copy; the name opens `/birthdays/<n>`; one link to the page.
+- `/birthdays`: a sentence on today; today's cards; the next two weeks, by day, as cards; **Family**, photos on a string; Earlier, folded; Who Rouh writes for.
+- `/birthdays/<n>`: one person's day. Their card, open, with the message to write over; Copy, Write another, Undo; present ideas for a family birthday; at the foot, why Rouh writes for them and the three choices. The notification opens this.
+- `/birthdays/people`: Who Rouh writes for, in three groups (Family, Message, No message), each saying what it means; find anybody by name.
+- **Morning brief**: unchanged. Its links go to the same addresses.
 
 | Must keep | Where |
 |---|---|
-| Message readable, one press to copy | list, person, brief |
-| Change by hand, other words | person |
-| Three weights | person, Who Rouh writes for |
-| Present ideas | person |
-| Example marked | a line on the person's page and in Family |
-| Sends nothing | nothing on any view sends |
+| Copy in one press | every card, the day's page, the brief |
+| Change the words first | Change words on every card opens the day with the message lit, ready to be typed over; a press lights one word; the day's page |
+| Past and coming messages | Earlier; the next two weeks |
+| Correcting who matters | the day's page, Who Rouh writes for |
+| Guesses marked | "A guess" on the idea |
+| Example marked | the day's page |
+| Sends and buys nothing | nothing on any view sends or buys |

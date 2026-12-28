@@ -1,127 +1,248 @@
 /* Birthdays and name days (`greetingspage.js`, `rouh/greetings.py`), at /birthdays: every style of the page is
-   here, under the prefix `gree-`. Colours come from Rouh's tokens (app.css). The message is the biggest thing. */
+   here, under the prefix `gree-`. The ground, lines and words are Rouh's tokens (app.css). The page's own are the
+   card papers (rose for a birthday, leaf for a name day), what is drawn on them, and one warm accent, because Rouh's
+   blue fights with the papers. What will be sent is set in the serif; what Rouh says is in Rouh's sans. */
 
-.gree-view { --gree-max: 720px; --gree-hover: rgba(255, 255, 255, 0.045); }
+.gree-view, .gree-line {
+  --gree-go: #ffc0a3; --gree-go-ink: #3b160a; --gree-serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Noto Serif", "Liberation Serif", serif;
+}
+.gree-view {
+  --gree-max: 920px;
+  --gree-rose: #4b2230; --gree-rose-ink: #ffeef0; --gree-rose-dim: #e9bfc8; --gree-rose-in: #5f3040;
+  --gree-leaf: #1d3f37; --gree-leaf-ink: #ecf8f0; --gree-leaf-dim: #afd2c2; --gree-leaf-in: #2a5148;
+  --gree-petal-a: #ff9fb0; --gree-petal-b: #ffd391; --gree-petal-c: #fff3ea; --gree-heart: #b5562f; --gree-stem: #7fbf94;
+  --gree-cake: #ffb7a6; --gree-cake-2: #f58d94; --gree-ice: #fff3ea; --gree-wax: #ffd391; --gree-flame: #ffb03a;
+  --gree-print: #f6f0ea; --gree-cord: #a98a78; --gree-hover: rgba(255, 255, 255, 0.07);
+}
+.gree-view[data-theme="light"] {
+  --gree-go: #a63a22; --gree-go-ink: #ffffff;
+  --gree-rose: #ffdde1; --gree-rose-ink: #3d101d; --gree-rose-dim: #7a3d4c; --gree-rose-in: #fff4f5;
+  --gree-leaf: #d5eadc; --gree-leaf-ink: #0f3023; --gree-leaf-dim: #37604f; --gree-leaf-in: #f1f9f3;
+  --gree-petal-a: #ec6f88; --gree-petal-b: #f0a63c; --gree-petal-c: #ffffff; --gree-heart: #8a3d1c; --gree-stem: #4c9068;
+  --gree-cake: #f59a89; --gree-cake-2: #dd6a76; --gree-ice: #ffffff; --gree-wax: #d98324; --gree-flame: #f08a00;
+  --gree-print: #ffffff; --gree-cord: #a98a78; --gree-hover: rgba(0, 0, 0, 0.06);
+}
 .gree-view:focus { outline: none; }
 .gree-wrap { flex: 1 1 0; min-height: 0; display: flex; }
 .gree-body { flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 5px 128px; }
-.gree-page { display: grid; gap: 32px; max-width: var(--gree-max); grid-template-columns: minmax(0, 1fr); }
+.gree-page { display: grid; gap: 40px; max-width: var(--gree-max); grid-template-columns: minmax(0, 1fr); }
 .gree-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round; }
+.gree-page ul { list-style: none; margin: 0; padding: 0; }
 
-.gree-lede { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 650; color: var(--text); text-wrap: balance; }
-.gree-page h2 { margin: 0 0 6px; font-size: 16px; font-weight: 650; color: var(--text); }
-.gree-small { margin: 0; font-size: 14px; line-height: 1.5; color: var(--dim); }
-
-/* ---- a person and their message, in a list ---- */
-.gree-list { list-style: none; margin: 0; padding: 0; }
-.gree-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center;
-  padding: 14px 0; border-top: 1px solid var(--line-soft); }
-.gree-list > .gree-row:first-child { border-top: 0; }
-.gree-who { min-width: 0; font-size: 14px; line-height: 1.4; color: var(--dim); }
-.gree-name { display: inline-flex; align-items: center; min-height: 44px; margin: -11px 0; padding: 0; border: 0; background: none; font: inherit;
-  font-weight: 600; color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere;
-  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
-.gree-name:hover { text-decoration-color: currentColor; }
-.gree-fname { font-weight: 600; font-size: 15px; color: var(--text); }
-.gree-words { margin: 0; font-size: 18px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
-.gree-row .gree-btn { grid-column: 2; grid-row: 1 / span 2; }
-.gree-row.plain { grid-template-columns: minmax(0, 1fr) auto; }
-.gree-row.plain .gree-btn { grid-row: 1; }
-
-.gree-lede + .gree-list { margin-top: -20px; }
+.gree-lede { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; color: var(--text); text-wrap: balance; }
+.gree-page h2 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 650; color: var(--text); }
+.gree-page h2 > span { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--dim); }
+.gree-small { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--dim); max-width: 68ch; }
 
 /* ---- buttons ---- */
 .gree-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px;
-  padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
-  font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: border-color .15s, background-color .15s, transform .15s; }
-.gree-btn:hover { border-color: var(--dim); }
+.gree-btn:hover { background: var(--gree-hover); }
 .gree-btn:active { transform: scale(0.97); }
-.gree-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
-.gree-btn.primary:hover { filter: brightness(1.08); }
-.gree-btn.quiet { border-color: transparent; background: transparent; color: var(--dim); padding: 0 12px; }
-.gree-btn.quiet:hover { color: var(--text); background: var(--gree-hover); }
+.gree-btn.primary, .gree-btn.primary:hover { background: var(--gree-go); border-color: var(--gree-go); color: var(--gree-go-ink); }
+.gree-btn.primary:hover { filter: brightness(1.06); }
+.gree-btn.quiet { border-color: transparent; padding: 0 12px; font-weight: 500; }
 .gree-btn[hidden] { display: none; }
 .gree-btn:disabled { opacity: .6; cursor: default; }
+/* As wide whatever it says, so nothing beside it moves. */
+.gree-btn[data-copy] { min-width: 138px; }
+.gree-line .gree-btn { min-width: 100px; }
 .gree-view :is(button, a, input, textarea, summary):focus-visible, .gree-seg input:focus-visible + span {
   outline: 2px solid var(--focus); outline-offset: 2px; }
-/* A way on, not a caption: underlined as a name is. */
-.gree-btn.on { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; color: var(--text); }
-.gree-foot { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: -12px; }
+.gree-foot { display: flex; }
+.gree-none p { margin-top: 8px; }
+.gree-back { justify-self: start; margin: -8px 0 -28px -12px; color: var(--dim); }
+
+/* ---- a card ---- */
+.gree-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+.gree-page section > .gree-cards { margin-top: 14px; }
+.gree-cards.one { grid-template-columns: minmax(0, 1fr); }
+.gree-card { --ink: var(--gree-rose-ink); --soft: var(--gree-rose-dim); --inner: var(--gree-rose-in); position: relative; display: grid; gap: 14px;
+  grid-template-rows: auto 1fr auto; padding: 20px; border-radius: 20px; background: var(--gree-rose); color: var(--ink); overflow: hidden; }
+.gree-card.leaf { --ink: var(--gree-leaf-ink); --soft: var(--gree-leaf-dim); --inner: var(--gree-leaf-in); background: var(--gree-leaf); }
+.gree-art { position: absolute; top: 14px; right: 14px; width: 112px; height: auto; }
+.gree-who { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 92px; padding-right: 112px; align-self: start; }
+.gree-who > div { min-width: 0; }
+.gree-who p { margin: 2px 0 0; font-size: 14px; line-height: 1.4; color: var(--soft); }
+.gree-card h3, .gree-card h2 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+.gree-name { display: inline; padding: 10px 0; margin: -10px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  overflow-wrap: anywhere; }
+.gree-name:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.gree-words { margin: 0; font-family: var(--gree-serif); font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; text-wrap: pretty; }
+.gree-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.gree-card .gree-btn { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+.gree-card .gree-btn.quiet { border-color: transparent; }
+.gree-card .gree-btn.primary { color: var(--gree-go-ink); border-color: var(--gree-go); }
+
+.gree-card.big, .gree-card.open { padding: 28px 32px; gap: 18px; }
+.gree-card.big { padding-right: 300px; min-height: 268px; }
+.gree-card.big .gree-art { width: 236px; top: 50%; right: 32px; transform: translateY(-50%); }
+.gree-card.big .gree-who { padding-right: 0; min-height: 0; }
+.gree-card.big h3 { font-size: 26px; line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; }
+.gree-card.big .gree-words { font-size: 28px; line-height: 1.35; }
+
+/* A big name day: the same cards, closer together. */
+.gree-cards.many { gap: 12px; }
+.many .gree-card { gap: 8px; padding: 14px 20px 16px; }
+.many .gree-art { width: 76px; top: 10px; }
+.many .gree-who { min-height: 52px; padding-right: 80px; }
+.gree-none .gree-art { position: static; display: block; width: 180px; margin-bottom: 20px; }
+
+/* What is drawn on it. */
+.gree-art .a { fill: var(--gree-petal-a); } .gree-art .b { fill: var(--gree-petal-b); } .gree-art .c { fill: var(--gree-petal-c); }
+.gree-art .heart { fill: var(--gree-heart); }
+.gree-art .stem path { fill: none; stroke: var(--gree-stem); stroke-width: 3.5; stroke-linecap: round; }
+.gree-art .leaf { fill: var(--gree-stem); }
+.bow { fill: none; stroke: var(--gree-petal-a); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.tier { fill: var(--gree-cake); } .tier.low { fill: var(--gree-cake-2); }
+.gree-art .ice, .gree-art .dots { fill: var(--gree-ice); }
+.gree-art .num { fill: var(--gree-wax); font: 800 66px/1 ui-rounded, "SF Pro Rounded", var(--sans); }
+.gree-art .flame { fill: var(--gree-flame); }
+.gree-art .wick, .gree-art .plate { fill: none; stroke: var(--soft); stroke-width: 3; stroke-linecap: round; }
+.gree-art .plate { stroke-width: 5; }
+
+/* ---- a face ---- */
+.gree-face { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--gree-rose);
+  color: var(--gree-rose-ink); font-family: var(--gree-serif); font-size: 19px; }
+.gree-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gree-face.large { width: 64px; height: 64px; }
+
+/* ---- the family, on a string ---- */
+.gree-string { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); row-gap: 20px; }
+.gree-page section > .gree-string { margin-top: 8px; }
+.gree-peg { position: relative; display: grid; justify-items: center; align-content: start; width: 100%; height: 100%; padding: 18px 4px 0; border: 0; background: none; font: inherit; font-size: 14px;
+  line-height: 1.45; color: var(--dim); text-align: center; }
+button.gree-peg { cursor: pointer; border-radius: 14px; }
+.gree-cord { position: absolute; top: 0; left: 0; width: 100%; height: 24px; }
+.gree-cord path { fill: none; stroke: var(--gree-cord); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.gree-print { position: relative; display: block; margin-bottom: 12px; padding: 7px 7px 20px; background: var(--gree-print); border-radius: 3px; transform: rotate(-2deg);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .28); transition: transform .2s; }
+.gree-string li:nth-child(even) .gree-print { transform: rotate(1.6deg); }
+.gree-string li:nth-child(3n) .gree-print { transform: rotate(-0.8deg); }
+button.gree-peg:hover .gree-print { transform: rotate(0) translateY(2px); }
+/* The peg. */
+.gree-print::before { content: ""; position: absolute; top: -9px; left: 50%; width: 8px; height: 22px; margin-left: -4px; border-radius: 2px; background: var(--gree-petal-b); }
+.gree-face.print { width: 100px; height: 100px; border-radius: 1px; font-size: 46px; }
+.gree-peg b { font-size: 15px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.gree-peg em { display: inline-flex; align-items: center; min-height: 32px; font-style: normal; font-weight: 600; color: var(--gree-go); }
 
 /* ---- one person's day ---- */
-.gree-back { justify-self: start; margin: -4px 0 -20px -12px; }
-.gree-head h2 { margin: 0; font-size: 24px; line-height: 1.25; }
+.gree-card.open { grid-template-rows: none; }
+.gree-card.open .gree-art { width: 168px; top: 16px; right: 28px; }
+.gree-card.open .gree-who { min-height: 124px; padding-right: 184px; gap: 16px; }
+.gree-card.open h2 { font-size: 28px; line-height: 1.15; letter-spacing: -0.015em; }
+.gree-card.open .gree-who p { font-size: 15px; }
 .gree-letter { display: grid; gap: 14px; }
-.gree-letter textarea { width: 100%; min-height: 104px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--panel); color: var(--text); font: inherit; font-size: 21px; line-height: 1.4; resize: none; overflow: hidden;
-  field-sizing: content; }
-.gree-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.gree-acts .main { min-width: 168px; }
+.gree-letter label { margin-bottom: -6px; font-size: 14px; color: var(--soft); }
+/* By its id: Rouh's own rule for every box on a phone would make the words small. */
+.gree-letter #greeText { width: 100%; min-height: 112px; padding: 20px 22px; border: 0; border-radius: 12px; background: var(--inner); color: var(--ink);
+  font-family: var(--gree-serif); font-size: 26px; line-height: 1.4; resize: none; overflow: hidden; field-sizing: content; caret-color: var(--gree-go); }
+.gree-letter .main { min-width: 168px; }
+#greeSaid { margin: 0; font-size: 14px; color: var(--soft); }
+#greeSaid:empty { display: none; }
+.gree-early { margin: 0; font-size: 14px; line-height: 1.5; color: var(--soft); }
 
-/* ---- present ideas ---- */
-.gree-ideas { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
-.gree-idea { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
-  background: var(--panel); }
-.gree-idea img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; }
-.gree-idea > div { display: grid; gap: 6px; padding: 14px 14px 6px; align-content: start; grid-template-rows: auto auto 1fr auto; }
-.gree-idea h3 { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
-.gree-idea p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--dim); }
-.gree-idea .price { color: var(--text); }
-.gree-idea a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--accent); overflow-wrap: anywhere; }
+/* ---- present ideas: the first is the best, and the largest ---- */
+.gree-ideas { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
+.gree-page section > .gree-ideas { margin-top: 16px; }
+.gree-idea a { display: flex; flex-direction: column; height: 100%; border-radius: 16px; overflow: hidden; background: var(--panel); color: var(--dim); text-decoration: none; }
+.gree-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #fff; overflow: hidden; }
+.gree-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.gree-pic:has(.gree-gift) { background: var(--gree-rose); }
+.gree-gift { width: 46%; }
+.gree-about { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 16px; font-size: 14px; line-height: 1.5; min-width: 0; }
+.gree-about b { font-size: 16px; line-height: 1.35; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.gree-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.gree-price { font-size: 16px; font-weight: 600; color: var(--text); }
+.gree-price:empty { display: none; }
+.gree-guess { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border: 1px dashed var(--dim); border-radius: 999px; font-size: 13px; color: var(--text); }
+.gree-shop { margin-top: auto; padding-top: 4px; font-weight: 600; color: var(--gree-go); overflow-wrap: anywhere; }
+.gree-idea a:hover .gree-shop { text-decoration: underline; text-underline-offset: 3px; }
+.gree-idea:first-child { grid-column: 1 / -1; }
+.gree-idea:first-child a { flex-direction: row; }
+.gree-idea:first-child .gree-pic { flex: 0 0 42%; }
+.gree-idea:first-child .gree-about { padding: 24px 28px; justify-content: center; }
+.gree-idea:first-child .gree-shop { margin-top: 0; }
+.gree-idea:first-child b { font-size: 20px; }
 
 /* ---- who counts ---- */
-.gree-letter #greeSaid:empty { display: none; }
-.gree-seg { display: inline-flex; justify-self: start; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 2px; margin: 0; }
+.gree-seg { display: inline-flex; justify-self: start; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 999px; padding: 2px; margin: 0; }
 .gree-seg legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .gree-seg label { position: relative; cursor: pointer; }
 .gree-seg input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
 .gree-seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px;
   color: var(--dim); white-space: nowrap; }
-.gree-seg input:checked + span { background: var(--accent-soft); color: var(--text); font-weight: 600; }
-.gree-why { display: grid; gap: 10px; justify-items: start; padding-top: 20px; border-top: 1px solid var(--line-soft); }
-.gree-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 12px 0;
-  border-top: 1px solid var(--line-soft); }
-.gree-person b { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
-.gree-find { display: grid; gap: 8px; padding: 0 3px; }
-.gree-find input { width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line);
+.gree-seg input:checked + span { background: color-mix(in srgb, var(--gree-go) 20%, transparent); color: var(--text); font-weight: 600; }
+.gree-why { display: grid; gap: 10px; justify-items: start; }
+.gree-why .gree-small { margin: 0; }
+.gree-page section > .gree-people { margin-top: 8px; }
+.gree-person { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 0; }
+.gree-person b { font-weight: 600; font-size: 16px; color: var(--text); overflow-wrap: anywhere; }
+.gree-person .gree-small { margin: 0; }
+.gree-find { display: grid; gap: 8px; margin-top: -20px; }
+.gree-find input { width: 100%; min-height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--panel); color: var(--text); font: inherit; font-size: 16px; }
 .gree-find label { font-size: 14px; color: var(--dim); }
 
 /* ---- earlier ---- */
-.gree-fold summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 14px; color: var(--text); }
+.gree-fold summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 18px; font-weight: 650; color: var(--text); }
 .gree-fold summary::-webkit-details-marker { display: none; }
-.gree-fold summary::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor;
+.gree-fold summary::after { content: ""; width: 7px; height: 7px; margin: -4px 0 0 10px; border: solid currentColor;
   border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.gree-fold[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
-.gree-fold summary:hover { color: var(--text); }
-.gree-past { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 14px; color: var(--dim); }
-.gree-past b { font-weight: 600; color: var(--text); }
-.gree-past .gree-ico { color: var(--good); margin-top: 1px; }
+.gree-fold[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.gree-past { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; padding: 10px 0; font-size: 14px; line-height: 1.5; color: var(--dim); }
+.gree-past .gree-name { font-size: 15px; font-weight: 600; color: var(--text); margin-right: 6px; }
+.gree-past p { margin: 2px 0 0; font-family: var(--gree-serif); font-size: 17px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.gree-past .gree-ico { color: var(--good); margin-top: 2px; }
 
-.gree-empty { display: grid; gap: 12px; justify-items: start; }
-.gree-toast { position: sticky; bottom: 14px; margin: 16px auto 0; width: fit-content; max-width: 100%; z-index: 4; padding: 12px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
-  box-shadow: var(--shadow); font-size: 14px; }
+.gree-empty { display: grid; gap: 16px; justify-items: start; }
+.gree-toast { position: sticky; bottom: 14px; margin: 16px auto 0; width: fit-content; max-width: 100%; z-index: 4; padding: 12px 18px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); font-size: 14px; }
 
-@media (max-width: 640px) {
-  .gree-lede { font-size: 20px; }
-  .gree-words { font-size: 17px; }
-  .gree-row .gree-btn:not(.quiet) { padding: 0 12px; }
-  .gree-letter textarea { font-size: 20px; padding: 16px; }
-  .gree-acts .main { flex: 1 1 100%; min-height: 52px; font-size: 16px; }
-  .gree-ideas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .gree-idea > div { padding: 12px 12px 4px; }
-  .gree-person { grid-template-columns: minmax(0, 1fr); }
-  .gree-seg { max-width: 100%; }
-  .gree-seg span { padding: 0 11px; }
-}
-@media (prefers-reduced-motion: reduce) { .gree-btn { transition: none; } }
+/* ---- in a narrow place, a phone or a narrow canvas: measured by `cqWatch` (app/helpers.js), never the window ---- */
+.gree-page:where([data-cq~="gree-max-620"] *) { gap: 32px; }
+.gree-lede:where([data-cq~="gree-max-620"] *) { font-size: 24px; }
+.gree-back:where([data-cq~="gree-max-620"] *) { margin-bottom: -22px; }
+.gree-card.big:where([data-cq~="gree-max-620"] *) { padding: 20px; min-height: 0; }
+.gree-card.big .gree-art:where([data-cq~="gree-max-620"] *) { width: 132px; top: 14px; right: 14px; transform: none; }
+.gree-card.big .gree-who:where([data-cq~="gree-max-620"] *) { padding-right: 124px; min-height: 112px; flex-wrap: wrap; gap: 8px; align-content: start; }
+.gree-card.big h3:where([data-cq~="gree-max-620"] *) { font-size: 22px; }
+.gree-acts:where([data-cq~="gree-max-620"] *) { row-gap: 8px; }
+.gree-card.big .gree-words:where([data-cq~="gree-max-620"] *) { font-size: 24px; }
+.gree-card.big [data-copy]:where([data-cq~="gree-max-620"] *) { flex: 1; min-height: 52px; font-size: 16px; }
+.gree-card.open:where([data-cq~="gree-max-620"] *) { padding: 20px 16px 16px; gap: 12px; }
+.gree-card.open .gree-art:where([data-cq~="gree-max-620"] *) { width: 122px; top: 14px; right: 12px; }
+.gree-card.open .gree-who:where([data-cq~="gree-max-620"] *) { min-height: 104px; padding: 0 124px 0 4px; flex-wrap: wrap; gap: 8px; }
+.gree-card.open h2:where([data-cq~="gree-max-620"] *) { font-size: 22px; }
+.gree-face.large:where([data-cq~="gree-max-620"] *) { width: 48px; height: 48px; }
+.gree-letter label:where([data-cq~="gree-max-620"] *) { padding-left: 4px; }
+/* What is lit is what typing replaces. Not quite solid: Safari fades a solid one until its words cannot be read. */
+#greeText::selection { background: color-mix(in srgb, var(--gree-go) 99%, transparent); color: var(--gree-go-ink); }
+.gree-letter #greeText:where([data-cq~="gree-max-620"] *) { font-size: 22px !important; padding: 16px; }
+.gree-letter .main:where([data-cq~="gree-max-620"] *) { flex: 1 1 100%; min-height: 52px; font-size: 16px; }
+.gree-string:where([data-cq~="gree-max-620"] *) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gree-face.print:where([data-cq~="gree-max-620"] *) { width: 84px; height: 84px; }
+.gree-peg:where([data-cq~="gree-max-620"] *) { font-size: 13px; padding-inline: 2px; }
+.gree-ideas:where([data-cq~="gree-max-620"] *) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.gree-idea:not(:first-child) a:where([data-cq~="gree-max-620"] *) { flex-direction: row; }
+.gree-idea:not(:first-child) .gree-pic:where([data-cq~="gree-max-620"] *) { flex: 0 0 116px; aspect-ratio: auto; align-self: stretch; }
+.gree-idea:not(:first-child) .gree-pic img:where([data-cq~="gree-max-620"] *) { padding: 6px; }
+.gree-idea:first-child a:where([data-cq~="gree-max-620"] *) { flex-direction: column; }
+.gree-idea:first-child .gree-pic:where([data-cq~="gree-max-620"] *) { flex: none; }
+.gree-idea:first-child .gree-about:where([data-cq~="gree-max-620"] *) { padding: 16px; }
+.gree-idea:first-child b:where([data-cq~="gree-max-620"] *) { font-size: 18px; }
+.gree-person:where([data-cq~="gree-max-620"] *) { grid-template-columns: 44px minmax(0, 1fr); padding: 14px 0; }
+.gree-person .gree-seg:where([data-cq~="gree-max-620"] *) { grid-column: 1 / -1; }
+.gree-face.print:where([data-cq~="gree-max-330"] *) { width: 66px; height: 66px; }
+@media (prefers-reduced-motion: reduce) { .gree-btn, .gree-print { transition: none; } }
 
 /* ---- today's message under a name in the morning brief (`messageLine`) ---- */
 .gree-line { flex: 1 1 100%; width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 4px; }
-.gree-line p { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 18px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.gree-line p { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--gree-serif); font-size: 18px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
 .gree-line .gree-btn { flex: none; }
-/* As wide saying Copied as saying Copy, so the words beside it do not move. */
-.gree-row .gree-btn[data-copy], .gree-line .gree-btn { min-width: 104px; }
+/* Its name there opens the day, and is a link. */
+a.gree-name { display: inline-block; padding: 11px 0; margin: -11px 0; color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.bf-bd-all.gree-btn { font-weight: 500; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from datetime import date, datetime, timedelta
 
@@ -105,13 +106,34 @@ def _person(p: closeness.Person, picked: dict[str, str]) -> dict:
     return {"key": p.id, "name": p.name, "as": tier_of(p, picked), "why": why(p, picked)}
 
 
+def faces(who, ids) -> dict[str, str]:
+    """Where the photo of each of these contacts is drawn from, for those who have one."""
+    from . import meeting_people
+    from .synapse import contacts, db
+
+    ds, ids = contacts.master_of(str(who.user_id), who.org_id or "", make=False), sorted({str(i) for i in ids if i})[:250]
+    if ds is None or not ids:
+        return {}
+    rows = db.rows("SELECT id, meta FROM synapse.item WHERE dataset_id = %s AND kind = 'person' AND id::text = ANY(%s) LIMIT 250",
+                   (ds["id"], ids))
+    return {str(r["id"]): url for r in rows if (url := meeting_people.photo_url(str(r["id"]), r["meta"] or {}))}
+
+
+def _faced(who, rows: list[dict], key: str = "key") -> list[dict]:
+    """The rows, each with its person's photo or ""."""
+    found = faces(who, [r[key] for r in rows])
+    for r in rows:
+        r["photo"] = found.get(r[key], "")
+    return rows
+
+
 def people(who) -> dict:
     """Who Rouh writes for, the closest first, and whoever the person set to the brief only."""
     picked = picks(who)
     known = closeness.people(who, also=picked)
     rows = [_person(p, picked) for p in known.people if tier_of(p, picked) != BRIEF or p.id in picked]
     order = {FAMILY: 0, CLOSE: 1, BRIEF: 2}
-    return {"people": sorted(rows, key=lambda r: order[r["as"]])[:200]}
+    return {"people": _faced(who, sorted(rows, key=lambda r: order[r["as"]])[:200])}
 
 
 def find(who, query: str) -> dict:
@@ -126,7 +148,7 @@ def find(who, query: str) -> dict:
     found += [p.id for p in People().search(str(who.user_id), who.org_id or "", query[:80])[:12] if p.id not in found]
     picked = picks(who)
     known = closeness.people(who, also=found)
-    return {"people": [_person(known.by_id[i], picked) for i in found if i in known.by_id]}
+    return {"people": _faced(who, [_person(known.by_id[i], picked) for i in found if i in known.by_id])}
 
 
 def choose(who, contact_id: str, pick: str) -> None:
@@ -231,7 +253,7 @@ def when_words(day: date, today: date) -> str:
 
 def shown(row, today: date) -> dict:
     return {"id": row.id, "name": row.name, "occasion": row.occasion, "day": row.day.isoformat(),
-            "when": when_words(row.day, today), "feast": row.feast, "age": row.age or 0, "text": row.text,
+            "when": when_words(row.day, today), "away": (row.day - today).days, "feast": row.feast, "age": row.age or 0, "text": row.text,
             "copied": bool(row.copied_at), "example": row.example}
 
 
@@ -245,16 +267,17 @@ def page(who) -> dict:
     near.sort(key=lambda r: (r.day, r.occasion != BIRTHDAY, -known.points(r.contact_id)))
     ideas = {r.contact_id: r.id for r in _rows(who).filter(occasion=BIRTHDAY, day__gte=today).exclude(ideas={})[:50]}
     family = []
+    photo = faces(who, [r.contact_id for r in near] + [p.id for p in known.people if tier_of(p, picked) == FAMILY])
     for p in known.people:
         if tier_of(p, picked) != FAMILY:
             continue
         day = next_birthday(p.birthday, today)
-        family.append({"id": ideas.get(p.id, 0), "name": p.name, "ideas": p.id in ideas, "day": day,
+        family.append({"id": ideas.get(p.id, 0), "name": p.name, "ideas": p.id in ideas, "day": day, "photo": photo.get(p.id, ""),
                        "when": when_words(day, today) if day else "",
                        "age": birthdays.age_on(p.birthday, day) or 0 if day else 0})
     family.sort(key=lambda f: f.pop("day") or date.max)
-    return {"today": [shown(r, today) for r in near if r.day == today],
-            "soon": [shown(r, today) for r in near if r.day > today], "family": family,
+    cards = [shown(r, today) | {"photo": photo.get(r.contact_id, "")} for r in near]
+    return {"today": [c for c in cards if not c["away"]], "soon": [c for c in cards if c["away"]], "family": family,
             "earlier": [shown(r, today) for r in _rows(who).filter(
                 day__lt=today, day__gte=today - timedelta(days=EARLIER_DAYS)).exclude(tier=BRIEF)
                 .order_by("-day", "id")[:EARLIER_MOST]]}
@@ -274,16 +297,28 @@ def one(who, number: int, *, opened: bool = False) -> dict:
         _rows(who).filter(id=row.id).update(opened_at=time.time())
     picked = picks(who)
     p = closeness.people(who, also=[row.contact_id]).by_id.get(row.contact_id)
-    out = shown(row, today_of(who)) | {"person": _person(p, picked) if p else None, "ideas": None}
+    out = shown(row, today_of(who)) | {"person": _person(p, picked) if p else None, "ideas": None,
+                                       "photo": faces(who, [row.contact_id]).get(row.contact_id, "")}
     ideas = row.ideas or {}
     if ideas.get("state"):
         out["ideas"] = {"state": ideas["state"], "known": ideas.get("known") or "", "note": ideas.get("note") or "",
-                        "items": [{**{k: i.get(k) or "" for k in ("title", "price", "why", "shop", "url")},
+                        "items": [{**{k: i.get(k) or "" for k in ("title", "price", "shop", "url")}, **reason(i.get("why") or ""),
                                    "picture": f"/api/greetings/picture/{i['picture']}" if i.get("picture") else ""}
                                   for i in ideas.get("items") or []]}
     elif row.occasion == BIRTHDAY and out["person"] and out["person"]["as"] == FAMILY:
         out["ideas"] = {"state": "none", "known": "", "items": [], "note": ""}
     return out
+
+
+#: How an idea that rests on nothing known starts (`greetings_ideas.BRIEF`), and one that says so further on.
+_ONLY_A_GUESS = re.compile(r"(?i)^\s*(?:it(?:'|\u2019)?s |this is )?(?:only|just) a guess\s*[:,.;-]\s*")
+_GUESS = re.compile(r"(?i)(?<!not )\ba guess\b|\b(?:I|we)(?:'m| am| are) guessing\b|\bguesswork\b")
+
+
+def reason(why_: str) -> dict:
+    """Why an idea fits, and whether it is a guess, which the page marks; the words then need not start with it."""
+    said = _ONLY_A_GUESS.sub("", why_)
+    return {"why": said[:1].upper() + said[1:], "guess": said != why_ or bool(_GUESS.search(why_))}
 
 
 def edit(who, number: int, text: str) -> None:

@@ -342,6 +342,37 @@
     "say": "Asks Rouh for the birthdays once more, after they could not be read. Nothing you wrote is lost."
    }
   },
+  "gr-change": {
+   "at": [
+    ".gree-btn[data-change]"
+   ],
+   "name": "Change words",
+   "say": "Opens this message with all its words lit. Type to replace them all, or press one word first to change only that one.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "first": {
+    "say": "Opens this message with all its words lit. Type to replace them all, or press one word first to change only that one."
+   }
+  },
+  "gr-peg": {
+   "at": [
+    "button.gree-peg"
+   ],
+   "name": "Somebody in your family",
+   "say": "Opens this birthday with the message Rouh wrote and its present ideas, each with a picture, a price and a link to where it is sold.",
+   "guide": [
+    "birthdays"
+   ],
+   "area": "pages",
+   "where": "on the Birthdays page",
+   "own_name": true,
+   "first": {
+    "say": "Opens this birthday with the message Rouh wrote and its present ideas, each with a picture, a price and a link to where it is sold."
+   }
+  },
   "gr-go": {
    "at": [
     ".gree-btn[data-go]"
@@ -363,14 +394,14 @@
     "#greeText"
    ],
    "name": "The message",
-   "say": "The words you will copy. Type over them and they are kept as you type; Rouh never changes what you typed.",
+   "say": "The words you will copy. Press a word to change only that one, press it again to put the cursor there. They are kept as you type; Rouh never changes what you typed.",
    "guide": [
     "birthdays"
    ],
    "area": "pages",
    "where": "on the Birthdays page",
    "first": {
-    "say": "The words you will copy. Type over them and they are kept as you type; Rouh never changes what you typed."
+    "say": "The words you will copy. Press a word to change only that one, press it again to put the cursor there. They are kept as you type; Rouh never changes what you typed."
    }
   },
   "gr-as": {
