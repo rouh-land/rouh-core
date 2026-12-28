@@ -487,6 +487,11 @@ def _local_gene() -> str:
              "rouh/migrations/9000_local_update_memory.py": migration}
     program = "import json\nfrom pathlib import Path\nfiles=json.loads(" + repr(json.dumps(files)) + ")\n"
     program += "for n,v in files.items(): Path(n).write_text(v)\n"
+    # One of the release's own migrations, changed here in a word: since 28 December 2026 a table of its own beside the
+    # release's migrations fits with no model (`code_evolution.own_schema`), and only a Rouh whose migrations differ
+    # from shared main's still has a database change fitted by a frontier model, which is what is checked.
+    program += ("p=Path('rouh/migrations/" + _NEWEST_MIGRATION + ".py')\n"
+                "p.write_text(p.read_text()+'\\n# This Rouh has this one changed.\\n')\n")
     return ("python - <<'PY'\n" + program + "PY\ngit add -A\n"
             "git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Local memory schema and greeting'\n")
 
@@ -614,7 +619,8 @@ def _sensitive(s: Stack) -> None:
     _drive(s, "security and database adaptation", 2700)
     after = _until_updated(s, r5, 2700, "security and database adaptation")
     rows = {r["master"]: r for r in after["ledger"]["changes"]}
-    expect(rows[r3]["status"] == rows[r4]["status"] == "adapted", f"the sensitive changes were not adapted: {rows}")
+    expect(rows[r3]["status"] == rows[r4]["status"] == "adapted",
+           f"the sensitive changes were not adapted: security {rows[r3]}, database {rows[r4]}")
     expect(rows[r5]["status"] in ("copied", "adapted"), f"the README line did not come in after them: {rows[r5]}")
     values = _again(lambda: s.manage("from django.db import connection\nwith connection.cursor() as c:\n"
                                     " c.execute('SELECT body,local_word,source FROM update_memory_local ORDER BY id')\n print(c.fetchall())"))
