@@ -25,6 +25,13 @@
  *   app/tasks.js       10   tasks, and one of Rouh's own jobs on the canvas (10a)
  *   app/runs.js        10b  the one program's runs, opened on the canvas; the
  *                           Start box; your workspace's tasks
+ *   app/anatomy_cards.js    four parts of Settings: signatures, Made by Rouh, the contact
+ *                           card, the profile and Apple Contacts; app/anatomy_telegram.js,
+ *                           Telegram; app/trusted_contacts.js, Trusted contacts, and
+ *                           app/trusted_contacts_grants.js, its Grants. They make only
+ *                           their own variables when they run, just before app/runs.js,
+ *                           which starts each at its place in the order and hands their
+ *                           names on to the other modules
  *   app/chats.js       10c  the chats: the list in the middle column, the
  *                           projects, which one you are talking in
  *   app/search.js      10d  search, over all five: the box over everything, the
