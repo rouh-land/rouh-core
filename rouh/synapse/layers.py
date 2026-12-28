@@ -298,7 +298,7 @@ def _build(ds: dict, payload: dict, sources: list[dict], *, by: str) -> dict:
             got = ai.generate(model=s.helper_model, name="layer_ops", purpose=f"layer_{kind}", trace=trace,
                               items=[x["id"] for x in sources], owner=owner, schema=OPS_SCHEMA,
                               instructions=OPS_INSTRUCTIONS.format(what=what, size=size),
-                              text=f"CURRENT CLAIMS:\n{listing}\n\nSOURCE ITEMS:\n{src_lines}", max_tokens=5000)
+                              text=f"CURRENT CLAIMS:\n{listing}\n\nSOURCE ITEMS:\n{src_lines}", max_tokens=10000)
             st.data.update({"model": got.get("_model"), "ops": got.get("ops") or [], "gist": got.get("gist")})
         with trace.step("apply", "Code applies them, at most a quarter retired in one pass (D54)") as st:
             ops = got.get("ops") or []

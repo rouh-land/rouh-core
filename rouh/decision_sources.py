@@ -63,6 +63,8 @@ The sources, in the order the Decisions page groups them:
 - **contribution** - a pull request to rouh-core, reviewed in plain words on the Creator Rouh
   (`contributions.py`, task 98, gap G11): Merge, Ask for changes, Decline, or Rouh rebuilds it
   our way, each carried out by a run; let on once a week together, a security fix at once.
+- **memory_reads** - once, of an owner with both a plan and a paid key: which one memory reads on
+  (`synapse/reads_road.py`), with about what a day costs. The same choice is on the Models page.
 
 And each says whether its questions may reach the person at all (`gate`, `rouh/decision_gate.py`,
 Petar, 18 October 2026): only when work he asked for truly stopped without him and the answer
@@ -83,6 +85,7 @@ from .sources.goal_steps import GoalSource
 from .sources.mail import CaseFixSource, MailSource
 from .sources.meetings import AfterMeetingSource, ContactPicksSource, MeetingSource
 from .sources.nights import DreamSource, GeneSource, NightlySource
+from .sources.memory_reads import MemoryReadsSource
 from .sources.offline import OfflineSource
 from .sources.people import DelegateSource, GuestRequestSource
 from .sources.promises import PromiseSource
@@ -93,7 +96,7 @@ _SOURCES: dict[str, Source] = {s.kind: s for s in (
     TaskSource(), GoalSource(), ApprovalSource(), MailSource(), RunSource(), GateSource(), JobSource(),
     ConflictSource(), DreamSource(), NightlySource(), GeneSource(), MeetingSource(), ContactPicksSource(), AfterMeetingSource(),
     CaseFixSource(), DelegateSource(), OfflineSource(), PromiseSource(), ContributionSource(), PhoneSource(),
-    ComputerUseSource(), GuestRequestSource())}
+    ComputerUseSource(), GuestRequestSource(), MemoryReadsSource())}
 
 
 def sources() -> dict[str, Source]:

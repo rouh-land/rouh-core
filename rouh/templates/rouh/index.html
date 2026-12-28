@@ -4010,6 +4010,22 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 </button>
               </div>
             </section>
+            {% comment %} Petar, 28 December 2026 (task 182, step 182-45): whoever has a plan and a paid key chooses
+                 which one memory reads on, with a limit a day on the key (`rouh/synapse/reads_road.py`). Shown
+                 only where there is that choice. {% endcomment %}
+            <section class="setting-card" aria-labelledby="agentsMemoryHead" id="agentsMemoryChoice" hidden>
+              <h4 id="agentsMemoryHead">Reading for memory</h4>
+              <div class="share-row">
+                <button id="agentsMemoryOn" class="gt-switch models-auto" type="button" role="switch"
+                        aria-checked="false" aria-describedby="agentsMemorySaid">
+                  <span class="gt-switch-track" aria-hidden="true"><span class="gt-switch-knob"></span></span>
+                  <span class="gt-switch-label">Read for memory on my paid key</span>
+                </button>
+              </div>
+              <p class="settings-help agents-plans"><span id="agentsMemorySaid"></span>
+                <label class="agents-limit" id="agentsMemoryLimitRow">Daily limit $
+                  <input type="number" id="agentsMemoryLimit" inputmode="decimal" min="0.1" max="100" step="0.5"></label></p>
+            </section>
             {% comment %} The two sharing choices, each its own and neither part of Auto (Petar,
                  24 October 2026): the anonymous daily totals, with the payload itself one press
                  away, and the blind comparisons, off until turned on, which send the request to a

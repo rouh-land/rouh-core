@@ -96,6 +96,7 @@ Answering anywhere answers it everywhere, because there is one row; the same ans
 | conflict | `ConflictFeed.answer` with the pick, back to the job that wrote the code | - |
 | job | His words typed into the job's prompt (`reply_to_task`); for a LIVE BROWSER NEEDED hand-off, what the job asked to be sent back | - |
 | dream | `dreaming.decide` for each change the group holds that was answered: Approve makes the change in Synapse (undoable on the Dreams page), Reject leaves it and it is never proposed again | - |
+| memory_reads | Where memory reads from then on: the owner's plan, or their paid key up to a daily limit (`synapse/reads_road.put`); asked once, of an owner with both | The plan is kept |
 | delegate | What a trusted contact with authority asked for that stays his, with their words: his yes or no said in the work's own chat as his answer | Closed, nothing done |
 
 ## Your part: actions, beside decisions

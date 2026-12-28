@@ -1443,7 +1443,7 @@
     },
     "synapse_helper": {
       "tier": "cheaper",
-      "why": "Many small reading jobs on every item Synapse keeps: they have to be cheap. Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
+      "why": "Many small reading jobs on every item Synapse keeps: they have to be cheap. Haiku 5.5 first, at medium, wherever Anthropic can be asked: on 176 real readings two blind judges marked it as good as Luna on items, long files and pictures, and better on summaries and dreaming (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
         "cheaper": [
           "claude-haiku-5-5",
@@ -1462,7 +1462,7 @@
     },
     "synapse_sections": {
       "tier": "cheaper",
-      "why": "The parts of a long file, read before the whole: the largest single cost of Synapse in November 2026. Luna, thinking little (the use's own level): measured on 15 real sections, it kept 11.5 facts a section for $0.0012 where its usual level kept 1.2 for $0.0021; GPT-4.1 nano answered none (task 217, step 217-02). Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
+      "why": "The parts of a long file, read before the whole: the largest single cost of Synapse in November 2026. Luna, thinking little (the use's own level): measured on 15 real sections, it kept 11.5 facts a section for $0.0012 where its usual level kept 1.2 for $0.0021; GPT-4.1 nano answered none (task 217, step 217-02). Haiku 5.5 first, at medium, wherever Anthropic can be asked: on 176 real readings two blind judges marked it as good as Luna on items, long files and pictures, and better on summaries and dreaming (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
         "cheaper": ["claude-haiku-5-5",
           "openai", "anthropic", "google", "xai"],
@@ -1479,7 +1479,7 @@
     },
     "synapse_vision": {
       "tier": "cheaper",
-      "why": "A picture read into words once, when it is kept: a cheap model that sees is enough to say what it shows and copy its text (task 217, step 217-02). Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
+      "why": "A picture read into words once, when it is kept: a cheap model that sees is enough to say what it shows and copy its text (task 217, step 217-02). Haiku 5.5 first, at medium, wherever Anthropic can be asked: on 176 real readings two blind judges marked it as good as Luna on items, long files and pictures, and better on summaries and dreaming (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
         "cheaper": ["claude-haiku-5-5",
           "openai", "anthropic", "google", "xai"],
@@ -1573,7 +1573,7 @@
     },
     "synapse_dream": {
       "tier": "cheaper",
-      "why": "Proposes changes that a gate then tests, so a cheap model is enough. Haiku 5.5 first, at medium, wherever Anthropic can be asked: two blind judges marked it above Luna on 176 real readings (28 December 2026). Luna, thinking little, where it cannot.",
+      "why": "Proposes changes that a gate then tests, so a cheap model is enough. Haiku 5.5 first, at medium, wherever Anthropic can be asked: on 176 real readings two blind judges marked it as good as Luna on items, long files and pictures, and better on summaries and dreaming (28 December 2026). Luna, thinking little, where it cannot.",
       "order": {
         "cheaper": [
           "claude-haiku-5-5",

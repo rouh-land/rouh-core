@@ -240,9 +240,16 @@ def _drop(ds: dict) -> None:
 
 
 def allowed(ds: dict) -> bool:
-    """Whether a call that is paid for may be made for these."""
+    """Whether a call that is paid for may be made for these: its owner started them, or chose the key for all of
+    memory's reading, inside whose daily limit they then stay (`_within`)."""
     s = state(ds)
-    return bool(s.get("paid")) and not s.get("stopped")
+    return (bool(s.get("paid")) or _within(ds)) and not s.get("stopped")
+
+
+def _within(ds: dict) -> bool:
+    from . import reads_road
+
+    return not state(ds).get("paid") and reads_road.on_key(ds.get("org_id"))
 
 
 # --- the worker's side -----------------------------------------------------------------------------------
@@ -307,7 +314,7 @@ def tick() -> None:
         # A plan signed in or out since the last count: the page says so at once.
         s = _keep(ds, road=road, model=model, a_day=sum(_allowance(w) for w in ways))
         _say_once(ds, s)
-    if road in ("none", "off") or (road == "paid" and not s.get("paid")):
+    if road in ("none", "off") or (road == "paid" and not allowed(ds)):
         _drop(ds)
         return
     if road == "plan" and not ways_now(ways):
@@ -327,7 +334,7 @@ def tick() -> None:
 def _say_once(ds: dict, s: dict) -> None:
     """On a Rouh that would pay for them, said once under the bell: how many, about what they cost, and where to
     start it."""
-    if s.get("road") != "paid" or s.get("said") or not s.get("left") or s.get("paid"):
+    if s.get("road") != "paid" or s.get("said") or not s.get("left") or allowed(ds):
         return
     from types import SimpleNamespace
 
@@ -363,7 +370,7 @@ def work(ds: dict, item_id: str) -> dict:
     links = [{"id": l["id"], "type": l["type"], "dst": l["dst"], "strength": l["strength"],
               "dst_title": l.get("dst_title"), "dst_kind": l.get("dst_kind")}
              for l in ingest.link_rows(ds["id"], item_id) if l["src"] == item_id and l["origin"] in ("model", "decision")]
-    with ai.rereading(paid=allowed(ds)):
+    with ai.rereading(paid=allowed(ds), within=_within(ds)):
         got = ingest.model_part(ds, item_id, None, editing={"links": links, "sections": before.get("sections") or [],
                                                             "reread": True})
     if got.get("ok"):
@@ -417,7 +424,7 @@ def status(ds: dict) -> dict:
     left, calls = int(s.get("left") or 0), int(s.get("calls") or 0)
     road = s.get("road") or "none"
     a_day = int(s.get("a_day") or 0)
-    now = ("done" if not left else "stopped" if s.get("stopped") else "ask" if road == "paid" and not s.get("paid")
+    now = ("done" if not left else "stopped" if s.get("stopped") else "ask" if road == "paid" and not allowed(ds)
            else "off" if road == "off" else "waiting" if road == "none" else "reading")
     return {"state": now, "left": left, "done": int(s.get("done") or 0), "given_up": int(s.get("given_up") or 0),
             "road": road, "model": model_name(s["model"]) if s.get("model") else "",

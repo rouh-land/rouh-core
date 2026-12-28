@@ -172,7 +172,7 @@ def instead(use_id: str, org_id: str | None, model: str, user_id: str = "") -> b
         from . import claude_plan, modeldefaults
 
         use = modeldefaults.BY_ID.get(use_id)
-        if use is None or not use.claude_code_on_plan or use.claude_code:
+        if use is None or not use.claude_code_on_plan or use.claude_code or modeldefaults.reads_on_key(use, org_id):
             return False
         if use.plan_reads and claude_plan.on() is True:
             # Beside a Claude plan memory's reading goes where its model is: Haiku on the Claude plan first, and
@@ -198,7 +198,9 @@ def reads_after(use_id: str, org_id: str | None, user_id: str = "") -> bool:
     try:
         from . import modeldefaults
 
-        return bool(modeldefaults.BY_ID[use_id].plan_reads) and on() is True and allowed(use_id, org_id, user_id)
+        use = modeldefaults.BY_ID[use_id]
+        return use.plan_reads and not modeldefaults.reads_on_key(use, org_id) and on() is True \
+            and allowed(use_id, org_id, user_id)
     except Exception:  # noqa: BLE001 - cannot be told: not asked
         log.exception("whether %s may go on to Codex here could not be told", use_id)
         return False

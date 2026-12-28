@@ -185,12 +185,13 @@ _again = threading.local()
 
 
 @contextlib.contextmanager
-def rereading(paid: bool):
+def rereading(paid: bool, within: bool = False):
     """Old items read again on this thread (`reread.py`): their questions go only on a plan with room for them
     beside new readings, or on the paid key once the owner has said so (`paid`); until then nothing here is paid
-    for, their vectors and small decisions included (`free_only`)."""
+    for, their vectors and small decisions included (`free_only`). `within`: inside the day's limit on the key their
+    owner chose for all of memory's reading (`reads_road.waits`)."""
     was = getattr(_again, "on", None)
-    _again.on = {"paid": bool(paid)}
+    _again.on = {"paid": bool(paid), "within": bool(within)}
     try:
         yield
     finally:
@@ -200,6 +201,13 @@ def rereading(paid: bool):
 def is_reread() -> bool:
     """Whether this thread is reading an old item again."""
     return getattr(_again, "on", None) is not None
+
+
+def limited() -> bool:
+    """Whether what this thread reads on a key stays inside the day's limit: everything but a pile of old items whose
+    owner started it by itself."""
+    on = getattr(_again, "on", None)
+    return not on or on["within"]
 
 
 def free_only() -> bool:
@@ -796,6 +804,15 @@ def _reader(use: str, owner: dict | None, model: str) -> tuple[str, list[str]]:
     return model, out
 
 
+def _key_room(owner: dict | None) -> None:
+    """Raises `PlanBusy` once memory has read for the day's limit on a key its owner chose (`reads_road.waits`)."""
+    from . import reads_road
+
+    why = reads_road.waits(str((owner or {}).get("org_id") or "") or None)
+    if why:
+        raise PlanBusy(why)
+
+
 def _on_a_plan(ways: list[str], model: str, instructions: str, text: str, schema: dict, effort: str, use: str,
                said: dict, timeout: float, level=None) -> tuple[dict, dict, str]:
     """One reading on the first of the owner's plans with room for it (`plan_state.room`) that answers. Raises
@@ -1020,6 +1037,8 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
                     raise PlanBusy("your plans have no more room today for reading old items again")
             elif free_only():
                 raise PlanBusy("reading old items again on a paid key waits for its owner to start it")
+        if not ways and limited():
+            _key_room(owner)
     elif use:
         ways = roads(use, owner, model)
     said_level, effort = effort, level(model) if effort is None else effort

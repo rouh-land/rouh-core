@@ -30155,6 +30155,34 @@
    },
    "area": "settings"
   },
+  "agents-memory-key": {
+   "at": [
+    "#agentsMemoryOn"
+   ],
+   "name": "Read for memory on my paid key",
+   "say": "Chooses where Rouh reads your notes, chats and files for memory. On: on your own paid key, up to the daily limit beside it, and your plans stay free for your own work. Off: on your Claude or ChatGPT plan at no extra cost, waiting when the plan is busy. It changes new readings from now on, never what memory already holds.",
+   "guide": [
+    "cost-plans"
+   ],
+   "first": {
+    "say": "Reads for memory on your paid key, up to a daily limit, instead of on your plans."
+   },
+   "area": "settings"
+  },
+  "agents-memory-limit": {
+   "at": [
+    "#agentsMemoryLimit"
+   ],
+   "name": "Daily limit",
+   "say": "The most memory's reading may cost on your paid key in a day, in dollars. When it is reached, what is left waits until tomorrow, and Rouh tells you once. New items are still found by their words meanwhile.",
+   "guide": [
+    "cost-plans"
+   ],
+   "first": {
+    "say": "The most memory may spend on your key in a day."
+   },
+   "area": "settings"
+  },
   "b2-crr-schev": {
    "at": [
     "#crRoomStrip .crr-schev"

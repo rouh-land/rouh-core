@@ -10902,6 +10902,31 @@ function modesDraw(d, locked) {
   back.disabled = locked || MODELS.saving;
 }
 
+// Where memory reads when its owner has both a plan and a paid key, and its limit a day on the key
+// (`rouh/synapse/reads_road.py`).
+function memoryRoadDraw(/** @type {any} */ mem, /** @type {boolean} */ still) {
+  var row = $('agentsMemoryChoice'), sw = /** @type {HTMLButtonElement} */ ($('agentsMemoryOn'));
+  var box = /** @type {HTMLInputElement} */ ($('agentsMemoryLimit'));
+  if (!row || !sw || !box) return;
+  var onKey = mem.on === 'key', usd = function (/** @type {number} */ n) { return '$' + Number(n || 0).toFixed(2); };
+  row.hidden = !mem.both && !onKey;
+  sw.setAttribute('aria-checked', String(onKey));
+  sw.disabled = box.disabled = still;
+  $('agentsMemoryLimitRow').hidden = !onKey;
+  if (document.activeElement !== box) box.value = String(mem.limit || '');
+  $('agentsMemorySaid').textContent = onKey
+    ? usd(mem.today) + ' today' + (mem.about >= 0.01 ? ', of about ' + usd(mem.about) + ' on a usual day,' : '') +
+      ' with ' + mem.model + '. At the limit, memory waits until tomorrow.'
+    : 'Your key would cost ' + (mem.about >= 0.01 ? 'about ' + usd(mem.about) + ' a day' : 'little') + ' with ' +
+      mem.model + '.';
+  if (sw.dataset.wired) return;
+  sw.dataset.wired = '1';
+  sw.addEventListener('click', function () {
+    modelsSave({ which: 'memory', on: sw.getAttribute('aria-checked') !== 'true' });
+  });
+  box.addEventListener('change', function () { modelsSave({ which: 'memory', per_day: box.value }); });
+}
+
 function modelsDraw() {
   var d = MODELS.data;
   if (!d || !d.tiers) return;
@@ -10909,15 +10934,17 @@ function modelsDraw() {
   // (`rouh/codex_plan.py`, task 182).
   var plansSaid = $('agentsPlansSaid');
   var cx = d.codex || { may: false, on: false, signed_in: null, claude: null };
-  if (plansSaid) plansSaid.textContent = 'Rouh\'s quick background work, such as chat titles and reading for memory, ' +
+  var mem = d.memory || { both: false, on: 'plan' }, onKey = mem.on === 'key';
+  if (plansSaid) plansSaid.textContent = 'Rouh\'s quick background work, such as chat titles' +
+    (onKey ? ', ' : ' and reading for memory, ') +
     'runs on these plans, at $0 per use' + (cx.may && cx.on && cx.signed_in && cx.claude === false ? ': on your ChatGPT plan now, because Claude Code is not signed in. ' +
-        'Memory stops reading before the plan is full. Never for guests. Codex runs you start yourself are not affected.'
+        (onKey ? '' : 'Memory stops reading before the plan is full. ') + 'Never for guests. Codex runs you start yourself are not affected.'
       : !cx.may ? '.'
       : !cx.on ? ': on your Claude plan only. Codex runs you start yourself are not affected.'
       : cx.signed_in === false ? ': Claude first. Sign Codex in with ChatGPT above, and it answers whenever Claude Code can\'t, ' +
-        'and reads for memory.'
-      : ': Claude first, and Codex whenever Claude Code can\'t answer. Reading for memory ' +
-        'stops before either plan is full. Never for guests. Codex runs you start yourself are not affected.');
+        (onKey ? 'at $0.' : 'and reads for memory.')
+      : ': Claude first, and Codex whenever Claude Code can\'t answer. ' +
+        (onKey ? '' : 'Reading for memory stops before either plan is full. ') + 'Never for guests. Codex runs you start yourself are not affected.');
   var cxRow = $('agentsCodexChoice'), cxOn = $('agentsCodexOn');
   if (cxRow && cxOn) {
     cxRow.hidden = !cx.may;
@@ -10930,6 +10957,7 @@ function modelsDraw() {
       });
     }
   }
+  memoryRoadDraw(mem, !d.can_change || MODELS.saving);
   var locked = !d.can_change;
   modesDraw(d, locked);
   var box = $('modelsTiers');

@@ -86,7 +86,9 @@ def _look(messages: list, ds: dict):
     model, ways = ai._reader("synapse_vision", owner, "")
     who = SimpleNamespace(user_id=str(owner.get("user_id") or ""), org_id=str(ds.get("org_id") or ""))
     if not ways:
-        return ai.run(llm.ask("synapse_vision", messages=messages, max_tokens=900, who=who, purpose="synapse_picture",
+        if ai.limited():
+            ai._key_room(owner)
+        return ai.run(llm.ask("synapse_vision", messages=messages, max_tokens=8000, who=who, purpose="synapse_picture",
                               read_only=True), 120)
     said = {"purpose": "synapse_picture", "org_id": who.org_id, "user_id": who.user_id}
     why = "no plan can be asked here now"

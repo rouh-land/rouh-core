@@ -15351,6 +15351,13 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 /* Models, Agents' sign-ins: which plan does the quick background work, and the way to the record of it (task 182). */
 .agents-plans { color: var(--dim); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agents-plans span { flex: 1 1 18rem; min-width: 0; }
+.agents-limit { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text); }
+.agents-limit[hidden] { display: none; }
+.agents-limit input {
+  width: 5.5rem; min-height: 44px; padding: 6px 8px; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-s);
+}
+.agents-limit input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Find on the screen: Cmd+F, or Ctrl+F off a Mac (app/search.js, `pfindOpen`). Chrome's find bar, at
    the top right over everything, in the open dialog when there is one. Every match grey, the current

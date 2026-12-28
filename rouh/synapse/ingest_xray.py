@@ -256,6 +256,10 @@ def sections_of(body: str, size: int = SECTION_TOKENS) -> list[str]:
     return out
 
 
+#: What a reading may write as its answer, beside its thinking's own room (`ai.THINKING_ROOM`): a ceiling, never a
+#: target, and only what is written is paid for. The longest seen over 2,900 real readings on 28 December 2026 was
+#: about 11,000 with its thinking; at 6,000 for both, one in five had no room to finish.
+ANSWER_ROOM = 12000
 #: The most characters read in one go. An item of fewer than `long_doc_words` words was read only as far as its
 #: 16,000th character until 29 December 2026, and what came after was never read at all; past this many it is read
 #: section by section like any long document.
@@ -350,7 +354,7 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
                 words=s.claim_words, n=int(s.claims_max), lo=2, hi=int(s.claims_max), links=0,
                 tier_words=int(s.tier_reason_words), me=owner_first_name(ds)),
             text=f"ITEM SECTION {label}:\n{part}\n\nCANDIDATES: none",
-            schema=xray_schema(attributes=False), max_tokens=6000)
+            schema=xray_schema(attributes=False), max_tokens=ANSWER_ROOM)
 
     def read_sections(parts: list[str]) -> str:
         """Every part X-rayed by itself; the text the whole is then read from."""
@@ -380,7 +384,7 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
         return asked, ai.generate(model=s.helper_model, name="xray", purpose="xray", trace=trace,
                                   items=[item["id"]] + [c["item_id"] for c in candidates], owner=owner,
                                   instructions=asked["instructions"], text=asked["text"], schema=XRAY_SCHEMA,
-                                  max_tokens=6000)
+                                  max_tokens=ANSWER_ROOM)
 
     split = False
     if n_words > int(s.long_doc_words) or len(body) > WHOLE_CHARS:

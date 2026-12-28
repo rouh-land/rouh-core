@@ -72,7 +72,7 @@ def judge(ds: dict, group: dict, s, trace, lock, spent) -> dict:
     try:
         got = ai.generate(model=s.dream_model, instructions=INSTRUCTIONS, text=_group_text(group),
                           schema=SCHEMA, name="dream_proposals", purpose="dream", trace=_Shared(trace, lock, spent),
-                          items=[m["id"] for m in members], owner=datasets.owner_of(ds), max_tokens=3000)
+                          items=[m["id"] for m in members], owner=datasets.owner_of(ds), max_tokens=8000)
         ok, error, cost = True, "", float(got.get("_cost") or 0)
     except Exception as exc:  # noqa: BLE001 - one group failing never stops the night
         got, ok, error, cost = {"proposals": []}, False, f"{type(exc).__name__}: {exc}", 0.0
@@ -168,7 +168,7 @@ def _judge_batch(ds: dict, night: dict, s, todo: list[dict], plan: dict, trace, 
             "user_id": str(owner.get("user_id") or ""), "org_id": str(owner.get("org_id") or ""),
             "source": feeds.of_purpose("dream") or ""}
     reqs = [openai_batch.Request(key=g["seed"], model=model, instructions=INSTRUCTIONS, text=_group_text(g),
-                                 schema=SCHEMA, name="dream_proposals", effort=effort, max_tokens=3000, said=said)
+                                 schema=SCHEMA, name="dream_proposals", effort=effort, max_tokens=8000, said=said)
             for g in take]
 
     def submitted(batch_id: str, began: float) -> None:

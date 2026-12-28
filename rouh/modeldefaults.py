@@ -1147,7 +1147,7 @@ class Now:
             # Claude Code and Codex sign in by themselves; a model of your own server is asked only
             # when that server is set up here and still offers it.
             return next((m for m in models if company(m) not in OPEN_PROVIDERS or self.can_ask(m)), NONE)
-        if use.claude_code_on_plan and self.on_plan():
+        if use.claude_code_on_plan and self.on_plan() and not reads_on_key(use, self.org):
             # This Rouh's own Claude Code is on a Claude plan: the first Claude model of its list is asked
             # there, at $0 per use and with no Anthropic key here, ahead of a model paid per use
             # (`on_claude_code`). A list with no Claude model on it (a Custom list) keeps its own order.
@@ -1176,7 +1176,7 @@ class Now:
         """The model a use asks on this tier (or Custom list): the first on its list it can
         ask here. Never another provider's in secret: a use tied to one provider asks only
         that provider's (`Use.needs` says why), and its fallback is said on the page."""
-        if use.plan_reads and tier in TIERS and self.on_plan():
+        if use.plan_reads and tier in TIERS and self.on_plan() and not reads_on_key(use, self.org):
             return plan_reader() or self.first(use, self.candidates(use, tier))
         return self.first(use, self.candidates(use, tier))
 
@@ -1666,10 +1666,21 @@ def reads_effort(model: str) -> str:
     return READS_LEVEL.get(model, READS_EFFORT)
 
 
+def reads_on_key(use: Use, org_id: str | None) -> bool:
+    """Whether the owner chose their paid key over their plan for this one of memory's readings
+    (`synapse/reads_road.py`)."""
+    if not use.plan_reads:
+        return False
+    from .synapse import reads_road
+
+    return reads_road.on_key(org_id)
+
+
 def plan_reader() -> str:
     """The Claude model memory's readings are asked of on a Claude plan: Haiku 5.5, the one measured to need a level
     of its own (`config.READS_LEVEL`). Petar, 28 December 2026: "I saw better results on haiku 5.5 so that should
-    be the default model if we have both companies": on 176 real readings two blind judges marked it above Luna,
+    be the default model if we have both companies": on 176 real readings two blind judges marked it as good as Luna on items, long files and pictures, and better on
+    summaries and dreaming,
     and it quoted every claim right (task 182, step 182-43). Sonnet until then."""
     from .config import READS_LEVEL
 
@@ -1709,6 +1720,8 @@ ON_CODEX_SAID = ("On this Rouh this is asked through Codex on your own ChatGPT p
 READS_ON_CODEX_SAID = "At $0 per use. Once your ChatGPT plan is {used}% used, it waits."
 #: And the same reading on the Claude plan, with the ChatGPT plan after it or alone.
 READS_ON_CLAUDE_SAID = "At $0 per use. Once your Claude plan is {used}% used, or has read {most} in a day, it {then}."
+#: And where the owner chose their key for it over their plan (`synapse/reads_road.py`).
+READS_ON_KEY_SAID = "Paid per use on your key, as you chose, up to ${most} a day. Past that it waits for the next day."
 
 #: What the Models page says beside the same use on a Rouh whose Claude Code is not signed in on a plan.
 FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Connections and this runs on your "
@@ -1773,6 +1786,8 @@ def on_claude_code(use_id: str, org_id: str | None, model: str, user_id: str = "
     if company(model) != ANTHROPIC:
         return False
     if use.claude_code_on_plan:
+        if reads_on_key(use, org_id):
+            return False
         try:
             from . import claude_plan
 
@@ -1803,6 +1818,10 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
     to do with it, its own fallback."""
     from . import plan_state
 
+    if reads_on_key(use, now.org):
+        from .synapse import reads_road
+
+        return READS_ON_KEY_SAID.format(most=f"{reads_road.limit(now.org):.2f}")
     if _codex_instead(use, now, model):
         return ON_CODEX_SAID if not use.plan_reads else READS_ON_CODEX_SAID.format(
             used=f"{plan_state.HOLD[plan_state.CODEX]:.0f}")
@@ -1862,6 +1881,17 @@ def _codex_shown(org: str | None) -> dict:
                 "claude": claude_plan.on()}
     except Exception:  # noqa: BLE001 - not shown
         return {"may": False, "on": False, "signed_in": None, "claude": None}
+
+
+def _memory_shown(org: str | None) -> dict:
+    """The switch under Your Claude and ChatGPT plans for memory's reading (`synapse/reads_road.shown`)."""
+    try:
+        from .synapse import reads_road
+
+        return reads_road.shown(org)
+    except Exception:  # noqa: BLE001 - not shown
+        log.exception("where memory reads could not be shown")
+        return {"both": False, "on": "plan"}
 
 
 def _codex_here(org: str | None) -> bool:
@@ -1946,6 +1976,8 @@ def put(org_id: str, which: str, *, model: str | None = None, tier: str | None =
     - either, with `lock` true or false: locked or not;
     - `which` "auto" with `on`, and `box` "tiers" or "uses" or neither for both:
       Auto on or off in that box;
+    - `which` "memory" with `on` and/or `per_day`: memory's reading on the owner's paid key
+      instead of their plan, and the most it may cost there in dollars a day;
     - `which` "share" with `on`: the anonymous daily totals shared with rouh.land or not;
     - `which` "compare" with `on` and/or `per_day`: the blind comparisons on or off, and how
       many a person a day;
@@ -1977,6 +2009,14 @@ def put(org_id: str, which: str, *, model: str | None = None, tier: str | None =
         from . import codex_plan
 
         codex_plan.put_consent(org_id, bool(on), by=by)
+    elif low == "memory":
+        # Memory's reading on the owner's paid key instead of their plan, and its limit a day (`synapse/reads_road.py`).
+        from .synapse import reads_road
+
+        try:
+            reads_road.put(org_id, None if on is None else reads_road.KEY if on else reads_road.PLAN, per_day, by=by)
+        except reads_road.Refused as exc:
+            raise Refused(str(exc)) from exc
     elif low in ("share", "compare"):
         if on is None and (low == "share" or per_day is None):
             raise Refused("Say whether it is on or off.")
@@ -2158,6 +2198,7 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
            "provider_names": dict(PROVIDER_NAMES),
            "share_totals": now.share_totals, "compare": now.compare,
            "codex_fallback": _codex_here(now.org), "codex": _codex_shown(now.org),
+           "memory": _memory_shown(now.org),
            "compare_per_day": now.compare_per_day,
            "models": {p: [_model_shown(m, doc, now) for m in _offered(p, now)] for p in PROVIDERS},
            "tiers": [], "groups": list(GROUPS), "uses": []}
