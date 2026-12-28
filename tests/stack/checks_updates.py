@@ -97,7 +97,9 @@ def _browser(s: Stack, phase: str, expected: list[str] | None = None) -> None:
                 await call("browser_click", target="button:text-is('Sign in with password')" if email_link
                            else "button:text-is('Sign in')")
                 await call("browser_navigate", url=s.url + "/anatomy/meta/changes")
-                await call("browser_wait_for", text="How new releases come")
+                # The whole page on a busy runner takes longer than the five seconds the tool waits by itself.
+                await call("browser_run_code_unsafe", code="async (page) => page.getByText('How new releases come')"
+                                                           ".first().waitFor({timeout: 60000})")
                 if phase == "press":
                     await call("browser_click", target="summary:text-is('Every change since this Rouh was installed')")
                     record = await call("browser_snapshot", target="#changesBody")
@@ -316,6 +318,28 @@ print(said[0][:2000] if said else "")
     raise Failed(f"Rouh's updates chat never said {words!r}")
 
 
+def _claude_plan(s: Stack, on: bool) -> None:
+    """The worker's stand-in Claude Code signed in on its made-up plan, or out of it (one/tests/fake_claude.py,
+    `auth`): an update's adapting job is asked there and nowhere else (Petar, 28 December 2026)."""
+    mark = "$HOME/.claude/.fake-signed-in"
+    r = s.run("worker", f"mkdir -p $HOME/.claude && touch {mark}" if on else f"rm -f {mark}",
+              user="10001:10001", env={"HOME": "/home/rouh"})
+    expect(r.returncode == 0, f"the stand-in Claude Code's sign-in: {(r.stderr or r.stdout)[-300:]}")
+    # The first run's Anthropic key put Claude Code on that key, which no plan is: signing in takes it off
+    # (`one/claude_signin.only`), and signing out here puts it back as the first run left it.
+    said = s.manage("import asyncio\nfrom rouh import claude_plan\nfrom rouh.web import claude_signin\n"
+                    f"asyncio.run(claude_signin._ask('api_key', timeout=30, on={not on}))\n"
+                    "print('PLAN', asyncio.run(claude_plan.know(force=True)))")
+    expect(f"PLAN {on}" in said, f"Claude Code's sign-in, asked for {on}: {said[-300:]}")
+
+
+def _adapted_on_plan(s: Stack) -> None:
+    """Every question the adapting job asked went to the owner's plan, at $0, and none to a paid key."""
+    asked = s.manage("from rouh.models import LLMRequest\nprint('ASKED', sorted({(r.endpoint, float(r.cost_usd or 0)) "
+                     "for r in LLMRequest.objects.filter(purpose='code_adapt')}))")
+    expect("ASKED [('claude_code', 0.0)]" in asked, f"the adapting job was not asked on the plan alone: {asked[-400:]}")
+
+
 def _older(s: Stack, more: str = "") -> str:
     """This Rouh made an older one with two genes of its own; the release it came from. `more` commits
     further genes of its own in the same clone, so they pass the protected core's checks with these two."""
@@ -369,6 +393,7 @@ def _press(s: Stack) -> None:
     expect((seen.get("ledger") or {}).get("waiting") == 3,
            f"released changes are missing before the press: {seen.get('ledger')}")
     _browser(s, "press")
+    _claude_plan(s, True)
     _drive(s, "the pressed update")
     after = _until_updated(s, r1, 1800, "the pressed update")
     s.on_newest()
@@ -384,6 +409,7 @@ def _press(s: Stack) -> None:
     ledger = after.get("ledger") or {}
     expect((ledger.get("counts") or {}).get("copied") == 2, f"the two exact changes are not recorded: {ledger}")
     expect((ledger.get("counts") or {}).get("adapted") == 1, f"the adapted change is not in the ledger: {ledger}")
+    _adapted_on_plan(s)
     said = _general_says(s, "Rouh's update:")
     expect("1 adapted" in said and "0 waiting" in said, f"the Rouh updates chat does not report the adaptation: {said}")
     _browser(s, "copied-and-adapted", ["Copied exactly", "Adapted for this Rouh", "Stack release 1"])
@@ -499,6 +525,8 @@ def updates_sensitive(s: Stack) -> None:
     except Exception as e:  # noqa: BLE001
         _DONE["sensitive"] = str(e)[:900]
         raise
+    finally:
+        _claude_plan(s, False)
 
 
 def _updated_once(s: Stack) -> None:
@@ -531,6 +559,7 @@ def _full_history(s: Stack) -> None:
 
 def _sensitive(s: Stack) -> None:
     alone = s.part == "updates-sensitive"
+    _claude_plan(s, True)
     _updated_once(s) if alone else updates_ride(s)
     _full_history(s)
     if not alone:
@@ -600,6 +629,7 @@ def _sensitive(s: Stack) -> None:
            f"no protected backup, rehearsal or counts: {records[-1000:]}")
     copies = s.py("guard", "from pathlib import Path\nprint(list(Path('/guard').glob('rehearsal-*')))").stdout
     expect(copies.strip() == "[]", f"the private real-data copy was not removed: {copies}")
+    _adapted_on_plan(s)
     _general_says(s, "Adapted for this Rouh:")      # said once the screen has opened on it
     _browser(s, "security-and-database", ["Adapted for this Rouh", "Stack release 3", "Stack release 4"])
 

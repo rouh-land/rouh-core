@@ -248,6 +248,10 @@ class Use:
     #: instead. Never for a person who is not one of the Rouh's administrators (a guest's question is not
     #: the owner's own use of the plan). The uses that cannot, and why, are in `NOT_ON_PLAN`.
     claude_code_on_plan: bool = False
+    #: Whether it is only ever asked on this Rouh's own Claude or ChatGPT plan (with `claude_code_on_plan`): with
+    #: neither signed in it waits, and the LLM service refuses it rather than ask the per-use API (`llm.ask`).
+    #: Petar, 28 December 2026, of $20 a day of `code_adapt` on a Rouh hardly used: "Not api calls".
+    plan_only: bool = False
 
     @property
     def providers(self) -> tuple:
@@ -279,9 +283,11 @@ GROUPS = ("Chats", "Heartbeat", "Runs and helpers", "Pages", "Genes", "Mail", "S
 #: is picked in the picture editor. The tier each starts on, and why, is the
 #: standard's (`model_standard.json`, `uses`).
 USES: tuple[Use, ...] = (
-    Use("code_adapt", "Runs and helpers", "Adapting master updates",
-        "Rebuilds a released change for this Rouh and proves database and security updates. "
-        "Only frontier models from the model standard's Smart tier may do this work."),
+    Use("code_adapt", "Runs and helpers", "Fitting updates to your own changes",
+        "When a new release of Rouh touches lines this Rouh changed itself, a model fits the two together. "
+        "Only frontier models from the model standard's Smart tier may do this work, on your own Claude "
+        "or ChatGPT plan, never on a paid API key.",
+        needs_key=False, subscription=True, can_ask=(ANTHROPIC, OPENAI), claude_code_on_plan=True, plan_only=True),
     # Petar, 19 November 2026: "updating should be started as a Claude code or codex run so you can
     # observe it". Every update of this Rouh's own code is a run of its own (`rouh/code_update.py`),
     # which drives it step by step through its tools: Claude Code on a Claude model, Codex on an
@@ -1210,6 +1216,8 @@ class Now:
         pair = self.pair(use_id)
         if use_id == "code_adapt" and pair.model not in standard.tier_pick(SMART, self.doc):
             return "Needs a frontier model from the model standard's Smart tier. These changes wait."
+        if use.plan_only and self._plan_known() is False and not _codex_instead(use, self, pair.model):
+            return PLAN_ONLY_SAID
         if pair.fallback:
             return use.fallback or f"Its provider has no key here, so {model_name(pair.model)} answers instead."
         if not pair.model or pair.model == NONE:
@@ -1655,6 +1663,10 @@ ON_CODEX_SAID = ("On this Rouh this is asked through Codex on your own ChatGPT p
 FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Connections and this runs on your "
                        "own Claude plan instead of the per-use API.")
 
+#: What it says beside a use that is only ever asked on a plan (`Use.plan_only`), on a Rouh with neither.
+PLAN_ONLY_SAID = ("Waits for your own Claude or ChatGPT plan, and never uses a paid API key. Sign in with Claude in "
+                  "Connections and it runs there at $0 per use.")
+
 #: Every use that is not asked on a Claude plan, and why (task 182, 20 December 2026). Said in the task and
 #: kept here so a use added later is weighed the same way; the uses on the plan are marked
 #: `claude_code_on_plan` (everybody's) or `claude_code_on_own` (the creator's only).
@@ -1693,7 +1705,6 @@ NOT_ON_PLAN = {
     "provider_check_openai": "it checks OpenAI's per-use API itself",
     "key_check_anthropic": "it checks a new API key itself", "key_check_openai": "it checks a new API key itself",
     "key_check_google": "it checks a new API key itself",
-    "code_adapt": "Rouh's protected update path: frontier models checked by the core, changed in a step of its own",
     "triage": "no longer used",
     "synapse_helper": "memory reading, about 1,800 calls a day: well past ordinary individual use",
     "synapse_sections": "memory reading of long files, hundreds of calls a day",
@@ -1763,7 +1774,7 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
             known = claude_plan.on()
         except Exception:  # noqa: BLE001 - not known: nothing said
             known = None
-        if known is False:
+        if known is False and not use.plan_only:
             return FREE_WITH_PLAN_SAID
     return "" if company(model) in OPEN_PROVIDERS else use.fallback
 

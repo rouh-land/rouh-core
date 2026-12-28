@@ -1668,12 +1668,19 @@ The record makes drift visible; a waiting change never makes this Rouh appear up
   General gives one plain note per outcome, including what was copied, adapted and waiting, without asking a person to solve implementation details.
 
 **The model bar.** `ROUH_CODE_UPDATE_MODEL_TIER=smart` is the required frontier tier; a lower bar is refused.
-Models has a dedicated use, **Adapting master updates** (`code_adapt`), initially Smart.
+Models has a dedicated use, **Fitting updates to your own changes** (`code_adapt`), initially Smart.
 The actual selected model must belong to the published standard's Smart tier, including when the use is Custom or the installation is in Saver.
-The LLM service checks the tier again immediately before asking, and does not fall back to a weaker model.
+The tier is checked again immediately before asking, and nothing falls back to a weaker model.
+**Only on the owner's own plans** (28 December 2026). The adapting job is asked of Claude Code on this Rouh's own Claude plan, then of Codex on its ChatGPT plan, and never of a paid API key (`code_evolution.ask_plan`, `Use.plan_only`).
+Petar saw `code_adapt` cost a hardly used Rouh $20 a day: a Rouh with changes of its own that clash with a release sends whole files with each question, up to eight questions a change and three tries a pass, at about half a dollar a question, and until then every one went to the paid key even with a plan signed in.
+A Rouh whose owner never touched its code still has changes of its own: the nightly feature run, on for every new Rouh, writes features into it, in the files every release changes too.
+A Rouh with none takes every release as plain copies with no model, which an untouched test Rouh showed over 657 changes.
+The rule is in `code_evolution.py` itself, because the protected core brings that file to a Rouh ahead of the rest of a release, over older code.
+With neither plan signed in, the change waits and says to sign in, and Unstuck brings the Rouh to the newest release as for any stop.
+With a plan at its limit it waits for the plan (`PlanWait`), tried again after four hours, and Unstuck holds off for a day.
 If it cannot ask a frontier model, the change waits as **needs a frontier model**, and the person is told once.
 Sensitive database and security changes always need these frontier checks, including when the original files match exactly.
-Ordinary exact copies need no model key and spend nothing.
+Ordinary exact copies ask no model and spend nothing.
 The job's brief is the editable Agent rule **Adapting a released master change**, shipped through the same rule-default machinery as the other agent rules.
 It tells the job to be responsible and choose what is best for this Rouh.
 

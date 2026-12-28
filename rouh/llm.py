@@ -464,6 +464,9 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
                     refusals.append((got.usage or {}).get("refusal") or {"model": got.model})
             got.usage = {**(got.usage or {}), "refused": gone, "refusals": refusals}
         return got
+    if modeldefaults.BY_ID[use].plan_only:
+        raise Cannot(f"{modeldefaults.BY_ID[use].name} runs only on this Rouh's own Claude or ChatGPT plan, never on "
+                     "a paid API key, and neither can be asked here")
     said = {"purpose": purpose or use}
     if session_id:
         said["session_id"] = session_id

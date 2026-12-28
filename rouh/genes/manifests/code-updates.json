@@ -31,7 +31,7 @@
       "keeps code backups; the protected core makes fresh full database backups and rehearses migrations on real-data copies, verifying counts and preservation before applying atomically",
       "on the Creator Rouh only: writes down which commit runs, and once a day publishes the newest commit that ran a day with nothing put back as rouh.land's release, signed with this Rouh's daily key",
       "answers update_rouh in a chat (\"update yourself to the newest Rouh\"), the same path as the button on Anatomy, Meta, Changes, where its card is drawn",
-      "uses the Models setting Adapting master updates only with a frontier model; records copied, adapted and waiting changes in the local update ledger",
+      "uses the Models setting Fitting updates to your own changes only with a frontier model, on the owner's own Claude or ChatGPT plan and never a paid API key; records copied, adapted and waiting changes in the local update ledger",
       "starts every update as a run of its own (Claude Code or Codex, the Models setting Updating Rouh), which drives the update through its update_status, update_step and update_done tools, so each step is on the run's record"
     ],
     "accounts": [],

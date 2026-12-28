@@ -704,6 +704,9 @@ def auto_unstuck_when(where: dict | None, s: dict | None = None) -> float | None
     tried = s.get("auto_unstuck") or {}
     if tried.get("master") == where.get("master") and time.time() - float(tried.get("at") or 0) < DAY:
         return float(tried["at"]) + DAY
+    if where.get("plan_wait"):
+        # It waits for the owner's own plan to be full again (`code_evolution.PlanWait`): a day of that, no more.
+        return float(where["plan_wait"]) + DAY
     if int(where.get("tries") or 0) >= 2 or where.get("put_back"):
         return time.time()
     return float(where.get("since") or time.time()) + AUTO_UNSTUCK_AFTER

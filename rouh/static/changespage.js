@@ -357,6 +357,10 @@
     rows.forEach(function (row) { dl.appendChild(el('dt', '', row[0])); dl.appendChild(el('dd', '', row[1])); });
     if (rows.length) s.appendChild(dl);
     s.appendChild(el('p', 'ch-sub', 'Changes come from Rouh’s shared main branch, in order, after checks on the early-test Rouhs.'));
+    // Petar, 28 December 2026, of a Rouh whose updates had cost it $20 a day: only its own plans pay for this.
+    if (!d.makes_releases) {
+      s.appendChild(el('p', 'ch-sub', 'When a release has to be fitted to this Rouh’s own changes, that runs on your Claude or ChatGPT plan, never on a paid API key. With neither signed in, it waits.'));
+    }
     if (d.run && d.run.going) s.appendChild(runLine(d.run));
 
     var ledger = d.ledger;
@@ -383,8 +387,6 @@
       body.appendChild(list);
       record.appendChild(body);
       s.appendChild(record);
-    } else {
-      s.appendChild(el('p', 'ch-sub', 'The record of copied, adapted and waiting changes begins with the first update.'));
     }
 
     if (d.whats_new && d.whats_new.length && !d.up_to_date) {

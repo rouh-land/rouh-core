@@ -97,7 +97,17 @@ def print_mode(args):
     asked = json.loads(sys.stdin.readline() or "{}").get("message") or {}
     words = " ".join(p.get("text", "") for p in asked.get("content") or [] if isinstance(p, dict))
     stop, said = "end_turn", ""
-    if "Every thing on it that can be tapped or typed into has a small yellow number" in system:
+    cues, billed = words + "\n" + system, "EXTRA" in words
+    if "When adapting a released master change," in system and words.lstrip().startswith("{"):
+        # The update's adapting job (`rouh/code_evolution.py`): the stack test's made-up plans. Its question is
+        # whole files of code, so the cues below are read in the change's purpose alone.
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        from rouh.testing import fake_code_adapt
+
+        said = fake_code_adapt.answer({"messages": [{"role": "user", "content": words}]})
+        cues = json.loads(words).get("change", {}).get("purpose", "")
+        billed = "EXTRA" in cues
+    elif "Every thing on it that can be tapped or typed into has a small yellow number" in system:
         if "TESTER-REFUSES" in system and (arg_value(args, "--model") or "") in ("", "claude-opus-5-5"):
             # Only Opus 5.5's safeguards stop it, as on 1 December 2026: the next Claude model answers.
             stop = "refusal"
@@ -195,7 +205,7 @@ def print_mode(args):
     model = arg_value(args, "--model") or "claude-opus-5-5"
     for cue, why in (("LIMIT", "Claude AI usage limit reached|1796410800"),
                      ("SIGNEDOUT", "Invalid API key · Please run /login")):
-        if cue in words or cue in system:
+        if cue in cues:
             # The plan at its limit, or the sign-in gone, as Claude Code says it in print mode: an error result
             # (`codex_plan` then asks Codex on the owner's ChatGPT plan, task 182).
             print(json.dumps({"type": "assistant", "message": {"id": "msg_plan", "model": "<synthetic>", "content": [
@@ -203,7 +213,7 @@ def print_mode(args):
             print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": why,
                               "total_cost_usd": 0, "duration_ms": 5, "modelUsage": {}}))
             sys.exit(0)
-    if "EXTRA" in words:
+    if billed:
         # The plan used up, and this answer billed on top of it.
         print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True,
                                                                           "resetsAt": int(time.time()) + 3600}}))

@@ -10,9 +10,9 @@ on a vendored three.js of 700 KB on one line, which the adapting job only ever s
 - **merged by git**: this Rouh changed other lines of the file, and the change's own lines fit
   beside them (a three-way merge with no clash), so they go in with no model.
 - **adapted**: only a file whose lines clash with this Rouh's own goes to a background adapting job
-  through the LLM service, whose model must belong to the published standard's Smart tier, told
-  which files are already in place. A file that can only be copied whole and that this Rouh
-  changed itself waits, and says so.
+  on this Rouh's own Claude or ChatGPT plan and never on a paid API key (`ask_plan`), whose model must
+  belong to the published standard's Smart tier, told which files are already in place. A file that
+  can only be copied whole and that this Rouh changed itself waits, and says so.
 
 An exact change spends nothing. The protected core executes the proposed proof and owns the
 database rehearsal and real migration; from core 1.1 it checks every exact copy against the
@@ -243,6 +243,7 @@ def stuck(rows: list[dict]) -> dict | None:
         security = [r for r in [row, *behind] if r.get("security") or r.get("urgent")]
         return {"master": row.get("master"), "purpose": row.get("purpose") or "", "reason": row.get("reason") or "",
                 "since": row.get("at"), "tries": int(row.get("tries") or 0), "put_back": was_put_back(row),
+                "plan_wait": row.get("plan_wait"),
                 "security_itself": bool(row.get("security") or row.get("urgent")),
                 "behind": len(behind), "security": len(security),
                 "security_purposes": [r.get("purpose") or "" for r in security][:5]}
@@ -803,13 +804,112 @@ def frontier(model: str) -> bool:
     return bool(model and model in modelstandard.tier_pick("smart"))
 
 
-def model_pick() -> str:
+class PlanWait(u.Refused):
+    """This Rouh's own plans cannot answer just now (a limit reached): the update waits for them."""
+
+
+#: Where to go when neither plan is signed in here.
+NO_PLAN = ("needs this Rouh's own Claude or ChatGPT plan, and neither is signed in here: sign in with Claude in "
+           "Connections. It is never asked of a paid API key.")
+#: Until when Claude Code's answers would be billed on top of the used-up plan, so none is asked.
+_BILLED = {"until": 0.0}
+#: The longest one question may take on a plan (`one/claude_ask.py`, MOST_SECONDS).
+ASK_SECONDS = 600
+#: When an update whose plan was at its limit is tried again: a Claude plan's session limit comes back within five hours.
+PLAN_RETRY = 4 * 3600
+
+
+def _org() -> str:
+    from . import relay
+
+    return str(getattr(relay.owner(), "org_id", "") or "")
+
+
+def model_pick(org: str | None = None) -> list[str]:
+    """The frontier models the Models page has for this use, in its order. Raises Refused without one."""
     from . import modeldefaults
 
-    model = modeldefaults.use_model(USE)
-    if not frontier(model):
+    now = modeldefaults.Now(org or _org() or None)
+    models = [m for m in now.candidates(modeldefaults.BY_ID[USE], now.choice(USE)) if frontier(m)]
+    if not models:
         raise u.Refused("needs a frontier model")
-    return model
+    return models
+
+
+def plan_roads(org: str) -> list[tuple[str, str]]:
+    """Which of this Rouh's own plans the adapting job is asked on, first asked first: ("claude" or "codex",
+    the model). Claude Code on the owner's Claude plan, then Codex on their ChatGPT plan with their consent.
+
+    There is no other road. Petar, 28 December 2026, of a Rouh hardly used that spent $20 a day here: "it
+    probably needs to go under their subscriptions. Not api calls". It is decided in this file, and not left to
+    the LLM service, because this file runs over a Rouh's code from any earlier release (UPDATE_STEP), whose
+    service would still ask the paid API."""
+    from . import modeldefaults
+
+    models = model_pick(org)
+    claude_on, codex_on, codex_here, model_for = (
+        _newer("claude_plan", "on"), _newer("codex_plan", "on"), _newer("codex_plan", "here"),
+        _newer("codex_plan", "model_for"))
+    roads = []
+    claude = next((m for m in models if modeldefaults.company(m) == modeldefaults.ANTHROPIC), "")
+    if claude and claude_on and claude_on() is True and time.time() >= _BILLED["until"]:
+        roads.append(("claude", claude))
+    if codex_on and codex_on() is True and codex_here(org):
+        model = next((m for m in models if modeldefaults.company(m) == modeldefaults.OPENAI), "") \
+            or model_for(models[0], org, USE)
+        if frontier(model):
+            roads.append(("codex", model))
+    return roads
+
+
+async def _plans_known() -> None:
+    """Asks the worker now which plans are signed in, so a sign-in of a minute ago counts."""
+    for module in ("claude_plan", "codex_plan"):
+        know = _newer(module, "know")
+        if know:
+            await know(force=True)
+
+
+def ask_plan(org: str, system: str, question: str, subject: str):
+    """The adapting job's one question, on this Rouh's own plans (`plan_roads`): an `llm.Answer`. Raises
+    PlanWait when a plan is there and at its limit, Refused when none can answer. Not a coroutine: which plan
+    may be asked is read from the database, which Django refuses inside one."""
+    from . import llm
+
+    roads = plan_roads(org)
+    if not roads:
+        if time.time() < _BILLED["until"]:
+            raise PlanWait("The Claude plan here is used up, and more would be billed on top of it, so this waits "
+                           "until the plan is full again.")
+        raise u.Refused(NO_PLAN)
+    ask_codex, plan_out, codex_allowed = (_newer("codex_plan", "ask"), _newer("codex_plan", "plan_out") or (lambda _: False),
+                                          _newer("codex_plan", "allowed") or (lambda *_: False))
+    said = {"purpose": USE, "subject": subject, "org_id": org}
+    why, limit = "", False
+    for road, model in roads:
+        try:
+            if road == "claude":
+                got = asyncio.run(llm.ask_claude_code(
+                    model, llm.standard_effort(model, org), system=system, messages=question, timeout=ASK_SECONDS,
+                    use=USE, subject=subject, said=said))
+            else:
+                got = asyncio.run(ask_codex(
+                    model, system=system, messages=question, timeout=ASK_SECONDS, use=USE, subject=subject,
+                    said=said, why=why or "Claude Code is not on a Claude plan here"))
+        except llm.Cannot as exc:
+            why = str(exc)
+            limit = limit or plan_out(why)
+            if road == "claude" and plan_out(why) and codex_allowed(USE, org):
+                break  # The LLM service has already asked Codex once, for a use on the plan.
+            continue
+        if (got.usage or {}).get("overage"):
+            # The plan is used up and Anthropic bills this answer on top of it: it is used, and no more are asked.
+            until = float((got.usage or {}).get("resets_at") or 0)
+            _BILLED["until"] = until if time.time() < until < time.time() + 8 * 86400 else time.time() + 3600
+        return got
+    if limit:
+        raise PlanWait(f"This Rouh's own plan cannot answer just now, and it is never asked of a paid API key: {why[:300]}")
+    raise u.Refused(f"The adapting job could not finish: {why[:400]}")
 
 
 def _blob(repo: Path, revision: str, file: str) -> str:
@@ -1590,19 +1690,19 @@ def read_plan(text: str) -> dict | None:
 
 def adapt(row: dict, work: Path, feedback: str = "") -> dict:
     """One bounded planning/build pass; all tests and the migration gate run in the core afterwards."""
-    from . import llm
-
-    model = model_pick()  # Before every request; no cheaper fallback, including on a retry.
+    org = _org()
+    asyncio.run(_plans_known())
+    if not plan_roads(org) and time.time() >= _BILLED["until"]:
+        raise u.Refused(NO_PLAN)
     context = brief(row, work)
     context["previous_check"] = feedback
     for turn in range(8):
         raw = json.dumps(context, ensure_ascii=False)
         if len(raw) > 500_000:
             raise u.Refused("This change needs a larger adaptation job than this Rouh can prepare yet.")
-        answer = asyncio.run(llm.ask(USE, system=_rule(), messages=[{"role": "user", "content": raw}],
-                                    max_tokens=32000, purpose=USE, subject=row["purpose"], timeout=900,
-                                    required_tier="smart"))
-        if answer.model != model or not frontier(answer.model):
+        # The models are picked before every request; no cheaper fallback, and never a paid key.
+        answer = ask_plan(org, _rule(), raw, row["purpose"])
+        if not frontier(answer.model):
             raise u.Refused("needs a frontier model")
         plan = read_plan(answer.text)
         if plan is None:
@@ -1640,7 +1740,7 @@ def adapt(row: dict, work: Path, feedback: str = "") -> dict:
                 raise u.Refused("The adapting job's edit did not identify exactly one place in " + name + ".")
             content = content.replace(before, after, 1)
         path.write_text(content)
-    plan["model"] = model
+    plan["model"] = answer.model
     return plan
 
 
@@ -1949,7 +2049,14 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
             "older": sorted(sort.get("older") or [])}
 
 
-def _not_taken(doc: dict, row: dict, reason: str) -> dict:
+def _not_taken(doc: dict, row: dict, reason: str, plan_wait: bool = False) -> dict:
+    if plan_wait:
+        # Nothing is wrong with the change: it waits for the plan, and Rouh does not bring itself to the newest
+        # release over this Rouh's own lines meanwhile (`code_update.auto_unstuck_when`).
+        row.setdefault("plan_wait", time.time())
+        _waiting(doc, row, reason)
+        return row
+    row.pop("plan_wait", None)
     if reason == "needs a frontier model":
         reason += (" (it changes the database, so a Smart-tier model must fit and prove it)" if row["database"]
                    else " (a security change, so a Smart-tier model must prove it)" if row["security"]
@@ -1981,13 +2088,14 @@ def take_all(doc: dict, rel: dict, by: str, work: Path, since: float) -> dict | 
             try:
                 entry = prepare(row, work, start, told.get(row["master"], ""))
             except (u.Refused, ValueError) as exc:
-                stopped = _not_taken(doc, row, str(exc))
+                stopped = _not_taken(doc, row, str(exc), plan_wait=isinstance(exc, PlanWait))
             except Exception as exc:  # noqa: BLE001 - said on the row, and the release waits
                 # The model's own words, never the class alone: "BadRequestError" said nothing of why
                 # every adapting job on a Rouh was refused (19 November 2026).
                 u.log.warning("update: the adapting job for %s failed: %s", row["master"][:12], failure_said(exc, 2000))
                 stopped = _not_taken(doc, row, f"The adapting job could not finish: {failure_said(exc)}")
             else:
+                row.pop("plan_wait", None)
                 entries.append(entry)
                 _keep(doc, entries, work, start)
                 continue
@@ -2116,6 +2224,6 @@ def advance(rel: dict, by: str, work: Path) -> None:
     # An urgent change is tried again in half an hour, a few times; one that keeps failing waits a day
     # like the rest, so a walk (and a restart for each change it takes) does not come every half hour.
     urgent = any(r["urgent"] and int(r.get("tries") or 0) < URGENT_TRIES and not was_put_back(r) for r in waiting)
-    u._change(busy=None, pending=None, continue_update=None, last=last,
-              retry_at=time.time() + (1800 if urgent else 86400),
+    after = PLAN_RETRY if stopped is not None and stopped.get("plan_wait") else 1800 if urgent else 86400
+    u._change(busy=None, pending=None, continue_update=None, last=last, retry_at=time.time() + after,
               retry_release=rel if waiting else None)
