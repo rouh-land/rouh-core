@@ -18,6 +18,7 @@ import io
 import logging
 import os
 import time
+from types import SimpleNamespace
 
 from . import db
 from .db import Json
@@ -75,10 +76,36 @@ def _picture(path: str, ext: str) -> tuple[str, str] | None:
         return None
 
 
+def _look(messages: list, ds: dict):
+    """The eyes' answer: on the owner's own plan while it has room, waiting (`ai.PlanBusy`) while it has not and
+    never paying instead; with no plan here, or for somebody else's memory, the per-use API."""
+    from .. import llm, plan_state
+    from . import ai, datasets
+
+    owner = datasets.owner_of(ds) or {}
+    model, ways = ai._reader("synapse_vision", owner, "")
+    who = SimpleNamespace(user_id=str(owner.get("user_id") or ""), org_id=str(ds.get("org_id") or ""))
+    if ways:
+        provider = plan_state.CODEX if ways[0] == ai.CODEX_BACKEND else plan_state.CLAUDE
+        ai.run(plan_state.look(provider), 60)
+        full = plan_state.room(provider)
+        if full:
+            raise ai.PlanBusy(full)
+        ai._plan_room("synapse_vision", ways[0])
+    asking = llm.ask("synapse_vision", messages=messages, max_tokens=900, who=who, purpose="synapse_picture",
+                     read_only=True)
+    if not ways:
+        return ai.run(asking, 120)
+    try:
+        with ai._PLAN_AT_ONCE:
+            return ai.run(asking, 200)
+    except llm.Cannot as exc:
+        raise ai.PlanBusy(str(exc)) from exc
+
+
 def read(ds: dict, item: dict, trace=None) -> dict:
     """Read one picture into words with Synapse's eyes. Returns {"ok", "text", "model", "why"}."""
     from .. import llm
-    from . import ai
 
     ext = str((item.get("meta") or {}).get("file_type") or "").lower()
     path = _path(item)
@@ -93,8 +120,7 @@ def read(ds: dict, item: dict, trace=None) -> dict:
         {"type": "image", "source": {"type": "base64", "media_type": media, "data": data}},
         {"type": "text", "text": PROMPT + f"\n\nIts file: {item.get('title') or ''}"}]}]
     try:
-        got = ai.run(llm.ask("synapse_vision", messages=messages, max_tokens=900, org_id=str(ds.get("org_id") or ""),
-                             purpose="synapse_picture", read_only=True), 120)
+        got = _look(messages, ds)
     except llm.Cannot as exc:
         return {"ok": False, "why": f"Synapse's eyes are not set up: {exc}"}
     text = str(getattr(got, "text", "") or "").strip()

@@ -252,6 +252,12 @@ class Use:
     #: neither signed in it waits, and the LLM service refuses it rather than ask the per-use API (`llm.ask`).
     #: Petar, 28 December 2026, of $20 a day of `code_adapt` on a Rouh hardly used: "Not api calls".
     plan_only: bool = False
+    #: Whether it is memory's reading (with `claude_code_on_plan`): the most calls Rouh makes, none waited for, so
+    #: Codex on the owner's ChatGPT plan is asked first, on the same model the per-use API was asked, then Claude
+    #: Code on their Claude plan, on Sonnet (`plan_reader`), and it waits while either is nearly full
+    #: (`plan_state.room`, `synapse/ai.py`). Measured 28 December 2026 on 16 real readings (task 182, step
+    #: 182-42): both answered all 16; the ChatGPT plan's meter still said 0% after 32 of them.
+    plan_reads: bool = False
 
     @property
     def providers(self) -> tuple:
@@ -387,7 +393,7 @@ USES: tuple[Use, ...] = (
         "whether anything in it needs attention. Only when something does is the beat's job "
         "started. Off starts the job for every beat that code found something for.", can_be_off=True,
         off_said="Off: every beat with something to do starts its job",
-        purposes=("heartbeat_check",)),
+        purposes=("heartbeat_check",), claude_code_on_plan=True),
     # Petar, 18 November 2026 (task 182): a beat is a background job, not a turn in an
     # ever-growing chat (`rouh/heartbeat_jobs.py`): Claude Code on a Claude model, Codex on an
     # OpenAI one, on the subscription, or on an API key for a person who has none. And the same
@@ -545,7 +551,7 @@ USES: tuple[Use, ...] = (
     Use("link_space_work", "Pages", "A Rouh at work in a live shared space",
         "When you ask your Rouh to work on a live shared space (a task page, a trip, a list), it "
         "reads the space with no tools and writes its edits there, a step at a time, as you watch.",
-        purposes=("link_space_work",)),
+        purposes=("link_space_work",), claude_code_on_plan=True),
     # Petar, 27 October 2026 (mutation request 6 of Listen to this page): a narration that walks
     # the listener through a page, read out in Rouh's voice (`rouh/page_listen.py`).
     Use("page_listen", "Pages", "Narrating a page",
@@ -747,7 +753,8 @@ USES: tuple[Use, ...] = (
         "Writes Synapse's X-rays, finds links and layers, and names the areas of its map.",
         purposes=("synapse_xray", "synapse_tier", "synapse_map_areas",
                   "synapse_layer_thread", "synapse_layer_topic", "synapse_layer_person",
-                  "synapse_explain", "synapse_test_data"), claude_code_on_own=True),
+                  "synapse_layer_profile", "synapse_layer_owner",
+                  "synapse_explain", "synapse_test_data"), claude_code_on_plan=True, plan_reads=True),
     # Task 217, step 217-02: the sections of a long file were the largest single cost of Synapse ($54 in 30
     # days), so they are a use of their own, to move to a cheaper model once a test shows they read as well.
     Use("synapse_sections", "Synapse", "Synapse's long-file sections",
@@ -756,11 +763,12 @@ USES: tuple[Use, ...] = (
         # Measured 4 December 2026 on 15 sections of real files (task 217, step 217-02): Luna at its usual
         # high level kept 1.2 claims a section for $0.0021 and 26 s; at low, 11.5 claims, every quote found
         # in the file, for $0.0012 and 11 s. Minimal and GPT-4.1 nano answered none.
-        effort="low", purposes=("synapse_xray_section",), claude_code_on_own=True),
+        effort="low", purposes=("synapse_xray_section",), claude_code_on_plan=True, plan_reads=True),
     Use("synapse_vision", "Synapse", "Synapse's eyes",
         "Reads a picture Synapse keeps (a photo, a screenshot, a scan) into words: what it shows and the text in "
         "it, so it is found and read like any other item.",
-        purposes=("synapse_picture",), can_be_off=True, off_said="Pictures filed by name only"),
+        purposes=("synapse_picture",), can_be_off=True, off_said="Pictures filed by name only",
+        claude_code_on_plan=True, plan_reads=True),
     Use("synapse_answer", "Synapse", "Synapse's answers",
         "Picks what Synapse recalls for a question and answers it from that.",
         purposes=("synapse_understand", "synapse_answer"), claude_code_on_own=True),
@@ -794,7 +802,7 @@ USES: tuple[Use, ...] = (
         purposes=("synapse_heldout",), claude_code_on_own=True),
     Use("synapse_dream", "Synapse", "Dreaming",
         "Proposes what Synapse should change about itself from what it saw, for the gate to test.",
-        purposes=("synapse_dream",), claude_code_on_own=True),
+        purposes=("synapse_dream",), claude_code_on_plan=True, plan_reads=True),
     # Petar, the evening of 18 October 2026: double calls are part of Auto.
     Use("double_judge", "Auto", "Judging double calls",
         "With blind comparisons on, a small share of answers nobody is there to judge, that "
@@ -1169,6 +1177,8 @@ class Now:
         """The model a use asks on this tier (or Custom list): the first on its list it can
         ask here. Never another provider's in secret: a use tied to one provider asks only
         that provider's (`Use.needs` says why), and its fallback is said on the page."""
+        if use.plan_reads and tier in TIERS and self.on_plan():
+            return plan_reader() or self.first(use, self.candidates(use, tier))
         return self.first(use, self.candidates(use, tier))
 
     def tier_pair(self, use_id: str, tier: str) -> Pair:
@@ -1180,6 +1190,8 @@ class Now:
         if not model:
             model, fallback = self._fallback(use, tier), True
         level = standard.effort(model, self.doc) if model else ""
+        if use.plan_reads and level and company(model) == ANTHROPIC and self.on_plan():
+            level = READS_EFFORT
         return Pair(model, (use.effort if level and use.effort else level), fallback=fallback and bool(model))
 
     def pair(self, use_id: str) -> Pair:
@@ -1639,6 +1651,28 @@ def second_opinion(use_id: str, first: str, org_id: str | None = None, cfg=None)
     return None
 
 
+#: The level memory's readings are asked at on a plan: read as well as at the model's usual one, in a third of the
+#: time (task 182, step 182-42).
+READS_EFFORT = "low"
+
+
+def plan_reader() -> str:
+    """The Claude model memory's readings are asked of on a Claude plan: the newest Sonnet on the list. The Cheaper
+    tier's Haiku misquoted what it read in a third of the claims, or thought for two minutes a reading, which used
+    as much of the plan as Sonnet does (28 December 2026, 16 real readings; Sonnet quoted every one right)."""
+    from .config import ANTHROPIC_CHOICES
+
+    return next((m for m, name in ANTHROPIC_CHOICES if name.startswith("Sonnet")), "")
+
+
+def per_use_model(use_id: str, org_id: str | None = None) -> str:
+    """The first model on a use's list with a key here, whatever plan there is: for a person whose questions may not
+    go on the owner's plan (another user of this Rouh)."""
+    now, use = Now(org_id), BY_ID[use_id]
+    choice = now.choice(use_id)
+    return NONE if choice == OFF else next((m for m in now.candidates(use, choice) if now.can_ask(m)), NONE)
+
+
 #: What the Models page says beside a use asked of Claude Code on this Rouh only (`claude_code_on_own`).
 ON_OWN_PLAN_SAID = ("On this Rouh a Claude model here is asked through Claude Code on your Claude subscription, "
                     "never the per-use API; if the plan cannot answer, it waits rather than paying.")
@@ -1659,6 +1693,11 @@ CODEX_FALLBACK_SAID = ("if the plan cannot answer, Codex on your ChatGPT plan is
 ON_CODEX_SAID = ("On this Rouh this is asked through Codex on your own ChatGPT plan, at $0 per use, because Claude "
                  "Code is not signed in on a Claude plan; if Codex cannot answer, it waits rather than paying.")
 
+#: What it says beside memory's reading (`Use.plan_reads`), which asks Codex first even beside a Claude plan.
+READS_ON_CODEX_SAID = "At $0 per use. Once your ChatGPT plan is {used}% used, it {then}."
+#: And the same reading on the Claude plan alone.
+READS_ON_CLAUDE_SAID = "At $0 per use. Once your Claude plan is {used}% used, it waits."
+
 #: What the Models page says beside the same use on a Rouh whose Claude Code is not signed in on a plan.
 FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Connections and this runs on your "
                        "own Claude plan instead of the per-use API.")
@@ -1667,52 +1706,41 @@ FREE_WITH_PLAN_SAID = ("Free with a Claude sign-in: sign in with Claude in Conne
 PLAN_ONLY_SAID = ("Waits for your own Claude or ChatGPT plan, and never uses a paid API key. Sign in with Claude in "
                   "Connections and it runs there at $0 per use.")
 
-#: Every use that is not asked on a Claude plan, and why (task 182, 20 December 2026). Said in the task and
-#: kept here so a use added later is weighed the same way; the uses on the plan are marked
-#: `claude_code_on_plan` (everybody's) or `claude_code_on_own` (the creator's only).
+#: Every use that is not asked on a Claude plan, and why (task 182, 20 December 2026, each reason tried again on 28
+#: December 2026). Said in the task and kept here so a use added later is weighed the same way; the uses on the plan
+#: are marked `claude_code_on_plan` (everybody's) or `claude_code_on_own` (the creator's only).
+_A_RUN = "a run of its own: on the subscription where one is signed in, on the owner's key only where nothing else is"
+_LIVE = "already on Claude Code"
 NOT_ON_PLAN = {
-    "code_update_run": "a run of its own: already Claude Code or Codex on the subscription",
-    "code_runs": "a run of its own: already on the subscription", "codex_runs": "already Codex on the subscription",
-    "merge_pass": "a run of its own: already on the subscription", "workers": "already on the subscription",
-    "nightly_feature_run": "a run of its own: already on the subscription",
-    "nightly_refactor_run": "a run of its own: already on the subscription",
-    "case_fix_run": "a run of its own: already on the subscription",
-    "heartbeat_decide": "a run of its own: already on the subscription",
-    "trial_tester": "already on Claude Code", "trial_matcher": "already on Claude Code",
-    "trial_writer": "already on Claude Code", "trial_discuss": "already on Claude Code",
-    "trial_step_names": "already on Claude Code",
-    "chief_try": "a run of its own: already on the subscription",
-    "present_ideas": "a run of its own: already on the subscription", "greeting_words": "already on Claude Code",
-    "chief_draft": "already on Claude Code", "chief_learn": "already on Claude Code",
-    "chief_chat": "already on Claude Code", "chief_judge": "already on Claude Code",
-    "general": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
-    "chats": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by",
-    "case_read": "a chat's turn about somebody else's message, with Rouh's tools",
+    **{use: _A_RUN for use in ("code_update_run", "code_runs", "codex_runs", "merge_pass", "workers",
+                               "nightly_feature_run", "nightly_refactor_run", "case_fix_run", "heartbeat_decide",
+                               "chief_try", "present_ideas")},
+    **{use: _LIVE for use in ("trial_tester", "trial_matcher", "trial_writer", "trial_discuss", "trial_step_names",
+                              "greeting_words", "launch_reader", "chief_draft", "chief_learn", "chief_chat", "chief_judge")},
+    "general": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by, on for an administrator "
+               "whose Rouh is signed in with Claude",
+    "chats": "a chat's turn: a chat runs on Claude Code by its own switch, Answered by, on for an administrator "
+             "whose Rouh is signed in with Claude",
+    "case_read": "a turn about somebody else's message, held to a few guarded tools of Rouh's own",
     "router_decisions": "OpenAI's own Decisions API, which no plan has",
     "synapse_decisions_api": "OpenAI's own Decisions API, which no plan has",
     "synapse_decision": "OpenAI's decision backend, which no plan has",
-    "router_question": "it must answer in a second or two, before a chat's reply; Claude Code takes seconds to start",
+    "router_question": "it must answer in a second or two, before a chat's reply; a plan takes five to ten",
     "phone": "live speech on a call: every word has to come at once",
-    "page_listen": "it reads a page aloud as the words come, and a guest on a shared page may ask it",
-    "page_define": "a guest on a shared page may ask it, and a guest's question is not the owner's own use",
-    "askai": "a loop with tools, and a guest on a shared page may ask it",
+    "page_listen": "it reads a page aloud as the words come, and a plan's answer comes whole, at the end",
+    "page_define": "somebody waits beside a selected word: a plan would make two seconds five to ten",
+    "askai": "a loop with tools for a guest on a shared page; the owner's own question goes to their chat",
     "comment_pass": "a loop with tools, answering other people's comments",
-    "link_space_work": "it works for the people in a live shared space, not only the owner",
-    "subagent": "a loop with Rouh's tools, not one question",
-    "computer_use": "one step after another on a screen, many a minute: not ordinary individual use",
-    "heartbeat_check": "asked on every beat, all day: not ordinary individual use",
+    "subagent": "a loop with Rouh's own tools, inside an answer somebody waits for",
+    "computer_use": "one step after another on a screen somebody watches, many a minute",
     "provider_check_anthropic": "it checks Anthropic's per-use API itself",
     "provider_check_openai": "it checks OpenAI's per-use API itself",
     "key_check_anthropic": "it checks a new API key itself", "key_check_openai": "it checks a new API key itself",
     "key_check_google": "it checks a new API key itself",
     "triage": "no longer used",
-    "synapse_helper": "memory reading, about 1,800 calls a day: well past ordinary individual use",
-    "synapse_sections": "memory reading of long files, hundreds of calls a day",
-    "synapse_vision": "memory's eyes, read with each picture that comes in: memory reading",
-    "synapse_answer": "memory's own answers, in its loop and its benchmarks",
-    "synapse_recall_first": "on every message, within a few seconds, racing a second reader",
-    "synapse_recall_second": "on every message, within a few seconds",
-    "synapse_dream": "improving memory, the creator's; it goes through OpenAI's Batch API at half price",
+    "synapse_answer": "somebody waits for memory's answer, which comes in three seconds; a plan would double it",
+    "synapse_recall_first": "on every message, before Rouh's reply starts: a plan would add five to ten seconds",
+    "synapse_recall_second": "on every message, when the first reader is slow",
     "double_judge": "it compares two per-use models to choose between them: that is the comparison itself",
 }
 
@@ -1761,8 +1789,14 @@ def _plan_said(use: Use, now: "Now", model: str) -> str:
     """What the Models page says beside a use about the Claude plan: that it runs there, that it runs on the
     ChatGPT plan through Codex instead, that it would be free with a Claude sign-in, or, for a use with nothing
     to do with it, its own fallback."""
+    from . import plan_state
+
     if _codex_instead(use, now, model):
-        return ON_CODEX_SAID
+        return ON_CODEX_SAID if not use.plan_reads else READS_ON_CODEX_SAID.format(
+            used=f"{plan_state.HOLD[plan_state.CODEX]:.0f}",
+            then="asks your Claude plan, then waits" if now.on_plan() else "waits")
+    if use.plan_reads and on_claude_code(use.id, now.org, model):
+        return READS_ON_CLAUDE_SAID.format(used=f"{plan_state.HOLD[plan_state.CLAUDE]:.0f}")
     if use.claude_code_on_own and on_claude_code(use.id, now.org, model):
         return _with_codex(use, now, ON_OWN_PLAN_SAID)
     if use.claude_code_on_plan:
@@ -1805,12 +1839,13 @@ def _codex_shown(org: str | None) -> dict:
     """The switch under Your Claude and ChatGPT plans: whether this Rouh may ask Codex at all, the owner's choice, and whether
     Codex is signed in with ChatGPT (None: not known yet)."""
     try:
-        from . import codex_plan
+        from . import claude_plan, codex_plan
 
         may = codex_plan.WHO == "every_owner" or (codex_plan.WHO == "creator" and codex_plan._creator(org))
-        return {"may": may, "on": codex_plan.consent(org), "signed_in": codex_plan.on()}
+        return {"may": may, "on": codex_plan.consent(org), "signed_in": codex_plan.on(),
+                "claude": claude_plan.on()}
     except Exception:  # noqa: BLE001 - not shown
-        return {"may": False, "on": False, "signed_in": None}
+        return {"may": False, "on": False, "signed_in": None, "claude": None}
 
 
 def _codex_here(org: str | None) -> bool:

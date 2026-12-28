@@ -183,7 +183,7 @@ async def ask(title: str, asked: str, org_id: str | None = None) -> dict:
         return {}
     try:
         got = await llm.ask(USE, system=SYSTEM, messages=words, max_tokens=60, org_id=org_id,
-                            subject=title[:80], read_only=True, timeout=30)
+                            subject=title[:80], read_only=True, timeout=90)
     except Exception as exc:  # noqa: BLE001 - never worth an error
         log.info("no estimate was made for a build (%s)", exc)
         return {}

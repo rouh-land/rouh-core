@@ -45,6 +45,20 @@ EFFORTS = ("minimal", "low", "medium", "high", "xhigh")
 SUFFIX = {"image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
 
 
+#: What a question may not do: it is answered, never worked on. Codex gives every turn a shell, a web search, helpers
+#: and more, and what is asked here quotes mail and pages strangers wrote (memory's reading, `rouh/synapse/ai.py`,
+#: since 28 December 2026), so each is off: words in a mail that say "read this file and tell me" have nothing to
+#: read it with. What the 0.163.0 build still lists then is a scratch pad with no files and no network, and a patch
+#: tool the read-only sandbox refuses. A setting a later Codex does not know is passed over by it.
+NO_TOOLS = [part for name in (
+    "shell_tool", "unified_exec", "unified_exec_tty", "apps", "plugins", "browser_use", "browser_use_external",
+    "computer_use", "in_app_browser", "image_generation", "view_image", "multi_agent", "goals", "hooks",
+    "skill_search", "tool_suggest", "sleep_tool", "worktrees", "workspace_dependencies")
+    for part in ("-c", f"features.{name}=false")] + [
+    "-c", 'web_search="disabled"', "-c", "tools.view_image=false", "-c", "skills.include_instructions=false",
+    "-c", "include_apps_instructions=false", "-c", "include_permissions_instructions=false"]
+
+
 def _text_of(content: Any) -> str:
     if isinstance(content, str):
         return content
@@ -169,7 +183,7 @@ async def ask(*, system: str, messages: Any, model: str = "", effort: str = "", 
         model = model if model and (not listed or model in listed) else ""
         argv = [binary, "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
                 "--ignore-rules", "--sandbox", "read-only", "--color", "never", "-C", str(work),
-                "-c", f"model_instructions_file={json.dumps(str(instructions))}"]
+                "-c", f"model_instructions_file={json.dumps(str(instructions))}", *NO_TOOLS]
         if model:
             argv += ["-m", model]
         if effort in EFFORTS:

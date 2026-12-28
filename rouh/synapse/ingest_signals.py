@@ -207,6 +207,9 @@ def tier_call(ds: dict, item: dict, sig: dict, s, trace, owner) -> dict:
                     "cost": got.get("_cost", 0.0), "ms": got.get("_ms", 0)})
         out["tried"].append({"by": "helper model", "model": got.get("_model"), "ok": True})
         return out
+    except ai.PlanBusy:
+        # It waits for the owner's plan: the fallback below is paid for by use (task 182).
+        raise
     except Exception as exc:  # noqa: BLE001 - the fallback below says why
         out["tried"].append({"by": "helper model", "model": s.helper_model, "ok": False,
                              "error": f"{type(exc).__name__}: {exc}"[:300]})

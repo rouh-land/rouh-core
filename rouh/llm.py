@@ -426,11 +426,19 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
             codex_plan.instead, use, org, pair.model, str(getattr(who, "user_id", "") or "")):
         # Claude Code is not on a Claude plan here, and the owner's Codex is signed in with ChatGPT: the question
         # goes to Codex on the owner's own ChatGPT plan, at $0, never to the per-use API (task 182).
+        reads = modeldefaults.BY_ID[use].plan_reads
         return await codex_plan.ask(pair.model, system=system, messages=messages, timeout=timeout, use=use,
-                                    subject=subject, why="Claude Code is not signed in on a Claude plan here",
+                                    subject=subject, effort=modeldefaults.READS_EFFORT if reads else "",
+                                    why="memory's reading asks it first" if reads else
+                                    "Claude Code is not signed in on a Claude plan here",
                                     said={"purpose": purpose or use, "subject": subject, "org_id": org or "",
                                           "user_id": str(getattr(who, "user_id", "") or ""),
                                           "session_id": session_id or ""})
+    if modeldefaults.BY_ID[use].plan_reads and pair.model != modeldefaults.OFF and not await asyncio.to_thread(
+            modeldefaults.on_claude_code, use, org, pair.model, str(getattr(who, "user_id", "") or "")):
+        # Memory of somebody else on this Rouh, never read on the owner's plan: the first model with a key.
+        paid = await asyncio.to_thread(modeldefaults.per_use_model, use, org)
+        pair = modeldefaults.Pair(paid, await asyncio.to_thread(standard_effort, paid, org) if paid else "")
     if not pair.model or pair.model == modeldefaults.OFF:
         raise Cannot(f"{modeldefaults.BY_ID[use].name} is off")
     if pair.model == modeldefaults.NONE:
@@ -543,8 +551,13 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         raise Cannot(str(exc))
     usage = dict(said.get("usage") or {})
     usage.update(plan="claude_code", list_usd=float(said.get("list_usd") or 0))
+    from . import plan_state
+
+    if said.get("plan_used") is not None:
+        plan_state.heard(plan_state.CLAUDE, said.get("plan_used"), said.get("plan_resets_at"))
     if said.get("overage"):
         # Past the plan's own usage: Anthropic bills this one to the account Claude Code is signed in with.
+        plan_state.heard(plan_state.CLAUDE, 100, said.get("resets_at"))
         usage.update(overage=True, resets_at=float(said.get("resets_at") or 0))
     await asyncio.to_thread(llmlog.plan_call, model=model, effort=level, began=began, said=about, usage=usage,
                             served=str(said.get("model") or model), text=str(said.get("text") or ""),

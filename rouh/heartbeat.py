@@ -770,7 +770,7 @@ class Heartbeat:
         if not model or model == modeldefaults.OFF:
             return False
         try:
-            wake, why = await asyncio.wait_for(wake_check(who, chat, note, model), CHECK_SECONDS)
+            wake, why = await asyncio.wait_for(wake_check(who, chat, note), CHECK_SECONDS)
         except Exception as exc:  # noqa: BLE001 - the decision is asked instead
             log.warning("the heartbeat's wake-up check on %s could not answer (%s); asking "
                         "the decision", model, exc)

@@ -493,8 +493,8 @@ def explain(person, label: str, place: str = "", hint: str = "", before: list | 
         kept = db.row("SELECT text FROM synapse.explanation WHERE org_id = %s AND key = %s", (org, key))
         if kept:
             return {"ok": True, "text": kept["text"], "kept": True}
-    if not ai.have_key():
-        return {"ok": False, "why": "This machine has no OpenAI key, so there is nobody to write an explanation."}
+    if not ai.can_ask("synapse_helper", {"org_id": org, "user_id": user}):
+        return {"ok": False, "why": "No plan is signed in and there is no key here, so nobody can write an explanation."}
     try:
         text, model = _ask(label, place, hint, before, {"org_id": org, "user_id": user}, asks, question)
     except Exception as exc:  # noqa: BLE001

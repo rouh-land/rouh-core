@@ -100,7 +100,14 @@ def batched(s) -> bool:
     182, step 182-34, cut D)."""
     from . import openai_batch
 
-    return bool(s.get("dream_batch", True)) and openai_batch.usable(str(s.dream_model))
+    return bool(s.get("dream_batch", True)) and not _on_plan(s) and openai_batch.usable(str(s.dream_model))
+
+
+def _on_plan(s) -> bool:
+    """Whether a night is judged on the owner's own plan here, at no cost, so there is nothing to batch."""
+    from . import ai
+
+    return bool(ai.roads("synapse_dream", {"org_id": dict.get(s, "_org") or ""}, str(s.dream_model or "")))
 
 
 def batch_why(s) -> str:
@@ -110,6 +117,8 @@ def batch_why(s) -> str:
 
     if not s.get("dream_batch", True):
         return "off in Tune"
+    if _on_plan(s):
+        return "it runs on your own plan, at no cost per call"
     if not ai.have_key():
         return "Rouh has no OpenAI key"
     m = str(s.dream_model or "")

@@ -9,7 +9,8 @@ So on every Rouh, a use moved onto the subscription (`Use.claude_code_on_plan`, 
 asked of Claude Code on the owner's Claude plan goes once to Codex on the owner's own ChatGPT sign-in (``codex exec``
 in that Rouh's own worker, `one/codex_ask.py`), on an OpenAI model of the same tier (`model_for`):
 
-- when Claude Code is not signed in on a Claude plan there at all (`instead`), and
+- when Claude Code is not signed in on a Claude plan there at all (`instead`),
+- first, ahead of Claude Code, for memory's reading (`Use.plan_reads`, 28 December 2026), and
 - when Claude Code answers that the plan's limit or a rate limit was hit, or that it is not signed in (`plan_out`).
 
 The conditions kept from the Sign in with ChatGPT terms (step 182-40):
@@ -37,6 +38,8 @@ import logging
 import re
 import threading
 import time
+
+from . import plan_state
 
 log = logging.getLogger("rouh.codex_plan")
 
@@ -67,9 +70,10 @@ def plan_out(reason: str) -> bool:
 
 def on() -> bool | None:
     """Whether this Rouh's own Codex is signed in with ChatGPT (not an API key), as the worker last said; None
-    before it has said. Never waits."""
+    before it ever has (`plan_state` keeps the answer over a restart). Never waits."""
     with _LOCK:
-        return _STATE[1]
+        known = _STATE[1]
+    return known if known is not None else plan_state.last("codex_plan")
 
 
 def put(value: bool | None) -> None:
@@ -77,6 +81,7 @@ def put(value: bool | None) -> None:
         if value is not _STATE[1]:
             log.info("this Rouh's Codex on a ChatGPT plan: %s", value)
         _STATE[:] = [time.monotonic(), value]
+    plan_state.keep("codex_plan", value)
 
 
 async def know(force: bool = False) -> bool | None:
@@ -85,7 +90,7 @@ async def know(force: bool = False) -> bool | None:
         return False
     with _LOCK:
         fresh = _STATE[0] and time.monotonic() - _STATE[0] < FRESH
-        known = _STATE[1]
+    known = on()
     if fresh and not force:
         return known
     from .one_client import OneClient
@@ -168,6 +173,13 @@ def instead(use_id: str, org_id: str | None, model: str, user_id: str = "") -> b
         use = modeldefaults.BY_ID.get(use_id)
         if use is None or not use.claude_code_on_plan or use.claude_code:
             return False
+        if use.plan_reads and claude_plan.on() is True:
+            # Memory's reading asks Codex first even beside a Claude plan: the same model as on the API, at a small
+            # share of the plan (`Use.plan_reads`). A list of the owner's own that starts with a Claude model stands.
+            now = modeldefaults.Now(org_id)
+            if modeldefaults.is_custom(now.choice(use_id)) and modeldefaults.company(model) == modeldefaults.ANTHROPIC:
+                return False
+            return on() is True and allowed(use_id, org_id, user_id)
         if claude_plan.on() is True:
             # Claude Code is on the plan here: a Claude model goes there, and a model chosen of another company
             # stays the owner's own choice.
@@ -225,7 +237,7 @@ def model_for(model: str, org_id: str | None = None, use_id: str = "") -> str:
 
 
 async def ask(claude_model: str, *, system: str, messages, timeout: float | None, use: str, subject: str = "",
-              said: dict | None = None, why: str = ""):
+              said: dict | None = None, why: str = "", effort: str = ""):
     """Ask Codex on the ChatGPT plan the question Claude Code could not answer (`why`). Gives back an
     `llm.Answer` with `usage["plan"]` "codex"; raises `llm.Cannot` when Codex cannot answer either."""
     from . import llm, llmlog
@@ -233,12 +245,12 @@ async def ask(claude_model: str, *, system: str, messages, timeout: float | None
 
     org = str((said or {}).get("org_id") or "") or None
     model = await asyncio.to_thread(model_for, claude_model, org, use)
-    effort = await asyncio.to_thread(llm.standard_effort, model, org) if model else ""
+    effort = effort or (await asyncio.to_thread(llm.standard_effort, model, org) if model else "")
     effort = {"none": "low", "max": "xhigh", "": "low"}.get(effort, effort)
     wait = float(timeout or 300)
     about = {"purpose": use, **(said or {})}
     began = time.time()
-    log.info("%s%s: Claude Code cannot answer on the plan (%s), so Codex on the ChatGPT plan is asked, %s",
+    log.info("%s%s: Codex on the ChatGPT plan is asked (%s), %s",
              use, f" ({subject})" if subject else "", str(why)[:200], model or "its default model")
     try:
         got = await OneClient(timeout=wait + 60).ask(
@@ -246,7 +258,7 @@ async def ask(claude_model: str, *, system: str, messages, timeout: float | None
     except (OneUnavailable, OneRefused) as exc:
         await asyncio.to_thread(llmlog.plan_call, model=model, effort=effort, began=began, said=about,
                                 error=str(exc), route="codex")
-        raise llm.Cannot(f"the Claude plan could not answer, and neither could Codex on the ChatGPT plan: {exc}")
+        raise llm.Cannot(f"Codex on the ChatGPT plan could not answer ({str(why)[:200]}): {exc}")
     usage = {**dict(got.get("usage") or {}), "plan": "codex", "list_usd": 0.0, "instead_of": claude_model}
     served = str(got.get("model") or model)
     text = str(got.get("text") or "")

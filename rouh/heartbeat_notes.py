@@ -234,14 +234,14 @@ def read_check(text: str) -> tuple[bool, str]:
     return False, str(got.get("why") or "").strip()[:300]
 
 
-async def wake_check(who, chat: str, note: str, model: str) -> tuple[bool, str]:
-    """Ask `model`, the wake-up check's on the Models page, whether this beat's note needs the
-    decision. Either company's (`rouh/llm.py`), thinking at low: it only has to say yes or no.
-    Written down against the beat's chat, so it counts towards the heartbeat's daily cap."""
-    from . import llm, llmlog
+async def wake_check(who, chat: str, note: str) -> tuple[bool, str]:
+    """Ask the wake-up check's model on the Models page whether this beat's note needs the decision: on the
+    owner's own plan where one is signed in (task 182), else the per-use API. Written down against the
+    beat's chat, so what it costs counts towards the heartbeat's daily cap."""
+    from . import llm
 
-    with llmlog.about(who, purpose="heartbeat_check", session_id=chat):
-        got = await llm.ask_model(model, "low", system=CHECK_SYSTEM, messages=note, max_tokens=2000)
+    got = await llm.ask("heartbeat_check", system=CHECK_SYSTEM, messages=note, max_tokens=2000, who=who,
+                        session_id=chat)
     return read_check(got.text)
 
 

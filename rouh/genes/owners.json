@@ -602,6 +602,7 @@
     "rouh/modeldefaults.py",
     "rouh/modeldefaults_*.py",
     "rouh/claude_plan.py",
+    "rouh/plan_state.py",
     "rouh/codex_plan.py",
     "rouh/modeloutcomes.py",
     "rouh/modelvotes.py",

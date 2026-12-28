@@ -73,8 +73,9 @@ TURNS = 4
 CHARS = 600
 
 #: How long the model may take. It runs beside a turn the person is waiting on
-#: and its answer is a nicety, so it gets a short rope and no retry.
-TIMEOUT = 20.0
+#: and its answer is a nicety, so it gets no retry; on a plan it takes about ten seconds,
+#: sometimes over twenty.
+TIMEOUT = 60.0
 
 #: The emoji put in front of a title that came back without one. Something that
 #: means "this is a conversation" and nothing more specific, because by then

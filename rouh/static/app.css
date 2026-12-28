@@ -15340,7 +15340,7 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   #chatCol.stripped .fork-stack > .fork-pane.fork-strip { margin-top: 0; }
 }
 /* Models, Agents' sign-ins: which plan does the quick background work, and the way to the record of it (task 182). */
-.agents-plans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agents-plans { color: var(--dim); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agents-plans span { flex: 1 1 18rem; min-width: 0; }
 
 /* Find on the screen: Cmd+F, or Ctrl+F off a Mac (app/search.js, `pfindOpen`). Chrome's find bar, at

@@ -96,6 +96,7 @@ def read_answer(out: str) -> dict[str, Any]:
     written: dict[str, str] = {}
     why: dict[str, Any] = {}
     billed: dict[str, Any] = {}
+    full: dict[str, Any] = {}
     for line in out.splitlines():
         line = line.strip()
         if not line.startswith("{"):
@@ -124,6 +125,12 @@ def read_answer(out: str) -> dict[str, Any]:
             result = event
         elif event.get("type") == "rate_limit_event":
             info = event.get("rate_limit_info") or {}
+            # How full the plan is, in its fullest window: memory's reading leaves the rest to the owner
+            # (`rouh/plan_state.py`), and a sign-in that lasts a year can learn it nowhere else.
+            for w in (info.get("unifiedWindows") or {}).values():
+                share = w.get("utilization") if isinstance(w, dict) else None
+                if isinstance(share, (int, float)) and share * 100 >= full.get("plan_used", 0):
+                    full = {"plan_used": round(share * 100, 1), "plan_resets_at": int(w.get("resetsAt") or 0)}
             if info.get("isUsingOverage"):
                 # The plan is used up and this answer is billed on top of it: the core is told, with when it is full again.
                 billed = {"overage": True, "resets_at": int(info.get("resetsAt") or 0)}
@@ -161,9 +168,10 @@ def read_answer(out: str) -> dict[str, Any]:
                    "said": said.strip().splitlines()[0][:300] if said.strip() else "",
                    "written": [w[:WRITTEN_KEPT] for w in written.values()]}
         return {"text": "", "model": model, "usage": tokens, "list_usd": float(result.get("total_cost_usd") or 0),
-                "ms": int(result.get("duration_ms") or 0), "refusal": refusal, **billed}
+                "ms": int(result.get("duration_ms") or 0), "refusal": refusal, **billed, **full}
     return {"text": str(result.get("result") or ""), "model": model, "usage": tokens,
-            "list_usd": float(result.get("total_cost_usd") or 0), "ms": int(result.get("duration_ms") or 0), **billed}
+            "list_usd": float(result.get("total_cost_usd") or 0), "ms": int(result.get("duration_ms") or 0), **billed,
+            **full}
 
 
 async def ask(*, system: str, messages: Any, model: str, effort: str = "", timeout: float = 300,

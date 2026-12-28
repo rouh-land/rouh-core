@@ -14,13 +14,16 @@ so they keep the per-use API, which says what they cost.
 `know` asks the worker at most once every `FRESH` seconds and is awaited before a use is asked
 (`llm.ask`, `genelog.ask_model`) and before the Models page is drawn; `on` reads what it last said,
 without waiting, for the code that decides (`modeldefaults`). When the worker cannot be asked, the last
-answer stands, and before there was one the answer is None: not known, so the per-use API, as before.
+answer stands, over a restart of Rouh too (`plan_state`, 28 December 2026: until then the first questions after
+every restart were paid for); only before there ever was one is the answer None: not known, so the per-use API.
 """
 from __future__ import annotations
 
 import logging
 import threading
 import time
+
+from . import plan_state
 
 log = logging.getLogger("rouh.claude_plan")
 
@@ -51,7 +54,8 @@ def on_plan_from(status: dict) -> bool:
 def on() -> bool | None:
     """What the worker last said: True on a plan, False not, None not known yet. Never waits."""
     with _LOCK:
-        return _STATE[1]
+        known = _STATE[1]
+    return known if known is not None else plan_state.last("claude_plan")
 
 
 def said() -> dict:
@@ -68,6 +72,7 @@ def put(value: bool | None, status: dict | None = None) -> None:
         if value is not _STATE[1]:
             log.info("this Rouh's Claude Code on a Claude plan: %s", value)
         _STATE[:] = [time.monotonic(), value, keep]
+    plan_state.keep("claude_plan", value)
 
 
 async def know(force: bool = False) -> bool | None:
@@ -75,7 +80,7 @@ async def know(force: bool = False) -> bool | None:
     keeps the answer (`on`). Never raises."""
     with _LOCK:
         fresh = _STATE[0] and time.monotonic() - _STATE[0] < FRESH
-        known = _STATE[1]
+    known = on()
     if fresh and not force:
         return known
     from .one_client import OneClient
@@ -88,6 +93,10 @@ async def know(force: bool = False) -> bool | None:
         log.debug("whether Claude Code is on a plan could not be asked: %s", exc)
         return known
     status = status if isinstance(status, dict) else {}
+    if plan_state.silent(status):
+        with _LOCK:
+            _STATE[0] = time.monotonic()
+        return known
     value = on_plan_from(status)
     put(value, status)
     return value

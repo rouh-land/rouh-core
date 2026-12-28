@@ -48,8 +48,9 @@ log = logging.getLogger("rouh.runsummary")
 
 #: How long the model may take over one sentence. Nobody is waiting on it: the
 #: run is already started and on the list, and its card reads perfectly well
-#: without one until it comes.
-TIMEOUT = 20.0
+#: without one until it comes. 20 seconds until 28 December 2026: on a plan a sentence
+#: takes about 14, and three in four were cut off (task 182).
+TIMEOUT = 90.0
 
 #: How much of the brief it reads. The request comes first in every brief this
 #: machine writes - the Gene therapy board's, a chat's, the Start box's - and what

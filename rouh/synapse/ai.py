@@ -607,6 +607,78 @@ async def _generate_once(model: str, instructions: str, text: str, schema: dict,
 
 #: The backend a call asked of Claude Code on the subscription is written down under on the trace.
 PLAN_BACKEND = "claude_code"
+#: And one asked of Codex on the owner's ChatGPT plan.
+CODEX_BACKEND = "codex"
+#: How many readings are on a plan at once: each is a process of its own in the worker, beside the owner's jobs.
+_PLAN_AT_ONCE = threading.BoundedSemaphore(2)
+
+
+def roads(use: str, owner: dict | None, model: str) -> list[str]:
+    """The plans this use's call may go on here, first asked first: "codex" (the owner's ChatGPT plan), then
+    "claude_code" (their Claude plan). Empty: the per-use API. Never raises: empty, when it cannot be told."""
+    owner = owner or {}
+    org, user = str(owner.get("org_id") or "") or None, str(owner.get("user_id") or "")
+    try:
+        from .. import codex_plan, modeldefaults
+
+        reads = bool(getattr(modeldefaults.BY_ID.get(use), "plan_reads", False))
+        out = [CODEX_BACKEND] if reads and codex_plan.instead(use, org, model, user) else []
+        # A judge or a held-out test names its own use and is the creator's (`claude_code_on_own`), as before.
+        if modeldefaults.on_claude_code(use, org, model, user if reads else ""):
+            out.append(PLAN_BACKEND)
+        return out
+    except Exception:  # noqa: BLE001 - the per-use API, as before
+        log.exception("whether %s runs on a plan could not be told", use)
+        return []
+
+
+def can_ask(use: str, owner: dict | None = None) -> bool:
+    """Whether anything at all can answer this use here: a plan, or a key."""
+    from .. import modeldefaults
+
+    model = modeldefaults.use_model(use, str((owner or {}).get("org_id") or "") or None)
+    return bool(model and model != modeldefaults.OFF) or bool(roads(use, owner, model))
+
+
+def _reader(use: str, owner: dict | None, model: str) -> tuple[str, list[str]]:
+    """The model and the plans one of memory's readings is asked on now (`Use.plan_reads`): what the worker says of
+    the plans is asked first, so the first reading after a restart knows it."""
+    from .. import llm, modeldefaults
+
+    run(llm.plan_known(use), 60)
+    org = str((owner or {}).get("org_id") or "") or None
+    model = modeldefaults.use_model(use, org)
+    if model == modeldefaults.OFF:
+        raise RuntimeError(f"{modeldefaults.BY_ID[use].name} is off")
+    out = roads(use, owner, model)
+    if not out:
+        # Not on a plan: no plan here, or somebody else's memory, which never goes on the owner's.
+        model = modeldefaults.per_use_model(use, org)
+    return model, out
+
+
+def _on_a_plan(ways: list[str], model: str, instructions: str, text: str, schema: dict, effort: str, use: str,
+               said: dict, timeout: float) -> tuple[dict, dict, str]:
+    """One reading on the first of the owner's plans with room for it (`plan_state.room`) that answers. Raises
+    `PlanBusy` when none can now, so the work waits: never the per-use API."""
+    from .. import plan_state
+
+    why: Exception | None = None
+    for way in ways:
+        provider = plan_state.CODEX if way == CODEX_BACKEND else plan_state.CLAUDE
+        try:
+            run(plan_state.look(provider), 60)
+            full = plan_state.room(provider)
+            if full:
+                raise PlanBusy(full)
+            _plan_room(use, way)
+            with _PLAN_AT_ONCE:
+                return run(_generate_plan(model, instructions, text, schema, effort, use, said, timeout, way),
+                           timeout + 30)
+        except Exception as exc:  # noqa: BLE001 - the next plan is asked; a real failure is said over a busy plan
+            why = exc if why is None or isinstance(why, PlanBusy) else why
+            log.info("memory's %s could not be read on %s: %s", use, way, exc)
+    raise why or PlanBusy("no plan can be asked here now")
 
 
 def on_plan(use: str, org_id, model: str) -> bool:
@@ -637,6 +709,39 @@ def _json_in(words: str) -> dict:
     return got if isinstance(got, dict) else {}
 
 
+_EMPTY = {"string": str, "array": list, "object": dict, "boolean": bool, "integer": int, "number": float}
+
+
+def held_to(schema: dict, value):
+    """An answer in its schema's shape, as the per-use API would have held it to: what is missing is empty, what is
+    not in the schema goes, and an entry of a list that cannot be read (a word outside its choices) is left out.
+    Raises ValueError for one that cannot be read at all."""
+    kind = schema.get("type")
+    if kind == "object":
+        if not isinstance(value, dict):
+            raise ValueError("not an object")
+        needs = set(schema.get("required") or [])
+        return {k: held_to(sub, value[k]) if value.get(k) is not None else _EMPTY.get(sub.get("type"), str)()
+                for k, sub in (schema.get("properties") or {}).items() if value.get(k) is not None or k in needs}
+    if kind == "array":
+        out = []
+        for one in value if isinstance(value, list) else [value]:
+            try:
+                out.append(held_to(schema.get("items") or {}, one))
+            except (TypeError, ValueError):
+                continue
+        return out
+    if schema.get("enum") and value not in schema["enum"]:
+        raise ValueError(f"{value!r} is not one of its choices")
+    if kind == "string":
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    if kind == "boolean":
+        return value if isinstance(value, bool) else str(value).strip().lower() == "true"
+    if kind in ("integer", "number"):
+        return (int if kind == "integer" else float)(value)
+    return value
+
+
 def _said(trace, purpose: str, owner: dict | None) -> dict:
     """What `_about` says of a memory call, as a dict, read on the thread that asks."""
     from . import feeds
@@ -654,25 +759,31 @@ class PlanBusy(RuntimeError):
 
 
 async def _generate_plan(model: str, instructions: str, text: str, schema: dict, effort: str, use: str,
-                         said: dict, timeout: float) -> tuple[dict, dict, str]:
+                         said: dict, timeout: float, way: str = PLAN_BACKEND) -> tuple[dict, dict, str]:
     """The same structured answer, asked of Claude Code on the subscription (`llm.ask_claude_code`): Claude
     Code's print mode has no schema of its own, so the schema goes in the instructions and the one JSON object
     is read from the answer. Raises when Claude Code cannot answer (its plan's limit, no sign-in), and is never
     tried on the per-use API instead."""
-    from .. import llm
+    from .. import codex_plan, llm
 
     system = (instructions + "\n\nAnswer with one JSON object and nothing else, no code fence, held to this "
               "JSON schema:\n" + json.dumps(schema, ensure_ascii=False))
     try:
-        got = await llm.ask_claude_code(model, effort or "", system=system, messages=text, timeout=timeout, use=use,
-                                        subject=said.get("subject") or "", said=said)
+        if way == CODEX_BACKEND:
+            got = await codex_plan.ask(model, system=system, messages=text, timeout=timeout, use=use,
+                                       subject=said.get("subject") or "", said=said, effort=effort or "",
+                                       why="memory's reading asks it first")
+        else:
+            got = await llm.ask_claude_code(model, effort or "", system=system, messages=text, timeout=timeout,
+                                            use=use, subject=said.get("subject") or "", said=said)
     except llm.Cannot as exc:
         raise PlanBusy(str(exc)) from exc
     if llm.refused(got):
-        raise RuntimeError(f"{model} declined to answer on Claude Code")
+        raise RuntimeError(f"{model} declined to answer on the plan")
     parsed = _json_in(got.text)
     if not parsed:
-        raise RuntimeError(f"{model} on Claude Code gave no JSON object")
+        raise RuntimeError(f"{got.model or model} on the plan gave no JSON object")
+    parsed = held_to(schema, parsed)
     u = got.usage or {}
     usage = {"input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
              "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
@@ -680,29 +791,33 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
     return parsed, usage, got.model or model
 
 
-#: Memory's questions to the owner's Claude plan in a day, at most, unless the dataset's own number says otherwise
-#: (`plan_calls_per_day`): past it, memory's work waits for the next day, so it never crowds out the owner's own
-#: use of the plan (task 85, item 4). The judge and the held-out test are not counted against it.
-PLAN_CALLS_PER_DAY = 1500
-_plan_count: dict = {"at": 0.0, "n": 0}
+#: Memory's questions to each of the owner's plans in a day, at most: past it, memory's work waits for the next day,
+#: so it never crowds out the owner's own use of the plan (task 85, item 4), however little the plan says of its
+#: limits. Fewer on the Claude plan, where one of Sonnet's readings is a larger share and chats and jobs run. The
+#: judge and the held-out test are not counted against it.
+PLAN_CALLS_PER_DAY = {CODEX_BACKEND: 1500, PLAN_BACKEND: 300}
+_plan_count: dict = {}
 
 
-def _plan_room(use: str, ceiling: int) -> None:
-    """Raise `PlanBusy` when memory has asked the plan `ceiling` times in the last 24 hours."""
+def _plan_room(use: str, way: str) -> None:
+    """Raise `PlanBusy` when memory has asked this plan its ceiling of times in the last 24 hours."""
+    ceiling = PLAN_CALLS_PER_DAY[way]
     if use in ("synapse_judge", "synapse_heldout") or ceiling <= 0:
         return
     now = time.time()
-    if now - _plan_count["at"] > 300:
+    count = _plan_count.setdefault(way, {"at": 0.0, "n": 0})
+    if now - count["at"] > 300:
         from . import db as _db
 
-        _plan_count["n"] = int(_db.value(
-            "SELECT count(*) FROM llm_requests WHERE endpoint IN ('claude_code', 'codex') AND purpose LIKE 'synapse%%' "
-            "AND purpose NOT IN ('synapse_judge', 'synapse_heldout') AND started_at > %s", (now - 86400,)) or 0)
-        _plan_count["at"] = now
-    if _plan_count["n"] >= ceiling:
-        raise PlanBusy(f"memory has asked the Claude plan {_plan_count['n']} times in a day, its ceiling of "
+        count["n"] = int(_db.value(
+            "SELECT count(*) FROM llm_requests WHERE endpoint = %s AND purpose LIKE 'synapse%%' "
+            "AND purpose NOT IN ('synapse_judge', 'synapse_heldout') AND started_at > %s", (way, now - 86400)) or 0)
+        count["at"] = now
+    if count["n"] >= ceiling:
+        name = "ChatGPT" if way == CODEX_BACKEND else "Claude"
+        raise PlanBusy(f"memory has asked the {name} plan {count['n']} times in a day, its ceiling of "
                        f"{ceiling}; its work waits so the owner's own use of the plan is not crowded out")
-    _plan_count["n"] += 1
+    count["n"] += 1
 
 
 def backend_of(model: str) -> str:
@@ -724,14 +839,31 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
     on the subscription here rather than of the per-use API (`modeldefaults.on_claude_code`; Petar,
     20 December 2026, task 182): it then goes there, costs $0, and is never sent to the API instead
     when the plan cannot answer (`_generate_plan`)."""
-    if effort is None:
-        from .. import modelstandard
+    from .. import modeldefaults, modelstandard
 
+    if not use:
+        # The Models page's use for this purpose, so a use marked to run on the owner's plan does wherever it is
+        # asked from (task 85, item 4).
+        use = modeldefaults.use_of(f"synapse_{purpose}")
+    began = time.time()
+    ways: list[str] = []
+    if use and modeldefaults.BY_ID[use].plan_reads:
+        given = model
+        model, ways = _reader(use, owner, model)
+        if ways:
+            effort = modeldefaults.READS_EFFORT
+        elif not model:
+            raise NoKey("no plan is signed in and there is no key here for memory to read with")
+        elif model != given:
+            effort = None
+    elif use:
+        ways = roads(use, owner, model)
+    if effort is None:
         effort = modelstandard.effort(model)
         effort = "" if effort == "none" and is_claude(model) else effort
     from . import openai_batch
 
-    lane = openai_batch.lane_for(purpose, model)
+    lane = openai_batch.lane_for(purpose, model) if not ways else None
     if lane is not None:
         # Work nobody waits for, gathered into a batch at half the price (`openai_batch.Lane`, task 182);
         # what the batch does not answer is asked at once below.
@@ -741,32 +873,24 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
         if got is not None:
             return got
     timeout = GENERATE_LIMIT if timeout is None else timeout
-    began = time.time()
-    if not use:
-        # The Models page's use for this purpose, so a use marked to run on the owner's plan does wherever it is
-        # asked from (task 85, item 4).
-        from .. import modeldefaults
-
-        use = modeldefaults.use_of(f"synapse_{purpose}")
-    plan = bool(use) and on_plan(use, (owner or {}).get("org_id"), model)
+    plan = bool(ways)
     try:
         if plan:
-            _plan_room(use, PLAN_CALLS_PER_DAY)
-            parsed, usage, served = run(_generate_plan(model, instructions, text, schema, effort, use,
-                                                       _said(trace, purpose, owner), timeout), timeout + 30)
+            parsed, usage, served = _on_a_plan(ways, model, instructions, text, schema, effort or "", use,
+                                               _said(trace, purpose, owner), timeout)
         else:
             parsed, usage, served = run(_generate(model, instructions, text, schema, name, effort, max_tokens,
                                                   _about(trace, purpose, owner), cache_key), timeout)
     except Exception as exc:
         if trace is not None:
-            trace.call(kind="generate", purpose=purpose, backend=backend_of(model), model=model,
-                       ms=int((time.time() - began) * 1000), items=items, ok=False,
+            trace.call(kind="generate", purpose=purpose, backend=ways[0] if plan else backend_of(model),
+                       model=model or "", ms=int((time.time() - began) * 1000), items=items, ok=False,
                        error=f"{type(exc).__name__}: {exc}")
         raise
     ms, cost = int((time.time() - began) * 1000), 0.0 if plan else price(usage, model)
     if trace is not None:
         trace.call(kind="generate", purpose=purpose,
-                   backend=(usage.get("plan") or PLAN_BACKEND) if plan else backend_of(model), model=model,
+                   backend=(usage.get("plan") or PLAN_BACKEND) if plan else backend_of(model), model=model or served,
                    version=served,
                    ms=ms, tokens_in=usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0),
                    tokens_out=usage.get("output_tokens", 0), cost=cost, items=items)
