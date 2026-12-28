@@ -13,7 +13,7 @@ import { showStop, stillSpeaking } from 'app/transcript.js';
 import { CARDS, goToAddress, showConflictCard } from 'app/cards.js';
 import { taskRecs } from 'app/tasks.js';
 import 'app/attachments.js';
-import { FOLD_GAP, foldBox, sbSet, typingHere } from 'app/controls.js';
+import { FOLD_GAP, foldBox, menuRowTop, sbSet, typingHere } from 'app/controls.js';
 import { ORB_SOUND, orbSoundArrived, orbSoundSync, wireOrbSound } from 'app/orb_sound.js';
 import { orbUsageOpen, orbUsageShow, orbUsageUp, wireOrbUsage } from 'app/orb_costs.js';
 import { orbPanelOpen, orbPanelPaint, orbPanelShow, wireOrbPanel } from 'app/orb_panel.js';
@@ -2850,17 +2850,17 @@ function orbTarget(state) {
      app/controls.js still keeps it clear of the box as the box grows and
      rides up over the keyboard, so this reads its place rather than working
      it out a second time. Open, the navigation is the circle grown into a
-     row across the drawer, its end cap round the very same centre. */
+     row across the foot of the drawer (`menuRowTop`). */
   var fold = orbMenuButton() && $('sidebarToggle'), f = fold ? fold.getBoundingClientRect() : null;
   if (f && f.width) {
-    var cx = f.left + f.width / 2, cy = f.top + f.height / 2;
+    var cx = f.left + f.width / 2;
     if (state === 'menu') {
-      // Higher by as much as `placeFold` says the row needs to clear the foot.
-      cy -= parseFloat(fold.getAttribute('data-menu-lift') || '') || 0;
+      // At the foot of the menu, however high the text box has pushed the circle.
+      var rowTop = menuRowTop(f.height);
       var nav = $('tasksPanel'), right = nav ? parseFloat(getComputedStyle(nav).width) : window.innerWidth * 0.78;
       // As far in from the drawer's right hand edge as from the screen's left.
       var rowH = orbRowHeight(f.height), half = rowH / 2, x = cx - half;
-      return { x: x, y: cy - half, w: Math.max(rowH, right - 2 * x), h: rowH };
+      return { x: x, y: rowTop === null ? f.top + f.height / 2 - half : rowTop, w: Math.max(rowH, right - 2 * x), h: rowH };
     }
     /* Shut, on a phone, the circle stands on the text box's own top edge,
        read straight off the box on every frame it moves, rather than off the
@@ -3054,6 +3054,8 @@ function orbMove(ts) {
     return;
   }
   var e = a.ease(k);
+  // The menu's foot, or the text box, may still be moving as a keyboard goes: it lands where they are.
+  if (a.menu) a.to = orbTarget(ORBX.state);
   // Where it goes, and how big it gets on the way, are one curve, except
   // across the screen to the menu and back (`cross` above): the left edge
   // travels while the size holds, then the size changes while the place
@@ -3249,6 +3251,32 @@ function orbExpand(open) {
   return true;
 }
 
+/* The button just pressed glides away from under the finger, so for a moment the spot it left takes the
+   press itself: a quick second tap there is neither a link of the menu nor the text box. It lies under
+   the orb's own box, so where the button ends up on that same spot it is pressed as ever. */
+var ORB_GUARD_MS = 600;
+function orbGuard() {
+  var layer = $('orbLayer'), box = $('orbBox');
+  if (!layer || !box || !box.offsetWidth) return;
+  var old = layer.querySelector('.orb-guard');
+  if (old) old.remove();
+  var guard = el('div', 'orb-guard'), size = Math.min(box.offsetWidth, box.offsetHeight), down = false, over = false;
+  guard.setAttribute('aria-hidden', 'true');
+  guard.style.left = box.offsetLeft + 'px';
+  guard.style.top = box.offsetTop + 'px';
+  guard.style.width = guard.style.height = size + 'px';
+  // A press begun on it ends on it, or the click after it would be given to what is underneath.
+  guard.addEventListener('pointerdown', function () { down = true; });
+  var up = function () { down = false; if (over) setTimeout(function () { guard.remove(); }, 60); };
+  guard.addEventListener('pointerup', up);
+  guard.addEventListener('pointercancel', up);
+  // It listens for the click itself: a phone gives a tap on something that does not to the nearest thing
+  // that does, which is the very link it stands over.
+  guard.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
+  layer.insertBefore(guard, layer.firstChild);
+  setTimeout(function () { over = true; if (!down) guard.remove(); }, ORB_GUARD_MS);
+}
+
 /* The navigation, opened or closed as a drawer, from whatever way it was
    asked for: the circle, its cross, the page beside it, Escape, Back, a link
    followed, or the key. The circle grows into the row at the foot of the
@@ -3273,6 +3301,7 @@ function orbMenu(on, silent) {
     active = document.activeElement;
   }
   ORBX.menu = on;
+  if (!silent) orbGuard();
   orbPlace(orbWanted(), silent);
   orbOpenSays();
   // The button that had the focus is the one that just went: it goes to the
@@ -3512,13 +3541,13 @@ wireOrbPanel();
     var watch = new ResizeObserver(follow);
     // The menu button too, which the circle sits on: anything that ever takes
     // it off the page or gives it back changes its size from or to nothing.
-    ['app', 'transcript', 'composer', 'sbFoot', 'sidebarToggle'].forEach(function (id) { if ($(id)) watch.observe($(id)); });
+    ['app', 'transcript', 'composer', 'sbFoot', 'sbUnder', 'sidebarToggle'].forEach(function (id) { if ($(id)) watch.observe($(id)); });
   }
   // On a phone the circle is where the menu button is kept, which
   // `placeFold` moves up and down with the text box by its style alone.
   if (window.MutationObserver && $('sidebarToggle')) {
     new MutationObserver(function () { ORBX.dirty = true; }).observe($('sidebarToggle'), {
-      attributes: true, attributeFilter: ['style', 'data-menu-lift'],
+      attributes: true, attributeFilter: ['style'],
     });
   }
   // And on a phone the square itself moves a row down while the

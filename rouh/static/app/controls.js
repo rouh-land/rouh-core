@@ -2596,16 +2596,12 @@ growInput();
    The one measurement corrects itself against where the button really
    landed, so it is right whatever the page is fixed to.
 
-   The open drawer is measured exactly as the page under it is, so the cross
-   that closes it is the button that opened it, in the same spot. Until
-   1 October 2026 the drawer put it back at the stylesheet's corner, lower
-   down, with the person's name under it; Petar: "make the close button of
-   the navigation to be in the exact same place as the open navigation
-   button. Everything in there should move up above the close button." So
-   how far the drawer's links have to stop above its foot, for the button
-   and its gap to fit between them, is handed to the stylesheet as
-   `--fold-nav-room`. The person's name stays at the very foot, under the
-   button ("Profile should remain on the bottom of the sidebar though"). */
+   The open drawer has a place of its own (`menuRowTop`): its row, and Chats, Robot and Feedback under
+   it, rest at the foot just above the person's name, whatever the box holds. From 1 October to
+   28 December 2026 the cross stood where the button had been, so a draft or a file in the box lifted
+   the row with it, left a black gap under it and took the room from the links. Petar, 28 December 2026:
+   "breaking this consistency of the open/close location and always shifting the close and chat rows to
+   the bottom". The orb glides between the two places instead (`orbPlace` in app/orb.js). */
 var FOLD_GAP = 8;
 /* The text box the circle stands on, on a phone: the first one at the foot of
    a conversation that is on the screen. `orbTarget` in app/orb.js reads it as
@@ -2621,7 +2617,29 @@ function foldBox() {
   }
   return box;
 }
+/* How far the menu's last line, Chats, Robot and Feedback, stands off the person's row under it, and
+   how far under the orb's row it hangs. */
+var MENU_AIR = 4, MENU_UNDER_GAP = 2;
+/* The top of the row the orb grows into in the open menu, measured up from the person's row at its foot.
+   `circle` is the height of the menu button. Null while there is no menu to measure. */
+/** @param {number} circle @returns {number | null} */
+function menuRowTop(circle) {
+  var foot = $('sbFoot'), under = $('sbUnder'), fr = foot && foot.getBoundingClientRect();
+  if (!fr || !fr.height || !circle) return null;
+  var uh = under ? under.getBoundingClientRect().height : 0;
+  return Math.round(fr.top - MENU_AIR - uh - MENU_UNDER_GAP - orbRowHeight(circle));
+}
+/* What the stylesheet needs of it: how far the links stop above the person's row (`--fold-nav-room`),
+   and where the line under the orb's row hangs (`--fold-under-top`). */
+function placeMenu() {
+  var btn = $('sidebarToggle'), app = /** @type {HTMLElement} */ (document.querySelector('.app')), foot = $('sbFoot');
+  var circle = btn ? btn.offsetHeight : 0, top = menuRowTop(circle);
+  if (top === null || !app || !foot) return;
+  app.style.setProperty('--fold-nav-room', Math.max(0, Math.round(foot.getBoundingClientRect().top - top + FOLD_GAP)) + 'px');
+  app.style.setProperty('--fold-under-top', top + orbRowHeight(circle) + MENU_UNDER_GAP + 'px');
+}
 function placeFold() {
+  placeMenu();
   var btn = $('sidebarToggle'), app = /** @type {HTMLElement} */ (document.querySelector('.app'));
   if (!btn || !app) return;
   // Hidden - the Gene therapy sheet takes it off the page - it has no box to
@@ -2668,31 +2686,6 @@ function placeFold() {
     var docked = app.classList.contains('fold-docked');
     if (off >= 0.5 || (docked && off <= -0.5)) btn.style.bottom = Math.max(0, Math.round(now + off)) + 'px';
   }
-  var foot = $('sbFoot'), fr = foot && foot.getBoundingClientRect();
-  if (fr && fr.height > 0) {
-    // Wherever the navigation is a drawer what stands there in it, open, is
-    // the orb's row, taller than the circle and round the same centre.
-    var br = btn.getBoundingClientRect(), row = SB.size !== 'wide';
-    var half = row ? orbRowHeight(br.height) / 2 : br.height / 2;
-    var top = br.top + br.height / 2 - half;
-    /* Right on top of a one-line text box, the circle is low enough that the
-       row it opens into, and the line under it, would run into the person's
-       name at the foot: the row then opens that much higher, the circle rising
-       into it as the drawer comes in (`orbTarget` in app/orb.js reads it). */
-    var lift = 0;
-    if (row) {
-      var under = /** @type {HTMLElement | null} */ (document.querySelector('.sb-under'));
-      var uh = under ? under.getBoundingClientRect().height : 0;
-      lift = Math.max(0, Math.round(top + 2 * half + 2 + uh + 4 - fr.top));
-      top -= lift;
-    }
-    if (btn.getAttribute('data-menu-lift') !== String(lift)) btn.setAttribute('data-menu-lift', String(lift));
-    var room = Math.max(0, Math.round(fr.top - top + FOLD_GAP));
-    app.style.setProperty('--fold-nav-room', room + 'px');
-    // And under the row, Rouh and Gene therapy side by side on one line
-    // (`.sb-under` in app.css), in the room between it and the person's name.
-    if (row) app.style.setProperty('--fold-under-top', Math.round(top + 2 * half + 2) + 'px');
-  }
 }
 var foldQueued = false;
 function queueFold() {
@@ -2708,6 +2701,22 @@ if (window.visualViewport) {
 if (window.ResizeObserver) {
   var foldWatch = new ResizeObserver(queueFold);
   document.querySelectorAll('.col-chat .composer').forEach(function (c) { foldWatch.observe(c); });
+  ['sbFoot', 'sbUnder'].forEach(function (id) { if ($(id)) foldWatch.observe($(id)); });
+  // The height the menu's links have, less whatever else stands in the column with them (a tip above
+  // them), for a list that scrolls by itself among them (Active's): `--menu-room`.
+  var menuBody = /** @type {HTMLElement | null} */ (document.querySelector('.sb-body')), menuNav = $('sbNav');
+  var menuGrid = menuNav && /** @type {HTMLElement | null} */ (menuNav.querySelector('.sb-navgrid'));
+  if (menuBody && menuNav && menuGrid) {
+    var menuRoom = function () {
+      var app = /** @type {HTMLElement} */ (document.querySelector('.app'));
+      // Only the open menu ends its links above the row; shut, there is nothing to fit.
+      if (!menuBody.clientHeight || app.getAttribute('data-sb') === 'shut') return;
+      app.style.setProperty('--menu-room', menuBody.clientHeight - (menuNav.offsetHeight - menuGrid.offsetHeight) + 'px');
+    };
+    var menuWatch = new ResizeObserver(menuRoom);
+    menuWatch.observe(menuBody);
+    menuWatch.observe(menuNav);
+  }
 }
 // Which pane is showing, the drawer opening,
 // the Gene therapy sheet and board closing and giving the button back: each
@@ -3323,7 +3332,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { boxAt, macApp, replyPickSend, foldBox, footRoom, FOLD_GAP, typingHere, boxBack, boxComing, boxFit, boxGive, boxGo, boxHold, boxWhose, boxWords, BOX_NEW, boxSent, sendUploaded, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { boxAt, macApp, replyPickSend, foldBox, footRoom, FOLD_GAP, menuRowTop, typingHere, boxBack, boxComing, boxFit, boxGive, boxGo, boxHold, boxWhose, boxWords, BOX_NEW, boxSent, sendUploaded, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

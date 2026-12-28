@@ -43,15 +43,17 @@
   /* The Control room's panel beside the rail, where any group's links stand (since 13 December
      2026). Its list scrolls inside it, so the rail never moves. */
   display: flex; flex-direction: column;
-  min-width: 0;
+  min-width: 0; box-sizing: border-box;
+  /* As tall as the links have room for (`--menu-room`, app/controls.js) less the 12 px of air round it, so
+     the end of the list and History under it are never behind the orb's row. */
+  max-height: max(200px, calc(var(--menu-room, 60vh) - 12px));
   padding: 0 0 4px;
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--line-soft);
 }
 /* History, the group's one link, small under the last slot (Petar, 15 December 2026: "I like the
    history below the content for the active page"). */
 .crr-foot {
-  display: flex; align-items: center; gap: 8px;
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
   min-height: 36px;
   padding: 4px 0 0;
 }
@@ -80,13 +82,13 @@
   font-size: 12.5px; line-height: 1.45; color: var(--dim);
 }
 
-/* The list: its own scroller, capped so the navigation under it stays in view at 18 slots. */
+/* The list: its own scroller, in what the section has left after History. At its end a finger goes on
+   to scroll the menu round it (no `overscroll-behavior` here; `.sb-body` keeps it off the page). */
 .crr-slots {
   list-style: none; margin: 0; padding: 0;
   display: flex; flex-direction: column; gap: 2px;
   flex: 0 1 auto; min-height: 0;
-  max-height: min(46vh, 440px);
-  overflow-y: auto; overscroll-behavior: contain;
+  overflow-y: auto;
   scrollbar-width: thin;
 }
 .crr-slot {
@@ -214,13 +216,14 @@
 @media (hover: none), (max-width: 899px) { .crr-dots { opacity: 1; } }
 
 .crr-more {
-  align-self: center;
-  margin: 4px 0 0;
+  margin-left: auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: 4px 12px;
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--panel); color: var(--text);
   font: inherit; font-size: 12px; cursor: pointer;
 }
+@media (pointer: coarse) { .crr-more { min-height: 44px; } }
 
 /* ---------------------------------------------------------------- the Active bar, on a desk */
 /* The menu shut on a desk leaves Active's slots down the left edge (app/controlslots.js,

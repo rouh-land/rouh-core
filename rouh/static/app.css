@@ -2351,13 +2351,9 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
    scroller on the canvas pane gets room at its end, so its last card can be
    brought out from under it.
 
-   The open drawer leaves the button exactly where it was, so the cross that
-   closes it is where the button that opened it was. The links end above it
-   and the person's name and the statuses stay at the very foot of the
-   drawer, under it, as they are at a desk; Petar, 1 October 2026: "Profile
-   should remain on the bottom of the sidebar though". `--fold-nav-room` is
-   how far the links have to stop above the foot for that, measured by
-   `placeFold`.
+   The open drawer keeps nothing of that height: its row, and the line under it, rest at the foot just
+   above the person's name whatever the box holds (`menuRowTop`), and the links end above them.
+   `--fold-nav-room` is how far above the foot that is, measured by `placeMenu`.
 
    A run's page keeps its message box at the very foot of the screen, and the
    button floats over the run's words above it rather than the box being
@@ -10591,7 +10587,7 @@ a.att-name:hover { text-decoration: underline; }
   :where(body > *), body::before, body::after { visibility: visible; }
   body > .app { position: relative; }
   .orb-layer { visibility: hidden; }
-  .orb-box, .orb-layer > .nt-orb-dot, .orb-layer > .orb-plug-corner, .orb-layer > .orb-cost { visibility: visible; }
+  .orb-box, .orb-guard, .orb-layer > .nt-orb-dot, .orb-layer > .orb-plug-corner, .orb-layer > .orb-cost { visibility: visible; }
   .gt-drawer { visibility: hidden; }
 }
 
@@ -11807,10 +11803,9 @@ button.tc-fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 7p
    gesture away.
 
    Open, the circle grows into a row pinned across the foot of the drawer,
-   level with where it was: not one of the links and never scrolled with
-   them, the one thing in the menu that is above all the rest of it. The
-   cross that closes it is where the circle was, so the finger that opened
-   the menu closes it from the same spot. The rest of the row is the live
+   gliding down to it when a draft or a file had pushed it up: not one of
+   the links and never scrolled with them, the one thing in the menu that
+   is above all the rest of it. The rest of the row is the live
    orb seen through a slit one row high, with what is running written over
    it; pressed, it opens the orb over the whole screen. The drawer slides in
    while the circle grows, and out while it shrinks, both in 250 ms (the
@@ -11853,6 +11848,8 @@ button.tc-fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 7p
 /* The ring round the circle is the circle's; on its way to and from the
    row it would be drawn round the middle of the pill. */
 .orb-box.moving .orb-ring { display: none; }
+/* The spot the button just left, for the moment of its glide (`orbGuard` in app/orb.js). */
+.orb-guard { position: absolute; pointer-events: auto; cursor: pointer; touch-action: none; }
 /* Every move of a finger on the circle is the page's own, because a
    drag in any direction carries it along (`flick` in app/orb.js); there is
    nothing under a fixed circle for it to scroll. */
@@ -11907,7 +11904,7 @@ button.tc-fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 7p
 .app .sb-foot { padding-left: var(--sb-pad); }
 /* Rouh and Gene therapy hang just under the orb's row, in the room between it
    and the person's name, where the text box is with the drawer shut
-   (`--fold-under-top`, from `placeFold`), as the two halves of one line at
+   (`--fold-under-top`, from `placeMenu`), as the two halves of one line at
    every height. They went one under the other wherever the room held two
    rows until 12 October 2026, so a desk had them on two lines and a phone
    on one; Petar: "Rouh/gene therapy on the same line". */
@@ -11921,9 +11918,11 @@ button.tc-fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 7p
   grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px;
 }
 .sb-under .sb-row { padding-inline: 8px; gap: 8px; }
+@media (max-width: 400px) { .sb-under { gap: 2px; } .sb-under .sb-row { padding-inline: 7px; gap: 6px; font-size: 14px; } }
+@media (max-width: 370px) { .sb-under .sb-row { padding-inline: 5px; gap: 5px; font-size: 13px; } }
 /* The links end above the row and scroll above it, and never past it or
    under it: the room for the row is kept below the scroller rather than at
-   the end of what it scrolls (`--fold-nav-room`, from `placeFold`). The
+   the end of what it scrolls (`--fold-nav-room`, from `placeMenu`). The
    person's name stays at the very foot, under the row. */
 .app[data-sb="over"] .sb-nav { padding-bottom: 8px; }
 .app[data-sb="over"] .sb-body { margin-bottom: var(--fold-nav-room, calc(var(--fold-air) - 8px)); }

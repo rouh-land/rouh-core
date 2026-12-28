@@ -2412,6 +2412,7 @@ function slotOf(node) {
       Array.prototype.forEach.call(list.children, function (li) { li.classList.remove('drop-over', 'dragging'); });
     });
     list.addEventListener('scroll', moreBelow, { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(function () { moreBelow(); }).observe(list);
   }
   aheadWire(list);
   aheadWire(strip);

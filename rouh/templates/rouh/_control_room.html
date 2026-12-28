@@ -9,12 +9,13 @@
      from here." A chat or a task is put in from its own page, by its Control room button. {% endcomment %}
   <p class="crr-empty" id="crRoomEmpty" hidden>Make a chat or task active from its own page or its ⋯ menu.</p>
   <ol class="crr-slots" id="crRoomSlots" aria-label="Slots"></ol>
-  <button class="crr-more" id="crRoomMore" type="button" hidden></button>
   {% comment %} History under the last slot, small: Petar, 15 December 2026, on his phone, drew it
      down from the top right to below the list, "Ultimately, I think I like the history below the
      content for the active page." (On 14 December it had gone up to the top right, where the
      "1 your turn · 1 working" line was; that line stays gone, the counts are on the rail's Active
-     box.) The rows are the group's genes, drawn here rather than after the section (index.html). {% endcomment %}
+     box.) The rows are the group's genes, drawn here rather than after the section (index.html).
+     How many more are below stands on the same line, so the list keeps its height as it comes and goes. {% endcomment %}
   <div class="crr-foot">{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}
+    <button class="crr-more" id="crRoomMore" type="button" hidden></button>
   </div>
 </section>
