@@ -6,6 +6,21 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.33.1 - 28 December 2026
+
+Commit `f2906ebe4f99`.
+
+- The stack test checks the Birthdays page
+
+## Rouh 1.33.0 - 28 December 2026
+
+Commit `eb896744a0d0`. Changes the database: a Rouh saves a copy of it first.
+
+- Birthdays: people kept only in Rouh count too, and finished present ideas survive a restart
+- Birthdays: a ready message for each person who matters, and present ideas for the family
+- Changelog: Rouh 1.32.39 [skip ci]
+- README: hosted Rouh is from EUR 52 a month
+
 ## Rouh 1.32.39 - 27 December 2026
 
 Commit `84063b75c974`.
