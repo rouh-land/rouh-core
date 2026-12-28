@@ -81,7 +81,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import NamedTuple
 
-from . import attachments, citing, clock, decisions, events, plan_lines, turnmarks, untrusted, uploads
+from . import attachments, citing, clock, decisions, events, plan_lines, telegram_bot, turnmarks, untrusted, uploads
 from . import telegram as tg
 from . import telegram_forks as tf
 
@@ -881,6 +881,9 @@ class PhoneChat:
                         log.info("telegram: not set up (%s), so nothing is read",
                                  self.telegram.path)
                         said_idle = True
+                    else:
+                        # Not at the first look, which may come before the kept keys can be read.
+                        await telegram_bot.tell_gone()
                     await asyncio.sleep(IDLE_SECONDS)
                     continue
                 if said_idle:
@@ -888,6 +891,7 @@ class PhoneChat:
                     said_idle = False
                 await self._menus()
                 await self._round()
+                await asyncio.to_thread(telegram_bot.worked)
                 if misses:
                     log.info("telegram: reading again, after %d failure(s)", misses)
                 misses = 0
@@ -901,6 +905,9 @@ class PhoneChat:
                        if exc.status == 409 else "")
                 log.warning("telegram: the messages could not be read: %s%s Trying again "
                             "in %.0fs.", exc, why, wait)
+                if exc.status in (401, 404) and misses > 1:
+                    with contextlib.suppress(Exception):
+                        await telegram_bot.tell_gone(refused=True)
                 await asyncio.sleep(wait)
             except tg.NotSetUp:
                 await asyncio.sleep(IDLE_SECONDS)

@@ -11,6 +11,7 @@ module of its subject; its name, what it proves and whether it needs the databas
 - `own_pages.py`: a page framed on the canvas.
 - `own_trials.py`: the testers.
 - `own_mail.py`: the mail Rouh sends.
+- `own_telegram.py`: the Telegram bot's key, and whom Rouh writes to there.
 
 Those modules register nothing themselves: a check that is not listed here does not run. A new one
 is written in its subject's module and listed here in the same commit. (`own_push.py` is not one of
@@ -34,6 +35,7 @@ from .own_notices import (
     undo_points_are_quiet,
 )
 from .own_pages import page_has_what_it_starts_with, page_pictures_linked, page_video_linked
+from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
 from .own_tasks import made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
 from .own_trials import (
     trials_numbers_never_reused, trials_one_request_one_job, trials_pause_holds_back_only_automatic,
@@ -119,6 +121,16 @@ _own(beats_page_reads_approvals_and_cap,
 _own(one_thing_picker_reads, "the morning brief's focus picker is offered the projects",
      "the one thing's picker is handed every category, task and step at any depth out of the "
      "task browser's own rows, rather than told the projects could not be read", needs_db=True)
+
+_own(telegram_key_in_every_copy, "the Telegram bot's key comes back with a restore",
+     "a bot whose key is only in the core's file is carried, sealed, into the database every backup holds, "
+     "so it works with the file gone; and one that worked and is gone is told to the owner once",
+     needs_db=True)
+
+_own(telegram_only_to_linked, "Rouh writes on Telegram only to the owner and to linked contacts",
+     "send_telegram reaches a trusted contact only when the owner's own turn asks, only at the account "
+     "they linked and the owner confirmed, once, through the one outbox, as a row of What Rouh did",
+     needs_db=True)
 
 _own(server_starts, "Rouh's server starts and answers",
      "Rouh's server comes up on this base and its health page says ok", needs_db=True)

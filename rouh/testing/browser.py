@@ -438,7 +438,8 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         # a message go out writes its own file and starts
         # `rouh/testing/fake_telegram.py` in front of it.
         ROUH_TELEGRAM_FILE=str(root / "no-telegram.json"),
-        ROUH_TELEGRAM_API_BASE="http://127.0.0.1:1/no-telegram",
+        # ROUH_TEST_TELEGRAM_API points a world at one.
+        ROUH_TELEGRAM_API_BASE=os.environ.get("ROUH_TEST_TELEGRAM_API", "http://127.0.0.1:1/no-telegram"),
         # A person's own Telegram account, which makes a group for each fork
         # (`rouh/telegram_account.py`): the stand-in's side of it, at an
         # address that answers nothing unless a test starts the stand-in and

@@ -40,6 +40,7 @@ The status-truth check and the reply risk check are gone, and since D18 so is th
 
 **D5, one outbox per case.**
 `rouh/mail_outbox.py` is the only code that sends to a contact.
+A Telegram message the owner asks for in a chat, which belongs to no case, goes through it too (`to_contact`, kind `asked`): only to a linked and confirmed account, and the same words once a day.
 Each message is a row keyed by case, attempt, kind and channel, claimed before it goes, so it goes once.
 What a case sends is D18's: the gate's first message, one per batch of the owner's decisions, one when the work raised what waits for the owner, and each started ask's work's own result.
 A message that says where the asks stand goes only when that changed since the last one, or the owner's own words started the attempt; never the same words twice.

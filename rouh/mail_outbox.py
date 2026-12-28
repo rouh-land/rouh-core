@@ -55,10 +55,12 @@ log = logging.getLogger("rouh.mail_outbox")
 ACK, REPLY, STATUS, FOLLOW_UP, LINK = "ack", "reply", "status", "follow_up", "link"
 #: A Clockwork item of theirs, due (`send_item`, Petar, 12 October 2026).
 CLOCKWORK = "clockwork"
+#: A Telegram message to a trusted contact the owner asked for in a chat (`to_contact`, 28 December 2026).
+ASKED = "asked"
 #: The gate's messages (D18): what was started and what waits, and a batch of the owner's
 #: decisions; and what a started ask's work sent back for them.
 GATE, DECIDED, RESULT = "gate", "decided", "result"
-KINDS = (ACK, REPLY, STATUS, FOLLOW_UP, LINK, CLOCKWORK, GATE, DECIDED, RESULT)
+KINDS = (ACK, REPLY, STATUS, FOLLOW_UP, LINK, CLOCKWORK, ASKED, GATE, DECIDED, RESULT)
 #: What a case may send through `send`.
 CASE_KINDS = (ACK, REPLY, STATUS, FOLLOW_UP, GATE, DECIDED, RESULT)
 #: The messages that say where the asks stand: a new one goes only when that changed.
@@ -77,7 +79,7 @@ HELD_SAID = "The answer is written and waits to go: it goes by itself when it ca
 #: What each kind is called on the case page.
 KIND_WORDS = {ACK: "Acknowledgement", REPLY: "Reply", STATUS: "Where their requests stand",
               FOLLOW_UP: "Follow-up, at your word", LINK: "Telegram link note",
-              CLOCKWORK: "Clockwork item, at its time",
+              CLOCKWORK: "Clockwork item, at its time", ASKED: "A message you asked for",
               GATE: "The gate: what started and what waits",
               DECIDED: "The gate: your decisions", RESULT: "The work's result"}
 
@@ -700,27 +702,66 @@ async def link_note(telegram, user_id: str, org_id: str, tg_user_id: str, text: 
     """A note to a Telegram account about linking it to a trusted contact, which has no case
     yet (`rouh/telegram_guests.py`): the code's own words, written down like every other
     message. True when it went."""
+    text = await asyncio.to_thread(owner.say, text, user_id)
+    one = await _to_account(telegram, user_id, org_id, tg_user_id, text, kind=LINK, logged_as="guest_answer",
+                            key=f"link:{tg_user_id}:{why}:{secrets.token_hex(4)}")
+    return one.ok
+
+
+async def to_contact(telegram, who, contact, text: str, *, again: bool = False) -> Sent:
+    """A Telegram message to a trusted contact, asked for by the owner in a chat (28 December 2026), which has
+    no case: only to the account the contact linked and the owner confirmed (`trusted.Trusted.telegram`), never
+    what may not be sent (`secrets_in`), and the same words to them once a day unless `again`. Whether the
+    owner asked is the caller's to know (`telegram_guests.send_for_owner`). Never raises."""
+    from . import telegram_guests as tgg
+
+    text = str(text or "").replace("\r\n", "\n").strip()
+    linked = [t for t in (contact.telegram or []) if str(t).startswith(tgg.SENDER)]
+    if not contact.trusted or not linked:
+        return Sent("telegram", "", state="refused", error=f"{contact.name} has no Telegram account linked "
+                                                             "and confirmed.")
+    if not text:
+        return Sent("telegram", linked[0], state="refused", error="There are no words to send.")
+    text = await asyncio.to_thread(owner.say, text, who)
+    held = secrets_in(text)
+    if held:
+        return Sent("telegram", linked[0], state="refused",
+                    error="It holds what is never sent: " + "; ".join(held) + ".")
+    said = hashlib.sha256(_norm(text).encode()).hexdigest()[:16]
+    key = f"{ASKED}:{contact.id}:{said}:{time.strftime('%Y-%m-%d', time.gmtime())}"
+    # A try that did not go may be made again; one that went, or may have, only when `again` says so.
+    failed = await asyncio.to_thread(lambda: _model().objects.filter(
+        user_id=str(who.user_id), org_id=str(who.org_id), key__startswith=key, state="failed").count())
+    key += f":{secrets.token_hex(4)}" if again else f":{failed}" if failed else ""
+    return await _to_account(telegram, who.user_id, who.org_id, str(linked[0])[len(tgg.SENDER):], text,
+                             kind=ASKED, logged_as=ASKED, key=key)
+
+
+async def _to_account(telegram, user_id: str, org_id: str, tg_user_id: str, text: str, *, kind: str,
+                      key: str, logged_as: str) -> Sent:
+    """One message with no case to one Telegram account: claimed, sent, marked and written in the sent log."""
     from . import sentlog
     from . import telegram as tg
 
-    key = f"link:{tg_user_id}:{why}:{secrets.token_hex(4)}"
-    text = await asyncio.to_thread(owner.say, text, user_id)
+    to = f"telegram:{tg_user_id}"
     row = await asyncio.to_thread(
-        _claim, user_id, org_id, None, key=key, attempt=0, kind=LINK, channel="telegram",
-        to=f"telegram:{tg_user_id}", text=text, files=[], said=[])
+        _claim, user_id, org_id, None, key=key, attempt=0, kind=kind, channel="telegram",
+        to=to, text=text, files=[], said=[])
+    if row is None:
+        return Sent("telegram", to, state="refused", key=key, before=True, error="The very same words already "
+                                                                                   "went to them today.")
     ok, error, sent_id = True, "", ""
     try:
         parts = await telegram.send_parts(text, remember=False, chat=int(tg_user_id))
         sent_id = f"telegram:{tg_user_id}:{parts[-1] if parts else 0}"
     except (tg.NotSetUp, tg.NotSent, ValueError) as exc:
         ok, error = False, str(exc)
-    if row is not None:
-        await asyncio.to_thread(_mark, row, state="sent" if ok else "failed", error=error[:600],
-                                message_id=sent_id, sent_at=time.time() if ok else 0)
-    await asyncio.to_thread(sentlog.record, channel="telegram", to=f"telegram:{tg_user_id}",
-                            text=text, message_id=sent_id, case_key="", kind="guest_answer",
-                            parts=None, user_id=user_id, org_id=org_id, ok=ok, error=error)
-    return ok
+    await asyncio.to_thread(_mark, row, state="sent" if ok else "failed", error=error[:600],
+                            message_id=sent_id, sent_at=time.time() if ok else 0)
+    await asyncio.to_thread(sentlog.record, channel="telegram", to=to, text=text, message_id=sent_id,
+                            case_key="", kind=logged_as, parts=None, user_id=user_id, org_id=org_id,
+                            ok=ok, error=error)
+    return Sent("telegram", to, state="sent" if ok else "failed", message_id=sent_id, error=error, key=key)
 
 
 def last_said(user_id: str, org_id: str, case_id: int) -> list:
@@ -743,7 +784,7 @@ def views(user_id: str, org_id: str, case_id: int) -> list[dict]:
     return out
 
 
-__all__ = ["ACK", "ANSWERED", "CASE_KINDS", "CLOCKWORK", "DECIDED", "FOLLOW_UP", "GATE", "KINDS",
+__all__ = ["ACK", "ANSWERED", "ASKED", "CASE_KINDS", "CLOCKWORK", "DECIDED", "FOLLOW_UP", "GATE", "KINDS",
            "KIND_WORDS", "LINK", "NEVER", "REPLY", "RESULT", "STATED", "STATUS", "Sent",
            "channels", "item_channel", "last_said", "link_note", "rows", "secrets_in", "send",
-           "send_item", "views", "went"]
+           "send_item", "to_contact", "views", "went"]

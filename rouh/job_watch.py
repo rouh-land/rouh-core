@@ -302,8 +302,11 @@ def secrets() -> list[dict]:
     out = []
     tg = telegram.Telegram(config.telegram_file, api_base=config.telegram_api_base).configured()
     src = _where(config.telegram_file, "ROUH_TELEGRAM_BOT_TOKEN")
-    out.append(_entry("secret.telegram", "Rouh's Telegram bot", True if tg else None,
-                      f"from {src}" if tg else "no bot is set, so nothing reaches the phone: the owner sets it in Anatomy (Settings), "
+    # A key only in its file is in no copy of this Rouh, so a restore would lose it (`telegram_bot.carry_over`).
+    lone = tg and src.startswith("the file ")
+    out.append(_entry("secret.telegram", "Rouh's Telegram bot", (not lone) if tg else None,
+                      f"its key is only in {src}, which no backup carries: paste it in Anatomy (Settings), Connections, "
+                      "Telegram, and a restore brings it back" if lone else f"from {src}" if tg else "no bot is set, so nothing reaches the phone: the owner sets it in Anatomy (Settings), "
                       "Connections, Telegram (/anatomy/connections/telegram), with nothing to restart"))
     mail = mailer.ready(config)
     src = _where(config.brevo_file, "ROUH_BREVO_API_KEY")

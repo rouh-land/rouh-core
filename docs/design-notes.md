@@ -725,6 +725,9 @@ sign-in: a username and a password, on an account of your own.
   written from either side. A fork waiting for its first message and each
   fork's group are kept in the database, so a restart leaves them as they
   were (`rouh/telegram_forks.py`).
+  Since 28 December 2026 `send_telegram` also writes to a trusted contact, named in `to`, when you ask for
+  it in a chat: only to a Telegram account they linked and you confirmed, never in a turn you did not start,
+  through the one outbox (`mail_outbox.to_contact`), and as a row of What Rouh did.
   Its own bot, separate from the bot the development machine's
   `tg-ask` and the one program's phone share, which still only sends. Only
   one process may read a bot, so only the service does: every test world is
@@ -732,6 +735,9 @@ sign-in: a username and a password, on an account of your own.
   The owner sets the bot's key and the chat in Anatomy, Connections, Telegram, where they are
   checked with Telegram, sealed and used at once (`rouh/service_keys.py`, "Keys of the services",
   below); an old server's file (`ROUH_TELEGRAM_FILE`) and the settings file are read beneath it.
+  A bot whose key is only in that file is carried, sealed, into the database once it is read, where every
+  backup and restore carries it (`telegram_bot.carry_over`), and a bot that worked and is gone, or whose
+  key Telegram refuses, is told to the owner once (`telegram_bot.tell_gone`).
   With none of them Rouh says it is not set up rather than pretending it sent
   something, and reads nothing. `rouh/telegram.py` is the bot,
   `rouh/telegram_chat.py` the conversation, `rouh/telegram_forks.py` which

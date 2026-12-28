@@ -1125,8 +1125,8 @@ def _send_telegram(a):
     # The message itself on the card, because on the orb "Messaging you on
     # Telegram" is true of every one of them and so says nothing. It is its own
     # text, and it goes through `redact` and the cap like every other line.
-    said = _arg(a, "text")
-    return "Messaging you on Telegram", said
+    said, to = _arg(a, "text"), _arg(a, "to")
+    return f"Messaging {to} on Telegram" if to else "Messaging you on Telegram", said
 
 
 @_step("send_imessage")

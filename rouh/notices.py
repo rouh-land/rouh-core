@@ -86,6 +86,7 @@ URL = re.compile(r"https?://[^\s<>\"']+")
 #: What following a link is called, by where it goes in Rouh. "at least it should say
 #: 'link' or 'go to' something".
 LABELS = (
+    ("/anatomy/connections/telegram", "Set up Telegram again"),
     ("/run/", "Open the run"),
     ("/task/", "Open the task"),
     ("/project/", "Open the project"),

@@ -130,7 +130,7 @@ WORDS: dict[str, str] = {
     "remember": "remembers a fact", "forget": "forgets a fact", "list_memory": "lists what it knows", "import_agent": "imports from OpenClaw or Hermes",
     "agent_instructions": "rules for jobs", "capture_thought": "keeps a thought", "thoughts": "your thoughts",
     "new_box": "makes a box", "open_box": "opens a box", "watch_list": "your watch list", "push_notification": "notifies your phone",
-    "send_telegram": "texts your phone",
+    "send_telegram": "texts you or a linked contact",
     "remember_for_contact": "remembers for a contact",
     # Slack
     "slack_channels": "lists channels", "slack_read": "reads Slack", "slack_search": "searches Slack",

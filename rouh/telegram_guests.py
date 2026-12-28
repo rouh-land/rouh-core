@@ -296,6 +296,58 @@ def chat_of_thread(user_id: str, org_id: str, thread_id: str) -> str:
             or "")
 
 
+# --- a message the owner asks Rouh to send them ---------------------------------------
+
+
+def reachable(who) -> list:
+    """The trusted contacts Rouh's bot can write to: switched on, with their own Telegram account
+    linked and confirmed by the owner. Nobody else, ever."""
+    from .models import TelegramLink
+    from .trusted import TrustStore
+
+    if who is None:
+        return []
+    ids = [i for i in TelegramLink.objects.filter(
+        user_id=str(who.user_id), org_id=str(who.org_id), state=LINKED, contact__trusted=True)
+        .exclude(tg_user_id="").values_list("contact_id", flat=True)[:200]]
+    book = TrustStore()
+    return [c for c in (book.get(who.user_id, who.org_id, i) for i in ids) if c is not None and c.telegram]
+
+
+def reachable_said(found: list) -> str:
+    """Who can be written to, in words for the model."""
+    if not found:
+        return ("Besides ‹owner›, nobody can be written to on Telegram yet: no trusted contact has a Telegram "
+                "account linked and confirmed. ‹Owner› makes a link for one on their page in Trusted contacts.")
+    return ("On Telegram Rouh can write to ‹owner› and to " + ", ".join(sorted(c.name for c in found))
+            + ": the trusted contacts whose own Telegram account is linked and confirmed.")
+
+
+def pick(found: list, to: str):
+    """The one reachable contact `to` names: by whole name, else by every word of it, or by an address of
+    theirs. ValueError says why none, in words for the model."""
+    words = str(to or "").casefold().replace("@", " @").split()
+    name = " ".join(str(to or "").casefold().split())
+    hits = [c for c in found if c.name.casefold() == name
+            or name in [str(a).casefold() for a in c.addresses or []]]
+    hits = hits or [c for c in found if words and set(words) <= set(c.name.casefold().split())]
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        raise ValueError(f"More than one matches {to}: {', '.join(c.name for c in hits)}. Say which, by full name.")
+    raise ValueError(f"{to} is not somebody Rouh can write to on Telegram. {reachable_said(found)} "
+                     "Offer an email (send_mail) instead, or say what is missing.")
+
+
+async def send_for_owner(telegram, who, to: str, text: str, *, again: bool = False) -> tuple:
+    """A Telegram message the owner asked for, to a trusted contact: (the contact, `mail_outbox.Sent`).
+    ValueError when nobody reachable is named."""
+    from . import mail_outbox
+
+    contact = pick(await asyncio.to_thread(reachable, who), to)
+    return contact, await mail_outbox.to_contact(telegram, who, contact, text, again=again)
+
+
 # --- what the bot says to them -------------------------------------------------------
 
 CLAIMED_SAID = ("Thank you, {first}. {owner} will now confirm that this Telegram account is "

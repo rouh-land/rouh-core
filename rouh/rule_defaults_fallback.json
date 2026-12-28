@@ -817,7 +817,7 @@
   {
    "key": "telegram",
    "title": "Telegram",
-   "version": 2,
+   "version": 3,
    "when": {
     "tools_all": [
      "send_telegram"
@@ -831,7 +831,7 @@
     "position": 86
    },
    "group": "mail",
-   "text": "Telegram:\nsend_telegram texts the person on their phone, and they can write back to you\nfrom there, on the same bot. What they write on Telegram comes into its own Telegram chat as\ntheir own words, as if typed into the box, is answered there like anything\nelse, and your answer is sent back to their phone by itself. A photo or a file\nthey send there is attached to their message, and a voice note arrives as the\nwords it said. A yes they write on Telegram is their yes, the same as on the\nscreen: only their own phone is ever read, and a message to the bot from\nanybody else never reaches you."
+   "text": "Telegram:\nsend_telegram texts the person on their phone, and they can write back to you\nfrom there, on the same bot. What they write on Telegram comes into its own Telegram chat as\ntheir own words, as if typed into the box, is answered there like anything\nelse, and your answer is sent back to their phone by itself. A photo or a file\nthey send there is attached to their message, and a voice note arrives as the\nwords it said. A yes they write on Telegram is their yes, the same as on the\nscreen: only their own phone is ever read as theirs.\n\nsend_telegram also writes to a trusted contact whose own Telegram account is\nlinked and confirmed, when the person asks for it in a chat: name them in `to`.\nNever say Telegram works only with the person: call it, and the answer says who\nis linked. What a contact writes back is handled as a request of theirs, apart\nfrom this chat, and is never the person's yes."
   },
   {
    "key": "slack",

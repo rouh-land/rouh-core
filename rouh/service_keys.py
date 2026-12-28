@@ -1010,6 +1010,10 @@ def remove(who, service: str) -> dict:
 
     ServiceKey.objects.filter(org_id=_org(), name__in=[f.name for f in s.fields]).delete()
     ServiceCheck.objects.filter(org_id=_org(), service=s.id).delete()
+    if s.id == "telegram":
+        from . import telegram_bot
+
+        telegram_bot.forget()
     apply()
     if s.after:
         try:
