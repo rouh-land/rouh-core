@@ -82,7 +82,9 @@
    "core": true,
    "files": [
     "rouh/brain.py",
+    "rouh/brain_*.py",
     "rouh/runtime.py",
+    "rouh/runtime_*.py",
     "rouh/turntrace.py",
     "rouh/plan_lines.py",
     "rouh/turnrecords.py",
@@ -113,12 +115,14 @@
     "rouh/templates/rouh/gaps.html",
     "rouh/static/app/socket.js",
     "rouh/static/app/transcript.js",
+    "rouh/static/app/transcript_*.js",
     "rouh/static/app/build_wait.js",
     "rouh/build_time.py",
     "rouh/models/buildtime.py",
     "rouh/migrations/0318_build_estimate.py",
     "rouh/attachments.py",
     "rouh/static/app/attachments.js",
+    "rouh/static/app/attachments_*.js",
     "rouh/uploads.py",
     "rouh/extracting.py",
     "rouh/youtube.py",
@@ -178,6 +182,7 @@
     "rouh/picture.py",
     "rouh/citing.py",
     "rouh/pages.py",
+    "rouh/pages_*.py",
     "rouh/picturelinks.py",
     "rouh/pagestate.py",
     "rouh/pagework.py",
@@ -190,9 +195,11 @@
     "rouh/static/app.js",
     "rouh/static/app.css",
     "rouh/static/app/cards.js",
+    "rouh/static/app/cards_*.js",
     "rouh/static/app/cardblocks.js",
     "rouh/static/app/helpers.js",
     "rouh/static/app/controls.js",
+    "rouh/static/app/controls_*.js",
     "rouh/static/app/shared.js",
     "rouh/static/app/welcome.js",
     "rouh/static/app/orb.js",
@@ -200,6 +207,7 @@
     "rouh/static/app/orb_cornfield.js",
     "rouh/static/app/orb_panel.js",
     "rouh/static/app/orb_costs.js",
+    "rouh/static/app/orb_costs_*.js",
     "rouh/static/three/**",
     "rouh/static/orb-branching.json",
     "rouh/static/app/three.d.ts",
@@ -303,6 +311,7 @@
    "core": true,
    "files": [
     "rouh/llmlog.py",
+    "rouh/llmlog_*.py",
     "rouh/spend_limits.py",
     "rouh/models/llmlog.py",
     "rouh/management/commands/llm_log.py",
@@ -552,6 +561,7 @@
     "rouh/emptychats.py",
     "rouh/selfcheck/chat_canvas.py",
     "rouh/static/app/chats.js",
+    "rouh/static/app/chats_*.js",
     "rouh/management/commands/empty_chats.py"
    ]
   },
@@ -570,6 +580,7 @@
     "rouh/web/reading.py",
     "rouh/static/app/composer_extras.js",
     "rouh/static/app/reading.js",
+    "rouh/static/app/reading_*.js",
     "rouh/migrations/0245_chat_model_choice.py",
     "designs/phone-chat-room/**"
    ]
@@ -589,6 +600,7 @@
    "core": true,
    "files": [
     "rouh/modeldefaults.py",
+    "rouh/modeldefaults_*.py",
     "rouh/claude_plan.py",
     "rouh/codex_plan.py",
     "rouh/modeloutcomes.py",
@@ -611,6 +623,7 @@
    "files": [
     "rouh/synapse/**",
     "rouh/memory.py",
+    "rouh/memory_*.py",
     "rouh/people.py",
     "rouh/models/memory.py",
     "rouh/web/synapse.py",
@@ -635,7 +648,8 @@
     "rouh/decision_words.py",
     "rouh/task_decisions.py",
     "rouh/selfcheck/task_decisions.py",
-    "rouh/selfcheck/local_embed.py"
+    "rouh/selfcheck/local_embed.py",
+    "rouh/static/synapse_*.js"
    ],
    "needed_by": [
     "answered-in-chat",
@@ -744,6 +758,7 @@
    "what": "Watches Gmail via Pub/Sub push and sends a Telegram note when a new message is judged worth attention.",
    "files": [
     "rouh/mail_alerts.py",
+    "rouh/mail_alerts_*.py",
     "rouh/web/mail_alerts.py",
     "rouh/models/mailalerts.py"
    ]
@@ -771,6 +786,7 @@
     "rouh/task_access.py",
     "rouh/workpicker.py",
     "rouh/delegation.py",
+    "rouh/delegation_*.py",
     "rouh/models/trust.py",
     "rouh/templates/rouh/_case_*.html",
     "rouh/templates/rouh/_trust_style.html",
@@ -787,7 +803,8 @@
     "rouh/management/commands/case_notes.py",
     "rouh/management/commands/case_trace.py",
     "rouh/management/commands/delegate.py",
-    "rouh/management/commands/capabilities.py"
+    "rouh/management/commands/capabilities.py",
+    "rouh/static/app/trusted_contacts*.js"
    ]
   },
   "mail-approvals": {
@@ -836,11 +853,13 @@
     "rouh/machine_load.py",
     "rouh/disk_watch.py",
     "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js",
     "rouh/static/xterm*",
     "rouh/models/agents.py",
     "rouh/starting.py",
     "rouh/codex_route.py",
     "rouh/crew.py",
+    "rouh/crew_*.py",
     "rouh/crew_launch.py",
     "rouh/assistant_job.py",
     "WORK_TREE.md",
@@ -863,6 +882,7 @@
   "browser": {
    "files": [
     "rouh/browsing.py",
+    "rouh/browsing_*.py",
     "rouh/browser_files.py",
     "rouh/checkout_fields.py",
     "rouh/browser_handoff.py",
@@ -881,11 +901,14 @@
    "core": true,
    "files": [
     "rouh/objectindex.py",
+    "rouh/objectindex_*.py",
     "rouh/objectindex_panels.py",
     "rouh/folder_acts.py",
     "rouh/objectindex_write.py",
     "rouh/objects.py",
+    "rouh/objects_*.py",
     "rouh/objecttree.py",
+    "rouh/objecttree_*.py",
     "rouh/owning.py",
     "rouh/moving.py",
     "rouh/archiving.py",
@@ -896,6 +919,7 @@
     "rouh/taskicons.py",
     "rouh/task_origin.py",
     "rouh/conversations.py",
+    "rouh/conversations_*.py",
     "rouh/subtasknotes.py",
     "rouh/waiting.py",
     "rouh/answering.py",
@@ -913,18 +937,21 @@
     "rouh/taskchats.py",
     "rouh/static/taskbrowser.*",
     "rouh/static/taskpage.js",
+    "rouh/static/taskpage_*.js",
     "rouh/static/folderpage.js",
     "rouh/static/taskicon.js",
     "rouh/static/emoji.json",
     "tools/emoji/**",
     "rouh/static/projectpage.js",
     "rouh/static/app/tasks.js",
+    "rouh/static/app/tasks_*.js",
     "rouh/management/commands/task_origin.py",
     "rouh/management/commands/task_token.py",
     "rouh/management/commands/task_icons.py",
     "rouh/management/commands/waiting_check.py",
     "bin/rouh-task",
-    "bin/rouh"
+    "bin/rouh",
+    "rouh/static/taskbrowser_*.js"
    ],
    "needed_by": [
     "agent-instructions",
@@ -966,6 +993,7 @@
     "rouh/addressing.py",
     "rouh/page_places.py",
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/web/addresses.py"
    ]
   },
@@ -974,15 +1002,20 @@
    "what": "Back and Forward through the screens opened in this tab: the ends of the phone's bottom bar and the top left of the desk, a held Back listing the last screens by name, Alt+Left and Alt+Right, the mouse's side buttons, and a swipe from the left edge in the phone's home screen app, each screen coming back where it was scrolled to.",
    "files": [
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/static/app/bottombar.js",
     "rouh/static/app/cards.js",
+    "rouh/static/app/cards_*.js",
     "rouh/static/app/hold_help.js",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js",
     "rouh/static/app.css",
     "rouh/templates/rouh/index.html",
     "rouh/hold_help.json",
-    "rouh/pages.py"
+    "rouh/pages.py",
+    "rouh/pages_*.py"
    ]
   },
   "self-link-resolution": {
@@ -1138,7 +1171,8 @@
     "rouh/job_watch.py",
     "rouh/management/commands/job_watch.py",
     "rouh/selfcheck/clockwork_notices.py",
-    "rouh/models/reminders.py"
+    "rouh/models/reminders.py",
+    "rouh/static/app/clockwork*.js"
    ],
    "needed_by": [
     "brief",
@@ -1155,6 +1189,7 @@
   "heartbeat": {
    "files": [
     "rouh/heartbeat.py",
+    "rouh/heartbeat_*.py",
     "rouh/heartbeat_jobs.py",
     "rouh/migrations/0261_heartbeat_beats_are_jobs.py",
     "rouh/provider_check.py",
@@ -1180,7 +1215,9 @@
   "goals": {
    "files": [
     "rouh/goals.py",
-    "rouh/static/goalpage.js"
+    "rouh/goals_*.py",
+    "rouh/static/goalpage.js",
+    "rouh/static/goalpage_*.js"
    ]
   },
   "control": {
@@ -1194,6 +1231,7 @@
     "rouh/migrations/0313_control_room.py",
     "rouh/migrations/0315_old_map_gone.py",
     "rouh/static/app/controlslots.js",
+    "rouh/static/app/controlslots_*.js",
     "rouh/static/controlslots.css",
     "rouh/templates/rouh/_control_room.html",
     "designs/control-room/**",
@@ -1213,7 +1251,8 @@
     "rouh/static/app/focus.js",
     "rouh/models/brief.py",
     "rouh/brief_sources/**",
-    "rouh/brief_days.py"
+    "rouh/brief_days.py",
+    "rouh/static/briefpage_*.js"
    ]
   },
   "thoughts": {
@@ -1239,7 +1278,8 @@
     "rouh/models/prompt_parts.py",
     "rouh/rule_tiers.py",
     "rouh/rule_tiers_week.py",
-    "rouh/management/commands/rule_tiers.py"
+    "rouh/management/commands/rule_tiers.py",
+    "rouh/static/app/rules*.js"
    ]
   },
   "box": {
@@ -1269,7 +1309,8 @@
     "designs/watch-list/**",
     "designs/watch-list-title/**",
     "designs/watch-list-lists/**",
-    "designs/watch-list-rouh/**"
+    "designs/watch-list-rouh/**",
+    "rouh/static/watchlistpage_*.js"
    ]
   },
   "silos": {
@@ -1290,6 +1331,7 @@
   "payments": {
    "files": [
     "rouh/payments.py",
+    "rouh/payments_*.py",
     "rouh/purchase_cards.py",
     "rouh/web/payments.py",
     "rouh/static/paymentspage.*",
@@ -1336,7 +1378,8 @@
     "rouh/anatomy.py",
     "rouh/web/anatomy.py",
     "rouh/static/app/settings.js",
-    "rouh/models/settings.py"
+    "rouh/models/settings.py",
+    "rouh/static/app/anatomy*.js"
    ]
   },
   "location": {
@@ -1382,8 +1425,10 @@
     "rouh/notice_from.py",
     "rouh/static/notices.css",
     "rouh/static/app/notices.js",
+    "rouh/static/app/notices_*.js",
     "rouh/static/noticespage.css",
     "rouh/static/noticespage.js",
+    "rouh/static/noticespage_*.js",
     "rouh/web/notifications.py"
    ],
    "needed_by": [
@@ -1408,7 +1453,8 @@
   "search": {
    "files": [
     "rouh/searching.py",
-    "rouh/static/app/search.js"
+    "rouh/static/app/search.js",
+    "rouh/static/app/search_*.js"
    ]
   },
   "offline": {
@@ -1484,6 +1530,7 @@
   "apple-contacts": {
    "files": [
     "rouh/apple_contacts.py",
+    "rouh/apple_contacts_*.py",
     "rouh/contact_photos.py",
     "rouh/contact_picture.py",
     "rouh/person_addresses.py",
@@ -1506,6 +1553,7 @@
   "phone": {
    "files": [
     "rouh/relay.py",
+    "rouh/relay_*.py",
     "rouh/relay_watch.py",
     "rouh/selfcheck/relay_switch.py",
     "rouh/management/commands/relay_watch.py",
@@ -1709,6 +1757,7 @@
   "mutations": {
    "files": [
     "rouh/evolution.py",
+    "rouh/evolution_*.py",
     "rouh/gene_questions.py",
     "rouh/models/evolution.py",
     "rouh/web/evolution.py",
@@ -1755,6 +1804,7 @@
   "gene-pool": {
    "files": [
     "rouh/genepool.py",
+    "rouh/genepool_*.py",
     "rouh/web/genepool.py",
     "rouh/static/genepoolpage.js",
     "rouh/management/commands/gene_pool.py",
@@ -2142,6 +2192,7 @@
     "bin/rouh-catch-up",
     "bin/rouh-catch-up-mac",
     "rouh/code_evolution.py",
+    "rouh/code_evolution_*.py",
     "rouh/code_release.py",
     "rouh/github_org.py",
     "rouh/management/commands/code_release.py",
@@ -2716,7 +2767,8 @@
     "rouh/migrations/0294_trial_step_model.py",
     "rouh/migrations/0299_trial_teams.py",
     "rouh/migrations/0300_trial_step_refusals.py",
-    "bin/rouh-trial"
+    "bin/rouh-trial",
+    "rouh/static/trialspage_*.js"
    ]
   },
   "files": {
@@ -3965,8 +4017,10 @@
   "unrestricted-mode": {
    "files": [
     "rouh/deletions.py",
+    "rouh/deletions_*.py",
     "rouh/shellread.py",
     "rouh/unrestricted.py",
+    "rouh/unrestricted_*.py",
     "rouh/models/mode.py",
     "rouh/web/permissions.py",
     "rouh/static/permissionspage.*",
@@ -4918,7 +4972,8 @@
    "files": [
     "rouh/build_more.py",
     "rouh/web/build_more.py",
-    "rouh/static/app/build_more.js"
+    "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js"
    ]
   },
   "n57-request-broke": {
@@ -4934,7 +4989,8 @@
    "files": [
     "rouh/build_more.py",
     "rouh/web/build_more.py",
-    "rouh/static/app/build_more.js"
+    "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js"
    ]
   },
   "n57-screen-trouble": {
@@ -4951,6 +5007,7 @@
     "rouh/build_more.py",
     "rouh/web/build_more.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/genes/manifests/n57-screen-trouble.json"
    ]
   },
@@ -4966,7 +5023,8 @@
    "files": [
     "rouh/build_more.py",
     "rouh/web/build_more.py",
-    "rouh/static/app/build_more.js"
+    "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js"
    ]
   },
   "n57-key-kept": {
@@ -4983,7 +5041,9 @@
     "rouh/new_here.py",
     "rouh/web/new_here.py",
     "rouh/static/app/new_here.js",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n57-caps-lock": {
@@ -4999,6 +5059,7 @@
     "rouh/new_here.py",
     "rouh/web/new_here.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/new_here_signin.js",
     "rouh/templatetags/rouh_new_here.py"
    ]
@@ -5016,6 +5077,7 @@
     "rouh/new_here.py",
     "rouh/web/new_here.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/new_here_signin.js",
     "rouh/templatetags/rouh_new_here.py"
    ]
@@ -5032,7 +5094,8 @@
    "files": [
     "rouh/new_here.py",
     "rouh/web/new_here.py",
-    "rouh/static/app/new_here.js"
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js"
    ]
   },
   "launch-room": {
@@ -5085,6 +5148,7 @@
     "rouh/build_quick.py",
     "rouh/web/build_quick.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/static/app/socket.js",
     "rouh/starting.py"
    ]
@@ -5102,6 +5166,7 @@
     "rouh/build_quick.py",
     "rouh/web/build_quick.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/reqtiming.py",
     "rouh/slow_reads.py"
    ]
@@ -5120,6 +5185,7 @@
     "rouh/build_quick.py",
     "rouh/web/build_quick.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/genes/manifests/n58-screen-owner.json"
    ]
   },
@@ -5135,7 +5201,8 @@
    "files": [
     "rouh/build_quick.py",
     "rouh/web/build_quick.py",
-    "rouh/static/app/build_more.js"
+    "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js"
    ]
   },
   "n58-signin-plain": {
@@ -5151,6 +5218,7 @@
     "rouh/first_door.py",
     "rouh/web/first_door.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/new_here_signin.js",
     "rouh/templatetags/rouh_new_here.py",
     "rouh/templates/rouh/login_password.html"
@@ -5169,6 +5237,7 @@
     "rouh/first_door.py",
     "rouh/web/first_door.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/new_here_signin.js",
     "rouh/templatetags/rouh_new_here.py"
    ]
@@ -5185,7 +5254,8 @@
    "files": [
     "rouh/first_door.py",
     "rouh/web/first_door.py",
-    "rouh/static/app/new_here.js"
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js"
    ]
   },
   "n58-step-ticks": {
@@ -5200,7 +5270,8 @@
    "files": [
     "rouh/first_door.py",
     "rouh/web/first_door.py",
-    "rouh/static/app/new_here.js"
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js"
    ]
   },
   "n59-brief-files": {
@@ -5231,6 +5302,7 @@
     "rouh/build_swift.py",
     "rouh/web/build_swift.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/static/app.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -5251,6 +5323,7 @@
     "rouh/build_swift.py",
     "rouh/web/build_swift.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/static/app.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -5271,6 +5344,7 @@
     "rouh/build_swift.py",
     "rouh/web/build_swift.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/static/app.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -5290,6 +5364,7 @@
     "rouh/first_way.py",
     "rouh/web/first_way.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/new_here_signin.js",
     "rouh/templates/rouh/login_help.html",
     "rouh/templates/rouh/signin_base.html",
@@ -5310,6 +5385,7 @@
     "rouh/first_way.py",
     "rouh/web/first_way.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -5329,6 +5405,7 @@
     "rouh/first_way.py",
     "rouh/web/first_way.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -5348,6 +5425,7 @@
     "rouh/build_keen.py",
     "rouh/web/build_keen.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5367,6 +5445,7 @@
     "rouh/build_keen.py",
     "rouh/web/build_keen.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5386,6 +5465,7 @@
     "rouh/build_keen.py",
     "rouh/web/build_keen.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5405,6 +5485,7 @@
     "rouh/build_keen.py",
     "rouh/web/build_keen.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5424,6 +5505,7 @@
     "rouh/first_ease.py",
     "rouh/web/first_ease.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5443,6 +5525,7 @@
     "rouh/first_ease.py",
     "rouh/web/first_ease.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5462,6 +5545,7 @@
     "rouh/first_ease.py",
     "rouh/web/first_ease.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5482,6 +5566,7 @@
     "rouh/first_ease.py",
     "rouh/web/first_ease.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5545,11 +5630,13 @@
     "rouh/build_brisk.py",
     "rouh/web/build_brisk.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app.css",
-    "rouh/static/app/notices.js"
+    "rouh/static/app/notices.js",
+    "rouh/static/app/notices_*.js"
    ]
   },
   "n61-faint-text": {
@@ -5565,6 +5652,7 @@
     "rouh/build_brisk.py",
     "rouh/web/build_brisk.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5584,6 +5672,7 @@
     "rouh/build_brisk.py",
     "rouh/web/build_brisk.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5603,6 +5692,7 @@
     "rouh/build_brisk.py",
     "rouh/web/build_brisk.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5622,6 +5712,7 @@
     "rouh/first_calm.py",
     "rouh/web/first_calm.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5641,6 +5732,7 @@
     "rouh/first_calm.py",
     "rouh/web/first_calm.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5660,6 +5752,7 @@
     "rouh/first_calm.py",
     "rouh/web/first_calm.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5679,6 +5772,7 @@
     "rouh/first_calm.py",
     "rouh/web/first_calm.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5700,6 +5794,7 @@
     "bin/rouh-checkout",
     "rouh/chat_landings.py",
     "rouh/claude_code_chats.py",
+    "rouh/claude_code_chats_*.py",
     "rouh/claude_code_paid.py",
     "rouh/genes/manifests/free-chat.json",
     "designs/free-chat/**",
@@ -5736,6 +5831,7 @@
     "rouh/build_nimble.py",
     "rouh/web/build_nimble.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5755,6 +5851,7 @@
     "rouh/build_nimble.py",
     "rouh/web/build_nimble.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5774,6 +5871,7 @@
     "rouh/build_nimble.py",
     "rouh/web/build_nimble.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5793,6 +5891,7 @@
     "rouh/first_glad.py",
     "rouh/web/first_glad.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5812,6 +5911,7 @@
     "rouh/first_glad.py",
     "rouh/web/first_glad.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5831,6 +5931,7 @@
     "rouh/first_glad.py",
     "rouh/web/first_glad.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5850,6 +5951,7 @@
     "rouh/first_glad.py",
     "rouh/web/first_glad.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5869,6 +5971,7 @@
     "rouh/build_deft.py",
     "rouh/web/build_deft.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5888,6 +5991,7 @@
     "rouh/build_deft.py",
     "rouh/web/build_deft.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5907,6 +6011,7 @@
     "rouh/build_deft.py",
     "rouh/web/build_deft.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5926,6 +6031,7 @@
     "rouh/build_deft.py",
     "rouh/web/build_deft.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5946,6 +6052,7 @@
     "rouh/first_kind.py",
     "rouh/web/first_kind.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5965,6 +6072,7 @@
     "rouh/first_kind.py",
     "rouh/web/first_kind.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -5984,6 +6092,7 @@
     "rouh/first_kind.py",
     "rouh/web/first_kind.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6003,6 +6112,7 @@
     "rouh/first_kind.py",
     "rouh/web/first_kind.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6076,6 +6186,7 @@
     "rouh/build_sure.py",
     "rouh/web/build_sure.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6095,6 +6206,7 @@
     "rouh/build_sure.py",
     "rouh/web/build_sure.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6114,6 +6226,7 @@
     "rouh/build_sure.py",
     "rouh/web/build_sure.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6133,6 +6246,7 @@
     "rouh/build_sure.py",
     "rouh/web/build_sure.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6152,6 +6266,7 @@
     "rouh/first_warm.py",
     "rouh/web/first_warm.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6171,6 +6286,7 @@
     "rouh/first_warm.py",
     "rouh/web/first_warm.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6190,6 +6306,7 @@
     "rouh/first_warm.py",
     "rouh/web/first_warm.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6209,6 +6326,7 @@
     "rouh/build_tidy.py",
     "rouh/web/build_tidy.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6228,6 +6346,7 @@
     "rouh/build_tidy.py",
     "rouh/web/build_tidy.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6247,6 +6366,7 @@
     "rouh/build_tidy.py",
     "rouh/web/build_tidy.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6266,6 +6386,7 @@
     "rouh/build_tidy.py",
     "rouh/web/build_tidy.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6285,11 +6406,13 @@
     "rouh/first_easy.py",
     "rouh/web/first_easy.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app.css",
-    "rouh/static/app/notices.js"
+    "rouh/static/app/notices.js",
+    "rouh/static/app/notices_*.js"
    ]
   },
   "n65-drop-anywhere": {
@@ -6305,6 +6428,7 @@
     "rouh/first_easy.py",
     "rouh/web/first_easy.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6324,6 +6448,7 @@
     "rouh/first_easy.py",
     "rouh/web/first_easy.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6343,6 +6468,7 @@
     "rouh/build_fine.py",
     "rouh/web/build_fine.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6362,6 +6488,7 @@
     "rouh/build_fine.py",
     "rouh/web/build_fine.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6381,6 +6508,7 @@
     "rouh/build_fine.py",
     "rouh/web/build_fine.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6400,6 +6528,7 @@
     "rouh/build_fine.py",
     "rouh/web/build_fine.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6419,11 +6548,13 @@
     "rouh/first_fond.py",
     "rouh/web/first_fond.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app.css",
-    "rouh/static/app/notices.js"
+    "rouh/static/app/notices.js",
+    "rouh/static/app/notices_*.js"
    ]
   },
   "n66-error-again": {
@@ -6439,6 +6570,7 @@
     "rouh/first_fond.py",
     "rouh/web/first_fond.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6458,6 +6590,7 @@
     "rouh/first_fond.py",
     "rouh/web/first_fond.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6477,11 +6610,13 @@
     "rouh/first_fond.py",
     "rouh/web/first_fond.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app.css",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n67-brief-version": {
@@ -6497,6 +6632,7 @@
     "rouh/build_neat.py",
     "rouh/web/build_neat.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6516,6 +6652,7 @@
     "rouh/build_neat.py",
     "rouh/web/build_neat.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6535,6 +6672,7 @@
     "rouh/build_neat.py",
     "rouh/web/build_neat.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6554,6 +6692,7 @@
     "rouh/build_neat.py",
     "rouh/web/build_neat.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6573,6 +6712,7 @@
     "rouh/first_snug.py",
     "rouh/web/first_snug.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6592,6 +6732,7 @@
     "rouh/first_snug.py",
     "rouh/web/first_snug.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6611,6 +6752,7 @@
     "rouh/first_snug.py",
     "rouh/web/first_snug.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6630,6 +6772,7 @@
     "rouh/build_crisp.py",
     "rouh/web/build_crisp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6649,6 +6792,7 @@
     "rouh/build_crisp.py",
     "rouh/web/build_crisp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6668,6 +6812,7 @@
     "rouh/build_crisp.py",
     "rouh/web/build_crisp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6687,6 +6832,7 @@
     "rouh/build_crisp.py",
     "rouh/web/build_crisp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6707,6 +6853,7 @@
     "rouh/first_cosy.py",
     "rouh/web/first_cosy.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6726,6 +6873,7 @@
     "rouh/first_cosy.py",
     "rouh/web/first_cosy.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6745,6 +6893,7 @@
     "rouh/first_cosy.py",
     "rouh/web/first_cosy.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6764,6 +6913,7 @@
     "rouh/build_sharp.py",
     "rouh/web/build_sharp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6783,6 +6933,7 @@
     "rouh/build_sharp.py",
     "rouh/web/build_sharp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6802,6 +6953,7 @@
     "rouh/build_sharp.py",
     "rouh/web/build_sharp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6821,6 +6973,7 @@
     "rouh/build_sharp.py",
     "rouh/web/build_sharp.py",
     "rouh/static/app/build_more.js",
+    "rouh/static/app/build_more_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6840,6 +6993,7 @@
     "rouh/first_gentle.py",
     "rouh/web/first_gentle.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6860,6 +7014,7 @@
     "rouh/first_gentle.py",
     "rouh/web/first_gentle.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6880,6 +7035,7 @@
     "rouh/first_gentle.py",
     "rouh/web/first_gentle.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6899,7 +7055,9 @@
     "rouh/first_bright.py",
     "rouh/web/first_bright.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6919,7 +7077,9 @@
     "rouh/first_bright.py",
     "rouh/web/first_bright.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6939,7 +7099,9 @@
     "rouh/first_bright.py",
     "rouh/web/first_bright.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6959,7 +7121,9 @@
     "rouh/first_bright.py",
     "rouh/web/first_bright.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -6979,12 +7143,15 @@
     "rouh/first_bright.py",
     "rouh/web/first_bright.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app.css",
-    "rouh/static/app/search.js"
+    "rouh/static/app/search.js",
+    "rouh/static/app/search_*.js"
    ]
   },
   "n70-go-keys": {
@@ -7000,7 +7167,9 @@
     "rouh/first_bright.py",
     "rouh/web/first_bright.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/address.js",
+    "rouh/static/app/address_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7021,6 +7190,7 @@
     "rouh/first_clear.py",
     "rouh/web/first_clear.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7040,6 +7210,7 @@
     "rouh/first_clear.py",
     "rouh/web/first_clear.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7059,6 +7230,7 @@
     "rouh/first_clear.py",
     "rouh/web/first_clear.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7078,6 +7250,7 @@
     "rouh/first_clear.py",
     "rouh/web/first_clear.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7097,6 +7270,7 @@
     "rouh/first_clear.py",
     "rouh/web/first_clear.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7116,6 +7290,7 @@
     "rouh/first_clear.py",
     "rouh/web/first_clear.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7135,6 +7310,7 @@
     "rouh/first_clear.py",
     "rouh/web/first_clear.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7161,6 +7337,7 @@
     "rouh/first_steady.py",
     "rouh/web/first_steady.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7180,6 +7357,7 @@
     "rouh/first_steady.py",
     "rouh/web/first_steady.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7199,6 +7377,7 @@
     "rouh/first_steady.py",
     "rouh/web/first_steady.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7218,6 +7397,7 @@
     "rouh/first_steady.py",
     "rouh/web/first_steady.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7237,6 +7417,7 @@
     "rouh/first_steady.py",
     "rouh/web/first_steady.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7256,6 +7437,7 @@
     "rouh/first_steady.py",
     "rouh/web/first_steady.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7275,6 +7457,7 @@
     "rouh/first_light.py",
     "rouh/web/first_light.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7294,6 +7477,7 @@
     "rouh/first_light.py",
     "rouh/web/first_light.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7314,11 +7498,13 @@
     "rouh/first_light.py",
     "rouh/web/first_light.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app.css",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css"
    ]
   },
@@ -7335,6 +7521,7 @@
     "rouh/first_light.py",
     "rouh/web/first_light.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7354,6 +7541,7 @@
     "rouh/first_light.py",
     "rouh/web/first_light.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7374,6 +7562,7 @@
     "rouh/first_light.py",
     "rouh/web/first_light.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7393,6 +7582,7 @@
     "rouh/first_light.py",
     "rouh/web/first_light.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
@@ -7413,6 +7603,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7432,6 +7623,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7451,6 +7643,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7470,6 +7663,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7489,6 +7683,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7508,6 +7703,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7527,6 +7723,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7546,6 +7743,7 @@
     "rouh/first_found.py",
     "rouh/web/first_found.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7573,6 +7771,7 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7592,6 +7791,7 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7611,6 +7811,7 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7630,11 +7831,13 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n75-tip-arrows": {
@@ -7650,6 +7853,7 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7669,6 +7873,7 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7688,6 +7893,7 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7707,6 +7913,7 @@
     "rouh/guide_ease.py",
     "rouh/web/guide_ease.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css",
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
@@ -7729,6 +7936,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -7748,6 +7956,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css"
    ]
   },
@@ -7767,6 +7976,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -7786,6 +7996,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/handholdingpage.css"
    ]
   },
@@ -7825,8 +8036,10 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
-    "rouh/static/handholdingpage.js"
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js"
    ]
   },
   "n76-contents-topics": {
@@ -7845,8 +8058,10 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -7866,6 +8081,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -7896,8 +8112,10 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
-    "rouh/runtime.py"
+    "rouh/runtime.py",
+    "rouh/runtime_*.py"
    ]
   },
   "n77-date-pasted": {
@@ -7916,6 +8134,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -7935,6 +8154,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -7954,6 +8174,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -7973,6 +8194,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/static/app/socket.js",
     "rouh/hold_help.json"
@@ -7994,6 +8216,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
@@ -8014,6 +8237,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -8033,6 +8257,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css"
    ]
   },
@@ -8052,10 +8277,12 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json",
     "rouh/searching.py",
-    "rouh/static/app/search.js"
+    "rouh/static/app/search.js",
+    "rouh/static/app/search_*.js"
    ]
   },
   "n78-guide-everyday": {
@@ -8074,10 +8301,12 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json",
     "rouh/first_sure.py",
-    "rouh/static/handholdingpage.js"
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js"
    ]
   },
   "n78-page-wait": {
@@ -8096,6 +8325,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
@@ -8116,9 +8346,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n78-key-what": {
@@ -8137,6 +8369,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
@@ -8157,9 +8390,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n78-chats-type": {
@@ -8178,6 +8413,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
@@ -8198,6 +8434,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
@@ -8246,9 +8483,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js",
     "rouh/providerkeys.py",
     "rouh/web/claude_signin.py",
     "rouh/templates/rouh/claude_signin.html"
@@ -8270,6 +8509,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/easy_start.js"
@@ -8291,9 +8531,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/attachments.js"
+    "rouh/static/app/attachments.js",
+    "rouh/static/app/attachments_*.js"
    ]
   },
   "n79-password-named": {
@@ -8312,6 +8554,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/offsite_setup.py",
@@ -8334,6 +8577,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/backupspage.js"
@@ -8355,9 +8599,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n79-still-working": {
@@ -8376,6 +8622,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/turnline.js"
@@ -8397,6 +8644,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/chathome.js"
@@ -8418,10 +8666,12 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/ideaspage.js",
     "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js",
     "rouh/static/ideaspage.css"
    ]
   },
@@ -8441,9 +8691,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n79-side-close": {
@@ -8462,9 +8714,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/chats.js"
+    "rouh/static/app/chats.js",
+    "rouh/static/app/chats_*.js"
    ]
   },
   "n79-table-open": {
@@ -8483,6 +8737,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8503,6 +8758,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8523,6 +8779,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/keyspage.js",
@@ -8545,6 +8802,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/newcomer.js"
@@ -8566,9 +8824,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/handholdingpage.js"
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage_*.js"
    ]
   },
   "n79-escape-notice": {
@@ -8587,9 +8847,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/notices.js"
+    "rouh/static/app/notices.js",
+    "rouh/static/app/notices_*.js"
    ]
   },
   "n79-chats-top": {
@@ -8608,6 +8870,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8628,6 +8891,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8653,9 +8917,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/searching.py",
-    "rouh/static/app/search.js"
+    "rouh/static/app/search.js",
+    "rouh/static/app/search_*.js"
    ]
   },
   "n81-paste-table": {
@@ -8674,6 +8940,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -8693,6 +8960,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -8712,9 +8980,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/attachments.js"
+    "rouh/static/app/attachments.js",
+    "rouh/static/app/attachments_*.js"
    ]
   },
   "n81-link-clean": {
@@ -8733,6 +9003,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -8752,6 +9023,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/chathome.js"
@@ -8773,6 +9045,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8793,6 +9066,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8813,9 +9087,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/reading.js"
+    "rouh/static/app/reading.js",
+    "rouh/static/app/reading_*.js"
    ]
   },
   "n81-table-total": {
@@ -8834,6 +9110,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8854,6 +9131,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8874,6 +9152,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8894,6 +9173,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8914,6 +9194,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js"
@@ -8935,6 +9216,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -8955,6 +9237,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -8974,6 +9257,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app/newcomer.js"
    ]
@@ -8994,6 +9278,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app/newcomer.js"
    ]
@@ -9014,6 +9299,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app/newcomer.js"
    ]
@@ -9034,6 +9320,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9054,12 +9341,15 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/notices.py",
     "rouh/job_watch.py",
     "rouh/static/app/notices.js",
-    "rouh/static/noticespage.js"
+    "rouh/static/app/notices_*.js",
+    "rouh/static/noticespage.js",
+    "rouh/static/noticespage_*.js"
    ]
   },
   "n80-setup-room": {
@@ -9078,6 +9368,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9098,6 +9389,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/easy_start.js"
@@ -9119,9 +9411,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/notices.js"
+    "rouh/static/app/notices.js",
+    "rouh/static/app/notices_*.js"
    ]
   },
   "n80-setup-folds": {
@@ -9140,6 +9434,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9160,9 +9455,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/controlslots.js"
+    "rouh/static/app/controlslots.js",
+    "rouh/static/app/controlslots_*.js"
    ]
   },
   "n80-score-runs-on": {
@@ -9182,9 +9479,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/incubatorpage.js",
+    "rouh/static/incubatorpage_*.js",
     "rouh/web/incubator.py"
    ]
   },
@@ -9204,10 +9503,12 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/web/defaults.py",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n80-chat-active-tile": {
@@ -9226,6 +9527,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/chathome.js"
@@ -9247,10 +9549,12 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/web/defaults.py",
-    "rouh/static/app/runs.js"
+    "rouh/static/app/runs.js",
+    "rouh/static/app/runs_*.js"
    ]
   },
   "n80-chat-copy-all": {
@@ -9269,6 +9573,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/menu.js"
@@ -9290,6 +9595,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/menu.js"
@@ -9311,9 +9617,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/orb_costs.js",
+    "rouh/static/app/orb_costs_*.js",
     "rouh/static/menu.js"
    ]
   },
@@ -9334,6 +9642,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9354,9 +9663,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/evolutionpage.js"
+    "rouh/static/evolutionpage.js",
+    "rouh/static/evolutionpage_*.js"
    ]
   },
   "n80-reply-down": {
@@ -9376,6 +9687,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9396,6 +9708,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9416,6 +9729,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9436,6 +9750,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9456,6 +9771,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9476,6 +9792,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js"
@@ -9497,10 +9814,12 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js",
-    "rouh/static/app/transcript.js"
+    "rouh/static/app/transcript.js",
+    "rouh/static/app/transcript_*.js"
    ]
   },
   "n82-code-prose": {
@@ -9519,6 +9838,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js"
@@ -9540,6 +9860,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9560,6 +9881,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9580,9 +9902,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/transcript.js",
+    "rouh/static/app/transcript_*.js",
     "rouh/hold_help.json"
    ]
   },
@@ -9602,6 +9926,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9622,6 +9947,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9642,6 +9968,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9662,6 +9989,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9682,9 +10010,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
-    "rouh/static/app/transcript.js"
+    "rouh/static/app/transcript.js",
+    "rouh/static/app/transcript_*.js"
    ]
   },
   "n82-quote-copy": {
@@ -9703,6 +10033,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js",
@@ -9725,6 +10056,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -9746,6 +10078,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -9767,6 +10100,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -9788,6 +10122,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -9809,6 +10144,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9829,6 +10165,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9849,6 +10186,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9869,6 +10207,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9889,6 +10228,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js"
@@ -9910,6 +10250,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js",
@@ -9932,6 +10273,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js"
@@ -9953,6 +10295,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9973,6 +10316,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -9994,6 +10338,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10016,6 +10361,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10038,6 +10384,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10060,6 +10407,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10082,6 +10430,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10103,9 +10452,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/transcript.js",
+    "rouh/static/app/transcript_*.js",
     "rouh/hold_help.json",
     "rouh/static/app/easy_start.js"
    ]
@@ -10126,6 +10477,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10147,6 +10499,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10168,6 +10521,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10189,6 +10543,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10210,6 +10565,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10231,6 +10587,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10252,6 +10609,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10272,6 +10630,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10292,6 +10651,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10312,6 +10672,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js"
@@ -10333,6 +10694,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10353,6 +10715,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10373,6 +10736,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/cardblocks.js",
@@ -10395,6 +10759,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/chathome.py",
@@ -10418,6 +10783,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/easy_start.js"
@@ -10440,6 +10806,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10461,6 +10828,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10481,6 +10849,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10502,6 +10871,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10522,6 +10892,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10543,6 +10914,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10564,9 +10936,11 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/transcript.js",
+    "rouh/static/app/transcript_*.js",
     "rouh/hold_help.json"
    ]
   },
@@ -10586,6 +10960,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10607,6 +10982,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10628,6 +11004,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10649,6 +11026,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10670,6 +11048,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10690,6 +11069,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10711,6 +11091,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/static/app/first_week.js"
@@ -10757,6 +11138,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -10776,6 +11158,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -10795,8 +11178,10 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
-    "rouh/static/app/reading.js"
+    "rouh/static/app/reading.js",
+    "rouh/static/app/reading_*.js"
    ]
   },
   "n85-prompt-copy": {
@@ -10815,8 +11200,10 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
-    "rouh/static/app/cards.js"
+    "rouh/static/app/cards.js",
+    "rouh/static/app/cards_*.js"
    ]
   },
   "n85-code-wrap": {
@@ -10835,6 +11222,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10855,6 +11243,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css"
    ]
@@ -10876,6 +11265,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10898,6 +11288,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10919,8 +11310,10 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
-    "rouh/static/app/transcript.js"
+    "rouh/static/app/transcript.js",
+    "rouh/static/app/transcript_*.js"
    ]
   },
   "n85-other-tongue": {
@@ -10940,6 +11333,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10961,6 +11355,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -10982,6 +11377,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/hold_help.json"
    ]
@@ -11002,6 +11398,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11024,6 +11421,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11045,6 +11443,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11066,6 +11465,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11087,6 +11487,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11108,6 +11509,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -11127,6 +11529,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11148,6 +11551,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11169,6 +11573,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app/cardblocks.js"
    ]
@@ -11189,6 +11594,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app/cardblocks.js"
    ]
@@ -11209,6 +11615,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app/cardblocks.js"
    ]
@@ -11229,6 +11636,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -11248,6 +11656,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts"
    ]
   },
@@ -11268,6 +11677,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11290,6 +11700,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11312,6 +11723,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11334,6 +11746,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11356,6 +11769,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11377,6 +11791,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11398,6 +11813,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11419,6 +11835,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/web/first_hour.py",
@@ -11441,6 +11858,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11462,6 +11880,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11483,6 +11902,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11504,6 +11924,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11525,6 +11946,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11546,6 +11968,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
@@ -11567,6 +11990,7 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py",
     "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
     "rouh/static/app/globals.d.ts",
     "rouh/static/app.css",
     "rouh/hold_help.json"
