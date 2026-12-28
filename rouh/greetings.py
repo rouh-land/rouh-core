@@ -116,11 +116,14 @@ def people(who) -> dict:
 
 def find(who, query: str) -> dict:
     """The contacts a few words find, whoever they are, each with what Rouh does for them."""
+    from .people import People
     from .synapse import contacts
 
     if not query.strip():
         return {"people": []}
     found = [str(r["id"]) for r in contacts.search(str(who.user_id), who.org_id or "", query[:80], limit=12)]
+    # And those kept in Rouh alone, in nobody's address book.
+    found += [p.id for p in People().search(str(who.user_id), who.org_id or "", query[:80])[:12] if p.id not in found]
     picked = picks(who)
     known = closeness.people(who, also=found)
     return {"people": [_person(known.by_id[i], picked) for i in found if i in known.by_id]}

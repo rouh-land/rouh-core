@@ -21,7 +21,8 @@ In-laws are not the nucleus. The other parent of a child is.
 **A birthday in the calendar** ("Sam Rivera Bday", "Мама РД") is tied to a contact by the whole name, or by a first
 name or nickname only when one person the owner knows has it (`Known.named`).
 
-All of it is the person's own Synapse Master, read by the database in one query each; no model is asked.
+A contact is one of the address book or one kept in Rouh alone (`people.write`), so it works with no address book
+connected. All of it is the person's own Synapse Master, read by the database in one query each; no model is asked.
 """
 from __future__ import annotations
 
@@ -166,7 +167,8 @@ SELECT p.id, coalesce(nullif(p.meta->>'name', ''), p.title) AS name, p.meta->>'o
        p.meta->'icloud'->>'uid' AS uid, p.meta->'phones' AS phones, p.meta->'emails' AS emails, g.w, g.days, g.times, g.latest,
        EXISTS (SELECT 1 FROM synapse.link r WHERE r.dst = p.id AND r.type = 'rule_for') AS ruled
 FROM synapse.item p LEFT JOIN together g ON g.dst = p.id
-WHERE p.dataset_id = %s AND p.kind = 'person' AND p.deleted_at IS NULL AND p.meta ? 'icloud' AND p.id::text <> %s
+WHERE p.dataset_id = %s AND p.kind = 'person' AND p.deleted_at IS NULL AND p.id::text <> %s
+  AND (p.meta ? 'icloud' OR p.meta->>'made_why' = 'a contact of Rouh''s own') AND coalesce(p.meta->'pet', '{}') IN ('{}', 'null')
   AND coalesce(p.meta->'icloud'->>'kind', 'individual') = 'individual'
   AND (g.w >= 0.02 OR coalesce(p.meta->>'relationship', '') <> '' OR coalesce(p.meta->>'birthday', '') <> ''
        OR p.id::text = ANY(%s))

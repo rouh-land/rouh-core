@@ -209,7 +209,9 @@ def with_a_name_of(user_id: str, org_id: str, words, countries: dict) -> dict:
     if ds is None:
         return empty
     where = ("FROM synapse.item WHERE dataset_id = %s AND kind = 'person' AND deleted_at IS NULL "
-             "AND meta ? 'icloud' AND coalesce(meta->'icloud'->>'kind', 'individual') = 'individual' ")
+             # One of the address book, or one kept in Rouh alone (`people.write`).
+             "AND (meta ? 'icloud' OR meta->>'made_why' = 'a contact of Rouh''s own') "
+             "AND coalesce(meta->'icloud'->>'kind', 'individual') = 'individual' ")
     light = ("SELECT id, coalesce(nullif(meta->>'name', ''), title) AS name, meta->>'organisation' AS company, "
              "meta->'phones' AS phones, meta->'emails' AS emails, meta->>'relationship' AS relationship, "
              "meta->>'value' AS value, meta->'value_parts'->>'latest' AS latest ")
