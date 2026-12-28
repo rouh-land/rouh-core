@@ -3273,7 +3273,7 @@ if (jumpBtn) {
     if (had) transcriptEl().focus({ preventScroll: true });
   });
 }
-// To the person's own message before and after (app/transcript.js `mineGo`). The press takes no focus.
+// To the message before and after (app/transcript.js `mineGo`). The press takes no focus.
 [$('mineUp'), $('mineDown')].forEach(function (b) {
   if (!b) return;
   b.addEventListener('mousedown', function (e) { e.preventDefault(); });

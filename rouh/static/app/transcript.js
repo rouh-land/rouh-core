@@ -294,7 +294,7 @@ function onTranscriptScroll() {
   // Back on the screen with the place it had dropped: that is not the
   // reader going up to the top, and it is put back first (`keepEnd`).
   if (unseen) { keepEnd(); return; }
-  // An arrow's own move to one of the person's messages (`mineGlide`): neither the reader's hand nor
+  // An arrow's own move to a message (`mineGlide`): neither the reader's hand nor
   // the end of the conversation reached.
   if (MINE.on) {
     lastTop = t.scrollTop;
@@ -3756,9 +3756,10 @@ function updateJump() {
 }
 
 /* The two arrows at the right wall of a phone's chat (Petar, 27 December 2026): up to the beginning of the
-   message of the person's before what is being read, which from a reply is the message it answers, and down to
-   the next one. Where there is none that way the arrow goes and its place is kept, so the other never moves
-   (app.css `.mine-jump`; a desk has Alt and the arrows, `my_jumps` in app/new_here.js).
+   message being read, then of the one before it, and down to the next one. Every message counts, the person's
+   and Rouh's alike ("jump with mine or your messages, not only my messages", 28 December 2026; until then it
+   was the person's alone, which the names here still say). Where there is none that way the arrow goes and its place is kept, so the other never moves
+   (app.css `.mine-jump`; a desk has Alt and the arrows, between the person's own, `my_jumps` in app/new_here.js).
 
    Everything is measured from one line: where the chat's first message stands at rest, clear of the name and
    the row floating over the top. The move is worked out anew at every frame, because what is above can grow
@@ -3773,12 +3774,12 @@ var MINE_HOLD = 1500;
 //: The least room under the floating head for the two arrows to stand in.
 var MINE_ROOM = 100;
 
-/** The person's own messages on the screen, oldest first: not a guest's, nor one Mini Me sent. @returns {HTMLElement[]} */
+/** Every message on the screen, whoever's, oldest first: not the sign that an answer is on its way. @returns {HTMLElement[]} */
 function mineTurns() {
   var t = $('transcript');
   if (!t) return [];
-  return Array.prototype.filter.call(t.querySelectorAll(':scope > .turn.user:not(.room-guest):not(.cos-auto)'),
-    function (/** @type {HTMLElement} */ n) { return n.getClientRects().length > 0; });
+  return Array.prototype.filter.call(t.querySelectorAll(':scope > .turn:not(.typing)'),
+    function (/** @type {HTMLElement} */ n) { return n.getBoundingClientRect().height > 0; });
 }
 
 /** @param {HTMLElement} t */
@@ -3787,7 +3788,7 @@ function mineLine(t) {
     + (parseFloat(getComputedStyle(t, '::before').height) || 0);
 }
 
-/** The person's messages before and after what is being read. @param {HTMLElement} t */
+/** The messages before and after what is being read; one read part way is itself the one before. @param {HTMLElement} t */
 function mineAround(t) {
   var all = mineTurns(), at = MINE.on && MINE.to ? all.indexOf(MINE.to) : -1;
   if (at >= 0) return { before: all[at - 1] || null, after: all[at + 1] || null };
@@ -3840,7 +3841,7 @@ function mineStop() {
   mineSoon();
 }
 
-/** To the beginning of one of the person's messages, or of the conversation. @param {HTMLElement | null} to */
+/** To the beginning of a message, or of the conversation. @param {HTMLElement | null} to */
 function mineGlide(to) {
   var t = $('transcript');
   if (!t) return;

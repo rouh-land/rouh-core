@@ -1440,8 +1440,8 @@
    "at": [
     "#mineUp"
    ],
-   "name": "Your previous message",
-   "say": "Goes up to the beginning of your own message before what you are reading. In a long answer that is the message it answers; press again for the one before that.",
+   "name": "Previous message",
+   "say": "Goes up to the beginning of the message you are reading, yours or Rouh's. Press again for the one before it.",
    "guide": [
     "talk"
    ],
@@ -1452,8 +1452,8 @@
    "at": [
     "#mineDown"
    ],
-   "name": "Your next message",
-   "say": "Goes down to the beginning of your next message in this chat. It is not there when you have none further down.",
+   "name": "Next message",
+   "say": "Goes down to the beginning of the next message, yours or Rouh's. Press again for the one after it.",
    "guide": [
     "talk"
    ],
