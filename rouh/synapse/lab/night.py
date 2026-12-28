@@ -703,6 +703,16 @@ def of_run(run_id: str) -> dict | None:
                   (str(run_id),))
 
 
+def starting() -> int:
+    """The number of a night whose worker is being started and whose run is not written on it yet, or 0. A run's
+    first call can come before `beat` has its id back."""
+    for row in db.rows("SELECT * FROM synapse.attempt WHERE outcome = 'running' AND run_id = ''"):
+        st = state(row["org_id"], row["user_id"], row["number"])
+        if st.get("phase") == IDEA and st.get("workers"):
+            return int(row["number"])
+    return 0
+
+
 def read(row: dict) -> str:
     """The night as its worker needs it: the figures, where each question lost its value by number and kind, the
     settings and earlier attempts. Never a question's words, an answer's, or an item of the memory."""
@@ -773,6 +783,14 @@ async def act(job: str, action: str, args: dict) -> dict:
     from ... import owner
 
     row = await asyncio.to_thread(of_run, str(job or ""))
+    if row is None and job and (soon := await asyncio.to_thread(starting)):
+        if action == "whoami":
+            return {"ok": True, "night": soon, "text": f"Night {soon}, whose run is just starting."}
+        until = time.time() + 60
+        while row is None and time.time() < until and await asyncio.to_thread(starting):
+            await asyncio.sleep(1)
+            row = await asyncio.to_thread(of_run, str(job))
+        row = row or await asyncio.to_thread(of_run, str(job))
     if row is None:
         return {"ok": False, "night": 0, "text": "This is not a run of the nightly memory test, so its tools do nothing for it."}
     if action == "whoami":
