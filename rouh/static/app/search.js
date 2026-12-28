@@ -13,7 +13,7 @@ import { jobOpens, openTask, taskRecs } from 'app/tasks.js';
 import { askDelete, CANVAS, canvasLoad, canvasStepPage, canvasTask, goNow, movedTell, OBJ, projectsOpen, tasksViewing,
   railChats, railName, runKind, runsOpen, threadName } from 'app/runs.js';
 import { ADDR, addrOf, addrTouch } from 'app/address.js';
-import { chatIsWanted, sidebarDone } from 'app/controls.js';
+import { chatIsWanted, narrow, sidebarDone } from 'app/controls.js';
 import { geneFound, geneGo, geneIcon, geneOfSection } from 'app/navgroups.js';
 import { openImage } from 'app/attachments.js';
 import { newcomerUsed } from 'app/newcomer.js';
@@ -687,9 +687,18 @@ function findPillInView() {
    each with its task's number in front: they were left to the words typed
    until 4 October 2026, which left only the chats in no task, and so not one
    number on the list Petar opened (fr_a898cf088d57, then fr_73496cfea391).
-   On the Chats pill and on All; the other pills are about something else. */
+   On the Chats pill and on All; Tasks, Projects and Runs list their own latest. */
+var FIND_LATEST = { all: 'Latest chats', chat: 'Latest chats', task: 'Latest tasks', project: 'Projects', run: 'Latest runs' };
 function findRecent() {
-  if (FIND.kind !== 'all' && FIND.kind !== 'chat') return [];
+  var head = $('findHead');
+  if (head) head.textContent = FIND_LATEST[FIND.kind] || '';
+  // The tasks, the projects and the runs this page holds, the same way: an empty screen under Tasks read
+  // as having none (trials 3956 and 3957, 28 December 2026).
+  if (FIND.kind !== 'all' && FIND.kind !== 'chat') {
+    if (!FIND_LATEST[FIND.kind]) return [];
+    return findHeld().map(function (h) { return h.row; }).filter(function (row) { return row.type === FIND.kind; })
+      .sort(function (a, b) { return b.at - a.at; });
+  }
   var out = railChats().map(function (c) {
     var general = c.id === CHATS.general;
     var row = findChatRow(c, general ? 'The main chat'
@@ -1026,6 +1035,10 @@ function findGo(row) {
   // that list can still be on its way on the load that opened this very
   // address - so what the server said is kept, and believed first.
   if (how === 'task' && row.open.task) ADDR.kinds[row.open.task] = row.type;
+  // The list of every chat, when the box was opened from it on a phone, gives way to what was picked.
+  // Left up, it took the phone back to itself as the task's own chat followed the task's page
+  // (`onChatSwitched`), half a second after the page had come (trial 3956, 28 December 2026).
+  if (how !== 'chat' && narrow()) document.dispatchEvent(new CustomEvent('rouh:chats-list-done'));
   if (how === 'chat') { findMsgWant(row); chatShow(row.open.id); return; }
   /* The page first and the conversation after it, which is the order
      `openTaskThread` keeps when the same task is pressed in the rail.
