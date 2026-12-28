@@ -454,6 +454,13 @@ NUMBERS: tuple[Number, ...] = (
            "an item was shown with. Measured on the 103 questions, answered from the handed pack and judged on the "
            "Claude plan: questions wholly right 57.3% at 0, 66.0% at 2, 66.0% at 3, 69.9% at 4 (68.9% at 4 with "
            "10,000 handed tokens); 4 whole with claims only and no words, 49.5%."),
+    N("handed_whole_claims", "Traversal", "Claims an item handed with its own words keeps", 0, "D46", "int", 0, 30,
+      1, "Recall of the gold in what is handed, and questions wholly right", starting=False,
+      note="When the pack is fitted to handed_tokens, an item that comes with its own words keeps at most this "
+           "many of its X-ray claims, those sharing most words with the question, since the claims are made from "
+           "those words; the room goes to more of the items found. An item without its own words keeps all its "
+           "claims. 0 keeps every claim. Built on 28 December 2026 (attempt 108), when the search found 93% of the "
+           "benchmark's gold and 68% was handed over."),
     N("understand_for_models", "Traversal", "Rewrite the question for a model calling synapse_query", False,
       "D50", "bool", starting=False, moves="Recall of the gold with and without it",
       note="The understand step (D50, step 1) writes the search query with the answer model. It runs with "
