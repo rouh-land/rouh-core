@@ -108,7 +108,7 @@ from .runtime_sweeps import (_base_patch, _contributions_loop, _disk_cleanup, _d
                              _lean_loop, _model_standard_loop, _nightly_feature, _nightly_refactor,
                              _nightly_watch_loop, _offsite_loop, _own_work_ready,
                              _reasoning_scrub_loop, _relay_watch_loop, _rule_defaults_loop,
-                             _synapse_dream, _synapse_heldout, _synapse_nightly,
+                             _synapse_dream, _synapse_heldout, _synapse_night_loop, _synapse_nightly,
                              _trials_stalled_loop, ChatLandingSweep, ChatWindowSweep,
                              GeneTherapySweep, own_work_now)
 from .runtime_turns import inboxes_hear, InboxNotes, own_state, Pictures, place_card, tell_thread, Turn, Turns
@@ -4304,6 +4304,8 @@ async def startup() -> None:
     # The private reasoning already in the model request log scrubbed, minutes after start-up
     # and never in it (`rouh/reasoning_scrub.py`).
     asyncio.ensure_future(_reasoning_scrub_loop())
+    # The nightly Synapse run's night carried on after a restart (`rouh/synapse/lab/night.py`).
+    asyncio.ensure_future(_synapse_night_loop())
     _ANSWERS_WATCH.append(asyncio.create_task(_answer_held()))
     # Every guest of the week's meetings looked up on LinkedIn ahead of time (`rouh/meeting_people.py`).
     meeting_research.start()

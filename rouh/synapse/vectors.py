@@ -40,9 +40,13 @@ other member is not a stray, and nothing is swept for it.
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import json
 import logging
 import math
+import threading
 import time
+from pathlib import Path
 
 from .. import clock
 from . import ai, db
@@ -85,6 +89,35 @@ def lab_choice(ds_id: str, *, queries: str | None = None, documents: str | None 
             _LAB.pop(str(ds_id), None)
         else:
             _LAB[str(ds_id)] = was
+
+
+#: The questions' vectors of the nightly test, kept while it asks the same questions again (`kept`).
+_KEPT: dict[str, tuple[Path, dict, bool]] = {}
+_KEEPING = threading.Lock()
+
+
+@contextlib.contextmanager
+def kept(ds_id: str, path: Path, *, fresh: bool = False):
+    """One dataset's question vectors read from `path`, and written there as they are made, in this process only:
+    a night that asks its questions twice pays for their vectors once. `fresh` makes each anew and keeps it."""
+    have: dict[str, list] = {}
+    with contextlib.suppress(OSError):
+        for line in Path(path).read_text().splitlines():
+            with contextlib.suppress(ValueError):          # a line a restart cut in half
+                have.update([json.loads(line)])
+    _KEPT[str(ds_id)] = (Path(path), have, fresh)
+    try:
+        yield
+    finally:
+        _KEPT.pop(str(ds_id), None)
+
+
+def _keep(ds_id: str, key: str, vec) -> None:
+    path, have, _ = _KEPT[str(ds_id)]
+    with _KEEPING:
+        have[key] = [float(x) for x in vec]
+        with open(path, "a") as fh:
+            fh.write("\n" * (path.stat().st_size > 0) + json.dumps([key, have[key]]))
 
 
 def maker(ds_id: str, input_type: str) -> tuple[str, str]:
@@ -161,6 +194,10 @@ def query(ds: dict, text: str, *, trace=None, purpose: str = "embed_query", owne
     model that made it, which search compares within its space.
     """
     _, model = maker(ds["id"], "query")
+    keeping = _KEPT.get(str(ds["id"]))
+    key = hashlib.sha256(f"{model}\n{text}".encode()).hexdigest() if keeping else ""
+    if keeping and not keeping[2] and key in keeping[1]:
+        return {"vec": keeping[1][key], "model": model, "why": ""}
     if not ai.can_embed(model):
         return {"vec": None, "model": model, "why": f"no key for {model} on this machine: words only"}
     try:
@@ -168,6 +205,8 @@ def query(ds: dict, text: str, *, trace=None, purpose: str = "embed_query", owne
     except Exception as exc:  # noqa: BLE001 - words still answer
         log.warning("Synapse could not embed a question with %s: %s", model, type(exc).__name__)
         return {"vec": None, "model": model, "why": f"{type(exc).__name__}: {exc}"[:300] + " - words only"}
+    if keeping:
+        _keep(ds["id"], key, vec)
     return {"vec": vec, "model": model, "why": ""}
 
 

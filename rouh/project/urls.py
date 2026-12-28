@@ -1253,6 +1253,7 @@ urlpatterns = [
     path("internal/casefix", views.case_fix_tool),
     path("internal/refactoring", views.refactor_tool),
     path("internal/codeupdate", views.code_update_tool),
+    path("internal/synapse-night", views.synapse_night_tool),
     path("internal/jobtools", views.job_tools_tool),
     # A job's Claude Code on a model of your own server (`rouh/local_runs.py`).
     path("internal/localmodel/<path:rest>", views.local_model_messages),

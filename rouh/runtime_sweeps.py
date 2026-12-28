@@ -44,6 +44,32 @@ async def _synapse_nightly(who, trying: bool) -> str:
     return nightly.said_line(got)
 
 
+async def _synapse_night_loop() -> None:
+    """Every few minutes, a Synapse night a restart stopped is carried on, and one that has its figures gets its
+    worker (`rouh/synapse/lab/night.py`, `beat`). A landing restarts Rouh several times a night."""
+    from .runtime import crew, Hub, one, tenancy
+    from .synapse import db
+    from .synapse.lab import night, nightly
+
+    def going() -> list:
+        if not db.ready():
+            return []
+        rows = db.rows("SELECT DISTINCT org_id, user_id FROM synapse.attempt WHERE outcome = 'running'")
+        found = [tenancy.identity_of(r["user_id"]) for r in rows]
+        return [w for w in found if w is not None]
+
+    while True:
+        await asyncio.sleep(night.BEAT)
+        try:
+            for who in await asyncio.to_thread(going):
+                async def worker(row, who=who):
+                    return await nightly.start_worker(who, row, cfg=config, crew=crew, one=one, emit=Hub.broadcast)
+
+                await night.beat(who, worker, nightly.run_state)
+        except Exception:
+            log.exception("a Synapse night could not be looked after; tried again in a few minutes")
+
+
 async def _synapse_dream(who, trying: bool) -> str:
     """The nightly dream on Synapse Master, at 01:00 on Clockwork (`rouh/synapse/dreaming.py`): one
     night queued on the backfill lane; the line it answers is what the Reminders page says it did."""

@@ -2978,6 +2978,24 @@ async def refactor_tool(request: HttpRequest):
 
 @csrf_exempt
 @only("POST")
+async def synapse_night_tool(request: HttpRequest):
+    """One of the tools of the nightly Synapse run (`rouh/synapse/lab/night.py`, `act`).
+
+    Posted by the `synapse_night_*` tools of `rouh/worker_mcp.py`, on the outbox's terms: only this machine,
+    never through the proxy, and the run's own id, answered only when it is a night's own run. It gives
+    figures and takes settings: never a question's words, and never code to run.
+    """
+    if not from_this_machine(request):
+        return answer({"ok": False}, status=403)
+    from rouh.synapse.lab import night
+
+    body = body_of(request)
+    return answer(await night.act(str(body.get("job") or ""), str(body.get("action") or ""),
+                                  body.get("args") or {}))
+
+
+@csrf_exempt
+@only("POST")
 async def code_update_tool(request: HttpRequest):
     """One of the tools of the run updating this Rouh (`rouh/code_update.py`, `act`).
 

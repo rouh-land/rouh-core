@@ -41,7 +41,7 @@ What each part is:
 - `sources/`  the connectors that bring things in: Gmail (`gmailsync`), Calendar (`calsync`), the meeting
               library (`meetings`), iCloud contacts (`contacts`), and files and mail read as items
               (`parsing`, `mailfiles`)
-- `lab/`      the nightly self-improvement lab: `nightly`, `improvements`, `recalibrate` and the scale
+- `lab/`      the nightly self-improvement lab: `nightly`, `night`, `improvements`, `recalibrate` and the scale
               benchmark (`benchmark`)
 
 Every module that moved into `sources/` or `lab/` is still reachable at its old path,

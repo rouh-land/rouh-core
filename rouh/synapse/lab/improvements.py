@@ -201,8 +201,12 @@ def settle(org_id: str, user_id: str, *, run_state=None) -> list[int]:
     `run_state(run_id)` answers a run's state from the run register ("running", "done", "failed", or "" when
     unknown). A run that ended without writing its attempt, and an attempt older than `STALE_HOURS`, are both
     failed here, so a morning never shows a night as still running."""
+    from . import night
+
     settled = []
     for row in running(org_id, user_id):
+        if night.owns(row):          # the core is measuring it, or has it waiting for its worker's idea
+            continue
         state = ""
         if run_state is not None and row.get("run_id"):
             try:

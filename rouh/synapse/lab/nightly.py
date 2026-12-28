@@ -8,20 +8,20 @@ kind `server` whose job is `synapse_nightly` (`ensure`). So it is on the Reminde
 and he pauses it, resumes it or moves it the way he does any reminder (`change_scheduled`). It is never a
 chat turn: a scheduled turn may not change Rouh (`rouh/protected.py`), and this changes Rouh.
 
-**What.** `start` writes the night's attempt row first (`improvements.start`), so there is always a row, and
-starts one worker of the kind `improve_myself` starts (`starting.start`, preset `improve_myself`): a run in
-its own checkout of Rouh's code that lands through `land.sh` when it ends. The worker follows the standing
-brief in the folder above, `nightly_brief.md`, told tonight's attempt number and mode. It writes its findings
-onto the row itself (`manage.py synapse_attempt`). `full` is a night as designed; `baseline` only measures
-current main and records it, which is how the loop was first run by hand.
+**What.** `start` writes the night's attempt row first (`improvements.start`), so there is always a row. Then
+Rouh's core measures what runs now, one worker of the kind `improve_myself` starts is told the figures
+(`start_worker`, with the standing brief in the folder above, `nightly_brief.md`) and proposes one idea as
+settings, and the core compares the two and keeps or discards it by its own rules: `night.py` has the whole of it,
+and why. `baseline` only measures.
 
-**Every night tries an idea** (Petar, 15 October 2026). A full night whose Synapse code changed since the last
-judged night recalibrates first (`recalibrate.py`) and then goes on to its idea against that fresh before, where
-until then it only measured. It measures and tries nothing only when the recalibration looked wrong, and says why.
+From 1 November to 28 December 2026 no night tried an idea: a worker in the containers cannot reach the database,
+by design, and nothing else measured for it. Petar, 28 December 2026, kept that design, so the core measures.
 
-**Always a row.** A worker that could not be started is written down as failed with the reason, here; one
-that ended without writing its row is called failed by `improvements.settle`, which the morning brief, the
-lab and the next night all run first.
+**Where no Claude plan answers** (a contributor's Rouh), a night only measures (`measure_in_core`): comparing an
+idea there would be paid for by the question.
+
+**Always a row.** A night that could not go on is written down as failed with the reason; one nothing looks after
+any more is called failed by `improvements.settle`, which the morning brief, the lab and the next night run first.
 """
 from __future__ import annotations
 
@@ -74,33 +74,14 @@ def ensure(who) -> Any | None:
     return row
 
 
-def brief_for(attempt: dict, mode: str, rule: str = "") -> str:
-    """The standing brief, and tonight's particulars after it, and `rule`: what an unattended run may see of
-    the person's silos (`silos.run_rule`)."""
-    standing = BRIEF.read_text()
-    tonight = (
-        "\n\n## Tonight\n\n"
-        f"- Your attempt is number **{attempt['number']}**, already written as running: "
-        f"`synapse_attempt update {attempt['number']} --user {attempt['user_id']} ...` writes onto it.\n"
-        f"- Mode: **{mode}**. "
-        + ("Measure current main and record it as a baseline, then stop: no idea is chosen and no code changes. "
-           "Run the benchmark once judged and twice not judged, and the scale gate once; write `before` and `after` "
-           "(the same pooled numbers, with the per-set measures), outcome `baseline`, the spend and a one-paragraph "
-           "report, and end."
-           if mode == "baseline" else
-           "A full night: read, think, choose one idea, measure, keep or discard, record. If main's Synapse code "
-           "changed since the last judged night (`synapse_nightly plan` says), recalibrate first (step 4) and then "
-           "go on to the idea: a changed code alone never makes tonight a measuring night.")
-        + f"\n- Account: user {attempt['user_id']}, organisation {attempt['org_id']}.\n"
-        "- Write the row before you end your turn, whatever happened. If something stops you, write outcome "
-        "`failed` and say what stopped it.\n")
-    # An unattended run on Rouh itself sees only the silos runs see (`rouh/silos.py`). The benchmark's frozen
-    # copy of Master is the one exception: it is measured whole, and what it is asked stays in its log.
+def brief_for(attempt: dict, rule: str = "") -> str:
+    """The standing brief, tonight's number, and `rule`: what an unattended run may see of the person's silos
+    (`silos.run_rule`)."""
     from ... import owner
 
     # A worker's brief leaves Rouh here, so the owner's marks in the standing brief are filled in for them.
-    return owner.say(standing + tonight + rule.replace(" or not known, and keep", " or not known outside the "
-                                                       "benchmark's own measurements, and keep"), attempt["user_id"])
+    return owner.say(f"{BRIEF.read_text()}\n\n## Tonight\n\nYour attempt is number **{attempt['number']}**.\n{rule}",
+                     attempt["user_id"])
 
 
 #: Why a night cannot measure anything where this Rouh runs, or "" when it can (`cannot_measure`).
@@ -128,11 +109,12 @@ def cannot_measure() -> str:
 
 async def start(who, *, mode: str = "full", cfg: Any = None, crew: Any = None, one: Any = None,
                 emit: Callable | None = None, run_state: Callable[[str], str] | None = None) -> dict:
-    """Tonight's attempt: its row, then its worker. Returns the attempt row; never raises."""
+    """Tonight's attempt: its row, and Rouh's core measuring what runs now; its worker starts once that is there
+    (`night.beat`). Returns the attempt row; never raises."""
     import asyncio
 
-    from ... import starting
-    from . import improvements
+    from .. import heldout
+    from . import improvements, night
 
     mode = mode if mode in MODES else "full"
     org, user = str(who.org_id), str(who.user_id)
@@ -141,36 +123,35 @@ async def start(who, *, mode: str = "full", cfg: Any = None, crew: Any = None, o
     attempt = await asyncio.to_thread(improvements.start, org, user, mode=mode, source="nightly")
     if busy:
         return await asyncio.to_thread(improvements.fail, org, user, attempt["number"],
-                                       f"Attempt {busy[0]['number']} was still running, so a second worker was not "
+                                       f"Attempt {busy[0]['number']} was still running, so a second one was not "
                                        "started on top of it.")
-    blocked = cannot_measure()
-    if blocked:
-        # No worker can measure here, so Rouh's core measures, where the database is (task 217, 4 December 2026).
-        log.info("the nightly Synapse attempt %s measures in Rouh's core: %s", attempt["number"], blocked[:80])
-        return await asyncio.to_thread(measure_in_core, org, user, attempt)
     try:
-        from ... import silos
-
-        rule = await asyncio.to_thread(silos.run_rule, user, org)
-        got = await starting.start(brief=brief_for(attempt, mode, rule), title=f"Synapse nightly #{attempt['number']}"
-                                   + (" (baseline)" if mode == "baseline" else ""),
-                                   preset="improve_myself", org_id=org, cfg=cfg, crew=crew, one=one, emit=emit,
-                                   # Synapse's own nightly work (`rouh/task_origin.py`).
-                                   made_by="process:synapse")
-    except starting.CannotStart as exc:
-        return await asyncio.to_thread(improvements.fail, org, user, attempt["number"],
-                                       f"The worker could not be started: {exc}")
-    except Exception as exc:  # noqa: BLE001 - the row says what stopped it
-        log.exception("the nightly Synapse worker could not be started")
-        return await asyncio.to_thread(improvements.fail, org, user, attempt["number"],
-                                       f"The worker could not be started: {type(exc).__name__}: {exc}")
-    run_id = str(got.get("id") or "")
-    return await asyncio.to_thread(improvements.update, org, user, attempt["number"], {"run_id": run_id})
+        await asyncio.to_thread(heldout.plan_model, org)
+    except heldout.Refused:
+        return await asyncio.to_thread(measure_in_core, org, user, attempt)
+    return await asyncio.to_thread(night.begin, org, user, attempt)
 
 
-#: Why a night in the containers only measures, said on its row.
-CORE_ONLY = ("Measured in Rouh's core, where the database is: a worker that tries an idea cannot reach the "
-             "database in the containers (Decision 422), so tonight tried no idea and changed no code.")
+async def start_worker(who, attempt: dict, *, cfg: Any = None, crew: Any = None, one: Any = None,
+                       emit: Callable | None = None) -> str:
+    """The run that thinks of tonight's idea, and its id. Raises `starting.CannotStart` when nothing takes it."""
+    import asyncio
+
+    from ... import silos, starting
+
+    org, user = str(who.org_id), str(who.user_id)
+    rule = await asyncio.to_thread(silos.run_rule, user, org)
+    got = await starting.start(brief=await asyncio.to_thread(brief_for, attempt, rule),
+                               title=f"Synapse nightly #{attempt['number']}", preset="improve_myself", org_id=org,
+                               cfg=cfg, crew=crew, one=one, emit=emit,
+                               # Synapse's own nightly work (`rouh/task_origin.py`).
+                               made_by="process:synapse")
+    return str(got.get("id") or "")
+
+
+#: Why a night with no Claude plan only measures, said on its row.
+CORE_ONLY = ("Only measured: comparing an idea needs a Claude plan to answer and judge the test questions, and none "
+             "is connected here, so tonight tried no idea.")
 
 
 def measure_in_core(org: str, user: str, attempt: dict, *, wait: bool = False) -> dict:
@@ -295,9 +276,8 @@ def run_state(run_id: str) -> str:
 
 def said_line(attempt: dict) -> str:
     """What the Reminders page says it did last time, after "Last time, ...:"."""
-    if attempt.get("chosen") == "measure only" and attempt.get("outcome") in ("running", "baseline"):
-        return f"attempt {attempt['number']} is measuring Synapse in Rouh's core; its result is on the Improvements page"
     if attempt.get("outcome") == "failed":
         return f"attempt {attempt['number']} could not start: {attempt.get('conclusion') or 'see the Improvements page'}"
-    return (f"started attempt {attempt['number']}" + (f" as run {attempt['run_id']}" if attempt.get("run_id") else "")
+    return (f"attempt {attempt['number']} is measuring what runs now"
+            + ("" if attempt.get("mode") == "baseline" else ", and then tries one idea")
             + "; its result is on the Synapse lab's Improvements page")

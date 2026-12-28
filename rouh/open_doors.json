@@ -72,6 +72,7 @@
   "internal/phone": "A process on this machine or the worker with its key; refused to anybody else.",
   "internal/refactoring": "A process on this machine or the worker with its key; refused to anybody else.",
   "internal/run-hardware": "A process on this machine or the worker with its key; refused to anybody else.",
+  "internal/synapse-night": "A process on this machine or the worker with its key; refused to anybody else.",
   "internal/task": "A process on this machine or the worker with its key; refused to anybody else.",
   "internal/trials": "A process on this machine or the worker with its key; refused to anybody else.",
   "internal/wipe-test-jobs": "A process on this machine or the worker with its key; refused to anybody else.",

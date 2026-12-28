@@ -121,10 +121,6 @@
       "lines": 2,
       "why": "cannot_measure(): in the containers the night is written down as failed with the reason and no worker starts"
     },
-    "rouh/synapse/nightly_brief.md": {
-      "lines": 4,
-      "why": "the server's way in, with the containers' paragraph above it saying there is none yet (Decision 422)"
-    },
     "rouh/telegram.py": {
       "lines": 2,
       "why": "a server's default path, which the containers' image overrides with its own environment (deploy/container/Dockerfile.base: ROUH_APP_DIR, ROUH_DATA_DIR, ROUH_TELEGRAM_FILE, ROUH_BREVO_FILE, ROUH_ONE_TOKEN ...); with no file, ROUH_TELEGRAM_BOT_TOKEN and ROUH_TELEGRAM_CHAT_ID from the settings file"

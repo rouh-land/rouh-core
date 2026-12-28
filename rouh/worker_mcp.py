@@ -379,6 +379,63 @@ def case_fix(name: str, arguments) -> tuple[str, bool]:
     return text, not (status == 200 and answer.get("ok"))
 
 
+#: The tools of the nightly Synapse run (`rouh/synapse/lab/night.py`): its worker is kept off the database, so it
+#: reads the figures, proposes settings and hears the verdict here, and Rouh's core does the measuring.
+SYNAPSE_NIGHT = [
+    ("synapse_night_read", "read",
+     "Tonight's figures of Rouh's memory on its test questions, which kinds of question lost their value and where, "
+     "the settings you may try with their ranges, and what earlier nights tried. Never a question's words.", {}, []),
+    ("synapse_night_try", "try",
+     "Propose tonight's one idea as settings. Rouh asks its test questions both ways, compares them and decides by "
+     "its own rules whether to keep it. Once a night: a refusal can be corrected, an accepted idea cannot be changed.",
+     {"ideas": {"type": "array", "items": {"type": "string"}, "description": "The ideas you considered, one line "
+                                                                             "each, at least three."},
+      "chosen": {"type": "string", "description": "The idea in one plain sentence, for the person's morning brief."},
+      "why_chosen": {"type": "string", "description": "Why this one, and the new reason when an earlier night "
+                                                      "discarded it."},
+      "earlier": {"type": "string", "description": "What earlier attempts say about it."},
+      "hypothesis": {"type": "string", "description": "What should move, which way, and why."},
+      "settings": {"type": "object", "description": "Setting names and their new values, one to four, from "
+                                                    "synapse_night_read.", "additionalProperties": True}},
+     ["ideas", "chosen", "why_chosen", "hypothesis", "settings"]),
+    ("synapse_night_wait", "wait",
+     "Wait for the comparison: answers within about four minutes, with how it ended or how far it is. Call it again "
+     "until the night is over.", {}, []),
+]
+NIGHT_ACTIONS = {name: action for name, action, *_ in SYNAPSE_NIGHT}
+
+
+def _night_call(action: str, args: dict, timeout: float) -> tuple[int, dict]:
+    url = outbox_url().rsplit("/internal/", 1)[0] + "/internal/synapse-night"
+    return _post(url, {"job": job_id(), "action": action, "args": args}, timeout=timeout)
+
+
+def synapse_night_tools() -> list[dict]:
+    """The nightly Synapse run's tools, for a night's own run only, as Rouh says. Never raises."""
+    if not job_id():
+        return []
+    try:
+        status, answer = _night_call("whoami", {}, 5.0)
+    except OSError:
+        return []
+    if status != 200 or not answer.get("night"):
+        return []
+    return [{"name": name, "description": said,
+             "inputSchema": {"type": "object", "properties": props, "required": required}}
+            for name, _, said, props, required in SYNAPSE_NIGHT]
+
+
+def synapse_night(name: str, arguments=None) -> tuple[str, bool]:
+    if not job_id():
+        return "This session is not a run Rouh started.", True
+    try:
+        status, answer = _night_call(NIGHT_ACTIONS[name], arguments if isinstance(arguments, dict) else {}, 330.0)
+    except OSError as error:
+        return f"Rouh is not answering on this machine ({error}). It starts again after a landing: try in a minute.", True
+    text = str(answer.get("text") or answer.get("reason") or f"Rouh answered {status}")
+    return text, not (status == 200 and answer.get("ok"))
+
+
 #: The tool of the nightly code refactoring run (`rouh/nightly_refactor.py`): what the night did.
 REFACTOR = [
     ("refactor_done", "done",
@@ -622,7 +679,7 @@ def notify(arguments) -> tuple[str, bool]:
 
 
 #: The tools this server answers itself, which Rouh's gateway never lists over them.
-OWN_NAMES = frozenset({NAME, *OLD_NAMES, *NIGHTLY_ACTIONS, *CASE_FIX_ACTIONS, *REFACTOR_ACTIONS})
+OWN_NAMES = frozenset({NAME, *OLD_NAMES, *NIGHTLY_ACTIONS, *CASE_FIX_ACTIONS, *REFACTOR_ACTIONS, *NIGHT_ACTIONS})
 
 
 def gateway_url() -> str:
@@ -1029,6 +1086,8 @@ def _dispatch_tool(params) -> tuple[str, bool]:
         return case_fix(params["name"], params.get("arguments"))
     if params.get("name") in REFACTOR_ACTIONS:
         return refactor(params["name"], params.get("arguments"))
+    if params.get("name") in NIGHT_ACTIONS:
+        return synapse_night(params["name"], params.get("arguments"))
     if params.get("name") in UPDATE_ACTIONS:
         return update(params["name"], params.get("arguments"))
     if params.get("name") not in (NAME, *OLD_NAMES):
@@ -1058,7 +1117,8 @@ def _dispatch_method(method, params) -> tuple:
             # seconds of a busy Rouh, with the chat's own tools behind them.
             return _result, {"tools": [TOOL] + gateway_tools()}, None
         return _result, {"tools": [TOOL] + nightly_tools(nightly_allowed())
-                                  + case_fix_tools(case_fix_allowed()) + refactor_tools() + update_tools()
+                                  + case_fix_tools(case_fix_allowed()) + refactor_tools() + synapse_night_tools()
+                                  + update_tools()
                                   + gateway_tools()}, None
     if method == "tools/call":
         _PICTURES.clear()

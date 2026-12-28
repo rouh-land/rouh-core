@@ -52,11 +52,16 @@ class Command(BaseCommand):
             self.stdout.write(f"Backfilled {improvements.backfill(org, user)} attempts.")
             return
         if act == "measure":
-            # A self-test now, measured here as a night in the containers is (`nightly.measure_in_core`).
-            from rouh.synapse.lab import nightly
+            # A self-test now, measured as a night measures what runs before its idea (`night.before`).
+            from rouh.synapse import heldout
+            from rouh.synapse.lab import night, nightly
 
             row = improvements.start(org, user, mode="baseline", source=o["source"])
-            got = nightly.measure_in_core(org, user, row, wait=True)
+            try:
+                heldout.plan_model(org)
+                got = night.begin(org, user, row, wait=True)
+            except heldout.Refused:
+                got = nightly.measure_in_core(org, user, row, wait=True)
             self.stdout.write(improvements.as_text(improvements.one(org, user, got["number"]) or got))
             return
         if act == "new":

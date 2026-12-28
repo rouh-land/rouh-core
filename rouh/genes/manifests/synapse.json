@@ -52,7 +52,7 @@
       "synapse.use"
     ],
     "jobs": [
-      "the nightly Synapse self-test at 02:00 (synapse_nightly), measured in the core where no worker can reach the database",
+      "the nightly Synapse self-test at 02:00 (synapse_nightly), which tries one idea a night: the core measures it, a worker only proposes it",
       "the nightly dream at 01:00 (synapse_dream), which also reads older pictures and keeps the owner's profile",
       "Gmail and Calendar sync into Master"
     ],
