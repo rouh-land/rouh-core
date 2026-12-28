@@ -1,10 +1,10 @@
 {
- "at": "2026-12-27T04:37:39Z",
+ "at": "2026-12-28T13:35:13Z",
  "ok": true,
  "failed_step": "",
  "said": "",
  "version": "0.2.3",
- "setup_seconds": 204,
+ "setup_seconds": 243,
  "parts": {
   "clean": {
    "what": "clean",
@@ -13,8 +13,8 @@
    "said": "",
    "version": "0.2.3",
    "arch": "AMD64",
-   "seconds": 303,
-   "setup_seconds": 204,
+   "seconds": 362,
+   "setup_seconds": 243,
    "name": "The app, on a clean computer"
   },
   "update": {
@@ -24,8 +24,8 @@
    "said": "",
    "version": "0.2.3",
    "arch": "AMD64",
-   "seconds": 270,
-   "setup_seconds": 172,
+   "seconds": 292,
+   "setup_seconds": 191,
    "name": "The app updating itself"
   },
   "install": {
@@ -35,7 +35,7 @@
    "said": "",
    "version": "0.2.3",
    "arch": "ARM64",
-   "seconds": 38,
+   "seconds": 41,
    "setup_seconds": 0,
    "name": "The app on Arm"
   },
@@ -46,5 +46,5 @@
    "said": ""
   }
  },
- "run": "https://github.com/rouh-land/rouh-core/actions/runs/52055288001"
+ "run": "https://github.com/rouh-land/rouh-core/actions/runs/52302009629"
 }
