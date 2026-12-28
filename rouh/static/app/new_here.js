@@ -686,7 +686,7 @@ function bubbleHide() {
 /** @param {Element} by @param {string} words @param {string} [lead] */
 function bubbleSay(by, words, lead) {
   if (!BUBBLE.node) {
-    var b = el('div', 'composer-tip ease-bubble');
+    var b = el('div', 'ease-bubble');
     b.id = 'easeBubble';
     b.setAttribute('role', 'status');
     b.setAttribute('aria-live', 'polite');
@@ -695,6 +695,9 @@ function bubbleSay(by, words, lead) {
     BUBBLE.node = b;
   }
   var tip = BUBBLE.node;
+  // Pressed inside an open box over the page, it is said in that box: behind it nobody could read it.
+  var home = by.closest('dialog[open]') || document.body;
+  if (tip.parentNode !== home) home.appendChild(tip);
   tip.textContent = '';
   if (lead) tip.appendChild(el('b', null, lead + ' '));
   tip.appendChild(document.createTextNode(words));
@@ -707,6 +710,12 @@ function bubbleSay(by, words, lead) {
   var top = box ? Math.min(r.top, box.getBoundingClientRect().top) : r.top;
   var above = top - h - 8;
   tip.style.top = Math.round(above >= 8 ? above : r.bottom + 8) + 'px';
+  if (home !== document.body) {
+    // A box that is blurred or scrolls counts from its own corner: put right by where it landed.
+    var at = tip.getBoundingClientRect();
+    tip.style.left = Math.round(2 * parseFloat(tip.style.left) - at.left) + 'px';
+    tip.style.top = Math.round(2 * parseFloat(tip.style.top) - at.top) + 'px';
+  }
   window.clearTimeout(BUBBLE.timer);
   BUBBLE.timer = window.setTimeout(bubbleHide, Math.max(3500, Math.min(9000, words.length * 70)));
 }
@@ -5474,7 +5483,9 @@ function steadyTabSaid(by, href, blocked) {
   var site = steadySite(href);
   // The link's own words, and the site, when they differ: "BotFather (t.me)".
   var named = buttonName(by).replace(/^@/, '').replace(/…$/, '');
-  if (named && named.length < 30 && named.toLowerCase().indexOf(site.toLowerCase()) < 0 && !/^open$|new tab/i.test(named)) site = named + ' (' + site + ')';
+  // A page of this Rouh is named by the link, not as "this Rouh", which has not gone anywhere.
+  if (site === 'this Rouh' && named && !/^open$|new tab/i.test(named)) site = named;
+  else if (named && named.length < 30 && named.toLowerCase().indexOf(site.toLowerCase()) < 0 && !/^open$|new tab/i.test(named)) site = named + ' (' + site + ')';
   if (blocked) {
     bubbleSay(by, 'Your browser stopped the new tab for ' + site + '. Press the same button again, or allow pop-ups for Rouh in your browser.', 'Not opened.');
   } else {

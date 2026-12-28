@@ -62,25 +62,25 @@ def a_meeting_brief(body: dict) -> str:
     if "MEETINGBRIEF NOTHING" in said:
         return json.dumps({"nothing": "The emails with them are about nothing this meeting "
                                       "is likely to touch."})
-    heads = re.findall(r"(?m)^=== Email \d+: (.*?), from (.*?)(?: to .*?)?, subject “(.*)”$", said)
+    heads = re.findall(r"(?m)^=== Email \d+(?: \[E\d+\])?: (.*?), from (.*?)(?: to .*?)?, subject “(.*)”$", said)
     bodies = re.findall(r"<untrusted-content-[0-9a-f]{8} source=\"an email, from [^\"]*\">\n(.*?)\n"
                         r"</untrusted-content-[0-9a-f]{8}>", said, re.S)
     first = [(" ".join(b.split()).split(". ")[0].strip(" .") + ".") if b.strip() else ""
              for b in bodies]
     # What it remembers (`meeting_brief.remembered_for`): his facts, and earlier meetings' notes.
     told = partition(said, MEETING_BRIEF_FACTS)[2].split("\n\n", 1)[0]
-    facts = [line.strip() for line in re.findall(r"(?m)^\d+\. (.+)$", told)]
-    met = re.findall(r"(?m)^=== Meeting \d+: (.*?), “(.*)”$", said)
+    facts = [line.strip() for line in re.findall(r"(?m)^\d+\. (.+?)(?: \[F\d+\])?$", told)]
+    met = re.findall(r"(?m)^=== Meeting \d+(?: \[M\d+\])?: (.*?), “(.*)”$", said)
     notes = re.findall(r"<untrusted-content-[0-9a-f]{8} source=\"a meeting's notes, from the meeting "
                        r"library\">\n(.*?)\n</untrusted-content-[0-9a-f]{8}>", said, re.S)
     actions = [re.findall(r"(?m)^- (.+)$", n.split("Action items:", 1)[1]) if "Action items:" in n else []
                for n in notes]
     slack_block = re.search(r"<untrusted-content-[0-9a-f]{8} source=\"Slack messages, from the people in them\">\n"
                             r"(.*?)\n</untrusted-content-[0-9a-f]{8}>", said, re.S)
-    slack = re.findall(r"(?m)^- (.*?, \d{2}:\d{2}), (.*?), ([^,:]+): (.+)$", slack_block.group(1)) if slack_block else []
+    slack = re.findall(r"(?m)^- (?:\[S\d+\] )?(.*?, \d{2}:\d{2}), (.*?), ([^,:]+): (.+)$", slack_block.group(1)) if slack_block else []
     # The documents attached to the invitation (night 31, `rouh/raise_attached.py`): how many it
     # read, and the first sentence of each is a point to raise.
-    papers = re.findall(r"(?m)^=== Attached document \d+: “(.*)”$", said)
+    papers = re.findall(r"(?m)^=== Attached document \d+(?: \[A\d+\])?: “(.*)”$", said)
     paper_bodies = re.findall(r"<untrusted-content-[0-9a-f]{8} source=\"a document attached to the invitation\">\n"
                               r"(.*?)\n</untrusted-content-[0-9a-f]{8}>", said, re.S)
     if not heads and not met and not slack and not papers:
@@ -104,27 +104,46 @@ def a_meeting_brief(body: dict) -> str:
         standing = " ".join(f"Remembered: {one.rstrip('.')}." for one in facts) + " " + standing
     if says(MEETING_BRIEF_CORRECTED, said):
         told = partition(said, MEETING_BRIEF_CORRECTED)[2].split("\n\n", 1)[0]
-        fixed = [line.strip() for line in re.findall(r"(?m)^\d+\. (.+)$", told)]
+        fixed = [line.strip() for line in re.findall(r"(?m)^\d+\. (.+?)(?: \[F\d+\])?$", told)]
         standing = " ".join(f"Corrected: {one.rstrip('.')}." for one in fixed) + " " + standing
-    raised = [{"point": items[0], "why": f"From the meeting “{m[1]}”, {m[0].split(',')[0]}."}
+    guests = re.findall(r"(?m)^- (?:\[P\d+\] )?(.*?) <[^>]+>", said)
+    raised = [{"point": items[0], "why": f"From the meeting “{m[1]}”, {m[0].split(',')[0]}.", "from": ["M1"]}
               for m, items in zip(met, actions) if items][:1]
-    raised += [{"point": m[3][:200], "why": f"Said in Slack by {m[2]}, {m[0].split(',')[0]}."} for m in slack[:1]]
+    raised += [{"point": m[3][:200], "why": f"Said in Slack by {m[2]}, {m[0].split(',')[0]}.", "from": ["S1"]}
+               for m in slack[:1]]
     raised += [{"point": " ".join(b.split("\n", 1)[-1].split())[:200],
-                "why": f"From “{t}”, attached to the invitation."}
-               for t, b in zip(papers, paper_bodies) if b.strip()][:1]
-    raised += [{"point": line, "why": f"From “{head[2]}”, {head[0].split(',')[0]}."}
-               for line, head in zip(first, heads) if line.strip(".")]
+                "why": f"From “{t}”, attached to the invitation.", "from": [f"A{n}"]}
+               for n, (t, b) in enumerate(zip(papers, paper_bodies), 1) if b.strip()][:1]
+    raised += [{"point": line, "why": f"From “{head[2]}”, {head[0].split(',')[0]}.",
+                "with": next((g for g in guests if g and g in head[1]), ""), "from": [f"E{n}"]}
+               for n, (line, head) in enumerate(zip(first, heads), 1) if line.strip(".")]
     raised = raised[:3]
-    opened = [{"what": item, "owed_by": "them", "since": m[0].split(",")[0]}
+    # What ‹he› already has about them (`rouh/meeting_sources.py`): the first contract, the first goal and
+    # the first of ‹his› own notes are each named, so a world sees what was read and nothing else; what he
+    # promised in Slack is what to do before the meeting.
+    boxed = r"\n<untrusted-content-[0-9a-f]{8} source=\"[^\"]*\">\n(.*?)\n</untrusted-content"
+    paper = re.search(r"(?m)^=== \[(C\d+)\] Contract “(.*?)”.*?$" + boxed, said, re.S)
+    want = re.search(r"(?m)^=== \[(W\d+)\] .*?$" + boxed, said, re.S)
+    goal = re.search(r"(?m)^\[(G\d+)\] (.+)$", said)
+    if paper:
+        raised.insert(0, {"point": " ".join(paper.group(3).split())[:160], "with": guests[0] if guests else "",
+                          "why": f"It is in “{paper.group(2)}”"
+                                 + (f", and it serves our goal: {goal.group(2)[:120]}" if goal else "."),
+                          "from": [paper.group(1)] + ([goal.group(1)] if goal else [])})
+    before = [{"do": what[0].upper() + what[1:], "why": f"You promised {to}.", "from": [mark]}
+              for mark, to, what in re.findall(r"(?m)^\[(R\d+)\] [^\n]*?, to (.*?): <untrusted-content-[0-9a-f]{8} "
+                                               r"source=\"[^\"]*\">\n(.*?)\n</untrusted-content", said, re.S)][:2]
+    if want:
+        before.append({"do": " ".join(want.group(2).split())[:160], "why": "Your own notes ask for it.",
+                       "from": [want.group(1)]})
+    opened = [{"what": item, "owed_by": "them", "since": m[0].split(",")[0], "from": ["M1"]}
               for m, items in zip(met, actions) for item in items[1:2]]
-    opened += [{"what": q.strip() + "?", "owed_by": OWNER, "since": head[0].split(",")[0]}
-               for body_, head in zip(bodies, heads)
+    opened += [{"what": q.strip() + "?", "owed_by": OWNER, "since": head[0].split(",")[0], "from": [f"E{n}"]}
+               for n, (body_, head) in enumerate(zip(bodies, heads), 1)
                for q in re.findall(r"([^.?!\n]{8,160})\?", body_)[:1]]
-    opened = opened[:4]
-    return json.dumps({"standing": standing, "open": opened,
-                       "they_asked": first[0] if first else "",
-                       "raise": raised,
-                       "careful": "The stand-in is careful of nothing in particular.",
+    return json.dumps({"standing": standing, "before": before, "open": opened[:4], "raise": raised[:4],
+                       "careful": {"what": "The stand-in is careful of nothing in particular.",
+                                   "from": ["E1" if heads else "M1" if met else "S1" if slack else "A1"]},
                        "nothing": ""}, ensure_ascii=False)
 
 

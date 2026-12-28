@@ -13431,6 +13431,13 @@ html.pointing-at, html.pointing-at * { cursor: crosshair !important; }
 .plain-date { text-decoration: underline dotted; text-decoration-color: var(--line); text-underline-offset: 3px; }
 /* A held button on a phone opens no menu of the phone's (hold_tip). */
 .hold-tips button { -webkit-touch-callout: none; }
+/* What a press just did, said beside it for a few seconds (`bubbleSay`): never shown by a hover. */
+.ease-bubble {
+  position: fixed; z-index: 400; max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); box-shadow: var(--shadow);
+  color: var(--text); font-size: 12.5px; line-height: 1.4; pointer-events: none;
+}
+.ease-bubble[hidden] { display: none; }
 .ease-bubble b { font-weight: 600; }
 /* Keep an answer at the top (`rouh/first_ease.py`, answer_keep). */
 .kept-answers { flex: none; display: grid; gap: 6px; padding: 6px 12px 8px; border-bottom: 1px solid var(--line); }

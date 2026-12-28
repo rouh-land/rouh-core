@@ -165,7 +165,10 @@ def _who_they_are(who, guest: dict) -> dict:
     own = own_addresses(who)
     emails = [guest["email"]] + [one for one in (person.emails if person else [])
                                  if one != guest["email"] and one not in own][:MOST_ADDRESSES - 1]
-    return {"email": guest["email"], "emails": emails, "name": name,
+    # The same person met twice is two people in Synapse: LinkedIn may be on the other one.
+    linkedin = next((one.linkedin for one in found if not one.is_me
+                     and one.linkedin.get("status") == "matched"), {})
+    return {"email": guest["email"], "emails": emails, "name": name, "linkedin": linkedin,
             "response": guest.get("response") or "needsAction",
             "known": known, "contact_id": person.id if person else "",
             "organisation": person.organisation if person else "",

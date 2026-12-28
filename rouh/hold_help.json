@@ -27504,6 +27504,43 @@
     "line": "Leave it as it was"
    }
   },
+  "d-bf-raise-ready": {
+   "at": [
+    "#briefBody .bf-raise-ready-one"
+   ],
+   "name": "What to raise at this meeting",
+   "say": "Opens this meeting with What to raise in it: what to do before it, starting with what you promised, and what to raise with each person, each with where it comes from.",
+   "guide": [
+    "brief#Your calendar in the brief"
+   ],
+   "line": "See what to do before it, and what to say to whom",
+   "area": "pages",
+   "where": "in the morning brief",
+   "own_name": true,
+   "first": {
+    "say": "Opens this meeting with What to raise in it: what to do before it, starting with what you promised, and what to raise with each person, each with where it comes from.",
+    "line": "See what to do before it, and what to say to whom"
+   }
+  },
+  "d-bf-raise-src": {
+   "at": [
+    "#briefBody .bf-raise-srclink",
+    "#bfEventDialog .bf-raise-srclink"
+   ],
+   "name": "Where this point comes from",
+   "say": "Opens what this point of What to raise was read from: the email, the meeting, the contract or your own notes on a task. Every point names its source, and one with none is not shown.",
+   "guide": [
+    "brief#Your calendar in the brief"
+   ],
+   "line": "Open what this point was read from",
+   "area": "pages",
+   "where": "in the morning brief",
+   "own_name": true,
+   "first": {
+    "say": "Opens what this point of What to raise was read from: the email, the meeting, the contract or your own notes on a task. Every point names its source, and one with none is not shown.",
+    "line": "Open what this point was read from"
+   }
+  },
   "d-bf-raise-read": {
    "at": [
     "#briefBody .bf-raise-read > summary",

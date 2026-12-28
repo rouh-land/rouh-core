@@ -96,8 +96,9 @@ def fingerprinted(attached: list[dict]) -> str:
                                           for a in attached))
 
 
-def question_lines(attached: list[dict]) -> list[str]:
-    """The part of What to raise's question that gives the model the attached files."""
+def question_lines(attached: list[dict], refs=None) -> list[str]:
+    """The part of What to raise's question that gives the model the attached files, each with its
+    mark in `refs` (`meeting_sources.Refs`)."""
     from . import untrusted
 
     readable = [a for a in attached if a.get("text")]
@@ -107,7 +108,8 @@ def question_lines(attached: list[dict]) -> list[str]:
              f"say about this meeting (its agenda, what is proposed, what is to be decided) counts "
              f"as much as the mail:"]
     for number, one in enumerate(readable, 1):
-        lines.append(f"\n=== Attached document {number}: “{one['title']}”")
+        mark = f" [{refs.add('A', one['title'], one.get('link') or '')}]" if refs is not None else ""
+        lines.append(f"\n=== Attached document {number}{mark}: “{one['title']}”")
         lines.append(untrusted.wrap(one["text"], "a document attached to the invitation"))
     return lines
 

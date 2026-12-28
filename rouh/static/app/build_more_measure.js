@@ -235,7 +235,7 @@ function faintFind(most, skip) {
     seen.add(n);
     if (skip && skip.contains(n)) continue;
     if (n.closest('[hidden], [aria-hidden="true"], dialog:not([open]), script, style, noscript, option, svg, :disabled, '
-      + '[aria-disabled="true"], .composer-tip, .notice, #pointAtBar, .xterm, .one-term-wrap, iframe')) continue;
+      + '[aria-disabled="true"], .ease-bubble, .notice, #pointAtBar, .xterm, .one-term-wrap, iframe')) continue;
     var r = n.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) continue;
     var cs = getComputedStyle(n);

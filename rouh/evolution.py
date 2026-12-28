@@ -1071,13 +1071,14 @@ BROUGHT = {
                   "Send the zip yourself; Rouh sends nothing."]},
     "meeting_brief": {
         "kind": "shows_up", "place": "brief", "rhythm": "weekly",
-        "sentence": "Before a meeting with people from outside, one read of the mail with them says "
-                    "where things stand, what to raise and why, and what is open.",
+        "sentence": "Before a meeting with people from outside, one read of your mail, meetings, "
+                    "Slack, contract and goals says what to do first and what to raise with whom.",
         "steps": ["A meeting with people from outside that you have emailed is coming up.",
-                  "Rouh reads the mail with them, your inbox and Rouh's, with one model call.",
-                  "Open the meeting in the morning brief: What to raise says where things stand, up "
-                  "to three things to raise with why, and what is open and who owes it.",
-                  "An hour before, it goes to Telegram, only when there is something to raise."]},
+                  "Rouh reads the mail with them, the contract or offer you have with their company and "
+                  "your own company's goals, with one model call.",
+                  "Open the meeting in the morning brief: what to do before it, what you promised first, "
+                  "then what to raise with each person and why. Each point links to where it came from.",
+                  "An hour before, it goes to Telegram, only when there is something to do or raise."]},
     "meeting_next": {
         "kind": "shows_up", "place": "decisions", "rhythm": "weekly",
         "sentence": "After each recorded meeting, the work it calls for is offered in Decisions, with "

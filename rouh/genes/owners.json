@@ -1940,7 +1940,7 @@
   },
   "night-5": {
    "name": "What to raise",
-   "what": "Before a meeting with people from outside, one read of the mail with them says where things stand, what to raise and why, and what is open.",
+   "what": "Before a meeting with people from outside, one read of the mail, earlier meetings, Slack, the contract with them and your own goals says what to do first, what to raise with whom and why, and where each point came from.",
    "switch": "meeting_brief",
    "signals": {
     "events": {
@@ -1951,7 +1951,8 @@
     }
    },
    "files": [
-    "rouh/meeting_brief.py"
+    "rouh/meeting_brief.py",
+    "rouh/meeting_sources.py"
    ]
   },
   "night-6": {

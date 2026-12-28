@@ -710,8 +710,8 @@ USES: tuple[Use, ...] = (
         "which Slack messages wait on you.", purposes=("brief_world", "brief_ai", "brief_history", "brief_slack"),
         claude_code_on_plan=True),
     Use("meeting_brief", "Goals and the brief", "What to raise before a meeting",
-        "Reads the mail with a meeting's guests from outside and says where things stand, "
-        "what is open and what to raise, and where you and each guest left things in Slack.", purposes=("meeting_brief", "meeting_slack"), claude_code_on_plan=True),
+        "Reads the mail with a meeting's guests from outside, the contract with them and your goals, and says "
+        "what to do before it and what to raise with whom, and where you and each guest left things in Slack.", purposes=("meeting_brief", "meeting_slack"), claude_code_on_plan=True),
     # Petar, 9 October 2026: an answer in his own words to which LinkedIn profile is a meeting
     # guest's is read against the candidates, not failed (`meeting_people.read_with_model`).
     Use("meeting_pick_words", "Goals and the brief", "Reading which profile a meeting guest is",

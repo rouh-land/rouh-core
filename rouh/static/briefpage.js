@@ -1031,8 +1031,8 @@
 
   // What to raise (`rouh/meeting_brief.py`): for a meeting with people from
   // outside whom he has written to, the model's reading of the mail with them -
-  // where things stand, what is open, what they last asked, what to raise and
-  // what to be careful of - and the emails it read, each a link into Gmail. It
+  // where things stand, what to do before it, what to raise with whom, what is
+  // open and what to be careful of, each with where it came from - and the emails it read, each a link into Gmail. It
   // is made with the brief and kept on each meeting, so this is asked only for
   // a meeting the brief has none for (one added since, one the model could
   // not be asked about then, or one that read nothing yet), and the server
@@ -1180,6 +1180,56 @@
     }
   }
 
+  // Where a point came from (`meeting_sources.Refs`): the email, the meeting, the contract or his
+  // own note it rests on, each a link when it has one. A reading from before has none.
+  function raiseFrom(li, from) {
+    if (!(from || []).length) return;
+    var line = el('span', 'bf-raise-src');
+    from.forEach(function (one, n) {
+      if (n) line.appendChild(document.createTextNode(' · '));
+      line.appendChild(one.link ? out(one.link, 'bf-raise-srclink', one.label, '') : el('span', '', one.label));
+    });
+    li.appendChild(line);
+  }
+
+  function raisePoint(what, why, from) {
+    var li = el('li', 'bf-raise-point');
+    li.appendChild(el('span', 'bf-raise-what', what));
+    if (why) li.appendChild(el('span', 'bf-raise-why', why));
+    raiseFrom(li, from);
+    return li;
+  }
+
+  // What to raise, person by person: each guest a point is for, in the order of the first of
+  // their points, with who they are to him where that is written down; then what is for everyone.
+  // The points keep one count through all of them.
+  function raisePeople(sec, points, people) {
+    var groups = [];
+    points.forEach(function (one) {
+      var name = one['with'] || '';
+      var g = groups.filter(function (x) { return x.name === name; })[0];
+      if (!g) { g = { name: name, points: [] }; groups.push(g); }
+      g.points.push(one);
+    });
+    groups.sort(function (a, b) { return (a.name ? 0 : 1) - (b.name ? 0 : 1); });
+    var alone = groups.length === 1 && !groups[0].name;
+    var count = 1;
+    groups.forEach(function (g) {
+      if (!alone) {
+        var who = (people || []).filter(function (p) { return p && p.name === g.name; })[0] || {};
+        var head = el('p', 'bf-raise-person', g.name || 'Everyone');
+        if (who.who) head.appendChild(el('span', 'bf-raise-who', who.who));
+        sec.appendChild(head);
+      }
+      var rl = el('ol', 'bf-raise-points');
+      rl.start = count;
+      rl.setAttribute('aria-label', alone ? 'In the meeting' : g.name ? 'With ' + g.name : 'With everyone');
+      g.points.forEach(function (one) { rl.appendChild(raisePoint(one.point, one.why, one.from)); });
+      count += g.points.length;
+      sec.appendChild(rl);
+    });
+  }
+
   function raiseDraw(box) {
     var r = EV.raise;
     if (!r || r.off) return;
@@ -1210,7 +1260,11 @@
     // Since night 31 (`rouh/raise_attached.py`), the documents attached to the invitation.
     var attachedRead = (r.attached_read || []).filter(function (a) { return !a.unread; });
     if (attachedRead.length) read.push(plural(attachedRead.length, 'attached document'));
-    if (read.length) {
+    // A reading that names the source of each point needs no count of them.
+    var named = r.brief && ['before', 'raise', 'open'].some(function (k) {
+      return (r.brief[k] || []).some(function (one) { return (one.from || []).length; });
+    });
+    if (read.length && !named) {
       var said = read.length > 1 ? read.slice(0, -1).join(', ') + ' and ' + read[read.length - 1] : read[0];
       h.appendChild(el('span', 'bf-inbox-count', 'from ' + said));
     }
@@ -1224,7 +1278,7 @@
     if (EV.one && EV.one.id && EV.one.calendar_id && !keptOnly() && !fixing) {
       var edit = el('button', 'bf-btn bf-raise-edit', 'Edit');
       edit.type = 'button';
-      edit.title = 'Say what is wrong in it, and it is made again';
+      edit.dataset.about = 'Say what is wrong in it, and it is made again';
       edit.setAttribute('aria-label', 'Edit What to raise: say what is wrong in it');
       edit.addEventListener('click', fixOpen);
       top.appendChild(edit);
@@ -1241,17 +1295,16 @@
       sec.appendChild(el('p', 'bf-raise-standing', b.nothing));
     }
     if (b.standing) sec.appendChild(el('p', 'bf-raise-standing', b.standing));
+    if ((b.before || []).length) {
+      sec.appendChild(el('p', 'bf-raise-label', 'Before the meeting'));
+      var bl = el('ul', 'bf-raise-points bf-raise-before');
+      bl.setAttribute('aria-label', 'Before the meeting');
+      b.before.forEach(function (one) { bl.appendChild(raisePoint(one['do'], one.why, one.from)); });
+      sec.appendChild(bl);
+    }
     if ((b.raise || []).length) {
-      sec.appendChild(el('p', 'bf-raise-label', 'Raise'));
-      var rl = el('ol', 'bf-raise-points');
-      rl.setAttribute('aria-label', 'Raise');
-      b.raise.forEach(function (one) {
-        var li = el('li', 'bf-raise-point');
-        li.appendChild(el('span', 'bf-raise-what', one.point));
-        if (one.why) li.appendChild(el('span', 'bf-raise-why', one.why));
-        rl.appendChild(li);
-      });
-      sec.appendChild(rl);
+      sec.appendChild(el('p', 'bf-raise-label', 'In the meeting'));
+      raisePeople(sec, b.raise, r.people);
     }
     if ((b.open || []).length) {
       sec.appendChild(el('p', 'bf-raise-label', 'Open'));
@@ -1262,6 +1315,7 @@
         var who = [one.owed_by ? 'owed by ' + one.owed_by : '', one.since ? 'since ' + one.since : '']
           .filter(Boolean).join(', ');
         if (who) li.appendChild(el('span', 'bf-raise-owed', ' · ' + who));
+        raiseFrom(li, one.from);
         ol.appendChild(li);
       });
       sec.appendChild(ol);
@@ -1276,6 +1330,7 @@
       var care = el('p', 'bf-raise-line bf-raise-careful');
       care.appendChild(el('span', 'bf-dlg-label', 'Careful: '));
       care.appendChild(document.createTextNode(b.careful));
+      raiseFrom(care, b.careful_from);
       sec.appendChild(care);
     }
     if ((r.sources || []).length) {
@@ -1343,6 +1398,21 @@
         if (at.open) raiseAttachedUsed('opened', (EV.one && EV.one.title) || '');
       });
       sec.appendChild(at);
+    }
+    var own = (r.contracts_read || []).concat(r.own_read || []);
+    if (own.length) {
+      // The contract or offer with them, and his own notes and goals (`rouh/meeting_sources.py`).
+      var od = el('details', 'bf-raise-read');
+      od.appendChild(el('summary', '', (r.contracts_read || []).length ? 'The contract and notes it read'
+                                                                       : 'Your notes it read'));
+      var odl = el('ul', 'bf-raise-mails');
+      own.forEach(function (m) {
+        var li = el('li', 'bf-raise-mail bf-raise-attachedrow');
+        li.appendChild(m.link ? out(m.link, 'bf-prep-subj', m.title, '') : el('span', 'bf-prep-subj', m.title));
+        odl.appendChild(li);
+      });
+      od.appendChild(odl);
+      sec.appendChild(od);
     }
     if ((r.remembered || []).length) {
       var told = el('details', 'bf-raise-read');
@@ -1641,6 +1711,28 @@
   // Calendar from top right corner"): the spinner is there instead, while it
   // is being read again (`calendarLoad`). The days are only "Today" and
   // "Tomorrow", whatever words a brief kept before that said.
+  // The meetings still to come that have something to do or to raise, by name above the hours: a
+  // block on the grid has no room to say so. A press opens the meeting there.
+  function raiseReady(sec, days, now) {
+    var ready = [];
+    days.forEach(function (d) {
+      d.events.forEach(function (one) {
+        var b = one.raise && one.raise.brief;
+        if (b && ((b.raise || []).length || (b.before || []).length) && !(one.ends_at && one.ends_at <= now)) ready.push(one);
+      });
+    });
+    if (!ready.length) return;
+    var line = el('p', 'bf-raise-ready', 'What to raise at ');
+    ready.forEach(function (one) {
+      var b = el('button', 'bf-raise-ready-one', one.title);
+      b.type = 'button';
+      b.setAttribute('aria-haspopup', 'dialog');
+      b.addEventListener('click', function () { eventOpen(one, b); });
+      line.appendChild(b);
+    });
+    sec.appendChild(line);
+  }
+
   function drawCalendar(body, cal, now) {
     var zone = secondZone();
     var sec = section('calendar', 'Calendar', cal, zone && B.data.zone
@@ -1665,6 +1757,7 @@
       { key: 'tomorrow', iso: after, events: cal.tomorrow || [], own: own,
         words: own ? 'Tomorrow' : shortDate(after).split(',')[0], date: dayDate(after),
         empty: own ? 'Nothing tomorrow.' : 'Nothing that day.' }];
+    raiseReady(sec, days, now);
     calendarGrid(sec, days, now);
     (cal.trouble || []).forEach(function (t) { sec.appendChild(el('p', 'bf-note', t)); });
     if (B.cal.note) sec.appendChild(el('p', 'bf-note', B.cal.note));
