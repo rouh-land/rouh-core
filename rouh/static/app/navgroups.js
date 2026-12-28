@@ -247,6 +247,43 @@ function geneGo(id) {
   geneOpen(f);
 }
 
+/** The page a section of Settings is on, whose address ends in the section's name. @param {string} section */
+function geneOfSection(section) {
+  return REG.genes.filter(function (g) { return String(g.route || '').split('/').pop() === section; })[0] || null;
+}
+
+/* Rouh's own pages these words name, as Search's rows, by the rule the server finds them by
+   (`genes.find`): every word begins a word of the page's name or of one of the words people use for
+   it. The page holds the registry already, so they are there with the letter that names them.
+   @param {string[]} words in lower case @returns {any[]} */
+function geneFound(words) {
+  var asked = (words.join(' ').match(/[a-z0-9]+/g) || []);
+  if (asked.join('').length < 3) return [];
+  /** @param {string} text */
+  function said(text) { return String(text || '').toLowerCase().match(/[a-z0-9]+/g) || []; }
+  /** @param {string[]} of */
+  function names(of) {
+    return asked.every(function (a) { return of.some(function (w) { return w.indexOf(a) === 0; }); });
+  }
+  var found = [];
+  REG.genes.forEach(function (g) {
+    var own = (g.names || [g.name]).map(said);
+    var best = own.some(names) ? 0 : (g.aliases || []).map(said).some(names) ? 1 : -1;
+    if (best < 0) return;
+    var exact = own.some(function (n) { return n.join(' ') === asked.join(' '); });
+    found.push({ key: [exact ? 0 : 1, best, g.place !== 'list' ? 1 : 0], name: g.name, gene: g });
+  });
+  found.sort(function (a, b) {
+    for (var i = 0; i < a.key.length; i++) if (a.key[i] !== b.key[i]) return a.key[i] - b.key[i];
+    return a.name < b.name ? -1 : 1;
+  });
+  return found.slice(0, 4).map(function (f) {
+    var g = f.gene;
+    return { type: 'gene', id: g.id, title: g.title || g.name, label: '', snippet: g.about || '', at: 0,
+      open: { how: 'gene', id: g.id }, url: g.route || '', actions: g.route ? ['open', 'tab'] : ['open'] };
+  });
+}
+
 /* A gene's own glyph, for its row in Search.
    @param {string} id @returns {SVGSVGElement | null} */
 function geneIcon(id) {
@@ -461,4 +498,4 @@ if (CM.on) {
   creatorSweep();
 }
 
-export { anatomyGroups, anatomyMoved, anatomyWent, dotsRoll, geneGo, geneIcon, navGroupShow, navMark, navNowCount };
+export { anatomyGroups, anatomyMoved, anatomyWent, dotsRoll, geneFound, geneGo, geneIcon, geneOfSection, navGroupShow, navMark, navNowCount };

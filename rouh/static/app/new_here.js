@@ -13777,7 +13777,9 @@ function faiWrong(box, says, press, run) {
 if (faiOn('wrong_box')) {
   document.addEventListener('input', function (e) {
     var box = /** @type {HTMLInputElement} */ (e.target);
-    if (!(box instanceof HTMLInputElement) || !box.offsetParent) return;
+    // Whether it is one of these boxes before whether it is on the screen, which lays the whole page out.
+    if (!(box instanceof HTMLInputElement) || !(FAI_KEYS[box.id] || box.id === 'tmsSecret' || box.id === 'tgApiId')
+      || !box.offsetParent) return;
     var v = box.value.trim(), own = FAI_KEYS[box.id];
     if (box.id === 'tmsSecret') {
       faiWrong(box, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v) ? 'This is the secret’s ID. Microsoft shows two: copy the one under Value.' : '');

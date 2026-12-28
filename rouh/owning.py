@@ -1459,6 +1459,9 @@ class _TaskSnapshot:
             # written a minute ago is the line at the top, and the task that
             # holds it stays where its own last change puts it.
             "touched_at": own,
+            # The clock Search ranks and dates it by (`finding.py`), so the row the page finds by
+            # itself stands where the whole answer puts it (`findHeld`).
+            "worked_at": round(float(row.updated_at or row.created_at or 0)),
             # "" when it is not waiting, or its notes do not say what for.
             "asks": line,
             # What the person answered it, when they have and the job that

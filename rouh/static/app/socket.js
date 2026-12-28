@@ -27,7 +27,7 @@ import { applyObjects, applyWorkspace, browserZone, canvasLeftBehind, canvasMess
 import { applyChats, chatById, CHATS, quickConfirms, quickGlanced, quickKeep, QUICK, forkHold, forkKeptStale, forkPark, forkRefused,
   forkBehind, forkPeeked, forkReplay, forkResume, FORKS, forkTip, forkWithin, onChatSwitched,
   onNoteSent } from 'app/chats.js';
-import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
+import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findMsgHere, findReconnected,
   findMsgReveal } from 'app/search.js';
 import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH, freshAsk, freshChatLost } from 'app/address.js';
 import { boxComing, boxFit, boxGo, boxHold, dictated, dictationReconnected, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, voiceKeyed } from 'app/controls.js';
@@ -922,7 +922,7 @@ function handleMessage(m) {
       notify(m.did || 'It is gone.', { tone: 'success' });
       canvasLeftBehind(m.folders);
       // And the search box, where the row that has just gone is still drawn.
-      if (FIND.open) findAsk(true);
+      if (FIND.open) { FIND.held = null; FIND.met.clear(); findAsk(true, true); }
       break;
     case 'run_started':
       // A run started from the Start box. The run itself arrives on the task
@@ -974,6 +974,10 @@ function handleMessage(m) {
     case 'search_labels':
       // The task numbers for the list the box shows before anything is typed.
       findLabels(m);
+      break;
+    case 'search_message':
+      // Which message of the chat just opened from the box its words are in.
+      findMsgHere(m);
       break;
     case 'object_found':
       // What one address names, turned back into the same instruction a

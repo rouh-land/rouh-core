@@ -12,7 +12,7 @@
  */
 import 'app/address.js';
 import { $ } from 'app/helpers.js';
-import { FIND, FIND_KEYS, findAct, findAsk, findMenuShow, findMove, findPaint, findShow } from 'app/search.js';
+import { FIND, FIND_KEYS, findAct, findAsk, findEnter, findMenuShow, findMove, findPaint, findShow } from 'app/search.js';
 import { chatIsWanted, growInput, narrow, setPane } from 'app/controls.js';
 
 // An example is somewhere to start from, not what the person meant to say,
@@ -67,6 +67,8 @@ function tryThis(say) {
 
   box.addEventListener('input', function () {
     FIND.q = box.value;
+    FIND.typed = performance.now();
+    FIND.first = 0;
     findAsk(false);
   });
 
@@ -108,6 +110,7 @@ function tryThis(say) {
     if (i === FIND.at) return;
     var was = FIND.at;
     FIND.at = i;
+    FIND.moved = true;
     findPaint(was);
   });
 
@@ -129,9 +132,7 @@ function tryThis(say) {
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (FIND.at >= 0) findAct('open', FIND.at);
-      // Nothing found, and Ask Rouh offered under it: Enter asks (`rouh/first_steps.py`, search_ask).
-      else if (!FIND.rows.length && $('findAskRouh') && !$('findAskRouh').hidden) $('findAskRouh').click();
+      findEnter();
       return;
     }
     // The five numbers, live while a menu is open and only then: the squares

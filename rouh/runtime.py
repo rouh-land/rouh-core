@@ -1649,7 +1649,15 @@ class Session:
     # --- messages -----------------------------------------------------------
 
     async def _on_search(self, msg: dict) -> None:
-        from . import switches
+        # Beside the tab's other messages, and the newest letter's alone. A tab's messages are handled
+        # one at a time, so until 28 December 2026 each letter of a word waited for the search of the
+        # letter before it: a word was answered up to seventeen seconds after it was typed, and nothing
+        # else the tab asked was answered meanwhile.
+        self.search_now = now = object()
+        self.errand(self._search(msg, lambda: self.search_now is not now or self.closed))
+
+    async def _search(self, msg: dict, dropped) -> None:
+        from . import finding, switches
         from .tenancy import speaker
         # The box over everything finds Rouh's own pages too, by their names
         # and the words people use for them (`rouh/genes`); a box that
@@ -1658,14 +1666,19 @@ class Session:
         org = getattr(me, "org_id", None) or None
         places = None if msg.get("box") else (lambda name: switches.on_for(name, me))
 
-        def _search(q: str, kind: str):
+        def _find(q: str, kind: str):
             # And the shared genes in the organisation's lab (`rouh/genelab.py`).
             from . import genelab
 
+            if dropped():
+                raise finding.Dropped
             shared = genelab.shared_manifests(org) if places is not None else []
-            return searching.search(q, kind=kind, places=places, shared=shared)
-        got = await asyncio.to_thread(
-            _search, str(msg.get("q") or "")[:400], str(msg.get("kind") or searching.ALL))
+            return searching.search(q, kind=kind, places=places, shared=shared, dropped=dropped)
+        try:
+            got = await asyncio.to_thread(
+                _find, str(msg.get("q") or "")[:400], str(msg.get("kind") or searching.ALL))
+        except finding.Dropped:
+            return
         # `box` says which box on the page asked, and comes back with
         # the answer: the search over everything, or the one a fork is
         # detached into a task from (`detachAsk`).
@@ -1678,11 +1691,25 @@ class Session:
         # which the page draws from the chats it already has and so cannot
         # number itself (`searching.labels`).
         ids = msg.get("ids") if isinstance(msg.get("ids"), list) else []
-        got = await asyncio.to_thread(
-            searching.labels, str(msg.get("kind") or "chat"),
-            [str(i)[:200] for i in ids[:200]])
-        await self.emit({"type": "search_labels", "kind": str(msg.get("kind") or "chat"),
-                         "labels": got})
+        kind = str(msg.get("kind") or "chat")
+
+        async def answer() -> None:
+            got = await asyncio.to_thread(searching.labels, kind, [str(i)[:200] for i in ids[:200]])
+            await self.emit({"type": "search_labels", "kind": kind, "labels": got})
+        self.errand(answer())
+
+    async def _on_search_message(self, msg: dict) -> None:
+        # Which message of a chat opened from the box the words are in, so the chat opens at it
+        # (`searching.message_at`, `findMsgHere`). The chat itself is opened without waiting for it.
+        chat = str(msg.get("chat") or "")[:200]
+
+        async def answer() -> None:
+            got = await asyncio.to_thread(searching.message_at, chat, str(msg.get("q") or "")[:400])
+            # `of` and not `chat`: a message with a `chat` is one of that chat's, kept back by the page
+            # until the chat is on the screen (`handleMessage`).
+            await self.emit({"type": "search_message", "of": chat,
+                             "msg": got[0] if got else 0, "ex": got[1] if got else 0})
+        self.errand(answer())
 
     async def _on_task_refs(self, msg: dict) -> None:
         # The task numbers an answer on the page names, each to be drawn as
@@ -2319,6 +2346,9 @@ class Session:
 
         elif kind == "search_labels":
             await self._on_search_labels(msg)
+
+        elif kind == "search_message":
+            await self._on_search_message(msg)
 
         elif kind == "task_refs":
             await self._on_task_refs(msg)

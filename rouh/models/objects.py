@@ -16,10 +16,11 @@ them, so a raw DELETE and an ORM one behave the same, and the fields below say
 """
 from __future__ import annotations
 
-from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
 from django.db.models import F, Func, Q, Value
+from django.db.models.functions import Upper
 
 #: The ranking an ownership has to point down. A project may own a task, a task
 #: a chat, and so on; the two that nest may also own one of their own kind.
@@ -477,6 +478,13 @@ class SubtaskNote(models.Model):
         indexes = [models.Index(fields=["task", "created_at"], name="subtask_note_task")]
 
 
+def _read_for(column: str, *, name: str) -> GinIndex:
+    """An index of every three letters in this column, for the search box: `icontains`, which is
+    `UPPER(column) LIKE '%WORD%'`, looks a word of three letters or more up in it instead of
+    reading every row (`rouh/finding.py`). Never on a column a run rewrites as it goes."""
+    return GinIndex(OpClass(Upper(column), name="gin_trgm_ops"), name=name)
+
+
 class Run(models.Model):
     id = models.TextField(primary_key=True)
     parent_run = models.ForeignKey("self", on_delete=models.DO_NOTHING, db_constraint=False,
@@ -522,6 +530,7 @@ class Run(models.Model):
         indexes = [
             models.Index(fields=["parent_run"], name="run_parent"),
             models.Index(fields=["state", "-started_at"], name="run_state"),
+            _read_for("brief", name="run_brief_trgm"),
         ]
         constraints = [
             models.CheckConstraint(condition=Q(agent__in=AGENTS), name="run_agent_known"),
@@ -566,6 +575,7 @@ class ChatMessage(models.Model):
 
     class Meta:
         db_table = "message"
+        indexes = [_read_for("body", name="message_body_trgm")]
         constraints = [
             models.UniqueConstraint(fields=["chat", "seq"], name="message_chat_seq"),
         ]
@@ -583,7 +593,8 @@ class ArtifactVersion(models.Model):
 
     class Meta:
         db_table = "artifact_version"
-        indexes = [models.Index(fields=["made_by_run"], name="artifact_version_run")]
+        indexes = [models.Index(fields=["made_by_run"], name="artifact_version_run"),
+                   _read_for("body", name="artifact_version_body_trgm")]
 
 
 class Link(models.Model):

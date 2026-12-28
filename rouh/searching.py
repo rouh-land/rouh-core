@@ -13,6 +13,13 @@ and hands back rows in one shape; the pills narrow what is already found
 rather than asking a different question, which is why pressing one is instant
 and never turns up something All did not have.
 
+**Answered while it is typed.** Petar, 28 December 2026: "Search! ... Can you make
+it blazing fast, immediate?" The page shows what it already holds with every
+letter (`findLocal` in app/search.js) and this answer takes its place as it
+arrives, so nothing here is asked once for each row: `rouh/finding.py` finds and
+reads, and what each row is numbered by, belongs to and opens is read for all of
+them together. A search a later letter has replaced stops (`dropped`).
+
 **Nothing is indexed here.** The words already exist: a chat is its messages,
 a run is its brief and the line it is showing, an artifact is the body of its
 head version, and a project and a task are the files in their folders, which
@@ -60,7 +67,7 @@ import os
 import re
 from urllib.parse import unquote, urlsplit
 
-from . import addressing, genes, objects, objectindex, pages, steps, uploads
+from . import addressing, finding, genes, objects, objectindex, pages, steps, uploads
 
 log = logging.getLogger("rouh.searching")
 
@@ -172,7 +179,7 @@ def number_of_folder(folder: str) -> str:
 
 
 def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shared=(),
-           only: tuple[str, ...] = ()) -> dict:
+           only: tuple[str, ...] = (), dropped=None) -> dict:
     """Everything that matches, as the row of lines the page draws.
 
     `kind` is one of `KINDS` or "all". The counts come back for every pill
@@ -187,6 +194,9 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
 
     `only`, when given, keeps those types alone in the results, before they are cut to `limit`: the box
     a chat is moved from finds tasks, steps and chats, never a run or a file (`rouh/chatmove.py`).
+
+    `dropped`, when given, is asked on the way and `finding.Dropped` raised once it says yes: the
+    person has typed on, and nobody is waiting for this answer.
     """
     kind = kind if kind in KINDS else ALL
     limit = max(1, min(int(limit or LIMIT), 100))
@@ -204,7 +214,9 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
         # More than one screenful, because the pills narrow this list rather
         # than asking again: a search with forty chats and two runs in it has
         # to still have the two runs behind the Runs pill.
-        found = store.find(words, limit=limit * 8)
+        found = store.find(words, limit=limit * 8, dropped=dropped)
+    except finding.Dropped:
+        raise
     except Exception:
         log.exception("the search for %r could not be answered", query)
         return out
@@ -263,7 +275,10 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
               if (kind in (ALL, hit["type"]) or (kind == PAGE and _is_page_hit(hit)))
               and (not only or hit["type"] in only)]
     wanted = wanted[:max(0, limit - len(out["results"]))]
+    if dropped is not None and dropped():
+        raise finding.Dropped
     _label(store, wanted)
+    _read_words(store, wanted, words)
     lines = [_line(store, hit, words) for hit in wanted]
     for line in lines:
         if (line["type"], line["id"]) in alphabet:
@@ -308,16 +323,11 @@ def gene_lines(query: str, switch_on, shared=()) -> list[dict]:
         return []
     out = []
     for m in found:
-        # Which tab it is under, and what it is, without its name said twice:
-        # "Anatomy - The card vault, the spending caps and Stripe".
-        group = dict(genes.GROUPS)[m["group"]] + (", shared" if m.get("shared") else "")
-        what = m["title"][len(m["name"]) + 2:] if m["title"].startswith(m["name"] + ": ") else m["title"]
-        what = what[:1].upper() + what[1:]
         out.append({
             # Both its names where the navigation shows a plain one: "Memory (Synapse)".
             "type": "gene", "id": m["id"], "title": genes.page_title(m), "label": "",
             "snippet": (f"Found by \u201c{first_plain.everyday_word(m['id'], ' '.join(asked))}\u201d - " if everyday else "")
-                       + (f"{group} - {what}" if what != m["name"] else group),
+                       + genes.search_about(m),
             "at": 0, "open": {"how": "gene", "id": m["id"], **({"near": True} if near else {}),
                               **({"plain": True} if plain else {}),
                               **({"everyday": first_plain.everyday_word(m["id"], " ".join(asked))} if everyday else {})},
@@ -397,11 +407,10 @@ def _fold_forks(store: objects.ObjectStore, found: list[dict]) -> list[dict]:
     """
     from . import forks
 
-    laid = forks.ids()
-    hits = [hit for hit in found if hit["type"] == "chat" and hit["id"] in laid]
-    if not hits:
+    root = forks.roots([hit["id"] for hit in found if hit["type"] == "chat"])
+    if not root:
         return found
-    root = {hit["id"]: forks.root_of(hit["id"]) for hit in hits}
+    laid = set(root)
     have = {hit["id"]: hit for hit in found if hit["type"] == "chat"}
     wanting = sorted({r for r in root.values() if r and r not in have and r not in laid})
     for row in store.rows_of([("chat", r) for r in wanting]) if wanting else []:
@@ -440,7 +449,9 @@ def _message_of(chat_id: str, words: list[str]) -> tuple[int, int] | None:
     from the transcript, whose rows are what a turn on screen is numbered by
     (`data-msg`). So the same words are looked for in the transcript, as the
     page draws each message (`Memory._said`), and the newest first, which is
-    the turn the search took its snippet from. None when no message says
+    the turn the search took its snippet from. Asked for the one chat that is
+    opened, when it is (`message_at`): until 28 December 2026 it was read for
+    every chat of every answer, four hundred messages each. None when no message says
     them all - a match in a tool's output, say - and the chat opens as usual.
     The exchange is for a turn the page drew live and has kept since, which
     carries only that (`data-root`).
@@ -464,6 +475,15 @@ def _message_of(chat_id: str, words: list[str]) -> tuple[int, int] | None:
         if text and all(word in text for word in low):
             return int(row["id"]), int(row["ex"])
     return None
+
+
+def message_at(chat_id: str, query: str) -> tuple[int, int] | None:
+    """The message a chat opened from the search box is opened at, or None (`_message_of`)."""
+    try:
+        return _message_of(chat_id, words_of(query))
+    except Exception:
+        log.exception("could not find the message of %s that a search matched", chat_id)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -502,8 +522,13 @@ def _number_first(store: objects.ObjectStore, asked: tuple[int, ...],
     chats = [key for key in kids if key[0] == "chat"]
     runs = [key for key in kids if key[0] == "run"]
     cards = [key for key in kids if key[0] == "artifact"]
-    for holder in chats + runs:
-        cards += [key for key in store.children_of(*holder, "artifact") if key not in cards]
+    had = set(cards)
+    for kind, holders in (("chat", chats), ("run", runs)):
+        held = store.children_of_each(kind, [ident for _, ident in holders], "artifact")
+        for key in (key for mine in held.values() for key in mine):
+            if key not in had:
+                had.add(key)
+                cards.append(key)
     over = store.owner_of("task", task.id)
     parent = [over] if over and over[0] == "task" else []
 
@@ -614,17 +639,25 @@ def _label(store: objects.ObjectStore, hits: list[dict]) -> None:
     except Exception:
         log.exception("could not work out which task each result is in")
         homes = {}
+    loose: dict[tuple[str, str], dict] = {}
     for at, hit in enumerate(hits):
         key = keys.get(at)
         label = names.of(homes.get(key)) if key else ""
         if not label and hit.get("type") == "task":
             label = number_of_folder(hit.get("folder") or "")
-        if not label and key:
-            try:
-                label = _told_by(store, names, key, hit)
-            except Exception:
-                log.exception("could not read which task %s %s is about", *key)
         hit["label"] = label
+        if not label and key:
+            loose.setdefault(key, hit)
+    if not loose:
+        return
+    try:
+        told = _told_by(store, names, loose)
+    except Exception:
+        log.exception("could not read which tasks %d results are about", len(loose))
+        return
+    for at, hit in enumerate(hits):
+        if not hit["label"]:
+            hit["label"] = told.get(keys.get(at), "")
 
 
 class _Names:
@@ -633,35 +666,39 @@ class _Names:
     def __init__(self, store: objects.ObjectStore):
         self.by_id: dict[str, str] = {}
         self.by_folder: dict[str, str] = {}
+        self._titles: list[tuple[str, str]] = []
+        self._by_name: dict[str, str] | None = None
         try:
-            rows = store.task_numbers()
+            rows = store.task_names()
         except Exception:
             log.exception("could not read the tasks' numbers")
             rows = []
-        for ident, number, folder in rows:
+        for ident, number, folder, title in rows:
             name = str(number) if number is not None else number_of_folder(folder or "")
             self.by_id[ident] = name
             if folder and name:
                 self.by_folder[str(folder).strip("/")] = name
+            self._titles.append((ident, title))
         self.said = set(self.by_id.values()) - {""}
-        # By name, for a chat or a job called exactly what one task is
-        # called. A name two tasks share says nothing.
-        self.by_name: dict[str, str] = {}
-        shared: set[str] = set()
-        try:
-            titles = store.task_titles()
-        except Exception:
-            log.exception("could not read the tasks' names")
-            titles = []
-        for ident, title in titles:
-            name = _bare(title)
-            if not name or not self.by_id.get(ident):
-                continue
-            if name in self.by_name and self.by_name[name] != self.by_id[ident]:
-                shared.add(name)
-            self.by_name[name] = self.by_id[ident]
-        for name in shared:
-            self.by_name.pop(name, None)
+
+    @property
+    def by_name(self) -> dict[str, str]:
+        """By name, for a chat or a job called exactly what one task is called. A name two tasks
+        share says nothing. Worked out the first time something with no home asks."""
+        if self._by_name is None:
+            out: dict[str, str] = {}
+            shared: set[str] = set()
+            for ident, title in self._titles:
+                name = _bare(title)
+                if not name or not self.by_id.get(ident):
+                    continue
+                if name in out and out[name] != self.by_id[ident]:
+                    shared.add(name)
+                out[name] = self.by_id[ident]
+            for name in shared:
+                out.pop(name, None)
+            self._by_name = out
+        return self._by_name
 
     def of(self, home) -> str:
         """The number of a home `ObjectStore.homes` found: a task's, never a project's."""
@@ -703,42 +740,51 @@ def _bare(title: str) -> str:
     return name if len(name) >= 12 and " " in name else ""
 
 
-def _told_by(store: objects.ObjectStore, names: _Names, key: tuple[str, str],
-             hit: dict) -> str:
-    """The number of the task something with no home is about, or ""."""
-    kind, ident = key
-    if kind == "artifact":
-        found = names.at_path(hit.get("path") or "")
-        if found:
-            return found
-    if kind == "chat":
-        found = _chat_is_about(store, names, ident)
-        if found:
-            return found
-    # Only its own name, and never a job's brief or a chat's words: a brief
-    # quotes whatever it is about ("typed 62-16 into search") as readily as
-    # the task it is for.
-    return names.said_in(hit.get("title") or "") or names.named(hit.get("title") or "")
+def _told_by(store: objects.ObjectStore, names: _Names,
+             loose: dict[tuple[str, str], dict]) -> dict[tuple[str, str], str]:
+    """The number of the task each of these with no home is about, or ""."""
+    about = _chats_are_about(store, names, [ident for kind, ident in loose if kind == "chat"])
+    out = {}
+    for key, hit in loose.items():
+        found = ""
+        if key[0] == "artifact":
+            found = names.at_path(hit.get("path") or "")
+        elif key[0] == "chat":
+            found = about.get(key[1], "")
+        # Only its own name, and never a job's brief or a chat's words: a brief
+        # quotes whatever it is about ("typed 62-16 into search") as readily as
+        # the task it is for.
+        title = hit.get("title") or ""
+        out[key] = found or names.said_in(title) or names.named(title)
+    return out
 
 
-def _chat_is_about(store: objects.ObjectStore, names: _Names, chat_id: str) -> str:
-    """The task most of what a loose chat drew and started belongs to, or ""."""
+def _chats_are_about(store: objects.ObjectStore, names: _Names, chats: list[str]) -> dict[str, str]:
+    """The task most of what each loose chat drew and started belongs to, by the chat's id."""
     from . import conversations
+    from .models.objects import Artifact, Link
 
-    if chat_id == conversations.GENERAL:
-        return ""
-    made = store.children_of("chat", chat_id, "artifact")
-    runs = [("run", link.src_id) for link in store.refs("from", dst_type="chat", dst_id=chat_id)]
-    homes = store.homes(set(made + runs)) if made or runs else {}
-    votes: dict[str, int] = {}
-    for key in made + runs:
-        found = names.of(homes.get(key))
-        if not found and key[0] == "artifact":
-            row = store.get_artifact(key[1])
-            found = names.at_path(getattr(row, "path", "") if row else "")
-        if found:
-            votes[found] = votes.get(found, 0) + 1
-    return max(votes, key=lambda name: votes[name]) if votes else ""
+    chats = [ident for ident in chats if ident != conversations.GENERAL]
+    if not chats:
+        return {}
+    did = store.children_of_each("chat", chats, "artifact")
+    for run, chat in (Link.objects.filter(rel="from", src_type="run", dst_type="chat", dst_id__in=chats)
+                      .order_by("created_at", "id").values_list("src_id", "dst_id")):
+        did[chat].append(("run", run))
+    homes = store.homes({key for mine in did.values() for key in mine})
+    lost = {ident for mine in did.values() for kind, ident in mine
+            if kind == "artifact" and not names.of(homes.get((kind, ident)))}
+    paths = dict(Artifact.objects.filter(id__in=lost).values_list("id", "path")) if lost else {}
+    out = {}
+    for chat, mine in did.items():
+        votes: dict[str, int] = {}
+        for key in mine:
+            found = names.of(homes.get(key)) or names.at_path(paths.get(key[1]) or "")
+            if found:
+                votes[found] = votes.get(found, 0) + 1
+        if votes:
+            out[chat] = max(votes, key=lambda name: votes[name])
+    return out
 
 
 def find_one(kind: str, name: str) -> dict | None:
@@ -778,6 +824,7 @@ def find_one(kind: str, name: str) -> dict | None:
         return None
     hit = _hit_of(kind, row)
     _label(store, [hit])
+    _read_words(store, [hit], [])
     return _line(store, hit, [])
 
 
@@ -794,15 +841,12 @@ def labels(kind: str, ids: list[str]) -> dict[str, str]:
     store = _store()
     if store is None or kind not in OBJECTS:
         return {}
-    hits = []
-    for ident in list(dict.fromkeys(str(i or "") for i in ids if i))[:200]:
-        try:
-            row = addressing.at(kind, ident)
-        except Exception:
-            log.exception("could not read the %s %s for its number", kind, ident)
-            row = None
-        if row is not None:
-            hits.append(_hit_of(kind, row))
+    wanted = list(dict.fromkeys(str(i or "") for i in ids if i))[:200]
+    try:
+        hits = store.rows_of([(kind, ident) for ident in wanted])
+    except Exception:
+        log.exception("could not read %d of kind %s for their numbers", len(wanted), kind)
+        hits = []
     if not hits:
         return {}
     _label(store, hits)
@@ -992,6 +1036,7 @@ def _inside_line(store: objects.ObjectStore, kind: str, row, rest: str) -> dict:
     folder = str(getattr(row, "folder", "") or "").strip("/")
     hit = _hit_of(kind, row)
     _label(store, [hit])
+    _read_words(store, [hit], [])
     line = _line(store, hit, [])
     # A subtask a job wrote as a folder has no row, and has a page of its own
     # all the same, which is where a press on its line went: so the address
@@ -1043,19 +1088,7 @@ def _line(store: objects.ObjectStore, hit: dict, words: list[str]) -> dict:
     if hit.get("doc"):
         return _doc_line(hit, words)
     body = _readable(hit.get("type", ""), hit.get("body") or "")
-    if not body:
-        try:
-            body = _readable(hit["type"],
-                             store.first_words(hit["type"], hit["id"], BODY))
-        except Exception:
-            body = ""
     where = _open(store, hit)
-    # Whatever it matched on: a chat named for what was asked in it says
-    # the same words in that message, and that is where it opens.
-    if hit["type"] == "chat" and hit.get("matched") != "fork":
-        msg = _message_of(hit["id"], words)
-        if msg is not None:
-            where = dict(where, msg=msg[0], ex=msg[1])
     line = {
         "type": hit["type"],
         "id": hit["id"],
@@ -1078,23 +1111,28 @@ def _line(store: objects.ObjectStore, hit: dict, words: list[str]) -> dict:
         "url": addressing.url_for(hit["type"], hit["id"], hit.get("folder") or ""),
     }
     if hit.get("forks"):
-        line["forks"] = [_fork_line(store, fork, words) for fork in hit["forks"]]
+        line["forks"] = [_fork_line(fork, words) for fork in hit["forks"]]
     return line
 
 
-def _fork_line(store: objects.ObjectStore, hit: dict, words: list[str]) -> dict:
+def _read_words(store: objects.ObjectStore, hits: list[dict], words: list[str]) -> None:
+    """What each of these rows says, and each fork under one, read together (`finding.fill`); and
+    the conversation of each task that has no folder to open."""
+    try:
+        store.fill([*hits, *(fork for hit in hits for fork in hit.get("forks") or ())], words, BODY)
+    except Exception:
+        log.exception("the words of %d results could not be read", len(hits))
+    bare = [hit for hit in hits if hit["type"] == "task" and not hit.get("folder")]
+    if bare:
+        chats = store.children_of_each("task", [hit["id"] for hit in bare], "chat")
+        for hit in bare:
+            hit["chat"] = next((ident for _, ident in chats.get(hit["id"]) or ()), "")
+
+
+def _fork_line(hit: dict, words: list[str]) -> dict:
     """One fork found, as the line under its chat (`_fold_forks`): its name,
-    what matched in it, and how to open it, at the message that matched."""
+    what matched in it, and how to open it."""
     body = _readable("chat", hit.get("body") or "")
-    if not body:
-        try:
-            body = _readable("chat", store.first_words("chat", hit["id"], BODY))
-        except Exception:
-            body = ""
-    where = {"how": "chat", "id": hit["id"]}
-    msg = _message_of(hit["id"], words)
-    if msg is not None:
-        where["msg"], where["ex"] = msg
     return {
         "type": "chat",
         "id": hit["id"],
@@ -1102,7 +1140,7 @@ def _fork_line(store: objects.ObjectStore, hit: dict, words: list[str]) -> dict:
         "snippet": _snippet(body, words),
         "at": hit.get("at"),
         "why": hit.get("matched") or "title",
-        "open": where,
+        "open": {"how": "chat", "id": hit["id"]},
         "url": addressing.url_for("chat", hit["id"]),
     }
 
@@ -1274,7 +1312,7 @@ def _open(store: objects.ObjectStore, hit: dict) -> dict:
         # made on its own, and what there is to open is its conversation.
         if kind == "project":
             return {"how": "projects", "id": hit["id"]}
-        chat = _chat_under(store, kind, hit["id"])
+        chat = hit["chat"] if "chat" in hit else _chat_under(store, kind, hit["id"])
         return {"how": "chat", "id": chat} if chat else {"how": "none"}
     # An artifact. The step it was filed as, where the folder is really there,
     # and otherwise the artifact itself.

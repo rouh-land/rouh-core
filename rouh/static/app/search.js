@@ -14,7 +14,7 @@ import { askDelete, CANVAS, canvasLoad, canvasStepPage, canvasTask, goNow, moved
   railChats, railName, runKind, runsOpen, threadName } from 'app/runs.js';
 import { ADDR, addrOf, addrTouch } from 'app/address.js';
 import { chatIsWanted, sidebarDone } from 'app/controls.js';
-import { geneGo, geneIcon } from 'app/navgroups.js';
+import { geneFound, geneGo, geneIcon, geneOfSection } from 'app/navgroups.js';
 import { openImage } from 'app/attachments.js';
 import { newcomerUsed } from 'app/newcomer.js';
 import { askRouh, firstStepOn, firstStepUsed, settingOpen } from 'app/first_steps.js';
@@ -42,8 +42,15 @@ import { shared } from 'app/shared.js';
  * That is deliberate - the five objects each open a different way, and a
  * copy of those rules in the browser is a copy that falls behind.
  *
- * The pills narrow what is already on the screen rather than asking again,
- * so pressing one is instant. The counts beside them are for the whole
+ * **Something is shown with every letter.** Petar, 28 December 2026: "Can you
+ * make it blazing fast, immediate?" So a letter is answered at once from what
+ * this page already holds - the names of Rouh's own pages, of the tasks, the
+ * steps, the projects, the latest chats and the runs, and every row found
+ * since the box was opened (`findLocal`) - and the server's answer, which has
+ * everything, takes its place as it arrives, a tenth of a second later. Both
+ * are in the one order, so what was on top stays there.
+ *
+ * The counts beside them are for the whole
  * answer and not for what is drawn, which is why All can say 68 while eight
  * rows are showing.
  *
@@ -61,15 +68,42 @@ var FIND = {
   // The question still waiting for its answer, by its `gen`, and the timer
   // that says so on the screen when the answer is slow (`findWaiting`).
   asked: 0, slow: 0,
+  // Whether the rows on the screen are for the words in the field, and the question Enter was
+  // pressed on before they were: its first row is opened when the answer arrives.
+  fits: true, enter: 0,
+  // Whether the person has moved the highlight themselves since the last letter: then it stays on
+  // the row they put it on when the whole answer arrives.
+  moved: false,
+  // The pill last brought into view.
+  pill: '',
+  // How many of the latest chats are drawn: a screenful and more, and the rest as they are scrolled
+  // to. All three hundred at once was most of the time the box took to open.
+  shown: 0,
+  // What this page can find by itself (`findHeld`), read as the box opens; every row found since,
+  // by its type and id; and the whole answers, by the question (`findKey`).
+  /** @type {any[] | null} */ held: null, /** @type {any[]} */ cards: [],
+  /** @type {Map<string, any>} */ met: new Map(),
+  /** @type {Map<string, {at: number, rows: any[], counts: any}>} */ answers: new Map(),
+  // When the last letter was typed and how soon something was shown for it (`ui.search`).
+  typed: 0, first: 0,
   // The task number of each chat in the list shown before anything is
   // typed, by chat id, as the server last said (`search_labels`).
   labels: {}
 };
 
-// How long the box waits before asking. Long enough that a word typed at
-// speed is one question rather than six, short enough that it feels like
-// none: the answer itself comes back in about twenty milliseconds.
-var FIND_WAIT = 110;
+// How long the box waits before asking the server, which stops a question as
+// soon as the next one comes (`_on_search`). A word of one or two letters is on
+// its way to being a longer one and is in nearly everything, so it waits a
+// little longer: this page's own names are on the screen meanwhile.
+var FIND_WAIT = 40;
+var FIND_WAIT_SHORT = 160;
+
+// How many rows are drawn at a time before anything is typed, how many this
+// page finds by itself, and how long an answer is good for if the same words
+// are typed again.
+var FIND_STEP = 40;
+var FIND_LOCAL = 30;
+var FIND_KEEP = 20000;
 
 // How long an answer may take before the box says it is still searching,
 // and before it says Rouh has not answered at all. The answer takes well
@@ -144,11 +178,11 @@ function findWhen(at) {
   if (sameDay) {
     return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
   }
-  /** @type {Intl.DateTimeFormatOptions} */
-  var opts = { day: 'numeric', month: 'short' };
-  if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
-  return d.toLocaleDateString(undefined, opts);
+  return (d.getFullYear() === now.getFullYear() ? FIND_DAY : FIND_DAY_YEAR).format(d);
 }
+// Made once: making one is most of what writing a date costs, and every row has one.
+var FIND_DAY = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+var FIND_DAY_YEAR = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /* The words that matched, picked out of a line. Built as text nodes and
    never as markup: what is in here is a person's own chat title. */
@@ -193,6 +227,8 @@ function findShow(on, kind) {
   if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
   if (!on) {
     findMenuShow(false);
+    if (FIND.timer) { clearTimeout(FIND.timer); FIND.timer = 0; }
+    FIND.enter = 0;
     try { dlg.close(); } catch (err) { dlg.removeAttribute('open'); }
     return;
   }
@@ -202,6 +238,14 @@ function findShow(on, kind) {
   // "nothing here is a task" because that is what you pressed last time is a
   // papercut every single time.
   FIND.kind = kind || 'all';
+  FIND.shown = FIND_STEP;
+  FIND.pill = '';
+  FIND.held = null;
+  FIND.met.clear();
+  FIND.answers.clear();
+  FIND.typed = 0;
+  var list = $('findList');
+  if (list) list.scrollTop = 0;
   box.value = FIND.q;
   box.focus();
   box.select();
@@ -209,24 +253,56 @@ function findShow(on, kind) {
   // was lying over, it has nothing left to do.
   sidebarDone();
   findAsk(true);
+  // Once the box is on the screen, and before the first letter.
+  setTimeout(findHeld, 60);
 }
 
 /* ---------- asking ---------- */
 
-function findAsk(now) {
+/** @param {boolean} now @param {boolean} [again] ask even for words answered a moment ago */
+function findAsk(now, again) {
   if (FIND.timer) { clearTimeout(FIND.timer); FIND.timer = 0; }
-  if (!FIND.q) {
+  // Every letter is a question of its own, whether or not it is ever sent: an answer still on its
+  // way is to the words before.
+  FIND.gen++;
+  FIND.enter = 0;
+  FIND.moved = false;
+  if (!FIND.q.trim()) {
     findWaiting(0);
-    FIND.rows = findRecent(); FIND.counts = null; FIND.at = -1; findDraw();
+    FIND.rows = findRecent(); FIND.counts = null; FIND.at = -1; FIND.fits = true;
+    findPartial(false);
+    findDraw();
     findAskLabels();
     return;
   }
-  // The list on the screen stops being the answer the moment the words
-  // change, so it says so at once: the latest chats' heading goes, and the
-  // rows fade until the answer to these words replaces them.
-  findStale(true);
-  if (!now) { FIND.timer = setTimeout(function () { FIND.timer = 0; findAsk(true); }, FIND_WAIT); return; }
-  FIND.gen++;
+  if (again) FIND.answers.clear();
+  var had = FIND.answers.get(findKey());
+  if (had && Date.now() - had.at < FIND_KEEP) {
+    findWaiting(0);
+    findTake(had.rows, had.counts);
+    return;
+  }
+  findPartial(true);
+  // What this page can find by itself, at once. Finding nothing, the rows on the screen stop being
+  // the answer the moment the words change and say so: they fade until the answer replaces them.
+  var local = again ? [] : findLocal(FIND.q, FIND.kind);
+  // A task's number whose task this page does not hold is still to come, and Enter waits for it.
+  FIND.fits = local.length > 0 && (!findNumber(FIND.q) || findNumber(findLabel(local[0])) === findNumber(FIND.q));
+  if (local.length) {
+    FIND.rows = local; FIND.at = 0;
+    findDraw();
+    findFirst();
+  } else if (!again) findStale(true);
+  if (!now) {
+    var longest = Math.max.apply(null, findWords().map(function (w) { return w.length; }));
+    FIND.timer = setTimeout(findSend, longest < 3 ? FIND_WAIT_SHORT : FIND_WAIT);
+    return;
+  }
+  findSend();
+}
+
+function findSend() {
+  if (FIND.timer) { clearTimeout(FIND.timer); FIND.timer = 0; }
   // A question that could not leave this page is not one to wait for. Until
   // 22 October 2026 it went nowhere and said nothing, and the box went on
   // showing the latest chats under whatever was typed (fr_7356fafcdd76). It
@@ -238,6 +314,134 @@ function findAsk(now) {
     return;
   }
   findWaiting(FIND.gen);
+}
+
+function findKey() { return FIND.kind + '\n' + findWords().join(' ').toLowerCase(); }
+
+/* The counts are the last answer's until this one arrives, and look it. */
+function findPartial(on) {
+  var pills = $('findPills');
+  if (pills) pills.classList.toggle('is-partial', !!on);
+}
+
+/* How soon something was on the screen for the last letter typed. */
+function findFirst() {
+  if (FIND.typed && !FIND.first) FIND.first = performance.now() - FIND.typed;
+}
+
+/* ---------- what this page finds by itself ---------- */
+
+/* The names this page already holds, once for each opening of the box: nothing is asked for them.
+   Each is a row as the server would send it, with the words it is found by. */
+function findHeld() {
+  if (FIND.held) return FIND.held;
+  var held = [], seen = {};
+  function add(row, more) {
+    var key = row.type + ':' + row.id;
+    if (seen[key]) return;
+    seen[key] = true;
+    held.push({ row: row, name: String(row.title || '').toLowerCase(), more: String(more || '').toLowerCase() });
+  }
+  railChats().forEach(function (c) {
+    if (c.id !== CHATS.general) add(findChatRow(c, ''), '');
+  });
+  function task(t) {
+    if (!t || !t.folder) return;
+    var last = String(t.folder).split('/').pop() || '';
+    // A step opens to the page it built (`searching._open`).
+    var step = /^\d+-\d+[.-]./.test(last);
+    add({ type: 'task', id: t.id, title: t.title || '', label: findFolderNumber(t.folder), snippet: '',
+      pinned: !!t.pinned, at: Number(t.worked_at) || 0, url: addrOf('task', t.folder),
+      open: step ? { how: 'step', step: t.folder } : { how: 'task', task: t.folder } }, last);
+    (t.steps || []).forEach(task);
+  }
+  (OBJ.tasks || []).forEach(task);
+  (OBJ.projects || []).forEach(function (p) {
+    if (!p.folder) return;
+    add({ type: 'project', id: p.id, title: p.title || '', label: '', snippet: '', pinned: !!p.pinned, at: 0,
+      url: addrOf('project', p.folder), open: { how: 'task', task: p.folder } }, String(p.folder).split('/').pop());
+  });
+  Object.keys(taskRecs).forEach(function (id) {
+    var r = taskRecs[id];
+    if (!r || !r.title) return;
+    add({ type: 'run', id: id, title: r.title, label: '', snippet: '', archived: !!r.archived,
+      at: (Date.parse(r.updated_at || r.created_at || '') || 0) / 1000, url: addrOf('run', id),
+      open: { how: 'run', id: id } }, '');
+  });
+  FIND.held = held;
+  FIND.cards = findCards();
+  return held;
+}
+
+/* The settings, by their headings, which are all in this page already (`first_steps.settings` finds
+   them on the server, by their first line of help as well). */
+function findCards() {
+  var out = [];
+  if (!firstStepOn('search_settings')) return out;
+  document.querySelectorAll('.settings-section[data-section] h4[id]').forEach(function (h) {
+    var section = h.closest('.settings-section').getAttribute('data-section');
+    var gene = geneOfSection(section), head = String(h.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!gene || !head) return;
+    out.push({ said: head.toLowerCase().match(/[a-z0-9]+/g) || [], row: { type: 'setting', id: section + '#' + h.id,
+      title: head, label: '', snippet: 'Setting, in ' + gene.name, at: 0, url: gene.route,
+      open: { how: 'setting', route: gene.route, card: h.id }, actions: ['open', 'tab'] } });
+  });
+  return out;
+}
+
+/* The settings whose heading these words name: every one begins a word of it, the shortest heading first. */
+function findSettings(words) {
+  var asked = words.join(' ').match(/[a-z0-9]+/g) || [];
+  if (asked.join('').length < 3) return [];
+  return FIND.cards.filter(function (c) {
+    return asked.every(function (a) { return c.said.some(function (w) { return w.indexOf(a) === 0; }); });
+  }).sort(function (a, b) { return a.said.length - b.said.length; }).slice(0, 4).map(function (c) { return c.row; });
+}
+
+/* A task's number, however it is written: 62-16, 62.16 and 62-016 are one. '' for words. */
+function findNumber(text) {
+  var said = String(text || '').trim();
+  return /^\d+(?:[-.]\d+)*$/.test(said) ? said.split(/[-.]/).map(Number).join('-') : '';
+}
+
+/* The rows this page can show for these words now, in the order the server ranks them
+   (`searching.search`): Rouh's own pages, the task a number names, names, then what was found by its
+   words since the box opened, the one worked on last first among each. */
+function findLocal(q, kind) {
+  var words = findWords().map(function (w) { return w.toLowerCase(); });
+  var asked = findNumber(q);
+  var found = [], seen = {};
+  function all(text) {
+    for (var i = 0; i < words.length; i++) if (text.indexOf(words[i]) < 0) return false;
+    return true;
+  }
+  function take(row, rank) {
+    var key = row.type + ':' + row.id;
+    if (seen[key]) return;
+    seen[key] = true;
+    found.push({ row: row, rank: rank });
+  }
+  function wanted(row) {
+    return kind === 'all' || row.type === kind || (kind === 'page' && !!row.page);
+  }
+  // A row the server has already sent says more than the page's own copy of it: its words too.
+  FIND.met.forEach(function (row) {
+    if (!wanted(row)) return;
+    var number = asked && row.type === 'task' && findNumber(findLabel(row)) === asked;
+    if (number) take(row, 0);
+    else if (all(String(row.title || '').toLowerCase())) take(row, 1);
+    else if (all(String(row.snippet || '').toLowerCase())) take(row, 2);
+  });
+  findHeld().forEach(function (h) {
+    if (!wanted(h.row)) return;
+    var number = asked && h.row.type === 'task' && findNumber(h.row.label) === asked;
+    if (number) take(h.row, 0);
+    else if (all(h.name) || (h.more && all(h.more))) take(h.row, 1);
+  });
+  found.sort(function (a, b) { return a.rank - b.rank || (b.row.at || 0) - (a.row.at || 0); });
+  // A setting with every word in its heading is the answer itself, and goes first (`searching.gene_lines`).
+  var out = kind === 'all' ? findSettings(words).concat(geneFound(words)) : [];
+  return out.concat(found.map(function (f) { return f.row; })).slice(0, FIND_LOCAL);
 }
 
 /* The answer to `gen` is on its way, or nothing is (0). Slow, the box says it
@@ -268,7 +472,7 @@ function findStale(on) {
 /* The socket is open again. A question asked while it was down, or lost
    with it, is asked again rather than left unanswered. */
 function findReconnected() {
-  if (FIND.open && FIND.q && FIND.asked) findAsk(true);
+  if (FIND.open && FIND.q && FIND.asked) findAsk(true, true);
 }
 
 /* The numbers for the list before anything is typed. It is drawn from the
@@ -278,9 +482,14 @@ function findReconnected() {
    October 2026 it never asked, and not one row had a number
    (fr_a898cf088d57). */
 function findAskLabels() {
-  var ids = [], i;
-  for (i = 0; i < FIND.rows.length; i++) {
-    if (FIND.rows[i].type === 'chat') ids.push(FIND.rows[i].id);
+  // Only of the rows that are drawn, and that have none yet: a chat filed in a task says it itself.
+  var ids = [], i, row;
+  for (i = 0; i < FIND.rows.length && i < FIND.shown; i++) {
+    row = FIND.rows[i];
+    if (row.type === 'chat' && !row.label && FIND.labels[row.id] === undefined) {
+      FIND.labels[row.id] = '';
+      ids.push(row.id);
+    }
   }
   if (ids.length) send({ type: 'search_labels', kind: 'chat', ids: ids });
 }
@@ -288,12 +497,18 @@ function findAskLabels() {
 /** @param {import('./protocol').FromServer<'search_labels'>} m */
 function findLabels(m) {
   if (!m || m.kind !== 'chat') return;
-  FIND.labels = m.labels || {};
-  if (!FIND.open || FIND.q) return;
-  var at = FIND.at;
-  FIND.rows = findRecent();
-  FIND.at = at < FIND.rows.length ? at : -1;
-  findDraw();
+  var got = m.labels || {}, ids = Object.keys(got);
+  ids.forEach(function (id) { FIND.labels[id] = got[id]; });
+  if (!ids.length || !FIND.open || FIND.q.trim()) return;
+  // Into the rows that are there, each in its empty column: the list is not drawn again under the
+  // person's finger for a number.
+  var host = $('findList'), words = findWords();
+  FIND.rows.forEach(function (row, i) {
+    if (row.type !== 'chat' || !got[row.id] || !host) return;
+    row.label = got[row.id];
+    var node = host.children[i];
+    if (node) node.replaceWith(findRow(row, i, words));
+  });
 }
 
 /* An answer. Thrown away unless it is the answer to the word in the field
@@ -303,10 +518,46 @@ function findLabels(m) {
 function findAnswer(m) {
   if (!m || Number(m.gen || 0) !== FIND.gen) return;
   findWaiting(0);
-  FIND.rows = findFolded(Array.isArray(m.results) ? m.results : []);
-  FIND.counts = m.counts || null;
-  FIND.at = FIND.rows.length ? 0 : -1;
+  var rows = findFolded(Array.isArray(m.results) ? m.results : []);
+  rows.forEach(function (row) {
+    if (!row.branch && row.type !== 'gene' && row.type !== 'setting' && row.type !== 'lesson') {
+      FIND.met.set(row.type + ':' + row.id, row);
+    }
+  });
+  FIND.answers.set(findKey(), { at: Date.now(), rows: rows, counts: m.counts || null });
+  findTake(rows, m.counts || null);
+  if (FIND.typed && window.RouhTrack) {
+    // How long the person waited, never what they typed.
+    findFirst();
+    window.RouhTrack.event('ui.search', { duration_ms: performance.now() - FIND.typed, count: rows.length,
+      props: { first: Math.round(FIND.first), letters: FIND.q.trim().length } });
+    FIND.typed = 0;
+  }
+}
+
+/* A whole answer onto the screen. The highlight stays on the row the person moved it to, wherever that
+   row is now, and is on the first otherwise. */
+function findTake(rows, counts) {
+  var was = FIND.moved ? FIND.rows[FIND.at] : null, enter = FIND.enter, i;
+  FIND.rows = rows;
+  FIND.counts = counts;
+  FIND.at = rows.length ? 0 : -1;
+  FIND.fits = true;
+  FIND.enter = 0;
+  if (was) for (i = 0; i < rows.length; i++) if (rows[i].type === was.type && rows[i].id === was.id) FIND.at = i;
+  findPartial(false);
   findDraw();
+  // Never Ask Rouh, which nobody had been offered when they pressed it.
+  if (enter && enter === FIND.gen && rows.length) findEnter();
+}
+
+/* Enter: the highlighted row. Pressed before there was anything to show for the words typed, it waits
+   for the answer rather than opening a row that was found for something else. */
+function findEnter() {
+  if (!FIND.fits) { FIND.enter = FIND.gen; return; }
+  if (FIND.at >= 0) findAct('open', FIND.at);
+  // Nothing found, and Ask Rouh offered under it: Enter asks (`rouh/first_steps.py`, search_ask).
+  else if (!FIND.rows.length && $('findAskRouh') && !$('findAskRouh').hidden) $('findAskRouh').click();
 }
 
 /* Each fork found, as a line of its own under the chat it hangs off. The
@@ -353,17 +604,43 @@ function findDraw() {
     count.hidden = n < 0;
     count.textContent = n < 0 ? '' : String(n);
   }
-  findPillInView();
+  // Measured only when the pill that is on changed: a measure in the middle of drawing makes the
+  // browser lay the whole page out for it, with every letter.
+  if (FIND.pill !== FIND.kind) { FIND.pill = FIND.kind; findPillInView(); }
 
   host.textContent = '';
   host.classList.remove('is-stale');
-  for (i = 0; i < FIND.rows.length; i++) host.appendChild(findRow(FIND.rows[i], i, words));
+  findDrawn(FIND.q.trim() ? FIND.rows.length : FIND.shown, words);
   var head = $('findHead');
-  if (head) head.hidden = !!FIND.q || !FIND.rows.length;
+  if (head) head.hidden = !!FIND.q.trim() || !FIND.rows.length;
   findSaid(findEmptyWords(), false);
   findAskPaint();
-  findKeepOnScreen();
+  // A list just drawn is at its top, where its first row is.
+  if (FIND.at > 0) findKeepOnScreen();
 }
+
+/* The rows up to this one, put after the ones already there. */
+function findDrawn(to, words) {
+  var host = $('findList');
+  if (!host) return;
+  var some = document.createDocumentFragment();
+  for (var i = host.children.length; i < FIND.rows.length && i < to; i++) some.appendChild(findRow(FIND.rows[i], i, words));
+  host.appendChild(some);
+}
+
+/* More of the latest chats, as the end of the ones drawn is scrolled or stepped to. */
+function findMore(to) {
+  if (FIND.q.trim() || FIND.shown >= FIND.rows.length || to < FIND.shown) return;
+  FIND.shown = to + FIND_STEP;
+  findDrawn(FIND.shown, []);
+  findAskLabels();
+}
+(function () {
+  var host = $('findList');
+  if (host) host.addEventListener('scroll', function () {
+    if (host.scrollTop + host.clientHeight * 2 > host.scrollHeight) findMore(FIND.shown);
+  }, { passive: true });
+}());
 
 /* Ask Rouh instead, under "Nothing matches", once the server has answered and found nothing on
    All (`rouh/first_steps.py`, search_ask): the same words, asked in the conversation. */
@@ -413,28 +690,32 @@ function findPillInView() {
    On the Chats pill and on All; the other pills are about something else. */
 function findRecent() {
   if (FIND.kind !== 'all' && FIND.kind !== 'chat') return [];
-  var all = railChats(), out = [], i, c, general;
-  for (i = 0; i < all.length; i++) {
-    c = all[i];
-    general = c.id === CHATS.general;
-    out.push({
-      type: 'chat', id: c.id, title: railName(c),
-      label: general ? '' : FIND.labels[c.id] || findFolderNumber(c.task),
-      pinned: !general && !!c.pinned,
-      // A chat filed into a task keeps its own name here, and wears the task as a tag (`findFiled`).
-      filed: !general && c.task && c.task_title ? { number: findFolderNumber(c.task), title: String(c.task_title),
-        at: Number(c.filed_at) || 0 } : null,
-      snippet: general ? 'The main chat'
-        : c.messages ? c.messages + (c.messages === 1 ? ' message' : ' messages')
-          : 'Nothing said yet',
-      at: Number(c.updated_at) || 0,
-      url: addrOf('chat', c.id),
-      open: { how: 'chat', id: c.id },
-      // General is the one chat that cannot be pinned, renamed or deleted.
-      actions: general ? ['open', 'tab'] : null
-    });
-  }
+  var out = railChats().map(function (c) {
+    var general = c.id === CHATS.general;
+    var row = findChatRow(c, general ? 'The main chat'
+      : c.messages ? c.messages + (c.messages === 1 ? ' message' : ' messages')
+        : 'Nothing said yet');
+    // A chat filed into a task keeps its own name here, and wears the task as a tag (`findFiled`).
+    if (!general && c.task && c.task_title) {
+      row.filed = { number: findFolderNumber(c.task), title: String(c.task_title), at: Number(c.filed_at) || 0 };
+    }
+    // General is the one chat that cannot be pinned, renamed or deleted.
+    if (general) row.actions = ['open', 'tab'];
+    return row;
+  });
   return FIND_MORE.rows && FIND.kind === 'all' ? FIND_MORE.rows(out) : out;
+}
+
+/* One of the chats this page holds, as a row. @param {any} c @param {string} said @returns {any} */
+function findChatRow(c, said) {
+  var general = c.id === CHATS.general;
+  return {
+    type: 'chat', id: c.id, title: railName(c),
+    label: general ? '' : FIND.labels[c.id] || findFolderNumber(c.task),
+    pinned: !general && !!c.pinned, filed: null, snippet: said,
+    at: Number(c.updated_at) || 0, url: addrOf('chat', c.id),
+    open: { how: 'chat', id: c.id }, actions: null
+  };
 }
 
 /* Rows of screens added to the list before anything is typed, and opening one: set by another
@@ -466,7 +747,7 @@ function findFolderNumber(folder) {
 }
 
 function findEmptyWords() {
-  if (!FIND.q) return FIND.rows.length ? '' : 'Type to search everything you have.';
+  if (!FIND.q.trim()) return FIND.rows.length ? '' : 'Type to search everything you have.';
   if (FIND.rows.length) return '';
   if (FIND.kind !== 'all' && FIND.counts && FIND.counts.all) {
     return 'Nothing here is a ' + (FIND_WORD[FIND.kind] || FIND.kind)
@@ -489,7 +770,9 @@ function findRow(row, i, words) {
   // A link to what it opens, the same address Open in new tab in its menu
   // opens, so Cmd-click and the browser's own menu take it to a tab too
   // (`linkTo`). Still an option of the list to the keys and a screen reader.
-  var node = el('a', 'find-row' + (i === FIND.at ? ' on' : ''));
+  // Marked `hl-nocall` as it is made: a hold on it is Rouh's to explain (app/hold_help.js), whose
+  // sweep over new links would otherwise ask fourteen hundred selectors about each, with every letter.
+  var node = el('a', 'find-row hl-nocall' + (i === FIND.at ? ' on' : ''));
   node.setAttribute('role', 'option');
   linkTo(node, findCan(row, 'tab') && row.url ? row.url : '');
   node.setAttribute('aria-selected', i === FIND.at ? 'true' : 'false');
@@ -635,7 +918,10 @@ function findName(row) {
 function findMove(step) {
   if (!FIND.rows.length) return;
   var was = FIND.at;
-  FIND.at = (FIND.at + step + FIND.rows.length) % FIND.rows.length;
+  FIND.at = FIND.at < 0 ? (step > 0 ? 0 : FIND.rows.length - 1)
+    : (FIND.at + step + FIND.rows.length) % FIND.rows.length;
+  FIND.moved = true;
+  findMore(FIND.at + 1);
   findPaint(was);
   findKeepOnScreen();
 }
@@ -740,7 +1026,7 @@ function findGo(row) {
   // that list can still be on its way on the load that opened this very
   // address - so what the server said is kept, and believed first.
   if (how === 'task' && row.open.task) ADDR.kinds[row.open.task] = row.type;
-  if (how === 'chat') { findMsgWant(row.open); chatShow(row.open.id); return; }
+  if (how === 'chat') { findMsgWant(row); chatShow(row.open.id); return; }
   /* The page first and the conversation after it, which is the order
      `openTaskThread` keeps when the same task is pressed in the rail.
      Loading a page takes the conversation by itself (`tasksHold`), so a
@@ -799,27 +1085,40 @@ function findGo(row) {
     + '” yet.', { tone: 'info' });
 }
 
-/* The message a search matched, in the chat it opens: the row carries it
-   (`searching._message_of`) and the chat, once it is on the screen, is
-   scrolled to it and lights it for a moment, so a fork or a chat found by
-   something said halfway up is opened there and not at its end. Kept until
-   that chat's `chat_switched` arrives, and only for a little while: a
-   switch that never comes must not throw some later chat about. */
+/* The message a search matched, in the chat it opens: the server is asked which it is as the
+   chat is opened (`searching.message_at`), and the chat, once both are here, is scrolled to it
+   and lights it for a moment, so a fork or a chat found by something said halfway up is opened
+   there and not at its end. Kept only for a little while: a switch that never comes must not
+   throw some later chat about. Every row carried its message until 28 December 2026, which was
+   most of what a search spent its time on, for the one row that is opened. */
 var FIND_MSG_WAIT = 15000;
 
-function findMsgWant(open) {
-  FIND.msg = open && open.msg ? { chat: open.id, msg: Number(open.msg),
-    ex: Number(open.ex) || 0, words: findWords(),
-    until: Date.now() + FIND_MSG_WAIT } : null;
+function findMsgWant(row) {
+  FIND.msg = null;
+  // A row under the latest chats was not found by any words.
+  if (!row || !FIND.q.trim()) return;
+  if (!send({ type: 'search_message', chat: row.open.id, q: FIND.q })) return;
+  FIND.msg = { chat: row.open.id, msg: 0, ex: 0, words: findWords(),
+    shown: !!CHATS && CHATS.active === row.open.id, until: Date.now() + FIND_MSG_WAIT };
+}
+
+/** @param {import('./protocol').FromServer<'search_message'>} m */
+function findMsgHere(m) {
+  var want = FIND.msg;
+  if (!want || !m || want.chat !== m.of) return;
+  if (!m.msg) { FIND.msg = null; return; }
+  want.msg = Number(m.msg);
+  want.ex = Number(m.ex) || 0;
+  if (want.shown) findMsgReveal(want.chat);
 }
 
 function findMsgReveal(chatId) {
   var want = FIND.msg;
   if (!want) return;
-  if (want.chat !== chatId) {
-    if (Date.now() > want.until) FIND.msg = null;
-    return;
-  }
+  if (Date.now() > want.until) { FIND.msg = null; return; }
+  if (want.chat !== chatId) return;
+  want.shown = true;
+  if (!want.msg) return;
   FIND.msg = null;
   var sel = '.turn[data-msg="' + want.msg + '"], .turn[data-msgs~="' + want.msg + '"]';
   // A turn drawn live, and kept as it was along a strip (`forkPark`), has
@@ -848,9 +1147,12 @@ function findMsgReveal(chatId) {
   // After the frame the transcript is drawn in, and once more after what
   // is read back with it - its cards - has had its moment to push the
   // conversation to its end.
-  requestAnimationFrame(function () {
+  // Looked for again until it is there: a chat whose transcript is still being drawn has not got it
+  // in that first frame.
+  requestAnimationFrame(function look() {
+    if (FIND.msg || !CHATS || CHATS.active !== chatId || Date.now() > want.until) return;
     var at = there();
-    if (!at) return;
+    if (!at) { setTimeout(look, 80); return; }
     at.classList.add('found-turn');
     setTimeout(there, 400);
     setTimeout(function () { at.classList.remove('found-turn'); }, 2600);
@@ -933,7 +1235,7 @@ function findChanged(m) {
     if (FIND.open) findSaid(why, true); else notify(why, { tone: 'error' });
     return;
   }
-  if (FIND.open) findAsk(true);
+  if (FIND.open) { FIND.held = null; FIND.met.clear(); findAsk(true, true); }
 }
 
 /* ---------- Move this chat ----------
@@ -1037,7 +1339,7 @@ function detachOpen() {
 function detachSearch(now) {
   if (DETACH.timer) { clearTimeout(DETACH.timer); DETACH.timer = 0; }
   if (!now) {
-    DETACH.timer = setTimeout(function () { DETACH.timer = 0; detachSearch(true); }, FIND_WAIT);
+    DETACH.timer = setTimeout(function () { DETACH.timer = 0; detachSearch(true); }, FIND_WAIT_SHORT);
     return;
   }
   DETACH.gen++;
@@ -1772,4 +2074,4 @@ window.addEventListener('message', function (e) {
 
 export { detachAnswer, detachAnswered, detachAsk, moveAsk, FIND, FIND_KEYS, FIND_MORE, findAct, findAnswer, findAsk, findReconnected,
   findChanged, findGo, findLabels, findMenuShow, findMove, findMsgReveal, findPaint, findShow,
-  RUN_WANTED, runsArrived };
+  findEnter, findMsgHere, RUN_WANTED, runsArrived };

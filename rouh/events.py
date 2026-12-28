@@ -87,6 +87,10 @@ NAMES: dict[str, Kind] = {
                            "(/chat, /tasks/{task}, /workspace/{file}.html); props.reads: how many readings; "
                            "props.slowest: the slowest one's code path; props.slowest_ms; props.server_ms: "
                            "its time inside Rouh; props.first: the tab's first screen."),
+    "ui.search": Kind(True, "Search answered the words typed (`rouh/static/app/search.js`). duration_ms: "
+                            "from the last letter to the whole answer; props.first: ms to the first rows "
+                            "shown for it, the page's own or the answer's; count: how many rows; "
+                            "props.letters: how long the words are. Never what was typed."),
     "ui.typed": Kind(True, "A spell of typing in one field. count: characters typed; props.deleted, "
                            "props.pasted: characters deleted and pasted; duration_ms: time spent "
                            "typing; object: field and its key. Never what was typed."),

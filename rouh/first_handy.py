@@ -166,12 +166,15 @@ def fold(text: str) -> str:
 
 
 def _fold_sql(column: str) -> tuple[str, list]:
-    """`fold` in the database, so no list of names is ever read into Python to be compared."""
+    """`fold` in the database, so no list of names is ever read into Python to be compared. A name in plain
+    letters alone, as most are, skips the letters of `_MANY` and `_ONE` it cannot have: all of them but "y"."""
     sql, params = f"lower({column})", []
     for one, many in _MANY:
         sql = f"replace({sql}, %s, %s)"
         params += [one, many]
-    return f"replace(translate({sql}, %s, %s), 'ii', 'i')", [*params, _FROM, _TO]
+    return (f"CASE WHEN octet_length({column}) = length({column})"
+            f" THEN replace(replace(lower({column}), 'y', 'i'), 'ii', 'i')"
+            f" ELSE replace(translate({sql}, %s, %s), 'ii', 'i') END", [*params, _FROM, _TO])
 
 
 def other_alphabet(store, words, limit: int = 40) -> list[dict]:

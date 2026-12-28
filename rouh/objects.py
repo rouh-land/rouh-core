@@ -226,8 +226,8 @@ from functools import reduce
 from operator import and_, or_
 
 from django.db import DatabaseError, connection, transaction
-from django.db.models import Case, Count, F, IntegerField, Max, Q, Value, When
-from django.db.models.functions import Coalesce, Greatest, Length, Substr
+from django.db.models import Count, F, Max, Q
+from django.db.models.functions import Coalesce, Greatest, Substr
 
 from .config import config
 from .models import objects as tables
@@ -2196,13 +2196,9 @@ class ObjectStore:
                 up.setdefault(("artifact", dst_id), []).append(("run", src_id))
         return up
 
-    def task_titles(self) -> list[tuple[str, str]]:
-        """Every task, as (id, title)."""
-        return list(_TABLE["task"].objects.values_list("id", "title"))
-
-    def task_numbers(self) -> list[tuple[str, int | None, str]]:
-        """Every task, as (id, number, folder): what `searching` reads names from."""
-        return list(_TABLE["task"].objects.values_list("id", "number", "folder"))
+    def task_names(self) -> list[tuple[str, int | None, str, str]]:
+        """Every task, as (id, number, folder, title): what `searching` reads names from."""
+        return list(_TABLE["task"].objects.values_list("id", "number", "folder", "title"))
 
     def rows_of(self, keys: Iterable[tuple[str, str]]) -> list[dict]:
         """These objects, each as a search hit that matched by its name.
@@ -2701,10 +2697,11 @@ class ObjectStore:
 
     # --- one search, over all five -------------------------------------------
 
-    def find(self, words: Sequence[str], *, limit: int = 200) -> list[dict]:
+    def find(self, words: Sequence[str], *, limit: int = 200,
+             dropped: Callable[[], bool] | None = None) -> list[dict]:
         """Every object whose name or whose own words hold all of these words.
 
-        The one query behind the search box. It is one method rather than five
+        The one question behind the search box. It is one method rather than five
         because the answer is one list: a person looking for "laptop" wants the
         chat, the task and the run called that, ranked together, and five
         callers each asking their own table would have to be merged by whoever
@@ -2723,76 +2720,21 @@ class ObjectStore:
 
         Every row comes back in the same shape, with `matched` saying whether
         it was the name or the words, because the name is the better hit and
-        the caller ranks on it. `body` is text to cut a snippet from and is
-        empty for a name match, which `first_words` fills in for the few rows
-        that are actually going to be drawn.
-
-        Nothing here is a scan of anything large. The four tables of names are
-        a thousand rows between them on this machine, the messages and the
-        artifact bodies about two megabytes, and the nineteen megabytes of
-        indexed files - the only part big enough to matter - is asked through
-        the full-text index.
+        the caller ranks on it. `body` is empty until `fill` is asked for the
+        few rows that are actually going to be drawn. `dropped`, when given, is
+        asked between one table and the next, and `finding.Dropped` raised once
+        it says yes: a letter typed since has made this answer nobody's.
         """
+        from . import finding
+
         words = [w for w in (words or []) if w]
-        if not words:
-            return []
+        return finding.find(words, limit, dropped or finding._never) if words else []
 
-        found: dict[tuple[str, str], dict] = {}
+    def fill(self, hits: Sequence[dict], words: Sequence[str], chars: int = 4000) -> None:
+        """Put on these hits, the ones about to be drawn, the text each one's snippet is cut from."""
+        from . import finding
 
-        def keep(kind: str, ident: str, matched: str, body: str = "") -> None:
-            """First hit for an object wins, and a name beats its own words."""
-            was = found.get((kind, ident))
-            if was is None:
-                found[(kind, ident)] = {"type": kind, "id": ident,
-                                        "matched": matched, "body": body}
-            elif was["matched"] == "body" and matched == "title":
-                was["matched"] = "title"
-
-        # The names. `slug` is in with the title for a project and a task
-        # because the folder name is what a person half-remembers.
-        for ident, kind in (tables.ObjectRow.objects.filter(_every(words, "title", "slug"))
-                            .values_list("id", "type")):
-            keep(kind, ident, "title")
-        for kind in ("chat", "run", "artifact"):
-            rows = _TABLE[kind].objects.filter(_every(words, "title"))
-            if kind == "artifact":
-                rows = rows.exclude(kind__in=UNSEARCHED)
-            for ident in rows.values_list("id", flat=True):
-                keep(kind, ident, "title")
-
-        # Their own words. A run's brief and its line are columns of the run
-        # rather than a body somewhere else, so they are asked here.
-        for ident, brief, detail in (tables.Run.objects
-                                     .filter(_every(words, "brief", "detail"))
-                                     .values_list("id", "brief", "detail")):
-            keep("run", ident, "body", f"{brief} {detail}")
-        # What was said in a chat: the newest turn that matches, because a
-        # conversation is read from where it got to.
-        for chat_id, body in (tables.ChatMessage.objects.filter(_every(words, "body"))
-                              .order_by("chat_id", "-seq").values_list("chat_id", "body")):
-            keep("chat", chat_id, "body", body)
-        # An artifact is its head version and never an older one: an older
-        # body is not what opening it would show.
-        for ident, body in (tables.ArtifactVersion.objects
-                            .filter(version=F("artifact__head_version"))
-                            .exclude(artifact__kind__in=UNSEARCHED)
-                            .filter(_every(words, "body"))
-                            .values_list("artifact_id", "body")):
-            keep("artifact", ident, "body", body or "")
-
-        # And the files, through the index that already exists for them. The
-        # best hit for each object is its first, because that list comes back
-        # ranked.
-        best: dict[str, str] = {}
-        for hit in self.search_content(" ".join(words), limit=limit * 4,
-                                       marks=("", "")):
-            best.setdefault(str(hit["object_id"]), str(hit.get("hit") or ""))
-        if best:
-            for ident, kind in (tables.ObjectRow.objects.filter(id__in=list(best))
-                                .values_list("id", "type")):
-                keep(kind, ident, "body", best[ident])
-
-        return self._describe_found(found, limit)
+        finding.fill(hits, [w for w in (words or []) if w], chars)
 
     def _describe_found(self, found: dict[tuple[str, str], dict],
                         limit: int) -> list[dict]:
@@ -2802,47 +2744,19 @@ class ObjectStore:
         in `owning.py` gives: a list is not a place to ask the same table three
         hundred separate questions.
         """
+        from . import finding
+
         want: dict[str, list[str]] = {}
         for kind, ident in found:
             want.setdefault(kind, []).append(ident)
         out: list[dict] = []
         for kind, idents in want.items():
-            for row in _vals(_TABLE[_kind(kind)].objects.filter(id__in=idents)
-                             .order_by("id")):
+            for row in (_TABLE[_kind(kind)].objects.filter(id__in=idents)
+                        .order_by("id").values(*finding.COLUMNS[kind])):
                 hit = dict(found[(kind, row["id"])])
                 hit.update(_SEARCH_ROW[kind](row))
                 out.append(hit)
         return ranked(out)[:limit]
-
-    def first_words(self, kind: str, obj_id: str, chars: int = 400) -> str:
-        """The start of what this object says, for a row that matched its name.
-
-        Asked only for the handful of rows that are about to be drawn, because
-        it is one query each. Empty when the object has nothing to say, which
-        is ordinary: a chat nobody has spoken in yet has no words.
-        """
-        kind = _kind(kind)
-        if kind == "chat":
-            body = (tables.ChatMessage.objects.filter(chat_id=obj_id).exclude(body="")
-                    .order_by("seq").values_list("body", flat=True).first())
-        elif kind == "run":
-            body = tables.Run.objects.filter(id=obj_id).values_list("brief", flat=True).first()
-        elif kind == "artifact":
-            body = (tables.ArtifactVersion.objects
-                    .filter(artifact_id=obj_id, version=F("artifact__head_version"))
-                    .values_list("body", flat=True).first())
-        else:
-            # What the object says about itself, in preference to what it
-            # built: a task's AGENTS.md or its step.md is a sentence about
-            # the work, and the index.html beside it starts with the
-            # page's own menu and its Print button.
-            body = (tables.ContentFile.objects.filter(object_id=obj_id)
-                    .annotate(note=Case(When(path__iendswith=".md", then=Value(1)),
-                                        default=Value(0), output_field=IntegerField()),
-                              path_length=Length("path"))
-                    .order_by("-note", "path_length", "path")
-                    .values_list("body", flat=True).first())
-        return (body or "")[:chars]
 
     # --- the plumbing -------------------------------------------------------
 
@@ -2911,17 +2825,25 @@ def ranked(hits: list[dict]) -> list[dict]:
                                        -(h.get("at") or 0.0)))
 
 
+def asked_as(words: Sequence[str]) -> tuple[str, list]:
+    """These words as a full-text query, and its parameters: every word, cut the way the index is."""
+    query = " && ".join(
+        ["phraseto_tsquery('simple', regexp_replace(%s, %s, ' ', 'g'))"] * len(words))
+    return query, [one for word in words for one in (word, WORD_BREAKS)]
+
+
 def near_matches(words: Sequence[str], *, table: str, keys: Sequence[str],
                  columns: Sequence[str] = (), where: str = "", params: Sequence = (),
-                 limit=None) -> list[dict]:
+                 limit=None, one_each: str = "") -> list[dict]:
     """Rows whose words match, best first, with the stretch of each round the match.
 
     For a table with a `body` and the `search` vector the database keeps of
     it: `content_file`, and `uploaded_file` (`rouh/uploads.py`). Every word of
     the query has to be in the body, cut into words the way the vector is.
     `keys` and `columns` are carried through to each row; `where` narrows the
-    rows asked, with `params` for it. Every name here is one of this code's
-    own and never anything a person typed.
+    rows asked, with `params` for it. `one_each` names a column to give one row for
+    each value of, its best. Every name here is one of this code's own and never
+    anything a person typed.
 
     The match and the rank are one query. The snippet is not `ts_headline`,
     which reads the whole of every file it is asked about and took two seconds
@@ -2934,11 +2856,7 @@ def near_matches(words: Sequence[str], *, table: str, keys: Sequence[str],
     the caller's to check: a query of nothing but punctuation is not something
     the index can be asked.
     """
-    query = " && ".join(
-        ["phraseto_tsquery('simple', regexp_replace(%s, %s, ' ', 'g'))"] * len(words))
-    query_params: list = []
-    for word in words:
-        query_params += [word, WORD_BREAKS]
+    query, query_params = asked_as(words)
     # Where the first of the words is, as a word: not in the middle of a
     # longer one. Each word's first run of letters and digits is enough to
     # find the place, and has nothing in it a pattern would read as more.
@@ -2954,11 +2872,12 @@ def near_matches(words: Sequence[str], *, table: str, keys: Sequence[str],
         " substr(body, GREATEST(at - %s, 1), %s) AS near"
         f" FROM (SELECT {carried}, body, rank, length(body) AS size,"
         f"             LEAST({at}) AS at"
-        f"       FROM (SELECT {carried}, body, ts_rank(search, q) AS rank"
+        f"       FROM (SELECT {f'DISTINCT ON ({one_each}) ' if one_each else ''}{carried}, body,"
+        "                     ts_rank(search, q) AS rank"
         f"             FROM {table}"
         f"            CROSS JOIN (SELECT {query} AS q) AS asked"
         "             WHERE search @@ q" + (f" AND ({where})" if where else "") +
-        f"             ORDER BY rank DESC, {order}"
+        f"             ORDER BY {f'{one_each}, ' if one_each else ''}rank DESC, {order}"
         + (" LIMIT %s" if top is not None else "") +
         "            ) AS matched) AS placed"
         f" ORDER BY rank DESC, {order}",

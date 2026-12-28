@@ -237,6 +237,22 @@ def browser_slowest(days: float = 7, most: int = 25) -> list[dict]:
             for s, n, m, p, top, over, slow in found]
 
 
+def search_waits(days: float = 7) -> dict | None:
+    """How long Search kept the person waiting, from `ui.search`: to the first rows, and to the whole answer."""
+    from django.db import connection
+
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT count(*), percentile_cont(0.5) WITHIN GROUP (ORDER BY (props->>'first')::float), "
+            "percentile_cont(0.9) WITHIN GROUP (ORDER BY (props->>'first')::float), "
+            "percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms), "
+            "percentile_cont(0.9) WITHIN GROUP (ORDER BY duration_ms) "
+            "FROM analytics.event WHERE name = 'ui.search' AND occurred_at >= %s", [since])
+        n, *waits = cur.fetchone()
+    return dict(zip(("first", "first_p90", "whole", "whole_p90"), (round(w or 0) for w in waits)), n=int(n)) if n else None
+
+
 def said(days: float = 7, most: int = 20) -> str:
     """Both, as plain text, for a shell or a job."""
     lines = [f"The slowest of the last {days:g} days, from what really happened (rouh/request_times.py).", ""]
@@ -247,6 +263,10 @@ def said(days: float = 7, most: int = 20) -> str:
     for r in seen:
         lines.append(f"  {r['screen'][:60]:60}  {r['over_1s']:>5} of {r['opens']:<5} over 1 s, median {r['median_ms']} ms, "
                      f"p90 {r['p90_ms']} ms, slowest reading {r['slowest_reading'] or '-'}")
+    found = search_waits(days)
+    if found:
+        lines += ["", f"Search, {found['n']} times: first rows after {found['first']} ms (p90 {found['first_p90']}), "
+                      f"the whole answer after {found['whole']} ms (p90 {found['whole_p90']})."]
     lines += ["", "The server's code paths, by how often they took a second or more:"]
     rows = server_slowest(days, most)
     if not rows:

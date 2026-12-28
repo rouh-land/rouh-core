@@ -1453,6 +1453,7 @@
   },
   "search": {
    "files": [
+    "rouh/finding.py",
     "rouh/searching.py",
     "rouh/static/app/search.js",
     "rouh/static/app/search_*.js"

@@ -185,6 +185,20 @@ def carried_chain(chat_id: str) -> list[tuple[str, int]]:
     return out
 
 
+def roots(chat_ids) -> dict[str, str]:
+    """For each of these chats that is laid out as a fork: the chat it all started in (`root_of`), a
+    query for each step up rather than one for each chat. A chat that is no fork is left out."""
+    out: dict[str, str] = {}
+    at = {c: c for c in chat_ids if c}
+    for _ in range(DEEP):
+        up = dict(_laid().filter(chat_id__in=set(at.values())).values_list("chat_id", "parent_id"))
+        at = {chat: up[here] for chat, here in at.items() if up.get(here) and up[here] != chat}
+        if not at:
+            break
+        out.update(at)
+    return out
+
+
 def lineage(chat_id: str) -> list[str]:
     """This chat and every chat above it, the one it all started in first."""
     return _line(chat_id, parent_of)

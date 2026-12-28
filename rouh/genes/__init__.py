@@ -975,6 +975,8 @@ def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] =
                 | {f"/settings/{name}": to for name, (_, to) in WENT.items()},
         "genes": [{
             "id": m["id"], "name": m["name"], "group": m["group"], "route": m["route"],
+            # Its row in Search, which the page finds by itself (`geneFound`).
+            "names": search_names(m), "title": page_title(m), "about": search_about(m),
             "aliases": m["aliases"], "icon": m["icon"], "maturity": maturity_now(m),
             "place": m["nav"]["place"], "opens": m["nav"].get("opens", ""),
             "press": m["nav"].get("press", ""),
@@ -1001,6 +1003,20 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
+def search_names(m: dict) -> list[str]:
+    """What a gene is called: its own name, and its plain one in the navigation (`PLAIN_NAMES`)."""
+    return [m["name"]] + ([plain_name(m)] if plain_name(m) != m["name"] else [])
+
+
+def search_about(m: dict) -> str:
+    """The line beside its name in Search: which tab it is under, and what it is, without its
+    name said twice: "Anatomy - The card vault, the spending caps and Stripe"."""
+    group = dict(GROUPS)[m["group"]] + (", shared" if m.get("shared") else "")
+    what = m["title"][len(m["name"]) + 2:] if m["title"].startswith(m["name"] + ": ") else m["title"]
+    what = what[:1].upper() + what[1:]
+    return f"{group} - {what}" if what != m["name"] else group
+
+
 def find(words: Iterable[str], switch_on: Callable[[str], bool] = _always, limit: int = 4,
          extra: Iterable[dict] = ()) -> list[dict]:
     """The genes a search's words name, best first: every word must begin a word of
@@ -1014,8 +1030,7 @@ def find(words: Iterable[str], switch_on: Callable[[str], bool] = _always, limit
     for m in (*GENES, *extra):
         if not shown(m, switch_on):
             continue
-        # Its plain name in the navigation and its own name are both its name (`PLAIN_NAMES`).
-        names = [_words(m["name"])] + ([_words(plain_name(m))] if plain_name(m) != m["name"] else [])
+        names = [_words(n) for n in search_names(m)]
         best = None
         for rank, said in [(0, n) for n in names] + [(1, _words(a)) for a in m["aliases"]]:
             if all(any(w.startswith(a) for w in said) for a in asked):

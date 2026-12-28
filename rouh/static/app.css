@@ -10119,6 +10119,8 @@ a.att-name:hover { text-decoration: underline; }
   font-weight: 400;
 }
 .find-pill.on .find-count { color: var(--accent); }
+/* The last answer's numbers, while this one is on its way (`findPartial`). */
+.find-pills.is-partial .find-count { opacity: 0.45; }
 
 /* The results. One line each, and never two. */
 .find-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 5px; }
