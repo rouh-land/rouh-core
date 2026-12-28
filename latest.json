@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 135,
-  "reply_seconds": 194,
-  "reply": "438",
-  "enter_pressed": 2,
-  "cost_usd": 0.060622,
-  "month_usd": 1.575686,
+  "install_seconds": 130,
+  "reply_seconds": 188,
+  "reply": "338",
+  "enter_pressed": 1,
+  "cost_usd": 0.06334,
+  "month_usd": 1.639026,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -26,8 +26,8 @@
       "status": "ok",
       "http_status": 200,
       "read": 197,
-      "wrote": 11,
-      "usd": 0.000252
+      "wrote": 10,
+      "usd": 0.000247
     },
     {
       "purpose": "synapse_message_seeds",
@@ -46,6 +46,15 @@
       "read": 1068,
       "wrote": 30,
       "usd": 0.001218
+    },
+    {
+      "purpose": "brief_world",
+      "model": "claude-haiku-4-5",
+      "status": "ok",
+      "http_status": 200,
+      "read": 1186,
+      "wrote": 307,
+      "usd": 0.002721
     },
     {
       "purpose": "synapse_embed_passages",
@@ -70,13 +79,13 @@
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47049,
+      "read": 47051,
       "wrote": 62,
-      "usd": 0.05911875
+      "usd": 0.05912125
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 216,
+  "seconds": 226,
   "steps": [
     {
       "name": "Start the installer",
@@ -116,12 +125,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 99
+      "seconds": 92
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 4
+      "seconds": 6
     },
     {
       "name": "Setup, first question",
@@ -136,7 +145,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 15
+      "seconds": 5
     },
     {
       "name": "Your details are taken",
@@ -171,23 +180,23 @@
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 22
+      "seconds": 34
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 5
+      "seconds": 15
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
   "base": "1.0.31",
   "release": "20261227083207",
-  "commit": "f2906ebe4f",
+  "commit": "4d45c2b5f1",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.33.1 came out",
-  "at": "2026-12-28T01:43:26Z",
+  "why": "nightly",
+  "at": "2026-12-28T08:53:03Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52203255198"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52259577339"
 }
