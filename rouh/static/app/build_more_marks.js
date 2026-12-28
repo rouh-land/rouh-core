@@ -736,7 +736,6 @@ function nudgeStart() {
     var minus = el('button', 'ctl small', '−');
     minus.type = 'button';
     minus.setAttribute('aria-label', less);
-    // hover: nothing opens on one; press.js keeps this older title for when the thing is held.
     minus.title = less;
     minus.dataset.nudge = key;
     minus.dataset.by = '-1';
@@ -745,7 +744,6 @@ function nudgeStart() {
     var plus = el('button', 'ctl small', '+');
     plus.type = 'button';
     plus.setAttribute('aria-label', more);
-    // hover: nothing opens on one; press.js keeps this older title for when the thing is held.
     plus.title = more;
     plus.dataset.nudge = key;
     plus.dataset.by = '1';
@@ -762,7 +760,6 @@ function nudgeStart() {
     var b = el('button', 'ctl small', String(m[2]));
     b.type = 'button';
     b.setAttribute('aria-label', String(m[3]));
-    // hover: nothing opens on one; press.js keeps this older title for when the thing is held.
     b.title = String(m[3]);
     b.dataset.nudge = String(m[0]);
     b.dataset.by = String(m[1]);

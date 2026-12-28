@@ -653,7 +653,6 @@ function setUpUsualLines() {
       var keep = el('button', 'ctl small', 'Keep this line');
       keep.type = 'button';
       keep.id = 'usualKeepBtn';
-      // hover: nothing opens on one; press.js keeps this older title for when the thing is held.
       keep.title = 'Keep the line the caret is on (or the words selected), to add to any brief later with one press';
       row.append(say, chips, keep);
       /** Where the caret was in the brief before a press here took the focus. */
@@ -669,7 +668,6 @@ function setUpUsualLines() {
           item.setAttribute('role', 'listitem');
           var add = el('button', 'fine-chip-add', l.length > 60 ? l.slice(0, 60).replace(/\s+\S*$/, '') + '…' : l);
           add.type = 'button';
-          // hover: nothing opens on one; press.js keeps this older title for when the thing is held.
           add.title = 'Add to the brief: ' + l;
           add.addEventListener('click', function () {
             var v = brief.value.replace(/\s+$/, '');
@@ -682,7 +680,6 @@ function setUpUsualLines() {
           var x = el('button', 'fine-chip-x', '×');
           x.type = 'button';
           x.setAttribute('aria-label', 'Forget the line: ' + l.slice(0, 60));
-          // hover: nothing opens on one; press.js keeps this older title for when the thing is held.
           x.title = 'Forget this line';
           x.addEventListener('click', function () {
             linesKeep(linesKept().filter(function (k) { return k !== l; }));
@@ -1231,7 +1228,6 @@ function caretDraw(box) {
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
     item.append(el('span', 'sharp-caret-subject', c.subject), el('span', 'slash-says sharp-caret-sha', c.sha));
-    // hover: nothing opens on one; press.js keeps this older title for when the thing is held.
     item.title = c.subject + ' (' + c.sha + ', ' + c.day + ')';
     item.addEventListener('mousedown', function (e) { e.preventDefault(); caretPick(box, c); });
     list.appendChild(item);
