@@ -442,12 +442,13 @@ def import_existing(s: Stack) -> None:
 @check("jobs.watched")
 def jobs_watched(s: Stack) -> None:
     """Each scheduled job checked against what it left behind (rouh/job_watch.py), and the nightly Synapse
-    run written down as failed with its reason in the containers rather than started for nothing."""
+    run's figures told to nobody but its own run (rouh/synapse/lab/night.py)."""
     got = json.loads(_core(s, "python manage.py job_watch --json"))
     expect(isinstance(got.get("jobs"), list) and got.get("human"), f"job_watch --json: {str(got)[:400]}")
     ids = {j.get("job") for j in got["jobs"]}
     expect("backup.nightly" in ids, f"the nightly copy is not among the checked jobs: {sorted(ids)}")
-    said = s.manage("from rouh.synapse.lab import nightly\nprint(nightly.cannot_measure()[:60])")
-    expect("was not started" in said, f"in the containers the Synapse night is not held back with its reason: {said[-300:]}")
+    said = s.manage("import asyncio\nfrom rouh.synapse.lab import night\n"
+                    "print(asyncio.run(night.act('nobody', 'read', {}))['text'])")
+    expect("not a run of the nightly memory test" in said, f"a run that is not the Synapse night's own is told its figures: {said[-300:]}")
     health = s.manage("import json\nfrom rouh import tools\nprint(json.dumps(tools.server_health().get('scheduled_jobs')))")
     expect('"human"' in health, f"server_health has no scheduled_jobs section: {health[-300:]}")

@@ -117,10 +117,6 @@
       "lines": 1,
       "why": "a pattern the safety check looks for in an outside skill (one that installs a systemd service); it names the layout to refuse it, never to use it"
     },
-    "rouh/synapse/lab/nightly.py": {
-      "lines": 2,
-      "why": "cannot_measure(): in the containers the night is written down as failed with the reason and no worker starts"
-    },
     "rouh/telegram.py": {
       "lines": 2,
       "why": "a server's default path, which the containers' image overrides with its own environment (deploy/container/Dockerfile.base: ROUH_APP_DIR, ROUH_DATA_DIR, ROUH_TELEGRAM_FILE, ROUH_BREVO_FILE, ROUH_ONE_TOKEN ...); with no file, ROUH_TELEGRAM_BOT_TOKEN and ROUH_TELEGRAM_CHAT_ID from the settings file"

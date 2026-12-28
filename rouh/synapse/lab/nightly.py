@@ -84,29 +84,6 @@ def brief_for(attempt: dict, rule: str = "") -> str:
                      attempt["user_id"])
 
 
-#: Why a night cannot measure anything where this Rouh runs, or "" when it can (`cannot_measure`).
-IN_CONTAINERS = (
-    "The nightly Synapse worker was not started, because in the containers it could not measure anything: its "
-    "worker is kept off the database network on purpose and holds no database password, so it cannot reach the "
-    "frozen benchmark copy of Synapse Master or this attempt's row, and the server's way in "
-    "(deploy/with-rouh-env.sh, through systemd) does not exist there. How a job may reach the live database "
-    "safely is Decision 422, which is the owner's; until it is answered, each night is written down as failed "
-    "with this reason rather than as a failure with none.")
-
-
-def cannot_measure() -> str:
-    """Why tonight's worker could measure nothing, or "". On the server a worker reaches the live database
-    through deploy/with-rouh-env.sh. In the containers (the protected core's socket is set) it cannot, unless
-    the installation names a way that was agreed (ROUH_SYNAPSE_NIGHTLY_ROUTE, the answer to Decision 422)."""
-    import os
-
-    if (os.environ.get("ROUH_SYNAPSE_NIGHTLY_ROUTE") or "").strip():
-        return ""
-    if os.environ.get("ROUH_GUARD_SOCKET") or os.environ.get("ROUH_SHELL") == "worker":
-        return IN_CONTAINERS
-    return ""
-
-
 async def start(who, *, mode: str = "full", cfg: Any = None, crew: Any = None, one: Any = None,
                 emit: Callable | None = None, run_state: Callable[[str], str] | None = None) -> dict:
     """Tonight's attempt: its row, and Rouh's core measuring what runs now; its worker starts once that is there

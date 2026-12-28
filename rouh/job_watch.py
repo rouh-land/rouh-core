@@ -27,8 +27,7 @@ morning, at what each job left behind, not at whether it is on Clockwork:
 it every half hour (`runtime._job_watch_loop`), keeps the newest answer in the data directory for
 server_health, and in the morning on the owner's clock says the failures as one notice that goes on
 to the phone (`alarm_due`): the morning after a job starts failing, and the same failures again only a
-week on. A morning where everything ran says nothing, and a job held back on purpose (the Synapse night
-waiting on Decision 422) is said on server_health and never alarmed about.
+week on. A morning where everything ran says nothing.
 
     python manage.py job_watch          the same, in words, from a shell in the core
 """
@@ -123,10 +122,6 @@ def _synapse(who, entry: dict) -> dict:
         return entry
     if got.get("outcome") == "failed":
         why = str(got.get("conclusion") or got.get("report") or "no reason was written on it")
-
-        if why.startswith(nightly.IN_CONTAINERS[:60]):
-            # Held back on purpose until the owner answers Decision 422: said, never alarmed about.
-            return {**entry, "ok": None, "why": f"attempt {got.get('number')} held back: {why}"[:500]}
         return {**entry, "ok": False, "why": f"attempt {got.get('number')} failed: {why}"[:500]}
     if got.get("outcome") in ("", None, "running"):
         return entry

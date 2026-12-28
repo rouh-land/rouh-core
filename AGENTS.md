@@ -461,7 +461,8 @@ There is no systemd there, no `/var/www/rouh`, no sudo and no way to the databas
 So `systemctl`, `systemd-run`, `journalctl` and `deploy/with-rouh-env.sh` do not work from a run, and neither does a `manage.py` command against the live database; `with-rouh-env.sh` says so and exits 4.
 In the core itself a command already has Rouh's environment: `docker compose exec core python manage.py <command>`, from the machine.
 What a run needs from the database it gets from Rouh's own tools (the `rouh` MCP server, `rouh-task`, `rouh-files`), or Rouh puts it in the run's brief, as a case fix's brief now carries its whole trace.
-How a job may reach the live database safely is the owner's Decision 422; until it is answered, the nightly Synapse run is written down as failed with that reason rather than started for nothing (`rouh/synapse/lab/nightly.py`, `cannot_measure`).
+No job is given the live database, its password or a model key (Petar, 28 December 2026).
+Where a job's idea must be measured on it, the core measures, and what the job hands over is data checked against a short list, never code: the nightly Synapse run is the worked example (`rouh/synapse/lab/night.py`).
 
 Two checks keep this from failing quietly again (Petar, 5 November 2026):
 
