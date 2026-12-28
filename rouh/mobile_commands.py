@@ -96,10 +96,10 @@ PHONE_COMMANDS = tuple(COMMANDS)
 #: address book, the photo library nor the place in the background, so there a contact is picked by the person on
 #: Android's own list, a photo is picked or taken, and the place is asked with the app open. Android has no reminders
 #: of its own, and its steps need a declaration Rouh has no strong case for: Rouh's own reminders do that work.
+#: A video clip is left out until an app can send one: a phone's own 15 seconds are bigger than a request may carry.
 ANDROID_COMMANDS: dict[str, dict] = {
     "device.status": {**COMMANDS["device.status"], "words": "Battery, network, app version, Do Not Disturb"},
-    **{n: COMMANDS[n] for n in ("camera.snap", "camera.scan", "camera.clip", "photos.pick",
-                                "calendar.events", "clipboard.send")},
+    **{n: COMMANDS[n] for n in ("camera.snap", "camera.scan", "photos.pick", "calendar.events", "clipboard.send")},
     "location.get": {**COMMANDS["location.get"], "bg": False, "screen": True,
                      "words": "About where the phone is now, with the app open"},
     "contacts.search": {**COMMANDS["contacts.search"], "bg": False, "screen": True,
