@@ -92,6 +92,20 @@ COMMANDS: dict[str, dict] = {
 }
 #: The phone's own commands (iPhone and Android), fixed here: other kinds add theirs to COMMANDS later.
 PHONE_COMMANDS = tuple(COMMANDS)
+#: What an Android phone takes (task 218, step 218-07). Google Play lets an app of this kind read neither the whole
+#: address book, the photo library nor the place in the background, so there a contact is picked by the person on
+#: Android's own list, a photo is picked or taken, and the place is asked with the app open. Android has no reminders
+#: of its own, and its steps need a declaration Rouh has no strong case for: Rouh's own reminders do that work.
+ANDROID_COMMANDS: dict[str, dict] = {
+    "device.status": {**COMMANDS["device.status"], "words": "Battery, network, app version, Do Not Disturb"},
+    **{n: COMMANDS[n] for n in ("camera.snap", "camera.scan", "camera.clip", "photos.pick",
+                                "calendar.events", "clipboard.send")},
+    "location.get": {**COMMANDS["location.get"], "bg": False, "screen": True,
+                     "words": "About where the phone is now, with the app open"},
+    "contacts.search": {**COMMANDS["contacts.search"], "bg": False, "screen": True,
+                        "words": "You pick a contact on Android's own list"},
+    "calendar.add": {**COMMANDS["calendar.add"], "words": "Add an event, after your fingerprint or face"},
+}
 GROUPS = [("device", "This phone"), ("camera", "Camera"), ("photos", "Photos"),
           ("location", "Location"), ("personal", "Contacts, calendar, reminders, motion"),
           ("write", "Adds to your phone")]
@@ -132,8 +146,8 @@ FILE_TYPES = {"image/jpeg": "jpg", "image/heic": "heic", "image/png": "png", "ap
 REGIONS_MOST = 20
 
 #: Other devices' catalogs (a Mac, a browser), by platform, added by their own modules
-#: (`register_commands`). The iPhone's is `COMMANDS`; Android uses the same.
-CATALOGS: dict[str, dict[str, dict]] = {}
+#: (`register_commands`). The iPhone's is `COMMANDS`, an Android phone's `ANDROID_COMMANDS`.
+CATALOGS: dict[str, dict[str, dict]] = {"android": ANDROID_COMMANDS}
 #: Other ways to reach a device than a push (an always-online WebSocket), by platform:
 #: fn(rec, signed) -> True when the device took it (`register_transport`).
 TRANSPORTS: dict[str, object] = {}
@@ -199,9 +213,10 @@ def default_mode(name: str) -> str:
     return own if own in MODES and own in modes_of(name) else ASK
 
 
-def modes_of(name: str) -> tuple[str, ...]:
-    """The modes a command may be set to: a write or an on-screen command is never just allowed."""
-    c = COMMANDS.get(name) or {}
+def modes_of(name: str, rec: dict | None = None) -> tuple[str, ...]:
+    """The modes a command may be set to: a write or an on-screen command is never just allowed. ``rec`` is the
+    device, whose own catalog may say it needs the person on screen there (a contact, on Android)."""
+    c = (catalog_of(rec).get(name) if rec else None) or COMMANDS.get(name) or {}
     if c.get("kind") == "write" or c.get("screen"):
         return (OFF, ASK)
     return MODES
@@ -259,10 +274,10 @@ def grants_of(rec: dict) -> dict[str, str]:
     out = {}
     for name in catalog_of(rec):
         mode = got.get(name, _default_for(rec, name))
-        out[name] = mode if mode in modes_of(name) else _default_for(rec, name)
+        out[name] = mode if mode in modes_of(name, rec) else _default_for(rec, name)
     # A grant scoped to one thing (a folder, a site): "files.write@<folder id>", over its command's.
     for key, mode in got.items():
-        if "@" in key and key.split("@", 1)[0] in out and mode in modes_of(key.split("@", 1)[0]):
+        if "@" in key and key.split("@", 1)[0] in out and mode in modes_of(key.split("@", 1)[0], rec):
             out[key] = mode
     if no_touch_id_for_files(rec):
         # The person turned Touch ID off for changes in their connected folders (the Mac's Touch ID switches,
@@ -321,7 +336,7 @@ def set_mode(rec: dict, name: str, mode: str, *, by: str = "screen", scope: str 
     key = f"{name}@{_short(scope, 120)}" if scope else name
     if name not in COMMANDS:
         raise Refused("There is no such command.", 400)
-    if mode not in modes_of(name):
+    if mode not in modes_of(name, rec):
         raise Refused("That command cannot be set like that.", 400)
     if rec.get("state") != mobile.PAIRED:
         raise Refused("Only a phone that is signed in has permissions.", 409)
@@ -422,8 +437,9 @@ def thing_of(platform) -> str:
 def shown(cmd: dict, platform: str = "") -> dict:
     """One command as the Devices page and the app's activity list show it. ``platform`` is the device's,
     for a command from before it was kept on the command itself (24 December 2026)."""
-    c = COMMANDS.get(cmd.get("name") or "", {})
-    thing = thing_of(cmd.get("platform") or platform)
+    platform = str(cmd.get("platform") or platform or "")
+    c = {**COMMANDS, **CATALOGS.get(platform, {})}.get(cmd.get("name") or "", {})
+    thing = thing_of(platform)
     return {"id": cmd["id"], "name": cmd.get("name"), "words": c.get("words", ""),
             "kind": c.get("kind", ""), "state": cmd.get("state"),
             "state_words": (f"Could not reach the {thing}" if cmd.get("push_failed") and cmd.get("state") == TIMEOUT
@@ -542,8 +558,8 @@ def _words_of(cmd: dict) -> tuple[str, str]:
     if cmd.get("state") == APPROVED:
         args = cmd.get("args") or {}
         what, where = ("event", "calendar") if cmd["name"] == "calendar.add" else ("reminder", "reminders")
-        why = (f"iPhone asks you once whether Rouh may use your {where}. Tap here, press Allow once, then allow it."
-               if cmd.get("waits_for") == "permission" else "You approved it. Tap here, then press Allow once.")
+        why = (f"{'Android' if cmd.get('platform') == 'android' else 'iPhone'} asks you once whether Rouh may use your {where}. Tap here, press Add it, then allow it."
+               if cmd.get("waits_for") == "permission" else "You approved it. Tap here, then press Add it.")
         return f"One more tap to add the {what}: {args.get('title') or 'Untitled'}"[:200], why
     if cmd.get("state") == TIMEOUT:
         return (f"Rouh asked for {_ask_words(cmd)}", f"Your {thing_of(cmd.get('platform'))} did not answer in the background. "
@@ -747,7 +763,17 @@ def _place_arg(p: dict) -> dict:
 # --- write commands: a decision first ------------------------------------------------------------
 
 
-def write_words(name: str, args: dict) -> tuple[str, str]:
+def phone_word(platform: str = "") -> str:
+    """What a write calls the phone it is for: "iPhone", or "phone" for an Android one."""
+    return "phone" if platform == "android" else "iPhone"
+
+
+def id_words(platform: str = "") -> str:
+    """What approves on this phone, as the person knows it."""
+    return "your fingerprint or face" if platform == "android" else "Face ID"
+
+
+def write_words(name: str, args: dict, platform: str = "") -> tuple[str, str]:
     """The title and question an approval shows: exactly what will be written, line by line.
     The phone builds the same question from the command it gets and refuses a write whose
     approval covered other words (PROTOCOL.md, section 8.5)."""
@@ -756,13 +782,13 @@ def write_words(name: str, args: dict) -> tuple[str, str]:
         title, question = own(args)
         return str(title)[:200], str(question)
     if name == "calendar.add":
-        title = f"Add to your iPhone calendar: {args.get('title') or 'an event'}"
+        title = f"Add to your {phone_word(platform)} calendar: {args.get('title') or 'an event'}"
         lines = [f"Title: {args.get('title') or ''}", f"Starts: {args.get('start') or ''}",
                  f"Ends: {args.get('end') or ''}", f"All day: {'yes' if args.get('all_day') else 'no'}",
                  f"Where: {args.get('location') or ''}", f"Calendar: {args.get('calendar') or 'default'}",
                  f"Notes: {args.get('notes') or ''}"]
     else:
-        title = f"Add to your iPhone reminders: {args.get('title') or 'a reminder'}"
+        title = f"Add to your {phone_word(platform)} reminders: {args.get('title') or 'a reminder'}"
         lines = [f"Title: {args.get('title') or ''}", f"Due: {args.get('due') or ''}",
                  f"List: {args.get('list') or 'default'}", f"Notes: {args.get('notes') or ''}"]
     return title[:200], "\n".join(lines)
@@ -898,7 +924,7 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
         # Their tap on the notification may have brought them to this page, and used it up: it is sent again.
         if cmd.get("platform") in mobile.PHONES and cmd.get("state") == APPROVAL:
             _later(1, _approve_again, who, cmd["id"])
-            return False, ("Only your Face ID adds it. Rouh just sent the request to your phone again: "
+            return False, (f"Only {id_words(str(cmd.get('platform') or ''))} adds it. Rouh just sent the request to your phone again: "
                            "press and hold that notification, then press Approve.")
         return False, "Only an approval made on your phone does this. Approve it in the notification there."
     rec = mobile._device(cmd["device_id"])
@@ -912,7 +938,7 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
                 signer["id"], a["decision"]["id"], "yes", a.get("digest") or "", a.get("time"),
                 a.get("nonce") or ""))):
         _update(cmd_id, state=FAILED, done_at=time.time(), error="The approval's signature did not check out.")
-        return False, "The approval's Face ID signature did not check out, so nothing was sent."
+        return False, "The approval's signature did not check out, so nothing was sent."
     cmd = _update(cmd_id, state=APPROVED, approved_at=time.time(),
                   expires_at=time.time() + LIFE_S["write"]) or cmd
     went = False
@@ -930,8 +956,9 @@ def carry_out_write(who, cmd_id: str, *, channel: str, choice: list) -> tuple[bo
     if (noun := mobile.noun(rec)) != "phone":
         return True, (f"Approved: sent to your {noun}." if went else
                       f"Approved: your {noun} does it the next time it is connected.")
-    return True, ("Approved with Face ID: sent to your phone to add." if went else
-                  "Approved with Face ID: your phone adds it the next time Rouh opens on it.")
+    with_ = id_words(str(rec.get("platform") or ""))
+    return True, (f"Approved with {with_}: sent to your phone to add." if went else
+                  f"Approved with {with_}: your phone adds it the next time Rouh opens on it.")
 
 
 def _approve_again(who, cmd_id: str) -> None:
@@ -987,7 +1014,7 @@ def result(rec: dict, cmd_id: str, body: dict) -> dict:
     if cmd.get("state") not in OPEN:
         raise Refused(f"This request is {STATE_WORDS.get(cmd.get('state'), 'closed').lower()}.", 409)
     if is_write(cmd["name"]) and cmd.get("state") != APPROVED and cmd.get("mode") != ALLOW:
-        raise Refused("A write needs your Face ID approval first.", 403)
+        raise Refused("A write needs your approval on the phone first.", 403)
     now = time.time()
     if not body.get("ok"):
         err = _short(body.get("error"), 300) or f"The {mobile.noun(rec)} could not do it."
@@ -1047,7 +1074,8 @@ def summary_of(name: str, data: dict) -> str:
         if data.get("app_version"):
             parts.append(f"app {data['app_version']}")
         if data.get("focus") in (True, False):
-            parts.append("Focus on" if data["focus"] else "Focus off")
+            quiet = "Do Not Disturb" if str(data.get("os") or "").startswith("Android") else "Focus"
+            parts.append(f"{quiet} {'on' if data['focus'] else 'off'}")
         if data.get("low_power"):
             parts.append("Low Power Mode")
         return ", ".join(parts)[:300]
@@ -1372,11 +1400,13 @@ def catalog(rec: dict | None = None) -> list[dict]:
     """A device's commands, grouped, with the modes each may be set to (the iPhone's without a device)."""
     cat = catalog_of(rec) if rec else {n: COMMANDS[n] for n in PHONE_COMMANDS}
     named = {**dict(GROUPS), "device": f"This {thing_of((rec or {}).get('platform'))}"}
+    if (rec or {}).get("platform") == "android":
+        named["personal"] = "Contacts and calendar"
     order = [g for g, _ in GROUPS] + [c["group"] for c in cat.values() if c["group"] not in named]
     out = []
     for gid in dict.fromkeys(order):
         cmds = [{"name": n, "words": c["words"], "kind": c["kind"], "screen": bool(c.get("screen")),
-                 "bg": bool(c.get("bg")), "modes": list(modes_of(n)), "default": default_mode(n)}
+                 "bg": bool(c.get("bg")), "modes": list(modes_of(n, rec)), "default": default_mode(n)}
                 for n, c in cat.items() if c["group"] == gid]
         if cmds:
             words = named.get(gid) or next((c.get("group_words") for c in cat.values()
@@ -1413,7 +1443,7 @@ def said_for_tool(got: dict) -> str:
     if st == ASKED:
         return f"Asked on the {noun} for {words}; it waits for the person's tap. No result yet (request {got['id']})."
     if st == APPROVAL and got.get("unreached"):
-        return (f"{which} waits for the person's Face ID, but its notification did not reach the {noun}: they open "
+        return (f"{which} waits for the person's own approval, but its notification did not reach the {noun}: they open "
                 f"the Rouh app on the {noun} and it comes up there by itself. Nothing is added until then.")
     if st == APPROVAL:
         return (f"Asked for approval ({which}). Nothing is changed "

@@ -28799,6 +28799,24 @@
     "line": "One zip of the month's receipts"
    }
   },
+  "s4-devices-all": {
+   "at": [
+    ".dv-more"
+   ],
+   "name": "Show all",
+   "say": "Opens the rest of what Rouh asked this device, newest first, with what came back and whether you allowed it. Press it again to see only the latest ones.",
+   "guide": [
+    "settings-connections#Devices"
+   ],
+   "line": "Everything Rouh asked this device",
+   "area": "settings",
+   "where": "in Settings, Devices, under What Rouh asked lately",
+   "own_name": true,
+   "first": {
+    "say": "Opens the rest of what Rouh asked this device, newest first, with what came back and whether you allowed it.",
+    "line": "Everything Rouh asked this device"
+   }
+  },
   "s4-devices-test": {
    "at": [
     ".dv-phone-actions .dv-test-btn"

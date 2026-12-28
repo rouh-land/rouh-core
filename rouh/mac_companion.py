@@ -239,8 +239,10 @@ def _is_mac(rec: dict) -> None:
 
 
 def glance(rec: dict) -> dict:
-    """What waits for the person, for Rouh for Mac's notifications: since 0.5.25 its menu and window list none of it."""
-    _is_mac(rec)
+    """What waits for the person, for Rouh for Mac's notifications: since 0.5.25 its menu and window list none of it.
+    And the line on an Android phone's Home Screen widget (task 218, step 218-07)."""
+    if rec.get("platform") not in (PLATFORM, *mobile.PHONES):
+        raise Refused("That is for Rouh for Mac and Rouh's phone apps.", 403)
     who = _who(rec)
     approvals = []
     try:

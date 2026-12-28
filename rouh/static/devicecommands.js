@@ -106,7 +106,7 @@
   function modeWords(c, m, p) {
     if (m === "off") return "Off";
     if (m === "allow") return "Allowed";
-    return c.kind === "write" ? (p && p.platform === "macos" ? "On" : "Ask, with Face ID") : "Ask each time";
+    return c.kind === "write" ? (p && p.platform === "macos" ? "On" : p && p.platform === "android" ? "Ask each time" : "Ask, with Face ID") : "Ask each time";
   }
   // A Mac's computer-use steps are kept in line with its apps' grants (Apps Rouh may use), never set one by one.
   const shownGroups = (d) => d.catalog.filter((g) => g.id !== "computer_use");
@@ -276,7 +276,7 @@
           const raw = d.grants[c.name] || "off";
           // On a Mac a change is allowed only through its Touch ID switch for folders (above): shown on its "ask" row.
           const m = c.kind === "write" && raw === "allow" ? "ask" : raw;
-          const sub = c.kind === "write" ? (p.platform === "macos" ? (raw === "allow" ? "No Touch ID: you turned it off above" : "Needs your Touch ID, or Face ID on the phone") : "Always needs your Face ID on the phone") : c.screen ? "Needs you on the phone: you take, pick or tap" : "";
+          const sub = c.kind === "write" ? (p.platform === "macos" ? (raw === "allow" ? "No Touch ID: you turned it off above" : "Needs your Touch ID, or Face ID on the phone") : "") : c.screen ? "Needs you on the phone: you take, pick or tap" : "";
           return el("li", { class: "dv-perm" },
             el("div", { class: "dv-cmd-words", id: `${id}-l` }, c.words, sub ? el("span", { class: "dv-sub", text: sub }) : null),
             el("div", { class: "dv-seg", role: "radiogroup", "aria-labelledby": `${id}-l` }, ...c.modes.map((x) => {
@@ -286,7 +286,7 @@
                 el("label", { for: rid, text: modeWords(c, x, p) }));
             })));
         })))),
-      el("p", { class: "dv-perm-note", text: `Allowed ones can run in the background without asking. The ${thing(p)} keeps its own signed copy of these and refuses anything not allowed there${thing(p) === "phone" ? "; the iPhone also asks you the first time each one is used" : ""}.` }));
+      el("p", { class: "dv-perm-note", text: `Allowed ones can run in the background without asking. The ${thing(p)} keeps its own signed copy of these and refuses anything not allowed there${thing(p) === "phone" ? `; ${p.platform === "android" ? "Android" : "the iPhone"} also asks you the first time each one is used` : ""}.` }));
     box.addEventListener("toggle", () => { if (box.open) openGrants.add(p.id); else openGrants.delete(p.id); });
     return box;
   }
@@ -320,7 +320,7 @@
           x.why && x.why !== FROM_HERE ? el("p", { class: "dv-act-why", text: x.why }) : null,
           (x.summary || x.error) ? el("p", { class: `dv-act-got${x.error ? " dv-bad-text" : ""}`, text: x.summary || x.error }) : null,
           x.extra && (x.extra.site || x.extra.title) ? el("p", { class: "dv-dim", text: [x.extra.title, x.extra.site].filter(Boolean).join(" - ") }) : null,
-          x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: p.platform === "macos" ? `Decision ${x.decision}: approve it with Touch ID on the Mac, or Face ID on your phone.` : `Decision ${x.decision}: approve it in the notification on your phone, with Face ID.` }) : null,
+          x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: p.platform === "macos" ? `Decision ${x.decision}: approve it with Touch ID on the Mac, or Face ID on your phone.` : `Decision ${x.decision}: approve it in the notification on your phone${p.platform === "android" ? "" : ", with Face ID"}.` }) : null,
           (x.chat_path || x.task_path || on) ? el("div", { class: "dv-act-do" },
             // The chat it was asked from first: the work happens in the chat, and reaches a task through it.
             x.chat_path ? el("a", { class: "dv-act-task", href: x.chat_path }, `In the chat ${x.chat_title || ""}`.trim() + (x.task ? `, task ${x.task}` : "")) : null,
@@ -366,7 +366,7 @@
           : p.platform === "chrome" ? "Could not reach this browser. Open Chrome with Rouh in Your Browser on, then ask again."
           : `Could not reach ${p.name}: its notification did not go out. Open Rouh on the phone.`)
         : c.state === "timeout" && thing(p) !== "phone" ? `No answer from ${p.name} in 25 seconds. Check that it is awake, then ask again.`
-        : c.state === "timeout" ? `No answer in 25 seconds: iPhone may have held back the background wake. Rouh asked you with a notification on ${p.name} instead.`
+        : c.state === "timeout" ? `No answer in 25 seconds: ${p.platform === "android" ? "Android" : "iPhone"} may have held back the background wake. Rouh asked you with a notification on ${p.name} instead.`
         : c.state === "asked" ? `Asked on ${p.name}: tap Allow once there to answer.` : got.said;
       asking.set(p.id, { said, kind: c.state === "done" ? "good" : c.state === "refused" || c.unreached ? "bad" : "warn" });
     } catch (e) { asking.set(p.id, { said: e.message, kind: "bad" }); }
@@ -377,7 +377,8 @@
   function paintPlaces() {
     const box = $("#dvPlaces");
     if (!box) return;
-    const live = phonesSeen.filter((p) => p.state === "paired");
+    // Arriving and leaving with the app closed is the iPhone's: Google Play lets an app of this kind watch no places.
+    const live = phonesSeen.filter((p) => p.state === "paired" && p.platform !== "android");
     box.hidden = !live.length;
     if (!live.length) return;
     const list = places.length ? el("ul", { class: "dv-place-list" }, ...places.map((pl) => el("li", { class: "dv-place" },

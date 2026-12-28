@@ -210,6 +210,27 @@ def the_phone_is_a_phone() -> None:
         mobile._ids, mobile._device, mobile_commands._sign = was
 
 
+@check("own_push", "an Android phone is asked only what an Android app may give, in an Android phone's words",
+       "task 218, step 218-07: Google Play lets the app read neither the address book nor the place in the background, "
+       "and an Android phone was asked for Face ID and Apple Reminders")
+def an_android_phone_is_not_an_iphone() -> None:
+    from rouh import mobile_commands as mc
+
+    droid, iphone = {"platform": "android"}, {"platform": "ios"}
+    got = mc.catalog_of(droid)
+    expect(not {"reminders.list", "reminders.add", "motion.activity", "location.watch", "photos.latest"} & set(got),
+           f"an Android phone is offered {sorted(got)}")
+    expect(set(mc.catalog_of(iphone)) == set(mc.PHONE_COMMANDS), "the iPhone's commands changed")
+    expect(not any("Face ID" in c["words"] or "Apple" in c["words"] for c in got.values()), "an Android phone reads of Face ID")
+    expect(mc.modes_of("contacts.search", droid) == (mc.OFF, mc.ASK) and mc.ALLOW in mc.modes_of("contacts.search", iphone),
+           "a contact on Android may be set to be sent without the person picking it")
+    title, question = mc.write_words("calendar.add", {"title": "Lunch"}, "android")
+    expect(title == "Add to your phone calendar: Lunch" and question == mc.write_words("calendar.add", {"title": "Lunch"})[1],
+           f"an Android phone's approval reads {title!r}")
+    expect(mc.write_words("calendar.add", {"title": "Lunch"})[0] == "Add to your iPhone calendar: Lunch",
+           "the iPhone's approval changed its words, and the app refuses what it does not build itself")
+
+
 @check("own_push", "a write that waits for Face ID is loud, on the screen, and named by its number",
        "the owner, 26 December 2026: \"No notification came\": the push had no loudness, so a Focus hid it; nothing on "
        "Rouh's screen said it; and it was called Decision 612, which was the row of Decision 609", needs_db=True)

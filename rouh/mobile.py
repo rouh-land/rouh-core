@@ -801,7 +801,7 @@ def check_approval(rec: dict, d: dict, body: dict, now: float | None = None) -> 
         raise Refused("The approval is not signed.", 401)
     if not verify(rec.get("approval_key") or "", str(body.get("approval") or ""),
                   approval_text(rec["id"], d["id"], choice, digest, when, nonce)):
-        raise Refused("The approval's Face ID signature did not check out.", 401)
+        raise Refused("The approval's signature did not check out.", 401)
     with _NONCE_LOCK:
         for k, at in list(_APPROVALS.items()):
             if now - at > NONCE_S:

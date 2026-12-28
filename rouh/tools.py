@@ -3949,18 +3949,19 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
         # permission; a write needs Face ID on the phone; nothing is reported that the phone did not send.
         self._own(
             "phone",
-            "Ask ‹owner›'s iPhone (Rouh Mobile) for something. It goes only to a phone, never to the Mac "
+            "Ask ‹owner›'s phone (Rouh Mobile, on an iPhone or an Android phone) for something. It goes only to a phone, never to the Mac "
             "or a browser, and says plainly when no phone is signed in. ask: run one command - "
             "device.status (battery, network, Focus), location.get (where the phone is), contacts.search "
             "(args.query), calendar.events (args.from, args.to as ISO times), reminders.list, "
-            "motion.activity, photos.latest (args.count). Background commands wake the phone; iPhone "
+            "motion.activity, photos.latest (args.count). An Android phone has no reminders.list, motion.activity, "
+            "photos.latest or add_reminder, and there a contact is one ‹he› picks. Background commands wake the phone; it "
             "sometimes holds that back, and then the answer says it timed out and ‹he› was asked with a "
             "notification instead: say exactly that, never guess a result. photo: ask ‹him› for a photo "
             "(how: photo, document for a flat multi-page scan, or pick to choose one), with why as the "
             "notification's question ('Photo of the dinner receipt from Friday?') and task, the task number "
             "it belongs to: it lands on that task and Rouh reads it (args.read: 'receipt', 'meter', ...). "
             "add_event (title, start, end as ISO times, location, notes) and add_reminder (title, due, "
-            "notes): drafts ‹he› approves with Face ID on the phone; nothing is written before that. "
+            "notes): drafts ‹he› approves with Face ID or a fingerprint on the phone; nothing is written before that. "
             "activity: what Rouh asked the phone lately and what came back. place: where ‹he› is, in "
             "saved place names only. A command that is off says so: tell ‹him› it is turned on per phone on "
             "the Devices page.",
@@ -3977,7 +3978,7 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
                 "due": {"type": "string"}, "location": {"type": "string"}, "notes": {"type": "string"},
             }, "required": ["action"]},
             self._phone, area="home",
-            brief="The iPhone: status, place, photos, contacts, calendar, reminders, add with Face ID",
+            brief="The phone: status, place, photos, contacts, calendar, reminders, add after a yes on it",
         )
 
         # The person's Mac (Rouh for Mac, the desktop companion, `rouh/mac_companion.py`, Petar

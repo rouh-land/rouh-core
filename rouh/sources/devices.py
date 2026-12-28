@@ -32,7 +32,8 @@ class PhoneSource(Source):
 
         out = []
         for cmd in mc.approvals_waiting(who):
-            title, question = mc.write_words(cmd["name"], cmd.get("args") or {})
+            title, question = mc.write_words(cmd["name"], cmd.get("args") or {}, str(cmd.get("platform") or ""))
+            phone, ident = mc.phone_word(cmd.get("platform")), mc.id_words(cmd.get("platform"))
             what = "event" if cmd["name"] == "calendar.add" else "reminder"
             # Another device's write says what it does in its own words (the Mac's move, write and
             # Trash: `rouh/mac_companion.py`), from its catalog's "approval_words".
@@ -40,16 +41,16 @@ class PhoneSource(Source):
             w = own(cmd.get("args") or {}) if callable(own) else {}
             out.append(Ask(
                 source_id=cmd["id"], key=decisions.key_of("phone", cmd["id"]), title=title,
-                question=question, why=cmd.get("why") or w.get("why") or f"Rouh wants to add this {what} to your iPhone.",
-                then=w.get("then") or f"Your iPhone adds this {what}, exactly as shown.", link="/devices",
+                question=question, why=cmd.get("why") or w.get("why") or f"Rouh wants to add this {what} to your {phone}.",
+                then=w.get("then") or f"Your {phone} adds this {what}, exactly as shown.", link="/devices",
                 context=w.get("context") or "Phone", project="Rouh", batch="phone",
-                options=[{"id": "yes", "label": "Approve", "detail": w.get("yes") or f"Face ID on your iPhone adds the {what}. Pressed here, it is sent there again.",
+                options=[{"id": "yes", "label": "Approve", "detail": w.get("yes") or f"{ident[0].upper()}{ident[1:]} on your {phone} adds the {what}. Pressed here, it is sent there again.",
                           "go": True},
                          {"id": "no", "label": "Decline", "detail": w.get("no") or "Nothing is added."}],
                 allow_other=False, answer_type="yes_no", urgency="today", kind="decision",
                 due_at=float(cmd.get("expires_at") or 0) or None, risk="reversible", risk_note="",
                 asked_at=float(cmd.get("created_at") or 0) or None,
-                yes_does=w.get("yes_does") or f"Adds this {what} to your iPhone, after Face ID on the phone.",
+                yes_does=w.get("yes_does") or f"Adds this {what} to your {phone}, after {ident} on the phone.",
                 wait_cost=w.get("wait_cost") or "Nothing is added until you approve it on your phone.", blocks=False,
                 # An event with no notes ended in "Notes: ", was kept as "Notes:", and the phone then refused what
                 # the person had just approved with Face ID (26 December 2026).
