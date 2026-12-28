@@ -263,6 +263,7 @@ Every gene in `rouh/genes/owners.json` and every page Rouh serves that no row ab
 | `page.goals` | The Goals page | untested | works | a goal saved on the page is listed there | not checked |
 | `page.decisions` | The Decisions page | untested | works | `/decisions` and `/api/decisions` | not checked |
 | `page.brief` | The morning brief and its settings | untested | works | Make it now makes today's brief; the brief, the past briefs and its settings answer | not checked |
+| `page.birthdays` | Birthdays: ready messages and who Rouh writes for | untested | works | a brother's message is there on his birthday and keeps the owner's own words; somebody hardly known has none | not checked |
 | `page.receipts` | Receipts | untested | works | `/receipts` and the month's rows | not checked |
 | `page.control` | The control room: Active and History (the old map of clusters went on 15 December 2026) | untested | works | `/control` and its slots and History | not checked |
 | `page.rouh-link` | Rouh Link: Connections, the Rouh card at `/.well-known/agent-card.json`, the inbox other Rouhs post to (`LINK.md`) | untested | works | `/link` and `/api/link` signed in; the card answers JSON to anyone, an A2A card once born; `/link/in` refuses plain words; a live cursor (`/api/link/spaces/<id>/cursor`) is refused for a space that is not there and for somebody not signed in | not checked |

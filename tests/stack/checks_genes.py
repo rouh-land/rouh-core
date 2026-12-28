@@ -170,6 +170,36 @@ def brief_page(s: Stack) -> None:
     api(s, "/api/settings/brief", "on", "time")
 
 
+@check("page.birthdays")
+def birthdays_page(s: Stack) -> None:
+    """Birthdays: a contact the owner calls their brother has a ready message on his birthday, on the page and at
+    its own address; the owner's own words are kept, and somebody hardly known has none."""
+    out = core_py(s, _owner_py("""
+from datetime import timedelta
+from rouh import closeness, greetings, people
+desk = people.People()
+day = greetings.today_of(who)
+bo = desk.write(who.user_id, who.org_id, None, name="Bo Stackbrother", address="bo@birthdays.test")
+al = desk.write(who.user_id, who.org_id, None, name="Al Stackfar", address="al@birthdays.test")
+from rouh.synapse import db
+for one, kin in ((bo, "My brother"), (al, "")):
+    db.run("UPDATE synapse.item SET meta = meta || jsonb_build_object('birthday', %s::text, 'relationship', %s::text) "
+           "WHERE id = %s::uuid", (f"1990-{day:%m-%d}", kin, str(one.id)))
+greetings.plan(who)
+today = greetings.page(who)["today"]
+print(json.dumps({"names": [g["name"] for g in today if "Stack" in g["name"]], "id": next(g["id"] for g in today if g["name"].startswith("Bo "))}))
+"""))
+    expect('"names": ["Bo Stackbrother"]' in out, f"the brother's message is not there, or the other's is: {out[-500:]}")
+    number = int(out.rsplit('"id": ', 1)[1].split("}")[0])
+    page(s, "/birthdays")
+    page(s, f"/birthdays/{number}")
+    post(s, f"/api/greetings/{number}", {"act": "edit", "text": "Happy birthday, Bo!"})
+    one = api(s, f"/api/greetings/{number}", "text", "person")
+    expect(one["text"] == "Happy birthday, Bo!" and one["person"]["as"] == "family", f"his day came back wrong: {one}")
+    api(s, "/api/greetings", "today", "soon", "family", "earlier")
+    api(s, "/api/greetings/people", "people")
+
+
 check("page.receipts")(opens("/receipts", "/api/receipts", "month", "rows", "totals"))
 # The old map of clusters (/api/control) went on 15 December 2026 (d9344d07b); History and Active stay.
 check("page.control")(opens("/control", "/api/control/slots", "slots", "history"))
