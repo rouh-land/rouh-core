@@ -62,6 +62,7 @@ NAMES = {
     "selftest": "Memory self-tests",
     "vectors": "Search fingerprints made again",
     "lab": "Test data",
+    "reread": "Old items read again",
 }
 
 #: A call with no item in hand, named by its use (`purpose` without its `synapse_`).
@@ -126,6 +127,9 @@ def about_job(job: dict):
     from . import db
 
     kind = str(job.get("kind") or "")
+    if kind == "reread" or (job.get("payload") or {}).get("reread"):
+        # Told apart from the item's own source, so what reading old items again takes can be counted (`reread.py`).
+        return about_item(feed="reread", source_key=f"item:{job.get('item_id') or ''}")
     if job.get("item_id"):
         try:
             row = db.row("SELECT source, source_key FROM synapse.item WHERE id = %s", (job["item_id"],))

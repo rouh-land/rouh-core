@@ -22,7 +22,8 @@ Kinds: `ingest` (the model's part of storing), `reingest` (an edit's), `embed`
 `revector` (a share of moving a dataset's vectors to another model, or sweeping
 up after one, `vectors.py`), `icloud_push`/`icloud_delete` (`contacts.py`), and
 `mail_add`/`mail_delete`/`mail_labels` (one Gmail message, `gmailsync.py`), and `dream` (a night of
-dreaming, on the backfill lane, `dreaming.py`).
+dreaming, on the backfill lane, `dreaming.py`), and `reread` (an old item read without a fact, read again behind
+everything new, `reread.py`).
 """
 from __future__ import annotations
 
@@ -156,7 +157,13 @@ def _local_embed_soon(delay: float = 60.0) -> None:
 
 #: Jobs of one item that never run side by side: each writes the item's X-ray passage, links and
 #: status, and two at once collided on the X-ray passage (card 1125's benchmark, 4 October 2026).
-ONE_AT_A_TIME = "('ingest', 'reingest')"
+ONE_AT_A_TIME = "('ingest', 'reingest', 'reread')"
+
+
+class ItemFailed(RuntimeError):
+    """An item's reading failed: its job waits and is tried again, up to `MAX_TRIES`, and the item says it failed
+    until one succeeds. Until 28 December 2026 such a job ended as done and the item was never read."""
+
 
 
 def _claim(lane: str = "live", n: int = 1, dataset_id: str | None = None, me: str | None = None) -> list[dict]:
@@ -281,6 +288,10 @@ def _loop() -> None:
                 # Every person's Synapse Master kept in step with the tasks and everything in them,
                 # on a thread of its own (`master.start_sync`).
                 master.start_sync()
+            from . import reread
+            if reread.due():
+                # Items read without a fact before 28 December 2026, read again behind everything new.
+                reread.start_tick()
             took = 0
             if _held():
                 # A deploy is about to restart Rouh: nothing new is taken, so what is running can end
@@ -426,7 +437,7 @@ def run_job(job: dict) -> None:
 
 
 def _run_job(job: dict) -> None:
-    from . import datasets, evaluate, ingest, layers, mapping, seeds, vectors
+    from . import ai, datasets, evaluate, ingest, layers, mapping, seeds, vectors
 
     ds = datasets.by_id(job["dataset_id"])
     if ds is None:
@@ -434,12 +445,22 @@ def _run_job(job: dict) -> None:
     kind = job["kind"]
     payload = job.get("payload") or {}
     if kind == "ingest":
-        ingest.model_part(ds, job["item_id"], job.get("trace_id"))
+        _or_again(ingest.model_part(ds, job["item_id"], job.get("trace_id")))
     elif kind == "reingest":
-        ingest.model_part_of_edit(ds, job["item_id"], job.get("trace_id"), payload)
+        _or_again(ingest.model_part_of_edit(ds, job["item_id"], job.get("trace_id"), payload))
+    elif kind == "reread":
+        from . import reread
+
+        # Its tries are its own, hours apart (`reread.MOST`).
+        reread.work(ds, job["item_id"])
     elif kind == "embed":
         s = datasets.settings(ds)
         ingest.embed_item(ds, job["item_id"], s, None, datasets.owner_of(ds))
+    elif kind == "layer" and payload.get("reread"):
+        from . import reread
+
+        with ai.rereading(paid=reread.allowed(ds)):
+            layers.build(ds, payload)
     elif kind == "layer":
         layers.build(ds, payload)
     elif kind == "map":
@@ -470,6 +491,11 @@ def _run_job(job: dict) -> None:
         dreaming.run(ds, by=payload.get("by") or "page", dream_id=payload.get("dream"), again=job.get("error") or "")
 
 
+def _or_again(got: dict) -> None:
+    if got.get("failed"):
+        raise ItemFailed(got.get("why") or "it could not be read")
+
+
 def run_job_now(job_id: int) -> None:
     """Run one job here and now (the chat's tools wait for their own)."""
     job = db.row("UPDATE synapse.job SET locked_by = %s, locked_at = now(), started_at = coalesce(started_at, now()), "
@@ -481,6 +507,10 @@ def run_job_now(job_id: int) -> None:
     try:
         run_job(job)
         db.run("UPDATE synapse.job SET done_at = now(), locked_by = NULL WHERE id = %s", (job_id,))
+    except ItemFailed as exc:
+        # The item says it failed, as whoever waits here sees; the queue tries it again.
+        db.run("UPDATE synapse.job SET error = %s, locked_by = NULL, not_before = now() + interval '20 seconds' "
+               "WHERE id = %s", (str(exc)[:2000], job_id))
     except Exception as exc:  # noqa: BLE001
         db.run("UPDATE synapse.job SET error = %s, locked_by = NULL WHERE id = %s", (str(exc)[:2000], job_id))
         raise

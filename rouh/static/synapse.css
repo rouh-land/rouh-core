@@ -74,6 +74,8 @@ input.syn-in:not(.num) { flex: 1 1 220px; }
 .syn-ds-name:hover { color: var(--accent); }
 .syn-ds-about { color: var(--dim); font-size: 12.5px !important; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .syn-ds-counts { color: var(--dimmer); font-size: 12.5px !important; margin: 0 !important; }
+.syn-ds-reread { display: grid; gap: 8px; justify-items: start; }
+.syn-ds-reread p { margin: 0 !important; font-size: 13px !important; line-height: 1.45; }
 .syn-ds-filling { color: var(--warn); font-size: 12.5px !important; margin: 0 !important; }
 .syn-newds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .syn-examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }

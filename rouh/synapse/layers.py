@@ -230,7 +230,9 @@ def build(ds: dict, payload: dict, *, by: str = "worker") -> dict:
     from . import feeds
 
     sources = _sources(ds, payload)
-    if payload.get("layer") == "thread":
+    if payload.get("reread"):
+        told = feeds.about_item(feed="reread", source_key=payload.get("key") or "")
+    elif payload.get("layer") == "thread":
         # A thread's summary is said to be for the source most of its items came from (`feeds.py`), and
         # keyed by the thread: a task's thread is mostly its files, a mail thread its mails.
         counts: dict[str, int] = {}
@@ -325,7 +327,7 @@ def _build(ds: dict, payload: dict, sources: list[dict], *, by: str) -> dict:
                             "refused_over_cap": [o.get("claim") for o in refused], "cap": cap,
                             "added": [c["c"] for c in new if c not in current]})
         with trace.step("store", "The layer stored, its old version kept, built_from links written") as st:
-            xray = {"x": 1, "gist": got.get("gist") or "", "claims": new, "layer": kind}
+            xray = {"x": 1, "gist": got.get("gist") or ((layer or {}).get("xray") or {}).get("gist") or "", "claims": new, "layer": kind}
             meta = {"layer": kind, "subject": payload.get("subject"), "thread": payload.get("thread"),
                     "person": payload.get("person"), "topic": payload.get("topic"),
                     "updated_at": datetime.now(timezone.utc).isoformat(), "sources": len(sources)}

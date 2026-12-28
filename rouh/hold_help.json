@@ -7691,6 +7691,36 @@
     "line": "Explain this label in plain words"
    }
   },
+  "a-syn-reread-start": {
+   "name": "Read them again",
+   "say": "Reads again the older items that were saved without facts, the newest and most used first, after anything new. On your own plan it costs nothing; on a paid key it spends about the amount written beside it. You can stop it at any time.",
+   "guide": [
+    "synapse#Datasets"
+   ],
+   "line": "Read the items without facts again",
+   "area": "pages",
+   "where": "on Rouh's own memory, on the Synapse (Memory) page",
+   "own_name": true,
+   "first": {
+    "say": "Reads again the older items that were saved without facts, the newest and most used first, after anything new. On your own plan it costs nothing; on a paid key it spends about the amount written beside it. You can stop it at any time.",
+    "line": "Read the items without facts again"
+   }
+  },
+  "a-syn-reread-stop": {
+   "name": "Stop",
+   "say": "Stops reading old items again. The ones already read keep their facts, the rest stay as they are, and Carry on goes on from the same place. New items are read as always.",
+   "guide": [
+    "synapse#Datasets"
+   ],
+   "line": "Stop reading old items again",
+   "area": "pages",
+   "where": "on Rouh's own memory, on the Synapse (Memory) page",
+   "own_name": true,
+   "first": {
+    "say": "Stops reading old items again. The ones already read keep their facts, the rest stay as they are, and Carry on goes on from the same place. New items are read as always.",
+    "line": "Stop reading old items again"
+   }
+  },
   "a-syn-ds-name": {
    "at": [
     "#synBody a.syn-ds-name"

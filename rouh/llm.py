@@ -337,10 +337,15 @@ async def _ask_openai(model: str, effort: str, system: str, messages: list[dict]
                 said.append(getattr(event, "delta", "") or "")
                 if on_text and getattr(event, "delta", ""):
                     on_text(event.delta)
-            elif kind == "response.completed":
-                u = getattr(getattr(event, "response", None), "usage", None)
+            elif kind in ("response.completed", "response.incomplete"):
+                ended = getattr(event, "response", None)
+                u = getattr(ended, "usage", None)
                 usage = {"input_tokens": getattr(u, "input_tokens", 0) or 0,
                          "output_tokens": getattr(u, "output_tokens", 0) or 0}
+                if kind == "response.incomplete":
+                    # Stopped before it was whole, as `_ask_anthropic` says it.
+                    usage["stop_reason"] = str(getattr(getattr(ended, "incomplete_details", None), "reason", "")
+                                               or "max_output_tokens")
     return "".join(said), usage
 
 
@@ -438,7 +443,7 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
             modeldefaults.on_claude_code, use, org, pair.model, str(getattr(who, "user_id", "") or "")):
         # Memory of somebody else on this Rouh, never read on the owner's plan: the first model with a key.
         paid = await asyncio.to_thread(modeldefaults.per_use_model, use, org)
-        pair = modeldefaults.Pair(paid, await asyncio.to_thread(standard_effort, paid, org) if paid else "")
+        pair = modeldefaults.Pair(paid, modeldefaults.reads_effort(paid) if paid else "")
     if not pair.model or pair.model == modeldefaults.OFF:
         raise Cannot(f"{modeldefaults.BY_ID[use].name} is off")
     if pair.model == modeldefaults.NONE:

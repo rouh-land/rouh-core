@@ -263,6 +263,16 @@ def items_and_queue(ds: dict, last_failed: int | None) -> list[dict]:
     out.append(_entry("memory.failed", "Memory reading new items", grew <= FAILED_JUMP,
                       f"{grew} more items failed to be read since the day before ({failed} in all)" if grew > FAILED_JUMP else "",
                       said=f"{failed} failed in all"))
+    from . import reread
+
+    again = reread.status(ds)
+    if again.get("left") or again.get("given_up"):
+        said = {"reading": "being read again", "stopped": "reading them again is stopped", "waiting": "waiting for a "
+                "signed-in plan or a key", "off": "memory's reading is switched off", "ask": f"reading them again costs about ${again['cost']:.2f} on the paid key "
+                "and waits for its owner to start it on the Memory page"}.get(again["state"], "none left to read again")
+        out.append(_entry("memory.reread", "Old items saved without facts", True,
+                          said=f"{again['left']} left, {again['done']} read again: {said}"
+                               + (f"; {again['given_up']} could not be read" if again.get("given_up") else "")))
     q = db.row(
         "SELECT count(*) FILTER (WHERE done_at IS NULL AND tries < %s) AS waiting, "
         "count(*) FILTER (WHERE done_at IS NULL AND tries < %s AND lane = 'live') AS live, "

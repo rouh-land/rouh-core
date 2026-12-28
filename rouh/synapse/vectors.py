@@ -114,6 +114,19 @@ def store(ds: dict, rows: list[dict], *, trace=None, purpose: str, items=(), own
     """
     if not rows:
         return {"passages": 0, "model": live_model(ds["id"])}
+    if ai.is_reread():
+        # An old item read again (`reread.py`) keeps the vectors it has where the model on this machine cannot run, and
+        # where a new one would be paid for before its owner said so.
+        why = "it would be paid for" if ai.free_only() else ""
+        if ai.is_local(maker(ds["id"], "document")[1]):
+            from . import localembed
+            try:
+                localembed.prepare(wait=True)
+                why = ""
+            except localembed.NotReady as exc:
+                why = str(exc)[:300]
+        if why:
+            return {"passages": 0, "model": live_model(ds["id"]), "note": f"no new vector: {why}"}
     first: list[float] = []
     model = made_by = ""
     total = len(rows)

@@ -36,7 +36,7 @@
     tuneDraft: {}, compare: null, evalData: null, evalRun: '', evalRunData: null,
     addMode: 'note', explore: 'graph', editing: false, error: '', homeConfirm: '',
     // The Improvements page (`rouh/synapse/improvements.py`): its list, and the attempt open on it.
-    page: '', attempt: '', imp: null, impOne: null, impError: '', impTick: 0,
+    page: '', attempt: '', imp: null, impOne: null, impError: '', impTick: 0, homeTick: 0, rereadPressed: 0,
     // The Dreams tab (`rouh/synapse/dreaming.py`): the nights, the one open ('' newest, a number, or
     // 'waiting'), and its filters.
     dreams: null, dreamView: '', dreamNight: null, dreamWaiting: null, dreamFilter: { kinds: {}, state: '', area: '', q: '' },
@@ -421,7 +421,9 @@
     }
     if (!S.ds) {
       var filling = (S.home && S.home.datasets || []).some(function (d) { return Number(d.waiting) > 0; });
-      if (filling && !S.busy) loadHome(true);
+      // Old items being read again move on slowly: every ten seconds is enough.
+      var again = S.home && (S.home.reread || {}).state === 'reading' && ++S.homeTick % 5 === 0;
+      if ((filling || again) && !S.busy) loadHome(true);
       return;
     }
     loadActivity(true);
@@ -469,7 +471,8 @@
       return;
     }
     if (!S.ds) {
-      meta.textContent = S.home ? plural((S.home.datasets || []).length, 'dataset') + ', each kept apart from the others' : '';
+      meta.textContent = S.home ? plural((S.home.datasets || []).length, 'dataset') +
+        ((S.home.datasets || []).length > 1 ? ', each kept apart from the others' : '') : '';
       return;
     }
     var c = (S.data && S.data.counts) || {};
@@ -1008,8 +1011,11 @@
 
   function loadHome(quiet) {
     S.busy = true;
+    var pressed = S.rereadPressed;
     return api('/home').then(function (j) {
       S.busy = false;
+      // Asked before a press on "Read them again" or "Stop": what the press answered is the newer word.
+      if (pressed !== S.rereadPressed && S.home) j.reread = S.home.reread;
       // Read again every couple of seconds while a dataset is filling: drawn
       // again only when something on it changed.
       var same = quiet && S.home && JSON.stringify(S.home) === JSON.stringify(j);
@@ -1055,7 +1061,9 @@
       } else {
         actions.appendChild(help(btn('Delete', 'quiet', function () { S.homeConfirm = d.id; renderHome($('synBody')); }), 'a-syn-delete-ask'));
       }
-      add(card, title, d.about ? el('p', 'syn-ds-about', d.about) : null, counts, filling, actions);
+      add(card, title, d.about ? el('p', 'syn-ds-about', d.about) : null, counts,
+        // Above the "Working" line, which comes and goes: its button never moves under a finger.
+        d.master && (h.reread || {}).id === d.id ? rereadLine(h.reread) : null, filling, actions);
       grid.appendChild(card);
     });
     // Without the memory lab (the Creator Rouh's and contributors', `rouh/memory_lab.py`) Synapse is the person's memory
@@ -1073,6 +1081,45 @@
     var meetingsCard = (h.meetings || {}).id ? homeMeetings(h.meetings) : null;
     var improveCard = lab ? homeImprovements(h.improvements || {}) : null;
     renderHomeRest(body, wrap, sets, improveCard, peopleCard, mailCard, calendarCard, meetingsCard, h);
+  }
+
+  // The items saved without facts before 28 December 2026 (rouh/synapse/reread.py): how many are left, how reading
+  // them again stands, and the one press that starts or stops it. Nothing is said once none is left.
+  function rereadLine(r) {
+    var n = Number(r.left || 0), tried = Number(r.given_up || 0);
+    if (!r.state || (!n && !tried)) return null;
+    var many = function (k) { return Number(k).toLocaleString('en-GB') + (Number(k) === 1 ? ' item' : ' items'); };
+    var box = el('div', 'syn-ds-reread');
+    if (!n) return add(box, el('p', null, many(tried) + ' could not be read.'));
+    var they = n === 1 ? 'it' : 'them';
+    var read = Number(r.done || 0) ? ' ' + Number(r.done).toLocaleString('en-GB') + ' done so far.' : '';
+    var cost = r.cost < 0.01 ? 'less than one cent' : 'about $' + Number(r.cost).toFixed(2);
+    var says = {
+      ask: 'Reading ' + they + ' again costs ' + cost + ' on your own key. You can stop at any time.',
+      reading: r.road === 'plan'
+        ? 'Rouh is reading ' + they + ' again on your own plan, at no extra cost.' + read +
+          (r.days ? ' About ' + plural(r.days, 'day') + ' to go.' : '')
+        : 'Rouh is reading ' + they + ' again.' + read + ' The rest costs ' + cost + ' on your own key.',
+      stopped: 'Reading ' + they + ' again is stopped.' + (r.road === 'paid' ? ' The rest costs ' + cost + ' on your own key.' : ''),
+      off: 'Memory\'s reading is switched off on the Models page.',
+      waiting: 'Rouh reads ' + they + ' again once a Claude or ChatGPT plan is signed in, or a key is added.'
+    };
+    var trouble = r.trouble && r.state === 'reading' ? ' The model could not be asked just now; Rouh tries again in a few minutes.' : '';
+    add(box, el('p', null, many(n) + (n === 1 ? ' was' : ' were') + ' saved without facts. ' + (says[r.state] || '') + trouble));
+    var press = { ask: ['Read ' + they + ' again', 'start'], reading: ['Stop', 'stop'], stopped: ['Carry on', 'start'] }[r.state];
+    if (press) {
+      var b = help(btn(press[0], '', function () {
+        b.disabled = true;
+        S.rereadPressed++;
+        api('/ds/' + r.id + '/reread', { body: { do: press[1] } }).then(function (j) {
+          S.rereadPressed++;
+          S.home.reread = Object.assign({ id: r.id }, j.reread);
+          renderHome($('synBody'));
+        }).catch(function (e) { b.disabled = false; flash(e.message, 'bad'); });
+      }), press[1] === 'stop' ? 'a-syn-reread-stop' : 'a-syn-reread-start');
+      box.appendChild(b);
+    }
+    return box;
   }
 
   function labTools(sets) {
@@ -1675,11 +1722,11 @@
     wrap.appendChild(top);
     if (d.dataset.about) wrap.appendChild(el('p', 'syn-about', d.dataset.about));
     wrap.appendChild(peopleLine(d));
-    if (!d.openai_key) {
+    if (!d.can_read) {
       // Vectors need no OpenAI key since 20 December 2026: voyage-4-nano makes them on this machine.
       var v = d.vectors || {}, l = v.local || {};
       var local = v.documents_with === 'voyage-4-nano' && l.on;
-      wrap.appendChild(say('This machine has no OpenAI key, so nothing is X-rayed: no people, topics or links are drawn out of items. ' +
+      wrap.appendChild(say('No plan is signed in and there is no key, so nothing is read: no facts, people, topics or links are drawn out of items. ' +
         (local && l.error ? 'voyage-4-nano would make the vectors on this machine, but could not be put in place yet, so items are found by their words only; Tune > Vectors says why.'
           : local ? 'Search by meaning still works: voyage-4-nano makes the vectors on this machine.'
             : 'Items are stored and found by their words only.'), 'warn'));

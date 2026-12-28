@@ -471,7 +471,8 @@ def model_part(ds: dict, item_id: str, trace_id: str | None, *, editing: dict | 
     if item is None or item.get("deleted_at") is not None:
         return {"ok": False, "why": "the item is gone"}
     trace = Trace(ds["id"], "store", "", trace_id=trace_id) if trace_id else Trace(
-        ds["id"], "store", f"Store: {item['title']}", item_id=item_id, by="worker")
+        ds["id"], "store", ("Read again: " if (editing or {}).get("reread") else "Store: ") + item["title"],
+        item_id=item_id, by="worker")
     if (item.get("meta") or {}).get("by_name"):
         from . import vision
 
@@ -693,11 +694,13 @@ def model_part(ds: dict, item_id: str, trace_id: str | None, *, editing: dict | 
 
         # --- layers and map (D53, D54, D17) -------------------------------------------
         with trace.step("layers", "Layers this item touches (D53, D54)") as st:
-            from . import layers
-            st.data.update(layers.queue_for(ds, item_id, s, trace))
-        with trace.step("map", "The map marked for a rebuild (D17)") as st:
-            from . import mapping
-            st.data.update(mapping.queue(ds, s))
+            from . import layers, reread
+            again = bool((editing or {}).get("reread"))
+            st.data.update(reread.thread_layer(ds, item_id, s) if again else layers.queue_for(ds, item_id, s, trace))
+        if not again:
+            with trace.step("map", "The map marked for a rebuild (D17)") as st:
+                from . import mapping
+                st.data.update(mapping.queue(ds, s))
         db.run("UPDATE synapse.item SET status = 'ready', updated_at = now() WHERE id = %s", (item_id,))
         summary.update({"tier": tier, "claims": len((xray or {}).get("claims") or []),
                         "links": db.value("SELECT count(*) FROM synapse.link WHERE dataset_id = %s AND "
@@ -712,7 +715,9 @@ def model_part(ds: dict, item_id: str, trace_id: str | None, *, editing: dict | 
         log.exception("Synapse could not finish storing %s", item_id)
         db.run("UPDATE synapse.item SET status = 'failed' WHERE id = %s", (item_id,))
         trace.finish("failed", error=f"{type(exc).__name__}: {exc}")
-        return {"ok": False, "why": str(exc)}
+        # Its job is tried again, up to `worker.MAX_TRIES` times (`worker._run_job`).
+        return {"ok": False, "why": f"{type(exc).__name__}: {exc}"[:500], "failed": True,
+                "unanswered": isinstance(exc, ai.Unanswered)}
 
 
 def filed_by_name(ds: dict, item: dict, trace) -> dict:

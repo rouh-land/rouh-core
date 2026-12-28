@@ -235,6 +235,14 @@ def _side_by_side(*calls) -> list:
         return [r.result() for r in running]
 
 
+def _reread(sets: list[dict]) -> dict:
+    """Memory's items read without a fact, and how reading them again stands (`synapse/reread.py`)."""
+    from rouh.synapse import reread
+
+    ds = next((d for d in sets if d.get("master")), None)
+    return {"id": ds["id"], **reread.status(ds)} if ds else {}
+
+
 def _home(person) -> dict:
     from rouh import memory_lab, modeldefaults
     from rouh.config import model_name
@@ -256,6 +264,7 @@ def _home(person) -> dict:
     return {
         "lab": lab,
         "datasets": sets if lab else [d for d in sets if d.get("master")],
+        "reread": _reread(sets),
         "people": people,
         "mail": mail,
         "calendar": calendar,
@@ -306,6 +315,14 @@ async def _dataset(request: HttpRequest, ds: dict, parts: list[str]):
     head = parts[0] if parts else ""
     if not parts:
         return answer(await asyncio.to_thread(_summary, ds), headers=NO_STORE)
+    if head == "reread" and method == "POST" and ds.get("master"):
+        # The items read without a fact: start reading them again, or stop (`synapse/reread.py`).
+        from rouh.synapse import reread
+        do = str(body_of(request).get("do") or "")
+        if do not in ("start", "stop"):
+            return refuse("Say start or stop.", 400)
+        got = await asyncio.to_thread(reread.start if do == "start" else reread.stop, ds)
+        return answer({"ok": True, "reread": got})
     if head == "rename" and method == "POST":
         got = body_of(request)
         row = await asyncio.to_thread(datasets.rename, ds, got.get("name") or "", got.get("about"))
@@ -644,6 +661,7 @@ def _summary(ds: dict) -> dict:
             "map": {"text": m["text"], "version": m["version"], "made_at": m["made_at"], "tokens": m["tokens"]} if m else None,
             "settings": numbers.catalogue(ds.get("tuning") or {}),
             "decisions": ai.decisions_status(ds["org_id"]), "openai_key": ai.have_key(),
+            "can_read": ai.can_ask("synapse_helper", datasets.owner_of(ds)),
             "vectors": vectors.status(ds)}
 
 

@@ -309,6 +309,9 @@ ANTHROPIC_CHOICES = (
     ("claude-sonnet-5-6", "Sonnet 5.6"),
     ("claude-sonnet-5", "Sonnet 5"),
     ("claude-haiku-4-5", "Haiku 4.5"),
+    # Haiku 5.5, since 28 December 2026: the model memory reads with where Anthropic's is the only key. On 16 real
+    # readings it was marked as good as Luna, at a tenth of Haiku 4.5's list price (task 182, step 182-43).
+    ("claude-haiku-5-5", "Haiku 5.5"),
     ("claude-fable-5-1", "Fable 5.1"),
     ("claude-fable-5", "Fable 5"),
     ("claude-opus-4-8", "Opus 4.8"),
@@ -352,6 +355,9 @@ MODEL_CHOICES = ANTHROPIC_CHOICES + OPENAI_CHOICES + GOOGLE_CHOICES + XAI_CHOICE
 #: The only reasoning levels a model takes, where it takes fewer than its provider's others:
 #: Grok 4.3 takes none and low (docs.x.ai, "Reasoning", read 24 October 2026). `llm.compat_effort`.
 LEVELS_TAKEN = {"grok-4.3": ("none", "low")}
+#: How deeply a model thinks over one of memory's readings, where that is not `modeldefaults.READS_EFFORT`:
+#: measured on the same readings, at low Haiku 5.5 left 5 of them without one fact, and at medium none.
+READS_LEVEL = {"claude-haiku-5-5": "medium"}
 
 #: The four providers, in the order a use asks them when nothing else says
 #: (`model_standard.json`): Anthropic, OpenAI, Google, xAI (Petar, 24 October 2026:

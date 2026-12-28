@@ -763,7 +763,7 @@ USES: tuple[Use, ...] = (
         # Measured 4 December 2026 on 15 sections of real files (task 217, step 217-02): Luna at its usual
         # high level kept 1.2 claims a section for $0.0021 and 26 s; at low, 11.5 claims, every quote found
         # in the file, for $0.0012 and 11 s. Minimal and GPT-4.1 nano answered none.
-        effort="low", purposes=("synapse_xray_section",), claude_code_on_plan=True, plan_reads=True),
+        purposes=("synapse_xray_section",), claude_code_on_plan=True, plan_reads=True),
     Use("synapse_vision", "Synapse", "Synapse's eyes",
         "Reads a picture Synapse keeps (a photo, a screenshot, a scan) into words: what it shows and the text in "
         "it, so it is found and read like any other item.",
@@ -1190,8 +1190,8 @@ class Now:
         if not model:
             model, fallback = self._fallback(use, tier), True
         level = standard.effort(model, self.doc) if model else ""
-        if use.plan_reads and level and company(model) == ANTHROPIC and self.on_plan():
-            level = READS_EFFORT
+        if use.plan_reads and level:
+            level = reads_effort(model)
         return Pair(model, (use.effort if level and use.effort else level), fallback=fallback and bool(model))
 
     def pair(self, use_id: str) -> Pair:
@@ -1651,9 +1651,20 @@ def second_opinion(use_id: str, first: str, org_id: str | None = None, cfg=None)
     return None
 
 
-#: The level memory's readings are asked at on a plan: read as well as at the model's usual one, in a third of the
-#: time (task 182, step 182-42).
+#: The level memory's readings are asked at, on a plan and on a key alike: read as well as at the model's usual one,
+#: in a third of the time (task 182, step 182-42), and never thinking its answer's room away. A model measured to
+#: need another is in `config.READS_LEVEL`. Its summaries (layers) are written at the model's own level.
 READS_EFFORT = "low"
+
+
+def reads_effort(model: str) -> str:
+    """How deeply `model` thinks over one of memory's readings, or "" for a model that takes no level."""
+    from .config import READS_LEVEL
+
+    own = standard.effort(model) if model else ""
+    if own in ("", "none"):
+        return "" if company(model) == ANTHROPIC else own
+    return READS_LEVEL.get(model, READS_EFFORT)
 
 
 def plan_reader() -> str:

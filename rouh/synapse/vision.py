@@ -121,15 +121,22 @@ def read(ds: dict, item: dict, trace=None) -> dict:
         {"type": "text", "text": PROMPT + f"\n\nIts file: {item.get('title') or ''}"}]}]
     try:
         got = _look(messages, ds)
+        ended = (getattr(got, "usage", None) or {}).get("stop_reason") or ""
+        if ended or not str(getattr(got, "text", "") or "").strip():
+            # Cut off, refused or empty: asked once more, and never kept as what the picture shows.
+            log.info("the picture %s had no whole answer (%s); asked once more", item.get("id"), ended or "empty")
+            got = _look(messages, ds)
+            ended = (getattr(got, "usage", None) or {}).get("stop_reason") or ""
     except llm.Cannot as exc:
         return {"ok": False, "why": f"Synapse's eyes are not set up: {exc}"}
-    text = str(getattr(got, "text", "") or "").strip()
+    text = "" if ended else str(getattr(got, "text", "") or "").strip()
     model = str(getattr(got, "model", "") or "")
     if trace is not None:
         trace.call(kind="generate", purpose="picture", backend="llm", model=model,
                    ms=int((time.time() - began) * 1000), items=[item["id"]], ok=bool(text))
     if not text:
-        return {"ok": False, "why": "the model said nothing about it"}
+        return {"ok": False, "again": True,
+                "why": "the model's answer was not whole" if ended else "the model said nothing about it"}
     return {"ok": True, "text": text, "model": model}
 
 
@@ -142,11 +149,16 @@ def into_item(ds: dict, item: dict, trace, s) -> dict:
         got = read(ds, item, trace)
         st.data.update({k: v for k, v in got.items() if k != "text"})
         if not got.get("ok"):
+            if got.get("again"):
+                # Filed by its name meanwhile, and looked at again on the next nights (`backfill`).
+                db.run("UPDATE synapse.item SET meta = jsonb_set(meta - 'picture_tried', '{picture_failed}', "
+                       "to_jsonb(coalesce((meta->>'picture_failed')::int, 0) + 1)) WHERE id = %s", (item["id"],))
             return got
         head = str(item.get("body") or item.get("raw") or "").strip()
         body = f"{head}\n\nWhat the picture shows (read by Synapse's eyes, {got['model']}):\n{got['text']}"
         meta = dict(item.get("meta") or {})
-        meta.pop("by_name", None)
+        for k in ("by_name", "picture_failed", "picture_tried"):
+            meta.pop(k, None)
         meta["picture_read"] = {"model": got["model"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         db.run("UPDATE synapse.item SET raw = %s, body = %s, meta = %s::jsonb WHERE id = %s",
                (body, body, Json(meta), item["id"]))
@@ -164,7 +176,7 @@ def backfill(ds: dict, *, most: int = PER_NIGHT) -> dict:
         return {"queued": 0}
     rows = db.rows("SELECT id FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND source = 'rouh-file' "
                    "AND kind = 'file' AND meta @> '{\"by_name\": true}'::jsonb AND lower(meta->>'file_type') = ANY(%s) "
-                   "AND NOT (meta ? 'picture_tried') ORDER BY stored_at LIMIT %s",
+                   "AND NOT (meta ? 'picture_tried') AND coalesce((meta->>'picture_failed')::int, 0) < 3 ORDER BY stored_at LIMIT %s",
                    (ds["id"], list(READS), int(most)))
     for r in rows:
         db.run("UPDATE synapse.item SET meta = meta || '{\"picture_tried\": true}'::jsonb WHERE id = %s", (r["id"],))

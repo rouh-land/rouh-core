@@ -126,12 +126,13 @@ async def look(provider: str) -> None:
             _ROOM[provider].update(at=time.monotonic(), windows=windows)
 
 
-def room(provider: str) -> str:
+def room(provider: str, spare: float = 0.0) -> str:
     """"" while work nobody waits for may use this plan, else why it holds off. A window that is new again since
-    counts for nothing, and a plan that says nothing of its limits has room (`ai._plan_room` still counts)."""
+    counts for nothing, and a plan that says nothing of its limits has room (`ai._plan_room` still counts). `spare`
+    holds off that many points earlier, for work that waits behind the rest of it (`synapse/reread.py`)."""
     with _LOCK:
         windows = list(_ROOM.get(provider, {}).get("windows") or [])
-    now, most = time.time(), HOLD[provider]
+    now, most = time.time(), HOLD[provider] - spare
     for used, resets in windows:
         if used >= most and (not resets or resets > now):
             name = "Claude" if provider == CLAUDE else "ChatGPT"

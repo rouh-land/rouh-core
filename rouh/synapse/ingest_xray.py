@@ -202,18 +202,6 @@ def source_rules_for(s, source: str) -> list[str]:
     return out[:12]
 
 
-def _section_effort(model: str) -> str | None:
-    """How deeply a long file's section is read: the level of its use on the Models page (low, 217-02), or its
-    model's own when the use has none or the model has no levels."""
-    from .. import modeldefaults, modelstandard
-
-    use = modeldefaults.BY_ID.get("synapse_sections")
-    own = modelstandard.effort(model)
-    if not use or not use.effort or not own or own == "none":
-        return None
-    return use.effort
-
-
 def owner_first_name(ds: dict) -> str:
     """The owner as the people-mentioned instructions name them: only counted when named (Q21)."""
     return (people.owner_name_of(ds).split() or ["the owner"])[0]
@@ -280,13 +268,15 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
         # A long document: X-rayed per section, then once as a whole (D8). A section an edit left as it was is
         # not read again: its reading is taken from the X-ray before (`sections_of`, task 182, step 182-36).
         parts = sections_of(body, SECTION_TOKENS)
-        before = {x["h"]: x for x in (editing or {}).get("sections") or [] if isinstance(x, dict) and x.get("h")}
+        # Never one left blank by a reading that failed (`reread.py`): only one that said it holds nothing.
+        before = {x["h"]: x for x in (editing or {}).get("sections") or [] if isinstance(x, dict) and x.get("h")
+                  and (x.get("gist") or x.get("claims") or x.get("nothing"))}
         for i, part in enumerate(parts):
             h = section_hash(part)
             was = before.get(h)
             if was is not None:
                 sections.append({"n": i + 1, "gist": was.get("gist", ""), "claims": was.get("claims") or [], "h": h,
-                                 **{k: was[k] for k in SECTION_KEPT if was.get(k)}, "kept": True})
+                                 **{k: was[k] for k in (*SECTION_KEPT, "nothing") if was.get(k)}, "kept": True})
                 section_people.append({k: was.get(k) or [] for k in SECTION_KEPT})
                 continue
             # Its own use on the Models page (217-02), and only what a section's reading is used for: its gist,
@@ -297,9 +287,10 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
                     words=s.claim_words, n=int(s.claims_max), lo=2, hi=int(s.claims_max), links=0,
                     tier_words=int(s.tier_reason_words), me=owner_first_name(ds)),
                 text=f"ITEM SECTION {i + 1} of {len(parts)}:\n{part}\n\nCANDIDATES: none",
-                schema=xray_schema(attributes=False), effort=_section_effort(s.section_model))
+                schema=xray_schema(attributes=False))
             sections.append({"n": i + 1, "gist": got.get("gist", ""), "claims": got.get("claims") or [], "h": h,
-                             **{k: got[k] for k in SECTION_KEPT if got.get(k)}})
+                             **{k: got[k] for k in SECTION_KEPT if got.get(k)},
+                             **({} if got.get("gist") or got.get("claims") else {"nothing": True})})
             section_people.append(got)
         doc_text = "\n".join(f"Section {x['n']}: {x['gist']}" for x in sections)
         content = f"DOCUMENT (in {len(parts)} sections), section gists:\n{doc_text}\n\nBEGINNING:\n{body[:6000]}"
@@ -323,6 +314,11 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
             "_area": got.get("area", ""), "_silos": got.get("silos"), "_areas_shown": areas,
             "_cost": got.get("_cost", 0.0), "_ms": got.get("_ms", 0),
             "_named": [n for x in section_people + [got] for n in (x.get("named") or [])]}
+    if not xray["gist"].strip() and not xray["claims"]:
+        # Read, and the answer whole, but nothing in it to keep: said on the item, so it is never taken for one whose
+        # reading failed (`reread.py`), and it goes by its own name.
+        xray["nothing"] = True
+        xray["gist"] = (item.get("title") or "").strip() or tx.first_sentence(body, int(s.claim_words))
     # People its text names (Q21 open): checked and kept as data, never linked or made into anyone.
     xray["_mentions"] = mentions.check(item.get("raw") or body, mentions.merge(section_people + [got]),
                                        model=got.get("_model") or s.helper_model)

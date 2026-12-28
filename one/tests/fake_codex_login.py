@@ -100,7 +100,8 @@ def main(args):
             return 1
         if "--json" in args:
             # One question, as `one/codex_ask.py` asks it: the question on standard input, answered "Codex read:
-            # ..." with the model asked; "$CODEX_HOME/fake-limit" makes the ChatGPT plan be at its limit.
+            # ..." with the model asked; "$CODEX_HOME/fake-limit" makes the ChatGPT plan be at its limit,
+            # and what is written in "$CODEX_HOME/fake-answer" is answered instead.
             words = sys.stdin.read()
             model = args[args.index("-m") + 1] if "-m" in args else "codex-default"
             print(json.dumps({"type": "thread.started", "thread_id": "fake-thread"}))
@@ -110,8 +111,11 @@ def main(args):
                 print(json.dumps({"type": "error", "message": why}))
                 print(json.dumps({"type": "turn.failed", "error": {"message": why}}))
                 return 1
+            answer = f"Codex read ({model}): " + words.strip()[:200]
+            with contextlib.suppress(OSError), open(os.path.join(home(), "fake-answer"), encoding="utf-8") as f:
+                answer = f.read()
             print(json.dumps({"type": "item.completed", "item": {"id": "item_0", "type": "agent_message",
-                                                                 "text": f"Codex read ({model}): " + words.strip()[:200]}}))
+                                                                 "text": answer}}))
             print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 120, "cached_input_tokens": 0,
                                                                   "output_tokens": 12, "reasoning_output_tokens": 0}}))
             return 0

@@ -235,16 +235,13 @@ def read(batch: dict, reqs: list[Request], *, began: float) -> dict[str, Answer]
             from rouh import costs
 
             listed = costs.request_cost(usage, req.model) if usage else None
-            try:
-                parsed = json.loads(words) if words else {}
-            except ValueError:
-                parsed = {}
-            ans.update(ok=bool(parsed) or body.get("status") == "completed", parsed=parsed if isinstance(parsed, dict) else {},
-                       usage=usage, served=str(body.get("model") or req.model), words=words,
+            ans.update(ok=True, usage=usage, served=str(body.get("model") or req.model), words=words,
                        list_usd=listed, cost=None if listed is None else float(listed) * DISCOUNT)
-            if body.get("status") == "incomplete":
-                ans["ok"] = bool(parsed)
-                ans["error"] = f"incomplete: {(body.get('incomplete_details') or {}).get('reason') or 'no reason'}"
+            try:
+                ans["parsed"] = ai.answered(words, req.schema, model=req.model, stopped=ai.openai_stopped(body))
+            except ai.Unanswered as exc:
+                # Cut off, refused, empty or unreadable: not an answer, so its caller asks it at once.
+                ans.update(ok=False, parsed={}, error=str(exc))
         out[key] = ans
         _row(req, ans, batch_id=str(batch.get("id") or ""), began=began, ended=ended)
     return out

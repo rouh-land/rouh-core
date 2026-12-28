@@ -424,6 +424,7 @@ WINDOWS = {
     "claude-sonnet-5": 1_000_000,
     "claude-sonnet-4-6": 1_000_000,
     "claude-haiku-4-5": 200_000,
+    "claude-haiku-5-5": 1_000_000,
     # OpenAI's GPT-6 Luna reads 922,000 tokens of input (`rouh/luna.py`).
     "gpt-6-luna": 922_000,
 }

@@ -58,6 +58,8 @@ def _topic_cosines(ds: dict, names: list[str], targets: list[str], s) -> tuple[l
     model = vectors.maker(ds["id"], "document")[1]
     if not names or not targets:
         return [], ""
+    if ai.free_only() and not ai.is_local(model):
+        return [], "nothing is paid for here: names are matched exactly only"
     if not ai.can_embed(model):
         return [], f"no key for {model} on this machine: names are matched exactly only"
     try:

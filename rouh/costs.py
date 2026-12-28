@@ -75,6 +75,8 @@ PRICES = {
     "claude-sonnet-4-6": (3.00, 15.00),
     "claude-haiku-4-5": (1.00, 5.00),
     "claude-haiku-4-5-20251001": (1.00, 5.00),
+    # For a prompt of up to 100,000 tokens, which every reading of memory's is under; past it, five times as much.
+    "claude-haiku-5-5": (0.10, 0.50),
     # OpenAI's list price for GPT-6 Luna (developers.openai.com, 26 September
     # 2026). A cached token is a tenth of an input token and writing one is a
     # quarter more, the same two ratios as Anthropic's, so the two constants

@@ -138,13 +138,12 @@ def _judge_batch(ds: dict, night: dict, s, todo: list[dict], plan: dict, trace, 
     Returns `(the groups to ask at once, why the cap stopped the night or "", what the batch did)`: the groups
     the batch did not answer (a failed line, or a batch that failed, expired or took over `BATCH_WAIT`) are
     asked at once by the caller; the groups past the spend cap are left for the next night."""
-    from .. import modelstandard
+    from .. import modeldefaults
     from . import ai, feeds, openai_batch
 
     owner = datasets.owner_of(ds)
     model = str(s.dream_model)
-    effort = modelstandard.effort(model)
-    effort = "" if effort == "none" and ai.is_claude(model) else (effort or "")
+    effort = modeldefaults.reads_effort(model)
     by_seed = {g["seed"]: g for g in todo}
     was = dict(plan.get("batch") or {})
     stopped = ""

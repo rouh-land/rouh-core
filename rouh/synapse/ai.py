@@ -90,6 +90,57 @@ class NoKey(RuntimeError):
     """This machine has no key for the provider asked."""
 
 
+class Unanswered(RuntimeError):
+    """The model was asked, and its answer cannot be used: cut off while it thought (`cut`), refused
+    (`refused`), empty (`empty`) or in no shape that was asked for (`unreadable`). Never a success: until
+    28 December 2026 such an answer was taken as one that said nothing, so 8,119 items of one memory were
+    marked read with no fact on them (task 182, step 182-44). What the call used is kept (`usage`), so its
+    cost is written down all the same."""
+
+    SAID = {"cut": "{model} ran out of room before it had answered",
+            "refused": "{model} declined to answer",
+            "empty": "{model} gave an empty answer",
+            "unreadable": "{model} gave an answer that could not be read"}
+
+    def __init__(self, why: str, model: str = "", *, usage: dict | None = None, served: str = "", more: str = ""):
+        super().__init__(self.SAID[why].format(model=model or "the model") + (f" ({more})" if more else ""))
+        self.why, self.usage, self.served = why, dict(usage or {}), served
+
+
+#: What each provider says of an answer it stopped for want of room, and of one its safeguards stopped.
+_CUT = ("max_tokens", "max_output_tokens", "length", "model_context_window_exceeded")
+_REFUSED = ("refusal", "content_filter")
+
+
+def answered(words: str, schema: dict, *, model: str, stopped: str = "", usage: dict | None = None,
+             served: str = "", hold: bool = False) -> dict:
+    """The one JSON object an answer is, on every road, or `Unanswered` saying why there is none. `stopped` is
+    why the provider says it ended; `hold` puts it in its schema's shape first, for an answer the provider did
+    not hold to it itself."""
+    def no(why: str, more: str = "") -> Unanswered:
+        return Unanswered(why, served or model, usage=usage, served=served, more=more)
+
+    if stopped in _REFUSED:
+        raise no("refused")
+    words = (words or "").strip()
+    if not words:
+        raise no("cut" if stopped in _CUT else "empty")
+    try:
+        parsed = _json_in(words) if hold else json.loads(words)
+    except ValueError:
+        parsed = None
+    needs = list(schema.get("required") or [])
+    # An answer that leaves an empty list out is still one; one that leaves out most of what it was asked is not.
+    if not isinstance(parsed, dict) or (needs and sum(1 for k in needs if k in parsed) * 2 < len(needs)):
+        raise no("cut" if stopped in _CUT else "unreadable")
+    if hold:
+        try:
+            return held_to(schema, parsed)
+        except (TypeError, ValueError) as exc:
+            raise no("cut" if stopped in _CUT else "unreadable", str(exc)[:200]) from exc
+    return parsed
+
+
 class VoyageError(RuntimeError):
     """Voyage AI said no, or could not be reached; `status` is its HTTP status."""
 
@@ -130,6 +181,33 @@ def space(model: str) -> tuple[str, ...]:
     return SPACES.get(str(model or ""), (str(model or ""),))
 
 
+_again = threading.local()
+
+
+@contextlib.contextmanager
+def rereading(paid: bool):
+    """Old items read again on this thread (`reread.py`): their questions go only on a plan with room for them
+    beside new readings, or on the paid key once the owner has said so (`paid`); until then nothing here is paid
+    for, their vectors and small decisions included (`free_only`)."""
+    was = getattr(_again, "on", None)
+    _again.on = {"paid": bool(paid)}
+    try:
+        yield
+    finally:
+        _again.on = was
+
+
+def is_reread() -> bool:
+    """Whether this thread is reading an old item again."""
+    return getattr(_again, "on", None) is not None
+
+
+def free_only() -> bool:
+    """Whether what this thread asks must cost nothing."""
+    on = getattr(_again, "on", None)
+    return bool(on) and not on["paid"]
+
+
 def embedder(model: str, input_type: str, choice: str = "auto") -> str:
     """Which model makes a vector for a dataset whose vectors are `model`'s: a question (`query`) or a
     stored passage (`document`). Within a space of several models, `choice` (a dataset's
@@ -138,6 +216,8 @@ def embedder(model: str, input_type: str, choice: str = "auto") -> str:
     members = space(model)
     if len(members) == 1:
         return model
+    if free_only():
+        choice = next((m for m in members if is_local(m)), choice)
     if choice in members and can_embed(choice):
         return choice
     for m in (model, *members):
@@ -465,26 +545,64 @@ async def _generate_claude(model: str, instructions: str, text: str, schema: dic
     Thinking is adaptive on the 5 generation, so the output allowance covers it too; Haiku 4.5 takes no
     effort at all, and is not sent one. `cache` marks the instructions for the prompt cache, for a call
     whose instructions are the same many times over (automatic recall's reading)."""
-    output = {"format": {"type": "json_schema", "schema": schema}}
-    if effort and config_takes_effort(model):
-        output["effort"] = effort
-    system = [{"type": "text", "text": instructions, "cache_control": {"type": "ephemeral"}}] if cache else instructions
+    unheld = (model, _shape(schema)) in _TOO_LARGE
+    room = max(int(max_tokens) + THINKING_ROOM, 16000)
+
+    async def ask(unheld: bool):
+        output = {} if unheld else {"format": {"type": "json_schema", "schema": schema}}
+        if effort and config_takes_effort(model):
+            output["effort"] = effort
+        said = _with_schema(instructions, schema) if unheld else instructions
+        system = [{"type": "text", "text": said, "cache_control": {"type": "ephemeral"}}] if cache else said
+        return await _anthropic().messages.create(
+            model=model, max_tokens=min(room, CLAUDE_ROOM_MOST), system=system,
+            messages=[{"role": "user", "content": text}], **({"output_config": output} if output else {}))
+
     with about:
-        got = await _anthropic().messages.create(
-            model=model, max_tokens=max(int(max_tokens), 16000), system=system,
-            messages=[{"role": "user", "content": text}], output_config=output)
-    if got.stop_reason == "refusal":
-        raise RuntimeError(f"{model} declined to answer")
-    words = next((b.text for b in got.content if b.type == "text"), "")
-    try:
-        parsed = json.loads(words) if words else {}
-    except ValueError:
-        parsed = {}
+        try:
+            got = await ask(unheld)
+        except Exception as exc:
+            if unheld or not _schema_refused(exc):
+                raise
+            # Anthropic compiles a schema into a grammar, and refuses one as large as the X-ray's ("The compiled
+            # grammar is too large"), at no cost. The schema is said in the instructions instead, and the answer
+            # held to it here, from now on for this model and this schema.
+            log.info("%s takes no schema of this size (%s), so it is asked for in words", model, str(exc)[:200])
+            _TOO_LARGE.add((model, _shape(schema)))
+            unheld = True
+            got = await ask(True)
     u = got.usage
     usage = {"input_tokens": int(u.input_tokens or 0), "output_tokens": int(u.output_tokens or 0),
              "cache_read_input_tokens": int(getattr(u, "cache_read_input_tokens", 0) or 0),
              "cache_creation_input_tokens": int(getattr(u, "cache_creation_input_tokens", 0) or 0)}
-    return parsed, usage, str(got.model or model)
+    served = str(got.model or model)
+    words = "".join(b.text for b in got.content if b.type == "text")
+    return answered(words, schema, model=model, stopped=str(got.stop_reason or ""), usage=usage, served=served,
+                    hold=unheld), usage, served
+
+
+#: The models that refused a schema for its size, with the schema: asked for it in words from then on.
+_TOO_LARGE: set = set()
+#: The most a Claude call may write, its thinking included: past about 21,000 Anthropic wants a stream.
+CLAUDE_ROOM_MOST = 20000
+#: What a call may write beside its answer, for the thinking of a model that thinks: a ceiling, never a target.
+#: Without it a reading's thinking used up the answer's own room (`Unanswered`).
+THINKING_ROOM = 8000
+
+
+def _shape(schema: dict) -> int:
+    return hash(json.dumps(schema, sort_keys=True))
+
+
+def _schema_refused(exc: BaseException) -> bool:
+    """Whether Anthropic refused the request for its schema: too large to compile, or a shape it does not take."""
+    said = str(exc).lower()
+    return getattr(exc, "status_code", None) == 400 and ("grammar" in said or "schema" in said)
+
+
+def _with_schema(instructions: str, schema: dict) -> str:
+    return (instructions + "\n\nAnswer with one JSON object and nothing else, no code fence, held to this "
+            "JSON schema:\n" + json.dumps(schema, ensure_ascii=False))
 
 
 async def _generate_compat(model: str, instructions: str, text: str, schema: dict, name: str,
@@ -500,24 +618,22 @@ async def _generate_compat(model: str, instructions: str, text: str, schema: dic
                                        {"role": "user", "content": text}],
                 response_format={"type": "json_schema",
                                  "json_schema": {"name": name, "schema": schema, "strict": True}},
-                max_completion_tokens=max(int(max_tokens), 4000) + 8000)
+                max_completion_tokens=max(int(max_tokens), 4000) + THINKING_ROOM)
     level = llm.compat_effort(provider, model, effort)
     if level:
         body["reasoning_effort"] = level
     with about:
         got = await llm._client(provider, _cfg).chat.completions.create(**body)
     words = (got.choices[0].message.content or "") if got.choices else ""
-    try:
-        parsed = json.loads(words) if words else {}
-    except ValueError:
-        parsed = {}
+    stopped = str(getattr(got.choices[0], "finish_reason", "") or "") if got.choices else ""
     u = getattr(got, "usage", None)
     details = getattr(u, "prompt_tokens_details", None)
     cached = int(getattr(details, "cached_tokens", 0) or 0) if details is not None else 0
     usage = {"input_tokens": max(0, int(getattr(u, "prompt_tokens", 0) or 0) - cached),
              "output_tokens": int(getattr(u, "completion_tokens", 0) or 0),
              "cache_read_input_tokens": cached, "cache_creation_input_tokens": 0}
-    return parsed, usage, str(getattr(got, "model", model) or model)
+    served = str(getattr(got, "model", model) or model)
+    return answered(words, schema, model=model, stopped=stopped, usage=usage, served=served), usage, served
 
 
 def _worth_again(exc: BaseException) -> float | None:
@@ -576,6 +692,8 @@ def openai_body(model: str, instructions: str, text: str, schema: dict, name: st
     body = dict(model=model, instructions=instructions, input=text,
                 text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
                 max_output_tokens=max_tokens)
+    if effort and effort != "none" and not model.startswith("gpt-4"):
+        body["max_output_tokens"] += THINKING_ROOM
     if effort and not model.startswith("gpt-4"):
         body["reasoning"] = {"effort": effort}
         if effort != "none":
@@ -597,12 +715,24 @@ async def _generate_once(model: str, instructions: str, text: str, schema: dict,
     body = openai_body(model, instructions, text, schema, name, effort, max_tokens, cache_key)
     with about:
         got = await client.responses.create(**body)
-    words = getattr(got, "output_text", "") or ""
-    try:
-        parsed = json.loads(words) if words else {}
-    except ValueError:
-        parsed = {}
-    return parsed, _usage_of(getattr(got, "usage", None)), str(getattr(got, "model", model) or model)
+    usage, served = _usage_of(getattr(got, "usage", None)), str(getattr(got, "model", model) or model)
+    return answered(getattr(got, "output_text", "") or "", schema, model=model, stopped=openai_stopped(got),
+                    usage=usage, served=served), usage, served
+
+
+def openai_stopped(got) -> str:
+    """Why OpenAI ended an answer that is not whole (`incomplete_details.reason`), or "refusal" for one its
+    model declined; "" for a whole one. Takes the SDK's object or a batch line's body."""
+    def of(x, key):
+        return x.get(key) if isinstance(x, dict) else getattr(x, key, None)
+
+    if of(got, "status") == "incomplete":
+        return str(of(of(got, "incomplete_details") or {}, "reason") or "max_output_tokens")
+    for item in of(got, "output") or []:
+        for part in of(item, "content") or []:
+            if of(part, "type") == "refusal":
+                return "refusal"
+    return ""
 
 
 #: The backend a call asked of Claude Code on the subscription is written down under on the trace.
@@ -672,6 +802,10 @@ def _on_a_plan(ways: list[str], model: str, instructions: str, text: str, schema
             if full:
                 raise PlanBusy(full)
             _plan_room(use, way)
+            if is_reread():
+                from . import reread
+
+                reread.spent(way)
             with _PLAN_AT_ONCE:
                 return run(_generate_plan(model, instructions, text, schema, effort, use, said, timeout, way),
                            timeout + 30)
@@ -766,8 +900,7 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
     tried on the per-use API instead."""
     from .. import codex_plan, llm
 
-    system = (instructions + "\n\nAnswer with one JSON object and nothing else, no code fence, held to this "
-              "JSON schema:\n" + json.dumps(schema, ensure_ascii=False))
+    system = _with_schema(instructions, schema)
     try:
         if way == CODEX_BACKEND:
             got = await codex_plan.ask(model, system=system, messages=text, timeout=timeout, use=use,
@@ -778,17 +911,14 @@ async def _generate_plan(model: str, instructions: str, text: str, schema: dict,
                                             use=use, subject=said.get("subject") or "", said=said)
     except llm.Cannot as exc:
         raise PlanBusy(str(exc)) from exc
-    if llm.refused(got):
-        raise RuntimeError(f"{model} declined to answer on the plan")
-    parsed = _json_in(got.text)
-    if not parsed:
-        raise RuntimeError(f"{got.model or model} on the plan gave no JSON object")
-    parsed = held_to(schema, parsed)
     u = got.usage or {}
     usage = {"input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
              "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
-             "plan": u.get("plan") or "claude_code", "list_usd": float(u.get("list_usd") or 0)}
-    return parsed, usage, got.model or model
+             "plan": u.get("plan") or way, "list_usd": float(u.get("list_usd") or 0)}
+    served = str(got.model or model)
+    stopped = "refusal" if llm.refused(got) else str(u.get("stop_reason") or "")
+    return answered(got.text, schema, model=model, stopped=stopped, usage=usage, served=served, hold=True), \
+        usage, served
 
 
 #: Memory's questions to each of the owner's plans in a day, at most: past it, memory's work waits for the next day,
@@ -850,12 +980,24 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
     if use and modeldefaults.BY_ID[use].plan_reads:
         given = model
         model, ways = _reader(use, owner, model)
-        if ways:
-            effort = modeldefaults.READS_EFFORT
-        elif not model:
+        if not ways and not model:
             raise NoKey("no plan is signed in and there is no key here for memory to read with")
-        elif model != given:
+        if ways or model != given:
             effort = None
+        if is_reread():
+            from . import reread
+
+            if ways:
+                ways = reread.ways_now(ways)
+                if not ways:
+                    raise PlanBusy("your plans have no more room today for reading old items again")
+            elif free_only():
+                raise PlanBusy("reading old items again on a paid key waits for its owner to start it")
+        if effort is None and not purpose.startswith("layer"):
+            # Reading what an item says takes little thinking, on a plan and on a key alike; a summary of many
+            # items (a layer) is written at its model's own level, which it lost on the plans on 28 December 2026
+            # and was marked lower for (task 182, steps 182-43 and 182-44).
+            effort = modeldefaults.reads_effort(model)
     elif use:
         ways = roads(use, owner, model)
     if effort is None:
@@ -872,21 +1014,36 @@ def generate(*, model: str, instructions: str, text: str, schema: dict, name: st
                                        max_tokens=max_tokens, owner=owner, cache_key=cache_key)
         if got is not None:
             return got
+    # Asked again when the answer cannot be used: once, and never for somebody who waits on a clock of their own.
+    tries = 2 if timeout is None else 1
     timeout = GENERATE_LIMIT if timeout is None else timeout
     plan = bool(ways)
-    try:
-        if plan:
-            parsed, usage, served = _on_a_plan(ways, model, instructions, text, schema, effort or "", use,
-                                               _said(trace, purpose, owner), timeout)
-        else:
-            parsed, usage, served = run(_generate(model, instructions, text, schema, name, effort, max_tokens,
-                                                  _about(trace, purpose, owner), cache_key), timeout)
-    except Exception as exc:
-        if trace is not None:
-            trace.call(kind="generate", purpose=purpose, backend=ways[0] if plan else backend_of(model),
-                       model=model or "", ms=int((time.time() - began) * 1000), items=items, ok=False,
-                       error=f"{type(exc).__name__}: {exc}")
-        raise
+    while True:
+        tries -= 1
+        began = time.time()
+        try:
+            if plan:
+                parsed, usage, served = _on_a_plan(ways, model, instructions, text, schema, effort or "", use,
+                                                   _said(trace, purpose, owner), timeout)
+            else:
+                parsed, usage, served = run(_generate(model, instructions, text, schema, name, effort, max_tokens,
+                                                      _about(trace, purpose, owner), cache_key), timeout)
+            break
+        except Exception as exc:
+            unanswered = isinstance(exc, Unanswered)
+            if trace is not None:
+                spent = exc.usage if unanswered else {}
+                trace.call(kind="generate", purpose=purpose, backend=ways[0] if plan else backend_of(model),
+                           model=model or "", ms=int((time.time() - began) * 1000), items=items, ok=False,
+                           tokens_in=spent.get("input_tokens", 0) + spent.get("cache_read_input_tokens", 0),
+                           tokens_out=spent.get("output_tokens", 0), cost=0.0 if plan else price(spent, model),
+                           error=f"{type(exc).__name__}: {exc}")
+            if not unanswered or exc.why == "refused" or not tries:
+                raise
+            if exc.why == "cut":
+                # It thought its room away: twice the room, and little thinking.
+                max_tokens, effort = max_tokens * 2 + THINKING_ROOM, modeldefaults.reads_effort(model)
+            log.info("Synapse's %s on %s is asked once more: %s", name, model, exc)
     ms, cost = int((time.time() - began) * 1000), 0.0 if plan else price(usage, model)
     if trace is not None:
         trace.call(kind="generate", purpose=purpose,
@@ -1141,6 +1298,8 @@ def _spend(org_id: str, backend: str, usd: float) -> None:
 
 
 def backend_for(purpose: str, settings) -> str:
+    if free_only():
+        return "off"
     if not settings.get("decision_models", False):
         return "off"
     return str(settings.get("dm_" + purpose, "generative"))

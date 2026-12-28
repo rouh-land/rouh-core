@@ -84,6 +84,14 @@ The GIST and claim lines are Synapse's summary of an item and leave out exact de
 You may open or recall at most {extra} more times; after that you must answer. Put the numbers you used in cited. enough_why says in one line why the pack was or was not enough. Plain language, no em dashes."""
 
 
+def _understood(**asked) -> dict:
+    """The search query the model writes; an answer that cannot be used leaves the question as it was asked."""
+    try:
+        return ai.generate(**asked)
+    except ai.Unanswered as exc:
+        return {"why": str(exc)}
+
+
 def _owner(ds):
     return datasets.owner_of(ds)
 
@@ -196,7 +204,7 @@ def run(ds: dict, question: str, *, asker: str | None = None, context_item_id: s
                 ctx_line = ""
                 if ctx:
                     ctx_line = "\nCONTEXT ITEM (the question is asked about it):\n" + tx.compact("c", ctx, raw_chars=1500)
-                got = ai.generate(model=s.answer_model, name="understand", purpose="understand", trace=trace, owner=owner,
+                got = _understood(model=s.answer_model, name="understand", purpose="understand", trace=trace, owner=owner,
                                   items=[ctx["id"]] if ctx else [],
                                   schema=UNDERSTAND_SCHEMA,
                                   instructions=UNDERSTAND_INSTRUCTIONS if map_text else UNDERSTAND_NO_MAP,
