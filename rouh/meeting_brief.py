@@ -718,7 +718,10 @@ def _put(who, name: str, held: dict) -> None:
 
 def made_of(who, key: str) -> dict | None:
     got = _setting(who, MADE).get(key)
-    return got.get("made") if isinstance(got, dict) else None
+    from . import owner
+
+    # One made while a plan was asked without the owner's name filled in (28 December 2026) has it here.
+    return owner.say_all(got.get("made"), who) if isinstance(got, dict) else None
 
 
 def keep_made(who, key: str, made: dict) -> None:

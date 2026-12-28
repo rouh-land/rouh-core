@@ -240,9 +240,10 @@ async def ask(claude_model: str, *, system: str, messages, timeout: float | None
               said: dict | None = None, why: str = "", effort: str = ""):
     """Ask Codex on the ChatGPT plan the question Claude Code could not answer (`why`). Gives back an
     `llm.Answer` with `usage["plan"]` "codex"; raises `llm.Cannot` when Codex cannot answer either."""
-    from . import llm, llmlog
+    from . import llm, llmlog, owner
     from .one_client import OneClient, OneRefused, OneUnavailable
 
+    system, messages = await owner.asked(system, messages, str((said or {}).get("user_id") or ""), use)
     org = str((said or {}).get("org_id") or "") or None
     model = await asyncio.to_thread(model_for, claude_model, org, use)
     effort = effort or (await asyncio.to_thread(llm.standard_effort, model, org) if model else "")

@@ -337,6 +337,20 @@ def say_bytes(body: bytes, who=None) -> bytes:
     return json.dumps(new, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
+#: Asked about this Rouh's own code, whose marks are the code's: filled in, a name would be written into it.
+MARKS_KEPT = ("code_adapt",)
+
+
+async def asked(system: str, messages, user_id: str = "", use: str = ""):
+    """A question's own words and messages with every mark filled in, for the routes that never pass the
+    HTTP clients which do it (`llmlog`): Claude Code and Codex on the owner's own plans."""
+    if use in MARKS_KEPT or not has_marks(system) and OPEN not in str(messages):
+        return system, messages
+    import asyncio
+
+    return tuple(await asyncio.to_thread(say_all, [system, messages], user_id or None))
+
+
 def name_pattern(owner: Owner | None = None, who=None) -> str:
     """A regular expression for how a model's answer names the owner: their name, or "the owner"."""
     found = owner if owner is not None else resolve(who)

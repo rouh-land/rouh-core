@@ -133,7 +133,7 @@ def _label(name: str) -> str:
 def _pattern(names, *, labels=()) -> re.Pattern | None:
     """What finds any of these names in words. A name of two words or more is found however it is
     written; one word only when it is not all in small letters, so a company called Target is not found
-    in "the target". `labels` are names as a domain gives them ("boh"), found as BoH and BOH."""
+    in "the target". `labels` are names as a domain gives them ("hbk"), found as HbK and HBK."""
     many = sorted({re.escape(n) for n in names if len(n.split()) > 1}, key=len, reverse=True)
     one = sorted({re.escape(n) for n in names if len(n.split()) == 1 and len(n) > 2}
                  | {_label(n) for n in labels if len(n) > 2}, key=len, reverse=True)
@@ -160,7 +160,7 @@ class Company:
         return bool(self.found and self.found.search(str(text or "")))
 
     def in_folder(self, folder) -> bool:
-        """Whether a folder on the way to it is the company's own: "work/boh", "clients/bank-of-hawaii"."""
+        """Whether a folder on the way to it is the company's own: "work/hbk", "clients/harbor-bank"."""
         slugs = {re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in self.names + self.labels} - {""}
         return any(re.sub(r"^\d+(-\d+)*\.", "", p) in slugs for p in str(folder or "").lower().split("/"))
 

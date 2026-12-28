@@ -536,6 +536,9 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
     level = effort_for(model, effort if effort not in ("", "none") else "low")
     about = {"purpose": use, **(said or {})}
     said_by = dict(said or {})
+    from . import owner
+
+    system, messages = await owner.asked(system, messages, str(about.get("user_id") or ""), use)
     began = time.time()
     try:
         said = await OneClient(timeout=wait + 30).ask(

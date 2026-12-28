@@ -38,6 +38,10 @@ def kept(who, day: str) -> dict | None:
         brief = json.loads(row.data)
     except (TypeError, ValueError):
         return None
+    from .. import owner
+
+    # Words made while a plan was asked without the owner's name filled in have it here.
+    brief = owner.say_all(brief, who)
     brief["sent_at"] = row.sent_at
     return brief
 
