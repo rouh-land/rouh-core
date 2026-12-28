@@ -33,6 +33,15 @@ rehearses it with a fixed plan and proof (``exact_database``). A failed model ca
 provider's own words (``failure_said``). A Rouh brought to a whole release at once by
 ``rouh-catch-up --stuck`` counts every change up to it as taken (``caught_up``).
 
+**What a Rouh's own features cost an update** (28 December 2026). The owner of a hardly used Rouh asked why its
+updates clashed at all. Its nightly run had: each night adds features to that Rouh's own code, and three things
+then read as clashes, each a question to a model, asked again at every retry and every release. So now
+- a feature with a table of its own leaves the release's migrations exact, and one empty migration joins the
+  two (``own_schema``, ``join_migrations``);
+- two additions at the same place are both kept, the release's first (``_merge_beside``);
+- the same question is asked at most ``MOST_ASKED`` times, and an answer is kept until its change is in (``fit``);
+- what an earlier update left behind counts as shared main's again, never as this Rouh's own (``_settled``).
+
 **Observable.** A walk is driven by a run (``code_update.start_run``), one call of its
 ``update_step`` tool at a time, so its every step is on the run's record as it goes.
 """
@@ -550,19 +559,123 @@ def _tree_without(work: Path, commit: str) -> str:
         return git("commit-tree", tree, "-m", f"{commit[:12]} without its release tooling")
 
 
+def _tree_with(work: Path, tree: str, files: dict) -> str:
+    """`tree` with each of `files` as given: {path: "mode blob", or "" for none}."""
+    wanted = "".join(f"{have or '0 ' + '0' * 40}\t{f}\0" for f, have in files.items())
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index"), "GIT_TERMINAL_PROMPT": "0"}
+        for args, given in ((("read-tree", tree), ""), (("update-index", "-z", "--index-info"), wanted), (("write-tree",), "")):
+            r = subprocess.run(["git", "-c", "safe.directory=*", *args], cwd=str(work), env=env, input=given,
+                               capture_output=True, text=True, timeout=600)
+            if r.returncode:
+                raise u.Refused(f"git {args[0]} failed: {(r.stderr or r.stdout).strip()[-300:]}")
+    return r.stdout.strip()
+
+
+def _have(repo: Path, revision: str, file: str) -> str:
+    """"mode blob" of a file at a revision, "" when it is not there."""
+    got = _blob(repo, revision, file).split()
+    return f"{got[0]} {got[2]}" if len(got) == 3 else ""
+
+
+#: A commit of this Rouh's code that brought released content, by the line each of them carries: a released
+#: change its updates took, a whole release, the protected core's copy of the update step.
+RELEASED_COMMIT = ("^Rouh-master-change:", "^Rouh-release:", "^Rouh-update-step:")
+
+
+def own_commits(work: Path, through: str, *files: str) -> list[str]:
+    """This Rouh's own commits, oldest first: a feature its nightly run built, a change its owner asked for.
+    Never what an update brought, fitted by a model or not, and never the install itself."""
+    r = u._git("log", "--reverse", "--no-merges", "--min-parents=1", "--full-history", "--format=%H", "--invert-grep",
+               *("--grep=" + x for x in RELEASED_COMMIT), "HEAD", "^" + through, "--", *files, cwd=work)
+    if r.returncode:
+        raise u.Refused("this Rouh's own commits could not be read: " + (r.stderr or "").strip()[-300:])
+    return r.stdout.split()
+
+
+def brought_back(work: Path, through: str, f: str) -> bool:
+    """Whether a commit of this Rouh's own put a file back to an earlier version of shared main's: a feature a
+    release took out and its owner wanted again. An update that once left an old version behind went forward."""
+    for commit in own_commits(work, through, f):
+        was, now = (released_in(f, _blob_id(work, c, f)) for c in (commit + "^", commit))
+        if was and now and was != now and _git_ok("merge-base", "--is-ancestor", now, was):
+            return True
+    return False
+
+
+def _settled(work: Path, through: str, release: str, base: str) -> tuple[str, dict]:
+    """This Rouh's code with what is not its own as shared main has it at `through` (`base`): (the tree, {path:
+    "mode blob"} of a file it has already from later than the release).
+
+    What an update left behind is drift, not an edit: a file as shared main once had it, one that went missing,
+    and, on a Rouh that never had a commit of its own, whatever a model once wrote to fit a change. Kept as if it
+    were this Rouh's own, each piece clashed with the next release and was fitted by a model again, for good.
+    With commits of its own, a file a model fitted stays: its own lines may be what it holds. A migration always
+    stays, since the database it made is the one that runs."""
+    ours, later = {}, {}
+    nothing_own = not own_commits(work, through)
+    told = u._git("diff", "--raw", "-z", "--no-abbrev", "--no-renames", base, "HEAD", cwd=work, check=True).stdout.split("\0")
+    for meta, f in zip(told[::2], told[1::2]):
+        _, mode, _, blob, _ = meta.lstrip(":").split()
+        if migration_file(f) or any(f == p or f.startswith(p + "/") for p in TOOLING):
+            continue
+        here = "" if set(blob) == {"0"} else blob
+        came = "" if brought_back(work, through, f) else released_in(f, here)
+        if came and not _git_ok("merge-base", "--is-ancestor", came, release):
+            later[f] = f"{mode} {here}"
+        elif came or nothing_own or (not here and not own_commits(work, through, f)):
+            ours[f] = _have(work, base, f)
+    return _tree_with(work, "HEAD", {**ours, **{f: _have(work, base, f) for f in later}}), later
+
+
+def _fit_file(work: Path, f: str, through: str, base: str, ours: str, theirs: str) -> str:
+    """"mode blob" of one file whose lines git calls a clash, fitted with no model, or "" when they truly are one:
+    both sides' additions kept (`_merge`), else this Rouh's own commits of it laid over the release's file one by
+    one, every one of them or none. That second way leaves behind what an earlier fit wrote and keeps all this
+    Rouh's owner has."""
+    b, h, t = (_have(work, x, f) for x in (base, ours, theirs))
+    if not (b and h and t and b.split()[0] == h.split()[0] == t.split()[0]) or migration_file(f):
+        return ""
+    mode = t.split()[0]
+
+    def blob(data: bytes) -> str:
+        r = subprocess.run(["git", "-c", "safe.directory=*", "hash-object", "-w", "--stdin"], cwd=str(work), input=data,
+                           capture_output=True, timeout=120)
+        return r.stdout.decode().strip()
+
+    if opaque(work, ours, f) or opaque(work, theirs, f):
+        merged = _merge_fine(work, h.split()[1], b.split()[1], t.split()[1], f)
+        return f"{mode} {blob(merged)}" if merged is not None else ""
+    merged = _merge(work, h.split()[1], b.split()[1], t.split()[1], f)
+    if merged is not None:
+        return f"{mode} {blob(merged)}"
+    now, own = t.split()[1], own_commits(work, through, f)
+    for commit in own:
+        before, after = _blob_id(work, commit + "^", f), _blob_id(work, commit, f)
+        merged = _merge(work, now, before, after, f) if before and after else None
+        if merged is None:
+            return ""
+        now = blob(merged)
+    return f"{mode} {now}" if own else ""
+
+
 def whole_merge(work: Path, through: str, release: str) -> tuple[str, list[str]]:
     """git's merge of the release into this Rouh's code, from shared main at `through`: (the merged
-    tree, []) when nothing of its own clashes, else ("", the files where its own lines clash)."""
-    head = _git("rev-parse", "HEAD", cwd=work)
+    tree, []) when nothing of its own clashes, else ("", the files where its own lines clash). What is not
+    this Rouh's own counts as shared main's (`_settled`), and two additions at one place are no clash (`_fit_file`)."""
     base, theirs = _tree_without(work, through), _tree_without(work, release)
+    tree, later = _settled(work, through, release, base)
+    ours = _git("commit-tree", tree, "-p", "HEAD", "-m", "this Rouh's code, what is not its own as released", cwd=work)
     r = u._git("merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={base}",
-               theirs, head, cwd=work)
+               theirs, ours, cwd=work)
     lines = r.stdout.splitlines()
-    if r.returncode == 0 and lines:
-        return lines[0].strip(), []
-    if r.returncode == 1:
-        return "", sorted({f for f in lines[1:] if f.strip()})
-    raise u.Refused("git could not merge the release: " + (r.stderr or r.stdout).strip()[-300:])
+    if r.returncode not in (0, 1) or not lines:
+        raise u.Refused("git could not merge the release: " + (r.stderr or r.stdout).strip()[-300:])
+    clashes = sorted({f for f in lines[1:] if f.strip()}) if r.returncode else []
+    fitted = {f: _fit_file(work, f, through, base, ours, theirs) for f in clashes}
+    if not all(fitted.values()):
+        return "", [f for f in clashes if not fitted[f]]
+    return (_tree_with(work, lines[0].strip(), {**fitted, **later}) if fitted or later else lines[0].strip()), []
 
 
 def whole_release(doc: dict, rel: dict, by: str, work: Path) -> bool:
@@ -572,19 +685,22 @@ def whole_release(doc: dict, rel: dict, by: str, work: Path) -> bool:
     rows = [r for r in doc["changes"] if r.get("status") not in TAKEN]
     tried = doc.get("whole_release") or {}
     through = doc.get("through") or doc.get("installed") or ""
-    # One change alone is prepared by itself, with its own proof or rehearsal (`take_all`).
-    if len(rows) < 2 or tried.get("release") == commit or not through or any(was_put_back(r) for r in rows):
+    start = _git("rev-parse", "HEAD", cwd=work)
+    # Tried on this very code already; one that was refused before this Rouh's code moved on is tried again.
+    if not rows or (tried.get("release") == commit and tried.get("start") == start) or not through or \
+            any(was_put_back(r) for r in rows):
         return False
     if u._git("merge-base", "--is-ancestor", through, commit, cwd=work).returncode:
         return False
+    if len(rows) == 1 and not sort_files(rows[0], work)["clash"]:
+        return False  # One change alone is prepared by itself, with its own proof or rehearsal (`take_all`).
 
     def no(why: str) -> bool:
-        doc["whole_release"] = {"release": commit, "at": time.time(), "why": why[:600]}
+        doc["whole_release"] = {"release": commit, "start": start, "at": time.time(), "why": why[:600]}
         save(doc)
         u.log.info("update: the changes to %s are prepared one by one: %s", commit[:12], why[:300])
         return False
 
-    start = _git("rev-parse", "HEAD", cwd=work)
     own_db = next((r for r in rows if r.get("database")), None)
     if own_db is not None and (own_schema({"parent": through}, work) or any(_refused_here(r, start) for r in rows)):
         # Its migrations are not shared main's own: a database change is fitted to its schema by the
@@ -592,7 +708,7 @@ def whole_release(doc: dict, rel: dict, by: str, work: Path) -> bool:
         # are held against shared main's there, never against main's where a later change starts: until
         # 25 December 2026 they were, so a release with two database changes always read as a schema of
         # this Rouh's own (the second's start already has the first's migration).
-        return no(f"this Rouh has migrations of its own, which “{own_db['purpose'][:120]}” must be fitted to")
+        return no(f"this Rouh's migrations are not shared main's, and “{own_db['purpose'][:120]}” must be fitted to them")
     try:
         tree, clashes = whole_merge(work, through, commit)
     except u.Refused as exc:
@@ -643,6 +759,10 @@ def hand_over(doc: dict, rows: list[dict], entries: list[dict], rel: dict, by: s
         u._git("clean", "-fdq", cwd=work, check=True)
         u._git("read-tree", "-u", "--reset", tree, cwd=work, check=True)
         rows[-1].pop("fitted", None)
+        joined_by = join_migrations(work, rel["commit"])
+        if joined_by and "joined to the release's" not in entries[-1]["reason"]:
+            entries[-1] = {**entries[-1], "reason": entries[-1]["reason"] + " This Rouh's own migrations joined to the "
+                           "release's by " + ", ".join(Path(f).name for f in joined_by) + "."}
         kept: dict = {}
         if fits:
             fitted, kept = _fit_whole(rows, work, rel["commit"], NOT_EXPANDED in fits, sorted(changed))
@@ -930,7 +1050,101 @@ def _merge(work: Path, here: str, base: str, theirs: str, name: str = "") -> byt
                        cwd=str(work), capture_output=True, timeout=120)
     if r.returncode == 0:
         return r.stdout
-    return _merge_fine(work, here, base, theirs, name)
+    fine = _merge_fine(work, here, base, theirs, name)
+    return fine if fine is not None else _merge_beside(work, here, base, theirs, name)
+
+
+#: What one side of a clash adds, by name: a function, a class, a constant, or a key of a table.
+ADDED_NAME = re.compile(rb"(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function\*?|const|let|var)\s+([A-Za-z_$][\w$]*)"
+                        rb"|[\"']?([A-Za-z_$][\w$.-]*)[\"']?\s*[:=](?![:=])")
+MARKER = re.compile(rb"^(?:<{7}|\|{7}|={7}|>{7})(?:\s|$)", re.M)
+
+
+def _added_names(block: bytes) -> set:
+    """The names a block of added lines gives at its outermost level."""
+    lines = [x for x in block.splitlines() if x.strip()]
+    outer = min((len(x) - len(x.lstrip()) for x in lines), default=0)
+    found = (ADDED_NAME.match(x.lstrip()) for x in lines if len(x) - len(x.lstrip()) == outer)
+    return {m.group(1) or m.group(2) for m in found if m}
+
+
+def _beside(here: bytes, base: bytes, theirs: bytes) -> bytes | None:
+    """One clash in which one side only added whole lines and left the others as they were: both sides, the
+    release's addition first. None when both changed the same line, or both added a thing of the same name."""
+    if not base:
+        return None if _added_names(here) & _added_names(theirs) else theirs + here
+    for adds, other in ((here, theirs), (theirs, here)):
+        # An empty side took these lines out: what was added among them has lost its place.
+        if other and len(adds) > len(base) and (adds.startswith(base) or adds.endswith(base)):
+            before, after = (b"", adds[len(base):]) if adds.startswith(base) else (adds[:-len(base)], b"")
+            return None if _added_names(before + after) & (_added_names(other) - _added_names(base)) \
+                else before + other + after
+    return None
+
+
+def _merge_beside(work: Path, here: str, base: str, theirs: str, name: str = "") -> bytes | None:
+    """A three-way merge of one file's blobs where a clash is only two additions at the same place, or an
+    addition right beside a line the other side changed: both are kept. None for any other clash.
+
+    git calls it a clash when two sides add lines at one place, though neither touched a line of the other.
+    Rouh is built by adding: a feature's page is one more line of urls.py, its script goes at the end of a
+    module, its styles at the end of a sheet. So a Rouh whose nightly run had added one feature clashed with
+    nearly every release, in lines its owner never saw, and each clash was a question to a model (28 December
+    2026, of a Rouh hardly used: "why would there be so many clashes if they haven't really changed anything?").
+    The whole result must still read as a file of its kind, and the protected core checks it like any other."""
+    blobs = [_bytes(work, "cat-file", "blob", b) for b in (here, base, theirs)]
+    if any(b"\0" in b or MARKER.search(b) for b in blobs):
+        return None
+    r = subprocess.run(["git", "-c", "safe.directory=*", "merge-file", "--object-id", "-p", "-q", "--diff3", "-L", "here",
+                        "-L", "base", "-L", "theirs", here, base, theirs], cwd=str(work), capture_output=True, timeout=120)
+    if not 0 < r.returncode < 128:
+        return None
+    out, at = [], 0
+    for m in CLASH.finditer(r.stdout):
+        fitted = _beside(*m.groups())
+        if fitted is None:
+            fitted = _fine_clash(*m.groups())
+        if fitted is None:
+            return None
+        out += [r.stdout[at:m.start()], fitted]
+        at = m.end()
+    merged = b"".join([*out, r.stdout[at:]])
+    return merged if not MARKER.search(merged) and _reads(merged, name, *blobs) else None
+
+
+def _fine_clash(*sides: bytes) -> bytes | None:
+    """One clash whose sides changed different clauses of the same lines (`_merge_fine`), or None."""
+    r = _clauses([FINE_CUT.sub(FINE_MARK, s) for s in sides])
+    return r.stdout.replace(FINE_MARK, b"") if r.returncode == 0 else None
+
+
+def _reads(data: bytes, name: str, here: bytes, base: bytes, theirs: bytes) -> bool:
+    """Whether a merged file is still a file of its kind. One of a kind nothing here can read must at least
+    close every bracket, as the release's does."""
+    try:
+        if name.endswith(".py"):
+            compile(data, name, "exec")
+            return True
+        if name.endswith(".json"):
+            json.loads(data)
+            return True
+    except (SyntaxError, ValueError):
+        return False
+    node = shutil.which("node") if name.endswith((".js", ".mjs")) else None
+    if node:
+        with tempfile.TemporaryDirectory(prefix="rouh-merge-") as tmp:
+            module = re.search(rb"^(?:import|export)\b", data, re.M)
+            path = Path(tmp) / ("merged.mjs" if module else "merged.cjs")
+            path.write_bytes(data)
+            return subprocess.run([node, "--check", str(path)], capture_output=True, timeout=120).returncode == 0
+    if name.endswith((".md", ".txt")):
+        return True
+
+    def left_open(x: bytes) -> list[int]:
+        return [x.count(a) - x.count(b) for a, b in ((b"{", b"}"), (b"(", b")"), (b"[", b"]"))]
+
+    return all(d == (h + t - b if t or h or b else 0) for d, h, b, t in
+               zip(left_open(data), left_open(here), left_open(base), left_open(theirs)))
 
 
 #: Where `_merge_fine` cuts a line: after a clause (", ", "; "), a sentence (". "), an opening bracket
@@ -1060,6 +1274,9 @@ def _merge_json(blobs: list, name: str) -> bytes | None:
                 if v is not gone:
                     out.append(v)
             return out
+        if all(isinstance(x, list) and all(isinstance(i, str) for i in x) and len(set(x)) == len(x) for x in (b, h, t)):
+            # A list of names (a gene's files): each side's own additions and removals.
+            return [i for i in t if i in h or i not in b] + [i for i in h if i not in t and i not in b]
         if key in STAMPS and not isinstance(t, (dict, list)) and t is not gone:
             return t
         raise _Clash(key)
@@ -1070,6 +1287,18 @@ def _merge_json(blobs: list, name: str) -> bytes | None:
         return None
     indent, ascii_, end = layout
     return (json.dumps(merged, indent=indent, ensure_ascii=ascii_) + end).encode("utf-8")
+
+
+def _clauses(sides: list) -> subprocess.CompletedProcess:
+    """git's merge of three texts, this Rouh's, the change's start and its end, each cut at its clauses."""
+    with tempfile.TemporaryDirectory(prefix="rouh-merge-") as folder:
+        paths = []
+        for label, data in zip(("here", "base", "theirs"), sides):
+            path = Path(folder) / label
+            path.write_bytes(data)
+            paths.append(str(path))
+        return subprocess.run(["git", "merge-file", "-p", "-q", "--diff3", "-L", "here", "-L", "base", "-L", "theirs",
+                               *paths], capture_output=True, timeout=120)
 
 
 def _merge_fine(work: Path, here: str, base: str, theirs: str, name: str = "") -> bytes | None:
@@ -1095,17 +1324,7 @@ def _merge_fine(work: Path, here: str, base: str, theirs: str, name: str = "") -
         except UnicodeDecodeError:
             return None
         blobs.append(FINE_CUT.sub(FINE_MARK, data))
-    folder = Path(tempfile.mkdtemp(prefix="rouh-merge-"))
-    try:
-        paths = []
-        for label, data in zip(("here", "base", "theirs"), blobs):
-            path = folder / label
-            path.write_bytes(data)
-            paths.append(str(path))
-        r = subprocess.run(["git", "merge-file", "-p", "-q", "--diff3", "-L", "here", "-L", "base", "-L", "theirs",
-                            *paths], capture_output=True, timeout=120)
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+    r = _clauses(blobs)
     out = r.stdout if r.returncode == 0 else _names_only(r.stdout, *blobs) if r.returncode > 0 else None
     if out is None:
         return _merge_json(blobs, name) if name.endswith(".json") else None
@@ -1350,9 +1569,14 @@ def fit_keep(row: dict, work: Path, copied: dict, tables: list[str]) -> tuple[di
 
 
 def own_schema(row: dict, work: Path) -> bool:
-    """Whether this Rouh's migrations differ from shared main's where the change starts: one of its
-    own, or one changed. Then a database change must be fitted to this Rouh's schema by the adapting
-    job; otherwise its migrations are shared main's own and are copied exactly."""
+    """Whether this Rouh lacks a migration shared main has where the change starts, or has it changed.
+    Then a database change must be fitted to this Rouh's schema by the adapting job; otherwise the
+    release's migrations are copied exactly.
+
+    A migration this Rouh has besides them, of a feature of its own, is no such difference: it makes its own
+    tables, the release's run beside it (`join_migrations`), and the protected core still rehearses every one
+    of them on a full copy of the database. Until 28 December 2026 it was, so one feature with a table of its
+    own sent every later database change of every release to a model, for good."""
     fitted = fitted_migrations()
 
     def migrations(repo: Path, rev: str, own: bool) -> set:
@@ -1364,7 +1588,35 @@ def own_schema(row: dict, work: Path) -> bool:
                 # (`expand_migration`) is still the release's for the schema's lineage.
                 out.add((path, fitted.get(path, meta.split()[2]) if own else meta.split()[2]))
         return out
-    return migrations(work, "HEAD", True) != migrations(master_repo(), row["parent"], False)
+    return not migrations(master_repo(), row["parent"], False) <= migrations(work, "HEAD", True)
+
+
+#: A migration names the one before it like this, in its dependencies.
+MIGRATION_DEP = re.compile(r"""\(\s*["'](\w+)["']\s*,\s*["'](\w+)["']\s*\)""")
+
+
+def join_migrations(work: Path, release: str) -> list[str]:
+    """A migration of this Rouh's own and the release's newest both follow the same earlier one: Django
+    refuses to migrate a database with two last migrations. Each such app of `work` gets one more, which
+    follows both and changes nothing, as Django's own `makemigrations --merge` writes it. The files made."""
+    made = []
+    for folder in sorted({str(Path(f).parent) for f in _git("ls-files", "--", "*/migrations/*.py", cwd=work).splitlines()
+                          if not test_file(f)}):
+        texts = {p.stem: p.read_text(errors="replace") for p in (work / folder).glob("*.py") if p.stem[:4].isdigit()}
+        app = Path(folder).parent.name
+        followed = {n for text in texts.values() for label, n in MIGRATION_DEP.findall(text) if label == app}
+        last = sorted(set(texts) - followed)
+        if len(last) < 2 or all(_blob(work, release, f"{folder}/{n}.py") for n in last):
+            continue
+        name = f"{max(int(n[:4]) for n in texts) + 1:04d}_own_and_released"
+        after = "".join(f'        ("{app}", "{n}"),\n' for n in last)
+        path = work / folder / f"{name}.py"
+        path.write_text('"""Joins this Rouh\'s own migrations to the release\'s: it follows both and changes nothing."""\n'
+                        "from django.db import migrations\n\n\nclass Migration(migrations.Migration):\n\n"
+                        f"    dependencies = [\n{after}    ]\n\n    operations = []\n")
+        u._git("add", "--", f"{folder}/{name}.py", cwd=work, check=True)
+        made.append(f"{folder}/{name}.py")
+    return made
 
 
 _RELEASED: dict = {}
@@ -1420,7 +1672,8 @@ def sort_files(row: dict, work: Path) -> dict:
                                          _refused_here(row, _START[0] if _START else _git("rev-parse", "HEAD", cwd=work)))
     for f in row["files"]:
         base, here, theirs = (_blob(master, row["parent"], f), _blob(work, "HEAD", f), _blob(master, row["master"], f))
-        came = released_in(f, here.split()[2]) if here and here not in (base, theirs) else ""
+        came = released_in(f, here.split()[2]) if here and here not in (base, theirs) \
+            and not brought_back(work, row["parent"], f) else ""
         if here and here != theirs and _END and here == _blob(master, _END[0], f):
             # Already the release's own final version (the protected core's update step brings its
             # files so): every change before it is in it.
@@ -1631,7 +1884,7 @@ def _path(work: Path, name: str) -> Path:
     resolved, root = p.resolve(), work.resolve()
     if not name or name.startswith("-") or ".git" in Path(name).parts or not resolved.is_relative_to(root) \
             or ".git" in resolved.relative_to(root).parts:
-        raise u.Refused("The adapting job proposed a file outside its checkout.")
+        raise Unusable("The adapting job proposed a file outside its checkout.")
     return p
 
 
@@ -1649,7 +1902,7 @@ def inspect_code(row: dict, work: Path, requests: list) -> list[dict]:
         elif side == "diff":
             content = _git("diff", "--no-ext-diff", row["parent"], row["master"], "--", name)
         else:
-            raise u.Refused("The adapting job requested an unknown source of code.")
+            raise Unusable("The adapting job requested an unknown source of code.")
         lines = content.splitlines()
         start = max(0, int(request.get("start", 1)) - 1)
         if request.get("find"):
@@ -1688,6 +1941,90 @@ def read_plan(text: str) -> dict | None:
     return found
 
 
+#: The most a model is asked to fit one change to the very same lines of this Rouh, over every try and release.
+MOST_ASKED = 3
+
+
+class Unusable(u.Refused):
+    """A model answered, and its answer could not be used."""
+
+
+def _question(row: dict, work: Path, files: list[str]) -> str:
+    """What a question to the adapting job is about: the change, and this Rouh's own version of each file it must
+    fit. The rest of this Rouh's code may move on (a night's feature, the update step) without making it new."""
+    return hashlib.sha256(json.dumps([row["master"], [(f, _blob_id(work, "HEAD", f)) for f in sorted(files)]]).encode()).hexdigest()
+
+
+def _asked(row: dict, key: str, said: str) -> None:
+    """Writes down that an answer to this question did not do, and why."""
+    was = row.get("asked") or {}
+    row["asked"] = {"key": key, "times": (int(was.get("times") or 0) if was.get("key") == key else 0) + 1,
+                    "said": said[:1200], "at": time.time()}
+    row.pop("answer", None)
+
+
+def _answers(row: dict) -> str:
+    return "refs/rouh/answers/" + row["master"][:16]
+
+
+def _keep_answer(row: dict, key: str, plan: dict, before: str, work: Path) -> None:
+    """A model's fit of one change, kept: each file it wrote, as it was before and after. An update starts from the
+    beginning whenever this Rouh's code moved on or a newer release came, and each time asked it all again."""
+    u._git("add", "-A", cwd=work, check=True)
+    after = _git("write-tree", cwd=work)
+    held = _git("commit-tree", after, "-m", "The fit of " + row["master"], cwd=work)
+    u._git("fetch", "-q", str(work), f"+{held}:{_answers(row)}", cwd=master_repo(), check=True)
+    names = u._git("diff", "--name-only", "-z", "--no-renames", before, after, cwd=work, check=True).stdout.split("\0")
+    row["answer"] = {"key": key, "commit": held, "files": {f: [_blob_id(work, before, f), _blob_id(work, after, f)] for f in names if f},
+                     "plan": {k: plan.get(k) for k in ("reason", "proof", "not_applicable", "database_plan", "model")}}
+
+
+def _kept_answer(row: dict, key: str, before: str, work: Path) -> dict | None:
+    """The kept fit put in place in `work`, when every file it wrote is still as it found it; else None."""
+    held = row.get("answer") or {}
+    if held.get("key") != key or any(_blob_id(work, before, f) != was for f, (was, _) in held["files"].items()) or \
+            u._git("fetch", "-q", str(master_repo()), _answers(row), cwd=work).returncode:
+        return None
+    for f, (_, now) in held["files"].items():
+        if now:
+            u._git("restore", "--source=" + held["commit"], "--staged", "--worktree", "--", f, cwd=work, check=True)
+        else:
+            u._git("rm", "-q", "-f", "--ignore-unmatch", "--", f, cwd=work, check=True)
+    return dict(held["plan"])
+
+
+def _forget_answer(row: dict) -> None:
+    """The change is in: what was asked of it is over."""
+    row.pop("asked", None)
+    if row.pop("answer", None):
+        u._git("update-ref", "-d", _answers(row), cwd=master_repo())
+
+
+def fit(row: dict, view: dict, work: Path, feedback: str = "") -> dict:
+    """The adapting job's answer for one change, never asked the same thing twice (28 December 2026: a Rouh
+    whose change could not be fitted asked the same question at every retry and every release, several a day)."""
+    key = _question(row, work, view["to_adapt"])
+    u._git("add", "-A", cwd=work, check=True)
+    before = _git("write-tree", cwd=work)
+    asked = row.get("asked") or {}
+    if feedback:
+        _asked(row, key, feedback)
+    elif (got := _kept_answer(row, key, before, work)) is not None:
+        return got
+    elif asked.get("key") == key:
+        feedback = asked["said"]
+    if (row.get("asked") or {}).get("key") == key and row["asked"]["times"] >= MOST_ASKED:
+        raise u.Refused(f"A model was asked {MOST_ASKED} times to fit this change to this Rouh's own lines, and it is not asked "
+                        "the same again. The last answer did not do: " + row["asked"]["said"][:500])
+    try:
+        plan = adapt(view, work, feedback)
+    except Unusable as exc:
+        _asked(row, key, str(exc))
+        raise
+    _keep_answer(row, key, plan, before, work)
+    return plan
+
+
 def adapt(row: dict, work: Path, feedback: str = "") -> dict:
     """One bounded planning/build pass; all tests and the migration gate run in the core afterwards."""
     org = _org()
@@ -1706,19 +2043,19 @@ def adapt(row: dict, work: Path, feedback: str = "") -> dict:
             raise u.Refused("needs a frontier model")
         plan = read_plan(answer.text)
         if plan is None:
-            raise u.Refused("The adapting job returned no readable plan.")
+            raise Unusable("The adapting job returned no readable plan.")
         if not plan.get("inspect"):
             break
         context["inspection"] = inspect_code(row, work, plan["inspect"])
         context["inspection_notes"] = str(plan.get("inspection_notes") or "")[:8000]
     else:
-        raise u.Refused("The adapting job needs more time to inspect this change; it will be tried again.")
+        raise Unusable("The adapting job needs more time to inspect this change; it will be tried again.")
     if plan.get("waiting"):
         if isinstance(plan.get("depends_on"), list):
             row["depends_on"] = list(set(row["depends_on"] + [str(x) for x in plan["depends_on"]]))
-        raise u.Refused(str(plan["waiting"])[:600])
+        raise Unusable(str(plan["waiting"])[:600])
     if not plan.get("reason") or not plan.get("proof") or not isinstance(plan.get("files", {}), dict):
-        raise u.Refused("The adapting job left out its implementation, reasoning or master's change checks.")
+        raise Unusable("The adapting job left out its implementation, reasoning or master's change checks.")
     for name, content in plan.get("files", {}).items():
         path = _path(work, name)
         if content is None:
@@ -1726,18 +2063,18 @@ def adapt(row: dict, work: Path, feedback: str = "") -> dict:
                 path.unlink()
         elif isinstance(content, str):
             if (context.get("local_file_info", {}).get(name) or {}).get("complete") is False:
-                raise u.Refused("The adapting job must use exact edits for a file it only read in parts: " + name)
+                raise Unusable("The adapting job must use exact edits for a file it only read in parts: " + name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
         else:
-            raise u.Refused("The adapting job returned a file with no usable content.")
+            raise Unusable("The adapting job returned a file with no usable content.")
     for name, edits in plan.get("edits", {}).items():
         path = _path(work, name)
-        content = path.read_text()
+        content = path.read_text() if path.is_file() else ""
         for edit in edits:
-            before, after = edit["before"], edit["after"]
+            before, after = str(edit.get("before") or ""), str(edit.get("after") or "")
             if not before or content.count(before) != 1:
-                raise u.Refused("The adapting job's edit did not identify exactly one place in " + name + ".")
+                raise Unusable("The adapting job's edit did not identify exactly one place in " + name + ".")
             content = content.replace(before, after, 1)
         path.write_text(content)
     plan["model"] = answer.model
@@ -1955,6 +2292,7 @@ def finish(pending: dict, point: dict, start: str = "") -> None:
                 {"status": pending.get("change_status") or "copied", "reason": pending.get("reason") or ""}
             row.update(**how, local=pending["commit"], point=point.get("n"), release=pending.get("release"),
                        at=time.time(), put_back=None, blocked_by=None)
+            _forget_answer(row)
     through = doc["installed"]
     for row in doc["changes"]:
         if row.get("status") not in TAKEN:
@@ -2020,6 +2358,12 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
     exact_db = bool(row["database"]) and git_only and not _refused_here(row, start) \
         and not any(migration_file(f) for f in sort["merged"]) and not own_schema(row, work)
     needs_model = bool(sort["clash"]) or (row["database"] and not exact_db) or (row["security"] and not git_only)
+    if sort["clash"] and not _refused_here(row, start) and not own_commits(work, row["parent"]):
+        # The release as it is, or not yet: there is nothing here to fit it to. (A database whose rows the
+        # release's migration could not take is its owner's own, and is still fitted.)
+        why = str((ledger().get("whole_release") or {}).get("why") or "")
+        raise u.Refused("The release did not go in as it is, and this Rouh has no change of its own for a model to fit it to"
+                        + (": " + why[:400] if why else "."))
     u._step(("adapting" if sort["clash"] else "checking" if needs_model else "copying") + ": " + row["purpose"])
     copied = copy_exact(row, work, sort["exact"])
     for f, data in sort["merged"].items():
@@ -2030,7 +2374,7 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
         model_pick()
         view = {**row, "files": sort["clash"], "all_files": row["files"], "to_adapt": sort["clash"],
                 "in_place_exact": sorted(copied), "in_place_merged": sorted(sort["merged"])}
-        plan = adapt(view, work, feedback)
+        plan = fit(row, view, work, feedback)
         row["depends_on"] = view.get("depends_on", row.get("depends_on", []))
         check_exact(work, copied)
         entry.update(security=bool(row["security"]), proof=str(plan.get("proof") or ""),
@@ -2108,6 +2452,7 @@ def take_all(doc: dict, rel: dict, by: str, work: Path, since: float) -> dict | 
             for row, entry in zip(rows, entries):
                 row.update(status="copied", local=start, point=None, at=time.time(), reason=entry["reason"],
                            release=rel["commit"], put_back=None, blocked_by=None)
+                _forget_answer(row)
             doc.pop("prepared", None)
             doc["through"] = _through(doc)
             save(doc)
@@ -2136,7 +2481,8 @@ def take_all(doc: dict, rel: dict, by: str, work: Path, since: float) -> dict | 
             # What was prepared did not pass as it is: the next try starts afresh.
             doc.pop("prepared", None)
             return _not_taken(doc, blamed, "The release did not pass its checks here: " + refused)
-        told = {e["master"]: refused for e in entries[at:] if e.get("model")} | {rows[at]["master"]: refused}
+        # The change whose proof failed is asked again; when nothing says which, every one a model wrote from there.
+        told = {rows[at]["master"]: refused} | ({} if named else {e["master"]: refused for e in entries[at:] if e.get("model")})
         entries = entries[:at]
         u._git("reset", "--hard", entries[-1]["commit"] if entries else start, cwd=work, check=True)
         u._git("clean", "-fdq", cwd=work, check=True)
