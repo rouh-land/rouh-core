@@ -311,6 +311,11 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
+  // Rouh Mobile's sign-in on a phone Rouh does not know yet (`devicespage.js`): asked by the web view itself, never
+  // from here. Android's web view leaves the app's name out of what a worker asks, so the server (`phone_here` in
+  // `rouh/web/mobile.py`) took it for a browser, and signing in a second time on an Android phone never finished.
+  if (req.mode === 'navigate' && url.searchParams.get('pair') === 'phone') return;
+
   // The page, at any of its addresses: the network first, and the person's own copy of it
   // when there is none.
   if (req.mode === 'navigate' && !NEVER.test(path)) {
