@@ -6,6 +6,59 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.35.1 - 28 December 2026
+
+Commit `ed05ae32d566`.
+
+- Rouh can write on Telegram to a linked contact when its owner asks, its bot's key survives a restore, and a bot that is gone is said once
+- Synapse: the whole items' shorter claims are taken out again, since they did not help
+
+## Rouh 1.35.0 - 28 December 2026
+
+Commit `f955f5836844`. Changes the database: a Rouh saves a copy of it first.
+
+- Something picked in Search on a phone stays on the screen, and Tasks, Projects and Runs list their latest before a word is typed
+- Search's readings say why each is small
+- Search's design notes say how it answers with every letter
+- Search answers with every letter, from what the page holds, and the whole answer follows in a tenth of a second or so
+- The memory test calls an idea slower or faster only when it is more than chance
+
+## Rouh 1.34.2 - 28 December 2026
+
+Commit `e5e1122361cc`.
+
+- Synapse: an item handed with its own words can keep only its nearest claims (off until measured)
+- The memory test's worker can use its tools from its first second
+
+## Rouh 1.34.1 - 28 December 2026
+
+Commit `cc5748ffa2f2`.
+
+- Memory's test and its readings no longer wait for each other: each plan has its own two places
+- The memory test carries on half a minute after a restart, not three minutes
+- Birthdays moves under Other and becomes greeting cards, and one word of a message is changed by pressing it
+- The memory test's old "cannot measure in the containers" stop is gone, and the lists say how a night works now
+
+## Rouh 1.34.0 - 28 December 2026
+
+Commit `9e7f3564086f`. Changes an installation's settings.
+
+- A memory search never waits for the average passage length
+- The nightly memory test tries, measures and keeps or discards one idea a night again
+- The stack test's Rouh has a changed migration again, so a database change still needs fitting there
+- A question asked on the owner's Claude or ChatGPT plan has the owner's name in it, and kept briefs show it
+- What to raise says what to do before a meeting, what to raise with whom, and where each point comes from
+- Memory never keeps a cut-off answer as a reading, works on an Anthropic key alone, and reads its old blank items again
+- Memory's reading and other quick background work run on the owner's own plans, and a busy worker no longer sends a chat to the paid key
+- A Rouh's own features no longer make its updates clash, and a model is never asked the same question again and again
+
+## Rouh 1.33.13 - 28 December 2026
+
+Commit `e27a65d1c5ae`.
+
+- Fitting a release to a Rouh's own changes runs on the owner's Claude or ChatGPT plan, never a paid key
+- Changelog: Rouh 1.33.12 [skip ci]
+
 ## Rouh 1.33.12 - 28 December 2026
 
 Commit `4d45c2b5f173`.
