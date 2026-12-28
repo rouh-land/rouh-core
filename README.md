@@ -85,7 +85,7 @@ It became more complex than I wished, and more powerful than anything I have fou
 <tr>
 <td width="33%" valign="top">
 <h3>⏰ Works on its own</h3>
-<ul><li>A morning brief of your day</li><li>Clockwork: reminders, and work it does at a set time</li><li>Heartbeat: it checks in on its own and notices what needs you</li><li>Goals: what you want to reach next, planned as steps</li><li>Quests: long-term projects it keeps moving on its own, day after day</li><li>Acts on webhooks (signals from other services); watches mail and Slack for promises</li></ul>
+<ul><li>A morning brief of your day</li><li>Clockwork: reminders, and work it does at a set time</li><li>Heartbeat: it checks in on its own and notices what needs you</li><li>Goals: what you want to reach next, planned as steps</li><li>Quests: long-term projects it keeps moving on its own, day after day</li><li>Hears from Gmail, Stripe and your chat apps the moment something happens; watches mail and Slack for promises</li></ul>
 </td>
 <td width="33%" valign="top">
 <h3>💭 Thoughts & boxes</h3>
@@ -131,7 +131,7 @@ It became more complex than I wished, and more powerful than anything I have fou
 
 The full list, kept up to date: [rouh.land/features](https://rouh.land/features/).
 
-How it stands next to OpenClaw, Hermes, Claude, ChatGPT and 7 more, feature by feature: [rouh.land/compare](https://rouh.land/compare/).
+How it stands next to OpenClaw, Hermes, Claude, ChatGPT and 8 more, feature by feature: [rouh.land/compare](https://rouh.land/compare/).
 
 ## Quick start
 
@@ -139,6 +139,19 @@ How it stands next to OpenClaw, Hermes, Claude, ChatGPT and 7 more, feature by f
 
 ```bash
 curl -fsSL https://rouh.land/install.sh | sh
+```
+
+**Linux, with Claude Code or Codex:** paste this into it on that machine. It says what will change and waits for your yes.
+
+```text
+Install Rouh on this Linux machine for me.
+
+1. Read https://rouh.land/docs/ first. Download https://rouh.land/install.sh, read it, and tell me in three lines what it will change here. Wait for my yes.
+2. Check that this machine meets the needs in the docs. If it does not, say what is missing and stop.
+3. Do not stop, remove or change anything that already runs here without asking me.
+4. Run the installer with --yes --no-setup, as my own user, not as root. Wait for it to end, about five minutes. If it needs my password, stop and give me the one command to run in my own terminal.
+5. Never ask me for an API key or a password, and never print one. I will run "rouh setup" myself, in a new terminal, and type them there.
+6. Check that http://127.0.0.1:8420 answers (401 is right before setup). Then tell me that address, and how to stop Rouh (docker compose -p rouh stop), start it again (docker compose -p rouh start) and remove it (rouh uninstall).
 ```
 
 **Mac:** download Rouh for Mac from [rouh.land/start](https://rouh.land/start/), drag it into Applications and press **Set up Rouh**.
