@@ -20,7 +20,7 @@ arrives, so nothing here is asked once for each row: `rouh/finding.py` finds and
 reads, and what each row is numbered by, belongs to and opens is read for all of
 them together. A search a later letter has replaced stops (`dropped`).
 
-**Nothing is indexed here.** The words already exist: a chat is its messages,
+**Nothing is copied here.** The words already exist: a chat is its messages,
 a run is its brief and the line it is showing, an artifact is the body of its
 head version, and a project and a task are the files in their folders, which
 `objecttree.reindex` already keeps in the derived content index the object

@@ -1197,15 +1197,21 @@ pills under the field - All, Chats, Tasks, Projects, Artifacts, Runs, Files -
 narrow what has already come back rather than asking a different question, so
 pressing one is instant and each carries how many are behind it.
 
-**Nothing is indexed for it.** The words already exist and are asked where they
+**Nothing is copied for it.** The words already exist and are asked where they
 live: a chat is its messages, a run is its brief and the line it is showing, an
 artifact is the body of its head version, and a project and a task are the
 files in their folders, through the derived content index the task browser is
 drawn from (`content_file`, and its PostgreSQL full-text vector, `content_file.search`).
-A sixth copy of the same words would be one more thing to drift. On this
-machine that is about a thousand names, two megabytes of messages and bodies,
-and nineteen megabytes of files behind FTS5; a search answers in about twenty
-milliseconds.
+A sixth copy of the same words would be one more thing to drift.
+
+**A row with every letter** (Petar, 28 December 2026: "Can you make it blazing fast, immediate?").
+The twenty milliseconds this section promised in September had become half a second to three seconds on his data, and each letter waited for the search of the letter before it, so a word found nothing for up to seventeen seconds.
+Now a letter is answered at once from the names the page already holds, with nothing asked for them (`findLocal` in `app/search.js`): Rouh's own pages, the settings, the tasks and steps, the projects, the latest chats, the runs, and every row found since the box was opened.
+The server's answer, which has everything, takes their place, in the same order.
+A search runs beside the tab's other messages, and the next letter stops it (`_on_search`).
+`rouh/finding.py` asks the database so that nothing is read to be thrown away: words are looked up in trigram indexes of the messages, the briefs and the cards, the database ranks and cuts, and the text of a snippet is read for the rows drawn, together.
+Nothing may be asked once for each row there again.
+How long the person really waited is kept as `ui.search` in the event log and said by `manage.py slow_pages`.
 
 ### Files the person uploaded
 
@@ -2154,7 +2160,7 @@ The first copy (5 October 2026, 667 MB) was restored that way into a scratch clu
 | `rouh/objecttree.py` | **The workspace as a tree of objects, and the one place that writes it.** The `.object.json` in every object folder, the migration map, taking the tree into the database, the single create path and the single move path (row first, then the folder, moved with `git mv`), `verify` for checking the two against each other, and the derived content index - which keeps itself up to date on a create and a move, and builds itself at start-up when it is empty. **And `tidy`**, the repairs the tree makes to itself whenever it is read: a second row claiming a folder is removed and what it held goes to the row the folder itself names, a project renamed in its committed sidecar is followed by its row, and a task in no project is filed into the fallback, folder and all. |
 | `rouh/objectindex.py` | **The task browser**, in the canvas, drawn from the object rows rather than from the folders. The only one. Two columns, a button per project, the search, the keyboard and dragging a task onto a project; `rouh/static/taskbrowser.css` and `taskbrowser.js` are the page itself, and `menu.css` and `menu.js` the one menu every three dots open, all put into it rather than linked because a sandboxed frame would fetch them without a sign-in. `change` is what it writes, and it writes through `objecttree.py` like everything else. **And one object's own page**: a task is what is under it, and a project is that with a screen on it - what the project is for under its name, a box at the top that starts a chat in it, the files attached to it, its instructions (its own `AGENTS.md`), and the three dots that open Edit. `rouh/static/projectpage.js` is that screen, and everything it saves goes up through the page around it because a sandboxed page cannot write. A task's or a step's page has one control, Start chat, floating in its bottom right corner (`rouh/static/taskpage.js`), which always starts a new conversation about the task. |
 | `rouh/docview.py` | **A task's notes, read.** Every `.md` in an object's folder is listed on its own page as Notes and opened there at `/workspace/_task/<folder>/?doc=<name>`: plain Markdown escaped and then shaped, or a `step.md` read with `steps.py`'s own parser. Behind the sign-in and out of Share's reach, which is why a note is read here and `pages.py` still never serves one. |
-| `rouh/searching.py` | **Search over all five, and the files the person uploaded, as one question and one list.** The snippet, the ranking, and how each is opened; `ObjectStore.find` is the query underneath it, and `uploads.find` for the files. Nothing is indexed for the five - the words are asked where they already live. |
+| `rouh/searching.py` | **Search over all five, and the files the person uploaded, as one question and one list.** The snippet, the ranking, and how each is opened; `ObjectStore.find` is the query underneath it, and `uploads.find` for the files. `rouh/finding.py` is how it is asked: indexed, ranked in the database, and read for the drawn rows alone. |
 | `rouh/runs.py` | **The run register: every kind of running work as one type.** A background worker, a run of the one program and a sub-agent inside either are all rows of `run`, and the task list, `check_tasks`, `one_runs`, `what_is_running` and the orb are all answered from it. |
 | `rouh/outbox.py` | **The worker outbox: what a job asks Rouh to email the person.** The `worker_outbox` table, the rules for queueing and marking a note, the person's own address, and the notes put inside a job's report. |
 | `rouh/worker_mcp.py` | **Rouh's tools for every background job**, as an MCP server of its own that `mcp-servers.json` gives every agent: `notify_owner`, which queues a note and nothing else, and Rouh's own tools as its gateway lists them for the job (`rouh/job_gateway.py`), writing a file Rouh hands back into the job's working folder. Standard library only, run from the deployment's own copy. |
