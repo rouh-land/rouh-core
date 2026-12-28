@@ -117,12 +117,32 @@ var touchY = null;      // where a finger on it started
    rests. A glide is told by its scroll events, so it is over when none has come for a moment. */
 var FINGER = { down: false, moved: false, last: 0, owed: false, timer: 0 };
 var GLIDE_MS = 160;
+var GLIDE_STOP_MS = 80;
 function fingerMoves() { return FINGER.down || Date.now() - FINGER.last < GLIDE_MS; }
 /** No finger is on the conversation any more, whatever was last heard of one. An iPhone can keep the end of a
     touch back until the next one, and a finger left behind like that held the end off for good: the chat opened
     next stayed where it was. So opening, sending and Latest say it, and so does a touch that starts anywhere
     else or the last finger lifting (controls.js). */
 function fingerGone() { FINGER.down = false; FINGER.last = 0; }
+/** The glide a flick left, ended where it is, for a move that must not fight it (Petar, 29 December 2026: "the
+    screen keeps jumping because ... the inertia fights with the button press"). An iPhone's glide is the phone's
+    own, and since iOS 27 it goes on over any place the page puts, two seconds of turning back and forth (seen in the
+    iPhone Simulator; iOS 26 ends it by itself). A box that does not scroll ends it, so for a moment this is one
+    (`.glide-over` in app.css). Whether it still glides cannot be asked: with a finger on the arrow the phone stops
+    telling the page that it moves. So it is done after any scroll by finger, and shows nothing when all is at rest.
+    @param {HTMLElement} t */
+function glideOver(t) {
+  fingerGone();
+  placeLand();
+  if (!FINGER.moved) return;
+  FINGER.moved = false;
+  handAt = 0;   // its last move, told after this, is not the reader leaving where they asked to go
+  t.classList.add('glide-over');
+  // Drawn once so at the least, which is when the phone is told, and a little over for a busy one.
+  requestAnimationFrame(function () {
+    window.setTimeout(function () { t.classList.remove('glide-over'); }, GLIDE_STOP_MS);
+  });
+}
 function fingerRests() {
   clearTimeout(FINGER.timer);
   FINGER.timer = window.setTimeout(function () {
@@ -3845,6 +3865,7 @@ function mineStop() {
 function mineGlide(to) {
   var t = $('transcript');
   if (!t) return;
+  glideOver(t);
   var still = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var run = ++MINE.run, began = performance.now(), gone = 0;
   MINE.on = true;

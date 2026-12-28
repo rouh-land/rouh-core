@@ -6135,6 +6135,8 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
      app/transcript.js): Safari has nothing of the kind, and Chrome's own would do it twice. */
   overflow-anchor: none;
 }
+/* The glide a flick left, ended by an arrow's press (`glideOver` in app/transcript.js). */
+.transcript.glide-over { overflow: hidden; }
 /* What came in above the line being read while a finger moves the conversation: a scroll then would stop it. */
 .transcript.place-held > * { translate: 0 var(--held, 0); }
 .empty { color: var(--dimmer); font-size: 13px; margin: 0; }
