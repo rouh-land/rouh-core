@@ -56,7 +56,7 @@ Most nights a setting is enough. When the best idea is one no setting can expres
 Rouh decides, in code (`rouh/synapse/lab/night.py`, `verdict`), and you cannot change that tonight:
 
 - Kept when answers wholly right, or key facts in the answers, rise by at least 2 points and by more than chance, or when lookups get at least 10% faster with answers no worse.
-- Never when anything leaks, a question costs money, either set of questions gets worse by more than chance, lookups get more than 10% slower, or a fifth more text is handed over.
+- Never when anything leaks, a question costs money, either set of questions gets worse by more than chance, lookups get more than 10% slower by more than chance, or a fifth more text is handed over.
 
 A kept idea is switched on for ‹owner› at once, and ‹he› can have it undone.
 

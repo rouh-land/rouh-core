@@ -36,6 +36,7 @@ import json
 import logging
 import math
 import os
+import random
 import statistics
 import threading
 import time
@@ -306,6 +307,28 @@ def _paired(pairs: list[tuple]) -> tuple[float, float]:
     return sum(gaps) / len(gaps), statistics.stdev(gaps) / math.sqrt(len(gaps))
 
 
+def _slower_sure(qs: list[dict], rows: Rows) -> dict:
+    """How often the idea is the slower one when the questions are drawn again by chance, 0 to 1, for the median and
+    the slowest 5%. The slowest 5% of 206 lookups is ten of them, and on a busy machine it moved by a third between
+    two ways that search alike (the first night this ran, 28 December 2026)."""
+    took = []
+    for q in qs:
+        got = {way: [float(r["ms_pack"]) for n in range(ROUNDS) if (r := rows.get("pack", way, q["id"], n))
+                     and r.get("ms_pack") is not None] for way in ("now", "idea")}
+        if got["now"] and got["idea"]:
+            took.append(got)
+    if not took:
+        return {"p50_ms": 0.5, "p95_ms": 0.5}
+    chance, slower = random.Random(1), {"p50_ms": 0.0, "p95_ms": 0.0}
+    for _ in range(DRAWN_AGAIN):
+        some = chance.choices(took, k=len(took))
+        now, idea = ([ms for g in some for ms in g[way]] for way in ("now", "idea"))
+        for k, share in (("p50_ms", 0.5), ("p95_ms", 0.95)):
+            a, b = _p(now, share), _p(idea, share)
+            slower[k] += (1.0 if b > a else 0.5 if b == a else 0.0) / DRAWN_AGAIN
+    return {k: round(v, 3) for k, v in slower.items()}
+
+
 def compared(qs: list[dict], rows: Rows) -> dict:
     """The idea beside what runs now, question by question: the gain in each measure with how sure it is, and the
     speed of the two over the same minutes."""
@@ -330,7 +353,7 @@ def compared(qs: list[dict], rows: Rows) -> dict:
         took = [float(r["ms_pack"]) for q in qs for n in range(ROUNDS)
                 if (r := rows.get("pack", way, q["id"], n)) and r.get("ms_pack") is not None]
         speed[way] = {"p50_ms": statistics.median(took) if took else None, "p95_ms": _p(took, 0.95)}
-    out["speed"] = speed
+    out["speed"], out["slower_sure"] = speed, _slower_sure(qs, rows)
     out["tokens"] = [_mean([p[1].get("handed_tokens") for p in pairs]), _mean([p[2].get("handed_tokens") for p in pairs])]
     return out
 
@@ -340,6 +363,8 @@ GAIN, SURE = 0.02, 1.64
 #: A loss smaller than this is not one, however sure.
 LOSS = 0.01
 FASTER, SLOWER, SLOWER_MS, MORE_TOKENS = 0.10, 0.10, 100, 0.20
+#: How sure a change in speed must be, as a share of the times the questions are drawn again, and how often they are.
+SPEED_SURE, DRAWN_AGAIN = 0.95, 1000
 
 
 def verdict(c: dict) -> dict:
@@ -358,7 +383,7 @@ def verdict(c: dict) -> dict:
     a, b = speed["now"], speed["idea"]
     slower = [(b[k] or 0) - (a[k] or 0) for k in ("p50_ms", "p95_ms")]
     for k, words, by in (("p50_ms", "the usual lookup", slower[0]), ("p95_ms", "the slowest lookups", slower[1])):
-        if a[k] and by > SLOWER * a[k] and by > SLOWER_MS:
+        if a[k] and by > SLOWER * a[k] and by > SLOWER_MS and c["slower_sure"][k] >= SPEED_SURE:
             stops.append(f"{words} got {by:.0f} ms slower")
     if c["tokens"][0] and c["tokens"][1] > c["tokens"][0] * (1 + MORE_TOKENS):
         stops.append(f"it hands over {100 * (c['tokens'][1] / c['tokens'][0] - 1):.0f}% more text")
@@ -369,7 +394,8 @@ def verdict(c: dict) -> dict:
             better.append(f"{names[k]} rose {100 * gain:.1f} points")
         elif gain >= GAIN:
             promising = True
-    if all(a[k] and b[k] <= a[k] * (1 - FASTER) for k in ("p50_ms", "p95_ms")) and -slower[0] > 50:
+    if all(a[k] and b[k] <= a[k] * (1 - FASTER) for k in ("p50_ms", "p95_ms")) and -slower[0] > 50 \
+            and c["slower_sure"]["p50_ms"] <= 1 - SPEED_SURE:
         # Faster counts only where the answers did not get worse, however unsure the loss is.
         if all(c["gains"]["all"][k][0] >= -LOSS / 2 for k in names):
             better.append(f"lookups got {-slower[0]:.0f} ms faster")
