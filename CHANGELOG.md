@@ -6,6 +6,77 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.33.12 - 28 December 2026
+
+Commit `4d45c2b5f173`.
+
+- Refactor: Trusted contacts, the person's own cards and Telegram move out of the page's runs.js into modules of their own
+
+## Rouh 1.33.11 - 28 December 2026
+
+Commit `074e3665f05e`.
+
+- The open menu's row always rests at the foot, and the last Active item clears it
+- Chat on a phone: the two arrows stop at every message, yours and Rouh's
+
+## Rouh 1.33.10 - 28 December 2026
+
+Commit `e3fa0ffb2b1a`.
+
+- Refactor: the tool registry's jobs, one program and sharing tools move from rouh/tools.py into rouh/toolsets/
+
+## Rouh 1.33.9 - 28 December 2026
+
+Commit `7f1549f72a27`.
+
+- Seven older tooltips in the build-more files are not marked exempt from the hover check
+
+## Rouh 1.33.8 - 28 December 2026
+
+Commit `3e1036a4bae5`.
+
+- Refactor: the object index keeps one level and the whole index in modules of their own
+
+## Rouh 1.33.7 - 28 December 2026
+
+Commit `d6f4aadfbdcc`.
+
+- Refactor: the page's genes for building Rouh faster are one module a subject, out of app/build_more.js
+
+## Rouh 1.33.6 - 28 December 2026
+
+Commit `f899af0b5643`.
+
+- Refactor: runtime.py keeps the session and the wiring, and its five other parts have files of their own
+
+## Rouh 1.33.5 - 28 December 2026
+
+Commit `4152aeb72e59`.
+
+- Refactor: the heartbeat's settings, rules, rows, words and page move out of rouh/heartbeat.py into a module each
+- Signing in a second time in Rouh's Android app finishes: the page that hands over the phone never goes through the offline worker
+
+## Rouh 1.33.4 - 28 December 2026
+
+Commit `04c6bea2d3c4`.
+
+- An Android phone is not asked for a video clip, which its app cannot send
+
+## Rouh 1.33.3 - 28 December 2026
+
+Commit `831e13eb22e7`.
+
+- README: a text that lets Claude Code or Codex install Rouh; 12 agents compared; what tells Rouh something happened
+- Android phones are spoken of as Android: fingerprint or face, what Android lets Rouh ask, no saved places
+- Send on Chats answers the press at once, and a tap the page never heard can still be pressed by the iPhone app
+- Changelog: Rouh 1.33.1 [skip ci]
+
+## Rouh 1.33.2 - 28 December 2026
+
+Commit `5c86292cb2f3`.
+
+- Refactor: the ownership map names, once, the files a big file is split into
+
 ## Rouh 1.33.1 - 28 December 2026
 
 Commit `f2906ebe4f99`.
