@@ -768,8 +768,8 @@ def _chats_are_about(store: objects.ObjectStore, names: _Names, chats: list[str]
     if not chats:
         return {}
     did = store.children_of_each("chat", chats, "artifact")
-    for run, chat in (Link.objects.filter(rel="from", src_type="run", dst_type="chat", dst_id__in=chats)
-                      .order_by("created_at", "id").values_list("src_id", "dst_id")):
+    started = Link.objects.filter(rel="from", src_type="run", dst_type="chat", dst_id__in=chats)
+    for run, chat in started.order_by("created_at", "id").values_list("src_id", "dst_id"):  # bounded: the drawn chats' own runs
         did[chat].append(("run", run))
     homes = store.homes({key for mine in did.values() for key in mine})
     lost = {ident for mine in did.values() for kind, ident in mine

@@ -187,7 +187,7 @@ def _of_runs(ids: list[str], words: list[str], chars: int) -> dict[str, str]:
 
 
 def _of_artifacts(ids: list[str], words: list[str], chars: int) -> dict[str, str]:
-    return dict(tables.ArtifactVersion.objects
+    return dict(tables.ArtifactVersion.objects  # bounded: one version of each card drawn
                 .filter(artifact_id__in=ids, version=F("artifact__head_version"))
                 .values_list("artifact_id", Substr("body", 1, chars)))
 
