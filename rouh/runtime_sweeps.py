@@ -58,8 +58,8 @@ async def _synapse_night_loop() -> None:
         found = [tenancy.identity_of(r["user_id"]) for r in rows]
         return [w for w in found if w is not None]
 
+    await asyncio.sleep(30)     # soon after a start: landings can follow each other faster than a beat
     while True:
-        await asyncio.sleep(night.BEAT)
         try:
             for who in await asyncio.to_thread(going):
                 async def worker(row, who=who):
@@ -68,6 +68,7 @@ async def _synapse_night_loop() -> None:
                 await night.beat(who, worker, nightly.run_state)
         except Exception:
             log.exception("a Synapse night could not be looked after; tried again in a few minutes")
+        await asyncio.sleep(night.BEAT)
 
 
 async def _synapse_dream(who, trying: bool) -> str:
