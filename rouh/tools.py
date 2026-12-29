@@ -1130,14 +1130,17 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
             "read_granted_tasks",
             "Read the tasks ‹owner› granted the person who wrote this email: with nothing, "
             "the list of them; with task (its number or id), that task's notes and the "
-            "files and pages in it; with task and path, one file inside it. Only those "
-            "tasks can be read: anything else of ‹owner›'s cannot. Read-only.",
+            "files and pages in it; with task and path, one file inside it; with page (its path "
+            "from the list, or the link they were sent), one page shared with them by itself. Only "
+            "those can be read: anything else of ‹owner›'s cannot. Read-only.",
             {"type": "object", "properties": {
                 "task": {"type": "string", "description": "The task's number or id."},
                 "path": {"type": "string",
-                         "description": "A file inside the task, as the task lists it."}}},
+                         "description": "A file inside the task, as the task lists it."},
+                "page": {"type": "string",
+                         "description": "A page shared with them by itself: its path or its link."}}},
             self._read_granted_tasks,
-            brief="The tasks ‹owner› granted this email's writer",
+            brief="The tasks and pages ‹owner› shared with this message's writer",
         )
         # The comments on the pages shared with the person who wrote, read only, in their own case
         # (`rouh/shared_comments.py`).

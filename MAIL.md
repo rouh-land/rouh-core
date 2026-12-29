@@ -385,6 +385,8 @@ Old cases still read as they were: Step by step draws their old checks from froz
 
 ## Where it lives
 
+`rouh/turn_reach.py` says what a turn for somebody else may reach at all, on every channel (29 December 2026; CAPABILITIES.md, "What a contact's turn can reach at all").
+
 | Part | File |
 |---|---|
 | The ledger, the judge, the dry-run judge, the status part, the why line | `rouh/mail_ledger.py` |

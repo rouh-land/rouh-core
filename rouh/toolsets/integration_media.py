@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from .. import imaging, llmlog, untrusted
+from .. import imaging, llmlog, turn_reach, untrusted
 
 #: The registry's own log, so its lines read the same wherever a tool lives.
 log = logging.getLogger("rouh.tools")
@@ -491,6 +491,9 @@ class MediaTools:
         if store is None or not chat:
             return None
         pictures = [r for r in store.listing(chat) if imaging.is_picture(r)]
+        if turn_reach.current() is not None:
+            # Somebody else's turn draws from the pictures made for them, never from the owner's.
+            pictures = [r for r in pictures if turn_reach.own_picture(chat, r)]
         if not wanted:
             return pictures[-1] if pictures else None
         for record in reversed(pictures):
@@ -510,6 +513,9 @@ class MediaTools:
             markers = await imaging.draw(provider, ask, self.cfg, store=store, chat=chat,
                                          send=emit)
         imaging.shown(markers)
+        turn = turn_reach.current()
+        if turn is not None:
+            turn.pictures |= {str(m.get("id") or "") for m in markers}
         return imaging.said_for_tool(markers, ask)
 
     async def _references(self, chat: str, args) -> list:

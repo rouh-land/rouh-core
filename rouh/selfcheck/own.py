@@ -11,6 +11,7 @@ module of its subject; its name, what it proves and whether it needs the databas
 - `own_pages.py`: a page framed on the canvas.
 - `own_trials.py`: the testers.
 - `own_mail.py`: the mail Rouh sends.
+- `own_reach.py`: what a turn for somebody other than the owner may reach.
 - `own_telegram.py`: the Telegram bot's key, and whom Rouh writes to there.
 
 Those modules register nothing themselves: a check that is not listed here does not run. A new one
@@ -36,6 +37,10 @@ from .own_notices import (
     undo_points_are_quiet,
 )
 from .own_pages import page_has_what_it_starts_with, page_pictures_linked, page_video_linked
+from .own_reach import (
+    others_are_told_nothing_of_the_owner, others_have_only_held_tools, others_never_reach_the_owners_session,
+    others_read_only_what_is_theirs, others_remember_only_their_own, shared_page_changes_add_no_script,
+)
 from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
 from .own_tasks import made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
 from .own_trials import (
@@ -200,3 +205,24 @@ _own(chat_window_and_short_calls,
      "25 November 2026 (task 182): every chat but General was sent whole on every message, old tool "
      "calls and all. Now a chat's window keeps its newest turns and anything still open, and the turn's "
      "own context carries a cache mark.")
+
+_own(others_have_only_held_tools, "somebody else's turn has only tools held to what is theirs",
+     "no tool, listed, granted or added later, reaches a turn for a contact, a stranger or a guest unless "
+     "rouh/turn_reach.py says what holds it to what is shared with them")
+
+_own(others_never_reach_the_owners_session, "somebody else's message never reaches the owner's Claude Code",
+     "a contact's or a stranger's message is answered by Rouh's own loop, never by the session with a shell and "
+     "every file, and the owner's own chats still are")
+
+_own(others_are_told_nothing_of_the_owner, "somebody else's turn is told nothing of the owner's",
+     "of the live context in the prompt - goals, place, other chats, meetings, memory, the open page - none is in "
+     "a turn for somebody else")
+
+_own(others_remember_only_their_own, "somebody else's turn remembers only their own messages",
+     "in a chat the owner talks in too, a contact's turn is sent that contact's own messages and Rouh's answers")
+
+_own(others_read_only_what_is_theirs, "somebody else's turn reads only what is theirs",
+     "mail they are on, a calendar given to them, their own contact and their own jobs; the owner reads all of it")
+
+_own(shared_page_changes_add_no_script, "a change to a shared page adds nothing that runs",
+     "somebody a page is shared with cannot put in a script, a frame, a form or a file from beside the page")

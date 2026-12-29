@@ -16,7 +16,7 @@ import asyncio
 import contextlib
 import json
 
-from .. import browser_handoff, mail_turn, protected, runfiles, runs, untrusted
+from .. import browser_handoff, protected, runfiles, runs, turn_reach, untrusted
 from ..one_client import OneRefused, OneUnavailable, describe_entries
 
 
@@ -681,25 +681,6 @@ def _one_word(run) -> str:
 
 
 def _jobs_on_their_side(rows: list[dict]) -> list[dict]:
-    """The jobs a turn may list or look into (`rouh/silos.py`): every one for the person themselves; for
-    somebody limited to some of their silos, the jobs of those silos (by the task their chat belongs to) and
-    the ones started for that very contact's own messages, and nothing else."""
-    from .. import silos
-
-    limit = silos.limit_now()
-    turn = mail_turn.now()
-    if limit is None or not rows or turn is None:
-        return rows
-    ids = [str(r.get("id") or "") for r in rows]
-    sides = silos.run_silos(turn.user_id, turn.org_id, [i for i in ids if i])
-    theirs: set[str] = set()
-    if turn is not None and turn.trusted_id:
-        from ..models import MailCase
-
-        # bounded: one short column, of one contact's own cases that started a job
-        theirs = {j for j in MailCase.objects.filter(user_id=turn.user_id, org_id=turn.org_id,
-                                                     contact_id=turn.trusted_id)
-                  .exclude(job_id="").values_list("job_id", flat=True)}
-    return [r for r, i in zip(rows, ids)
-            if i and (silos.fits(sides.get(i, []), limit)
-                      or any(i == j or i.startswith(j) or j.startswith(i) for j in theirs))]
+    """The jobs a turn may list or look into: every one for the person themselves; for somebody else, the ones
+    started for their own messages and nothing else (`rouh/turn_reach.py`)."""
+    return turn_reach.own_jobs(rows)

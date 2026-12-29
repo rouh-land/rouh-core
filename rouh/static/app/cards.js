@@ -4289,7 +4289,9 @@ function fileSay(frame, id, said) {
 
 function fileRelay(frame, m) {
   var id = m.id;
-  if (frame !== tasksFrame() || !m.body || typeof m.body !== 'object'
+  // Only a page Rouh draws itself: the browser, or a task's, a step's or a project's own page. A page a job
+  // built, or somebody it is shared with changed, is loaded into this same frame and runs its own script.
+  if (frame !== tasksFrame() || !(ownPage(frame) || browserItself(frame)) || !m.body || typeof m.body !== 'object'
       || m.body instanceof Array) {
     fileSay(frame, id, { ok: false, error: 'Rouh will not save that from here.' });
     return;
@@ -4498,6 +4500,12 @@ function taskChat(frame, m) {
   if (narrow()) setPane('chat');
   else if (input) input.focus();
   projectSay(frame, m.id, { ok: true });
+}
+
+/** Whether the frame holds the task browser itself, by what was loaded into it.
+ * @param {any} frame */
+function browserItself(frame) {
+  return String(frame && frame.rouhAt || '').split(/[?#]/)[0] === WORKSPACE_ROUTE;
 }
 
 /* Whether the frame holds one of Rouh's own pages of an object - a task's,

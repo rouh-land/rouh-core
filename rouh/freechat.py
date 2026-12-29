@@ -579,6 +579,11 @@ def not_live_why(got: dict) -> str:
 async def turn(brain, session_id: str, question, user_content, emit, stop) -> str:
     """One turn of a free chat, answered by its Claude Code session (module docstring). What
     `Brain._turn` is for a chat on the API."""
+    from . import turn_reach
+
+    if turn_reach.somebody_elses():
+        # Held here as well as where the engine is chosen: this session reaches every file and a shell.
+        raise RuntimeError("A message from somebody else is never answered by the owner's Claude Code session.")
     from . import attachments, costs, plan_lines, runtime, worklabel
     from .one_client import OneClient, OneRefused, OneUnavailable
 

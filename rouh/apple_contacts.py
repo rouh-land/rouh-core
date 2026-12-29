@@ -1531,8 +1531,11 @@ def _on_their_side(person) -> bool:
     limited to some of their silos, anybody in one of them, and anybody in no silo yet, as it always was, so
     nothing they could look up before is taken away; the owner's family, in Personal, is not looked up for
     anybody limited to Work."""
-    from . import silos
+    from . import silos, turn_reach
 
+    if person is not None and not turn_reach.own_contact(person.id):
+        # Somebody else's turn looks up their own contact and nobody else's (`rouh/turn_reach.py`).
+        return False
     limit = silos.limit_now()
     if limit is None or person is None:
         return True

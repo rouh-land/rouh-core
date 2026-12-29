@@ -243,6 +243,15 @@ class Messages:
         # window starts, with its running summary in front: a turn's asking only, as the panel's switch is.
         # Never for an exchange answered again from in front of the window: that is asked whole, from where
         # it was asked.
+        from . import turn_reach
+
+        if turn and turn_reach.somebody_elses():
+            # A turn for somebody else, in a chat the owner talks in too: their own messages and Rouh's answers
+            # to them, never the owner's half, the running summary or the chats above it (`rouh/turn_reach.py`).
+            msgs = turn_reach.their_entries(self._window(session_id, limit, before=before, depth=forks.DEEP))
+            msgs, _did = context_editing.lean(repair_history(msgs), store=files)
+            msgs, _cases = case_lines.shorten(msgs)
+            return context_editing.short_calls(msgs)[0]
         win = None
         on = True
         if turn:

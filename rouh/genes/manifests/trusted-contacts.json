@@ -32,7 +32,8 @@
       "grants trusted contacts authority over goals, quests and tasks (DELEGATION.md)",
       "one access level per task per contact - none, read or edit - read by Rouh's pages, email, Telegram and the case gate alike, set beside each task on the contact's page; a task they start is theirs to edit, and a task under a ticked project is shared with them to read (rouh/task_access.py, MAIL.md D28)",
       "every task made for somebody outside is shared with them to edit as it is made, and they are emailed its link once (rouh/requester_share.py)",
-      "Your calendar is given one calendar at a time, and a contact's case may change only the calendars ticked for them (grants.calendars_of)"
+      "Your calendar is given one calendar at a time, and a contact's case may change only the calendars ticked for them (grants.calendars_of)",
+      "a turn on somebody else's message is answered by Rouh's own loop and reaches only the tools, files, mail, calendars, contacts and jobs held to what is theirs (rouh/turn_reach.py)"
     ],
     "accounts": [
       "Gmail",

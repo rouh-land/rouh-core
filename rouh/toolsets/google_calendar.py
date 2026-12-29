@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 
 from .. import (away_replies, busy_guard, calendar_away, calendar_link, clock, free_busy, guest_list, holiday_guard,
                 mail_turn, meet_link, meeting_hours, not_twice, past_guard, protected, public_holidays, share_address,
-                their_hours, unrestricted, untrusted)
+                their_hours, turn_reach, unrestricted, untrusted)
 
 #: The registry's own log, so its lines read the same wherever a tool lives.
 log = logging.getLogger("rouh.tools")
@@ -546,6 +546,11 @@ class GoogleCalendarTools:
 
             found = await asyncio.to_thread(lambda: [
                 one for one in found if silos.calendar_fits(*reader[:2], one.get("id"), reader[2])])
+        reach = await asyncio.to_thread(turn_reach.calendars)
+        if reach is not None:
+            found = [one for one in found if one.get("id") in reach]
+            if not found:
+                return untrusted.ours(turn_reach.NO_CALENDAR)
         if not found:
             return f"{account} has no calendars on its list."
         lines = [f"{account} can see {len(found)} calendar" + ("s" if len(found) != 1 else "")
@@ -575,9 +580,16 @@ class GoogleCalendarTools:
         except CannotDoThat as exc:
             return untrusted.ours(str(exc))
         calendar = self.google.services().calendar
+        reach = await asyncio.to_thread(turn_reach.calendars)
+        if reach is not None and not reach:
+            return untrusted.ours(turn_reach.NO_CALENDAR)
         try:
             named = str(args.get("calendar") or "").strip()
             only = [await calendar.calendar_id(named)] if named else []
+            if reach is not None:
+                only = [await _real_calendar(calendar, one) for one in only] or sorted(reach)
+                if not set(only) <= reach:
+                    return untrusted.ours(turn_reach.NO_CALENDAR if not reach else NOT_THEIR_CALENDAR)
             found = await calendar.events(begin, finish, calendar_ids=only, text=text,
                                           limit=_an_int(args.get("limit"), 50))
         except Exception as exc:
@@ -605,6 +617,9 @@ class GoogleCalendarTools:
             event = await calendar.event(where, event_id)
         except Exception as exc:
             return _google_trouble(exc)
+        reach = await asyncio.to_thread(turn_reach.calendars)
+        if reach is not None and await _real_calendar(calendar, event.get("calendar_id") or where) not in reach:
+            return untrusted.ours(NOT_THEIR_CALENDAR)
         reader = await asyncio.to_thread(_calendar_reader)
         if reader is not None:
             from .. import silos
@@ -1188,6 +1203,15 @@ class GoogleCalendarTools:
         return untrusted.ours(
             (did + ". " if did else "")
             + _calendar_access(about, rules, account))
+
+
+NOT_THEIR_CALENDAR = ("That calendar is not shared with them, so nothing on it can be read or said here. "
+                      "list_calendars names the ones that are.")
+
+
+async def _real_calendar(calendar, calendar_id: str) -> str:
+    """A calendar's own id, "primary" said as the one it is, so it can be held against a list of ids."""
+    return (await calendar.about("primary"))["id"] if calendar_id == "primary" else calendar_id
 
 
 def _calendar_reader():

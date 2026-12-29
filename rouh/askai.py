@@ -947,11 +947,16 @@ def _keep_change(who, doc: str, page: Path, before: str, after: str, hunks, pair
     """Write one change to the page and keep it whole: the half of a change
     that is the same whether Ask AI made it or the reader typed it. Called
     holding `_EDIT_LOCK`, with the page read as ``before``."""
-    from . import pagehistory
+    from . import guest_markup, pagehistory
     from .models import AskEdit
 
     if "\x00" in after or len(after.encode("utf-8")) > pages.MAX_BYTES:
         raise EditRefused("The page would not be a page after that. Nothing was changed.")
+    if guest_markup.somebody_elses(who):
+        # The owner opens this page too, where its script speaks for ‹him› (`rouh/guest_markup.py`).
+        why = guest_markup.refused(before, after)
+        if why:
+            raise EditRefused(why)
     try:
         parts = pagehistory.parts_of(before, after, hunks)
     except Exception:                           # noqa: BLE001 - the change still stands
@@ -1297,7 +1302,7 @@ WIDE_MAX = 200_000
 WIDE_FILE_MAX = 60_000
 
 
-def notes_beside(root, page: Path, wide: bool = False) -> list[tuple[str, str]]:
+def notes_beside(root, page: Path, wide: bool = False, may=None) -> list[tuple[str, str]]:
     """The working notes for a page, read fresh, as (name in the workspace, text).
 
     Two layers, which is the rule the workspace's own proxy used and the reason
@@ -1317,7 +1322,13 @@ def notes_beside(root, page: Path, wide: bool = False) -> list[tuple[str, str]]:
     feature." It is the owner's: a page shared with somebody else is answered
     from its own step and task only, less their instructions, because a project's background is its
     money, its clients and its people, and a guest may ask Ask AI anything.
+
+    ``may`` says, for everybody but the owner, which notes are theirs to be answered from, by a note's path:
+    those of a task shared with them (`turn_reach.notes_shared`). A page shared by itself shares that page
+    alone, so without it no note is read (Petar, 29 December 2026).
     """
+    from .workspace import is_secret_name
+
     base = Path(root).resolve()
     folders = [page.parent]
     task_rel = steps.task_part(page.parent.relative_to(base).as_posix())
@@ -1352,6 +1363,8 @@ def notes_beside(root, page: Path, wide: bool = False) -> list[tuple[str, str]]:
                 label = str(path.relative_to(base))
             except ValueError:
                 label = path.name
+            if not wide and (may is None or is_secret_name(path.name) or not may(label)):
+                continue
             try:
                 out.append((label, path.read_text(encoding="utf-8", errors="replace")))
             except OSError:

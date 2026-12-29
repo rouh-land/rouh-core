@@ -103,11 +103,14 @@ class GrantedTools:
         return untrusted.ours(json.dumps(body, ensure_ascii=False, indent=1)[:20000])
 
     async def _read_granted_tasks(self, args, emit):
+        from ..tenancy import Identity
+
         turn = mail_turn.now()
         grants, why = await asyncio.to_thread(self._grants_for, turn)
         if grants is None:
             return untrusted.ours(why)
-        return untrusted.ours(await asyncio.to_thread(_granted_read, grants, args))
+        return untrusted.ours(await asyncio.to_thread(
+            _granted_read, grants, args, Identity(user_id=turn.user_id, org_id=turn.org_id)))
 
     async def _shared_page_comments(self, args, emit):
         """The comments on the pages shared with this contact (`rouh/shared_comments.py`)."""
@@ -577,11 +580,17 @@ class GrantedTools:
         return untrusted.ours(said)
 
 
-def _granted_read(grants, args) -> str:
+def _granted_read(grants, args, owner=None) -> str:
     """What `read_granted_tasks` answers, all within what the contact may reach."""
     from pathlib import Path
 
     tasks = grants.tasks()
+    page = str(args.get("page") or "").strip()
+    pages_list = _shared_pages(grants, owner)
+    if page:
+        return _shared_page(grants, owner, page)
+    if not tasks and pages_list:
+        return ("‹Owner› has granted them no tasks. " + pages_list)
     if not tasks and getattr(grants.contact, "within", None) is not None:
         return ("No task may be read here: others read this answer too, and none of the tasks they "
                 "may read is one every one of them may read.")
@@ -593,8 +602,8 @@ def _granted_read(grants, args) -> str:
             f"- {t['number'] or t['id']}: {t['title']}"
             + (" (done for them)" if t["guest"] else " (this email's own task)" if t["case"]
                else "")
-            + (", theirs to edit as well: add to it with shared_task" if t.get("edit") else "")
-            for t in tasks)
+            + (", theirs to edit as well: add to it with shared_task" if t.get("edit") else ", read only")
+            for t in tasks) + (f"\n{pages_list}" if pages_list else "")
     found = next((t for t in tasks if asked in (str(t["number"] or ""), t["id"])), None)
     if found is None and getattr(grants.contact, "within", None) is not None:
         return (f"Task {asked} may not be read here: not everybody who reads this answer may read it. "
@@ -609,8 +618,8 @@ def _granted_read(grants, args) -> str:
         rel = f"{found['folder']}/{path}"
         target = (root / rel).resolve()
         if not grants.folder_ok(rel, read=True) or \
-                not str(target).startswith(str(folder.resolve())) \
-                or not target.is_file():
+                not target.is_relative_to(folder.resolve()) \
+                or not target.is_file() or not _readable(Path(path)):
             return f"There is no {path} in task {asked} that they may read."
         if target.suffix.lower() not in (".md", ".txt", ".html", ".json", ".csv"):
             return f"{path} is not a text file."
@@ -629,13 +638,59 @@ def _granted_read(grants, args) -> str:
             break
     files = []
     for one in sorted(folder.rglob("*")):
-        if one.is_file() and "source-code" not in one.parts and not one.name.startswith(".") \
-                and one.suffix.lower() in (".md", ".html", ".txt", ".csv", ".json") \
-                and one.name != ".object.json":
+        if one.is_file() and one.suffix.lower() in (".md", ".html", ".txt", ".csv", ".json") \
+                and _readable(one.relative_to(folder)):
             files.append(str(one.relative_to(folder)))
     return (f"Task {found['number'] or found['id']}: {found['title']} ({found['folder']})\n\n"
             + (notes or "(no notes)") + "\n\nFiles in it:\n"
             + ("\n".join(f"- {f}" for f in files[:200]) or "(none)"))
+
+
+def _readable(inside) -> bool:
+    """Whether a file at this place in a task they may read is one the list of its files shows: never source
+    material, a hidden file or folder, or a name secrets are kept under."""
+    from ..workspace import is_secret_name
+
+    return not any(p.startswith(".") or p == "source-code" or is_secret_name(p) for p in inside.parts)
+
+
+def _pages_reach(grants, owner):
+    """The pages shared with them by themselves (`shared_comments.Reach`), or None."""
+    from .. import shared_comments
+
+    return shared_comments.reach_of(owner, grants.contact, grants.access, grants.root) if owner is not None else None
+
+
+def _shared_pages(grants, owner) -> str:
+    """The pages shared with them one by one, which are in no task of theirs, as a list; "" for none."""
+    reach = _pages_reach(grants, owner)
+    rows = [(rel, title) for rel in sorted(grants.access.pages) if not grants.folder_ok(rel, read=True)
+            and (title := reach._title(rel)) is not None] if reach is not None else []  # noqa: SLF001
+    return ("Pages shared with them by themselves, read with page:\n" + "\n".join(
+        f"- {rel}: {title}" for rel, title in rows[:60])
+        + (f"\n- and {len(rows) - 60} more; their link names one" if len(rows) > 60 else "")) if rows else ""
+
+
+def _shared_page(grants, owner, asked: str) -> str:
+    """One page shared with them, by its path or the link they were sent, as its words."""
+    from pathlib import Path
+
+    from .. import page_comments, sharing
+
+    reach = _pages_reach(grants, owner)
+    rel = reach.named(asked) if reach is not None else ""
+    if reach is not None and not rel:
+        # A page of a task they may only read, named by its path.
+        try:
+            named = page_comments.page_of(grants.root, asked)
+        except page_comments.Refused:
+            named = ""
+        rel = named if named and grants.folder_ok(named, read=True) and _readable(Path(named)) else ""
+    if not rel:
+        return ("That is not a page shared with them, so it cannot be read here. Call this with nothing for what "
+                "is.")
+    text = sharing.readable_text((Path(grants.root) / rel).read_text("utf-8", errors="replace"), True)
+    return f"{rel}:\n\n{text[:GRANTED_READ_CHARS]}" + ("\n\n[... cut short]" if len(text) > GRANTED_READ_CHARS else "")
 
 
 async def _share_with_guest(turn, rel: str, title: str, address: str) -> str:

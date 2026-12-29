@@ -36,8 +36,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -492,15 +492,32 @@ def register() -> None:
 # --- the boxed job ----------------------------------------------------------------------------------------------
 
 
+def _page_files(page: Path) -> dict[str, str]:
+    """What the box is sent of a page's folder: the page, the other parts of the explainer it is, and the style
+    sheets and scripts it names, which its reader is shown already. Never the notes, data or other pages beside
+    it, which were not shared with whoever asks."""
+    from . import pages
+
+    keep = {page.name}
+    if page.name == "index.html":
+        keep |= set(pages.explainer_parts(page.parent))
+    every = _folder_files(page.parent)
+    named = set(re.findall(r"(?:src|href)\s*=\s*[\"']?([\w./-]+\.(?:css|js))\b",
+                           "\n".join(every.get(name, "") for name in keep), re.I))
+    return {rel: text for rel, text in every.items() if rel in keep or rel in named}
+
+
 def _folder_files(folder: Path) -> dict[str, str]:
-    """The page's folder as the box is sent it: its text files, small ones, outside scratch folders."""
+    """A folder as the box is sent it: its text files, small ones, outside scratch folders, no secret's."""
+    from .workspace import is_secret_name
+
     out: dict[str, str] = {}
     total = 0
     for path in sorted(folder.rglob("*")):
         rel = path.relative_to(folder)
         if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts[:-1]) or not path.is_file():
             continue
-        if path.is_symlink() or path.name.startswith(".") or path.stat().st_size > FILE_MOST_BYTES:
+        if path.is_symlink() or path.name.startswith(".") or is_secret_name(path.name) or path.stat().st_size > FILE_MOST_BYTES:
             continue
         try:
             text = path.read_text("utf-8")
@@ -574,7 +591,8 @@ async def run(rid: int) -> None:
             page = await asyncio.to_thread(askai.resolve, root, row.doc)
             folder = page.parent
             page_name = page.name
-        sent = await asyncio.to_thread(_folder_files, folder) if folder is not None else {}
+        sent = await asyncio.to_thread(_page_files, page) if row.kind == KIND_PAGE else \
+            await asyncio.to_thread(_folder_files, folder) if folder is not None else {}
         if row.kind == KIND_PAGE and page_name not in sent:
             raise _Failed("the page is too large to be sent to a job")
         system, prompt = _brief(row, page_name) if row.kind == KIND_PAGE else _contact_brief(row)
@@ -650,7 +668,7 @@ class _Again(RuntimeError):
 
 def _save_pages(row, folder: Path, sent: dict, changed: dict, refused: list) -> dict:
     """Check what the box changed and save each page under the guest's name, with Undo. All or nothing."""
-    from . import askai, pagehistory
+    from . import askai, guest_markup, pagehistory
     from .config import config
     from .tenancy import GUEST_ORG, Identity
 
@@ -682,6 +700,9 @@ def _save_pages(row, folder: Path, sent: dict, changed: dict, refused: list) -> 
                 raise _Failed(f"{rel} was changed by somebody else while the job worked, in the same place")
             if new == live:
                 continue
+            why = guest_markup.refused(live, new) if guest_markup.somebody_elses(who) else ""
+            if why:
+                raise _Failed(why)
             writes.append((doc, target, live, new))
         for doc, target, live, new in writes:
             hunks = None

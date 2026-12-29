@@ -1899,9 +1899,21 @@ def case_tools(who, contact) -> tuple[str, ...]:
     out: tuple[str, ...] = ()
     if scope.decides():
         out += ("delegate_act",)
-    if scope.read_ids and "read_granted_tasks" not in contact.tools():
+    if "read_granted_tasks" not in contact.tools() and (scope.read_ids or _pages_shared(who, contact)):
         out += ("read_granted_tasks",)
     return out
+
+
+def _pages_shared(who, contact) -> bool:
+    """Whether a page is shared with this contact by itself: what they may read is read in their chat too."""
+    from . import task_access
+
+    try:
+        access = task_access.access_for(who, contact)
+        return bool(access is not None and access.pages)
+    except Exception:  # noqa: BLE001 - nothing is offered that is not known
+        log.exception("the pages shared with %s could not be read", getattr(contact, "name", "?"))
+        return False
 
 
 def case_paragraph(who, contact, owner: str = "‹owner›") -> str:

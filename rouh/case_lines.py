@@ -164,7 +164,7 @@ def _cases_for(notes: list[str]) -> dict[str, dict]:
     if not found:
         return {}
     rows = {r["id"]: r for r in MailCase.objects.filter(id__in=set(found.values())).values(
-        "id", "key", "stage", "sender", "sender_name", "message_id", "email")}
+        "id", "key", "stage", "sender", "sender_name", "message_id", "email", "contact_id", "thread_id")}
     return {h: rows[c] for h, c in found.items() if c in rows}
 
 

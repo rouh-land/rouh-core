@@ -459,12 +459,15 @@ class Material:
     wide: bool
 
 
-def material(cfg, place: comments.Place, asked: dict, wide: bool) -> Material:
+def material(cfg, place: comments.Place, asked: dict, wide: bool, email: str = "") -> Material:
     """The notes, the page as a reader sees it, the people who can open it and
     its options: the part of every request that does not change."""
     root = cfg.assistant_repo
     page = askai.resolve(root, place.rel)
-    notes = askai.notes_beside(root, page, wide)
+    from . import turn_reach
+
+    notes = askai.notes_beside(root, page, wide, may=None if wide else turn_reach.notes_shared(
+        place.owner_id, place.org_id, email))
     try:
         source = askai.read_source(page)
         options = pagehistory.for_layer(root, place.org_id, place.rel, source, files=False)
@@ -871,7 +874,7 @@ async def _run(cfg, store: askai.Threads, place: comments.Place, me: comments.Pe
     # The default pair of the organisation whose page it is.
     work = await asyncio.to_thread(modeldefaults.use_pair, "comment_pass", place.org_id, cfg)
     try:
-        mat = await asyncio.to_thread(material, cfg, place, asked, wide)
+        mat = await asyncio.to_thread(material, cfg, place, asked, wide, me.email)
         elements = {t["id"]: element_of(t, asked) for t in todo}
         for at in range(0, len(todo), THREADS_A_CALL):
             batch = todo[at:at + THREADS_A_CALL]

@@ -243,6 +243,8 @@ class MailTurn:
     #: The hard limits the owner allowed once for an ask this turn starts: a tool no capability
     #: declares runs only for one of these (`capabilities.check_call`).
     owner_limits: frozenset = frozenset()
+    #: The pictures this turn drew, by id, which it may change again (`turn_reach.own_picture`).
+    pictures: set = field(default_factory=set)
     #: How many things the work made, as it made them (`mail_cases.note_work`, `job_started`):
     #: a call that made one did what it was claimed for.
     made: int = 0
@@ -259,6 +261,12 @@ class MailTurn:
                 "worked, and report as you would.")
 
     def may_use(self, name: str) -> bool:
+        from . import turn_reach
+
+        if not self.from_owner and not turn_reach.held(name):
+            # Nothing says what holds this tool to what is theirs, so it is not theirs to have, whatever
+            # list, grant or capability names it (`rouh/turn_reach.py`).
+            return False
         if self.mode:
             if name == OUTCOME_TOOL:
                 return True

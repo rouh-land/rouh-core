@@ -292,8 +292,12 @@ async def set_on(who, on: bool) -> dict:
 
 def applies(session_id: str, *, note: bool = False) -> bool:
     """Whether this turn of this chat is answered by Claude Code: the speaker's switch is on, and it is an
-    ordinary chat of theirs. Sync."""
-    from . import demo, freechat, incognito, senders
+    ordinary chat of theirs. Sync.
+
+    Never a turn about somebody else's words, whoever's chat it runs in: the session has a shell, the whole
+    workspace and the files' own tools, none of which asks what is shared with whom (`rouh/turn_reach.py`;
+    Petar, 29 December 2026). Rouh's own loop answers those, on the tools of its registry."""
+    from . import demo, freechat, incognito, senders, turn_reach
     from .tenancy import speaker
 
     who = speaker()
@@ -301,7 +305,7 @@ def applies(session_id: str, *, note: bool = False) -> bool:
         return False
     if freechat.is_free(session_id) or session_id in incognito.ids():
         return False
-    if senders.guest() is not None or demo.on_stage():
+    if turn_reach.somebody_elses() or senders.guest() is not None or demo.on_stage():
         return False
     return is_on(who.org_id, who.user_id)
 
@@ -869,6 +873,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     `model` is the model the turn was started on (a tier picked beside the message box, the Auto router's
     decision), `steer` hands over what the person sends while it answers (`runtime.Turn.take_waiting`), and
     `bare` sends the message as it is, with nothing before it: a slash command of Claude Code's own."""
+    from . import turn_reach
+
+    if turn_reach.somebody_elses():
+        # Held here as well as where the engine is chosen: this session reaches every file and a shell.
+        raise RuntimeError("A message from somebody else is never answered by the owner's Claude Code session.")
     from . import attachments, chief_guess, chief_of_staff, freechat
     from .brain import _split_sentences
     from .one_client import OneClient, OneRefused, OneUnavailable

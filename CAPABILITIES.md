@@ -98,6 +98,25 @@ Otherwise it is suspended, with the reason ("it gained the effect: share pages w
 A version the lock does not know, or a newer one than the code, fails closed.
 `python -m rouh.capabilities check --tools` also checks every declared tool against the running tool registry: that it exists, that every bound argument is in its input schema, and that its hard-limit effect (`mail_turn.EFFECTS`) is among the capability's effects.
 
+## What a contact's turn can reach at all
+
+Petar, 29 December 2026: "Close the gap for telegram reading comments. And think about not closing this specific gap but also other similar gaps."
+From 3 to 29 December a contact's message in a chat of the owner's was answered by the owner's own Claude Code session, whose shell and file tools ask nothing of any grant, so it read and saved files that were not shared with them.
+`rouh/turn_reach.py` is now the one place that says whether a turn answers somebody else's words and what it may then reach, and everything asks it.
+
+- **The engine.** Somebody else's message is answered by Rouh's own loop, on the tools of its registry, never by a Claude Code session (`claude_code_chats.applies`, `freechat.turn`); with no key for a model the case fails and says so.
+- **The tools.** `MailTurn.may_use` refuses every tool `turn_reach.HELD` does not describe, whatever list, grant or capability names it, so a tool added tomorrow is refused until somebody writes down what holds it to what is shared.
+- **Files.** Tasks and pages are read with `read_granted_tasks` (a page shared by itself with `page`), and written with `shared_task`, only in a task they may edit.
+- **What it is told and remembers.** None of the live context of the owner's (goals, place, other chats, meetings, memory, the open page), and of the chat only that contact's own messages and Rouh's answers to them.
+- **Mail, calendars, contacts, jobs, pictures.** Rouh's inbox only where they are on the message; a calendar only when one is given to them; their own contact; the jobs of their own messages; the pictures made for them.
+- **What it offers.** The turn is told exactly this (`turn_reach.said`), so it offers nothing this chat cannot do.
+
+Two more doors are held for guests of a shared page.
+A change one makes to a page may never add a script, a frame, a form or a file from beside the page (`rouh/guest_markup.py`), because the owner opens that page inside Rouh, and a page a job built can no longer change the owner's tasks through the task browser's own message (`fileRelay` in `cards.js`).
+An answer to them is grounded in the notes beside a page only when the task is shared with them, and a larger request sends the box the page and what it shows, not its folder.
+
+`rouh/selfcheck/own_reach.py` proves it on every change of the code: it walks every tool, engine and block of context there is, and fails on one that nothing is said of.
+
 ## Migration
 
 - Nothing that existed is deleted: grant definitions, their versions, contact grants, levels, inbox reach, task records and every case's history stay where they were.

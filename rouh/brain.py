@@ -318,9 +318,11 @@ class Brain(SystemPrompt, ToolRunning, ContextEditing):
                 log.exception("the naming of %s could not be started", session_id)
         # A free chat is answered by its Claude Code session, before anything is looked up or any
         # model is asked (`rouh/freechat.py`).
-        from . import freechat
+        from . import freechat, turn_reach
 
-        if freechat.is_free(session_id):
+        # Never for somebody else's words: that session has a shell and files of its own (`rouh/turn_reach.py`).
+        theirs = turn_reach.somebody_elses()
+        if freechat.is_free(session_id) and not theirs:
             return await freechat.turn(self, session_id, question, user_content, emit, stop)
         # Claude Code answers an ordinary chat unless its person turned on "Answer with API": by its live Claude
         # Code session, after the same look-ups as any turn (`rouh/claude_code_chats.py`).
@@ -353,11 +355,11 @@ class Brain(SystemPrompt, ToolRunning, ContextEditing):
         fixed = None if note or stage else eastereggs.answer(_plain(user_content), self.cfg.public_url)
         if fixed is not None:
             return await self._fixed(session_id, question, fixed, emit, on_sentence)
-        seeds = None if note or stage else start_seeds(session_id, user_content)
+        seeds = None if note or stage or theirs else start_seeds(session_id, user_content)
         # And automatic recall of what the message is about, beside it, on the
         # person's own words only (`start_recall`): their message, or a
         # reminder of theirs or an email of theirs that started a note.
-        recall = None if stage else start_recall(
+        recall = None if stage or theirs else start_recall(
             session_id, user_content, emit, note=note, seeds=seeds,
             root=question.slot.root if question.slot.again else None,
             keep=getattr(self.memory, "note_recall", None))
@@ -372,7 +374,7 @@ class Brain(SystemPrompt, ToolRunning, ContextEditing):
         # that fails leaves the chat's own fallback to answer.
         # The goals part of the system prompt, which reads every goal and its plan,
         # worked out beside the router too rather than after it (`_goals_block`).
-        goals_early = asyncio.ensure_future(asyncio.to_thread(_goals_block, session_id)) if sealed is None else None
+        goals_early = asyncio.ensure_future(asyncio.to_thread(_goals_block, session_id)) if not theirs else None
         if asyncio.isfuture(model):
             pending = model
             trace = turntrace.current()

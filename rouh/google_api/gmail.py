@@ -81,7 +81,7 @@ class Gmail:
         body = await self._clients.call(
             self._who, "GET", self._url(f"/messages/{urllib.parse.quote(message_id)}"),
             params={"format": "metadata",
-                    "metadataHeaders": ["From", "Subject", "Date"]},
+                    "metadataHeaders": ["From", "To", "Cc", "Subject", "Date"]},
         )
         named = {}
         for header in (body.get("payload") or {}).get("headers") or []:
@@ -90,6 +90,8 @@ class Gmail:
             "id": message_id,
             "thread_id": body.get("threadId") or "",
             "from": named.get("from", ""),
+            "to": named.get("to", ""),
+            "cc": named.get("cc", ""),
             "subject": named.get("subject", "(no subject)"),
             "date": named.get("date", ""),
             "at": _arrived(body, named),

@@ -13,7 +13,7 @@ import contextlib
 import logging
 import time
 
-from . import delegation, mail_attachments, task_access
+from . import delegation, mail_attachments, task_access, turn_reach
 from . import mail_ledger as ledger
 from . import telegram_guests as tgg
 from .case_desk_briefs import brief_assess, brief_carry_out, by_email, channel_said
@@ -209,6 +209,9 @@ class Turns:
             communication_only, who, contact, tree, delegate)
         if talk_only:
             text += "\n\n" + COMMUNICATION_ONLY_SAID
+        elif contact.trusted and channel_of(case) != "slack":
+            # What it can reach for them, so it offers nothing this chat cannot do.
+            text += "\n\n" + turn_reach.said(owner)
         # Which pages' comments it can read for them, and so may invite them to comment on.
         from . import shared_comments
 

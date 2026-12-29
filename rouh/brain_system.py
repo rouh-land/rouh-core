@@ -118,8 +118,12 @@ class SystemPrompt:
         sealed = senders.guest()
         if sealed is not None:
             return senders.system_blocks(sealed)
-        from . import prompting, reading, rules as rules_mod
+        from . import prompting, reading, rules as rules_mod, turn_reach
         from .modeldefaults import org_now
+
+        # Somebody else's message in a chat of the owner's (`rouh/turn_reach.py`): the rules, the clock and their
+        # message, and nothing the owner's life fills in.
+        theirs = turn_reach.somebody_elses()
 
         names = _tool_names(getattr(self, "tools", None))
         # Which kind of model answers: Claude, OpenAI's (Luna's loop), or Google's or xAI's
@@ -133,7 +137,7 @@ class SystemPrompt:
         chat = self.memory.answering_chat() or ""
         # What the person set for this chat in Chat Options (`rouh/reading.py`): memory, their rules, tools.
         reads = chat_reads(chat)
-        if not reads["memory"]:
+        if not reads["memory"] or theirs:
             seeds = recall = ""
         # Recall from memory and Save to memory each leave their own tools out (`reading.memory_tools_off`).
         names = {n for n in names if n not in reading.memory_tools_off(reads)}
@@ -177,7 +181,7 @@ class SystemPrompt:
         ds = _master_now()
         off = frozenset(reads.get("off") or ())
         personal = [] if demo.on_stage() else _rules_parts(self.memory, situation, locked_only=not reads["rules"],
-                                                            off=off, remembers=reads["memory"])
+                                                            off=off, remembers=reads["memory"] and not theirs)
         # The rules for particular people are chosen by who the conversation names, so they change the moment
         # somebody new is mentioned. In the cached part they rewrote the whole cache, instructions and tools
         # included: a follow-up 24 seconds after a turn that read a file naming a contact read nothing back (task
@@ -305,6 +309,9 @@ class SystemPrompt:
             turn.at(at)
             if demo.on_stage() and at not in _STAGE_CONTEXT:
                 # What only the person's own life fills in, left out on the stage (`rouh/demo.py`).
+                continue
+            if theirs and at not in turn_reach.TOLD:
+                # The owner's own, never told to a turn for somebody else; a block added here is not either.
                 continue
             if at in follows and not reading.context_told(follows[at], reads):
                 continue

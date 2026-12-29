@@ -12,7 +12,7 @@ was shared with, or a visitor to a public link that may change a page - is built
 - **Tools.** Only `GUEST_TOOLS`: change the page they are on (when their share says they may), read pieces of its
   source, and search the web. Nothing else is declared to the model (`tools.ToolRegistry.definitions`), and a call to
   anything else is refused before it runs (`ToolRegistry.call`, `refused`), however the model was talked into it.
-- **What it is told.** `system_blocks`: the page, its own step's and task's notes (never a folder's AGENTS.md), and
+- **What it is told.** `system_blocks`: the page, the notes of its task when that task is shared with them (never a folder's AGENTS.md), and
   who is asking. None of the owner's rules, memory, recall, goals, mail, contacts, other tasks, clock of his day or
   anything of Rouh itself: `Brain._system` hands a guest's turn this instead of building the owner's prompt, and
   every place in the turn that reads the owner's world is skipped for it.
@@ -262,7 +262,7 @@ def page_material(grant: Grant) -> tuple[str, list[str]]:
 
     The same from one message to the next until the page or its notes change, so it is cached with the rules
     (`system_blocks`) and every later turn reads it back at a tenth of the price."""
-    from . import askai, reading, untrusted
+    from . import askai, reading, turn_reach, untrusted
     from .config import config
 
     root = config.assistant_repo
@@ -299,9 +299,11 @@ def page_material(grant: Grant) -> tuple[str, list[str]]:
         parts.append(f"The page is long ({len(source):,} characters of HTML), so its words are here and its "
                      "source is read in pieces with read_page_source:\n<rendered_page>\n"
                      + untrusted.wrap(cut, untrusted.PAGE_SOURCE) + "\n</rendered_page>")
-    # Its own step's and task's notes, never a folder's instructions, never the wider project (`notes_beside`).
+    # Its own step's and task's notes when that task is shared with them, and none for a page shared by itself;
+    # never a folder's instructions, never the wider project (`notes_beside`).
     try:
-        found = askai.notes_beside(root, page, wide=False)
+        found = askai.notes_beside(root, page, wide=False, may=turn_reach.notes_shared(
+            grant.owner_id, grant.org_id, str(getattr(grant.who, "email", "") or "") if grant.kind == GUEST else ""))
     except (OSError, ValueError):
         found = []
     if found:

@@ -16,7 +16,7 @@ import logging
 
 from .. import (between_us, clock, composing, inbox, inbox_grants, inboxes, inside_files, mail_attachments,
                 mail_invites, mail_pictures, mail_turn, promised_to_you, reply_times, rouhmail, rouhmail_cases,
-                to_answer, unread_lists, untrusted)
+                to_answer, turn_reach, unread_lists, untrusted)
 
 #: The registry's own log, so its lines read the same wherever a tool lives.
 log = logging.getLogger("rouh.tools")
@@ -313,6 +313,13 @@ class GoogleMailReadTools:
                 f"{message.get('subject', '(no subject)')}{mark} - id {message.get('id', '')}")
         return "\n".join(lines)
 
+    async def _own_recent(self, limit: int, query: str) -> list[dict]:
+        """The newest mail in Rouh's own inbox; for somebody else's turn, only what they are on: the search
+        says so to Gmail, and each message found is held to it here (`rouh/turn_reach.py`)."""
+        run = await asyncio.to_thread(turn_reach.mail_query, query)
+        found = await self.google.services().gmail.recent(limit=limit, query=run)
+        return await asyncio.to_thread(lambda: [m for m in found if turn_reach.may_read_mail(m)])
+
     async def _recent_mail(self, args, emit):
         """The newest mail matching a search, in Rouh's inbox, the person's, or both.
 
@@ -334,7 +341,7 @@ class GoogleMailReadTools:
             if blocked:
                 return blocked
             try:
-                found = await self.google.services().gmail.recent(limit=limit, query=query)
+                found = await self._own_recent(limit, query)
             except Exception as exc:
                 return _google_trouble(exc)
             if not found:
@@ -355,7 +362,7 @@ class GoogleMailReadTools:
                 sections.append(f"Your own inbox: {blocked}")
             else:
                 try:
-                    found = await self.google.services().gmail.recent(limit=limit, query=query)
+                    found = await self._own_recent(limit, query)
                 except Exception as exc:
                     sections.append(f"Your own inbox, {own}: {_google_trouble(exc)}")
                 else:
@@ -430,6 +437,8 @@ class GoogleMailReadTools:
         outside = mail_turn.outside_thread(str(found.get("thread_id") or ""))
         if outside:
             return untrusted.ours(outside)
+        if not await asyncio.to_thread(turn_reach.may_read_mail, found):
+            return untrusted.ours(turn_reach.NOT_THEIR_MAIL)
         text = _mail_text(found) + await self._invites_in(gmail, found)
         files = _mail_files(found)
         # Petar, 26 September 2026: "if you read the contents of an email you
@@ -572,6 +581,19 @@ class GoogleMailReadTools:
             if outside:
                 return untrusted.ours(outside)
             asked = inboxes.ROUH
+        if mine and turn_reach.current() is not None:
+            # Somebody else's turn: a file of an email they are on in Rouh's inbox, and of no other inbox.
+            asked = inboxes.ROUH
+            if not rouhmail_cases.ours(message_id):          # held to its own thread in `_attachment_from`
+                blocked = self.google.not_ready_because()
+                if blocked:
+                    return blocked
+                try:
+                    held = await self.google.services().gmail.headers(message_id)
+                except Exception as exc:  # noqa: BLE001 - said as Google said it
+                    return untrusted.ours(str(_google_trouble(exc)))
+                if not await asyncio.to_thread(turn_reach.may_read_mail, held):
+                    return untrusted.ours(turn_reach.NOT_THEIR_MAIL)
         access = None if mine else await self._case_access()
         if access is not None:
             why = await self._file_reach(access, message_id, asked)
