@@ -92,8 +92,11 @@ from types import SimpleNamespace
 
 from . import (toolresults, attachments, chatkinds, citing, context_editing, costs, error_details, key_trouble, llmlog, modelstandard, replymode, retrying, spending_limit,
                toolsearch, turnmarks, worklabel)
-from .brain import (_first_of, _is_stopped, _let_it_finish, _said_timing, _shallow, _shows_files, _stub_seen,
-                    _split_sentences, _Stopped, _timed, _without_marks)
+from .brain_context import stub_seen, without_marks
+from .brain_results import shallow, shows_files
+from .brain_stream import Stopped, first_of, is_stopped, let_it_finish
+from .brain_timing import said_timing, timed
+from .brain_words import split_sentences
 from .config import OPENAI
 
 log = logging.getLogger("rouh.luna")
@@ -408,7 +411,7 @@ def _unreasoned(messages: list) -> list:
 
     For the one case the retry below names: OpenAI refusing reasoning it gave
     back itself. The turn then carries on from the tool results, as a Claude
-    turn does when its thinking cannot be handed back (`brain._unthought`).
+    turn does when its thinking cannot be handed back (`brain_context._unthought`).
     """
     out = []
     for message in messages:
@@ -518,7 +521,7 @@ def stored(output: list[dict]) -> tuple[list[dict], list[tuple[dict, object]], s
                            "input": args if isinstance(args, dict) else {}})
             calls.append((item, args))
     # Never an empty text block: Anthropic refuses one in a replayed chat, on
-    # every later turn (`brain._without_marks` says how that was learned).
+    # every later turn (`brain_context.without_marks` says how that was learned).
     blocks = [b for b in blocks if b.get("type") != "text" or b["text"].strip()]
     return blocks, calls, refusal
 
@@ -635,7 +638,7 @@ def plan_for(entries, cfg, whole: bool = False) -> toolsearch.Plan:
     among them, is OpenAI's own search, run on its side.
     """
     wanted = (getattr(cfg, "tool_search", "regex") or "regex").strip().lower()
-    if whole:   # Simple chat's few tools, whole (`brain._plain_tools`)
+    if whole:   # Simple chat's few tools, whole (`brain_tools.plain_tools`)
         wanted = "off"
     mode = wanted if wanted in ("off", "client") else "hosted"
     always = getattr(cfg, "tools_always_loaded", ())
@@ -675,7 +678,7 @@ def _web_args(action) -> dict:
 
 
 def _web_result(item: dict) -> dict:
-    """What a search call came back with, for its line: like `brain._server_result`."""
+    """What a search call came back with, for its line: like `brain_results._server_result`."""
     action = item.get("action") or {}
     ok = item.get("status") not in ("failed", "incomplete")
     if _web_name(action) == "web_fetch":
@@ -715,7 +718,7 @@ class _Turn:
                       "cache_write_1h": 0, "trimmed": 0, "calls": []}
         #: Only the first reply of a turn judges the question, as in brain.py.
         self.judging = not answer_now
-        #: How long each part of the turn took, in the shape `brain._timed`
+        #: How long each part of the turn took, in the shape `brain_timing.timed`
         #: reads, filled in as for Claude.
         self.timing = timing if timing is not None else {
             "first_token": None, "first_text": None, "first_word": None,
@@ -799,7 +802,7 @@ class _Turn:
         await self.emit({"type": "assistant_delta", "text": piece})
         if self.on_sentence:
             self.spoken_buffer += piece
-            sentences, self.spoken_buffer = _split_sentences(self.spoken_buffer)
+            sentences, self.spoken_buffer = split_sentences(self.spoken_buffer)
             for sentence in sentences:
                 await self.on_sentence(sentence)
 
@@ -859,7 +862,7 @@ class _Turn:
             asked = item.get("arguments")
             said = worklabel.describe_step("tool_search", asked if isinstance(asked, dict) else None)
             await self.emit({"type": "tool_update", "id": str(item.get("id")),
-                             "name": "tool_search", "input": _shallow(asked),
+                             "name": "tool_search", "input": shallow(asked),
                              "what": said["what"], "detail": said["detail"], "where": "rouh"})
             if item.get("execution") == "client":
                 # Ours to run: answered before the next request (`turn`).
@@ -898,7 +901,7 @@ class _Turn:
         # started. It can turn out to have been a page opened rather than a
         # search, and then its name moves with it (PROTOCOL.md, tool_update).
         await self.emit({"type": "tool_update", "id": call_id, "name": name,
-                         "input": _shallow(args), "what": said["what"],
+                         "input": shallow(args), "what": said["what"],
                          "detail": said["detail"], "where": "rouh"})
         came = _web_result(item)
         await self.emit({"type": "tool_end", "id": call_id, "name": name, "ok": came["ok"],
@@ -982,11 +985,12 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
     # Every tool declared, and none loaded until a search asks for it, as
     # for Claude (`plan_for`).
     entries = brain.tool_entries("luna", messages)
-    from .brain import _has_tool_calls, _plain_tools, _reads
+    from .brain_blocks import chat_reads
+    from .brain_tools import has_tool_calls, plain_tools
 
-    plan = plan_for(entries, cfg, whole=_plain_tools(session_id, messages))
+    plan = plan_for(entries, cfg, whole=plain_tools(session_id, messages))
 
-    if not _reads(session_id)["any_tools"] and not _has_tool_calls(messages):
+    if not chat_reads(session_id)["any_tools"] and not has_tool_calls(messages):
         # Tools off and no call in the history to declare them for: none is declared, and the model is told
         # of none (`rouh/reading.py`).
         entries = []
@@ -996,7 +1000,7 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
     # Once a turn, as for Claude. The part that never changes, catalogue and
     # all, is the instructions; the clock goes in after the person's words
     # (`to_input`).
-    from .brain import late_memory, memory_for_turn
+    from .brain_recall import late_memory, memory_for_turn
     found, remembered = await memory_for_turn(session_id, seeds, recall, began or time.monotonic())
     # Another chat the person's message names by its link or id, read now (`rouh/chat_refs.py`).
     from . import chat_refs
@@ -1027,7 +1031,7 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
 
     first = True
     while True:
-        if _is_stopped(stop):
+        if is_stopped(stop):
             stopped = True
             break
         # What the person sent while the turn was getting ready, under the
@@ -1055,9 +1059,9 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
         }
         if tools:
             # Tools turned off for this chat (`rouh/reading.py`): declared for the history, never called.
-            from .brain import _reads
+            from .brain_blocks import chat_reads
 
-            off = not _reads(session_id)["any_tools"]
+            off = not chat_reads(session_id)["any_tools"]
             request.update(tools=tools, tool_choice="none" if off else "auto", parallel_tool_calls=not off)
 
         attempt = 0
@@ -1075,9 +1079,9 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
             with llmlog.about(attempt=attempt):
                 reading = asyncio.ensure_future(now.pump(request))
             try:
-                final = await _first_of(reading, stop)
+                final = await first_of(reading, stop)
                 break
-            except _Stopped:
+            except Stopped:
                 reading.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await reading
@@ -1108,7 +1112,7 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
                     log.warning("%s", retrying.said(exc, model=model, attempt=attempt,
                                                     seconds=seconds))
                     await retrying.wait(seconds)
-                    if _is_stopped(stop):
+                    if is_stopped(stop):
                         stopped = True
                         break
                     continue
@@ -1173,7 +1177,7 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
         # (`toolresults.stub_seen`).
         carried = len(messages)
         messages.append({"role": "assistant", "content": blocks, ITEMS: raw})
-        kept = _without_marks(blocks)
+        kept = without_marks(blocks)
         if kept:
             brain.memory.add_message(session_id, "assistant", kept,
                                      root=question.slot.root, version=question.slot.version)
@@ -1189,7 +1193,7 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
             now.full_text.append(note)
             break
         if not calls:
-            if searched_here and not _is_stopped(stop):
+            if searched_here and not is_stopped(stop):
                 continue            # the tools it asked for are loaded: go on
             if status == "incomplete" and not "".join(now.full_text).strip():
                 # Out of room before a word: say so rather than say nothing.
@@ -1197,20 +1201,20 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
                             "message": "Luna ran out of room before it answered. "
                                        "Ask me again, or more simply."})
             break
-        if _is_stopped(stop):
+        if is_stopped(stop):
             stopped = True
             break
         running = asyncio.ensure_future(now.run_calls(calls))
         try:
-            results = await _first_of(running, stop)
-        except _Stopped:
-            _let_it_finish(running)
+            results = await first_of(running, stop)
+        except Stopped:
+            let_it_finish(running)
             stopped = True
             break
         as_kept = results
         # Stored whole, carried a page at a time when long (`toolresults.page`), as for Claude.
         results = toolresults.paged(results)
-        if _shows_files(as_kept):
+        if shows_files(as_kept):
             # A file a tool showed is kept as its marker and read in on the request.
             results = attachments.hydrate([{"role": "user", "content": as_kept}],
                                           brain.files)[0]["content"]
@@ -1229,7 +1233,7 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
         # Luna can read at all (`context_editing.ceiling`), and only in
         # General, as for Claude.
         # A large result Luna has read whole goes on as its stub, where that pays, as for Claude.
-        messages = _stub_seen(messages, carried, asked_at + 1, now.usage, session_id)
+        messages = stub_seen(messages, carried, asked_at + 1, now.usage, session_id)
         ceiling = context_editing.ceiling(model)
         if rules.trims and window > ceiling:
             messages = await brain._edit_context(messages, emit, rules, window=window,
@@ -1247,11 +1251,11 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
     text = "".join(now.full_text).strip()
     spent = costs.summarise(now.usage, now.usage.get("model") or model)
     spent["trimmed"] = now.usage.get("trimmed", 0)
-    spent.update(_timed(now.timing, plan.mode))
+    spent.update(timed(now.timing, plan.mode))
     with contextlib.suppress(Exception):
         brain.memory.note_spend(session_id, spent)
     log.info("turn cost: %s", costs.said(spent))
-    log.info("turn timing: %s", _said_timing(spent))
+    log.info("turn timing: %s", said_timing(spent))
     await emit({"type": "assistant_done", "text": text, "usage": now.usage, "spent": spent})
     return text
 
