@@ -32437,6 +32437,192 @@
    "line": "Put right a line typed with Caps Lock on",
    "area": "chat",
    "where": "over the message box, while you type"
+  },
+  "n87-codes": {
+   "at": [
+    ".sk-codes > summary"
+   ],
+   "name": "Slack's own names for these",
+   "say": "Opens the list of permission names as Slack writes them, for somebody who has to check or approve the app. You do not need them to connect.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See the exact permissions Rouh's Slack app has",
+   "area": "settings",
+   "where": "in the help of step 1, on Slack's page in Connections"
+  },
+  "n87-copy": {
+   "at": [
+    ".apt-copy"
+   ],
+   "name": "Copy this page's address",
+   "say": "Copies the address of this page, so you can open it on your computer, where keys are easier to copy from the other site. Send it to yourself, then sign in there.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Move a set-up from your phone to your computer",
+   "area": "settings",
+   "where": "at the head of a connection's page, on a phone"
+  },
+  "n87-send": {
+   "at": [
+    ".apt-send"
+   ],
+   "name": "Give the steps to somebody else",
+   "own_name": true,
+   "say": "Puts this page's steps into a message for somebody who can do them for you, such as your company's administrator, with what they should give you back. On a phone you choose who gets it; on a computer it is copied for you to paste. No key is in it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Have somebody else do a connection's steps",
+   "area": "settings",
+   "where": "at the head of a page in Connections that is not connected yet"
+  },
+  "n87-phone": {
+   "at": [
+    ".apt-phone > summary"
+   ],
+   "name": "Do this on your phone instead",
+   "say": "Shows a code for your phone's camera that opens this same page there, so you can copy the token from Telegram and paste it on one device.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Set up Telegram on your phone",
+   "area": "settings",
+   "where": "over the steps on Telegram's page, on a computer"
+  },
+  "n87-ask": {
+   "at": [
+    ".apt-ask"
+   ],
+   "name": "Write it to Rouh",
+   "own_name": true,
+   "say": "Writes a short request about this line in your message box, for you to send or change. Nothing is sent until you send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Have Rouh put right who, how much or when",
+   "area": "chat",
+   "where": "under an answer that left somebody out, costs more than you said, has two things at once or gives a made-up address"
+  },
+  "n87-card": {
+   "at": [
+    ".apt-card"
+   ],
+   "name": "Save this contact",
+   "own_name": true,
+   "say": "Saves the name, phone number and email of the answer as a contact file. Open the file, and your phone or computer offers to add it to your contacts. Rouh's own contacts are not changed.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Save a contact from an answer",
+   "area": "chat",
+   "where": "under an answer that gives somebody's phone number or email"
+  },
+  "n87-route": {
+   "at": [
+    ".apt-route"
+   ],
+   "name": "Open the whole way on the map",
+   "own_name": true,
+   "say": "Opens Google Maps in a new tab with the answer's addresses as stops, in the order they are written. You can change the order there.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See the way between the places of a plan",
+   "area": "chat",
+   "where": "under a plan with two or more street addresses"
+  },
+  "n87-when": {
+   "at": [
+    ".apt-when"
+   ],
+   "name": "When do I start?",
+   "say": "Asks when you want to be ready, then takes away the time the steps say they need and tells you when to start.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Know when to start so it is ready in time",
+   "area": "chat",
+   "where": "under numbered steps that say how long each takes"
+  },
+  "n87-time": {
+   "at": [
+    ".apt-time"
+   ],
+   "name": "Ready at",
+   "say": "Change it to when you want to sit down, leave or be done. The time to start, written beside it, moves by as much.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Change the time you want to be ready",
+   "area": "chat",
+   "where": "under numbered steps, after When do I start?"
+  },
+  "n87-until": {
+   "at": [
+    ".hou-until_typed-go"
+   ],
+   "name": "Write the days in",
+   "say": "Writes how many days there are from today to that date after the words. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Count the days until a date",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n87-hours": {
+   "at": [
+    ".hou-span_typed-go"
+   ],
+   "name": "Write the hours in",
+   "say": "Writes how long it is between the two times, less the break if you named one. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Count the hours between two times",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n87-period": {
+   "at": [
+    ".hou-period_typed-go"
+   ],
+   "name": "Write its dates in",
+   "say": "Writes the first and the last day of that month, quarter or year after its name. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Turn last month or Q3 into dates",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n87-tax": {
+   "at": [
+    ".hou-vat_typed-go"
+   ],
+   "name": "Write the amount in",
+   "say": "Writes what the amount comes to with its tax, before its tax, or after its discount. Pressing Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Work out a tax, a tip or a discount",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n87-back": {
+   "at": [
+    ".apt-back-go"
+   ],
+   "name": "Bring your message back",
+   "say": "Puts the message you cleared back in the box, as it was. It is offered for half a minute, and nothing is sent.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Bring back a message you cleared",
+   "area": "chat",
+   "where": "over the empty message box, just after a long message is cleared"
   }
  },
  "aside": {

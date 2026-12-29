@@ -1613,6 +1613,17 @@ def _first_fair(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _first_apt(request: HttpRequest) -> dict:
+    """Which of night 87's twenty genes are on here (`rouh/first_apt.py`)."""
+    from rouh import first_apt
+
+    try:
+        return first_apt.for_page(who(request))
+    except Exception:
+        log.warning("first_apt: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _first_plain(request: HttpRequest) -> dict:
     """Which of night 78's eight genes for plain going in the first hours are on here (`rouh/first_plain.py`)."""
     from rouh import first_plain
@@ -1853,6 +1864,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_TRUE": _first_true(request),
         "FIRST_HOUR": _first_hour(request),
         "FIRST_FAIR": _first_fair(request),
+        "FIRST_APT": _first_apt(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

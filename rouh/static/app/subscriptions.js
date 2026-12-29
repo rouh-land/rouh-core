@@ -280,6 +280,17 @@ const WARN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke
  * @param {any} s the plan's sign-in, null where the company has none here, undefined while it is read
  * @param {any[]} held the company's keys that are there @param {boolean} server */
 function rowSays(s, held, server) {
+  // Said as every other connection says it, for who has just put a key in (`rouh/first_apt.py`, key_says).
+  const plain = !!window.RouhApt && window.RouhApt.on('key_says');
+  if (plain && !server && (s === null || s && s.reached)) {
+    const words = rowSaysAs(s, held, server);
+    return words[0] !== 'live' ? words : ['live', words[1] === 'A key' ? 'Connected with a key'
+      : words[1] === 'Your plan' ? 'Connected with your plan' : 'Connected with your plan and a key'];
+  }
+  return rowSaysAs(s, held, server);
+}
+/** The same, in the words from before. @param {any} s @param {any[]} held @param {boolean} server */
+function rowSaysAs(s, held, server) {
   const key = !held.length ? '' : server ? held.map(p => p.pictures ? 'Pictures' : 'Chat models').join(' and ') : 'A key';
   if (s === undefined) return ['reading', key ? key + '; reading your plan…' : 'Reading your plan…'];
   if (s) {

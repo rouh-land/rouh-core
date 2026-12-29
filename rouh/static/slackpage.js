@@ -230,11 +230,25 @@
     both.appendChild(make);
     both.appendChild(button('Copy the manifest', '', function () { copyManifest(d); },
       'For Slack’s From an app manifest, if the page it opens is empty'));
-    ol.appendChild(step(1, 'Create Rouh’s app', both, [
+    // What the app may do in plain words, and Slack's own codes for it folded under them (`rouh/first_apt.py`).
+    var plain = !!window.RouhApt && window.RouhApt.on('codes_folded');
+    var first = step(1, 'Create Rouh’s app', both, plain ? [
+      'Slack opens with Rouh’s app already filled in. Pick your workspace, press Next, then Create.',
+      'Rouh may read the channels it is in and the messages people send it, see who people are, and write as Rouh.',
+      'With your own token it may read your own direct messages, and only those. It can never write as you.',
+      'If Slack’s page opens empty, press Copy the manifest (the app’s description) here. Then in Slack choose Create New App, From an app manifest, and paste it.'] : [
       'Slack opens with Rouh’s app already described: a bot called Rouh and Socket Mode, so nothing on this server has to be reachable from outside. Pick your workspace, press Next, then Create.',
       'The bot may read the channels it is in and the messages people send it, see who people are, and post as Rouh: ' + d.bot_scopes.join(', ') + '.',
       'Your own token may only read your own direct messages: ' + d.user_scopes.join(', ') + '. It can never post as you.',
-      'If Slack opens with an empty manifest, press Copy the manifest, then in Slack choose Create New App, From an app manifest, and paste it.']));
+      'If Slack opens with an empty manifest, press Copy the manifest, then in Slack choose Create New App, From an app manifest, and paste it.']);
+    if (plain) {
+      var fold = el('details', 'fai-sees sk-codes'), note = first.querySelector('.sk-guide');
+      fold.appendChild(el('summary', '', 'Slack’s own names for these'));
+      fold.appendChild(el('p', '', 'Rouh’s: ' + d.bot_scopes.join(', ')));
+      fold.appendChild(el('p', '', 'Yours: ' + d.user_scopes.join(', ')));
+      note.insertBefore(fold, note.lastChild);
+    }
+    ol.appendChild(first);
     ol.appendChild(step(2, 'In Slack, under Install App, press Install to Workspace, then Allow', null, [
       'Allow makes two tokens at Slack: the bot’s and your own. Rouh reads your direct messages only if you paste your own in step 4.']));
     ol.appendChild(step(3, 'In Slack, under Basic Information, App-Level Tokens, press Generate Token and Scopes, and add connections:write', null, [

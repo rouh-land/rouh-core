@@ -85,6 +85,37 @@ function mdTags(s) {
   return s.replace(MD_BARE, function (all, url) { return url ? '[' + url.replace(/^mailto:/, '') + '](' + url + ')' : all; });
 }
 
+/** The signs a model writes in page code, by name; one that is not here stays as it is written. */
+var MD_SIGNS = /** @type {Record<string, string>} */ ({ rarr: '→', larr: '←', uarr: '↑', darr: '↓', harr: '↔', rArr: '⇒', deg: '°', frac12: '½',
+  frac14: '¼', frac34: '¾', times: '×', divide: '÷', minus: '−', plusmn: '±', ne: '≠', asymp: '≈', infin: '∞', sum: '∑', radic: '√', pi: 'π', micro: 'µ',
+  sup2: '²', sup3: '³', euro: '€', pound: '£', yen: '¥', cent: '¢', copy: '©', reg: '®', trade: '™', sect: '§', para: '¶', middot: '·', bull: '•', hellip: '…',
+  mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', bdquo: '„', laquo: '«', raquo: '»', check: '✓', hearts: '♥', star: '☆',
+  aacute: 'á', agrave: 'à', acirc: 'â', auml: 'ä', aring: 'å', ccedil: 'ç', eacute: 'é', egrave: 'è', ecirc: 'ê', iacute: 'í', ntilde: 'ñ', oacute: 'ó',
+  ocirc: 'ô', ouml: 'ö', oslash: 'ø', uacute: 'ú', uuml: 'ü', szlig: 'ß', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü',
+  lt: '&lt;', gt: '&gt;', le: '≤', ge: '≥', amp: '&amp;', quot: '&quot;', apos: '&#39;' });
+
+/** A sign written in page code, drawn as the sign; never inside code or an address (entity_drawn).
+ * @param {string} html the line as it is about to be drawn */
+function mdSigns(html) {
+  return html.replace(/<code[\s\S]*?<\/code>|<[^>]*>|&amp;(?:#(\d{2,6})|#x([\da-f]{2,5})|([a-z]{2,6}\d{0,2}));/gi, function (all, dec, hex, name) {
+    var n = dec ? Number(dec) : hex ? parseInt(hex, 16) : 0, sign = '';
+    if (name) sign = Object.prototype.hasOwnProperty.call(MD_SIGNS, name) ? MD_SIGNS[name] : '';
+    // The letters a page is written in stay escaped, and what no person can see is left as it is written.
+    else if (n > 32 && n < 0x110000 && !(n > 126 && n < 160) && !(n > 0xD7FF && n < 0xE000) && !(n > 0x200A && n < 0x2010) && !(n > 0x2027 && n < 0x2030) && !(n > 0x205F && n < 0x2070) && n !== 0xFEFF) sign = esc(String.fromCodePoint(n));
+    return sign ? '<span class="apt-sign">' + sign + '</span>' : all;
+  });
+}
+
+/** Lines that begin with a dot, as the list they are meant to be; code is left as it is (dot_list).
+ * @param {string[]} lines */
+function mdDots(lines) {
+  var code = false;
+  return lines.map(function (line) {
+    if (/^\s*(?:```|~~~)/.test(line)) code = !code;
+    return code ? line : line.replace(/^(\s*)[•◦▪‣●]\s*(?=[^\s•◦▪‣●])/, '$1- ');
+  });
+}
+
 /** The stars that are not marks, kept as stars: those of code, of an address and between two numbers; then bold
  * with slanted words inside it (stars_right). @param {string} s already escaped */
 function mdStars(s) {
@@ -104,7 +135,7 @@ function mdInline(s) {
   if (!OWN_WORDS && fairly('tags_drawn')) safe = mdTags(safe);
   if (!OWN_WORDS && readsAs('marks_look')) safe = mdMarks(safe);
   if (fairly('stars_right')) safe = mdStars(safe);
-  return safe
+  safe = safe
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
@@ -113,6 +144,7 @@ function mdInline(s) {
     // One of Rouh's own addresses, such as a finished job's "Coding details"
     // (`run_report`, 4 December 2026): opened here, in this tab, like any page of Rouh.
     .replace(/\[([^\]]+)\]\((\/(?!\/)[^\s)]*)\)/g, '<a href="$2">$1</a>');
+  return !OWN_WORDS && aptly('entity_drawn') ? mdSigns(safe) : safe;
 }
 
 //: One cell of the row of dashes under a table's headings. The colons are
@@ -120,7 +152,24 @@ function mdInline(s) {
 //: refused so a table written with them is still a table.
 var MD_RULE = /^:?-+:?$/;
 
+/** Whether one of night 87's repairs of what is drawn is on (`rouh/first_apt.py`). @param {string} name */
+function aptly(name) { return !!window.RouhApt && window.RouhApt.on(name); }
+
+/** The cells of a row, where a pipe written as \\| or inside code is a letter of its cell (pipe_cell).
+ * @param {string} row */
+function mdPiped(row) {
+  // A piece of code is one only when it closes in this row.
+  var parts = row.trim().match(/\\\||`[^`]*`|\||[^|`\\]+|[\s\S]/g) || [];
+  var cells = [''];
+  parts.forEach(function (p, i) {
+    if (p !== '|') { cells[cells.length - 1] += p.replace(/\\\|/g, '|'); return; }
+    if (i > 0 && i < parts.length - 1) cells.push('');
+  });
+  return cells.map(function (c) { return c.trim(); });
+}
+
 function mdCells(row) {
+  if (aptly('pipe_cell') && /\\\||`[^`]*\|/.test(row)) return mdPiped(String(row));
   return String(row).trim().replace(/^\|/, '').replace(/\|$/, '')
     .split('|').map(function (c) { return c.trim(); });
 }
@@ -267,6 +316,7 @@ function renderMarkdown(src, own) {
 function markdownOf(src) {
   var lines = withoutReplies(src).replace(/\r/g, '').split('\n');
   var out = [], para = [];
+  if (!OWN_WORDS && aptly('dot_list')) lines = mdDots(lines);
   // Somebody who typed three lines meant three lines, so every newline
   // inside a paragraph is written out as the break it was. It has to be a
   // <br>: a newline left in the markup is whitespace, and whitespace is

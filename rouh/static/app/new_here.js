@@ -14202,3 +14202,702 @@ function faiWhole(name, read) {
 }
 faiWhole('wrong_keys', faiMeant);
 faiWhole('caps_typed', faiCaps);
+
+/* ---------- Night 87: a set-up done where it is easiest, and answers held to what was asked (`rouh/first_apt.py`) ----------
+
+   Told which are on in `#rouhFirstApt`; each use is told to the server (`POST /api/first-apt`). Through
+   `window.RouhApt` app/cardblocks.js asks how to draw tables, signs and lists (pipe_cell, entity_drawn, dot_list),
+   app/subscriptions.js what a company's row says (key_says) and slackpage.js what the app may do (codes_folded).
+   No model is asked. What somebody else is given goes by the person's own share sheet or clipboard, and is only the
+   steps of the page: never what is in its boxes. */
+
+/** @type {string[]} */
+var APT = (function () {
+  try {
+    var node = document.getElementById('rouhFirstApt'), got = node ? JSON.parse(node.textContent || '{}') : {};
+    return Array.isArray(got.on) ? got.on : [];
+  } catch (err) { return []; }
+}());
+
+/** @param {string} name */
+function aptOn(name) { return APT.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] never a name, a number or an address of anybody */
+function aptUsed(name, event, detail) {
+  if (!aptOn(name)) return;
+  gentleFetch('/api/first-apt', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+window.RouhApt = { on: aptOn, used: aptUsed };
+
+/* --- Connections: key_says, codes_folded, desk_first, steps_send, phone_here --- */
+
+document.addEventListener('click', function (e) {
+  var at = e.target instanceof Element ? e.target : null;
+  if (!at) return;
+  var row = aptOn('key_says') ? at.closest('.anatomy-item[data-section="ai"]') : null;
+  if (row && /^Connected with /.test(String((row.querySelector('.hou-is') || {}).textContent || ''))) aptUsed('key_says', 'opened', '');
+  var help = aptOn('codes_folded') ? at.closest('.sk-i') : null, note = help && document.getElementById(help.getAttribute('aria-controls') || '');
+  if (note && !note.hidden && note.querySelector('.sk-codes')) aptUsed('codes_folded', 'read', '');
+});
+
+/** The set-ups that go back and forth to another site: who can do them where a company owns the account,
+ * and what comes back from them. */
+var APT_FAR = /** @type {Record<string, {who: string, back: string}>} */ ({
+  email: { who: 'whoever looks after our Google accounts', back: 'the client id and the client secret' },
+  slack: { who: 'somebody who may add apps to our Slack', back: 'the bot token (it begins with xoxb-) and the app-level token (it begins with xapp-)' },
+  teams: { who: 'an administrator of our Microsoft 365', back: 'the Application (client) ID, the Directory (tenant) ID and the secret’s Value' } });
+
+/** The steps of a connection as plain words, for somebody who does not have the page. What is done on the page
+ * itself is left out, and nothing is read from any box. @param {string} id @param {HTMLElement} section */
+function aptSteps(id, section) {
+  var list = Array.prototype.filter.call(section.querySelectorAll('ol'), function (/** @type {HTMLElement} */ o) { return o.offsetParent && o.children.length > 1; })[0];
+  if (!list) return '';
+  /** @type {string[]} */
+  var steps = [];
+  /** @type {string[]} */
+  var links = [];
+  Array.prototype.forEach.call(list.children, function (/** @type {HTMLElement} */ li) {
+    var c = /** @type {HTMLElement} */ (li.cloneNode(true));
+    c.querySelectorAll('a[href^="https:"]').forEach(function (a) {
+      var href = a.getAttribute('href') || '';
+      if (links.join('\n').indexOf(href) < 0) links.push(String(a.textContent || '').trim() + ': ' + href);
+      // A button of the page is a link here: named with the pages, under the steps.
+      if (a.matches('.ctl')) a.replaceWith('. The page for it is below. ');
+    });
+    c.querySelectorAll('button, input, .fai-tick, .step-tick, .sk-step-n, .sk-guide, svg, [hidden]').forEach(function (x) { x.remove(); });
+    c.querySelectorAll('code').forEach(function (x) { x.append(x.parentElement && x.parentElement.matches('li li') ? ': ' : ' '); });
+    c.querySelectorAll('.tms-val').forEach(function (x) { x.append('. '); });
+    c.querySelectorAll('p, div, li, br, .tms-perm-why, .tms-val-k').forEach(function (x) { x.append(x.matches('.tms-perm-why, .tms-val-k') ? (x.matches('.tms-val-k') ? ': ' : '; ') : ' '); });
+    var words = String(c.textContent || '').replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').replace(/;\s*$/, '').replace(/\.{2,}/g, '.').trim();
+    if (!words || /\bpress Save\b/i.test(words)) return;
+    steps.push((steps.length + 1) + '. ' + words);
+  });
+  if (steps.length < 2) return '';
+  var far = APT_FAR[id];
+  return 'Hello! Could you help me connect ' + (id === 'email' ? 'Google' : houName(id)) + ' to Rouh, the assistant I use? It needs ' + far.who + ', and takes a few minutes.'
+    + '\n\n' + steps.join('\n') + (links.length ? '\n\nThe pages:\n' + links.join('\n') : '')
+    + '\n\nWhat I need back: ' + far.back + '. These open the account like a password does. Please give them to me in person or through a password manager, not in a message.\n\nThank you!';
+}
+
+/** @param {HTMLElement} section @param {string} id */
+function aptTop(section, id) {
+  var far = APT_FAR[id], off = (HOU_CONN.is[id] || {}).kind === 'off';
+  var old = section.querySelector(':scope > .apt-desk'), send = section.querySelector('.apt-send');
+  if (!far || !off) { if (old) old.remove(); if (send) send.remove(); return; }
+  var list = Array.prototype.some.call(section.querySelectorAll('ol'), function (/** @type {HTMLElement} */ o) { return o.offsetParent && o.children.length > 1; });
+  if (!list) return;
+  var top = section.querySelector(':scope > .hou-top[data-kind="help"]');
+  if (aptOn('steps_send') && !send) {
+    var phone = narrow() && !!navigator.share, says = phone ? 'Send the steps to somebody' : 'Copy the steps for somebody else';
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small apt-send', says));
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      var words = aptSteps(id, section);
+      if (!words) return;
+      if (phone) {
+        navigator.share({ text: words }).then(function () { aptUsed('steps_send', 'sent', id); }).catch(function () {});
+        return;
+      }
+      copyText(words).then(function () {
+        // It stays said while the page is open: it is the only sign that the words are on the clipboard.
+        b.textContent = 'Copied. Paste it in a message';
+        aptUsed('steps_send', 'sent', id);
+      }).catch(function () { notify('This browser would not copy it.', { tone: 'error' }); });
+    });
+    if (top) top.appendChild(b);
+    else {
+      var own = el('div', 'hou-top apt-top');
+      own.appendChild(b);
+      section.insertBefore(own, section.firstChild);
+    }
+  }
+  if (aptOn('desk_first') && narrow() && !old) {
+    var line = el('div', 'apt-desk'), text = el('span', null, 'This set-up is quicker at a computer.');
+    var c = /** @type {HTMLButtonElement} */ (el('button', 'ctl small apt-copy', 'Copy this page’s address'));
+    c.type = 'button';
+    line.setAttribute('role', 'status');
+    c.addEventListener('click', function () {
+      copyText(location.origin + location.pathname).then(function () {
+        text.textContent = 'Copied. Open it at your computer and sign in as you did here.';
+        c.remove();
+        aptUsed('desk_first', 'copied', id);
+      }).catch(function () { text.textContent = 'At your computer, open ' + location.origin + location.pathname; });
+    });
+    line.append(text, c);
+    section.insertBefore(line, section.firstChild);
+    houSeen(line, 'desk_first', 'seen', aptUsed);
+  }
+}
+
+/** Telegram's own page on the phone that has Telegram: a code to open it by, at a desk. */
+function aptPhone() {
+  var guide = $('tgBotGuide'), have = /** @type {HTMLDetailsElement | null} */ (document.querySelector('.apt-phone'));
+  if (!guide) return;
+  if (have) { have.hidden = !snugDesk(); return; }
+  if (!snugDesk()) return;
+  var fold = /** @type {HTMLDetailsElement} */ (el('details', 'fai-sees apt-phone')), inside = el('div', 'apt-phone-in');
+  fold.append(el('summary', null, 'Do this on your phone instead'), inside);
+  fold.addEventListener('toggle', function () {
+    if (!fold.open || inside.childNodes.length) return;
+    var failed = function () { inside.textContent = 'The code could not be drawn just now. Open this same page on your phone instead.'; };
+    gentleFetch('/api/first-apt/phone', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (got) {
+      if (!got || !got.qr) return failed();
+      var img = /** @type {HTMLImageElement} */ (el('img', 'snug-qr-pic')), words = el('div');
+      img.src = got.qr;
+      img.alt = 'A QR code of this page’s address';
+      // An address only this computer knows cannot be opened from a phone.
+      if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) words.append(el('p', null, 'A phone cannot open this code: it holds this computer’s own address. Open Rouh here by the address you use elsewhere, then open this again.'));
+      else words.append(el('p', null, 'BotFather gives you the token on the phone that has Telegram. Point its camera at this code to open this page there, so you can copy the token and paste it.'), el('p', 'apt-dim', 'The phone asks you to sign in to Rouh once.'));
+      inside.append(img, words);
+      aptUsed('phone_here', 'opened', '');
+    }).catch(failed);
+  });
+  guide.before(fold);
+}
+
+if (['desk_first', 'steps_send', 'phone_here'].some(aptOn) && $('settingsView')) (function () {
+  var timer = 0;
+  var look = function () {
+    var section = /** @type {HTMLElement | null} */ (document.querySelector('#settingsView .settings-section:not([hidden])'));
+    var id = (section && section.offsetParent && section.dataset.section) || '';
+    if (!section || !id) return;
+    if (APT_FAR[id] && (aptOn('desk_first') || aptOn('steps_send'))) {
+      houAsk();
+      aptTop(section, id);
+    }
+    if (id === 'telegram' && aptOn('phone_here')) aptPhone();
+  };
+  var soon = function (/** @type {number} */ ms) { window.clearTimeout(timer); timer = window.setTimeout(look, ms); };
+  new MutationObserver(function () { soon(120); }).observe($('settingsView'), { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+  window.addEventListener('resize', function () { soon(200); });
+  // How each connection stands is asked over the network: looked at again once it can have come.
+  document.addEventListener('click', function () { window.setTimeout(look, 900); });
+  [400, 1500, 4000].forEach(function (ms) { window.setTimeout(look, ms); });
+}());
+
+/* --- answers: left_out, over_budget, slots_clash, sample_said, card_save, route_map, ready_by --- */
+
+/** A line under an answer that says what the page noticed, with a press that writes to Rouh.
+ * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
+function aptLine(turn, name, says, press, words) {
+  var bodies = answerBodies(turn), at = bodies[bodies.length - 1];
+  if (!at || turn.querySelector('.fai-line[data-fai="' + name + '"]')) return;
+  var p = el('div', 'fai-line'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-ask apt-ask', press));
+  p.dataset.fai = name;
+  p.setAttribute('role', 'status');
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    houPut(words);
+    p.hidden = true;
+    aptUsed(name, 'asked', '');
+  });
+  p.append(el('span', null, says), b);
+  at.after(p);
+  houSeen(p, name, 'seen', aptUsed);
+}
+
+/** The lines of an answer, each part on its own, with no code; quotations stay. @param {Element[]} bodies
+ * @returns {string[]} */
+function aptLines(bodies) {
+  /** @type {string[]} */
+  var out = [];
+  bodies.forEach(function (body) {
+    var c = /** @type {Element} */ (body.cloneNode(true));
+    c.querySelectorAll('pre, code, .code-box, button, .act, .ctl, .smo-yours, .smo-saved, .exa-check, .fai-line, .tap-choices, .cites, sup, svg, .sources-list, .card-head, .tool, .apt-ready').forEach(function (x) { x.remove(); });
+    c.querySelectorAll('br').forEach(function (b) { b.replaceWith('\n'); });
+    c.querySelectorAll('td, th').forEach(function (b) { b.append(' \u2002 '); });
+    c.querySelectorAll('p, li, tr, h1, h2, h3, h4, h5, h6, ul, ol, table, blockquote, div').forEach(function (b) { b.before('\n'); b.append('\n'); });
+    String(c.textContent || '').split('\n').forEach(function (l) {
+      var s = l.replace(/[ \t\u00a0]+/g, ' ').trim();
+      if (s) out.push(s);
+    });
+  });
+  return out;
+}
+
+var APT_NAME = '\\p{Lu}[\\p{L}’\'-]+(?:\\s\\p{Lu}[\\p{L}’\'-]+){0,2}';
+var APT_NAMES = new RegExp('(?<![\\p{L}.])(?:' + APT_NAME + ',\\s+){1,11}' + APT_NAME + ',?\\s+(?:and|&|и)\\s+' + APT_NAME, 'gu');
+var APT_NOT = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|i|the|a|please|and|then|also|for|with|breakfast|lunch|dinner|понеделник|вторник|сряда|четвъртък|петък|събота|неделя)s?$/i;
+
+/** Whether a name is in some words, in any of its forms. @param {string} name @param {string} words lower case */
+function aptHas(name, words) {
+  return name.toLowerCase().split(/[\s-]+/).some(function (w, /** @type {number} */ i, all) {
+    if (w.length < 3 && all.length > 1) return false;
+    // A Cyrillic name takes endings; the beginning is enough.
+    var stem = FAI_CYR.test(w) && w.length > 4 ? w.slice(0, -1) : w;
+    return new RegExp('(?<!\\p{L})' + stem.replace(/[^\p{L}\d’']/gu, '') + (FAI_CYR.test(w) ? '' : '(?!\\p{L}{3})'), 'u').test(words);
+  });
+}
+
+/** The one or two of a list of names that an answer leaves out. @param {string} asked @param {string} own @returns {string[]} */
+function aptMissing(asked, own) {
+  if (/\b(?:except|without|instead of|other than|but not|not including|which of|which one|choose (?:one|between)|pick (?:one|between)|compare .{0,30} or |kind of|such as|like)\b|кой от|коя от|освен|без /iu.test(asked)) return [];
+  var words = own.toLowerCase(), gone = /** @type {string[]} */ ([]);
+  (asked.match(APT_NAMES) || []).forEach(function (list) {
+    var names = list.split(/,\s+(?:and|и)\s+|,\s+|\s+(?:and|&|и)\s+/).map(function (n) { return n.trim(); }).filter(Boolean);
+    // The first word of a sentence has a capital of its own: "Ask Priya, Tom and Mei".
+    if (/^(?:Ask|Tell|Invite|Email|Call|Seat|Give|Send|Help|Let|Compare|Plan|Split|Between|Include|Visit|See|Add|Put|Write)\s/.test(names[0])) names[0] = names[0].replace(/^\S+\s+/, '');
+    names = names.filter(function (n, i) { return !APT_NOT.test(n) && names.indexOf(n) === i; });
+    if (names.length < 3) return;
+    var out = names.filter(function (n) { return !aptHas(n, words); });
+    if (out.length && out.length <= 2 && names.length - out.length >= 2) gone = gone.concat(out);
+  });
+  return gone.length <= 2 ? gone : [];
+}
+
+var APT_SUM = '(?:([€$£]|(?:EUR|USD|GBP|BGN|euros?|dollars?|pounds?)\\s)\\s?(\\d[\\d.,\\u00a0 ]*\\d|\\d)|(\\d[\\d.,\\u00a0 ]*\\d|\\d)\\s?([€$£]|(?:EUR|USD|GBP|BGN|euros?|dollars?|pounds?|лв\\.?|лева|евро)(?!\\p{L})))';
+
+/** @param {string} unit */
+function aptUnit(unit) {
+  var u = unit.trim().toLowerCase();
+  return /^(?:€|eur|евро)/.test(u) ? '€' : /^(?:\$|usd|dollar)/.test(u) ? '$' : /^(?:£|gbp|pound)/.test(u) ? '£' : 'лв';
+}
+
+/** The amounts of money in some words. @param {string} words
+ * @returns {{n: number, unit: string, at: number, end: number, said: string}[]} */
+function aptMoney(words) {
+  var re = new RegExp('(?<![\\p{L}\\d.,])' + APT_SUM, 'giu'), m, out = [];
+  while ((m = re.exec(words))) {
+    var n = houNumber(m[2] || m[3]);
+    if (n != null) out.push({ n: n, unit: aptUnit(m[1] || m[4]), at: m.index, end: m.index + m[0].length, said: m[0].trim() });
+  }
+  return out;
+}
+
+/** An amount as the person writes money. @param {number} n @param {string} unit */
+function aptSaid(n, unit) {
+  var whole = Math.abs(n - Math.round(n)) < 0.005;
+  var s = n.toLocaleString('en-GB', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+  return unit === 'лв' ? s + ' лв' : unit + s;
+}
+
+/** How far an answer is over the money the person said, or null. @param {string} asked @param {string[]} lines */
+function aptOver(asked, lines) {
+  var most = aptMoney(asked).filter(function (m) {
+    var before = asked.slice(Math.max(0, m.at - 40), m.at), after = asked.slice(m.end, m.end + 24);
+    if (/^\s*(?:\/|per\b|each\b|a (?:night|day|month|week|person|year)|an hour|на (?:човек|месец|ден|нощ))/i.test(after)) return false;
+    return /(?:\b(?:under|below|within|up to|at most|(?:no|not) more than|max(?:imum)?(?: of)?|less than|cheaper than|budget(?: is| of|:)?|spend|have|limit(?: is| of)?)|(?:под|до|бюджет(?:ът е| е| от)?|най-много|максимум))\s*(?:about |around |only |just )?$/i.test(before)
+      || /^\s*(?:max\b|at most|budget|or less|or under|tops|бюджет|най-много)/i.test(after);
+  });
+  if (most.length !== 1) return null;
+  var limit = most[0], all = lines.join('\n');
+  // An answer that says so itself needs nobody to say it again.
+  if (/\b(?:over|above|exceeds?|beyond|outside|more than|higher than|short of)\b[^.\n]{0,30}\b(?:budget|limit|you (?:said|have|wanted))|\bnothing (?:under|below|within)|над бюджет/i.test(all)) return null;
+  var total = 0, prices = /** @type {number[]} */ ([]);
+  lines.forEach(function (line) {
+    var here = aptMoney(line).filter(function (m) { return m.unit === limit.unit; });
+    if (!here.length || /\b(?:left|remaining|spare|sav(?:e|ed|ing|es)|discount|instead of|budget|limit|was|usually|per|each|a (?:night|day|month|person))\b|остава/i.test(line) && !/^\W*(?:grand |estimated |in |the )*total\b/i.test(line)) return;
+    if (/\b(?:total|altogether|in all|comes to|adds up to|sum)\b|(?:^|[^а-я])общо(?![а-я])/i.test(line) && !/\bsub-?total\b/i.test(line)) total = here[here.length - 1].n;
+    here.forEach(function (m) { prices.push(m.n); });
+  });
+  if (total > limit.n) return { by: total - limit.n, is: total, limit: limit.n, unit: limit.unit, total: true };
+  if (total || !prices.length) return null;
+  var least = Math.min.apply(null, prices);
+  // A list of things to buy, and the cheapest of them is over: nothing here fits.
+  return least > limit.n && prices.length <= 12 ? { by: least - limit.n, is: least, limit: limit.n, unit: limit.unit, total: false } : null;
+}
+
+var APT_CLOCK = '(\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]\\.?m\\.?)?';
+var APT_SLOT = new RegExp('(?<![\\d:.,/])' + APT_CLOCK + '\\s?(?:-|–|—|to|until|till|до)\\s?' + APT_CLOCK + '(?![\\d:/%]|\\s?(?:km|min|people|°|€|\\$|£))', 'i');
+
+/** Minutes from midnight of the two ends of a stretch of time, or null. @param {RegExpExecArray | null} m @param {number} from the group the first hour is in */
+function aptSpan(m, from) {
+  if (!m) return null;
+  var h1 = m[from], m1 = m[from + 1], p1 = (m[from + 2] || '').charAt(0).toLowerCase(), h2 = m[from + 3], m2 = m[from + 4], p2 = (m[from + 5] || '').charAt(0).toLowerCase();
+  if (!m1 && !m2 && !p1 && !p2) return null;
+  var clock = function (/** @type {string} */ h, /** @type {string} */ min, /** @type {string} */ p) {
+    var n = Number(h), k = Number(min || 0);
+    if (n > 24 || k > 59 || (p && (n > 12 || n < 1))) return -1;
+    return (p ? n % 12 + (p === 'p' ? 12 : 0) : n) * 60 + k;
+  };
+  var b = clock(h2, m2, p2), a = clock(h1, m1, p1);
+  if (!p1 && p2 && Number(h1) <= 12) {
+    // "9 to 5 pm" begins in the morning, "2 to 5 pm" in the afternoon.
+    a = clock(h1, m1, p2);
+    if (a >= b) a = clock(h1, m1, p2 === 'p' ? 'a' : 'p');
+  }
+  return a < 0 || b < 0 ? null : { from: a, to: b };
+}
+
+/** Two parts of one plan that run into each other, as they are written, or null. @param {Element} body @param {string} asked */
+function aptClash(body, asked) {
+  if (!/\b(?:plan|schedule|agenda|itinerary|timetable|programme|program|routine|my day|a day|timeline|run of show|running order)\b|план|разписание|програма/i.test(asked) || /\bopen(?:ing)?\b|\bshifts?\b/i.test(asked)) return null;
+  var found = /** @type {{first: string, second: string} | null} */ (null);
+  body.querySelectorAll('ul, ol, tbody').forEach(function (list) {
+    if (found || list.closest('blockquote, .sources-list')) return;
+    var last = /** @type {{from: number, to: number, said: string} | null} */ (null);
+    Array.prototype.forEach.call(list.children, function (/** @type {Element} */ row) {
+      var c = /** @type {Element} */ (row.cloneNode(true));
+      c.querySelectorAll('ul, ol').forEach(function (x) { x.remove(); });
+      var words = exaWords(c), m = APT_SLOT.exec(words.slice(0, 80)), is = aptSpan(m, 1);
+      if (found || !m || !is || /\b(?:meanwhile|while|same time|parallel|during|optional(?:ly)?|alternativ\w*|or|overlap\w*|if)\b|докато|или/i.test(words)) { last = null; return; }
+      var now = { from: is.from, to: is.to, said: m[0].trim() };
+      // One that begins earlier than the one before is another day, or another person's: nothing is said of it.
+      if (last && last.to > last.from && now.from < last.to && now.from >= last.from) found = { first: last.said, second: now.said };
+      last = now;
+    });
+  });
+  return found;
+}
+
+var APT_SAMPLE = /[\w.+-]+@(?:example\.(?:com|org|net)|(?:yourcompany|yourdomain|your-domain|domain|company|email)\.com)\b|\b(?:https?:\/\/)?(?:www\.)?example\.(?:com|org|net)\b|(?:\(\d{3}\)\s?|\b\d{3}[-. ])555[-. ]\d{4}\b|(?:\(555\)\s?|\b555[-. ])\d{3}[-. ]\d{4}\b|\b(?:123[-. ]?456[-. ]?7890)\b/i;
+
+/** What in an answer is only an example, or ''. @param {string} asked @param {string[]} lines */
+function aptSample(asked, lines) {
+  if (/\b(?:example|sample|template|placeholder|dummy|fake|made[- ]up|test|fictional|mock|code|regex|format|dns|html)\b|пример|шаблон|образец|измислен/i.test(asked) || APT_SAMPLE.test(asked)) return '';
+  var m = APT_SAMPLE.exec(lines.join('\n'));
+  // Said by the answer itself, or an address given as how one is written.
+  if (!m || /\b(?:for example|e\.g\.|placeholder|such as|replace|made[- ]up|fictional)\b/i.test(lines.filter(function (l) { return l.indexOf(m ? m[0] : '') >= 0; }).join(' '))) return '';
+  return m[0];
+}
+
+var APT_PHONE = /(?<![\d/.-])(?:\+\d{1,3}[\s.-]?|\(?0)\(?\d[\d\s().-]{5,16}\d(?![\d/])|(?<![\d/.-])\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}(?![\d/])/;
+var APT_MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/i;
+var APT_FIELD = /^(?:phone|tel(?:ephone)?|mobile|cell|e-?mail|address|website|web|site|hours|open(?:ing)?(?: hours)?|contact|name|fax|whatsapp|note|notes|location|price|прод|телефон|имейл|адрес|сайт|работно време)s?\b/i;
+
+/** The people and places an answer gives with a phone number or an email. @param {string[]} lines */
+function aptContacts(lines) {
+  /** @type {{name: string, tel: string, mail: string}[]} */
+  var all = [];
+  var cur = /** @type {{name: string, tel: string, mail: string} | null} */ (null);
+  lines.forEach(function (line) {
+    var words = line.replace(/^\s*(?:\d+[.)]|[-•])\s+/, ''), tel = APT_PHONE.exec(words), mail = APT_MAIL.exec(words);
+    var head = words.replace(/^(?:name|contact|име)\s*:\s*/i, '');
+    var m = APT_FIELD.test(head) ? null : /^((?:Dr\.?|Prof\.?|Mr\.?|Mrs\.?|Ms\.?|The|Д-р)?\s*\p{Lu}[\p{L}\d.&’'-]*(?:\s(?:\p{Lu}[\p{L}\d.&’'-]*|of|and|de|van|von|&|the|на|и)){1,6})\s*(?:$|[:,;–—(|\u2002]|\s-\s|\bat\b|\bon\b|\bis\b|\bcan\b)/u.exec(head);
+    var name = m ? m[1].replace(/[\s.]+$/, '').replace(/^(?:Call|Ring|Phone|Contact|Email|Ask|Book|Visit|Try|See|Write|Text)\s+/, '') : '';
+    if (!name && tel) {
+      // "Call Dr Ana Ruiz on +44…": the name stands in the sentence.
+      var n = /(?:call|ring|phone|contact|reach|email|write to|ask for|обади се на|пиши на)\s+((?:Dr\.?\s|Prof\.?\s|Mr\.?\s|Mrs\.?\s|Ms\.?\s)?\p{Lu}[\p{L}’'-]+(?:\s\p{Lu}[\p{L}’'-]+){1,4})/iu.exec(words);
+      if (n && /^\p{Lu}/u.test(n[1])) name = n[1];
+    }
+    if (name && (m && !/[.!?]$/.test(words) || tel || mail)) { cur = { name: name, tel: '', mail: '' }; all.push(cur); }
+    if (!cur) return;
+    if (tel && !cur.tel && tel[0].replace(/\D/g, '').length >= 8 && !/\b(?:fax|order|invoice|iban|account|vat|isbn)\b/i.test(words)) cur.tel = tel[0].trim();
+    if (mail && !cur.mail && !APT_SAMPLE.test(mail[0])) cur.mail = mail[0].replace(/\.$/, '');
+  });
+  return all.filter(function (c, i) { return (c.tel || c.mail) && all.map(function (x) { return x.name; }).indexOf(c.name) === i; });
+}
+
+/** Contacts as one file phones and computers open. @param {{name: string, tel: string, mail: string}[]} all */
+function aptCards(all) {
+  return all.map(function (c) {
+    var parts = c.name.replace(/^(?:Dr|Prof|Mr|Mrs|Ms|Д-р)\.?\s/, '').split(/\s+/), safe = function (/** @type {string} */ s) { return s.replace(/\\/g, '\\\\').replace(/([;,])/g, '\\$1'); };
+    var last = parts.length === 2 ? parts[1] : '', first = last ? parts[0] : c.name;
+    return ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + safe(last) + ';' + safe(first) + ';;;', 'FN:' + safe(c.name),
+      c.tel ? 'TEL;TYPE=VOICE:' + c.tel.replace(/[^\d+]/g, '') : '', c.mail ? 'EMAIL:' + c.mail : '',
+      'NOTE:From a chat with Rouh\\, ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 'END:VCARD'].filter(Boolean).join('\r\n');
+  }).join('\r\n') + '\r\n';
+}
+
+/** The street addresses of an answer in the order they come. @param {string[]} lines */
+function aptPlaces(lines) {
+  /** @type {string[]} */
+  var out = [];
+  lines.forEach(function (line) {
+    EXA_PLACE.lastIndex = 0;
+    var m;
+    while ((m = EXA_PLACE.exec(line))) {
+      var words = m[0].replace(/[\s,.]+$/, '');
+      if (/\s(?:Way|Row|Close|Place|Court|Drive|Square|Highway)$/.test(words) && !/,/.test(words) || /\b(?:in|since|by|until)\s$/i.test(line.slice(0, m.index))) continue;
+      if (out.indexOf(words) < 0) out.push(words);
+    }
+  });
+  return out;
+}
+
+/** How long numbered steps take together, in minutes, and whether each of them says; or null. @param {Element} body @param {string[]} lines */
+function aptTakes(body, lines) {
+  var said = 0, sum = 0, timed = 0, steps = 0;
+  /** @param {string} words */
+  var read = function (words) {
+    var all = 0, m;
+    HOU_LONG.lastIndex = 0;
+    while ((m = HOU_LONG.exec(words))) {
+      var before = words.slice(0, m.index), after = words.slice(m.index + m[0].length);
+      if (/(?:\b(?:every|ago|per|last|within|in|after|serves|up to)|на всеки)\s*:?\s*$/i.test(before) || /^\s*(?:ago|away|later|per|each way|before|early|late)\b/i.test(after)) continue;
+      all += /^(?:h|час)/i.test(m[2]) ? Number(m[1]) * 60 + Number(m[3] || 0) : /^(?:m|мин)/i.test(m[2]) ? Number(m[1]) : Number(m[1]) / 60;
+    }
+    return all;
+  };
+  body.querySelectorAll('ol').forEach(function (ol) {
+    if (ol.closest('.sources-list, blockquote') || ol.parentElement && ol.parentElement.closest('ol') || ol.children.length < 3) return;
+    Array.prototype.forEach.call(ol.children, function (/** @type {Element} */ li) {
+      var is = read(exaWords(li));
+      steps++;
+      if (is) { sum += is; timed++; }
+    });
+  });
+  if (timed < 2) return null;
+  lines.forEach(function (l) { if (/\b(?:total(?: time)?|takes (?:about |around )?)\b|общо/i.test(l) && !said) said = read(l.replace(/^.*?\b(?:total(?: time)?|takes)\b/i, '')); });
+  var whole = Math.round(Math.max(said, sum));
+  return whole >= 10 && whole <= 24 * 60 ? { mins: whole, all: said > 0 || timed === steps } : null;
+}
+
+/** @param {number} mins */
+function aptLong(mins) {
+  var h = Math.floor(mins / 60), m = Math.round(mins % 60);
+  return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m || !h ? m + ' min' : '');
+}
+
+/** When to start, asked and said in place. @param {Element} at @param {{mins: number, all: boolean}} is */
+function aptReady(at, is) {
+  var takes = is.mins;
+  var box = el('div', 'apt-ready'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small apt-when', 'When do I start?'));
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    var label = el('label', null, 'Ready at'), time = /** @type {HTMLInputElement} */ (el('input', 'apt-time')), out = el('p');
+    time.type = 'time';
+    var next = new Date(Date.now() + takes * 60000 + 3600000);
+    time.value = String(next.getHours()).padStart(2, '0') + ':00';
+    out.setAttribute('role', 'status');
+    var say = function () {
+      var m = /^(\d\d):(\d\d)/.exec(time.value);
+      if (!m) { out.textContent = ''; return; }
+      var at = Number(m[1]) * 60 + Number(m[2]) - takes, day = at < 0;
+      at = (at + 2880) % 1440;
+      var shown = new Date(2000, 0, 1, 0, at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      out.textContent = '';
+      out.append('Start at ', el('strong', null, shown), (day ? ' the day before' : '') + '. The steps take ' + aptLong(takes) + (is.all ? '.' : '; allow more for those with no time.'));
+    };
+    time.addEventListener('input', say);
+    label.appendChild(time);
+    box.textContent = '';
+    box.append(label, out);
+    say();
+    time.focus();
+    aptUsed('ready_by', 'asked', '');
+  });
+  box.appendChild(b);
+  at.after(box);
+}
+
+/** The row under an answer that holds what can be taken out of it. @param {Element} body */
+function aptOut(body) {
+  var next = body.nextElementSibling;
+  if (next && next.classList.contains('apt-out')) return next;
+  var row = el('div', 'apt-out');
+  body.after(row);
+  return row;
+}
+
+var APT_DONE = new WeakSet();
+
+function aptDress() {
+  var all = answersDone(), last = all[all.length - 1];
+  all.forEach(function (turn) {
+    var fresh = false, bodies = answerBodies(turn);
+    bodies.forEach(function (body) {
+      var at = body.querySelector(':scope > .b-text') || body;
+      if (APT_DONE.has(at) || !at.textContent) return;
+      APT_DONE.add(at);
+      fresh = true;
+      var sign = at.querySelector('.apt-sign'), raw = String(/** @type {any} */ (body).__raw || '');
+      if (sign) houSeen(sign, 'entity_drawn', 'read', aptUsed);
+      var cell = aptOn('pipe_cell') && Array.prototype.filter.call(at.querySelectorAll('.md-table td'), function (/** @type {Element} */ td) { return (td.textContent || '').indexOf('|') >= 0; })[0];
+      if (cell) houSeen(cell, 'pipe_cell', 'read', aptUsed);
+      var dots = aptOn('dot_list') && /^\s*[•◦▪‣●]/m.test(raw) && at.querySelector('ul.md-list');
+      if (dots) houSeen(dots, 'dot_list', 'read', aptUsed);
+    });
+    if (!fresh || !bodies.length) return;
+    var asked = exaAsked(turn), body = bodies[bodies.length - 1], lines = aptLines(bodies);
+    if (aptOn('card_save') && !turn.querySelector('.apt-card, .smo-mail, a[href$=".vcf"]') && !/\b(?:write|draft|reply|cv|r[ée]sum[ée]|template|sample|example)\b/i.test(asked)) {
+      var cards = aptContacts(lines);
+      if (cards.length && cards.length <= 8) {
+        var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text apt-card', cards.length === 1 ? 'Save this contact' : 'Save these ' + cards.length + ' contacts'));
+        a.href = 'data:text/vcard;charset=utf-8,' + encodeURIComponent(aptCards(cards));
+        a.download = (cards.length === 1 ? cards[0].name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) : 'Contacts from Rouh') + '.vcf';
+        a.addEventListener('click', function () { aptUsed('card_save', 'saved', String(cards.length)); });
+        aptOut(body).appendChild(a);
+      }
+    }
+    if (aptOn('route_map') && !turn.querySelector('.apt-route') && /\b(?:plan|route|way|day|errands?|visit|tour|walk|stops?|itinerary|trip|round|order|drive|deliver\w*)\b|план|маршрут|обиколка|разходка/i.test(asked)) {
+      var places = aptPlaces(lines), most = narrow() ? 5 : 10, some = places.slice(0, most);
+      if (places.length >= 2) {
+        var way = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text apt-route', places.length > most ? 'Open the way to the first ' + most : 'Open the whole way on the map'));
+        way.href = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(some[0]) + '&destination=' + encodeURIComponent(some[some.length - 1])
+          + (some.length > 2 ? '&waypoints=' + encodeURIComponent(some.slice(1, -1).join('|')) : '');
+        way.target = '_blank';
+        way.rel = 'noopener noreferrer';
+        way.addEventListener('click', function () { aptUsed('route_map', 'opened', String(some.length)); });
+        aptOut(body).appendChild(way);
+      }
+    }
+    if (aptOn('ready_by') && !turn.querySelector('.apt-ready') && !/\b(?:each day|daily|every day|per week|a week|weekly|days?)\b/i.test(asked)) {
+      var takes = aptTakes(body, lines);
+      if (takes) aptReady(body, takes);
+    }
+    var next = turn.nextElementSibling;
+    while (next && !next.classList.contains('user')) next = next.nextElementSibling;
+    if (turn !== last || next) return;
+    var own = lines.join('\n');
+    if (aptOn('left_out') && own.length > 60 && !/\?\s*$/.test(own)) {
+      var gone = aptMissing(asked, own), who = gone.join(' and ');
+      if (gone.length) aptLine(turn, 'left_out', who + (gone.length > 1 ? ' are' : ' is') + ' not in this answer.', 'Ask for ' + (gone.length > 1 ? 'both' : who),
+        'Your answer leaves out ' + who + '. Say what is planned for ' + who + ' too.');
+    }
+    if (aptOn('over_budget')) {
+      var over = aptOver(asked, lines);
+      if (over) aptLine(turn, 'over_budget', (over.total ? 'This is ' : 'Even the lowest price here is ') + aptSaid(over.by, over.unit) + ' over your ' + aptSaid(over.limit, over.unit) + '.', 'Ask for less',
+        'I said ' + aptSaid(over.limit, over.unit) + ' at most, and ' + (over.total ? 'this comes to ' : 'the lowest price here is ') + aptSaid(over.is, over.unit) + '. Make it fit, and say what you changed. If it cannot be done for that, say so.');
+    }
+    if (aptOn('slots_clash')) {
+      var two = aptClash(body, asked);
+      if (two) aptLine(turn, 'slots_clash', 'Two things at once: ' + two.first + ' and ' + two.second + '.', 'Ask to put it right',
+        'In your plan, ' + two.second + ' begins before ' + two.first + ' is over. Put the times right, and leave time to get from one to the next.');
+    }
+    if (aptOn('sample_said')) {
+      var one = aptSample(asked, lines), kind = /@/.test(one) ? 'email address' : /[a-z]/i.test(one) ? 'web address' : 'phone number';
+      if (one) aptLine(turn, 'sample_said', one + ' is a made-up ' + kind + '.', 'Ask for the real one',
+        one + ' is a made-up ' + kind + '. Look up the real one and say where you found it. If you cannot find it, leave a blank there and tell me what you need from me.');
+    }
+  });
+}
+
+if (APT.length && $('transcript')) (function () {
+  var timer = 0;
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(aptDress, 1550); })
+    .observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+  window.setTimeout(aptDress, 1850);
+}());
+
+/* --- the message box: until_typed, span_typed, period_typed, vat_typed, cleared_back --- */
+
+/** @param {string} name @param {(before: string, today: Date) => string} read */
+function aptTyped(name, read) {
+  if (aptOn(name)) houTyped(name, 'Write it in', function (before) {
+    var says = read(before.slice(-300), new Date());
+    return says ? { says: says, write: (/\s$/.test(before) ? '' : ' ') + '(' + says + ')' } : null;
+  }, aptUsed);
+}
+
+var APT_FEASTS = /** @type {[RegExp, number, number][]} */ ([[/christmas eve|бъдни вечер/i, 11, 24], [/christmas|коледа/i, 11, 25], [/new year[’']?s eve/i, 11, 31],
+  [/new year(?:[’']?s(?: day)?)?|нова година/i, 0, 1], [/halloween|хелоуин/i, 9, 31], [/valentine[’']?s(?: day)?|свети валентин/i, 1, 14]]);
+
+/** The days from today to the day just typed. @param {string} before @param {Date} today */
+function aptUntil(before, today) {
+  var m = /(?:\b(days?|weeks?|nights?|sleeps|how long|long|countdown|time)\b[^.!?\n]{0,30}?\b(?:until|till|to)|(дни|седмици|време)[^.!?\n]{0,30}?(?:до))\s+([^.!?\n]{3,40}?)\s?$/i.exec(before);
+  // "Time to go 5 May" asks for nothing.
+  if (!m || /^(?:long|time)$/i.test(m[1] || '') && /\bto\s+\S+$/i.test(before) && !/how\b/i.test(before)) return '';
+  var words = m[3].replace(/^(?:the|my|our)\s+/i, ''), at = /** @type {Date | null} */ (null), year = today.getFullYear();
+  var d = new RegExp('^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?' + FAI_MONTH + '(?:,?\\s+(\\d{4}))?$', 'i').exec(words);
+  var e = d ? null : new RegExp('^' + FAI_MONTH + '\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?$', 'i').exec(words);
+  var month = d ? faiMonth(d[2]) : e ? faiMonth(e[1]) : -1, day = d ? Number(d[1]) : e ? Number(e[2]) : 0, said = Number((d || e || [])[3]) || 0;
+  if (!d && !e) APT_FEASTS.some(function (f) {
+    var is = f[0].exec(words);
+    if (!is || is[0].length !== words.length) return false;
+    month = f[1];
+    day = f[2];
+    return true;
+  });
+  if (month < 0) return '';
+  var start = new Date(year, today.getMonth(), today.getDate());
+  at = faiDay(said || year, month, day);
+  if (at && !said && at.getTime() < start.getTime()) at = faiDay(year + 1, month, day);
+  // Counted by the calendar, so a night the clocks change is still one night.
+  var days = at ? Math.round((Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) - Date.UTC(year, today.getMonth(), today.getDate())) / 86400000) : 0;
+  if (days < 1 || days > 4000) return '';
+  if (FAI_CYR.test(m[0])) return days + (days === 1 ? ' ден' : ' дни');
+  if (/^week/i.test(m[1] || '') && days >= 14) return Math.floor(days / 7) + ' weeks' + (days % 7 ? ' and ' + days % 7 + (days % 7 === 1 ? ' day' : ' days') : '');
+  return days + (days === 1 ? ' day' : ' days');
+}
+
+var APT_HOURS = new RegExp('(?<![\\d:.,/€$£])' + APT_CLOCK + '\\s*(?:-|–|—|to|till|until|до)\\s*' + APT_CLOCK
+  + '(?:,?\\s*(?:minus|less|without|with|without a|minus a|with a|and a|без|с)\\s+(?:an?\\s+)?(?:(\\d{1,3})[- ]?(?:min(?:ute)?s?|мин(?:ути)?)|(half[- ](?:an[- ])?hour|hour))(?:\\s+(?:break|lunch|pause|почивка))?)?\\s?$', 'i');
+
+/** The hours between two times just typed, where the words are of work. @param {string} before */
+function aptHours(before) {
+  if (!/\b(?:work(?:ed|ing|s)?|shift|hours?|overtime|timesheet|on duty|session|lesson|parked|rented|babysat|babysitting|from)\b|работи\w*|смяна|часа|\bот\b/iu.test(before.slice(-160)) && !/(?:^|\s)от\s/i.test(before.slice(-60))) return '';
+  var m = APT_HOURS.exec(before), is = aptSpan(m, 1);
+  if (!m || !is) return '';
+  var off = m[7] ? Number(m[7]) : m[8] ? (/half/i.test(m[8]) ? 30 : 60) : 0, mins = (is.to - is.from + 1440) % 1440 - off;
+  if (mins < 5) return '';
+  var h = Math.floor(mins / 60), k = mins % 60;
+  if (FAI_CYR.test(m[0]) || /(?:^|\s)(?:от|работи\S*)\s/i.test(before.slice(-60))) return (h ? h + ' ч' : '') + (h && k ? ' ' : '') + (k ? k + ' мин' : '');
+  return aptLong(mins);
+}
+
+/** The first and last day of a month, a quarter or a year just named. @param {string} before @param {Date} today */
+function aptPeriod(before, today) {
+  var m = /(?:^|[\s(,])(?:(last|previous|this|next)\s+(month|quarter|year)|(q[1-4])(?:,?\s+(20\d\d))?|(минал(?:ия|ата)|този|тази|следващ(?:ия|ата))\s+(месец|тримесечие|година))\s?$/i.exec(before.slice(-60));
+  if (!m) return '';
+  // A month in passing is no question of dates; a report, a sum or a list of it is.
+  if (!m[3] && !/\b(?:reports?|summar\w+|numbers|sales|invoices?|compare|show|list|how (?:much|many)|total|expenses?|spen[dt]|spending|figures|revenue|orders?|results|costs?|receipts?|budget|meetings?|hours|statement|income|paid|bills?)\b|отчет|фактури|разход|оборот|продажби|колко|справка/i.test(before)) return '';
+  var y = today.getFullYear(), mo = today.getMonth(), by = 0, long = 1, from = mo;
+  var which = String(m[1] || m[5] || '').toLowerCase(), what = String(m[2] || m[6] || '').toLowerCase();
+  by = /^(?:last|previous|минал)/.test(which) ? -1 : /^(?:next|следващ)/.test(which) ? 1 : 0;
+  if (m[3]) {
+    from = (Number(m[3].charAt(1)) - 1) * 3;
+    long = 3;
+    if (m[4]) y = Number(m[4]);
+    // Q4 said in January is the one that has just ended.
+    else if (from - mo > 6) y--;
+  } else if (/quarter|трим/.test(what)) { from = Math.floor(mo / 3) * 3 + by * 3; long = 3; }
+  else if (/year|год/.test(what)) { from = 0; y += by; long = 12; }
+  else from = mo + by;
+  var a = new Date(y, from, 1), b = new Date(y, from + long, 0), names = FAI_CYR.test(m[0]) ? FAI_BG : FAI_MONTHS;
+  return a.getDate() + (a.getMonth() === b.getMonth() ? '' : ' ' + names[a.getMonth()]) + (FAI_CYR.test(m[0]) ? ' до ' : ' to ') + b.getDate() + ' ' + names[b.getMonth()] + ' ' + b.getFullYear();
+}
+
+/** An amount with its tax put on, taken out, or with its discount. @param {string} before */
+function aptTax(before) {
+  var num = '([€$£]\\s?)?(\\d[\\d.,\\u00a0]*\\d|\\d)(\\s?(?:€|\\$|£|EUR|USD|GBP|BGN|euros?|dollars?|pounds?|лв\\.?|лева|евро))?';
+  var rate = '(\\d{1,2}(?:[.,]\\d{1,2})?)\\s?%\\s*(?:of\\s+)?', tax = '(VAT|tax|sales tax|GST|ДДС|tip|service(?: charge)?|бакшиш)';
+  var m = new RegExp('(?<![\\p{L}\\d.,])' + num + '\\s*(plus|\\+|and|before|excluding|excl\\.?|ex\\.?|net of|with|including|incl\\.?|inc\\.?|плюс|с включен[аои]?|включително|със|с|без)\\s+(?:a\\s+)?' + rate + tax + '\\s?$', 'iu').exec(before);
+  var cut = m ? null : new RegExp('(?<![\\p{L}\\d.,])' + num + '\\s*(?:with|less|minus|at|-|–|с)\\s*(?:a\\s+)?' + rate + '(?:off|discount|отстъпка)\\s?$', 'iu').exec(before);
+  if (!m && !cut) return '';
+  var is = /** @type {RegExpExecArray} */ (m || cut), n = houNumber(is[2]), p = Number(String(m ? m[5] : is[4]).replace(',', '.'));
+  if (n == null || !n || !p || p >= 100) return '';
+  var pre = (is[1] || '').trim(), post = is[3] || '';
+  var say = function (/** @type {number} */ x) { return pre + (Math.round(x * 100) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + post; };
+  if (cut) return say(n * (1 - p / 100)) + ', ' + say(n * p / 100) + ' off';
+  var how = m ? m[4].toLowerCase() : '', named = m ? m[6] : '';
+  // A tip is always put on; a price "with" its tax already has it.
+  var inside = !/^(?:tip|service|бакшиш)/i.test(named) && /^(?:with|incl|inc|със|с$|с включен|включително)/i.test(how);
+  if (inside) { var net = n / (1 + p / 100); return say(net) + ' before ' + named + ', and ' + say(n - net) + ' ' + named; }
+  return say(n * (1 + p / 100)) + ' in all, ' + say(n * p / 100) + ' ' + named;
+}
+
+aptTyped('until_typed', aptUntil);
+aptTyped('span_typed', aptHours);
+aptTyped('period_typed', aptPeriod);
+aptTyped('vat_typed', aptTax);
+
+if (aptOn('cleared_back')) (function () {
+  var box = handyBox(), form = $('composer'), row = box && form ? exaRow('apt-back', 'Bring it back') : null;
+  if (!box || !form || !row) return;
+  // The longest the message was before the deleting began, and when that was.
+  var t = box, r = row, most = '', since = 0, was = '', lost = '', timer = 0;
+  var hide = function () { r.row.hidden = true; lost = ''; window.clearTimeout(timer); };
+  t.addEventListener('input', function (e) {
+    var how = String(/** @type {InputEvent} */ (e).inputType || ''), now = t.value;
+    if (/^delete/.test(how) && how !== 'deleteByCut' && how !== 'deleteByDrag') {
+      if (!most || Date.now() - since > 30000) { most = was; since = Date.now(); }
+      if (!now.trim() && most.trim().length >= 40 && !keyIn(most)) {
+        lost = most;
+        r.says.textContent = 'Your message was cleared.';
+        r.row.hidden = false;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(hide, 30000);
+      }
+    } else { most = ''; since = 0; if (now) hide(); }
+    if (!now) most = '';
+    was = now;
+  });
+  // What the page itself puts in the box, such as another chat's draft, is not what was being typed.
+  t.addEventListener('beforeinput', function () { if (t.value !== was) { was = t.value; most = ''; } });
+  form.addEventListener('submit', function () { most = ''; was = ''; hide(); });
+  window.addEventListener('popstate', hide);
+  document.addEventListener('click', function (e) { if (!r.row.hidden && e.target instanceof Element && e.target.closest('a[href^="/chat/"], .chat-row, #newChatBtn')) hide(); });
+  r.go.addEventListener('click', function () {
+    if (!lost) return;
+    var words = lost;
+    hide();
+    warmPut(t, 0, t.value.length, words);
+    was = t.value;
+    growInput();
+    aptUsed('cleared_back', 'written', '');
+  });
+}());

@@ -15898,3 +15898,21 @@ tr.tru-off { display: none; }
 .fai-line[hidden], .turn:has(~ .turn.user) .fai-line { display: none; }
 .fai-text { display: inline-flex; align-items: center; margin: 0 0 10px; text-decoration: none; }
 :is(.hou-nights_typed-go, .hou-age_typed-go, .hou-week_typed-go, .hou-wrong_keys-go, .hou-caps_typed-go) { min-height: 44px; }
+/* ---------- night 87: rouh/first_apt.py (app/new_here.js, slackpage.js) ---------- */
+.apt-desk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 14px; line-height: 20px; }
+.apt-send, .apt-copy, .apt-when { min-height: 44px; }
+.ctl.apt-when { color: var(--text); }
+.sk-codes p { overflow-wrap: anywhere; }
+.apt-phone[hidden] { display: none; }
+.apt-phone-in { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 4px 0 12px; }
+.apt-phone-in > div { flex: 1 1 240px; max-width: 420px; }
+.apt-phone-in p { margin: 0 0 8px; line-height: 20px; }
+.apt-dim { color: var(--dim); }
+.apt-ready { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 10px; font-size: 14px; }
+.apt-ready label { display: inline-flex; align-items: center; gap: 8px; }
+.apt-ready p { margin: 0; flex: 1 1 240px; line-height: 20px; }
+.apt-time { min-height: 44px; font: inherit; font-size: 16px; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; }
+.apt-time:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.apt-out { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.apt-out > .fai-text { margin: 0; }
+:is(.hou-until_typed-go, .hou-span_typed-go, .hou-period_typed-go, .hou-vat_typed-go, .apt-back-go) { min-height: 44px; }

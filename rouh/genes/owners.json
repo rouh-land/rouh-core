@@ -11999,6 +11999,450 @@
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
+  },
+  "n87-key-says": {
+   "name": "A connected company says Connected",
+   "what": "On Connections, a company you gave a key to says Connected with a key, and one on your plan says Connected with your plan, like every other row, instead of only A key or Your plan.",
+   "switch": "key_says",
+   "signals": {
+    "events": {
+     "opened": "You opened a company whose row says it is connected"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/subscriptions.js"
+   ]
+  },
+  "n87-codes-folded": {
+   "name": "Slack's permission codes stay out of the way",
+   "what": "The help beside Slack's first step says in plain words what Rouh's app may do there; the permission codes are folded under it, for whoever checks them.",
+   "switch": "codes_folded",
+   "signals": {
+    "events": {
+     "read": "You read what Rouh's Slack app may do, in plain words"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/slackpage.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-pipe-cell": {
+   "name": "A table keeps its columns",
+   "what": "A table in an answer whose cells have the | sign in them, such as a command, keeps its columns instead of falling apart.",
+   "switch": "pipe_cell",
+   "signals": {
+    "events": {
+     "read": "You read a table with a | sign inside a cell"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n87-entity-drawn": {
+   "name": "Signs written in page code are drawn",
+   "what": "An arrow, a half or a degree sign that Rouh writes in page code, such as &rarr;, is drawn as the sign.",
+   "switch": "entity_drawn",
+   "signals": {
+    "events": {
+     "read": "You read a sign that would have shown as page code"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n87-dot-list": {
+   "name": "A list written with dots is a list",
+   "what": "Lines that Rouh begins with a • are drawn as a real list, so a long line stays under its own words and the list can be copied as one.",
+   "switch": "dot_list",
+   "signals": {
+    "events": {
+     "read": "You read a list that was written with dots"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n87-desk-first": {
+   "name": "A set-up that is quicker at a computer says so",
+   "what": "On a phone, a connection whose steps go back and forth to another site says that a computer is quicker, with one press to copy the address of the page.",
+   "switch": "desk_first",
+   "signals": {
+    "events": {
+     "seen": "You were told that this set-up is quicker at a computer",
+     "copied": "You copied the page's address for your computer"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/web/first_hour.py",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-left-out": {
+   "name": "Somebody you named is missing",
+   "what": "When you name three or more people or places and the answer leaves one or two out, a line under it says who, with one press to ask for them.",
+   "switch": "left_out",
+   "signals": {
+    "events": {
+     "seen": "You were told who was left out of an answer",
+     "asked": "You asked for whoever was left out"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-over-budget": {
+   "name": "Over the money you said",
+   "what": "When you say how much you want to spend and the answer comes to more, a line under it says by how much, with one press to ask for less.",
+   "switch": "over_budget",
+   "signals": {
+    "events": {
+     "seen": "You were told that an answer went over your budget",
+     "asked": "You asked for it to fit your budget"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-slots-clash": {
+   "name": "Two things at once in a plan",
+   "what": "When a plan for a day has one thing beginning before the one before it is over, a line under it says which two, with one press to ask for it to be put right.",
+   "switch": "slots_clash",
+   "signals": {
+    "events": {
+     "seen": "You were told that a plan had two things at once",
+     "asked": "You asked for the times to be put right"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-sample-said": {
+   "name": "A made-up address says so",
+   "what": "When an answer has an address or a phone number that exists only as an example, such as name@example.com, a line under it says so, with one press to ask for the real one.",
+   "switch": "sample_said",
+   "signals": {
+    "events": {
+     "seen": "You were told that an address was only an example",
+     "asked": "You asked for the real one"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-steps-send": {
+   "name": "Send the steps to whoever helps you",
+   "what": "On a connection that is not set up, one press sends its steps to somebody who can do them for you, with what they should give you back and how to give it safely.",
+   "switch": "steps_send",
+   "signals": {
+    "events": {
+     "sent": "You sent a connection's steps to somebody"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/web/first_hour.py",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-card-save": {
+   "name": "Save a contact from an answer",
+   "what": "When an answer gives somebody's name with a phone number or an email, one press saves it as a contact your phone or computer opens.",
+   "switch": "card_save",
+   "signals": {
+    "events": {
+     "saved": "You saved a contact from an answer"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-route-map": {
+   "name": "The way between the places",
+   "what": "When an answer plans a day or a round of errands with two or more street addresses, one press opens the whole way, in that order, on the map.",
+   "switch": "route_map",
+   "signals": {
+    "events": {
+     "opened": "You opened the way between an answer's places"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-ready-by": {
+   "name": "When do I start?",
+   "what": "Under steps that say how long each takes, one press asks when you want to be ready and says when to start.",
+   "switch": "ready_by",
+   "signals": {
+    "events": {
+     "asked": "You asked when to start"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-phone-here": {
+   "name": "Set up Telegram on your phone",
+   "what": "At a computer, one press on Telegram's page shows a code your phone's camera opens, so the token is copied and pasted on the one device that has Telegram.",
+   "switch": "phone_here",
+   "signals": {
+    "events": {
+     "opened": "You opened the code for your phone"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-until-typed": {
+   "name": "Type how long until a date, and get the days",
+   "what": "Write how many days until 24 May, or until Christmas, and the number shows over the box; Tab writes it in.",
+   "switch": "until_typed",
+   "signals": {
+    "events": {
+     "written": "The days until a date were written in"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-span-typed": {
+   "name": "Type when work began and ended, and get the hours",
+   "what": "Write worked 9:30 to 17:15, and the hours show over the box; Tab writes them in.",
+   "switch": "span_typed",
+   "signals": {
+    "events": {
+     "written": "The hours between two times were written in"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-period-typed": {
+   "name": "Type last month or Q3, and get its dates",
+   "what": "Write last month, this quarter or Q3, and its first and last day show over the box; Tab writes them in.",
+   "switch": "period_typed",
+   "signals": {
+    "events": {
+     "written": "The dates of a month or a quarter were written in"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-vat-typed": {
+   "name": "Type 240 plus 20% VAT, and get the amount",
+   "what": "Write 240 plus 20% VAT, 240 including 20% VAT or 80 with 25% off, and what it comes to shows over the box; Tab writes it in.",
+   "switch": "vat_typed",
+   "signals": {
+    "events": {
+     "written": "An amount with its tax or discount was written in"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n87-cleared-back": {
+   "name": "A message cleared by mistake comes back",
+   "what": "Clear a long message without sending it, and for half a minute one press brings it back.",
+   "switch": "cleared_back",
+   "signals": {
+    "events": {
+     "written": "A cleared message was brought back"
+    }
+   },
+   "files": [
+    "rouh/first_apt.py",
+    "rouh/web/first_apt.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
   }
  }
 }

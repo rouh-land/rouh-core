@@ -8,7 +8,7 @@ from __future__ import annotations
 from asgiref.sync import sync_to_async
 from django.http import HttpRequest
 
-from rouh import first_fair, first_hour
+from rouh import first_apt, first_fair, first_hour
 
 from .common import answer, body_of, only, refuse, who
 
@@ -21,7 +21,8 @@ async def connections(request: HttpRequest):
 
     def read():
         if not any(first_hour.on(me, name) for name in ("conn_state", "conn_ready", "conn_help")) \
-                and not first_fair.on(me, "conn_pick"):
+                and not first_fair.on(me, "conn_pick") \
+                and not any(first_apt.on(me, name) for name in ("desk_first", "steps_send")):
             return None
         return first_hour.states(me)
 
