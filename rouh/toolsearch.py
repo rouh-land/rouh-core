@@ -187,7 +187,7 @@ AREA_OF: dict[str, str] = {
     "make_a_task": "tasks", "move_task": "tasks", "rename_task": "tasks", "move_step": "tasks", "pin": "tasks", "active_list": "tasks", "rename_this_chat": "tasks",
     "read_workspace": "tasks", "show_workspace_page": "tasks", "edit_page": "tasks", "publish_task": "tasks",
     "check_task_sharing": "tasks", "share_with_person": "tasks", "page_asks": "tasks",
-    "page_comments": "tasks",
+    "page_comments": "tasks", "shared_page_comments": "tasks",
     # Memory and Telegram
     "remember": "memory", "forget": "memory", "list_memory": "memory", "import_agent": "memory",
     "agent_instructions": "memory",

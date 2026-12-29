@@ -125,6 +125,7 @@ WORDS: dict[str, str] = {
     "publish_task": "makes a page public", "check_task_sharing": "who sees a task",
     "share_with_person": "shares a task", "page_asks": "questions on a page", "page_comments": "comments on a page",
     "shared_task": "a task shared with you", "read_granted_tasks": "tasks you were given",
+    "shared_page_comments": "comments on a page shared with a contact",
     "share_granted_page": "shares a given page", "decisions": "what waits on you",
     # Memory and Telegram
     "remember": "remembers a fact", "forget": "forgets a fact", "list_memory": "lists what it knows", "import_agent": "imports from OpenClaw or Hermes",

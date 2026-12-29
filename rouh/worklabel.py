@@ -1826,7 +1826,7 @@ PLAIN: dict[str, str] = {
     "edit_sheet": "Editing a spreadsheet", "edit_slides": "Editing slides",
     "find_slides": "Looking for slides", "comment_on_doc": "Commenting on a document",
     "reply_to_doc_comment": "Answering a comment", "answer_comments": "Answering comments",
-    "page_comments": "Reading comments", "comments_by": "Reading comments",
+    "page_comments": "Reading comments", "comments_by": "Reading comments", "shared_page_comments": "Reading comments",
     # Money
     "payments": "Checking payments", "stripe": "Checking payments",
     # Home and devices

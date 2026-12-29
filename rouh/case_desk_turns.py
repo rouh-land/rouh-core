@@ -209,6 +209,12 @@ class Turns:
             communication_only, who, contact, tree, delegate)
         if talk_only:
             text += "\n\n" + COMMUNICATION_ONLY_SAID
+        # Which pages' comments it can read for them, and so may invite them to comment on.
+        from . import shared_comments
+
+        noted = await self._db(shared_comments.brief_said, who, contact)
+        if noted:
+            text += "\n\n" + noted
         if mode == "carry_out" and delegate:
             # Deciding for the owner on a task: delegate_act checks the sender, their words and
             # the scope itself, every time (DELEGATION.md).

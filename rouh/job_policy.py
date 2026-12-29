@@ -321,6 +321,7 @@ NEVERS = frozenset({
     # The tools of a turn about a trusted contact's own message (`mail_turn.CASE_ONLY`).
     "case_report", "read_granted_tasks", "share_granted_page", "clockwork_for_contact",
     "remember_for_contact", "shared_task", "find_for_them", "read_capability",
+    "shared_page_comments",
     # The Synapse lab's own, in the Synapse chat.
     "synapse_settings", "synapse_eval", "synapse_trace", "synapse_learn", "synapse_dream",
     "synapse_improvements", "synapse_why",

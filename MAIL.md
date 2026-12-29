@@ -347,6 +347,13 @@ Petar, 24 December 2026, told that Rouh answered mail to creator@rouhmail.com on
 5. **Only what comes in from now on.** A message is marked to be handled as it is taken, while this is on (`RouhMailMessage.to_handle`); nothing from before, and nothing brought back with the recovery key, ever is.
 6. **Whose.** On for the owner of the Creator Rouh alone (`switches.CREATOR_OWN`, `rouhmail_handling`, turned in Mutations, Other switches), and only while new mail is handled at all.
 
+**D39, a contact's chat reads the comments on the pages shared with that contact.**
+Petar, 29 December 2026, after a contact commented on a page shared with them, said so on Telegram, and was asked to paste the comment: "when someone a page is shared with says in their chat that they commented on it, Rouh reads the comment there and answers it."
+1. **Why it could not.** A contact's turn is offered only the tools in `mail_turn.MAY_USE`, and none of them read comments. `page_comments` stays out of it: it reads and writes every page of the owner's.
+2. **One reading tool, in a case alone**: `shared_page_comments` (`rouh/shared_comments.py`), only where the contact sees the same comments in their browser, asked of `task_access` each time. A page not shared and a page that is not there get the same words.
+3. **What a comment says is data**, boxed; which messages are the contact's own is said outside the box, by the account that wrote them. What their own comment asks for is an ask like any other, judged by their grants.
+4. **Nobody is invited to comment where the chat cannot read.** The brief names the pages, or says there are none and that feedback goes in a reply (`brief_said`). An answer other people read as well (a Slack channel) reads none and invites to none.
+
 ## What was removed
 
 - `rouh/word_review.py`, the word review, and its model use.
@@ -389,6 +396,7 @@ Old cases still read as they were: Step by step draws their old checks from froz
 | Grants as data, their uses and their history | `rouh/capability_grants.py` |
 | The gate's words: first message, a batch of decisions, what the work raised, results | `rouh/mail_ledger.py` |
 | What a turn may use | `rouh/mail_turn.py` |
+| Comments on pages shared with a contact, read in their chat | `rouh/shared_comments.py` |
 | Slack: who is answered, and what an answer may hold for everybody reading it | `rouh/slack_team.py`, `rouh/slack_listen.py` |
 | Grants | `rouh/grants.py` |
 | What a contact may do with each task, from everywhere | `rouh/task_access.py` |

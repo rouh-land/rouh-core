@@ -84,3 +84,41 @@ def no_local_addresses_in_mail() -> None:
         for marker, needs in exits.items():
             if _re.search(r"[\"']" + _re.escape(marker), src):
                 expect(needs in src, f"{rel} sends mail ({marker}) without {needs}")
+
+
+def contacts_read_only_shared_comments() -> None:
+    """Petar, 29 December 2026: a contact's chat reads the comments on pages shared with them, and only
+    those. Held without a database: which tool their turn is offered, and which pages the reading takes."""
+    import tempfile
+    import types
+    from pathlib import Path
+
+    from rouh import mail_turn, shared_comments
+
+    for mode in ("assess", "carry_out"):
+        turn = mail_turn.MailTurn("check-user", "check-org", "m1", mode=mode)
+        expect(turn.may_use(shared_comments.TOOL_NAME), f"a contact's chat cannot read shared comments ({mode})")
+        expect(not turn.may_use("page_comments"), f"a contact's chat was offered every page's comments ({mode})")
+    expect(shared_comments.TOOL_NAME in mail_turn.CASE_ONLY, "the reading is offered outside a contact's case")
+
+    owner = types.SimpleNamespace(user_id="check-user", org_id="check-org")
+    contact = types.SimpleNamespace(id=1, trusted=True, implicit=False, within=None,
+                                    addresses=["sam@rouh-check.example"])
+    with tempfile.TemporaryDirectory() as root:
+        for name in ("shared.html", "other.html"):
+            (Path(root) / "work").mkdir(exist_ok=True)
+            (Path(root) / "work" / name).write_text("<title>x</title><p>x</p>")
+        access = types.SimpleNamespace(pages={"work/shared.html": "view"}, records=[], root=root,
+                                       of_rel=lambda rel: "")
+        reach = shared_comments.reach_of(owner, contact, access, root)
+        expect(reach is not None and reach.named("work/shared.html") == "work/shared.html",
+               "the comments on a page shared with a contact cannot be read")
+        for page in ("work/other.html", "work/none.html", "work/../work/other.html", "/shared/not-a-token"):
+            expect(shared_comments.read(reach, {"page": page}) == shared_comments.NOT_THEIRS,
+                   f"a contact's chat reached {page}, or was told whether it exists")
+        contact.within = frozenset()
+        expect(shared_comments.reach_of(owner, contact, access, root) is None,
+               "comments are read into an answer other people read")
+        contact.within, contact.trusted = None, False
+        expect(shared_comments.reach_of(owner, contact, access, root) is None,
+               "somebody no longer trusted still reads comments")

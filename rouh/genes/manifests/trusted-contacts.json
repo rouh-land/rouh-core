@@ -59,6 +59,7 @@
       "delegate_act",
       "read_granted_tasks",
       "share_granted_page",
+      "shared_page_comments",
       "remember_for_contact",
       "shared_task"
     ]

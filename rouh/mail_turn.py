@@ -70,6 +70,9 @@ MAY_USE = (
     # A capability's whole contract, its tools' input schemas and their handlers' own
     # documentation, read only (CAPABILITIES.md): what the reading may read before it names one.
     "read_capability",
+    # The comments on the pages shared with this very contact, read only
+    # (`rouh/shared_comments.py`), whatever they hold: they see the same ones in their browser.
+    "shared_page_comments",
 )
 
 
@@ -117,7 +120,7 @@ DELEGATE_TOOL = "delegate_act"
 
 CASE_ONLY = frozenset({"case_report", "read_granted_tasks", "share_granted_page", DELEGATE_TOOL,
                        "clockwork_for_contact", "remember_for_contact", "shared_task", TEAM_FIND,
-                       "read_capability"})
+                       "read_capability", "shared_page_comments"})
 
 #: What an assessment may read beyond `MAY_USE`, when the level allows it:
 #: never an action, which is the carry-out's.
@@ -155,7 +158,7 @@ DRY_READS = frozenset({
     "search_contacts", "show_contact", "web_search", "web_fetch", "read_mail",
     "read_mail_attachment", "read_recent_mail", "list_calendars", "list_calendar_events",
     "read_calendar_event", "read_granted_tasks", "check_tasks", "look_at_task",
-    "read_capability", "read_workspace", "read_task_log", "what_task_changed", "job_status",
+    "read_capability", "shared_page_comments", "read_workspace", "read_task_log", "what_task_changed", "job_status",
     "show_workspace_page",
     "check_task_sharing", "read_doc", "read_card", "recall_result", "search_drive", "list_drive_folder",
     "list_drive_permissions", OUTCOME_TOOL, TEAM_FIND,

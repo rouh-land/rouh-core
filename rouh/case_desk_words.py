@@ -207,7 +207,8 @@ def case_path(key: str) -> str:
 COMMUNICATION_ONLY_SAID = (
     "They hold Communication only: general communication, with no private data. Read this "
     "thread with them and public web pages, and answer from those and from what they wrote. "
-    "Never read or say anything from ‹owner›'s calendar, contacts or other mail, or anything "
+    "The comments on a page shared with them are theirs to be answered about too "
+    "(shared_page_comments). Never read or say anything from ‹owner›'s calendar, contacts or other mail, or anything "
     "private of ‹his›; an ask that needs it waits for ‹owner›, named in case_report.")
 
 

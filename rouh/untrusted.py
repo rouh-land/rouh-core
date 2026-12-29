@@ -74,6 +74,8 @@ SOURCES = {
     "page_asks": "requests made to Ask AI on the person's pages, written by whoever asked",
     # What the tool did is its own words (`untrusted.ours`); a reading is boxed.
     "page_comments": "comments people pinned to one of the person's pages, written by whoever left each",
+    # The same, in a contact's own chat, on the pages shared with them (`rouh/shared_comments.py`).
+    "shared_page_comments": "comments people pinned to a page shared with this contact, written by whoever left each",
     "find_slides": "slides of decks in Drive, written by whoever wrote them",
     "edit_sheet": "what a Google Sheet held before it was written, written by whoever wrote it",
     "edit_slides": "what a Google Slides deck said before it was changed, written by whoever wrote it",

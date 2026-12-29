@@ -243,7 +243,7 @@ def _model_of(chat: str) -> str:
 
 async def _steps(desk, who, case_id: int, run_id: int, chat: str) -> str:
     """The test itself, step by step, each written to the timeline as it ends."""
-    from . import delegation, grants, mail_cases, task_access
+    from . import delegation, grants, mail_cases, shared_comments, task_access
     from . import mail_ledger as ledger
 
     def add(**step) -> asyncio.Future:
@@ -276,6 +276,9 @@ async def _steps(desk, who, case_id: int, run_id: int, chat: str) -> str:
         if mail_cases.by_message(shadow):
             head, _, rest = text.partition("\n")
             text = head + "\n\n" + mail_cases.channel_said(shadow, owner) + "\n" + rest
+        noted = await asyncio.to_thread(shared_comments.brief_said, who, contact)
+        if noted:
+            text += "\n\n" + noted
         got, calls, trouble = await _turn(desk, who, shadow, contact, tree, chat, "assess",
                                           text, [])
         await add(who=_model_of(chat) or "the model", step="Read", given=text,

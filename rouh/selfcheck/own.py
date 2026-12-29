@@ -29,7 +29,8 @@ from .own_chats import (
     recall_and_save_apart, simple_chat_is_plain,
 )
 from .own_jobs import codex_only_on_their_words, hand_over_at_once, tools_have_short_lines
-from .own_mail import _LOCAL_SAMPLES, no_local_addresses_in_mail  # noqa: F401 - kept under their old names here
+from .own_mail import (  # noqa: F401 - kept under their old names here
+    _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
 from .own_notices import (
     beats_page_reads_approvals_and_cap, decisions_count_is_level, notices_bell_counts_all,
     undo_points_are_quiet,
@@ -175,6 +176,9 @@ _own(codex_only_on_their_words, "a job is Codex only when the person's own words
      "it is not a request (Petar, 11 November 2026), while the person saying \"with openai astra\" or "
      "\"do this with Codex\" still starts Codex with that model, and agent claude said on purpose wins")
 
+_own(contacts_read_only_shared_comments, "a contact's chat reads comments only on pages shared with them",
+     "shared_page_comments is offered in a contact's case alone and page_comments never is; a page not shared "
+     "is answered as one that is not there, and an answer others read gets none")
 _own(no_local_addresses_in_mail, "no letter leaves with an address that opens only on this computer",
      "every way Rouh sends email moves or takes out links to 127.0.0.1, localhost and private networks, "
      "and refuses to send a letter that still holds one", needs_db=True)

@@ -31,7 +31,7 @@ import time
 
 from . import (
     demo, imaging, inbox, rouh_invited, no_place, heartbeat, linkedin, mail_turn, mail_sends, permissions, protected,
-    reminders, sharing, telegram, untrusted, worklabel)
+    reminders, shared_comments, sharing, telegram, untrusted, worklabel)
 from .one_client import OneClient, OneRefused
 from . import tenancy, unrestricted
 from .toolsets.canvas import CanvasTools
@@ -1138,6 +1138,13 @@ class ToolRegistry(IntegrationTools, ClockworkTools, GoogleMailReadTools, Google
                          "description": "A file inside the task, as the task lists it."}}},
             self._read_granted_tasks,
             brief="The tasks ‹owner› granted this email's writer",
+        )
+        # The comments on the pages shared with the person who wrote, read only, in their own case
+        # (`rouh/shared_comments.py`).
+        self._own(
+            shared_comments.TOOL_NAME, shared_comments.DESCRIPTION, shared_comments.SCHEMA,
+            self._shared_page_comments,
+            brief="Comments on the pages shared with this message's writer",
         )
         # A Slack case's reading of the owner's meetings, tasks and files: only what everybody who
         # reads its answer may see (`rouh/slack_team.py`); offered on a Slack case alone.

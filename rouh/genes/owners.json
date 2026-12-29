@@ -1062,11 +1062,12 @@
   },
   "page-comments": {
    "name": "Page comments",
-   "what": "Rouh lets people on a shared page leave Figma-style pinned comments with tags, resolving and orphan snapshots, and Rouh and its agents read, add, change and take away those comments with the page_comments tool.",
+   "what": "Rouh lets people on a shared page leave Figma-style pinned comments with tags, resolving and orphan snapshots, and Rouh and its agents read, add, change and take away those comments with the page_comments tool; in the chat of somebody a page is shared with, it reads the comments on their shared pages and answers them there.",
    "files": [
     "rouh/comments.py",
     "rouh/commentpass.py",
     "rouh/page_comments.py",
+    "rouh/shared_comments.py",
     "rouh/static/askai/comments.*",
     "rouh/web/comments.py",
     "rouh/models/pagecomments.py"

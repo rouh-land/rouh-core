@@ -2,7 +2,7 @@
 shared with them, and what their own grants let Rouh make for them.
 
 `GrantedTools` is one of the parts `ToolRegistry` (`rouh/tools.py`) is made of: the handlers of `case_report`,
-`read_capability`, `read_granted_tasks`, `share_granted_page`, the Slack case's finding tool, `clockwork_for_contact`,
+`read_capability`, `read_granted_tasks`, `share_granted_page`, `shared_page_comments`, the Slack case's finding tool, `clockwork_for_contact`,
 `remember_for_contact` and `shared_task`, which are declared in `ToolRegistry._build`. `_grants_for` and
 `_granted_turn` say what the contact behind a turn may reach, or why not, and `_case_said` keeps what was done on the
 case's history; the calendar's tools (`google_calendar.py`) use it too. The registry holds the settings and the
@@ -108,6 +108,25 @@ class GrantedTools:
         if grants is None:
             return untrusted.ours(why)
         return untrusted.ours(await asyncio.to_thread(_granted_read, grants, args))
+
+    async def _shared_page_comments(self, args, emit):
+        """The comments on the pages shared with this contact (`rouh/shared_comments.py`)."""
+        from .. import shared_comments
+        from ..tenancy import Identity
+
+        turn = mail_turn.now()
+
+        def look() -> str:
+            grants, why = self._grants_for(turn)
+            if grants is None:
+                return why
+            if getattr(grants.contact, "within", None) is not None:
+                return shared_comments.OTHERS_READ
+            reach = shared_comments.reach_of(Identity(user_id=turn.user_id, org_id=turn.org_id),
+                                             grants.contact, grants.access, grants.root)
+            return shared_comments.read(reach, args) if reach is not None else shared_comments.NOT_THEIRS
+
+        return untrusted.ours(await asyncio.to_thread(look))
 
     async def _find_for_them(self, args, emit):
         from .. import mail_cases, slack, slack_team
