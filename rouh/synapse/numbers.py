@@ -409,6 +409,11 @@ NUMBERS: tuple[Number, ...] = (
       "Recall, latency"),
     N("max_expansions", "Traversal", "Walk cap: expansions", 300, "D44", "int", 1, 5000, 10, "Latency"),
     N("max_db_seconds", "Traversal", "Walk cap: database seconds", 1.5, "D44", "float", 0.1, 60, 0.1, "Latency"),
+    N("walk_read_ahead", "Traversal", "Items the walk reads together", 1, "D44", "int", 1, 50, 1,
+      "Time to pack, with the same items found", "Opening an item reads its links, its neighbours, how close each "
+      "is to the question and the rare words it holds: four queries an item. Above 1, those of this many of the "
+      "best items in the queue are read together, and a neighbour two items share is read once. It changes when "
+      "things are read, never what is found. Built on 29 December 2026 (attempt 109).", starting=False),
     N("budget_live", "Traversal", "Live budget, tokens", 5500, "D45", "int", 200, 50000, 100, "Where recall flattens",
       "4,000 until 18 October 2026 (attempt 33), when 30 of the benchmark's 34 questions that missed gold stopped "
       "on it with a gold item the search had found still in the queue. Free passes on the frozen copy found 77.2% "

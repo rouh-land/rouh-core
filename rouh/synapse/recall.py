@@ -320,6 +320,9 @@ def run(ds: dict, question: str, *, asker: str | None = None, context_item_id: s
                                        int(s.walk_words_df)) if float(s.walk_words) > 0 else []
             w = Walk(ds, search_query, qvec, asker=asker, s=s, mode=mode, trace=trace, owner=owner, boost_ids=boost,
                      qmodel=qmodel, rare=rare)
+            if w.ahead > 1:
+                # What the search step has just read of its best items is not read again.
+                w.facts.update(details)
             w.seed(seeds)
             walked = w.run()
             trace.call(kind="db", purpose="walk_lookups", backend="postgresql", ms=walked["db_ms"])

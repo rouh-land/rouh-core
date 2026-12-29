@@ -168,6 +168,25 @@ def _neighbours(ds_id: str, item_id: str, readers: list[str], asker: str) -> lis
         f"AND {search.readable_sql('o')}", (item_id, item_id, item_id, ds_id, item_id, item_id, readers))
 
 
+def _neighbours_of(ds_id: str, item_ids: list[str], readers: list[str]) -> dict[str, list[dict]]:
+    """`_neighbours` of several items in one query, by item: the same links, by the same rule of who may read."""
+    out: dict[str, list[dict]] = {i: [] for i in item_ids}
+    for r in db.rows(
+            "SELECT x.id AS opened, n.* FROM unnest(%s::uuid[]) AS x(id) CROSS JOIN LATERAL ("
+            "SELECT l.id AS link_id, l.type, l.strength, l.origin, "
+            " CASE WHEN l.src = x.id THEN l.dst ELSE l.src END AS other, "
+            " CASE WHEN l.src = x.id THEN 'out' ELSE 'in' END AS dir "
+            "FROM synapse.link l JOIN synapse.item o ON o.id = CASE WHEN l.src = x.id THEN l.dst ELSE l.src END "
+            "WHERE l.dataset_id = %s AND (l.src = x.id OR l.dst = x.id) AND o.deleted_at IS NULL AND o.kind <> 'rule' "
+            f"AND {search.readable_sql('o')}) n", (item_ids, ds_id, readers)):
+        out[r.pop("opened")].append(r)
+    return out
+
+
+#: An item with more links than this is never read ahead: a hub's links are many, and it may never be opened.
+READ_AHEAD_LINKS = 200
+
+
 class Walk:
     def __init__(self, ds: dict, question: str, qvec, *, asker: str, s, mode: str = "live",
                  budget: int | None = None, trace=None, owner: dict | None = None,
@@ -200,6 +219,11 @@ class Walk:
         # What the walk has read of each item, by id: a seed's or a neighbour's facts are read once, and taking
         # the item out of the queue uses them rather than asking the database again (attempt 33).
         self.facts: dict[str, dict] = {}
+        # The same for links, closeness and rare words, when items are read ahead (`walk_read_ahead`).
+        self.ahead = int(s.walk_read_ahead) if mode != "background" else 1
+        self.links: dict[str, list[dict]] = {}
+        self.cos: dict[str, float | None] = {}
+        self.held: dict[str, list[str]] = {}
 
     # --- scoring -----------------------------------------------------------------------
 
@@ -330,6 +354,33 @@ class Walk:
             self.facts.update(self._db(facts_of, self.ds_id, need))
         return {i: self.facts[i] for i in (str(x) for x in ids if x) if i in self.facts}
 
+    def _read_ahead(self, e: dict) -> None:
+        """What opening `e` needs, read together with what opening the next best in the queue will need, so a walk
+        of forty items asks the database a few times and not a hundred and sixty. Only when things are read
+        changes, never what is read or how it is scored."""
+        if e["id"] in self.links:
+            return
+        ids = [e["id"]]
+        # No more than the budget has room for, by what the items so far have cost.
+        each = max(1.0, self.tokens / max(1, len(self.gathered)))
+        most = min(self.ahead, 1 + int((self.budget - self.tokens) / each))
+        for _, _, q in sorted(self.queue, key=lambda x: x[:2]) if most > 1 else []:
+            if len(ids) >= most or q["score"] < float(self.s.weak_frontier):
+                break
+            if (q["id"] in self.gathered_ids or q["id"] in self.links or q["id"] in ids
+                    or q["branch"] in self.branch_stopped or int(q.get("degree") or 0) > READ_AHEAD_LINKS):
+                continue
+            ids.append(q["id"])
+        self.links.update(self._db(_neighbours_of, self.ds_id, ids, self.readers))
+        others = list(dict.fromkeys(l["other"] for i in ids for l in self.links[i]))
+        self._facts(others)
+        need = [o for o in others if o not in self.cos]
+        if need:
+            cos = self._db(search.cosines, self.ds_id, need, self.qvec, self.qmodel)
+            held = self._db(search.words_held, self.ds_id, need, list(self.rare)) if self.rare else {}
+            for o in need:
+                self.cos[o], self.held[o] = cos.get(o), held.get(o) or []
+
     def _gather(self, e: dict) -> bool:
         f = self._facts([e["id"]]).get(e["id"])
         if not f:
@@ -351,12 +402,19 @@ class Walk:
         new_all = []
         for e in opened:
             self.expansions += 1
-            links = self._db(_neighbours, self.ds_id, e["id"], self.readers, self.asker)
+            if self.ahead > 1:
+                self._read_ahead(e)
+                links = self.links[e["id"]]
+            else:
+                links = self._db(_neighbours, self.ds_id, e["id"], self.readers, self.asker)
             parent_kind = (self.facts.get(e["id"]) or {}).get("kind")
             others = list({l["other"] for l in links})
             facts = self._facts(others)
-            cos = self._db(search.cosines, self.ds_id, others, self.qvec, self.qmodel)
-            held = self._db(search.words_held, self.ds_id, others, list(self.rare)) if self.rare else {}
+            if self.ahead > 1:
+                cos, held = self.cos, self.held
+            else:
+                cos = self._db(search.cosines, self.ds_id, others, self.qvec, self.qmodel)
+                held = self._db(search.words_held, self.ds_id, others, list(self.rare)) if self.rare else {}
             cands = []
             for l in links:
                 o = l["other"]
