@@ -516,6 +516,13 @@ def _answered_since(conn, me: str, conv, one: dict) -> bool:
     return any(_answers(conv, one["key"], m) for m in q)
 
 
+def put_away(who, brief: dict) -> None:
+    """The lines he put away taken off the brief's Slack, in place, with nothing asked of Slack."""
+    part = brief.get("slack")
+    if part and part.get("items"):
+        brief["slack"] = {**part, "items": _not_dismissed(part["items"], dismissed_of(who))}
+
+
 async def again(who, brief: dict) -> None:
     """The kept part read again as the brief is handed to the page, never asking a model."""
     from asgiref.sync import sync_to_async
@@ -527,5 +534,5 @@ async def again(who, brief: dict) -> None:
         part = await sync_to_async(_still_waiting)(who, part)
     except Exception:  # noqa: BLE001 - the kept lines stand
         log.exception("the morning brief's Slack lines could not be read again")
-    gone = await sync_to_async(dismissed_of)(who)
-    brief["slack"] = {**part, "items": _not_dismissed(part.get("items") or [], gone)}
+    brief["slack"] = part
+    await sync_to_async(put_away)(who, brief)

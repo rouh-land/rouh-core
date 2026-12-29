@@ -20,7 +20,7 @@ def _reminders(who, zone=None) -> dict:
     Petar, 8 October 2026 (fr_b6dabdcc28e2), "my morning brief should have just
     the one liner". A paused one is in the past it was said in and not in
     the future it will not be. Read again every time the page opens
-    (`reminders_again`), so one set at noon is in the brief straight away.
+    (`reminders_now`), so one set at noon is in the brief straight away.
     One about Rouh itself that repeats, such as the nightly runs, is not here
     (`reminders.in_brief`, Petar, 18 October 2026): what they did is in the Report.
     """

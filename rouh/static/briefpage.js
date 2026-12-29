@@ -74,7 +74,11 @@
             // The calendar, read again from Google every time the brief is
             // opened (`calendarLoad`): whether it is being read, and what
             // came back this time, which wins over the kept brief's.
-            cal: { busy: false, part: null, note: '', seq: 0 },
+            cal: { busy: false, part: null, missed: null, note: '', seq: 0 },
+            // The parts read again beside the page (`rouh/brief_live.py`, `liveLoad`): whether any
+            // still is, each part as the server last sent it, and what is ready to be drawn once
+            // nothing on the page is being read, typed in or answered.
+            live: { busy: false, sent: {}, next: false, timer: 0, tries: 0 },
             // The one thing's picker, while it is open: which level it is at,
             // what is picked so far, and what Rouh offered.
             pick: null,
@@ -339,10 +343,20 @@
           if (r.ok && j && j.today) B.today = j.today;
           if (r.ok && j && j.schedule) B.schedule = j.schedule;
           if (r.ok && j && j.brief) {
-            B.data = j.brief;
+            var fresh = j.brief;
+            // A part put away since it was last read is not sent until it has been read again:
+            // the one already up, which the line is gone from, stays until then.
+            if (B.data && B.data.day === fresh.day) (j.pending || []).forEach(function (key) {
+              if (!fresh[key] && B.data[key]) fresh[key] = B.data[key];
+            });
+            B.data = fresh;
+            liveSent(fresh);
+            liveWait(!B.view && !!j.reading);
             if (!B.view && 'one_thing' in j.brief) oneThingSaid(j.brief.one_thing);
             // Read again since this brief was kept, so it is the one to show.
             if (B.cal.part && !B.view && !older()) B.data.calendar = B.cal.part;
+            // Or it could not be read, and this brief was waiting for it: why is said.
+            else if (B.cal.missed && !B.view && !older() && !(B.data.calendar || {}).ok) B.data.calendar = B.cal.missed;
           }
           // Today's, and there has never been one: said so (`drawNone`).
           else if (r.ok && j && j.ok && !B.view) B.data = null;
@@ -366,6 +380,109 @@
   }
 
   function load() { ask('GET', '/api/brief'); ghostsLoad(false); }
+
+  /* The brief opens with what the last reading found, and its mail, calendar, documents and tasks
+     are read again beside it (Petar, 29 December 2026, of a brief that took 77 seconds to open).
+     The page asks until that is over and draws only what came out different, never under a hand. */
+  function liveSent(d) {
+    B.live.sent = {};
+    Object.keys(d).forEach(function (key) { B.live.sent[key] = JSON.stringify(d[key]); });
+  }
+
+  function liveWait(reading) {
+    clearTimeout(B.live.timer);
+    B.live.busy = reading;
+    B.live.tries = 0;
+    B.live.next = false;
+    if (reading) B.live.timer = setTimeout(liveLoad, 700);
+  }
+
+  function liveStop() {
+    clearTimeout(B.live.timer);
+    B.live.busy = false;
+    B.live.next = false;
+    meta();
+  }
+
+  function liveLoad() {
+    var seq = B.seq;
+    fetch('/api/brief?live=1', { credentials: 'same-origin', cache: 'no-store',
+                                 headers: { 'X-Time-Zone': deviceZone() } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (j) {
+        // Asked for again since, or closed: that asking has its own waiting.
+        if (seq !== B.seq || !B.open || B.view || B.busy) return;
+        if (j && j.brief && B.data && B.data.day === j.brief.day) liveTake(j.brief, j.pending || []);
+        B.live.tries++;
+        // A little longer each time, and about two minutes in all.
+        if ((!j || j.reading) && B.live.tries < 30) {
+          B.live.timer = setTimeout(liveLoad, Math.min(5000, 700 + B.live.tries * 500));
+        } else {
+          B.live.busy = false;
+          meta();
+        }
+        liveDraw();
+      });
+  }
+
+  // What the server says otherwise than it last did, put in the brief that is up. A part it says
+  // the same is left alone, with whatever he has done in it since.
+  function liveTake(fresh, pending) {
+    var keys = Object.keys(fresh);
+    Object.keys(B.live.sent).forEach(function (key) { if (keys.indexOf(key) < 0) keys.push(key); });
+    keys.forEach(function (key) {
+      var now = key in fresh ? JSON.stringify(fresh[key]) : undefined;
+      if (now === B.live.sent[key] || pending.indexOf(key) >= 0) return;
+      // The calendar has its own reading (`calendarLoad`), and the one thing its own picker.
+      if (key === 'calendar' || key === 'one_thing') return;
+      if (now === undefined) {
+        delete B.live.sent[key];
+        // Its last line just put away: the word of it, with Undo, stays up.
+        var held = B[LIVE_STATE[key] || key.replace(/_(\w)/g, function (_m, c) { return c.toUpperCase(); })];
+        if (held && held.said) return;
+        delete B.data[key];
+      } else {
+        B.live.sent[key] = now;
+        B.data[key] = fresh[key];
+      }
+      B.live.next = true;
+    });
+  }
+  // A section's own state (`B`), where it is not called what the section is.
+  var LIVE_STATE = { shared_with_you: 'shared' };
+
+  // Whether something on the page is open, typed in or being answered, so it is not drawn again.
+  function inHand() {
+    var nudging = Object.keys(G.open).some(function (k) { return G.open[k]; });
+    var body = $('briefBody'), on = document.activeElement;
+    var typing = !!(on && body && body.contains(on) && /^(INPUT|TEXTAREA|SELECT)$/.test(on.tagName));
+    var picked = window.getSelection && String(window.getSelection() || '');
+    return !!(B.pick || B.topics || nudging || G.reading || LK.one || typing || picked);
+  }
+
+  // The page drawn with what came, with what he is reading kept where it is on the screen.
+  function liveDraw() {
+    if (!B.live.next || !B.open || B.view || B.busy) return;
+    if (inHand()) {
+      if (!B.live.busy) { clearTimeout(B.live.timer); B.live.timer = setTimeout(liveDraw, 3000); }
+      return;
+    }
+    B.live.next = false;
+    var scroller = $('briefView'), body = $('briefBody'), at = '', was = 0;
+    if (scroller && body && scroller.scrollTop > 0) {
+      Array.prototype.some.call(body.querySelectorAll('.bf-sec'), function (sec) {
+        var box = sec.getBoundingClientRect();
+        if (box.bottom <= scroller.getBoundingClientRect().top + 60) return false;
+        at = sec.className.split(' ').slice(0, 2).join('.');
+        was = box.top;
+        return true;
+      });
+    }
+    draw();
+    var same = at && body.querySelector('.' + at);
+    if (same) scroller.scrollTop += same.getBoundingClientRect().top - was;
+  }
 
   // Whether what is up is a brief as it was kept on another day, or the list
   // of them, rather than today's: nothing in it is read again or changed.
@@ -449,19 +566,21 @@
     var seq = ++B.cal.seq;
     B.cal.busy = true;
     B.cal.part = null;
+    B.cal.missed = null;
     B.cal.note = '';
     calendarRedraw();
     var done = function (part, note) {
       if (seq !== B.cal.seq || keptOnly()) return;
       B.cal.busy = false;
       if (older()) { calendarRedraw(); return; }
+      if (!part || !part.ok) B.cal.missed = part || { ok: false, note: note };
       if (part && part.ok) {
         B.cal.part = part;
         if (B.data) B.data.calendar = part;
       } else if (B.data && B.data.calendar && B.data.calendar.ok) {
         // What was kept stays, with a word that it is not the latest.
         B.cal.note = 'Not read again just now: ' + (note || 'Google could not be reached.');
-      } else if (part && B.data) B.data.calendar = part;
+      } else if (B.data) B.data.calendar = B.cal.missed;
       calendarRedraw();
     };
     fetch('/api/brief/calendar', { credentials: 'same-origin', cache: 'no-store',
@@ -6533,12 +6652,14 @@
       return;
     }
     if (!B.data) return;
+    var again = B.live.busy ? ', reading again\u2026' : '';
     if (older()) {
-      m.textContent = 'made ' + dayFrom(B.data.day) + ' at ' + clock(B.data.made_at);
+      m.textContent = 'made ' + dayFrom(B.data.day) + ' at ' + clock(B.data.made_at) + again;
       return;
     }
     m.textContent = 'made at ' + clock(B.data.made_at) + (keptOnly() ? ', a past brief'
-      : B.data.updated_at ? ', updated at ' + clock(B.data.updated_at) : '');
+      // One or the other, so the line stays one line on a phone and nothing under it moves.
+      : again || (B.data.updated_at ? ', updated at ' + clock(B.data.updated_at) : ''));
   }
 
   function draw() {
@@ -6667,9 +6788,7 @@
     // What is past and what is on now moves with the clock.
     B.tick = setInterval(function () {
       // Not while a nudge is open, or an email: it is being read, edited or copied.
-      var nudging = Object.keys(G.open).some(function (k) { return G.open[k]; });
-      if (B.open && !B.busy && !B.pick && !B.topics && !nudging && !G.reading && !LK.one &&
-          B.view !== 'past') draw();
+      if (B.open && !B.busy && !inHand() && B.view !== 'past') draw();
     }, 60000);
   }
 
@@ -6681,6 +6800,7 @@
     B.pick = null;
     B.topics = null;
     clearInterval(B.tick);
+    liveStop();
   }
 
   (function wire() {

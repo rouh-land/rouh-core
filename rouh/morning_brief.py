@@ -96,6 +96,9 @@ place in Rouh and not two (`weather_place`).
 **Whose.** A brief is one person's: every row carries `user_id` and `org_id`
 and every query names both (`AGENTS.md`, "Whose data is it").
 
+**Opening it.** The page is answered from what is kept and what the last reading found; every part
+that is read again as it opens is read beside the answer, not before it (`rouh/brief_live.py`).
+
 **In the code.** This module makes the day's brief (`make`), sends it at its time (`Mornings`)
 and is what the rest of Rouh imports. Each source, the person's settings and the kept days
 are in modules of their own, in `rouh/brief_sources/`, and their names are here too.
@@ -128,7 +131,7 @@ from .brief_sources.raises import (
     _calendar_and_raises, drop_stale_raises, keep_raise, raise_kept, redo_raise, replace_raise,
 )
 from .brief_sources.refresh import (
-    birthdays_again, calendar_again, clock_moved, reminders_again, report_again, weather_again,
+    birthdays_again, calendar_again, reminders_now, report_again, weather_again,
 )
 from .brief_sources.reminders import _reminders
 from .brief_sources.report import _report, _report_since, REPORT_SLACK
@@ -495,6 +498,14 @@ class Mornings:
                     await ghosts.refresh_all(who, self.mailboxes, config)
                 except Exception:
                     log.exception("the ghost list could not be looked at for %s", who.user_id)
+            # And what the page reads again as it opens, so it is there at the first opening.
+            from . import brief_live
+            from .config import config as settings
+
+            try:
+                await brief_live.after_making(who, brief, google=self.google, root=settings.assistant_repo)
+            except Exception:
+                log.exception("the brief's live parts could not be read for %s", who.user_id)
             sent = await self._phone(who, brief)
             await sync_to_async(self._mark)(who, brief["day"])
             log.info("made the morning brief for %s%s", who.user_id,

@@ -51,7 +51,9 @@ async def calendar_again(who, *, google, zone) -> dict:
 
     Every time the brief is opened (fr_854ef3f9eb57, 1 October 2026: "every
     time I open this page, the calendar refreshes"), so an event added or moved
-    since seven is there without the rest of the brief being made again.
+    since seven is there without the rest of the brief being made again. A brief kept on another
+    clock is read on this one the same way, and nothing else of it is made again (fr_5fb00def9d2d:
+    "let's make this stable").
     """
     from asgiref.sync import sync_to_async
 
@@ -70,30 +72,12 @@ async def calendar_again(who, *, google, zone) -> dict:
         # What to raise at each meeting stays as it was made (`_carry_raises`).
         def put(brief: dict) -> bool:
             brief["calendar"] = _carry_raises(brief.get("calendar"), part)
+            # Its times are this device's (fr_294ce26939e7), and the brief says which clock that is.
+            brief["zone"] = zone.key
             return True
 
         await sync_to_async(_change)(who, today.isoformat(), put)
     return part
-
-
-async def clock_moved(who, *, google, zone, brief: dict) -> None:
-    """A kept brief opened on another clock than it was made on: its calendar read on this one.
-
-    The times on it have to be this device's (fr_294ce26939e7), and until
-    8 October 2026 that made the whole brief again, on every switch between
-    Petar's phone and his other tab. Now nothing is made again
-    (fr_5fb00def9d2d: "let's make this stable"): only the calendar, which is
-    read again on every open anyway, is read on this clock, with What to
-    raise kept as it was, and the brief says which clock it is on.
-    """
-    from asgiref.sync import sync_to_async
-
-    part = await calendar_again(who, google=google, zone=zone)
-    if not part.get("ok"):
-        return
-    brief["calendar"] = part
-    brief["zone"] = zone.key
-    await sync_to_async(_put_part)(who, brief["day"], "zone", zone.key)
 
 
 async def weather_again(who, *, zone, brief: dict) -> dict:
@@ -118,22 +102,19 @@ async def weather_again(who, *, zone, brief: dict) -> dict:
     return part
 
 
-async def reminders_again(who, *, zone, brief: dict) -> dict:
+def reminders_now(who, *, zone, brief: dict) -> None:
     """Today's reminders read again and put into the brief as it is handed to the page.
 
-    They are Rouh's own rows, so reading them costs nothing, and a brief made at
+    They are Rouh's own rows, so reading them costs little, and a brief made at
     seven would otherwise not have the reminder set at noon.
     """
-    from asgiref.sync import sync_to_async
-
     try:
-        part = await sync_to_async(_reminders)(who, zone)
+        part = _reminders(who, zone)
     except Exception:
         log.exception("the morning brief's reminders failed")
         part = {"ok": False, "note": "The reminders part of the brief could not be made."}
     part["source"] = SOURCES["reminders"]
     brief["reminders"] = part
-    return part
 
 
 async def report_again(who, *, zone, brief: dict) -> dict:

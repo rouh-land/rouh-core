@@ -76,7 +76,7 @@ import logging
 from asgiref.sync import sync_to_async
 from django.http import HttpRequest
 
-from rouh import (answer_waiting, birthdays, flight_open, gone_quiet, greetings, my_word, invite_missing, no_place, not_answered, not_said_yes, raise_attached, location, meeting_brief, meeting_prep, morning_brief, new_comments,
+from rouh import (answer_waiting, birthdays, brief_live, flight_open, gone_quiet, greetings, my_word, invite_missing, no_place, not_answered, not_said_yes, raise_attached, location, meeting_brief, meeting_prep, morning_brief, new_comments,
                   next_meeting, not_handed, not_opened, task_dates, notes_missing, one_thing, others_changed, owed_to_you,
                   shared_with_you, slack_brief, talk_deck)
 
@@ -117,108 +117,73 @@ async def brief_today(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("sign in", 401)
-    zone = await sync_to_async(_page_zone)(request, me)
-    day = await sync_to_async(morning_brief.today_of)(me, zone)
-    settings = await sync_to_async(morning_brief.settings_of)(me)
-    made = {"today": day, "schedule": {"on": settings["on"], "time": settings["time"]}}
-    brief = await sync_to_async(morning_brief.kept)(me, day)
+    said, brief, under, zone = await sync_to_async(_opened)(request, me)
+    if brief is not None:
+        # The page asking whether the reading beside it is over starts no other.
+        said.update(_read_beside(me, brief, under, zone,
+                                 fresh=float("inf") if request.GET.get("live") else brief_live.FRESH))
+    return answer({"ok": True, "brief": brief, **said}, headers=NO_STORE)
+
+
+def _opened(request, me) -> tuple[dict, dict | None, dict, object]:
+    """Today's brief as it opens: what the answer says beside it, the brief, what its parts have to
+    have been read under (`brief_live._under`), and the page's clock. All of it from Rouh's own
+    database, on one thread: nothing here asks Google, Slack or the workspace (Petar, 29 December
+    2026, of a brief that took 77 seconds to open)."""
+    zone = _page_zone(request, me)
+    day = morning_brief.today_of(me, zone)
+    settings = morning_brief.settings_of(me)
+    said = {"today": day, "schedule": {"on": settings["on"], "time": settings["time"]}}
+    brief = morning_brief.kept(me, day)
     # Opening the page never makes a brief (fr_e7c51081dc50, 9 October 2026:
     # "morning routine gets generated at 7 and anytime I visit that page I see
     # the last generated routine"). Before today's is made, the last one is
     # shown exactly as it was kept, and the page says whose day it is; when
     # there has never been one, it says so, and Update makes one.
     if brief is None or brief.get("shape") != morning_brief.SHAPE:
-        last = await sync_to_async(morning_brief.latest)(me)
-        if last is None:
-            return answer({"ok": True, "brief": None, **made}, headers=NO_STORE)
-        morning_brief.drop_stale_raises(last)
-        return answer({"ok": True, "brief": await _with_one_thing(me, last), **made},
-                      headers=NO_STORE)
-    # What is kept is what is shown, never made again by opening it
-    # (fr_5fb00def9d2d). One made on another clock than this page's has only
-    # its calendar read on this one, so its times are the ones the calendar
-    # shows here (`clock_moved`).
-    if zone is not None and brief.get("zone") != zone.key:
-        await morning_brief.clock_moved(me, google=_google(), zone=zone, brief=brief)
-    if morning_brief.weather_moved(brief, settings):
-        # Kept for a place the person has since left, by their location:
-        # only the weather is read again.
-        await morning_brief.weather_again(me, zone=zone, brief=brief)
-    bdays = brief.get("birthdays")
-    if bdays is None or (bdays.get("ok") and bdays.get("name_days") is None):
-        # Kept before the brief had birthdays, or their name days: only they are read, not the rest.
-        await morning_brief.birthdays_again(me, google=_google(), zone=zone, brief=brief)
-    # Rouh's own rows, read again every time: one set since seven is there too.
-    await morning_brief.reminders_again(me, zone=zone, brief=brief)
-    # And the Report: last night's Synapse attempt may have finished after the brief was made.
-    await morning_brief.report_again(me, zone=zone, brief=brief)
-    # And Slack: a line he has answered or reacted to since goes (`slack_brief.again`).
-    await slack_brief.again(me, brief)
-    # And What to raise whose Slack lines were chosen under an older rule, or that read
+        brief = morning_brief.latest(me)
+        if brief is None:
+            return said, None, {}, zone
+    elif zone is not None and brief.get("zone") != zone.key:
+        # Made on another clock than this page's: its times would be hours off here
+        # (fr_294ce26939e7), so they wait for the calendar, which the page asks for as it opens.
+        brief["zone"] = zone.key
+        brief["calendar"] = {"ok": False, "source": (brief.get("calendar") or {}).get("source"),
+                             "note": "Reading your calendar again on this device's clock."}
+    under = _dressed(me, brief, zone, settings, said)
+    return said, brief, under, zone
+
+
+def _dressed(me, brief: dict, zone, settings: dict, said: dict) -> dict:
+    """The brief made ready for the page, in place: Rouh's own rows, and what the last reading held."""
+    if brief.get("day") == morning_brief.today_of(me, zone):
+        # Rouh's own rows, read again every time: one set since seven is there too.
+        morning_brief.reminders_now(me, zone=zone, brief=brief)
+    under = brief_live._under(me, brief, zone, settings)
+    said["pending"] = brief_live.put(me, brief, under)
+    # What to raise whose Slack lines were chosen under an older rule, or that read
     # nothing, is asked for again.
     morning_brief.drop_stale_raises(brief)
-    return answer({"ok": True, "brief": await _with_one_thing(me, brief), **made},
-                  headers=NO_STORE)
-
-
-async def _with_one_thing(me, brief: dict) -> dict:
-    # Read as the page asks, not kept in the brief, which is made at seven
-    # before anything is chosen and made again by Update. So is the second
-    # time zone, which Settings changes without the brief being made again.
-    second = await sync_to_async(location.second_zone)(me)
-    # So is what is owed to him from his meetings past its date (`rouh/owed_to_you.py`).
-    brief = dict(brief)
-    await owed_to_you.again(me, brief)
-    # And what he promised somebody by email, by a day that has come (`rouh/my_word.py`).
-    await my_word.again(me, brief)
-    # And emails from people that asked him something and wait on his answer (`rouh/answer_waiting.py`).
-    await answer_waiting.again(me, brief)
-    # And his meetings with people from outside that the meeting library sent no notes for (`rouh/notes_missing.py`).
-    await notes_missing.again(me, brief)
-    # And a next meeting agreed in one of them that is not in his calendar (`rouh/next_meeting.py`).
-    await next_meeting.again(me, brief)
-    # And his pages somebody else changed since he last opened them (`rouh/others_changed.py`).
-    from rouh.config import config
-
-    await others_changed.again(me, brief, config.assistant_repo)
-    # And a Google document shared with him in his own inboxes that no task links yet
-    # (`rouh/shared_with_you.py`).
-    from rouh import runtime
-
-    await shared_with_you.again(me, brief, config.assistant_repo,
-                                getattr(runtime, "brief_google", None))
-    # And a page he shared for somebody to read that they have not opened (`rouh/not_opened.py`).
-    await not_opened.again(me, brief)
-    # And comments left on the Google documents his tasks link to, not answered yet
-    # (`rouh/new_comments.py`).
-    await new_comments.again(me, brief, config.assistant_repo, getattr(runtime, "brief_google", None))
-    # And what is still open in the deck for today's or tomorrow's talk (`rouh/talk_deck.py`).
-    await talk_deck.again(me, brief, getattr(runtime, "brief_google", None))
-    # And work a task made for somebody that was never handed to them (`rouh/not_handed.py`).
-    await not_handed.again(me, brief, config.assistant_repo)
-    # And a date an open task's notes say something is due by, passed or close (`rouh/task_dates.py`).
-    await task_dates.again(me, brief, config.assistant_repo)
-    # And a flight in the next two weeks his main calendar shows him free during (`rouh/flight_open.py`).
-    await flight_open.again(me, brief, getattr(runtime, "brief_google", None))
-    # And an invitation in his own mail whose meeting is on none of his calendars (`rouh/invite_missing.py`).
-    await invite_missing.again(me, brief, getattr(runtime, "brief_google", None))
-    # And a meeting of his with guests and nowhere to meet: no place, no call link (`rouh/no_place.py`).
-    await no_place.again(me, brief, getattr(runtime, "brief_google", None))
-    # And a meeting of his today or tomorrow nobody has accepted, or somebody declined
-    # (`rouh/not_said_yes.py`).
-    await not_said_yes.again(me, brief, getattr(runtime, "brief_google", None))
-    # And an invitation of somebody else's today or tomorrow he never answered
-    # (`rouh/not_answered.py`).
-    await not_answered.again(me, brief, getattr(runtime, "brief_google", None))
-    # And the companies he met regularly who have stopped, with nothing booked (`rouh/gone_quiet.py`).
-    await gone_quiet.again(me, brief, getattr(runtime, "brief_google", None))
-    # And today's birthdays and name days with their ready message, as it now is (`rouh/greetings.py`).
+    # Today's birthdays and name days with their ready message, as it now is (`rouh/greetings.py`).
     try:
-        await sync_to_async(greetings.in_brief)(me, brief.get("birthdays"))
+        greetings.in_brief(me, brief.get("birthdays"))
     except Exception:
         log.exception("today's ready messages could not be put in the brief")
-    return {**brief, "one_thing": await sync_to_async(one_thing.chosen)(me),
-            "second_zone": second.key if second else ""}
+    # Read as the page asks, not kept in the brief, which is made at seven before anything is
+    # chosen; and the second time zone, which Settings changes without the brief being made again.
+    brief["one_thing"] = one_thing.chosen(me)
+    second = location.second_zone(me)
+    brief["second_zone"] = second.key if second else ""
+    return under
+
+
+def _read_beside(me, brief: dict, under: dict, zone, *, fresh: float) -> dict:
+    """What is old of the brief's live parts read again beside this answer, and whether any is."""
+    from rouh.config import config
+
+    brief_live.start(me, brief, under, zone=zone, google=_google(), root=config.assistant_repo,
+                     fresh=fresh)
+    return {"reading": brief_live.reading(me)}
 
 
 @only("POST")
@@ -233,9 +198,10 @@ async def brief_make(request: HttpRequest):
         log.exception("the morning brief could not be made")
         return refuse("The brief could not be made just now. Try again in a moment.", 500)
     settings = await sync_to_async(morning_brief.settings_of)(me)
-    return answer({"ok": True, "brief": await _with_one_thing(me, brief), "today": brief["day"],
-                   "schedule": {"on": settings["on"], "time": settings["time"]}},
-                  headers=NO_STORE)
+    said = {"today": brief["day"], "schedule": {"on": settings["on"], "time": settings["time"]}}
+    under = await sync_to_async(_dressed)(me, brief, zone, settings, said)
+    said.update(_read_beside(me, brief, under, zone, fresh=0))
+    return answer({"ok": True, "brief": brief, **said}, headers=NO_STORE)
 
 
 @only("GET", "POST")

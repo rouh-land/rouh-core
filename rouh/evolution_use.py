@@ -5,6 +5,7 @@ signs back (`evidence`), says what counts, how long the trial runs and whether t
 What a trial's end does is in `rouh/evolution_trials.py`."""
 from __future__ import annotations
 
+import contextvars
 import logging
 
 from .evolution_events import record
@@ -12,6 +13,10 @@ from .evolution_parameters import trial_defaults
 from .evolution_words import TRIAL_DAYS, TRIAL_DEFAULTS, _cut, _models, _now, _whose
 
 log = logging.getLogger("rouh.evolution")
+
+#: Set while something is made ready before anybody looks at it (the morning brief's parts, read as it
+#: is made, `rouh/brief_live.py`): nothing was used, so nothing is noted.
+UNSEEN: contextvars.ContextVar[bool] = contextvars.ContextVar("rouh_unseen", default=False)
 
 
 def _owner():
@@ -29,6 +34,8 @@ def used(switch: str, event: str, *, who=None, detail: str = "") -> None:
     used it there) or `signals.runs` (it acted by itself). One it does not declare is logged as a
     fault and counts for nothing. Never raises; a switch with no gene in Mutations is nothing to
     note."""
+    if UNSEEN.get():
+        return
     from .genes import signals
 
     kind = signals.code_kind(switch, event)

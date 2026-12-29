@@ -106,10 +106,21 @@ def _shared_with(who, folder: str) -> list[tuple[str, float]]:
             for r in mine]
 
 
+#: When a line was written, by the notes as they stand: git reads a file's whole history to say it.
+_written: dict[tuple, float] = {}
+
+
 def _since(root, rel: str, line: int) -> float:
     """When the item's line was written: by `git blame`, or, for a line not committed yet or a
     workspace with no history, when the notes were last written."""
     notes = Path(str(root)) / rel / "AGENTS.md"
+    try:
+        at = notes.stat()
+        key = (str(notes), line, at.st_mtime_ns, at.st_size)
+    except OSError:
+        key = None
+    if key in _written:
+        return _written[key]
     try:
         done = subprocess.run(
             ["git", "blame", "--porcelain", "-L", f"{line + 1},{line + 1}", "--",
@@ -119,7 +130,12 @@ def _since(root, rel: str, line: int) -> float:
         said = ""
     found = re.search(r"^author-time (\d+)$", said, re.MULTILINE)
     if found and "\nauthor Not Committed Yet\n" not in said:
-        return float(found.group(1))
+        when = float(found.group(1))
+        if key is not None:
+            if len(_written) >= 2000:
+                _written.clear()
+            _written[key] = when
+        return when
     try:
         return notes.stat().st_mtime
     except OSError:
