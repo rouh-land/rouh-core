@@ -1871,6 +1871,18 @@ function typingHere() {
   return tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
 }
 
+/** The page in a frame that says a field of its own is being typed in (`typing_script` in rouh/pages.py), or null.
+    @type {MessageEventSource | null} */
+var frameTyping = null;
+/** Whether anything on the screen is being typed in: a field of this page's, or one in the frame that has the focus.
+    The frame's word counts only while it does, so a page that went away without a word leaves nothing latched. */
+function typingAnywhere() {
+  if (typingHere()) return true;
+  var el = document.activeElement;
+  return !!frameTyping && !!el && el.tagName === 'IFRAME' &&
+    /** @type {HTMLIFrameElement} */ (el).contentWindow === frameTyping;
+}
+
 /* Installed to the home screen and held upright, the window is the glass.
 
    iOS 26 starts a home-screen app with the web view's idea of its own size
@@ -1917,10 +1929,11 @@ function screenMetrics() {
      page had the focus, and the layout viewport - which the navigation
      button, fixed to the foot of it, showed was the whole window - was the
      number that should have been used. A field inside the canvas's frame
-     is not one of this page's: the frame is the active element then, and
-     the layout viewport, which `interactive-widget=resizes-content` shrinks
-     for a keyboard, is the measure for it. */
-  if (!typingHere()) {
+     counts while the frame says it is being typed in (`frameTyping`):
+     Petar, 29 December 2026, writing a comment on a page on his iPhone, had
+     the page's tools under the phone's clock, because the window had been
+     slid down for the keyboard and nothing here followed it. */
+  if (!typingAnywhere()) {
     page = wholeGlass(page);
     return { page: page, seen: page, top: 0 };
   }
@@ -1972,7 +1985,7 @@ var TYPED = { here: false, up: false, left: 0 };
   var touch = window.matchMedia ? window.matchMedia('(any-pointer: coarse)') : null;
   /** @param {number} seen what can be seen now */
   function keyboardUp(seen) {
-    var typing = typingHere(), wide = window.innerWidth, at = Date.now();
+    var typing = typingAnywhere(), wide = window.innerWidth, at = Date.now();
     if (wide !== KB.wide) {
       KB.wide = wide;
       // Turned on its side with the keyboard up: the glass itself, less a browser's own bars.
@@ -2025,7 +2038,7 @@ var TYPED = { here: false, up: false, left: 0 };
       } else m.seen = KB.room;
     }
     // The camera or the photos stand where the keyboard would (`footRoom`).
-    var foot = KB.foot && !typingHere() && !KB.until ? KB.foot : 0;
+    var foot = KB.foot && !typingAnywhere() && !KB.until ? KB.foot : 0;
     if (foot) m.seen = Math.max(200, m.page - foot);
     root.style.setProperty('--screen-h', m.seen + 'px');
     root.style.setProperty('--screen-top', m.top + 'px');
@@ -2110,7 +2123,7 @@ var TYPED = { here: false, up: false, left: 0 };
      zoomed in, when the page is not pinned. */
   var refreshing = false;
   function refreshGeometry() {
-    if (refreshing || typingHere() || root.classList.contains('zoomed')) return;
+    if (refreshing || typingAnywhere() || root.classList.contains('zoomed')) return;
     if (!window.matchMedia || !window.matchMedia('(max-width: 899px)').matches) return;
     refreshing = true;
     setScreenHeight();
@@ -2240,14 +2253,25 @@ var TYPED = { here: false, up: false, left: 0 };
      once for the scroll into view and once when the keyboard has finished
      coming up. So the page is put back on the way out of this turn, on the
      next frame, and once more when the keyboard is up. */
-  document.addEventListener('focusin', function (e) {
-    var tag = e.target && /** @type {HTMLElement} */ (e.target).tagName;
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return;
+  function fieldTaken() {
     setScreenHeight();
     requestAnimationFrame(setScreenHeight);
     setTimeout(setScreenHeight, 180);
     setTimeout(setScreenHeight, 420);
     setTimeout(setScreenHeight, 1200);
+  }
+  document.addEventListener('focusin', function (e) {
+    var tag = e.target && /** @type {HTMLElement} */ (e.target).tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return;
+    fieldTaken();
+  });
+  // And a field inside a page in a frame, which says so itself.
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'rouh-page-typing' || !e.source) return;
+    if (e.data.on) frameTyping = e.source;
+    else if (frameTyping === e.source) frameTyping = null;
+    else return;
+    fieldTaken();
   });
   window.addEventListener('scroll', setScreenHeight, { passive: true });
   pinTheViewport();

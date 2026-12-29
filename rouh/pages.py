@@ -346,6 +346,11 @@ PLACED_MESSAGE = "rouh-frame-place"
 #: reach the page around it on their own.
 KEY_MESSAGE = "rouh-page-key"
 
+#: Whether a field of the framed page is being typed in (``typing_script``). A phone's
+#: keyboard slides the window over the whole of Rouh, and only Rouh's own page can put
+#: itself back under it, which it does while somebody types and at no other time.
+TYPING_MESSAGE = "rouh-page-typing"
+
 #: The message Rouh sends the other way, when a key was pressed while the
 #: page around the frame had the keyboard and the page inside it owns that key
 #: - the arrows, Enter, Space and "/" of the workspace's own index.
@@ -891,6 +896,38 @@ def keys_script() -> bytes:
     )
 
 
+def typing_script() -> bytes:
+    """Says when a field of this page is being typed in, and when it no longer is.
+
+    Petar, 29 December 2026, writing a comment on a page on his iPhone: the page's row
+    of tools stood under the phone's clock. The keyboard had slid the window down, and
+    Rouh follows it only for a field it knows has the focus (``screenMetrics`` in
+    app/controls.js), which one inside a frame is not. One bit, on or off, and only when
+    it changes. A field taken off the page while it has the focus (a comment sent or
+    given up) says nothing in some browsers, so it is looked at while it is on.
+    """
+    kind = TYPING_MESSAGE.encode("ascii")
+    return (
+        b"<script>/* Also put in by Rouh: whether a field here is being typed in, so the"
+        b" page around this one makes room for a phone's keyboard. */\n"
+        b"(function(){var p;try{p=window.parent}catch(e){return}if(!p||p===window)return;"
+        b"var on=false,watch=0;"
+        b"function typing(){var a=document.activeElement;"
+        b"while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;"
+        b"if(!a||a===document.body)return false;"
+        b"if(a.tagName==='INPUT')return !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test(a.type);"
+        b"return a.tagName==='TEXTAREA'||a.tagName==='SELECT'||!!a.isContentEditable}"
+        b"function say(now){if(now===on)return;on=now;clearInterval(watch);"
+        b"if(on)watch=setInterval(look,250);"
+        b"try{p.postMessage({type:'" + kind + b"',on:on},'*')}catch(e){}}"
+        b"function look(){say(typing())}"
+        b"window.addEventListener('focusin',function(){say(typing())},true);"
+        b"window.addEventListener('focusout',function(){setTimeout(look,0)},true);"
+        b"window.addEventListener('pagehide',function(){say(false)});"
+        b"})();</script>\n"
+    )
+
+
 def find_script() -> bytes:
     """Rouh's find bar, inside the page on the canvas.
 
@@ -1109,7 +1146,7 @@ def frame_script() -> bytes:
     pressed, share the keyboard with it, be searched by
     Rouh's find bar, reach Rouh's own routes through it, and take a tap on a
     button while a field has the keyboard, or a hold on anything that has more to say."""
-    return follow_script() + place_script() + keys_script() + find_script() + ask_script() + press_script()
+    return follow_script() + place_script() + keys_script() + typing_script() + find_script() + ask_script() + press_script()
 
 
 def page_script(at: str | None = None, base: bool = True,

@@ -277,7 +277,7 @@ sh.innerHTML =
       '<button type="button" class="mi" role="menuitem" id="miList">' +
         '<span class="ck"></span>All comments</button>' +
     "</div>" +
-    '<div class="hint" id="hint" role="status"><span><span id="hintWords">Click anything on the page to comment on it</span>' +
+    '<div class="hint" id="hint" role="status"><span><span id="hintWords">Click anything on the page to comment</span>' +
       '<span class="long"> &middot; <kbd>Esc</kbd> to <span id="hintEsc">stop</span></span></span>' +
       '<button type="button" id="hintStop">Done</button></div>' +
     '<aside class="list" id="list" hidden aria-label="All comments">' +
@@ -871,6 +871,7 @@ function drawNow() {
   Object.keys(S.pins).forEach(function (id) {
     if (!alive[id]) { S.pins[id].remove(); delete S.pins[id]; }
   });
+  hintWait();
   if (S.draft) placeDraft();
   if (S.open) placePop(openPop, S.pins[S.open]);
   if (S.mode && hovered) showHover(hovered.isConnected && !S.draft && !S.open ? hovered : null);
@@ -882,6 +883,18 @@ function drawNow() {
 
 window.addEventListener("scroll", draw, true);
 window.addEventListener("resize", draw);
+
+/* A phone's keyboard takes the lower half of the page: what the comment is on is
+   brought up with the box, so neither is left under the keys. */
+var tallWas = window.innerHeight;
+window.addEventListener("resize", function () {
+  var tall = window.innerHeight, less = tallWas - tall > 120;
+  tallWas = tall;
+  var pop = S.draft ? S.draft.pop : S.open ? openPop : null, pin = S.draft ? S.draft.pin : S.pins[S.open];
+  if (!less || !pop || !pin || pin.hidden || !pop.contains(sh.activeElement)) return;
+  var under = pin.getBoundingClientRect().top + pop.offsetHeight + 8 - tall;
+  if (under > 0) window.scrollBy({ top: under, behavior: "instant" });
+});
 
 /* The page changes under the pins - it draws itself, Ask AI changes it, a
    passage asked about becomes a mark - so they are found again, a moment
@@ -1229,7 +1242,8 @@ function composer(opts) {
         '<span class="sp"></span>' +
         (opts.edit
           ? '<button type="button" class="plain cancel">Cancel</button><button type="button" class="plain go save">Save</button>'
-          : '<button type="button" class="send" title="Send" aria-label="Send" disabled>' + ICON.send + "</button>") +
+          : (opts.cancel ? '<button type="button" class="plain cancel">Cancel</button>' : "") +
+            '<button type="button" class="send" data-about="Posts what you wrote on this page." aria-label="Send" disabled>' + ICON.send + "</button>") +
       "</div>" +
     "</div>" +
     '<div class="ments" hidden role="listbox"></div>' +
@@ -1237,7 +1251,7 @@ function composer(opts) {
   var ta = wrap.querySelector("textarea"), ments = wrap.querySelector(".ments");
   keysPlaceholder(ta);
   var sendBtn = wrap.querySelector(".send, .save"), err = wrap.querySelector(".err");
-  var tagged = {}, choices = [], at = 0, asking = null;
+  var tagged = {}, choices = [], at = 0, asking = null, tall = 0;
   (opts.mentions || []).forEach(function (m) { tagged[m.key] = m.name; });
   ta.value = opts.text || "";
 
@@ -1245,6 +1259,8 @@ function composer(opts) {
     ta.style.height = "auto";
     ta.style.height = Math.min(ta.scrollHeight, 160) + "px";
     if (!opts.edit) sendBtn.disabled = !ta.value.trim();
+    /* A line taller, it is kept whole on the screen: its foot went off the page. */
+    if (tall !== wrap.offsetHeight) { tall = wrap.offsetHeight; draw(); }
   }
   function query() {
     var before = ta.value.slice(0, ta.selectionStart);
@@ -1409,10 +1425,12 @@ function startDraft(el, x, y) {
   pop.className = "pop new";
   pop.setAttribute("role", "dialog");
   pop.setAttribute("aria-label", "New comment");
-  var box = composer({ placeholder: "Add a comment", send: sendDraft });
+  /* A way out in sight: Escape was the only one, and a phone has no such key (Petar, 29 December 2026). */
+  var box = composer({ placeholder: "Add a comment", cancel: dropDraft, send: sendDraft });
   pop.appendChild(box.el);
   cm.appendChild(pop);
   S.draft = { el: el, anchor: anchor, pin: pin, pop: pop, box: box };
+  hintWait();
   placeDraft();
   box.focus();
 }
@@ -1431,6 +1449,7 @@ function dropDraft() {
   S.draft.pin.remove();
   S.draft.pop.remove();
   S.draft = null;
+  hintWait();
 }
 function sendDraft(text, keys) {
   var d = S.draft;
@@ -2146,13 +2165,17 @@ window.addEventListener("click", function (e) {
  * comment, as anybody may resolve one: it changes where it points, not what
  * anybody said. */
 
+/* An open box is the thing in use: the hint waits, and on a phone it was over the box's own buttons. */
+function hintWait() { hint.classList.toggle("wait", !!(S.draft || S.open) && !S.moving); }
+
 function hintSays() {
   var moving = !!S.moving;
   $("hintWords").textContent = moving ? "Click the part of the page this comment is about"
-    : "Click anything on the page to comment on it";
+    : "Click anything on the page to comment";
   $("hintEsc").textContent = moving ? "leave it where it is" : "stop";
   $("hintStop").textContent = moving ? "Cancel" : "Done";
   hint.classList.toggle("on", S.mode || moving);
+  hintWait();
 }
 
 function startMove(id) {
