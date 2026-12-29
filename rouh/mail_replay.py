@@ -66,6 +66,7 @@ DESK = ("mail_cases.py", *(path.name for path in sorted(HERE.glob("case_desk_*.p
 TRACE = ("case_trace.py", *(path.name for path in sorted(HERE.glob("case_trace_*.py"))))
 #: The modules whose job is somebody else's mail and messages: none may send itself.
 GUARDED = (*DESK, "telegram_guests.py", "mail_alerts.py", "mail_ledger.py",
+           *(path.name for path in sorted(HERE.glob("mail_alerts_*.py"))),  # the parts of mail_alerts.py
            "case_dry_run.py", "case_fixes.py", *TRACE, "decision_sources.py",
            "mail_turn.py", "management/commands/case_follow_up.py", "timekeeper.py",
            "reminders.py", "clockwork_grants.py", "slack_listen.py",
