@@ -82,3 +82,11 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 - The square: its own colour lightened by 16% (it was the plain colour), a 1 px dark line, the 3.5 px ring of the text's colour, a 2 px gap, and a 2 px ring in `--dim`, 54 px in all. The gray ring reaches 3 px past the circle's 48 (`--crr-ring`), and the fades now end 3 px sooner so the first and the last slot's ring is whole. In an opened group the open thing's face has a lighter fill under its ring, and the group over it is a circle with its fill. **Replaced:** a square there too, which made two.
 - A tile already whole on the bar does not move when it is pressed (`scroll-margin`).
 - Still, never pulsing or spinning.
+
+## An icon with several things opens their list (30 December 2026)
+
+- "Several" is more than one line of dashes: several chats, tasks or runs, or one chat with several current runs. Its icon is the toggle (`data-act="list"`, `listToggle`); an icon with one line opens its thing, as before. Option 1 to 9 does the same as a press.
+- The list (`#crStripList`, `.crr-spop`) stands beside the bar, over the page, in the menu's own rows (`thingRows`, `runRows`): name, state in words, dashes and red dot, and only the name where nothing is going on. The chat's row carries a red dot only when the chat itself does, so the red dots add up to the icon's number.
+- It closes on a second press, a press elsewhere, Escape, opening something, or its icon being scrolled away.
+- **Replaced:** the > as a button of its own, which opened a group under its circle as emoji alone, named only to a pointer. The > stays as a sign on the icon that a list opens.
+- The bar's head starts at `max(gutter, env(safe-area-inset-top))`, under an iPad's clock. There the first circle is lower than the content's top by the difference; nothing changes where there is no inset.

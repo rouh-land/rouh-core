@@ -116,3 +116,19 @@ Petar: "Some chats have triggered more than one run ... It would be nice if I se
 The rule, which run is current: one that is working, waiting its turn or asking always is. One that finished or failed is until its result was in front of him (its chat or its page on his screen, with him touching the page since), or he wrote in the chat after it. A good result he never looked at is old after three days; a failure or a question never is. With none current, the chat keeps the one line of its newest run.
 
 Must keep: at most three lines under a tile and "+N"; one red number; names on hover without delay; nothing to dismiss; nothing deleted, every run stays in its chat; the open one's square, the scroll place, the arrows.
+
+## Small change, 30 December 2026: an icon that holds several things opens their list
+
+Petar, on his iPad on its side, with Chats folded: "This view gives me neither four listed nor a toggle to open them. Effectively I have no choice but to click the main icon which doesn't take me to exactly where I need. It has to be one of the two - list all visibly nested or a toggle u can open by clicking the main sos icon."
+
+The icon he meant held one chat with six runs, so "several" is counted by the lines of dashes, not by the chats.
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Go to exactly one of the things under this icon | 2 presses, 3 s: the icon, then its name | yes, by finger, mouse and keyboard |
+| Which of them needs me, and what are the rest doing? | 1 press, 2 s: every one by name with its state in words, none behind a "+3" | yes |
+| Open an icon that holds one thing | 1 press, as before | yes |
+| Close the list again | 1 press on the icon, or anywhere else, or Escape | yes |
+| Read the bar's own sign on an iPad | not under the clock | yes: it starts where the clock's strip ends |
+
+Must keep: the dashes and one red number under and on each icon, the scroll place, the open one's square, the ⋯ menus, Option 1 to 9, dragging; the phone's menu as it is.

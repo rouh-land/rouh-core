@@ -42,8 +42,8 @@ var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'A
   'September', 'October', 'November', 'December'];
 
 /** Where the Active bar stands (`stripPlaceNow`). @typedef {{top: number, end: boolean, slots: {id: string, top: number, seen: boolean}[]}} StripPlace */
-/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripHere: number, stripPlace: StripPlace|null, stripHold: number}} */
-var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripHere: 0, stripPlace: null, stripHold: 0 };
+/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripHere: number, stripPlace: StripPlace|null, listed: number}} */
+var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripHere: 0, stripPlace: null, listed: 0 };
 
 (function read() {
   try {
@@ -716,11 +716,8 @@ function foldToggle(id) {
   if (at >= 0) list.splice(at, 1); else list.push(id);
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(list.slice(-60))); } catch (err) {}
   ROOM.sig = '';
-  ROOM.stripHold = id;
   draw();
-  ROOM.stripHold = 0;
-  var b = /** @type {HTMLElement|null} */ (document.querySelector(stripOn()
-    ? '#crRoomStrip [data-id="' + id + '"] .crr-schev' : '#crRoomSlots [data-id="' + id + '"] .crr-open'));
+  var b = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots [data-id="' + id + '"] .crr-open'));
   if (b) b.focus({ preventScroll: true });
 }
 
@@ -949,31 +946,7 @@ function drawColumn() {
     dots.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
     li.appendChild(dots);
     if (open1) {
-      var subs = el('ul', 'crr-subs');
-      subs.setAttribute('aria-label', 'In ' + (now.name || 'this slot'));
-      now.items.forEach(function (x) {
-        var sub = el('li', 'crr-sub');
-        sub.setAttribute('data-item', String(x.it.id));
-        var go = el('button', 'crr-sub-open');
-        go.type = 'button';
-        go.setAttribute('data-act', 'opensub');
-        go.setAttribute('data-own-tip', '');
-        var subFace = el('span', 'crr-sub-face', itemFace(x.it, x.now));
-        if (x.now.needs) subFace.appendChild(turnDot(x.now.stopped ? 'stopped' : 'your turn'));
-        go.appendChild(subFace);
-        go.appendChild(el('span', 'crr-sub-name', bareTitle(x.now.title)));
-        if (!x.now.lines.length) go.appendChild(stageLine(x.now));
-        sub.appendChild(go);
-        var more = el('button', 'crr-dots crr-sub-dots');
-        more.type = 'button';
-        more.setAttribute('data-act', 'submenu');
-        more.setAttribute('aria-haspopup', 'menu');
-        more.setAttribute('aria-label', 'What to do with ' + bareTitle(x.now.title));
-        more.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
-        sub.appendChild(more);
-        subs.appendChild(sub);
-        if (x.now.lines.length) subs.appendChild(runRows(x.now));
-      });
+      var subs = thingRows(now, false, null);
       li.appendChild(subs);
     }
     // A chat with several current runs names each of them under it, for as long as they are current: a
@@ -996,13 +969,14 @@ function stageLines(n) {
   return all;
 }
 
-/** A chat's current runs by name, each opening its own page. @param {ReturnType<typeof itemNow>} now */
-function runRows(now) {
+/** A chat's current runs by name, each opening its own page. @param {ReturnType<typeof itemNow>} now
+    @param {string} [chat] the chat to have beside that page, which is the runs' own */
+function runRows(now, chat) {
   var ul = el('ul', 'crr-runs');
   ul.setAttribute('aria-label', 'Runs of ' + bareTitle(now.title));
   now.lines.forEach(function (n) {
     var li = el('li'), a = /** @type {HTMLAnchorElement} */ (el('a', 'crr-run'));
-    a.href = '/run/' + encodeURIComponent(n.run);
+    a.href = '/run/' + encodeURIComponent(n.run) + (chat ? '?chat=' + encodeURIComponent(chat) : '');
     a.setAttribute('data-act', 'openrun');
     a.draggable = false;
     // In words too: a phone has no hover, and dashes alone left a tester guessing (trial 3218).
@@ -1016,6 +990,55 @@ function runRows(now) {
     ul.appendChild(li);
   });
   return ul;
+}
+
+/** Each thing in a slot on a line of its own, with a chat's current runs by name under it: in the menu's list
+    under the slot's row, and beside the bar for the icon pressed there.
+    @param {ReturnType<typeof slotNow>} now
+    @param {boolean} beside in the list beside the bar, where each says its state in words too
+    @param {{kind: string, ref: string}|null} at the thing open now, marked in the list beside the bar */
+function thingRows(now, beside, at) {
+  var subs = el('ul', 'crr-subs');
+  subs.setAttribute('aria-label', 'In ' + (now.name || 'this slot'));
+  now.items.forEach(function (x) {
+    var runs = x.now.lines, sub = el('li', 'crr-sub');
+    sub.setAttribute('data-item', String(x.it.id));
+    var go = el('button', 'crr-sub-open');
+    go.type = 'button';
+    go.setAttribute('data-act', 'opensub');
+    go.setAttribute('data-own-tip', '');
+    var face = el('span', 'crr-sub-face', itemFace(x.it, x.now));
+    // Beside the bar the red marks add up to the icon's red number: a run that needs him carries its own.
+    var red = beside && runs.some(function (n) { return n.stopped || n.turn; }) ? 0 : x.now.needs;
+    if (red) face.appendChild(turnDot(x.now.stopped ? 'stopped' : 'your turn'));
+    go.appendChild(face);
+    var name = el('span', 'crr-sub-name', bareTitle(x.now.title));
+    // Beside the bar, nothing going on is said by saying nothing: no word and no grey dashes.
+    var line = lineOf(x.now), still = beside && line.how === 'quiet' && !x.now.ended;
+    var said = runs.length ? (red ? 'needs you' : '') : still ? '' : line.said;
+    if (beside && said) {
+      var text = el('span', 'crr-run-text');
+      text.appendChild(name);
+      text.appendChild(el('span', 'crr-run-said', said.charAt(0).toUpperCase() + said.slice(1)));
+      go.appendChild(text);
+    } else go.appendChild(name);
+    if (!runs.length && !still) go.appendChild(stageLine(x.now));
+    if (at && at.kind === x.it.kind && at.ref === x.it.ref) { sub.classList.add('here'); go.setAttribute('aria-current', 'page'); }
+    sub.appendChild(go);
+    // The only thing in its slot has the slot's own dots, right beside it on the bar.
+    if (!beside || now.items.length > 1) {
+      var more = el('button', 'crr-dots crr-sub-dots');
+      more.type = 'button';
+      more.setAttribute('data-act', 'submenu');
+      more.setAttribute('aria-haspopup', 'menu');
+      more.setAttribute('aria-label', 'What to do with ' + bareTitle(x.now.title));
+      more.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+      sub.appendChild(more);
+    }
+    subs.appendChild(sub);
+    if (runs.length) subs.appendChild(runRows(x.now, beside ? x.it.ref : ''));
+  });
+  return subs;
 }
 
 /* The count on the Control room's box in the rail: the things on his turn (each one asking or
@@ -1121,8 +1144,8 @@ function stripPlaceNow(list) {
   };
 }
 
-/** @param {HTMLElement} list @param {StripPlace|null} was @param {number} hold the slot just folded or opened, which stays under the pointer */
-function stripPlaceBack(list, was, hold) {
+/** @param {HTMLElement} list @param {StripPlace|null} was */
+function stripPlaceBack(list, was) {
   if (!was) return;
   /** @type {Record<string, HTMLElement>} */
   var by = {};
@@ -1136,9 +1159,9 @@ function stripPlaceBack(list, was, hold) {
   var last = was.slots[was.slots.length - 1];
   var want = was.top;
   // At its very end with the same slot last: still at its end, even where that slot grew a line.
-  if (was.end && !hold && last && ids[ids.length - 1] === last.id) want = list.scrollHeight - list.clientHeight;
+  if (was.end && last && ids[ids.length - 1] === last.id) want = list.scrollHeight - list.clientHeight;
   else if (was.top > 4 && !moved) {
-    var at = kept.filter(function (s) { return hold ? s.id === String(hold) : s.seen; })[0];
+    var at = kept.filter(function (s) { return s.seen; })[0];
     if (at) want = list.scrollTop + by[at.id].getBoundingClientRect().top - list.getBoundingClientRect().top - at.top;
   }
   // Set only when it is off, so a scroll still under way is not cut short.
@@ -1151,7 +1174,7 @@ function stripParts(strip) {
   if (list) return list;
   list = el('ol', 'crr-slist');
   list.setAttribute('aria-label', 'Active slots');
-  list.addEventListener('scroll', function () { cardHide(); stripMore(); }, { passive: true });
+  list.addEventListener('scroll', function () { cardHide(); stripMore(); listPlace(); }, { passive: true });
   /** @param {'up'|'down'} way */
   var arrow = function (way) {
     var more = /** @type {HTMLButtonElement} */ (el('button', 'crr-smore none'));
@@ -1204,12 +1227,13 @@ function drawStrip() {
   app.classList.toggle('cr-strip-on', on);
   strip.hidden = !on;
   cardHide();
-  if (!on) { if (stood) stood.replaceChildren(); return; }
+  if (!on) { listClose(); if (stood) stood.replaceChildren(); return; }
   var at = shownNow(), here = at ? at.slot : null;
   var list = stripParts(strip), rows = document.createDocumentFragment();
   ROOM.slots.forEach(function (slot, n) {
     var now = slotNow(slot);
-    var several = now.items.length > 1, open1 = several && unfolded(slot.id);
+    // More than one line of dashes, more than one thing: several chats, or one chat with several runs.
+    var several = now.lines.length > 1;
     var li = el('li', 'crr-sslot');
     li.draggable = true;
     li.setAttribute('data-id', String(slot.id));
@@ -1218,24 +1242,23 @@ function drawStrip() {
     var mine = !!here && here.id === slot.id;
     if (mine) li.classList.add('here');
     var row = el('div', 'crr-srow');
-    if (several) {
-      var chev = el('button', 'crr-schev');
-      chev.type = 'button';
-      chev.setAttribute('data-act', 'fold');
-      chev.setAttribute('aria-expanded', open1 ? 'true' : 'false');
-      chev.setAttribute('aria-label', (open1 ? 'Fold ' : 'Show the ' + now.items.length + ' in ') + (now.name || 'this slot'));
-      chev.innerHTML = CHEV;
-      row.appendChild(chev);
-    } else row.appendChild(el('span', 'crr-schev-room'));
+    row.appendChild(el('span'));
     var b = el('button', 'crr-stile');
     b.type = 'button';
-    b.setAttribute('data-act', 'open');
+    b.setAttribute('data-act', several ? 'list' : 'open');
+    if (several) b.setAttribute('aria-expanded', ROOM.listed === slot.id ? 'true' : 'false');
     if (mine) b.setAttribute('aria-current', 'page');
     var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.lines.map(function (n) { return lineOf(n).said; }).join(', '))
       + (now.count ? ', ' + now.count + (now.count === 1 ? ' needs' : ' need') + ' you' : '') + (mine ? ', open now' : '') + (n < 9 ? ' (Option ' + (n + 1) + ')' : '');
     b.setAttribute('aria-label', label);
     // Its own name card comes on a hover, so Help's resting line stays away (app/hold_help.js).
     b.setAttribute('data-own-tip', '');
+    if (several) {
+      var chev = el('span', 'crr-schev');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.innerHTML = CHEV;
+      b.appendChild(chev);
+    }
     b.appendChild(tile(slot));
     cornerMarks(b, now.count);
     row.appendChild(b);
@@ -1247,52 +1270,17 @@ function drawStrip() {
     dots.innerHTML = DOTS_V;
     row.appendChild(dots);
     li.appendChild(row);
-    if (!open1) {
-      // Under the tile, its status: one line of the four stages for each thing in it.
-      var lines = el('div', 'crr-slines');
-      lines.setAttribute('aria-hidden', 'true');
-      linesFit(now.lines, STRIP_LINES).forEach(function (n) { lines.appendChild(stageLine(n)); });
-      if (now.lines.length > STRIP_LINES) lines.appendChild(el('span', 'crr-slines-more', '+' + (now.lines.length - STRIP_LINES)));
-      li.appendChild(lines);
-    } else {
-      var subs = el('ul', 'crr-ssubs');
-      subs.setAttribute('aria-label', 'In ' + (now.name || 'this slot'));
-      now.items.forEach(function (x) {
-        var sub = el('li', 'crr-ssub');
-        sub.setAttribute('data-item', String(x.it.id));
-        var go = el('button', 'crr-ssub-open');
-        go.type = 'button';
-        go.setAttribute('data-act', 'opensub');
-        go.setAttribute('data-own-tip', '');
-        var open2 = mine && !!at && at.kind === x.it.kind && at.ref === x.it.ref;
-        if (open2) { sub.classList.add('here'); go.setAttribute('aria-current', 'page'); }
-        go.setAttribute('aria-label', bareTitle(x.now.title) + ', ' + linesOf(x.now).map(function (n) { return lineOf(n).said; }).join(', ') + (open2 ? ', open now' : ''));
-        var face = el('span', 'crr-ssub-face', itemFace(x.it, x.now));
-        face.setAttribute('aria-hidden', 'true');
-        if (x.now.needs) {
-          var red = el('span', 'crr-reddot');
-          red.setAttribute('data-dot', '');
-          face.appendChild(red);
-        }
-        go.appendChild(face);
-        go.appendChild(stageLines(x.now));
-        sub.appendChild(go);
-        var more = el('button', 'crr-sdots crr-ssub-dots');
-        more.type = 'button';
-        more.setAttribute('data-act', 'submenu');
-        more.setAttribute('aria-haspopup', 'menu');
-        more.setAttribute('aria-label', 'What to do with ' + bareTitle(x.now.title));
-        more.innerHTML = DOTS_V;
-        sub.appendChild(more);
-        subs.appendChild(sub);
-      });
-      li.appendChild(subs);
-    }
+    // Under the tile, its status: one line of the four stages for each thing in it.
+    var lines = el('div', 'crr-slines');
+    lines.setAttribute('aria-hidden', 'true');
+    linesFit(now.lines, STRIP_LINES).forEach(function (n) { lines.appendChild(stageLine(n)); });
+    if (now.lines.length > STRIP_LINES) lines.appendChild(el('span', 'crr-slines-more', '+' + (now.lines.length - STRIP_LINES)));
+    li.appendChild(lines);
     rows.appendChild(li);
   });
   list.replaceChildren(rows);
   stripRoom(strip);
-  stripPlaceBack(list, ROOM.stripPlace, ROOM.stripHold);
+  stripPlaceBack(list, ROOM.stripPlace);
   // The slot just opened is in view, wherever it was opened from.
   var opened = here ? here.id : 0;
   if (opened && opened !== ROOM.stripHere) {
@@ -1301,6 +1289,81 @@ function drawStrip() {
   }
   ROOM.stripHere = opened;
   stripMore();
+  listDraw();
+}
+
+/* What an icon of the bar holds, opened beside it by a press on the icon and closed by another. Petar, 30
+   December 2026, on his iPad: "This view gives me neither four listed nor a toggle to open them. Effectively I
+   have no choice but to click the main icon which doesn't take me to exactly where I need ... a toggle u can open
+   by clicking the main sos icon". That icon held one chat with six runs, so a run counts like a chat: whatever has
+   more than one line of dashes opens its list, and an icon with one opens that. Beside the bar rather than
+   under the icon, where there is no room for a name. Until then a small > left of a group opened it under the
+   icon as emoji alone, named only to a pointer. */
+
+/** @returns {HTMLElement|null} */
+function listBox() { return $('crStripList'); }
+
+/** Opens the list of this slot, or closes it when it is the one open. @param {number} id @param {boolean} byKey */
+function listToggle(id, byKey) {
+  if (ROOM.listed === id) { listClose(byKey); return; }
+  listClose();
+  ROOM.listed = id;
+  cardHide();
+  var tile = listTile();
+  if (tile) tile.setAttribute('aria-expanded', 'true');
+  listDraw();
+  var first = /** @type {HTMLElement|null} */ (document.querySelector('#crStripList [data-act]'));
+  // By keyboard into the list; a press leaves the keyboard on the icon, which the same press closes.
+  if (byKey ? first : tile) /** @type {HTMLElement} */ (byKey ? first : tile).focus({ preventScroll: true });
+}
+
+/** The icon the open list belongs to. @returns {HTMLElement|null} */
+function listTile() {
+  return document.querySelector('#crRoomStrip .crr-sslot[data-id="' + ROOM.listed + '"] .crr-stile');
+}
+
+/** @param {boolean} [refocus] */
+function listClose(refocus) {
+  if (!ROOM.listed) return;
+  var tile = listTile(), box = listBox();
+  ROOM.listed = 0;
+  if (box) box.remove();
+  if (tile) {
+    tile.setAttribute('aria-expanded', 'false');
+    if (refocus) tile.focus({ preventScroll: true });
+  }
+}
+
+/** The open list as it stands now: drawn again with the bar, its scroll and the keyboard's place kept. */
+function listDraw() {
+  var slot = ROOM.listed ? slotById(ROOM.listed) : null, tile = listTile(), old = listBox();
+  var now = slot ? slotNow(slot) : null;
+  if (!slot || !tile || !now || now.lines.length < 2) { listClose(); return; }
+  var box = el('div', 'crr-spop');
+  box.id = 'crStripList';
+  box.setAttribute('data-id', String(slot.id));
+  box.appendChild(el('p', 'crr-spop-name', now.name));
+  var at = shownNow();
+  box.appendChild(thingRows(now, true, at && at.slot.id === slot.id ? at : null));
+  var top = old ? old.scrollTop : 0;
+  var held = old ? Array.prototype.indexOf.call(old.querySelectorAll('[data-act]'), document.activeElement) : -1;
+  if (old) old.replaceWith(box); else /** @type {HTMLElement} */ ($('crRoomStrip')).appendChild(box);
+  listPlace();
+  box.scrollTop = top;
+  if (held >= 0) {
+    var again = /** @type {HTMLElement|undefined} */ (box.querySelectorAll('[data-act]')[held]);
+    if (again) again.focus({ preventScroll: true });
+  }
+}
+
+/** Level with its icon, and whole inside the window; gone once its icon is scrolled out of the bar. */
+function listPlace() {
+  var box = listBox(), tile = listTile();
+  if (!box || !tile) return;
+  var r = tile.getBoundingClientRect(), list = /** @type {HTMLElement} */ (tile.closest('.crr-slist')).getBoundingClientRect();
+  var mid = r.top + r.height / 2;
+  if (mid < list.top || mid > list.bottom) { listClose(); return; }
+  box.style.setProperty('--at', Math.round(Math.min(r.top, window.innerHeight - box.offsetHeight - 20)) + 'px');
 }
 
 /* "↑ +2 ●1" at the top of the bar and "↓ +4 ●2" at its foot: how many slots are out of view that way, and how many
@@ -1324,15 +1387,7 @@ function stripMore() {
   Array.prototype.forEach.call(list.querySelectorAll('.crr-sslot'), function (/** @type {HTMLElement} */ li) {
     var tile = li.querySelector('.crr-stile'), at = tile ? way(tile) : '';
     if (at) count[at]++;
-    var subs = li.querySelectorAll('.crr-ssub');
-    if (!subs.length && at) turn[at] += Number(li.getAttribute('data-turns')) || 0;
-    // An opened group: the things in it one by one, since it can run past an edge, or past both.
-    Array.prototype.forEach.call(subs, function (sub) {
-      var to = way(sub);
-      if (!to) return;
-      if (to !== at) count[to]++;
-      if (sub.querySelector('.crr-reddot')) turn[to]++;
-    });
+    if (at) turn[at] += Number(li.getAttribute('data-turns')) || 0;
   });
   var held = document.activeElement;
   /** @type {HTMLElement[]} */
@@ -1374,10 +1429,11 @@ function stripRoom(strip) {
    waits a second and more. */
 var CARD = { at: /** @type {HTMLElement|null} */ (null) };
 
-/** @param {HTMLElement} target a tile, or one thing's button under an opened tile */
+/** @param {HTMLElement} target a tile */
 function cardShow(target) {
   var slot = slotOf(target);
-  if (!slot) return;
+  // Its list is open beside it, and says all the card would.
+  if (!slot || slot.id === ROOM.listed) return;
   var card = $('crStripCard');
   if (!card) {
     card = el('div', 'crr-scard');
@@ -1387,25 +1443,18 @@ function cardShow(target) {
     document.body.appendChild(card);
   }
   var now = slotNow(slot);
-  var sub = target.closest('.crr-ssub');
-  var one = sub ? now.items.filter(function (x) { return x.it.id === Number(sub.getAttribute('data-item')); })[0] : null;
   card.textContent = '';
-  if (one) {
-    card.appendChild(el('div', 'crr-scard-name', bareTitle(one.now.title)));
-    card.appendChild(el('div', 'crr-scard-under', 'In ' + (now.name || 'this slot')));
-  } else {
-    card.appendChild(el('div', 'crr-scard-name', now.name || 'Slot'));
-    // A slot with one thing in it of the slot's own name says that name once.
-    var same = !now.others && !!now.under && bareTitle(now.under) === bareTitle(now.name || '');
-    var under = el('div', 'crr-scard-under');
-    if (now.face) under.appendChild(el('span', 'crr-scard-face', now.face));
-    under.appendChild(el('span', null, now.under || ''));
-    if (now.others) under.appendChild(el('span', 'crr-scard-more', now.others));
-    if (now.ended || !now.items.length) under.setAttribute('data-state', 'ended');
-    if (!same) card.appendChild(under);
-  }
+  card.appendChild(el('div', 'crr-scard-name', now.name || 'Slot'));
+  // A slot with one thing in it of the slot's own name says that name once.
+  var same = !now.others && !!now.under && bareTitle(now.under) === bareTitle(now.name || '');
+  var under = el('div', 'crr-scard-under');
+  if (now.face) under.appendChild(el('span', 'crr-scard-face', now.face));
+  under.appendChild(el('span', null, now.under || ''));
+  if (now.others) under.appendChild(el('span', 'crr-scard-more', now.others));
+  if (now.ended || !now.items.length) under.setAttribute('data-state', 'ended');
+  if (!same) card.appendChild(under);
   // Each line by name: a chat's current runs by their own names, so two of them are told apart.
-  var all = one ? linesOf(one.now) : now.lines, shown = linesFit(all, 6);
+  var all = now.lines, shown = linesFit(all, 6);
   if (shown.length) {
     var ul = el('ul', 'crr-scard-said');
     shown.forEach(function (x) {
@@ -1554,6 +1603,7 @@ function openSlot(slot, item) {
   if (!slot) return;
   var pick = item || slotPick(slot);
   if (!pick) return;
+  listClose();
   var address = itemNow(pick).address;
   // The tile is the open one the moment it is pressed, before anything has been read: the press is
   // seen to have landed (Petar, 21 December 2026: "sometimes it feels like it is not working at all
@@ -1561,7 +1611,7 @@ function openSlot(slot, item) {
   /** @type {Pressed} */
   var press = { slot: slot.id, kind: pick.kind, ref: pick.ref, going: true, began: false, want: null, at: Date.now(), idle: 0 };
   PRESSED = press;
-  stripMark(slot.id, pick.id);
+  stripMark(slot.id);
   if (pick.kind === 'chat') quickKnown(pick.ref);
   // The rest once the browser has drawn that mark: putting a big chat or a task's page on the screen
   // takes the page a tenth of a second and more, and the mark is not to wait for it.
@@ -1576,23 +1626,15 @@ function openSlot(slot, item) {
   post({ do: 'opened', slot: slot.id, item: pick.id }).catch(function () {});
 }
 
-/** The bar's tile of this slot, and the thing in it when the slot is opened, marked as the open one in
-    the tiles as they stand, and nothing else: the next drawing says the same.
-    @param {number} id @param {number} item */
-function stripMark(id, item) {
+/** The bar's tile of this slot marked as the open one in the tiles as they stand, and nothing else: the
+    next drawing says the same. @param {number} id */
+function stripMark(id) {
   var strip = $('crRoomStrip');
   if (!strip || strip.hidden) return;
-  /** @param {Element} at @param {Element|null} button @param {boolean} mine */
-  var mark = function (at, button, mine) {
-    at.classList.toggle('here', mine);
-    if (button) { if (mine) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }
-  };
   strip.querySelectorAll('.crr-sslot').forEach(function (li) {
-    var mine = Number(li.getAttribute('data-id')) === id;
-    mark(li, li.querySelector(':scope > .crr-srow > .crr-stile'), mine);
-    li.querySelectorAll('.crr-ssub').forEach(function (sub) {
-      mark(sub, sub.querySelector('.crr-ssub-open'), mine && Number(sub.getAttribute('data-item')) === item);
-    });
+    var mine = Number(li.getAttribute('data-id')) === id, button = li.querySelector('.crr-stile');
+    li.classList.toggle('here', mine);
+    if (button) { if (mine) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }
   });
 }
 
@@ -1622,7 +1664,7 @@ function aheadAt(e) {
   if (!act) return null;
   var slot = slotOf(act);
   if (!slot) return null;
-  var line = act.closest('.crr-sub, .crr-ssub');
+  var line = act.closest('.crr-sub');
   var id = line ? Number(line.getAttribute('data-item')) : 0;
   var thing = id ? (slot.items || []).filter(function (it) { return it.id === id; })[0] || null : null;
   return { slot: slot, item: thing };
@@ -2015,7 +2057,7 @@ function menuOpen(slot, anchor, thing) {
   var left = Math.min(r.left, window.innerWidth - w - 8);
   var top = r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
   var bar = $('crRoomStrip');
-  if (bar && bar.contains(anchor)) {
+  if (bar && bar.contains(anchor) && !anchor.closest('.crr-spop')) {
     // From the bar: beside it, level with the ⋯, and upwards near the foot of the window.
     left = bar.getBoundingClientRect().right + 6;
     top = r.top + h > window.innerHeight - 8 ? Math.max(8, r.bottom - h) : r.top;
@@ -2298,13 +2340,16 @@ function slotOf(node) {
     if (what === 'openrun') {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
       e.preventDefault();
+      listClose();
       goToAddress(/** @type {HTMLAnchorElement} */ (act).getAttribute('href') || '');
       sidebarDone();
     }
     else if (what === 'open') openSlot(slot);
     else if (what === 'fold') foldToggle(slot.id);
+    // A key's press is a click with no count (`detail`).
+    else if (what === 'list') listToggle(slot.id, !e.detail);
     else if (what === 'opensub' || what === 'submenu') {
-      var line = act.closest('.crr-sub, .crr-ssub');
+      var line = act.closest('.crr-sub');
       var id = line ? Number(line.getAttribute('data-item')) : 0;
       var thing = (slot.items || []).filter(function (it) { return it.id === id; })[0];
       if (!thing) return;
@@ -2371,18 +2416,18 @@ function slotOf(node) {
       var slot = slotOf(e.target);
       if (!slot) return;
       e.preventDefault();
-      var li = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('.crr-sslot'));
-      var sub = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (e.target).closest('.crr-ssub'));
-      if (sub) {
+      var sub = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (e.target).closest('.crr-sub'));
+      var dots = /** @type {HTMLElement|null} */ (sub && sub.querySelector('.crr-dots'));
+      if (sub && dots) {
         var thing = (slot.items || []).filter(function (it) { return it.id === Number(sub.getAttribute('data-item')); })[0];
-        if (thing) { menuOpen(slot, /** @type {HTMLElement} */ (sub.querySelector('.crr-sdots') || sub), thing); return; }
+        if (thing) { menuOpen(slot, dots, thing); return; }
       }
-      menuOpen(slot, /** @type {HTMLElement} */ (li.querySelector('.crr-srow > .crr-sdots') || li));
+      menuOpen(slot, /** @type {HTMLElement} */ (strip.querySelector('.crr-sslot[data-id="' + slot.id + '"] .crr-sdots')));
     });
     // The name and status the moment the pointer or the keyboard reaches a tile, never after a wait.
     var cardFor = function (/** @type {Event} */ e) {
       var t = /** @type {HTMLElement} */ (e.target);
-      return /** @type {HTMLElement|null} */ (t && t.closest ? t.closest('.crr-stile, .crr-ssub-open') : null);
+      return /** @type {HTMLElement|null} */ (t && t.closest ? t.closest('.crr-stile') : null);
     };
     strip.addEventListener('pointerover', function (e) {
       var t = cardFor(e);
@@ -2400,11 +2445,31 @@ function slotOf(node) {
     strip.addEventListener('focusout', cardHide);
     strip.addEventListener('pointerdown', cardHide);
     strip.addEventListener('click', cardHide);
+    strip.addEventListener('keydown', function (e) {
+      var box = listBox();
+      if (!box || !box.contains(/** @type {Node} */ (e.target)) || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.altKey) return;
+      var rows = Array.prototype.slice.call(box.querySelectorAll('.crr-sub-open, .crr-run'));
+      var line = /** @type {HTMLElement} */ (e.target).closest('li'), on = rows.findIndex(function (r) { return r.parentNode === line; });
+      e.preventDefault();
+      rows[(on + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length].focus();
+    });
+    // A press anywhere else closes the list; the icon's own press does it itself, and a row's menu is part of it.
+    document.addEventListener('pointerdown', function (e) {
+      if (!ROOM.listed) return;
+      var on = /** @type {Node} */ (e.target), menu = $('crMenu');
+      if ([listBox(), listTile(), menu].some(function (n) { return !!n && n.contains(on); })) return;
+      listClose();
+    }, true);
+    // A press inside the page beside the chat is that frame's, and all this page hears of it is losing the focus.
+    window.addEventListener('blur', function () {
+      if (document.activeElement && document.activeElement.tagName === 'IFRAME') listClose();
+    });
     // Dragged up or down the bar, as the rows of the menu's list are.
     var stripSlots = function () { return Array.prototype.slice.call(strip.querySelectorAll('.crr-sslot')); };
     strip.addEventListener('dragstart', function (e) {
       var slot = slotOf(e.target);
-      if (!slot) return;
+      if (!slot || /** @type {HTMLElement} */ (e.target).closest('.crr-spop')) return;
+      listClose();
       cardHide();
       ROOM.drag = slot.id;
       if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(slot.id)); }
@@ -2509,13 +2574,16 @@ function slotOf(node) {
   });
   // Option 1-9 opens a slot, Option D puts what is open in, Option Up and Down move the slot in focus.
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') cardHide();
+    if (e.key === 'Escape') { cardHide(); listClose(true); }
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
     var code = e.code || '';
     var digit = /^Digit([1-9])$/.exec(code);
     if (digit) {
       var slot = ROOM.slots[Number(digit[1]) - 1];
-      if (slot) { e.preventDefault(); openSlot(slot); }
+      if (!slot) return;
+      e.preventDefault();
+      // As a press on its icon: a slot with several things opens their list.
+      if (stripOn() && slotNow(slot).lines.length > 1) listToggle(slot.id, true); else openSlot(slot);
       return;
     }
     if (code === 'KeyD') { e.preventDefault(); putOpen(onScreen()); return; }
@@ -2538,7 +2606,7 @@ function slotOf(node) {
       }
     }).observe(app, { attributes: true, attributeFilter: ['data-sb'] });
   }
-  window.addEventListener('resize', function () { draw(); moreBelow(); stripMore(); });
+  window.addEventListener('resize', function () { draw(); moreBelow(); stripMore(); listPlace(); });
   // What is open is marked with the address, not at the next look: a thing that arrived, and Back or
   // Forward, which the person has asked for since any press on the bar.
   addrWhenShown(function () { draw(); });
