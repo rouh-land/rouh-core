@@ -5792,11 +5792,11 @@
   },
   "n61-my-questions": {
    "name": "Your questions in this chat",
-   "what": "A chat with four questions or more has Your questions over it, listing what you asked, newest first; pressing one goes back to it.",
+   "what": "List messages, in a chat's Find, lists what you asked, newest first; pressing one goes back to it.",
    "switch": "my_questions",
    "signals": {
     "events": {
-     "jumped": "You pressed one of your questions in Your questions and went back to it"
+     "jumped": "You pressed one of your questions in List messages and went back to it"
     }
    },
    "files": [
@@ -9124,11 +9124,11 @@
   },
   "n81-chat-money": {
    "name": "What a chat has cost, where its size is said",
-   "what": "The panel that opens from a chat's 1.9k tokens a message also says what the chat has cost in money, with a press to what it went on.",
+   "what": "The panel that opens from Context, in a chat's Settings, also says what the chat has cost in money, with a press to what it went on.",
    "switch": "chat_money",
    "signals": {
     "events": {
-     "opened": "You pressed what this chat has cost in the Included content panel"
+     "opened": "You pressed what this chat has cost in Context"
     }
    },
    "files": [
@@ -11215,7 +11215,7 @@
   },
   "n85-pill-words": {
    "name": "How much a message sends, said in words",
-   "what": "On a phone the line under a new chat's name says how many words Rouh reads with each message, instead of a bare number.",
+   "what": "Context, in a new chat's Settings, says how many words Rouh reads with each message, instead of a bare number.",
    "switch": "pill_words",
    "signals": {
     "events": {

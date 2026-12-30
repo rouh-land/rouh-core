@@ -49,14 +49,14 @@ var CQ_LINES = {
   syn: { min: [900, 1000, 1100, 1200], max: [480, 520, 560, 1199] },
   tr: { max: [560, 620, 640, 700, 860, 1100] }, wl: { max: [560, 760, 1000, 1100] },
   // Live's three measure themselves: 454 is a 480 px place less the box's own padding and line.
-  lvp: { min: [760] }, lvs: { max: [620] }, lva: { min: [454], max: [453.98] },
+  chathead: { max: [520] }, lvp: { min: [760] }, lvs: { max: [620] }, lva: { min: [454], max: [453.98] },
 };
 /** The boxes that are in the page from the start; the rest are given to `cqWatch` where they are made. */
 var CQ_HERE = {
   settings: '#settingsView', rules: '#memoryView', rulelist: '#memoryBody', clock: '.clock-body',
   readingpop: '.reading-pop', mu: '.mu-list', mr: '.mr-list', prov: '.prov-list', acbody: '#actionsBody',
   dcbody: '#decisionsBody', nf: '#nfBody', hhbody: '#handholdingBody', hb: '#heartbeatBody, #beatsBody',
-  rml: '.rml-wrap', syn: '#synBody', wl: '#watchBody', gree: '#greetingsBody', lvp: '.lv-people', lvs: '.lv-start',
+  chathead: '#chatCol .crumb', rml: '.rml-wrap', syn: '#synBody', wl: '#watchBody', gree: '#greetingsBody', lvp: '.lv-people', lvs: '.lv-start',
 };
 /** @type {Record<string, number>} */
 var CQ_LAST = {};

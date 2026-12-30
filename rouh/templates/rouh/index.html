@@ -1333,6 +1333,13 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>
             </svg>
           </button>
+          {% comment %} Add to Active, just left of the dots (Petar, 30 December 2026: "I want to get rid of the
+               second top row - the one with context and active ... the make active we should try to fit next to
+               the title. maybe to the left of the options"). The same button on a chat, a task and a run: a grey
+               bolt while it is not in Active, bright blue with its group's own icon once it is
+               (`activePaint`, app/controlslots.js); its words from a tablet up, the icon alone on a phone. {% endcomment %}
+          <button id="chatActiveBtn" class="crumb-act cr-active-btn" type="button" hidden
+                  aria-haspopup="dialog" aria-label="Add to Active"><span class="cr-active-face" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg></span><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
           {% comment %} Everything you can do to the chat you are in. It hung off a
                chevron on the chat's name until 23 September 2026, and the name
                has gone down into the stream, so the dots are what is left of
@@ -1456,24 +1463,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            card is a block list with several, so both are drawn by the same
            renderer and both are read here. The canvas is what a card is opened
            on when it wants the width. {% endcomment %}
-      {% comment %} What this chat is about, in plain words, under its head: "Reading Task 130 · 2 pages · no
-           steps", "Reading Forked from General · history included". Petar, 16 November 2026: "I hate duplicate
-           stuff ... the bar on the top we can use to control the contents"; so pressing it opens its own
-           panel, what this chat reads (`contentPop`, app/reading.js `contentPaint`), and Chat Options beside
-           the model is how Rouh works. None in General; a quiet line in an incognito chat. {% endcomment %}
-      <button id="readingStrip" class="reading-strip" type="button" aria-controls="contentPop" aria-haspopup="dialog"
-              aria-expanded="false" hidden>
-        {% comment %} On a phone the strip is one small chip under the head (Petar, 19 November 2026:
-             "Included Content should be small bubble text on near top ... Details will appear after
-             tapping"): `-pill` draws it, and `-short` says what is included in a word or two, with no names
-             ("Parent left out", "3 included"). At a desk the pill is not drawn and the line is as it was. {% endcomment %}
-        <span class="reading-strip-pill">
-          <span class="reading-strip-mark" id="readingStripMark" aria-hidden="true"></span>
-          <span class="reading-strip-words" id="readingStripWords"></span>
-          <span class="reading-strip-short" id="readingStripShort" aria-hidden="true"></span>
-          <span class="reading-strip-chev" id="readingStripChev" aria-hidden="true"></span>
-        </span>
-      </button>
+      {% comment %} What this chat reads (app/reading.js `contentPaint`), opened by Context in Settings, in the
+           message box. Until 30 December 2026 a line under the chat's head opened it. {% endcomment %}
       <div class="reading-pop content-pop" id="contentPop" role="dialog" aria-labelledby="contentHead" hidden></div>
       {% comment %} A free chat's strip, in the strip's place (app/freechat.js, `rouh/freechat.py`): that Claude
            Code answers here, with which model and whether its session is carried on, and the section's own
@@ -1745,14 +1736,14 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 
           {% comment %} Settings, one button in every chat (Petar, 22 December 2026: "The automatic switching and
                settings for chat maybe can be combined under one settings button and then it gives two options and
-               then you get the actual settings"). It opens two rows: which model answers, which opens
+               then you get the actual settings"). It opens three rows: which model answers, which opens
                `#modelPop` (Cheap, Smart or Auto, kept on the chat on the server, `chatkinds.choice_of`;
                app/composer_extras.js), and this chat's settings, which opens Chat Settings (`#readingPop`,
-               app/reading.js; in a free chat its own, app/freechat.js). In a chat the choice counts for nothing
+               app/reading.js; in a free chat its own, app/freechat.js), and Context, what this chat reads. In a chat the choice counts for nothing
                in, its row says who answers instead of vanishing, so the menu is the same everywhere. {% endcomment %}
           <div class="reading-wrap" id="readingWrap">
             <button id="readingBtn" data-first="options" data-first-name="Settings"
-                    data-first-tip="Which model answers in this chat, and this chat's settings: what Rouh remembers, your rules and its tools."
+                    data-first-tip="Which model answers in this chat, this chat's settings (what Rouh remembers, your rules and its tools), and what it reads."
                     class="tog reading-btn" type="button" aria-haspopup="true"
                     aria-expanded="false" aria-controls="settingsPop" aria-label="Settings" title="Settings">
               <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -1765,6 +1756,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
               </button>
               <button id="chatSetBtn" class="tool-row" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="readingPop">
                 <span class="tool-row-t"><b>This chat's settings</b><small id="readingWord"></small></span>
+              </button>
+              {% comment %} Context, since 30 December 2026 (Petar: "it should be added as third option to the chat
+                   options/settings button"): what this chat reads, and in a few words what that is now. {% endcomment %}
+              <button id="contextBtn" class="tool-row" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="contentPop">
+                <span class="tool-row-t"><b>Context</b><small id="contextWord"></small></span>
               </button>
             </div>
           </div>
@@ -2435,7 +2431,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                 title="Starts a run at once that reverts what this run landed; Stop on it halts it">Take it back</button>
         {# Add to Active, so a run of no chat or task is found again (16 December 2026; `controlslots.js`, runActiveSay). #}
         <button id="oneActive" class="ctl small cr-active-btn run-active-btn" type="button" hidden
-                aria-haspopup="dialog" aria-label="Add to Active" title="Add to Active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
+                aria-haspopup="dialog" aria-label="Add to Active"><span class="cr-active-face" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg></span><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
         {# Its title, state, commit, files and last words on the clipboard (`rouh/run_desk.py`, run_copy). #}
         <button id="oneCopyReport" class="ctl small" type="button" hidden
                 title="Copy this run's title, state, commit, files and last words, as Markdown">Copy report</button>
@@ -2514,7 +2510,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         <button id="jobRestart" class="ctl small primary" type="button" hidden>Restart</button>
         {# Add to Active, as on a run's head (`controlslots.js`, runActiveSay). #}
         <button id="jobActive" class="ctl small cr-active-btn run-active-btn" type="button" hidden
-                aria-haspopup="dialog" aria-label="Add to Active" title="Add to Active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
+                aria-haspopup="dialog" aria-label="Add to Active"><span class="cr-active-face" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg></span><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
         <button id="jobClose" class="layer-x" type="button"
                 title="Close this job (Esc)" aria-label="Close this job and go back to the canvas">&times;</button>
       </div>
@@ -5205,7 +5201,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         <a id="liveBack" class="ctl small" href="/live" hidden>Back to Live</a>
         {# Add to Active for the live space open here, as for a chat, a run or a task (18 December 2026; `controlslots.js`, runActiveSay). #}
         <button id="liveActive" class="ctl small cr-active-btn run-active-btn" type="button" hidden
-                aria-haspopup="dialog" aria-label="Add to Active" title="Add to Active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
+                aria-haspopup="dialog" aria-label="Add to Active"><span class="cr-active-face" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg></span><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
         <button id="liveClose" class="layer-x" type="button"
                 title="Close (Esc)" aria-label="Close Live">&times;</button>
       </div>

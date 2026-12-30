@@ -3,7 +3,7 @@
  * tools, memory, this should control the other content"):
  *
  * - **Chat Options**, the button beside the model: how Rouh works here. Below.
- * - **The strip under the chat's title**: "Included content" and what this chat is about, in a few words
+ * - **Context**, the third row of Settings beside the model: what this chat is about, in a few words
  *   ("Task 130 · 2 pages · subtasks left out", "Forked from 💬 General · parent chat included"), and pressed,
  *   its own panel, "What this chat reads" (`contentPaint`): This task, Other files in the folder, Subtasks
  *   (all or chosen; everything, notes only or pages only), Subtasks' chat histories, and for a subtask's chat
@@ -13,7 +13,8 @@
  *   2026): the chat it all started in at the top, each forked from the one above and set in further, each
  *   with a switch of its own, and "This chat - 🧵 Chat fork history" at the foot in the accent colour. "Subtasks" since
  *   17 November 2026 (Petar: "rename steps to subtasks"); the keys the server keeps still say steps.
- *   Only the choices a chat has are drawn; a chat with none (General, a chat of its own) has no strip,
+ *   Only the choices a chat has are drawn. Until 30 December 2026 a line under the chat's title opened it
+ *   (Petar: "I want to get rid of the second top row"). A chat with none (General, a chat of its own) still opens it,
  *   and an incognito chat's is a quiet line. On a phone the panel is a sheet from the bottom.
  *
  * Chat Options, until 17 November 2026 the one control for both:
@@ -94,8 +95,8 @@ import { send as wsSend } from 'app/socket.js';
 // This chat's settings: the second row of Settings (app/composer_extras.js) since 22 December 2026.
 var btn = /** @type {HTMLButtonElement | null} */ ($('chatSetBtn'));
 var pop = $('readingPop');
-var strip = /** @type {HTMLButtonElement | null} */ ($('readingStrip'));
-/** The strip's own panel: what this chat is about. On the page itself, like the full list. */
+/** Context, the third row of Settings, and its panel: what this chat reads. On the page itself, like the full list. */
+var ctxBtn = /** @type {HTMLButtonElement | null} */ ($('contextBtn'));
 var cpop = $('contentPop');
 var cback = $('contentBack');
 if (cpop && cpop.parentElement !== document.body) document.body.appendChild(cpop);
@@ -214,9 +215,8 @@ function paintBtn(d) {
   btn.title = 'Chat Settings: ' + who + '. Memory, your rules, Rouh Tools and LLM Tools';
 }
 
-/** The strip, from the server's words. @param {ReadView | null} d */
-function paintStrip(d) {
-  if (strip) strip.classList.remove('reading-stale');
+/** What follows the chat's own reading: who answers, incognito's look, and Context's row. @param {ReadView | null} d */
+function paintChat(d) {
   paintBtn(d);
   document.body.classList.toggle('chat-incognito', !!(d && d.incognito));
   var mark = $('incogMark');
@@ -228,82 +228,30 @@ function paintStrip(d) {
     incogBtn.dataset.tip = d && d.incognito ? 'Leave incognito: this chat is deleted, and you go back to the chat you were in, or to Chats'
       : 'Incognito: a new chat where nothing is kept, deleted when you leave it';
   }
-  if (!strip) return;
-  var words = $('readingStripWords'), stripMark = $('readingStripMark');
-  if (!words || !stripMark) return;
+  paintContext(d);
+}
+
+/** Context in Settings, from the server's words: what this chat reads, or how much a message sends when there is nothing to choose. It opens
+    in every chat with anything to choose or to show (Petar, 25 November 2026), and is grey in one with neither.
+    @param {ReadView | null} d */
+function paintContext(d) {
+  var word = $('contextWord');
+  if (!ctxBtn || !word) return;
   var groups = ((d && d.content) || []).concat(/** @type {any[]} */ ((d && d.tree) || []));
   // The page open on the canvas beside the chat, which every message is told (`rouh/page_in_chat.py`).
   var bits = d && d.strip ? d.strip.split(' · ') : [];
   if (d && ASK.doc) bits.push('This page');
   READ.doc = ASK.doc;
-  // What the next message sends in all (`sentPaint`), in every chat, General and a chat of its own included
-  // (Petar, 25 November 2026): the strip is always there to open it.
   var sent = d && d.sent && d.sent.total ? d.sent.total : 0;
-  if (sent) bits.push(kTokens(sent) + ' tokens a message');
-  var rows = !!(d && d.sent && d.sent.rows && d.sent.rows.length);
-  strip.hidden = !d || (!d.incognito && !bits.length && !rows);
-  if (strip.hidden) { if (cpop && !cpop.hidden) openContent(false); return; }
-  // Incognito, or nothing to choose and nothing sent to show: a quiet line, never a press that opens an empty panel.
+  // With nothing chosen, in words, which say what is counted (`rouh/first_hour.py`, pill_words).
+  var reads = !bits.length && sent && window.RouhHour ? window.RouhHour.reads(sent) : 0;
+  if (reads) bits.push('Reads ' + kTokens(reads) + ' words');
+  else if (sent && !bits.length) bits.push(kTokens(sent) + ' tokens a message');
   // A breakdown with nothing in it yet (a new Rouh that has asked no model anything, its history switched off)
   // still opens, so the history's switch can be turned back on.
-  var quiet = !groups.length && !sent && !rows;
-  strip.disabled = quiet;
-  strip.classList.toggle('quiet', quiet);
-  words.textContent = '';
-  stripMark.textContent = '';
-  stripMark.appendChild(icon(d && d.incognito ? HAT : LAYERS, 15));
-  if (d && d.incognito) {
-    words.appendChild(el('b', '', 'Incognito:'));
-    words.appendChild(document.createTextNode('nothing here is kept'));
-    if (bits.length) words.appendChild(document.createTextNode(' · '));
-  } else {
-    words.appendChild(el('b', '', 'Included content'));
-  }
-  bits.forEach(function (bit, i) {
-    if (i) words.appendChild(document.createTextNode(' · '));
-    words.appendChild(el('span', 'reading-strip-bit', bit));
-  });
-  // The phone's chip: what is included in a word or two, never a name (`shortSaid`).
-  var short = $('readingStripShort');
-  if (short) {
-    short.textContent = shortSaid(d, bits);
-    short.classList.toggle('pending', READ.pending && !!(cpop && !cpop.hidden));
-  }
-  // Faded while a choice made here is being saved: the summary is the server's.
-  words.classList.toggle('pending', READ.pending && !!(cpop && !cpop.hidden));
-  var chev = $('readingStripChev');
-  if (chev) { chev.textContent = ''; chev.hidden = quiet; if (!quiet) chev.appendChild(icon(CHEV, 12)); }
-  var says = (d && d.incognito ? 'Incognito chat, nothing is kept' + (bits.length ? ': ' + bits.join(', ') : '') + '.'
-    : 'Included content: ' + bits.join(', ') + '.') + (quiet ? '' : ' Press to choose what this chat reads.');
-  strip.title = says;
-  strip.setAttribute('aria-label', says);
-  if (quiet && cpop && !cpop.hidden) openContent(false);
-}
-
-/** The strip as a phone's chip says it, in a word or two and with no names (Petar, 19 November 2026: "On
-    mobile it doesn't have to name anything details because we don't have space. Details will appear after
-    tapping"): "Nothing kept" in an incognito chat (its head already says Incognito), a fork's "Parent included", "Parent left out" or "1 of 2 parents", and otherwise
-    how many of the choices are on, "3 included", or "Nothing included". The whole line is on its label.
-    @param {ReadView} d @param {string[]} bits */
-function shortSaid(d, bits) {
-  if (d.incognito) return 'Nothing kept';
-  var groups = d.content || [];
-  var parents = (d.tree || []).filter(function (c) { return !c.self; });
-  var page = ASK.doc ? 1 : 0;
-  if (!groups.length && !parents.length) {
-    // In words, which say what is counted (`rouh/first_hour.py`, pill_words).
-    var words = d.sent && d.sent.total && window.RouhHour ? window.RouhHour.reads(d.sent.total) : 0;
-    if (words) return 'Reads ' + kTokens(words) + ' words';
-    if (d.sent && d.sent.total) return kTokens(d.sent.total) + ' a message';
-    return bits.length === 1 && page ? 'This page' : 'Content';
-  }
-  var onParents = parents.filter(function (c) { return c.on; }).length;
-  if (!groups.length && !page) {
-    if (parents.length === 1) return onParents ? 'Parent included' : 'Parent left out';
-    return onParents ? onParents + ' of ' + parents.length + ' parents' : 'Parents left out';
-  }
-  var n = groups.filter(function (g) { return g.on; }).length + onParents + page;
-  return n ? n + ' included' : 'Nothing included';
+  ctxBtn.disabled = !groups.length && !sent && !(d && d.sent && d.sent.rows && d.sent.rows.length);
+  word.textContent = bits.length ? bits.join(' · ') : d && d.incognito ? 'Nothing here is kept' : 'What this chat reads';
+  if (ctxBtn.disabled && cpop && !cpop.hidden) openContent(false);
 }
 
 /** Tokens said short: 840, 3.1k, 74k, 1.2M. @param {number} n */
@@ -326,7 +274,7 @@ function sizeTag(n) {
   return z;
 }
 
-/** One choice of the strip's panel: a switch with its size beside it. @param {ContentGroup} g */
+/** One choice of Context's panel: a switch with its size beside it. @param {ContentGroup} g */
 function contentRow(g) {
   var b = row('c:' + g.key, g.on, g.title, g.sub, 'content', !!g.locked);
   if (g.size) b.insertBefore(sizeTag(g.tokens), b.lastChild);
@@ -446,7 +394,7 @@ function seg(key, now, label, opts) {
   return g;
 }
 
-/** The strip's panel: what this chat is about. @param {ReadView} d */
+/** Context's panel: what this chat is about. @param {ReadView} d */
 function contentPaint(d) {
   if (!cpop) return;
   var s = d.settings;
@@ -597,36 +545,41 @@ function sentPaint(d) {
   return box;
 }
 
-/** Under the strip on a desk; a sheet from the bottom on a phone. */
+/** Over the message box it was opened from, or under it when the box is high up, as in an empty chat; a sheet
+    from the bottom on a phone. */
 function contentPlace() {
-  if (!cpop || cpop.hidden || !strip) return;
+  if (!cpop || cpop.hidden) return;
   var sheet = window.innerWidth < 600;
   cpop.classList.toggle('sheet', sheet);
   if (cback) cback.hidden = !sheet;
-  if (sheet) { cpop.style.left = cpop.style.top = cpop.style.width = cpop.style.maxHeight = ''; return; }
-  var r = strip.getBoundingClientRect();
-  var w = Math.min(460, Math.max(300, r.width - 16));
-  cpop.style.left = Math.round(Math.min(r.left + 8, window.innerWidth - w - 8)) + 'px';
-  cpop.style.top = Math.round(r.bottom + 2) + 'px';
-  cpop.style.width = w + 'px';
-  // Down to the composer and no further: the box stays in sight under it.
+  var st = cpop.style;
+  if (sheet) { st.left = st.top = st.bottom = st.width = st.maxHeight = ''; return; }
   var box = $('composerBox');
-  var floor = box ? box.getBoundingClientRect().top - 8 : window.innerHeight - 24;
-  cpop.style.maxHeight = Math.max(200, Math.round(floor - r.bottom - 2)) + 'px';
+  if (!box) return;
+  var r = box.getBoundingClientRect();
+  var w = Math.min(460, r.width, window.innerWidth - 16);
+  st.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8))) + 'px';
+  st.width = Math.round(w) + 'px';
+  var above = Math.round(r.top - 16), below = Math.round(window.innerHeight - r.bottom - 16);
+  var up = above >= 280 || above >= below;
+  st.top = up ? 'auto' : Math.round(r.bottom + 8) + 'px';
+  st.bottom = up ? Math.round(window.innerHeight - r.top + 8) + 'px' : 'auto';
+  st.maxHeight = Math.max(160, Math.min(580, up ? above : below)) + 'px';
 }
 
-/** Open or close the strip's panel. @param {boolean} on */
+/** Open or close Context's panel. @param {boolean} on */
 function openContent(on) {
-  if (!cpop || !strip) return;
+  if (!cpop || !ctxBtn) return;
   if (on && pop && !pop.hidden) openPop(false);
   if (on) composerPopsClose();
   var was = !cpop.hidden;
   cpop.hidden = !on;
-  strip.setAttribute('aria-expanded', on ? 'true' : 'false');
+  ctxBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
   document.body.classList.toggle('content-open', on);
   if (!on) {
     if (cback) cback.hidden = true;
-    if (was && cpop.contains(document.activeElement)) strip.focus();
+    // Its row is in Settings, which has closed: back to the button that opens it.
+    if (was && cpop.contains(document.activeElement) && $('readingBtn')) $('readingBtn').focus();
     return;
   }
   if (READ.data) contentPaint(READ.data);
@@ -1121,7 +1074,7 @@ function paint(d) {
   var inPop = !!(pop && at && pop.contains(at)), inFull = !!(full && at && full.contains(at));
   var inContent = !!(cpop && at && cpop.contains(at));
   var keep = READ.focus || ((inPop || inFull || inContent) ? selectorOf(at) : '');
-  paintStrip(d);
+  paintChat(d);
   if (d && full && !full.hidden) {
     var scrolled = full.querySelector('.cot-body');
     var y = scrolled ? scrolled.scrollTop : 0;
@@ -1178,7 +1131,6 @@ function openPop(on) {
   pop.hidden = !on;
   if (!on) tipHide();
   btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-  if (strip) strip.setAttribute('aria-expanded', on ? 'true' : 'false');
   if (on) place();
   // Only this chat's own choices are drawn: another chat's, still held while this one's are fetched, would
   // show the wrong mode and switches (a fork just opened showed its parent's, 18 November 2026).
@@ -1201,9 +1153,8 @@ function openPop(on) {
 function load(chat) {
   READ.chat = chat;
   if (!chat) { paint(null); return; }
-  // Another chat's figures, while this one's are on their way: not said as this chat's. The strip keeps
-  // its place, so nothing under it moves (21 December 2026, a chat now opens the moment it is pressed).
-  if (strip && READ.data && READ.data.chat && READ.data.chat !== chat) strip.classList.add('reading-stale');
+  // Another chat's figures, while this one's are on their way: not said as this chat's.
+  if (READ.data && READ.data.chat && READ.data.chat !== chat) paintContext(null);
   var asked = ++READ.asked;
   fetch('/api/reading?chat=' + encodeURIComponent(chat), { credentials: 'same-origin' })
     .then(function (r) { return r.ok ? r.json() : null; })
@@ -1230,7 +1181,7 @@ var MODE_SETS = /** @type {Record<string, Record<string, any>>} */ ({
   simple: { memory: false, save: false, rules: false, rouh_tools: false, llm_tools: true, off: [] },
   full: { memory: true, save: true, rules: true, rouh_tools: true, llm_tools: true, off: [] }
 });
-/** What the chat is about (rouh/reading.py `CONTENT_KEYS`): set in the strip's panel, never by a mode. */
+/** What the chat is about (rouh/reading.py `CONTENT_KEYS`): set in Context's panel, never by a mode. */
 var CONTENT_KEYS = ['history', 'history_form', 'task', 'others', 'subtasks', 'picked', 'steps_what', 'step_histories', 'parent_task',
                     'parent_task_history', 'fork_history', 'parents'];
 
@@ -1569,13 +1520,12 @@ if (btn && pop) {
     e.stopPropagation();
     openPop(pop.hidden);
   });
-  // The strip opens its own panel, what this chat is about; never Chat Options (Petar, 16 November 2026:
+  // Context opens its own panel, what this chat reads; never this chat's settings (Petar, 16 November 2026:
   // "I hate duplicate stuff").
-  if (strip && cpop) {
-    strip.addEventListener('click', function (e) {
+  if (ctxBtn && cpop) {
+    ctxBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (strip && strip.disabled) return;
-      openContent(cpop ? cpop.hidden : false);
+      openContent(true);
     });
     cpop.addEventListener('click', function (e) {
       var t = /** @type {HTMLElement} */ (e.target).closest('button');
@@ -1655,7 +1605,7 @@ if (btn && pop) {
   });
   document.addEventListener('pointerdown', function (e) {
     var t = /** @type {Node} */ (e.target);
-    if (cpop && !cpop.hidden && !cpop.contains(t) && !(strip && strip.contains(t)) && !(cback && cback.contains(t))) openContent(false);
+    if (cpop && !cpop.hidden && !cpop.contains(t) && !(cback && cback.contains(t))) openContent(false);
     if (pop.hidden || (full && !full.hidden)) return;
     if (pop.contains(t) || btn.contains(t) || (incogBtn && incogBtn.contains(t))) return;
     openPop(false);
@@ -1672,7 +1622,6 @@ if (btn && pop) {
       e.preventDefault();
       e.stopPropagation();
       openContent(false);
-      if (strip) strip.focus();
       return;
     }
     if (pop.hidden) return;
@@ -1687,7 +1636,7 @@ if (btn && pop) {
   setInterval(function () {
     var chat = currentChat();
     if (chat !== READ.chat) { READ.more = false; load(chat); }
-    else if (READ.data && (ASK.doc || '') !== READ.doc) paintStrip(READ.data);
+    else if (READ.data && (ASK.doc || '') !== READ.doc) paintChat(READ.data);
   }, 400);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) READ.chat = ''; });
   window.addEventListener('rouh:reading-again', function () { READ.chat = ''; });

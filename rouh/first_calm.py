@@ -13,7 +13,7 @@ in the page (the night 61 part of `rouh/static/app/new_here.js`):
   are said under the box before they are sent, since a chat keeps them in its history: Take it
   out removes them, Open Keys goes where keys are kept sealed, and Send anyway sends.
 - **Your questions in this chat** (`my_questions`, you ask for it). A chat with four questions
-  or more has a Your questions button over it, which lists what you asked, newest first; pressing
+  or more has them in Find, under List messages, which lists what you asked, newest first; pressing
   one goes back to it.
 - **Answered while you were away, in the tab's name** (`tab_told`, changes how you work). An
   answer that finishes while Rouh's tab is in the background puts "Answered" at the front of the

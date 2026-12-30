@@ -47,7 +47,7 @@ draws them (`readingPaint` in app/reading.js):
 **Two controls, one job each** (Petar, 16 November 2026: "I hate duplicate stuff ... the bar on the top we can
 use to control the contents ... while bottom includes rules, tools, memory, this should control the other
 content"). Chat Options, by the box, is how Rouh works: the mode, memory, rules and tools (`SWITCH_KEYS`). The
-strip under the chat's title is what the chat is about (`CONTENT_KEYS`), with a panel of its own: This task
+Context, the third row of Settings, is what the chat is about (`CONTENT_KEYS`), with a panel of its own: This task
 (on), Other files in the folder (off), Subtasks (off; all or chosen; everything, notes only or pages only),
 Subtasks' chat histories (off); in a subtask's chat Parent task (on, `subtasknotes.background`) and Parent task's
 chat history (off); in a fork one row for each parent chat, each with its own switch (on, `parent_on`, read by
@@ -57,7 +57,7 @@ size whether it is on or not; what is left out is sized from the file or the dat
 (`items`, `GROUPS`, `content`).
 
 `block` is what a turn of a task's chat is told (`brain.Brain._system`), `switches` what the turn does with
-memory, rules and tools, `view` what the panels draw, and `strip` the one line under the chat's title that
+memory, rules and tools, `view` what the panels draw, and `strip` the few words on Context's row that
 says in plain words what the chat is about.
 """
 from __future__ import annotations
@@ -1275,7 +1275,7 @@ def block(chat_id: str) -> str:
     got = [i for i in every if i.on and not i.elsewhere]
     if task is None or not got:
         return ""
-    head = (f"What the person has this chat reading, as they set it in the strip under the chat's title "
+    head = (f"What the person has this chat reading, as they set it in Context, in the chat's Settings "
             f"(task {_label(task)}). It is the task's own material, read from its folder in the workspace just "
             "now; a page's words are its text without its markup.")
     outlined = [i for i in got if i.how == "outline"]
@@ -1810,9 +1810,9 @@ def tree(got: list[Item]) -> list[dict]:
 
 def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, task=None,
           incognito: bool = False, subs: list | None = None) -> str:
-    """The line under the chat's title: what this chat is about, in a few plain words: "Task 130 · 2 notes ·
+    """The words on Context's row in Settings: what this chat is about, in a few plain words: "Task 130 · 2 notes ·
     3 pages · subtasks left out", "Subtask 130-02 · 1 note · parent task", "Forked from General · history included".
-    "" when the chat has nothing to choose (General, or a chat of its own), and no strip is drawn. How Rouh
+    "" when the chat has nothing to choose (General, or a chat of its own), and the row says so in its own words. How Rouh
     works (the mode) is said on the Chat Options button, never here."""
     from . import forks, subtasknotes
 

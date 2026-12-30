@@ -1539,7 +1539,7 @@ function detachAnswered(m) {
   // The chat on screen is put there again by the server, laid out where it is now (`place_chat`).
   var onScreen = moved === CHATS.active
     || FORKS.strip.some(function (f) { return f.id === moved; });
-  // What it reads changed with where it is (a side chat reads the chat above it): its Included content
+  // What it reads changed with where it is (a side chat reads the chat above it): its Context
   // line is asked again (app/reading.js).
   window.dispatchEvent(new CustomEvent('rouh:reading-again'));
   // The Content tab follows where the chat is now (Petar, 18 December 2026: a chat of a task opens that

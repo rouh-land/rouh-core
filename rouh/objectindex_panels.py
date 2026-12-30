@@ -327,15 +327,15 @@ def _room_button(what: str, sub: str = "", title: str = "", small: bool = False)
     and on each subtask's card on its task's page (``sub``, its folder under this one).
 
     Petar, 13 December 2026: "Rather we should think of how to make it obvious from the chat and
-    content that those can be added to control room." Drawn as "Control room +"; once the task is
-    in a slot Rouh tells the page, which draws that slot's tile in its place (`taskpage.js`), so
-    every task shows at a glance whether it is in the room. A press hands it up, and Rouh opens
+    content that those can be added to control room." Grey with a bolt; once the task is in a group
+    Rouh tells the page, which fills it bright blue with that group's icon in the bolt's place
+    (`taskpage.js`), exactly as on a chat's and a run's head (30 December 2026). A press hands it up, and Rouh opens
     its Put in box over the page (`taskPageAct`). Drawn hidden: only Rouh's own frame shows it."""
     marks = (f' data-sub="{html.escape(sub, quote=True)}"' if sub else "") + (
         f' data-title="{html.escape(title, quote=True)}"' if title else "")
     said = f"Add this {what} to Active"
     return (f'<button type="button" class="opin tk-room{" tk-room-s" if small else ""}"{marks} hidden '
-            f'aria-haspopup="dialog" aria-label="{said}" title="{said}">{ROOM_SVG}'
+            f'aria-haspopup="dialog" aria-label="{said}"><span class="tk-room-face" aria-hidden="true">{ROOM_SVG}</span>'
             f'<span class="opin-w">Add to Active</span>'
             f'</button>')
 

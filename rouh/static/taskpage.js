@@ -356,7 +356,8 @@
        (`objectindex_panels._room_button`). Petar, 13 December 2026: "make it obvious from the
        chat and content that those can be added to control room." A press is the same as Put in
        Control room in the dots; Rouh says which slot holds each one (`rouh-room-held`), and the
-       button becomes that slot's tile, in its colour. */
+       button fills bright blue with that group's icon, as on a chat's head
+       (`activePaint`, app/controlslots.js). */
     var rooms = document.querySelectorAll('.tk-room');
     Array.prototype.forEach.call(rooms, function (b) {
       b.hidden = false;
@@ -384,22 +385,19 @@
           var sub = b.getAttribute('data-sub') || '';
           var what = sub ? 'subtask' : (document.getElementById('tkNewTask') ? 'subtask' : 'task');
           var at = m.held[sub];
-          var old = b.querySelector('.tk-room-tile');
-          if (old) { old.remove(); }
+          var face = b.querySelector('.tk-room-face'), words = b.querySelector('.opin-w');
+          if (!b.tkBolt) { b.tkBolt = face.innerHTML; }
           b.classList.toggle('held', !!at);
-          if (at) {
-            var t = document.createElement('span');
-            t.className = 'tk-room-tile';
-            t.textContent = String(at.emoji || '');
-            if (at.c) { t.style.setProperty('--c', String(at.c)); }
-            b.insertBefore(t, b.firstChild);
-            var name = String(at.emoji || '') + ' ' + String(at.name || '');
-            b.setAttribute('aria-label', 'Active, in ' + name + '. Open, change, move or take it out');
-            b.title = 'In ' + name + ': open the slot, change it, move it or take it out';
-          } else {
-            b.setAttribute('aria-label', 'Make this ' + what + ' active');
-            b.title = 'Make this ' + what + ' active';
+          face.innerHTML = b.tkBolt;
+          if (at && at.emoji) {
+            var own = document.createElement('span');
+            own.className = 'tk-room-icon';
+            own.textContent = String(at.emoji);
+            face.appendChild(own);
           }
+          words.textContent = at ? 'In Active' : 'Add to Active';
+          b.setAttribute('aria-label', at ? 'In Active, in ' + String(at.name || '') + ': open, change, move or take it out'
+            : 'Add this ' + what + ' to Active');
         });
       });
       try { window.parent.postMessage({ type: 'rouh-room-ask' }, '*'); } catch (err) {}

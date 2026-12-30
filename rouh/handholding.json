@@ -1835,7 +1835,7 @@
       "Full Rouh Capabilities uses everything: what Rouh remembers, your rules, Rouh Tools and LLM Tools. Simple chat is plain talk with the model, with web search.",
       "Custom has five switches: Recall from memory, Save to memory, Your rules, Rouh Tools and LLM Tools. With the first two apart, a chat can start fresh and still keep what you say, or use what Rouh knows and keep nothing. See everything this chat is told lists every rule and piece of context, each with a switch.",
       "Permission, privacy and safety stay on whatever you choose. Reset to defaults goes back to Full.",
-      "Included content, the line at the top of a chat, says how much is sent with each message, counted in tokens (pieces of words). Press it to see what that is made of. There you can turn off this chat's history, or send it as Summary or Full text.",
+      "Press Settings in the message box, then Context, to see what is sent with each message and how much, counted in tokens (pieces of words). There you can turn off this chat's history, or send it as Summary or Full text.",
       "In a task's chat or a sub-chat, the same place says what else the chat reads, such as the task's pages or the chat it came off, and lets you choose.",
       "Who answers all your chats has the switch Answer with API: off, a live Claude Code session answers your chats; on, the API does. The tip Know who answers your chats explains it.",
       "Save this chat as a file, at the foot, gives you the whole chat as plain text."
@@ -3469,7 +3469,7 @@
       {
        "title": "Slots",
        "text": [
-        "Press Add to Active, the bolt at the top of a chat, a task or a run. Pick an emoji, a name and a colour, and press Add; or press a group you already have, under Add to group, to put it there.",
+        "Press Add to Active, the grey bolt at the top of a chat, a task or a run. Pick an emoji, a name and a colour, and press Add; or press a group you already have, under Add to group, to put it there. The button is then bright blue, with that emoji.",
         "The four short dashes of a slot say how far its work has got: yellow needs you, red stopped, green is done. A red number counts the things in it that need you. At a computer, rest the pointer on a slot to read its name.",
         "A slot's three dots rename or edit it, or take it out as Done or Dropped. Drag a slot to move it. Each thing in a group has its own three dots to take it out or move it to another slot. Undo puts back what you just did.",
         "Rouh can read and change Active too: ask it what is active, or to add, move or take out something."

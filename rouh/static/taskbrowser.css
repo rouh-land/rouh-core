@@ -2181,17 +2181,30 @@ border:1px solid var(--border-strong);background:var(--surface);color:var(--copy
   .otitle:has(>#fdBar)>.obar{margin:0 -6px 0 0}
 }
 
-/* The Control room button, beside Upload and the pin and on each subtask's card
-   (`objectindex_panels._room_button`, `taskpage.js`): "Control room +" while it is in no slot,
-   and that slot's own tile, in its colour, once it is in one. */
+/* Add to Active, beside Upload and the pin and on each subtask's card
+   (`objectindex_panels._room_button`, `taskpage.js`), as on a chat's and a run's head (`.cr-active-btn`,
+   app.css): grey with a bolt while it is in no group, filled bright blue with its group's icon once it is. */
 .tk-room[hidden]{display:none}
-.tk-room-plus{font-size:14px;font-weight:700;line-height:1;color:var(--primary)}
-.tk-room-tile{--c:var(--primary);width:24px;height:24px;flex:none;display:inline-flex;align-items:center;
-justify-content:center;border-radius:6px;font-size:14px;line-height:1;
-background:color-mix(in srgb,var(--c) 26%,var(--surface));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 70%,transparent)}
-.tk-room.held{padding:0 4px;border-color:transparent}
-.tk-room.held:hover{border-color:var(--border)}
-.tk-room.held :is(.ic,.opin-w,.tk-room-plus){display:none}
+.tk-room{border-radius:999px;padding:0 12px 0 9px}
+.tk-room-face{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:18px;height:18px;font-size:15px;line-height:1}
+.tk-room-face:has(>.tk-room-icon)>.ic{display:none}
+.tk-room.held .ic{fill:currentColor}
+.tk-room.held,.tk-room.held:hover{color:var(--on-fg);background:var(--primary);border-color:var(--primary)}
+.tk-room.held:hover{filter:brightness(1.08)}
+/* No words, a circle with a finger's room around it: on a subtask's card, where they would repeat down the
+   list, and on a phone. Held, the bolt stays before the group's icon there, so it still says Active. */
+.tk-room-s{position:relative;width:36px;height:36px;padding:0;justify-content:center}
+.tk-room-s .opin-w{display:none}
+.tk-room-s::after{content:'';position:absolute;inset:-4px}
+.tk-room-s:has(.tk-room-icon){width:auto;padding:0 10px 0 8px}
+.tk-room-s .tk-room-face>.ic{display:block}
+@media (max-width:560px){
+  .tk-room{position:relative;width:36px;height:36px;padding:0;justify-content:center}
+  .tk-room .opin-w{display:none}
+  .tk-room::after{content:'';position:absolute;inset:-4px}
+  .tk-room:has(.tk-room-icon){width:auto;padding:0 10px 0 8px}
+  .tk-room .tk-room-face>.ic{display:block}
+}
 .srow .tk-room{position:relative;z-index:1}
 .srow.sdotted:has(>.tk-room){grid-template-columns:minmax(0,1fr) auto auto auto auto}
 .srow.sdotted>.tk-room{grid-column:3}

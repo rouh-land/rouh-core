@@ -1267,9 +1267,7 @@ if (calmOn('key_caught')) {
   }());
 }
 
-/* my_questions */
-
-var MYQ_FEWEST = 4;
+/* my_questions: the second tab of Find, List messages (`findListDraw`). */
 
 /** The questions asked in this chat, as drawn, oldest first. */
 function myQuestions() {
@@ -1281,81 +1279,6 @@ function myQuestions() {
     }).join(' ').replace(/\s+/g, ' ').trim();
     return { turn: turn, words: words.length > 90 ? words.slice(0, 90).replace(/\s+\S*$/, '') + '…' : words };
   }).filter(function (q) { return q.words; });
-}
-
-function myqClose() {
-  var list = $('myQuestionsList');
-  var b = $('myQuestionsBtn');
-  if (list) list.hidden = true;
-  if (b) b.setAttribute('aria-expanded', 'false');
-}
-
-function myqDraw() {
-  var bar = $('myQuestions');
-  if (!bar) return;
-  var all = myQuestions();
-  bar.hidden = all.length < MYQ_FEWEST;
-  var b = $('myQuestionsBtn');
-  if (b) b.textContent = 'Your questions (' + all.length + ')';
-  if (bar.hidden) myqClose();
-}
-
-function myqOpen() {
-  var list = $('myQuestionsList');
-  var b = $('myQuestionsBtn');
-  if (!list || !b) return;
-  if (!list.hidden) { myqClose(); return; }
-  list.textContent = '';
-  myQuestions().reverse().slice(0, 40).forEach(function (q) {
-    var li = el('li');
-    var go = el('button', 'calm-q', q.words);
-    go.type = 'button';
-    go.addEventListener('click', function () {
-      myqClose();
-      q.turn.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      q.turn.classList.remove('kept-flash');
-      void (/** @type {HTMLElement} */ (q.turn)).offsetWidth;
-      q.turn.classList.add('kept-flash');
-      calmUsed('my_questions', 'jumped', q.words.slice(0, 60));
-    });
-    li.appendChild(go);
-    list.appendChild(li);
-  });
-  list.hidden = false;
-  b.setAttribute('aria-expanded', 'true');
-  var first = /** @type {HTMLElement | null} */ (list.querySelector('button'));
-  if (first) first.focus();
-}
-
-if (calmOn('my_questions')) {
-  (function () {
-    var tr = $('transcript');
-    if (!tr || !tr.parentNode) return;
-    var bar = el('div', 'calm-myq');
-    bar.id = 'myQuestions';
-    bar.hidden = true;
-    var b = el('button', 'ctl small', 'Your questions');
-    b.type = 'button';
-    b.id = 'myQuestionsBtn';
-    b.title = 'What you asked in this chat: press one to go back to it';
-    b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-controls', 'myQuestionsList');
-    b.addEventListener('click', myqOpen);
-    var list = el('ul', 'calm-myq-list');
-    list.id = 'myQuestionsList';
-    list.setAttribute('aria-label', 'Your questions in this chat, newest first');
-    list.hidden = true;
-    bar.append(b, list);
-    tr.parentNode.insertBefore(bar, tr);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !list.hidden) { myqClose(); b.focus(); } });
-    document.addEventListener('pointerdown', function (e) {
-      if (!list.hidden && e.target instanceof Node && !bar.contains(e.target)) myqClose();
-    });
-    var timer = 0;
-    new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(myqDraw, 600); })
-      .observe(tr, { childList: true });
-    window.setTimeout(myqDraw, 700);
-  }());
 }
 
 /* tab_told */
@@ -2722,27 +2645,11 @@ if (warmOn('chat_find')) {
     var draw = function () {
       if (!panel.hidden) findDaysTab();
     };
-    // On an iPad and a desk Your questions' row stands at the right end of the Included content row,
-    // wherever the title row above it ends.
-    var place = function () {
-      var rs = $('readingStrip');
-      if (!rs) return;
-      var top = rs.offsetTop + 'px';
-      [$('myQuestions')].forEach(function (row) { if (row) row.style.setProperty('--strip-top', top); });
-    };
-    var rsEl = $('readingStrip');
-    var crumbEl = document.querySelector('.panel-transcript > .crumb');
-    if (typeof ResizeObserver === 'function') {
-      var ro = new ResizeObserver(place);
-      if (rsEl) ro.observe(rsEl);
-      if (crumbEl) ro.observe(crumbEl);
-    }
     var dt = 0;
     new MutationObserver(function () {
       if (!panel.hidden && openedIn && CHATS.active && CHATS.active !== openedIn) { openedIn = ''; findClose(); }
-      window.clearTimeout(dt); dt = window.setTimeout(function () { draw(); place(); }, 800);
+      window.clearTimeout(dt); dt = window.setTimeout(draw, 800);
     }).observe(tr, { childList: true });
-    window.setTimeout(place, 900);
     window.setTimeout(draw, 900);
   }());
 }
@@ -3154,11 +3061,8 @@ if (fondOn('chat_files') && $('chatFind')) {
       filesDraw();
       list.hidden = false;
       // Within the chat's own column, never under the rail beside it on a phone.
-      // The head row's first pill marks where the chat's own room starts (a fork's rail of chats lies left of it).
       var col = bar.closest('.col-chat') || document.body;
       var start = col.getBoundingClientRect().left + 12;
-      var strip = $('readingStrip');
-      if (strip && !strip.hidden && strip.getBoundingClientRect().width) start = Math.max(start, strip.getBoundingClientRect().left);
       var room = bar.getBoundingClientRect().right - start;
       list.style.width = Math.max(220, Math.min(420, Math.round(room))) + 'px';
       b.setAttribute('aria-expanded', 'true');
@@ -3674,8 +3578,8 @@ if (cosyOn('fork_told') && !forkToldSeen() && !holdHelpLive()) {
       if (!row.hidden && shownFor === CHATS.active) return;
       var parent = chatById(parentId);
       var name = parent ? threadName(parent) : 'the chat it came from';
-      var strip = $('readingStripWords');
-      var reads = strip ? String(strip.textContent || '') : '';
+      var context = $('contextWord');
+      var reads = context ? String(context.textContent || '') : '';
       var told = /left out/i.test(reads) ? ' Rouh does not read what was said there, so tell it here what it needs.'
         : /included|parents?\b/i.test(reads) ? ' Rouh reads what was said there, as it was when this side chat began.' : '';
       p.textContent = '';
@@ -13427,8 +13331,8 @@ if (HOUR.on.length && $('transcript')) (function () {
 }());
 
 if (houOn('pill_words')) document.addEventListener('click', function (e) {
-  var strip = e.target instanceof Element ? e.target.closest('#readingStrip') : null, short = strip && $('readingStripShort');
-  if (short && short.offsetParent && /^Reads /.test(short.textContent || '')) houUsed('pill_words', 'opened', '');
+  var row = e.target instanceof Element ? e.target.closest('#contextBtn') : null, word = row && $('contextWord');
+  if (word && /^Reads /.test(word.textContent || '')) houUsed('pill_words', 'opened', '');
 }, true);
 
 /* --- in the message box: begin_again, time_typed, emoji_typed, mine_typed, fence_enter --- */

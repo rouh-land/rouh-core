@@ -1121,13 +1121,13 @@
     "#readingBtn"
    ],
    "name": "Settings",
-   "say": "Opens two choices for this chat: which model answers it, and its own settings, where switches turn memory, your rules and tools on or off. The button is the same in every chat.",
+   "say": "Opens three choices for this chat: which model answers it, its own settings, where switches turn memory, your rules and tools on or off, and Context, what the chat reads. The button is the same in every chat.",
    "guide": [
     "chat-options",
     "chat-threads"
    ],
    "first": {
-    "say": "Opens two choices for this chat: which model answers, and the chat's own settings."
+    "say": "Opens three choices for this chat: which model answers, the chat's own settings, and what the chat reads."
    },
    "area": "chat",
    "where": "in the message box, beside +"
@@ -1866,20 +1866,6 @@
    ],
    "first": {
     "say": "The chat was put away to give the canvas, the space where pages appear, the whole width. Press this strip to bring the chat back."
-   },
-   "area": "chat"
-  },
-  "s1-reading-strip": {
-   "at": [
-    "#readingStrip"
-   ],
-   "name": "What this chat reads",
-   "say": "A short line saying what this chat draws on, such as a task's notes and pages or the chat it is a sub-chat of. Press it for a panel listing each source, with switches to leave any out.",
-   "guide": [
-    "chat-options"
-   ],
-   "first": {
-    "say": "Says in a few words what this chat knows, such as a task's pages or the chat it is a sub-chat of. Press it to see the details and change what is included."
    },
    "area": "chat"
   },
@@ -2667,7 +2653,7 @@
     "#liveActive"
    ],
    "name": "Add to Active",
-   "say": "Puts this run, job or live space into Active, the short list of work you are keeping going right now at the top of the menu, so you can open it again from there even when it belongs to no chat or task. Once it is in, it says In Active and opens a box to open, change, move or take it out.",
+   "say": "Puts this run, job or live space into Active, the short list of work you are keeping going right now at the top of the menu, so you can open it again from there even when it belongs to no chat or task. Once it is in, it turns bright blue and opens a box to open, change, move or take it out.",
    "guide": [
     "running#A run's card and page"
    ],
@@ -2676,7 +2662,7 @@
    "where": "in the head of a run, a job or a live space, the lightning bolt",
    "own_name": true,
    "first": {
-    "say": "Puts this run into Active, the list at the top of the menu, so you can find and open it again later. Once it is in, it says In Active.",
+    "say": "Puts this run into Active, the list at the top of the menu, so you can find and open it again later. Once it is in, it turns bright blue.",
     "line": "Keep this run in your Active list"
    }
   },
@@ -11080,40 +11066,6 @@
     "say": "Sends your message as it is, with the password or key still in it. It will be kept in the chat's history, so use this only when you are sure it is not secret."
    }
   },
-  "b1-my-questions": {
-   "name": "Your questions",
-   "say": "Lists every question you asked in this chat, newest first, with how many there are. Press one and the chat scrolls back to it, so a long conversation is easy to find your way through.",
-   "guide": [
-    "chat-threads#Search inside one chat"
-   ],
-   "area": "chat",
-   "at": [
-    "#myQuestionsBtn"
-   ],
-   "line": "Jump back to something you asked",
-   "where": "over the chat",
-   "own_name": true,
-   "first": {
-    "say": "Lists every question you asked in this chat, newest first, with how many there are. Press one and the chat scrolls back to it, so a long conversation is easy to find your way through.",
-    "line": "Jump back to something you asked"
-   }
-  },
-  "b1-my-question-row": {
-   "name": "A question you asked",
-   "say": "One of your own earlier messages in this chat. Pressing it closes the list and scrolls the chat to that message, which flashes briefly so you can spot it.",
-   "guide": [
-    "chat-threads#Search inside one chat"
-   ],
-   "area": "chat",
-   "at": [
-    "#myQuestionsList .calm-q"
-   ],
-   "where": "in Your questions",
-   "own_name": true,
-   "first": {
-    "say": "One of your own earlier messages in this chat. Pressing it closes the list and scrolls the chat to that message, which flashes briefly so you can spot it."
-   }
-  },
   "b1-glad-back": {
    "name": "Back to where you were reading",
    "say": "Returns the chat to the message you were reading when you last left this chat on this device. It goes away by itself after a short while, or once you scroll.",
@@ -14612,16 +14564,16 @@
     "#chatActiveBtn"
    ],
    "name": "Add to Active",
-   "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Once it is in, it says In Active and opens a box to move or change it.",
+   "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Grey while it is not in Active; bright blue with its group's icon once it is, and then a press opens a box to open, move or change it.",
    "guide": [
     "chat-threads"
    ],
    "line": "Keep this chat in your Active list",
    "area": "chat",
-   "where": "in the chat's head, the lightning bolt",
+   "where": "in the chat's head, left of its three dots, the lightning bolt",
    "own_name": true,
    "first": {
-    "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Once it is in, it says In Active and opens a box to move or change it.",
+    "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Grey while it is not in Active; bright blue with its group's icon once it is, and then a press opens a box to open, move or change it.",
     "line": "Keep this chat in your Active list"
    }
   },
@@ -30435,7 +30387,7 @@
    ],
    "line": "See what this chat's money went on",
    "area": "chat",
-   "where": "in the Included content panel"
+   "where": "in What this chat reads"
   },
   "n81-table-sort": {
    "at": [
@@ -33001,6 +32953,21 @@
    "line": "Work out nights, hours or tickets at a price as you type",
    "area": "chat",
    "where": "over the message box, while you type"
+  },
+  "s1-chat-context": {
+   "at": [
+    "#contextBtn"
+   ],
+   "name": "Context",
+   "say": "Opens a panel listing what this chat reads with every message, such as a task's notes and pages or the chat it is a sub-chat of, with switches to leave any out. The small words say what it reads now.",
+   "guide": [
+    "chat-options"
+   ],
+   "first": {
+    "say": "Opens what this chat reads with every message, such as a task's pages or the chat it is a sub-chat of, with switches to leave any out."
+   },
+   "area": "chat",
+   "where": "in Settings, in the message box"
   }
  },
  "aside": {

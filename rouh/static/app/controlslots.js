@@ -770,42 +770,50 @@ function drawHere() {
   frameTell(false);
 }
 
-/* Add to Active, the lightning bolt on the chat's head, where Find in this chat stood until 13 December
-   2026 (the owner: put the Add to Active button in the header where search was, and take it out of the
-   menu; Find went into the chat's three dots). It says whether the chat is in a group already, and in
-   which; lit when it is. */
+/* Add to Active, the same button on a chat's head (`#chatActiveBtn`, left of its three dots), on a run's
+   (`#oneActive`), on one of Rouh's own jobs (`#jobActive`) and on a live space's (`#liveActive`); a task's page
+   draws it alike (`.tk-room`, taskpage.js). Petar, 30 December 2026: "I want it very obvious if a chat or task or
+   run is already in the active. Either gray for non-added and bright blue for added, or maybe we should use the
+   assigned icon since it has it when active?" Both: a grey bolt while it is in no group; filled in the accent's
+   bright blue, with its group's own icon, once it is, so the state is never colour alone. Beside the words
+   "In Active" the icon stands in the bolt's place; with no room for words the bolt stays before it (trial 4654:
+   a speech bubble on blue said "chat", not "Active"). */
 var BOLT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" '
   + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg>';
 
-function activeSay() {
-  var put = $('chatActiveBtn'), bar = $('chatActiveBar');
-  if (!put || !bar) return;
-  var id = CHATS && CHATS.active ? String(CHATS.active) : '';
-  var holder = id ? slotHolding('chat', id) : null;
-  var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
-  // Beside Your questions when that row is shown, rather than a row of its own over it. Hidden or shown
-  // once, and only when that changes: it was shown and hidden again on every look, a change of the page
-  // that woke all its watchers each time (17 December 2026).
-  var myq = $('myQuestions');
-  var hide = !id;
-  if (myq && !myq.hidden) { if (put.parentNode !== myq) myq.insertBefore(put, myq.firstChild); hide = true; }
-  else if (put.parentNode !== bar) bar.appendChild(put);
-  if (bar.hidden !== hide) bar.hidden = hide;
-  if (key === HERE.chat) return;
-  HERE.chat = key;
-  var said = holder ? 'In Active, in ' + (holder.word || slotNow(holder).title) + ': open, change or move it' : 'Add to Active';
-  put.setAttribute('aria-label', said);
-  put.title = said;
-  put.classList.toggle('is-held', !!holder);
-  // In words beside the bolt too: alone, it was taken for a pin (trial 1441).
-  var words = put.querySelector('.cr-active-words');
+/** What the button says and how it looks. @param {HTMLElement} b @param {any} holder the group it is in, or null
+    @param {string} then what a press offers once it is in one */
+function activePaint(b, holder, then) {
+  b.setAttribute('aria-label', holder ? 'In Active, in ' + (holder.word || slotNow(holder).title) + ': ' + then : 'Add to Active');
+  b.classList.toggle('is-held', !!holder);
+  var face = b.querySelector('.cr-active-face'), words = b.querySelector('.cr-active-words');
+  if (face) {
+    face.innerHTML = BOLT;
+    if (holder && holder.emoji) face.appendChild(el('span', 'cr-active-icon', holder.emoji));
+  }
   if (words) words.textContent = holder ? 'In Active' : 'Add to Active';
 }
 
-/* Add to Active on a run's own head (`#oneActive`) and on one of Rouh's own jobs (`#jobActive`). The
-   owner, 16 December 2026: "Is it possible to have a button here 'add to active' and thus an active can
-   take me to the code run. Sometimes some of the features don't have respective chats or tasks." The
-   same box and the same words as the chat's bolt, for the run the head was painted for. */
+/** What a button was last painted for, so it is painted again only when that changes. */
+function activeKey(id, holder) {
+  return id + '|' + (holder ? [holder.id, holder.emoji, holder.word || slotNow(holder).title].join(',') : '');
+}
+
+function activeSay() {
+  var put = $('chatActiveBtn');
+  if (!put) return;
+  var id = CHATS && CHATS.active ? String(CHATS.active) : '';
+  var holder = id ? slotHolding('chat', id) : null;
+  var key = activeKey(id, holder);
+  if (key === HERE.chat) return;
+  HERE.chat = key;
+  put.hidden = !id;
+  activePaint(put, holder, 'open, change or move it');
+}
+
+/* A run's head, for the run it was painted for. The owner, 16 December 2026: "Is it possible to have a button
+   here 'add to active' and thus an active can take me to the code run. Sometimes some of the features don't
+   have respective chats or tasks." */
 var RUN_SAID = /** @type {Record<string, string>} */ ({});
 // And on a live space's head (`#liveActive`, 18 December 2026), for the space open there (`data-space`).
 var RUN_HEADS = ['oneActive', 'jobActive', 'liveActive'];
@@ -816,15 +824,10 @@ function runActiveSay() {
     var kind = b.dataset.space ? 'space' : 'run';
     var id = b.dataset.space || b.dataset.run || '';
     var holder = id ? slotHolding(kind, id) : null;
-    var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
+    var key = activeKey(id, holder);
     if (key === RUN_SAID[bid]) return;
     RUN_SAID[bid] = key;
-    var said = holder ? 'In Active, in ' + (holder.word || slotNow(holder).title) + ': open, change or take it out' : 'Add to Active';
-    b.setAttribute('aria-label', said);
-    b.title = said;
-    b.classList.toggle('is-held', !!holder);
-    var words = b.querySelector('.cr-active-words');
-    if (words) words.textContent = holder ? 'In Active' : 'Add to Active';
+    activePaint(b, holder, 'open, change or take it out');
   });
 }
 window.addEventListener('rouh:room-say', function () { try { runActiveSay(); } catch (err) {} });
@@ -837,49 +840,23 @@ RUN_HEADS.forEach(function (bid) {
 });
 
 (function activeButton() {
-  var tr = $('transcript');
-  if (!tr || !tr.parentNode || $('chatActiveBar')) return;
-  var bar = document.createElement('div');
-  bar.className = 'calm-myq cr-active-bar';
-  bar.id = 'chatActiveBar';
-  bar.hidden = true;
-  var b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'ctl small warm-find-btn cr-active-btn';
-  b.id = 'chatActiveBtn';
-  b.setAttribute('aria-haspopup', 'dialog');
-  b.innerHTML = BOLT;
-  var words = document.createElement('span');
-  words.className = 'cr-active-words';
-  words.setAttribute('aria-hidden', 'true');
-  words.textContent = 'Add to Active';
-  b.appendChild(words);
-  b.setAttribute('aria-label', 'Add to Active');
-  b.title = 'Add to Active';
-  bar.appendChild(b);
-  tr.parentNode.insertBefore(bar, tr);
+  var b = $('chatActiveBtn'), tr = $('transcript');
+  if (!b) return;
   b.addEventListener('click', function () {
     // This chat, the one on screen, even with a run open beside it.
     var id = CHATS && CHATS.active ? String(CHATS.active) : '';
     var chat = id ? chatById(id) : null;
     putOpen(id ? { kind: 'chat', ref: id, title: chat ? threadName(chat) : '' } : null);
   });
-  // At a desk it stands at the right end of the Included content row, wherever the title row above ends;
-  // set on the column.
-  var place = function () {
-    var rs = $('readingStrip');
-    if (rs) /** @type {HTMLElement} */ (bar.parentNode).style.setProperty('--strip-top', rs.offsetTop + 'px');
-  };
+  // Another chat on screen: said for it at once, and looked at again as its messages are drawn.
+  var say = function () { try { activeSay(); } catch (err) {} };
+  document.addEventListener('rouh:chat-opened', function () { window.setTimeout(say, 0); });
   var later = 0;
-  new MutationObserver(function () {
+  if (tr) new MutationObserver(function () {
     window.clearTimeout(later);
-    later = window.setTimeout(function () { HERE.chat = ''; activeSay(); place(); }, 300);
+    later = window.setTimeout(say, 300);
   }).observe(tr, { childList: true });
-  if (typeof ResizeObserver === 'function') {
-    var rs = $('readingStrip');
-    if (rs) new ResizeObserver(place).observe(rs);
-  }
-  window.setTimeout(function () { activeSay(); place(); }, 900);
+  window.setTimeout(say, 900);
 })();
 
 /** What the task page in the frame is held in: its own folder '' and each subtask's under it. */

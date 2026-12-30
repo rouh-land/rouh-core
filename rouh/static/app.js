@@ -66,7 +66,7 @@
  *                           the morning brief's one thing; outside the chain,
  *                           and needs only app/helpers.js
  *   app/reading.js          Chat Options: the sliders beside the model, its panel
- *                           and the strip under the chat's head; outside the chain
+ *                           and Context in Settings; outside the chain
  *   app/freechat.js         Free Chat: the link beside the eye, a free chat's strip,
  *                           its list and its options (rouh/freechat.py); outside the
  *                           chain, imported after app/reading.js
