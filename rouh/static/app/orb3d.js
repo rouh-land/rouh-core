@@ -26,15 +26,6 @@
  *   finished      fades smoothly with brief flashes, holds, goes to a grey
  *                 trace, and is gone (178-02's lifecycle, its timings)
  *
- * Since 30 December 2026 the branches grow in the living shape ("living" in
- * the rules): each level its own kind of growth, forks that bud out of their
- * parent, curling tips with fine hairs, a slow sway and a soft light that
- * travels out along running work. What a branch, a colour, the dashes and a
- * fade mean is untouched, and every hair belongs to the branch it grows on:
- * pointing at one answers with that branch. The switch
- * `orb_living_tentacles` (data-living on the canvas) turns it off, and then
- * everything is drawn exactly as before.
- *
  * app/orb.js still owns everything around the picture - where the circle
  * sits, the rings, the numbers, the cards and the tips - and the work tree
  * itself. It asks this module to draw (`orb3dFrame`) and what is under a
@@ -235,9 +226,6 @@ var growth = 0;               // the growth clock, in seconds, sped up by Growth
 var size = { w: 0, h: 0, ratio: 0, state: '' };
 var dirty = true, lastRender = -1e9, lastMode = '', viewTween = null, slowMo = false;
 var userMoved = false;
-var LIVING = null;            // the rules' "living" part while its switch is on
-// One clock and one strength for the sway of every branch, so the tree moves as one body.
-var swayU = { uTime: { value: 0 }, uSway: { value: 0 }, uPx: { value: 0 } };
 
 function colourOf(key) {
   return new T.Color(RULES.palette[key] || RULES.palette.other);
@@ -252,7 +240,6 @@ function colourOf(key) {
    in the vertex shader, so the tip can travel along the curve while the grown
    part stays where it is and thickens. */
 function glass(colour, kind, u) {
-  var L = u ? LIVING : null;
   var G = RULES.glass, P = RULES.path, rim = kind === 'tube' ? G.rim : null;
   var m = new T.MeshPhysicalMaterial();
   m.color.copy(colour);
@@ -275,29 +262,24 @@ function glass(colour, kind, u) {
     if (u) {
       for (var name in u) shader.uniforms[name] = u[name];
       shader.vertexShader =
-        (L ? SWAY_GLSL + 'uniform float uReveal;\n' + 'attribute float orbHair; varying float vOrbHair; uniform float uPx, uHairs; uniform vec3 uTaper; uniform vec2 uCollar;\n' : '') +
         'attribute vec3 orbCenter; attribute float orbArc; attribute float orbR;\n' +
         'uniform float uAge, uGrow, uThicken, uThickness, uLen;\n' +
         'varying float vOrbArc;\n' +
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n' +
           ' float orbU = clamp(orbArc / max(uLen, 0.0001), 0.0, 1.0);\n' +
-          (L ? ' float orbTaper = mix((pow(1.0 - orbU, uTaper.x) * uTaper.y + uTaper.z) * (1.0 + uCollar.x * exp(-orbArc * uCollar.y)), 1.0, orbHair);\n'
-            : ' float orbTaper = pow(1.0 - orbU, ' + P.taperPower.toFixed(3) + ') * ' + P.taperScale.toFixed(3) +
-          ' + ' + P.taperFloor.toFixed(3) + ';\n') +
+          ' float orbTaper = pow(1.0 - orbU, ' + P.taperPower.toFixed(3) + ') * ' + P.taperScale.toFixed(3) +
+          ' + ' + P.taperFloor.toFixed(3) + ';\n' +
           ' float orbMature = smoothstep(0.0, uThicken, uAge - orbArc * uGrow);\n' +
           ' float orbRad = orbR * orbTaper * uThickness * (' + RULES.growth.seedRadius.toFixed(3) +
           ' + ' + (1 - RULES.growth.seedRadius).toFixed(3) + ' * orbMature);\n' +
-          (L ? ' orbRad = max(orbRad, uPx * -(modelViewMatrix * vec4(orbCenter, 1.0)).z * step(orbArc, uReveal));\n' +
-            ' orbRad *= mix(1.0, uHairs, orbHair); vOrbHair = orbHair;\n' : '') +
           ' transformed = orbCenter + normal * orbRad;\n' +
-          (L ? ' transformed += orbSway(orbCenter);\n' : '') +
           ' vOrbArc = orbArc;');
       shader.fragmentShader =
-        'uniform float uReveal, uDash; varying float vOrbArc;\n' + (L ? 'uniform float uPulse, uTime, uPhase, uRoot; varying float vOrbHair;\n' : '') +
+        'uniform float uReveal, uDash; varying float vOrbArc;\n' +
         shader.fragmentShader.replace('#include <clipping_planes_fragment>',
           '#include <clipping_planes_fragment>\n if (vOrbArc > uReveal) discard;\n' +
-          ' if (uDash > 0.0 && mod(vOrbArc * uDash, 2.0) > ' + (L ? '1.3' : '1.1') + ') discard;');
+          ' if (uDash > 0.0 && mod(vOrbArc * uDash, 2.0) > 1.1) discard;');
     }
     if (rim) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
@@ -306,13 +288,8 @@ function glass(colour, kind, u) {
         '  vec3 tint = diffuseColor.rgb;\n' +
         '  tint = mix(tint, vec3(max(max(tint.r, tint.g), tint.b)), 0.10);\n' +
         '  float alive = min(1.0, max(max(totalEmissiveRadiance.r, totalEmissiveRadiance.g), totalEmissiveRadiance.b));\n' +
-        (L ? '  float beat = fract(uTime * ' + (1 / L.pulse.every).toFixed(4) + ' + uPhase - vOrbArc * 0.55) - 0.5;\n' +
-          '  float light = uPulse * exp(-beat * beat / ' + (L.pulse.width * L.pulse.width / 2).toFixed(5) + ');\n' +
-          '  band *= 0.8 + light;\n  outgoingLight += tint * light * 0.35;\n' : '') +
         '  outgoingLight += tint * band * ' + rim.highlight.toFixed(3) + ' * orbEdge * alive;\n' +
-        '  float profile = mix(' + (L ? L.bodyAlpha : rim.centerAlpha).toFixed(3) + ', ' + rim.rimAlpha.toFixed(3) + ', edge);\n' +
-        // A child shows from its parent's surface out, never as a band of its colour across the parent.
-        (L ? '  profile = mix(profile, 0.62, vOrbHair) * clamp((vOrbArc - 0.45 * uRoot) / max(0.55 * uRoot, 0.0001), 0.0, 1.0);\n' : '') +
+        '  float profile = mix(' + rim.centerAlpha.toFixed(3) + ', ' + rim.rimAlpha.toFixed(3) + ', edge);\n' +
         '  diffuseColor.a = opacity * profile / ' + G.alpha.toFixed(3) + ';\n' +
         '  #include <opaque_fragment>');
     }
@@ -321,31 +298,8 @@ function glass(colour, kind, u) {
       '  outgoingLight = sRGBTransferOETF(vec4(outgoingLight, 1.0)).rgb;\n' +
       '  #include <opaque_fragment>');
   };
-  m.customProgramCacheKey = function () { return 'rouh-orb3d-' + kind + (u ? L ? '-living' : '-grown' : ''); };
+  m.customProgramCacheKey = function () { return 'rouh-orb3d-' + kind + (u ? '-grown' : ''); };
   return m;
-}
-
-/* The sway: one slow, smooth push of the space the whole tree stands in,
-   nothing at the core and most at the far tips. A child stands in the same
-   space as its parent, so a fork can never come apart. The same sum in the
-   shader and here, so a name and a pointer find a tip where it is drawn. */
-var SWAY_GLSL =
-  'uniform float uTime, uSway;\n' +
-  'vec3 orbSway(vec3 p) {\n' +
-  '  float k = uSway * smoothstep(0.04, 1.0, length(p));\n' +
-  '  return k * vec3(sin(uTime * 0.62 + p.y * 3.1 + p.z * 2.0), 0.7 * sin(uTime * 0.51 + p.x * 2.7 + 1.3),\n' +
-  '                  sin(uTime * 0.44 + p.x * 2.3 + p.y * 1.9 + 2.0));\n' +
-  '}\n';
-
-function swayed(p) {
-  var s = swayU.uSway.value;
-  if (!s) return p;
-  var t = swayU.uTime.value, k = s * T.MathUtils.smoothstep(p.length(), 0.04, 1);
-  var x = p.x, y = p.y, z = p.z;
-  p.x += k * Math.sin(t * 0.62 + y * 3.1 + z * 2.0);
-  p.y += k * 0.7 * Math.sin(t * 0.51 + x * 2.7 + 1.3);
-  p.z += k * Math.sin(t * 0.44 + x * 2.3 + y * 1.9 + 2.0);
-  return p;
 }
 
 /* A tube's geometry: its centre line, smoothed, at even steps along its
@@ -353,10 +307,9 @@ function swayed(p) {
    shader puts each vertex at its centre plus its direction times the radius,
    so the same geometry is the thin seed, the grown tube, the thicker one a
    slider asks for, and - drawn with another material - the nerve inside. */
-var SEGMENTS = 32, TUBE_SIDES = 8;
+var SEGMENTS = 32, SIDES = 8;
 
 function tubeGeometry(path) {
-  var SIDES = path.sides || TUBE_SIDES;
   var curve = new T.CatmullRomCurve3(path.pts, false, 'centripetal');
   var frames = curve.computeFrenetFrames(SEGMENTS, false);
   var n = (SEGMENTS + 1) * SIDES + 1;
@@ -400,103 +353,8 @@ function tubeGeometry(path) {
   g.setAttribute('orbArc', new T.BufferAttribute(arc, 1));
   g.setAttribute('orbR', new T.BufferAttribute(rad, 1));
   g.setIndex(index);
-  if (path.hairs) g = withHairs(g, path, centres, frames);
   g.computeBoundingSphere();
-  return { geometry: g, centres: centres, tangents: frames.tangents, normals: frames.normals, length: curve.getLength() };
-}
-
-/* The finest level: hairs near the end of a branch, in the branch's own
-   geometry, so they cost no drawing call, take its colour, its dashes and its
-   fade, and are never a thing of their own. Each appears as the tip passes
-   it, so a call that ran longer has more. */
-var HAIR_STEPS = 7, HAIR_SIDES = 4;
-
-function withHairs(g, path, centres, frames) {
-  var H = path.hairs, per = (HAIR_STEPS + 1) * HAIR_SIDES, base = g.attributes.position.count;
-  var n = base + H.length * per, out = new T.BufferGeometry(), index = Array.from(g.index.array), k = base;
-  var arrays = {};
-  var kinds = /** @type {[string, number][]} */ ([['position', 3], ['normal', 3], ['orbCenter', 3], ['orbArc', 1], ['orbR', 1]]);
-  kinds.forEach(function (a) {
-    arrays[a[0]] = new Float32Array(n * a[1]);
-    arrays[a[0]].set(g.attributes[a[0]].array);
-  });
-  var hair = new Float32Array(n);
-  H.forEach(function (h) {
-    var at = Math.round(h.at * SEGMENTS), p = centres[at].clone(), head = frames.tangents[at].clone().normalize();
-    var side = frames.normals[at].clone().multiplyScalar(Math.cos(h.round)).addScaledVector(frames.binormals[at], Math.sin(h.round)).normalize();
-    var axis = head.clone().cross(side).normalize(), step = h.length / HAIR_STEPS;
-    for (var i = 0; i <= HAIR_STEPS; i++) {
-      var u = i / HAIR_STEPS, r = h.radius * (1 - 0.8 * u) * (1 + 1.6 * Math.exp(-u * 9));
-      var a = axis.clone().cross(head).normalize();
-      for (var j = 0; j < HAIR_SIDES; j++) {
-        var q = j / HAIR_SIDES * Math.PI * 2, d = a.clone().multiplyScalar(Math.cos(q)).addScaledVector(axis, Math.sin(q));
-        [[arrays.position, p], [arrays.normal, d], [arrays.orbCenter, p]].forEach(function (v) {
-          v[0][k * 3] = v[1].x; v[0][k * 3 + 1] = v[1].y; v[0][k * 3 + 2] = v[1].z;
-        });
-        arrays.orbArc[k] = h.at + u * h.span; arrays.orbR[k] = r; hair[k] = 1;
-        if (i < HAIR_STEPS) {
-          var a0 = k, a1 = k - j + (j + 1) % HAIR_SIDES;
-          index.push(a0, a0 + HAIR_SIDES, a1, a1, a0 + HAIR_SIDES, a1 + HAIR_SIDES);
-        }
-        k++;
-      }
-      head.applyAxisAngle(axis, h.lean * (i < 3 ? 0.3 : 0.02) + h.curl / HAIR_STEPS).normalize();
-      p = p.clone().addScaledVector(head, step);
-    }
-  });
-  for (var name in arrays) out.setAttribute(name, new T.BufferAttribute(arrays[name], arrays[name].length / n));
-  out.setAttribute('orbHair', new T.BufferAttribute(hair, 1));
-  out.setIndex(index);
-  g.dispose();
-  return out;
-}
-
-/* The living shape's centre line, walked a step at a time like something
-   growing: it leaves the way its parent runs, turns to its own direction over
-   the first part, wanders in slow waves, and curls over at its end.
-   projector-orb.js has the same walk, number for number. */
-function livingPath(rng, K, origin, tangent, d, length, radius) {
-  var R = rng.R, n = LIVING.steps, step = length / n;
-  var Z = new T.Vector3(0, 0, 1), Y = new T.Vector3(0, 1, 0);
-  var side = d.clone().cross(Math.abs(d.z) < 0.9 ? Z : Y).normalize(), up = d.clone().cross(side).normalize();
-  var p1 = R(0, Math.PI * 2), p2 = R(0, Math.PI * 2), f1 = R(3.6, 5.4), f2 = R(2.6, 4.4);
-  var curl = R(K.curl[0], K.curl[1]) * (rng.next() < 0.5 ? -1 : 1), roll = R(-0.6, 0.6);
-  var axis = up.clone().multiplyScalar(Math.cos(roll)).addScaledVector(side, Math.sin(roll)).normalize();
-  var p = origin.clone(), pts = [p.clone()], h = new T.Vector3();
-  for (var i = 0; i < n; i++) {
-    var t = (i + 0.5) / n, bud = K.turn ? T.MathUtils.smoothstep(t, 0, K.turn) : 1;
-    var a = K.wander * (Math.sin(t * f1 + p1) - (1 - t) * Math.sin(p1)), b = 0.6 * K.wander * (Math.sin(t * f2 + p2) - (1 - t) * Math.sin(p2));
-    h.copy(d).addScaledVector(side, a).addScaledVector(up, b);
-    if (bud < 1) h.multiplyScalar(bud).addScaledVector(tangent, 1 - bud);
-    h.normalize();
-    var c = Math.max(0, (t - K.curlFrom) / (1 - K.curlFrom));
-    if (c > 0) h.applyAxisAngle(axis, curl * c * c);
-    p.addScaledVector(h, step);
-    pts.push(p.clone());
-  }
-  var hairs = [], many = K.hairs[0], phase = R(0, 1);
-  for (var j = 0; j < many; j++) {
-    var at = K.hairs[1] + (1 - K.hairs[1] - 0.03) * (j + R(0.15, 0.85)) / many;
-    hairs.push({ at: at, round: (j * 2.4 + phase * 6.283), length: length * K.hairs[2] * R(0.6, 1.15) * (1.15 - 0.4 * (at - K.hairs[1]) / (1 - K.hairs[1])),
-                 radius: Math.min(LIVING.hairRadius, radius * 0.22), lean: R(0.7, 1.15), curl: R(-0.9, 0.5), span: 0.03 });
-  }
-  return { pts: pts, radius: radius, wob: function (u) { return 1 + 0.07 * Math.sin(u * 9 + p1); }, hairs: hairs, sides: K.sides };
-}
-
-// A fork for a new child: of a few places of its own, the one with the most
-// room between those already growing there, so no two leave from one spot.
-function livingFork(rng, parent, lo, hi) {
-  var best = null, bestScore = -1;
-  for (var c = 0; c < 6; c++) {
-    var f = rng.R(lo, hi), a = rng.R(0, Math.PI * 2), score = 9;
-    for (var i = 0; i < parent.forks.length; i++) {
-      var o = parent.forks[i], turn = Math.abs(Math.atan2(Math.sin(a - o[1]), Math.cos(a - o[1])));
-      score = Math.min(score, Math.abs(f - o[0]) * 4 + turn * 0.35);
-    }
-    if (score > bestScore) { bestScore = score; best = [f, a]; }
-  }
-  parent.forks.push(best);
-  return best;
+  return { geometry: g, centres: centres, tangents: frames.tangents, length: curve.getLength() };
 }
 
 /* One branch's centre line, by build_orb.py's own rule (`path` there): out
@@ -595,28 +453,7 @@ function makeRecord(n, parent, tnow) {
       radius = Math.min(A.radius * Math.pow(A.radiusFalloff, depth - 1), parent.radius * A.childRadiusOfParent);
     }
   }
-  var K = LIVING && (role === 'twig' ? LIVING.twig : depth > 1 ? LIVING.helper : LIVING.job);
-  if (K) {
-    var collar = K.collar[0], root = 0;
-    radius = K.radius * (depth > 2 ? Math.pow(LIVING.twigFalloff, depth - 2) : 1);
-    if (parent) {
-      var spot = livingFork(rng, parent, K.fork[0], K.fork[1]);
-      fork = spot[0];
-      // Never wider than the parent is right there: a thin end carries thin children.
-      var PK = parent.depth > 1 ? LIVING.helper : LIVING.job, here = parent.radius * (Math.pow(1 - fork, PK.taper[0]) * PK.taper[1] + PK.taper[2]);
-      radius = Math.min(radius, Math.max(LIVING.leastRadius, here * 0.62));
-      collar = Math.max(0, Math.min(collar, here * 1.02 / radius - 1));
-      root = here / length;
-      var on = Math.round(fork * SEGMENTS), along = parent.tangents[on].clone().normalize();
-      origin = parent.centres[on].clone();
-      // Out to its own side of the parent, flattened toward the screen like the whole tree is.
-      var nz = parent.normals[on], away = nz.clone().multiplyScalar(Math.cos(spot[1])).addScaledVector(along.clone().cross(nz), Math.sin(spot[1]));
-      away.z *= A.zSquash; away.normalize();
-      var open = rng.R(K.open[0], K.open[1]);
-      dir = along.clone().multiplyScalar(Math.cos(open)).addScaledVector(away, Math.sin(open)).normalize();
-    }
-  }
-  var path = K ? livingPath(rng, K, origin, parent ? along : dir, dir, length, radius) : branchPath(rng, origin, dir, length, radius);
+  var path = branchPath(rng, origin, dir, length, radius);
   var tube = tubeGeometry(path);
   var colour = colourOf(role === 'self' ? 'self' : role === 'twig' ? 'other' : 'agent');
   var u = {
@@ -627,11 +464,6 @@ function makeRecord(n, parent, tnow) {
     uAge: u.uAge, uGrow: u.uGrow, uThicken: u.uThicken, uThickness: { value: RULES.glass.nerve.radius },
     uLen: u.uLen, uReveal: u.uReveal, uDash: { value: 0 }
   };
-  if (K) {
-    var more = { uTaper: { value: new T.Vector3().fromArray(K.taper) }, uCollar: { value: new T.Vector2(collar, length / (radius * K.collar[1])) },
-                 uPulse: { value: 0 }, uPhase: { value: rng.next() }, uHairs: { value: 1 }, uRoot: { value: root }, uTime: swayU.uTime, uSway: swayU.uSway, uPx: swayU.uPx };
-    Object.assign(u, more); Object.assign(un, more);
-  }
   var mat = glass(colour, 'tube', u), nmat = glass(colour, 'nerve', un);
   var mesh = new T.Mesh(tube.geometry, mat), nerve = new T.Mesh(tube.geometry, nmat);
   mesh.frustumCulled = false; nerve.frustumCulled = false;
@@ -644,7 +476,7 @@ function makeRecord(n, parent, tnow) {
   if (parent && !seenLate) born = Math.max(born, parent.born + RULES.growth.tipSeconds * fork);
   var r = {
     id: n.id, node: n, role: role, depth: depth, parent: parent ? parent.id : null, dir: dir.clone(),
-    centres: tube.centres, tangents: tube.tangents, normals: tube.normals, forks: [], length: length, worldLength: tube.length, radius: radius,
+    centres: tube.centres, tangents: tube.tangents, length: length, worldLength: tube.length, radius: radius,
     fork: fork, mesh: mesh, nerve: nerve, mat: mat, nmat: nmat, u: u, un: un, colour: colour,
     born: born, finished: 0, blink: null, life: null, seen: 0, removed: false, reveal: -1, key: ''
   };
@@ -698,10 +530,10 @@ function updateRecord(r, n, tnow, t, mode) {
   // The small circle is 66 px across: there the tubes are drawn thicker and
   // more solid, or a branch would be a pixel of see-through glass.
   var small = mode !== 'open';
-  var thick = prefs.thickness * (mode === 'corner' ? LIVING ? 2.6 : 4 : mode === 'menu' ? LIVING ? 1.5 : 2 : 1);
+  var thick = prefs.thickness * (mode === 'corner' ? 4 : mode === 'menu' ? 2 : 1);
   r.u.uThickness.value = thick;
   r.un.uThickness.value = thick * G.nerve.radius;
-  r.u.uDash.value = waiting ? r.worldLength * (mode === 'open' ? LIVING ? LIVING.dash : 160 : 45) : 0;
+  r.u.uDash.value = waiting ? r.worldLength * (mode === 'open' ? 160 : 45) : 0;
 
   var key = life && life.state === 'ghost' ? 'ghost' : waiting ? 'wait' : kind;
   var col = key === 'ghost' ? GHOST : key === 'wait' ? WAIT : colourOf(kind);
@@ -725,8 +557,7 @@ function updateRecord(r, n, tnow, t, mode) {
     emission = G.emission * (slowMo ? 1.6 : 1.3 + 0.7 * Math.sin(t * 2.3));
     if (!slowMo) moving = true;
   }
-  // The living shape's branches are wider at the core: what waits for the person stays the most solid of them.
-  r.mat.opacity = Math.min(1, G.alpha * alpha * (small ? 2.6 : LIVING && waiting ? 1.9 : 1));
+  r.mat.opacity = Math.min(1, G.alpha * alpha * (small ? 2.6 : 1));
   r.mat.emissiveIntensity = emission;
   r.nmat.opacity = G.nerve.alpha * alpha;
   r.nmat.emissiveIntensity = nerveEmission;
@@ -734,11 +565,6 @@ function updateRecord(r, n, tnow, t, mode) {
   r.mesh.visible = reveal > 0;
   r.nerve.visible = reveal > 0 && prefs.nerve;
   r.waiting = waiting;
-  // Only running work has hairs: a dashed branch is bare, so the dashes read; a finished one draws them in; and
-  // in the small circle a hair is only noise.
-  if (r.u.uHairs) r.u.uHairs.value = waiting || small ? 0 : life ? Math.max(0, 1 - (tnow - r.finished) / 2500) : 1;
-  // The light that travels out along a branch says it is running, and nothing else has it.
-  if (r.u.uPulse) r.u.uPulse.value = life || waiting || small || slowMo ? 0 : LIVING.pulse.light;
   return moving ? 'moving' : 'still';
 }
 
@@ -791,8 +617,6 @@ function reach() {
     if (r.reveal <= 0) return;
     var at = r.centres[Math.min(SEGMENTS, Math.round(r.reveal * SEGMENTS))];
     far = Math.max(far, at.length() + 0.04);
-    // A tentacle that curls over reaches further on its way than at its tip.
-    if (LIVING && r.role !== 'twig') far = Math.max(far, r.centres[Math.min(SEGMENTS, Math.round(r.reveal * SEGMENTS * 0.75))].length() + 0.06);
   });
   return far;
 }
@@ -910,7 +734,7 @@ function paintLabels(mode) {
     el.className = 'orb3d-wait' + (mode === 'open' ? '' : ' small');
     if (!el.firstChild) el.innerHTML = '<i></i><b>NEEDS YOU</b>';
     var tip = r.centres[Math.min(SEGMENTS, Math.round(r.reveal * SEGMENTS))];
-    swayed(DPOS.copy(tip)).applyMatrix4(group.matrixWorld).project(camera);
+    DPOS.copy(tip).applyMatrix4(group.matrixWorld).project(camera);
     var x = (DPOS.x + 1) / 2 * rect.w, y = (1 - DPOS.y) / 2 * rect.h;
     // The words go on whichever side of the square has room for them, so
     // they are never cut off at the edge of a phone.
@@ -937,7 +761,7 @@ function paintNames(mode) {
     REC.forEach(function (r) {
       if (r.depth !== 1 || r.role !== 'branch' || r.reveal <= 0) return;
       var tip = r.centres[Math.min(SEGMENTS, Math.round(r.reveal * SEGMENTS))];
-      swayed(DPOS.copy(tip)).applyMatrix4(group.matrixWorld).project(camera);
+      DPOS.copy(tip).applyMatrix4(group.matrixWorld).project(camera);
       if (DPOS.z > 1) return;
       var text = String(O3.nameOf(r.node) || '').replace(/\s+/g, ' ').trim();
       if (!text) return;
@@ -1010,12 +834,6 @@ function orb3dFrame(v) {
     scene.background = voidColour(mode === 'corner' ? '--orb-disc' : '--void');
   }
   resize(v.w, v.h, mode);
-  // Only the open orb sways: the small circle is drawn a few times a second, and still costs a phone nothing.
-  if (LIVING) {
-    swayU.uTime.value = (swayU.uTime.value + dt) % 6283.1853;
-    swayU.uPx.value = LIVING.leastPixels * 2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, v.h * size.ratio);
-    swayU.uSway.value = mode === 'open' && !slowMo ? LIVING.sway : 0;
-  }
   var moving = sync(v);
   // The slow turn alone (4 degrees a second) is drawn five times a second in the small circle and the row:
   // fifteen times a second it cost a phone half of its time with nothing else happening, a step too small
@@ -1059,7 +877,7 @@ var CORE_HOLD = 16, CORE_RADIUS = 34;
 var PV = null;
 
 function screenOf(p, rect) {
-  swayed(PV.copy(p)).applyMatrix4(group.matrixWorld).project(camera);
+  PV.copy(p).applyMatrix4(group.matrixWorld).project(camera);
   return { x: rect.left + (PV.x + 1) / 2 * rect.width, y: rect.top + (1 - PV.y) / 2 * rect.height, z: PV.z };
 }
 
@@ -1238,7 +1056,6 @@ async function orb3dStart(cv, hooks) {
     RULES = got[6];
     DEFAULTS = RULES.defaults; LIMITS = RULES.limits;
     loadPrefs();
-    LIVING = cv.getAttribute('data-living') === '1' && RULES.living || null;
     O3.kindOf = hooks.kindOf;
     O3.nameOf = hooks.nameOf || function (n) { return n.label || ''; };
     slowMo = !!hooks.slowMo;

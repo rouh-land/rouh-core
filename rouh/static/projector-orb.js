@@ -20,10 +20,6 @@
  *                 tube's surface, and the bloom pass (a glow drawn round each line stands in for it).
  *   added         each job's short name at its tip, large, for a room (`short`); NEEDS YOU at a waiting one.
  *
- * Since 30 December 2026 the living shape is ported too (`living` in the rules, on when the feed says so): the
- * same walk, forks, widths and hairs from the same numbers. Not its sway nor its travelling light: every branch
- * would be worked out again each frame, which the Pi 3 cannot spare; the slow turn moves it.
- *
  * While a card is up over it, the orb moves to the corner and draws a third as often; it comes back when the
  * card goes. `ProjectorOrb.stats()` says how fast it draws.
  *
@@ -48,13 +44,6 @@
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
   function smoothstep(e0, e1, x) { var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
-
-  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-  // A vector turned about an axis (three.js's applyAxisAngle).
-  function turned(a, axis, ang) {
-    var c = Math.cos(ang), s = Math.sin(ang);
-    return add(add(scale(a, c), cross(axis, a), s), axis, dot(axis, a) * (1 - c));
-  }
 
   // --- the same seeded numbers as app/orb3d.js -------------------------------------------------------
   function hashId(s) {
@@ -122,7 +111,7 @@
     opts = opts || {};
     var g = canvas.getContext('2d', { alpha: false });
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var RULES = null, PAL = {}, D = null, LIVING = null, livingOn = false;
+    var RULES = null, PAL = {}, D = null;
     var REC = new Map();
     var tree = null, skew = 0, stamp = 0, frameNo = 0;
     var W = 0, H = 0, cornerT = 0, cornerOn = false, reserve = 0, reserveNow = 0;
@@ -172,8 +161,6 @@
       RULES = r;
       settle();
       for (var k in r.palette) PAL[k] = hexRgb(r.palette[k]);
-      LIVING = livingOn && r.living || null;
-      REC.clear();
       stats.rules = true;
     }
     function fetchRules() {
@@ -239,69 +226,6 @@
       var tans = out.map(function (p, i2) { return norm(add(out[Math.min(SEGMENTS, i2 + 1)], out[Math.max(0, i2 - 1)], -1)); });
       return { centres: out, tangents: tans, length: total };
     }
-    // The living shape, from app/orb3d.js: livingPath, its frames as three.js works them out, and livingFork.
-    function livingPath(rng, K, origin, tangent, d, length, radius) {
-      var R = rng.R, n = LIVING.steps, step = length / n;
-      var side = norm(cross(d, Math.abs(d[2]) < 0.9 ? v(0, 0, 1) : v(0, 1, 0))), up = norm(cross(d, side));
-      var p1 = R(0, Math.PI * 2), p2 = R(0, Math.PI * 2), f1 = R(3.6, 5.4), f2 = R(2.6, 4.4);
-      var curl = R(K.curl[0], K.curl[1]) * (rng.next() < 0.5 ? -1 : 1), roll = R(-0.6, 0.6);
-      var axis = norm(add(scale(up, Math.cos(roll)), side, Math.sin(roll)));
-      var p = origin.slice(), pts = [p];
-      for (var i = 0; i < n; i++) {
-        var t = (i + 0.5) / n, bud = K.turn ? smoothstep(0, K.turn, t) : 1;
-        var a = K.wander * (Math.sin(t * f1 + p1) - (1 - t) * Math.sin(p1)), b = 0.6 * K.wander * (Math.sin(t * f2 + p2) - (1 - t) * Math.sin(p2));
-        var h = add(add(d, side, a), up, b);
-        if (bud < 1) h = add(scale(h, bud), tangent, 1 - bud);
-        h = norm(h);
-        var c = Math.max(0, (t - K.curlFrom) / (1 - K.curlFrom));
-        if (c > 0) h = turned(h, axis, curl * c * c);
-        p = add(p, h, step);
-        pts.push(p);
-      }
-      var hairs = [], many = K.hairs[0], phase = R(0, 1);
-      for (var j = 0; j < many; j++) {
-        var at = K.hairs[1] + (1 - K.hairs[1] - 0.03) * (j + R(0.15, 0.85)) / many;
-        hairs.push({ at: at, round: j * 2.4 + phase * 6.283, length: length * K.hairs[2] * R(0.6, 1.15) * (1.15 - 0.4 * (at - K.hairs[1]) / (1 - K.hairs[1])),
-                     lean: R(0.7, 1.15), curl: R(-0.9, 0.5) });
-      }
-      return { pts: pts, radius: radius, wob: function (u) { return 1 + 0.07 * Math.sin(u * 9 + p1); }, hairs: hairs };
-    }
-    function normalsAlong(tans) {
-      var t = tans[0], ax = Math.abs(t[0]), ay = Math.abs(t[1]), az = Math.abs(t[2]);
-      var least = az <= Math.min(ax, ay) ? v(0, 0, 1) : ay <= ax ? v(0, 1, 0) : v(1, 0, 0);
-      var out = [cross(t, norm(cross(t, least)))];
-      for (var i = 1; i < tans.length; i++) {
-        var w = cross(tans[i - 1], tans[i]);
-        out.push(len(w) > 1e-9 ? turned(out[i - 1], norm(w), Math.acos(Math.max(-1, Math.min(1, dot(tans[i - 1], tans[i]))))) : out[i - 1]);
-      }
-      return out;
-    }
-    function hairLines(hairs, line, normals) {
-      return hairs.map(function (h) {
-        var on = Math.round(h.at * SEGMENTS), p = line.centres[on], head = line.tangents[on], nn = normals[on];
-        var side = norm(add(scale(nn, Math.cos(h.round)), cross(head, nn), Math.sin(h.round))), axis = norm(cross(head, side));
-        var pts = [p];
-        for (var i = 0; i < 7; i++) {
-          head = norm(turned(head, axis, h.lean * (i < 3 ? 0.3 : 0.02) + h.curl / 7));
-          p = add(p, head, h.length / 7);
-          if (i % 2 || i === 6) pts.push(p);
-        }
-        return { at: h.at, pts: pts };
-      });
-    }
-    function livingFork(rng, parent, lo, hi) {
-      var best = null, bestScore = -1;
-      for (var c = 0; c < 6; c++) {
-        var f = rng.R(lo, hi), a = rng.R(0, Math.PI * 2), score = 9;
-        for (var i = 0; i < parent.forks.length; i++) {
-          var o = parent.forks[i], turn = Math.abs(Math.atan2(Math.sin(a - o[1]), Math.cos(a - o[1])));
-          score = Math.min(score, Math.abs(f - o[0]) * 4 + turn * 0.35);
-        }
-        if (score > bestScore) { bestScore = score; best = [f, a]; }
-      }
-      parent.forks.push(best);
-      return best;
-    }
     function jobDirection(rng) {
       var A = RULES.agent, best = null, bestScore = -1, taken = [];
       REC.forEach(function (r) { if (r.depth === 1 && !r.removed) taken.push(r.dir); });
@@ -347,28 +271,8 @@
           radius = Math.min(A.radius * Math.pow(A.radiusFalloff, depth - 1), parent.radius * A.childRadiusOfParent);
         }
       }
-      var K = LIVING && (role === 'twig' ? LIVING.twig : depth > 1 ? LIVING.helper : LIVING.job), along = dir, collar = 0;
-      if (K) {
-        collar = K.collar[0];
-        radius = K.radius * (depth > 2 ? Math.pow(LIVING.twigFalloff, depth - 2) : 1);
-        if (parent) {
-          var spot = livingFork(rng, parent, K.fork[0], K.fork[1]);
-          fork = spot[0];
-          var PK = parent.depth > 1 ? LIVING.helper : LIVING.job, here = parent.radius * (Math.pow(1 - fork, PK.taper[0]) * PK.taper[1] + PK.taper[2]);
-          radius = Math.min(radius, Math.max(LIVING.leastRadius, here * 0.62));
-          collar = Math.max(0, Math.min(collar, here * 1.02 / radius - 1));
-          var on = Math.round(fork * SEGMENTS), nz = parent.normals[on];
-          along = norm(parent.tangents[on]);
-          origin = parent.centres[on].slice();
-          var away = add(scale(nz, Math.cos(spot[1])), cross(along, nz), Math.sin(spot[1]));
-          away[2] *= A.zSquash; away = norm(away);
-          var open = rng.R(K.open[0], K.open[1]);
-          dir = norm(add(scale(along, Math.cos(open)), away, Math.sin(open)));
-        }
-      }
-      var path = K ? livingPath(rng, K, origin, along, dir, length, radius) : branchPath(rng, origin, dir, length, radius);
+      var path = branchPath(rng, origin, dir, length, radius);
       var line = centreLine(path.pts);
-      var normals = K ? normalsAlong(line.tangents) : null;
       var seenLate = n.opened && tnow - n.opened > 2500;
       var born = seenLate ? growth - 60 : growth;
       if (parent && !seenLate) born = Math.max(born, parent.born + RULES.growth.tipSeconds * fork);
@@ -376,8 +280,6 @@
       for (var i = 0; i <= SEGMENTS; i++) wob.push(path.wob(i / SEGMENTS));
       var r = { id: n.id, node: n, role: role, depth: depth, dir: dir,
                 centres: line.centres, tangents: line.tangents, length: length, radius: path.radius, wob: wob,
-                K: K, normals: normals, forks: [], collar: K ? [collar, length / (radius * K.collar[1])] : null,
-                hairs: K && role !== 'twig' ? hairLines(path.hairs, line, normals) : null,
                 fork: fork, born: born, finished: 0, life: null, seen: 0, removed: false, reveal: -1 };
       REC.set(n.id, r);
       return r;
@@ -613,9 +515,7 @@
       // A twig is thin: half the points draw it as smoothly, and it is most of what is drawn on a busy night.
       for (var i = 0; i <= last; i += (twig && i + 2 <= last ? 2 : 1)) {
         var u = i / SEGMENTS;
-        var left1 = 1 - Math.min(1, u / Math.max(r.lenU, 0.0001)), KT = r.K && r.K.taper;
-        var taper = KT ? (Math.pow(left1, KT[0]) * KT[1] + KT[2]) * (1 + r.collar[0] * Math.exp(-u * r.collar[1]))
-          : Math.pow(left1, P.taperPower) * P.taperScale + P.taperFloor;
+        var taper = Math.pow(1 - Math.min(1, u / Math.max(r.lenU, 0.0001)), P.taperPower) * P.taperScale + P.taperFloor;
         var mature = smoothstep(0, RULES.growth.thickenSeconds, r.age - u * RULES.growth.tipSeconds);
         var rad = r.radius * r.wob[i] * taper * D.thickness * (RULES.growth.seedRadius + (1 - RULES.growth.seedRadius) * mature);
         var p = project(r.centres[i]);
@@ -631,15 +531,13 @@
         left.push([pts[j][0] + nx * rads[j], pts[j][1] + ny * rads[j]]);
         right.push([pts[j][0] - nx * rads[j], pts[j][1] - ny * rads[j]]);
       }
-      // The strokes' measure: where the tube starts, or, past a living branch's flared foot, further along it.
-      var w0 = r.K ? rads[Math.floor((rads.length - 1) * 0.4)] : rads[0];
-      var dash = r.waiting ? [Math.max(6, w0 * 3), Math.max(4, w0 * 2.2)] : null;
+      var dash = r.waiting ? [Math.max(6, rads[0] * 3), Math.max(4, rads[0] * 2.2)] : null;
       var breath = r.waiting && !reduced ? 0.75 + 0.25 * Math.sin(t * 2.3) : 1;
       if (!twig) {
         // The glow: the bloom on Rouh's page, as a soft wide line.
         g.globalAlpha = Math.min(0.6, D.glow * 0.65) * alpha * breath;
         g.strokeStyle = rgba(col, 1);
-        g.lineWidth = Math.max(4, w0 * 4.5);
+        g.lineWidth = Math.max(4, rads[0] * 4.5);
         poly(pts); g.stroke();
         // The body: mostly see-through.
         g.globalAlpha = 0.18 * alpha;
@@ -654,29 +552,15 @@
       var edgeK = Math.min(1.6, Math.sqrt(Math.max(0, D.edge)));
       g.globalAlpha = Math.min(1, 0.95 * edgeK * alpha * breath);
       g.strokeStyle = rgba(mix(col, [255, 255, 255], Math.min(0.6, 0.25 * edgeK)), 1);
-      g.lineWidth = Math.max(1, w0 * 0.3 * (0.7 + 0.3 * edgeK));
+      g.lineWidth = Math.max(1, rads[0] * 0.3 * (0.7 + 0.3 * edgeK));
       if (dash) g.setLineDash(dash);
       poly(left); g.stroke();
       poly(right); g.stroke();
-      // The finest level: a branch's own hairs, in one stroke; only running work has them.
-      if (r.hairs && !r.waiting && !r.life) {
-        g.globalAlpha = Math.min(1, 0.6 * edgeK * alpha);
-        g.lineWidth = 1;
-        g.beginPath();
-        for (var h1 = 0; h1 < r.hairs.length; h1++) {
-          if (r.hairs[h1].at + 0.03 > r.reveal) continue;
-          for (var h2 = 0; h2 < r.hairs[h1].pts.length; h2++) {
-            var hp = project(r.hairs[h1].pts[h2]);
-            if (h2) g.lineTo(hp[0], hp[1]); else g.moveTo(hp[0], hp[1]);
-          }
-        }
-        g.stroke();
-      }
       // The nerve: a bright line down the middle.
       if (D.nerve) {
         g.globalAlpha = G.nerve.alpha * alpha;
         g.strokeStyle = rgba(mix(col, [255, 255, 255], 0.7), 1);
-        g.lineWidth = Math.max(1, w0 * G.nerve.radius * 1.4);
+        g.lineWidth = Math.max(1, rads[0] * G.nerve.radius * 1.4);
         poly(pts); g.stroke();
       }
       if (dash) g.setLineDash([]);
@@ -821,13 +705,6 @@
       tree: setTree,
       rules: useRules,
       settings: settings,
-      // The living shape, or the one before it: whichever the orb on Rouh's page draws (its switch, in the feed).
-      living: function (on) {
-        if (!!on === livingOn) return;
-        livingOn = !!on;
-        LIVING = livingOn && RULES && RULES.living || null;
-        REC.clear();
-      },
       corner: function (on) { cornerOn = !!on; },
       // The live view's place, small in the top right corner (true), or the resting wall's (false).
       top: function (on) { topDock = !!on; },

@@ -254,7 +254,6 @@ def feed(user_id: str) -> dict:
     # The person's own glass-orb settings, from the orb's cog on their screen, so the wall's orb draws with them
     # (task 200, 200-05). None when they never saved any: the wall uses the design's.
     out["orb3d"] = orb_settings(user_id)
-    out["living"] = orb_living(user_id)
     # How the wall is laid out: the live view of the voice or the resting wall, the orb shown or not (200-09).
     out["view"] = view_of(user_id)
     out["now"] = time.time()
@@ -317,19 +316,6 @@ def set_view(user_id: str, live: bool | None = None, orb: bool | None = None) ->
         now["orb"] = bool(orb)
     runtime.user_settings.put(who, settings.PROJECTOR, {"live": int(now["live"]), "orb": int(now["orb"])})
     return now
-
-
-def orb_living(user_id: str) -> bool:
-    """Whether the orb's branches are drawn in the living shape here, as on Rouh's page (`rouh/web/views.py`)."""
-    from . import switches
-    from .models import User
-
-    try:
-        org_id = User.objects.filter(pk=user_id).values_list("org_id", flat=True).first()
-        return org_id is not None and switches.on("orb_living_tentacles", org_id)
-    except Exception:  # noqa: BLE001 - the older shape beats a blank wall
-        log.warning("the orb's shape for the projector could not be read", exc_info=True)
-        return False
 
 
 def orb_settings(user_id: str) -> dict | None:

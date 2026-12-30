@@ -1694,10 +1694,7 @@
     "rouh/static/app/orb_sound.js",
     "rouh/static/app/orb_cornfield.js",
     "rouh/static/orb_cornfield/**",
-    "tools/orb_cornfield/**",
-    "rouh/static/app/orb_score.js",
-    "rouh/static/orb_score/**",
-    "tools/orb_score/**"
+    "tools/orb_cornfield/**"
    ]
   },
   "falling-stars-decoration": {
