@@ -793,7 +793,11 @@ def words(act: str, p: dict) -> dict:
                         f"Rouh has started a job to repair it, and tells you when it is repaired or if it cannot be.{means}"}
     if act == "fixed":
         good = (p.get("good") or "it works again").rstrip(".")
-        return {"title": "Repaired: " + good[0].lower() + good[1:], "body": f"It was this: {p.get('what')}. Rouh has now seen it work again."}
+        return {"title": "Repaired: " + good[0].lower() + good[1:], "body": f"It was this: {p.get('what')}. " + (
+                    # The version is all a Rouh says: one stuck for an hour may get there by leaving out its own changes.
+                    "The version is all that can be seen from here. A Rouh that stays stuck can also get there by leaving out "
+                    "changes of its own that do not fit; only its owner is told of that."
+                    if str(p.get("key")).startswith("fleet:") else "Rouh has now seen it work again.")}
     if act == "lost":
         return {"title": f"No longer watched: {name}",
                 "body": f"Nothing for you to do. Rouh cannot see whether the repair reached {p.get('good')}."}
