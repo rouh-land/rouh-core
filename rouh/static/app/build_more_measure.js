@@ -55,6 +55,7 @@ function wideCulprit(box, edge) {
       right = Math.max(right, r.left + n.scrollWidth);
     }
     if (right <= edge + 2) continue;
+    // The phone's switch draws its bright pill beside the words, not behind them, so its colour is not found here.
     if (n.closest('[hidden], [aria-hidden="true"], svg *, script, style, template') || !wideSeen(n, box)) continue;
     var over = right - edge;
     if (!worst || over >= worst.over - 1) worst = { node: n, over: Math.max(over, worst ? worst.over : 0) };
@@ -235,7 +236,7 @@ function faintFind(most, skip) {
     seen.add(n);
     if (skip && skip.contains(n)) continue;
     if (n.closest('[hidden], [aria-hidden="true"], dialog:not([open]), script, style, noscript, option, svg, :disabled, '
-      + '[aria-disabled="true"], .ease-bubble, .notice, #pointAtBar, .xterm, .one-term-wrap, iframe')) continue;
+      + '[aria-disabled="true"], #bbSwitch, .ease-bubble, .notice, #pointAtBar, .xterm, .one-term-wrap, iframe')) continue;
     var r = n.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) continue;
     var cs = getComputedStyle(n);

@@ -77,6 +77,8 @@ interface Window {
   RouhFair?: { on(name: string): boolean };
   /** Set-ups where they are easiest, and answers held to what was asked (app/new_here.js, `rouh/first_apt.py`). */
   RouhApt?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
+  /** Answers that heed what was said, and sums as you type (app/new_here.js, `rouh/first_heed.py`). */
+  RouhHeed?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   RouhTrue?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; note(kind: string, body: string): string;
     scaled(body: any, words: string): string; sameName(row: HTMLElement, b: HTMLElement, c: any): HTMLElement | null };
   /** Printing, and saving a file, where the window can do neither (app/new_here.js). */

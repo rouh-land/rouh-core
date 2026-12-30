@@ -15918,3 +15918,32 @@ tr.tru-off { display: none; }
 .apt-out { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .apt-out > .fai-text { margin: 0; }
 :is(.hou-until_typed-go, .hou-span_typed-go, .hou-period_typed-go, .hou-vat_typed-go, .apt-back-go) { min-height: 44px; }
+
+/* ---------- night 88: rouh/first_heed.py (app/new_here.js, app/mode_intro.js) ---------- */
+.mode-ask-means > summary { display: flex; align-items: center; min-height: 44px; font-size: 13px; cursor: pointer; color: var(--accent); list-style: none; }
+.mode-ask-means > summary::-webkit-details-marker { display: none; }
+.mode-ask-means > summary::after { content: ""; width: 7px; height: 7px; margin: -3px 0 0 10px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.mode-ask-means[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+.mode-ask-means > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.mode-ask-means > .mode-ask-once { margin-top: 8px; }
+.mode-ask:has(> .mode-ask-means) { gap: 4px; padding: 12px 14px; }
+.hee-answer[hidden], .hee-show[hidden], .hee-clear[hidden] { display: none; }
+li:has(> .hee-show, > * > .hee-show) { margin-bottom: 8px; }
+.hee-over { margin: 0 0 8px; }
+/* An allergy stays said further up a chat; only its press goes. */
+.turn:has(~ .turn.user) .fai-line[data-fai="food_said"] { display: flex; }
+.turn:has(~ .turn.user) .fai-line[data-fai="food_said"] > :is(.hee-ask, .hee-put) { display: none; }
+.fai-line[data-fai="food_said"] { position: relative; padding-left: 24px; font-weight: 600; }
+.fai-line[data-fai="food_said"]::before { content: ""; position: absolute; left: 0; top: 2px; width: 17px; height: 17px; background: var(--warn);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+.hee-saved { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 20px; }
+.hee-saved:empty { display: none; }
+.hee-put { flex-basis: 100%; }
+.hee-show, .hee-clear, .hee-card-go { min-height: 44px; }
+.ctl:is(.hee-show, .hee-clear) { color: var(--text); }
+.hee-clear { flex: none; white-space: nowrap; }
+.page-about.hee-card > p { color: var(--text); }
+.hee-many { width: 5em; }
+.hee-steps-text { margin: 0 0 12px; max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; }
+:is(.hou-percent_typed-go, .hou-from_typed-go, .hou-yearly_typed-go, .hou-split_typed-go, .hou-rate_typed-go) { min-height: 44px; }

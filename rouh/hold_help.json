@@ -32623,6 +32623,245 @@
    "line": "Bring back a message you cleared",
    "area": "chat",
    "where": "over the empty message box, just after a long message is cleared"
+  },
+  "n88-perm-means": {
+   "at": [
+    ".mode-ask-means > summary"
+   ],
+   "name": "What each one means",
+   "say": "Opens what Ask first and Unrestricted each do, and how to change it later. Your choice is made only with the two buttons.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See what Ask first and Unrestricted mean",
+   "area": "chat",
+   "where": "over the message box, on a phone"
+  },
+  "n88-food": {
+   "at": [
+    ".fai-line[data-fai=\"food_said\"] .hee-ask"
+   ],
+   "name": "Ask for it without",
+   "own_name": true,
+   "say": "Writes in your message box which foods you said you do not eat and which of them the answer has, and asks for it again without them. You send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Have a recipe or a menu put right when it has something you do not eat",
+   "area": "chat",
+   "where": "under the last answer"
+  },
+  "n88-day": {
+   "at": [
+    ".fai-line[data-fai=\"day_gone\"] .hee-ask"
+   ],
+   "name": "Ask for the next one",
+   "say": "Writes in your message box that the day in the answer is over and what today is, and asks for the next one. You send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Ask for the next day when the one in an answer has passed",
+   "area": "chat",
+   "where": "under the last answer"
+  },
+  "n88-step": {
+   "at": [
+    ".fai-line[data-fai=\"step_gone\"] .hee-ask"
+   ],
+   "name": "Ask which one is meant",
+   "say": "Writes in your message box which step is missing, and asks for the steps with the right numbers. You send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Ask about a step that is not in the answer",
+   "area": "chat",
+   "where": "under the last answer"
+  },
+  "n88-conv": {
+   "at": [
+    ".fai-line[data-fai=\"conv_check\"] .hee-ask"
+   ],
+   "name": "Ask to put it right",
+   "say": "Writes in your message box what the measure really comes to, and asks for the answer to be put right. You send it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Have a wrong measure put right",
+   "area": "chat",
+   "where": "under the last answer"
+  },
+  "n88-card": {
+   "at": [
+    ".hee-card-go"
+   ],
+   "name": "Leave only the last 4",
+   "say": "Takes the bank card number out of your message and leaves card ending and its last four digits. The number is read only on this page and is never sent anywhere by this.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Take a bank card number out of your message",
+   "area": "chat",
+   "where": "over the message box, when a card number is in it"
+  },
+  "n88-steps-read": {
+   "at": [
+    ".hee-steps > summary"
+   ],
+   "name": "Read the steps you would send",
+   "say": "Opens the whole message that somebody else would get to set this up for you, so you can read it before you copy or send it. Nothing from your boxes is in it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Read the set-up steps before you send them to somebody",
+   "area": "chat",
+   "where": "on a connection that is not set up"
+  },
+  "n88-dates": {
+   "at": [
+    ".hee-dates"
+   ],
+   "name": "Save all the dates as a calendar file",
+   "own_name": true,
+   "say": "Saves one calendar file with every coming date of this answer. Open it, and your calendar offers to add them all: those with a time at their time, the others for the whole day.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Put all the dates of a plan in your calendar at once",
+   "area": "chat",
+   "where": "under an answer with two or more coming dates"
+  },
+  "n88-clear": {
+   "at": [
+    ".hee-clear"
+   ],
+   "name": "Clear your message",
+   "own_name": true,
+   "say": "Empties the message you are writing. The same button then puts it back, until you type or close the box.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Clear a long message, or put it back",
+   "area": "chat",
+   "where": "in the bigger message box"
+  },
+  "n88-quiz": {
+   "at": [
+    ".hee-quiz"
+   ],
+   "name": "Hide the answers",
+   "own_name": true,
+   "say": "Hides every answer of this quiz so you can try it yourself. Pressed again, it shows them all.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Hide a quiz's answers and try it yourself",
+   "area": "chat",
+   "where": "over an answer that has a quiz with its answers"
+  },
+  "n88-quiz-show": {
+   "at": [
+    ".hee-show"
+   ],
+   "name": "Show the answer",
+   "own_name": true,
+   "say": "Shows the answer to this one question and leaves all the others hidden, so you can go on trying the rest yourself. Pressed again, it hides it.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Show one answer of a quiz",
+   "area": "chat",
+   "where": "in a quiz whose answers you hid"
+  },
+  "n88-each": {
+   "at": [
+    ".hee-pay"
+   ],
+   "name": "What does each of us pay?",
+   "say": "Asks how many of you there are and says what each one pays of the total in this answer, to the cent.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Work out what each of you pays",
+   "area": "chat",
+   "where": "under an answer that comes to a total"
+  },
+  "n88-many": {
+   "at": [
+    ".hee-many"
+   ],
+   "name": "How many of you",
+   "say": "Type how many people share the total. What each pays changes as you type.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Say how many people share a total",
+   "area": "chat",
+   "where": "under an answer that comes to a total"
+  },
+  "n88-percent": {
+   "at": [
+    ".hou-percent_typed-go"
+   ],
+   "name": "Write the percentage in",
+   "say": "Puts what your percentage comes to in brackets after it, in your message. Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Work out a percentage as you type",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n88-from": {
+   "at": [
+    ".hou-from_typed-go"
+   ],
+   "name": "Write the day in",
+   "say": "Puts the day your count falls on in brackets after it, in your message. Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Count days or working days from a date as you type",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n88-yearly": {
+   "at": [
+    ".hou-yearly_typed-go"
+   ],
+   "name": "Write the yearly price in",
+   "say": "Puts what the price comes to in a year, or for a yearly price in a month, in brackets after it. Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "See a monthly price for a year as you type",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n88-split": {
+   "at": [
+    ".hou-split_typed-go"
+   ],
+   "name": "Write each share in",
+   "say": "Puts what each one pays in brackets after the amount you are splitting. Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Split a bill as you type",
+   "area": "chat",
+   "where": "over the message box, while you type"
+  },
+  "n88-rate": {
+   "at": [
+    ".hou-rate_typed-go"
+   ],
+   "name": "Write the total in",
+   "say": "Puts the total of so many at that price in brackets after it, in your message. Tab while you type does the same.",
+   "guide": [
+    "topic:everyday"
+   ],
+   "line": "Work out nights, hours or tickets at a price as you type",
+   "area": "chat",
+   "where": "over the message box, while you type"
   }
  },
  "aside": {

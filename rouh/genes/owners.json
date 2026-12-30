@@ -12447,6 +12447,448 @@
     "rouh/static/app.css",
     "rouh/hold_help.json"
    ]
+  },
+  "n88-perm-short": {
+   "name": "The permissions question leaves the answer in view",
+   "what": "On a phone, the question about how freely Rouh may act is a few lines with its two buttons, and what each choice means opens with one press, so it no longer pushes the answer out of sight.",
+   "switch": "perm_short",
+   "signals": {
+    "events": {
+     "answered": "You answered the permissions question from its short form"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/mode_intro.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-marks-gone": {
+   "name": "No leftover source marks in an answer",
+   "what": "The marks an OpenAI model leaves where a source was, such as 【4:0†source】, are no longer shown in the middle of a sentence.",
+   "switch": "marks_gone",
+   "signals": {
+    "events": {
+     "read": "You read an answer without the marks a model left in it"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n88-head-clean": {
+   "name": "Headings without stray signs",
+   "what": "A heading Rouh writes as ##Title, ## Title ## or with a row of = under it is drawn as a heading, and a line of dashes under a paragraph is drawn as a line.",
+   "switch": "head_clean",
+   "signals": {
+    "events": {
+     "read": "You read an answer whose headings had stray signs"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n88-refs-linked": {
+   "name": "Links listed at the end of an answer work where they are named",
+   "what": "When an answer names a link as [the guide][1] and gives the address at its end, the name is the link and the list of addresses is not shown.",
+   "switch": "refs_linked",
+   "signals": {
+    "events": {
+     "read": "You read an answer whose links are listed at its end"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n88-rows-even": {
+   "name": "A table with a cell too few is still a table",
+   "what": "A table in an answer whose line of dashes or whose rows have a cell too few or too many is drawn as a table, instead of as lines of | signs.",
+   "switch": "rows_even",
+   "signals": {
+    "events": {
+     "read": "You read a table that had a cell too few or too many"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app/cardblocks.js"
+   ]
+  },
+  "n88-food-said": {
+   "name": "Something you do not eat is in the answer",
+   "what": "When you say you are allergic to nuts, or want something without dairy, and the answer's list has one anyway, a line under it names it, with one press to ask for it without.",
+   "switch": "food_said",
+   "signals": {
+    "events": {
+     "seen": "Rouh showed you that the answer has something you do not eat",
+     "asked": "You asked for it without what you do not eat"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-day-gone": {
+   "name": "A day that has already passed says so",
+   "what": "When you ask for what is coming and the answer gives a day that is already over, a line under it says which, with one press to ask for the next one.",
+   "switch": "day_gone",
+   "signals": {
+    "events": {
+     "seen": "Rouh showed you that a day in the answer has passed",
+     "asked": "You asked for the next day instead of one that has passed"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-step-gone": {
+   "name": "A step that is not there says so",
+   "what": "When steps in an answer send you to a step that does not exist, such as go back to step 7 of 5, a line says so, with one press to ask what was meant.",
+   "switch": "step_gone",
+   "signals": {
+    "events": {
+     "seen": "Rouh showed you that the steps name one that is not there",
+     "asked": "You asked which step was meant"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-conv-check": {
+   "name": "A wrong conversion says so",
+   "what": "When an answer gives one measure in another, such as 10 miles (20 km), it is worked out again; a wrong one says what it is, with one press to have it put right.",
+   "switch": "conv_check",
+   "signals": {
+    "events": {
+     "seen": "Rouh showed you that a conversion is wrong",
+     "asked": "You asked for a conversion to be put right"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-bank-card": {
+   "name": "A bank card number in your message is noticed",
+   "what": "Type or paste a bank card number in the message box and a line over it says so before you send, with one press to leave only the last four digits.",
+   "switch": "bank_card",
+   "signals": {
+    "events": {
+     "seen": "Rouh noticed a bank card number in your message",
+     "hidden": "You hid a bank card number before sending"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-steps-read": {
+   "name": "Read the steps before you send them",
+   "what": "On a connection that is not set up, one press shows the message somebody else would get, so you read it before you send it.",
+   "switch": "steps_read",
+   "signals": {
+    "events": {
+     "opened": "You read a set-up's steps before sending them"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-dates-all": {
+   "name": "All the dates of a plan in your calendar at once",
+   "what": "When an answer has two or more coming dates, one press saves them all as one calendar file, those with a time and those for a whole day.",
+   "switch": "dates_all",
+   "signals": {
+    "events": {
+     "saved": "You saved all the dates of an answer for your calendar"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-box-clear": {
+   "name": "Clear the message in one press",
+   "what": "In the bigger message box, Clear empties a long message in one press, and Put it back brings it back.",
+   "switch": "box_clear",
+   "signals": {
+    "events": {
+     "cleared": "You cleared a long message in one press"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-quiz-hide": {
+   "name": "Hide the answers of a quiz",
+   "what": "When you ask for a quiz or practice questions and the answers are written with them, one press hides the answers, and each opens when you want it.",
+   "switch": "quiz_hide",
+   "signals": {
+    "events": {
+     "hidden": "You hid a quiz's answers to try it yourself"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-each-pays": {
+   "name": "What does each of us pay?",
+   "what": "Under an answer that comes to a total, one press asks how many you are and says what each pays, to the cent.",
+   "switch": "each_pays",
+   "signals": {
+    "events": {
+     "asked": "You asked what each of you pays"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-percent-typed": {
+   "name": "Type 15% of 240, and get the number",
+   "what": "Write 15% of 240, 30 out of 120 in percent, or from 80 to 100 in percent, and what it comes to shows over the box; Tab writes it in.",
+   "switch": "percent_typed",
+   "signals": {
+    "events": {
+     "written": "You had a percentage worked out as you wrote"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-from-typed": {
+   "name": "Type 10 working days from 3 March, and get the day",
+   "what": "Write 30 days after 3 March, 2 weeks before 24 May or 10 working days from Monday, and the day it falls on shows over the box; Tab writes it in.",
+   "switch": "from_typed",
+   "signals": {
+    "events": {
+     "written": "You had a deadline counted as you wrote"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-yearly-typed": {
+   "name": "Type €12.99 a month, and see it for a year",
+   "what": "Write a price a month, a week or a day and what it comes to in a year shows over the box, and a yearly price shows for a month; Tab writes it in.",
+   "switch": "yearly_typed",
+   "signals": {
+    "events": {
+     "written": "You had a price worked out for a year or a month"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-split-typed": {
+   "name": "Type split 186 between 4, and get each share",
+   "what": "Write split €186 between 4, or €186 split 4 ways, and each share shows over the box; Tab writes it in.",
+   "switch": "split_typed",
+   "signals": {
+    "events": {
+     "written": "You had a bill split as you wrote"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n88-rate-typed": {
+   "name": "Type 3 nights at €120, and get the total",
+   "what": "Write 3 nights at €120, or 37.5 hours at €24 an hour, and the total shows over the box; Tab writes it in.",
+   "switch": "rate_typed",
+   "signals": {
+    "events": {
+     "written": "You had a number of things at a price worked out"
+    }
+   },
+   "files": [
+    "rouh/first_heed.py",
+    "rouh/web/first_heed.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/new_here_*.js",
+    "rouh/static/app/globals.d.ts",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
   }
  }
 }

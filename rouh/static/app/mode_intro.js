@@ -62,6 +62,7 @@ function answer(act, card, said) {
         said.hidden = false;
         return;
       }
+      if (card.querySelector('.mode-ask-means') && window.RouhHeed) window.RouhHeed.used('perm_short', 'answered', act);
       card.remove();
       // A switch offers the way to Permissions; a kept choice only says what was kept (trial 1606: a
       // bright Open Permissions after Keep undercut the choice just made).
@@ -100,7 +101,15 @@ function build() {
     li.appendChild(document.createTextNode(line.slice(cut + 1)));
     ul.appendChild(li);
   });
-  card.appendChild(ul);
+  // On a phone what each one means is behind a press, so the card does not push the answer over it out of sight
+  // (`rouh/first_heed.py`, perm_short; seen in trials 7 times).
+  var brief = window.innerWidth < 760 && !!window.RouhHeed && window.RouhHeed.on('perm_short');
+  var fold = brief ? el('details', 'mode-ask-means') : null;
+  if (fold) {
+    fold.appendChild(el('summary', null, 'What each one means'));
+    fold.appendChild(ul);
+    card.appendChild(fold);
+  } else card.appendChild(ul);
   var said = el('p', 'mode-ask-said');
   said.setAttribute('role', 'alert');
   said.hidden = true;
@@ -130,7 +139,7 @@ function build() {
   var more = el('p', 'mode-ask-more');
   more.appendChild(guide);
   card.appendChild(more);
-  card.appendChild(el('p', 'mode-ask-once', w.once));
+  (fold || card).appendChild(el('p', 'mode-ask-once', w.once));
   talk.parentNode.insertBefore(card, talk.nextSibling);
   return card;
 }

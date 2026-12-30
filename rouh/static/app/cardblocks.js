@@ -155,6 +155,89 @@ var MD_RULE = /^:?-+:?$/;
 /** Whether one of night 87's repairs of what is drawn is on (`rouh/first_apt.py`). @param {string} name */
 function aptly(name) { return !!window.RouhApt && window.RouhApt.on(name); }
 
+/** Whether one of night 88's repairs of what is drawn is on (`rouh/first_heed.py`). @param {string} name */
+function heeds(name) { return !!window.RouhHeed && window.RouhHeed.on(name); }
+
+/** What a model leaves in its words where a source was: OpenAI's own marks, which name nothing a person can open. */
+var MD_LEFT = / ?(?:\u3010\d+(?::\d+)?\u2020[^\u3011\n]{0,80}\u3011|:contentReference\[oaicite:\d+\](?:\{index=\d+\})?|\ue200(?:cite|filecite|navlist)[^\ue201\n]{0,400}\ue201|\b(?:file)?cite(?:turn\d+[a-z]+\d+)+)/g;
+var MD_NAMED = /^ {0,3}\[([^\]^\n]{1,80})\]:\s*<?(https?:\/\/[^\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$/;
+
+/** The words of an answer without a model's stray signs, before they are drawn; code is left as it is
+ * (marks_gone, head_clean, refs_linked). @param {string[]} lines @returns {string[]} */
+function mdHeeded(lines) {
+  var marks = heeds('marks_gone'), heads = heeds('head_clean'), refs = heeds('refs_linked');
+  if (!marks && !heads && !refs) return lines;
+  /** @type {boolean[]} */
+  var code = [];
+  var inside = '';
+  lines.forEach(function (line, n) {
+    var fence = /^\s*(`{3,}|~{3,})/.exec(line);
+    code[n] = !!inside || !!fence;
+    if (fence && !inside) inside = fence[1];
+    else if (inside && line.trim().indexOf(inside) === 0) inside = '';
+  });
+  /** Each part of a line that is not code. @param {string} line @param {(s: string) => string} change */
+  var words = function (line, change) {
+    return line.split(/(`[^`]*`)/).map(function (part, n) { return n % 2 ? part : change(part); }).join('');
+  };
+  var named = /** @type {Record<string, string>} */ ({}), used = /** @type {Record<string, boolean>} */ ({});
+  if (refs) lines.forEach(function (line, n) {
+    var m = code[n] ? null : MD_NAMED.exec(line);
+    if (m && !Object.prototype.hasOwnProperty.call(named, m[1].toLowerCase())) named[m[1].toLowerCase()] = m[2].replace(/\(/g, '%28').replace(/\)/g, '%29');
+  });
+  var any = Object.keys(named).length > 0;
+  /** @param {string} id */
+  var has = function (id) { return Object.prototype.hasOwnProperty.call(named, id.toLowerCase()); };
+  /** @type {string[]} */
+  var out = [];
+  lines.forEach(function (line, n) {
+    if (code[n]) { out.push(line); return; }
+    var s = line;
+    if (marks && /[\u3010\ue200]|cite/.test(s)) s = words(s, function (p) { return p.replace(MD_LEFT, ''); });
+    if (any && s.indexOf('[') >= 0 && !MD_NAMED.test(s)) s = words(s, function (p) {
+      return p.replace(/(!?)\[([^\[\]\n]{1,200})\](?:\[([^\[\]\n]{0,80})\])?(?![(:[])/g, function (all, pic, said, id) {
+        var is = id || said;
+        if (pic || !has(is) || /^[ xX]$/.test(said)) return all;
+        used[is.toLowerCase()] = true;
+        var to = named[is.toLowerCase()];
+        // A bare number names nothing: the site does.
+        if (id == null && /^\d+$/.test(said)) return '([' + to.replace(/^https?:\/\/(?:www\.)?/, '').replace(/[/?#].*$/, '') + '](' + to + '))';
+        return '[' + said + '](' + to + ')';
+      });
+    });
+    if (heads) {
+      s = s.replace(/^ {0,3}(#{2,6})(?=[\p{L}\p{N}*\u201c"\u00bf])/u, '$1 ').replace(/^( {0,3}#{1,6}\s+\S.*?)\s+#+\s*$/, '$1');
+      var last = out.length - 1, above = last >= 0 && !code[n - 1] ? out[last] : '';
+      if (/^ {0,3}={3,}\s*$/.test(s) && /[\p{L}\p{N}]/u.test(above) && !/^\s*(?:#|>|\||[-*+]\s|\d+[.)]\s)/.test(above) && above.length < 160 && (last === 0 || !out[last - 1].trim())) {
+        out[last] = '## ' + above.trim();
+        return;
+      }
+      if (/^\s*(?:\*(?: ?\*){2,}|-(?: ?-){2,}|_(?: ?_){2,})\s*$/.test(s) && above.indexOf('|') < 0) {
+        if (above.trim() && !/^\s*(?:>|[-*+]\s|\d+[.)]\s)/.test(above)) out.push('');
+        s = '---';
+      }
+    }
+    out.push(s);
+  });
+  if (!Object.keys(used).length) return out;
+  // The addresses are on their names now: the list of them, and the word over it, say them twice.
+  return out.filter(function (line, n) {
+    var m = MD_NAMED.exec(line);
+    if (m) return !used[m[1].toLowerCase()];
+    if (!/^\W*(?:sources|references|links|\u0438\u0437\u0442\u043e\u0447\u043d\u0438\u0446\u0438)\W*$/iu.test(line)) return true;
+    var next = out.slice(n + 1).filter(function (l) { return l.trim(); });
+    return !(next.length && next.every(function (l) { var d = MD_NAMED.exec(l); return d && used[d[1].toLowerCase()]; }));
+  });
+}
+
+/** Whether a row of pipes over a row of dashes is a table although their cells do not match in number: a row of
+ * the same kind follows (rows_even). @param {string[]} lines @param {number} i @param {number} wide */
+function mdUneven(lines, i, wide) {
+  if (OWN_WORDS || !heeds('rows_even') || wide < 2) return false;
+  var under = lines[i + 1] || '', cells = under.indexOf('|') >= 0 ? mdCells(under) : [];
+  return cells.length >= 2 && cells.every(function (c) { return MD_RULE.test(c); }) && (lines[i + 2] || '').indexOf('|') >= 0;
+}
+
 /** The cells of a row, where a pipe written as \\| or inside code is a letter of its cell (pipe_cell).
  * @param {string} row */
 function mdPiped(row) {
@@ -317,6 +400,7 @@ function markdownOf(src) {
   var lines = withoutReplies(src).replace(/\r/g, '').split('\n');
   var out = [], para = [];
   if (!OWN_WORDS && aptly('dot_list')) lines = mdDots(lines);
+  if (!OWN_WORDS) lines = mdHeeded(lines);
   // Somebody who typed three lines meant three lines, so every newline
   // inside a paragraph is written out as the break it was. It has to be a
   // <br>: a newline left in the markup is whitespace, and whitespace is
@@ -390,17 +474,20 @@ function markdownOf(src) {
        what Ask AI's own prompt asks for whenever a table helps, and what it
        got back every time. */
     var head = line.indexOf('|') >= 0 ? mdCells(line) : null;
-    if (head && mdIsRule(lines[i + 1] || '', head.length)) {
+    if (head && (mdIsRule(lines[i + 1] || '', head.length) || mdUneven(lines, i, head.length))) {
       flushPara();
       var body = [], rule = lines[i + 1];
       for (i += 2; i < lines.length && lines[i].trim() && lines[i].indexOf('|') >= 0; i++) {
         body.push(mdCells(lines[i]));
       }
       i--;
+      // Every row as wide as the widest, with empty cells where one was left out (rows_even).
+      var most = body.reduce(function (w, r) { return Math.max(w, r.length); }, head.length), uneven = !mdIsRule(rule, head.length);
+      if (!OWN_WORDS && heeds('rows_even')) [head].concat(body).forEach(function (r) { while (r.length < most) { r.push(''); uneven = true; } });
       // Numbers to the right, so their digits line up (`rouh/first_exact.py`, table_align).
       var exact = window.RouhExact, stand = exact && exact.on('table_align') ? exact.columns(mdCells(rule), body) : [];
       var side = function (/** @type {number} */ n) { return stand[n] ? ' class="' + stand[n] + '"' : ''; };
-      out.push('<table class="md-table"><thead><tr>' +
+      out.push('<table class="md-table' + (uneven ? ' hee-even' : '') + '"><thead><tr>' +
         head.map(function (c, n) { return '<th' + side(n) + '>' + mdInline(c) + '</th>'; }).join('') +
         '</tr></thead><tbody>' +
         body.map(function (r) {

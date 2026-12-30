@@ -14901,3 +14901,793 @@ if (aptOn('cleared_back')) (function () {
     aptUsed('cleared_back', 'written', '');
   });
 }());
+
+/* ---------- Night 88: answers that heed what was said, and sums as you type (`rouh/first_heed.py`) ----------
+
+   Told which are on in `#rouhFirstHeed`; each use is told to the server (`POST /api/first-heed`), and never what was
+   said: not what somebody does not eat, and nothing of a card's number. Through `window.RouhHeed` app/cardblocks.js
+   asks how to draw an answer (marks_gone, head_clean, refs_linked, rows_even) and app/mode_intro.js how much the
+   permissions question says at once (perm_short). No model is asked. */
+
+/** @type {string[]} */
+var HEED = (function () {
+  try {
+    var node = document.getElementById('rouhFirstHeed'), got = node ? JSON.parse(node.textContent || '{}') : {};
+    return Array.isArray(got.on) ? got.on : [];
+  } catch (err) { return []; }
+}());
+
+/** @param {string} name */
+function heedOn(name) { return HEED.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] never words of anybody */
+function heedUsed(name, event, detail) {
+  if (!heedOn(name)) return;
+  gentleFetch('/api/first-heed', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+window.RouhHeed = { on: heedOn, used: heedUsed };
+
+/* --- food_said --- */
+
+var HEED_MEAT = 'beef|steak|veal|pork|bacon|ham|prosciutto|pancetta|chorizo|salami|pepperoni|sausages?|chicken|turkey|duck|lamb|mince|meatballs?|gelatine?|говеждо|свинско|пиле|пилешк\\p{L}+|кайма|бекон|шунка|наденица|агнешко|месо';
+var HEED_FISH = 'fish|salmon|tuna|cod|trout|mackerel|anchov(?:y|ies)|sardines?|haddock|sea bass|fish sauce|риба|сьомга|тон|скумрия';
+var HEED_SHELL = 'shrimps?|prawns?|crab|lobster|mussels?|clams?|oysters?|scallops?|squid|calamari|скариди|миди|калмари';
+var HEED_DAIRY = 'milk|butter|cheese|cream|yogh?urt|parmesan|feta|mozzarella|ricotta|cheddar|halloumi|mascarpone|gouda|ghee|whey|мляко|масло|сирене|кашкавал|сметана|пармезан|моцарела';
+var HEED_EGG = 'eggs?|egg yolks?|egg whites?|mayonnaise|mayo|meringue|яйца|яйце|майонеза';
+var HEED_NUT = 'nuts?|almonds?|walnuts?|hazelnuts?|cashews?|pecans?|pistachios?|macadamias?|praline|marzipan|nutella|pesto|ядки|бадеми|орехи|лешници|кашу|шамфъстък';
+var HEED_PEA = 'peanuts?|peanut butter|satay|фъстъци|фъстъчено масло';
+/** What is not eaten, as it is said, and what has it in it. @type {[RegExp, string][]} */
+var HEED_FOOD = [
+  [/^(?:tree )?nuts?$|^ядки$/i, HEED_NUT + '|' + HEED_PEA], [/^peanuts?$|^фъстъци$/i, HEED_PEA],
+  [/^(?:dairy|lactose|milk|cow'?s milk|млечни|лактоза|мляко|млечни продукти)$/i, HEED_DAIRY], [/^(?:cheese|сирене)$/i, 'cheese|parmesan|feta|mozzarella|ricotta|cheddar|halloumi|gouda|сирене|кашкавал|пармезан|моцарела'],
+  [/^(?:gluten|wheat|глутен|пшеница)$/i, 'flour|bread|breadcrumbs|baguette|pasta|spaghetti|penne|lasagne?|couscous|bulgur|barley|seitan|croutons|pita|naan|брашно|хляб|паста|спагети|кускус|булгур'],
+  [/^(?:eggs?|яйца)$/i, HEED_EGG], [/^(?:fish|риба)$/i, HEED_FISH], [/^(?:shellfish|морски дарове)$/i, HEED_SHELL], [/^seafood$/i, HEED_FISH + '|' + HEED_SHELL],
+  [/^(?:shrimps?|prawns?|скариди)$/i, 'shrimps?|prawns?|скариди'], [/^(?:pork|свинско)$/i, 'pork|bacon|ham|prosciutto|pancetta|chorizo|salami|pepperoni|свинско|бекон|шунка'],
+  [/^(?:meat|месо)$/i, HEED_MEAT], [/^(?:beef|говеждо)$/i, 'beef|steak|veal|говеждо'], [/^(?:chicken|пилешко)$/i, 'chicken|пиле|пилешк\\p{L}+'],
+  [/^(?:soya?|soybeans?|соя)$/i, 'soya?|soy sauce|tofu|tempeh|edamame|miso|соя|соев сос|тофу'], [/^(?:sesame(?: seeds?)?|сусам)$/i, 'sesame|tahini|hummus|сусам|тахан|хумус'],
+  [/^(?:alcohol|алкохол)$/i, 'wine|beer|rum|brandy|vodka|whisky|prosecco|champagne|вино|бира|ром|водка|ракия'],
+  [/^(?:mushrooms?|гъби)$/i, 'mushrooms?|porcini|shiitake|portobello|гъби'], [/^(?:onions?|лук)$/i, 'onions?|shallots?|лук'], [/^(?:garlic|чесън)$/i, 'garlic|чесън'],
+  [/^(?:cilantro|coriander|кориандър)$/i, 'cilantro|coriander|кориандър'], [/^(?:tomato(?:es)?|домати)$/i, 'tomato(?:es)?|домати'], [/^(?:honey|мед)$/i, 'honey|мед'],
+  [/^(?:bananas?|банани)$/i, 'bananas?|банани?'], [/^(?:strawberr(?:y|ies)|ягоди)$/i, 'strawberr(?:y|ies)|ягоди'], [/^(?:kiwis?|киви)$/i, 'kiwis?|киви']
+];
+
+/** What the person said they do not eat, as they said it, each with what has it in it. @param {string} words the person's own, newest last
+ * @returns {{said: string, has: string}[]} */
+function heedAvoids(words) {
+  /** @type {{said: string, has: string}[]} */
+  var out = [];
+  /** @param {string} said @param {string} has */
+  var put = function (said, has) { if (!out.some(function (o) { return o.said === said; })) out.push({ said: said, has: has }); };
+  var lists = [/\ballerg(?:ic|y|ies) to\s+([^.!?\n;]{2,80})/gi, /\bintoleran(?:t|ce) (?:to|of)\s+([^.!?\n;]{2,60})/gi, /\b(?:can(?:no|['’])t|do(?:es)?(?:n['’]t| not)|never|cannot|must not) (?:eat|have|drink|touch)\s+([^.!?\n;]{2,60})/gi,
+    /\b(?:without|with no|no|leave out|skip the|hold the)\s+([^.!?\n;]{2,60})/gi, /\b([a-z]+(?:,? (?:and|or) [a-z]+)?) allerg(?:y|ies)\b/gi, /\b([a-z]+)[- ]free\b/gi, /\b([a-z]+)[- ]intoleran(?:t|ce)\b/gi,
+    /(?:алерги\p{L}+ (?:съм )?(?:към|на)|не (?:ям|яде|мога да ям)|без)\s+([^.!?\n;]{2,60})/giu];
+  lists.forEach(function (re) {
+    var m;
+    while ((m = re.exec(words))) {
+      var parts = m[1].split(/,\s*(?:and|or|и|или)?\s*|\s+(?:and|or|nor|и|или)\s+/), n = 0;
+      // The list goes on while what is in it is food: "without nuts, for four people".
+      for (; n < parts.length; n++) {
+        var one = parts[n].trim().replace(/^(?:any|all|the|raw|cooked|no)\s+/i, '').toLowerCase(), hit = null, tries = [one, one.split(/\s+/).slice(0, 2).join(' '), one.split(/\s+/)[0]];
+        for (var k = 0; k < tries.length && !hit; k++) for (var f = 0; f < HEED_FOOD.length && !hit; f++) if (HEED_FOOD[f][0].test(tries[k])) hit = { said: tries[k], has: HEED_FOOD[f][1] };
+        if (!hit) break;
+        put(hit.said, hit.has);
+      }
+    }
+  });
+  if (/\b(?:i['’]?m|i am|we are|we['’]re|she is|she['’]s|he is|he['’]s|is|are|for an?|a|strictly|all|make it|and) vegan\b|\bvegan (?:recipes?|menu|dinner|lunch|meals?|dish(?:es)?|breakfast|cake|guest)|\bвеган/i.test(words)) put('vegan', [HEED_MEAT, HEED_FISH, HEED_SHELL, HEED_DAIRY, HEED_EGG, 'honey|мед'].join('|'));
+  else if (/\bvegetarian\b|вегетариан/i.test(words)) put('vegetarian', [HEED_MEAT, HEED_FISH, HEED_SHELL].join('|'));
+  return out;
+}
+
+/** What an answer's lists have that the person does not eat. @param {Element[]} bodies @param {string} words @returns {{said: string[], has: string[]} | null} */
+function heedFood(bodies, words) {
+  if (/\b(?:the (?:others?|rest)|everyone else|some of (?:us|them)|half of (?:us|them)|both (?:kinds|options)|separate(?:ly)?|not vegan|not vegetarian|no longer|never mind|forget (?:the|about))\b|останалите|другите/i.test(words)) return null;
+  var not = heedAvoids(words);
+  if (!not.length) return null;
+  /** @type {string[]} */
+  var has = [];
+  /** @type {string[]} */
+  var said = [];
+  bodies.forEach(function (body) {
+    body.querySelectorAll('li, td').forEach(function (li) {
+      if (li.closest('.sources-list, blockquote, pre')) return;
+      var c = /** @type {Element} */ (li.cloneNode(true));
+      c.querySelectorAll('ul, ol').forEach(function (x) { x.remove(); });
+      var line = exaWords(c);
+      // A line that speaks of leaving it out, or of what stands in for it, is the answer heeding it.
+      if (/\b(?:free|avoid|without|no|not|non|never|skip|leave|instead|swap|replac\w+|substitut\w+|alternativ\w+|unless|allerg\w+|check|if|plant[- ]based|vegan|vegetarian|veggie|meatless|dairy[- ]free|omit|mock|optional)\b|без|вместо|веган|растител/i.test(line)) return;
+      not.forEach(function (n) {
+        var re = new RegExp('(?<![\\p{L}-])(?:' + n.has + ')(?![\\p{L}])(?!-(?:free|style))', 'giu'), m;
+        while ((m = re.exec(line))) {
+          var before = line.slice(Math.max(0, m.index - 24), m.index), after = line.slice(m.index + m[0].length, m.index + m[0].length + 14), what = m[0].toLowerCase();
+          // Peanut butter, coconut milk, cocoa butter, rice flour: named after it, and without it.
+          if (/^(?:milk|butter|cheese|cream|yogh?urt|мляко|масло)$/.test(what) && /(?:almond|coconut|oat|soya?|rice|cashew|hazelnut|peanut|nut|cocoa|shea|hemp|pea|apple|body|seed|олио|кокосово|бадемово|овесено|соево|оризово|фъстъчено)\s+(?:whipped\s+|whipping\s+|double\s+|heavy\s+)?$/i.test(before)) continue;
+          if (/^(?:butter)$/.test(what) && /^\s*(?:beans?|lettuce)/i.test(after) || what === 'cream' && (/^\s*(?:of tartar|crackers?)/i.test(after) || /(?:hand|face|sun|shaving|ice)\s+$/i.test(before) && !/ice\s+$/i.test(before))) continue;
+          if (/^(?:flour|bread|breadcrumbs|pasta|spaghetti|penne|брашно)$/.test(what) && /(?:rice|almond|corn|oat|chickpea|buckwheat|coconut|tapioca|lentil|cassava|potato|оризово|царевично|нахутено)\s+$/i.test(before)) continue;
+          if (/^(?:nuts?)$/.test(what) && /(?:dough|coco|pine and)\s*$/i.test(before) || /^(?:ham|tuna|cod)$/.test(what) && /^\p{Lu}/u.test(m[0]) && m.index > 0) continue;
+          if (has.indexOf(what) < 0 && !has.some(function (h) { return h.replace(/s$/, '') === what.replace(/s$/, ''); })) has.push(what);
+          if (said.indexOf(n.said) < 0) said.push(n.said);
+        }
+      });
+    });
+  });
+  return has.length ? { said: said, has: has } : null;
+}
+
+/** Two or three things as words. @param {string[]} list */
+function heedList(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
+
+/* --- day_gone --- */
+
+var HEED_DAY_A = '(\\d{1,2})(?:st|nd|rd|th)?(?:\\s?[-–]\\s?(\\d{1,2})(?:st|nd|rd|th)?)?\\s+(?:of\\s+)?' + FAI_MONTH + '(?![\\p{L}])(?:,?\\s+(\\d{4}))?(?!\\d)';
+var HEED_DAY_B = FAI_MONTH + '\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s?[-–]\\s?(\\d{1,2})(?:st|nd|rd|th)?)?(?:,?\\s+(\\d{4}))?(?![\\d:])';
+
+/** The days named in some words. @param {string} words
+ * @returns {{day: number, to: number, month: number, year: number, said: string, at: number}[]} */
+function heedDays(words) {
+  /** @type {{day: number, to: number, month: number, year: number, said: string, at: number}[]} */
+  var out = [];
+  var a = new RegExp('(?<![\\d.,:/€$£])' + HEED_DAY_A, 'giu'), b = new RegExp('(?<![\\p{L}\\d] ?)' + HEED_DAY_B, 'giu'), m;
+  while ((m = a.exec(words))) out.push({ day: Number(m[1]), to: Number(m[2]) || 0, month: faiMonth(m[3]), year: Number(m[4]) || 0, said: m[0].trim(), at: m.index });
+  b.lastIndex = 0;
+  while ((m = b.exec(words))) {
+    var from = m.index, end = from + m[0].length;
+    if (!out.some(function (o) { return o.at < end && o.at + o.said.length > from; })) out.push({ day: Number(m[2]), to: Number(m[3]) || 0, month: faiMonth(m[1]), year: Number(m[4]) || 0, said: m[0].trim(), at: from });
+  }
+  return out.filter(function (d) { return !!faiDay(d.year || 2024, d.month, d.day); }).sort(function (x, y) { return x.at - y.at; });
+}
+
+/** A day the answer gives as coming that was over when it was written, as it is written, or ''.
+ * @param {string} asked @param {string[]} lines @param {Date} now */
+function heedGone(asked, lines, now) {
+  if (!/\b(?:next|upcoming|coming|when(?:['’]s| is| are| does| do| can| will| should)|plan|book|schedule|remind|deadline|this (?:year|month|week|weekend|summer|winter|spring|autumn|fall))\b|следващ|предстоящ|\bкога\b|кога е|планирай|график/i.test(asked)
+    || /\b(?:was|were|did|last|previous|history|historical|born|died|founded|began|started|used to|had|past|recap|summar\w+|happened|invoice|report)\b|\bбеше\b|минал|история/i.test(asked)) return '';
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), gone = '', coming = false;
+  lines.forEach(function (line) {
+    heedDays(line).forEach(function (d) {
+      if (!d.year) { coming = coming || false; return; }
+      var at = /** @type {Date} */ (faiDay(d.year, d.month, d.to || d.day) || faiDay(d.year, d.month, d.day)).getTime();
+      if (at >= today) { coming = true; return; }
+      if (gone || today - at > 3 * 366 * 86400000) return;
+      if (/\b(?:was|were|last|since|held|took place|ended|started|began|published|updated|as of|previous(?:ly)?|already|past|passed|over|until|till|founded|born|died|released|signed|opened|joined|introduced|announced|valid|according)\b|беше|последн|минал/iu.test(line) || /(?:\bfrom|(?<![а-я])от)\s*$/i.test(line.slice(0, d.at))) return;
+      gone = d.said;
+    });
+  });
+  return coming ? '' : gone;
+}
+
+/* --- step_gone --- */
+
+/** A step the answer sends to and does not have, or null. @param {Element[]} bodies @param {string[]} lines @param {string} asked */
+function heedStep(bodies, lines, asked) {
+  if (/\b(?:step|стъпка)\s*\d/i.test(asked)) return null;
+  /** @type {number[]} */
+  var have = [];
+  bodies.forEach(function (body) {
+    body.querySelectorAll('ol').forEach(function (ol) {
+      if (ol.closest('.sources-list, blockquote') || ol.children.length < 2) return;
+      var from = Number(ol.getAttribute('start')) || 1;
+      Array.prototype.forEach.call(ol.children, function (_, /** @type {number} */ i) { have.push(from + i); });
+    });
+  });
+  lines.forEach(function (l) { var m = /^\W*(?:step|стъпка)\s+(\d{1,2})\b/i.exec(l); if (m && !/^\W*(?:step|стъпка)\s+\d+\s+(?:is|was|to|of)\b/i.test(l)) have.push(Number(m[1])); });
+  var most = have.length ? Math.max.apply(null, have) : 0;
+  if (have.length < 3 || most < 3) return null;
+  var bad = 0;
+  lines.forEach(function (l) {
+    if (/\b(?:guide|manual|instructions|documentation|docs|page|video|article|their|wizard|level|phase|of the (?:setup|set-up)|out of|earlier|before this|previous (?:answer|message|list))\b/i.test(l)) return;
+    var re = /(?<!^\W*)(?:\b(?:steps?)|стъпк[аи])\s+(\d{1,2})(?:\s*(?:-|–|to|and|or|и|до)\s*(\d{1,2}))?(?![\d.,]*\d|\s?(?:of|°|%|min|hours?|times))/giu, m;
+    while ((m = re.exec(l))) [m[1], m[2]].forEach(function (n) { var k = Number(n); if (!bad && k && have.indexOf(k) < 0) bad = k; });
+  });
+  return bad ? { n: bad, most: most } : null;
+}
+
+/* --- conv_check --- */
+
+/** Each measure: its kind, and what one of it is in the kind's own; degrees are worked out apart. @type {[RegExp, string, number, string][]} */
+var HEED_UNITS = [
+  [/^(?:km|kilomet(?:er|re)s?)$/i, 'long', 1000, 'km'], [/^(?:m|met(?:er|re)s?)$/i, 'long', 1, 'm'], [/^(?:cm|centimet(?:er|re)s?)$/i, 'long', 0.01, 'cm'], [/^(?:mm|millimet(?:er|re)s?)$/i, 'long', 0.001, 'mm'],
+  [/^(?:mi|miles?)$/i, 'long', 1609.344, 'miles'], [/^(?:ft|feet|foot)$/i, 'long', 0.3048, 'ft'], [/^(?:inch(?:es)?|in)$/i, 'long', 0.0254, 'inches'], [/^(?:yd|yards?)$/i, 'long', 0.9144, 'yards'],
+  [/^(?:kg|kilos?|kilograms?)$/i, 'heavy', 1000, 'kg'], [/^(?:g|grams?)$/i, 'heavy', 1, 'g'], [/^(?:lbs?|pounds?)$/i, 'heavy', 453.592, 'lb'], [/^(?:oz|ounces?)$/i, 'heavy', 28.3495, 'oz'],
+  [/^(?:km\/h|kph|kmh)$/i, 'fast', 1, 'km/h'], [/^mph$/i, 'fast', 1.609344, 'mph'], [/^(?:hectares?|ha)$/i, 'wide', 10000, 'hectares'], [/^acres?$/i, 'wide', 4046.86, 'acres'],
+  [/^(?:m²|m2|sqm|square met(?:er|re)s?)$/i, 'wide', 1, 'm²'], [/^(?:ft²|sq ?ft|square feet)$/i, 'wide', 0.092903, 'sq ft'],
+  [/^(?:°\s?C|degrees Celsius|Celsius)$/i, 'warm', 1, '°C'], [/^(?:°\s?F|degrees Fahrenheit|Fahrenheit)$/i, 'warm', 2, '°F']
+];
+var HEED_NUM = '(-?\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|-?\\d+(?:\\.\\d+)?)';
+var HEED_UNIT = '(km\\/h|kph|kmh|mph|km|kilomet(?:er|re)s?|met(?:er|re)s?|cm|centimet(?:er|re)s?|mm|millimet(?:er|re)s?|miles?|mi|feet|foot|ft²|ft|inch(?:es)?|yards?|yd|kg|kilos?|kilograms?|grams?|g|lbs?|pounds?|oz|ounces?|hectares?|ha|acres?|m²|m2|sqm|square met(?:er|re)s?|sq ?ft|square feet|m|°\\s?[CF]|degrees Celsius|degrees Fahrenheit)';
+var HEED_BOTH = new RegExp('(?<![\\d.,/$€£–-])' + HEED_NUM + '\\s?' + HEED_UNIT + '(?![\\p{L}\\d/²])\\s*(\\(|=|≈|→|(?:is|are|equals|or|, or)\\s)\\s*(?:(?:about|around|approximately|approx\\.?|roughly|nearly|almost|~|≈|i\\.e\\.|equal to|the same as)\\s*)?~?' + HEED_NUM + '\\s?' + HEED_UNIT + '(?![\\p{L}\\d/²])\\s*(?=(\\)|$|[.,;:!?]))', 'giu');
+
+/** The first measure said in another that it is not, or null. @param {string[]} lines */
+function heedConv(lines) {
+  var bad = /** @type {{a: string, is: string, b: string} | null} */ (null);
+  lines.forEach(function (line) {
+    var m;
+    HEED_BOTH.lastIndex = 0;
+    while (!bad && (m = HEED_BOTH.exec(line))) {
+      var ua = m[2], ub = m[5], paren = m[3] === '(';
+      if (paren !== (m[6] === ')')) continue;
+      var a = HEED_UNITS.filter(function (u) { return u[0].test(ua); })[0], b = HEED_UNITS.filter(function (u) { return u[0].test(ub); })[0];
+      var x = houNumber(m[1]), y = houNumber(m[4]);
+      if (!a || !b || a[1] !== b[1] || a[3] === b[3] || x == null || y == null) continue;
+      // "or" may name another choice, and a kilometre or a metre is one of the same family said smaller.
+      if (/^(?:,\s*)?or\s$/i.test(m[3]) && !/\b(?:about|around|approximately|roughly)\b/i.test(m[0])) continue;
+      var is = a[1] === 'warm' ? (a[2] === 1 ? x * 9 / 5 + 32 : (x - 32) * 5 / 9) : x * a[2] / b[2];
+      // Cooks and road signs round; so may an answer.
+      var off = a[1] === 'warm' ? Math.abs(is - y) > (b[2] === 2 ? 12 : 7) : Math.abs(is - y) > Math.max(Math.abs(is) * 0.13, /\./.test(m[4]) ? 0.06 : 0.6);
+      if (!off) continue;
+      var round = Math.abs(is) >= 100 || a[1] === 'warm' ? Math.round(is) : Math.abs(is) >= 1 ? Math.round(is * 10) / 10 : Math.round(is * 1000) / 1000;
+      var unit = /^°/.test(b[3]) ? b[3] : ' ' + b[3];
+      bad = { a: m[1] + (/^°/.test(ua) ? '' : ' ') + ua, is: round.toLocaleString('en-GB', { maximumFractionDigits: 3 }) + unit, b: m[4] + unit };
+    }
+  });
+  return bad;
+}
+
+/* --- quiz_hide --- */
+
+var HEED_ANSWER = /^[\s*_(\[✅✔☑→-]*(?:the )?(?:correct )?(?:answers?|solution|отговори?|верен отговор)\s*(?:to \d+|\d+)?\s*[:–—-]/i;
+var HEED_KEY = /^\W*(?:(?:the )?(?:answers?|answer key|solutions?|correct answers)|отговори|верни отговори)\W*$/i;
+
+/** The parts of an answer that give a quiz's answers, each put in one part of its own. @param {Element} body @returns {HTMLElement[]} */
+function heedAnswers(body) {
+  /** @type {HTMLElement[]} */
+  var out = [];
+  var home = body.querySelector(':scope > .b-text') || body;
+  var key = Array.prototype.filter.call(home.children, function (/** @type {Element} */ n) { return /^(?:H\d|P)$/.test(n.tagName) && HEED_KEY.test(n.textContent || ''); })[0];
+  if (key) {
+    var rest = [], n = key.nextElementSibling;
+    // As far as the next heading of its size.
+    while (n && !(/^H\d$/.test(n.tagName) && /^H\d$/.test(key.tagName) && n.tagName <= key.tagName)) { rest.push(n); n = n.nextElementSibling; }
+    if (!rest.length) return [];
+    var box = el('div', 'hee-answer');
+    key.after(box);
+    rest.forEach(function (x) { box.appendChild(x); });
+    return [box];
+  }
+  home.querySelectorAll('p, li, td, details').forEach(function (block) {
+    if (block.closest('.sources-list, .hee-answer') || block.tagName === 'LI' && block.querySelector(':scope > p')) return;
+    var kids = Array.prototype.slice.call(block.childNodes), start = -1, begins = true;
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i], words = k.textContent || '';
+      if (k.nodeName === 'BR') { begins = true; continue; }
+      if (!words.trim()) continue;
+      // Bold "Answer" and its colon may be two parts.
+      if (begins && HEED_ANSWER.test(words + (kids[i + 1] ? kids[i + 1].textContent || '' : ''))) { start = i; break; }
+      begins = false;
+    }
+    if (start < 0) return;
+    var span = el('span', 'hee-answer');
+    kids[start].before(span);
+    kids.slice(start).forEach(function (/** @type {Node} */ x) { if (!(x instanceof Element && x.matches('ul, ol, button'))) span.appendChild(x); });
+    out.push(span);
+  });
+  return out.length >= 2 ? out : [];
+}
+
+/** @param {Element} body @param {HTMLElement[]} parts */
+function heedQuiz(body, parts) {
+  // Over the quiz, where it is read before the answers are.
+  var row = el('div', 'apt-out hee-over'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-text hee-quiz', 'Hide the answers')), many = parts.length > 1;
+  b.type = 'button';
+  parts.forEach(function (p) {
+    var one = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hee-show', many || p.tagName === 'SPAN' ? 'Show the answer' : 'Show the answers'));
+    one.type = 'button';
+    one.hidden = true;
+    one.addEventListener('click', function () {
+      p.hidden = !p.hidden;
+      one.textContent = p.hidden ? one.textContent.replace('Hide', 'Show') : one.textContent.replace('Show', 'Hide');
+      b.textContent = parts.some(function (x) { return x.hidden; }) ? 'Show all the answers' : 'Hide the answers';
+    });
+    p.before(one);
+  });
+  b.addEventListener('click', function () {
+    var hide = !parts.some(function (x) { return x.hidden; });
+    parts.forEach(function (p) {
+      var one = /** @type {HTMLElement} */ (p.previousElementSibling);
+      p.hidden = hide;
+      one.hidden = !hide;
+      one.textContent = String(one.textContent).replace('Hide', 'Show');
+    });
+    b.textContent = hide ? 'Show all the answers' : 'Hide the answers';
+    if (hide) heedUsed('quiz_hide', 'hidden', String(parts.length));
+  });
+  row.appendChild(b);
+  body.before(row);
+}
+
+/* --- dates_all --- */
+
+/** The coming days of an answer, each with what it is for, in the order they come.
+ * @param {Element[]} bodies @param {Date} now @returns {{title: string, line: string, from: number, to: number, whole: boolean}[]} */
+function heedDates(bodies, now) {
+  /** @type {{title: string, line: string, from: number, to: number, whole: boolean}[]} */
+  var out = [];
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), old = false;
+  bodies.forEach(function (body) {
+    body.querySelectorAll('li, tr, p, h3, h4, h5, h6').forEach(function (line) {
+      if (line.closest('.sources-list, blockquote, pre, thead') || line.tagName === 'LI' && line.querySelector(':scope > p') || line.tagName === 'P' && line.closest('td')) return;
+      var a = /** @type {HTMLElement | undefined} */ (Array.prototype.filter.call(line.querySelectorAll('a.smo-date'), function (/** @type {Element} */ x) { return x.closest('li, tr, p, h3, h4, h5, h6') === line; })[0]);
+      if (a) {
+        var is = smoWhat(a, a.textContent || '');
+        out.push({ title: is.title, line: is.line, from: Number(a.dataset.from), to: Number(a.dataset.to), whole: false });
+        return;
+      }
+      var c = /** @type {Element} */ (line.cloneNode(true));
+      c.querySelectorAll('ul, ol').forEach(function (x) { x.remove(); });
+      var d = heedDays(exaWords(c))[0];
+      if (!d) return;
+      if (d.year && d.year < now.getFullYear()) { old = true; return; }
+      var at = faiDay(d.year || now.getFullYear(), d.month, d.day);
+      if (at && !d.year && at.getTime() < today) at = faiDay(now.getFullYear() + 1, d.month, d.day);
+      if (!at || at.getTime() < today) return;
+      var end = d.to > d.day ? faiDay(at.getFullYear(), d.month, d.to) || at : at, what = smoWhat(line, d.said);
+      out.push({ title: what.title, line: what.line || exaWords(c), from: at.getTime(), to: new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1).getTime(), whole: true });
+    });
+  });
+  // An answer that tells of the past gives days with no year that are nobody's plans.
+  if (old) return [];
+  return out.filter(function (d, i) { return !out.slice(0, i).some(function (o) { return o.from === d.from && o.title === d.title; }); });
+}
+
+/** @param {{title: string, line: string, from: number, to: number, whole: boolean}[]} dates */
+function heedIcs(dates) {
+  /** @param {number} at */
+  var day = function (at) { var d = new Date(at); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
+  var file = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rouh//Chat//EN'];
+  dates.forEach(function (d, i) {
+    file.push('BEGIN:VEVENT', 'UID:' + d.from + '-' + i + '-' + Math.random().toString(36).slice(2) + '@rouh', 'DTSTAMP:' + smoIcsTime(Date.now()),
+      d.whole ? 'DTSTART;VALUE=DATE:' + day(d.from) : 'DTSTART:' + smoIcsTime(d.from), d.whole ? 'DTEND;VALUE=DATE:' + day(d.to) : 'DTEND:' + smoIcsTime(d.to),
+      smoIcsLine('SUMMARY', d.title), smoIcsLine('DESCRIPTION', d.line), 'END:VEVENT');
+  });
+  return file.concat('END:VCALENDAR', '').join('\r\n');
+}
+
+/* --- each_pays --- */
+
+/** An amount in cents shared, and what is left over. @param {number} n @param {number} by @param {string} unit */
+function heedShare(n, by, unit) {
+  var cents = Math.round(n * 100), one = Math.floor(cents / by), left = cents - one * by;
+  return { each: aptSaid(one / 100, unit), left: left ? aptSaid(left / 100, unit) : '' };
+}
+
+/** The one total an answer comes to, or null. @param {string[]} lines */
+function heedTotal(lines) {
+  var is = /** @type {{n: number, unit: string} | null} */ (null);
+  lines.forEach(function (line) {
+    if (!/\b(?:total|altogether|in all|comes to|adds up to)\b|(?:^|[^а-я])общо(?![а-я])/i.test(line) || /\bsub-?total\b|\b(?:per|each|a) (?:person|head|day|night|month|week|year)\b|\beach\b|на човек/i.test(line)) return;
+    var here = aptMoney(line);
+    if (here.length) is = { n: here[here.length - 1].n, unit: here[here.length - 1].unit };
+  });
+  return is;
+}
+
+/** How many the person said they are; 0 where it is not said, -1 where nobody else is spoken of. @param {string} asked */
+function heedMany(asked) {
+  var m = /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(people|persons|adults|friends|colleagues|guests|of us|couples|flatmates|roommates)\b|(\d{1,2})\s+(души|човека|приятели)/i.exec(asked);
+  if (m) {
+    var n = Number(m[1] || m[3]) || ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].indexOf(String(m[1]).toLowerCase());
+    // "With three friends" is four of you.
+    if (/\b(?:with|and) (?:my |our )?(?:\d+|\p{L}+) (?:friends|colleagues|flatmates|roommates)/iu.test(asked)) n++;
+    return /couples/i.test(m[2] || '') ? n * 2 : n;
+  }
+  return /\b(?:friends?|group|we|us|our|everyone|flatmates|roommates|colleagues|together|team|party|split|share)\b|приятели|заедно|(?:^|\s)ние(?:\s|$)|делим/i.test(asked) ? 0 : -1;
+}
+
+/** @param {Element} body @param {{n: number, unit: string}} total @param {number} many */
+function heedEach(body, total, many) {
+  var box = el('div', 'apt-ready hee-each'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small apt-when hee-pay', 'What does each of us pay?'));
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    var label = el('label', null, 'How many of you'), num = /** @type {HTMLInputElement} */ (el('input', 'apt-time hee-many')), out = el('p');
+    num.type = 'number';
+    num.min = '1';
+    num.max = '99';
+    num.inputMode = 'numeric';
+    num.value = String(many >= 2 ? many : 2);
+    out.setAttribute('role', 'status');
+    var say = function () {
+      var n = Math.floor(Number(num.value));
+      out.textContent = '';
+      if (!(n >= 1 && n <= 99)) return;
+      var got = heedShare(total.n, n, total.unit);
+      out.append('Each pays ', el('strong', null, got.each), (got.left ? ', and ' + got.left + ' is left over.' : '.'));
+    };
+    num.addEventListener('input', say);
+    label.appendChild(num);
+    box.textContent = '';
+    box.append(label, out);
+    say();
+    num.focus();
+    num.select();
+    heedUsed('each_pays', 'asked', '');
+  });
+  box.appendChild(b);
+  body.after(box);
+}
+
+/* --- under an answer --- */
+
+/** A line under the last answer, with a press that writes to Rouh. @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
+function heedLine(turn, name, says, press, words) {
+  var bodies = answerBodies(turn), at = bodies[bodies.length - 1];
+  if (!at || turn.querySelector('.fai-line[data-fai="' + name + '"]')) return;
+  var p = el('div', 'fai-line'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-ask hee-ask', press));
+  p.dataset.fai = name;
+  p.setAttribute('role', 'status');
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    houPut(words);
+    // What is wrong stays said while the answer is there, and where the request went is said where it was pressed: a
+    // tester took the press for the asking itself.
+    b.replaceWith(el('span', 'hee-put', 'Your request is in the message box, ready to send.'));
+    heedUsed(name, 'asked', '');
+  });
+  p.append(el('span', null, says), b);
+  at.after(p);
+  houSeen(p, name, 'seen', heedUsed);
+}
+
+var HEED_DONE = new WeakSet();
+
+function heedDress() {
+  var all = answersDone(), last = all[all.length - 1];
+  all.forEach(function (turn) {
+    var fresh = false, bodies = answerBodies(turn);
+    bodies.forEach(function (body) {
+      var at = body.querySelector(':scope > .b-text') || body;
+      if (HEED_DONE.has(at) || !at.textContent) return;
+      HEED_DONE.add(at);
+      fresh = true;
+      var raw = String(/** @type {any} */ (body).__raw || '');
+      if (heedOn('marks_gone') && /【\d+(?::\d+)?†|oaicite:|cite|citeturn\d/.test(raw)) houSeen(at.lastElementChild || at, 'marks_gone', 'read', heedUsed);
+      var head = heedOn('head_clean') && /^ {0,3}#{2,6}[\p{L}\p{N}*]|^#{1,6} .* #+\s*$|\n={3,}\s*(?:\n|$)|[^\n]\n-{3,}\s*(?:\n|$)/mu.test(raw) && at.querySelector('h3, h4, h5, h6, hr');
+      if (head) houSeen(head, 'head_clean', 'read', heedUsed);
+      var ref = heedOn('refs_linked') && /^ {0,3}\[[^\]^\n]+\]:\s*<?https?:/m.test(raw) && at.querySelector('a[href^="http"]');
+      if (ref) houSeen(ref, 'refs_linked', 'read', heedUsed);
+      var even = at.querySelector('.hee-even');
+      if (even) houSeen(even, 'rows_even', 'read', heedUsed);
+    });
+    if (!fresh || !bodies.length) return;
+    var asked = exaAsked(turn), body = bodies[bodies.length - 1], lines = aptLines(bodies), stamp = Number(/** @type {any} */ (turn).__at || turn.getAttribute('data-at') || 0);
+    var now = stamp ? new Date(stamp * 1000) : new Date();
+    if (heedOn('dates_all') && !turn.querySelector('.hee-dates')) {
+      // What is still to come today, whenever the answer was written.
+      var dates = heedDates(bodies, new Date());
+      if (dates.length >= 2 && dates.length <= 60) {
+        var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text hee-dates', 'Save all ' + dates.length + ' dates as a calendar file'));
+        a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(heedIcs(dates));
+        a.download = dates.length + ' dates from Rouh.ics';
+        var out = aptOut(body), told = el('p', 'hee-saved');
+        told.setAttribute('role', 'status');
+        // Said, and it stays said: a tester pressed twice and did not know that there was a file (trial 4603).
+        a.addEventListener('click', function () {
+          told.textContent = 'Saved in your downloads as “' + a.download + '”. Open it, and your calendar offers to add them all.';
+          window.setTimeout(function () { a.remove(); });
+          heedUsed('dates_all', 'saved', String(dates.length));
+        });
+        out.append(a, told);
+      }
+    }
+    if (heedOn('each_pays') && !turn.querySelector('.hee-each')) {
+      var many = heedMany(asked), total = many !== -1 && many !== 1 ? heedTotal(lines) : null;
+      if (total && total.n > 0 && !/\b(?:per person|each (?:of you )?pays?|a head|per head|(?:€|\$|£)[\d.,]+ each)\b|на човек/i.test(lines.join('\n'))) heedEach(body, total, many);
+    }
+    if (heedOn('food_said')) {
+      // What was said once in a chat holds for every answer after it, and stays said further up: an answer somebody could
+      // be ill from never looks safe because the chat went on.
+      var mine = $('transcript') ? Array.prototype.filter.call(/** @type {HTMLElement} */ ($('transcript')).querySelectorAll('.turn.user'), function (/** @type {Element} */ u) {
+        return !!(u.compareDocumentPosition(turn) & 4); }).map(function (/** @type {Element} */ u) {
+        return answerBodies(u).map(function (x) { return String(/** @type {any} */ (x).__raw || x.textContent || ''); }).join('\n'); }).join('\n').slice(-6000) : asked;
+      var food = heedFood(bodies, mine);
+      if (food) {
+        var few = heedList(food.has.slice(0, 4)), diet = food.said.filter(function (s) { return /^veg/.test(s); })[0], none = diet && food.said.length === 1 ? diet : 'no ' + heedList(food.said.filter(function (s) { return s !== diet; }));
+        heedLine(turn, 'food_said', 'You said ' + none + ', and this has ' + few + '.', diet && food.said.length === 1 ? 'Ask for a ' + diet + ' one' : 'Ask for it without ' + heedList(food.said.filter(function (s) { return s !== diet; }).slice(0, 2)),
+          (/\b(?:i am|i['’]m) allergic\b|алерги(?:чен|чна) съм/i.test(mine) ? 'I am allergic and said ' : 'I said ') + none + ', and your answer has ' + few + '. Change it so there is none, and check everything else in it too.');
+      }
+    }
+    var next = turn.nextElementSibling;
+    while (next && !next.classList.contains('user')) next = next.nextElementSibling;
+    if (turn !== last || next) return;
+    if (heedOn('day_gone')) {
+      var gone = heedGone(asked, lines, now), day = now.getDate() + ' ' + FAI_MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+      if (gone) heedLine(turn, 'day_gone', gone + ' has already passed.', 'Ask for the next one',
+        gone + ' has already passed: today is ' + day + '. What is the next one from today? Look it up, and say where you found it.');
+    }
+    if (heedOn('step_gone')) {
+      var step = heedStep(bodies, lines, asked);
+      if (step) heedLine(turn, 'step_gone', 'There is no step ' + step.n + ' here: the last one is ' + step.most + '.', 'Ask which one is meant',
+        'Your steps send me to step ' + step.n + ', and the last one is ' + step.most + '. Which one do you mean? Write the steps again with the right numbers.');
+    }
+    if (heedOn('conv_check')) {
+      var conv = heedConv(lines);
+      if (conv) heedLine(turn, 'conv_check', conv.a + ' is ' + conv.is + ', not ' + conv.b + '.', 'Ask to put it right',
+        conv.a + ' is ' + conv.is + ', not ' + conv.b + '. Put it right, and check every other measure in your answer.');
+    }
+  });
+}
+
+/** The quizzes, before the screen is painted: their button stands over the answer, and later it would push it down. */
+function heedQuizzes() {
+  answersDone().forEach(function (turn) {
+    var bodies = answerBodies(turn), body = bodies[bodies.length - 1], at = body && (body.querySelector(':scope > .b-text') || body);
+    if (!at || HEED_QUIZ.has(at) || !at.textContent) return;
+    HEED_QUIZ.add(at);
+    // The answer was drawn again: the button over it held parts that are gone.
+    turn.querySelectorAll('.hee-over').forEach(function (x) { x.remove(); });
+    if (!/\b(?:quiz|trivia|test me|practi[cs]e|exercises?|flash ?cards?|riddles?|questions? (?:to|for|about|on)|exam|mock)\b|тест|викторина|упражнения|гатанки|въпроси/i.test(exaAsked(turn))) return;
+    var parts = heedAnswers(body);
+    if (parts.length) heedQuiz(body, parts);
+  });
+}
+
+var HEED_QUIZ = new WeakSet();
+
+if (heedOn('quiz_hide') && $('transcript')) (function () {
+  var due = 0;
+  function soon() { if (!due) due = window.requestAnimationFrame(function () { due = 0; heedQuizzes(); }); }
+  new MutationObserver(soon).observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+  soon();
+}());
+
+if (HEED.length && $('transcript')) (function () {
+  var timer = 0;
+  // After the lines of the nights before, and the dates they make a press (`smoDates`).
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(heedDress, 1650); })
+    .observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
+  window.setTimeout(heedDress, 1950);
+}());
+
+/* --- the message box: bank_card, box_clear --- */
+
+/** The first bank card number in some words, or null: its length and beginning, how it is grouped, and its last digit
+ * worked out from the rest, as shops check it. @param {string} words */
+function heedCard(words) {
+  var re = /(?<![\d\p{L}./_=-]|[+#]\s?)(?:\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}|3[47]\d{2}([ -]?)\d{6}\2\d{5})(?![\d\p{L}_-]|[.,]\d)/gu, m;
+  while ((m = re.exec(words))) {
+    var d = m[0].replace(/\D/g, '');
+    if (!/^(?:4\d{15}|5[1-5]\d{14}|2[2-7]\d{14}|6(?:011|5\d\d)\d{12}|3[47]\d{13})$/.test(d) || /^(\d)\1+$/.test(d)) continue;
+    var sum = 0;
+    for (var i = 0; i < d.length; i++) { var n = Number(d[d.length - 1 - i]); if (i % 2) n = n > 4 ? n * 2 - 9 : n * 2; sum += n; }
+    if (sum % 10 === 0) return { found: m[0], at: m.index, end: d.slice(-4) };
+  }
+  return null;
+}
+
+if (heedOn('bank_card')) (function () {
+  var box = handyBox(), form = $('composer'), row = box && form ? exaRow('hee-card', 'Leave only the last 4') : null;
+  if (!box || !form || !row) return;
+  var t = box, r = row, passed = '', warned = '';
+  var look = function () {
+    var got = heedCard(t.value);
+    r.row.hidden = !got || got.found === passed;
+    if (!got) { passed = ''; warned = ''; }
+    if (r.row.hidden) return null;
+    if (warned !== /** @type {{found: string}} */ (got).found) r.says.textContent = 'This is a bank card number. A chat keeps every word you send.';
+    houSeen(r.row, 'bank_card', 'seen', heedUsed);
+    return got;
+  };
+  t.addEventListener('input', look);
+  r.go.addEventListener('click', function () {
+    for (var got = heedCard(t.value), n = 0; got && n < 9; got = heedCard(t.value), n++) warmPut(t, got.at, got.at + got.found.length, 'card ending ' + got.end);
+    look();
+    growInput();
+    heedUsed('bank_card', 'hidden', '');
+  });
+  /** Held back once, so a number pasted and sent in one go is seen first; sent again, it goes. @param {Event} e */
+  var hold = function (e) {
+    var got = look();
+    if (!got) return;
+    if (warned === got.found) { passed = got.found; r.row.hidden = true; return; }
+    warned = got.found;
+    r.says.textContent = 'This is a bank card number, so it was not sent yet. Send again to send it as it is.';
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    t.focus();
+  };
+  document.addEventListener('submit', function (e) { if (e.target === form) hold(e); }, true);
+}());
+
+if (heedOn('box_clear') && $('bigBox') && $('bigBoxArea')) (function () {
+  var area = /** @type {HTMLTextAreaElement} */ ($('bigBoxArea')), send = $('bigBoxSend'), dlg = /** @type {HTMLDialogElement} */ ($('bigBox')), lost = '';
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hee-clear', 'Clear'));
+  b.type = 'button';
+  if (send) send.before(b);
+  var draw = function () {
+    if (area.value) lost = '';
+    b.hidden = !area.value && !lost;
+    b.textContent = lost ? 'Put it back' : 'Clear';
+  };
+  b.addEventListener('click', function () {
+    var words = lost, was = area.value;
+    area.value = words;
+    lost = words ? '' : was;
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    area.focus();
+    if (!words) heedUsed('box_clear', 'cleared', '');
+  });
+  area.addEventListener('input', draw);
+  new MutationObserver(function () { if (dlg.open) { lost = ''; draw(); } }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+}());
+
+/* --- Connections: steps_read --- */
+
+/** The message that steps_send copies, to read before it is sent. @param {HTMLElement} section */
+function heedSteps(section) {
+  var send = section.querySelector('.apt-send'), have = section.querySelector('.hee-steps'), top = send && send.closest('.hou-top');
+  if (!send || !top) { if (have) have.remove(); return; }
+  if (have) return;
+  var fold = /** @type {HTMLDetailsElement} */ (el('details', 'fai-sees hee-steps')), text = el('p', 'hee-steps-text');
+  fold.append(el('summary', null, 'Read the steps you would send'), text);
+  fold.addEventListener('toggle', function () {
+    if (!fold.open) return;
+    // Read as it stands now: the page's steps change with what is chosen on it.
+    // A long address is shown by its beginning: what is copied has it whole.
+    text.textContent = aptSteps(section.dataset.section || '', section).replace(/https:\/\/\S{70,}/g, function (u) { return u.slice(0, 34) + '… (a long link, whole in the message)'; });
+    heedUsed('steps_read', 'opened', section.dataset.section || '');
+  });
+  top.after(fold);
+}
+
+if (heedOn('steps_read') && $('settingsView')) (function () {
+  var timer = 0;
+  var look = function () {
+    var section = /** @type {HTMLElement | null} */ (document.querySelector('#settingsView .settings-section:not([hidden])'));
+    if (section && section.offsetParent && APT_FAR[section.dataset.section || '']) heedSteps(section);
+  };
+  new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(look, 220); })
+    .observe(/** @type {HTMLElement} */ ($('settingsView')), { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+  [600, 1800, 4300].forEach(function (ms) { window.setTimeout(look, ms); });
+}());
+
+/* --- as you type: percent_typed, from_typed, yearly_typed, split_typed, rate_typed --- */
+
+/** What was typed, and the same without the end of its question: "3 nights at €120 in total?" and "10 working days
+ * from 3 March. Which day is that?" ask what they come to as well (seen in trial 4600). @param {string} before */
+function heedAsked(before) {
+  var bare = before.replace(/\s*(?:,?\s*(?:in total|altogether|in all|please|общо|моля))?\s*\?*\s*$/i, '');
+  var last = /^([\s\S]*\S)\s*[.,;:]\s+(?:so,?\s+)?(?:which|what|when|how|кой|коя|кога|колко|какво)(?![\p{L}])[^.!?\n]{0,60}\?*\s*$/iu.exec(before);
+  return [before, bare, last ? last[1] : ''].filter(function (w, i, all) { return w && all.indexOf(w) === i; });
+}
+
+/** @param {string} name @param {(before: string, today: Date) => {says: string, write?: string} | null} read */
+function heedTyped(name, read) {
+  if (heedOn(name)) houTyped(name, 'Write it in', function (before) {
+    var got = heedAsked(before.slice(-300)).reduce(function (/** @type {ReturnType<typeof read>} */ had, words) { return had || read(words, new Date()); }, null);
+    return got ? { says: got.says, write: (/\s$/.test(before) ? '' : ' ') + '(' + (got.write || got.says) + ')' } : null;
+  }, heedUsed);
+}
+
+/** The money at the end of an expression's match, from the four groups of APT_SUM. @param {RegExpExecArray} m @param {number} at */
+function heedMoney(m, at) {
+  var n = houNumber(m[at + 1] || m[at + 2] || '');
+  return n == null || !(n > 0) ? null : { n: n, unit: aptUnit(m[at] || m[at + 3] || '') };
+}
+
+/** @param {number} n */
+function heedRound(n) { return (Math.round(n * 100) / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 }); }
+
+var HEED_AMOUNT = '([€$£]?)\\s?(\\d[\\d.,\\u00a0]*\\d|\\d)\\s?(€|\\$|£|лв\\.?|лева|евро|euros?|dollars?|pounds?|EUR|USD|GBP)?';
+
+/** @param {string} before @returns {{says: string, write?: string} | null} */
+function heedPercent(before) {
+  var m = new RegExp('(?<![\\d.,])(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?(?:%|percent|per cent|процента?)\\s+(?:of|от)\\s+(?:the\\s+)?' + HEED_AMOUNT + '\\s?$', 'iu').exec(before), n, k;
+  if (m) {
+    n = houNumber(m[3]);
+    var p = Number(m[1].replace(',', '.'));
+    if (n == null || !n || !p) return null;
+    var is = n * p / 100, unit = m[2] || m[4] ? aptUnit(m[2] || m[4]) : '';
+    return { says: unit ? aptSaid(is, unit) : heedRound(is) };
+  }
+  var about = /\b(?:percent(?:age)?|per cent)\b|%|процент/i.test(before.slice(-160));
+  m = new RegExp('(?<![\\d.,])(\\d[\\d.,]*\\d|\\d)\\s+(?:is\\s+)?(?:out of|of|от)\\s+(\\d[\\d.,]*\\d|\\d)(?:\\s+(?:in|as a)\\s+(?:percent(?:age)?|per cent|%))?\\s?$', 'i').exec(before);
+  if (m && about) {
+    n = houNumber(m[1]);
+    k = houNumber(m[2]);
+    return n != null && k ? { says: heedRound(n / k * 100) + '%' } : null;
+  }
+  var moved = /\b(?:increase|change|gr[eo]wn?|growth|rise|rose|risen|went|gone|raise|drop(?:ped)?|fell|fallen|decrease|cut|up|down|more|less|cheaper|dearer|difference)\b|увелич|намал|ръст|промяна|скочи|падна/i.test(before.slice(-160));
+  m = about || moved ? new RegExp('(?:\\bfrom|(?<![а-я])от)\\s+' + HEED_AMOUNT + '\\s+(?:to|на|до)\\s+' + HEED_AMOUNT + '(?:\\s+(?:in|as a)\\s+(?:percent(?:age)?|per cent|%))?\\s?$', 'iu').exec(before) : null;
+  if (!m) return null;
+  n = houNumber(m[2]);
+  k = houNumber(m[5]);
+  // Hours, years and ages go from one to another too: only money, or a change that is spoken of in percent.
+  if (n == null || k == null || !n || n === k || !about && !(m[1] || m[3] || m[4] || m[6])) return null;
+  var by = (k - n) / n * 100;
+  return { says: heedRound(Math.abs(by)) + '% ' + (by > 0 ? 'more' : 'less') };
+}
+
+/** The day so long before or after another. @param {string} before @param {Date} today @returns {{says: string, write?: string} | null} */
+function heedFrom(before, today) {
+  var m = /(?<![\d.,/])(\d{1,3}|an?|one|two|three|four|five|six|ten)\s+(?:(working|business|work|calendar|работни|работен)\s+)?(days?|weeks?|months?|years?|дни|ден|седмици|седмица|месеца?|години|година)\s+(from|after|before|since|prior to|след|преди|от)\s+([^.!?\n]{3,34}?)\s?$/i.exec(before);
+  if (!m) return null;
+  var n = Number(m[1]) || HOU_COUNT[m[1].toLowerCase()] || (/^ten$/i.test(m[1]) ? 10 : 0), words = m[5].replace(/^(?:the|on)\s+/i, ''), at = /** @type {Date | null} */ (null);
+  if (!n) return null;
+  var y = today.getFullYear(), start = new Date(y, today.getMonth(), today.getDate()), found = heedDays(words)[0], bg = FAI_CYR.test(m[0]);
+  /** The nearest to today of the same day in three years. @param {number} month @param {number} day */
+  var near = function (month, day) {
+    return [y - 1, y, y + 1].map(function (k) { return faiDay(k, month, day); }).filter(Boolean).sort(function (a, b) {
+      return Math.abs(/** @type {Date} */ (a).getTime() - start.getTime()) - Math.abs(/** @type {Date} */ (b).getTime() - start.getTime()); })[0] || null;
+  };
+  if (found && !found.to) {
+    var rest = words.replace(found.said, '').replace(/^(?:mon|tues|wednes|thurs|fri|satur|sun)day,?/i, '').trim();
+    if (rest) return null;
+    at = found.year ? faiDay(found.year, found.month, found.day) : near(found.month, found.day);
+  } else if (/^(?:next\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(words)) {
+    var day = FAI_DAYS.map(function (d) { return d.toLowerCase(); }).indexOf(words.replace(/^next\s+/i, '').toLowerCase());
+    at = new Date(y, today.getMonth(), today.getDate() + ((day - today.getDay() + 7) % 7 || 7));
+  } else if (/^(?:tomorrow|утре)$/i.test(words)) at = new Date(y, today.getMonth(), today.getDate() + 1);
+  else if (/^(?:today|now|днес|сега)$/i.test(words) && m[2]) at = start;
+  else APT_FEASTS.some(function (f) {
+    var is = f[0].exec(words);
+    if (!is || is[0].length !== words.length) return false;
+    at = near(f[1], f[2]);
+    return true;
+  });
+  if (!at) return null;
+  var back = /^(?:before|prior|преди)/i.test(m[4]) ? -1 : 1, unit = m[3].toLowerCase(), d = /** @type {Date} */ (at), work = !!m[2] && !/^cal/i.test(m[2]) && /^(?:d|д)/.test(unit);
+  if (work) for (var left = n; left > 0;) { d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + back); if (d.getDay() % 6) left--; }
+  else if (/^(?:d|д)/.test(unit)) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + back * n);
+  else if (/^(?:w|с)/.test(unit)) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + back * n * 7);
+  else {
+    // The 31st of a month that has 30 days is its last day.
+    var by = back * n * (/^(?:y|г)/.test(unit) ? 12 : 1), first = new Date(d.getFullYear(), d.getMonth() + by, 1), most = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    d = new Date(first.getFullYear(), first.getMonth(), Math.min(d.getDate(), most));
+  }
+  if (Math.abs(d.getFullYear() - y) > 60) return null;
+  var says = d.toLocaleDateString(bg ? 'bg-BG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
+  return { says: says + (work ? (bg ? ' (празниците не са проверени)' : ' (public holidays not checked)') : ''), write: says };
+}
+
+/** A price for a year, or a yearly one for a month. @param {string} before @returns {{says: string, write?: string} | null} */
+function heedYearly(before) {
+  var m = new RegExp('(?<![\\p{L}\\d.,])' + APT_SUM + '\\s*(?:(?:an?|per|each|every|\\/|на)\\s*)(month|mo|week|wk|day|year|yr|месец|седмица|ден|година)\\s?$', 'iu').exec(before), is = m ? heedMoney(m, 1) : null;
+  if (!m || !is) return null;
+  var per = m[5].toLowerCase(), bg = FAI_CYR.test(per), unit = is.unit;
+  if (/^(?:y|г)/.test(per)) return { says: aptSaid(is.n / 12, unit) + (bg ? ' на месец' : ' a month') };
+  return { says: aptSaid(is.n * (/^(?:mo|м)/.test(per) ? 12 : /^(?:w|с)/.test(per) ? 52 : 365), unit) + (bg ? ' на година' : ' a year') };
+}
+
+/** Each one's part of an amount. @param {string} before @returns {{says: string, write?: string} | null} */
+function heedSplit(before) {
+  var many = '(\\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|двама|трима|четирима|петима|шестима)', who = '(?:\\s*(?:ways?|people|persons|friends|of us|parts|души|човека|приятели))?';
+  var split = '(?:split|divided?|shared?|раздел\\p{L}*|дел\\p{L}*)', by = '(?:\\s+(?:between|among(?:st)?|by|into|in|with|for|на|между|за))?\\s+(?:the\\s+)?';
+  var a = new RegExp('(?:^|[^\\p{L}])' + split + '\\s+(?:the\\s+bill\\s+of\\s+|a\\s+|the\\s+)?' + HEED_AMOUNT + '(?:\\s+bill)?' + '\\s+(?:between|among(?:st)?|by|into|in|на|между|за)\\s+(?:the\\s+)?' + many + who + '\\s?$', 'iu').exec(before);
+  var b = a ? null : new RegExp('(?<![\\p{L}\\d.,])' + HEED_AMOUNT + '\\s+' + split + by + many + who + '\\s?$', 'iu').exec(before);
+  var m = a || b, n = m ? houNumber(m[2]) : null;
+  if (!m || !n) return null;
+  var names = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], bg = ['', '', 'двама', 'трима', 'четирима', 'петима', 'шестима'], w = m[4].toLowerCase();
+  var by2 = Number(w) || Math.max(names.indexOf(w), bg.indexOf(w)), unit = m[1] || m[3] ? aptUnit(m[1] || m[3]) : '';
+  if (by2 < 2) return null;
+  var got = heedShare(n, by2, unit || '€'), plain = function (/** @type {string} */ s) { return unit ? s : s.replace('€', ''); }, each = FAI_CYR.test(m[0].replace(m[3] || '', '')) ? ' на човек' : ' each';
+  return { says: plain(got.each) + each + (got.left ? (each === ' each' ? ', and ' + plain(got.left) + ' is left over' : ', остават ' + plain(got.left)) : ''), write: plain(got.each) + each };
+}
+
+/** So many of something at a price. @param {string} before @returns {{says: string, write?: string} | null} */
+function heedRate(before) {
+  var a = new RegExp('(?<![\\p{L}\\d.,€$£])(\\d{1,5}(?:[.,]\\d{1,2})?)\\s+((?:\\p{L}+[ -])?\\p{L}{2,14})\\s+(?:at|@|x|×|по)\\s+' + APT_SUM + '(?:\\s*(?:each|apiece|(?:an?|per|\\/|на)\\s*(\\p{L}{2,12})|всеки))?\\s?$', 'iu').exec(before);
+  /** @param {string} s one word for one of it */
+  var stem = function (s) { return s.toLowerCase().replace(/^hrs?$/, 'hour').replace(/^(?:часа|час)$/, 'час').replace(/^(?:нощувк[аи]|нощ[иа]?)$/, 'нощ').replace(/^(?:дни|ден)$/, 'ден').replace(/s$/, ''); };
+  var n = 0, is = /** @type {{n: number, unit: string} | null} */ (null);
+  if (a) {
+    // "2 rooms for 3 nights at €120" is not settled by its last count, and a time of day is no price.
+    if (/\d\s+\p{L}+\s+(?:for|x|×|and|за|и)\s+$/iu.test(before.slice(0, a.index))) return null;
+    if (a[7] && stem(a[7]) !== stem(a[2].split(/[ -]/).pop() || '') && !/^(?:person|piece|unit|one|човек|брой)$/i.test(a[7])) return null;
+    n = houNumber(a[1]) || 0;
+    is = heedMoney(a, 3);
+  } else {
+    var b = new RegExp('(?<![\\p{L}\\d.,])' + APT_SUM + '\\s*(?:an?|per|\\/|на)\\s*(\\p{L}{2,12})\\s+(?:for|x|×|за)\\s+(\\d{1,5}(?:[.,]\\d{1,2})?)\\s+(\\p{L}{2,12})\\s?$', 'iu').exec(before);
+    if (!b || stem(b[5]) !== stem(b[7])) return null;
+    n = houNumber(b[6]) || 0;
+    is = heedMoney(b, 1);
+  }
+  return n > 1 && is ? { says: aptSaid(n * is.n, is.unit) } : null;
+}
+
+heedTyped('percent_typed', heedPercent);
+heedTyped('from_typed', heedFrom);
+heedTyped('yearly_typed', heedYearly);
+heedTyped('split_typed', heedSplit);
+heedTyped('rate_typed', heedRate);
