@@ -151,7 +151,7 @@ function tryThis(say) {
   var caps = document.querySelectorAll('.find-key');
   for (var i = 0; i < caps.length; i++) caps[i].textContent = mac ? '⌘K' : 'Ctrl+K';
   if ($('searchBtn')) {
-    $('searchBtn').title = 'Search everything  ' + (mac ? '⌘K' : 'Ctrl+K');
+    $('searchBtn').setAttribute('data-about', 'Search everything  ' + (mac ? '⌘K' : 'Ctrl+K'));
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'k' && e.key !== 'K') return;

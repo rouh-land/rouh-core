@@ -751,7 +751,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            refresh button top of the menu next to demo", and 30 December 2026: "Move refresh to the
            right of notifications". It loads the page again as the build Rouh is serving now. {% endcomment %}
       <button id="reloadBtn" class="sb-tool sb-reload" type="button"
-              aria-label="Reload Rouh" title="Reload: load the page again, as the newest version">
+              aria-label="Reload Rouh" data-about="Reload: load the page again, as the newest version">
         <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.5v4.2h-4.2"/>
@@ -971,10 +971,10 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         {% comment %} Search, over everything there is, and with nothing typed the latest chats
              (`findRecent`): the last thing in the row, right of Settings. Petar, 30 December 2026:
              "Move search to bottom right, to the right of settings"; it was up by the bell from 17
-             December. Its key is in its words (`title`, from app/welcome.js). {% endcomment %}
+             December. Its key is in its words (`data-about`, from app/welcome.js). {% endcomment %}
         <button id="searchBtn" class="sb-tool sb-search" type="button" data-nav="search"
                 aria-haspopup="dialog" aria-controls="searchDialog"
-                aria-label="Search" title="Search everything">
+                aria-label="Search" data-about="Search everything">
           <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
                stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
