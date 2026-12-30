@@ -506,6 +506,161 @@ function markdownOf(src) {
   return out.join('');
 }
 
+/* ---------- words still being written -----------------------------------
+
+   Petar, 30 December 2026, of an answer with its ** still in it: "I would like that users don't see this raw
+   version at all, they should see immediately the formatted version ... just as fast/soon just formatted". So an
+   answer is drawn as Markdown from its first word on (`growMarkdown`), and a mark that is only half written yet is
+   closed, or waits the moment it takes to be more than a mark (`mdGrowing`): "**Waiting for" is bold at once and
+   never two stars. Whoever draws with these draws the words whole once they are over, when a star that closed
+   nothing is a star again. */
+
+/** What a mark left open at the end of these words needs to be closed. @param {string} s one block's words, with
+ * code and addresses taken out @returns {string} */
+function mdClosers(s) {
+  /** @type {string[]} */
+  var open = [];
+  var marks = /\\[\s\S]|\*{1,3}|~~|__?|\n/g, m;
+  while ((m = marks.exec(s))) {
+    var is = m[0], before = s.charAt(m.index - 1), after = s.charAt(m.index + is.length);
+    // A slanted run ends with its line; bold may go on over it.
+    if (is === '\n') { open = open.filter(function (o) { return o === '**'; }); continue; }
+    if (is.charAt(0) === '\\') continue;
+    if (is === '*' && /[\d)]/.test(before) && /[\d(]/.test(after)) continue;
+    if (is.charAt(0) === '_' && /[\p{L}\p{N}]/u.test(before) && /[\p{L}\p{N}]/u.test(after)) continue;
+    (is === '***' ? (open[open.length - 1] === '*' ? ['*', '**'] : ['**', '*']) : [is]).forEach(function (one) {
+      var at = open.lastIndexOf(one);
+      if (at >= 0 && /\S/.test(before)) open.splice(at);
+      else if (at < 0 && /\S/.test(after) && !(one.charAt(0) === '_' && /[\p{L}\p{N}]/u.test(before))) open.push(one);
+    });
+  }
+  return open.reverse().join('');
+}
+
+/** The words of one block as they can be drawn while its end is still being written. @param {string} s */
+function mdOpenEnd(s) {
+  // Code of a line first: nothing inside it is a mark. A lone tick at the end may yet open or close one.
+  /** @type {string[]} */
+  var kept = [];
+  s = s.replace(/`[^`\n]+`/g, function (all) { kept.push(all); return '' + (kept.length - 1) + ''; });
+  var back = function (/** @type {string} */ t) { return t.replace(/(\d+)/g, function (_, n) { return kept[Number(n)]; }); };
+  var tick = s.lastIndexOf('`'), code = '';
+  if (tick >= 0 && s.indexOf('\n', tick) < 0) {
+    code = s.slice(tick + 1).trim() ? s.slice(tick) + '`' : '';
+    s = s.slice(0, tick);
+  }
+  if (!code) {
+    // A link or a picture not whole yet is its words; a source's number in brackets stays.
+    s = s.replace(/!?\[([^\[\]\n]*)(\]\((?:[^()\n]|\([^()\n]*\))*|\]?)$/, function (all, words, rest) {
+      return !rest && /^\^?\d*$/.test(words) || rest === ']' && /^(?:\d[\d, ]*|\^.*|[ xX]?)$/.test(words) ? (rest ? all : '') : words;
+    });
+    // A tag, a source's own marks and a formula not whole yet: drawn once they are.
+    s = s.replace(/<(?:\/?[a-z]{0,10}|(?:https?|mailto):[^\s>]*|\/?(?:details|summary)\b[^>]*)$/i, '')
+      .replace(/(?:【[^】\n]{0,90}|[^\n]{0,400})$/, '');
+    if (window.RouhExact && window.RouhExact.on('math_look')) {
+      s = s.replace(/\\\((?:(?!\\\))[^\n]){0,200}$/, '').replace(/(^|[^\\$\w])\$(?=[A-Za-z\\])[^$\n]{0,40}$/, '$1');
+      if (s.split('$$').length % 2 === 0 && s.length - s.lastIndexOf('$$') < 300) s = s.slice(0, s.lastIndexOf('$$'));
+      if (s.lastIndexOf('\\[') > s.lastIndexOf('\\]') && s.length - s.lastIndexOf('\\[') < 300) s = s.slice(0, s.lastIndexOf('\\['));
+    }
+    s = s.replace(/[*_~\\]+$/, '');
+  }
+  // An address keeps its own underscores and stars.
+  var plain = s.replace(/\]\([^\s)]+\)|https?:\/\/[^\s<)]+/g, function (all) { return 'x'.repeat(all.length); });
+  var tag = /<(sup|sub|b|i|u|s|strong|em|mark|small)>(?![\s\S]*<\/\1>)[^\n]*$/i.exec(plain);
+  var closers = mdClosers(plain + (code ? 'x' : ''));
+  if (closers || tag) {
+    if (!code) s = s.replace(/[ \t]+$/, '');
+    code += closers + (tag ? '</' + tag[1] + '>' : '');
+  }
+  return back(s + code);
+}
+
+/** An answer's words so far, so that what is drawn of them holds no half-written mark. @param {any} src @returns {string} */
+function mdGrowing(src) {
+  var text = String(src == null ? '' : src).replace(/\r/g, ''), lines = text.split('\n'), fence = '';
+  lines.forEach(function (line) {
+    var f = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fence) { if (line.trim().indexOf(fence) === 0) fence = ''; }
+    else if (f) fence = f[1];
+  });
+  var last = lines[lines.length - 1];
+  if (fence) {
+    // Inside a box of code nothing is a mark but the ticks that will close it.
+    if (lines.length > 1 && /^\s*(?:`{1,2}|~{1,2})$/.test(last)) lines.pop();
+    return lines.join('\n');
+  }
+  // A line that is so far only the sign of what it will be: a list, a heading, a quote, a rule, a box of code. The
+  // number of a list may still be a number.
+  if (/^\s*(?:[-*+•]|\d{1,9}[.)]?|#{1,6}|[>\s]+|[-*_=]{1,}|`+|~+|\|)?\s*$/.test(last) ||
+      /^\s*(?:>\s*)?(?:[-*+]|\d{1,9}[.)])\s+(?:[*_~`]+|\[[ xX]?\]?\s*)$/.test(last) ||
+      /^\s*>\s*(?:\[!?[a-z]*\]?|[*_~`]+)$/i.test(last) || /^\s*#{1,6}\s+[*_~`]+$/.test(last)) {
+    lines.pop();
+    if (!lines.length) return '';
+    last = '';
+  }
+  // A table before the row of dashes that makes it one.
+  var end = lines.length - (last || lines[lines.length - 1] ? 0 : 1), from = end;
+  while (from > 0 && lines[from - 1].indexOf('|') >= 0) from--;
+  var rows = end - from, ruled = rows > 1 && /^[\s|:-]*$/.test(lines[from + 1]);
+  if ((rows === 1 && /^\s*\|\s*[^\s|]/.test(lines[from])) || (rows === 2 && ruled)) {
+    lines[from] = mdOpenEnd(lines[from]);
+    var wide = mdCells(lines[from]).length;
+    if (rows === 1 || !mdIsRule(lines[from + 1], wide)) lines[from + 1] = '|' + new Array(wide + 1).join('---|');
+    return lines.join('\n');
+  }
+  if (last) {
+    // The block the last line is in: a paragraph's lines, or one line of anything else.
+    var at = lines.length - 1, alone = /^\s*(?:[-*+•]\s|\d{1,9}[.)]\s|#{1,6}\s|>)|\|/;
+    while (at > 0 && !alone.test(lines[at]) && lines[at - 1].trim() && !/^\s*(?:#{1,6}\s|`{3}|~{3})|\|/.test(lines[at - 1])) at--;
+    lines = lines.slice(0, at).concat(mdOpenEnd(lines.slice(at).join('\n')));
+  }
+  // The name of a part to open, before its end is written.
+  var out = lines.join('\n'), named = out.toLowerCase().lastIndexOf('<summary>');
+  return named >= 0 && out.toLowerCase().indexOf('</summary>', named) < 0 ? out + '</summary>' : out;
+}
+
+/** Whether two pieces are the same container, whose own pieces can be compared. @param {any} a @param {any} b */
+function sameBox(a, b) {
+  return /^(?:UL|OL|TABLE|TBODY)$/.test(a.tagName) && a.tagName === b.tagName && a.__shell === b.cloneNode(false).outerHTML;
+}
+
+/** Put `fresh` in the place of what `host` had drawn, touching only the pieces that changed: a block already whole
+ * is left as it is, so a selection, a picture or a press in it holds while the rest is written.
+ * @param {any} host @param {Element[]} fresh @returns {number} the first piece that changed */
+function blend(host, fresh) {
+  /** @type {any[]} */
+  var had = host.__pieces || [], now = [], first = fresh.length;
+  fresh.forEach(function (/** @type {any} */ f, n) {
+    var old = had[n] && had[n].parentNode === host ? had[n] : null, src = f.outerHTML;
+    if (old && old.__src === src) { now.push(old); return; }
+    first = Math.min(first, n);
+    var kids = /^(?:UL|OL|TABLE|TBODY)$/.test(f.tagName) ? [].slice.call(f.children) : null;
+    if (old && kids && sameBox(old, f)) { blend(old, kids); old.__src = src; now.push(old); return; }
+    f.__src = src;
+    if (kids) { f.__shell = f.cloneNode(false).outerHTML; blend(f, kids); }
+    if (old) host.replaceChild(f, old);
+    else if (f.parentNode !== host) host.insertBefore(f, n ? now[n - 1].nextSibling : host.firstChild);
+    now.push(f);
+  });
+  had.slice(fresh.length).forEach(function (old) { if (old.parentNode === host) old.remove(); });
+  host.__pieces = now;
+  return first;
+}
+
+/** Draw words still being written into `node`, formatted. Says which of its blocks were drawn again: the last one
+ * before the change too, which is whole only now. @param {any} node @param {string} words @returns {Element[]} */
+function growMarkdown(node, words) {
+  var host = node.__grows;
+  if (!host || host.parentNode !== node) {
+    node.textContent = '';
+    host = node.__grows = node.appendChild(el('div', 'b-text'));
+  }
+  var made = document.createElement('template');
+  made.innerHTML = renderMarkdown(mdGrowing(words), false);
+  var first = blend(host, [].slice.call(made.content.children));
+  return host.__pieces.slice(Math.max(0, first - 1));
+}
+
 /* ---------- where it came from ------------------------------------------
 
    Petar, 24 September 2026: "After web search and research as a whole,
@@ -1220,6 +1375,6 @@ function drawBlock(b) {
   }
 }
 
-export { withoutReplies, blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, HTML_FRAME_CSP, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
-  htmlFrameHeight, IMAGE_PROXY, imageBlock, labelled, mdCells, mdInline, mdIsRule, pictureSrc, renderMarkdown, sourcesBlock,
+export { withoutReplies, blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, growMarkdown, HTML_FRAME_CSP, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
+  htmlFrameHeight, IMAGE_PROXY, imageBlock, labelled, mdCells, mdGrowing, mdInline, mdIsRule, pictureSrc, renderMarkdown, sourcesBlock,
   sourcesLast, svgEl, worthProxying };

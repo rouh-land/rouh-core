@@ -11,7 +11,7 @@ import { errorFold, notify, techLines } from 'app/notices.js';
 import { connect, S, send } from 'app/socket.js';
 import { A } from 'app/voice.js';
 import { holdAudioSession, makeSpeaker, pbFlush, silentTick, speakerReady, SPK } from 'app/playback.js';
-import { addPart, drawWords, ensureAssistant, fitActs, newTurn, scrollDown } from 'app/transcript.js';
+import { addPart, drawWords, ensureAssistant, fitActs, newTurn, scrollDown, segOver } from 'app/transcript.js';
 import { forkBtnPaint, sendTip, withSendKeys } from 'app/chats.js';
 import { freshChatFirst } from 'app/address.js';
 
@@ -1175,7 +1175,7 @@ function picPlace(rec, m) {
     addPart(a, rec.box);
     // What the turn says or does next goes under the pictures.
     a.tools = null;
-    a.seg = null;
+    segOver(a);
     rec.turn = a.turn;
   } else {
     var t = newTurn('Rouh', 'assistant');

@@ -128,10 +128,41 @@ function esc(s) {
 function inline(s) {
   return s
     .replace(/`([^`]+)`/g, function (m, a) { return "<code>" + a + "</code>"; })
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*\*((?:[^*]|\*(?!\*(?!\*)))+?)\*\*(?!\*)/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
              '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+/* Words still being written, so that no half-written mark shows in them: bold, code and a link are drawn as such
+ * from their first word on, and a line that is only a sign so far waits for its words. Rouh's own page has the
+ * whole of it (`mdGrowing` in app/cardblocks.js); this page is served without that code. */
+function soon(src) {
+  var at = src.lastIndexOf("\n") + 1, head = src.slice(0, at), s = src.slice(at);
+  if ((head.match(/^\s*```/gm) || []).length % 2) return /^\s*`{1,2}$/.test(s) ? head : src;
+  var rows = head.split("\n"), above = rows[rows.length - 2] || "";
+  if (/^\s*(?:[-*+]|\d+\.?|#{1,6}|>|`+|\|)?\s*$/.test(s)) {
+    // The heading of a table, before the row of dashes that makes it one.
+    return /^\s*\|.*\|\s*$/.test(above) && !/^\s*\|/.test(rows[rows.length - 3] || "") ? head + above.replace(/[^|]+/g, "---") : head;
+  }
+  if (/^\s*\|/.test(s)) {
+    var cell = s.lastIndexOf("|") + 1;
+    if (s.slice(cell).trim()) s = s.slice(0, cell) + soon(s.slice(cell));
+    if (/^\s*\|/.test(above)) return /^[\s|:-]*$/.test(s) ? head + above.replace(/[^|]+/g, "---") : head + s.replace(/\|?\s*$/, "|");
+    s = s.replace(/\|?\s*$/, "|");
+    return head + s + "\n" + s.trim().replace(/[^|]+/g, "---");
+  }
+  var code = s.lastIndexOf("`"), end = "";
+  if ((s.split("`").length - 1) % 2) {
+    end = s.slice(code + 1).trim() ? s.slice(code) + "`" : "";
+    s = s.slice(0, code);
+  }
+  if (!end) s = s.replace(/\[([^\[\]\n]*)(?:\]\([^()\n]*|\]?)$/, function (all, words) { return /^\d*$/.test(words) ? "" : words; })
+    .replace(/\*+$/, "").replace(/\s+$/, "");
+  // What is still open: bold, slanted words, or slanted words inside bold.
+  var bold = s.replace(/`[^`]*`/g, "").split("**"), open = bold.length % 2 === 0;
+  if (/(?:^|[^*])\*(?=[^\s*])[^*\n]*$/.test(bold[bold.length - 1].replace(/(^|[^*])\*[^*\n]+\*/g, "$1"))) end += "*";
+  if (open) end += "**";
+  return head + s + end;
 }
 function md(src) {
   var lines = esc(src).split("\n"), out = [], buf = [], fence = null, i = 0;
@@ -1384,7 +1415,7 @@ function ask() {
     var reader = res.body.getReader(), dec = new TextDecoder(), buf = "";
     function pump() {
       return reader.read().then(function (r) {
-        if (r.done) return;
+        if (r.done) { if (target) target.innerHTML = md(acc); return; }
         buf += dec.decode(r.value, { stream: true });
         var parts = buf.split("\n\n");
         buf = parts.pop();
@@ -1394,6 +1425,7 @@ function ask() {
           var ev;
           try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { return; }
 
+          if (target && ev.type !== "text") target.innerHTML = md(acc);
           if (ev.type === "thread") { threadId = String(ev.threadId); }
           else if (ev.type === "sources") {
             if (ev.files && ev.files.length)
@@ -1409,7 +1441,7 @@ function ask() {
             if (!target) { if (!HOSTED && !wrote) sayWho("Rouh", "ai"); target = bubble("ai"); acc = ""; }
             wrote = true;
             acc += ev.text;
-            target.innerHTML = md(acc);
+            target.innerHTML = md(soon(acc));
             down();
           }
           else if (ev.type === "edited") {
@@ -1435,6 +1467,7 @@ function ask() {
     }
     return pump();
   }).catch(function () {
+    if (target) target.innerHTML = md(acc);
     if (spinner) { spinner.remove(); spinner = null; }
     bubble("ai err").innerHTML = md(
       "**Rouh could not be reached.** Check the connection and ask again.");

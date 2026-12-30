@@ -17,6 +17,7 @@ import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
 import { clockOfMs, orbExpand, orbPlace, orbWanted, ORBX } from 'app/orb.js';
+import { mdGrowing } from 'app/cardblocks.js';
 import { scrollDown } from 'app/transcript.js';
 import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, FILING,
   footnotes, frameLoad, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, newChatSaying, renderBlock,
@@ -7498,28 +7499,34 @@ function askRead(body, spinner) {
   var reader = body.getReader(), dec = new TextDecoder(), buf = '';
   var target = null, said = '', changed = 0, wrote = false;
   ASK.patches = [];
+  // Drawn formatted as it is written, and whole once something else follows it or it ends (`mdGrowing`).
+  function whole() {
+    if (!target) return;
+    target.innerHTML = renderMarkdown(said);
+    footnotes($('askMsgs') || target);
+    target = null;
+  }
   function seen(ev) {
     if (ev.type === 'thread') { ASK.thread = Number(ev.threadId) || 0; return; }
     if (ev.type === 'sources') { askSources(ev.files); return; }
     if (ev.type === 'done') return;
     if (spinner) { spinner.remove(); spinner = null; }
+    if (ev.type !== 'text') whole();
     if (ev.type === 'edited') {
       askEditLine(ev.edit, ev.summary, false, '', !!ev.keepable, !!ev.show);
       changed++;
       ASK.patches.push(ev.patch || null);
-      target = null;
       return;
     }
     if (ev.type === 'tool') {
       askBubble('ai tool', (ev.name || 'Tool') + (ev.detail ? ' - ' + ev.detail : ''));
-      target = null;
       return;
     }
     if (ev.type === 'text') {
       if (!target) { target = askBubble('ai'); said = ''; }
       wrote = true;
       said += ev.text || '';
-      target.innerHTML = renderMarkdown(said);
+      target.innerHTML = renderMarkdown(mdGrowing(said));
       // Over the whole column: a search between two pieces of one answer
       // puts its numbers in one bubble and its list in the next.
       footnotes($('askMsgs') || target);
@@ -7528,7 +7535,6 @@ function askRead(body, spinner) {
     }
     if (ev.type === 'error') {
       askBubble('ai bad', ev.message || 'That could not be answered.');
-      target = null;
       // Nothing was answered, so nothing was grounded in the files the
       // line under the answer would name: a page too big for the model is
       // told so, not told what its answer was grounded in.
@@ -7537,7 +7543,7 @@ function askRead(body, spinner) {
   }
   return (function pump() {
     return reader.read().then(function (got) {
-      if (got.done) { if (spinner) { spinner.remove(); spinner = null; } return changed; }
+      if (got.done) { whole(); if (spinner) { spinner.remove(); spinner = null; } return changed; }
       buf += dec.decode(got.value, { stream: true });
       var parts = buf.split('\n\n');
       buf = parts.pop();

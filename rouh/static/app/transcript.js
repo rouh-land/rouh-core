@@ -11,6 +11,7 @@ import { errorFold, notify, techLines } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
 import { ADDR, addrBesideChat } from 'app/address.js';
 import { PB, readAloud, stopPlayback } from 'app/playback.js';
+import { growMarkdown, mdGrowing } from 'app/cardblocks.js';
 import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderBlock, resetCanvas, resetStreamCards, svgEl } from 'app/cards.js';
 import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
@@ -683,6 +684,7 @@ function drawWords(node, text) {
   if (!node) return;
   var words = text == null ? '' : String(text);
   node.__raw = words;
+  node.__grows = null;
   node.classList.toggle('wordless', !words.trim());
   node.textContent = '';
   var block = null;
@@ -731,7 +733,7 @@ function chatRefs(root) {
       try { url = new URL(m[0]); } catch (err) { continue; }
       if (url.host !== location.host) continue;
       var chat = chatById(decodeURIComponent(m[1]));
-      if (!chat) continue;
+      if (!chat || stillTyped(text, m.index + m[0].length)) continue;
       parts.appendChild(document.createTextNode(said.slice(last, m.index)));
       parts.appendChild(chatRefLink(chat));
       last = m.index + m[0].length;
@@ -760,6 +762,56 @@ function chatRefLink(chat) {
     goToAddress(addr);
   });
   return a;
+}
+
+/* The same words while they are still being written, formatted from the first one on (`growMarkdown`). What is
+   named in them - a task, a chat, an address - is looked for in the blocks that changed, but never at the very
+   end, where a number or an address may not be whole yet (`stillTyped`). `segWhole` draws them for good. */
+/** @param {any} seg @param {string} words */
+function drawGrowing(seg, words) {
+  seg.classList.add('rendered');
+  growMarkdown(seg, words).forEach(function (block) {
+    taskRefs(block);
+    chatRefs(block);
+    linkRefs(block);
+  });
+}
+
+/** Whether what ends at `end` of this text is the last thing written so far in words still arriving.
+ * @param {Node} text @param {number} end */
+function stillTyped(text, end) {
+  var up = text.parentElement, seg = /** @type {any} */ (up && up.closest('.turn-body'));
+  if (!seg || !seg.__grows || (text.nodeValue || '').slice(end).trim()) return false;
+  var walk = document.createTreeWalker(seg, NodeFilter.SHOW_TEXT, null);
+  walk.currentNode = text;
+  for (var next; (next = walk.nextNode());) if ((next.nodeValue || '').trim()) return false;
+  return true;
+}
+
+/** A piece that something came after, or that was stopped, as it is drawn: a mark it was cut off in the middle of
+ * stays closed, unless that would take a word away. @param {string} words */
+function cutShort(words) {
+  var neat = mdGrowing(words), said = /[^\p{L}\p{N}]+/gu;
+  return neat.replace(said, '') === words.replace(said, '') ? neat : words;
+}
+
+/** Words that are over, whatever ended them - a step, a card, a message of the person's read in the middle, a stop:
+ * drawn whole, once. @param {any} seg */
+function segWhole(seg) {
+  if (!seg || !seg.__grows || !seg.isConnected) return;
+  // A line held back stays known to it: it is still to be settled (`onPlan`).
+  var all = seg.__raw;
+  drawWords(seg, cutShort(heldBack(seg)));
+  seg.__raw = all;
+}
+
+/** The words being written now are over, and the next go into a piece of their own. @param {any} a */
+function segOver(a) {
+  deltasNow();
+  var seg = a.seg;
+  a.seg = null;
+  if (seg && a.caret.parentNode) a.caret.remove();
+  segWhole(seg);
 }
 
 // The words a bubble holds, as they were written.
@@ -861,7 +913,7 @@ function taskRefs(root) {
   while ((node = walk.nextNode())) {
     if (!/\d/.test(node.nodeValue || '')) continue;
     if (node.parentElement && node.parentElement.closest(REF_SKIP)) continue;
-    var marks = refNumbers(node.nodeValue || '');
+    var marks = refNumbers(node.nodeValue || '').filter(function (one) { return !stillTyped(/** @type {Node} */ (node), one.end); });
     if (marks.length) hits.push({ node: node, marks: marks });
   }
   for (var i = 0; i < hits.length; i++) {
@@ -968,7 +1020,7 @@ function linkRefs(root) {
     while ((m = TASK_LINK.exec(said))) {
       var one = linkAlone(m[0]), ask = linkAsked(one);
       TASK_LINK.lastIndex = m.index + one.length;
-      if (!ask || LINKS.none[ask]) continue;
+      if (!ask || LINKS.none[ask] || stillTyped(text, m.index + one.length)) continue;
       var info = LINKS.known[ask];
       if (info) {
         parts.appendChild(document.createTextNode(said.slice(last, m.index)));
@@ -2368,7 +2420,9 @@ function drawParts(turn, e) {
       node = el('div', 'turn-body');
       node.__row = e.id;
       t.insertBefore(node, acts);
-      drawWords(node, p.text);
+      // An answer stopped in the middle of bold words reads as it did when it was stopped (`segWhole`).
+      drawWords(node, String(p.text).split('**').length % 2 ? p.text : cutShort(String(p.text)));
+      node.__raw = String(p.text);
       continue;
     } else {
       continue;
@@ -2847,7 +2901,7 @@ function placeSign(kind) {
   T.dots = null;
   if (kind === 'writing' && a && a.seg) {
     hideTyping();
-    a.seg.appendChild(a.caret);
+    caretPlace(a.seg).appendChild(a.caret);
   } else if (kind === 'thinking' && a) {
     hideTyping();
     T.dots = dotsBody();
@@ -2858,6 +2912,17 @@ function placeSign(kind) {
     hideTyping();
   }
   scrollDown();
+}
+
+/** Where the cursor goes: straight after the last word, inside the block that holds it. @param {any} seg */
+function caretPlace(seg) {
+  var at = seg;
+  for (var last = at.lastElementChild; last && /^(?:DIV|P|UL|OL|LI|BLOCKQUOTE|H[1-6]|TABLE|TBODY|TR|TD|PRE|CODE|DETAILS)$/.test(last.tagName); last = at.lastElementChild) {
+    // A block of code ends with its Copy button; words after a list inside an item are the item's.
+    if (at.tagName === 'LI' && at.lastChild !== last && (at.lastChild.nodeValue || '').trim()) break;
+    at = last.classList.contains('code-box') ? last.querySelector('code') || last : last;
+  }
+  return at;
 }
 
 /* The sign while Rouh works: what it is doing now, in a few words (`trace.now`),
@@ -2963,9 +3028,7 @@ function onDelta(text, turnId, plan) {
   }
   a.segText += text;
   a.text += text;
-  // Plain while it is still arriving: the caret lives in this node and it is
-  // rewritten as words come. `settleWords` draws the finished answer as the
-  // text block it is.
+  // Drawn formatted as it arrives (`drawGrowing`); `segWhole` and `settleWords` draw it for good.
   a.seg.__raw = a.segText;
   a.seg.__held = plan || [];
   // Drawn at most once a frame (`deltasNow`), not once a word: each drawing
@@ -2993,7 +3056,8 @@ function deltasNow() {
   DELTA.seg = DELTA.a = null;
   if (!seg || !seg.isConnected || typeof seg.__raw !== 'string') return;
   var words = heldBack(seg);
-  seg.textContent = words;
+  if (a && a.caret.parentNode) a.caret.remove();
+  drawGrowing(seg, words);
   if (seg.hidden !== !words) seg.hidden = !words;
   if (a) stepsFit(a.turn);
   if (a && T.assistant === a && a.seg === seg) placeSign(words ? 'writing' : 'thinking');
@@ -3016,7 +3080,11 @@ function heldSettle(seg, plans) {
   if (!seg || typeof seg.__raw !== 'string') return;
   seg.__held = plans;
   var words = heldBack(seg);
-  if (seg.textContent !== words) seg.textContent = words;
+  // Drawn whole, formatted: until 30 December 2026 the plain words were put back here, over an answer already
+  // formatted too.
+  var all = seg.__raw;
+  drawWords(seg, cutShort(words));
+  seg.__raw = all;
   seg.hidden = !words;
 }
 
@@ -3104,6 +3172,9 @@ function closeAssistant() {
   if (T.dots && T.dots.parentNode) T.dots.remove();
   T.dots = null;
   T.assistant = null;
+  // Whoever closed it, its words are over. A message of the person's read in the middle of an answer closed the
+  // first half here and only the second was ever formatted at the end (Petar, 30 December 2026).
+  if (a) [].forEach.call(a.turn.children, segWhole);
 }
 
 /** @param {any} text @param {any} usage @param {any} turnId @param {any} spent
@@ -3187,10 +3258,11 @@ function settleWords(a, final) {
     drawWords(segs[0], a.text.trim());
     return;
   }
-  // The words arrive plain while they are being written, because a caret has
-  // to sit in them and they are replaced on every delta. The finished answer
-  // is drawn the way every other text block is drawn.
-  for (i = 0; i < segs.length; i++) drawWords(segs[i], wordsOf(segs[i]).trim());
+  for (i = 0; i < segs.length; i++) {
+    var own = wordsOf(segs[i]).trim();
+    drawWords(segs[i], i < segs.length - 1 ? cutShort(own) : own);
+    segs[i].__raw = own;
+  }
 }
 
 // The person carried on before the answer was finished, so the answer to
@@ -4015,8 +4087,7 @@ function toolsRow(turnId) {
     a.tools = el('div', 'tools');
     addPart(a, a.tools);
     // Words written after this go below it, not into the words above.
-    deltasNow();
-    a.seg = null;
+    segOver(a);
   }
   return a.tools;
 }
@@ -4099,8 +4170,7 @@ function cardInLiveAnswer(slot, call) {
     slot.__at = at;
     addPart(a, slot);
   }
-  deltasNow();
-  a.seg = null;
+  segOver(a);
   a.tools = null;
   return true;
 }
@@ -4273,5 +4343,5 @@ export { markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerO
   onSteerCancelled, onSteerTaken, onTrace,
   onPermissionAsk, onPermissionDone, onPlan, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,
   onToolUpdate, onTranscriptScroll, onTurnEnd, onVersionPicked, openTheStream,
-  composerShape, fingerGone, fingerSeen, keepEnd, mineGo, minePaint, placeNote, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, setBusy, showStop,
+  composerShape, fingerGone, fingerSeen, keepEnd, mineGo, minePaint, placeNote, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, segOver, setBusy, showStop,
   stillSpeaking, stopTheTurn, T, transcriptEl, turnIsRunning, updateJump, watchTheTurn, wipeTranscript };
