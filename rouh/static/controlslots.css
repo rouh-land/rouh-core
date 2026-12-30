@@ -517,7 +517,7 @@
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
   color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
 }
-.crr-into:hover { border-color: var(--dim); }
+@media (hover: hover) { .crr-into:hover { border-color: var(--dim); } }
 .crr-into:disabled { opacity: .5; cursor: default; }
 .crr-into.btn-going:disabled { opacity: 1; border-color: var(--accent); }
 /* Only the fields' own inputs: a swatch's radio is hidden by opacity 0, and dimming every input drew it
@@ -588,13 +588,19 @@
 }
 
 /* ---------------------------------------------------------------- the button where the work is */
-/* The Put in box, for one that is in a slot already: that slot, and what to do with it. */
-.crr-held { display: flex; flex-direction: column; gap: 10px; }
-.crr-held[hidden] { display: none; }
-.crr-held-head { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
-.crr-held-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.crr-held-acts .ctl { min-height: 44px; width: auto; flex: 0 0 auto; display: inline-flex; align-items: center; padding: 0 14px; }
-.crr-held-acts .ctl[hidden] { display: none; }
+/* The edit box: Done, Drop and Move to in one row, sharing its width. */
+.crr-acts { display: flex; gap: 8px; margin-top: 6px; }
+.crr-acts .ctl { flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px; justify-content: center; padding: 0 8px; white-space: nowrap; }
+.crr-acts .ctl[hidden] { display: none; }
+/* Move to: the groups have the box to themselves, one a line on a phone, and its foot stays in sight. */
+#crEditInto, #crEditOthers { display: none; max-height: none; overflow: visible; }
+.is-moving > :not(#crEditTitle, #crEditInto, .crr-box-foot, #crEditError), .is-moving #crEditGo { display: none; }
+.is-moving #crEditInto { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+.is-moving #crEditOthers { display: flex; flex-wrap: nowrap; margin-right: auto; }
+.is-moving .crr-box-foot { position: sticky; bottom: -1px; margin: 0 -18px -18px; padding: 12px 18px 18px; background: var(--panel); }
+#crEditInto .crr-into-name { max-width: none; }
+.crr-into-plain { padding-left: 12px; }
+#crEditTitle { outline: none; }
 
 /* ---------------------------------------------------------------- what is in a slot */
 /* A slot holding more than one thing: a chevron on its row, and under it, when unfolded, each

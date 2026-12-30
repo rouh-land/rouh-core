@@ -452,7 +452,7 @@ function slotNow(slot) {
     });
   }
   return { items: items, state: state, said: items.length ? said : 'empty', count: count, lines: allLines(items), stopped: stopped, ended: ended, stage: stage,
-           name: slot.word || suggested || 'Empty slot', title: first, under: under, others: others, face: face };
+           name: slot.word || suggested || 'Empty group', title: first, under: under, others: others, face: face };
 }
 
 /** Every line of a slot, thing by thing. @param {{now: ReturnType<typeof itemNow>}[]} items */
@@ -805,7 +805,7 @@ function activeSay() {
   if (key === HERE.chat) return;
   HERE.chat = key;
   put.hidden = !id;
-  activePaint(put, holder, 'open, change or move it');
+  activePaint(put, holder, 'edit or move it');
 }
 
 /* A run's head, for the run it was painted for. The owner, 16 December 2026: "Is it possible to have a button
@@ -824,7 +824,7 @@ function runActiveSay() {
     var key = activeKey(id, holder);
     if (key === RUN_SAID[bid]) return;
     RUN_SAID[bid] = key;
-    activePaint(b, holder, 'open, change or take it out');
+    activePaint(b, holder, 'edit or move it');
   });
 }
 window.addEventListener('rouh:room-say', function () { try { runActiveSay(); } catch (err) {} });
@@ -1798,8 +1798,8 @@ function slotHolding(kind, ref) {
   return null;
 }
 
-/** @type {{what: {kind: string, ref: string, title: string, folder?: string, emoji?: string}|null, colour: string, back: HTMLElement|null, said: string, held: number}} */
-var PUT = { what: null, colour: 'blue', back: null, said: '', held: 0 };
+/** @type {{what: {kind: string, ref: string, title: string, folder?: string, emoji?: string}|null, colour: string, back: HTMLElement|null, said: string}} */
+var PUT = { what: null, colour: 'blue', back: null, said: '' };
 
 /* The emoji of the box, kept on its button, which opens Rouh's own emoji picker. */
 function emojiOf(id) { return ($(id) && $(id).getAttribute('data-emoji')) || ''; }
@@ -1811,8 +1811,12 @@ function emojiSet(id, emoji) {
   b.setAttribute('aria-label', 'Emoji ' + emoji + ', pick another');
 }
 
-/** The Put in box, for one chat, run or task. @param {{kind: string, ref: string, title: string, folder?: string, emoji?: string}|null} what */
-function putOpen(what) {
+/** The Put in box, for one chat, run or task not in Active yet. One that is in a group already opens that
+    group's own edit box instead, so saving can never make a second group (Petar, 30 December 2026: "editing
+    stuff doesn't edit it, it creates another one").
+    @param {{kind: string, ref: string, title: string, folder?: string, emoji?: string}|null} what
+    @param {boolean} [apart] a group of its own for it, asked for by name in that box */
+function putOpen(what, apart) {
   var box = /** @type {HTMLDialogElement|null} */ ($('crPut'));
   if (!box) return;
   if (!what) { toast('Open a chat, a run or a task first, then put it in.'); return; }
@@ -1822,46 +1826,20 @@ function putOpen(what) {
     var known = taskAtFolder(what.folder);
     if (known) what.ref = String(known.id);
   }
+  var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
+  if (holder && !apart) { editOpen(holder, what); return; }
   PUT.what = what;
   PUT.back = /** @type {HTMLElement|null} */ (document.activeElement);
-  var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : what.kind === 'space' ? 'This live space' : 'This run');
-  var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
-  // Already in a slot: that slot first, to open, change or take out; another slot below moves it.
-  PUT.held = holder ? holder.id : 0;
-  $('crPutHeld').hidden = !holder;
-  $('crPutTitle').textContent = holder ? 'Already in Active' : 'Add to Active';
-  if (holder) {
-    var heldTile = $('crPutHeldTile');
-    heldTile.textContent = '';
-    heldTile.appendChild(tile(holder));
-    var alone = (holder.items || []).length <= 1;
-    $('crPutHeldSaid').textContent = 'In ' + (holder.word || slotNow(holder).title) + ' now'
-      + (alone ? '' : ', with ' + ((holder.items || []).length - 1) + ' more');
-    // Done or Dropped is the whole slot's; with others in it, this one alone is taken out.
-    $('crPutHeldDone').hidden = !alone;
-    $('crPutHeldDropped').hidden = !alone;
-    $('crPutHeldOut').hidden = alone;
-  }
+  var title = what.title || kindName(what.kind);
+  $('crPutTitle').textContent = holder ? 'New group' : 'Add to Active';
+  $('crPutGo').textContent = holder ? 'Make group' : 'Add';
   // The slots already in the room come first, one press each: "We need the ability to add to a
-  // previous tab that is already open." The one holding it already is said, not pressed.
+  // previous tab that is already open."
   var into = $('crPutInto');
   into.textContent = '';
-  $('crPutIntoWrap').hidden = !ROOM.slots.length || (ROOM.slots.length === 1 && !!holder);
-  ROOM.slots.forEach(function (s) {
-    var name = s.word || slotNow(s).title;
-    // The slot it is in is the box's head already.
-    if (s === holder) return;
-    var b = el('button', 'crr-into');
-    b.type = 'button';
-    b.setAttribute('data-slot', String(s.id));
-    b.setAttribute('aria-label', 'Add to ' + (s.emoji || '') + ' ' + name);
-    b.appendChild(tile(s, 'small'));
-    b.appendChild(el('span', 'crr-into-name', name));
-    b.addEventListener('click', function () { putGo(s.id); });
-    into.appendChild(b);
-  });
-  // Said by the slot's emoji and name, since a slot without a word is only its emoji.
-  $('crPutNote').textContent = holder ? 'Add makes a new group and takes it out of ' + holder.emoji + ' '
+  $('crPutIntoWrap').hidden = !ROOM.slots.length || !!holder;
+  ROOM.slots.forEach(function (s) { into.appendChild(intoButton(s, 'Add to', function () { putGo(s.id); })); });
+  $('crPutNote').textContent = holder ? bareTitle(title) + ' leaves '
     + (holder.word || slotNow(holder).title) + '.' : '';
   $('crPutNote').hidden = !holder;
   // An emoji suggested up front: its own, else one for what it is.
@@ -1879,13 +1857,36 @@ function putOpen(what) {
   });
   $('crPutError').textContent = '';
   box.showModal();
-  var more = into.scrollHeight > into.clientHeight + 1;
-  into.classList.toggle('more', more);
-  $('crPutIntoHead').textContent = (holder ? 'Move to group' : 'Add to group')
-    + (more ? ' · all ' + ROOM.slots.length + ', scroll for more' : '');
+  $('crPutIntoHead').textContent = 'Add to group' + intoMore(into, ROOM.slots.length);
   // On a phone the word field takes the keyboard only when pressed, so the whole box is in sight.
   if (window.innerWidth >= 900) word.focus();
-  else /** @type {HTMLElement} */ (box.querySelector(holder ? '#crPutHeldOpen' : '#crPutEmoji') || $('crPutEmoji')).focus();
+  else $('crPutEmoji').focus();
+}
+
+/** What a thing with no title is called. @param {string} kind */
+function kindName(kind) {
+  return kind === 'chat' ? 'This chat' : kind === 'task' ? 'This task' : kind === 'space' ? 'This live space' : 'This run';
+}
+
+/** One group to press in a list of groups. @param {any} s @param {string} verb @param {() => void} go */
+function intoButton(s, verb, go) {
+  var name = s.word || slotNow(s).title;
+  var b = el('button', 'crr-into');
+  b.type = 'button';
+  b.setAttribute('data-slot', String(s.id));
+  b.setAttribute('aria-label', verb + ' ' + (s.emoji || '') + ' ' + name);
+  b.appendChild(tile(s, 'small'));
+  b.appendChild(el('span', 'crr-into-name', name));
+  b.addEventListener('click', go);
+  return b;
+}
+
+/** A list of groups longer than its room fades at its foot; the words its heading then adds.
+    @param {HTMLElement} into @param {number} count */
+function intoMore(into, count) {
+  var more = into.scrollHeight > into.clientHeight + 1;
+  into.classList.toggle('more', more);
+  return more ? ' · all ' + count + ', scroll for more' : '';
 }
 
 function drawSwatches(host, picked, onPick) {
@@ -1956,7 +1957,7 @@ function putGo(into) {
   // of user experience once I click/tap the button").
   var pressed = into ? /** @type {HTMLElement|null} */ (document.querySelector('#crPutInto [data-slot="' + into + '"]'))
                      : $('crPutGo');
-  var again = going($('crPutForm'), pressed, into ? '' : 'Adding\u2026');
+  var again = going($('crPutForm'), pressed, into ? '' : $('crPutTitle').textContent === 'New group' ? 'Making\u2026' : 'Adding\u2026');
   $('crPutError').textContent = '';
   post(body).then(function () {
     again();
@@ -2029,8 +2030,8 @@ function menuOpen(slot, anchor, thing) {
   }
   if (thing) {
     // One thing in the slot, from its own dots under the slot's chevron.
-    item('Take out of this slot', 'remove', 'takeout');
-    item('Move to another slot', 'moveitem', 'move');
+    item('Take out of this group', 'remove', 'takeout');
+    item('Move to another group', 'moveitem', 'move');
   } else {
     // Petar, 13 December 2026: "Edit", and no "Take out ..." for each thing here: they are under
     // the slot's chevron, each with its own dots.
@@ -2039,7 +2040,7 @@ function menuOpen(slot, anchor, thing) {
     item('Rename or edit', 'edit', 'edit');
     menu.appendChild(el('hr', 'menu-rule'));
     item('Done', 'done', 'done');
-    item('Dropped', 'dropped', 'dropped', true);
+    item('Drop', 'dropped', 'dropped', true);
     // Where Move up and Move down were: how a slot moves now (trial 1438: "no drag handle and
     // no 'move to top'").
     // On the bar a slot is dragged by its tile; the menu's foot line speaks of the list's rows.
@@ -2091,9 +2092,9 @@ function menuAct(act, itemId) {
   var thing = (slot.items || []).filter(function (it) { return it.id === thingId; })[0];
   if (act === 'remove' && thing) { takeOutOne(slot, thing); return; }
   if (act === 'moveitem' && thing) {
-    // The Put in box, opened on the slot it is in, lists the others to move it to.
-    putOpen({ kind: thing.kind, ref: thing.ref, title: itemNow(thing).title,
-              folder: /** @type {any} */ (thing).folder || '' });
+    // The group's own box, with the groups it can move to already open.
+    editOpen(slot, thingOf(thing));
+    editMoveShow(true);
     return;
   }
   if (act === 'done' || act === 'dropped') takeOut(slot, act);
@@ -2149,35 +2150,153 @@ function reorder(ids, focus) {
   post({ do: 'order', ids: ids }).catch(function (err) { toast(err.message); });
 }
 
-/* Emoji, colour and word of a slot. No preview, here or in Put in: Petar, 30 December 2026,
-   "Also remove the preview". */
-var EDIT = { slot: 0, colour: 'blue', back: null };
-function editOpen(slot) {
+/** A thing in a slot, as the boxes take it. @param {any} it */
+function thingOf(it) { return { kind: it.kind, ref: it.ref, title: itemNow(it).title, folder: it.folder || '' }; }
+
+/* The one box that edits a group: its emoji, colour and name, with Done, Drop and Move to. It is what the
+   blue button on a chat, run or task in Active opens, and what Rename or edit in the group's menu opens.
+   Petar, 30 December 2026: "Should be edit by default and two buttons for done and drop. And maybe change
+   should include 'move to…'". No preview, here or in Put in: the same day, "Also remove the preview". */
+/** @type {{slot: number, colour: string, what: {kind: string, ref: string, title: string, folder?: string}|null, back: HTMLElement|null}} */
+var EDIT = { slot: 0, colour: 'blue', what: null, back: null };
+
+/** @param {any} slot @param {{kind: string, ref: string, title: string, folder?: string}} [what] the one thing in
+    it this was opened from, which Move to moves; from the group's own menu, the only thing in it, if it has one */
+function editOpen(slot, what) {
   var box = /** @type {HTMLDialogElement|null} */ ($('crEdit'));
   if (!box) return;
+  var items = slot.items || [], alone = items.length <= 1;
   EDIT.slot = slot.id;
   EDIT.colour = slot.colour;
-  EDIT.back = /** @type {HTMLElement|null} */ (document.activeElement);
+  EDIT.what = what || (items.length === 1 ? thingOf(items[0]) : null);
+  EDIT.back = what ? /** @type {HTMLElement|null} */ (document.activeElement) : null;
   emojiSet('crEditEmoji', slot.emoji);
   var word = /** @type {HTMLInputElement} */ ($('crEditWord'));
   word.value = slot.word || '';
+  // A group without a name of its own goes by what is in it.
+  word.placeholder = slot.word ? '' : slotNow(slot).title;
   drawSwatches($('crEditColours'), slot.colour, function (c) { EDIT.colour = c; });
+  // Done and Drop are the whole group's, so with several things in it they say how many go. Never a bare
+  // Done beside Save: it read as "done editing" (trial 4665, which could not tell what Move to moves either).
+  $('crEditDone').textContent = alone ? 'Mark done' : 'All ' + items.length + ' done';
+  $('crEditDrop').textContent = alone ? 'Drop' : 'Drop all ' + items.length;
+  if (EDIT.what) $('crEditMoveBtn').textContent = 'Move ' + kindName(EDIT.what.kind).replace(/^This (live )?/, '') + ' to…';
+  editInto(slot, alone);
+  editMoveShow(false);
   $('crEditError').textContent = '';
   box.showModal();
-  if (window.innerWidth >= 900) word.focus();
+  // On a phone nothing is pressed or typed in until they choose to, so no field is ringed as if it were.
+  if (window.innerWidth >= 900) word.focus(); else $('crEditTitle').focus();
 }
-function editGo() {
-  var again = going($('crEditForm'), $('crEditGo'), 'Saving\u2026');
+
+/** The places the thing can move to: every other group, a new one, or out of Active. The last two only when it
+    shares its group: alone, a new group is the one it has, and out of Active is Done or Drop.
+    @param {any} slot @param {boolean} alone */
+function editInto(slot, alone) {
+  var into = $('crEditInto');
+  // In the box's foot, always in sight, rather than at the end of a long list.
+  var others = $('crEditOthers');
+  into.textContent = '';
+  others.textContent = '';
+  var what = EDIT.what;
+  if (what) {
+    ROOM.slots.forEach(function (s) {
+      if (s.id !== slot.id) into.appendChild(intoButton(s, 'Move to', function () { editMove(s.id); }));
+    });
+    if (!alone) {
+      var other = function (/** @type {string} */ id, /** @type {string} */ words, /** @type {() => void} */ go) {
+        var b = el('button', 'crr-into crr-into-plain', words);
+        b.type = 'button';
+        b.id = id;
+        b.addEventListener('click', go);
+        others.appendChild(b);
+      };
+      other('crEditNew', 'New group', function () {
+        editKept($('crEditNew')).then(function (ok) { if (ok) { editClose(); putOpen(what, true); } });
+      });
+      other('crEditOut', 'Out of Active', function () {
+        var it = (slot.items || []).filter(function (x) { return x.kind === what.kind && x.ref === what.ref; })[0];
+        if (it) editKept($('crEditOut')).then(function (ok) { if (ok) { editClose(); takeOutOne(slot, it); } });
+      });
+    }
+  }
+  $('crEditMoveBtn').hidden = !into.childNodes.length && !others.childNodes.length;
+}
+
+/** Move to has the box to itself: the groups in place of the fields, and Back. A list scrolling inside a box that
+    scrolls hid the groups at its end (trial 4673), and there can be thirty of them. @param {boolean} open */
+function editMoveShow(open) {
+  open = open && !!EDIT.what && !$('crEditMoveBtn').hidden;
+  $('crEditForm').classList.toggle('is-moving', open);
+  $('crEditTitle').textContent = open && EDIT.what
+    ? 'Move ' + bareTitle(EDIT.what.title || kindName(EDIT.what.kind)) + ' to' : 'Edit group';
+  $('crEditCancel').textContent = open ? 'Back' : 'Cancel';
+  $('crEdit').scrollTop = 0;
+}
+
+/** Cancel, or Back from the groups to the fields. */
+function editBack() {
+  if (!$('crEditForm').classList.contains('is-moving')) { editClose(); return; }
+  editMoveShow(false);
+  $('crEditMoveBtn').focus();
+}
+
+function editClose() {
+  /** @type {HTMLDialogElement} */ ($('crEdit')).close();
+  var b = EDIT.back && document.contains(EDIT.back) ? EDIT.back
+    : /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots [data-id="' + EDIT.slot + '"] .crr-dots'));
+  if (b) b.focus();
+}
+
+/** What the box now says, kept on the group. Every way out of the box but Cancel goes through it, so a new
+    name typed before Done or Move to is not lost. True once it is kept; else the box says why it is not.
+    @param {HTMLElement|null} pressed @param {string} [words] */
+function editKept(pressed, words) {
+  var slot = slotById(EDIT.slot);
+  var emoji = emojiOf('crEditEmoji'), word = /** @type {HTMLInputElement} */ ($('crEditWord')).value.trim();
   $('crEditError').textContent = '';
-  post({ do: 'edit', slot: EDIT.slot, emoji: emojiOf('crEditEmoji'),
-         word: /** @type {HTMLInputElement} */ ($('crEditWord')).value, colour: EDIT.colour })
-    .then(function () {
-      var box = /** @type {HTMLDialogElement} */ ($('crEdit'));
-      box.close();
-      var b = document.querySelector('#crRoomSlots [data-id="' + EDIT.slot + '"] .crr-dots');
+  if (slot && slot.emoji === emoji && (slot.word || '') === word && slot.colour === EDIT.colour) return Promise.resolve(true);
+  var again = going($('crEditForm'), pressed, words || '');
+  return post({ do: 'edit', slot: EDIT.slot, emoji: emoji, word: word, colour: EDIT.colour })
+    .then(function () { again(); return true; })
+    .catch(function (err) { again(); $('crEditError').textContent = err.message; return false; });
+}
+
+function editGo() {
+  editKept($('crEditGo'), 'Saving\u2026').then(function (ok) { if (ok) editClose(); });
+}
+
+/** @param {string} how done or dropped */
+function editOut(how) {
+  editKept($(how === 'done' ? 'crEditDone' : 'crEditDrop')).then(function (ok) {
+    var slot = slotById(EDIT.slot);
+    if (!ok) return;
+    editClose();
+    if (slot) takeOut(slot, how);
+  });
+}
+
+/** @param {number} into the group it moves to */
+function editMove(into) {
+  var what = EDIT.what;
+  var pressed = /** @type {HTMLElement|null} */ (document.querySelector('#crEditInto [data-slot="' + into + '"]'));
+  if (!what) return;
+  var body = { do: 'put', kind: what.kind, ref: what.ref, title: what.title, slot: into };
+  if (what.kind === 'task' && what.folder) body.folder = what.folder;
+  editKept(pressed).then(function (ok) {
+    if (!ok) return;
+    var again = going($('crEditForm'), pressed, '');
+    var from = EDIT.slot, to = slotById(into), name = to ? to.word || slotNow(to).title : '';
+    post(body).then(function () {
       again();
-      if (b) /** @type {HTMLElement} */ (b).focus();
+      editClose();
+      // One press moves it, so the note says where it went and takes it back (trial 4668).
+      toast(bareTitle(what.title || kindName(what.kind)) + ' is in ' + name + ' now.', function () {
+        post(Object.assign({}, body, { slot: from })).then(function () { toast('Moved back.'); })
+          .catch(function (err) { toast(err.message); });
+      });
     }).catch(function (err) { again(); $('crEditError').textContent = err.message; });
+  });
 }
 
 /* ------------------------------------------------------------ the toast, with Undo */
@@ -2518,22 +2637,14 @@ function slotOf(node) {
     if (!m || m.type !== 'rouh-room-ask' || !frame || e.source !== frame.contentWindow) return;
     frameTell(true);
   });
-  var putHeld = function (/** @type {string} */ id, /** @type {(slot: any) => void} */ fn) {
-    var b = $(id);
-    if (b) b.addEventListener('click', function () {
-      var slot = slotById(PUT.held);
-      putClose();
-      if (slot) fn(slot);
-    });
-  };
-  putHeld('crPutHeldOpen', function (slot) { openSlot(slot); });
-  putHeld('crPutHeldEdit', function (slot) { editOpen(slot); });
-  putHeld('crPutHeldDone', function (slot) { takeOut(slot, 'done'); });
-  putHeld('crPutHeldDropped', function (slot) { takeOut(slot, 'dropped'); });
-  putHeld('crPutHeldOut', function (slot) {
-    var what = PUT.what, it = what && (slot.items || []).filter(function (x) { return x.kind === what.kind && x.ref === what.ref; })[0];
-    if (!it) return;
-    takeOutOne(slot, it);
+  /** @type {Array<[string, () => void]>} */ ([
+    ['crEditDone', function () { editOut('done'); }],
+    ['crEditDrop', function () { editOut('dropped'); }],
+    ['crEditMoveBtn', function () { editMoveShow(true); $('crEditTitle').focus(); }],
+    ['crEditCancel', editBack]
+  ]).forEach(function (p) {
+    var b = $(p[0]);
+    if (b) b.addEventListener('click', p[1]);
   });
   var menu = $('crMenu');
   if (menu) {
@@ -2564,8 +2675,6 @@ function slotOf(node) {
   if (putCancel) putCancel.addEventListener('click', putClose);
   var edit = $('crEditForm');
   if (edit) edit.addEventListener('submit', function (e) { e.preventDefault(); editGo(); });
-  var editCancel = $('crEditCancel');
-  if (editCancel) editCancel.addEventListener('click', function () { /** @type {HTMLDialogElement} */ ($('crEdit')).close(); });
   // From a run's or chat's own menu in the task list (`rowMenuAct`).
   window.addEventListener('rouh:room-put', function (e) {
     var d = /** @type {CustomEvent} */ (e).detail || {};

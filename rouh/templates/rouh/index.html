@@ -6553,18 +6553,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 <dialog class="crr-box" id="crPut" aria-labelledby="crPutTitle">
   <form id="crPutForm" method="dialog">
     <h2 class="crr-box-title" id="crPutTitle">Add to Active</h2>
-    {% comment %} Already in a slot: that slot, and what can be done with it from here - open it,
-         change it, or take it out. Moving it is a press on another slot below. {% endcomment %}
-    <div class="crr-held" id="crPutHeld" hidden>
-      <div class="crr-held-head"><span id="crPutHeldTile"></span><span class="crr-held-said" id="crPutHeldSaid"></span></div>
-      <div class="crr-held-acts">
-        <button class="ctl" type="button" id="crPutHeldOpen">Open the slot</button>
-        <button class="ctl" type="button" id="crPutHeldEdit">Change it</button>
-        <button class="ctl" type="button" id="crPutHeldDone">Done</button>
-        <button class="ctl" type="button" id="crPutHeldDropped">Dropped</button>
-        <button class="ctl" type="button" id="crPutHeldOut">Take it out</button>
-      </div>
-    </div>
     <p class="crr-box-note" id="crPutNote" hidden></p>
     <div class="crr-box-row">
       <div class="crr-field crr-field-emoji"><span id="crPutEmojiLabel">Emoji</span>
@@ -6594,18 +6582,28 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 </dialog>
 <dialog class="crr-box" id="crEdit" aria-labelledby="crEditTitle">
   <form id="crEditForm" method="dialog">
-    <h2 class="crr-box-title" id="crEditTitle">Emoji, colour and word</h2>
+    <h2 class="crr-box-title" id="crEditTitle" tabindex="-1">Edit group</h2>
     <div class="crr-box-row">
       <div class="crr-field crr-field-emoji"><span id="crEditEmojiLabel">Emoji</span>
         <button class="crr-emoji-btn" id="crEditEmoji" type="button" aria-haspopup="dialog"
                 aria-describedby="crEditEmojiLabel"></button></div>
-      <label class="crr-field crr-field-word"><span>Group name <em>(optional, up to 50 letters)</em></span>
+      <label class="crr-field crr-field-word"><span>Group name</span>
         <input id="crEditWord" type="text" maxlength="50" autocomplete="off" enterkeyhint="done"></label>
     </div>
     <fieldset class="crr-colours"><legend>Colour <span class="crr-colour-name" id="crEditColourName"></span></legend>
       <div id="crEditColours" class="crr-swatches"></div></fieldset>
+    {% comment %} What else can be done with it, from the blue button on a chat, run or task already in Active
+         and from the group's own menu alike. Petar, 30 December 2026: "Should be edit by default and two
+         buttons for done and drop. And maybe change should include 'move to…'". {% endcomment %}
+    <div class="crr-acts">
+      <button class="ctl" type="button" id="crEditDone">Mark done</button>
+      <button class="ctl" type="button" id="crEditDrop">Drop</button>
+      <button class="ctl" type="button" id="crEditMoveBtn">Move to…</button>
+    </div>
+    <div class="crr-into-list" id="crEditInto" role="group" aria-labelledby="crEditTitle"></div>
     <p class="crr-box-error" id="crEditError" role="alert"></p>
     <div class="crr-box-foot">
+      <div class="crr-into-list" id="crEditOthers"></div>
       <button class="ctl" type="button" id="crEditCancel">Cancel</button>
       <button class="ctl primary" type="submit" id="crEditGo">Save</button>
     </div>

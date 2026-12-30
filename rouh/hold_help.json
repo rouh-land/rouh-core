@@ -2653,7 +2653,7 @@
     "#liveActive"
    ],
    "name": "Add to Active",
-   "say": "Puts this run, job or live space into Active, the short list of work you are keeping going right now at the top of the menu, so you can open it again from there even when it belongs to no chat or task. Once it is in, it turns bright blue and opens a box to open, change, move or take it out.",
+   "say": "Puts this run, job or live space into Active, the short list of work you are keeping going right now at the top of the menu, so you can open it again from there even when it belongs to no chat or task. Once it is in, it turns bright blue, and a press opens its group to edit it, mark it done, drop it or move this to another.",
    "guide": [
     "running#A run's card and page"
    ],
@@ -5727,7 +5727,7 @@
     "say": "Closes the box and keeps the slot as it was."
    },
    "area": "runs",
-   "where": "in the change group box"
+   "where": "in the edit group box"
   },
   "s5-active-edit-emoji": {
    "at": [
@@ -5742,7 +5742,7 @@
     "say": "Changes the emoji this slot shows in Active. Press it to open the emoji picker."
    },
    "area": "runs",
-   "where": "in the change group box"
+   "where": "in the edit group box"
   },
   "s5-active-edit-save": {
    "at": [
@@ -5757,81 +5757,82 @@
     "say": "Saves the new emoji, colour and name for this slot in Active."
    },
    "area": "runs",
-   "where": "in the change group box"
+   "where": "in the edit group box"
   },
-  "s5-active-held-done": {
+  "s5-active-edit-done": {
    "at": [
-    "#crPutHeldDone"
+    "#crEditDone"
    ],
-   "name": "Done",
-   "say": "Marks this group finished and takes it out of Active, the work you are on now. It moves to History, and a note appears with Undo to put it back where it was.",
+   "name": "Mark done",
+   "say": "Marks this group finished and takes it, with everything in it, out of Active, the work you are on now. It moves to History, and a note appears with Undo to put it back where it was.",
    "guide": [
     "active#Slots"
    ],
    "first": {
-    "say": "Marks this slot finished and takes it out of Active, the work you are on now. It moves to History, and Undo puts it back."
+    "say": "Marks this group finished and takes it, with everything in it, out of Active, the work you are on now. It moves to History, and a note appears with Undo to put it back where it was."
    },
    "area": "runs",
-   "where": "in an Active group's box"
+   "where": "in the edit group box"
   },
-  "s5-active-held-dropped": {
+  "s5-active-edit-drop": {
    "at": [
-    "#crPutHeldDropped"
+    "#crEditDrop"
    ],
-   "name": "Dropped",
-   "say": "Takes this group out of Active as given up rather than finished. It moves to History, and a note appears with Undo to put it back where it was.",
+   "name": "Drop",
+   "say": "Takes this group, with everything in it, out of Active as given up rather than finished. It moves to History, and a note appears with Undo to put it back where it was.",
    "guide": [
     "active#Slots"
    ],
    "first": {
-    "say": "Takes this slot out of Active, the work you are on now, as given up rather than finished. It moves to History, and Undo puts it back."
+    "say": "Takes this group, with everything in it, out of Active as given up rather than finished. It moves to History, and a note appears with Undo to put it back where it was."
    },
    "area": "runs",
-   "where": "when putting an item away from Active"
+   "where": "in the edit group box"
   },
-  "s5-active-held-edit": {
+  "s5-active-edit-move": {
    "at": [
-    "#crPutHeldEdit"
+    "#crEditMoveBtn"
    ],
-   "name": "Change it",
-   "say": "Closes this box and opens the group's emoji, colour and name, so you can change how it looks in Active.",
+   "name": "Move to another group",
+   "say": "Shows your other groups in Active. Press one and this chat, run or task moves there; anything else in its group stays where it is.",
    "guide": [
     "active#Slots"
    ],
    "first": {
-    "say": "Opens the slot's emoji, colour and name, so you can change how it looks in Active, the slots for work you are on now."
+    "say": "Shows your other groups in Active. Press one and this chat, run or task moves there; anything else in its group stays where it is."
    },
    "area": "runs",
-   "where": "in an Active group's box"
+   "where": "in the edit group box"
   },
-  "s5-active-held-open": {
+  "s5-active-edit-new": {
    "at": [
-    "#crPutHeldOpen"
+    "#crEditNew"
    ],
-   "name": "Open the slot",
-   "say": "This chat or run is already in a group in Active, the work you are on now. Press to close this box and open that group, with everything in it.",
+   "name": "New group",
+   "say": "Opens a box to make a group of its own for this chat, run or task. The rest of the group it is in now stays as it is.",
    "guide": [
     "active#Slots"
    ],
    "first": {
-    "say": "This is already in Active, the slots at the top of the left column for work you are on now. Press to open that slot."
-   },
-   "area": "runs"
-  },
-  "s5-active-held-out": {
-   "at": [
-    "#crPutHeldOut"
-   ],
-   "name": "Take it out",
-   "say": "Takes only this chat or run out of its group in Active; the group's other items stay. A note appears with Undo to put it back in.",
-   "guide": [
-    "active#Slots"
-   ],
-   "first": {
-    "say": "Takes just this one out of its slot in Active, leaving the slot's other chats and runs in place. Undo puts it back."
+    "say": "Opens a box to make a group of its own for this chat, run or task. The rest of the group it is in now stays as it is."
    },
    "area": "runs",
-   "where": "when putting an item away from Active"
+   "where": "in the edit group box"
+  },
+  "s5-active-edit-out": {
+   "at": [
+    "#crEditOut"
+   ],
+   "name": "Out of Active",
+   "say": "Takes only this chat, run or task out of Active; the group's other items stay. A note appears with Undo to put it back in.",
+   "guide": [
+    "active#Slots"
+   ],
+   "first": {
+    "say": "Takes only this chat, run or task out of Active; the group's other items stay. A note appears with Undo to put it back in."
+   },
+   "area": "runs",
+   "where": "in the edit group box"
   },
   "s5-active-put-add": {
    "at": [
@@ -14564,7 +14565,7 @@
     "#chatActiveBtn"
    ],
    "name": "Add to Active",
-   "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Grey while it is not in Active; bright blue with its group's icon once it is, and then a press opens a box to open, move or change it.",
+   "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Grey while it is not in Active; bright blue with its group's icon once it is, and then a press opens that group to edit its emoji, name and colour, mark it done, drop it or move this chat to another.",
    "guide": [
     "chat-threads"
    ],
@@ -14573,7 +14574,7 @@
    "where": "in the chat's head, left of its three dots, the lightning bolt",
    "own_name": true,
    "first": {
-    "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Grey while it is not in Active; bright blue with its group's icon once it is, and then a press opens a box to open, move or change it.",
+    "say": "Puts this chat into Active, the short list of work you are keeping going right now at the top of the menu. Grey while it is not in Active; bright blue with its group's icon once it is, and then a press opens that group to edit its emoji, name and colour, mark it done, drop it or move this chat to another.",
     "line": "Keep this chat in your Active list"
    }
   },
@@ -15577,6 +15578,22 @@
     "say": "Puts this chat or task into that existing Active slot, beside what is already in it, instead of making a new one."
    }
   },
+  "b2-crr-move-into": {
+   "at": [
+    "#crEditInto [data-slot]"
+   ],
+   "name": "Move to this group",
+   "say": "Moves this chat, run or task out of the group it is in and into this one. If it was alone in its group, that group stays in Active, empty, until you press Done or Drop on it.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "in the edit group box",
+   "own_name": true,
+   "first": {
+    "say": "Moves this chat, run or task out of the group it is in and into this one. If it was alone in its group, that group stays in Active, empty, until you press Done or Drop on it."
+   }
+  },
   "b2-crr-undo": {
    "at": [
     "#crToast .crr-undo"
@@ -15641,7 +15658,7 @@
    "at": [
     "#crMenu [data-act=\"dropped\"]"
    ],
-   "name": "Dropped",
+   "name": "Drop",
    "say": "Takes this slot out of Active as given up. It is kept in History, from where it can be put back.",
    "guide": [
     "active#Slots"
@@ -15656,7 +15673,7 @@
    "at": [
     "#crMenu [data-act=\"remove\"]"
    ],
-   "name": "Take out of this slot",
+   "name": "Take out of this group",
    "say": "Takes this one chat, task or run out of the slot; the rest of the slot stays in Active.",
    "guide": [
     "active#Slots"
@@ -15671,7 +15688,7 @@
    "at": [
     "#crMenu [data-act=\"moveitem\"]"
    ],
-   "name": "Move to another slot",
+   "name": "Move to another group",
    "say": "Moves this one chat, task or run out of its slot and into another Active slot you pick.",
    "guide": [
     "active#Slots"

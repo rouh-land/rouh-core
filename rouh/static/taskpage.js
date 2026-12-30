@@ -396,7 +396,7 @@
             face.appendChild(own);
           }
           words.textContent = at ? 'In Active' : 'Add to Active';
-          b.setAttribute('aria-label', at ? 'In Active, in ' + String(at.name || '') + ': open, change, move or take it out'
+          b.setAttribute('aria-label', at ? 'In Active, in ' + String(at.name || '') + ': edit or move it'
             : 'Add this ' + what + ' to Active');
         });
       });
