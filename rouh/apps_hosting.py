@@ -1063,7 +1063,7 @@ def _say_changed(down: list, back: list) -> None:
                  key=f"apps-down-{row.id}-{int(row.down_since)}", link=f"{ROUTE}/{row.slug}")
         elif mine:
             shared = len({_place(r) for r in mine}) == 1
-            again = "Rouh looks every five minutes and tells you when they are back."
+            again = "Rouh looks every five minutes, and this notification is marked read when they are back."
             why = (f"The trouble is probably the server they share, not each app. {again} Open Apps to ask Rouh to "
                    "look at that server." if shared else
                    "Give it a little time: they run on different servers, so the trouble is probably the internet "
@@ -1072,20 +1072,35 @@ def _say_changed(down: list, back: list) -> None:
                  body=why,
                  key=f"apps-down-{'-'.join(str(r.id) for r in mine)}-{int(mine[0].down_since)}")
         mine_back = [(r, since) for r, since in back if (r.user_id, r.org_id) == (user_id, org_id)]
+        if mine_back:
+            _settle(who)
         if len(mine_back) == 1:
             row, since = mine_back[0]
-            _say(who, title=f"{row.name} is answering again", body=row.check_said,
+            _say(who, title=f"{row.name} is answering again", body=row.check_said, over=True,
                  key=f"apps-up-{row.id}-{int(since)}", link=f"{ROUTE}/{row.slug}")
         elif mine_back:
-            _say(who, title=f"{_names([r for r, _ in mine_back])} are answering again",
+            _say(who, title=f"{_names([r for r, _ in mine_back])} are answering again", over=True,
                  key=f"apps-up-{'-'.join(str(r.id) for r, _ in mine_back)}-{int(mine_back[0][1])}")
 
 
-def _say(who, *, title: str, body: str = "", key: str = "", link: str = ROUTE) -> None:
+def _settle(who) -> None:
+    """What said an app was down is read once it answers again (`notice_weight.settle_apps`)."""
     try:
-        from . import notices
+        from . import notice_weight
 
-        notices.post(who, title=title, body=body, link=link, link_label="Apps", kind="apps", key=key)
+        notice_weight.settle_apps(who, HostedApp.objects.filter(
+            user_id=who.user_id, org_id=who.org_id, state="down").values_list("id", flat=True)[:500])
+    except Exception:  # noqa: BLE001 - it waits until it is read
+        log.exception("apps: a notice of an app that is back could not be settled")
+
+
+def _say(who, *, title: str, body: str = "", key: str = "", link: str = ROUTE, over: bool = False) -> None:
+    """One notice about an app; `over` for good news, kept as read rather than called to."""
+    try:
+        from . import notice_weight, notices
+
+        notices.post(who, title=title, body=body, link=link, link_label="Apps", kind="apps", key=key,
+                     weight=notice_weight.ACTIVITY if over else "")
     except Exception:  # noqa: BLE001 - a notice that cannot be written leaves the page to say it
         log.exception("apps: a notice could not be written")
 

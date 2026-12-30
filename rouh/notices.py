@@ -32,6 +32,9 @@ front of him. So each of those is now a notice first:
 * **What never went to the phone still does not.** A finished job is a notice
   and not a message (`config.phone_done_jobs`, off since 6 October 2026), and a
   note with no phone words has none to send.
+* **What asks for nothing takes no attention** (`rouh/notice_weight.py`, 30 December 2026).
+  A finished job whose report says nothing is needed is kept as read: on the Notifications page
+  and in its chat, never over the page, on the bell or on a phone.
 
 The waiting is a row, not a timer: a deploy restarts Rouh many times a day, and
 a notice said a second before one is sent by the process that comes back
@@ -376,17 +379,24 @@ def _links(links) -> list[dict]:
 def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "",
          links=(), kind: str = "", key: str = "", phone_text: str = "",
          decision_id: int | None = None, deployed: str = "", details: str = "",
-         now: float | None = None, quiet: bool = False) -> dict | None:
+         now: float | None = None, quiet: bool = False, weight: str = "") -> dict | None:
     """Write one notice. None when its key was said before.
 
     `body` is what it says in short, and `details` everything under that, when there is more:
     a finished job's result is one notice, its overview first and its details below it.
     `quiet` writes it already put away: unread and counted under the bell, but it never drops
-    in over the page, for a notice that only tells and asks nothing."""
+    in over the page, for a notice that only tells and asks nothing. `weight` says how much
+    attention it takes (`rouh/notice_weight.py`): under the bell and never on the phone, or kept as
+    read; "" is as every notice was."""
+    from .notice_weight import ACTIVITY, BELL
+
+    if decision_id:
+        weight = ""
+    silent = weight in (BELL, ACTIVITY)
     details = str(details or "").strip()
     if details and details == str(body or "").strip():
         details = ""
-    if not quiet and not decision_id:
+    if not quiet and not decision_id and not silent:
         quiet = _nothing_asked(who, title, body)
     from django.db import IntegrityError, transaction
 
@@ -404,11 +414,13 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
                 link=link[:2000], link_label=(link_label or label_for(link))[:80],
                 links=_links(links),
                 decision_id=decision_id, deployed=str(deployed or "")[:40],
-                state=LATER if quiet else NEW,
+                state=READ if weight == ACTIVITY else LATER if quiet or silent else NEW,
+                handled_at=time.time() if weight == ACTIVITY else None,
                 phone_text=str(phone_text or "").strip(),
                 # Every notice goes to the person's phones too, when they have one paired (Rouh
                 # Mobile, 15 December 2026); Telegram only ever gets the ones with phone words.
-                phone=DUE if phone_text or decision_id or _has_phone(user_id, org_id) else "",
+                phone="" if silent else
+                DUE if phone_text or decision_id or _has_phone(user_id, org_id) else "",
                 created_at=now or time.time())
     except IntegrityError:
         return None
@@ -1242,7 +1254,8 @@ def _same(a, b) -> bool:
 async def notify(*, title: str, body: str = "", link: str = "", link_label: str = "",
                  links=(), kind: str = "", key: str = "", phone_text: str = "",
                  decision_id: int | None = None, deployed: str = "", who=None,
-                 at_once: bool = False, details: str = "", quiet: bool = False) -> dict | None:
+                 at_once: bool = False, details: str = "", quiet: bool = False,
+                 weight: str = "") -> dict | None:
     """Say one notice: on the screen now, on the phone later if it is left there.
 
     `who` is the install's owner when it is not given. `phone_text` is what the phone is sent
@@ -1252,7 +1265,8 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     live, so a page from before that deploy offers its Reload on this notice. `links` is every
     place it leads, each a button of its own (`_links`); `link` stays the one a swipe goes to.
     `at_once` sends the phone copy now rather than after `GRACE`, for what cannot wait.
-    `quiet` puts it under the bell without dropping it in over the page (`post`).
+    `quiet` puts it under the bell without dropping it in over the page, and `weight` keeps it
+    off the phone too (`post`).
     """
     who = who if who is not None else await _owner()
     if who is None:
@@ -1261,7 +1275,7 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     try:
         said = await asyncio.to_thread(
             post, who, title=title, body=body, link=link, link_label=link_label, links=links,
-            kind=kind, details=details, quiet=quiet,
+            kind=kind, details=details, quiet=quiet, weight=weight,
             key=key, phone_text=phone_text, decision_id=decision_id, deployed=deployed)
     except Exception:
         log.exception("a notice could not be written; its phone copy goes now")
@@ -1325,7 +1339,7 @@ async def phone(text: str, *, kind: str = "", key: str = "", who=None,
                 title: str = "", link: str = "", phone_too: bool = True,
                 whole: str = "", deployed: str = "", links=(),
                 at_once: bool = False, summary: str = "", details: str = "",
-                quiet: bool = False) -> dict | None:
+                quiet: bool = False, weight: str = "") -> dict | None:
     """A note that was a Telegram message until 10 October 2026, as a notice first.
 
     The phone's own words are its title, body and link (`from_text`), and are what the phone
@@ -1347,7 +1361,7 @@ async def phone(text: str, *, kind: str = "", key: str = "", who=None,
         shaped["link"] = local_link(link)
         shaped["link_label"] = label_for(shaped["link"])
     return await notify(kind=kind, key=key, who=who, phone_text=text if phone_too else "",
-                        deployed=deployed, links=links, at_once=at_once, quiet=quiet,
+                        deployed=deployed, links=links, at_once=at_once, quiet=quiet, weight=weight,
                         details=details if summary else "", **shaped)
 
 
@@ -1413,6 +1427,13 @@ class Sweeper:
             self._task = None
 
     async def _run(self) -> None:
+        # What waited from before finished work was kept quiet, gone through once (`notice_weight`).
+        from . import notice_weight
+
+        try:
+            await asyncio.to_thread(notice_weight.tidy_once)
+        except Exception:
+            log.exception("notices: what already waited could not be gone through")
         while True:
             await asyncio.sleep(EVERY)
             try:

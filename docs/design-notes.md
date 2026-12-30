@@ -1184,6 +1184,20 @@ The bell at the right hand end of the person's own row, at the foot of the sideb
 Left untouched for `notices.GRACE` (45) seconds its Telegram copy is sent, with the same link, and the card says so; drawn by no screen at all within `GLANCE` (8) seconds it is sent at once.
 Anything done with it on the screen keeps the phone quiet.
 What never went to the phone still does not: a finished job is on the screen only, unless `ROUH_PHONE_DONE_JOBS` says otherwise.
+
+**What asks for nothing takes no attention** (30 December 2026: "too many notifications. In multiple solutions should be deployed to resolve that issue"; `rouh/notice_weight.py`).
+From 15 December every notice went to the phones too, and of 593 in a week 452 were about jobs, most opening with "Needs you: nothing"; 2,500 were unread.
+Six rules, in code, with no setting:
+
+- A finished job whose report says plainly "Needs you: nothing" and leaves nothing open is kept as read (`ACTIVITY`): on the Notifications page and in its chat, never over the page, on the bell or on a phone. One that says nothing is needed but adds something, or carries an open ⚠️, waits unread under the bell and nowhere else (`BELL`). Anything else, and any doubt, is told as before (`LOUD`).
+- A finished job that names something the person has to do is headed "👉 Needs you", never "✅ Done".
+- A heartbeat check's own job is never on the phone: what the check sent the person is already a notification.
+- One notification a job: what it says next marks its earlier ones that asked for nothing read, and finishing settles "stopped" and "not saved yet".
+- Opening a chat, or writing in it, marks read what waited about that chat's jobs. Decisions and reminders keep waiting.
+- A change that is live though its tester got stuck is on Trials and kept as read; an app that answers again settles the notice that it did not.
+
+What waited from before was gone through once by the same rules (`tidy_once`), marked read and never cleared, with the numbers kept in `app_state` under `notices_tidied_20261230` for `notices.undo`.
+With a finished run kept as read, the Reload for the build it put live is on its row in the column rather than dropped in over the page.
 The waiting is a row, so a notice said just before a deploy is sent by the Rouh that comes back (`notices.Sweeper`).
 Opened, a notice says all of it (fr_70b1c378cc0e: "in full with ellipsis ... that is not in full"): a finished job's notice keeps every word the job closed with, drawn as markdown, while the phone's copy stays a line or two; a card that shows only the first three lines says See more where they stop.
 

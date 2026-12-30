@@ -56,7 +56,7 @@ from . import (accounts as auth, addressing, answered_in_chat, answering, artifa
                boxes, browsing, chatkinds, chief_drafter, chief_of_staff, clock, codechanges, composing, conflicts, conversations,
                decision_desk, decision_sources, decisions, events,
                gene_therapy as gene_therapy_mod, genelab, forks, greetings, greetings_ideas, heartbeat, imaging, inbox, inboxes, linkedin,
-               llmlog, location, meeting_brief, meeting_contacts, meeting_next, meeting_people, meeting_prep, modeldefaults, modeloutcomes, morning_brief, notices, owning,
+               llmlog, location, meeting_brief, meeting_contacts, meeting_next, meeting_people, meeting_prep, modeldefaults, modeloutcomes, morning_brief, notice_weight, notices, owning,
                pageplaces, protected,
                redaction, reminder_titles, reminders, runs,
                sandbox, searching, self_update, sharing, sent_by_you, source_check, starting, stopping,
@@ -2158,6 +2158,8 @@ class Session:
             strip = msg.get("strip")
             await switch_chat(str(msg.get("id") or ""), self,
                               tip=str(strip)[:200] if isinstance(strip, str) else None)
+            # What waited to be read about it is on the screen now (`rouh/notice_weight.py`).
+            self.errand(notice_weight.chat_opened(self.me, str(msg.get("id") or "")))
 
         elif kind == "peek_chat":
             # A chat beside this one on its strip of forks, whole, so the page
@@ -2913,6 +2915,7 @@ class Session:
             await self.emit({"type": "dictation", "on": self.dictating})
 
         elif kind == "text":
+            self.errand(notice_weight.chat_opened(self.me, self.session_id))
             # An answer sent from the box at the top of a waiting task's page
             # says so: which task, what it asked and what was answered. It is
             # written down before the turn, so the page says it was answered

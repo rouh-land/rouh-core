@@ -91,7 +91,7 @@ def words(t) -> dict:
 
 def tell(now: float | None = None) -> list[tuple]:
     """Every change that is live now though its last try failed, told once. Whose, and the numbers of the tries."""
-    from rouh import notices
+    from rouh import notice_weight, notices
 
     from .common import _Whose
 
@@ -103,7 +103,7 @@ def tell(now: float | None = None) -> list[tuple]:
                 continue
             who = _Whose(t.org_id, t.user_id)
             if notices.post(who, **words(t), link=f"/evolution/testing/{t.number}", link_label="See the trial",
-                            kind="trials", key=key_of(t), quiet=True):
+                            kind="trials", key=key_of(t), weight=notice_weight.ACTIVITY):
                 out.append((who, t.number))
         except Exception:  # noqa: BLE001 - tried again on the next look
             log.exception("trial %s: the owner could not be told its change is live", t.number)

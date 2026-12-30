@@ -1754,6 +1754,21 @@ def _phone_here(request: HttpRequest) -> str:
         return ""
 
 
+def _chat_at_its_address(request: HttpRequest) -> None:
+    """A page loaded at a chat's own address opens that chat, so what waited about it is read
+    (`rouh/notice_weight.py`). A page that only connects again never comes this way."""
+    from urllib.parse import unquote
+
+    if not request.path.startswith("/chat/"):
+        return
+    try:
+        from rouh import notice_weight
+
+        notice_weight.chat_seen(who(request), unquote(request.path[len("/chat/"):]).strip("/"))
+    except Exception:  # noqa: BLE001 - the page opens either way
+        log.warning("the notifications of an opened chat were not marked read", exc_info=True)
+
+
 def _page_for(request: HttpRequest) -> HttpResponse:
     """The one page, with the values the server fills in."""
     from rouh import demo_style
@@ -1762,6 +1777,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
     # What the This page side asks: Ask AI's tier, for this person's organisation.
     work = modeldefaults.use_pair("askai", modeldefaults.org_now(who(request)), config)
     nickname = _nickname(request)
+    _chat_at_its_address(request)
     from rouh import eastereggs
 
     response = render(request, "rouh/index.html", {

@@ -139,6 +139,62 @@ def notices_bell_counts_all() -> None:
         Decision.objects.filter(user_id=who.user_id).delete()
 
 
+def finished_work_is_quiet() -> None:
+    """30 December 2026: most of 593 notifications in a week were finished jobs that needed nothing. Those are
+    kept as read; whatever needs the person, failed, or is in doubt still waits for them."""
+    import uuid
+    from types import SimpleNamespace
+
+    from rouh import notice_weight as w
+    from rouh import notices
+    from rouh.models import Decision, Notice
+
+    who = SimpleNamespace(user_id=f"selfcheck-{uuid.uuid4().hex[:8]}", org_id="")
+    done = "**Needs you:** nothing.\n\n**Result:** The page is ready."
+    for want, result, said, more in (
+            (w.ACTIVITY, {"kind": "answer"}, done, ""),
+            (w.ACTIVITY, {"kind": "change", "live": True}, done, ""),
+            (w.BELL, {"kind": "answer"}, done, "- \u26a0\ufe0f One link was not tried."),
+            (w.BELL, {"kind": "page"}, "**Needs you:** nothing now. Two things must be settled later.", ""),
+            (w.LOUD, {"kind": "page"}, "**Needs you:**\n\n- Choose the date.", ""),
+            (w.LOUD, {"kind": "answer"}, "**Needs you:** say yes or no.", ""),
+            (w.LOUD, {"kind": "answer"}, "It is done. Which one do you want?", ""),
+            (w.LOUD, {"kind": "answer", "short": True}, done, ""),
+            (w.LOUD, {"kind": "change", "live": False}, done, ""),
+            (w.LOUD, {"kind": "needs_you"}, done, ""), (w.LOUD, {"kind": "cut_short"}, done, "")):
+        got = w.of_job("selfcheck", result, said, more)
+        expect(got == want, f"{result} saying {said!r} is {got}, not {want}")
+
+    def say(key, body, weight="", **more):
+        return notices.post(who, title="Done", body=body, kind="job", key=key, weight=weight, phone_text="Done", **more)
+
+    def state(row):
+        got = Notice.objects.get(id=row["id"])
+        return got.state, got.phone
+
+    try:
+        expect(state(say("job:a:answer:1", done, w.ACTIVITY)) == (notices.READ, ""), "finished work was told")
+        expect(notices.unread_count(who) == 0, "finished work is counted on the bell")
+        waits = say("job:a:answer:2", "**Needs you:** nothing now. More later.", w.BELL, link="/chat/c1")
+        needs = say("job:a:answer:3", "**Needs you:** say yes or no.", link="/chat/c1")
+        expect(state(needs) == (notices.NEW, notices.DUE), "a job that needs the person was kept quiet")
+        expect(w.settle_job(who, "a", needs["id"], True) == 1 and state(waits)[0] == notices.READ,
+               "a job's earlier notification still waits beside its newer one")
+        last = say("job:a:answer:4", done, w.ACTIVITY)
+        w.settle_job(who, "a", last["id"], True)
+        expect(state(needs)[0] == notices.NEW, "a question was settled by a later report")
+        d = Decision.objects.create(user_id=who.user_id, org_id=who.org_id, source="selfcheck", source_id="w",
+                                    key="w", title="Q", question="Q?", status="open", created_at=time.time(),
+                                    updated_at=time.time())
+        asks = say("job:b:answer:1", "Which?", w.ACTIVITY, link="/chat/c1", decision_id=d.id)
+        w.chat_seen(who, "c1")
+        expect(state(needs)[0] == notices.READ, "the chat was opened and its job still waits")
+        expect(state(asks) == (notices.NEW, notices.DUE), "a decision was kept quiet or read by opening its chat")
+    finally:
+        Notice.objects.filter(user_id=who.user_id).delete()
+        Decision.objects.filter(user_id=who.user_id).delete()
+
+
 def beats_page_reads_approvals_and_cap() -> None:
     """4 November 2026: the Beats page answered "Something went wrong on the server".
 

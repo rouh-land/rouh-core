@@ -48,7 +48,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from . import (artifacts, browser_handoff, citing, conflicts, conversations, follow_through, job_phone, mail_flow,
-               notices, outbox, pages, plain_report, run_report, runs, task_origin, thought_enrich)
+               notice_weight, notices, outbox, pages, plain_report, run_report, runs, task_origin, thought_enrich)
 from . import steps as steps_module
 from .crew import WorkerProfile, _run, _running_as_root, mode_now as crew_mode_now
 from .memory import ANSWERING, answering_in
@@ -1257,18 +1257,26 @@ class Lander:
         # The overview and the details of its one result: the overview is what the notice says
         # before it is opened, the details what it says under that once opened (`notices.post`).
         overview, details = self._result_words(job_id, final, result, needs_him)
-        said = await notices.phone(text, kind="job", key=f"job:{job_id}:{what}",
+        # A finished job that needs nothing is kept without calling him to it, and what the job said before is
+        # settled by it, so one job is one notification (`rouh/notice_weight.py`, 30 December 2026). An
+        # installation that asked for finished jobs on the phone keeps getting them.
+        weight = await asyncio.to_thread(self._weight, job_id, result, overview, details)
+        # A finished job that asks something of him never says only Done, with a tick that says he can pass it by.
+        head = notice_weight.title_of(notices.from_text(text)["title"], result, overview)
+        said = await notices.phone(text, kind="job", key=f"job:{job_id}:{what}", weight=weight, title=head,
                                    link=run_report.chat_address(chat),
                                    phone_too=phoned is not None,
                                    whole=whole[1] if whole else "",
                                    deployed=str(result.get("sha") or "")[:7] if live else "",
                                    links=places, summary=overview, details=details)
         result["phoned"] = "on the screen" if said is not None else "failed"
+        if said is not None:
+            await self._settle_earlier(job_id, said["id"], result)
         if not chat:
             return False
         if said is None:
             # The notice could not be given. The report still belongs in the chat that asked for it.
-            said = {"title": notices.from_text(text)["title"], "body": overview, "details": details}
+            said = {"title": head, "body": overview, "details": details}
         row = await self._keep(chat, said, job_id)
         if row:
             await asyncio.to_thread(job_phone.keep, job_id, what, words)
@@ -1279,6 +1287,26 @@ class Lander:
             await chief_drafter.Desk.reported(chat, row, run_id=job_id, title=title, result=result,
                                               report=kept_text(said, job_id, job_id in self._coded))
         return bool(row)
+
+    def _weight(self, job_id, result, overview: str, details: str) -> str:
+        if self.phone_done:
+            return notice_weight.LOUD
+        try:
+            return notice_weight.of_job(job_id, result, overview, details)
+        except Exception:  # noqa: BLE001 - a doubt is told
+            log.exception("job %s: how much its notice matters could not be read", job_id)
+            return notice_weight.LOUD
+
+    @staticmethod
+    async def _settle_earlier(job_id, notice_id: int, result) -> None:
+        try:
+            who = await notices._owner()
+            finished = result.get("kind") in notice_weight.FINISHED and not result.get("short")
+            if who is not None and await asyncio.to_thread(
+                    notice_weight.settle_job, who, job_id, notice_id, finished):
+                await notices.tell(who)
+        except Exception:  # noqa: BLE001 - they wait until they are read
+            log.exception("job %s: its earlier notices could not be settled", job_id)
 
     def _result_words(self, job_id, final, result, needs_him: bool) -> tuple[str, str]:
         """A result's overview, and its details: the job's closing words whole, with what its
