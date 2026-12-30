@@ -8,8 +8,9 @@ and a fact about which languages a tenant needs (task 81, 2 October 2026), "No n
 run in the task, the next chat, and Ask AI on the task's other pages did not know it, unless he
 also typed "update the docs please" (task 81, task 23), and even then only the page changed.
 
-So, while its switch is on, Ask AI has one more tool, `keep_fact`, offered only to the owner and
-only on a page inside a task. When the reader states a fact about their work that the page and
+So, while its switch is on, the owner's chat beside a page has `keep_fact` (`rouh/page_in_chat.py`; Ask AI's own
+tool until the two became one chat on 23 November 2026, when it was left behind, until 30 December 2026). It
+works only for the owner and only on a page inside a task. When the reader states a fact about their work that the page and
 the task's notes do not already say, the model calls it in the same turn it is answering in; the
 fact is written, with the reader's own words beside it, under one heading at the end of the
 task's `AGENTS.md`, which every run in the task, every chat in it and Ask AI on each of its pages
@@ -89,17 +90,6 @@ def notes_for(root, doc: str) -> Path | None:
     return path if path.is_file() else None
 
 
-def tool_for(cfg, who, doc: str, owner: bool) -> dict | None:
-    """The tool to offer this turn, or None (off, not the owner, or a page in no task)."""
-    try:
-        if not owner or who is None or not on(getattr(who, "org_id", None)):
-            return None
-        return TOOL if notes_for(cfg.assistant_repo, doc) else None
-    except Exception:  # noqa: BLE001 - a tool not offered is the old Ask AI
-        log.exception("page facts: could not tell whether to offer the tool on %s", doc)
-        return None
-
-
 def _one_line(text, most: int) -> str:
     text = " ".join(str(text or "").split())
     # A task's AGENTS.md is read for its open question by these words (`rouh/waiting.py`).
@@ -166,7 +156,7 @@ def keep(cfg, who, doc: str, fact: str, words: str) -> str:
     saving.poke()
     evolution.used(SWITCH, "fact_kept", who=who, detail=f"kept for {path.parent.name}: \"{fact[:80]}\"")
     log.info("page facts: kept a fact in %s", path)
-    return "Kept. The reader sees it on a line of its own; now answer the question."
+    return "Kept for the task. Say so on a line of its own in your answer (\"Kept for the task: ...\")."
 
 
 def _write(path: Path, text: str) -> None:
@@ -186,4 +176,4 @@ def _write(path: Path, text: str) -> None:
             spare.unlink()
 
 
-__all__ = ["HEADING", "SWITCH", "TITLE", "TOOL", "keep", "line", "notes_for", "on", "tool_for"]
+__all__ = ["HEADING", "SWITCH", "TITLE", "TOOL", "keep", "line", "notes_for", "on"]

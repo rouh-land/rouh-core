@@ -545,7 +545,7 @@ async def answer(cfg, reader, asked: dict):
             while (running := Turns.of(chat)) is not None and running.task is not None:
                 await asyncio.wait({running.task})
             beside = page_in_chat.NOW.set({"doc": reader.rel, "quote": quote, "picked": None, "context": "",
-                                           "title": reader.title})
+                                           "title": reader.title, "words": question})
             try:
                 with speaking(reader.who), senders.sending(grant), \
                         llmlog.about(reader.who, purpose="askai", org_id=reader.org_id,

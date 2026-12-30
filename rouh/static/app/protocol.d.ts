@@ -292,6 +292,8 @@ export interface ClientMessages {
   fork: { from: any; text: any; attachments?: any; /** The exchange to fork after, from a message's own Fork. */ root?: any;
     /** The parent's Chat Options as the page draws them: the mode and, on Custom, every switch (`forks._with_options`). */
     options?: Record<string, any>;
+    /** The page open on the canvas beside the chat, as in `text`. */
+    page?: { doc: string; quote?: string; picked?: any; title?: string; };
     /** The message drafted in the parent, or what is left of it, is in the words. */
     chief_pick?: ChiefPick;
     /** The draft that was there to see, whether or not any of it is in the words. */

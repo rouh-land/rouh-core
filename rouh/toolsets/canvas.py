@@ -98,6 +98,12 @@ class CanvasTools:
         _piece = page_in_chat.PIECE_TOOL
         self._own(_piece["name"], _piece["description"], _piece["input_schema"], self._read_page_source,
                   area="tasks", brief="Read exact pieces of the open page's HTML source")
+        # A fact told beside a page of a task, kept in the task's notes (`rouh/page_facts.py`).
+        from .. import page_facts
+
+        _fact = page_facts.TOOL
+        self._own(_fact["name"], _fact["description"], _fact["input_schema"], self._keep_fact,
+                  area="tasks", brief="Keep a fact told beside a task's page in the task's notes")
         # What the canvas can be pointed at. Two modes and no more: the
         # tasks, and now. Opening one task or one step is not a third mode
         # - it is what to load, and it is loaded exactly as a click on it
@@ -292,6 +298,12 @@ class CanvasTools:
         from .. import page_in_chat
 
         return await asyncio.to_thread(page_in_chat.read_piece, args if isinstance(args, dict) else {})
+
+    async def _keep_fact(self, args, emit):
+        """A fact the owner told beside the open page, kept in its task's notes (`rouh/page_facts.py`)."""
+        from .. import page_in_chat
+
+        return await asyncio.to_thread(page_in_chat.keep_fact, args if isinstance(args, dict) else {})
 
     async def _show_workspace_page(self, args, emit):
         """A page from the person's workspace, whole, in a sandboxed frame on a card."""

@@ -256,12 +256,13 @@ class Stack:
                 return m
         raise Failed("the page's socket did not say what was waited for in %ds" % limit)
 
-    def say(self, text: str, limit: float = 120) -> tuple[str, list[dict]]:
-        """A typed message, as the page sends it; the whole answer and everything sent meanwhile."""
+    def say(self, text: str, limit: float = 120, **more) -> tuple[str, list[dict]]:
+        """A typed message, as the page sends it, with what else the page sends of it (`page`, the page open
+        beside the chat); the whole answer and everything sent meanwhile."""
         self.socket()
         seen: list[dict] = []
         try:
-            self.ws.send(json.dumps({"type": "text", "text": text}))
+            self.ws.send(json.dumps({"type": "text", "text": text, **more}))
             done = self.wait_for(lambda m: (m.get("type") == "assistant_done" and str(m.get("chat") or self.chat) == self.chat)
                                  or (m.get("type") == "error" and m.get("fatal") is not False), limit, seen)
         finally:

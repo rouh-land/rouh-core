@@ -2971,10 +2971,11 @@ function sendTyped(asFork) {
   var saw = shared.chiefSaw();
   if (saw) msg.chief_saw = saw;
   if (drafted) msg.chief_pick = drafted;
-  // The page open beside the chat, and what of it was selected or pointed at (`rouh/page_in_chat.py`).
+  // The page open beside the chat, and what of it was selected or pointed at (`rouh/page_in_chat.py`): a
+  // sub-chat's first message is about it as much as any other.
+  var beside = askPageNow();
+  if (beside) msg.page = beside;
   if (!asFork) {
-    var beside = askPageNow();
-    if (beside) /** @type {import('./protocol').ToServer<'text'>} */ (msg).page = beside;
     // And the screen it was sent from, Rouh's own address only (`rouh/fix_context.py`).
     /** @type {import('./protocol').ToServer<'text'>} */ (msg).where = (location.pathname + location.search).slice(0, 300);
   }

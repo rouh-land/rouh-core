@@ -2916,6 +2916,8 @@ class Session:
 
             # In a shared page's room the room's own page, when the message named none (`page_in_chat.take_for`).
             page = await asyncio.to_thread(page_in_chat.take_for, self.session_id, msg.get("page"))
+            if page is not None:
+                page["words"] = str(msg.get("text") or "")
             beside = page_in_chat.NOW.set(page)
             # And the screen it was sent from, for a job asked to change Rouh (`rouh/fix_context.py`).
             from . import fix_context
@@ -2960,7 +2962,17 @@ class Session:
             await self.answered(msg, dismissed=True)
 
         elif kind == "fork":
-            await self.fork_and_ask(msg)
+            # The page open beside the chat goes with the sub-chat's first message, as with any other ("text").
+            from . import page_in_chat
+
+            page = await asyncio.to_thread(page_in_chat.take, msg.get("page"))
+            if page is not None:
+                page["words"] = str(msg.get("text") or "")
+            beside = page_in_chat.NOW.set(page)
+            try:
+                await self.fork_and_ask(msg)
+            finally:
+                page_in_chat.NOW.reset(beside)
 
         elif kind == "close_fork":
             await close_fork(str(msg.get("id") or ""), self)

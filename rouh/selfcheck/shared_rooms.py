@@ -55,7 +55,7 @@ def _grant(can_edit: bool = True, doc: str = "work/61.site/61-04.copy/index.html
 OWNERS_ONLY = ("read_mail", "read_recent_mail", "send_mail", "rouh_mail", "mail_find", "synapse_find", "synapse_query",
                "remember", "search_contacts", "show_contact", "read_workspace", "show_workspace_page",
                "assistant_job", "agent_instructions", "list_calendar_events", "payments", "stripe",
-               "improve_myself", "model_defaults", "page_asks", "run_command", "web_fetch")
+               "improve_myself", "model_defaults", "page_asks", "run_command", "web_fetch", "keep_fact")
 
 
 @check("shared_rooms", "a guest's turn reaches only their grant's tools",
