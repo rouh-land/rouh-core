@@ -1190,7 +1190,7 @@ function handleMessage(m) {
       // had already written it when the flag landed; it is not said and it
       // is not drawn.
       if (S.stopped) break;
-      onDelta(m.text || '', m.turn_id);
+      onDelta(m.text || '', m.turn_id, m.plan);
       break;
     case 'assistant_plan':
       // What it said it was doing before a step that is over: folded out of the answer (`plansFold`).

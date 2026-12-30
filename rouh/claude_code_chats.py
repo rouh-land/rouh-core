@@ -1002,7 +1002,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                             resuming=bool(m.get("resuming")))
             what = "Resuming the Claude Code session" if m.get("resuming") else "Starting a Claude Code session"
             await emit({"type": "tool_start", "id": starting["id"], "name": "Claude Code", "input": "",
-                        "what": what, "plain": "Getting ready", "detail": str(m.get("session") or "")[:8],
+                        "what": what, "plain": "Getting ready", "setup": True, "detail": str(m.get("session") or "")[:8],
                         "where": "claude_code"})
         elif k == "sent":
             state["sent"] = True

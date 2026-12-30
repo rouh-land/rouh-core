@@ -14,7 +14,7 @@ import time
 
 from django.db.models import Max, Q
 
-from . import citing, plan_lines, turnrecords
+from . import citing, plan_lines, turnrecords, worklabel
 from .memory_text import _plain
 from .models.memory import RecallTimeline, RouteTimeline, ToolLine, TranscriptMessage
 
@@ -41,7 +41,7 @@ def _input_text(value) -> str:
 
 def _line(row: dict) -> dict:
     """One kept tool line, in the fields `tool_start` and `tool_end` carry."""
-    line = {"id": row["call_id"], "name": row["name"], "input": row["input"],
+    line = {"id": row["call_id"], "name": row["name"], "plain": worklabel.plain_doing(row["name"]), "input": row["input"],
             "done": row["done"], "ok": row["ok"], "summary": row["summary"],
             "results": row["results"] or []}
     if row["output"] is not None:
@@ -99,6 +99,29 @@ def _parts(blocks, by_call: dict, first: list, last: list) -> list[dict] | None:
         if "tools" in part:
             part["tools"] = [_line(row) for row in sorted(part["tools"], key=lambda r: r["id"])]
     return parts
+
+
+def _steps(blocks, planned: list[tuple[int, str]], drawn: list[dict], lanes: dict) -> list[dict]:
+    """An answer's lines of plan in order, each with the ids of the calls made under it, `[{"plan", "calls"}]`.
+    Calls made before the first line are first, under `""`.
+
+    A call that is a block of the answer is under the last line written before it. An answer kept as one text
+    (Claude Code's) has no calls among its words: there each call's bar in the turn's timeline says which line it
+    ran under (`plan_lines.step_of`). A call neither places, a helper's, goes with the call before it."""
+    steps = [{"plan": "", "calls": []}] + [{"plan": line, "calls": []} for _at, line in planned]
+    at_block = {str(b["id"]): i for i, b in enumerate(blocks if isinstance(blocks, list) else [])
+                if isinstance(b, dict) and b.get("type") in _CALLS and b.get("id")}
+    plans = [line for _at, line in planned]
+    now = 0
+    for line in sorted(drawn, key=lambda row: row["id"]):
+        call = str(line["call_id"])
+        if call in at_block:
+            now = sum(1 for place, _line_ in planned if place < at_block[call])
+        elif not at_block:
+            said = (lanes.get("tool-" + call) or {}).get("plan") or ""
+            now = plan_lines.step_of(said, plans, now - 1) + 1
+        steps[now]["calls"].append(call)
+    return steps if steps[0]["calls"] else steps[1:]
 
 
 class ToolLines:
@@ -195,13 +218,22 @@ class ToolLines:
         out = self._draw_transcript_messages(rows, answers, lines, by_call, loose_first, loose_last, plans)
         self._add_recall_to_transcript(session_id, out)
         self._add_routes_to_transcript(session_id, out)
+        for said in out:
+            rid = int(said["id"])
+            if rid in plans:
+                # Each line of plan with its own calls, for the answer's one closed line (`app/steps.js`).
+                drawn = [by_call[c] for c in _call_ids(answers[rid]) if c in by_call]
+                drawn += loose_first.get(rid, []) + loose_last.get(rid, [])
+                trace = (said.get("route") or {}).get("trace") or {}
+                said["steps"] = _steps(answers[rid], plans[rid], drawn,
+                                       {lane.get("id"): lane for lane in trace.get("lanes") or []})
         return out
 
     @staticmethod
     def _without_plan_lines(rows: list[dict], answers: dict, loose_first: dict,
-                            continues: int | None) -> tuple[list[dict], dict[int, list[str]]]:
-        """The rows without the lines written before each step of tools, and those lines by row
-        (`rouh/plan_lines.py`). `answers` is changed with them. Words written later in the same exchange are
+                            continues: int | None) -> tuple[list[dict], dict[int, list[tuple[int, str]]]]:
+        """The rows without the lines written before each step of tools, and those lines by row, each with the
+        place of its block (`rouh/plan_lines.py`). `answers` is changed with them. Words written later in the same exchange are
         what makes a line over; `continues` is an exchange whose later rows are on the page after this one."""
         roots_called = {r.get("root") for r in rows if _call_ids(answers.get(int(r["id"])))}
         followed = {continues} if continues is not None else set()
@@ -214,7 +246,7 @@ class ToolLines:
                 if r["ts"] < plan_lines.UNMARKED_UNTIL and root not in roots_called:
                     unmarked = sum(line["name"] not in ("Claude Code", "Chat Options")
                                    for line in loose_first.get(rid, []))
-                rest, some = plan_lines.split(blocks, unmarked, ended=root not in followed)
+                rest, some = plan_lines.split_at(blocks, unmarked, ended=root not in followed)
                 if _plain(blocks):
                     followed.add(root)
                 if some:
@@ -267,7 +299,7 @@ class ToolLines:
 
     def _draw_transcript_messages(self, rows: list[dict], answers: dict, lines: list[dict],
                                   by_call: dict, loose_first: dict, loose_last: dict,
-                                  plans: dict[int, list[str]] | None = None) -> list[dict]:
+                                  plans: dict[int, list[tuple[int, str]]] | None = None) -> list[dict]:
         """Draw visible messages with their tool parts and steering marks."""
         out = []
         # The exchanges whose question has gone past. A message of the person's
@@ -285,13 +317,10 @@ class ToolLines:
                     said["steered"] = True
                 asked.add(r.get("root"))
             blocks = answers.get(int(r["id"]))
-            planned = (plans or {}).get(int(r["id"]))
-            if planned:
-                # What it said it was doing before each step, folded away under the page's one closed line.
-                if said is None:
-                    said = {"id": r["id"], "ts": r["ts"], "role": r["role"], "text": "",
-                            "root": int(r["root"]) if r.get("root") is not None else None}
-                said["plans"] = planned
+            if said is None and (plans or {}).get(int(r["id"])):
+                # Only what it said it was doing before a step: drawn as its answer's closed line (`_told`).
+                said = {"id": r["id"], "ts": r["ts"], "role": r["role"], "text": "",
+                        "root": int(r["root"]) if r.get("root") is not None else None}
             if blocks is not None and lines:
                 parts = _parts(blocks, by_call, loose_first.get(int(r["id"]), []),
                                loose_last.get(int(r["id"]), []))

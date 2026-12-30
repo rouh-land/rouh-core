@@ -1801,7 +1801,7 @@
       "Rouh decides how to do what you ask. You never have to choose, but it helps to know what you will see."
      ],
      "how": [
-      "Most requests are answered in the chat, with Rouh's own tools for mail, calendar, Drive, tasks and the rest, and web search. A line just above the message box says what it is doing now, and each tool it uses shows as a small line in the answer. When the answer is there, what it said before each step is folded under What I did on the way.",
+      "Most requests are answered in the chat, with Rouh's own tools for mail, calendar, Drive, tasks and the rest, and web search. Two lines just above the message box say what it is doing: what it set out to do, and under it the tool it is using at that moment. Each changes in its place. When the answer is there, press What I did on the way on top of it to see every step with the tools used for it, and press one of those to see all that was kept about it.",
       "If a step needs your yes, the answer asks with Allow and Not now. Bigger questions go to Decisions.",
       "Bigger work is handed to background work, so the chat stays free: the answer says so, and a card in the chat shows the run's title, how far it is and, when it is a change to Rouh itself, about how long it will take. The run is also listed in Metabolism (Runs), and carries on after you leave the chat.",
       "When the run ends, its card says Done, Needs you or Stopped. If a change to Rouh stopped before anything was saved, the card says why and offers Start again.",

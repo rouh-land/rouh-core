@@ -18,6 +18,7 @@ import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, fork
 import { narrow, replyPickSend, screenHeight } from 'app/controls.js';
 import { chiefFolds, chiefFrom, chiefNode, chiefSent } from 'app/chief.js';
 import { drawTurnFiles, isDrawn } from 'app/attachments.js';
+import { callSay, liveAsked, liveClear, liveSay, stepsCalled, stepsFit, stepsOver, stepsRead, stepsSaid, stepsTaken, stepsUnsaid } from 'app/steps.js';
 import { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove } from 'app/turnline.js';
 
 /* ------------------------------------------------------------------ 8 */
@@ -2225,7 +2226,7 @@ function markChosenReply(turn, offer) {
    try of it.  */
 function drawStored(e, before, last) {
   var parts = e && Array.isArray(e.parts) && e.parts.length ? e.parts : null;
-  if (!e || (!e.text && !parts && !e.plans && !(e.attachments && e.attachments.length))) return null;
+  if (!e || (!e.text && !parts && !e.steps && !(e.attachments && e.attachments.length))) return null;
   // A turn the person stopped. It is stored as one of their messages,
   // because that is what the model reads, but it was never something they
   // said: on screen it is the line under the answer that stops there.
@@ -2269,7 +2270,7 @@ function drawStored(e, before, last) {
     }
   }
   drawTurnFiles(turn, e.attachments);
-  if ((parts || e.plans) && !mine) {
+  if ((parts || e.steps) && !mine) {
     turn.body.remove();
     drawParts(turn, e);
   } else if (!mine && !e.text && (e.attachments || []).some(isDrawn)) {
@@ -2290,6 +2291,7 @@ function drawStored(e, before, last) {
     var host = transcriptEl();
     var first = host && host.querySelector('.turn.assistant[data-root="' + Number(e.root) + '"]');
     if (first === turn.turn || (first && !first.querySelector(':scope > .tline'))) {
+      /** @type {any} */ (first).__lanes = e.route.trace.lanes;
       traceDraw(first, e.route.trace, false);
     }
   }
@@ -2342,21 +2344,24 @@ function drawParts(turn, e) {
   var acts = t.querySelector(':scope > .turn-acts');
   var parts = Array.isArray(e.parts) && e.parts.length ? e.parts
     : (e.text ? [{ text: e.text }] : []);
+  /** @type {any[]} */
+  var calls = [];
   for (var i = 0; i < parts.length; i++) {
     var p = parts[i], node;
     if (Array.isArray(p.tools)) {
-      // Lines with no words between them are one row, across rounds too,
-      // as they were live: the row the next tool joins (`toolsRow`).
+      // Calls with no words between them are one row, across rounds too,
+      // as they were live: the row the next one joins (`toolsRow`).
       var prev = acts ? acts.previousElementSibling : t.lastElementChild;
       var joins = prev && prev.classList.contains('tools');
       node = joins ? prev : el('div', 'tools');
-      // Each line says which row it is from, as each piece of words does: a
-      // card drawn by one round of the answer goes after that round's lines
+      // Each call says which row it is from, as each piece of words does: a
+      // card drawn by one round of the answer goes after that round's calls
       // and before the next one's (`cardInAnswer`).
       for (var k = 0; k < p.tools.length; k++) {
-        var chip = storedTool(p.tools[k]);
-        chip.__row = e.id;
-        node.appendChild(chip);
+        var rec = storedTool(p.tools[k]);
+        rec.chip.__row = e.id;
+        node.appendChild(rec.chip);
+        calls.push(rec);
       }
       if (joins) continue;
     } else if (p.text) {
@@ -2370,7 +2375,8 @@ function drawParts(turn, e) {
     }
     t.insertBefore(node, acts);
   }
-  if (e.plans) plansFold(t, e.plans);
+  // What it did on the way, in its one closed line (app/steps.js).
+  if (calls.length || e.steps) stepsRead(t, e.steps, calls);
   // Every row it holds, so a card drawn after any of them is placed under it.
   if (e.id != null) {
     var had = t.getAttribute('data-msgs');
@@ -2805,6 +2811,8 @@ function ensureAssistant(turnId) {
   a.segText = '';
   a.tools = null;     // the row the next tool joins, while nothing is written after it
   a.caret = el('span', 'caret');
+  /** @type {any} */ (a.turn).__working = true;
+  stepsFit(a.turn);
   // Which question it answers, so an answer the person talked over can be
   // found and taken away again. See onRetract.
   if (turnId) a.turn.setAttribute('data-turn', String(turnId));
@@ -2864,33 +2872,36 @@ function dotsBody() {
   return body;
 }
 
-/** The label in every sign on the page, as the live timeline says it. */
-function dotsSay(words) {
-  TRACE.now = words || '';
+/** The label in every sign on the page, as the live timeline says it, and the strip over the box.
+ *  @param {any} tl the turn's timeline, `trace` */
+function dotsSay(tl) {
+  TRACE.now = tl.now || '';
+  liveSay(tl.doing || { plan: TRACE.now });
   liveLineFit();
   var host = transcriptEl();
-  if (!host || !words) return;
+  if (!host || !TRACE.now) return;
   Array.prototype.forEach.call(host.querySelectorAll('.dots .dots-said'), function (n) {
-    if (n.textContent !== words) n.textContent = words;
+    if (n.textContent !== TRACE.now) n.textContent = TRACE.now;
   });
 }
 
-/* The live line: what Rouh is doing now (`trace.now`), in one steady place at the foot of the
-   conversation, just above the box. Petar, 20 December 2026, of the words at the end of the reply: "it is a
-   bad spot there. Moves and jumps and you can't see it and there are tool calls." Tool rows and the answer
-   grow above it and never move it; the sign in the reply keeps only its dot (app.css, `.live-line`). Shown
-   while this chat's answer is being worked out, gone when it ends. */
+/* The live strip: what Rouh set out to do and, under it, the one tool now running (`doing` on `trace`), in one
+   steady place on top of the box. Petar, 20 December 2026, of the words at the end of the reply: "it is a bad
+   spot there. Moves and jumps and you can't see it and there are tool calls"; and on 30 December: "only two
+   items ... that just changes, and doesn't add a new line for each next thing". It is the one sign of work on
+   the screen, and always as tall: what it takes while it is there, the conversation keeps under its end while
+   it is not (`.live-room` in app.css), so nothing moves as it comes and goes. Shown while this chat's answer is
+   being worked out, gone when it ends. */
 function liveLineFit() {
   var line = $('liveLine');
   if (!line) return;
   // Not over Chats: the box there is a new chat's, and this is the chat behind it (Petar, 25 December 2026:
   // "this activity must be from an active chat ... coming to this Chats page shouldn't have had that").
   var on = !!S.busy && !chatsListOn();
-  if (line.hidden !== !on) line.hidden = !on;
-  if (!on) return;
-  var said = line.querySelector('.live-line-said');
-  var words = TRACE.now || 'Sending';
-  if (said && said.textContent !== words) said.textContent = words;
+  if (line.hidden === !on) return;
+  line.hidden = !on;
+  var host = $('transcript');
+  if (host) host.classList.toggle('live-room', !on);
 }
 
 /** The live timeline of the turn running in this chat (`trace`). */
@@ -2905,7 +2916,7 @@ function onTrace(m) {
   var tl = m.trace;
   if (!host || !tl) return;
   if (TRACE.turn !== m.turn_id) { TRACE.turn = m.turn_id; TRACE.now = ''; }
-  if (tl.state === 'running') dotsSay(tl.now);
+  if (tl.state === 'running') dotsSay(tl);
   // The person's message it answers, whose memory and model decision go in the same line.
   var question = null;
   if (!tl.note) {
@@ -2926,12 +2937,19 @@ function onTrace(m) {
     showTyping();
     reply = T.typing;
   }
-  if (reply) traceDraw(reply, Object.assign({ turn_id: m.turn_id }, tl), true, question);
+  if (reply) {
+    // When each call ran and for how long, for its line and its view (app/steps.js).
+    /** @type {any} */ (reply).__lanes = tl.lanes;
+    traceDraw(reply, Object.assign({ turn_id: m.turn_id }, tl), true, question);
+    if (reply.querySelector(':scope > .did.open')) stepsFit(reply);
+  }
   // How the model was decided, as soon as it was.
   if (tl.route && question) routeDraw(question, tl.route);
 }
 
-function onDelta(text, turnId) {
+/** @param {string} text @param {any} turnId @param {string[]} [plan] the lines these words end with that may be what
+ *  Rouh is about to do (`Live.held`, rouh/plan_lines.py): kept out of the reply until that is settled */
+function onDelta(text, turnId, plan) {
   var fresh = !T.assistant || !T.assistant.seg;
   // Words after a tool start on a line of their own, below it.
   if (fresh) text = String(text || '').replace(/^\s+/, '');
@@ -2949,6 +2967,7 @@ function onDelta(text, turnId) {
   // rewritten as words come. `settleWords` draws the finished answer as the
   // text block it is.
   a.seg.__raw = a.segText;
+  a.seg.__held = plan || [];
   // Drawn at most once a frame (`deltasNow`), not once a word: each drawing
   // and the scroll after it lays out the page, and in a long chat that is a
   // tenth of a second or more. A word every 25 ms then kept the screen busy
@@ -2973,42 +2992,32 @@ function deltasNow() {
   var seg = DELTA.seg, a = DELTA.a;
   DELTA.seg = DELTA.a = null;
   if (!seg || !seg.isConnected || typeof seg.__raw !== 'string') return;
-  seg.textContent = seg.__raw;
-  if (a && T.assistant === a && a.seg === seg) placeSign('writing');
+  var words = heldBack(seg);
+  seg.textContent = words;
+  if (seg.hidden !== !words) seg.hidden = !words;
+  if (a) stepsFit(a.turn);
+  if (a && T.assistant === a && a.seg === seg) placeSign(words ? 'writing' : 'thinking');
 }
 
-/* The lines Rouh writes before each step ("Checking whether it was paid."), once their step is over and the
-   answer goes on: out of the answer's words and into one closed line among its steps (`rouh/plan_lines.py`
-   decides which they are, live and read back; this only draws it). Petar, 25 December 2026: they "should
-   disappear or be bunched under a collapsible item but should not be in my main response".
-
-   The fold is no `.turn-body`, so copying, reading aloud and searching the answer pass it by. */
-/** @param {HTMLElement} t the answer's turn @param {string[]} lines */
-function plansFold(t, lines) {
-  var fold = /** @type {HTMLElement | null} */ (t.querySelector(':scope > .tools > .plan-fold'));
-  if (!fold) {
-    var row = t.querySelector(':scope > .tools');
-    if (!row) {
-      row = el('div', 'tools');
-      t.insertBefore(row, t.querySelector(':scope > .turn-body, :scope > .turn-acts'));
-    }
-    fold = el('div', 'plan-fold');
-    var btn = /** @type {HTMLButtonElement} */ (el('button', 'plan-fold-btn', 'What I did on the way'));
-    btn.type = 'button';
-    btn.setAttribute('aria-expanded', 'false');
-    var list = el('ol', 'plan-fold-list');
-    list.hidden = true;
-    btn.addEventListener('click', function () {
-      list.hidden = !list.hidden;
-      btn.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
-      btn.parentElement.classList.toggle('open', !list.hidden);
-    });
-    fold.appendChild(btn);
-    fold.appendChild(list);
-    row.insertBefore(fold, row.firstChild);
+/** A piece of words without the lines at its end that may be a plan. @param {any} seg */
+function heldBack(seg) {
+  var words = String(seg.__raw || ''), held = seg.__held || [];
+  for (var i = held.length - 1; i >= 0; i--) {
+    var at = words.lastIndexOf(held[i]);
+    if (at < 0 || words.slice(at + held[i].length).trim()) break;
+    words = words.slice(0, at).replace(/\s+$/, '');
   }
-  var all = fold.lastElementChild;
-  lines.forEach(function (line) { all.appendChild(el('li', '', line)); });
+  return words;
+}
+
+/** What a piece of words held back is settled: these lines of it are what Rouh set out to do, and the rest is the
+ *  reply's. @param {any} seg @param {string[]} plans */
+function heldSettle(seg, plans) {
+  if (!seg || typeof seg.__raw !== 'string') return;
+  seg.__held = plans;
+  var words = heldBack(seg);
+  if (seg.textContent !== words) seg.textContent = words;
+  seg.hidden = !words;
 }
 
 // What was written without one line of it, the last there is; null when it is not there.
@@ -3020,7 +3029,10 @@ function withoutLine(text, line) {
   return above + (above ? '\n\n' : '') + text.slice(at + line.length).replace(/^\s+/, '');
 }
 
-/* Lines of plan that are over while the answer is being written. The one step rows left with nothing between
+/* The lines Rouh writes before each step ("Checking whether it was paid."), once their step is over and the
+   answer goes on: out of the answer's words and into its closed line (`rouh/plan_lines.py` decides which they
+   are, live and read back; this only draws it). Petar, 25 December 2026: they "should disappear or be bunched
+   under a collapsible item but should not be in my main response". The rows of calls left with nothing between
    them are one row, as they are when the answer is read back (`drawParts`). */
 /** @param {string[]} lines @param {any} turnId */
 function onPlan(lines, turnId) {
@@ -3042,14 +3054,17 @@ function onPlan(lines, turnId) {
           a.text = withoutLine(a.text, line) || '';
           if (a.seg === seg) { a.segText = rest; if (!rest.trim()) a.seg = null; }
         }
-        if (rest.trim()) { seg.__raw = rest; seg.textContent = rest; } else seg.remove();
+        if (rest.trim()) {
+          seg.__raw = rest;
+          heldSettle(seg, seg.__held || []);
+        } else seg.remove();
         found.set(turns[i], (found.get(turns[i]) || []).concat(line));
         return;
       }
     }
   });
   found.forEach(function (gone, t) {
-    plansFold(t, gone);
+    stepsSaid(t, gone);
     var rows = t.querySelectorAll(':scope > .tools');
     for (var i = rows.length - 1; i > 0; i--) {
       var up = rows[i].previousElementSibling;
@@ -3081,6 +3096,10 @@ function closeEmptyAssistant() {
 function closeAssistant() {
   deltasNow();
   var a = T.assistant;
+  // Stopped or cut short: nothing it wrote stays hidden.
+  if (a) [].forEach.call(a.turn.children, function (/** @type {any} */ c) {
+    if (c.__held && c.__held.length && !(a.turn.__steps || []).some(function (/** @type {any} */ s) { return c.__held.indexOf(s.plan) >= 0; })) heldSettle(c, []);
+  });
   if (a && a.caret && a.caret.parentNode) a.caret.remove();
   if (T.dots && T.dots.parentNode) T.dots.remove();
   T.dots = null;
@@ -3143,6 +3162,13 @@ function onDone(text, usage, turnId, spent, failed, replies) {
 // missed. Pieces written either side of tools keep their places.
 function settleWords(a, final) {
   deltasNow();
+  // A line still held back was the answer after all: nothing was written once its step was over.
+  [].forEach.call(a.turn.children, function (/** @type {any} */ c) {
+    if (!c.__held || !c.__held.length) return;
+    var said = c.__held;
+    heldSettle(c, []);
+    stepsUnsaid(a.turn, said);
+  });
   var segs = [], i;
   for (i = 0; i < a.turn.children.length; i++) {
     var c = a.turn.children[i];
@@ -3211,6 +3237,7 @@ function setBusy(on) {
   // that produced nothing puts the answer it took down back on the screen.
   if (!on) finishRetry();
   S.busy = !!on;
+  if (!on) { stepsOver(); liveClear(); }
   // Send stays usable while an answer is being written: what is sent then
   // waits, and the model reads it at its next step (`sendTyped`).
   var b = $('sendBtn');
@@ -3448,9 +3475,11 @@ function pickUpRunningTurn(running) {
     drawWords(T.typed.body, running.asked || '');
     fitActs(T.typed.turn);
   }
+  var said = answerAdopt(running);
   setBusy(true);
   setState(running.state === 'speaking' ? 'speaking' : 'thinking');
-  if (running.said) onDelta(running.said, running.turn_id);
+  if (said) onDelta(said, running.turn_id, running.plan);
+  stepsFromTrace(running);
   // And its timeline so far, with the label in place of the dots (`trace`).
   if (running.trace) onTrace(/** @type {any} */ ({ type: 'trace', turn_id: running.turn_id, trace: running.trace }));
   // And what the person sent since, which the model has not read yet.
@@ -3460,6 +3489,62 @@ function pickUpRunningTurn(running) {
   }
   noteTurnSign(running.turn_id);
   showStop();
+}
+
+/* The history just drawn holds the steps of the running answer that are over, as an answer: what is written from now
+   on goes on in that one, under one name and one closed line, as on a page that watched. Says what it wrote that the
+   history does not have. @param {any} running @returns {string} */
+function answerAdopt(running) {
+  var said = String(running.said || ''), host = transcriptEl();
+  var turns = host ? host.querySelectorAll(':scope > .turn') : [];
+  var last = /** @type {any} */ (turns[turns.length - 1]);
+  if (T.assistant || running.root || !last || !last.classList.contains('assistant')
+      || last.classList.contains('notice') || last.classList.contains('askai')) return said;
+  var asks = host.querySelectorAll(':scope > .turn.user[data-root]');
+  if (!asks.length || asks[asks.length - 1].getAttribute('data-root') !== last.getAttribute('data-root')) return said;
+  last.setAttribute('data-turn', String(running.turn_id));
+  last.__working = true;
+  var held = running.plan || [];
+  [].forEach.call(last.querySelectorAll(':scope > .turn-body'), function (/** @type {any} */ b) {
+    var words = wordsOf(b).trim();
+    // The line of the step under way reads back as the answer's last words, since nothing follows it yet.
+    if (held.indexOf(words) >= 0 || words === held.join('\n\n')) { b.remove(); return; }
+    var rest = words ? withoutLine(said, words) : null;
+    if (rest != null) said = rest;
+  });
+  T.assistant = /** @type {any} */ ({ turn: last, body: null, text: '', seg: null, segText: '', tools: null, caret: el('span', 'caret') });
+  stepsFit(last);
+  return said;
+}
+
+/* The calls a turn made before this page arrived, from its timeline: what it did on the way has them all, as it
+   does for a page that watched. @param {any} running */
+function stepsFromTrace(running) {
+  var host = transcriptEl();
+  var lanes = (running.trace && running.trace.lanes || []).filter(function (/** @type {any} */ l) {
+    return l.kind === 'tool' && String(l.id).indexOf('tool-') === 0;
+  });
+  // The step under way is this answer's, though the history drew its calls so far under the step before.
+  var now = lanes.filter(function (/** @type {any} */ l) { return l.state === 'running'; });
+  var plan = '';
+  lanes.forEach(function (/** @type {any} */ l) {
+    var id = String(l.id).slice(5);
+    var drawn = /** @type {HTMLElement | null} */ (host && host.querySelector('.tool[data-call="' + CSS.escape(id) + '"]'));
+    if (!host || (drawn && now.indexOf(l) < 0 && !(l.plan && now.some(function (/** @type {any} */ n) { return n.plan === l.plan; })))) return;
+    if (drawn) stepsTaken(drawn);
+    var rec = toolChip({ id: id, name: l.name, input: l.input });
+    rec.done = l.state !== 'running';
+    rec.ok = l.state !== 'failed';
+    rec.summary = l.result || '';
+    callSay(rec);
+    var a = ensureAssistant(running.turn_id);
+    if (!a.tools) { a.tools = el('div', 'tools'); a.turn.insertBefore(a.tools, a.seg || null); }
+    a.tools.appendChild(rec.chip);
+    toolEls[id] = rec;
+    stepsCalled(a.turn, l.plan && l.plan !== plan ? [l.plan] : [], rec);
+    plan = l.plan || plan;
+    if (!rec.done) S.tools++;
+  });
 }
 
 // The turn on this screen is over, whatever the server did or did not say.
@@ -3936,191 +4021,6 @@ function toolsRow(turnId) {
   return a.tools;
 }
 
-/* The two of Anthropic's own tools whose line opens onto what was asked and
-   what came back, rather than onto the input as text. They run inside the
-   model's turn: what they were sent arrives after the call has started, as
-   `tool_update`, and what they found arrives with `tool_end`. Until
-   24 September 2026 neither was drawn, so a search opened onto two quote
-   marks: its input, which was still empty when the line was made. */
-var WEB_TOOLS = {
-  web_search: { key: 'query', asked: 'Searched for', running: 'Still searching…',
-                none: 'The search came back with no results.' },
-  web_fetch: { key: 'url', asked: 'Asked for', running: 'Still reading the page…',
-               none: 'Nothing came back from the page.' },
-  // The same address again, when web_fetch could not get the page: opened
-  // in a headless browser by Rouh itself (rouh/fetchfallback.py). Its line
-  // is under the failed fetch's, with the page it read or both reasons.
-  browser_fetch: { key: 'url', asked: 'Opened', running: 'Opening the page in a browser…',
-                   none: 'The browser read nothing from the page.',
-                   read: 'web_fetch could not get this page, so it was opened in a browser instead.' },
-  // A link to Rouh itself, read inside Rouh as the person and never through
-  // the web (rouh/rouhlinks.py): asked for by the model, or put in place of a
-  // web_fetch of one (rouh/fetchfallback.py).
-  read_rouh_link: { key: 'url', asked: 'Address', running: 'Reading it inside Rouh…',
-                    none: 'Read inside Rouh, as you, and never through the web.',
-                    read: 'Read inside Rouh, as you, and never through the web.' },
-  // Rouh loading a tool before it uses one (rouh/toolsearch.py): every tool
-  // is declared and none is loaded until a search asks for it by name. The
-  // line says what was loaded; the pattern it asked with is inside.
-  tool_search_tool_regex: { key: 'pattern', asked: 'Looked for', running: 'Loading…',
-                            none: 'No tool matched.', loads: true },
-  tool_search_tool_bm25: { key: 'query', asked: 'Looked for', running: 'Loading…',
-                           none: 'No tool matched.', loads: true },
-  find_tools: { key: 'query', asked: 'Looked for', running: 'Loading…',
-                none: 'No tool matched.', loads: true },
-  // OpenAI's own search, on a turn Luna answers (`rouh/luna.py`).
-  tool_search: { key: 'query', asked: 'Looked for', running: 'Loading…',
-                 none: 'No tool matched.', loads: true }
-};
-
-/* Rouh's own tools that run a command, and the argument the command is in
-   (`worklabel.COMMANDS` on the server). Their line opens onto the command
-   and, under it, what it printed, each as the text it is and each in a
-   space of its own about five lines tall that scrolls by itself. Asked for
-   on 26 September 2026: "I already know that this is a command, so I don't
-   need to see the curly braces the json the 'command:'". Until then it
-   opened onto the input as JSON, one line wide, and what came back was
-   nowhere but the first 160 characters on the line itself. */
-var COMMAND_TOOLS = { run_command: 'command' };
-
-// What a call was sent. Rouh sends it as JSON text cut at 400 characters
-// (brain.py `_shallow`), so it is read back into an object where it still
-// parses and kept as the text it is where the cut left it unfinished. It
-// used to go through JSON.stringify as it came, which drew the text of the
-// text: every quote escaped, all of it on one line. Nothing at all is null.
-function toolInput(input) {
-  if (input == null || input === '') return null;
-  if (typeof input !== 'string') return input;
-  try { return JSON.parse(input); } catch (e) { return input; }
-}
-
-// What a web tool was asked for: the query, or the address.
-function toolAsked(rec) {
-  var web = WEB_TOOLS[rec.name], input = toolInput(rec.input);
-  return web && input && typeof input === 'object' ? String(input[web.key] || '') : '';
-}
-
-function toolLine(rec) {
-  var web = WEB_TOOLS[rec.name];
-  if (web && web.loads) return rec.done ? (rec.summary || 'done') : 'loading';
-  var asked = toolAsked(rec);
-  var said = rec.name === 'web_search' && asked ? '“' + asked + '”' : asked;
-  if (!rec.done) return said || 'running';
-  var summary = rec.summary || (rec.ok ? 'done' : 'failed');
-  return said ? said + ' · ' + summary : summary;
-}
-
-// The title a call that started a run gave it, read out of its answer's words, which are JSON
-// cut at 160 characters (`_summarise` in rouh/brain.py): "" when there is none, and the words up
-// to the cut when the cut fell inside it.
-function runTitle(summary) {
-  var m = /"title":\s*"((?:[^"\\]|\\.)*)("|…?$)/.exec(String(summary || ''));
-  if (!m) return '';
-  var t = m[1].replace(/…$/, '');
-  try { t = JSON.parse('"' + t.replace(/\\$/, '') + '"'); } catch (e) { /* kept as it came */ }
-  return m[2] === '"' ? t : t + '…';
-}
-
-function drawTool(rec) {
-  var line = toolLine(rec);
-  // A call that started a run names it (`_run_started` in rouh/brain.py): app/build_wait.js
-  // draws how far that run is under this line, live and after a reload, with its title on top,
-  // so this line says only that it started one rather than the raw JSON it answered.
-  var started = rec.done && rec.ok && rec.results && rec.results[0] && rec.results[0].run;
-  if (started) {
-    if (rec.chip.getAttribute('data-run') !== String(started)) {
-      rec.chip.setAttribute('data-run', String(started));
-      rec.chip.setAttribute('data-run-tool', rec.name || '');
-    }
-    var named = runTitle(rec.summary);
-    if (named) rec.chip.setAttribute('data-run-title', named);
-    line = 'started the run below';
-  }
-  rec.sum.textContent = line;
-  rec.sum.title = line;
-  var box = rec.body;
-  box.textContent = '';
-  var command = toolCommand(rec);
-  if (command != null) { drawCommand(box, rec, command); return; }
-  var web = WEB_TOOLS[rec.name];
-  if (!web) {
-    var input = toolInput(rec.input);
-    box.appendChild(input == null ? el('p', 'tool-quiet', 'It was given nothing.')
-      : el('pre', null, typeof input === 'string' ? input : JSON.stringify(input, null, 2)));
-    return;
-  }
-  var asked = toolAsked(rec);
-  if (asked) {
-    var head = el('div', 'tool-asked');
-    head.appendChild(el('span', 'tool-k', web.asked));
-    head.appendChild(el('span', 'tool-q', asked));
-    box.appendChild(head);
-  }
-  if (!rec.done) {
-    box.appendChild(el('p', 'tool-quiet', web.running));
-  } else if (!rec.ok) {
-    var why = rec.summary || 'failed';
-    box.appendChild(el('p', 'tool-quiet bad', why.charAt(0).toUpperCase() + why.slice(1) + '.'));
-  } else if (!rec.results.length) {
-    box.appendChild(el('p', 'tool-quiet', web.none));
-  } else {
-    if (web.read) box.appendChild(el('p', 'tool-quiet', web.read));
-    // A search found a list; a fetch read one page, which is not numbered.
-    var list = rec.results.length > 1 ? el('ol', 'tool-results') : el('ul', 'tool-results only');
-    rec.results.forEach(function (r) { list.appendChild(toolResult(r)); });
-    box.appendChild(list);
-  }
-}
-
-// The command a call ran, or null for a call that runs none. A command
-// whose input did not arrive as the object it is is drawn the way any other
-// input is, as the text that came.
-function toolCommand(rec) {
-  var key = COMMAND_TOOLS[rec.name], input = key ? toolInput(rec.input) : null;
-  return input && typeof input === 'object' ? String(input[key] || '') : null;
-}
-
-// A command opened: the command, and under it what it printed. Neither is
-// labelled. The line above them already names the tool, and the command is
-// the one written brighter.
-function drawCommand(box, rec, command) {
-  var io = el('div', 'tool-io');
-  io.appendChild(command ? el('pre', 'tool-cmd', command)
-    : el('p', 'tool-cmd tool-quiet', 'It was given no command.'));
-  var out = rec.output == null ? '' : String(rec.output);
-  if (!rec.done) {
-    io.appendChild(el('p', 'tool-out tool-quiet', 'Still running…'));
-  } else if (out) {
-    io.appendChild(el('pre', 'tool-out' + (rec.ok ? '' : ' bad'), out));
-  } else if (!rec.ok) {
-    var why = rec.summary || 'failed';
-    io.appendChild(el('p', 'tool-out tool-quiet bad', why.charAt(0).toUpperCase() + why.slice(1) + '.'));
-  } else {
-    io.appendChild(el('p', 'tool-out tool-quiet', 'It printed nothing.'));
-  }
-  box.appendChild(io);
-}
-
-// One page a search found, or the page a fetch read: its title, and its
-// address as a link that opens it. Only a web address is ever made a link.
-function toolResult(r) {
-  var li = el('li');
-  var url = String(r.url || '');
-  var link = /^https?:\/\//i.test(url);
-  /** @type {any} */
-  var a = el(link ? 'a' : 'span', 'tool-result');
-  if (link) {
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-  }
-  a.appendChild(el('span', 'tool-rt', r.title || url || 'Untitled'));
-  if (url) a.appendChild(el('span', 'tool-ru', url));
-  li.appendChild(a);
-  if (r.age) li.appendChild(el('span', 'tool-age', r.age));
-  return li;
-}
-
 /* A card in the answer that drew it.
 
    Petar, 5 October 2026 (fr_6b1852e8f32e): "when I chat, I first get a card
@@ -4207,10 +4107,15 @@ function cardInLiveAnswer(slot, call) {
 
 /** @param {import('./protocol').FromServer<'tool_start'>} m */
 function onToolStart(m) {
+  deltasNow();
+  // The words before it are settled by it: the lines said for this step go with its calls, the rest is the reply.
+  var seg = T.assistant && T.assistant.seg;
+  if (seg) heldSettle(seg, m.plan || []);
   var row = toolsRow(m.turn_id);
   var rec = toolChip(m);
   row.appendChild(rec.chip);
   toolEls[m.id || m.name] = rec;
+  if (!m.setup) stepsCalled(T.assistant.turn, m.plan || [], rec);
   // One more of Rouh's own calls open. A turn with one of these running
   // can go a long time with nothing else arriving, and it is still running.
   S.tools++;
@@ -4218,55 +4123,35 @@ function onToolStart(m) {
   placeSign(S.busy ? 'thinking' : null);
 }
 
-/* A line read back out of the chat's history, drawn as it was left live
+/* A call read back out of the chat's history, as it was left live
    (`memory.Memory.note_tool`): what `tool_start` made it, what
    `tool_update` gave it and what `tool_end` said. One whose call never
    ended - the turn was stopped, or the server went away under it - is not
-   drawn running, because nothing is: it says it did not finish. */
+   running, because nothing is: it says it did not finish. */
+/** @param {any} line @returns {any} */
 function storedTool(line) {
   var rec = toolChip(line);
   var ended = !!line.done;
-  rec.chip.classList.remove('running');
-  rec.chip.classList.add(ended && line.ok !== false ? 'ok' : 'bad');
   rec.done = true;
   rec.ok = ended && line.ok !== false;
   rec.summary = ended ? (line.summary || '') : 'did not finish';
   rec.results = Array.isArray(line.results) ? line.results : [];
   rec.output = line.output == null ? null : String(line.output);
-  drawTool(rec);
-  return rec.chip;
+  callSay(rec);
+  return rec;
 }
 
-// One line of a call: the chip and what it opens onto, not yet anywhere.
+/* One call: what its messages said, and its place among the answer's words. The place is empty: what the call did is
+   in the answer's closed line (app/steps.js), and here stand only the card it drew, its question and the run it
+   started. */
+/** @param {any} m @returns {any} */
 function toolChip(m) {
-  var chip = el('div', 'tool running' + (COMMAND_TOOLS[m.name] ? ' command' : ''));
+  var chip = el('div', 'tool');
   // Which call it is, which is what a card the call drew is placed under.
   if (m.id || m.name) chip.setAttribute('data-call', String(m.id || m.name));
-  var lineBtn = el('button', 'tool-btn');
-  lineBtn.type = 'button';
-  lineBtn.setAttribute('aria-expanded', 'false');
-  var mark = el('span', 'tool-mark');
-  var name = el('span', 'tool-name', m.name || 'tool');
-  var sum = el('span', 'tool-sum');
-  lineBtn.appendChild(mark);
-  lineBtn.appendChild(name);
-  lineBtn.appendChild(sum);
-  chip.appendChild(lineBtn);
-
-  var body = el('div', 'tool-body');
-  body.hidden = true;
-  chip.appendChild(body);
-
-  lineBtn.addEventListener('click', function () {
-    body.hidden = !body.hidden;
-    chip.classList.toggle('open', !body.hidden);
-    lineBtn.setAttribute('aria-expanded', body.hidden ? 'false' : 'true');
-    scrollDown();
-  });
-
-  var rec = { chip: chip, sum: sum, body: body, name: m.name || '', input: m.input,
-              nameEl: name, done: false, ok: true, summary: '', results: [], output: null };
-  drawTool(rec);
+  var rec = { id: String(m.id || m.name || ''), chip: chip, name: m.name || '', plain: m.plain || m.name || 'Using a tool', input: m.input, line: '',
+              done: false, ok: true, summary: '', results: [], output: null };
+  callSay(rec);
   return rec;
 }
 
@@ -4318,6 +4203,7 @@ function onPermissionAsk(m) {
 
   row.appendChild(box);
   asks[m.id] = { box: box, yes: yes, no: no };
+  liveAsked(Object.keys(asks).length);
   scrollDown();
 }
 
@@ -4326,14 +4212,15 @@ function onPermissionDone(m) {
   var rec = asks[m.id];
   if (!rec) return;
   delete asks[m.id];
+  liveAsked(Object.keys(asks).length);
   rec.yes.disabled = rec.no.disabled = true;
   var allowed = m.answer === 'allow';
   rec.box.classList.add(allowed ? 'ask-allowed' : 'ask-refused');
-  // Answered, why it was asked is over, and the command folds away.
+  // Answered, why it was asked is over, and the command is with the call, in the answer's closed line.
   var why = rec.box.querySelector('.ask-why');
   if (why) why.remove();
   var whole = rec.box.querySelector('.ask-whole');
-  if (whole instanceof HTMLDetailsElement) whole.open = false;
+  if (whole) whole.remove();
   var said = allowed ? 'Allowed.'
     : m.timed_out ? 'Nobody answered. ' + (m.undone || 'It was not done.')
       : m.gone ? 'Already answered.' : m.undone || 'Not done.';
@@ -4353,9 +4240,15 @@ function onToolUpdate(m) {
   // have (PROTOCOL.md, tool_update). Claude's calls never change theirs.
   if (m.name && m.name !== rec.name) {
     rec.name = m.name;
-    if (rec.nameEl) rec.nameEl.textContent = m.name;
   }
-  drawTool(rec);
+  callSay(rec);
+  stepsAgain(rec);
+}
+
+/** The closed line, drawn again when it is open and one of its calls changed. @param {any} rec */
+function stepsAgain(rec) {
+  var turn = rec.chip.closest('.turn');
+  if (turn && turn.querySelector(':scope > .did.open')) stepsFit(turn);
 }
 
 /** @param {import('./protocol').FromServer<'tool_end'>} m */
@@ -4363,14 +4256,13 @@ function onToolEnd(m) {
   if (S.tools > 0) S.tools--;
   var rec = toolEls[m.id || m.name];
   if (!rec) return;
-  rec.chip.classList.remove('running');
-  rec.chip.classList.add(m.ok === false ? 'bad' : 'ok');
   rec.done = true;
   rec.ok = m.ok !== false;
   rec.summary = m.summary || '';
   rec.results = Array.isArray(m.results) ? m.results : [];
   rec.output = m.output == null ? null : String(m.output);
-  drawTool(rec);
+  callSay(rec);
+  stepsAgain(rec);
   scrollDown();
 }
 

@@ -268,7 +268,8 @@ class Actions:
         fields of ``claude_chat``, the session kept running after it, events pushed as
         ``claude_live_event``), ``warm`` (its process started before its message), ``steer`` (a message folded into
         the answer being written), ``unsteer`` (such a message taken back before it is read), ``btw`` (a side
-        question on a fork of the session), ``held`` (the chats whose work is not on main), ``land`` (one of them
+        question on a fork of the session), ``call`` (one tool call as the
+        session's record keeps it), ``held`` (the chats whose work is not on main), ``land`` (one of them
         landed again, its session merging what collides), ``status``, ``list`` (the live sessions) or ``close`` (``chats``, or
         every one of ``user``'s): what turning Rouh's switch off does, so they go at once."""
         from . import claude_live
@@ -293,6 +294,13 @@ class Actions:
         if do == "unsteer":
             # Such a message taken back, while Claude Code has not read it (`Pool.unsteer`).
             return {"gone": await pool.unsteer(chat_id=chat, user=user, uid=str(m.get("uid") or ""))}
+        if do == "call":
+            # One tool call of the chat, whole, for its own view on the page (`rouh/call_detail.py`).
+            from . import claude_chat
+
+            return await asyncio.to_thread(claude_chat.call_kept, self.p.settings, chat_id=chat, user=user,
+                                           connection=str(m.get("connection") or "own"),
+                                           session=str(m.get("session") or ""), call=str(m.get("call") or ""))
         if do == "status":
             return pool.status_of(chat_id=chat, user=user)
         if do == "warm":

@@ -38,7 +38,7 @@ import re
 import threading
 import time
 
-from . import worklabel
+from . import plan_lines, worklabel
 from .config import model_name
 
 log = logging.getLogger("rouh.turntrace")
@@ -79,16 +79,18 @@ def _short(value, most: int) -> str:
 STEP_WORDS_MAX = 600
 #: The longest plan the live line says, in characters.
 PLAN_MAX = 70
+#: The longest line of plan the live strip shows, in characters: about two lines of a phone.
+STRIP_MAX = 110
 
 
-def _line(said: str) -> str:
+def _line(said: str, most: int = PLAN_MAX) -> str:
     """A sentence as the live line says it: secrets hidden, "Let me" and the like taken off, no full
-    stop, at most `PLAN_MAX` characters, a capital first."""
+    stop, at most `most` characters, a capital first."""
     said = worklabel.redact(said).rstrip(" .:;,!")
     said = re.sub(r"^(?:(?:ok(?:ay)?|now|first|next|then|so)[,:]?\s+)*(?:let me|let's|i'll|i will|i'm going to)\s+",
                   "", said, flags=re.I) or said
-    if len(said) > PLAN_MAX:
-        cut = said[:PLAN_MAX].rsplit(" ", 1)[0].rstrip(" ,;:")
+    if len(said) > most:
+        cut = said[:most].rsplit(" ", 1)[0].rstrip(" ,;:")
         said = cut + "\u2026"
     return said[:1].upper() + said[1:]
 
@@ -254,6 +256,11 @@ class Trace:
         #: is recalling, the answer's first sentence): between steps and while the model thinks, the
         #: line keeps saying it rather than a stage of the machinery.
         self._said = ""
+        #: The line of plan being written or worked under, and what the live strip's two lines say
+        #: (`doing_said`): its first line stays until there is a newer one.
+        self._planning = ""
+        self._strip = ""
+        self._tool_said = ""
         self._n = 0
         self._lock = threading.Lock()
         self._sent_at = 0.0
@@ -368,6 +375,8 @@ class Trace:
                 # Words after a step's tools start the next step: the last plan is over.
                 self._after_tools, self._step_words, self._plan = False, "", ""
             self._step_words = (self._step_words + str(message.get("text") or ""))[-STEP_WORDS_MAX:]
+            held = [x for x in message.get("plan") or [] if plan_lines.is_plan(x)]
+            self._planning = held[-1] if held else ""
             at = self.ms()
             if self.first_word_ms is None:
                 self.first_word_ms = at
@@ -381,6 +390,7 @@ class Trace:
         elif kind == "tool_start" and not message.get("orb_only"):
             if self._step_words.strip():
                 self._plan = plan_of(self._step_words)
+                self._planning = (message.get("plan") or [""])[-1]
             self._step_words, self._after_tools = "", True
             key = "tool-" + str(message.get("id") or message.get("name") or "")
             self.start("tool", str(message.get("name") or "tool"), key=key,
@@ -603,6 +613,7 @@ class Trace:
             if not plan:
                 if doing in STRUCTURAL:
                     return self._about(doing)
+                self._tool_said = doing
                 return self._content(doing)
             self._said = plan
             # "Looking at your calendar" says the tool already: no "→ checking your calendar" after it.
@@ -646,6 +657,28 @@ class Trace:
             return self._about("Looking at what came back")
         return self._about("Thinking" if self.model else "Starting")
 
+    def doing_said(self, lanes: list[dict], now: str) -> dict:
+        """The two things a screen shows while the turn runs, each changing in its place: `plan`, the line of
+        plan Rouh wrote last (or what `now_said` says before there is one), and `tool`, the newest call still
+        running in plain words, with how many `more` run beside it. No `tool` while none runs. Petar, 30
+        December 2026: "I should see only two items ... that just changes, and doesn't add a new line"."""
+        tools = [lane for lane in lanes if lane["state"] == RUNNING and lane["kind"] == "tool"]
+        if self._planning:
+            self._strip = _line(self._planning, STRIP_MAX)
+        elif not tools and now and now != self._tool_said:
+            self._strip = now
+        gist = "" if self._strip else gist_of(self.asked)
+        said: dict = {"plan": self._strip or (f"Thinking about {gist}" if gist else "Working on it")}
+        if tools:
+            doing = tools[-1].get("plain") or worklabel.plain_doing(tools[-1].get("name"))
+            if doing == worklabel.PLAIN_DEFAULT:
+                doing = "Using a tool"
+            if doing.lower() != said["plan"].lower():
+                said["tool"] = doing
+                if len(tools) > 1:
+                    said["more"] = len(tools) - 1
+        return said
+
     def snapshot(self) -> dict:
         with self._lock:
             lanes = [dict(lane) for lane in self.lanes]
@@ -657,13 +690,15 @@ class Trace:
                 lane.pop("cost", None)
         costs = [lane["cost"] for lane in lanes if lane.get("cost") is not None]
         elapsed = self.ended_ms if self.ended_ms is not None and self.state != RUNNING else self.ms()
+        now = self.now_said(lanes)
         return {"v": 1, "turn_at": self.started_at, "elapsed_ms": elapsed, "state": self.state,
                 "model": self.model, "model_name": model_name(self.model) if self.model else "",
-                "tier": self.tier, "lanes": lanes, "now": self.now_said(lanes), "note": self.note,
+                "tier": self.tier, "lanes": lanes, "now": now, "note": self.note,
                 "root": self.root, "outcome": self.outcome, "error": self.error,
                 "first_token_ms": self.first_token_ms, "first_word_ms": self.first_word_ms,
                 "spoken_ms": self.spoken_ms, "last_word_ms": self.last_word_ms,
                 "cost": round(sum(costs), 6) if costs else None,
+                **({"doing": self.doing_said(lanes, now)} if self.state == RUNNING else {}),
                 **({"route": self.route} if self.route else {}),
                 **({"failed": dict(self.failed)} if self.failed else {}),
                 **({"process": dict(self.process)} if self.process else {})}

@@ -150,6 +150,10 @@ class Turn(TurnAnswer, TurnWords):
         #: is shown the half-written answer and then goes on receiving it live,
         #: rather than joining at whatever word happens to be next.
         self.said: list[str] = []
+        #: The lines at the end of those words that are held back from the reply as a plan (`rouh/plan_lines.py`),
+        #: and whether words came since the last step.
+        self.held: list[str] = []
+        self.worded = False
         self.task: asyncio.Task | None = None
         self.tts_task: asyncio.Task | None = None
         self.tts_queue: asyncio.Queue | None = None

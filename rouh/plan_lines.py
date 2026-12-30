@@ -6,9 +6,11 @@ invoice was paid."), so the person sees words within seconds. Petar, 25 December
 present in the main response. They can be visible during the moment of investigation and then should disappear
 or be bunched under a collapsible item but should not be in my main response."
 
-So a line is on the screen while its step runs, and the moment Rouh writes on after it, it leaves the answer
-for one closed fold among the answer's tool lines (`plansFold` in app/transcript.js). Nothing is thrown away: the fold
-holds every line, and the conversation as stored, which is what a model reads, keeps them where they were.
+So a line is never part of the answer on the screen. While it may be one it is held back from the reply (`Live.held`,
+`plan` on `assistant_delta`) and shown over the message box, one at a time, until the next (Petar, 30 December 2026:
+"only one of those should be visible at a time"). The moment Rouh writes on after it, it goes to the answer's one closed
+fold, with the calls of its step under it (`app/steps.js`). Nothing is thrown away: the fold holds every line, and the
+conversation as stored, which is what a model reads, keeps them where they were.
 
 One place decides what such a line is (`is_plan`), and it is careful in one direction: words that may be part of
 the answer are left where they are. A line is folded only when all of these hold:
@@ -19,7 +21,7 @@ the answer are left where they are. A line is folded only when all of these hold
 - words of the answer follow it. A turn that ends or is stopped there keeps its last line.
 
 Every engine passes through the two ends of this. Live, `Live` watches what a turn sends
-(`brain.Brain.run_turn`) and says `assistant_plan` when a line is over. Read back, `split` takes the lines out
+(`brain.Brain.run_turn`) and says `assistant_plan` when a line is over. Read back, `split_at` takes the lines out
 of a stored answer (`memory.Memory._told`): a chat on the API has its calls among its words, and one on Claude
 Code, whose answer is one row, is written as a block of text per step (`blocks`). One written before that has no
 steps in it (`UNMARKED_UNTIL`), and only the lines at its very top are folded, never more than it had calls.
@@ -105,6 +107,7 @@ class Live:
 
     def __init__(self) -> None:
         self._now = ""                       # the words since the last step
+        self.step: list[str] = []            # the lines before the step a call has just begun, for its first call
         self._over: list[str] = []           # the lines before a step, until words follow it
         self._steps: list[str] = []          # every run of words that a step ended, in order
 
@@ -112,9 +115,10 @@ class Live:
         """The lines of plan that are over as this message goes out: said before it, as `assistant_plan`."""
         kind = message.get("type")
         if kind == "tool_start" and not message.get("orb_only"):
+            self.step = []
             if self._now.strip():
                 self._steps.append(self._now)
-                self._over = _tail(self._now)[1]
+                self._over = self.step = _tail(self._now)[1]
                 self._now = ""
         elif kind == "assistant_delta":
             text = str(message.get("text") or "")
@@ -125,6 +129,23 @@ class Live:
         elif kind == "assistant_retract":
             self.__init__()
         return []
+
+    def held(self) -> list[str]:
+        """The lines the words written now end with that may be a plan, a last one still being written included:
+        kept out of the reply until a step or other words settle it. One or two words of a sentence say nothing
+        yet, so they wait for the third."""
+        paragraphs = _paragraphs(self._now)
+        if not paragraphs or self._now.count("```") % 2:
+            return []
+        out: list[str] = []
+        last = paragraphs[-1]
+        if (len(last.split()) < 3 and not _MARKED.search(last) and not self._now.endswith("\n")
+                and not re.search(r"[.!?:\u2026]\s*$", last)):
+            out = [last.strip()]
+            paragraphs.pop()
+        while paragraphs and is_plan(paragraphs[-1]):
+            out.insert(0, paragraphs.pop().strip())
+        return out
 
     def blocks(self, text: str) -> list[dict]:
         """An answer that is one text, as a block for each run of words a step ended and one for the rest.
@@ -183,7 +204,13 @@ def _words_only(block) -> bool:
 
 
 def split(content, unmarked: int = 0, ended: bool = False) -> tuple[object, list[str]]:
-    """A stored answer without its lines of plan, and those lines in order.
+    """A stored answer without its lines of plan, and those lines in order (`split_at`)."""
+    rest, plans = split_at(content, unmarked, ended)
+    return rest, [line for _at, line in plans]
+
+
+def split_at(content, unmarked: int = 0, ended: bool = False) -> tuple[object, list[tuple[int, str]]]:
+    """A stored answer without its lines of plan, and those lines in order, each with the place of its block.
 
     `unmarked` is how many calls an answer had that is one text with no steps in it (module docstring); 0 is an
     answer that is as it says. `ended` says nothing was written after it, so its last words stay. The blocks come
@@ -191,7 +218,7 @@ def split(content, unmarked: int = 0, ended: bool = False) -> tuple[object, list
     is left empty."""
     if isinstance(content, str):
         rest, plans = _top(content, unmarked)
-        return rest, plans
+        return rest, [(0, line) for line in plans]
     if not isinstance(content, list):
         return content, []
     out, plans = list(content), []
@@ -201,7 +228,7 @@ def split(content, unmarked: int = 0, ended: bool = False) -> tuple[object, list
         i = texts[0]
         rest, plans = _top(str(out[i].get("text") or ""), unmarked)
         out[i] = dict(out[i], text=rest)
-        return (out, plans) if plans else (content, [])
+        return (out, [(i, line) for line in plans]) if plans else (content, [])
     if ended:
         texts = [i for i in texts if str(out[i].get("text") or "").strip()][:-1]
     for i in texts:
@@ -216,9 +243,20 @@ def split(content, unmarked: int = 0, ended: bool = False) -> tuple[object, list
             continue
         rest, some = _tail(text)
         if some:
-            plans += some
+            plans += [(i, line) for line in some]
             out[i] = dict(out[i], text=rest + "\n\n" if rest and _words_only(after) else rest)
     return (out, plans) if plans else (content, [])
+
+
+def step_of(line: str, plans: list[str], at: int) -> int:
+    """Which of an answer's lines of plan, from place `at` on, a call's bar says it ran under
+    (`turntrace.plan_of`, kept on the bar as `plan`), or `at` when it names none of them."""
+    from .turntrace import plan_of
+
+    for k in range(max(at, 0), len(plans)):
+        if line and plan_of(plans[k]) == line:
+            return k
+    return at
 
 
 def _top(text: str, calls: int) -> tuple[str, list[str]]:

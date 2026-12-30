@@ -221,6 +221,12 @@ class Brain(SystemPrompt, ToolRunning, ContextEditing):
             over = steps.saw(message)
             if over:
                 await emit({"type": "assistant_plan", "lines": over})
+            # Words that may be such a line are named, so no screen puts them in the reply first; and a step's
+            # first call names the lines said for it, which is what its calls are kept under.
+            plan = (steps.held() if kind == "assistant_delta" else
+                    steps.step if kind == "tool_start" and not message.get("orb_only") else [])
+            if plan:
+                message = dict(message, plan=plan)
             await emit(message)
 
         async def heard(sentence: str) -> None:

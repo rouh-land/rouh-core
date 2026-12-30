@@ -1280,4 +1280,4 @@ function tick(box) {
   }, 200);
 }
 
-export { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove, traceLoad, traceOn, traceSet, traceShowAll };
+export { clockAt, dollars, holdStill, lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove, traceLoad, traceOn, traceSet, traceShowAll, took };

@@ -15,7 +15,7 @@ import contextlib
 import logging
 from typing import TYPE_CHECKING
 
-from . import artifacts, heartbeat, modeloutcomes, panel_chats, plan_lines
+from . import artifacts, heartbeat, modeloutcomes, panel_chats, plan_lines, worklabel
 from .config import config
 from .runtime_turns_queue import Turns
 from .speech import SpeechError
@@ -152,9 +152,15 @@ class TurnWords:
         answers_now.beat(getattr(self, "answer_id", ""))
         if message.get("type") == "assistant_delta":
             self.said.append(message.get("text") or "")
+            self.held, self.worded = list(message.get("plan") or []), True
+        elif message.get("type") == "tool_start" and not message.get("orb_only"):
+            # Words before a step are settled by it: the lines said for it stay held, anything else is the reply's.
+            if self.worded:
+                self.held, self.worded = list(message.get("plan") or []), False
         elif message.get("type") == "assistant_plan":
             # Lines of plan that are over leave what a page arriving now is told was written (`plan_lines.py`).
             self.said = [plan_lines.taken_out("".join(self.said), message.get("lines") or [])]
+            self.held = []
         if self.trace is not None:
             try:
                 self.trace.saw(message)
@@ -167,6 +173,9 @@ class TurnWords:
                 log.exception("a turn's listener failed on a %s", message.get("type"))
         message = dict(message, chat=self.chat)
         message.setdefault("turn_id", self.turn_id)
+        if message.get("type") == "tool_start":
+            # What the call does in plain words, for its line on the page.
+            message["plain"] = message.get("plain") or worklabel.plain_doing(message.get("name"))
         # Once for the message rather than once per tab: this is the orb's
         # record of what Rouh itself did, not a copy of what each screen saw.
         OwnWork.note(message)
@@ -207,7 +216,7 @@ class TurnWords:
         """
         written = self.question_written and (upto is None or not self.message_id or self.message_id <= upto)
         return {"turn_id": self.turn_id, "state": self.state,
-                "said": "".join(self.said), "started_at": self.started_at,
+                "said": "".join(self.said), "plan": list(self.held), "started_at": self.started_at,
                 # The exchange it is writing into, when it is one being
                 # answered again: the page has just drawn that exchange's old
                 # answer out of the history, and this is what tells it the

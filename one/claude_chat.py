@@ -163,6 +163,8 @@ READ_TOOLS = ["Read", "Grep", "Glob", "LS", "WebSearch", "WebFetch", "TodoWrite"
 EDIT_TOOLS = READ_TOOLS + ["Edit", "MultiEdit", "Write", "NotebookEdit"]
 #: How much of a tool's input and output is pushed with its line.
 SHOWN = 400
+#: The most of one call's result `call_kept` hands over, in characters.
+CALL_MOST = 200_000
 #: A chat id, as Rouh makes them: what may name a folder.
 CHAT_ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 #: A session id, as Claude Code makes them.
@@ -972,6 +974,55 @@ def _carry_session(env: dict[str, str], session: str, cwd: Path) -> None:
         found = next(projects.glob(f"*/{session}.jsonl"))
         here.parent.mkdir(parents=True, exist_ok=True)
         here.write_bytes(found.read_bytes())
+
+
+def call_kept(settings, *, chat_id: str, user: str, connection: str = "own", session: str = "",
+              call: str = "") -> dict[str, Any]:
+    """One tool call of a chat, whole, as Claude Code's own record of the session keeps it: what it was given,
+    what came back, when each was, and the words of the thinking before it (Claude Code often keeps none).
+    ``{}`` when no record of this chat holds it. Only the session's own file is read, or, for a chat that has
+    since begun another session, the files of folders named after the chat."""
+    if not CHAT_ID.match(chat_id or "") or not re.fullmatch(r"[A-Za-z0-9_.:-]{4,160}", call or ""):
+        return {}
+    env = session_env(settings, user, connection)
+    projects = Path(env.get("CLAUDE_CONFIG_DIR") or Path(env.get("HOME") or Path.home()) / ".claude") / "projects"
+    files = list(projects.glob(f"*/{session}.jsonl")) if session and SESSION_ID.match(session) else []
+    named = "".join(c if c.isalnum() else "-" for c in chat_id)
+    files += [p for p in projects.glob(f"*{named}/*.jsonl") if p not in files]
+    needle = call.encode()
+    for path in files:
+        thinking, asked, made = [], {}, []
+        mid = ""
+        try:
+            with path.open("rb") as f:
+                for raw in f:
+                    # A long session is tens of megabytes: only the lines that can matter are read as JSON.
+                    if needle not in raw and b'"thinking"' not in raw:
+                        continue
+                    with contextlib.suppress(ValueError, AttributeError, TypeError):
+                        event = json.loads(raw)
+                        message = event.get("message") or {}
+                        content = message.get("content")
+                        for b in content if isinstance(content, list) else []:
+                            kind = b.get("type")
+                            if kind == "thinking" and not asked:
+                                if message.get("id") != mid:
+                                    mid, thinking = str(message.get("id") or ""), []
+                                thinking.append(str(b.get("thinking") or ""))
+                            elif kind == "tool_use" and b.get("id") == call:
+                                asked = {"name": str(b.get("name") or ""), "input": b.get("input"),
+                                         "at": str(event.get("timestamp") or "")}
+                                made = thinking if message.get("id") == mid else []
+                            elif kind == "tool_result" and b.get("tool_use_id") == call and asked:
+                                return {**asked, "output": _said(b.get("content"))[:CALL_MOST],
+                                        "cut": len(_said(b.get("content"))) > CALL_MOST,
+                                        "ok": not b.get("is_error"), "ended": str(event.get("timestamp") or ""),
+                                        "thought": bool(made), "thinking": "\n\n".join(t for t in made if t.strip())}
+        except OSError:
+            continue
+        if asked:
+            return {**asked, "thought": bool(made), "thinking": "\n\n".join(t for t in made if t.strip())}
+    return {}
 
 
 async def chat(settings, *, chat_id: str, user: str, message: Any, connection: str = "own", session: str = "",

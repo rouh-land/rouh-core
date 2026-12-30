@@ -43,8 +43,9 @@ export interface ServerMessages {
   state: { value: any; turn_id?: any; chat?: any; /** On `idle`: the chat's newest row once the turn is written. */ last_id?: number; };
   turn_end: { turn_id: any; chat: any; /** As on `state`. */ last_id?: number; };
   stt: { text: any; final: any; turn_id?: any; };
-  assistant_delta: { text: any; turn_id: any; chat: any; };
-  /** Lines written before steps that are over, folded out of the answer (`rouh/plan_lines.py`, `plansFold`). */
+  /** `plan` is the lines the words written so far end with that may be a line of plan: kept out of the reply. */
+  assistant_delta: { text: any; turn_id: any; chat: any; plan?: string[]; };
+  /** Lines written before steps that are over, folded out of the answer (`rouh/plan_lines.py`, `app/steps.js`). */
   assistant_plan: { lines: string[]; turn_id: any; chat: any; };
   assistant_done: { text: any; usage: any; spent: any; turn_id: any; chat: any;
     /** The answer is the plain words of a failure: its details, for whoever helps (`rouh/error_details.py`). */ failed?: ErrorDetails | null;
@@ -78,7 +79,8 @@ export interface ServerMessages {
   dictation: { on: any; };
   /** What was dictated, written out for the box and never asked (`Session` `into_box`); '' when nothing was heard. */
   dictated: { text: string; };
-  tool_start: { id: any; name: any; input: any; what: any; detail: any; plain?: string; orb_only?: boolean; };
+  /** `plan` is the lines written for the step this call begins, on the step's first call. */
+  tool_start: { id: any; name: any; input: any; what: any; detail: any; plain?: string; orb_only?: boolean; plan?: string[]; /** Getting ready, no call of the answer's: never among what it did. */ setup?: boolean; };
   /** What Synapse Master's look-ups did for one of the person's messages: its whole timeline, sent whenever it changes (`rouh/recalling.py`). */
   recall: { timeline: RecallTimeline; msg: number | null; note: boolean; turn_id?: any; chat?: any; };
   /** Every step of the turn now running, sent whenever it changes (`rouh/turntrace.py`): the label in place of the dots, the model decision as soon as it is made, and the timeline in the reply. */

@@ -13212,35 +13212,59 @@
     "line": "Ask the changed words here instead"
    }
   },
-  "plan-fold": {
+  "did-fold": {
    "at": [
-    ".plan-fold > .plan-fold-btn"
+    ".did > .did-btn"
    ],
-   "name": "What Rouh said along the way",
-   "say": "The short lines Rouh wrote before each step while it worked on this answer, such as what it was checking and why. They are folded here so the answer starts with the answer. Press to read them; press again to fold them.",
+   "name": "What I did on the way",
+   "say": "Everything Rouh did to reach this answer, kept out of the way so the answer comes first. Press to see each thing it set out to do, with the tools it used under it; press again to fold it.",
    "guide": [
     "answer-line"
    ],
-   "line": "Read what Rouh said it was doing before each step",
+   "line": "See what Rouh did to reach this answer",
    "area": "chat",
    "where": "a line inside an answer"
   },
-  "b2-tool-chip": {
+  "did-group": {
    "at": [
-    ".tool > .tool-btn"
+    ".did .did-group"
    ],
-   "name": "A tool Rouh used",
-   "say": "One step Rouh took while answering, such as reading memory, searching the web or running a command, with its name and a short result. Press it to open what Rouh gave the tool and what came back; press again to fold it.",
+   "name": "The tools of one step",
+   "say": "The tools Rouh used for the step written above, folded into one line that says how many there were, which ones, and how many failed. Press to list them one by one; press again to fold them.",
    "guide": [
     "answer-line"
    ],
-   "line": "See what this tool was given and returned",
+   "line": "List the tools Rouh used for this step",
    "area": "chat",
    "where": "a line inside an answer",
-   "first": {
-    "say": "One step Rouh took while answering, such as reading memory, searching the web or running a command, with its name and a short result. Press it to open what Rouh gave the tool and what came back; press again to fold it.",
-    "line": "See what this tool was given and returned"
-   }
+   "own_name": true
+  },
+  "did-call": {
+   "at": [
+    ".did .did-call"
+   ],
+   "name": "One tool Rouh used",
+   "say": "One use of a tool, in plain words, with a short word on what came of it. Press to open it over the whole screen: what Rouh gave the tool, all that came back, the thinking before it, when it ran and what it cost.",
+   "guide": [
+    "answer-line"
+   ],
+   "line": "Open everything recorded about this one",
+   "area": "chat",
+   "where": "a line inside an answer",
+   "own_name": true
+  },
+  "call-close": {
+   "at": [
+    "#callViewClose"
+   ],
+   "name": "Close",
+   "say": "Closes this look at one tool and goes back to the answer, at the same place in the list.",
+   "guide": [
+    "answer-line"
+   ],
+   "line": "Go back to the answer",
+   "area": "chat",
+   "where": "the top of one tool's own view"
   },
   "b2-ask-whole": {
    "at": [

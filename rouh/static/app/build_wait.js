@@ -17,7 +17,7 @@ import { el, expectedWords } from 'app/helpers.js';
 import { taskRecs, runStopped } from 'app/tasks.js';
 
 var STYLE = [
-  '.tools .build-wait { flex: 1 1 100%; max-width: 520px; display: grid; gap: 8px; padding: 10px 12px;',
+  '.tools > .build-wait { flex: 1 1 100%; max-width: 520px; display: grid; gap: 8px; padding: 10px 12px;',
   '  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s, 6px); font-size: 12.5px; }',
   '.build-wait-top { display: flex; gap: 4px 12px; align-items: center; }',
   '.build-wait-head { flex: 1 1 auto; min-width: 0; margin: 0; line-height: 1.4; overflow-wrap: anywhere; }',

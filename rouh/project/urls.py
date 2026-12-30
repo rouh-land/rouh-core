@@ -67,6 +67,7 @@ from rouh.web.common import gene_here
 from rouh.web import synapse as synapse_web
 from rouh.web import actions as actions_web
 from rouh.web import handholding as handholding_web
+from rouh.web import call_detail as call_detail_web
 from rouh.web import reply_timeline as reply_timeline_web
 from rouh.web import (apple, assets, auth, boxes, brief, changes as changes_web, clock, cloudflare, comments, control,
                       decisions, defaults,
@@ -302,6 +303,7 @@ urlpatterns = [
     # --- the canvas and the workspace --------------------------------------------
     path("api/canvas/cards", views.canvas_cards),
     path("api/transcript", views.transcript_page),
+    path("api/chat/call", call_detail_web.chat_call),
     path("api/canvas/card", views.canvas_card),
     path("api/canvas/drawn", views.canvas_drawn),
     path("api/canvas/image", views.canvas_image),
