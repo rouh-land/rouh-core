@@ -2683,8 +2683,9 @@ On a phone the head is fixed to the window, and the same is true of it.
 
 In the phone app and as a Home Screen app, an iPad and an iPhone draw their clock and battery over the page.
 The grounds of the page go up to the top of the glass behind them, and everything read or pressed starts below.
-At less than 900 pixels wide the page's own padding does it (`body`); at a desk's layout, which an iPad held sideways gets, every column stands on one line, `--edge-t`, and the top box of the chat runs up past it by `--card-up` ("one top edge", `rouh/static/app.css`).
-Where nothing covers the page both are what they were: the gutter, and nothing, so a browser's tab and a desk have no gap.
+At less than 900 pixels wide the page's own padding does it (`body`); at a desk's layout, which an iPad held sideways gets, every column stands on one line, `--edge-t` ("one top edge", `rouh/static/app.css`).
+Where nothing covers the page that line is the gutter, as it was, so a browser's tab and a desk have no gap.
+The chat's title bar does not run up with the ground: it is closed on all four sides and begins under the clock, with only the page's plain ground over it (the same evening: "the title row shouldn't open up to the top like that. Should be a bar like I drew").
 A new column takes `--edge-t` as its margin at the top, something fixed to the window adds `--sa-t` to its own `top`, and a menu placed by a script stays under `topEdge()` (`app/helpers.js`).
 To see it without an iPad, set the insets in Chromium with the CDP call `Emulation.setSafeAreaInsetsOverride`, at 1194 x 834 with a top of 32.
 

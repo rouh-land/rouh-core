@@ -27,7 +27,7 @@
  * each by its name, to jump straight to one. On the phone's home screen app, where no browser swipes
  * back, a swipe in from the left edge goes back, unless that edge already opens the menu (`edge_swipe`).
  */
-import { $ } from 'app/helpers.js';
+import { $, topEdge } from 'app/helpers.js';
 import { narrow, SB, setPane } from 'app/controls.js';
 import { addrFolder, addrName, FACE_STATE, navCan, navNextName, navGo, navList } from 'app/address.js';
 import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
@@ -312,7 +312,8 @@ function navHead() {
   // past the menu when it stands open at the left.
   var pane = null;
   for (var x = 24; x < Math.min(window.innerWidth, 900) && !pane; x += 48) {
-    var at = document.elementFromPoint(x, 30);
+    // Level with the heads, which stand under an iPad's or a phone's clock.
+    var at = document.elementFromPoint(x, topEdge() + 30);
     pane = at ? at.closest('#chatCol, #canvasPanel') : null;
   }
   if (!pane) return null;

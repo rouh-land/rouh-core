@@ -36,6 +36,8 @@ NEEDS = (
     ("", "#chatCol", r"--pill:[^;]*transparent\)", "the pills on a phone are not see-through"),
     (WIDE, ".chat-head-lift", r"background:\s*var\(--chat-ground\)", "the bar on a computer and a tablet is not solid"),
     (PHONE, ".chat-head-back::after", r"background:\s*var\(--chat-ground\)[^}]*opacity:\s*0", "the solid bar on a phone is gone, or shows while writing"),
+    ("(max-width: 899px)", ".chat-head-lift", r"border-radius:\s*var\(--bar-round\)", "the bar on a tablet held upright is not closed at its corners"),
+    (PHONE, ".chat-head-back::after", r"top:\s*var\(--sa-t\)[^}]*border-radius:", "the bar on a phone is not a closed bar under the clock"),
     (PHONE, READING + "::after", r"opacity:\s*1", "the bar on a phone is not solid while the bars at the sides show"),
     (PHONE, ".chat-head-back > i:nth-child(3)", r"backdrop-filter:\s*blur\(", "nothing blurs what scrolls behind the pills on a phone"),
     (PHONE, ".crumb-pill", r"background:\s*var\(--pill\)", "the title on a phone is not in a pill"),

@@ -48,17 +48,14 @@ html.chats-list #chatCol #incogBtn { display: grid; }
    tablet, and floating pills over a blur on a phone, where no bars stand at the sides ("the head of a chat"
    in app.css). The scoped inset overrides a fork's phone inset. */
 html.chats-list #chatCol .panel-transcript { overflow: hidden !important; }
-/* The list goes on to the top of the glass with its head, behind an iPad's or an iPhone's status bar, and its first
-   chat stands under both ("one top edge", app.css): `--list-up` is how far up it goes past the head's own line. */
+/* On a phone the list goes on to the top of the glass, behind the status bar, and its first chat stands under the
+   head ("one top edge", app.css): `--list-up` is how far up it goes past the head's own line. */
 html.chats-list #chatCol { --list-up: var(--sa-t); }
 @media (max-width: 899px) {
   html.chats-list #chatCol .panel-transcript { overflow-x: clip !important; overflow-y: visible !important; }
   html.chats-list #chatCol #chomeList { margin-top: calc(0px - var(--sa-t)); }
 }
-@media (min-width: 900px) {
-  html.chats-list #chatCol { --list-up: var(--card-up); --head-top: var(--card-up); }
-  html.chats-list #chatCol .panel-transcript { padding-top: 0; }
-}
+@media (min-width: 900px) { html.chats-list #chatCol { --list-up: 0px; } }
 /* Under the card that sets the chat up, the list starts at the card and goes nowhere near the clock. */
 html.chats-list #chatCol:has(#chatSetup:not([hidden])) { --list-up: 0px; }
 html.chats-list #chatCol #chatSetup:not([hidden]) ~ #chomeList { margin-top: 0; }
@@ -74,14 +71,12 @@ html.chats-list #chatCol .crumb-acts { position: static; margin-left: auto; }
   }
   html.chats-list #chatCol .chome-h { padding: 0 8px; }
 }
-@media (min-width: 900px) {
-  html.chats-list #chatCol .crumb {
-    padding-top: calc(var(--card-up) + var(--top-air)); min-height: calc(var(--bar-w) + var(--card-up)); border-width: var(--card-line) var(--card-line) 1px;
-    border-top-left-radius: min(var(--bar-round), var(--card-gap) * 100); border-top-right-radius: min(var(--bar-round), var(--card-gap) * 100);
-  }
-}
+/* On a tablet held upright it is the chat's own closed bar (app.css), with the page's plain ground over it. */
 @media (min-width: 641px) and (max-width: 899px) {
-  html.chats-list #chatCol .crumb { border-width: 0 0 1px; border-radius: 0; }
+  html.chats-list #chatCol .crumb {
+    border-width: 0 0 1px; border-color: transparent; background: var(--chat-ground) border-box;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
 }
 @media (max-width: 640px) {
   html.chats-list #chatCol .crumb { pointer-events: none; padding: var(--top-air) var(--sb-pad); }
@@ -93,7 +88,7 @@ html.chats-list #chatCol .crumb-acts { position: static; margin-left: auto; }
 }
 html.chats-list #chatHeadLift:not([hidden]) { display: contents; }
 html.chats-list #chatCol #chatSetup:not([hidden]) {
-  margin-top: calc(var(--head-top, 0px) + var(--top-air) * 2 + var(--top-chip) + 12px);
+  margin-top: calc(var(--top-air) * 2 + var(--top-chip) + 12px);
 }
 html.chats-list #chatCol #chomeList {
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto;

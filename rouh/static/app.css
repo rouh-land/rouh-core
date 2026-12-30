@@ -15821,10 +15821,13 @@ li:has(> .hee-show, > * > .hee-show) { margin-bottom: 8px; }
 
    1. A computer and a tablet: a solid bar from end to end, above the bars at the sides. It is a row of the
       page (`headLift` in app/chats.js) and the conversation starts under it.
-   2. A phone while the bars at the sides show: the same solid bar, from the top of the glass, over them.
+   2. A phone while the bars at the sides show: the same solid bar, over them.
    3. A phone without them (the keyboard is up, `html.kb-up`, or the list of chats): no bar. The controls are
       pills with a thin edge, and what scrolls behind them is more blurred and darker towards the top of the
       glass, clock included, with no line where that starts.
+
+   The solid bar is closed on all four sides, with round ends, and begins under the clock of a phone or a tablet:
+   over it is only the page's own plain ground, with nothing of the conversation in it.
 
    On a phone the head is fixed to the window in both, and the conversation keeps the same room at its top, so
    going from one to the other moves nothing in the head. */
@@ -15879,16 +15882,23 @@ body.chat-incognito #chatCol { --chat-ground: var(--incog-bg); }
 @media (min-width: 641px) {
   #chatCol .crumb-line > :is(.crumb-parent, .crumb-sep, .crumb-project:not(.is-main)):where([data-cq~="chathead-max-520"] *) { display: none; }
 }
-/* A tablet held upright: the bar runs from edge to edge under the clock, whose ground is the chat's own. */
+/* A tablet held upright: the same closed bar, from edge to edge under the clock. Its line is drawn inside it, so it
+   moves nothing in the row. */
 @media (min-width: 641px) and (max-width: 899px) {
   html:not(.chats-list) #chatCol .crumb { padding: var(--top-air) var(--sb-pad) var(--top-air) 16px; }
   #chatCol .crumb :is(.crumb-act, .fork-x)::after { content: ''; position: absolute; inset: -7px -3px; }
   #chatCol .crumb .fork-x { position: relative; top: auto; right: auto; width: var(--top-chip); height: var(--top-chip); }
   #chatCol .crumb :is(.crumb-title, .crumb-project) { background: none; border: 0; padding-left: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .chat-head-lift, #chatCol:not(.stripped) .panel-transcript > .crumb { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
-  .chat-head-lift { position: relative; z-index: 8; }
-  :is(.chat-head-lift, #chatCol:not(.stripped) .panel-transcript > .crumb)::before {
-    content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--sa-t); background: var(--chat-ground);
+  .chat-head-lift, #chatCol:not(.stripped) .panel-transcript > .crumb {
+    border: 0; border-bottom: 1px solid transparent; border-radius: var(--bar-round); background: var(--chat-ground) border-box;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  html:not(.chats-list) :is(.chat-head-lift, #chatCol:not(.stripped) .panel-transcript > .crumb) { position: relative; z-index: 8; }
+  /* The page's plain ground over the bar and in its corners. A sheet of its own: cut on the bar itself, it cut off
+     the menus that open from the bar too. */
+  html:not(.chats-list) :is(.chat-head-lift, #chatCol:not(.stripped) .panel-transcript > .crumb)::before, html.chats-list #chatCol .crumb::before {
+    content: ''; position: absolute; z-index: -1; inset: 0 0 -1px; border-radius: var(--bar-round); pointer-events: none;
+    box-shadow: 0 0 0 100px var(--bg); clip-path: inset(calc(0px - var(--sa-t)) 0 0);
   }
   .col-chat.stripped .fork-side > :is(.fork-strip, .fork-stack) { margin-top: 8px; }
 
@@ -15932,10 +15942,12 @@ body.chat-incognito #chatCol { --chat-ground: var(--incog-bg); }
     content: ''; position: absolute; z-index: 1; inset: 0;
     background: linear-gradient(color-mix(in srgb, var(--chat-ground) 76%, transparent) 12%, color-mix(in srgb, var(--chat-ground) 52%, transparent) 70%, transparent);
   }
-  /* The solid bar, over the blur: only its strength changes, so the two looks melt into each other. */
+  /* The solid bar, closed on all sides and under the clock, over the blur: only its strength changes, so the two looks melt into each other. */
   .chat-head-back::after {
-    content: ''; position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: var(--head-h); box-sizing: border-box;
-    background: var(--chat-ground); border-bottom: 1px solid var(--line); opacity: 0; transition: opacity 180ms ease;
+    content: ''; position: absolute; z-index: 2; left: 2px; right: 2px; top: var(--sa-t); height: calc(var(--head-h) - var(--sa-t)); box-sizing: border-box;
+    background: var(--chat-ground); border: 1px solid var(--line); border-radius: 999px; opacity: 0; transition: opacity 180ms ease;
+    /* The page's plain ground round it: over it, behind the clock, and in its corners. */
+    box-shadow: 0 0 0 100px var(--bg); clip-path: inset(calc(0px - var(--sa-t)) -2px 0);
   }
   html:not(.kb-up, .chats-list) #chatCol.stripped > .chat-head-back::after { opacity: 1; }
   /* Under the solid bar the blur has nothing to do, so it costs nothing while the chat is read. */
@@ -15948,6 +15960,7 @@ body.chat-incognito #chatCol { --chat-ground: var(--incog-bg); }
   .app[data-pane="chat"] #chatCol:has(#chatTabs[hidden]):not(:has(:is(#chatFind, #freeStrip, #chatFilesBar):not([hidden]))) #transcript { padding-top: calc(var(--top-air) * 2 + var(--top-chip) + 18px); }
   /* Find takes the head's place with a sheet of its own ground, so the bar behind it is the clock's alone. */
   #chatCol:has(#chatFind:not([hidden])) > .chat-head-back { --head-h: calc(var(--sa-t) + 1px); }
+  #chatCol:has(#chatFind:not([hidden])) > .chat-head-back::after { left: 0; right: 0; border-width: 0 0 1px; border-radius: 0; }
   @media (max-width: 360px) { #chatCol .warm-find-tab, #chatCol .warm-find-done { padding: 0 5px; } }
   /* The words are blurred by the sheets, not thinned out themselves. */
   .app[data-pane="chat"]:not(.projects-open) .col-chat:has(#chatTabs[hidden]) #transcript { -webkit-mask-image: none; mask-image: none; }
@@ -15998,7 +16011,7 @@ body.chat-incognito #chatCol { --chat-ground: var(--incog-bg); }
    status bar overlaps our software. Look at how elegant the Claude app is. App continues to the edge but it has
    an offset for the status, let's do it that way".
 
-   So a ground runs up to the top of the glass, and what is read or pressed starts under the status bar. Narrower
+   So the page's ground runs up to the top of the glass, and what is read or pressed starts under the status bar. Narrower
    than 900 pixels the page's own padding does it (`body`, above); here, at a desk's layout and so on an iPad held
    sideways, everything stands on one line, `--edge-t`: the status bar's height, or the gutter where there is no
    status bar, so a browser's tab and a desk are drawn exactly as they were. A new column takes `--edge-t` as its
@@ -16007,12 +16020,8 @@ body.chat-incognito #chatCol { --chat-ground: var(--incog-bg); }
 @media (min-width: 900px) {
   :root {
     --edge-t: max(var(--gutter), var(--sa-t));
-    /* How far the chat's card runs up past that line, to the top of the glass: all the way under a status bar,
-       nothing without one. The gap over the card, and its frame along the top, are what is left. */
-    --card-up: min(var(--sa-t) * 100, var(--edge-t));
-    --card-gap: calc(var(--edge-t) - var(--card-up));
-    --card-line: min(1px, var(--card-gap));
-    --card-round: min(var(--radius), var(--card-gap) * 100);
+    /* How far the canvas's black runs up past that line: to the top of the glass under a status bar, nothing without one. */
+    --ground-up: min(var(--sa-t) * 100, var(--edge-t));
   }
   /* A phone lying down has no status bar, but its camera is at one side. */
   body { padding-left: var(--sa-l); padding-right: var(--sa-r); }
@@ -16021,31 +16030,16 @@ body.chat-incognito #chatCol { --chat-ground: var(--incog-bg); }
   .gt-board { padding-top: var(--sa-t); }
   /* The canvas's own black goes up to the edge with it. */
   .canvas::before {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--card-up);
+    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--ground-up);
     background: var(--void); pointer-events: none;
   }
 
-  /* The chat: whichever of its boxes is the top one runs up to the glass, and holds its words under the clock. That
-     is its card, or the solid bar over the bars at the sides ("the head of a chat", above). */
-  .col-chat { margin-top: var(--card-gap); padding-top: var(--card-up); }
-  body.chat-incognito .col-chat { border-top-left-radius: var(--card-round); border-top-right-radius: var(--card-round); }
-  /* Its frame begins under the clock and the battery, as the card's own lines do: the ground goes up without it. */
-  body.chat-incognito .col-chat::before {
-    content: ""; position: absolute; z-index: 9; left: -2px; right: -2px; top: -2px; height: var(--card-up);
-    background: linear-gradient(to bottom, var(--incog-bg) 75%, transparent); pointer-events: none;
-  }
-  #chatCol:not(.stripped) .panel-transcript, #chatCol > .chat-head-lift {
-    margin-top: calc(0px - var(--card-up));
-    padding-top: calc(var(--card-up) + 1px - var(--card-line));
-    border-top-width: var(--card-line);
-    border-top-left-radius: var(--top-round); border-top-right-radius: var(--top-round);
-    /* Its side lines begin under the clock and the battery rather than running through them. */
-    border-color: transparent;
-    background: linear-gradient(var(--chat-ground), var(--chat-ground)) padding-box,
-      linear-gradient(to bottom, var(--chat-ground) calc(var(--sa-t) * 0.75), var(--line) calc(var(--sa-t) * 1.4)) border-box var(--chat-ground);
-  }
-  #chatCol:not(.stripped) .panel-transcript { --top-round: var(--card-round); }
-  #chatCol > .chat-head-lift { --top-round: min(var(--bar-round), var(--card-gap) * 100); min-height: calc(var(--bar-w) + var(--card-up)); }
+  /* The chat's title bar is closed on all four sides and begins under the clock, with the page's own plain ground
+     over it (Petar, the same evening, a red line drawn round the row: "the title row shouldn't open up to the top
+     like that. Should be a bar like I drew"). So its column starts on the line like the others. */
+  .col-chat { margin-top: var(--edge-t); }
+  /* The line between the chat and the canvas is the canvas's edge, and goes up with its black. */
+  .col-chat > .edge-resize { top: calc(0px - var(--ground-up)); }
 }
 /* What scrolls on the canvas is not cut off square under the status bar: it fades, once something has gone up
    past it (`edgeWatch`, app/helpers.js). */
