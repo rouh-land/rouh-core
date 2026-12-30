@@ -53,9 +53,12 @@ with {% asset %}, which gives it its hashed address.
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (kind) {
     document.addEventListener(kind, function (e) { e.preventDefault(); }, { passive: false });
   });
-  // Two fingers moving is a pinch everywhere else; one finger still scrolls.
+  // Two fingers moving is a pinch everywhere else; one finger still scrolls. An Apple Pencil and the
+  // hand resting beside it are no pinch: the pencil taps and scrolls as if it were alone.
   document.addEventListener('touchmove', function (e) {
-    if (e.touches && e.touches.length > 1) e.preventDefault();
+    if (!e.touches || e.touches.length < 2) return;
+    for (var i = 0; i < e.touches.length; i++) if (e.touches[i].touchType === 'stylus') return;
+    e.preventDefault();
   }, { passive: false });
   // If the page is zoomed all the same (an accessibility setting, a field
   // focused before the stylesheet arrived), saying the viewport again makes

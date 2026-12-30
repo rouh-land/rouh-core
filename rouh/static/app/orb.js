@@ -3449,7 +3449,7 @@ wireOrbPanel();
     if (!f || e.pointerId !== f.id) return;
     var dx = e.clientX - f.x0, dy = e.clientY - f.y0;
     if (!f.moved) {
-      var slop = e.pointerType === 'touch' ? ORB_FINGER_SLOP : ORB_FLICK_SLOP;
+      var slop = e.pointerType === 'mouse' ? ORB_FLICK_SLOP : ORB_FINGER_SLOP;
       if (Math.abs(dx) < slop && Math.abs(dy) < slop) return;
       // Gone too far to be a tap, or a hold: it is a drag, in any direction.
       letGo();

@@ -558,10 +558,10 @@ function readerHand(e) {
   // Only a reach that can move the conversation up marks it as the reader's: a wheel still
   // coasting down after the fingers left the trackpad is not one (Petar, 10 December 2026).
   if (kind === 'pointerdown') {
-    // A tap moves nothing up: a finger that does says so as it moves (below).
-    if (e.pointerType !== 'touch') handAt = Date.now();
+    // A tap moves nothing up: a finger or a pencil that does says so as it moves (below).
+    if (e.pointerType === 'mouse') handAt = Date.now();
     // On the scroller itself rather than on anything in it: its scrollbar.
-    if (e.target === t && e.pointerType !== 'touch') handHeld = true;
+    if (e.target === t && e.pointerType === 'mouse') handHeld = true;
     // What is pressed stays where it is, whatever the press opens or closes over it.
     var on = !shared.stick && e.target && e.target.closest ? e.target.closest('button, summary, a, [role="button"]') : null;
     if (on) { placeHold(); placeNote(on); }

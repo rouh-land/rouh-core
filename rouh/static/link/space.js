@@ -728,16 +728,16 @@
 
   function wireCursors() {
     document.addEventListener('pointermove', function (ev) {
-      if (!cur || ev.pointerType === 'touch') return;
+      if (!cur || ev.pointerType !== 'mouse') return;
       var at = partAt(ev.target, ev.clientX, ev.clientY);
       cur.move(at ? { part: at.part, x: at.x, y: at.y } : { part: '' });
     }, { passive: true });
     // A finger lifting "leaves" too; the tap it made stays shown, so only a real pointer leaving counts.
-    document.documentElement.addEventListener('pointerleave', function (ev) { if (cur && ev.pointerType !== 'touch') cur.move({ part: '' }); });
+    document.documentElement.addEventListener('pointerleave', function (ev) { if (cur && ev.pointerType === 'mouse') cur.move({ part: '' }); });
     document.addEventListener('pointerdown', function (ev) {
       if (!cur) return;
       var at = partAt(ev.target, ev.clientX, ev.clientY);
-      if (ev.pointerType === 'touch' && at) cur.tap({ part: at.part, x: at.x, y: at.y });
+      if (ev.pointerType !== 'mouse' && at) cur.tap({ part: at.part, x: at.x, y: at.y });
       // Into another shared part that is not a text: the selection there is over. Anywhere else (the
       // ask box, a button outside the work) keeps it, so "this one" still means it.
       if (at && at.part.indexOf('text:') !== 0) cur.select(null);

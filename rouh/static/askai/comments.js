@@ -2234,7 +2234,7 @@ function moveTo(id, el, x, y) {
    comment goes where that point is let go. */
 var dragging = null, dropped = false;
 function grab(pin, e) {
-  if (e.button !== 0 || S.moving || picking() || e.pointerType === "touch") return;
+  if (e.button !== 0 || S.moving || picking() || e.pointerType !== "mouse") return;
   var id = Number(pin.dataset.id), r = pin.getBoundingClientRect();
   var held = { id: id, pin: pin, x0: e.clientX, y0: e.clientY,
                dx: e.clientX - r.left, dy: e.clientY - r.bottom, on: false };

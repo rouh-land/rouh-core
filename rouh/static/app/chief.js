@@ -740,7 +740,7 @@ document.addEventListener('pointerdown', function (e) {
   // On a phone the box is often still open from the message just sent: the first touch of a new draft counts there too.
   ENTERS = !!e.target && e.target === box() && drafted() && !!B &&
     // On a phone the first press opens the folded box, and the cursor goes to the word that was pressed (app/controls.js).
-    !box().classList.contains('folded') && (document.activeElement !== box() || (/** @type {PointerEvent} */ (e).pointerType === 'touch' && PRESSED !== B.id));
+    !box().classList.contains('folded') && (document.activeElement !== box() || (/** @type {PointerEvent} */ (e).pointerType !== 'mouse' && PRESSED !== B.id));
   if (B && e.target === box()) PRESSED = B.id;
 }, true);
 // A finger's press ends as `touchend` where the page places the cursor itself (app/controls.js), a mouse's as `click`.

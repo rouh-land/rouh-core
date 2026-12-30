@@ -374,15 +374,15 @@
         hoverBox.style.cssText = 'left:' + (b.x - 2) + 'px;top:' + (b.y - 2) + 'px;width:' + (b.w + 4) + 'px;height:' + (b.h + 4) + 'px';
       } else hoverBox.style.display = 'none';
     }
-    if (ev.pointerType === 'touch') return;   // a finger has no hover: it taps (below)
+    if (ev.pointerType !== 'mouse') return;   // a finger or a pencil has no arrow: it taps (below)
     sayPointer(pointAt(ev));
   }, true);
   // The pointer left the page: its arrow goes from everyone's screen.
   D.addEventListener('mouseleave', function () { sayPointer({ part: '' }); }, true);
-  W.addEventListener('pointerout', function (ev) { if (!ev.relatedTarget && ev.pointerType !== 'touch') sayPointer({ part: '' }); }, true);
+  W.addEventListener('pointerout', function (ev) { if (!ev.relatedTarget && ev.pointerType === 'mouse') sayPointer({ part: '' }); }, true);
   W.addEventListener('blur', function () { sayPointer({ part: '' }); });
   W.addEventListener('pointerdown', function (ev) {
-    if (ev.pointerType !== 'touch' || mode === 'comment') return;
+    if (ev.pointerType === 'mouse' || mode === 'comment') return;
     var p = pointAt(ev);
     if (p.part) send({ type: 'tap', part: p.part, x: p.x, y: p.y });
   }, true);

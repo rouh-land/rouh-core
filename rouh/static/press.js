@@ -117,9 +117,48 @@
     return null;
   }
 
+  /* ---------- a pencil's tremble is not a drag (30 December 2026)
+
+     A finger that taps is a tap to the page: iOS says no move until it has plainly gone somewhere. An Apple
+     Pencil is followed so finely that every tap comes with moves of a fraction of a pixel. A screen that takes a
+     drag for its own (the message box, a run's terminal, the live browser) cancels the first move it is told of,
+     and iOS then makes no press of that touch at all: no click, no cursor, no hold. The owner, on an iPad: "It is
+     as if pencil is dead. Zero reaction".
+
+     So a pencil's moves are kept from every script until it has gone STILL pixels, and are then told like any
+     finger's. iOS itself still sees them all, and starts a scroll of its own at about 10, so a drag that a screen
+     means to take is still taken in time. Kept here once, at the window, before anything else hears them. */
+  var STILL = 8;
+  var pens = {}, penNext = false;
+  // Only Apple names the kind on the touch itself; elsewhere the pointer event just before it says so.
+  window.addEventListener('pointerdown', function (e) { penNext = e.pointerType === 'pen'; }, { capture: true, passive: true });
+  function isPen(p) { return !!p && (p.touchType === 'stylus' || !!pens[p.identifier]); }
+
+  window.addEventListener('touchstart', function (e) {
+    for (var id in pens) if (!find(e.touches, +id)) delete pens[id];
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var p = e.changedTouches[i];
+      delete pens[p.identifier];
+      if (p.touchType === 'stylus' || penNext) pens[p.identifier] = { x: p.clientX, y: p.clientY, went: false };
+    }
+    penNext = false;
+  }, { capture: true, passive: true });
+
+  window.addEventListener('touchmove', function (e) {
+    var still = e.changedTouches.length > 0;
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var p = e.changedTouches[i], pen = pens[p.identifier];
+      if (pen && Math.abs(p.clientX - pen.x) <= STILL && Math.abs(p.clientY - pen.y) <= STILL && !pen.went) continue;
+      if (pen) pen.went = true;
+      still = false;
+    }
+    if (still) e.stopImmediatePropagation();
+  }, { capture: true, passive: true });
+
   document.addEventListener('touchstart', function (e) {
-    // Another finger coming down while one is on a button changes nothing.
-    if (down && find(e.touches, down.id)) return;
+    // Another finger coming down while one is on a button changes nothing. A pencil does: what is down
+    // already is the hand resting on the glass that holds it.
+    if (down && find(e.touches, down.id) && !isPen(e.changedTouches[0])) return;
     down = null;
     var p = e.changedTouches[0];
     if (!p || !typingHere()) return;

@@ -3238,7 +3238,8 @@ if (window.rouhSendPressed) {
    fought the finger. So a drag is the browser's only where something in the box can scroll that way - a long
    text, a panel, the picture's settings - and is dropped anywhere else. The same holds for the whole page while
    the keyboard is up, the title row included. A finger that rested first is placing the cursor or selecting,
-   and is left alone. */
+   and is left alone. So is an Apple Pencil in a field: a stroke there is iPadOS's own handwriting. Its tremble
+   while it taps never gets here (press.js). */
 (function () {
   /** @type {{x: number, y: number, at: number, take: '' | 'browser' | 'drop'}} */
   var F = { x: 0, y: 0, at: 0, take: '' };
@@ -3260,7 +3261,23 @@ if (window.rouhSendPressed) {
   document.addEventListener('touchstart', function (e) {
     F.x = e.touches[0].clientX; F.y = e.touches[0].clientY; F.at = Date.now();
     F.take = e.touches.length > 1 ? 'browser' : '';
+    // A pencil's first moves are kept from this page (press.js), and once one has gone by uncancelled iOS slides
+    // the window whatever is cancelled after it. So where nothing under a pencil can scroll, the window is held
+    // still from the start, until the pencil is lifted.
+    var t = /** @type {Element | null} */ (e.target instanceof Element ? e.target : null), root = document.documentElement;
+    if (F.take || !t || /** @type {any} */ (e.touches[0]).touchType !== 'stylus' || root.classList.contains('zoomed')) return;
+    if (!t.closest('#composer') && !root.classList.contains('kb-up')) return;
+    if (t.closest('input, textarea') || scrolls(t, 0, 1, false) || scrolls(t, 1, 0, false)) return;
+    root.style.overflow = 'hidden';
+    root.style.overscrollBehavior = 'none';
   }, { passive: true, capture: true });
+  ['touchend', 'touchcancel'].forEach(function (kind) {
+    document.addEventListener(kind, function (e) {
+      if (/** @type {TouchEvent} */ (e).touches.length) return;
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.overscrollBehavior = '';
+    }, { passive: true, capture: true });
+  });
   document.addEventListener('touchmove', function (e) {
     if (e.touches.length > 1 || document.documentElement.classList.contains('zoomed')) return;
     if (!F.take) {
@@ -3269,7 +3286,8 @@ if (window.rouhSendPressed) {
       if (!box && !document.documentElement.classList.contains('kb-up')) { F.take = 'browser'; return; }
       var dx = e.touches[0].clientX - F.x, dy = e.touches[0].clientY - F.y;
       if (!dx && !dy) return;
-      F.take = (t && t.closest('input, textarea') && Date.now() - F.at > 350) || scrolls(t, dx, dy, box) ? 'browser' : 'drop';
+      var pen = /** @type {any} */ (e.touches[0]).touchType === 'stylus';
+      F.take = (t && t.closest('input, textarea') && (pen || Date.now() - F.at > 350)) || scrolls(t, dx, dy, box) ? 'browser' : 'drop';
     }
     if (F.take === 'drop' && e.cancelable) e.preventDefault();
   }, { passive: false, capture: true });

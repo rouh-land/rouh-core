@@ -710,7 +710,7 @@
     // the others' screens.
     var offAt = 0;
     document.addEventListener('pointermove', function (ev) {
-      if (ev.pointerType === 'touch') return;
+      if (ev.pointerType !== 'mouse') return;
       var now = Date.now();
       lastOut = { x: ev.clientX, y: ev.clientY, t: now };
       if (now - offAt < 250) return;
@@ -718,7 +718,7 @@
       cur.move({ part: '' });
     }, { passive: true });
     document.documentElement.addEventListener('pointerleave', function (ev) {
-      if (ev.pointerType === 'touch') return;
+      if (ev.pointerType !== 'mouse') return;
       lastOut = null;   // out of the window: it may come back in anywhere, the frame included
       cur.move({ part: '' });
     });
