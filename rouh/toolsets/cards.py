@@ -122,7 +122,9 @@ SCREEN_SCHEMA = {
                             "than outlines, no box in a box. No labels in capitals "
                             "or monospace, no emoji or letters as icons (draw a "
                             "small line icon in SVG), no coloured line down a "
-                            "side, no gradients. It must fit a phone's width."
+                            "side, no gradients. Fill the width "
+                            "there is, down to a phone's, and mark everything the "
+                            "trouble touches, not only where it began."
                         ),
                     },
                     "title": {
