@@ -339,7 +339,7 @@ def without_gone_items(who, items: list[dict]) -> list[dict]:
         return items
     user_id, org_id = _ids(who)
     try:
-        from .models.rest import Reminder
+        from .models import Reminder
 
         there = {str(i) for i in Reminder.objects.filter(
             user_id=user_id, org_id=org_id, id__in=[int(i) for i in wanted]

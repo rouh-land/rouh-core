@@ -96,7 +96,7 @@ REQUEST_STATUSES: tuple[str, ...] = ("proposed", "building", "shipped", "failed"
 #: tables: they differ in what they are called and in nothing else.
 REQUEST_KINDS: tuple[str, ...] = ("feature", "bug", "improvement", "question")
 
-#: All three are CHECK constraints in the database too, and `rouh/models/rest.py`
+#: All three are CHECK constraints in the database too, and `rouh/models/feedback.py`
 #: takes them from here, so the rule in the table and the rule in this file are
 #: one list written once.
 

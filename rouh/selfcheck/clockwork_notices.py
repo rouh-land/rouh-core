@@ -42,7 +42,7 @@ def _who():
 
 def _item(kind: str, title: str):
     """One Clockwork item of the made-up person's, in the throwaway database."""
-    from rouh.models.rest import Reminder
+    from rouh.models import Reminder
 
     now = time.time()
     return Reminder.objects.create(user_id=WHO[0], org_id=WHO[1], kind=kind, title=title,
@@ -126,7 +126,7 @@ def plain_reminder() -> None:
        "once the item a notice came from is deleted, the notice is listed with no Clockwork "
        "button and no link to it", needs_db=True)
 def deleted_item() -> None:
-    from rouh.models.rest import Reminder
+    from rouh.models import Reminder
 
     row = _item("remind", "Renew the parking permit")
     _fire(row)

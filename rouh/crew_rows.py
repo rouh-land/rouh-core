@@ -17,7 +17,7 @@ from .crew_model import Crewmate
 LOG = logging.getLogger("rouh.crew")
 
 # The three tables are `rouh.models.Crewmate`, `CrewEvent` and `CrewTreeEvent`
-# (`rouh/models/rest.py`). `crew_tree_events` is every telemetry hook, raw,
+# (`rouh/models/crew.py`). `crew_tree_events` is every telemetry hook, raw,
 # exactly as Claude Code sent it: the source of truth, with the work tree
 # derived from it on every read and never accumulated in memory. That is what
 # makes a close that never arrived a bug someone can fix and replay, rather than

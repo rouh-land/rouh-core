@@ -89,7 +89,7 @@ def _needs(who, rows: list[dict]) -> set[str]:
 
     from . import answering, decisions, owning, runs
     from .models.objects import Task
-    from .models.rest import Decision
+    from .models import Decision
 
     by_task: dict[str, set[str]] = {}
     for r in rows:
