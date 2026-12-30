@@ -406,6 +406,15 @@ def _database_read_tool() -> dict:
 
 
 NATIVE_TOOLS.append(_database_read_tool())
+
+
+def _repairs_tool() -> dict:
+    from . import self_repair
+
+    return self_repair.tool_definition()
+
+
+NATIVE_TOOLS.append(_repairs_tool())
 NATIVE_BY_NAME = {t["name"]: t for t in NATIVE_TOOLS}
 
 #: What a tool that may need the owner's yes is told, after its own description.
@@ -884,6 +893,10 @@ async def _native(scope: Scope, name: str, args: dict, why: str = "") -> dict:
         from . import core_commands
 
         return await core_commands.call(scope, args, why)
+    if name == policy.REPAIRS:
+        from . import self_repair
+
+        return await self_repair.call(scope)
     if name == policy.DATABASE_READ:
         from . import db_read
 

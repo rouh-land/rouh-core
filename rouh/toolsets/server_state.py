@@ -184,6 +184,13 @@ def _jobs_section() -> dict:
     return job_watch.describe()
 
 
+def _repairs_section() -> dict:
+    """What of Rouh's own is broken and which job repairs it by itself (`rouh/self_repair.py`)."""
+    from .. import self_repair
+
+    return self_repair.describe()
+
+
 #: What each of the key proxy's grant kinds opens, in plain words (deploy/grants/host/rouh-grant).
 _GRANT_WORDS = {"all": "the internet: any public server, any port (office network stays closed)",
                 "ssh": "ssh to any public server", "servers": "the owner's own servers, any port",
@@ -298,6 +305,7 @@ def server_health() -> dict:
         ("version", _version_section),
         ("access", _access_section),
         ("scheduled_jobs", _jobs_section),
+        ("repairs", _repairs_section),
         ("keys", _keys_section),
     ):
         try:

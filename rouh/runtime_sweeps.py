@@ -364,6 +364,25 @@ async def _job_watch_loop() -> None:
         await asyncio.sleep(JOB_WATCH_EVERY)
 
 
+async def _self_repair_loop() -> None:
+    """Failing tests on main, held releases, failed workflows and jobs looked at every few minutes, and
+    one repair job started for each, by itself (`rouh/self_repair.py`). Only on the Rouh that makes Rouh's
+    releases."""
+    from .runtime import tenancy
+    from . import self_repair
+
+    await asyncio.sleep(240)
+    while True:
+        try:
+            if await asyncio.to_thread(self_repair.on):
+                owner = await asyncio.to_thread(telegram.phone_owner, tenancy)
+                if owner is not None:
+                    await self_repair.tick(owner)
+        except Exception:  # noqa: BLE001 - tried again on the next beat
+            log.exception("the look at what Rouh must repair failed")
+        await asyncio.sleep(self_repair.EVERY)
+
+
 async def _disk_watch_loop() -> None:
     """The disk read every few minutes, and the owner told well before it is full (`rouh/disk_watch.py`)."""
     from .runtime import tenancy

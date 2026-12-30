@@ -1198,6 +1198,12 @@ class Lander:
                     return False
             except Exception:
                 log.exception("job %s: could not read whether its night is still building", job_id)
+        if result.get("kind") != "needs_you":
+            from . import self_repair
+
+            # A repair Rouh started by itself says "repaired" only when it is seen to be, in words of its own.
+            if await asyncio.to_thread(self_repair.is_repair, job_id):
+                return False
         summary = summary_from(final)
         try:
             chat = await asyncio.to_thread(runs.report_chat, job_id)

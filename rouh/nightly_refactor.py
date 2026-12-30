@@ -599,6 +599,14 @@ def brief_for(row, folder: str, rule: str = "", survey_only: str = "", worker: s
         "- A drive over Playwright MCP of every place a person sees whose code you moved, in "
         "`./e2e.sh serve` (or the world it needs), as AGENTS.md says, before and after.",
         "",
+        "## When something is broken that is not yours to change",
+        "",
+        "You only tidy, so you never repair a failing test, a failing check at GitHub or a release that is held "
+        "up. Hand it over: call `rouh_repairs` in the `rouh` MCP server. Rouh looks at once and starts one ordinary "
+        "repair job by itself, with ‹owner›'s standing yes of 30 December 2026. So never ask ‹him› whether to "
+        "repair it and never put it under Needs you: say in one line that its repair is under way, and carry on. "
+        "One it does not list, you name in your report as found.",
+        "",
         "Never commit a test, a screenshot or a scratch file. Keep scratch in your task's step "
         "`temp/` or your own scratch folder.",
     ]

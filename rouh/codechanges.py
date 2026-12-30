@@ -388,5 +388,12 @@ class Watch:
         await notices.notify(title=str(notice.get("title") or "The doctor put Rouh's code back"), body=str(notice.get("said") or "")[:900],
                              link=ROUTE, link_label="Changes", kind="rouh", key=f"doctor-{notice['id']}",
                              phone_text=str(notice.get("said") or "")[:500])
+        from . import self_repair
+
+        # What is on main and what runs are no longer the same: a repair job starts by itself.
+        await asyncio.to_thread(self_repair.once, f"doctor:{notice['id']}", name="a change that was put back",
+                                what="a change to Rouh did not hold, so Rouh went back to the version before it",
+                                facts=[f"What the protected core said: {str(notice.get('said') or '')[:900]}"],
+                                good="The change that was put back is mended", link=ROUTE)
         seen.parent.mkdir(parents=True, exist_ok=True)
         seen.write_text(str(notice["id"]))

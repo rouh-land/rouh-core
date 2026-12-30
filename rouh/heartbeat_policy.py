@@ -209,7 +209,10 @@ def check(name: str, args) -> str:
         if isinstance(tasks, list):
             brief += " " + " ".join(json.dumps(t) for t in tasks if isinstance(t, dict))
         if protected.aimed_at_rouh(brief):
-            return _refused("A run aimed at Rouh's own code or this server")
+            return ("A run aimed at Rouh's own code or this server is not something a heartbeat starts. If it is to "
+                    "repair a failing test or check, a release that is held up or a scheduled job that did not work, "
+                    "call rouh_repairs: Rouh starts that repair by itself, with ‹owner›'s standing yes, so queue "
+                    f"nothing and ask ‹him› nothing. For anything else: {ASK_HINT}")
         return ""
     if name in STEERS:
         ident = _run_named(args)

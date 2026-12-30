@@ -496,6 +496,15 @@ def alarm_text(result: dict, recovered: list[str] | None = None) -> str:
     return text
 
 
+def _without_repaired(result: dict) -> dict:
+    """The check for the morning's notice: a job whose repair is under way by itself is left out, whatever
+    its last run said, because the owner is told when that begins and how it ends (`rouh/self_repair.py`)."""
+    from . import self_repair
+
+    return {**result, "jobs": [j for j in result.get("jobs") or []
+                               if not self_repair.owned(str(j.get("job") or ""))]}
+
+
 async def tick(who) -> dict:
     """The check, kept, and the morning's alarm when one is due."""
     import asyncio
@@ -506,6 +515,7 @@ async def tick(who) -> dict:
 
     result = await asyncio.to_thread(check, who)
     last = await asyncio.to_thread(kept)
+    whole, result = result, await asyncio.to_thread(_without_repaired, result)
     with clock.person(who):
         local = clock.now()
     # A memory night that failed and came right before the morning is still said (task 85, item 1).
@@ -520,20 +530,22 @@ async def tick(who) -> dict:
                             who=who, title=alarm_title(result) if failing(result) else "Memory failed in the night",
                             link="/clockwork", at_once=False, quiet=nothing_asked(who, result, recovered))
         said = failing(result) + recovered
-        await asyncio.to_thread(keep, result, alarmed_on=local.date().isoformat(), alarmed_jobs=failing(result))
+        await asyncio.to_thread(keep, whole, alarmed_on=local.date().isoformat(), alarmed_jobs=failing(result))
     else:
-        await asyncio.to_thread(keep, result)
+        await asyncio.to_thread(keep, whole)
         try:
             recent = (local.date() - dt.date.fromisoformat(str(last.get("alarmed_on")))).days < SAME_AGAIN_DAYS
         except ValueError:
             recent = False
         # Still failing and said on the phone this week: said, and said again only a week on.
         said = [j for j in failing(result) if recent and j in (last.get("alarmed_jobs") or [])]
+    # One under repair is said by its repair (`rouh/self_repair.py`).
+    said += [j for j in failing(whole) if j not in failing(result)]
     try:
-        await asyncio.to_thread(health.note, result, local.date(), said_jobs=said)
+        await asyncio.to_thread(health.note, whole, local.date(), said_jobs=said)
     except Exception:  # noqa: BLE001 - the ledger never stops the check
         log.exception("memory's ledger of days could not be written")
-    return result
+    return whole
 
 
 def describe() -> dict:

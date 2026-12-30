@@ -450,6 +450,10 @@ async def _tell_waiting(who, rec: dict, waiting: dict, queued: str) -> None:
     told = set(rec.get("told_waiting") or [])
     if level in told or not stuck(waiting):
         return
+    from . import self_repair
+
+    if self_repair.on():
+        return              # its repair reads the same record, and tells the owner itself
     link = waiting_link(waiting)
     now_on = (rec.get("published") or {}).get("level") or ""
     body = (f"Base {level} passed its checks on Intel and Arm and is merged into main, but it is still not "
@@ -473,6 +477,14 @@ async def _tell(who, rec: dict, level: str, words: str, link: str) -> None:
     told = set(rec.get("told") or [])
     if level in told:
         return
+    from . import self_repair
+
+    # Kept for its repair (`rouh/self_repair.py`), which starts by itself and tells the owner; a second
+    # notice for the same failure is given only where nothing repairs it.
+    rec["failed"] = {"level": level, "at": time.time(), "words": words[:2000], "link": link}
+    if self_repair.on():
+        rec["told"] = sorted(told | {level})[-40:]
+        return
     await notices.notify(title=f"Base {level} failed its checks and was not published", body=words,
                          link=link, link_label="The pull request" if "/pull/" in link else "The run", kind="base_patch", key=f"base-patch-{level}",
                          phone_text=f"Rouh's base {level} failed its checks and was not published. {link}",
@@ -492,7 +504,7 @@ async def _settle(who, rec: dict, repo: Path, *, tell: bool = True) -> str:
         if got is not None and not got.get("ok"):
             # Merged, and then its publish failed: told once, as a failure.
             await _tell(who, rec, was, _failure_words(got, None), got.get("run") or _runs_of(was))
-            said = f"base {was} is merged but its publish failed; the owner was told"
+            said = f"base {was} is merged but its publish failed; Rouh starts its repair by itself"
             pending = rec.get("pending")
             return said + ("; " + await _settle_pending(who, rec, repo, pending) if pending else "")
     if was and not waiting and (rec.get("published") or {}).get("level") == was:
@@ -545,7 +557,7 @@ async def _settle_pending(who, rec: dict, repo: Path, pending: dict) -> str:
         return f"base {got['level']} passed every check and is published"
     await _tell(who, rec, got["level"], _failure_words(got, pending.get("plan")),
                 got.get("pr") or got.get("run") or _runs_of(got["level"]))
-    return f"base {got['level']} failed its checks and was not published; the owner was told"
+    return f"base {got['level']} failed its checks and was not published; Rouh starts its repair by itself"
 
 
 def _report(repo: Path) -> str:

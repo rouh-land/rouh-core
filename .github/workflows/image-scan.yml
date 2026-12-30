@@ -8,7 +8,8 @@
 # The report is the run's summary and its artifact "image-scan"; the run fails when anything is
 # found outside libraries' own files.
 #
-# Run by hand (Actions, Image secrets scan, Run workflow), and after every published base.
+# Run by hand (Actions, Image secrets scan, Run workflow), after every published base, and when a
+# change to the scan itself reaches main, so that a repair of it is seen to work.
 
 name: Image secrets scan
 
@@ -17,6 +18,11 @@ on:
   workflow_run:
     workflows: ["Base image"]
     types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - deploy/container/scan-image.sh
+      - .github/workflows/image-scan.yml
 
 permissions:
   contents: read
@@ -83,7 +89,14 @@ jobs:
           set -uo pipefail
           SCAN_DROP_IMAGES=1 deploy/container/scan-image.sh scan ${{ steps.list.outputs.images }}
           status=$?
-          cat scan/report.md >> "$GITHUB_STEP_SUMMARY"
+          # Of a private name only the place is said: this repository's runs are public.
+          [ -f scan/report.md ] && sed -E 's/\(private: .*\)$/(a private name)/; s/^- private .*: ([0-9]+, in )/- private names: \1/' scan/report.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" != 0 ]; then
+            # An annotation is the only part of a run that can be read without a login: the kinds and the
+            # places, never what was found (the report never holds that either).
+            said="$(jq -r '[.[] | select(.library | not) | "\(if .kind == "private" then "a private name" else "a key (\(.rule))" end) in \(.path)"] | unique | .[:12] | join("; ")' scan/report.json 2>/dev/null)"
+            echo "::error title=Image secrets scan::${said:-The scan stopped before its report (exit $status).}"
+          fi
           exit $status
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

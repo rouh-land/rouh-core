@@ -50,7 +50,7 @@ def judge(doc: dict | None, now: float, since: float = 0.0) -> dict:
 
 async def look(who, now: float, st: dict) -> dict:
     """One look, at most every ten minutes: the room told what changed. Gives back what to keep in the room's state."""
-    from . import launch_room as room, notices
+    from . import launch_room as room, notices, self_repair
 
     if now - float(st.get("windows_at") or 0) < EVERY:
         return {}
@@ -71,7 +71,9 @@ async def look(who, now: float, st: dict) -> dict:
         looking = False
         if failed:
             try:
-                looking = bool(await room.fault(who, {"id": ident, "title": title, "what": f"{got['said']} The run: {got['run']}", "at": got["at"]}))
+                # Where Rouh repairs itself (`rouh/self_repair.py`) the failed workflow starts a repair job by itself;
+                # elsewhere the room's own run looks into why, and changes nothing.
+                looking = await asyncio.to_thread(self_repair.on) or bool(await room.fault(who, {"id": ident, "title": title, "what": f"{got['said']} The run: {got['run']}", "at": got["at"]}))
             except room.Refused as exc:
                 log.warning("nobody looks into the failed Windows test yet: %s", exc)
         first = "Nothing for you to do: your own Rouh is not affected, and " + ("Rouh is already looking into why." if looking else "Rouh takes this up from the launch room's list.")

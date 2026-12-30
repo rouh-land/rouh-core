@@ -48,7 +48,8 @@
       "reminders"
     ],
     "jobs": [
-      "the timekeeper fires every row at its time (rouh/timekeeper.py)"
+      "the timekeeper fires every row at its time (rouh/timekeeper.py)",
+      "on the Rouh that makes the releases, a failing test on main, a held release, a failed workflow or a job that did not work starts one repair job by itself (rouh/self_repair.py)"
     ],
     "remove": "Not removable without the timekeeper, which every scheduled job runs through."
   },

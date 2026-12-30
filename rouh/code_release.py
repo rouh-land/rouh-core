@@ -327,10 +327,10 @@ def not_passed_why(commit: str, checks: dict) -> str:
     return f"{commit[:12]} has not passed master's Tests on main"
 
 
-def held_back(now: float | None = None) -> dict:
+def held_back(now: float | None = None, most: float | None = None) -> dict:
     """{"since": when the oldest change waiting on main landed, "waiting": how many, "said": the last
     look's words, "release": the release's commit} when a change on rouh-core's main has waited longer
-    than ``HELD_FOR`` without a release, else {}."""
+    than ``HELD_FOR`` (or ``most`` seconds) without a release, else {}."""
     now = now or time.time()
     s = _state()
     rel = str((s.get("released") or {}).get("commit") or "")
@@ -341,7 +341,7 @@ def held_back(now: float | None = None) -> dict:
     if not waiting:
         return {}
     first = float(_git("show", "-s", "--format=%ct", waiting[0]).stdout.strip() or now)
-    if now - first < HELD_FOR:
+    if now - first < (HELD_FOR if most is None else most):
         return {}
     return {"since": first, "waiting": len(waiting), "said": str(s.get("said") or ""), "release": rel}
 

@@ -107,7 +107,7 @@ from .runtime_sweeps import (_base_patch, _contributions_loop, _disk_cleanup, _d
                              _gene_log_landed, _gene_log_loop, _job_watch_loop, _launch_room_loop,
                              _lean_loop, _model_standard_loop, _nightly_feature, _nightly_refactor,
                              _nightly_watch_loop, _offsite_loop, _own_work_ready,
-                             _reasoning_scrub_loop, _relay_watch_loop, _rule_defaults_loop,
+                             _reasoning_scrub_loop, _relay_watch_loop, _rule_defaults_loop, _self_repair_loop,
                              _synapse_dream, _synapse_heldout, _synapse_night_loop, _synapse_nightly,
                              _trials_stalled_loop, ChatLandingSweep, ChatWindowSweep,
                              GeneTherapySweep, own_work_now)
@@ -820,6 +820,18 @@ def _refactor_hooks() -> None:
 
 
 _refactor_hooks()
+
+
+def _self_repair_hooks() -> None:
+    """What the repairs of Rouh's own checks, releases and jobs borrow from here (`rouh/self_repair.py`)."""
+    from . import self_repair, starting
+
+    self_repair.hooks.start = lambda **fields: starting.start(
+        cfg=config, crew=crew, one=one, emit=Hub.broadcast, **fields)
+    self_repair.hooks.stop = lambda run_id, why: tools._stop_task({"id": run_id, "why": why}, Hub.broadcast)
+
+
+_self_repair_hooks()
 
 
 def _case_fix_hooks() -> None:
@@ -4341,6 +4353,7 @@ async def startup() -> None:
     asyncio.ensure_future(_offsite_loop())
     # Whether each scheduled job really ran and worked, said once a morning when not (`rouh/job_watch.py`).
     asyncio.ensure_future(_job_watch_loop())
+    asyncio.ensure_future(_self_repair_loop())
     asyncio.ensure_future(_disk_watch_loop())
     # The rouh.is relay opened from outside every minute, where this Rouh operates it (`rouh/relay_watch.py`).
     asyncio.ensure_future(_relay_watch_loop())

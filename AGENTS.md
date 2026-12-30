@@ -467,7 +467,16 @@ Where a job's idea must be measured on it, the core measures, and what the job h
 Two checks keep this from failing quietly again (Petar, 5 November 2026):
 
 - **No code tied to the old server without saying why.** `python -m rouh.hostguard` fails on a mention of systemd, `/var/www/rouh` or `with-rouh-env.sh` in `rouh/`, `one/` or `bin/` that `rouh/hostpaths.json` does not list with why it is right in the containers too. The protected core runs it with Rouh's own checks on every change (`rouh/selfcheck/own.py`), and `land.sh` before pushing (`rouh/buildchecks.py`, `host`).
-- **Every scheduled job checked against what it left behind.** `rouh/job_watch.py` looks every half hour at each of Rouh's server jobs on Clockwork, the job's own record (the Synapse attempt, the refactoring night) and the backups, keeps the answer for `server_health` (`scheduled_jobs`), and says the failures once a morning as one notice. `python manage.py job_watch` says it in a shell of the core.
+- **Every scheduled job checked against what it left behind.** `rouh/job_watch.py` looks every half hour at each of Rouh's server jobs on Clockwork, the job's own record (the Synapse attempt, the refactoring night) and the backups, keeps the answer for `server_health` (`scheduled_jobs`), and says the failures once a morning as one notice, but for those already under repair (below). `python manage.py job_watch` says it in a shell of the core.
+
+## What is broken repairs itself
+
+‹owner›, 30 December 2026, after a failing test had held every release back for two days while three parts of Rouh reported it and none repaired it: "This shouldn't wait two days. When a new version can't go out, fix it right away and tell me. And close other similar gaps too, not only this one."
+
+- **One owner: `rouh/self_repair.py`.** On the Rouh that makes the releases it looks every few minutes at Tests on main and the release behind them, the newest result of every other workflow on main, the nightly base image and everything `rouh/job_watch.py` checks. What is broken starts one ordinary repair job by itself, one for each problem, and the person is told when it begins and when it is repaired or cannot be (after three jobs). The problem closes when the result is seen, never on a job's word.
+- **You never ask whether to repair one of these, and never start a second job for it.** Whatever run you are, call `rouh_repairs` in the `rouh` MCP server: it looks at once and says which job is on it. It takes no words, so nothing a run read can word a change of Rouh's code.
+- **A repair never weakens, skips or deletes a check to get it green.** Money, deleting for good, giving access and sending to people still need the person's yes.
+- **A new watcher hands its failure over.** Code that finds something of Rouh's own broken calls `self_repair.once`, or is read by `self_repair.observe`; a notice alone is not enough. A workflow says why it failed in an `::error` annotation, because a run's logs cannot be read from here.
 
 A row of `CONTAINERS.md` says works only when its check proves the job does its work, not that it starts.
 

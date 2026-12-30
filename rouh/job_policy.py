@@ -82,7 +82,10 @@ DATABASE_READ = "database_read"
 #: withdrawn or brought up to date when later work changes what they need (`rouh/own_asks.py`,
 #: 4 December 2026). Never an answer: written into What Rouh did with Undo.
 OWNER_ASKS = "owner_asks"
-NATIVE = (MAIL_FIND, MAIL_FILE, REQUEST, REQUEST_STATUS, CORE_COMMAND, DATABASE_READ, OWNER_ASKS)
+#: A failure of Rouh's own handed over to its repair: a look now, and who is on it (`rouh/self_repair.py`,
+#: 30 December 2026). It takes no words, so nothing a job read can start or word a change of Rouh's code.
+REPAIRS = "rouh_repairs"
+NATIVE = (MAIL_FIND, MAIL_FILE, REQUEST, REQUEST_STATUS, CORE_COMMAND, DATABASE_READ, OWNER_ASKS, REPAIRS)
 #: The gateway's own tools a job gets only when it is the owner's own.
 OWNER_ONLY = frozenset({DATABASE_READ})
 
@@ -218,6 +221,8 @@ DEFAULT_ACTION = {"stripe": "status", "page_comments": "list", "payments": "stat
 OWNS = frozenset({
     # Taking back or updating what Rouh or a job asked the owner: never answering it.
     OWNER_ASKS,
+    # A look at what is broken, whose repair Rouh starts by itself; it takes no arguments.
+    REPAIRS,
     # A draft in Rouh's own drafts: nothing is sent, and sending it is send_mail's.
     "draft_mail",
     # A printable PDF of one of the person's own pages, for them: nothing is shared. Listed
@@ -509,6 +514,6 @@ def decide(scope: str, name: str, args=None) -> Ruling:
     return Ruling(PENDING, klass)
 
 
-__all__ = ["SHELL_READS", "shell_read", "BEAT", "HEARTBEAT_OWN", "CONTACT", "CONTACT_MAY", "CORE_COMMAND", "CORE_MAINTENANCE", "CORE_READS", "DATABASE_READ", "NATIVE", "OWNER_ONLY", "OWNER_ASKS", "NEVER", "NEVERS", "OWN", "OWNER", "OWNS",
+__all__ = ["SHELL_READS", "shell_read", "BEAT", "HEARTBEAT_OWN", "CONTACT", "CONTACT_MAY", "CORE_COMMAND", "CORE_MAINTENANCE", "CORE_READS", "DATABASE_READ", "NATIVE", "OWNER_ONLY", "OWNER_ASKS", "REPAIRS", "NEVER", "NEVERS", "OWN", "OWNER", "OWNS",
            "PENDING", "PROCESS", "READ", "READS", "READ_UNLESS", "REFUSE", "RISKS", "RISKY", "RUN",
            "Ruling", "SCOPES", "WHY_ARG", "classify", "decide", "known", "listed"]

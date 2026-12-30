@@ -87,6 +87,7 @@ PROCESSES = {
     "code-update": "Rouh's updates",
     "mail": "Mail cases",
     "dreaming": "Dreaming",
+    "self-repair": "Rouh's own repairs",
     "rouh": "Rouh",
 }
 
