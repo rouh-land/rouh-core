@@ -283,6 +283,12 @@ body.askai-resizing{ user-select:none }
 #askai-msgs .msg.ai blockquote{ margin:0 0 10px; padding-left:12px;
   border-left:2px solid var(--askai-border-strong); color:var(--askai-subtle) }
 #askai-msgs .msg.ai a{ color:var(--askai-primary-hover) }
+/* A link that leaves Rouh and opens in the browser: the mark of Rouh's own page (app.css, "A link that leaves Rouh"). */
+@font-face { font-family: "Rouh out"; src: url("data:font/woff2;base64,d09GMgABAAAAAAGgAAoAAAAAAuQAAAFXAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAPAqBCIEZATYCJAMMCwgABCAFYwcgGz0CyJ6DTdkednlQa5hmvb7MxVunbrd4vufevG9md1NKxWhpFtaf49EqENBoKKIBWv4+//futjboHOR/WGtMalvco4bA1rC0qBNIXPFcFRC95U7/d1tgCUStBTlELbA4lQxb+3kSWAs8Dyw9GRMo37QHmqAq0Su6j1mZmgh7AJvAzz249L/Rl+MTBH4BcOkWGrs5bk5cgVmJWtdxBBVem8sSAPqCGQrX4AnABEAdH7QGEwapfBLeYEU2fVmWTtSwopjGO+mvyNjtwxb9aTjr/S/jm3Sye09pHC7HQS4jq3KyIj+02ViUxGIkGrsxTpez+vvnf16Vg8/ckjaMJaIgAEFYef3+86nMF5v3hX+X08+lDzZ6W3e0AnFT+hnooBWptTj6QbtGoZStYOIBAbGIgLJgUctEgtjERsll3QWdq8TVuUr5nWoAWk5FnJofL6NFxFSkBRTxGAA=") format("woff2"); }
+#askai-msgs .msg.ai a.out::after {
+  content: "\2060\E000"; content: "\2060\E000" / " (opens outside Rouh)";
+  display: var(--out-mark, inline); flex: none; font: 400 .95em/1 "Rouh out"; opacity: .85;
+}
 #askai-msgs .msg.err{ color:var(--askai-error) }
 
 #askai-msgs .tool{ border:1px solid var(--askai-border); border-radius:8px;

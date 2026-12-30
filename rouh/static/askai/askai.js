@@ -131,7 +131,11 @@ function inline(s) {
     .replace(/\*\*((?:[^*]|\*(?!\*(?!\*)))+?)\*\*(?!\*)/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-             '<a href="$2" target="_blank" rel="noopener">$1</a>');
+             function (m, words, href) {
+               // One that leaves this Rouh carries the mark that says so (`a.out` in askai.css).
+               var out = href.split("/")[2] !== location.host;
+               return '<a href="' + href + '"' + (out ? ' class="out"' : "") + ' target="_blank" rel="noopener">' + words + "</a>";
+             });
 }
 /* Words still being written, so that no half-written mark shows in them: bold, code and a link are drawn as such
  * from their first word on, and a line that is only a sign so far waits for its words. Rouh's own page has the

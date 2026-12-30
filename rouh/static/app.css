@@ -7118,6 +7118,22 @@ a.task-ref[href]:hover, a.task-ref[href]:focus-visible {
 .task-ref-icon img { width: 1.05em; height: 1.05em; vertical-align: -0.15em; border-radius: 3px; object-fit: cover; }
 /* A chat's link drawn by its name (`chatRefs`): the chat's own mark in the colour of the words. */
 .task-ref-icon svg { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--dim); }
+/* A link that leaves Rouh, and opens in the browser: a box with an arrow leaving it, after its last word.
+   Petar, 30 December 2026: "make the external links with an icon so I know they will open in browser, not
+   in rouh". One rule for every link there is, so no list of places is kept and old messages have it too: an
+   address of the web that asks for a tab of its own, and an email to write, which leaves Rouh as well (trial 4681:
+   with no arrow it was read as staying here). A link with one of this Rouh's own names is told apart in
+   app/transcript.js (`--out-mark`). Not on a footnote's number, a picture, or a link that draws this arrow by
+   itself. The mark is a font of one letter (tools/design/out_mark.py), after a word joiner: it has the link's colour
+   in every browser, and no line ever ends between it and the word it follows. taskbrowser.css has the same rule for a task's page and askai.css for the answers
+   beside a page; `python -m rouh.link_guard` holds the three together. */
+@font-face { font-family: "Rouh out"; src: url("data:font/woff2;base64,d09GMgABAAAAAAGgAAoAAAAAAuQAAAFXAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAPAqBCIEZATYCJAMMCwgABCAFYwcgGz0CyJ6DTdkednlQa5hmvb7MxVunbrd4vufevG9md1NKxWhpFtaf49EqENBoKKIBWv4+//futjboHOR/WGtMalvco4bA1rC0qBNIXPFcFRC95U7/d1tgCUStBTlELbA4lQxb+3kSWAs8Dyw9GRMo37QHmqAq0Su6j1mZmgh7AJvAzz249L/Rl+MTBH4BcOkWGrs5bk5cgVmJWtdxBBVem8sSAPqCGQrX4AnABEAdH7QGEwapfBLeYEU2fVmWTtSwopjGO+mvyNjtwxb9aTjr/S/jm3Sye09pHC7HQS4jq3KyIj+02ViUxGIkGrsxTpez+vvnf16Vg8/ckjaMJaIgAEFYef3+86nMF5v3hX+X08+lDzZ6W3e0AnFT+hnooBWptTj6QbtGoZStYOIBAbGIgLJgUctEgtjERsll3QWdq8TVuUr5nWoAWk5FnJofL6NFxFSkBRTxGAA=") format("woff2"); }
+a[target="_blank"]:is([href^="http"], [href^="mailto:"]):not(.tool-result, .oname, sup a, :has(img, path[d^="M14 4h6v6"]))::after,
+a.tool-result[href^="http"] > .tool-rt::after {
+  content: "\2060\E000"; content: "\2060\E000" / " (opens outside Rouh)";
+  display: var(--out-mark, inline); flex: none; font: 400 .95em/1 "Rouh out"; opacity: .85;
+}
+a.hd-link[href^="http"]::after { margin-left: auto; }
 /* A list renderMarkdown drew (cards.js `mdList`). One written with blank
    lines between its items keeps that air, and what is indented under an
    item - a second paragraph, a list inside it - sits close under its words. */
@@ -7150,7 +7166,7 @@ a.task-ref[href]:hover, a.task-ref[href]:focus-visible {
   max-width: 100%;
 }
 .b-link a:hover { border-color: var(--accent); }
-.b-link .href { color: var(--dimmer); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-link .href { flex-shrink: 99; min-width: 4em; color: var(--dimmer); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Where it came from (app.js, `footnotes`): a small number after each thing a
    page said, and under the answer or at the foot of the card, the list of

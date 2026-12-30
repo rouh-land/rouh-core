@@ -38,11 +38,19 @@ function blocksUse(hooks) {
 //: An address with a place in Rouh first in it, whichever of this Rouh's names it is written with.
 var INTO_ROUH = /^https?:\/\/[^\/]+\/(?:task|tasks|run|chat|artifact|decisions|actions|workspace)\//;
 
+//: This Rouh's own names, once it has said them (`ready`). Until then an address on another name is judged by its path.
+/** @type {string[] | null} */
+var OWN_NAMES = null;
+
+/** @param {string[]} names */
+function ownNames(names) { OWN_NAMES = names; }
+
 /** Whether an address is one of Rouh's own. @param {string} href */
 function intoRouh(href) {
   if (/^\/(?!\/)/.test(href)) return href.indexOf('/files/') !== 0;
-  if (INTO_ROUH.test(href)) return true;
-  try { return new URL(href).host === location.host; } catch (err) { return false; }
+  var u;
+  try { u = new URL(href); } catch (err) { return false; }
+  return u.host === location.host || (OWN_NAMES ? OWN_NAMES.indexOf(u.hostname) >= 0 : INTO_ROUH.test(href));
 }
 
 /** A link written in words, `[words](address)`, as markup. The one place such a link is made: one into Rouh is
@@ -745,7 +753,9 @@ function dressSource(li, n) {
   var at = link ? sourceWhere(link.getAttribute('href')) : '';
   if (at) {
     li.setAttribute('data-where', at);
-    li.appendChild(el('span', 'src-where', at));
+    // A page of Rouh's own has its number, icon and name; its address says nothing more, and made it look like
+    // one that leaves Rouh (trial 4681).
+    if (!intoRouh(link.getAttribute('href') || '')) li.appendChild(el('span', 'src-where', at));
   }
 }
 
@@ -1406,5 +1416,5 @@ function drawBlock(b) {
 }
 
 export { withoutReplies, blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, growMarkdown, HTML_FRAME_CSP, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
-  htmlFrameHeight, IMAGE_PROXY, imageBlock, labelled, mdCells, mdAnchor, mdGrowing, mdInline, mdIsRule, ownLink, pictureSrc, renderMarkdown, sourcesBlock,
+  htmlFrameHeight, IMAGE_PROXY, imageBlock, intoRouh, labelled, mdCells, mdAnchor, mdGrowing, mdInline, mdIsRule, ownLink, ownNames, pictureSrc, renderMarkdown, sourcesBlock, sourceWhere,
   sourcesLast, svgEl, worthProxying };

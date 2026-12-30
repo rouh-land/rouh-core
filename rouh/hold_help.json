@@ -10958,6 +10958,19 @@
     "say": "Saves this answer as a web page file in your downloads, for when the browser cannot print directly. Open that file and print it from there."
    }
   },
+  "answer-cite": {
+   "name": "The source of this",
+   "say": "Which page the words before it came from. Press it to go to that page's line in the Sources list under the answer, which lights up for a moment and has the link.",
+   "guide": [
+    "chat-work"
+   ],
+   "area": "chat",
+   "at": [
+    "#transcript button.cite"
+   ],
+   "where": "inside an answer that has a Sources list",
+   "own_name": true
+  },
   "b1-page-ref": {
    "name": "A link to one of Rouh's pages",
    "say": "The name of one of Rouh's own screens, written in an answer. Pressing it opens that screen here; holding it says what the screen is for.",

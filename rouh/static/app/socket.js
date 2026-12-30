@@ -14,7 +14,7 @@ import { applyTree, noteServerClock, ORB_SOUND, orbExpand, orbFromServer, setSta
 import { addTurnFromElsewhere, askaiSaid, closeEmptyAssistant, endTurnOnScreen, markStopped,
   deltasNow, noteTurnSign, onDelta, onDone, onLinkRefs, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onPlan, onRetract, onTrace, repliesState,
   onRetryStart, onStt, onSteerCancelled, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
-  catchUp, olderFrom, openTheStream, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
+  catchUp, olderFrom, openTheStream, outMarks, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
 import { chiefState } from 'app/chief.js';
 import { askSaid, cardFiled, cardsEarly, composeKept, composeSaid, contactNoteSaid, inboxChanged, inboxLost,
   inboxSaid, notedConflicts, onConflictDone, pickSaid, renderCard, taskAnswerHere,
@@ -648,6 +648,8 @@ function handleMessage(m) {
   switch (m.type) {
     case 'ready':
       S.backoff = 500;
+      // Before its transcript is drawn: which links leave Rouh.
+      outMarks(m.names);
       // Its hello asked for the chat that was pressed; this is that chat, or the server's word that it is
       // gone. A move the hello could not carry is asked again, after the handshake below has drawn.
       // Only a handshake on an open socket: the copy an offline page is drawn from is not one.

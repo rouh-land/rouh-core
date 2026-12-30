@@ -341,6 +341,8 @@ function asksWhich(list) {
 /** @param {Element} list */
 function ticksFit(list) {
   if (list.getAttribute('data-ticks')) return;
+  // The pages an answer came from are no steps to tick.
+  if (list.classList.contains('sources-list') || /^sources:?$/i.test(String(list.previousElementSibling && list.previousElementSibling.textContent || '').trim())) return;
   var items = Array.prototype.filter.call(list.children, function (/** @type {Element} */ c) { return c.tagName === 'LI'; });
   if (items.length < STEPS_FEWEST || asksWhich(list)) return;
   if (items.some(function (/** @type {Element} */ li) { return String(li.textContent || '').trim().length > STEP_LONGEST; })) return;

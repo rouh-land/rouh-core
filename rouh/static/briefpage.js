@@ -3379,7 +3379,7 @@
       li.appendChild(el('p', 'bf-newcomment-words', 'They asked: “' + one.ask + '”'));
       li.appendChild(el('p', 'bf-note', 'Written ' + one.when + ', to ' + one.mailbox + (one.read_only ? ' (read-only)' : '') + '. Nobody has answered since.'));
       var acts = el('div', 'bf-ghost-acts');
-      var open = out(one.link, 'bf-btn', 'Open in Gmail \u2197', 'Opens the conversation in Gmail, in a new tab, to answer it there');
+      var open = out(one.link, 'bf-btn', 'Open in Gmail', 'Opens the conversation in Gmail, in a new tab, to answer it there');
       // What a press did stays said, whatever redraws the brief after it.
       var opened = el('p', 'bf-taskdate-line', 'Opened in Gmail, in a new tab. Answer it there, and it leaves this list.');
       opened.setAttribute('role', 'status');

@@ -11,7 +11,7 @@ import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { demoFrame } from 'app/demo.js';
 import { blocksUse, drawBlock, footnotes, HTML_FRAME_MAX, htmlFrameHeight, IMAGE_PROXY, mdCells, mdIsRule, ownLink,
-  pictureSrc, renderMarkdown, sourcesLast, svgEl, worthProxying } from 'app/cardblocks.js';
+  pictureSrc, renderMarkdown, sourcesLast, sourceWhere, svgEl, worthProxying } from 'app/cardblocks.js';
 import { S, send } from 'app/socket.js';
 import { ORBX } from 'app/orb.js';
 import { jobClose, jobViewing, webClose, webViewing } from 'app/tasks.js';
@@ -1528,7 +1528,7 @@ function pfPost(p) {
     meta.appendChild(el('span', null, (p.likes || 0) + ' likes · ' + (p.comments || 0)
       + ' comments'));
   }
-  if (webHref(p.url)) meta.appendChild(pfLink('View on LinkedIn ↗', p.url, 'pf-view'));
+  if (webHref(p.url)) meta.appendChild(pfLink('View on LinkedIn', p.url, 'pf-view'));
   post.appendChild(meta);
   return post;
 }
@@ -1615,7 +1615,7 @@ function profileBlock(b) {
     who.appendChild(factRow);
   }
   head.appendChild(who);
-  if (webHref(b.url)) head.appendChild(pfLink('LinkedIn ↗', b.url, 'pf-open'));
+  if (webHref(b.url)) head.appendChild(pfLink('LinkedIn', b.url, 'pf-open'));
   node.appendChild(head);
 
   var sec;
@@ -3534,7 +3534,9 @@ function renderBlock(b, cardId, older) {
       }
       a.appendChild(el('span', null, b.text || b.label || href));
       if (!file) ownLink(a, href);
-      a.appendChild(el('span', 'href', file ? named : inapp ? location.host + href : href));
+      // Where it goes, for one that leaves Rouh; one that stays has only its words.
+      if (file) a.appendChild(el('span', 'href', named));
+      else if (!inapp) a.appendChild(el('span', 'href', sourceWhere(href) || href));
       // A press on a link out is told to the model, which answers it; going
       // somewhere in Rouh is only going there, and starts no turn. A file is only saved.
       a.addEventListener('click', function () {

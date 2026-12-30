@@ -74,6 +74,7 @@ from .mailboxes import MailboxAuth, MailboxStore
 from . import dbwork, devices, panel_chats, walllive
 from . import gates
 from . import code_update
+from . import rouhlinks
 from . import settings as settings_mod
 from . import telegram_guests as telegram_guests_mod
 from .settings import Settings
@@ -1941,6 +1942,9 @@ class Session:
                     # about a hundred milliseconds after loading, every time.
                     "voice_reply": self.voice_replies,
                     "ears": ears.ready,
+                    # Every name this Rouh answers to, so a link written whole with one of them is not
+                    # marked as leaving Rouh (`outMarks` in app/transcript.js).
+                    "names": rouhlinks.names(config),
                     # What this tab should be showing. A page that lost its
                     # socket in the middle of an answer used to come back with
                     # the Stop control on screen and nothing that ever arrived

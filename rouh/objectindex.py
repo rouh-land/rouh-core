@@ -1404,6 +1404,9 @@ def _shell(body: str, title: str, at: str | None, data: dict | None = None,
     (`taskpage.js`, reading `ROUH_TASK`), whose one control is its Start chat
     button. A note being read brings none.
     """
+    from . import rouhlinks
+    from .config import config
+
     said = ""
     if data is not None:
         # `</script` inside a string would close this one; `<!--` would open a
@@ -1422,7 +1425,7 @@ def _shell(body: str, title: str, at: str | None, data: dict | None = None,
                 f"{icons}{labels}{decides}"
                 f"<script>{_asset(script)}</script>\n")
     sheets = _asset(MENU_SHEET) + _asset(LABELS_SHEET) + _asset(SHEET) + (
-        _asset(DECISION_SHEET) if script == TASK_SCRIPT and data is not None else "")
+        _asset(DECISION_SHEET) if script == TASK_SCRIPT and data is not None else "") + rouhlinks.unmarked(config)
     return pages.with_storage((
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'

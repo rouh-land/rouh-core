@@ -28,7 +28,7 @@ export interface EvolvingChange { what: string; from: string; chat?: string; }
 export interface EvolvingWhat { at: number; changes: EvolvingChange[]; more: number; }
 
 export interface ServerMessages {
-  ready: { /** The chat's newest row, which the page is up to (`catchUp`). */ last_id?: number | null; session_id: any; voice: any; ears: any; state: any; running: any; tools: any; transcript: any; active_chat: any; answering: any; conflicts: any; one_deploying: any; assets: string;
+  ready: { /** The chat's newest row, which the page is up to (`catchUp`). */ last_id?: number | null; session_id: any; voice: any; ears: any; /** Every name this Rouh answers to (`rouhlinks.names`). */ names?: string[]; state: any; running: any; tools: any; transcript: any; active_chat: any; answering: any; conflicts: any; one_deploying: any; assets: string;
     /** The line over the box when Claude Code answers the chat (`claude_code_chats.status_of`). */ claude_code?: ClaudeCodeLine;
     /** When this Rouh started (ms), and whether the one before it stopped on purpose (`rouh/restarts.py`). */
     started?: number; planned?: boolean; orb: any; /** The glass orb's own settings, as `orb` (app/orb3d.js). */ orb3d?: any; browser: any; now: any;

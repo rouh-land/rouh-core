@@ -11,7 +11,7 @@ import { errorFold, notify, techLines } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
 import { ADDR, addrBesideChat } from 'app/address.js';
 import { PB, readAloud, stopPlayback } from 'app/playback.js';
-import { blocksUse, growMarkdown, mdGrowing } from 'app/cardblocks.js';
+import { blocksUse, growMarkdown, intoRouh, mdGrowing, ownNames } from 'app/cardblocks.js';
 import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderBlock, resetCanvas, resetStreamCards, svgEl } from 'app/cards.js';
 import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
@@ -1155,7 +1155,41 @@ function linksAudit() {
   return out;
 }
 blocksUse({ linked: linkMarksSoon });
-/** @type {any} */ (window).RouhLinks = { audit: linksAudit };
+
+/* A link that leaves Rouh has the mark of a box and an arrow after its words, by one rule of app.css that asks only
+   whether it goes to the web in a tab of its own. An address written whole, with one of this Rouh's own names,
+   does that too and leaves nothing, so those names are taken out of it here: the one this page is on at once, the
+   rest when Rouh says them (`ready`). */
+var OUT_OWN = document.createElement('style');
+
+/** @param {string[]} [names] */
+function outMarks(names) {
+  if (names) ownNames(names);
+  var hosts = [location.host].concat(names || []).filter(function (h) { return /^[\w.:-]+$/.test(h); });
+  OUT_OWN.textContent = hosts.map(function (h) {
+    return ['http://', 'https://'].map(function (s) {
+      return 'a[href="' + s + h + '"],a[href^="' + s + h + '/"],a[href^="' + s + h + ':"],a[href^="' + s + h + '?"],a[href^="' + s + h + '#"]';
+    }).join(',');
+  }).join(',') + '{--out-mark:none}';
+  if (!OUT_OWN.parentNode) document.head.appendChild(OUT_OWN);
+}
+outMarks();
+
+/** Every link on the screen that leaves Rouh with no mark saying so, or has the mark and stays in Rouh:
+ * asked by the screen check, as `linksAudit` is. @returns {string[]} */
+function outAudit() {
+  /** @type {string[]} */
+  var out = [];
+  document.querySelectorAll('.b-text a[href], .b-link a[href], .nt-md a[href], .rd-md a[href], .memory-md a[href], .sources-list a[href], a.hd-link[href]').forEach(function (n) {
+    var a = /** @type {HTMLAnchorElement} */ (n);
+    if (!a.getClientRects().length || a.closest('sup') || a.querySelector('img, svg')) return;
+    var at = getComputedStyle(a, '::after'), marked = at.content !== 'none' && at.display !== 'none' && /Rouh out/.test(at.fontFamily);
+    var leaves = a.target === '_blank' && /^(?:https?|mailto):/.test(a.getAttribute('href') || '') && !intoRouh(a.getAttribute('href') || '');
+    if (marked !== leaves) out.push((a.textContent || '').trim().slice(0, 60) + (leaves ? ' leaves Rouh with no mark' : ' stays in Rouh and has the mark'));
+  });
+  return out;
+}
+/** @type {any} */ (window).RouhLinks = { audit: function () { return linksAudit().concat(outAudit()); } };
 
 /** @param {import('./protocol').FromServer<'link_refs'>} m */
 function onLinkRefs(m) {
@@ -4443,7 +4477,7 @@ function onToolEnd(m) {
   scrollDown();
 }
 
-export { headClear, markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerOn, branchFocus, onLinkRefs, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
+export { headClear, outMarks, markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerOn, branchFocus, onLinkRefs, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, dropPartial, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,

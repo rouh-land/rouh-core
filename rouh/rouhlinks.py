@@ -132,6 +132,15 @@ def names(cfg) -> list[str]:
     return sorted(out)
 
 
+def unmarked(cfg) -> str:
+    """The style that keeps the mark of a link leaving Rouh off a link to one of its own names, for a page
+    drawn whole here (a task's); Rouh's own page writes the same for itself (`outMarks` in transcript.js)."""
+    said = [f'a[href^="{scheme}://{h}{end}"]' for h in names(cfg) if re.fullmatch(r"[\w.-]+", h)
+            for scheme in ("http", "https") for end in ("/", ":", "?", "#")]
+    said += [f'a[href="{scheme}://{h}"]' for h in names(cfg) if re.fullmatch(r"[\w.-]+", h) for scheme in ("http", "https")]
+    return ",".join(said) + "{--out-mark:none}" if said else ""
+
+
 def blocked(cfg) -> list[str]:
     """What web_fetch is told never to fetch: Rouh's own names (`tools.py`)."""
     return [h for h in names(cfg) if not h.startswith("www.")]

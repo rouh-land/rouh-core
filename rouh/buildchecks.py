@@ -479,12 +479,13 @@ def active_rows(c: Ctx) -> str:
 
 def own_links(c: Ctx) -> str:
     """A link into Rouh carries its task's number and icon (`python -m rouh.link_guard`): the owner, 30 December
-    2026, "again, internal links are missing their tasks, their numbers, their icons"."""
+    2026, "again, internal links are missing their tasks, their numbers, their icons". One that leaves Rouh
+    carries the mark that says it opens in the browser."""
     return _python(c, need="rouh/link_guard.py", paths=("rouh/link_guard.py", "rouh/static"),
                    specs=("rouh/__init__.py", "rouh/link_guard.py", "rouh/static"),
                    module="rouh.link_guard", doing="checking that links into Rouh carry their task",
                    ok="links into Rouh",
-                   bad="Nothing was pushed: a link into Rouh would lose its task's number and icon "
+                   bad="Nothing was pushed: a link would lose its task's number and icon, or the mark that it opens in the browser "
                        "(python -m rouh.link_guard): {last}. The first: {first}", flag="links=false")
 
 
