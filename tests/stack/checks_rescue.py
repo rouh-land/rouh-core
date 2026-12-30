@@ -181,7 +181,10 @@ def rescue_screen(s: Stack) -> None:
         _change(s, f"sed -i '1i throw new Error(\"the stack test broke this screen\");' {APP}", "A change that blacks the screen out")
         s.on_newest()
         pg.goto(s.url + "/", timeout=60000)
-        pg.wait_for_selector("#rouhDead a", timeout=60000)
+        # Seconds when every file arrives. Where one never does (29 December 2026, a style sheet asked for as Rouh
+        # had just started again), the page waits a minute, opens itself again once, and only then says it is dead
+        # (`index.html`, LONGEST): the longest it may take, so the longest this waits.
+        pg.wait_for_selector("#rouhDead a", timeout=135000)
         pg.screenshot(path=str(s.out / "rescue-dead-screen.png"))
         pg.click("#rouhDead a")
         words = pg.inner_text("main")

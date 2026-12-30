@@ -750,6 +750,50 @@ def _defined(body: dict) -> str:
     return a_cluster_naming(body) if is_cluster_naming(body) else a_definition(body)
 
 
+# --------------------------------------------------------------------------
+# Standing in for any other structured answer: memory's readings (`rouh/synapse/ai.py`).
+# --------------------------------------------------------------------------
+#
+# Since 28 December 2026 memory asks Haiku first. A request for JSON in a shape that is no errand above is
+# answered as the stand-in for OpenAI answers one (`fake_openai_answers.shaped_answer`): the shape with
+# nothing found in the words. In plain words it was no answer, so every reading of memory failed here.
+
+SHAPED_FILE = "shaped-"
+#: How a schema too large for the API to hold is said in the instructions instead (`ai._with_schema`).
+SHAPE_IN_WORDS = "held to this JSON schema:\n"
+
+
+def asked_shape(body: dict) -> dict | None:
+    """The JSON schema the answer was asked to be in, or None."""
+    fmt = (body.get("output_config") or {}).get("format") or {}
+    if fmt.get("type") == "json_schema":
+        return fmt.get("schema") or {}
+    system = body.get("system") or ""
+    if not isinstance(system, str):
+        system = "".join(b.get("text") or "" for b in system if isinstance(b, dict))
+    if SHAPE_IN_WORDS not in system:
+        return None
+    return json.loads(system.rsplit(SHAPE_IN_WORDS, 1)[1])
+
+
+def is_shaped(body: dict) -> bool:
+    return asked_shape(body) is not None
+
+
+def nothing_found(schema: dict):
+    """The smallest value a schema takes: its strings and lists empty, its choices at their first."""
+    if schema.get("enum"):
+        return schema["enum"][0]
+    kind = schema.get("type")
+    if kind == "object":
+        return {key: nothing_found(one) for key, one in (schema.get("properties") or {}).items()}
+    return {"string": "", "array": [], "boolean": False, "integer": 0, "number": 0}.get(kind)
+
+
+def a_shaped_answer(body: dict) -> str:
+    return json.dumps(nothing_found(asked_shape(body) or {}))
+
+
 #: Every errand, in the order they are asked. The first that matches gives the recorded request its
 #: name and the reply its words, so the order is behaviour.
 ERRANDS = (
@@ -793,6 +837,7 @@ ERRANDS = (
     Errand(is_recall_pick, RECALL_PICK_FILE, a_recall_pick, _recall_wait),   # `rouh/synapse/autorecall.py`
     Errand(is_defining, DEFINE_FILE, _defined, _define_wait),                # `rouh/definitions.py`
     Errand(is_cluster_naming, CLUSTER_FILE, a_cluster_naming),               # `rouh/controlroom.py`
+    Errand(is_shaped, SHAPED_FILE, a_shaped_answer),                         # last: any other JSON asked for
 )
 
 

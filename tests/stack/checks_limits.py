@@ -276,6 +276,29 @@ LIMIT.update({"one.deploy-keeps-runs": 480})
 
 
 def _bump_core(s: Stack) -> None:
+    """The protected core's signal for the core moved, until the core has taken it. The guard writes this file
+    itself, from its own record, whenever it notes something (a screen that opened, say), and that may take this
+    check's mark away before the core's next look, three seconds apart: then it is moved again."""
+    for _ in range(4):
+        began = time.time()
+        _move_core(s)
+        while time.time() < began + 6:
+            # Taking it, the core asks Rouh to finish its answers, and writes the wait down when it is over
+            # (guard/rouh_guard/deploywait.py). While its container starts again there is nothing to read.
+            r = s.run("core", "cat /data/rouh/deploy-wait/ask.json; echo; tail -n 1 /data/rouh/deploy-wait/waits.log")
+            if r.returncode and "No such file" not in r.stderr:
+                return
+            for line in r.stdout.splitlines():
+                try:
+                    if float(json.loads(line).get("at") or 0) >= began:
+                        return
+                except (ValueError, AttributeError):
+                    pass
+            time.sleep(0.5)
+    raise Failed(f"the core never took its signal; its log: {s.logs('core', 30)[-800:]}")
+
+
+def _move_core(s: Stack) -> None:
     r = s.run("guard", """python3 - <<'PY'
 import json, os
 p = os.path.join(os.environ.get("ROUH_GUARD_SIGNAL", "/run/guard-signal"), "state.json")

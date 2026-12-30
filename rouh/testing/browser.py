@@ -209,12 +209,12 @@ class Live:
         must not be handed one; the prefix each is written under is how they
         are told apart on disk (`fake_model.TITLE_FILE`, `FILING_FILE`).
         """
-        from .fake_model import FILING_FILE, PASS_FILE, REVISE_FILE, TITLE_FILE, TRIAGE_FILE
+        from .fake_model import FILING_FILE, PASS_FILE, REVISE_FILE, SHAPED_FILE, TITLE_FILE, TRIAGE_FILE
 
         # Luna's requests are not Anthropic's turns either: they are read
         # with `luna_requests`, and a test asking for "the last request" to
         # Claude is never handed one of them.
-        errands = (TITLE_FILE, FILING_FILE, TRIAGE_FILE, PASS_FILE, REVISE_FILE, LUNA_FILE)
+        errands = (TITLE_FILE, FILING_FILE, TRIAGE_FILE, PASS_FILE, REVISE_FILE, SHAPED_FILE, LUNA_FILE)
         out = []
         for name in sorted(os.listdir(self.requests_dir)):
             if lead:

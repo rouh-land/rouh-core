@@ -158,6 +158,28 @@ check("page.decisions")(opens("/decisions", "/api/decisions", "open", "history",
 
 # --- the morning brief, receipts, the control room -------------------------------------------------
 
+def brief_read(s: Stack, limit: float = 180) -> dict:
+    """The brief as its page asks for it (`rouh/static/briefpage.js`, `liveLoad`), once nothing of it is being
+    read: since 29 December 2026 its live parts are read beside the page's answer, not before it
+    (`rouh/brief_live.py`)."""
+    end = time.time() + limit
+    while True:
+        got = api(s, "/api/brief?live=1", "brief")
+        if not got.get("reading"):
+            expect(not got.get("pending"), f"the brief stopped reading with these parts never read: {got.get('pending')}")
+            return got.get("brief") or {}
+        expect(time.time() < end, f"the brief was still being read after {int(limit)} s: {got.get('pending')}")
+        time.sleep(1)
+
+
+def brief_updated(s: Stack) -> dict:
+    """The brief after Update is pressed, whole. A reading already going when it is pressed began before what the
+    check has just set up, so that one is let end first."""
+    brief_read(s)
+    expect(post(s, "/api/brief/make", {}).get("brief"), "Update made no brief")
+    return brief_read(s)
+
+
 @check("page.brief")
 def brief_page(s: Stack) -> None:
     """The morning brief, made now as Make it now makes it, and its settings."""
@@ -1712,8 +1734,7 @@ def comments_by(s: Stack) -> None:
 def new_comments(s: Stack) -> None:
     """The brief's line of new comments on the documents the tasks link, as the brief is made."""
     _task_doc(s)
-    got = post(s, "/api/brief/make", {})
-    said = json.dumps((got.get("brief") or {}).get("new_comments"))
+    said = json.dumps(brief_updated(s).get("new_comments"))
     expect("shorten the intro" in said, f"the brief's new comments: {said[:400]}")
 
 
@@ -1764,8 +1785,7 @@ def talk_deck(s: Stack) -> None:
     """The brief's line for a deck named with today's or tomorrow's date: the slide with no notes
     and the comment nobody answered."""
     _decks(s)
-    got = post(s, "/api/brief/make", {})
-    said = json.dumps((got.get("brief") or {}).get("talk_deck"))
+    said = json.dumps(brief_updated(s).get("talk_deck"))
     expect("Stack talk" in said and "which year the 43%" in said and '"no_notes": [3]' in said,
            f"the brief's deck for a talk: {said[:500]}")
 
@@ -2012,8 +2032,7 @@ def task_dates(s: Stack) -> None:
                          f"p = Path(config.assistant_repo) / {rel!r} / 'AGENTS.md'\n"
                          f"p.write_text({notes!r}, encoding='utf-8')\nprint('wrote', p.is_file())")
         expect("wrote True" in out, f"the task's notes could not be written: {out[-300:]}")
-        got = post(s, "/api/brief/make", {})
-        said = (got.get("brief") or {}).get("task_dates") or {}
+        said = brief_updated(s).get("task_dates") or {}
         mine = [i for i in said.get("items") or [] if "stack policy" in i.get("words", "")]
         if mine:
             break

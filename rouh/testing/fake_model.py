@@ -99,7 +99,7 @@ from .fake_model_errands import (  # noqa: F401
     PHONE_FILE, PHONE_SLOW_S, is_phone, a_phone_answer, TITLING, TITLING_FILE, is_titling, a_reminder_title,
     HEARTBEAT_CHECKING, HEARTBEAT_CHECK_FILE, is_heartbeat_checking, a_heartbeat_check, RECALL_PICK,
     RECALL_PICK_FILE, RECALL_SLOW, RECALL_SLOW_S, is_recall_pick, a_recall_pick, CLUSTER_NAMING,
-    CLUSTER_FILE, is_cluster_naming, a_cluster_naming, REVISING, REVISE_FILE, is_revising, a_revision,
+    CLUSTER_FILE, is_cluster_naming, a_cluster_naming, SHAPED_FILE, is_shaped, a_shaped_answer, REVISING, REVISE_FILE, is_revising, a_revision,
     SPLITTING, SPLIT_FILE, is_splitting, a_split, BRIEF_WORLD, BRIEF_AI, BRIEF_HISTORY, BRIEF_SLACK,
     BRIEF_FILE, is_briefing, a_slack_reading, a_history_pick, a_brief_part, errands_in,
 )
