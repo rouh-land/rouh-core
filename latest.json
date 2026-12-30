@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 134,
-  "reply_seconds": 198,
-  "reply": "440",
+  "install_seconds": 128,
+  "reply_seconds": 195,
+  "reply": "610",
   "enter_pressed": 1,
-  "cost_usd": 0.074117,
-  "month_usd": 1.842769,
+  "cost_usd": 0.069907,
+  "month_usd": 1.912676,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -26,8 +26,8 @@
       "status": "ok",
       "http_status": 200,
       "read": 197,
-      "wrote": 11,
-      "usd": 0.000252
+      "wrote": 10,
+      "usd": 0.000247
     },
     {
       "purpose": "synapse_message_seeds",
@@ -46,6 +46,15 @@
       "read": 1068,
       "wrote": 30,
       "usd": 0.001218
+    },
+    {
+      "purpose": "brief_world",
+      "model": "claude-haiku-4-5",
+      "status": "ok",
+      "http_status": 200,
+      "read": 1466,
+      "wrote": 20,
+      "usd": 0.001566
     },
     {
       "purpose": "synapse_embed_passages",
@@ -71,33 +80,15 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 467,
-      "usd": 0.006378
-    },
-    {
-      "purpose": "brief_world",
-      "model": "claude-haiku-4-5",
-      "status": "ok",
-      "http_status": 200,
-      "read": 1232,
-      "wrote": 249,
-      "usd": 0.002477
+      "wrote": 456,
+      "usd": 0.006323
     },
     {
       "purpose": "synapse_embed_xray",
       "model": "voyage-4-nano",
       "status": "ok",
       "http_status": 200,
-      "read": 40,
-      "wrote": 0,
-      "usd": 0
-    },
-    {
-      "purpose": "synapse_embed_passages",
-      "model": "voyage-4-nano",
-      "status": "ok",
-      "http_status": 200,
-      "read": 11,
+      "read": 61,
       "wrote": 0,
       "usd": 0
     },
@@ -106,32 +97,32 @@
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 324,
-      "wrote": 30,
-      "usd": 0.000474
+      "read": 326,
+      "wrote": 28,
+      "usd": 0.000466
     },
     {
       "purpose": "chat, by Claude Code",
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47774,
-      "wrote": 714,
-      "usd": 0.063285
+      "read": 47813,
+      "wrote": 58,
+      "usd": 0.06005375
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 226,
+  "seconds": 228,
   "steps": [
     {
       "name": "Start the installer",
       "ok": true,
-      "seconds": 1
+      "seconds": 2
     },
     {
       "name": "Check the server",
       "ok": true,
-      "seconds": 1
+      "seconds": 2
     },
     {
       "name": "Install what is missing",
@@ -146,7 +137,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 26
+      "seconds": 23
     },
     {
       "name": "Get the updater",
@@ -161,7 +152,7 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 97
+      "seconds": 92
     },
     {
       "name": "Setup opens",
@@ -181,7 +172,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 16
+      "seconds": 11
     },
     {
       "name": "Your details are taken",
@@ -201,7 +192,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 5
+      "seconds": 6
     },
     {
       "name": "The question about a plan",
@@ -216,23 +207,23 @@
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 32
+      "seconds": 36
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 6
+      "seconds": 7
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
-  "base": "1.0.31",
-  "release": "20261227083207",
+  "base": "1.0.32",
+  "release": "20261229224848",
   "commit": "ed05ae32d5",
   "v": 1,
   "result": "success",
   "why": "nightly",
-  "at": "2026-12-29T08:54:09Z",
+  "at": "2026-12-30T08:35:14Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52484721919"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52712044909"
 }
