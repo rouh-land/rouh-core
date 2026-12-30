@@ -432,6 +432,13 @@ NUMBERS: tuple[Number, ...] = (
       20000, 100, "Answer correctness against cost", starting=False),
     N("pack_passages_per_item", "Traversal", "Passages from a long item", 2, "D46", "int", 0, 10, 1,
       "Answer correctness against cost", starting=False),
+    N("pack_match", "Traversal", "What is handed: weight of the match with the question's words", 0.0, "D46", "float",
+      0.0, 1.0, 0.1, "Questions wholly right, and recall of the gold in what is handed", starting=False,
+      note="Above 0, a pack fitted to handed_tokens takes its items by this much of how well each one's best passage "
+           "matches the question (its meaning, and the question's words weighted by how rare each is) and the rest "
+           "of the walk's score, and picks a long item's passages the same way. At 0 the walk's score alone decides, "
+           "and a passage is picked by its meaning plus how often it holds any word of the question, \"the\" and "
+           "\"what\" as much as a name. Built on 30 December 2026 (attempt 110)."),
     N("handed_tokens", "Traversal", "What a model calling synapse_query is handed, at most, tokens", 8000, "D46",
       "int", 0, 50000, 500, "Recall of the gold in what is handed against its tokens", starting=False,
       note="The whole text a model reading the result is handed, counted as that model counts it (about 2.5 "

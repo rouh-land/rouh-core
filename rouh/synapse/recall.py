@@ -34,7 +34,7 @@ from . import ai, datasets, db, mapping, people, personrefs, search, taskrefs, t
 from .db import Json
 from .recall_pack import (  # noqa: F401 - run's own, and names of this module's before they moved
     ABOUT_SOURCES, BARE_CHARS, FIT_SPARE, NEWER_FROM_TOP, NEWER_MOST, NOT_READ, SIDECAR, SOURCE_LIST,
-    _fitted, _newer_items, _without_replaced, as_of_pack, build_pack, owner_breaks_ties, own_words,
+    _fitted, _newer_items, _without_replaced, as_of_pack, build_pack, owner_breaks_ties, own_words, word_weights,
     wholly_replaced, with_evidence)
 from .recall_ranking import (  # noqa: F401 - the same
     _asked_about, _boost_ids, _by_rank, _context_seeds, _mmr, _named_people, _seed_rerank, _silo_first,
@@ -339,7 +339,9 @@ def run(ds: dict, question: str, *, asker: str | None = None, context_item_id: s
                 theirs = [r for r in rules_in_play(ds, asker, ctx, [g["id"] for g in gathered]) if not r["account"]]
                 fit = max(1, int(s.handed_tokens) - HANDED_HEAD - sum(tx.handed(_rule_line(99, r)) + 1 for r in theirs))
             pack = build_pack(ds, gathered, walked["titles"], s=s, query=search_query, qvec=qvec,
-                              qmodel=qmodel, asker=asker, fit=fit, as_of=as_of, history=history)
+                              qmodel=qmodel, asker=asker, fit=fit, as_of=as_of, history=history,
+                              weights=word_weights(found.get("lexemes"), int(found.get("n_passages") or 0))
+                              if float(s.get("pack_match", 0.0) or 0.0) > 0 else None)
             st.data.update({"items": len(pack["items"]), "tokens": pack["tokens"], "handed": pack["handed"],
                             "fit": fit or None, "text": pack["text"], "left_out": left_out})
             if fit:

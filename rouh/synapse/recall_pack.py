@@ -10,9 +10,61 @@ import re
 from . import ai, datasets, db, search, text as tx
 from .walk import facts_of
 
+#: The question's words a passage is matched by, at most: its rarest.
+MATCH_WORDS = 16
+
+
+def word_weights(terms: list[dict] | None, n_passages: int) -> list[dict]:
+    """The question's rarest lexemes that some passage holds, each with its share of the question: its idf over
+    the sum of theirs, so "the" and "what" weigh next to nothing and a passage holding them all scores 1."""
+    held = sorted((t for t in terms or [] if int(t["df"]) > 0), key=lambda t: (int(t["df"]), t["lexeme"]))[:MATCH_WORDS]
+    idfs = [search.idf(int(t["df"]), n_passages) for t in held]
+    total = sum(idfs)
+    return [{"lexeme": t["lexeme"], "weight": w / total} for t, w in zip(held, idfs)] if total > 0 else []
+
+
+#: How well a passage `p` matches the question, 0 to 2: its closeness in meaning, scaled as the walk scales it
+#: (`walk.relevance_of_cos`), and the share of the question's words it holds (`word_weights`).
+_MATCH = ("(coalesce(CASE WHEN %s::halfvec IS NOT NULL AND p.vec IS NOT NULL AND p.embed_model = ANY(%s) THEN "
+          "  greatest(0, least(1, (1 - (p.vec <=> %s::halfvec) - %s) / %s)) END, 0) "
+          " + (SELECT coalesce(sum(t.w), 0) FROM unnest(%s::tsquery[], %s::float8[]) AS t(q, w) WHERE p.words @@ t.q))")
+
+
+def _match_params(s, qvec, qmodel: str | None, weights: list[dict]) -> tuple:
+    v = db.vec(qvec) if qvec is not None else None
+    lo = float(s.r_low)
+    return (v, list(ai.space(qmodel or "")), v, lo, max(1e-6, float(s.r_high) - lo),
+            [search.tsquery_term(w["lexeme"]) for w in weights], [w["weight"] for w in weights])
+
+
+def by_match(ds: dict, gathered: list[dict], s, qvec, qmodel: str | None, weights: list[dict]) -> list[dict]:
+    """The walk's items, scored for the pack by how well their best passage matches the question as well as by
+    the walk (`pack_match`, attempt 110). The walk's own score is mostly an item's class, its age and how it was
+    reached, which is right for where to look next and less so for what to show. Junk, and what is superseded,
+    replaced or expired, stays marked down."""
+    share = float(s.get("pack_match", 0.0) or 0.0)
+    if share <= 0 or len(gathered) < 2:
+        return gathered
+    got = {r["item_id"]: float(r["match"]) for r in db.rows(
+        "SELECT p.item_id, max(" + _MATCH + ") AS match FROM synapse.passage p "
+        "WHERE p.dataset_id = ANY(synapse.scope(%s)) AND p.item_id = ANY(%s::uuid[]) GROUP BY p.item_id",
+        (*_match_params(s, qvec, qmodel, weights), ds["id"], [g["id"] for g in gathered]))}
+
+    def match(g) -> float:
+        why = g.get("prior") or {}
+        down = min(1.0, float(why.get("tier_prior", 1.0)) / max(1e-6, float(s.prior_normal)))
+        for k in ("superseded", "replaced_by_dreaming", "expired"):
+            down *= float(why.get(k, 1.0))
+        return got.get(g["id"], 0.0) * down
+
+    top, best = max(g["score"] for g in gathered), max(match(g) for g in gathered)
+    if best <= 0:
+        return gathered
+    return [dict(g, score=(1 - share) * g["score"] + share * top * match(g) / best) for g in gathered]
+
 
 def own_words(ds: dict, gathered: list[dict], facts: dict, s, query: str = "", qvec=None,
-              qmodel: str | None = None) -> dict[str, str]:
+              qmodel: str | None = None, weights: list[dict] | None = None) -> dict[str, str]:
     """Each pack item's own words, under its X-ray lines (D46, revised 4 October 2026).
 
     The X-ray keeps the gist and the claims, never an exact link, ID, card number,
@@ -21,7 +73,9 @@ def own_words(ds: dict, gathered: list[dict], facts: dict, s, query: str = "", q
     lasts: a short item whole, a long one's passages that best match the question
     (meaning and words). An item with no claims already shows its text, so it only
     gets more of it. A meeting's transcript is passages of their own beside its
-    text (`meetings.py`): its best ones come under its words, however short they are."""
+    text (`meetings.py`): its best ones come under its words, however short they are.
+    `weights` (`word_weights`), when given, picks the passages by the question's words weighted by how rare
+    each is; without it every "the" of the question counts as much as a name."""
     budget = int(s.pack_words_tokens)
     short = int(s.pack_words_short_chars)
     per_item = int(s.pack_passages_per_item)
@@ -33,7 +87,15 @@ def own_words(ds: dict, gathered: list[dict], facts: dict, s, query: str = "", q
         "FROM synapse.item WHERE dataset_id = ANY(synapse.scope(%s)) AND id = ANY(%s::uuid[])", (short, ds["id"], ids))}
     long_ids = [i for i in ids if (raws.get(i) or {}).get("n", 0) > short or (raws.get(i) or {}).get("kind") == "meeting"]
     best: dict[str, list[dict]] = {}
-    if long_ids and per_item > 0:
+    if long_ids and per_item > 0 and weights is not None:
+        for r in db.rows(
+                "SELECT * FROM (SELECT m.*, row_number() OVER (PARTITION BY item_id, part ORDER BY score DESC, seq) AS nth "
+                " FROM (SELECT p.item_id, p.part, p.seq, p.text, " + _MATCH + " AS score FROM synapse.passage p "
+                "  WHERE p.dataset_id = ANY(synapse.scope(%s)) AND p.item_id = ANY(%s::uuid[]) AND NOT p.from_xray) m) n "
+                "WHERE nth <= %s ORDER BY item_id, score DESC",
+                (*_match_params(s, qvec, qmodel, weights), ds["id"], long_ids, per_item)):
+            best.setdefault(r["item_id"], []).append(r)
+    elif long_ids and per_item > 0:
         v = db.vec(qvec) if qvec is not None else None
         got = db.rows(
             "WITH q AS (SELECT CASE WHEN numnode(plainto_tsquery('english', %s) || plainto_tsquery('simple', %s)) > 0 "
@@ -313,7 +375,7 @@ def owner_breaks_ties(ds: dict, gathered: list[dict]) -> list[dict]:
 
 def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, s=None, query: str = "",
                qvec=None, qmodel: str | None = None, asker: str | None = None, fit: int = 0,
-               as_of=None, history: bool = False) -> dict:
+               as_of=None, history: bool = False, weights: list[dict] | None = None) -> dict:
     """D46: grouped by how each item was reached, open asks and promises first.
 
     A night of dreaming's notes are read for the asker (D86, `dreaming.annotate`): a claim replaced by an item
@@ -321,10 +383,15 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
     closed ask is never under OPEN ASKS AND PROMISES; a duplicate kept as an alias is left out when its
     canonical item is in the pack. `fit`, when given, is the most handed tokens the pack's text may come to
     (`_fitted`): the best-scored items, some without their own words or with only their first claims, and
-    none cut in the middle."""
+    none cut in the middle. `weights` (`word_weights`), when given with `fit`, chooses what goes in, and which
+    passages of it, by how well the words match the question too (`by_match`)."""
     from . import dreaming
 
     principals = search.readers_for(asker) if asker else None
+    if not fit or s is None:
+        weights = None
+    if weights is not None:
+        gathered = by_match(ds, gathered, s, qvec, qmodel, weights)
     facts = facts_of(ds["id"], [g["id"] for g in gathered])
     dreaming.annotate(ds["id"], facts, principals)
     if as_of is not None:
@@ -350,7 +417,7 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
         # question about the past.
         gathered = [g for g in gathered if not tx.item_expired(facts.get(g["id"]) or {})]
     gathered = owner_breaks_ties(ds, gathered)
-    words = own_words(ds, gathered, facts, s, query, qvec, qmodel) if s is not None else {}
+    words = own_words(ds, gathered, facts, s, query, qvec, qmodel, weights) if s is not None else {}
 
     first_claims = int(getattr(s, "handed_first_claims", 0) or 0) if s is not None else 0
 
