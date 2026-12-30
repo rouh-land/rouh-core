@@ -862,7 +862,7 @@ def describe() -> dict:
         return {"on": False, "human": "This Rouh does not repair Rouh's shared code by itself: it gets repairs as new versions.", "problems": []}
     state = load()
     now_open = [p for p in (state.get("problems") or {}).values() if p.get("state") != "closed"]
-    return {"on": True, "looked_at": state.get("looked_at"), "human": report(now_open),
+    return {"on": True, "looked_at": state.get("looked_at"), "human": report(now_open) if state.get("looked_at") else "Rouh has not looked for anything broken yet; it does a few minutes after it starts.",
             "problems": [{"key": p["key"], "state": p["state"], "what": p.get("what"),
                           "runs": [t.get("run") for t in p.get("tries") or []]} for p in now_open]}
 

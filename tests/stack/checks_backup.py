@@ -452,3 +452,62 @@ def jobs_watched(s: Stack) -> None:
     expect("not a run of the nightly memory test" in said, f"a run that is not the Synapse night's own is told its figures: {said[-300:]}")
     health = s.manage("import json\nfrom rouh import tools\nprint(json.dumps(tools.server_health().get('scheduled_jobs')))")
     expect('"human"' in health, f"server_health has no scheduled_jobs section: {health[-300:]}")
+
+
+#: One failed test on main and the release it holds up, played through Rouh's own watch with GitHub, the
+#: job's start and the notices stood in for: nothing is started and nobody is told anything here.
+_REPAIR = """
+import asyncio, json, os, tempfile, types
+from rouh import base_patches, code_release, notices, owner, self_repair as sr
+now = 1800000000.0
+runs, started, told, ended, held = [], [], [], {}, {"since": now, "waiting": 1, "said": "", "release": "r"}
+released = {"commit": "r", "at": now - 90000}
+def ran(n, how, at):
+    runs.insert(0, {"id": str(n), "file": "main-tests.yml", "name": "Tests on main", "status": "completed",
+                    "conclusion": how, "commit": f"c{n}", "at": at, "done_at": at + 900, "url": ""})
+async def start(**k):
+    started.append(k)
+    return {"id": f"run{len(started)}"}
+async def notify(**k):
+    told.append(k["title"])
+path = tempfile.mkdtemp() + "/repair.json"
+sr._path, sr.on, sr.hooks.start, notices.notify = (lambda: path), (lambda: True), start, notify
+sr.read_runs = lambda: list(runs)
+sr.read_failure = lambda i: {"checks": {"gene.example": "it broke"}, "steps": [], "money": False}
+sr._someone_on, sr._run_now, sr.look_base, sr.look_jobs = (lambda p: ""), (lambda i: ended.get(i, ("running", 0, "", 0))), (lambda: []), (lambda: [])
+code_release._state, code_release.held_back = (lambda: {"released": released}), (lambda now=None, most=None: held)
+owner.say = lambda text, who=None: text
+who = types.SimpleNamespace(user_id="1", org_id="o")
+async def main():
+    ran(1, "success", now - 9000); ran(2, "failure", now - 1500)
+    await sr.tick(who, now)
+    once = len(started)
+    ran(3, "failure", now - 100)
+    await asyncio.gather(*(sr.tick(who, now + 1200) for _ in range(4)))
+    ran(4, "failure", now + 1300)
+    await sr.tick(who, now + 3000)
+    during = [len(started), list(told)]
+    ended["run1"] = ("done", now + 3600, "repaired", 0)
+    ran(5, "success", now + 3700)
+    held.clear(); released.update(commit="n", at=now + 5000)
+    for later in (5400, 6600, 7800):
+        await sr.tick(who, now + later)
+    print("REPAIR " + json.dumps({"once": once, "during": during, "end": [len(started), told], "preset": started[0]["preset"]}))
+asyncio.run(main())
+"""
+
+
+@check("jobs.repaired")
+def jobs_repaired(s: Stack) -> None:
+    """A failing test on main starts one repair job by itself, however many notice it, and the owner is told
+    when it starts and when a new version is out (rouh/self_repair.py)."""
+    out = s.manage(_REPAIR)
+    lines = [x for x in out.splitlines() if x.startswith("REPAIR ")]
+    expect(lines, f"the repair was not played through: {out[-400:]}")
+    got = json.loads(lines[-1][7:])
+    expect(got["once"] == 0, "a test that failed only once started a repair")
+    expect(got["during"][0] == 1 and len(got["during"][1]) == 1, f"not one repair and one notice while main kept failing: {got}")
+    expect(got["end"][0] == 1 and len(got["end"][1]) == 2 and got["end"][1][1].startswith("Repaired"), f"it did not end as repaired, told once: {got}")
+    expect(got["preset"] == "improve_myself", f"the repair is not an ordinary job on Rouh's code: {got['preset']}")
+    health = s.manage("import json\nfrom rouh import tools\nprint(json.dumps(tools.server_health().get('repairs')))")
+    expect('"on": false' in health, f"a Rouh that makes no releases repairs shared code by itself: {health[-300:]}")

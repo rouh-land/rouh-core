@@ -107,7 +107,7 @@ for l in leaks:
                  "path": path, "line": l.get("StartLine"), "library": bool(re.match(allowed, path))})
 for line in open(priv_f).read().splitlines():
     path, _, rest = line.partition(":")
-    rows.append({"image": image, "platform": platform, "layer": int(n), "kind": "private", "rule": rest.split(":", 1)[-1][:60],
+    rows.append({"image": image, "platform": platform, "layer": int(n), "kind": "private", "rule": "a private name",  # never the words: this report is public
                  "path": path, "line": rest.split(":", 1)[0], "library": bool(re.match(allowed, path))})
 json.dump(rows, open(allp, "w"))
 PY
