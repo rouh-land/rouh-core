@@ -16,7 +16,7 @@ import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderB
 import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, keysHintPaint, sendKeys } from 'app/chats.js';
-import { narrow, replyPickSend, screenHeight } from 'app/controls.js';
+import { replyPickSend, screenHeight } from 'app/controls.js';
 import { chiefFolds, chiefFrom, chiefNode, chiefSent } from 'app/chief.js';
 import { drawTurnFiles, isDrawn } from 'app/attachments.js';
 import { callSay, liveAsked, liveClear, liveSay, stepsCalled, stepsFit, stepsOver, stepsRead, stepsSaid, stepsTaken, stepsUnsaid } from 'app/steps.js';
@@ -316,7 +316,7 @@ function onTranscriptScroll() {
   // Back on the screen with the place it had dropped: that is not the
   // reader going up to the top, and it is put back first (`keepEnd`).
   if (unseen) { keepEnd(); return; }
-  // An arrow's own move to a message (`mineGlide`): neither the reader's hand nor
+  // An arrow's own move to one of the person's messages (`mineGlide`): neither the reader's hand nor
   // the end of the conversation reached.
   if (MINE.on) {
     lastTop = t.scrollTop;
@@ -3937,11 +3937,12 @@ function updateJump() {
   mineSoon();
 }
 
-/* The two arrows at the right wall of a phone's chat (Petar, 27 December 2026): up to the beginning of the
-   message being read, then of the one before it, and down to the next one. Every message counts, the person's
-   and Rouh's alike ("jump with mine or your messages, not only my messages", 28 December 2026; until then it
-   was the person's alone, which the names here still say). Where there is none that way the arrow goes and its place is kept, so the other never moves
-   (app.css `.mine-jump`; a desk has Alt and the arrows, between the person's own, `my_jumps` in app/new_here.js).
+/* The two arrows at the right wall of the chat, at every width (Petar, 27 December 2026; on an iPad and a desk since
+   30 December): up to the beginning of the person's own message before what is being read, which from a reply is the
+   message it answers, and down to their next one. Only their own: they stopped at Rouh's too for two days, and he took
+   that back ("Those icons should jump only to my messages", 30 December 2026). Where there is none that way the arrow
+   goes and its place is kept, so the other never moves (app.css `.mine-jump`; Alt and the arrows do the same from a
+   keyboard, `my_jumps` in app/new_here.js).
 
    Everything is measured from one line: where the chat's first message stands at rest, clear of the name and
    the row floating over the top. The move is worked out anew at every frame, because what is above can grow
@@ -3956,11 +3957,11 @@ var MINE_HOLD = 1500;
 //: The least room under the floating head for the two arrows to stand in.
 var MINE_ROOM = 100;
 
-/** Every message on the screen, whoever's, oldest first: not the sign that an answer is on its way. @returns {HTMLElement[]} */
+/** The person's own messages on the screen, oldest first: not a guest's, nor one Mini Me sent. @returns {HTMLElement[]} */
 function mineTurns() {
   var t = $('transcript');
   if (!t) return [];
-  return Array.prototype.filter.call(t.querySelectorAll(':scope > .turn:not(.typing)'),
+  return Array.prototype.filter.call(t.querySelectorAll(':scope > .turn.user:not(.room-guest):not(.cos-auto)'),
     function (/** @type {HTMLElement} */ n) { return n.getBoundingClientRect().height > 0; });
 }
 
@@ -3970,7 +3971,7 @@ function mineLine(t) {
     + (parseFloat(getComputedStyle(t, '::before').height) || 0);
 }
 
-/** The messages before and after what is being read; one read part way is itself the one before. @param {HTMLElement} t */
+/** The person's messages before and after what is being read; one of theirs read part way is itself the one before. @param {HTMLElement} t */
 function mineAround(t) {
   var all = mineTurns(), at = MINE.on && MINE.to ? all.indexOf(MINE.to) : -1;
   if (at >= 0) return { before: all[at - 1] || null, after: all[at + 1] || null };
@@ -3993,7 +3994,7 @@ function mineSoon() {
 
 function minePaint() {
   var box = $('mineJump'), t = $('transcript'), up = $('mineUp'), down = $('mineDown');
-  if (!box || !t || !up || !down || !narrow() || !t.clientHeight) return;
+  if (!box || !t || !up || !down || !t.clientHeight) return;
   var near = mineAround(t);
   // At the very end nothing further down can be brought to the top.
   var on = { up: !!near.before || mineMore(), down: !!near.after && !atBottomOf(t, MINE_SLACK) };
@@ -4023,7 +4024,7 @@ function mineStop() {
   mineSoon();
 }
 
-/** To the beginning of a message, or of the conversation. @param {HTMLElement | null} to */
+/** To the beginning of one of the person's messages, or of the conversation. @param {HTMLElement | null} to */
 function mineGlide(to) {
   var t = $('transcript');
   if (!t) return;
