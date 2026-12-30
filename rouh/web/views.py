@@ -1734,6 +1734,24 @@ def _orb_cornfield(request: HttpRequest) -> bool:
         return False
 
 
+#: How the open orb's branches are drawn, "living" in `rouh/static/orb-branching.json` (30 December
+#: 2026): on for every Rouh, and off in Mutations, Other switches, draws them exactly as before.
+ORB_LIVING = "orb_living_tentacles"
+ORB_LIVING_TITLE = "The orb's tentacles as living growth: clear levels of branching, curling tips and a slow sway"
+
+
+def _orb_switch(request: HttpRequest, name: str, title: str) -> bool:
+    """One of the orb's own switches, on unless its owner turned it off; anything that goes wrong is
+    the orb as it was before the switch."""
+    try:
+        org = getattr(who(request), "org_id", None) or None
+        switches.register(name, title, org_id=org)
+        return switches.on(name, org)
+    except Exception:
+        log.warning("the switch %s could not be read", name, exc_info=True)
+        return False
+
+
 def _release_number() -> str:
     try:
         from rouh import code_update
@@ -1897,6 +1915,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.
         "ORB_CORNFIELD": _orb_cornfield(request),
+        # Its branches in the living shape (`rouh/static/app/orb3d.js`).
+        "ORB_LIVING": _orb_switch(request, ORB_LIVING, ORB_LIVING_TITLE),
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),

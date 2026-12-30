@@ -422,6 +422,7 @@
     document.body.classList.remove('unpaired-on');
     wall.hidden = false;
     useView(d.view);
+    if (orb && orb.living) orb.living(d.living);
     if (orb && orb.settings) orb.settings(d.orb3d || null);
     if (orb && d.tree) orb.tree(d.tree, d.now);
     drawNeeds(d.tree);
