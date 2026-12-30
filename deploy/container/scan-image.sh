@@ -47,6 +47,11 @@ fi
 ALLOWED='^(usr/lib/python3[0-9.]*|usr/local/lib/python3[0-9.]*|opt/venv/lib/python3[0-9.]*/site-packages|usr/local/lib/node_modules|usr/share/doc|usr/lib/node_modules|usr/share/ca-certificates|etc/ssl|usr/share/perl[0-9.]*|usr/lib/[a-z0-9_]+-linux-gnu|var/lib/dpkg|usr/share/(common-licenses|man|locale|i18n))/|^etc/chromium\.d/apikeys$'
 # etc/chromium.d/apikeys is Debian's own: the Google API keys Google assigned to Debian for
 # Chromium, shipped in Debian's public chromium package (dpkg -S says so), not anything of ours.
+# Values a key rule takes for a secret and that are public by design, judged once by a person. Each is
+# named by its whole value, never by its file, so any other key in the same file still fails the scan.
+# These two are the public halves of the keys that sign Rouh's releases (rouh/code_release_keys.json),
+# which every Rouh must hold to check a release; the private halves are in no image.
+PUBLIC='JZmeNpA6P1B8AoNRJaAgCFKTJ2t0eDU5mLtTWYxkmTw= AAAAC3NzaC1lZDI1NTE5AAAAIB+rJqasTbiK06zqF3ChaSO7hQS/RB3RyBB++vSwgRj9'
 
 echo '[]' > "$work/all.json"
 for image in "$@"; do
@@ -93,9 +98,9 @@ PY
       gitleaks dir "$ld" --no-banner --exit-code 0 --report-format json --report-path "$dir/leaks-$n.json" >/dev/null 2>&1 || true
       : > "$dir/private-$n.txt"
       [ -z "$PRIVATE" ] || grep -rnIoE "$PRIVATE" "$ld" 2>/dev/null | sed "s|^$ld/||" | head -200 > "$dir/private-$n.txt" || true
-      python3 - "$work/all.json" "$dir/leaks-$n.json" "$dir/private-$n.txt" "$image" "$platform" "$n" "$ld" "$ALLOWED" <<'PY'
+      python3 - "$work/all.json" "$dir/leaks-$n.json" "$dir/private-$n.txt" "$image" "$platform" "$n" "$ld" "$ALLOWED" "$PUBLIC" <<'PY'
 import json, re, sys
-allp, leaks_f, priv_f, image, platform, n, root, allowed = sys.argv[1:]
+allp, leaks_f, priv_f, image, platform, n, root, allowed, public = sys.argv[1:]
 rows = json.load(open(allp))
 try:
     leaks = json.load(open(leaks_f))
@@ -104,7 +109,8 @@ except Exception:
 for l in leaks:
     path = l.get("File", "").replace(root + "/", "")
     rows.append({"image": image, "platform": platform, "layer": int(n), "kind": "key", "rule": l.get("RuleID"),
-                 "path": path, "line": l.get("StartLine"), "library": bool(re.match(allowed, path))})
+                 "path": path, "line": l.get("StartLine"),
+                 "library": bool(re.match(allowed, path)) or l.get("Secret") in public.split()})
 for line in open(priv_f).read().splitlines():
     path, _, rest = line.partition(":")
     rows.append({"image": image, "platform": platform, "layer": int(n), "kind": "private", "rule": "a private name",  # never the words: this report is public
@@ -136,7 +142,7 @@ else:
     for r in bad[:200]:
         lines.append(f"- {r['image']} {r['platform']} layer {r['layer']}: `{r['path']}`:{r['line']} ({r['kind']}: {r['rule']})")
 if lib:
-    lines += ["", "Inside libraries' own files, by rule:"]
+    lines += ["", "Inside libraries' own files, or public by design (PUBLIC in scan-image.sh), by rule:"]
     for (kind, rule), n in collections.Counter((r["kind"], r["rule"]) for r in lib).most_common(40):
         where = sorted({r["path"].split("/site-packages/")[-1].split("/")[0] if "/site-packages/" in r["path"] else r["path"].split("/")[2] if r["path"].count("/") > 2 else r["path"] for r in lib if (r["kind"], r["rule"]) == (kind, rule)})[:8]
         lines.append(f"- {kind} {rule}: {n}, in {', '.join(where)}")

@@ -87,14 +87,15 @@ jobs:
           SCAN_REQUIRE_PRIVATE: "1"
         run: |
           set -uo pipefail
-          SCAN_DROP_IMAGES=1 deploy/container/scan-image.sh scan ${{ steps.list.outputs.images }}
-          status=$?
+          # GitHub runs a step with bash -e, which would end it at a failing scan, before it says why.
+          status=0
+          SCAN_DROP_IMAGES=1 deploy/container/scan-image.sh scan ${{ steps.list.outputs.images }} || status=$?
           # Of a private name only the place is said: this repository's runs are public.
           [ -f scan/report.md ] && sed -E 's/\(private: .*\)$/(a private name)/; s/^- private .*: ([0-9]+, in )/- private names: \1/' scan/report.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$status" != 0 ]; then
             # An annotation is the only part of a run that can be read without a login: the kinds and the
             # places, never what was found (the report never holds that either).
-            said="$(jq -r '[.[] | select(.library | not) | "\(if .kind == "private" then "a private name" else "a key (\(.rule))" end) in \(.path)"] | unique | .[:12] | join("; ")' scan/report.json 2>/dev/null)"
+            said="$(jq -r '[.[] | select(.library | not) | {image: (.image | sub(".*/"; "")), what: "\(if .kind == "private" then "a private name" else "a key (\(.rule))" end) in \(.path)"}] | group_by(.what) | map("\(.[0].what) (\([.[].image] | unique | join(", ")))") | .[:12] | join("; ")' scan/report.json 2>/dev/null)"
             echo "::error title=Image secrets scan::${said:-The scan stopped before its report (exit $status).}"
           fi
           exit $status
