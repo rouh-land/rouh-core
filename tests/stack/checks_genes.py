@@ -562,7 +562,14 @@ def gene_pool_page(s: Stack) -> None:
     """Evolution, the Gene Pool: what this Rouh has joined, shares and is offered."""
     page(s, "/evolution/pool")
     page(s, "/evolution/pool/outgoing")
-    api(s, "/api/genes/pool", "joined", "mode", "families")
+    api(s, "/api/genes/pool", "joined", "mode", "review", "installed")
+    # The Pool's genes have addresses of their own: forty at a time, and one of them whole.
+    got = api(s, "/api/genes/pool/genes", "rows", "found", "total", "next", "newer", "matches")
+    expect(len(got["rows"]) == min(got["found"], 40) and got["found"] == got["total"],
+           f"the Pool's first page: {len(got['rows'])} rows, {got['found']} found of {got['total']}")
+    one = got["rows"][0]["id"] if got["rows"] else "0"
+    whole = api(s, f"/api/genes/pool/genes/{one}", "family", "at_least")["family"]
+    expect((whole or {}).get("id") == (one if got["rows"] else None), f"gene {one} of the Pool, read whole: {str(whole)[:300]}")
     api(s, "/api/genes/pool/out", "rows", "mode")
 
 
