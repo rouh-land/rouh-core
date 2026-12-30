@@ -210,7 +210,7 @@
    "area": "menu"
   },
   "nav:home": {
-   "name": "Home",
+   "name": "Home automations",
    "say": "Opens controls for your house: switch the lights on or off and dim them in each room and zone, and use other connected devices such as the vacuum. You can also ask Rouh to do it by chat or voice.",
    "guide": [
     "lights",
@@ -4979,15 +4979,15 @@
    "at": [
     "#homeClose"
    ],
-   "name": "Close Home",
-   "say": "Hides Home, the switches and sliders for your lights, rooms and other devices, and takes you back to the canvas, the wide panel where pages appear. Escape does the same. Lights stay as you set them.",
+   "name": "Close Home automations",
+   "say": "Hides Home automations, the switches and sliders for your lights, rooms and other devices, and takes you back to the canvas, the wide panel where pages appear. Escape does the same. Lights stay as you set them.",
    "guide": [
     "lights"
    ],
    "line": "Hide the home controls and return to the canvas",
    "first": {
-    "say": "Closes Home (your lights and devices) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
-    "line": "Close Home and go back"
+    "say": "Closes Home automations (your lights and devices) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+    "line": "Close Home automations and go back"
    },
    "area": "pages"
   },
@@ -12824,7 +12824,7 @@
   },
   "b1-home-connect": {
    "name": "Connect",
-   "say": "Opens the Settings page of this device's service, Philips Hue for the lights or the robot vacuum's, where you sign in so Rouh can control it from Home.",
+   "say": "Opens the Settings page of this device's service, Philips Hue for the lights or the robot vacuum's, where you sign in so Rouh can control it from Home automations.",
    "guide": [
     "lights"
    ],
@@ -12833,10 +12833,10 @@
     "#homeSection-lights .hm-connect",
     "#homeSection-vacuum .hm-connect"
    ],
-   "where": "on the Home page, when not connected",
+   "where": "on the Home automations page, when not connected",
    "own_name": true,
    "first": {
-    "say": "Opens the Settings page of this device's service, Philips Hue for the lights or the robot vacuum's, where you sign in so Rouh can control it from Home."
+    "say": "Opens the Settings page of this device's service, Philips Hue for the lights or the robot vacuum's, where you sign in so Rouh can control it from Home automations."
    }
   },
   "b1-lv-bring": {

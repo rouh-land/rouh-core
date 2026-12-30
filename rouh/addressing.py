@@ -277,7 +277,7 @@ RECEIPTS = "/receipts"
 #: Apps (`rouh/apps_hosting.py`, `appspage.js`): the apps Rouh built and looks after, their servers, and
 #: setting up an apps server. Since 28 November 2026.
 APPS = "/apps"
-#: Home (`homepage.js`): the house itself - its lights first, through Philips Hue, and every
+#: Home automations (`homepage.js`): the house itself - its lights first, through Philips Hue, and every
 #: other kind of device as a section of its own. Opened from its link in the navigation's Other group.
 #: Since 17 October 2026.
 HOME = "/home"

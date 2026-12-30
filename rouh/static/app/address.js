@@ -230,7 +230,7 @@ var ADDR_HANDHOLDING_OLD = '/handholding';
 var ADDR_RECEIPTS = '/receipts';
 //: Apps (`addressing.APPS`): the person's apps and apps servers.
 var ADDR_APPS = '/apps';
-//: Home, the house's lights and devices (`addressing.HOME`).
+//: Home automations, the house's lights and devices (`addressing.HOME`).
 var ADDR_HOME = '/home';
 //: Music, the owner's Spotify (`addressing.MUSIC`).
 var ADDR_MUSIC = '/music';
@@ -924,7 +924,7 @@ function addrName() {
   if (handholdingViewing()) return 'Guide';
   if (receiptsViewing()) return 'Receipts';
   if (appsViewing()) return 'Apps';
-  if (homeViewing()) return 'Home';
+  if (homeViewing()) return 'Home automations';
   if (musicViewing()) return 'Music';
   if (ideasViewing()) return 'Ideas';
   if (greetingsViewing()) return 'Birthdays and name days';

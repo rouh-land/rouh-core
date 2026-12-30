@@ -1,4 +1,4 @@
-/* Home, at /home (`rouh/web/home.py`, `rouh/hue.py`): the house itself.
+/* Home automations, at /home (`rouh/web/home.py`, `rouh/hue.py`): the house itself.
 
    Petar, 17 October 2026: "chat is not going to cut it. Very cumbersome. I need interface and
    quick access... It should be part of a bigger push towards home automation in general."

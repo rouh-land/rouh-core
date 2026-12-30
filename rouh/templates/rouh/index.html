@@ -5061,15 +5061,15 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </div>
     </article>
 
-    {% comment %} Home (`homepage.js`, `rouh/web/home.py`): the house, at `/home`. Its
+    {% comment %} Home automations (`homepage.js`, `rouh/web/home.py`): the house, at `/home`. Its
          lights first, through Philips Hue, and every other kind of device as a
          section of its own, each drawn into its own element by its own script
          (`window.RouhHomeSections`). {% endcomment %}
     <article id="homeView" class="canvas-layer settings-view clock-view hm-view" hidden
-             tabindex="-1" aria-label="Home">
+             tabindex="-1" aria-label="Home automations">
       <div class="run-head">
         <div class="run-heading">
-          <h3>Home</h3>
+          <h3>Home automations</h3>
         </div>
         <button id="homeClose" class="layer-x" type="button"
                 title="Close (Esc)" aria-label="Close and go back to the canvas">&times;</button>

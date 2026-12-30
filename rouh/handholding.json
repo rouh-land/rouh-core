@@ -262,8 +262,8 @@
    "lesson": "live"
   },
   "page-home": {
-   "name": "Home",
-   "heading": "Home",
+   "name": "Home automations",
+   "heading": "Home automations",
    "say": "The lights and devices at home that Rouh can switch for you.",
    "lesson": "lights"
   },
@@ -2939,13 +2939,13 @@
       "h": 562
      },
      "summary": [
-      "Every Philips Hue light in the house, room by room, on the Home page and by voice."
+      "Every Philips Hue light in the house, room by room, on the Home automations page and by voice."
      ],
      "how": [
       "Open the menu, then Anatomy (Settings), then Connections, then Philips Hue.",
       "Press Connect and sign in to Hue.",
       "If Rouh cannot reach the bridge, press the round button on top of the bridge, then press Try again within 30 seconds.",
-      "Open Home, under Other in the menu, to see every room's lights, or just say what you want."
+      "Open Home automations, under Other in the menu, to see every room's lights, or just say what you want."
      ],
      "says": [
       "What lights do I have?",
@@ -2977,13 +2977,13 @@
       "h": 562
      },
      "summary": [
-      "Clean a room, send the robot home or check its battery, from the Home page or by voice."
+      "Clean a room, send the robot home or check its battery, from the Home automations page or by voice."
      ],
      "how": [
       "Open the menu, then Anatomy (Settings), then Connections, then Dreame.",
       "Pick the app the robot is in, then fill in your email and password.",
       "Press Connect. If Xiaomi asks for a code, type it and press Verify.",
-      "Open Home, under Other in the menu, to see the robot, or just say what it should do."
+      "Open Home automations, under Other in the menu, to see the robot, or just say what it should do."
      ],
      "says": [
       "Is the vacuum charged?",

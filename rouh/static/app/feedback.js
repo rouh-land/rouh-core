@@ -651,6 +651,7 @@ function gtPageName(page) {
   if (/^\/task\//.test(p)) return 'a task';
   if (/^\/evolution\/mutations/.test(p)) return 'Mutations (Changes)';
   if (/^\/evolution\/incubator/.test(p)) return 'the Incubator (Feature ideas)';
+  if (p === '/home') return 'Home automations';
   var first = p.split('/').filter(Boolean)[0] || '';
   return first ? first.charAt(0).toUpperCase() + first.slice(1).replace(/-/g, ' ') : 'Home';
 }
