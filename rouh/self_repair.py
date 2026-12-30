@@ -109,7 +109,7 @@ FAILED = ("failure", "timed_out", "startup_failure")
 #: What GitHub says when it did not run a job for want of money.
 _MONEY = re.compile(r"spending limit|recent account payments|billing", re.I)
 #: A check that failed, as the stack test's summary says it on the run's own page.
-_CHECK = re.compile(r"^\s*(?:broken|FAIL)\s+([\w.-]+)\s*:?\s*(.*)$")
+_CHECK = re.compile(r"^\s*FAIL\s+([\w.-]+)\s*:?\s*(.*)$")
 
 #: Scheduled jobs that are the same problem as one of the others, and those only the owner can set right.
 JOB_KEY = {"releases": "release", "base_patch": "base"}
@@ -206,12 +206,23 @@ def _page(run_id: str) -> str:
 
 
 def failed_checks(page: str) -> dict[str, str]:
-    """{check: what it said} for every check a run's own page says failed."""
+    """{check: what it said} for every check a run's own page says failed it: each part's STACK-TEST line,
+    which has the whole list, and the FAIL lines. A line that begins "broken" is a row CONTAINERS.md
+    already marks so: it is printed beside the failures, fails nothing, and is never the cause."""
     out: dict[str, str] = {}
-    for line in re.sub(r"<[^>]+>", "\n", html.unescape(page)).split("\n"):
+    for line in html.unescape(re.sub(r"<[^>]+>", "\n", page)).split("\n"):
         got = _CHECK.match(line)
-        if got:
-            out.setdefault(got.group(1), " ".join(got.group(2).split())[:300])
+        found = [got.groups()] if got else []
+        at = line.find("STACK-TEST {")
+        if at >= 0:
+            try:
+                failed = json.JSONDecoder().raw_decode(line[at + 11:])[0].get("failed") or []
+                found = [(str(x.get("id") or ""), str(x.get("why") or "")) for x in failed]
+            except (ValueError, AttributeError):
+                log.info("a STACK-TEST line could not be read")
+        for name, why in found:
+            if name:
+                out.setdefault(name, " ".join(why.split())[:300])
     return out
 
 
