@@ -124,6 +124,18 @@
    },
    "area": "menu"
   },
+  "nav:demo-mode": {
+   "name": "Demo mode",
+   "say": "Turns on demo mode, which blurs your personal content on every device so you can show or record Rouh safely. Press it again for the menu that turns it off. A right-click opens that menu first, with a preview of what an audience would see.",
+   "guide": [
+    "projects#Demo mode"
+   ],
+   "first": {
+    "say": "Blurs your own content everywhere, on every device, so you can show or record Rouh safely. Press to turn it on; while on, press it for its menu, where you turn it off."
+   },
+   "area": "menu",
+   "where": "in the menu's list of pages"
+  },
   "nav:evolution-parameters": {
    "name": "Nightly build settings",
    "say": "Sets how many new abilities (genes) the nightly run, Rouh's work at night, builds each night and how many of each of the four kinds. Set it to 0 to pause building; nothing changes until you press Save.",
@@ -1196,20 +1208,6 @@
    },
    "area": "chat"
   },
-  "s1-demo": {
-   "at": [
-    "#demoBtn"
-   ],
-   "name": "Demo mode",
-   "say": "Opens the demo menu: turn on demo mode, which blurs your personal content on every device so you can show or record Rouh safely, or preview what an audience would see. While on, the same menu turns it off.",
-   "guide": [
-    "projects#Demo mode"
-   ],
-   "first": {
-    "say": "Blurs your own content everywhere, on every device, so you can show or record Rouh safely. Press to turn it on; while on, press it for its menu, where you turn it off."
-   },
-   "area": "top"
-  },
   "s1-dictate-cancel": {
    "at": [
     "#dictateCancelBtn"
@@ -1418,21 +1416,6 @@
     "line": "How to get help: hold anything to see what it is"
    },
    "area": "top",
-   "where": "as an icon in the menu's top bar"
-  },
-  "s1-home": {
-   "at": [
-    "#homeBtn"
-   ],
-   "name": "Home",
-   "say": "Opens Home, your house's controls: a card for each room and zone with its lights, each with an on switch and a brightness slider. Press a room's name for its scenes, colours and each light on its own.",
-   "guide": [
-    "lights"
-   ],
-   "first": {
-    "say": "Opens the Home page, with your house's lights and devices, room by room."
-   },
-   "area": "pages",
    "where": "as an icon in the menu's top bar"
   },
   "s1-incognito": {
@@ -1876,7 +1859,7 @@
     "say": "Loads the page again as the newest version Rouh is serving. Useful in the phone app, which has no reload of its own, or after Rouh was updated."
    },
    "area": "chat",
-   "where": "in the top bar"
+   "where": "in the menu's top bar, right of the bell"
   },
   "page-find-q": {
    "at": [
@@ -1967,7 +1950,7 @@
     "say": "Searches everything in Rouh: chats, tasks and more. With nothing typed it lists your latest chats, so it is also the quick way back to one."
    },
    "area": "top",
-   "where": "as an icon in the menu's top bar"
+   "where": "the magnifying glass at the foot of the menu, right of Settings"
   },
   "s1-send-to-task": {
    "at": [
@@ -6985,7 +6968,7 @@
     "line": "Rouh itself: your account, connections, models, money and every setting of this Rouh."
    },
    "area": "menu",
-   "where": "the cog at the foot of the menu, between your name and the bell"
+   "where": "the cog at the foot of the menu, between your name and Search"
   },
   "anatomy:you": {
    "at": [

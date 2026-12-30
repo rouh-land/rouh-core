@@ -278,7 +278,7 @@ RECEIPTS = "/receipts"
 #: setting up an apps server. Since 28 November 2026.
 APPS = "/apps"
 #: Home (`homepage.js`): the house itself - its lights first, through Philips Hue, and every
-#: other kind of device as a section of its own. Opened from the house in the navigation's head.
+#: other kind of device as a section of its own. Opened from its link in the navigation's Other group.
 #: Since 17 October 2026.
 HOME = "/home"
 #: Music (`rouh/spotify.py`, `musicpage.js`): the owner's Spotify - what plays and where, its controls, search,

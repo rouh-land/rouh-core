@@ -38,7 +38,7 @@ GROUPS: tuple[tuple[str, str], ...] = (
     # (app/controlslots.js) over its one link, History (the `control` gene).
     ("control", "Active"),
     # The Guide had a box of its own here, above Now, from 21 November to 13 December 2026, when it
-    # became Help, a button at the top of the navigation beside Reload (Petar: "the guide section of
+    # became Help, a button at the top of the navigation (Petar: "the guide section of
     # the navigation should be called help and be all the way up next to the refresh"; `#helpBtn`).
     # A gene that still says `handholding` is Now's (`MOVED_GROUPS`).
     ("now", "Now"),
@@ -57,7 +57,7 @@ GROUPS: tuple[tuple[str, str], ...] = (
     # in evolution I think".
     ("evolution", "Evolution"),
     # What belongs to no other group. Petar, 16 December 2026: "Add new category Other. Move music,
-    # watch list to it."
+    # watch list to it." And 30 December 2026: "move demo and home automation in other".
     ("other", "Other"),
     # Rouh itself. Shown as Anatomy since 13 October 2026 (fr_d3dbbd554a2a): "we're
     # not a robot. We're a living thing". The id stays `machine`, because it is in
@@ -66,7 +66,7 @@ GROUPS: tuple[tuple[str, str], ...] = (
     # 2026, with Anatomy kept in its page's title (`PLAIN_NAMES`). Not a box of the rail since 16
     # December 2026 (Petar: "Put settings between profile and notifications, rather than staying
     # there"): its button is a cog in the row at the foot of the menu, between the person's name and
-    # the bell (`FOOT_GROUP`), and it shows the same links beside the rail.
+    # Search (`FOOT_GROUP`), and it shows the same links beside the rail.
     ("machine", "Settings"),
 )
 GROUP_IDS: tuple[str, ...] = tuple(g for g, _ in GROUPS)
@@ -94,7 +94,7 @@ PLAIN_NAMES: dict[str, str] = {
     # Long-running work until 16 December 2026 (Petar: "Rename Long-running work to long-term projects").
     "quests": "Long-term projects",
     "changes": "Code changes",
-    # The Guide is Help in the navigation, at its top beside Reload, since 13 December 2026.
+    # The Guide is Help in the navigation, at its top, since 13 December 2026.
     "handholding": "Help",
 }
 #: A plain name that only tells two pages apart, with no made-up word to keep beside it: its page

@@ -59,7 +59,7 @@
  *   app/offlineview.js      the Offline page, at /offline; outside the chain
  *                           and imported here, so everything it calls
  *                           has run
- *   app/demo.js             demo mode: the switch beside the house, the grey bars, the
+ *   app/demo.js             demo mode: the switch in the menu's Other group, the grey bars, the
  *                           purple dots (`rouh/demo.py`); imports nothing, and
  *                           app/socket.js hands it the server's `demo` message
  *   app/focus.js            today's focus at the top of the navigation, from

@@ -2879,14 +2879,14 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 /* A thing that is happening now: a deploy going, a task running, a caret. */
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
-/* The bell and Search, together at the right hand end of the person's own
-   row, glyphs alone, with their names for a screen reader and Search's key in
-   its hover text. Petar, 13 October 2026 (fr_f247c02864da): "make the search
+/* The glyphs alone at the right hand end of the menu's two rows: Help, the
+   bell and Reload at the head, Settings and Search in the person's own row at
+   the foot (Petar, 30 December 2026). Petar, 13 October 2026 (fr_f247c02864da): "make the search
    icon and the notification icon flush right and bigger, and easier to press,
    because they're very tiny right now." They were a 22 and a 30 pixel square
    with 16 and 17 pixel glyphs; they are 40 at a desk, with 21 pixel glyphs, and
-   a finger's 44 wherever there is a finger. The bell is the first of the two,
-   so it is what pushes them both to the end. */
+   a finger's 44 wherever there is a finger. Help pushes its row to the right
+   edge; at the foot the person's name takes the room before the cog. */
 .sb-tool {
   appearance: none; cursor: pointer;
   position: relative;
@@ -2898,27 +2898,17 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .sb-tool:hover { background: var(--panel-2); color: var(--text); }
 .sb-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sb-tool svg { display: block; }
-.nt-bell { margin-left: auto; }
 /* The count sits on the glyph's shoulder, inside the bigger square, so it is
-   never over Search beside it. */
+   never over the control beside it. */
 .sb-tool .nt-count { top: 5px; right: 4px; }
 .nt-bell[aria-expanded="true"] { color: var(--text); background: var(--accent-soft); }
-/* Settings' cog, first of the glyphs at the end of the row, lit while its links are the ones shown
-   beside the rail (Petar, 16 December 2026: "Put settings between profile and notifications"). */
-.sb-foot-tab { margin-left: auto; }
-.sb-foot-tab ~ .nt-bell { margin-left: 0; }
-/* The bell and Search sit after Help at the top, and Demo and the house before Settings at the foot
-   (Petar, 17 December 2026), so only the first of each group pushes to the right edge. */
-.sb-help ~ .nt-bell, .sb-reload ~ .nt-bell { margin-left: 0; }
-.sb-demo ~ .sb-foot-tab, .sb-home ~ .sb-foot-tab { margin-left: 0; }
+/* Settings' cog, before Search at the end of the row, lit while its links are the ones shown
+   beside the rail. */
 .sb-foot-tab[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .sb-foot-tab .sb-tab-dot { top: 6px; right: 6px; box-shadow: 0 0 0 1.5px var(--bg-2); }
-/* The house across from Rouh's name, lit while Home is open (`homeMark`, app/runs.js). */
-.sb-home { margin-left: auto; text-decoration: none; }
-.sb-home.on { color: var(--text); background: var(--accent-soft); }
 @media (pointer: coarse) {
   .sb-tool { width: 44px; height: 44px; }
-  .sb-search { margin-right: -6px; }
+  .sb-search, .sb-reload { margin-right: -6px; }
 }
 
 /* Rouh and Gene therapy, under the menu button: two rows, each the same row as
@@ -2959,7 +2949,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
   min-width: 0;
 }
 .sb-menu-form { margin: 0; display: grid; }
-/* The name, and the bell and Search after it. The account button takes the
+/* The name, and Settings and Search after it. The account button takes the
    whole of the row the two of them leave, so it is one wide thing to press,
    and its name is what gives when the column is narrow. */
 .sb-foot-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
@@ -12095,37 +12085,28 @@ html.demo-preview body::after { border-style: dashed; }
 /* Notifications are muted in demo mode, not blurred: nothing pops up on the stage. */
 html.demo #notices, html.demo .nt-count { display: none !important; }
 
-/* The switch, beside the house: an eye with a stroke through it, and in demo mode a purple
-   pill that says Demo. */
-.sb-demo { margin-left: auto; width: auto; min-width: 40px; padding: 0 9px; gap: 6px;
-  grid-auto-flow: column; }
-.sb-demo ~ .sb-home { margin-left: 0; }
-/* Reload, just before Demo (app/notices.js, `reloadNow`): it takes the push to the right edge, and
-   Demo sits beside it. It turns once while the page goes. */
-.sb-reload { margin-left: auto; }
-.sb-reload ~ .sb-demo { margin-left: 0; }
-/* Help, the Guide, right after Reload (Petar, 13 December 2026: "called help and be all the way up
-   next to the refresh"): the glyph and the word, so it is found without guessing what a ? is. Lit
-   while the Guide is open (`helpMark`, app/runs.js), as the house is while Home is. */
-.sb-help { width: auto; padding: 0 10px 0 8px; gap: 6px; grid-auto-flow: column; text-decoration: none; }
+/* Help, the Guide, first of the row at the head (Petar, 13 December 2026: "called help and be all
+   the way up"): the glyph and the word, so it is found without guessing what a ? is. Lit while the
+   Guide is open (`helpMark`, app/runs.js). It pushes the row to the right edge. */
+.sb-help { margin-left: auto; width: auto; padding: 0 10px 0 8px; gap: 6px; grid-auto-flow: column; text-decoration: none; }
 .sb-help-word { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
 .sb-help.on { color: var(--text); background: var(--accent-soft); }
-.sb-help ~ .sb-demo { margin-left: 0; }
+/* Reload, after the bell (app/notices.js, `reloadNow`): it turns once while the page goes. */
 .sb-reload.spinning svg { animation: sb-reload-turn 700ms linear infinite; }
 @keyframes sb-reload-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sb-reload.spinning svg { animation: none; } }
-/* The eye is in the navigation only, beside the house, at every width (Petar, 21 November 2026:
+/* The switch is in the navigation only, a link of Other, at every width (Petar, 21 November 2026:
    "the eye should be only in the navigation"); the purple edge round the screen is what says demo
    mode is on while the navigation is shut. */
 @media (max-width: 700px) {
   html.demo body::after { border-width: 3px; }
 }
-.sb-demo .demo-word:empty { display: none; }
-.sb-demo .demo-word { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
-.sb-demo.on, .sb-demo.preview { color: #fff; background: var(--demo); }
-.sb-demo.preview { background: transparent; color: var(--demo); box-shadow: inset 0 0 0 1.5px var(--demo); }
-.sb-demo.on .demo-slash, .sb-demo.preview .demo-slash { display: none; }
-.sb-demo.on:hover { background: #a265f5; color: #fff; }
+/* Demo mode's row in Other: a crossed-out eye, and while demo mode is on the row is purple, says
+   so, and the stroke through the eye (the glyph's last path) is gone. In a preview it is outlined. */
+#demoBtn.on, #demoBtn.on:hover { color: #1a0b2e; background: var(--demo); }
+#demoBtn.on:hover { background: #c08fff; }
+#demoBtn.preview { color: var(--demo); box-shadow: inset 0 0 0 1.5px var(--demo); }
+#demoBtn.on svg path:last-child, #demoBtn.preview svg path:last-child { display: none; }
 .demo-menu { position: fixed; z-index: 2147483100; }
 .demo-menu .menu-item.asking { background: var(--menu-red-solid, #d23c36); color: #fff; }
 .demo-said {

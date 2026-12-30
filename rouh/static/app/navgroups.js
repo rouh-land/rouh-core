@@ -34,7 +34,7 @@
  */
 import { $, linkTo } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
-import { sidebarDone } from 'app/controls.js';
+import { sbSet, sidebarDone } from 'app/controls.js';
 
 // `rouh.navGroup` until 13 December 2026: a pick from before the Control room had a box is not kept,
 // so every device opens on it once (Petar: "by default, unless he picked another group last").
@@ -210,7 +210,8 @@ function navMark(path) {
   if (path === '/link' || path.indexOf('/link/') === 0) path = '/live';
   var rows = document.querySelectorAll('#sbGo [data-nav][href]'), best = null, len = 0, i;
   for (i = 0; i < rows.length; i++) {
-    var r = rows[i].getAttribute('href') || '';
+    // A row's own code may put the chat beside it on its address (`addrPlaceLink`): only the place counts.
+    var r = (rows[i].getAttribute('href') || '').split('?')[0];
     if (r && (path === r || path.indexOf(r + '/') === 0) && r.length > len) { best = rows[i]; len = r.length; }
   }
   for (i = 0; i < rows.length; i++) (rows[i].closest('.sb-pair') || rows[i]).classList.toggle('on', rows[i] === best);
@@ -241,6 +242,12 @@ function geneGo(id) {
   var row = f.row ? $(f.row) : null;
   if (row) {
     navGroupShow(f.group, true);
+    // A link that is a switch (Demo mode) is shown where it is, never turned by finding it.
+    if (row.getAttribute('aria-haspopup') === 'menu') {
+      sbSet(true);
+      /** @type {HTMLElement} */ (row).focus();
+      return;
+    }
     /** @type {HTMLElement} */ (row).click();
     return;
   }

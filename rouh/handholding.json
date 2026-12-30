@@ -97,7 +97,7 @@
    "means": "Synapse (Memory) is Rouh's memory: what it knows about people, places and your work, and where it learned it."
   },
   "Anatomy": {
-   "means": "Anatomy (Settings) is the group of the menu with Rouh's own settings: what it is made of and how it behaves. Its button is the cog at the foot of the menu, at the end of the row with your name, Demo and the house."
+   "means": "Anatomy (Settings) is the group of the menu with Rouh's own settings: what it is made of and how it behaves. Its button is the cog at the foot of the menu, in the row with your name, beside Search."
   },
   "Evolution": {
    "means": "Evolution is where Rouh tries out new abilities, and you keep or reject them."
@@ -608,7 +608,7 @@
       },
       {
        "name": "The menu",
-       "text": "At the top are Reload, Help, Notifications (the bell) and Search. In the middle are the groups: Active, Now, Work, Memory, Evolution and Other. Press one to see its pages, or type a page's name in Find a screen. Below them are Chats and Feedback. At the foot are your name, Demo mode (it blurs what is yours while you show Rouh to someone), Home (the lights and devices in your house) and Settings, the cog."
+       "text": "At the top are Help, Notifications (the bell) and Reload. In the middle are the groups: Active, Now, Work, Memory, Evolution and Other. Press one to see its pages, or type a page's name in Find a screen. Below them are Chats and Feedback. At the foot are your name, Settings (the cog) and Search. Other holds, among the rest, Home (the lights and devices in your house) and Demo mode (it blurs what is yours while you show Rouh to someone)."
       },
       {
        "name": "Back, Forward and the buttons at the top",
@@ -652,7 +652,7 @@
       {
        "title": "Help in the menu",
        "text": [
-        "Help, at the top of the menu beside Reload, opens a small card about holding things, with a button to practise on and Open the Guide."
+        "Help, at the top of the menu beside the bell, opens a small card about holding things, with a button to practise on and Open the Guide."
        ]
       },
       {
@@ -675,7 +675,7 @@
      "title": "Search everything Rouh keeps",
      "minutes": 2,
      "summary": [
-      "Search, the magnifying glass at the top of the menu, looks through everything at once: chats, tasks, pages, projects, runs, files and Rouh's own pages. With nothing typed, it shows your latest chats and the screens you opened lately. At a computer, Ctrl+K opens it (Cmd+K on a Mac)."
+      "Search, the magnifying glass at the foot of the menu, looks through everything at once: chats, tasks, pages, projects, runs, files and Rouh's own pages. With nothing typed, it shows your latest chats and the screens you opened lately. At a computer, Ctrl+K opens it (Cmd+K on a Mac)."
      ],
      "sections": [
       {
@@ -1730,7 +1730,7 @@
       "Scroll up in Chats for older chats; they load as you go. A chat with sub-chats folds them under it, with their number on its left: press there to see them.",
       "To go back to the list from a chat, press Chats, the strip at the left edge. Words you typed and did not send stay in the chat you typed them in.",
       "A small mark on the corner of a chat says where it stands: needs you, working, or done. Hold it to read it. A chat filed in a task shows the task on a second line.",
-      "To find an old chat, press Search, the magnifying glass at the top of Chats and of the menu, or Ctrl+K.",
+      "To find an old chat, press Search, the magnifying glass at the top of Chats and at the foot of the menu, or Ctrl+K.",
       "To rename a chat, press its name at the top and type. The three dots beside it do the rest: Move this chat, Make it a task, Pin, Delete, Copy link, Copy the whole chat, Print this chat and What this chat cost. At a computer, QR code for your phone opens the chat on your phone.",
       "Move this chat puts it in a task or step, under another chat, or back in your Chats on its own. Every message goes with it.",
       "Press the emoji at the top of a chat to pick another one, from a list you can search."
@@ -2945,7 +2945,7 @@
       "Open the menu, then Anatomy (Settings), then Connections, then Philips Hue.",
       "Press Connect and sign in to Hue.",
       "If Rouh cannot reach the bridge, press the round button on top of the bridge, then press Try again within 30 seconds.",
-      "Open Home, the house at the foot of the menu, to see every room's lights, or just say what you want."
+      "Open Home, under Other in the menu, to see every room's lights, or just say what you want."
      ],
      "says": [
       "What lights do I have?",
@@ -2983,7 +2983,7 @@
       "Open the menu, then Anatomy (Settings), then Connections, then Dreame.",
       "Pick the app the robot is in, then fill in your email and password.",
       "Press Connect. If Xiaomi asks for a code, type it and press Verify.",
-      "Open Home, the house at the foot of the menu, to see the robot, or just say what it should do."
+      "Open Home, under Other in the menu, to see the robot, or just say what it should do."
      ],
      "says": [
       "Is the vacuum charged?",
@@ -3341,7 +3341,7 @@
       {
        "title": "Demo mode",
        "text": [
-        "Demo mode, the crossed-out eye at the foot of the menu, blurs your personal content on every device, so you can show Rouh or record it safely. Press it again for the menu that turns it off."
+        "Demo mode, the crossed-out eye under Other in the menu, blurs your personal content on every device, so you can show Rouh or record it safely. Press it again for the menu that turns it off."
        ]
       }
      ],

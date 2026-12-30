@@ -1,4 +1,4 @@
-/* Rouh's page, demo mode: the switch beside the house, what is approved, the purple dots
+/* Rouh's page, demo mode: the switch in the menu's Other group, what is approved, the purple dots
  * (`rouh/demo.py`, task 155).
  *
  * Petar, 28 October 2026: "the demo toggle should be next to the notifications on the bottom
@@ -29,7 +29,8 @@ export var DEMO = { on: false, preview: false, dots: true, since: 0, changed: 0,
 
 var root = document.documentElement;
 var btn = document.getElementById('demoBtn');
-/** The switch the menu was last opened from: the one beside the house, in the navigation.
+/** The switch the menu was last opened from: the one in the navigation, a link of Other since
+    30 December 2026 (its gene, `demo-mode`, draws it).
     It had a twin in the top left corner while the navigation was folded away, until
     21 November 2026, when the strip down the left that it stood in went: the eye is
     in the navigation only, at every width. */
@@ -254,12 +255,9 @@ function drawOne(btn) {
   btn.classList.toggle('on', DEMO.on);
   btn.classList.toggle('preview', DEMO.preview);
   btn.setAttribute('aria-pressed', String(DEMO.on));
-  btn.title = DEMO.on ? 'Demo mode is on: your content is blurred on every device. Press for more'
-    : DEMO.preview ? 'Preview of demo mode, in this browser only. Press for more'
-      : 'Demo mode: blur your content everywhere. Right-click for more';
-  btn.setAttribute('aria-label', DEMO.on ? 'Demo mode is on' : DEMO.preview ? 'Demo preview' : 'Turn on demo mode');
-  var pill = btn.querySelector('.demo-word');
-  if (pill) pill.textContent = DEMO.on ? 'Demo' : DEMO.preview ? 'Preview' : '';
+  var name = btn.querySelector('.sb-row-name');
+  var said = DEMO.on ? 'Demo mode is on' : DEMO.preview ? 'Demo preview' : 'Demo mode';
+  if (name && name.textContent !== said) name.textContent = said;
 }
 
 /** What the screen is showing now, that could be approved: a task, a step, a chat, a section. */
@@ -359,6 +357,17 @@ function openMenu() {
   if (first) first.focus();
 }
 
+/* Held with a finger, the row also says what it is (app/hold_help.js): the menu stands over that card
+   or under it, where there is room, never on its words. */
+function besideCard() {
+  var card = document.getElementById('hlCard');
+  if (!menu || !card) return;
+  var c = card.getBoundingClientRect(), high = menu.offsetHeight;
+  if (!c.height) return;
+  if (c.top >= high + 16) menu.style.top = (c.top - high - 8) + 'px';
+  else if (window.innerHeight - c.bottom >= high + 16) menu.style.top = (c.bottom + 8) + 'px';
+}
+
 function closeMenu() {
   if (!menu) return;
   menu.hidden = true;
@@ -402,6 +411,7 @@ function say(text) {
 
 [btn].forEach(function (b) {
   if (!b) return;
+  b.setAttribute('aria-haspopup', 'menu');
   b.addEventListener('click', function (e) {
     e.preventDefault();
     e.stopPropagation();
@@ -414,11 +424,15 @@ function say(text) {
   b.addEventListener('contextmenu', function (e) { e.preventDefault(); opener = b; openMenu(); });
   var held = 0;
   b.addEventListener('touchstart', function () {
-    held = setTimeout(function () { held = -1; opener = b; openMenu(); }, 550);
+    held = setTimeout(function () { held = -1; opener = b; openMenu(); besideCard(); }, 550);
   }, { passive: true });
   b.addEventListener('touchend', function (e) {
     if (held === -1) { e.preventDefault(); }
     clearTimeout(held); held = 0;
+  });
+  // The row is in a list that scrolls: a finger that moves is scrolling, not holding.
+  ['touchmove', 'touchcancel'].forEach(function (name) {
+    b.addEventListener(name, function () { if (held !== -1) { clearTimeout(held); held = 0; } }, { passive: true });
   });
 });
 document.addEventListener('click', function (e) {

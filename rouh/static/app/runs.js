@@ -17417,7 +17417,7 @@ function handholdingClose() {
   addrTouch();
 }
 
-/* Help, beside Reload at the top of the navigation (Petar, 13 December 2026), opens the Guide and
+/* Help, at the top of the navigation (Petar, 13 December 2026), opens the Guide and
    is lit while it is open, as the house is while Home is. */
 function helpMark() {
   var b = $('helpBtn');
@@ -17475,8 +17475,8 @@ window.RouhHandholdingHost = {
 
    The house itself, at `/home`, drawn by `homepage.js`: its lights first,
    through Philips Hue, and every other kind of device as a section of its own
-   (`window.RouhHomeSections`). Opened from the house at the right hand end of
-   the navigation's head, across from Rouh's name. Petar, 17 October 2026:
+   (`window.RouhHomeSections`). Opened from its link in the navigation's Other group since 30 December
+   2026 (an icon of its own before). Petar, 17 October 2026:
    "chat is not going to cut it. Very cumbersome. I need interface and quick
    access... a house icon in the top, right corner of the navigation, across
    from Rouh 'logo'". This is the layer's side, as with the receipts. */
