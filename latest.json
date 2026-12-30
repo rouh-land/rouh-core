@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 139,
-  "reply_seconds": 211,
-  "reply": "725",
+  "install_seconds": 121,
+  "reply_seconds": 183,
+  "reply": "612",
   "enter_pressed": 1,
-  "cost_usd": 0.068351,
-  "month_usd": 1.981027,
+  "cost_usd": 0.068297,
+  "month_usd": 2.049324,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -32,9 +32,9 @@
     {
       "purpose": "synapse_message_seeds",
       "model": "voyage-4-nano",
-      "status": "ok",
-      "http_status": 200,
-      "read": 26,
+      "status": "error",
+      "http_status": 503,
+      "read": 0,
       "wrote": 0,
       "usd": 0
     },
@@ -71,48 +71,30 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 480,
-      "usd": 0.006443
-    },
-    {
-      "purpose": "synapse_embed_xray",
-      "model": "voyage-4-nano",
-      "status": "ok",
-      "http_status": 200,
-      "read": 60,
-      "wrote": 0,
-      "usd": 0
-    },
-    {
-      "purpose": "synapse_embed_passages",
-      "model": "voyage-4-nano",
-      "status": "ok",
-      "http_status": 200,
-      "read": 11,
-      "wrote": 0,
-      "usd": 0
+      "wrote": 484,
+      "usd": 0.006463
     },
     {
       "purpose": "synapse_map_areas",
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 331,
-      "wrote": 34,
-      "usd": 0.000501
+      "read": 325,
+      "wrote": 26,
+      "usd": 0.000455
     },
     {
       "purpose": "chat, by Claude Code",
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47677,
-      "wrote": 62,
-      "usd": 0.05990375
+      "read": 47299,
+      "wrote": 151,
+      "usd": 0.05987625
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 238,
+  "seconds": 210,
   "steps": [
     {
       "name": "Start the installer",
@@ -132,7 +114,7 @@
     {
       "name": "Check the signatures",
       "ok": true,
-      "seconds": 1
+      "seconds": 2
     },
     {
       "name": "Install Docker",
@@ -142,7 +124,7 @@
     {
       "name": "Get the updater",
       "ok": true,
-      "seconds": 5
+      "seconds": 3
     },
     {
       "name": "The question about this machine",
@@ -152,12 +134,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 99
+      "seconds": 83
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 6
+      "seconds": 4
     },
     {
       "name": "Setup, first question",
@@ -172,7 +154,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 16
+      "seconds": 13
     },
     {
       "name": "Your details are taken",
@@ -182,7 +164,7 @@
     {
       "name": "The emailed code",
       "ok": true,
-      "seconds": 9
+      "seconds": 8
     },
     {
       "name": "The account and the birth",
@@ -192,7 +174,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 7
+      "seconds": 5
     },
     {
       "name": "The question about a plan",
@@ -202,28 +184,28 @@
     {
       "name": "Setup finishes",
       "ok": true,
-      "seconds": 17
+      "seconds": 12
     },
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 30
+      "seconds": 33
     },
     {
       "name": "Rouh's own check (rouh doctor)",
       "ok": true,
-      "seconds": 7
+      "seconds": 4
     }
   ],
   "stops_at": "one AI reply in the chat: no plan for the agents, no phone, no second day",
   "installer": "rouh.land's own install.sh",
   "base": "1.0.32",
   "release": "20261229224848",
-  "commit": "b251aec6b9",
+  "commit": "dc36bf286f",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.36.16 came out",
-  "at": "2026-12-30T15:08:56Z",
+  "why": "Rouh 1.37.4 came out",
+  "at": "2026-12-30T21:20:46Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52775963212"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52841188739"
 }
