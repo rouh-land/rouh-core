@@ -239,6 +239,10 @@ class Reading:
         if (relationship is None and research is None and confirmed is None and not add
                 and not remove and name is None and silos is None):
             return Said(ours("Nothing to keep was given."))
+        if research is not None:
+            from . import meeting_people
+
+            research = meeting_people.keep_profile(person, str(research))
         try:
             person = await self._db(
                 self.people.write, who.user_id, who.org_id, person,

@@ -18,10 +18,10 @@ is not the one it was started with, with Apify's own 401.
 - **The profile** is a whole one for anybody the search could have found. An
   identifier starting ``gone-`` is Apify's own answer for a profile that is
   not there.
-- **The posts** are five, one of each kind: their own, a plain repost of
+- **The posts** are six, one of each kind: their own, a plain repost of
   somebody else's (the shape that once made a stranger's #OpenToWork read as
   theirs), an old plain share with a picture, a repost with their own comment,
-  and one with no author at all. Their comments and reactions are one comment,
+  one with no author at all, and one with no words that shares an article. Their comments and reactions are one comment,
   one like and one Celebrate.
 
 Faces and logos are drawn here too (``/_face/<id>.svg``, ``/_logo/<name>.svg``),
@@ -191,6 +191,11 @@ def full_profile(slug: str, base: str) -> dict:
                                           "Public Speaking", "Budgeting", "Mentoring", "SQL")],
         "certifications": [{"title": "Certified Scrum Master", "issuedBy": "Scrum Alliance",
                             "issuedAt": "Issued Jan 2021"}],
+        "volunteering": [{"role": "Board member", "organizationName": "Harbour Food Bank",
+                          "startDate": {"text": "Jan 2020"}, "endDate": {"text": "Present"},
+                          "description": "Runs the winter collection."}],
+        "honorsAndAwards": [{"title": "Forty under forty", "issuedBy": "Lisbon Business Week",
+                             "issuedAt": "Oct 2022"}],
         "languages": [{"name": "Portuguese", "proficiency": "Native or bilingual proficiency"},
                       {"name": "English", "proficiency": "Full professional proficiency"}],
         "receivedRecommendations": [
@@ -229,17 +234,18 @@ def _when(at: int) -> dict:
 
 
 def posts_for(slug: str, base: str) -> list[dict]:
-    """Five items, one of each kind the posts actor really lists (5 October 2026):
+    """Six items, one of each kind the posts actor really lists (5 October 2026):
     their own post; a plain repost of somebody else's, which carries that
     person's words as its ``content`` with ``repostedBy`` them; an older plain
     share, theirs with no words and the original under ``repost``; a repost
-    with their own comment; and one that says nothing about who wrote it."""
+    with their own comment; one that says nothing about who wrote it; and one of
+    theirs with no words, which only shares an article (30 December 2026)."""
     k = _n(slug)
     day = 24 * 3600 * 1000
     now = int(time.time() * 1000)
     me = _owner(slug)
     out = []
-    for i in range(5):
+    for i in range(6):
         at = now - (i * 9 + k % 5 + 1) * day
         post = {"type": "post", "id": str(7400000000000000000 + k + i),
                 "linkedinUrl": f"https://www.linkedin.com/posts/{slug}_post-{i}",
@@ -270,6 +276,9 @@ def posts_for(slug: str, base: str) -> list[dict]:
             post["repost"] = {"author": {"name": "Orbit Payments", "type": "company",
                                          "universalName": "orbit-payments"},
                               "content": "Today we launch one-tap payments across Portugal."}
+        elif i == 5:
+            post["article"] = {"title": "What a calm release looks like", "subtitle": "Marta Silva",
+                               "link": f"https://www.linkedin.com/pulse/calm-release-{k}"}
         else:
             del post["author"]
             post["content"] = ("Three things I learned running our first offsite:\n\n"
@@ -300,7 +309,8 @@ def reactions_for(slug: str) -> list[dict]:
     for i, (verb, who, text) in enumerate((
             ("likes", "Petya Ilieva", "Ten years at Mura Health today. Thank you all."),
             ("celebrates", "Ivo Kolev", "I am delighted to share that I have joined Helios "
-                                        "Energy as head of research."))):
+                                        "Energy as head of research."),
+            ("liked Marta Silva’s comment on", "Ivo Kolev", "Our lab opens its doors on Friday."))):
         at = int(time.time() * 1000) - (3 + i) * 24 * 3600 * 1000
         out.append({"id": str(7474900942845571072 + i), "action": f"{me['name']} {verb} this",
                     "createdAt": _when(at)["date"], "createdAtTimestamp": at,

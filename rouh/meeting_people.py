@@ -40,14 +40,14 @@ So a pass runs over his calendar, by itself, and again whenever the calendar cha
    (`candidates_block`), and as one question per meeting in Decisions when the meeting is
    within a day (`decision_sources.MeetingPeopleSource`). The one harvested is checked again
    against the whole profile before anything is kept (`_still_them`).
-6. **Kept on the person.** A short, sourced section of the person's online research, the
-   field `show_contact` and `update_contact_profile` read and write (`section_text`): their
-   role and company now, where they were before, their education, where they are, what they
-   are good at, the profile's address, the day and how sure the match was. Research somebody
+6. **Kept on the person.** A sourced section of the person's online research, the field
+   `show_contact` and `update_contact_profile` read and write (`section_text`): everything the
+   harvest brought back, whole (Petar, 30 December 2026), with the profile's address, the day
+   and how sure the match was. A meeting's card reads a few lines of it (`summary_text`), and a
+   rewrite of the rest leaves it there (`keep_profile`). Research somebody
    else wrote is never changed: the section is added below it, and a section Petar edited is
    left as he left it (`save_match`). Who they are to him is never touched. What LinkedIn said
-   besides is kept in `meta.linkedin`, short, for the meeting card; no raw harvest is kept,
-   because nothing else in Rouh keeps one.
+   besides is kept in `meta.linkedin`, short, for the meeting card; the raw harvest is not kept.
 7. **Their face.** When the person has no picture of their own (none on their iCloud card),
    their LinkedIn photo is fetched once and kept on this machine, under the data directory
    (`keep_photo`), because LinkedIn's picture addresses stop working within weeks. It is
@@ -140,6 +140,8 @@ PICKED_ALL = (PICKED, "picked by Petar")
 
 #: The first line of the section this writes into the research, which is how it is found again.
 SECTION_HEAD = "### LinkedIn"
+#: How the last line of that section starts.
+SOURCE_START = "Source: their public LinkedIn profile,"
 
 #: Mail services anybody can have an address at: the domain says nothing of their company.
 PUBLIC_MAIL = {
@@ -893,8 +895,63 @@ def _current(data: dict) -> list[dict]:
             if str(j.get("dates") or "").lower().endswith("present")]
 
 
-def section_text(data: dict, *, confidence: str, when: float, meeting: str = "") -> str:
-    """The section of the research written from a harvested profile: short, and sourced."""
+def section_text(data: dict, *, confidence: str, when: float, meeting: str = "", posts: str = "") -> str:
+    """The section of the research written from a harvested profile: all of it, and sourced.
+
+    Until 30 December 2026 this was `summary_text`, written for a meeting guest's few lines, and a
+    profile Petar asked for by hand was squeezed through it too: five jobs with no descriptions, ten
+    skills, 400 characters of About, no posts. `posts` is the posts kept before, for a harvest that
+    did not read them."""
+    parts = [SECTION_HEAD, linkedin.profile_markdown(data), posts or linkedin.posts_markdown(data),
+             _source_line(data, confidence, when, meeting)]
+    return "\n\n".join(p for p in parts if p).strip()
+
+
+def _source_line(data: dict, confidence: str, when: float, meeting: str) -> str:
+    # The person reads this on their own card, where "the owner" would be themselves.
+    match = "picked by hand" if confidence == PICKED else confidence
+    return (f"{SOURCE_START} {data.get('url') or ''}, read {_day_said(when)}. Match: {match}."
+            + (f" Looked up as a guest of “{meeting}”." if meeting else ""))
+
+
+def posts_of(section: str) -> str:
+    """The part of a section with their posts, comments and reactions, or ""."""
+    at = [i for i in (section.find("\n" + linkedin.POSTS_HEAD), section.find("\n" + linkedin.ACTIVITY_HEAD))
+          if i >= 0]
+    end = section.rfind("\n" + SOURCE_START)
+    return section[min(at):end if end > min(at) else None].strip() if at else ""
+
+
+def said_of(meta: dict) -> str:
+    """The research without LinkedIn's posts: what is searched for the person. Posts are mostly other
+    people's words, and a passage from the middle of one would be found as if it were theirs."""
+    text = str(meta.get("research") or "")
+    section = str((meta.get("linkedin") or {}).get("section") or "")
+    posts = posts_of(section) if section and section in text else ""
+    return text.replace(section, section.replace(posts, "").replace("\n\n\n\n", "\n\n")) if posts else text
+
+
+def short_of(person) -> str:
+    """The research with the short lines of the profile in place of the whole of it, for a meeting."""
+    li = person.linkedin
+    section, short = str(li.get("section") or ""), str(li.get("summary") or "")
+    return person.research.replace(section, short) if section and short else person.research
+
+
+def keep_profile(person, research: str) -> str:
+    """`research` written over a contact's, with the whole LinkedIn profile kept there: only the rest
+    is rewritten, so a few new lines from the web never take the profile away. The research cleared
+    is cleared, and a shorter LinkedIn section written in its place gives way to the whole one."""
+    section = str(person.linkedin.get("section") or "") if person is not None else ""
+    if not research.strip() or not section or section not in person.research or section in research:
+        return research
+    rest = re.sub(rf"(?ms)^{re.escape(SECTION_HEAD)}[ \t]*$.*?(?:^{re.escape(SOURCE_START)}[^\n]*|(?=^#{{1,3}} )|\Z)",
+                  "", research).strip()
+    return f"{rest}\n\n{section}" if rest else section
+
+
+def summary_text(data: dict, *, confidence: str, when: float, meeting: str = "") -> str:
+    """The profile in a few sourced lines, for a meeting's guests (`short_of`)."""
     lines = [SECTION_HEAD, ""]
     if data.get("headline"):
         lines.append(f"**{linkedin._one_line(data['headline'])}**")
@@ -923,8 +980,7 @@ def section_text(data: dict, *, confidence: str, when: float, meeting: str = "")
     if data.get("about"):
         lines.append("- About, in their words: " + linkedin._shorter(linkedin._one_line(data["about"]), 400))
     lines.append("")
-    source = f"Source: their public LinkedIn profile, {data.get('url') or ''}, read {_day_said(when)}"
-    lines.append(source + f". Match: {confidence}." + (f" Looked up as a guest of “{meeting}”." if meeting else ""))
+    lines.append(_source_line(data, confidence, when, meeting))
     return "\n".join(lines).strip()
 
 
@@ -949,7 +1005,8 @@ def save_match(who, pid: str, data: dict, *, confidence: str, meeting: str = "",
     from .synapse import contacts, db
 
     ds = _ds(who)
-    now = time.time()
+    # The day the profile was read, which is now but for one kept from an earlier harvest.
+    now = float(data.get("harvested") or time.time())
     with db.atomic():
         row = _row(ds, pid, lock=True)
         if row is None:
@@ -957,8 +1014,11 @@ def save_match(who, pid: str, data: dict, *, confidence: str, meeting: str = "",
         meta = dict(row.get("meta") or {})
         li = dict(meta.get("linkedin") or {})
         old = str(meta.get("research") or "").strip()
-        section = section_text(data, confidence=confidence, when=now, meeting=meeting)
         prev = str(li.get("section") or "")
+        # A harvest that did not read their posts keeps the ones read before.
+        unread = not data.get("posts_read") or data.get("posts_said")
+        section = section_text(data, confidence=confidence, when=now, meeting=meeting,
+                               posts=posts_of(prev) if unread else "")
         research, said = None, ""
         if not old:
             research, said = section, "written"
@@ -981,6 +1041,7 @@ def save_match(who, pid: str, data: dict, *, confidence: str, meeting: str = "",
                    "why": "", "saved_at": now})
         if research is not None:
             li["section"] = section
+            li["summary"] = summary_text(data, confidence=confidence, when=now, meeting=meeting)
             meta["research"] = research
             meta["researched_at"] = now
             if research == section:
@@ -1384,7 +1445,7 @@ def attendee_view(who, event: dict) -> list[dict]:
                "confidence": li.get("confidence") or "", "why": li.get("why") or "",
                "candidates": len(li.get("candidates") or []) if status == UNRESOLVED else 0,
                "relationship": person.relationship if person else "",
-               "research": person.research if person else "",
+               "research": short_of(person) if person else "",
                "researched": person.research_said() if person else "Not researched yet.",
                "large": bool(large)}
         out.append(one)
@@ -1745,4 +1806,4 @@ class Researcher:
 __all__ = ["LARGE", "headcount", "is_group", "attendee_view", "meeting_card", "meeting_text", "note_of", "DAILY_CALLS", "MATCHED", "NOBODY", "NO_NAME", "Report", "Researcher", "SWITCH", "UNRESOLVED",
            "answer_words", "candidates_block", "due", "guests_of", "harvest_pick", "keep_picked",
            "meetings_waiting", "name_matches", "name_of", "none_of_them", "on", "photo_of", "photo_url",
-           "poke", "run", "save_match", "section_text", "spent_today", "split_name"]
+           "poke", "run", "save_match", "section_text", "summary_text", "spent_today", "split_name"]

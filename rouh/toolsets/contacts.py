@@ -109,7 +109,8 @@ class ContactTools:
             "listed at the end with their addresses. Never mix up two people with the same "
             "name: cross-check against the domain of their email address and their "
             "organisation, and pass research_confirmed true only when you are sure it is "
-            "this very person.\n"
+            "this very person. Their LinkedIn profile, kept there whole by linkedin_profile, "
+            "stays by itself: write only the rest, and never a short version of it.\n"
             "- Somebody not in the contacts: pass their email and name instead of "
             "contact_id. That makes a contact of Rouh's own (id p...), which never reaches "
             "the phone.\n"
@@ -138,7 +139,7 @@ class ContactTools:
                                  "description": "Markdown: who they are, what is public "
                                                 "about them, and the sources with their "
                                                 "addresses at the end. Replaces what is "
-                                                "there."},
+                                                "there, but for the LinkedIn profile, which stays."},
                     "research_confirmed": {"type": "boolean",
                                            "description": "true only when you are sure the "
                                                           "research is about this very "

@@ -44,9 +44,10 @@ from dataclasses import dataclass
 
 from . import vcard
 
-#: How long either field may be. A page of research, not a book.
+#: How long either field may be. The research holds a whole LinkedIn profile with its posts, which is
+#: some 10,000 to 60,000 characters, beside what was found elsewhere.
 MAX_RELATIONSHIP = 2000
-MAX_RESEARCH = 20000
+MAX_RESEARCH = 400000
 
 #: How much of the research a search result carries. The whole of it is one
 #: `show_contact` away.

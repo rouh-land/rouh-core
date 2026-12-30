@@ -296,7 +296,9 @@ def person_text(meta: dict, owner_name: str = "the owner") -> str:
     if meta.get("relationship"):
         lines.append(f"Who they are to {owner_name}: {meta['relationship']}")
     if meta.get("research"):
-        lines.append("Online research:\n" + meta["research"])
+        from .. import meeting_people
+
+        lines.append("Online research:\n" + meeting_people.said_of(meta))
     return "\n".join(x for x in lines if x).strip()
 
 

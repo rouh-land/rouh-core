@@ -560,6 +560,31 @@ function contactOwnLabel(b, kind) {
   return CONTACT_OWN[kind];
 }
 
+/* A whole LinkedIn profile inside the research (`linkedin.profile_markdown`), with the parts after who
+   they are and where they worked and studied folded under their own headings, each saying how many it
+   holds and none without a number: with ten posts in full a phone is thirty screens from the rest of the card. */
+var PROFILE_FOLDED = /^(?!Experience|Education).* \(\d+\)$/;
+
+/** @param {HTMLElement} md */
+function foldProfile(md) {
+  var top = Array.from(md.children).find(function (n) { return n.tagName === 'H5' && n.textContent === 'LinkedIn'; });
+  /** @type {HTMLElement | null} */
+  var into = null;
+  for (var node = top && top.nextElementSibling; node; ) {
+    var next = node.nextElementSibling;
+    if (/^H[1-5]$/.test(node.tagName) || /^Source: their public LinkedIn profile/.test(node.textContent || '')) break;
+    if (node.tagName === 'H6') {
+      into = null;
+      if (PROFILE_FOLDED.test(node.textContent || '')) {
+        into = el('details', 'ct-part');
+        into.appendChild(el('summary', null, node.textContent));
+        node.replaceWith(into);
+      }
+    } else if (into) into.appendChild(node);
+    node = next;
+  }
+}
+
 function contactOwn(b, kind, value) {
   var label = contactOwnLabel(b, kind);
   var box = el('section', 'ct-own is-' + kind);
@@ -580,6 +605,7 @@ function contactOwn(b, kind, value) {
     if (kind === 'research') {
       var md = el('div', 'ct-md');
       md.innerHTML = renderMarkdown(value);
+      foldProfile(md);
       body.appendChild(md);
       if (b.research_said) body.appendChild(el('p', 'ct-own-said', b.research_said));
     } else {
@@ -1418,7 +1444,7 @@ var PROFILE_POSTS_SHOWN = 3;
 var PF_RELATIONS = {
   own: 'Own post', repost: 'Reposted, no comment of their own',
   quote: 'Reposted with own comment', commented: 'Commented on', liked: 'Liked',
-  reacted: 'Reacted to', other: "Somebody else's post, listed without saying why",
+  reacted: 'Reacted to', on_comment: 'Reacted to a comment', other: "Somebody else's post, listed without saying why",
   unknown: 'Authorship unknown'
 };
 
@@ -1438,10 +1464,12 @@ function pfPost(p) {
   var tag = el('div', 'pf-rel');
   var said = PF_RELATIONS[rel];
   if (rel === 'reacted' && p.reaction) said += ' (' + p.reaction + ')';
+  if (rel === 'on_comment' && p.comment_by) said = 'Reacted to ' + p.comment_by + '’s comment';
   tag.appendChild(el('span', 'pf-rel-kind', said));
   if (rel !== 'own' && rel !== 'unknown') {
     tag.appendChild(el('span', null, ' · ' + (p.original_is_owner ? 'their own post'
       : (rel === 'commented' || rel === 'liked' || rel === 'reacted' ? 'a post by '
+        : rel === 'on_comment' ? 'on a post by '
         : 'original by '))));
     if (!p.original_is_owner) {
       tag.appendChild(pfLink(by || 'an author LinkedIn did not name',
@@ -1458,6 +1486,13 @@ function pfPost(p) {
     }
     quote.appendChild(pfLong(theirs, 'pf-quote', 240));
     post.appendChild(quote);
+  }
+  var shares = p.attached || {};
+  if (shares.title) {
+    var shared = el('div', 'pf-item-sub', 'Shares: ');
+    shared.appendChild(pfLink(shares.title, shares.url, 'pf-view'));
+    if (shares.by) shared.appendChild(el('span', null, ' · ' + shares.by));
+    post.appendChild(shared);
   }
   var pics = Array.isArray(p.images) ? p.images : [];
   if (pics.length) {
@@ -1479,7 +1514,7 @@ function pfPost(p) {
   var meta = el('div', 'pf-post-meta');
   var when = p.date || p.ago;
   if (when) meta.appendChild(el('span', null, when));
-  if (rel !== 'liked' && rel !== 'reacted') {
+  if (rel !== 'liked' && rel !== 'reacted' && rel !== 'on_comment') {
     meta.appendChild(el('span', null, (p.likes || 0) + ' likes · ' + (p.comments || 0)
       + ' comments'));
   }

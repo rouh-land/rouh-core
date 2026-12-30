@@ -236,6 +236,45 @@
     "say": "Closes the birthdays and shows the canvas behind them again. What you typed in a message is kept. Escape does the same."
    }
   },
+  "pr-add": {
+   "at": [
+    ".pr-btn.pr-add"
+   ],
+   "name": "Add relationship",
+   "say": "Links this contact to another one, such as a partner, a parent or a colleague. You pick the other person and what they are to each other, and it shows on both cards. Kept by Rouh, never sent to iCloud.",
+   "guide": [
+    "contacts"
+   ],
+   "area": "pages",
+   "where": "under Relationships on a contact's card",
+   "own_name": true
+  },
+  "pr-row": {
+   "at": [
+    ".pr-acts .pr-btn"
+   ],
+   "name": "Change or remove a relationship",
+   "say": "Change opens the link between these two contacts so you can pick another kind. Remove takes it off both cards, with Undo offered straight after. Neither contact is deleted.",
+   "guide": [
+    "contacts"
+   ],
+   "area": "pages",
+   "where": "under Relationships on a contact's card",
+   "own_name": true
+  },
+  "ct-part": {
+   "at": [
+    ".ct-part > summary"
+   ],
+   "name": "Part of their LinkedIn profile",
+   "say": "Opens or folds one part of this contact's LinkedIn profile, such as skills, recommendations or posts, kept whole. The number is how many it holds. Each post says first whether the words are theirs or somebody else's.",
+   "guide": [
+    "contacts"
+   ],
+   "area": "pages",
+   "where": "under Online research on a contact's card",
+   "own_name": true
+  },
   "gr-name": {
    "at": [
     ".gree-name"
