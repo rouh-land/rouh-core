@@ -13,7 +13,8 @@ import { A } from 'app/voice.js';
 import { stillSpeaking } from 'app/transcript.js';
 import { speakerNudge } from 'app/attachments.js';
 import { ORB_CFG, orbW, ORBX } from 'app/orb.js';
-import { cfHush, cfNudge, cfPreview, cfStart, cfState, cfTick } from 'app/orb_cornfield.js';
+import { cfHush, cfNudge, cfPreview, cfRing, cfStart, cfState, cfTick } from 'app/orb_cornfield.js';
+import { scArrived, scFailed, scHush, scPreview, scStart, scState, scTick } from 'app/orb_score.js';
 
 /* ---------- the sound of the open orb ---------------------------------
 
@@ -70,8 +71,14 @@ import { cfHush, cfNudge, cfPreview, cfStart, cfState, cfTick } from 'app/orb_co
    notes: an arrangement in the style of "Cornfield Chase" that follows the
    work (app/orb_cornfield.js, which says why it is behind a switch and must
    not ship on by default in a public release without the rights cleared).
-   The page is told by `data-cornfield` on the sound button. Everything
-   below stays the fallback, and is what every other Rouh plays. */
+   The page is told by `data-cornfield` on the sound button.
+
+   Since 30 December 2026 every other Rouh plays an original piece on
+   recorded instruments (app/orb_score.js), in which each new thing plays
+   the next note of one tune; the switch `orb_own_score`, on by default, is
+   told by `data-score`. With it on, an arrival rings in the arrangement
+   too. With it off, or if the recordings cannot be had, everything below
+   plays as it always did. */
 
 var KEY_ORB_SOUND = 'rouh.orb.sound.v1';
 
@@ -93,6 +100,8 @@ var ORB_SOUND = {
   levels: '',
   cornfield: false,     // this Rouh plays the Cornfield Chase arrangement (app/orb_cornfield.js)
   cornfieldSamples: null, // where its recorded instruments are, { json, bin }
+  score: false,         // Rouh's own piece on recorded instruments (app/orb_score.js)
+  scoreSamples: null,   // and where those are
   played: []            // the last notes, for the checks
 };
 
@@ -368,6 +377,13 @@ function soundTick() {
     cfTick(ctx);
     return;
   }
+  if (S_.score) {
+    soundLevels(t);
+    scTick(ctx);
+    // The recordings cannot be had: the chords made here come in instead.
+    if (scFailed()) { S_.score = false; soundChordsIn(t); }
+    return;
+  }
   soundChords(t);
   soundLevels(t);
   // A speaker the browser is still holding back has a clock that is not
@@ -394,9 +410,11 @@ function orbSoundArrived(nodes) {
   for (i = 0; i < nodes.length; i++) {
     n = nodes[i];
     if (!n || (n.fade && t - n.fade > 1200)) continue;
-    // The arrangement plays no note of its own for an arrival: it is pushed on.
-    if (S_.cornfield) { cfNudge(n.kind === 'tool' ? 'call' : 'line'); continue; }
-    S_.queue.push({ voice: n.kind === 'tool' ? 'call' : 'line', kind: n.kind, node: n, seen: wall });
+    var voice = n.kind === 'tool' ? 'call' : 'line';
+    // The arrangement is leaned on by an arrival, and rings a note of its chord for it.
+    if (S_.cornfield) { cfNudge(voice); if (S_.score) cfRing(voice); continue; }
+    if (S_.score) { scArrived(voice, soundPan(n)); continue; }
+    S_.queue.push({ voice: voice, kind: n.kind, node: n, seen: wall });
   }
   // Too many at once: the lines are kept before the twigs, and the oldest
   // twig goes first.
@@ -441,6 +459,15 @@ function orbSoundStart() {
     S_.timer = setInterval(soundTick, 60);
     return;
   }
+  if (S_.score) scStart(ctx, S_.music, S_.notes, S_.scoreSamples);
+  else soundChordsIn(t);
+  soundTick();
+  S_.timer = setInterval(soundTick, 60);
+}
+
+// The chords made here, brought in.
+function soundChordsIn(t) {
+  var S_ = ORB_SOUND, ctx = S_.ctx;
   // The chords breathe: the strings open and close a little over a quarter
   // of a minute, so the same chord held is never quite still.
   try {
@@ -454,8 +481,6 @@ function orbSoundStart() {
   } catch (e) { S_.lfo = null; }
   S_.chordAt = t + 0.05;
   S_.first = true;
-  soundTick();
-  S_.timer = setInterval(soundTick, 60);
 }
 
 function orbSoundStop() {
@@ -483,6 +508,7 @@ function soundHush() {
   }
   S_.pad.length = 0;
   cfHush(t);
+  scHush(t);
   if (S_.lfo) {
     try { S_.lfo.stop(t); S_.lfo.disconnect(); } catch (e) {}
     S_.lfo = null;
@@ -504,6 +530,7 @@ function orbSoundPreview() {
   var S_ = ORB_SOUND;
   if (!S_.live) return;
   if (S_.cornfield) { cfPreview(S_.ctx); return; }
+  if (S_.score) { scPreview(); return; }
   if (S_.queue.length) return;
   S_.queue.push({ voice: 'call', kind: 'preview', node: null, seen: performance.now() });
 }
@@ -537,6 +564,11 @@ function wireOrbSound() {
     json: b.getAttribute('data-cornfield-manifest') || '',
     bin: b.getAttribute('data-cornfield-samples') || ''
   };
+  ORB_SOUND.score = b.getAttribute('data-score') === '1';
+  if (ORB_SOUND.score) ORB_SOUND.scoreSamples = {
+    json: b.getAttribute('data-score-manifest') || '',
+    bin: b.getAttribute('data-score-samples') || ''
+  };
   orbSoundPaint();
   b.addEventListener('click', function () {
     ORB_SOUND.on = !ORB_SOUND.on;
@@ -557,4 +589,4 @@ function wireOrbSound() {
   });
 }
 
-export { cfState, ORB_SOUND, orbSoundArrived, orbSoundPreview, orbSoundSync, wireOrbSound };
+export { cfState, scState, ORB_SOUND, orbSoundArrived, orbSoundPreview, orbSoundSync, wireOrbSound };

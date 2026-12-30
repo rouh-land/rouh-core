@@ -6018,7 +6018,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
            section "the sound of the open orb" in app.js). Beside the cog,
            because it is the open orb's alone; the cog's panel has the two
            levels. The script says which it is. {% endcomment %}
-      <button id="orbSound" class="orb-sound" type="button" hidden{% if ORB_CORNFIELD %} data-cornfield="1" data-cornfield-manifest="{% asset "orb_cornfield/samples.json" %}" data-cornfield-samples="{% asset "orb_cornfield/samples.bin" %}"{% endif %}
+      <button id="orbSound" class="orb-sound" type="button" hidden{% if ORB_CORNFIELD %} data-cornfield="1" data-cornfield-manifest="{% asset "orb_cornfield/samples.json" %}" data-cornfield-samples="{% asset "orb_cornfield/samples.bin" %}"{% endif %}{% if ORB_SCORE %} data-score="1" data-score-manifest="{% asset "orb_score/samples.json" %}" data-score-samples="{% asset "orb_score/samples.bin" %}"{% endif %}
               aria-pressed="true" aria-label="Sound">
         {% comment %} A speaker, with two waves out of it while the sound is on and a
              cross beside it while it is off. {% endcomment %}

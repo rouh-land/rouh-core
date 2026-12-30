@@ -1740,6 +1740,12 @@ ORB_LIVING = "orb_living_tentacles"
 ORB_LIVING_TITLE = "The orb's tentacles as living growth: clear levels of branching, curling tips and a slow sway"
 
 
+#: The open orb's own music on recorded instruments (`rouh/static/app/orb_score.js`), an original piece on
+#: public domain recordings, so on everywhere; off plays the chords and notes the page makes itself.
+ORB_SCORE = "orb_own_score"
+ORB_SCORE_TITLE = "The orb's own music on recorded instruments, where each new tentacle plays the next note of a tune"
+
+
 def _orb_switch(request: HttpRequest, name: str, title: str) -> bool:
     """One of the orb's own switches, on unless its owner turned it off; anything that goes wrong is
     the orb as it was before the switch."""
@@ -1917,6 +1923,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "ORB_CORNFIELD": _orb_cornfield(request),
         # Its branches in the living shape (`rouh/static/app/orb3d.js`).
         "ORB_LIVING": _orb_switch(request, ORB_LIVING, ORB_LIVING_TITLE),
+        # Its own music on recorded instruments (`rouh/static/app/orb_score.js`).
+        "ORB_SCORE": _orb_switch(request, ORB_SCORE, ORB_SCORE_TITLE),
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),

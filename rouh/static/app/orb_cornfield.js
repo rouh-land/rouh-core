@@ -150,7 +150,7 @@ var CF_VOICES = {
 var CF = {
   ctx: null,
   organ: null, bow: null, hall: null,
-  notes: null, ost: null, mel: null, heavy: null, wideL: null, wideR: null,
+  notes: null, ost: null, mel: null, heavy: null, ring: null, wideL: null, wideR: null,
   // The samples: where they are (from the page), and once decoded, each
   // instrument's notes as [{ midi, buffer, loop }]. `loading` is the fetch
   // in flight; `failed` once it has given up, which leaves the fallback.
@@ -163,7 +163,8 @@ var CF = {
   fadeUntil: [0, 0, 0],   // until when each layer may still be heard fading out
   lastT: 0,
   voices: [],             // every source still to finish: [node, ends]
-  played: 0, sampled: 0, nudges: 0
+  played: 0, sampled: 0, nudges: 0,
+  rung: 0, ringSlot: 0, ringAt: 0  // arrivals' own notes: how many, the last one's time, its place on the chord
 };
 
 function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -211,6 +212,8 @@ function cfGraph(ctx, music, notes) {
   CF.ost = layer(ctx, music);
   CF.mel = layer(ctx, notes);
   CF.heavy = layer(ctx, notes);
+  CF.ring = layer(ctx, notes);
+  CF.ring.gain.value = 1;
   // The climax is wide: its strings to one side, the piano to the other.
   CF.wideL = side(ctx, -0.55); CF.wideR = side(ctx, 0.55);
   CF.ctx = ctx;
@@ -505,6 +508,25 @@ function cfNudge(voice) {
   CF.nudges++;
 }
 
+// And, since 30 December 2026, rings: the next note up and down the chord
+// sounding, on the piano, on the next free eighth of the organ's figure, so
+// new tentacles are heard and none is out of place. With three waiting
+// already, the picture alone shows it.
+var CF_RING_WALK = [0, 1, 2, 3, 4, 3, 2, 1];
+function cfRing(voice) {
+  var ctx = CF.ctx;
+  if (!ctx || ctx.state !== 'running' || !CF.stepAt) return;
+  var dur = CF_EIGHTH / CF.speed, t = Math.max(ctx.currentTime + 0.03, CF.ringSlot + dur * 0.5);
+  if (t > ctx.currentTime + dur * 2.6) return;
+  var back = Math.floor((CF.stepAt - t) / dur), at = CF.stepAt - back * dur;
+  var chord = CF_BARS[Math.floor((((CF.step - back) % CF_STEPS + CF_STEPS) % CF_STEPS) / 8)].chord;
+  var k = CF_RING_WALK[CF.ringAt++ % CF_RING_WALK.length], midi = chord[k % 3] + 12 * (1 + Math.floor(k / 3));
+  CF.ringSlot = at;
+  CF.rung++;
+  cfPlay('piano', midi, at, dur * 4, voice === 'call' ? 0.3 : 0.42, CF.ring);
+  if (voice !== 'call') cfPlay('piano', midi - 12, at, dur * 4, 0.24, CF.ring);
+}
+
 // The notes slider moved: one note of the tune at the new level.
 function cfPreview(ctx) {
   if (CF.ctx !== ctx || ctx.state !== 'running') return;
@@ -524,7 +546,7 @@ function cfState() {
   return {
     level: CF.level, calls: +CF.calls.toFixed(2), lines: +CF.lines.toFixed(2), raw: CF.raw,
     tempo: +(CF_TEMPO_BPM * CF.speed).toFixed(2), speed: +CF.speed.toFixed(4), lean: +CF.lean.toFixed(4),
-    step: CF.step, played: CF.played, sampled: CF.sampled, nudges: CF.nudges,
+    step: CF.step, played: CF.played, sampled: CF.sampled, nudges: CF.nudges, rung: CF.rung,
     samples: CF.bank ? Object.keys(CF.bank).map(function (k) { return k + ':' + CF.bank[k].length; }).join(' ')
       : CF.failed ? 'failed' : CF.loading ? 'loading' : 'none',
     voices: CF.voices.length,
@@ -532,4 +554,4 @@ function cfState() {
   };
 }
 
-export { cfHush, cfNudge, cfPreview, cfStart, cfState, cfTick };
+export { cfHush, cfNudge, cfPreview, cfRing, cfStart, cfState, cfTick };
