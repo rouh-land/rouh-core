@@ -338,6 +338,25 @@ def hover(c: Ctx) -> str:
                  f"{_last(said).rstrip('.')}. The first: {_first_fail(said)}", "hover=false")
 
 
+def chat_head(c: Ctx) -> str:
+    """A chat's title header has no ground and the conversation passes behind it (`python -m rouh.chat_head_guard`):
+    the owner, 30 December 2026, "Multiple times you have done this and multiple times I have asked you to revert to
+    transparent". The whole of the page's style is read before and after the change, and what the change breaks is
+    refused."""
+    if c.tree:
+        return "not a history to compare"
+    if not c.has("rouh/chat_head_guard.py") or not (c.home / "rouh/chat_head_guard.py").is_file():
+        return "no title header check in this code"
+    if not c.changed("rouh/static"):
+        return "nothing it checks is changed"
+    rc, said = c.module(c.home, "-m", "rouh.chat_head_guard", "changed", "--repo", c.repo, "--before", c.before,
+                        "--after", c.after)
+    if rc == 0:
+        return "the chat's title header is transparent"
+    raise Failed("Nothing was pushed: the chat's title header would have a background again (python -m "
+                 f"rouh.chat_head_guard): {_last(said).rstrip('.')}. The first: {_first_fail(said)}", "head=false")
+
+
 def design(c: Ctx) -> str:
     """The design standard (`rouh/design_standard.py`): a change to the screen lands with a design
     record that passes, or a commit line that says it shows nothing new."""
@@ -511,6 +530,7 @@ CHECKS = (
     Check("owners", "diff", "every file belongs to a gene", owners),
     Check("bounds", "diff", "every reading is bounded", read_bounds),
     Check("hover", "diff", "nothing opens an explanation on a hover", hover),
+    Check("head", "diff", "the chat's title header is transparent", chat_head),
     Check("design", "diff", "the design standard", design),
     Check("signals", "code", "how each gene says it was used", signals),
     Check("background", "code", "what the page reads behind the screen", background),

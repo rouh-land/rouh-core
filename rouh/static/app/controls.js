@@ -13,7 +13,7 @@ import { A, acquireMic, beginUtterance, endUtterance, MIC, micWhy, releaseMic } 
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
 import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, dropPartial, fitActs, keepEnd, newTurn, onTranscriptScroll, fingerOn, fingerSeen, readerHand,
-  emptyWords, markChosenReply, mineGo, minePaint, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
+  emptyWords, headRoomWatch, markChosenReply, mineGo, minePaint, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip, touchTyping } from 'app/chats.js';
@@ -3366,6 +3366,8 @@ if (window.ResizeObserver) {
     });
   }).observe(transcriptEl(), { childList: true });
 }
+// The chat's head stands over the conversation, which keeps room for it at its top.
+headRoomWatch();
 // And the moment anything in it is drawn, changed or loaded, before the browser has laid it out:
 // a scroll that comes of it is the conversation moving by itself, and the end is put back rather
 // than the following stopped (app/transcript.js `judgeLater`, Petar, 10 December 2026).

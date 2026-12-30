@@ -32,6 +32,7 @@ import { notify, ON_ERROR, ON_HOLD, ON_WORDS, plainError } from 'app/notices.js'
 import { CANVAS, canvasLoad, copyText, threadName, WS } from 'app/runs.js';
 import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
+import { headClear } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
 import { HTML_FRAME_CSP } from 'app/cardblocks.js';
 import { openImage } from 'app/attachments.js';
@@ -8553,11 +8554,11 @@ if (handyOn('new_since')) {
       var line = el('p', 'hd-since', 'New since ' + handyWhen(here.from));
       turns[first].before(line);
       // The chat opens at its end: when the new part is taller than the screen, it opens where that part starts.
-      if (!here.put && Date.now() - touched > 2000 && line.getBoundingClientRect().top < tr.getBoundingClientRect().top + 48) {
+      if (!here.put && Date.now() - touched > 2000 && line.getBoundingClientRect().top < tr.getBoundingClientRect().top + headClear(tr)) {
         here.put = true;   // once each time it is opened: a chat drawn again does not move under the reader
         shared.stick = false;
         // Only the chat's own scroller moves; scrollIntoView moves every box around it too.
-        tr.scrollTop += line.getBoundingClientRect().top - tr.getBoundingClientRect().top - 52;
+        tr.scrollTop += line.getBoundingClientRect().top - tr.getBoundingClientRect().top - headClear(tr) - 4;
       }
       if (window.IntersectionObserver) {
         var watch = new IntersectionObserver(function (rows) {

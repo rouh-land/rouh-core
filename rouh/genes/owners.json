@@ -3086,6 +3086,7 @@
    "core": true,
    "files": [
     "rouh/design_standard.py",
+    "rouh/chat_head_guard.py",
     "tools/design/**"
    ]
   },

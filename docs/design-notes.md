@@ -2637,6 +2637,25 @@ Three genes the nightly feature run built on 14 October 2026 (task 94, step 94-1
 - **Drafts learn your edits** (`rouh/draft_edits.py`, switch `draft_edits`), recorded only since mutation request 2 (16 October 2026: "Don't modify responses. For now we will log changes"). A draft card keeps the draft as Rouh first wrote it (`first` on its compose block), because the card saves what he types as he goes; when he presses Send on one he changed, the draft as Rouh wrote it, the email as it went and each place they differ are a row of `draft_edits`, every one, for an analysis once there are hundreds. Nothing reads them back into a prompt. He reads them in Anatomy, Behaviour, Draft edits (`/anatomy/behaviour/draft-edits`, `draftedits.js`, `GET /api/settings/draft-edits`), newest first, a page at a time. A draft sent unchanged has nothing to record.
 - **A page as a printable PDF** (`rouh/page_pdf.py`, switch `page_pdf`, the tool `print_page`). Asked to print a page, Rouh opens it in a headless Chromium on its own server, opens every slide, tab and fold, takes the content out of the screen's layout and lays it out again for Letter or A4 with page numbers, keeps the PDF in the task's folder beside the page, and draws a card whose link downloads it (a `/files/` link on a card is saved, never opened as a place in Rouh, `cards.js`). The page may load its own folder's files and public https, nothing else. Since night 12 (15 October 2026, Petar's mutation request) it has a **PDF** button beside Share wherever Share is (a task's or subtask's page with a page of its own, an HTML page of the workspace), asking Letter or A4; the PDF is made on the server while he does anything else (`POST /api/page-pdf`, `rouh/web/page_pdf.py`), and a notice says when it is ready with Download the PDF, Open the page and Open the task (a `/files/` link in a notice is saved, `notices.js`). A PDF already kept beside the page, newer than it, is offered in the same menu.
 
+## The head of a chat
+
+Petar, 30 December 2026: "You made the title header not transparent background and I don't like that. Multiple times you have done this and multiple times I have asked you to revert to transparent".
+He was right: he had asked twice on 19 November and twice on 18 December 2026, and each time one place was mended.
+
+**Why it kept coming back.**
+- Hardly ever was a colour the cause. A row of the head had been put back into the page's flow at one width, to line up a pill or to stop two things overlapping. The conversation then stopped under that row, and an empty row above a conversation looks exactly like a solid bar. The first repair in November looked for a colour and found none.
+- The head was laid out on its own for each width, so every repair fixed one of them and left the next to be broken.
+- Twice, on 6 and 15 December, the title was given a nearly solid ground on purpose, so that the words passing behind it would not make it hard to read.
+- Nothing said it was a rule, and nothing checked it.
+
+**What holds it now.** Every width above a phone uses one mechanism: `headRoom` (`rouh/static/app/transcript.js`) measures whatever rows stand before the conversation, and one rule in `rouh/static/app.css` pulls the conversation up behind them and gives the same room back inside its own scroller.
+So a row added to the head floats by itself, and lining things up is done freely without touching the conversation.
+The title is readable because the words behind it are faint (a mask on the conversation), never because the head has a ground.
+On a phone the head is fixed to the window, and the same is true of it.
+
+**What checks it.** `python -m rouh.chat_head_guard`, the `head` check of `rouh/buildchecks.py`, reads the style sheets on every landing; `record.py screens` opens a real chat at four widths, scrolls it, and fails when anything in the head is painted or the conversation is not behind it, whatever screen was changed.
+The rule is told to every agent in `rouh/design_standard.py`.
+
 ## A page's history, and its options
 
 > "Whenever someone makes a change on the website, I want a history of every change, including who made it and when. I want to be able to click on each entry and see how the page looked at that moment... Additionally, for every change, I have to decide whether I want to keep it in the options." - Petar, 24 September 2026 (fr_b91369ea7ba2).

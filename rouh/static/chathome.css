@@ -45,8 +45,9 @@ html.chats-list #chatCol .chome-find { display: grid; }
 html.chats-list #chatCol #incogBtn { display: grid; }
 
 /* Like a regular chat, the list scrolls behind the floating head. The room at rest is inside
-   the scroller, not an empty band above it. Only the title and individual controls have glass:
-   no full-width blur, cover, mask or negative layer. The scoped inset overrides a fork's phone inset. */
+   the scroller, not an empty band above it. Only the individual controls have glass: the title and its row
+   have no ground (Petar, 30 December 2026, "a chat's head has no ground" in app.css), and the list is faint
+   while it is behind them. The scoped inset overrides a fork's phone inset. */
 html.chats-list #chatCol .panel-transcript { overflow: hidden !important; }
 html.chats-list #chatCol .crumb {
   position: absolute; inset: 0 0 auto !important; z-index: 8; background: transparent;
@@ -54,7 +55,7 @@ html.chats-list #chatCol .crumb {
   pointer-events: none;
 }
 html.chats-list #chatCol .crumb::before { content: none; }
-html.chats-list #chatCol .chome-h,
+html.chats-list #chatCol .chome-h { text-shadow: var(--head-edge); pointer-events: auto; }
 html.chats-list #chatCol .crumb-act {
   background: color-mix(in srgb, var(--panel-2) 86%, transparent);
   border: 1px solid var(--line);
@@ -79,6 +80,10 @@ html.chats-list #chatCol #chomeList {
   overscroll-behavior: contain;
   padding: calc(var(--top-air) * 2 + var(--top-chip) + 14px) 14px 96px;
   scroll-padding-top: calc(var(--top-air) * 2 + var(--top-chip) + 14px);
+}
+html.chats-list #chatCol #chomeList {
+  -webkit-mask: linear-gradient(to bottom, var(--behind) calc(var(--top-air) + var(--top-chip)), #000 calc(var(--top-air) * 2 + var(--top-chip) + 14px)), linear-gradient(#000, #000) 100% 0 / 9px 100% no-repeat;
+  mask: linear-gradient(to bottom, var(--behind) calc(var(--top-air) + var(--top-chip)), #000 calc(var(--top-air) * 2 + var(--top-chip) + 14px)), linear-gradient(#000, #000) 100% 0 / 9px 100% no-repeat;
 }
 html.chats-list #chatCol #chomeList > .chm-group:first-child { margin-top: auto; }
 /* Every chat is one card, all alike (Petar, 17 December 2026: "Every line is different size, look, etc.
