@@ -735,6 +735,13 @@ class OneLander(Lander):
         from . import code_update
 
         result["short"] = await asyncio.to_thread(code_update.ended_short, run_id)
+        if result["short"]:
+            # An update that did not go in ends with what its owner can do, in fixed words.
+            from . import update_report
+
+            with contextlib.suppress(Exception):
+                can = await asyncio.to_thread(update_report.owner_line)
+                final = f"{final.rstrip()}\n\n**What you can do:** {can}" if can else final
         if kind in ("run.ended", "work.not-landed") and not (
                 kind == "run.ended" and _left_behind(body) and stopped_on_purpose(run, body)
         ) and await self._goal_step_done(

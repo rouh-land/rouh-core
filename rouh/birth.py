@@ -529,9 +529,10 @@ def page(who) -> dict:
         "error": row.error,
     }
     if row.registry_id:
-        from . import apps_report, version_report
+        from . import apps_report, update_report, version_report
 
         out["version_report"] = version_report.page(org, who)
+        out["update_report"] = {"starts_words": update_report.starts_words(org, who)}
         out["apps_report"] = apps_report.page(org, who)
     out["life"] = _life(org)
     return out
@@ -583,10 +584,12 @@ def check_email_code(ticket: str, code: str, *, url: str = "", key_pem: str = ""
 
 
 def _apps_told(org: str) -> None:
-    """The setup and Your Rouh say what a Connected Rouh tells rouh.land of its apps, so its owner knew."""
-    from . import apps_report
+    """The setup and Your Rouh say what a Connected Rouh tells rouh.land of its apps and of an update that
+    failed, so its owner knew."""
+    from . import apps_report, update_report
 
     apps_report.told(org)
+    update_report.told(org)
 
 
 def be_born(who, *, code: str = "", url: str = "", key_pem: str = "", email_ticket: str = "") -> dict:
@@ -840,14 +843,15 @@ def connect(who, *, code: str = "", url: str = "", key_pem: str = "", email_tick
 
 
 def _version_moved(org: str, row) -> bool:
-    """Whether to check in early, to say a new version (`version_report.moved`). Not within half an hour of a
+    """Whether to check in early, to say a new version (`version_report.moved`) or a failed update
+    (`update_report.moved`). Not within half an hour of a
     check-in that failed, and never a reason for the check-in itself to stumble."""
-    from . import version_report
+    from . import update_report, version_report
 
     if row.error and _now() - row.checked_at < 1800:
         return False
     try:
-        return version_report.moved(org)
+        return version_report.moved(org) or update_report.moved(org)
     except Exception:  # noqa: BLE001 - the six-hourly check-in says it
         log.exception("birth: whether the version moved could not be read")
         return False
@@ -856,9 +860,9 @@ def _version_moved(org: str, row) -> bool:
 def check(org: str, *, force: bool = False) -> dict:
     """Ask rouh.land how this Rouh's keys stand: alive, dead since a moment (revoked there), and
     any new key asked for on the owner's account, which this key is told of before it happens. This is
-    the regular check-in; it also says this Rouh's version (`version_report`) and its apps
-    (`apps_report`), unless its owner switched that off."""
-    from . import apps_report, version_report
+    the regular check-in; it also says this Rouh's version (`version_report`), whether an update failed
+    (`update_report`) and its apps (`apps_report`), unless its owner switched that off."""
+    from . import apps_report, update_report, version_report
 
     row = current(org)
     if row is None or not row.registry_id:
@@ -866,7 +870,7 @@ def check(org: str, *, force: bool = False) -> dict:
     if not force and row.checked_at and _now() - row.checked_at < CHECK_EVERY and not _version_moved(org, row):
         return {"checked": False}
     try:
-        said = version_report.headers(org)
+        said = {**version_report.headers(org), **update_report.headers(org)}
         got = _call(row.registry_url, row.registry_key, "GET", "api/status", None, seed=_seed_of(row),
                     public=row.daily_public, rouh_id=row.registry_id, extra={**said, **apps_report.headers(org)})
     except Refused as exc:
@@ -874,6 +878,7 @@ def check(org: str, *, force: bool = False) -> dict:
         return {"checked": True, "error": str(exc)}
     try:
         version_report.told(org, said.get(version_report.HEADER))
+        update_report.kept(org, said)
     except Exception:  # noqa: BLE001 - said again at the next look
         log.exception("birth: which version rouh.land was told could not be kept")
     warnings = []

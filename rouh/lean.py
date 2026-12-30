@@ -221,7 +221,8 @@ ITEMS: tuple[Item, ...] = (
          ("off", "follow", "on"), wave=3, money="none"),
     Item("version_report", "job", "Tell rouh.land this Rouh's version",
          "A Connected Rouh says its version, when it last updated and whether an update is stuck, so Rouh's "
-         "makers see how many are behind. Not anonymous: it is tied to your rouh.land "
+         "makers see how many are behind; when an update fails, also which version, which of Rouh's own changes "
+         "and why, from a fixed list, so they can repair it. Not anonymous: it is tied to your rouh.land "
          "account. An Independent Rouh sends nothing.",
          ("off", "on"), money="none", link="/anatomy/your-rouh", link_said="Your Rouh"),
     Item("apps_report", "job", "Tell rouh.land your apps and when you last used them",

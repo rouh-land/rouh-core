@@ -141,12 +141,15 @@ async def end(request: HttpRequest):
 
 async def version_report(request: HttpRequest):
     """The switch on Your Rouh: whether rouh.land is told this Rouh's version (`rouh/version_report.py`)."""
-    from rouh import version_report as report
+    from rouh import notices, update_report, version_report as report
 
     async def act(me, body):
         if not isinstance(body.get("on"), bool):
             raise birth.Refused("Say on or off.")
-        return await sync_to_async(report.switch)(me, body["on"])
+        done = await sync_to_async(report.switch)(me, body["on"])
+        # The notice that told them of the update report is answered by this press.
+        await notices.settled(me, kind=update_report.NOTICE, link=update_report.NOTICE_LINK)
+        return done
     return await _post(request, act)
 
 

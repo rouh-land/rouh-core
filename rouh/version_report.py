@@ -16,7 +16,8 @@ is in its owner's rouh.land account.
 and runs (`lean.py`), where it can be changed too. Off, the header is not sent, rouh.land empties what
 it had at the next check-in, and the relay's claim leaves the version out as well (`relay.claim`). A
 switch that cannot be read counts as off. What this Rouh runs on and its apps go beside it in a header
-of their own, with a switch of their own (`apps_report`). An Independent Rouh makes no check-in, so it sends nothing.
+of their own, with a switch of their own (`apps_report`); why an update failed goes in another, under this
+same switch (`update_report`). An Independent Rouh makes no check-in, so it sends nothing.
 """
 from __future__ import annotations
 
@@ -53,6 +54,11 @@ def switch(who, want: bool) -> dict:
     # Written straight, not through `lean.set_choice`, which refuses while the kind of Rouh is not
     # known yet: switching this off always works.
     lean._write_choice(lean.BY_ID[ITEM], org, "on" if want else "off", None, getattr(who, "name", "") or "the owner")
+    if want:
+        # The switch says what else goes with the version, so its owner's own yes starts that at once.
+        from . import update_report
+
+        update_report.told(org)
     return {"ok": True, "on": on(org)}
 
 
@@ -95,10 +101,12 @@ def _updated_at() -> float | None:
 
 
 def _stuck() -> bool:
-    """The same "stuck" as the sign on Changes: never while an update is on its way."""
+    """The same "stuck" as the sign on Changes: never while an update is on its way, nor while it only waits
+    for the owner's own plan."""
     from . import code_evolution, code_update
 
-    return bool(code_evolution.shown().get("stuck")) and not code_update._updating(code_update.state())
+    where = code_evolution.shown().get("stuck") or {}
+    return bool(where) and not where.get("plan_wait") and not code_update._updating(code_update.state())
 
 
 def facts() -> dict:

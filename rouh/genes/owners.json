@@ -1205,6 +1205,7 @@
     "rouh/job_watch.py",
     "rouh/management/commands/job_watch.py",
     "rouh/self_repair.py",
+    "rouh/fleet_updates.py",
     "rouh/selfcheck/clockwork_notices.py",
     "rouh/models/reminders.py",
     "rouh/static/app/clockwork*.js"
@@ -1818,6 +1819,7 @@
    "files": [
     "rouh/birth.py",
     "rouh/version_report.py",
+    "rouh/update_report.py",
     "rouh/apps_report.py",
     "rouh/names/**",
     "rouh/models/birth.py",

@@ -26,6 +26,8 @@
   var U = { data: null, busy: false, error: '', said: '', loaded: false, ask: false };
   /* Unstuck's own press: working, and what it said. */
   var S = { busy: false, error: '', said: '', name: '' };
+  /* Telling Rouh's makers of a failed update: what the server gave (`data`) and the words as the owner has them. */
+  var T = { data: null, text: '', busy: false, error: '', said: '' };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -506,6 +508,74 @@
     return t;
   }
 
+  /* An update failed: whether Rouh's makers know, and the owner's own way to tell them. Every word is in
+     the box before anything goes, theirs to change (`rouh/update_report.py`). */
+  function drawTell(page) {
+    var f = U.data && U.data.failed;
+    if (!f && !T.said) return;
+    var s = card(T.said || (f.known ? 'Rouh’s makers know this update failed' : 'Rouh’s makers do not know this update failed'));
+    if (T.said) {
+      s.querySelector('h4').setAttribute('role', 'status');
+      page.appendChild(s);
+      return;
+    }
+    var d = T.data;
+    if (!d) {
+      s.appendChild(el('p', 'ch-sub', f.known
+        ? 'They were told the version, the change it stopped at and a reason from a fixed list. You can send them the full details.'
+        : 'You can send them the details, after you have read every word.'));
+    } else {
+      var lab = el('label', 'cu-sub-h', d.can_send ? 'This is what is sent. Change or take out anything.' : 'Copy this and email it to ' + d.write_to + '. Change or take out anything.');
+      lab.htmlFor = 'chTellText';
+      s.appendChild(lab);
+      var box = el('textarea', 'ch-tell');
+      box.id = 'chTellText'; box.rows = 12; box.value = T.text; box.disabled = T.busy;
+      box.addEventListener('input', function () { T.text = box.value; });
+      s.appendChild(box);
+      if (d.can_send) s.appendChild(el('p', 'ch-sub', 'Sent with it: ' + d.with + '.'));
+    }
+    if (T.error) {
+      var bad = el('p', 'hb-say bad', T.error);
+      bad.setAttribute('role', 'alert');
+      s.appendChild(bad);
+    }
+    var acts = el('div', 'hb-actions cu-actions');
+    if (!d) {
+      acts.appendChild(button('See the details', '', function () {
+        tell('GET').then(function (j) { if (j && j.there) { T.data = j; T.text = j.text; draw(); } });
+      }, 'c-chg-tell-see'));
+    } else {
+      if (d.can_send) acts.appendChild(button('Send', 'primary', function () {
+        tell('POST', { text: T.text }).then(function (j) { if (j && j.ok) { T.said = j.said; T.data = null; draw(); } });
+      }, 'c-chg-tell-send'));
+      else acts.appendChild(button('Copy', 'primary', function () {
+        navigator.clipboard.writeText(T.text).then(function () { T.said = 'Copied. Email it to ' + d.write_to + '.'; T.data = null; draw(); },
+          function () { T.error = 'It could not be copied. Select the words and copy them yourself.'; draw(); });
+      }, 'c-chg-tell-copy'));
+      acts.appendChild(button('Cancel', '', function () { T.data = null; T.error = ''; draw(); }, 'c-chg-tell-cancel'));
+    }
+    Array.prototype.forEach.call(acts.children, function (b) { b.disabled = T.busy; });
+    s.appendChild(acts);
+    page.appendChild(s);
+  }
+
+  function tell(method, body) {
+    T.busy = true; T.error = '';
+    draw();
+    return fetch('/api/settings/updates/details', { method: method, credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) {
+        if (r.status === 401) { location.href = '/login'; return null; }
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          T.busy = false;
+          if (!r.ok) T.error = (j && j.error) || 'That did not work. Try again.';
+          draw();
+          return r.ok ? j : null;
+        });
+      })
+      .catch(function () { T.busy = false; T.error = unreachable(); draw(); });
+  }
+
   function drawPoints(page, d) {
     var s = card('Undo points');
     if (!d.points || !d.points.length) {
@@ -572,6 +642,7 @@
       if (!C.error) page.appendChild(el('p', 'hb-empty', 'Asking the protected core…'));
     } else if (!d.guard || d.answering === false) {
       drawStuck(page);
+      drawTell(page);
       drawUpdates(page);
       var s = card('Changes');
       s.appendChild(el('p', 'settings-help', d.said || ''));
@@ -580,6 +651,7 @@
       drawDoctor(page, d);
       drawState(page, d);
       drawStuck(page);
+      drawTell(page);
       drawUpdates(page);
       drawWaiting(page, d);
       drawPoints(page, d);
@@ -602,10 +674,11 @@
     C.error = '';
     C.said = '';
     C.confirm = 0;
+    T.data = null; T.said = ''; T.error = '';
     draw();
     load();
     window.clearInterval(C.timer);
-    C.timer = window.setInterval(function () { if (C.open && !C.busy) load(); }, 15000);
+    C.timer = window.setInterval(function () { if (C.open && !C.busy && !T.data) load(); }, 15000);
   }
 
   function hiddenNow() {

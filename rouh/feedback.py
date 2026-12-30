@@ -166,15 +166,16 @@ def _call(mem, rest: str, body: dict | None = None, *, raw: bytes | None = None,
         raise Refused(str(exc)) from None
 
 
+def _sender_email(user_id: str) -> str:
+    try:
+        u = _m().User.objects.filter(pk=user_id).only("email").first()
+        return str(getattr(u, "email", "") or "") if u is not None else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _sender(row) -> dict:
-    email = row.email
-    if not email:
-        try:
-            u = _m().User.objects.filter(pk=row.user_id).only("email").first()
-            email = str(getattr(u, "email", "") or "") if u is not None else ""
-        except Exception:  # noqa: BLE001
-            email = ""
-    return {"id": row.user_id, "name": row.author, "email": email}
+    return {"id": row.user_id, "name": row.author, "email": row.email or _sender_email(row.user_id)}
 
 
 def send_one(row) -> bool:

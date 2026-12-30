@@ -18,6 +18,8 @@ scan at GitHub had failed for 19 days with nothing reading it. This module is th
   (`base_patches`, whose record says so).
 - ``job:<id>``: each scheduled job, backup and memory check that did not work (`job_watch`), once two
   looks in a row found it so.
+- ``fleet:<change or release>``: an update that did not go in on other people's Rouhs, as they said it to
+  rouh.land (`fleet_updates`, which holds every word of it to a fixed form).
 - ``doctor:<id>``: the protected core put Rouh's code back (`codechanges`), handed over with `once`.
 
 **One job for one problem.** A problem is a row of ``self-repair.json`` in the data folder, by its key.
@@ -84,7 +86,9 @@ RELEASE_HELD = 3 * 3600
 #: The same while GitHub's results cannot be read at all, which is most often GitHub's own trouble.
 UNREAD_HELD = 6 * 3600
 #: After a job ended: how long its result may take to show before another is started.
-RESULT_AFTER = {"release": 3 * 3600, "workflow": 4 * 3600, "base": 26 * 3600, "job": 26 * 3600}
+RESULT_AFTER = {"release": 3 * 3600, "workflow": 4 * 3600, "base": 26 * 3600, "job": 26 * 3600,
+                # Long enough for `fleet_updates` to judge the Rouhs once more, which keeps its own patience.
+                "fleet": 25 * 60}
 #: A problem that comes back this soon after it was closed goes on with the tries it had.
 BACK_AGAIN = 86400
 #: A repair job still going, or stopped on a question, after this long is ended and counts as a try.
@@ -488,7 +492,10 @@ def once(key: str, *, what: str, facts: list[str], name: str = "", good: str = "
 def observe(state: dict, now: float) -> list[dict]:
     """Everything looked at now, one observation for each key: a break wins over a pass of the same key."""
     got: dict[str, dict] = {}
-    for name, look in (("github", lambda: look_github(state, now)), ("base", look_base), ("jobs", look_jobs)):
+    from . import fleet_updates
+
+    for name, look in (("github", lambda: look_github(state, now)), ("base", look_base), ("jobs", look_jobs),
+                       ("fleet", lambda: fleet_updates.look(state, now))):
         try:
             found = look()
         except Exception:  # noqa: BLE001 - one source that cannot be read hides no other
@@ -510,7 +517,7 @@ def _patience(key: str) -> float:
 
 
 def plan(state: dict, seen: list[dict], run_now, now: float) -> list[tuple]:
-    """What this look does, as (action, key) pairs: "start", "fixed", "gave_up", "money", "stop". Changes
+    """What this look does, as (action, key) pairs: "start", "fixed", "lost", "gave_up", "money", "stop". Changes
     the rows in ``state``. Nothing is read or started here: ``run_now(run id)`` gives (state, when it
     ended, its last words, since when it waits) of a repair job."""
     problems = state.setdefault("problems", {})
@@ -528,18 +535,23 @@ def plan(state: dict, seen: list[dict], run_now, now: float) -> list[tuple]:
                                  "tries": p.get("tries") or [] if back else [],
                                  "started_told": 0}
         if o["broken"]:
-            p.update({k: o[k] for k in ("what", "means", "facts", "link", "good", "at", "money", "name")}, once=bool(o.get("once")))
+            p.update({k: o[k] for k in ("what", "means", "facts", "link", "good", "at", "money", "name")}, once=bool(o.get("once")),
+                     brief_what=o.get("brief_what") or "")
         _follow(p, run_now, now, acts)
         last = p["tries"][-1] if p["tries"] else None
         going = last is not None and not last.get("ended_at")
         if o["broken"] is None:
             if p["state"] == "seen" and not p["tries"]:
                 problems.pop(key)
+            elif p["state"] == "repairing" and not going:
+                p["state"] = "checking"
             continue
         ended_well = p.get("once") and last is not None and last.get("ended_at") and last.get("how") in ("done", "idle")
         if o["broken"] is False or ended_well:
+            if o["good"]:
+                p["good"] = o["good"]
             if p.get("started_told") or p["state"] in ("gave_up", "money"):
-                acts.append(("fixed", key))
+                acts.append(("lost" if o.get("lost") else "fixed", key))
             elif not p["tries"]:
                 problems.pop(key)
                 continue
@@ -612,12 +624,19 @@ def _follow(p: dict, run_now, now: float, acts: list) -> None:
 def _within_limits(problems: dict, acts: list[tuple], now: float) -> list[tuple]:
     going = sum(1 for p in problems.values() for t in (p.get("tries") or []) if not t.get("ended_at"))
     today = sum(1 for p in problems.values() for t in (p.get("tries") or []) if now - t["at"] < 86400)
+    # What other people's Rouhs report starts fewer, so no report from outside can use up the day's repairs.
+    from .fleet_updates import AT_ONCE as FLEET_AT_ONCE, KIND, MOST_A_DAY as FLEET_A_DAY
+
+    fleet = [t for k, p in problems.items() if k.startswith(KIND + ":") for t in (p.get("tries") or []) if now - t["at"] < 86400 or not t.get("ended_at")]
+    fleet_going, fleet_today = sum(1 for t in fleet if not t.get("ended_at")), len(fleet)
     out = []
     for a in acts:
         if a[0] == "start":
-            if going >= AT_ONCE or today >= MOST_A_DAY:
+            theirs = a[1].startswith(KIND + ":")
+            if going >= AT_ONCE or today >= MOST_A_DAY or theirs and (fleet_going >= FLEET_AT_ONCE or fleet_today >= FLEET_A_DAY):
                 continue            # its row says it waits; the next look asks again
             going, today = going + 1, today + 1
+            fleet_going, fleet_today = fleet_going + theirs, fleet_today + theirs
         out.append(a)
     return out
 
@@ -660,6 +679,12 @@ DONE = {
                 "changed, give it a push trigger for exactly those files.",
     "base": "Stay until the failing step passes. The next nightly look (base_patch on Clockwork) cuts the level again and publishes it by itself.",
     "job": "Run the job's own work once more where that is safe, or prove the part that failed in a test world, and say when its next regular run is.",
+    "fleet": "Repair it in Rouh's shared code, never on anybody's machine: you have no access to one, you do not look for one on rouh.land or anywhere "
+             "else, you do not try to learn whose Rouh it is, and you write to nobody. Make up a Rouh with changes of its own in a test world, on the version named above, see the "
+             "same update fail there for the same reason, and see it go in after your repair, with its own changes still there. A Rouh updates with the "
+             "code it already has, so a repair of the updater reaches it only if that older code can take the release that carries it: prove that too, and "
+             "read UPDATE_STEP in rouh/code_update.py. Then stay until a release that contains your repair is out. Rouh sees by itself when "
+             "those Rouhs run it, and tells ‹him›.",
     "doctor": "The change that was put back is on main and not running. Find out why it did not start or did not hold, repair it and land the repair, so that "
               "what runs and what is on main are the same again.",
 }
@@ -672,7 +697,8 @@ def brief_for(p: dict) -> str:
         earlier = "\n## What was tried before\n\nIt is still broken after these, so do not repeat them:\n\n" + "\n".join(
             f"- Job {t.get('run') or 'without an id'} ({t.get('how') or 'ended'}). Its last words: "
             + (" ".join(str(t.get("said") or "").split())[:1200] or "none") for t in p["tries"]) + "\n"
-    what = p["what"][0].upper() + p["what"][1:]
+    # Said to a job without the names a notice has (`fleet_updates`).
+    what = _cap(p.get("brief_what") or p["what"])
     return BRIEF.format(what=what, facts="\n".join(f"- {f}" for f in p.get("facts") or []), earlier=earlier,
                         done=DONE.get(p["key"].split(":", 1)[0], DONE["job"]))
 
@@ -680,11 +706,13 @@ def brief_for(p: dict) -> str:
 def short_title(p: dict) -> str:
     kind, _, name = p["key"].partition(":")
     return TITLE + {"release": "new versions of Rouh cannot go out", "base": "the nightly base image",
-                    "workflow": f"the check {name}", "doctor": "a change that was put back"}.get(kind, name.replace("_", " "))
+                    "workflow": f"the check {name}", "doctor": "a change that was put back",
+                    "fleet": f"an update that fails on other Rouhs ({name})"}.get(kind, name.replace("_", " "))
 
 
 #: A run somebody started for the same thing in their own words, by its title.
-_SAME = {"release": re.compile(r"(?=.*\b(repair|fix|mend)\w*)(?=.*\b(tests?|releases?)\b)(?=.*\b(fail\w*|releases?|main|github)\b)", re.I)}
+_SAME = {"release": re.compile(r"(?=.*\b(repair|fix|mend)\w*)(?=.*\b(tests?|releases?)\b)(?=.*\b(fail\w*|releases?|main|github)\b)", re.I),
+         "fleet": re.compile(r"\bRouh\b.{0,20}\bstuck\b|\bupdates?\b.{0,30}\b(did not go in|fail\w*)\b.{0,30}\bRouh", re.I)}
 
 
 def _someone_on(p: dict) -> str:
@@ -692,7 +720,7 @@ def _someone_on(p: dict) -> str:
     from . import runs
     from .models import Run
 
-    title, like = short_title(p), _SAME.get(p["key"])
+    title, like = short_title(p), _SAME.get(p["key"].split(":", 1)[0])
     # bounded: only the runs that have not ended
     for r in Run.objects.filter(ended_at__isnull=True, state__in=("running", "waiting")).order_by("-started_at")[:80]:
         if runs.status_of(r) in ENDED:
@@ -766,6 +794,9 @@ def words(act: str, p: dict) -> dict:
     if act == "fixed":
         good = (p.get("good") or "it works again").rstrip(".")
         return {"title": "Repaired: " + good[0].lower() + good[1:], "body": f"It was this: {p.get('what')}. Rouh has now seen it work again."}
+    if act == "lost":
+        return {"title": f"No longer watched: {name}",
+                "body": f"Nothing for you to do. Rouh cannot see whether the repair reached {p.get('good')}."}
     if act == "money":
         return {"title": "A check cannot run: the spending limit is used up",
                 "body": f"{what} GitHub did not run it because the spending limit is used up, and money is yours to decide, so Rouh starts no repair.{means}"}
@@ -787,7 +818,7 @@ async def _tell(who, act: str, p: dict, now: float) -> None:
     link = f"/run/{run}" if run else (p.get("link") or "/clockwork")
     # Only what Rouh could not settle itself is an alarm.
     await notices.notify(title=said["title"], body=said["body"], phone_text=f"{said['title']}. {said['body']}", who=who, link=link,
-                         kind="rouh" if act in ("started", "fixed") else "alarm", link_label="See the repair" if run else "Open it",
+                         kind="rouh" if act in ("started", "fixed", "lost") else "alarm", link_label="See the repair" if run else "Open it",
                          key=f"self-repair:{act}:{p['key']}:{int(p.get('first_at') or now)}"[:200])
 
 
@@ -830,6 +861,13 @@ async def tick(who, now: float | None = None) -> dict:
             if tell:
                 await asyncio.to_thread(save, state)        # what was done is kept before it is said, so it is never done twice
                 await _tell(who, tell, p, now)
+        from . import fleet_updates, notices
+
+        said = fleet_updates.take_said(state)
+        if said:
+            await asyncio.to_thread(save, state)
+        for n in said:
+            await notices.notify(title=n["title"], body=n["body"], who=who, link="/clockwork", kind="rouh", key=f"self-repair:{n['key']}"[:200], quiet=True)
         # A handing-over made while this look worked is not lost under it.
         fresh = await asyncio.to_thread(load)
         for key, o in (fresh.get("handed") or {}).items():
@@ -893,7 +931,7 @@ def tool_definition() -> dict:
         "name": TOOL_NAME,
         "description": (
             "Hand a failure of Rouh's own over to its repair, and see who is on it: failing tests on main or any other check at GitHub, a "
-            "release that is held up, a base image that failed, a scheduled or nightly job that did not work. Rouh watches all of these "
+            "release that is held up, a base image that failed, a scheduled or nightly job that did not work, an update that failed on somebody else's Rouh. Rouh watches all of these "
             "and starts one ordinary repair job for each by itself, with the owner's standing yes. Call this when you notice such a "
             "failure: Rouh looks again at once and says what is broken and which job repairs it. Never ask the owner whether to repair "
             "it, never put it under Needs you, and never start a second job for it; say in your report that its repair is under way. "
@@ -910,8 +948,11 @@ async def call(scope) -> dict:
         await tick(scope.who)
         state = await asyncio.to_thread(load)
     said = report([p for p in (state.get("problems") or {}).values() if p.get("state") != "closed"])
-    err = (state.get("github") or {}).get("error")
-    return {"ok": True, "text": said + (f" GitHub could not be read just now: {err}." if err else "")}
+    from . import fleet_updates
+
+    err, theirs = (state.get("github") or {}).get("error"), fleet_updates.error(state)
+    return {"ok": True, "text": said + (f" GitHub could not be read just now: {err}." if err else "")
+            + (f" rouh.land could not be asked about other people's updates just now: {theirs}." if theirs else "")}
 
 
 __all__ = ["AT_ONCE", "BRIEF", "ENDED", "EVERY", "MADE_BY", "MOST_TRIES", "TOOL_NAME", "brief_for", "call", "describe", "failed_checks",

@@ -642,6 +642,10 @@ def public(who, *, look: bool = False) -> dict:
             out["main"] = main_ahead(rel, fresh=look, kept_only=own and not look) or None
     out["why_not"] = why_not(b, rel, s)
     out["stuck"] = stuck_public(evolution, out)
+    from . import update_report
+
+    # Whether an update has failed and Rouh's makers know, for the card where its owner can tell them.
+    out["failed"] = update_report.card(who) if out["admin"] and not out["makes_releases"] else None
     return out
 
 
@@ -1621,6 +1625,12 @@ async def tell() -> None:
             last = {**last, "ok": False, "screen": True, "said": "The new version came in, but its screen does not open. "
                     "What can be done is on the recovery page, /recover on this Rouh's address."}
     text = note(last)
+    if not last.get("ok"):
+        # Rouh's makers are told at once, where this Rouh tells them, and the owner reads what they can do.
+        from . import update_report
+
+        with contextlib.suppress(Exception):
+            text = f"{text} {await asyncio.to_thread(update_report.owner_line)}".rstrip()
     if last.get("run"):
         text += f" [The update's run, step by step]({run_url(last['run'])})."
     if _say is not None:

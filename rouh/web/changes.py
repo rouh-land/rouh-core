@@ -62,6 +62,28 @@ async def undo(request: HttpRequest):
 #                                         the newest release (task 98, gap G20); an administrator's only
 
 
+#     GET  /api/settings/updates/details  what the owner could send Rouh's makers of a failed update, whole
+#     POST /api/settings/updates/details  {text}: send that, as they left it; an administrator's only
+
+
+@only("GET", "POST")
+@their_clock
+async def updates_details(request: HttpRequest):
+    from rouh import code_update, update_report
+
+    me = await asyncio.to_thread(_signed_in, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    try:
+        await asyncio.to_thread(code_update._admin, me)
+        if request.method == "GET":
+            return answer(await asyncio.to_thread(update_report.details, me), headers=NO_STORE)
+        got = await asyncio.to_thread(update_report.send, me, str(body_of(request).get("text") or ""))
+    except code_update.Refused as exc:
+        return refuse(str(exc), 400)
+    return answer({"ok": True, **got}, headers=NO_STORE)
+
+
 @only("GET")
 @their_clock
 async def updates(request: HttpRequest):

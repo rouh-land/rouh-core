@@ -485,10 +485,14 @@
     if (!v) return;
     var three = 'its version' + (v.version ? ' (' + v.version + ')' : '') + ', when it last updated' +
       (v.updated_words ? ' (' + v.updated_words + ')' : '') + ' and whether an update is stuck' + (v.stuck ? ' (yes)' : '');
+    var from = d.update_report && d.update_report.starts_words;
     tellRow(s, 'yrTell', 'Tell rouh.land its version', v.on
-      ? 'It says ' + three + ', so the people who make Rouh see how many Rouhs are behind. Not anonymous: it is tied to ' +
+      ? 'It says ' + three + ', so the people who make Rouh see how many Rouhs are behind. ' + (from ? 'From ' + from + ', when' : 'When') +
+        ' an update fails, it also says which version it tried, which of Rouh\u2019s own changes it stopped at and why, from a fixed list, ' +
+        'so they can repair it: never your changes or an error\u2019s words. Not anonymous: it is tied to ' +
         (d.owner && d.owner.you ? 'your' : 'the owner\u2019s') + ' rouh.land account.'
-      : 'Off: its version, when it last updated and whether an update is stuck are not sent, nor its apps.' + DELETED, v.on, '/api/birth/version-report');
+      : 'Its version, when it last updated and whether or why an update failed are not sent, nor its apps. If an update keeps failing, ' +
+        'Changes lets you send the details yourself.' + DELETED, v.on, '/api/birth/version-report');
   }
 
   /* Whether it is told what this Rouh runs on and its owner's apps too (`rouh/apps_report.py`): only ever
@@ -540,7 +544,7 @@
           .concat(['Sharing pages and tasks, like Google Drive: by email, read or edit, or by link',
             'The Gene Pool (Shared abilities), sharing only what you choose', 'Security fixes and the model price list'])],
         ['It sends rouh.land', ['A new key that proves it is this Rouh', 'Your email, to sign you in',
-          'Its version, when it last updated and whether an update is stuck; you can switch this off',
+          'Its version, when it last updated, and whether and why an update failed; you can switch this off',
           'What it runs on and the apps you paired, with their versions; you can switch this off too']],
         ['It stays private', ['Your files, mail and chats', 'Every call to a model', 'What you call it, and your name']],
       ]));

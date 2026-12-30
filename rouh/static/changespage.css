@@ -82,6 +82,12 @@
 }
 .st-card .ch-ask { flex: 1 1 100%; }
 .st-hand { margin-top: 10px; display: grid; gap: 2px; min-width: 0; }
+.ch-tell {
+  display: block; width: 100%; box-sizing: border-box; min-height: 200px; resize: vertical; padding: 10px 12px; margin: 6px 0 0;
+  font: inherit; font-size: 16px; line-height: 1.45; color: inherit; background: var(--field, transparent);
+  border: 1px solid var(--line-soft); border-radius: var(--radius-s);
+}
+.ch-tell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .st-code {
   display: block; font-family: var(--mono); font-size: 12px; padding: 8px 10px; overflow-x: auto; white-space: pre;
   border: 1px solid var(--line-soft); border-radius: var(--radius-s); max-width: 100%;

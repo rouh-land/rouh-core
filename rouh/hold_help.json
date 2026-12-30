@@ -21838,6 +21838,62 @@
     "line": "Keep the Rouh as it is for now"
    }
   },
+  "c-chg-tell-see": {
+   "name": "See the details",
+   "say": "Shown when an update of this Rouh failed. Opens the exact words you could send to Rouh's makers about it. Nothing is sent by opening it.",
+   "guide": [
+    "settings-meta#Changes and updates"
+   ],
+   "line": "Read what you could send about the failed update",
+   "area": "settings",
+   "where": "on the failed update card on the Changes page",
+   "first": {
+    "say": "Shown when an update of this Rouh failed. Opens the exact words you could send to Rouh's makers about it. Nothing is sent by opening it.",
+    "line": "Read what you could send about the failed update"
+   }
+  },
+  "c-chg-tell-send": {
+   "name": "Send",
+   "say": "Sends the words in the box, as you left them, to the people who make Rouh, with your name, your email and this Rouh's name, so they can repair the update and answer you.",
+   "guide": [
+    "settings-meta#Changes and updates"
+   ],
+   "line": "Send these words about the failed update",
+   "area": "settings",
+   "where": "on the failed update card on the Changes page",
+   "first": {
+    "say": "Sends the words in the box, as you left them, to the people who make Rouh, with your name, your email and this Rouh's name, so they can repair the update and answer you.",
+    "line": "Send these words about the failed update"
+   }
+  },
+  "c-chg-tell-copy": {
+   "name": "Copy",
+   "say": "Copies the words in the box, because this Rouh is not connected to rouh.land and cannot send them. Paste them into an email to hello@rouh.land.",
+   "guide": [
+    "settings-meta#Changes and updates"
+   ],
+   "line": "Copy these words to email them yourself",
+   "area": "settings",
+   "where": "on the failed update card on the Changes page",
+   "first": {
+    "say": "Copies the words in the box, because this Rouh is not connected to rouh.land and cannot send them. Paste them into an email to hello@rouh.land.",
+    "line": "Copy these words to email them yourself"
+   }
+  },
+  "c-chg-tell-cancel": {
+   "name": "Cancel",
+   "say": "Closes the box without sending anything. The failed update stays as it is, and you can open the details again.",
+   "guide": [
+    "settings-meta#Changes and updates"
+   ],
+   "line": "Close this and send nothing",
+   "area": "settings",
+   "where": "on the failed update card on the Changes page",
+   "first": {
+    "say": "Closes the box without sending anything. The failed update stays as it is, and you can open the details again.",
+    "line": "Close this and send nothing"
+   }
+  },
   "c-chg-doctor-undo": {
    "name": "Put the change back",
    "say": "The doctor, which watches that Rouh keeps answering, took a change out because Rouh broke on it. This puts that change back in again, for when you know it was not the cause.",
@@ -26273,7 +26329,7 @@
     "#yrTell"
    ],
    "name": "Tell rouh.land its version",
-   "say": "A switch. On, this Rouh tells rouh.land its version, when it last updated and whether an update is stuck, about every six hours, so Rouh's makers see how many are behind. Tied to your account, so not anonymous. Off, none of the three is sent, and nothing about your apps either.",
+   "say": "A switch. On, this Rouh tells rouh.land its version, when it last updated and whether an update is stuck, about every six hours, so Rouh's makers see how many are behind. When an update fails, it says at once which version it tried, which of Rouh's own changes it stopped at and why, from a fixed list, so they can repair it. Tied to your account, so not anonymous. Off, none of it is sent, and nothing about your apps either.",
    "guide": [
     "settings-your-rouh",
     "privacy"
@@ -26282,7 +26338,7 @@
    "area": "settings",
    "where": "on the Your Rouh page, rouh.land card",
    "first": {
-    "say": "When on, this Rouh tells rouh.land its version, when it last updated and whether an update is stuck, so its makers see how many Rouhs are behind. Press to switch it.",
+    "say": "When on, this Rouh tells rouh.land its version, when it last updated and whether an update is stuck, so its makers see how many Rouhs are behind, and why an update failed, so they can repair it. Press to switch it.",
     "line": "Let rouh.land know which version runs here"
    }
   },
