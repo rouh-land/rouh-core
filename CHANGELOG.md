@@ -6,6 +6,141 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.36.16 - 30 December 2026
+
+Commit `b251aec6b98d`.
+
+- Chat: the title header is see-through again at every width, and a check keeps it so
+
+## Rouh 1.36.15 - 30 December 2026
+
+Commit `c79c5a3a62a3`.
+
+- Chat: one row at the top, with Add to Active beside the dots and Context in Settings
+
+## Rouh 1.36.14 - 30 December 2026
+
+Commit `700f52cd51be`.
+
+- Orb: a name stays clear of the branch passing behind it
+- Orb: only running tentacles carry hairs, and a fork leaves no band on its parent
+- Orb: its own music on recorded instruments, a note of the tune for each tentacle
+- Orb: its tentacles grow as living things, with clear levels of branching
+- Rouh: the Home page is called Home automations, in the menu and everywhere Rouh names it
+- A new comment's box closes once sent, and its bubble blinks into place
+
+## Rouh 1.36.13 - 30 December 2026
+
+Commit `df4daed9c6b6`.
+
+- Touch: an Apple Pencil presses, holds and scrolls everything a finger does
+- Contacts: their LinkedIn address is a link of its own on the card
+- Evolving: the yellow tag says what is being changed and which chat it came from
+- Chat: an answer is formatted from its first word, and no part of it is left as raw Markdown
+- Design: looks never cost clarity
+- Design: what a job makes has to be good to look at, not only clear
+- The open menu: a long Active list takes the empty room above it before it hides rows
+
+## Rouh 1.36.12 - 30 December 2026
+
+Commit `d16f8e31ee5e`.
+
+- Updates: an urgent track, so a repair reaches every Rouh ahead of the features that wait
+- Active: no circles on the colours while the box saves, and no preview
+
+## Rouh 1.36.11 - 30 December 2026
+
+Commit `91d1bcbd790d`.
+
+- Far fewer notifications: finished work that needs nothing is kept as read, one job is one notification
+- Chat on an iPad: the title, Included, the task button and In Active never cover each other
+
+## Rouh 1.36.10 - 30 December 2026
+
+Commit `fb08d93531f5`.
+
+- Rouh: Search and Reload say what they are when held, never on a hover
+- Rouh: a tidier menu - Home and Demo mode in Other, Search right of Settings, Reload right of the bell
+
+## Rouh 1.36.9 - 30 December 2026
+
+Commit `b558babc4602`.
+
+- Contacts: a contact's online research keeps the whole LinkedIn profile
+
+## Rouh 1.36.8 - 30 December 2026
+
+Commit `7cc75a9532d3`.
+
+- Chats: the two live lines have even room above and below, and nothing lies over them
+- Image scan: Rouh's public address alone is no private name
+
+## Rouh 1.36.7 - 30 December 2026
+
+Commit `ba5edd6d7fe1`.
+
+- Self-repair: the notice that another Rouh runs the new version says that its version is all we see
+
+## Rouh 1.36.6 - 30 December 2026
+
+Commit `6925cb036d81`.
+
+- Self-repair: the containers' test plays through an update that failed on other people's Rouhs
+- Updates: a Rouh whose update did not go in says so at once, and the Rouh that makes the releases repairs it
+
+## Rouh 1.36.5 - 30 December 2026
+
+Commit `9a582ced285b`.
+
+- Updates: a release that splits a file carries a Rouh's own changes to where the code went
+
+## Rouh 1.36.4 - 30 December 2026
+
+Commit `446d78abf3d8`.
+
+- Self-repair: only the checks that fail a run count, never the rows already marked broken
+
+## Rouh 1.36.3 - 30 December 2026
+
+Commit `df837fb9e87a`.
+
+- Self-check: the planned-restart check leaves no core file behind when it gives up
+- Self-check: the planned-restart check says why Rouh did not come up
+- Image scan: it says publicly what it found, and the keys that check a release are known as public
+- Chats: two calm lines while an answer is worked out, and one closed line after it
+
+## Rouh 1.36.2 - 30 December 2026
+
+Commit `437657daf121`.
+
+- Self-repair: its row and check in the containers' test; the image scan's report never says a private name
+
+## Rouh 1.36.1 - 30 December 2026
+
+Commit `a69c2ba51cf8`.
+
+- Self-repair: what is broken in Rouh starts its own repair, once, and the owner is told
+- Chats: the list answers in a fraction of the time behind a busy turn
+- Ask ai: facts told beside a page are kept again, and copy given is checked again
+
+## Rouh 1.36.0 - 30 December 2026
+
+Commit `560f040908b2`. Changes the database: a Rouh saves a copy of it first.
+
+- Main's tests: the readings, the brief and the restart signal checked as Rouh now works
+- Synapse: what pack_match did when it was measured, in its note
+- Refactor: a workspace page's scripts, checks, inliner and places each in a file of their own
+- Refactor: the turns and the chats of the running Rouh each go into modules of one subject
+- Refactor: every subject of rouh/models/rest.py has a models file of its own, and rest.py is gone
+- Refactor: conversations.py keeps the entry, and the chats, drafts, promotion, folders on disk, reconciling, steps and projects have modules of their own
+- Synapse: what a chat is handed can be chosen by how well its words match the question (off until measured)
+- Refactor: apple_contacts.py keeps the desk, and the store, the sync, looking up, writing, the fields, the card and the words have modules of their own
+- Refactor: objects.py: the five objects, their rows, links, words and search apart
+- Refactor: cards, billing, caps, checkout, orders, unpaid work, Stripe, its webhook and the page move out of rouh/payments.py into a module each
+- Refactor: browsing.py: the logins, the gate, the jail, the errand, the page and the parts of the desk apart
+- Refactor: the phone address's state, names, claim, certificate, frpc, checks, supervisor and sign-in move out of rouh/relay.py into a module each
+- And 23 smaller changes
+
 ## Rouh 1.35.1 - 28 December 2026
 
 Commit `ed05ae32d566`.
