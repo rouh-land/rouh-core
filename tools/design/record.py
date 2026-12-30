@@ -133,7 +133,9 @@ HEAD_JS = r"""async (writing) => {
   more.style.cssText = 'height:4000px;background:repeating-linear-gradient(#888 0 20px,#444 20px 40px)';
   t.appendChild(more);
   t.scrollTop = 1500;
-  if (writing) root.classList.add('kb-up');
+  // Nobody is really typing, so the page's own reading of the keyboard may take the mark off again: it is held on.
+  const hold = new MutationObserver(() => { if (!root.classList.contains('kb-up')) root.classList.add('kb-up'); });
+  if (writing) { root.classList.add('kb-up'); hold.observe(root, { attributes: true, attributeFilter: ['class'] }); }
   await new Promise(ok => setTimeout(ok, 600));
   const wrong = [], $ = s => col.querySelector(s), box = e => e.getBoundingClientRect();
   const alpha = c => { const m = /^rgba?\(([^)]*)\)$/.exec(c); if (m) { const p = m[1].split(','); return p.length > 3 ? +p[3] : 1; }
@@ -168,6 +170,7 @@ HEAD_JS = r"""async (writing) => {
     if (alpha(getComputedStyle(crumb).backgroundColor) > 0) wrong.push('the row of the title is painted');
   }
   more.remove();
+  hold.disconnect();
   if (writing) root.classList.remove('kb-up');
   return [...new Set(wrong)];
 }"""
