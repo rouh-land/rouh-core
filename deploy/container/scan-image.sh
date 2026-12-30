@@ -52,6 +52,10 @@ ALLOWED='^(usr/lib/python3[0-9.]*|usr/local/lib/python3[0-9.]*|opt/venv/lib/pyth
 # These two are the public halves of the keys that sign Rouh's releases (rouh/code_release_keys.json),
 # which every Rouh must hold to check a release; the private halves are in no image.
 PUBLIC='JZmeNpA6P1B8AoNRJaAgCFKTJ2t0eDU5mLtTWYxkmTw= AAAAC3NzaC1lZDI1NTE5AAAAIB+rJqasTbiK06zqF3ChaSO7hQS/RB3RyBB++vSwgRj9'
+# The relay's own domain, public since 10 December 2026 (rouh/relay.py) and older than that on the
+# private list, which nobody can read back to correct. Only the bare domain is public: a line that also
+# names anything under it (a site, a mailbox, a page) is still a private name.
+PUBLIC_DOMAIN='rouh.is'
 
 echo '[]' > "$work/all.json"
 for image in "$@"; do
@@ -98,9 +102,9 @@ PY
       gitleaks dir "$ld" --no-banner --exit-code 0 --report-format json --report-path "$dir/leaks-$n.json" >/dev/null 2>&1 || true
       : > "$dir/private-$n.txt"
       [ -z "$PRIVATE" ] || grep -rnIoE "$PRIVATE" "$ld" 2>/dev/null | sed "s|^$ld/||" | head -200 > "$dir/private-$n.txt" || true
-      python3 - "$work/all.json" "$dir/leaks-$n.json" "$dir/private-$n.txt" "$image" "$platform" "$n" "$ld" "$ALLOWED" "$PUBLIC" <<'PY'
-import json, re, sys
-allp, leaks_f, priv_f, image, platform, n, root, allowed, public = sys.argv[1:]
+      python3 - "$work/all.json" "$dir/leaks-$n.json" "$dir/private-$n.txt" "$image" "$platform" "$n" "$ld" "$ALLOWED" "$PUBLIC" "$PUBLIC_DOMAIN" <<'PY'
+import json, os, re, sys
+allp, leaks_f, priv_f, image, platform, n, root, allowed, public, domain = sys.argv[1:]
 rows = json.load(open(allp))
 try:
     leaks = json.load(open(leaks_f))
@@ -111,10 +115,22 @@ for l in leaks:
     rows.append({"image": image, "platform": platform, "layer": int(n), "kind": "key", "rule": l.get("RuleID"),
                  "path": path, "line": l.get("StartLine"),
                  "library": bool(re.match(allowed, path)) or l.get("Secret") in public.split()})
+def bare_domain(path, number, found):
+    """The match is the public domain and nothing else, and its line names nothing under it."""
+    if found.lower() != domain:
+        return False
+    try:
+        with open(os.path.join(root, path), encoding="utf-8", errors="replace", newline="\n") as f:
+            text = next(line for i, line in enumerate(f, 1) if i == int(number)).lower()
+    except (OSError, ValueError, StopIteration):
+        return False
+    name = re.escape(domain)
+    return len(re.findall(name, text)) == len(re.findall(rf"(?<![\w.@/-]){name}(?![\w/@:-]|\.\w)", text))
 for line in open(priv_f).read().splitlines():
     path, _, rest = line.partition(":")
+    number, _, found = rest.partition(":")
     rows.append({"image": image, "platform": platform, "layer": int(n), "kind": "private", "rule": "a private name",  # never the words: this report is public
-                 "path": path, "line": rest.split(":", 1)[0], "library": bool(re.match(allowed, path))})
+                 "path": path, "line": number, "library": bool(re.match(allowed, path)) or bare_domain(path, number, found)})
 json.dump(rows, open(allp, "w"))
 PY
       rm -rf "$ld"
@@ -142,7 +158,7 @@ else:
     for r in bad[:200]:
         lines.append(f"- {r['image']} {r['platform']} layer {r['layer']}: `{r['path']}`:{r['line']} ({r['kind']}: {r['rule']})")
 if lib:
-    lines += ["", "Inside libraries' own files, or public by design (PUBLIC in scan-image.sh), by rule:"]
+    lines += ["", "Inside libraries' own files, or public by design (PUBLIC and PUBLIC_DOMAIN in scan-image.sh), by rule:"]
     for (kind, rule), n in collections.Counter((r["kind"], r["rule"]) for r in lib).most_common(40):
         where = sorted({r["path"].split("/site-packages/")[-1].split("/")[0] if "/site-packages/" in r["path"] else r["path"].split("/")[2] if r["path"].count("/") > 2 else r["path"] for r in lib if (r["kind"], r["rule"]) == (kind, rule)})[:8]
         lines.append(f"- {kind} {rule}: {n}, in {', '.join(where)}")
