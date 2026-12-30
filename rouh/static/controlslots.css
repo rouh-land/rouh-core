@@ -82,7 +82,9 @@
   font-size: 12.5px; line-height: 1.45; color: var(--dim);
 }
 
-/* The list: its own scroller, in what the section has left after History. At its end a finger goes on
+/* The list: its own scroller, in what the section has left after History, and no height of its own on
+   any screen: until 30 December 2026 it stopped at 52vh below 900 px, so an iPad standing up hid rows
+   under "N more below" with that much and more empty over them. At its end a finger goes on
    to scroll the menu round it (no `overscroll-behavior` here; `.sb-body` keeps it off the page). */
 .crr-slots {
   list-style: none; margin: 0; padding: 0;
@@ -586,7 +588,6 @@
 
 @media (max-width: 899px) {
   :root { --crr-row: 48px; }
-  .crr-slots { max-height: 52vh; }
 }
 
 /* ---------------------------------------------------------------- the button where the work is */

@@ -2559,7 +2559,9 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
   .sb-nav .sb-row.sb-pair { padding: 0; gap: 0; }
   .sb-nav .sb-pair-main { padding: 10px 6px 10px 10px; font-size: 15px; gap: 12px; }
   .sb-nav .sb-pair-plus { width: 44px; }
-  /* The rail's boxes a finger's size too, in the same 62 pixels. */
+  /* The rail's boxes a finger's size too, 4 pixels wider than a desk's so Evolution, in the bigger
+     letters, ends before the line beside it. */
+  .sb-navgrid { --nav-rail: 66px; }
   .sb-rail { gap: 4px; }
   .sb-tab { padding: 9px 0 8px; gap: 4px; font-size: 11.5px; }
   .sb-tab-glyph { width: 22px; height: 22px; }

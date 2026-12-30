@@ -2459,7 +2459,11 @@ function slotOf(node) {
     });
   }
   var more = $('crRoomMore');
-  if (more && list) more.addEventListener('click', function () { list.scrollBy({ top: list.clientHeight * 0.8, behavior: 'smooth' }); });
+  // Most of a box further down, or to the very end when what is left fits in one: never one row short of it.
+  if (more && list) more.addEventListener('click', function () {
+    var left = list.scrollHeight - list.clientHeight - list.scrollTop;
+    list.scrollBy({ top: left <= list.clientHeight ? left : list.clientHeight * 0.8, behavior: 'smooth' });
+  });
   // History is the gene's own link, at the top right over the slots (`controlRow`), opened by address.js.
   // The chat's own three dots: open the column at Active. (Adding the chat is the bolt on its head.)
   var chatSee = $('chatRoomSeeBtn');
