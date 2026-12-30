@@ -25,7 +25,10 @@ and the Notifications page is the room.**
 - **Piles.** Each push names its pile (`thread_of`): its job's, else its task's, else its chat's, so
   ten from one job are one stack on the lock screen, as they are one card on the page.
 - **Loudness** (`loud`): a decision that waits on him and anything said to him directly come through
-  Focus with a sound ("time_sensitive"); everything else lands in the list quietly ("passive").
+  Focus with a sound ("time_sensitive"); a job's result lights the screen as an ordinary notification does
+  ("active"), because only work the person asked for gets this far (`rouh/notice_weight.py`, 30 December
+  2026: "how would I know something is ready if I am waiting for it?"); everything else lands in the list
+  quietly ("passive").
 
 Everything here travels inside the sealed envelope (`rouh/mobile.py`, `seal`): the relay and Apple see
 "Rouh needs you" and nothing of this. PROTOCOL.md section 5 of rouh-mobile has the fields.
@@ -94,7 +97,7 @@ MOST_ANSWERS = 3
 WITHDRAW_MOST = 150
 #: Room the plaintext leaves under `mobile.PLAIN_MOST`.
 ROOM = 60
-LEVEL_LOUD, LEVEL_QUIET = "time_sensitive", "passive"
+LEVEL_LOUD, LEVEL_NORMAL, LEVEL_QUIET = "time_sensitive", "active", "passive"
 
 
 def _notices():
@@ -366,7 +369,7 @@ def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> di
     plain.update({
         "notice": int(row.id),
         "thread": thread_of(row)[:200],
-        "level": LEVEL_LOUD if loud(row, at_once) else LEVEL_QUIET,
+        "level": LEVEL_LOUD if loud(row, at_once) else LEVEL_NORMAL if row.kind == "job" else LEVEL_QUIET,
         "actions": actions_of(row, decision),
     })
     if row.decision_id and decision is not None:

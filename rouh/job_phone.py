@@ -168,10 +168,10 @@ def waiting_text(title: str, why: str, link: str, *, whole: bool = False,
 
 
 def stopped_text(title: str, why: str, link: str, *, whole: bool = False,
-                 chat: str = "") -> str:
+                 chat: str = "", head: str = "⏹ Stopped") -> str:
     """The message for a job that stopped before it finished, with nothing for the person
     to do about it but know (`one_jobs.cut_short`). As in `page_text`."""
-    lines = [f"⏹ Stopped: {_short(title, 120) or 'a job'}"]
+    lines = [f"{head}: {_short(title, 120) or 'a job'}"]
     said = _short(why, None if whole else SUMMARY)
     if said:
         lines.append(said)
@@ -219,6 +219,10 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
     if kind == "cut_short":
         return f"stopped:{turn}", stopped_text(title, str(result.get("reason") or summary), run,
                                        whole=whole, chat=talk)
+    if kind == "failed":
+        # Until 30 December 2026 this was said in its chat and nowhere else, to somebody waiting for it.
+        return f"failed:{turn}", stopped_text(title, str(result.get("reason") or summary), run,
+                                              whole=whole, chat=talk, head="⚠️ Failed")
     if kind == "stalled" and done:
         # In its chat like any other report, and never on the phone, as before.
         return f"stalled:{turn}", stopped_text(title, str(result.get("reason") or summary), run,

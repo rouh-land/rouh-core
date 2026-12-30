@@ -385,7 +385,7 @@ async def _goal_run(brief: str, title: str, goal, chat: str) -> str:
     from . import starting
 
     got = await starting.start(brief=brief, title=title, preset="assistant_job",
-                               owner=("task", goal.id), cfg=config, crew=crew, one=one,
+                               owner=("task", goal.id), pressed=False, cfg=config, crew=crew, one=one,
                                emit=Hub.broadcast)
     run_id = str(got.get("id") or "")
     if run_id and chat:
@@ -4710,7 +4710,7 @@ async def start_case_job(*, brief: str, title: str, preset: str = "delegate_task
         raise starting.CannotStart(f"a case starts no {preset or 'unnamed'} job")
     if preset == "delegate_task" and not getattr(config, "enable_delegate", False):
         raise starting.CannotStart("server jobs are switched off on this machine")
-    got = await starting.start(brief=brief, title=title, preset=preset,
+    got = await starting.start(brief=brief, title=title, preset=preset, pressed=False,
                                cfg=config, crew=crew, one=one, emit=Hub.broadcast)
     return str(got.get("id") or "")
 

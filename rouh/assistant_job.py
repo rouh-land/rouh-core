@@ -1257,21 +1257,24 @@ class Lander:
         # The overview and the details of its one result: the overview is what the notice says
         # before it is opened, the details what it says under that once opened (`notices.post`).
         overview, details = self._result_words(job_id, final, result, needs_him)
-        # A finished job that needs nothing is kept without calling him to it, and what the job said before is
-        # settled by it, so one job is one notification (`rouh/notice_weight.py`, 30 December 2026). An
-        # installation that asked for finished jobs on the phone keeps getting them.
-        weight = await asyncio.to_thread(self._weight, job_id, result, overview, details)
-        # A finished job that asks something of him never says only Done, with a tick that says he can pass it by.
+        # Work he asked for is told once when it is ready; work Rouh started by itself that does not need him is
+        # kept without calling him to it. What the job said before is settled by it, so one job is one
+        # notification (`rouh/notice_weight.py`, 30 December 2026). An installation that asked for finished
+        # jobs on the phone keeps getting them all.
+        weight = await asyncio.to_thread(self._weight, job_id, result, overview)
+        # Done, done with an optional step, or needs him: the title says which.
         head = notice_weight.title_of(notices.from_text(text)["title"], result, overview)
         said = await notices.phone(text, kind="job", key=f"job:{job_id}:{what}", weight=weight, title=head,
                                    link=run_report.chat_address(chat),
                                    phone_too=phoned is not None,
                                    whole=whole[1] if whole else "",
                                    deployed=str(result.get("sha") or "")[:7] if live else "",
-                                   links=places, summary=overview, details=details)
+                                   links=places, summary=notice_weight.words_of(result, overview), details=details)
         result["phoned"] = "on the screen" if said is not None else "failed"
         if said is not None:
-            await self._settle_earlier(job_id, said["id"], result)
+            await self._settle_earlier(job_id, said["id"], result, weight)
+            # The chat keeps the report as it was written; only the notification leaves out what its title says.
+            said = {**said, "body": overview or said.get("body")}
         if not chat:
             return False
         if said is None:
@@ -1288,22 +1291,23 @@ class Lander:
                                               report=kept_text(said, job_id, job_id in self._coded))
         return bool(row)
 
-    def _weight(self, job_id, result, overview: str, details: str) -> str:
+    def _weight(self, job_id, result, overview: str) -> str:
         if self.phone_done:
             return notice_weight.LOUD
         try:
-            return notice_weight.of_job(job_id, result, overview, details)
+            return notice_weight.of_job(job_id, result, overview)
         except Exception:  # noqa: BLE001 - a doubt is told
             log.exception("job %s: how much its notice matters could not be read", job_id)
             return notice_weight.LOUD
 
     @staticmethod
-    async def _settle_earlier(job_id, notice_id: int, result) -> None:
+    async def _settle_earlier(job_id, notice_id: int, result, weight: str) -> None:
         try:
             who = await notices._owner()
             finished = result.get("kind") in notice_weight.FINISHED and not result.get("short")
             if who is not None and await asyncio.to_thread(
-                    notice_weight.settle_job, who, job_id, notice_id, finished):
+                    notice_weight.settle_job, who, job_id, notice_id, finished,
+                    weight == notice_weight.ACTIVITY):
                 await notices.tell(who)
         except Exception:  # noqa: BLE001 - they wait until they are read
             log.exception("job %s: its earlier notices could not be settled", job_id)
@@ -1328,7 +1332,7 @@ class Lander:
         elif result.get("kind") == "stalled":
             why = (f"It stopped waiting: {str(result.get('reason') or '').rstrip('.')}. "
                    "Ask Rouh to carry it on if you still want it.")
-        elif needs_him:
+        elif needs_him or result.get("kind") == "failed":
             why = " ".join(str(result.get("reason") or "").split())
         overview = why or overview_from(final) or summary_from(final, limit=OVERVIEW)
         details = details_from(final, spec.get("blocks") or (), overview)

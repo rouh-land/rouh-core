@@ -774,13 +774,34 @@ function settledOnlyChat(n) {
   return ids.every(function (id) { return id && id === ids[0]; }) ? ids[0] : '';
 }
 
+/** The chat a job's result is in, or "": the job's notice leads there, whatever other places it offers.
+ *  @param {Notice} n */
+function resultOf(n) {
+  var m = n.kind === 'job' && !n.decision ? /^\/chat\/([^/?#]+)/.exec(String(n.link || '')) : null;
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+/** How long after the last touch, key or movement somebody is still taken to be at the screen. A chat left
+ *  open on a desk nobody sits at must not keep a result off the phone. */
+var ATTENDS_FOR = 120000;
+var touchedAt = Date.now();
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove'].forEach(function (what) {
+  window.addEventListener(what, function () { touchedAt = Date.now(); }, { passive: true, capture: true });
+});
+
+/** Whether the person is at this screen now. */
+function attending() { return document.hasFocus() && Date.now() - touchedAt < ATTENDS_FOR; }
+
 /** A new notice that only leads to the chat on the screen does not drop in over it: the chat shows what it
  *  says as it happens, so it is read where it is (problems 27737 and 27733, "'Open the chat' points to the
  *  chat I am already looking at"). Marked read, so it is not sent to the phone either. */
 function settledSpare() {
-  if (!window.RouhSettled || !window.RouhSettled.on('notice_here')) return;
-  var here = settledChatShown();
+  var here = attending() ? settledChatShown() : '';
   if (!here) return;
+  // A job's result in the chat being read is already in front of the person, wherever else it leads.
+  var results = fresh().filter(function (n) { return n.id >= 0 && !NT.shown[n.id] && resultOf(n) === here; });
+  if (results.length) act(results.map(function (n) { return n.id; }), 'read');
+  if (!window.RouhSettled || !window.RouhSettled.on('notice_here')) return;
   var spare = fresh().filter(function (n) { return n.id >= 0 && !NT.shown[n.id] && settledOnlyChat(n) === here; });
   if (!spare.length) return;
   act(spare.map(function (n) { return n.id; }), 'read');

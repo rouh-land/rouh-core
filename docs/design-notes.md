@@ -1183,20 +1183,27 @@ Going where one leads - its button, a swipe right, or a link inside the decision
 The bell at the right hand end of the person's own row, at the foot of the sidebar, opens the same column, with how many are still to read; with the sidebar folded its button carries a dot, and on a phone the orb's circle does.
 Left untouched for `notices.GRACE` (45) seconds its Telegram copy is sent, with the same link, and the card says so; drawn by no screen at all within `GLANCE` (8) seconds it is sent at once.
 Anything done with it on the screen keeps the phone quiet.
-What never went to the phone still does not: a finished job is on the screen only, unless `ROUH_PHONE_DONE_JOBS` says otherwise.
+What never went to Telegram still does not: a finished job goes to the phones with the Rouh app and never to Telegram, unless `ROUH_PHONE_DONE_JOBS` says otherwise.
 
-**What asks for nothing takes no attention** (30 December 2026: "too many notifications. In multiple solutions should be deployed to resolve that issue"; `rouh/notice_weight.py`).
+**Told, or not told, by who asked for the work** (30 December 2026: "too many notifications"; `rouh/notice_weight.py`).
 From 15 December every notice went to the phones too, and of 593 in a week 452 were about jobs, most opening with "Needs you: nothing"; 2,500 were unread.
-Six rules, in code, with no setting:
+The first cut kept every finished job that needed nothing as read, and left the unclear ones under the bell only.
+The owner, the same day: "Okay, so how would I know something is ready if I am waiting for it?", and of the bell: "I never really go there".
+So there is no third way between told (`LOUD`: the screen, then the phone) and kept as read (`ACTIVITY`: the Notifications page and the chat), and no setting:
 
-- A finished job whose report says plainly "Needs you: nothing" and leaves nothing open is kept as read (`ACTIVITY`): on the Notifications page and in its chat, never over the page, on the bell or on a phone. One that says nothing is needed but adds something, or carries an open ⚠️, waits unread under the bell and nowhere else (`BELL`). Anything else, and any doubt, is told as before (`LOUD`).
-- A finished job that names something the person has to do is headed "👉 Needs you", never "✅ Done".
-- A heartbeat check's own job is never on the phone: what the check sent the person is already a notification.
-- One notification a job: what it says next marks its earlier ones that asked for nothing read, and finishing settles "stopped" and "not saved yet".
+- **Work they asked for is told once when it is ready**, whether or not it needs anything. Theirs is a run that keeps words of their own (`his_word`, `RunWords` with no `from_run`), or one they started with a press (`by_hand`). A second report with nothing asked since is kept as read, and leaves the first where it is.
+- **Work Rouh started by itself** (a night, the heartbeat, a repair, a follow-up, a job's own helper) is told only when its report says that it needs them. A heartbeat check that got as far as deciding what to tell has told it already.
+- **Three titles** (`title_of`): "✅ Done", "✅ Done, optional step" and "👉 Needs you". A report's first line is one of three to match (`run_report.REPORT_SHAPE`), and `plain_report` puts it right on the way out, measured against the request: needed only when what was asked for cannot be used or go on without them. The notification leaves out what its title says ("Needs you: nothing") and gives the result first, then the optional step (`words_of`); the chat keeps the report whole.
+- **Nothing drops in about a result they are reading**: with its chat on the screen, in front, and touched in the last two minutes, a job's notice is read there (`settledSpare`, `attending` in `app/notices.js`), so the phone stays quiet. A chat left open on an empty desk does not count.
+- What stopped, failed or did not go live is told. A run ended by API errors used to say so in its chat alone; one they asked for is now a notice too.
+- One notification a job: what it says next marks its earlier ones that asked for nothing read, and finishing settles "stopped".
 - Opening a chat, or writing in it, marks read what waited about that chat's jobs. Decisions and reminders keep waiting.
-- A change that is live though its tester got stuck is on Trials and kept as read; an app that answers again settles the notice that it did not.
+- A change that is live though its tester got stuck is on Trials and kept as read; an app that opens again settles the notice that it did not, which says which app it is and where.
 
-What waited from before was gone through once by the same rules (`tidy_once`), marked read and never cleared, with the numbers kept in `app_state` under `notices_tidied_20261230` for `notices.undo`.
+On the phone a job's result is an ordinary notification ("active"), not one that lands in the list unseen.
+Several jobs of one request are not told together: in that week four results of a chat came within ten minutes of another one's, so waiting for the rest would delay every result to save almost none.
+
+What waited from before was gone through once (`tidy_once`), marked read and never cleared, with the numbers kept in `app_state` under `notices_tidied_20261230` for `notices.undo`.
 With a finished run kept as read, the Reload for the build it put live is on its row in the column rather than dropped in over the page.
 The waiting is a row, so a notice said just before a deploy is sent by the Rouh that comes back (`notices.Sweeper`).
 Opened, a notice says all of it (fr_70b1c378cc0e: "in full with ellipsis ... that is not in full"): a finished job's notice keeps every word the job closed with, drawn as markdown, while the phone's copy stays a line or two; a card that shows only the first three lines says See more where they stop.

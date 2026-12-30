@@ -1,21 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 """How much of the person's attention one notification takes, decided in code when it is written.
 
-‹owner›, 30 December 2026: "too many notifications. In multiple solutions should be deployed to resolve
-that issue". Of the 593 written in the week before, 452 were about a job, most of
-them opening with "Needs you: nothing", and each was dropped in over the page, counted on the bell and
-pushed to the phone; 2,500 were unread. So a notification now has one of three weights:
+‹owner›, 30 December 2026: "too many notifications". Of the 593 written in the week before, 452 were about a
+job, most of them opening with "Needs you: nothing", each dropped in over the page, counted on the bell and
+pushed to the phone. The first cut kept every finished job that needed nothing as read, and ‹he› answered the
+same day: "how would I know something is ready if I am waiting for it?", and of what only waited under the
+bell: "I never really go there". So a notification is told or it is not, and who asked for the work decides:
 
-- **`LOUD`**: as before, on the screen, then the phone. Everything not named below, so a kind nobody
-  thought of is never lost: a question, a decision, a failure, a reminder, a job that needs the person.
-- **`BELL`**: unread under the bell, never over the page and never on the phone. A job that says nothing
-  is needed and still names something open, or a heartbeat check that restates what another job said.
-- **`ACTIVITY`**: written as read. It is on the Notifications page and in its chat, and asks for no
-  attention at all: a finished job whose report says plainly that nothing is needed, a tried change that
-  went live, an app that is answering again.
+- **`LOUD`**: on the screen, then the phone. Work ‹he› asked for ‹him›self (`asked_for`), once when it is
+  ready, whether or not it needs anything; whatever clearly needs ‹him›; what stopped or failed; and everything
+  not named here, so a kind nobody thought of is never lost.
+- **`ACTIVITY`**: written as read. It is on the Notifications page and in its chat, and asks for no attention
+  at all: work Rouh started by itself that does not clearly need ‹him›, a job saying again that it is done
+  with nothing asked since, a tried change that went live, an app that is answering again.
 
-Nothing is deleted and nothing is a setting. What already waited was gone through once by the same rule
-(`tidy_once`), and what it marked read is written down so it can be put back.
+A result that arrives while ‹he› is looking at its chat is read there and told nowhere else (`settledSpare`
+in `app/notices.js`). Several jobs of one request are not held back to be told together: in that week four
+results of one chat came within ten minutes of another, so a wait for the rest would delay every one for nothing.
+
+**Three titles** (`title_of`): Done; Done with an optional step, said as optional in the words; and Needs you,
+only when the work is blocked or incomplete without ‹him› (`run_report.REPORT_SHAPE`).
+
+Nothing is deleted and nothing is a setting. What already waited was gone through once (`tidy_once`), and
+what it marked read is written down so it can be put back.
 """
 from __future__ import annotations
 
@@ -26,56 +33,129 @@ import time
 
 log = logging.getLogger("rouh.notice_weight")
 
-LOUD, BELL, ACTIVITY = "loud", "bell", "activity"
+LOUD, ACTIVITY = "loud", "activity"
 
 #: A report's first line, "**Needs you:** ...", and what it says after it (`run_report.REPORT_SHAPE`).
 _NEEDS = re.compile(r"^\W{0,4}needs you\W{0,6}([^\n]*)", re.I)
 #: The whole of that line when nothing at all is needed: "nothing.", "nothing right now.", "nothing to do."
 _PLAIN = re.compile(r"^nothing(?: (?:right now|now|to do|needed|at all))?[\s.!*]*$", re.I)
 _NOTHING = re.compile(r"^nothing\b", re.I)
-#: What a report marks as still open.
-_OPEN = "⚠"
+#: "Needs you: nothing to finish this. Optional: ...", the step the person may take and need not.
+_OPTIONAL = re.compile(r"^nothing\b[^\n]*?\boptional\b", re.I)
 
 
-def of_report(overview: str, details: str = "") -> str:
-    """The weight of a finished job's report, from its own first line. One that has no such line, or whose
-    line names something, is `LOUD`: a doubt is always told."""
+def _said(overview: str) -> str | None:
+    """What a report says under Needs you, or None when it has no such line."""
     got = _NEEDS.match(str(overview or "").strip())
-    said = got.group(1).strip() if got else ""
-    if not _NOTHING.match(said):
-        return LOUD
-    if _PLAIN.match(said) and _OPEN not in f"{overview}{details}":
-        return ACTIVITY
-    return BELL
+    return got.group(1).strip() if got else None
+
+
+def asks(overview: str) -> bool:
+    """Whether a report says that the work needs the person."""
+    said = _said(overview)
+    return said is not None and not _NOTHING.match(said)
+
+
+def optional(overview: str) -> bool:
+    """Whether a report names a step that is the person's to take or leave."""
+    return bool(_OPTIONAL.match(_said(overview) or ""))
 
 
 #: What a result is when the job did what it was asked (`job_phone.message_for`).
 FINISHED = frozenset({"page", "files", "answer", "change"})
 
+#: The `app_state` key saying the person started a run by hand, with no chat and so no words of theirs kept.
+BY_HAND = "run_by_hand:"
 
-def of_job(job_id: str, result: dict, overview: str, details: str = "") -> str:
-    """The weight of what one job ended with. Stopped, failed, short of its end, or not live: `LOUD`."""
+
+def by_hand(run_id: str) -> None:
+    """The person started this run with a press or in the Start box (`starting.start`). Never raises."""
+    from .models.memory import AppState
+
+    try:
+        AppState.objects.get_or_create(key=f"{BY_HAND}{run_id}", defaults={"value": str(time.time())})
+    except Exception:  # noqa: BLE001 - its result is still on its own page
+        log.exception("run %s: that it was started by hand could not be kept", run_id)
+
+
+def asked_for(job_id: str) -> float:
+    """When the person last asked this job for something themselves, or 0.0 for work Rouh started.
+
+    Their own words kept with the run say so (`his_word.keep`): what started it, what they said to it since,
+    or what they stored with a scheduled item. A run the heartbeat, a night or another job started has none,
+    or only words carried over from the job above it, which tells them itself."""
+    from .models import RunWords
+    from .models.memory import AppState
+
+    said = RunWords.objects.filter(run_id=job_id, from_run="").order_by("-at").values_list("at", flat=True).first()
+    if said:
+        return float(said)
+    hand = AppState.objects.filter(key=f"{BY_HAND}{job_id}").values_list("value", flat=True).first()
+    return float(hand or 0)
+
+
+def _told_since(job_id: str, asked: float) -> bool:
+    """Whether the last thing this job said since it was asked is already that it is done. Not when it was
+    that it needs the person, or a step only they can do: then done is news."""
+    from django.db.models import Q
+
+    from . import notices
+
+    title = (notices._model().objects.filter(
+        Q(key__startswith=f"job:{job_id}:") | Q(key__startswith=f"handoff:{job_id}:"), created_at__gte=asked)
+        .order_by("-id").values_list("title", flat=True).first())
+    return str(title or "").startswith(DONE)
+
+
+def of_job(job_id: str, result: dict, overview: str) -> str:
+    """The weight of what one job ended with."""
     kind = str(result.get("kind") or "")
     if kind == "saving_again":
-        return BELL     # it is saved again by itself, and says so when it is or cannot be
+        return ACTIVITY     # it is saved again by itself, and says so when it is or cannot be
+    asked = asked_for(job_id)
+    if kind == "failed" and not asked:
+        return ACTIVITY     # Rouh's own checks of its jobs say this where it matters (`job_watch`)
     if kind not in FINISHED or result.get("short") or (kind == "change" and not result.get("live")):
         return LOUD
-    weight = of_report(overview, details)
-    return of_beat(job_id) if weight == LOUD and _is_beat(job_id) else weight
+    if asks(overview):
+        return of_beat(job_id) if not asked and _is_beat(job_id) else LOUD
+    return LOUD if asked and not _told_since(job_id, asked) else ACTIVITY
 
 
-#: How a finished job that names something the person has to do is headed, in place of "Done".
-DONE_HEAD, ASKS_HEAD = "\u2705 Done:", "\U0001f449 Needs you:"
+#: How a finished job's title starts: done, done with a step the person may take, and one that needs them.
+DONE = "\u2705 Done"
+DONE_HEAD, OPTIONAL_HEAD, ASKS_HEAD = f"{DONE}:", f"{DONE}, optional step:", "\U0001f449 Needs you:"
 
 
 def title_of(title: str, result: dict, overview: str) -> str:
-    """A finished job's title, saying so when its report asks something of the person. Tried by a made-up
-    person on 30 December 2026: "It's got a green tick, says 'Done', and then the first line says 'Needs you'
-    ... I'd walk right past a 400 euro decision"."""
-    if str(result.get("kind") or "") in FINISHED and title.startswith(DONE_HEAD) \
-            and _NEEDS.match(str(overview or "").strip()) and of_report(overview) == LOUD:
-        return ASKS_HEAD + title[len(DONE_HEAD):]
-    return title
+    """A finished job's title, by what its report says is left. Tried by a made-up person on 30 December
+    2026: "It's got a green tick, says 'Done', and then the first line says 'Needs you' ... I'd walk right
+    past a 400 euro decision". ‹owner›, the same day: "if it is done, usually it is done ... it is done,
+    but optionally you could do x. is an often case"."""
+    if str(result.get("kind") or "") not in FINISHED or not title.startswith(DONE_HEAD):
+        return title
+    head = ASKS_HEAD if asks(overview) else OPTIONAL_HEAD if optional(overview) else DONE_HEAD
+    return head + title[len(DONE_HEAD):]
+
+
+#: A report's overview: what it says under Needs you, then its Result.
+_TWO = re.compile(r"^\W{0,4}needs you\W{0,6}(?P<needs>.+?)\n\s*\n\W{0,4}result\W{0,6}(?P<result>.+)$", re.I | re.S)
+
+
+def words_of(result: dict, overview: str) -> str:
+    """What a finished job's notification says under its title, which already says whether it is done or needs
+    the person: the result, and the optional step after it, with no "Needs you: nothing" to push both off a
+    phone's screen. Its message in the chat keeps the report as it is."""
+    got = _TWO.match(str(overview or "").strip())
+    if not got or str(result.get("kind") or "") not in FINISHED:
+        return overview
+    needs, said = got["needs"].strip(), got["result"].strip()
+    if asks(overview):
+        return f"{needs}\n\n**Result:** {said}"
+    if optional(overview):
+        step = re.split(r"\boptional\b", needs, maxsplit=1, flags=re.I)[1]
+        return f"{said}\n\n**Optional**{step}"
+    return said if _PLAIN.match(needs) else overview
 
 
 def _is_beat(job_id: str) -> bool:
@@ -89,25 +169,27 @@ def _is_beat(job_id: str) -> bool:
 
 
 def of_beat(job_id: str) -> str:
-    """A heartbeat check that names something needed. What it sent the person itself is already a
-    notification of its own; what it only noted waits under the bell."""
+    """A heartbeat check whose report names something needed. The check itself decides what the person is told
+    and tells it (`HeartbeatBeat.outcome`), so its own job says it a second time to nobody. One that never got
+    as far as deciding is told."""
     from .models import HeartbeatBeat
 
-    told = HeartbeatBeat.objects.filter(run_id=job_id, outcome="telegram").exists()
-    return ACTIVITY if told else BELL
+    decided = HeartbeatBeat.objects.filter(run_id=job_id).exclude(outcome="").exists()
+    return ACTIVITY if decided else LOUD
 
 
 # --- settling what is over ------------------------------------------------------------------
 
 
 #: What a job said on the way that its finishing settles, by the word in its key (`job_phone.message_for`).
-_ON_THE_WAY = ("stuck", "saving", "stopped", "stalled")
+_ON_THE_WAY = ("stuck", "saving", "stopped", "stalled", "failed")
 
 
-def settle_job(who, job_id: str, except_id: int, finished: bool) -> int:
+def settle_job(who, job_id: str, except_id: int, finished: bool, silent: bool = False) -> int:
     """One notification a job: its earlier unread ones that asked for nothing are read when it says something
     new, and once it has finished, the ones saying it was stuck or stopped too. One that named something the
-    person has to do stays until it is read, or its chat is opened."""
+    person has to do stays until it is read, or its chat is opened. What is `silent` takes the place of
+    nothing: the "Done" they have not seen yet is the only one that tells them."""
     from . import notices
 
     user_id, org_id = notices._ids(who)
@@ -122,8 +204,8 @@ def settle_job(who, job_id: str, except_id: int, finished: bool) -> int:
         if what in _ON_THE_WAY:
             if finished:
                 over.append(r.id)
-        elif what in FINISHED and "not live" not in r.title and "Not finished" not in r.title \
-                and of_report(r.body, r.details) != LOUD:
+        elif not silent and what in FINISHED and "not live" not in r.title and "Not finished" not in r.title \
+                and not r.title.startswith(ASKS_HEAD) and not asks(r.body):
             over.append(r.id)
     return notices.act(who, over, "read")
 
@@ -197,7 +279,8 @@ OLD_DAYS = 7
 
 
 def _over(row, beats: dict, now: float) -> bool:
-    """Whether a notification that waits today would not have waited under the rule above."""
+    """Whether a notification that waits today is old news. Newer work the person asked for is told as
+    it finishes (`of_job`); what had piled up before is not told again."""
     from . import notices
 
     old = row.created_at < now - OLD_DAYS * 86400
@@ -214,10 +297,10 @@ def _over(row, beats: dict, now: float) -> bool:
         return old
     if what not in FINISHED or not row.title.startswith("✅"):
         return False
-    weight = of_report(row.body, row.details)
-    if weight == ACTIVITY:
+    said = _said(row.body) or ""
+    if _PLAIN.match(said) and "\u26a0" not in f"{row.body}{row.details}":
         return True
-    if weight == BELL:
+    if _NOTHING.match(said):
         return old
     if job in beats:
         return old or beats[job] == "telegram"
@@ -277,5 +360,5 @@ def tidy_once(now: float | None = None) -> int:
     return n
 
 
-__all__ = ["ACTIVITY", "BELL", "LOUD", "chat_opened", "chat_seen", "of_job", "of_report", "settle_apps",
-           "settle_job", "tidy_once"]
+__all__ = ["ACTIVITY", "LOUD", "asked_for", "asks", "by_hand", "chat_opened", "chat_seen", "of_job", "optional",
+           "settle_apps", "settle_job", "tidy_once", "title_of", "words_of"]

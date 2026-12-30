@@ -320,7 +320,10 @@ You are given the request, the end of the chat it came from, the job's report, a
 
 Write the report again, whole, in this order, each part starting with its label in bold:
 
-**Needs you:** always first. What ‹he› must do, and where. When the report says nothing waits on ‹him›, exactly `**Needs you:** nothing.`
+**Needs you:** always first, and one of three:
+- Nothing waits on ‹him›: exactly `**Needs you:** nothing.`
+- What ‹he› asked for is finished, and ‹he› could still do, check or decide something if ‹he› likes: `**Needs you:** nothing to finish this. Optional: ` and that thing, and where. This is the usual case when a finished job names something: a try on ‹his› own phone, reloading a page, a follow-up it suggests or recommends, a fault it found beside the work, something to do later or before some other step.
+- What ‹he› asked for cannot be used, or cannot go on, until ‹he› does something: what ‹he› must do, and where. A choice ‹he› asked to be brought, a question the work stopped on, a login, a payment, an access only ‹he› can give. Measure it against the request, not by how the report words it.
 **Result:** one to three sentences: what is true for ‹him› now that was not before, and whether it is ready to use. If the request was a question, the answer.
 **What this is about:** one to three sentences for somebody hearing of it for the first time: what the thing is, why the work exists, what was wrong or wanted.
 **How:** two to five short bullets: what it does now, and what was checked, each understandable alone.
@@ -395,8 +398,13 @@ def faults(new: str, report: str, given: str, all_: list[Thing], *, waiting: boo
         if not first:
             out.append("It must start with **Needs you:**.")
         was = _needs(report)
-        if first and was is not None and bool(_NOTHING.match(was)) != bool(_NOTHING.match(first.group(1))):
-            out.append("Needs you must say the same as the report's: nothing, or what waits on the reader.")
+        now = first.group(1) if first else ""
+        if first and was is not None and _NOTHING.match(was) and not _NOTHING.match(now):
+            out.append("The report says nothing waits on the reader, so Needs you must start with nothing.")
+        elif first and was is not None and not _NOTHING.match(was) and _NOTHING.match(now) \
+                and "optional" not in now.lower():
+            out.append("The report names something for the reader. Say it under Needs you: as needed, or after "
+                       "`nothing to finish this. Optional:` when the work is finished without it.")
         for label in ("Result", "What this is about"):
             if not re.search(rf"(?m)^\*\*{label}:?\*\*", new):
                 out.append(f"The part **{label}:** is missing.")

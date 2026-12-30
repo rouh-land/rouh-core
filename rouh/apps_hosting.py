@@ -1050,6 +1050,11 @@ def _names(rows: list) -> str:
     return _and([r.name for r in rows])
 
 
+def _shown(row) -> str:
+    """An app's address as a person reads it: without https:// and the slash at its end."""
+    return re.sub(r"^https?://", "", str(row.url or _address(row) or "")).rstrip("/")
+
+
 def _say_changed(down: list, back: list) -> None:
     """One notice for each person, however many of their apps changed together."""
     for user_id, org_id in sorted({(r.user_id, r.org_id) for r in [*down, *(r for r, _ in back)]}):
@@ -1057,18 +1062,21 @@ def _say_changed(down: list, back: list) -> None:
         mine = [r for r in down if (r.user_id, r.org_id) == (user_id, org_id)]
         if len(mine) == 1:
             row = mine[0]
-            _say(who, title=f"{row.name} is not answering",
-                 body=f"{row.check_said} Rouh looked three times. Open Apps to restart it, look at its logs or "
-                      "ask Rouh to fix it.",
+            _say(who, title=f"{row.name}: this app is not opening",
+                 body=f"{row.name} is one of the apps on your Apps page, at {_shown(row)}. Rouh tried it three times "
+                      f"and it did not open, so for now nobody can use it. {row.check_said} This "
+                      "notification goes away by itself when the app opens again. To repair it now, open Apps "
+                      "and ask Rouh to fix it.",
                  key=f"apps-down-{row.id}-{int(row.down_since)}", link=f"{ROUTE}/{row.slug}")
         elif mine:
             shared = len({_place(r) for r in mine}) == 1
-            again = "Rouh looks every five minutes, and this notification is marked read when they are back."
+            again = ("They are on your Apps page. Rouh tries them every five minutes, and this notification goes away "
+                     "by itself when they open again.")
             why = (f"The trouble is probably the server they share, not each app. {again} Open Apps to ask Rouh to "
                    "look at that server." if shared else
                    "Give it a little time: they run on different servers, so the trouble is probably the internet "
                    f"connection to them, not the apps. {again} If it lasts an hour, ask Rouh to fix it in Apps.")
-            _say(who, title=f"{_names(mine)} are not answering",
+            _say(who, title=f"{_names(mine)}: these apps are not opening",
                  body=why,
                  key=f"apps-down-{'-'.join(str(r.id) for r in mine)}-{int(mine[0].down_since)}")
         mine_back = [(r, since) for r, since in back if (r.user_id, r.org_id) == (user_id, org_id)]
@@ -1076,10 +1084,10 @@ def _say_changed(down: list, back: list) -> None:
             _settle(who)
         if len(mine_back) == 1:
             row, since = mine_back[0]
-            _say(who, title=f"{row.name} is answering again", body=row.check_said, over=True,
+            _say(who, title=f"{row.name}: this app opens again", body=row.check_said, over=True,
                  key=f"apps-up-{row.id}-{int(since)}", link=f"{ROUTE}/{row.slug}")
         elif mine_back:
-            _say(who, title=f"{_names([r for r, _ in mine_back])} are answering again", over=True,
+            _say(who, title=f"{_names([r for r, _ in mine_back])}: these apps open again", over=True,
                  key=f"apps-up-{'-'.join(str(r.id) for r, _ in mine_back)}-{int(mine_back[0][1])}")
 
 
@@ -1087,6 +1095,7 @@ def _settle(who) -> None:
     """What said an app was down is read once it answers again (`notice_weight.settle_apps`)."""
     try:
         from . import notice_weight
+        from .models import HostedApp
 
         notice_weight.settle_apps(who, HostedApp.objects.filter(
             user_id=who.user_id, org_id=who.org_id, state="down").values_list("id", flat=True)[:500])

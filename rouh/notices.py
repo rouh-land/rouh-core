@@ -33,8 +33,9 @@ front of him. So each of those is now a notice first:
   and not a message (`config.phone_done_jobs`, off since 6 October 2026), and a
   note with no phone words has none to send.
 * **What asks for nothing takes no attention** (`rouh/notice_weight.py`, 30 December 2026).
-  A finished job whose report says nothing is needed is kept as read: on the Notifications page
-  and in its chat, never over the page, on the bell or on a phone.
+  Work the person asked for is told once when it is ready. Work Rouh started by itself that does not
+  need them is kept as read: on the Notifications page and in its chat, never over the page, on the
+  bell or on a phone.
 
 The waiting is a row, not a timer: a deploy restarts Rouh many times a day, and
 a notice said a second before one is sent by the process that comes back
@@ -386,17 +387,17 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
     a finished job's result is one notice, its overview first and its details below it.
     `quiet` writes it already put away: unread and counted under the bell, but it never drops
     in over the page, for a notice that only tells and asks nothing. `weight` says how much
-    attention it takes (`rouh/notice_weight.py`): under the bell and never on the phone, or kept as
-    read; "" is as every notice was."""
-    from .notice_weight import ACTIVITY, BELL
+    attention it takes (`rouh/notice_weight.py`): told whatever its words say, or kept as
+    read, and never on the phone; "" is as every notice was."""
+    from .notice_weight import ACTIVITY, LOUD
 
     if decision_id:
         weight = ""
-    silent = weight in (BELL, ACTIVITY)
+    silent = weight == ACTIVITY
     details = str(details or "").strip()
     if details and details == str(body or "").strip():
         details = ""
-    if not quiet and not decision_id and not silent:
+    if not quiet and not decision_id and weight not in (LOUD, ACTIVITY):
         quiet = _nothing_asked(who, title, body)
     from django.db import IntegrityError, transaction
 
@@ -414,8 +415,8 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
                 link=link[:2000], link_label=(link_label or label_for(link))[:80],
                 links=_links(links),
                 decision_id=decision_id, deployed=str(deployed or "")[:40],
-                state=READ if weight == ACTIVITY else LATER if quiet or silent else NEW,
-                handled_at=time.time() if weight == ACTIVITY else None,
+                state=READ if silent else LATER if quiet else NEW,
+                handled_at=time.time() if silent else None,
                 phone_text=str(phone_text or "").strip(),
                 # Every notice goes to the person's phones too, when they have one paired (Rouh
                 # Mobile, 15 December 2026); Telegram only ever gets the ones with phone words.
@@ -1265,8 +1266,8 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     live, so a page from before that deploy offers its Reload on this notice. `links` is every
     place it leads, each a button of its own (`_links`); `link` stays the one a swipe goes to.
     `at_once` sends the phone copy now rather than after `GRACE`, for what cannot wait.
-    `quiet` puts it under the bell without dropping it in over the page, and `weight` keeps it
-    off the phone too (`post`).
+    `quiet` puts it under the bell without dropping it in over the page, and `weight` can keep it
+    as read, off the phone too (`post`).
     """
     who = who if who is not None else await _owner()
     if who is None:

@@ -140,58 +140,99 @@ def notices_bell_counts_all() -> None:
 
 
 def finished_work_is_quiet() -> None:
-    """30 December 2026: most of 593 notifications in a week were finished jobs that needed nothing. Those are
-    kept as read; whatever needs the person, failed, or is in doubt still waits for them."""
+    """30 December 2026: most of 593 notifications in a week were finished jobs that needed nothing. What the
+    person asked for is told once when it is ready ("how would I know something is ready if I am waiting for
+    it?"); what Rouh started by itself is told only when it clearly needs them; nothing is left on the bell
+    alone ("I never really go there")."""
     import uuid
     from types import SimpleNamespace
 
     from rouh import notice_weight as w
-    from rouh import notices
-    from rouh.models import Decision, Notice
+    from rouh import apps_hosting, notices, plain_report
+    from rouh.models import Decision, HostedApp, Notice, RunWords
 
-    who = SimpleNamespace(user_id=f"selfcheck-{uuid.uuid4().hex[:8]}", org_id="")
+    tag = uuid.uuid4().hex[:8]
+    who = SimpleNamespace(user_id=f"selfcheck-{tag}", org_id="")
+    his, rouhs, carried = f"{tag}-his", f"{tag}-rouhs", f"{tag}-carried"
     done = "**Needs you:** nothing.\n\n**Result:** The page is ready."
-    for want, result, said, more in (
-            (w.ACTIVITY, {"kind": "answer"}, done, ""),
-            (w.ACTIVITY, {"kind": "change", "live": True}, done, ""),
-            (w.BELL, {"kind": "answer"}, done, "- \u26a0\ufe0f One link was not tried."),
-            (w.BELL, {"kind": "page"}, "**Needs you:** nothing now. Two things must be settled later.", ""),
-            (w.LOUD, {"kind": "page"}, "**Needs you:**\n\n- Choose the date.", ""),
-            (w.LOUD, {"kind": "answer"}, "**Needs you:** say yes or no.", ""),
-            (w.LOUD, {"kind": "answer"}, "It is done. Which one do you want?", ""),
-            (w.LOUD, {"kind": "answer", "short": True}, done, ""),
-            (w.LOUD, {"kind": "change", "live": False}, done, ""),
-            (w.LOUD, {"kind": "needs_you"}, done, ""), (w.LOUD, {"kind": "cut_short"}, done, "")):
-        got = w.of_job("selfcheck", result, said, more)
-        expect(got == want, f"{result} saying {said!r} is {got}, not {want}")
+    maybe = "**Needs you:** nothing to finish this. Optional: look at it on your phone.\n\n**Result:** Ready."
+    needs = "**Needs you:** say yes or no."
+    page, live = {"kind": "page"}, {"kind": "change", "live": True}
 
-    def say(key, body, weight="", **more):
-        return notices.post(who, title="Done", body=body, kind="job", key=key, weight=weight, phone_text="Done", **more)
+    def said(run, at, from_run=""):
+        RunWords.objects.create(user_id=who.user_id, org_id="", run_id=run, words="Make the page", at=at,
+                                from_run=from_run)
+
+    def say(key, body, weight="", title="Done", **more):
+        return notices.post(who, title=title, body=body, kind="job", key=key, weight=weight, phone_text="Done",
+                            **more)
 
     def state(row):
         got = Notice.objects.get(id=row["id"])
         return got.state, got.phone
 
     try:
-        expect(state(say("job:a:answer:1", done, w.ACTIVITY)) == (notices.READ, ""), "finished work was told")
-        expect(notices.unread_count(who) == 0, "finished work is counted on the bell")
-        waits = say("job:a:answer:2", "**Needs you:** nothing now. More later.", w.BELL, link="/chat/c1")
-        needs = say("job:a:answer:3", "**Needs you:** say yes or no.", link="/chat/c1")
-        expect(state(needs) == (notices.NEW, notices.DUE), "a job that needs the person was kept quiet")
-        expect(w.settle_job(who, "a", needs["id"], True) == 1 and state(waits)[0] == notices.READ,
-               "a job's earlier notification still waits beside its newer one")
-        last = say("job:a:answer:4", done, w.ACTIVITY)
-        w.settle_job(who, "a", last["id"], True)
-        expect(state(needs)[0] == notices.NEW, "a question was settled by a later report")
+        said(his, time.time() - 60)
+        said(carried, time.time() - 60, from_run=his)
+        for want, run, result, body in (
+                (w.LOUD, his, page, done), (w.LOUD, his, live, maybe), (w.LOUD, his, page, needs),
+                (w.LOUD, his, {"kind": "failed"}, ""), (w.ACTIVITY, his, {"kind": "saving_again"}, ""),
+                (w.ACTIVITY, rouhs, page, done), (w.ACTIVITY, rouhs, live, maybe),
+                (w.ACTIVITY, rouhs, page, "It is done, as far as it goes."), (w.LOUD, rouhs, page, needs),
+                (w.LOUD, rouhs, page, "**Needs you:**\n\n- Choose the date."), (w.ACTIVITY, carried, page, done),
+                (w.LOUD, rouhs, {"kind": "answer", "short": True}, done), (w.LOUD, rouhs, {"kind": "needs_you"}, done),
+                (w.LOUD, rouhs, {"kind": "change", "live": False}, done), (w.LOUD, rouhs, {"kind": "cut_short"}, done)):
+            got = w.of_job(run, result, body)
+            expect(got == want, f"{result} of {run} saying {body!r} is {got}, not {want}")
+        for want, body in ((w.DONE_HEAD, done), (w.OPTIONAL_HEAD, maybe), (w.ASKS_HEAD, needs)):
+            expect(w.title_of("\u2705 Done: X", page, body) == f"{want} X", f"{body!r} is not headed {want}")
+        for want, body in (("The page is ready.", done), ("Ready.\n\n**Optional**: look at it on your phone.", maybe),
+                           (needs, needs)):
+            expect(w.words_of(page, body) == want, f"{body!r} is told as {w.words_of(page, body)!r}")
+        wrong = plain_report.faults(done, needs, "", [])
+        expect(any("Optional" in f for f in wrong), "a rewritten report may drop what the person could do")
+        expect(any("must start with nothing" in f for f in plain_report.faults(needs, done, "", [])),
+               "a rewritten report may ask for something the job did not")
+
+        # Told once: the second report with nothing asked since is kept, and never takes the first away.
+        # A last sentence that says there is nothing to do does not put it under the bell.
+        first = say(f"job:{his}:page:1", done + " Nothing for you to do.", w.LOUD, title="\u2705 Done: X")
+        expect(state(first) == (notices.NEW, notices.DUE), "work the person asked for was not told")
+        expect(w.of_job(his, page, done) == w.ACTIVITY, "a job told twice that it is done")
+        again = say(f"job:{his}:page:2", done, w.ACTIVITY, title="\u2705 Done: X")
+        w.settle_job(who, his, again["id"], True, True)
+        expect(state(again) == (notices.READ, "") and state(first)[0] == notices.NEW,
+               "a silent second report took away the first, unseen")
+        said(his, time.time() + 1)
+        expect(w.of_job(his, page, done) == w.LOUD, "asked again, and not told")
+        w.settle_job(who, his, say(f"job:{his}:page:3", done, w.LOUD)["id"], True)
+        expect(state(first)[0] == notices.READ, "a job's earlier notification still waits beside its newer one")
+
+        asked = say("job:a:answer:3", "say yes or no.", title="\U0001f449 Needs you: X", link="/chat/c1")
+        w.settle_job(who, "a", say("job:a:answer:4", done, w.LOUD)["id"], True)
+        expect(state(asked)[0] == notices.NEW, "a question was settled by a later report")
+        # An app that opens again takes its own alert away (it did not on 30 December 2026: a name missing).
+        app = HostedApp.objects.create(user_id=who.user_id, org_id="", slug=f"a{tag}", name="Recipes", state="down",
+                                       url="https://recipes.example/", down_since=time.time())
+        apps_hosting._say_changed([app], [])
+        down = Notice.objects.get(user_id=who.user_id, kind="apps")
+        expect(down.state == notices.NEW and "Recipes" in down.title and "recipes.example" in down.body,
+               "an app that is down is not said, or not which app")
+        HostedApp.objects.filter(id=app.id).update(state="answering")
+        apps_hosting._say_changed([], [(app, app.down_since)])
+        expect(set(Notice.objects.filter(user_id=who.user_id, kind="apps").values_list("state", flat=True))
+               == {notices.READ}, "an app opens again and its alert still waits")
         d = Decision.objects.create(user_id=who.user_id, org_id=who.org_id, source="selfcheck", source_id="w",
                                     key="w", title="Q", question="Q?", status="open", created_at=time.time(),
                                     updated_at=time.time())
         asks = say("job:b:answer:1", "Which?", w.ACTIVITY, link="/chat/c1", decision_id=d.id)
         w.chat_seen(who, "c1")
-        expect(state(needs)[0] == notices.READ, "the chat was opened and its job still waits")
+        expect(state(asked)[0] == notices.READ, "the chat was opened and its job still waits")
         expect(state(asks) == (notices.NEW, notices.DUE), "a decision was kept quiet or read by opening its chat")
     finally:
         Notice.objects.filter(user_id=who.user_id).delete()
+        RunWords.objects.filter(user_id=who.user_id).delete()
+        HostedApp.objects.filter(user_id=who.user_id).delete()
         Decision.objects.filter(user_id=who.user_id).delete()
 
 

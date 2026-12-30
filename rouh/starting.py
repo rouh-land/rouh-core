@@ -409,7 +409,7 @@ async def start(*, brief: str, title: str = "", preset: str = "",
                 org_id: str = "", model: str = "", use: str = "",
                 one_fields: dict | None = None, standing_rules: bool | None = None,
                 made_by: str | None = None, boxes: dict | None = None,
-                asked_for: str | None = None, agent_chosen: bool = False,
+                asked_for: str | None = None, agent_chosen: bool = False, pressed: bool = True,
                 cfg: Any, crew: Any = None, one: Any = None,
                 emit: Callable | None = None) -> dict:
     """Start one run, whoever asked and whatever they called it.
@@ -453,6 +453,9 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     run of the program collects them with the key as it starts; a worker here is
     written them by Rouh as it is made (`crew.spawn`). Either way the brief
     already says where they are, and the grant is tied to the run's id here.
+
+    ``pressed`` is False for a start that names no chat and is still nobody's press: a goal's step, a
+    trusted contact's job. Everything else with no chat and no ``made_by`` was pressed by the person.
 
     ``asked_for`` is the person's own words for this run, what they said or typed in
     the turn that started it, and never the brief (`tools._their_words`; Petar,
@@ -617,6 +620,12 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     from . import his_word
 
     await asyncio.to_thread(lambda: his_word.keep(run_id, his_word.words_now(chat)))
+    # Started by a press or in the Start box: no chat and no words to keep, and still theirs, so they are told
+    # when it is ready (`rouh/notice_weight.py`). A job's own start (`notice_push.JOB`) is not a press.
+    from . import notice_push, notice_weight
+
+    if pressed and not chat and not made_by and not notice_push.JOB.get():
+        await asyncio.to_thread(notice_weight.by_hand, run_id)
     # Begun by a message Mini Me sent by itself: written down, so nothing it does counts as asked for (`rouh/chief_guess.py`).
     from . import chief_guess
 
