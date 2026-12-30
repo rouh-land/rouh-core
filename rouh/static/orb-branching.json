@@ -61,9 +61,9 @@
   "living": {
     "about": "The living shape (switch orb_living_tentacles), read by orb3d.js and projector-orb.js; without it the shapes above are drawn. Four levels, each its own kind of growth: a job is a long tentacle with a curling tip, a helper a root that wanders, a tool call a springy twig, and the finest hairs at their ends belong to the branch they grow on. A child leaves along its parent and then turns away, so a fork is a bud and not a joint. radius: where it starts; fork: where along its parent it may leave; open: how wide, in radians; turn: how far along it has turned to its own way; wander and curl in radians; taper: [power, scale, floor]; collar: [how much wider it is where it leaves, over how many of its own widths]; hairs: [how many, from where along it, how long as a part of it]. leastPixels: no end or hair is drawn thinner than this, or it breaks into dots.",
     "steps": 16,
-    "job": { "radius": 0.0165, "turn": 0.0, "wander": 0.62, "curl": [1.0, 2.2], "curlFrom": 0.62, "taper": [0.62, 0.95, 0.05], "collar": [0.75, 5.0], "hairs": [5, 0.6, 0.2] },
-    "helper": { "radius": 0.0104, "turn": 0.26, "fork": [0.42, 0.84], "open": [0.7, 1.15], "wander": 0.85, "curl": [0.5, 1.3], "curlFrom": 0.6, "taper": [0.7, 0.93, 0.07], "collar": [0.7, 4.0], "hairs": [4, 0.5, 0.18] },
-    "twig": { "sides": 6, "radius": 0.0074, "turn": 0.16, "fork": [0.2, 0.88], "open": [0.75, 1.3], "wander": 0.42, "curl": [0.3, 1.1], "curlFrom": 0.35, "taper": [0.75, 0.88, 0.12], "collar": [0.95, 4.5], "hairs": [2, 0.32, 0.18] },
+    "job": { "radius": 0.0165, "turn": 0.0, "wander": 0.62, "curl": [1.0, 2.2], "curlFrom": 0.62, "taper": [0.62, 0.95, 0.05], "collar": [0.75, 5.0], "hairs": [5, 0.76, 0.12] },
+    "helper": { "radius": 0.0104, "turn": 0.26, "fork": [0.42, 0.84], "open": [0.7, 1.15], "wander": 0.85, "curl": [0.5, 1.3], "curlFrom": 0.6, "taper": [0.7, 0.93, 0.07], "collar": [0.7, 4.0], "hairs": [4, 0.7, 0.13] },
+    "twig": { "sides": 6, "radius": 0.0074, "turn": 0.16, "fork": [0.2, 0.88], "open": [0.75, 1.3], "wander": 0.42, "curl": [0.3, 1.1], "curlFrom": 0.35, "taper": [0.75, 0.88, 0.12], "collar": [0.95, 4.5], "hairs": [2, 0.55, 0.16] },
     "twigFalloff": 0.8,
     "leastRadius": 0.0026,
     "hairRadius": 0.0014,

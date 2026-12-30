@@ -294,7 +294,7 @@ function glass(colour, kind, u) {
           (L ? ' transformed += orbSway(orbCenter);\n' : '') +
           ' vOrbArc = orbArc;');
       shader.fragmentShader =
-        'uniform float uReveal, uDash; varying float vOrbArc;\n' + (L ? 'uniform float uPulse, uTime, uPhase; varying float vOrbHair;\n' : '') +
+        'uniform float uReveal, uDash; varying float vOrbArc;\n' + (L ? 'uniform float uPulse, uTime, uPhase, uRoot; varying float vOrbHair;\n' : '') +
         shader.fragmentShader.replace('#include <clipping_planes_fragment>',
           '#include <clipping_planes_fragment>\n if (vOrbArc > uReveal) discard;\n' +
           ' if (uDash > 0.0 && mod(vOrbArc * uDash, 2.0) > ' + (L ? '1.3' : '1.1') + ') discard;');
@@ -311,7 +311,8 @@ function glass(colour, kind, u) {
           '  band *= 0.8 + light;\n  outgoingLight += tint * light * 0.35;\n' : '') +
         '  outgoingLight += tint * band * ' + rim.highlight.toFixed(3) + ' * orbEdge * alive;\n' +
         '  float profile = mix(' + (L ? L.bodyAlpha : rim.centerAlpha).toFixed(3) + ', ' + rim.rimAlpha.toFixed(3) + ', edge);\n' +
-        (L ? '  profile = mix(profile, 0.62, vOrbHair);\n' : '') +
+        // A child shows from its parent's surface out, never as a band of its colour across the parent.
+        (L ? '  profile = mix(profile, 0.62, vOrbHair) * clamp((vOrbArc - 0.45 * uRoot) / max(0.55 * uRoot, 0.0001), 0.0, 1.0);\n' : '') +
         '  diffuseColor.a = opacity * profile / ' + G.alpha.toFixed(3) + ';\n' +
         '  #include <opaque_fragment>');
     }
@@ -596,7 +597,7 @@ function makeRecord(n, parent, tnow) {
   }
   var K = LIVING && (role === 'twig' ? LIVING.twig : depth > 1 ? LIVING.helper : LIVING.job);
   if (K) {
-    var collar = K.collar[0];
+    var collar = K.collar[0], root = 0;
     radius = K.radius * (depth > 2 ? Math.pow(LIVING.twigFalloff, depth - 2) : 1);
     if (parent) {
       var spot = livingFork(rng, parent, K.fork[0], K.fork[1]);
@@ -605,6 +606,7 @@ function makeRecord(n, parent, tnow) {
       var PK = parent.depth > 1 ? LIVING.helper : LIVING.job, here = parent.radius * (Math.pow(1 - fork, PK.taper[0]) * PK.taper[1] + PK.taper[2]);
       radius = Math.min(radius, Math.max(LIVING.leastRadius, here * 0.62));
       collar = Math.max(0, Math.min(collar, here * 1.02 / radius - 1));
+      root = here / length;
       var on = Math.round(fork * SEGMENTS), along = parent.tangents[on].clone().normalize();
       origin = parent.centres[on].clone();
       // Out to its own side of the parent, flattened toward the screen like the whole tree is.
@@ -627,7 +629,7 @@ function makeRecord(n, parent, tnow) {
   };
   if (K) {
     var more = { uTaper: { value: new T.Vector3().fromArray(K.taper) }, uCollar: { value: new T.Vector2(collar, length / (radius * K.collar[1])) },
-                 uPulse: { value: 0 }, uPhase: { value: rng.next() }, uHairs: { value: 1 }, uTime: swayU.uTime, uSway: swayU.uSway, uPx: swayU.uPx };
+                 uPulse: { value: 0 }, uPhase: { value: rng.next() }, uHairs: { value: 1 }, uRoot: { value: root }, uTime: swayU.uTime, uSway: swayU.uSway, uPx: swayU.uPx };
     Object.assign(u, more); Object.assign(un, more);
   }
   var mat = glass(colour, 'tube', u), nmat = glass(colour, 'nerve', un);
@@ -732,8 +734,9 @@ function updateRecord(r, n, tnow, t, mode) {
   r.mesh.visible = reveal > 0;
   r.nerve.visible = reveal > 0 && prefs.nerve;
   r.waiting = waiting;
-  // A dashed branch is bare, so the dashes read; and so is the small circle, where a hair is only noise.
-  if (r.u.uHairs) r.u.uHairs.value = waiting || small ? 0 : 1;
+  // Only running work has hairs: a dashed branch is bare, so the dashes read; a finished one draws them in; and
+  // in the small circle a hair is only noise.
+  if (r.u.uHairs) r.u.uHairs.value = waiting || small ? 0 : life ? Math.max(0, 1 - (tnow - r.finished) / 2500) : 1;
   // The light that travels out along a branch says it is running, and nothing else has it.
   if (r.u.uPulse) r.u.uPulse.value = life || waiting || small || slowMo ? 0 : LIVING.pulse.light;
   return moving ? 'moving' : 'still';

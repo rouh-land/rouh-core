@@ -658,8 +658,8 @@
       if (dash) g.setLineDash(dash);
       poly(left); g.stroke();
       poly(right); g.stroke();
-      // The finest level: a branch's own hairs, in one stroke; a waiting branch is bare, so its dashes read.
-      if (r.hairs && !r.waiting) {
+      // The finest level: a branch's own hairs, in one stroke; only running work has them.
+      if (r.hairs && !r.waiting && !r.life) {
         g.globalAlpha = Math.min(1, 0.6 * edgeK * alpha);
         g.lineWidth = 1;
         g.beginPath();
