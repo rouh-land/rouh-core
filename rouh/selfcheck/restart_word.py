@@ -161,7 +161,8 @@ def planned_restart_is_told() -> None:
             session.save()
             with open(log, "wb") as out:
                 # A process group of its own, as rouh-guard-run gives it.
-                proc = subprocess.Popen(["sh", str(CODE / "deploy" / "run-server.sh")], cwd=str(CODE), env=env,
+                # No core file: `not_up` ends it by SIGABRT, and one would be written into the code.
+                proc = subprocess.Popen(["sh", "-c", 'ulimit -c 0; exec sh "$0"', str(CODE / "deploy" / "run-server.sh")], cwd=str(CODE), env=env,
                                         stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
             said = data / "relay" / "port"
 
