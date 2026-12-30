@@ -50,11 +50,11 @@
  *   `CONN_WORDS` in app/socket.js.
  */
 import 'app/settings.js';
-import { $ } from 'app/helpers.js';
+import { $, browserTakes, el, linkTo } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
-import { CONN_WORDS, handleMessage, S, setConn } from 'app/socket.js';
+import { CONN_WORDS, evolvingForget, evolvingWhat, handleMessage, S, setConn } from 'app/socket.js';
 import { ADDR, addrOffline } from 'app/address.js';
-import { browserOfflineSay } from 'app/cards.js';
+import { browserOfflineSay, goToAddress } from 'app/cards.js';
 import { offlineOpen, offlinePaint, offlineViewing } from 'app/offlineview.js';
 
 var DB_NAME = 'rouh-offline';
@@ -98,6 +98,8 @@ var OFF = {
   progress: /** @type {any} */ (null),
   backAt: 0,
   offlineSince: 0,
+  //: What Rouh is changing in the restart the tag speaks of, from the drop until the tag has gone (`whatPaint`).
+  what: /** @type {null | import('./protocol').EvolvingWhat} */ (null),
   ready: /** @type {Promise<void>|null} */ (null),
   storage: /** @type {any} */ (null),
   persisted: false
@@ -229,6 +231,7 @@ function forgetAll() {
   OFF.box = [];
   OFF.parts = {};
   OFF.results = {};
+  evolvingForget();
   var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
   if (sw) { try { sw.postMessage({ type: 'rouh-forget' }); } catch (e) { /* nothing to tell */ } }
   return idb().then(function (db) {
@@ -1148,23 +1151,88 @@ function pillSay(kind, text) {
   if (offlineViewing()) kind = '';
   if (!kind) {
     if (pill.hidden || pill.classList.contains('pill-going')) return;
-    if (!pill.classList.contains('pill-live')) { pill.hidden = true; return; }
+    if (!pill.classList.contains('pill-live')) { pill.hidden = true; whatPaint(null); return; }
     // Live fades rather than blinking out.
     pill.classList.add('pill-going');
     pillFade = window.setTimeout(function () {
       pill.hidden = true;
       pill.classList.remove('pill-going');
+      whatPaint(null);
     }, FADE_MS);
     return;
   }
   clearTimeout(pillFade);
   pill.hidden = false;
-  pill.className = 'off-pill pill-' + kind;
+  pill.className = 'off-pill pill-' + kind + (OFF.what ? ' pill-tells' : '');
   pillPlace();
   var words = $('offPillText');
   if (words) words.textContent = text;
-  pill.setAttribute('aria-label', text + '. Open the Offline page');
   pill.title = text;
+  // Under Evolving, and the Evolved it ends in; the network going meanwhile is no word of either.
+  whatPaint(navigator.onLine && (S.renewing || S.evolved) ? OFF.what || evolvingWhat() : null);
+  whatOpen(pill.getAttribute('aria-expanded') === 'true');
+  // The tag's press is the lines' on a phone, so what waits to be sent is reached from under them.
+  var page = $('offWhatPage');
+  if (page) page.hidden = !waiting().length;
+  pill.setAttribute('aria-label', text.replace('…', '') + (whatFolded() ? '. What is changing' : '. Open the Offline page'));
+}
+
+/* What Rouh is changing, a line for each change with the chat it came from under it, or nothing.
+
+   ‹owner›, 30 December 2026: "When you are evolving, I would love to be able to see what is evolving. In mobile it
+   can be behind a tap of the evolving yellow tag. In tablet and computer, it can be directly a few lines
+   underneath In yellow again. Chat from where this comes and what is being changed". Rouh said it as it went
+   (`rouh/evolving.py`), so it is here while there is nobody to ask. Where changes in a row come from one place,
+   the place is said once, under the last of them. */
+function whatPaint(what) {
+  var box = $('offWhat'), list = $('offWhatList');
+  if (!pill || !box || !list || (what === OFF.what && box.hidden === !what)) return;
+  OFF.what = what;
+  box.hidden = !what;
+  pill.classList.toggle('pill-tells', !!what);
+  list.textContent = '';
+  whatOpen(false);
+  if (!what) return;
+  what.changes.forEach(function (c, i) {
+    var row = el('li');
+    row.appendChild(el('div', 'off-what-it', c.what));
+    var next = what.changes[i + 1];
+    if (!next || next.from !== c.from || next.chat !== c.chat) row.appendChild(whatFrom(c));
+    list.appendChild(row);
+  });
+  if (what.more) list.appendChild(el('li', 'off-what-from', 'And ' + what.more + ' more'));
+}
+
+/** @param {import('./protocol').EvolvingChange} c */
+function whatFrom(c) {
+  var from = el('div', 'off-what-from');
+  if (!c.chat) { from.textContent = c.from; return from; }
+  var a = /** @type {HTMLAnchorElement} */ (el('a', '', c.from));
+  var addr = '/chat/' + encodeURIComponent(c.chat);
+  linkTo(a, addr);
+  a.addEventListener('click', function (e) {
+    if (browserTakes(e)) return;
+    e.preventDefault();
+    // On a phone they lie over the chat just asked for.
+    whatOpen(false);
+    goToAddress(addr);
+  });
+  from.appendChild(document.createTextNode('From the chat '));
+  from.appendChild(a);
+  return from;
+}
+
+/* On a phone the lines wait behind a press of the tag; everywhere else they are there. */
+var PHONE = window.matchMedia ? window.matchMedia('(max-width: 600px)') : null;
+function whatFolded() { return !!(OFF.what && PHONE && PHONE.matches); }
+
+// Turned from a phone's width to a wider one, or back, the tag says again what a press of it does.
+if (PHONE && PHONE.addEventListener) PHONE.addEventListener('change', function () { paint(); });
+
+/* Whether they are open is the tag's to say, and only where a press of it opens them. */
+function whatOpen(open) {
+  if (!pill) return;
+  if (whatFolded()) pill.setAttribute('aria-expanded', String(open)); else pill.removeAttribute('aria-expanded');
 }
 
 /* Below a notice on screen rather than under it. Both sit at the top in the
@@ -1179,7 +1247,8 @@ function pillPlace() {
   if (box && !box.hidden && box.getAttribute('data-mode') === 'stack' && panel && !panel.hidden) {
     under = panel.getBoundingClientRect().bottom;
   }
-  pill.style.top = under > 0 ? Math.round(under + 8) + 'px' : '';
+  var tag = $('offTag');
+  if (tag) tag.style.top = under > 0 ? Math.round(under + 8) + 'px' : '';
 }
 
 function paint() {
@@ -1223,7 +1292,17 @@ function doneSinceBack() {
   }).length;
 }
 
-if (pill) pill.addEventListener('click', function () { offlineOpen(''); });
+if (pill) pill.addEventListener('click', function () {
+  if (whatFolded()) whatOpen(pill.getAttribute('aria-expanded') !== 'true');
+  else offlineOpen('');
+});
+(function () {
+  var page = $('offWhatPage');
+  if (page) page.addEventListener('click', function () { offlineOpen(''); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && whatFolded()) whatOpen(false);
+  });
+})();
 // A notice that comes, goes or grows while the pill is up moves it with it.
 (function () {
   var panel = $('ntPanel'), box = $('notices');

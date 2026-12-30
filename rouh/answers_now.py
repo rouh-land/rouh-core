@@ -479,6 +479,10 @@ async def watch() -> None:
                     task = asyncio.create_task(_tell_going())
                     telling.add(task)
                     task.add_done_callback(telling.discard)
+            # What the code put in place would change, worked out before the restart needs it said.
+            from . import evolving
+
+            await asyncio.to_thread(evolving.look)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - never in the way of Rouh

@@ -3964,8 +3964,11 @@ async def startup() -> None:
         log.exception("what the last deploy cut could not be read")
         cut_by_deploy = {}
     # Every open page is told the moment Rouh is about to be started again on a new version, so its
-    # dropped connection says Evolving whatever the way in does to the close (`rouh/restarts.py`).
-    answers_now.GOING = lambda: Hub.broadcast({"type": "evolving"})
+    # dropped connection says Evolving whatever the way in does to the close (`rouh/restarts.py`), and
+    # what is being changed and which chat it came from under it (`rouh/evolving.py`).
+    from . import evolving
+
+    answers_now.GOING = lambda: evolving.tell(Hub.sockets)
     _ANSWERS_WATCH.append(asyncio.create_task(answers_now.watch()))
     answers_now.catch_stop()
     try:

@@ -23,6 +23,10 @@ export interface ControlSlot {
   items: { id: number; kind: 'chat' | 'run' | 'task'; ref: string; title: string; position: number; opened_at: number; folder?: string; icon?: string; }[];
 }
 
+export interface EvolvingChange { what: string; from: string; chat?: string; }
+/** What Rouh is changing, as the page keeps it: `at` is when it was said. */
+export interface EvolvingWhat { at: number; changes: EvolvingChange[]; more: number; }
+
 export interface ServerMessages {
   ready: { /** The chat's newest row, which the page is up to (`catchUp`). */ last_id?: number | null; session_id: any; voice: any; ears: any; state: any; running: any; tools: any; transcript: any; active_chat: any; answering: any; conflicts: any; one_deploying: any; assets: string;
     /** The line over the box when Claude Code answers the chat (`claude_code_chats.status_of`). */ claude_code?: ClaudeCodeLine;
@@ -100,8 +104,10 @@ export interface ServerMessages {
   rouh_version: { service: any; state: any; running: any; available: any; content: any; };
   one_version: { service: any; state: any; running: any; available: any; content: any; };
   one_deploy: { ok: any; error: any; };
-  /** Rouh is about to start again on a new version (`rouh/restarts.py`). */
-  evolving: {};
+  /** Rouh is about to start again on a new version (`rouh/restarts.py`), and what changes in it (`rouh/evolving.py`):
+      each change in a sentence, `from` where it was asked for, and `chat` when that is a chat this person may open,
+      whose name `from` then is. `more` is how many are not named. */
+  evolving: { changes?: EvolvingChange[]; more?: number; };
   conflict_done: { id: any; choice: any; label: any; carried: any; said: any; };
   conflict_gone: { id: any; why: any; };
   card_ask_said: { card: any; why: any; again: any; };

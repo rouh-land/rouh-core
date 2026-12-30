@@ -143,15 +143,19 @@ def take(bundle: Path) -> dict:
     refused = checks_refuse(base, commit, meta.get("design_record"))
     if refused:
         return {"ok": False, "commit": commit, "refused": refused, "checks": False}
+    from . import evolving
+
+    commits = (_git("rev-list", "--reverse", f"{base}..{commit}").stdout.split() if base else []) or [commit]
+    by = str(meta.get("by") or "")
+    evolving.handed(by[4:].strip() if by.startswith("run ") else "", commits)
     try:
-        answer = guardface.ask("propose", commit=commit, why=why, by=str(meta.get("by") or "a run")[:80],
+        answer = guardface.ask("propose", commit=commit, why=why, by=(by or "a run")[:80],
                                timeout=3600.0)
     except guardface.Refused as exc:
         return {"ok": False, "commit": commit, "refused": str(exc), "why": why}
     except guardface.Unavailable as exc:
         return {"ok": False, "commit": commit, "error": str(exc)}
-    commits = (_git("rev-list", "--reverse", f"{base}..{commit}").stdout.split() if base else []) or [commit]
-    _keep_landing(str(meta.get("by") or ""), commits)
+    _keep_landing(by, commits)
     return {"ok": True, "commit": commit, "commits": commits, "point": answer.get("point"),
             "said": answer.get("said", "")}
 

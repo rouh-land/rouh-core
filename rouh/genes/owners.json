@@ -17,6 +17,7 @@
     "rouh/squeeze.py",
     "rouh/kept_reads.py",
     "rouh/restarts.py",
+    "rouh/evolving.py",
     "rouh/migrations/**",
     "rouh/models/__init__.py",
     "rouh/models/apple.py",

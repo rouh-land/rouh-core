@@ -1147,6 +1147,8 @@ function quickOpening() {
   e.setAttribute('role', 'status');
   e.setAttribute('aria-label', 'Opening the chat');
   for (var i = 0; i < 3; i++) e.appendChild(el('span', 'opening-line'));
+  // Opened from under the Evolving tag, there is nobody to send them until Rouh is back: a wait that long is said.
+  if (S.renewing) e.appendChild(el('p', 'empty', 'The messages come as soon as Rouh is back, usually within a minute.'));
   t.appendChild(e);
 }
 

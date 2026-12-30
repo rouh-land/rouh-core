@@ -88,6 +88,8 @@ var S = {
   probing: false,
   //: When Rouh said it is about to start again on purpose (the `evolving` message), 0 for never.
   evolvingAt: 0,
+  //: What Rouh said it is changing, on that message, for the lines under the tag (app/offline.js).
+  evolvingWhat: /** @type {null | import('./protocol').EvolvingWhat} */ (null),
   //: The connection that came back is to a Rouh that evolved while this page
   //: was away, so the green pill says Evolved rather than Alive.
   evolved: false,
@@ -151,15 +153,42 @@ var CONN_WORDS = {
    page opened or reloaded while Rouh is still down, which has nothing else to know it by. Taken away by
    the next handshake of any page. */
 var EVOLVING_KEPT = 'rouh.evolving';
+/* And what it said it is changing, kept and taken away with it. */
+var EVOLVING_WHAT = 'rouh.evolving.what';
 
 function evolvingKept() {
   try { return Number(localStorage.getItem(EVOLVING_KEPT)) || 0; } catch (e) { return 0; }
 }
 
-/** Rouh says it is about to start again on a new version. */
-function evolvingSoon() {
+/** Rouh says it is about to start again on a new version, and what changes in it.
+    @param {import('./protocol').ServerMessages['evolving']} m */
+function evolvingSoon(m) {
   S.evolvingAt = Date.now();
-  try { localStorage.setItem(EVOLVING_KEPT, String(S.evolvingAt)); } catch (e) { /* this page still knows */ }
+  S.evolvingWhat = m.changes && m.changes.length ? { at: S.evolvingAt, changes: m.changes, more: m.more || 0 } : null;
+  try {
+    localStorage.setItem(EVOLVING_KEPT, String(S.evolvingAt));
+    if (S.evolvingWhat) localStorage.setItem(EVOLVING_WHAT, JSON.stringify(S.evolvingWhat));
+    else localStorage.removeItem(EVOLVING_WHAT);
+  } catch (e) { /* this page still knows */ }
+}
+
+/** What Rouh said it is changing in the restart happening now, or null: said to this page, or, for a page
+    opened while Rouh is down, to this browser. Words older than a few minutes were for another restart. */
+function evolvingWhat() {
+  var what = S.evolvingWhat;
+  if (!what && !S.boot) what = safeParse(localGet(EVOLVING_WHAT));
+  return what && what.changes && Date.now() - what.at < 3 * 60 * 1000 ? what : null;
+}
+
+function localGet(key) {
+  try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+}
+
+/** Rouh is back, or the person signed out: what was said was for that one restart, and holds a chat's name. */
+function evolvingForget() {
+  S.evolvingAt = 0;
+  S.evolvingWhat = null;
+  try { localStorage.removeItem(EVOLVING_KEPT); localStorage.removeItem(EVOLVING_WHAT); } catch (e) { /* it ends by itself */ }
 }
 
 /* The socket went with no close code to say why: a phone asleep through a
@@ -492,8 +521,7 @@ function takeFrame(data) {
       S.evolved = S.renewing || probeOnPurpose({ status: 200, said: msg, was: S.boot });
       S.renewing = false;
       S.dropUnsure = false;
-      S.evolvingAt = 0;
-      try { localStorage.removeItem(EVOLVING_KEPT); } catch (e) { /* it ends by itself */ }
+      evolvingForget();
       S.boot = { started: msg.started || 0, assets: msg.assets || '' };
       window.dispatchEvent(new CustomEvent('rouh:socket-back', { detail: { evolved: !!S.evolved } }));
     }
@@ -1448,7 +1476,7 @@ function handleMessage(m) {
       if (m.fatal) setMic(true);
       break;
     case 'evolving':
-      evolvingSoon();
+      evolvingSoon(m);
       break;
     case 'pong':
       break;
@@ -1483,5 +1511,5 @@ function chatSetupShow(said) {
   window.dispatchEvent(new CustomEvent('rouh:chat-setup', { detail: said }));
 }
 
-export { connect, CONN_WORDS, handleMessage, heldMoved, holdMessages, moveAsked, movingTo, releaseMessages, S, send, sendBinary,
+export { connect, CONN_WORDS, evolvingForget, evolvingWhat, handleMessage, heldMoved, holdMessages, moveAsked, movingTo, releaseMessages, S, send, sendBinary,
   setConn, tabChatWanted };

@@ -1614,12 +1614,36 @@
    },
    "area": "top"
   },
+  "s1-evolving-chat": {
+   "at": [
+    ".off-what-from a"
+   ],
+   "name": "The chat a change came from",
+   "say": "Opens the chat where the change Rouh is putting in right now was asked for. Messages this device does not hold come once Rouh is back.",
+   "own_name": true,
+   "where": "under the yellow Evolving tag",
+   "guide": [
+    "settings-behaviour#Offline"
+   ],
+   "area": "top"
+  },
+  "s1-evolving-offline": {
+   "at": [
+    "#offWhatPage"
+   ],
+   "name": "Open the Offline page",
+   "say": "Shows what this device keeps for when there is no connection, and anything you did offline that still waits to be sent to Rouh.",
+   "guide": [
+    "settings-behaviour#Offline"
+   ],
+   "area": "top"
+  },
   "s1-offline-pill": {
    "at": [
     "#offPill"
    ],
    "name": "Connection status",
-   "say": "Appears while the page has no connection to Rouh. Evolving means Rouh is starting again on a new version and comes back by itself; Reconnecting means the connection was lost. It turns green once back, and counts actions you did offline that wait to be sent. Press it to open the Offline page.",
+   "say": "Appears while the page has no connection to Rouh. Evolving means Rouh is starting again on a new version and comes back by itself; Reconnecting means the connection was lost. It turns green once back, and counts actions you did offline that wait to be sent. Under Evolving it says what is being changed and which chat it came from; on a phone, press it to see that. Otherwise a press opens the Offline page.",
    "guide": [
     "settings-behaviour#Offline"
    ],

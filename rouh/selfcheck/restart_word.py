@@ -228,6 +228,24 @@ def planned_restart_is_told() -> None:
                 User.objects.filter(pk=user.pk).delete()
 
 
+@check("own", "what Rouh is changing names a chat only to somebody who may open it",
+       "the lines under Evolving give the chat's name, its address and the sentence written from what was asked in it "
+       "to a person of this Rouh's own, and none of the three to anybody else (rouh/evolving.py)")
+def evolving_keeps_chats_private() -> None:
+    from rouh import evolving
+    from rouh.tenancy import DEFAULT_ORG_ID, Identity
+
+    changes = [evolving._entry("Asked in private words", "Private chat name", chat="chat-private", plain="A plain change"),
+               *(evolving._entry(f"Change {n}", "A Rouh update") for n in range(evolving.MOST))]
+    own = evolving.for_person(changes, Identity(user_id="1", org_id=DEFAULT_ORG_ID))
+    expect(own["changes"][0] == {"what": "Asked in private words", "from": "Private chat name", "chat": "chat-private"},
+           "a person of this Rouh's own is not told which chat a change came from")
+    expect(len(own["changes"]) == evolving.MOST and own["more"] == 1, "the changes not named are not counted")
+    for who in (Identity(user_id="2", org_id="another"), None):
+        said = json.dumps(evolving.for_person(changes, who))
+        expect("rivate" not in said and "A plain change" in said, "somebody who may not open the chat is told of it")
+
+
 NOW = 1_800_000_000_000
 BOOT = {"started": NOW - 3_600_000, "assets": "aaaa"}
 #: An open page whose connection just went with no word why, on a Rouh that said nothing.
