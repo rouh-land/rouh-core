@@ -52,6 +52,18 @@ MAX_TITLE = 60
 MAX_PROJECT_NAME = 40
 
 
+def title_cut(title: str) -> str:
+    """A chat's title within `MAX_TITLE`: a longer one ends after a whole word, with "…", never in the middle
+    of a word as if the screen had lost the rest (trial 4630, 30 December 2026)."""
+    title = str(title or "").strip()
+    if len(title) <= MAX_TITLE:
+        return title
+    kept = title[:MAX_TITLE - 1]
+    if not title[MAX_TITLE - 1].isspace() and " " in kept[MAX_TITLE // 2:]:
+        kept = kept.rsplit(None, 1)[0]
+    return kept.rstrip(" ,;:-") + "…"
+
+
 def store() -> objects.ObjectStore:
     """The store every one of these tables is read and written through.
 

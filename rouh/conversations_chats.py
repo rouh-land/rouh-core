@@ -20,7 +20,7 @@ from . import chats as chat_titles
 from . import objects
 from .conversations_drafts import (
     _MAKING, _drafted_title, _keep_drafts, _read_drafts, _talked_about, draft, fresh_id)
-from .conversations_rows import MAX_TITLE, _as_row, _project_over, is_untitled, store
+from .conversations_rows import MAX_TITLE, _as_row, _project_over, is_untitled, store, title_cut
 from .models.objects import Chat, ChatFork, Link
 
 log = logging.getLogger("rouh.conversations")
@@ -160,7 +160,7 @@ def new_chat(title: str | None = None, project_id: str | None = None, *, fork: b
     """
     st = store()
     named = ("" if is_untitled(title)
-             else chat_titles.ensure_emoji(title or "")[:MAX_TITLE].strip())
+             else title_cut(chat_titles.ensure_emoji(title or "")))
     row = st.create_chat(id=fresh_id(), title=named or None)
     if project_id and st.get_project(project_id) is not None:
         st.attach("project", project_id, "chat", row.id)
@@ -256,7 +256,7 @@ def rename(chat_id: str, title: str) -> dict | None:
     if st.get_chat(chat_id) is None:
         return None
     named = ("" if is_untitled(title)
-             else chat_titles.ensure_emoji(title)[:MAX_TITLE].strip())
+             else title_cut(chat_titles.ensure_emoji(title)))
     st.update_chat(chat_id, title=named or None)
     touched(chat_id)
     return chat(chat_id)
