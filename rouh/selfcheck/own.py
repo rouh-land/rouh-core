@@ -42,6 +42,7 @@ from .own_reach import (
     others_read_only_what_is_theirs, others_remember_only_their_own, shared_page_changes_add_no_script,
 )
 from .moved_code import left_out_comes_back, split_leaves_nothing_out_in_silence, split_takes_its_own_lines
+from .urgent_track import urgent_carries_only_the_repair, urgent_reaches_a_stuck_rouh, urgent_reaches_every_rouh
 from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
 from .own_tasks import made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
 from .own_trials import (
@@ -239,6 +240,16 @@ _own(split_takes_its_own_lines, "a release that splits a file keeps this Rouh's 
 _own(split_leaves_nothing_out_in_silence, "an own change with no place in a split file is never dropped in silence",
      "it is handed over with the place its code went to, open to small edits, and an answer that leaves it out "
      "without saying why is refused")
+
+_own(urgent_carries_only_the_repair, "an urgent release holds the repair and nothing else",
+     "made from the release that is out, never from main; a feature, a database change, a library or a rework may not ask for it, and a "
+     "release that holds anything beside its repairs is not published")
+
+_own(urgent_reaches_every_rouh, "an urgent release goes in ahead of the features, and the next release brings the rest",
+     "on a Rouh as released and on one with changes of its own, whose lines stay; nothing is lost, told twice or hurried twice")
+
+_own(urgent_reaches_a_stuck_rouh, "a stuck Rouh gets the repair by itself",
+     "when the release as a whole cannot go in, the repair does, once, unless a change that waits touches the same file")
 
 _own(left_out_comes_back, "what an update left out of this Rouh's own code is put back",
      "a change that Unstuck left out whole is laid where its code now is, once, through the protected core")

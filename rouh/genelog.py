@@ -500,7 +500,8 @@ FORMAT = f"--format={SEP_COMMIT}%H{SEP_FIELD}%ct{SEP_FIELD}%s{SEP_FIELD}%b{SEP_F
 
 def history(since: str = "", limit: int = 0) -> list[dict]:
     """Every commit in the deployed code that changed Rouh, oldest first."""
-    args = ["log", "--reverse", "--no-merges", FORMAT, "--name-status"]
+    # A repair copied into an urgent release (`urgent_release`) is one change, on main under its own commit.
+    args = ["log", "--reverse", "--no-merges", "--invert-grep", "--grep=^Urgent-repair-of: ", FORMAT, "--name-status"]
     if limit:
         args.append(f"-n{limit}")
     # Every file of Rouh belongs to a gene since 19 October 2026 (rouh/genes/owners.json), so every

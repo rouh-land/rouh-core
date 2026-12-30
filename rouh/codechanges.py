@@ -157,7 +157,7 @@ def take(bundle: Path) -> dict:
 
 
 #: The checks of rouh/buildchecks.py run here, in the core: every "diff" check, and the page's types.
-CORE_CHECKS = frozenset({"secrets", "numbers", "types", "owners", "design"})
+CORE_CHECKS = frozenset({"secrets", "numbers", "urgent", "types", "owners", "design"})
 
 
 def checks_refuse(base: str, commit: str, design_record=None, skip: tuple = (), why_skipped: str = "") -> str:

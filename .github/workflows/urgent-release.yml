@@ -1,0 +1,52 @@
+# The urgent track of releases (30 December 2026): a repair that other people's Rouhs need goes out as the last
+# release with only that repair on it, ahead of every feature that waits on main.
+#
+# A commit on main asks for it with a last line "Release-urgent: <what it mends>". This makes that release on a
+# branch, has the whole of Tests on main run on it, and ties it to main when they pass, by a merge that changes no
+# file. The Creator Rouh then signs and publishes it as it does every release. deploy/container/urgent_release.py
+# does it, one step a run; rouh/urgent_release.py has the rules: repairs only, and never a test left out.
+
+name: Urgent release
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Tests on main"]
+    types: [completed]
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  # To start Tests on main on the urgent release's branch, and to read how they ended.
+  actions: write
+
+concurrency:
+  group: urgent-release
+  cancel-in-progress: false
+
+jobs:
+  step:
+    name: The next step of an urgent release
+    # Not at every landing: only when one asks for it, when the tests of an urgent release end, and twice an hour.
+    if: >-
+      (github.event_name != 'push' || contains(join(github.event.commits.*.message, ' '), 'Release-urgent: ')) &&
+      (github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'urgent/'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: The next step
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          # Main takes no push from GitHub Actions itself (tools/github/main-push-remote.sh).
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
+        run: |
+          tools/github/main-push-remote.sh
+          python3 deploy/container/urgent_release.py

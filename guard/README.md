@@ -204,3 +204,8 @@ Core 1.0 and 1.1.0 brought the update step up to date only when it lacked `EXACT
 No proof is skipped: a change that really touches security or the database still needs the same proofs and rehearsal.
 
 
+
+## Core 1.3.2: a version from an urgent release is no edit of the Rouh's own (30 December 2026)
+
+An urgent release (`rouh/urgent_release.py`) is tied to shared main by a merge that changes no file, and git's log leaves that side out by itself.
+A Rouh with the update step of one would then read as having changed its own, and be left behind; `updatestep.py` now reads every side (`--full-history`).

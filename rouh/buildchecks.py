@@ -186,6 +186,16 @@ def numbers(c: Ctx) -> str:
     return ""
 
 
+def urgent(c: Ctx) -> str:
+    """Only a repair asks to go out ahead of everything else (`rouh/urgent_release.py`)."""
+    if c.tree or not (c.home / "rouh" / "urgent_release.py").is_file():
+        return "not a history to read"
+    rc, said = c.module(c.home, "-m", "rouh.urgent_release", "check", "--repo", c.repo, "--before", c.before, "--after", c.after)
+    if rc:
+        raise Failed(_last(said) or "a commit asks for an urgent release, and it could not be checked", "urgent=false")
+    return ""
+
+
 def types(c: Ctx) -> str:
     """The page's types: `tsc --noEmit` over the page (tools/typecheck/check.sh)."""
     if not c.has("tools/typecheck/check.sh"):
@@ -492,6 +502,7 @@ class Check:
 CHECKS = (
     Check("secrets", "diff", "no box's secret committed", secrets),
     Check("numbers", "diff", "one number, one task", numbers),
+    Check("urgent", "diff", "only a repair goes out ahead of the rest", urgent),
     Check("types", "code", "the page's types", types),
     Check("mail", "code", "the mail replay", mail),
     Check("llm", "code", "the LLM service", llm),

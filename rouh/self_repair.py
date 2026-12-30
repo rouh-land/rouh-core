@@ -412,7 +412,9 @@ def _release(state: dict, kept: dict, failure_of, now: float) -> dict:
     opened = float(((state.get("problems") or {}).get("release") or {}).get("first_at") or now)
     passes = [r for r in runs if r["conclusion"] == "success"]
     held = code_release.held_back(now, 0)
-    if float(released.get("at") or 0) > opened:
+    # An urgent release (`urgent_release`) brings one repair and leaves the rest waiting: it is no sign that
+    # ordinary ones go out again.
+    if float(released.get("at") or 0) > opened and not released.get("urgent"):
         return _o("release", False, at=now, **common)
     if not held:
         return _o("release", v["broken"], at=now, **common)
@@ -671,10 +673,15 @@ Spending money or raising a limit such as GitHub's, deleting data for good, givi
 
 End with a report in plain words for somebody who has not followed this: what was broken, what it was caused by, what you changed, and what you saw work."""
 
+#: The urgent track, told to a job whose repair other people's Rouhs wait for.
+URGENT = ("When other people's Rouhs need this repair before the features that wait on main can go out, end the message of its commit with the line "
+          "`Release-urgent: <what it mends, in one plain sentence>`: it then goes out by itself as the last release with only this repair on it, after the "
+          "same tests (rouh/urgent_release.py says what may ask for it: a small repair of code, never a feature, a database change or a library).")
+
 DONE = {
     "release": "Stay until a new version has really gone out: Tests on main pass on your commit (about 15 to 40 minutes after the landing), "
                "and rouh.land serves a release that contains it (server_health's scheduled jobs, or the newest release's tag on rouh-core, say so). "
-               "If the tests fail again, for this or another reason, go on repairing.",
+               "If the tests fail again, for this or another reason, go on repairing. " + URGENT,
     "workflow": "Stay until the workflow has passed on main with your change in it. If it does not start by itself on a push of the files you "
                 "changed, give it a push trigger for exactly those files.",
     "base": "Stay until the failing step passes. The next nightly look (base_patch on Clockwork) cuts the level again and publishes it by itself.",
@@ -684,7 +691,7 @@ DONE = {
              "same update fail there for the same reason, and see it go in after your repair, with its own changes still there. A Rouh updates with the "
              "code it already has, so a repair of the updater reaches it only if that older code can take the release that carries it: prove that too, and "
              "read UPDATE_STEP in rouh/code_update.py. Then stay until a release that contains your repair is out. Rouh sees by itself when "
-             "those Rouhs run it, and tells ‹him›.",
+             "those Rouhs run it, and tells ‹him›. " + URGENT,
     "doctor": "The change that was put back is on main and not running. Find out why it did not start or did not hold, repair it and land the repair, so that "
               "what runs and what is on main are the same again.",
 }

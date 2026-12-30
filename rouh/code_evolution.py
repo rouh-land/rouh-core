@@ -26,7 +26,7 @@ by itself, so an update could end part way: a Rouh was left with 26 of a release
 prepared is kept (``PREPARED``), so a restart, a power cut or a slow model goes on where it was, and a
 newer release goes on from there too. A release put back is set aside, and the next one is taken.
 
-**In order, never around a waiting change** (19 November 2026). Taking a later change past one that
+**In order, never around a waiting change** (19 November 2026; ``repair_alone`` is the one exception). Taking a later change past one that
 waits made mixes of code that never ran anywhere, and installed Rouhs broke. A database change copied
 exactly into a Rouh whose migrations are shared main's own needs no model: the protected core
 rehearses it with a fixed plan and proof (``exact_database``). A failed model call is kept in the
@@ -407,6 +407,17 @@ def follow_rewrite(repo: Path, held: str) -> bool:
     return True
 
 
+#: What the copy of a repair in an urgent release says (`urgent_release.COPY_OF`, which this file may run without).
+REPAIR = re.compile(r"^Urgent-repair-of: [0-9a-f]{40}$", re.M)
+
+
+def ahead_of(release: str) -> bool:
+    """Whether this Rouh began on newer code than `release`, which then has nothing to list for it."""
+    doc = ledger()
+    return bool(release) and doc.get("looked") == release and bool(doc.get("through")) and \
+        all(r.get("status") in TAKEN for r in doc.get("changes", []))
+
+
 def _rewritten(repo: Path, held: str, ref: str, cwd: Path) -> bool:
     """Whether `held` is no longer in `ref`'s history because shared main was rewritten, in which
     case the update's records have now followed the rewrite."""
@@ -467,6 +478,14 @@ def scan(release: dict, b: dict, *, report: bool = True) -> dict:
         doc["looked"] = end
         save(doc)
         return doc
+    on_main = [u._git("merge-base", "--is-ancestor", c, "refs/heads/main", cwd=repo).returncode == 0 for c in (start, end)]
+    if start != end and all(on_main) and REPAIR.search(_git("show", "-s", "--format=%B", end)) and \
+            u._git("merge-base", "--is-ancestor", start, end, cwd=repo).returncode:
+        # An urgent release starts from the release before it, and this Rouh began on main as it was after that:
+        # it has the repair, or gets it with the next ordinary release, which holds both.
+        doc["looked"] = end
+        save(doc)
+        return doc
     for older, newer in ((start, end), (end, "refs/heads/main")):
         if u._git("merge-base", "--is-ancestor", older, newer, cwd=repo).returncode:
             raise u.Refused("The released changes are not a continuation of shared main. Nothing was copied.")
@@ -488,6 +507,7 @@ def scan(release: dict, b: dict, *, report: bool = True) -> dict:
             "merge-base", "--is-ancestor", sha, "HEAD", cwd=u.code_dir()).returncode == 0
         doc["changes"].append({"master": sha, "parent": parent, "purpose": purpose, "files": files, **kind,
                                "outside_own_code": [f for f in all_files if f not in files],
+                               **({"repair": True} if REPAIR.search(message) else {}),
                                "depends_on": re.findall(r"^Depends-on:\s*([0-9a-f]{7,40})", message, re.M),
                                "status": "copied" if already_here else "waiting",
                                "local": sha if already_here else None,
@@ -2149,9 +2169,22 @@ def released_in(file: str, blob: str) -> str:
     if not blob:
         return ""
     key = (file, _git("rev-parse", "refs/heads/main"))
+    # Main's own line first. Only a version that never was on it is looked for on the sides too, all of them
+    # (--full-history): an urgent release is tied to main by a merge that changes nothing, which git leaves out.
+    for sides in (["--first-parent"], ["--full-history"]):
+        got = _versions(key, tuple(sides)).get(blob, "")
+        if got:
+            return got
+    return ""
+
+
+def _versions(key: tuple[str, str], sides: tuple[str, ...]) -> dict:
+    """{blob: the commit that first had it} of a file on shared main (`released_in`), kept for this start."""
+    file = key[0]
+    key = (*key, *sides)
     if key not in _RELEASED:
         seen: dict = {}
-        log_ = u._git("log", "--first-parent", "--reverse", "--format=%x1e%H", "--raw", "--no-abbrev", "--no-renames",
+        log_ = u._git("log", *sides, "--reverse", "--format=%x1e%H", "--raw", "--no-abbrev", "--no-renames",
                       "refs/heads/main", "--", file, cwd=master_repo()).stdout
         for rec in log_.split("\x1e")[1:]:
             lines = rec.strip().splitlines()
@@ -2162,7 +2195,7 @@ def released_in(file: str, blob: str) -> str:
                 if len(parts) >= 5 and parts[3] not in seen and set(parts[3]) != {"0"}:
                     seen[parts[3]] = lines[0]
         _RELEASED[key] = seen
-    return _RELEASED[key].get(blob, "")
+    return _RELEASED[key]
 
 
 def _refused_here(row: dict, code: str) -> bool:
@@ -2726,6 +2759,62 @@ def hold_after(doc: dict, stopped: dict) -> None:
     save(doc)
 
 
+def repair_alone(doc: dict, rel: dict, by: str, work: Path, stopped: dict) -> bool:
+    """The repairs of an urgent release (`urgent_release`), by themselves, when the release as a whole could not
+    go in here; True when they went to the protected core.
+
+    The one exception to "in order, never around a waiting change" (19 November 2026), and a narrow one. A Rouh
+    that stopped at an older release would else be the last to get the repair of what stops it. What broke Rouhs
+    then was later features on code that lacked the earlier ones, so a repair goes alone only when no waiting
+    change touches a file of its, when it has no database change, and when git fits every line. It is one undo
+    point behind all the usual checks, tried once on this code."""
+    waiting = [r for r in doc["changes"] if r.get("status") not in TAKEN]
+    rows = [r for r in waiting if r.get("repair") and r["files"] and not was_put_back(r)]
+    start = _git("rev-parse", "HEAD", cwd=work)
+    if not rows or any(r.get("alone_refused") == start or r.get("database") for r in rows) or \
+            any(f in u.LIBRARIES for r in rows for f in r["files"]):
+        return False
+    theirs = {f for r in rows for f in r["files"] if not f.endswith(".md") and f != "rouh/genes/owners.json"}
+    before = [r for r in waiting if not r.get("repair")]
+    if any(theirs & set(r["files"]) for r in before):
+        return False
+    u._git("reset", "--hard", start, cwd=work, check=True)
+    u._git("clean", "-fdq", cwd=work, check=True)
+    onto = start
+    tried = int(stopped.get("tries") or 0)
+    refused = ""
+    try:
+        for row in rows:
+            u._git("fetch", "-q", str(master_repo()), row["master"], cwd=work, check=True)
+            tree, clashes = _merged(work, _tree_without(work, row["parent"]), _tree_without(work, row["master"]), onto)
+            if clashes:
+                refused = "its lines clash with this Rouh's own in " + ", ".join(clashes[:6])
+                break
+            onto = _git("commit-tree", tree, "-p", onto, "-m", row["purpose"], cwd=work)
+        tree = _git("rev-parse", onto + "^{tree}", cwd=work)
+        if not refused and tree == _git("rev-parse", start + "^{tree}", cwd=work):
+            refused = "this Rouh has it already"
+        if not refused:
+            u._step(f"bringing in the repair in {rel['commit'][:12]} by itself")
+            said = (f"A repair, merged in by git ahead of “{stopped['purpose'][:160]}”, which this Rouh does not have yet: "
+                    "none of the changes that wait touches what it mends.")
+            # It is another updater that tries the rest next, so what the stop counted so far says nothing of it.
+            stopped["tries"] = 0
+            save(doc)
+            refused = hand_over(doc, rows, [{"master": r["master"], "status": "adapted", "reason": said, "git": True,
+                                             "database": False, "proof": ""} for r in rows], rel, by, work, start, tree) or ""
+            if not refused:
+                return True
+    except (u.Refused, ValueError) as exc:
+        refused = str(exc)
+    stopped["tries"] = tried
+    for row in rows:
+        row["alone_refused"] = start
+    save(doc)
+    u.log.info("update: the repair in %s did not go in by itself: %s", rel["commit"][:12], refused[:300])
+    return False
+
+
 def core_features() -> dict:
     from . import guardface
 
@@ -3262,6 +3351,8 @@ def advance(rel: dict, by: str, work: Path) -> None:
     if stopped is None and (now.get("pending") or (now.get("continue_update") or {}).get("start")):
         return
     if stopped is not None:
+        if repair_alone(doc, rel, by, work, stopped):
+            return  # Started again on the repair, it takes up the rest of the release once more.
         hold_after(doc, stopped)
     out = shown()
     earlier = set((doc.get("session") or {}).get("before", []))

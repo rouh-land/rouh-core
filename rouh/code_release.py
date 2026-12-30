@@ -27,6 +27,10 @@ How a release is chosen (``candidate``):
   (``refs/upstream/heads/main``), so every Rouh can download it.
 * **Forward only.** It contains the release before it.
 
+**The urgent track** (30 December 2026, ``urgent``, `urgent_release`) is the other way a release is made: the
+release before it with only a repair on it, so what waits on main holds up no repair. It skips the 10 minutes
+here and everything not released yet, and none of the tests, the signature or anybody's undo point.
+
 The newest such point is the release. Its notes are the subjects of the commits since the release
 before, in plain words with the task numbers taken off (``notes``).
 
@@ -46,7 +50,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from . import github_org
+from . import github_org, urgent_release
 
 log = logging.getLogger("rouh.code_release")
 
@@ -377,6 +381,9 @@ def candidate(points: list[dict], published: str, now: float | None = None,
         if said:
             why = f"{commit[:12]} was {said}"
             continue
+        if published and _brought(published, commit):
+            why = "an urgent release brought all there is"
+            continue
         if site is None:
             site = passed_on_site_commit()
         if commit != site:
@@ -389,6 +396,14 @@ def candidate(points: list[dict], published: str, now: float | None = None,
     return None, why
 
 
+def _brought(published: str, commit: str) -> bool:
+    """Whether all that is on main since the release is what that release, an urgent one, brought already: the
+    repair's own commit there, the merge that ties the two, and the changelog."""
+    told = urgent_release.copied(_code(), published)
+    rows = _git("log", "--no-merges", "--format=%H %s", f"{published}..{commit}").stdout.splitlines()
+    return bool(told) and all(r[:40] in told or r[41:].startswith("Changelog: ") for r in rows)
+
+
 _SKIP = re.compile(r"^(Step number:|Merge |Revert \"Merge|fixup!|squash!)", re.I)
 _TASK = re.compile(r"\s*\((?:[^()]*\b(?:task|step|night)\b[^()]*)\)\s*$", re.I)
 _NIGHT = re.compile(r"^Night \d+ \([^)]*\):\s*", re.I)
@@ -398,10 +413,12 @@ def notes(since: str, commit: str) -> list[str]:
     """What is new from `since` to `commit`, one plain line a change, newest first."""
     if not since:
         return ["The first release that a Rouh can update itself to."]
-    r = _git("log", "--no-merges", "--format=%s", f"{since}..{commit}")
+    r = _git("log", "--no-merges", "--format=%H %s", f"{since}..{commit}")
+    told = urgent_release.copied(_code(), since)        # a repair an urgent release brought is not new again
     lines: list[str] = []
-    for subject in r.stdout.splitlines():
-        if not subject.strip() or _SKIP.match(subject):
+    for row in r.stdout.splitlines():
+        sha, _, subject = row.partition(" ")
+        if sha in told or not subject.strip() or _SKIP.match(subject):
             continue
         text = _NIGHT.sub("", _TASK.sub("", subject)).strip().rstrip(".")
         text = text[:1].upper() + text[1:]
@@ -416,11 +433,93 @@ def notes(since: str, commit: str) -> list[str]:
 
 def repair(since: str, commit: str) -> str:
     """What the release mends for Rouhs that are broken now, or "": the ``Release-repair:`` line of a
-    commit in it. It goes into what is signed, so nobody but a holder of the key can hurry a Rouh."""
+    commit in it, or ``Release-urgent:`` of a repair that no urgent release has brought yet. It goes into
+    what is signed, so nobody but a holder of the key can hurry a Rouh."""
     if not since:
         return ""
-    r = _git("log", "--format=%(trailers:key=Release-repair,valueonly,separator=%x0A)", f"{since}..{commit}")
-    return next((ln.strip()[:300] for ln in r.stdout.splitlines() if ln.strip()), "")
+    told = urgent_release.copied(_code(), since)
+    keys = "".join(f"%(trailers:key={k},valueonly,separator=%x20)%x1f" for k in (urgent_release.MENDS, urgent_release.ASKED))
+    for row in _git("log", f"--format=%H%x1f{keys}", f"{since}..{commit}").stdout.splitlines():
+        sha, *said = row.split("\x1f")
+        text = next((" ".join(x.split()) for x in said if x.strip()), "")
+        if text and sha not in told:
+            return text[:300]
+    return ""
+
+
+# --- the urgent track ------------------------------------------------------------------------------
+
+
+def _tests_passed_on(commit: str, now: float) -> tuple[bool, str]:
+    """Whether Tests on main passed, whole, on an urgent release, which is on a branch of its own. A pass is
+    kept; GitHub is asked at most every ``READ_EVERY``."""
+    kept = _state().get("urgent_checks") or {}
+    if kept.get("commit") != commit:
+        kept = {"commit": commit}
+    if kept.get("passed") or now - float(kept.get("read_at") or 0) < READ_EVERY:
+        return bool(kept.get("passed")), "" if kept.get("passed") else str(kept.get("why") or "")
+    try:
+        q = urllib.parse.urlencode({"head_sha": commit, "per_page": 30})
+        doc = github_org.read_json(MAIN_RUNS + q, headers=GITHUB_HEADERS, most=2 * 1024 * 1024)
+        passed = any(r.get("head_sha") == commit and str(r.get("head_branch") or "").startswith(urgent_release.BRANCH)
+                     and r.get("event") == "workflow_dispatch" and r.get("conclusion") == "success"
+                     for r in doc.get("workflow_runs") or [] if isinstance(r, dict))
+        kept.update(passed=passed, why="" if passed else "it has not passed Tests on main")
+    except Exception as exc:  # noqa: BLE001 - said, and read again
+        kept.update(passed=False, why=f"its check result could not be read: {unread_why(exc)}")
+    kept["read_at"] = now
+    _save(urgent_checks=kept)
+    return bool(kept["passed"]), str(kept["why"])
+
+
+def urgent_here(released: str) -> str:
+    """An urgent release tied to rouh-core's main that is not in `released`, or "". Git alone."""
+    up = _git("rev-parse", "--verify", "-q", UPSTREAM).stdout.strip()
+    if not up or not released or not _contains(up, released):
+        return ""
+    try:
+        return urgent_release.tied(_code(), released, up)
+    except ValueError as exc:
+        log.warning("whether an urgent release waits could not be read: %s", exc)
+        return ""
+
+
+def urgent(rel: dict, since: str, now: float | None = None) -> tuple[dict | None, str]:
+    """(the urgent release to publish as a point, "") or (None, why there is none now; "" when none is asked for).
+
+    It never ran here, and that is the one thing it is spared. What it holds is made again here from the
+    release and main's own repairs and must be the same (`urgent_release.refused`), and the tests must have
+    passed on that very commit."""
+    now = now or time.time()
+    commit = urgent_here(since)
+    if not commit:
+        return None, ""
+    kept = _state().get("urgent_held") or {}
+    if kept.get("key") == commit + since:
+        why = str(kept.get("why") or "")
+    else:
+        try:
+            why = urgent_release.refused(_code(), since, UPSTREAM, commit)
+        except ValueError as exc:
+            return None, f"the urgent release {commit[:12]} could not be read: {exc}"
+        _save(urgent_held={"key": commit + since, "why": why})
+        if why:
+            log.warning("the urgent release %s is not published: %s", commit[:12], why)
+    if why:
+        return None, f"the urgent release {commit[:12]} is not published: {why}"
+    passed, why = _tests_passed_on(commit, now)
+    if not passed:
+        return None, f"the urgent release {commit[:12]} waits: {why}"
+    # rouh.land takes no release that says it is from before the one that is out.
+    at = max(float(_git("show", "-s", "--format=%ct", commit).stdout.strip() or 0), _when(rel.get("live_since")))
+    return {"commit": commit, "at": at, "n": None, "checked": {"passed": True}, "urgent": True}, ""
+
+
+def _when(stamp) -> float:
+    try:
+        return dt.datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp()
+    except ValueError:
+        return 0.0
 
 
 # --- publishing ----------------------------------------------------------------------------------
@@ -576,11 +675,19 @@ def once(now: float | None = None, *, force: bool = False) -> dict:
     if cur:
         observe(cur, now)
     s = _state()
-    if not force and now - float(s.get("tried_at") or 0) < EVERY:
+    early = not force and now - float(s.get("tried_at") or 0) < EVERY
+    # An urgent release does not wait for its turn; the release this Rouh made last says whether one is there.
+    if early and not urgent_here(as_now(str((s.get("released") or {}).get("commit") or ""))):
         return s
     rel = published()
     since = as_now(str(rel.get("commit") or ""))
-    point, why = candidate(points, since, now)
+    point, held = urgent(rel, since, now)
+    if point is None and early:
+        return _save(urgent_said=held)
+    why = ""
+    if point is None:
+        point, why = candidate(points, since, now)
+        why = "; ".join(x for x in (why, held) if x)
     if point is None:
         return _save(tried_at=now, said=f"No new release: {why}.", looked_at=now)
     try:
@@ -594,7 +701,8 @@ def once(now: float | None = None, *, force: bool = False) -> dict:
         from . import code_update
 
         code_update.newest(fresh=True)
-    return _save(tried_at=now, looked_at=now, released={"commit": point["commit"], "at": now, "point": point.get("n")},
+    return _save(tried_at=now, looked_at=now, urgent_said="",
+                 released={"commit": point["commit"], "at": now, "point": point.get("n"), "urgent": bool(point.get("urgent"))},
                  said=f"Released {(got.get('number') or '') + ' ' if got.get('number') else ''}{point['commit'][:12]} ({got.get('state') or 'published'}).")
 
 

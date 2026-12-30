@@ -20,6 +20,8 @@ built from that same code, as GitHub's tarball of a commit is (`git archive`, wh
                        between, comes in by itself
     updates.repair     a release marked as a repair, in what is signed, is taken at the next look, on a day that
                        has had its update
+    updates.urgent     an urgent release, made as GitHub makes it, on such a day: the repair on main comes in, and the
+                       feature that landed before it does not
     updates.phone      Update now on /recover, from a phone, on such a day: it is cut off half way and goes on by itself
 
 Every update is a run of its own (19 November 2026, `code_update.start_run`), which drives the walk
@@ -145,10 +147,11 @@ def sign(row, database=False, repair=""):
 """
 
 
-def _release(s: Stack, n: int, script: str, repair: str = "") -> str:
+def _release(s: Stack, n: int, script: str, repair: str = "", ends: str = "", pick: str = "") -> str:
     """A release built in the stand-ins from this Rouh's first commit (n=1) or the release before,
-    served at standins:9021; its commit."""
-    extra = '-m "Security: closes an access hole"' if n == 3 else ''
+    served at standins:9021; its commit. `ends` is the last lines of its commit, and `pick` shell that says
+    in $sha what is released when it is not that commit."""
+    extra = '-m "Security: closes an access hole"' if n == 3 else f'-m "{ends}"' if ends else ''
     r = s.run("standins", f"""set -e
 cd /tmp
 if [ ! -d rel ]; then
@@ -160,6 +163,7 @@ cd rel
 git add -A
 git -c user.name=Rouh -c user.email=rouh@localhost commit -q -m "Stack release {n}" {extra}
 sha=$(git rev-parse HEAD)
+{pick}
 git -C /tmp/git/rouh-core.git fetch -q /tmp/rel +HEAD:refs/heads/main
 mkdir -p {SERVE}/mac/code {SERVE}/tarball
 git archive --format=tar.gz --prefix=rouh-core-$sha/ $sha > {SERVE}/tarball/$sha
@@ -823,6 +827,39 @@ def updates_repair(s: Stack) -> None:
     _DONE["repair"] = r10
 
 
+#: What deploy/container/urgent_release.py does at GitHub: the last release with only the repair on it, tied to main.
+_URGENT = """sha=$(python - "$out" <<'PY'
+import subprocess, sys
+sys.path.insert(0, "/code")
+from rouh import urgent_release as ur
+out, main = sys.argv[1], ur._out(".", "rev-parse", "HEAD")
+repairs = ur.wanted(".", out, main)
+assert len(repairs) == 1 and not ur.why_not(".", repairs[0]), (repairs, [ur.why_not(".", c) for c in repairs])
+made = ur.build(".", out, repairs)
+tied = ur.link(".", main, out, made)
+assert not ur.refused(".", out, tied, made), ur.refused(".", out, tied, made)
+subprocess.run(["git", "reset", "-q", "--hard", tied], check=True)
+print(made)
+PY
+)"""
+
+
+@check("updates.urgent")
+def updates_urgent(s: Stack) -> None:
+    _day_used(s)
+    s.on_newest()
+    mends = "Mends a list that opens empty."
+    urgent = _release(s, 11, f"out=$(git rev-parse HEAD)\nprintf 'A feature that waits.\\n' > {_OWN}/feature-11.md\n"
+                             "git add -A && git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'A feature that waits'\n"
+                             "printf 'MENDED = 11\\n' > rouh/testing/stack_urgent.py", repair=mends, ends="Release-urgent: " + mends, pick=_URGENT)
+    _drive(s, "the urgent release")
+    _until_updated(s, urgent, 1200, "the urgent release")
+    s.on_newest()
+    got = s.run("core", f"cat /code/rouh/testing/stack_urgent.py; ls /code/{_OWN}").stdout
+    expect("MENDED = 11" in got, f"the repair is not in the code: {got}")
+    expect("feature-11.md" not in got, f"a feature that waits came in with the repair: {got}")
+
+
 @check("updates.phone")
 def updates_phone(s: Stack) -> None:
     from checks_rescue import _account, _compose, _in, _opened, _phone, _works
@@ -830,10 +867,10 @@ def updates_phone(s: Stack) -> None:
     _day_used(s)
     s.on_newest()
     _opened(s, 900)
-    r11 = _release(s, 11, f"printf 'New in release 11.\\n' > {_OWN}/release-11.md")
+    r12 = _release(s, 12, f"printf 'New in release 12.\\n' > {_OWN}/release-12.md")
     with _phone(s, "update") as pg:
         end = time.time() + 400
-        while "A newer version, Rouh 0.0.11" not in _in(s, pg):
+        while "A newer version, Rouh 0.0.12" not in _in(s, pg):
             expect(time.time() < end, f"/recover does not offer the newer release: {pg.inner_text('main')[:500]}")
             time.sleep(5)
         pg.click("a:has-text('Update now')")
@@ -845,15 +882,17 @@ def updates_phone(s: Stack) -> None:
         time.sleep(20)
         _compose(s, "kill", "guard")
         _compose(s, "up", "-d", "--no-deps", "--no-recreate", "guard")
-        _account(s, lambda g: r11 in s.run("guard", f"{CODE} log -5 --format=%B").stdout and (g.get("current") or {}).get("opened")
+        _account(s, lambda g: r12 in s.run("guard", f"{CODE} log -5 --format=%B").stdout and (g.get("current") or {}).get("opened")
                  and not g.get("going"), 2400, "the update pressed on the phone did not go on after it was cut off")
         s.on_newest()
         _in(s, pg)
         _works(s, pg)
-    expect("New in release 11" in s.run("core", f"cat /code/{_OWN}/release-11.md").stdout, "release 11 is not in the code")
+    # The ordinary release after an urgent one brings what waited, on top of the repair.
+    got = s.run("core", f"cat /code/{_OWN}/release-12.md /code/{_OWN}/feature-11.md /code/rouh/testing/stack_urgent.py").stdout
+    expect(all(w in got for w in ("New in release 12", "A feature that waits", "MENDED = 11")), f"release 12 is not whole in the code: {got}")
 
 
 smoke.FINAL.update({"updates.press", "updates.ride", "updates.security-database-frontier", "updates.stuck",
-                    "updates.history-rewrite", "updates.cut-off", "updates.repair", "updates.phone"})
+                    "updates.history-rewrite", "updates.cut-off", "updates.repair", "updates.urgent", "updates.phone"})
 smoke.LIMIT.update({"updates.press": 3600, "updates.ride": 2700, "updates.security-database-frontier": 5400,
-                    "updates.history-rewrite": 2700, "updates.cut-off": 5400, "updates.repair": 2400, "updates.phone": 3600})
+                    "updates.history-rewrite": 2700, "updates.cut-off": 5400, "updates.repair": 2400, "updates.urgent": 2400, "updates.phone": 3600})

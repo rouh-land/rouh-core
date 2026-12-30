@@ -28,6 +28,9 @@
 # run before its own began (19 of 48 minutes on 25 December 2026). Not more than two: one run is eleven
 # jobs, and GitHub runs twenty at once for a free organisation.
 
+# An urgent release (urgent-release.yml: the last release with only a repair on it) is checked by this too, whole,
+# on its branch urgent/<commit>. It has a place of its own, so it neither waits for main nor is put aside by it.
+
 name: Tests on main
 
 on:
@@ -40,7 +43,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: main-tests-${{ (endsWith(github.run_number, '0') || endsWith(github.run_number, '2') || endsWith(github.run_number, '4') || endsWith(github.run_number, '6') || endsWith(github.run_number, '8')) && 'even' || 'odd' }}
+  group: main-tests-${{ startsWith(github.ref, 'refs/heads/urgent/') && 'urgent' || (endsWith(github.run_number, '0') || endsWith(github.run_number, '2') || endsWith(github.run_number, '4') || endsWith(github.run_number, '6') || endsWith(github.run_number, '8')) && 'even' || 'odd' }}
   cancel-in-progress: false
 
 env:

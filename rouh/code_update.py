@@ -16,7 +16,8 @@ brought newer code to it after its first start. This is that, for whoever wants 
 
 A release can say, inside what is signed, that it is a repair (``code_release.repair``). Ride along takes
 that one at its next look at a quiet moment, whatever came in today; under the other two it is not taken,
-and the owner is told once that it is there (``repair_waiting``, 26 December 2026).
+and the owner is told once that it is there (``repair_waiting``, 26 December 2026). An urgent release
+(`urgent_release`, 30 December 2026) is such a release with nothing else in it.
 
 A Rouh on its own (Independent, 140-13) asks nobody anything by itself, so it never rides along and
 never looks for a release until its person presses a button here.
@@ -634,7 +635,7 @@ def public(who, *, look: bool = False) -> dict:
             if not out["up_to_date"] and evolution.get("installed"):
                 out["up_to_date"] = here == rel["commit"] and not evolution["waiting"]
         else:
-            out["up_to_date"] = here == rel["commit"] and not evolution["waiting"]
+            out["up_to_date"] = here == rel["commit"] and not evolution["waiting"] or code_evolution.ahead_of(rel["commit"])
         have = {r.get("master") for r in evolution.get("changes") or []
                 if r.get("status") in code_evolution.TAKEN} | {evolution.get("installed"), b.get("release")}
         out["whats_new"] = [] if out["up_to_date"] else whats_new(rel, here, have=have)
@@ -890,6 +891,8 @@ def why_not(b: dict, rel: dict, s: dict | None = None) -> str:
     progress = code_evolution.shown()
     if current(rel.get("commit")) == (progress.get("through") or b.get("release")) and not progress["waiting"]:
         return "This Rouh already has the newest release."
+    if code_evolution.ahead_of(current(rel.get("commit"))):
+        return "This Rouh already runs newer code than the newest release."
     return ""
 
 
@@ -1745,6 +1748,24 @@ def repair_waiting() -> dict | None:
     return None
 
 
+def newer_step(mends: dict) -> str:
+    """Before a repair is taken on a Rouh whose update stopped: the protected core is asked to bring the release's
+    update step now, not at its next look some hours on, for the repair may be of the updater itself. Once a
+    release; what it says when Rouh starts again on it, else ""."""
+    from . import code_evolution, guardface
+
+    kept = state().get("repair") or {}
+    if kept.get("stepped") == mends["commit"] or not code_evolution.shown().get("stuck"):
+        return ""
+    _change(repair={**kept, "stepped": mends["commit"]})
+    try:
+        got = guardface.ask("update_step", timeout=1800)
+    except (guardface.Refused, guardface.Unavailable) as exc:
+        log.info("the protected core did not bring the release's update step: %s", exc)
+        return ""
+    return "Rouh starts again on the release's update step" if got.get("what") == "taken" else ""
+
+
 async def tell_repair(mends: dict) -> None:
     """A repair waits for the owner's own press, by their choice of how releases come: said once."""
     if (state().get("repair") or {}).get("told") == mends["commit"]:
@@ -1836,6 +1857,11 @@ async def _ride_once() -> str:
     if busy:
         log.info("a newer Rouh is waiting for a quiet moment (%s)", busy)
         return BUSY + busy
+    if mends:
+        stepped = await asyncio.to_thread(newer_step, mends)
+        if stepped:
+            return stepped
+        s = state()
     _change(auto_at=time.time(), **({"repair": {**(s.get("repair") or {}), "tried": mends["commit"]}} if mends else {}))
     try:
         await update(None, by="riding along")
