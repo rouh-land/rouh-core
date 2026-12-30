@@ -438,7 +438,9 @@ NUMBERS: tuple[Number, ...] = (
            "matches the question (its meaning, and the question's words weighted by how rare each is) and the rest "
            "of the walk's score, and picks a long item's passages the same way. At 0 the walk's score alone decides, "
            "and a passage is picked by its meaning plus how often it holds any word of the question, \"the\" and "
-           "\"what\" as much as a name. Built on 30 December 2026 (attempt 110)."),
+           "\"what\" as much as a name. Built on 30 December 2026 (attempt 110), kept at 0.5: gold handed over 68.2% to "
+           "76.2%, key facts 85.4% to 89.1%, wholly right 63.1% to 68.0%, in the same tokens, the usual lookup 744 "
+           "to 788 ms. Other values, and the current and as-of questions, were not measured with it."),
     N("handed_tokens", "Traversal", "What a model calling synapse_query is handed, at most, tokens", 8000, "D46",
       "int", 0, 50000, 500, "Recall of the gold in what is handed against its tokens", starting=False,
       note="The whole text a model reading the result is handed, counted as that model counts it (about 2.5 "
