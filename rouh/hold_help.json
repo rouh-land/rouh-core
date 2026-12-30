@@ -5711,12 +5711,12 @@
     "#crEditEmoji"
    ],
    "name": "Emoji",
-   "say": "Opens Rouh's emoji picker, with search, to choose a new emoji for this group in Active. The How it will look preview above updates as soon as you pick one.",
+   "say": "Opens Rouh's emoji picker, with search, to choose a new emoji for this group in Active. The new one shows on this button, and in Active once you press Save.",
    "guide": [
     "active#Slots"
    ],
    "first": {
-    "say": "Changes the emoji this slot shows in Active. Press it to open the emoji picker; the preview above shows how it will look."
+    "say": "Changes the emoji this slot shows in Active. Press it to open the emoji picker."
    },
    "area": "runs",
    "where": "in the change group box"
@@ -5726,12 +5726,12 @@
     "#crEditGo"
    ],
    "name": "Save",
-   "say": "Saves the emoji, colour and group name you picked, so the group in Active (the work you are on now, at the top of the left column) looks like the preview.",
+   "say": "Saves the emoji, colour and group name you picked, so the group in Active (the work you are on now, at the top of the left column) changes to them.",
    "guide": [
     "active#Slots"
    ],
    "first": {
-    "say": "Saves the new emoji, colour and name for this slot in Active, as the preview shows."
+    "say": "Saves the new emoji, colour and name for this slot in Active."
    },
    "area": "runs",
    "where": "in the change group box"
@@ -5771,7 +5771,7 @@
     "#crPutHeldEdit"
    ],
    "name": "Change it",
-   "say": "Closes this box and opens the group's emoji, colour and name, with a live preview, so you can change how it looks in Active.",
+   "say": "Closes this box and opens the group's emoji, colour and name, so you can change how it looks in Active.",
    "guide": [
     "active#Slots"
    ],

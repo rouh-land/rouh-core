@@ -1792,26 +1792,6 @@ function emojiSet(id, emoji) {
   b.setAttribute('aria-label', 'Emoji ' + emoji + ', pick another');
 }
 
-/* The slot as it will stand in the room: the very row the list draws, drawn again at every pick.
-   Petar, 13 December 2026: "I want to see a preview, so I know how it would look."
-   @param {string} host @param {any} slot */
-function preview(host, slot) {
-  var box = $(host);
-  if (!box) return;
-  var now = slotNow(slot);
-  box.textContent = '';
-  var face = el('div', 'crr-open crr-face');
-  face.appendChild(el('span', 'crr-chev'));
-  face.appendChild(tile(slot));
-  face.appendChild(slotWords(now));
-  face.appendChild(slotMarks(now));
-  box.appendChild(face);
-}
-
-/* The Put in box has no preview since 13 December 2026 (Petar: "Remove the section preview"); the
-   Edit box keeps its own. Kept as the one name the box's pickers call. */
-function putPreview() {}
-
 /** The Put in box, for one chat, run or task. @param {{kind: string, ref: string, title: string, folder?: string, emoji?: string}|null} what */
 function putOpen(what) {
   var box = /** @type {HTMLDialogElement|null} */ ($('crPut'));
@@ -1876,9 +1856,8 @@ function putOpen(what) {
   // Said as picked for them until they pick one themselves.
   $('crPutColourHint').hidden = false;
   drawSwatches($('crPutColours'), PUT.colour, function (c) {
-    PUT.colour = c; $('crPutColourHint').hidden = true; putPreview();
+    PUT.colour = c; $('crPutColourHint').hidden = true;
   });
-  putPreview();
   $('crPutError').textContent = '';
   box.showModal();
   var more = into.scrollHeight > into.clientHeight + 1;
@@ -1917,8 +1896,8 @@ function drawSwatches(host, picked, onPick) {
 }
 
 /* The emoji button opens the picker a chat's icon opens (`RouhTaskIcon.pick`, taskicon.js):
-   search over every emoji and the words each is found by. @param {string} id @param {() => void} after */
-function emojiPick(id, after) {
+   search over every emoji and the words each is found by. @param {string} id */
+function emojiPick(id) {
   var b = $(id), picker = /** @type {any} */ (window).RouhTaskIcon;
   if (!b || !picker) return;
   picker.pick(b, {
@@ -1927,7 +1906,6 @@ function emojiPick(id, after) {
       emoji = String(emoji || '').replace(/\s+/g, '');
       if (!emoji) { done('Pick an emoji.'); return; }
       emojiSet(id, emoji);
-      after();
       done();
     }
   });
@@ -2152,14 +2130,9 @@ function reorder(ids, focus) {
   post({ do: 'order', ids: ids }).catch(function (err) { toast(err.message); });
 }
 
-/* Emoji, colour and word of a slot, in the same box as Put in, with the same preview. */
+/* Emoji, colour and word of a slot. No preview, here or in Put in: Petar, 30 December 2026,
+   "Also remove the preview". */
 var EDIT = { slot: 0, colour: 'blue', back: null };
-function editPreview() {
-  var slot = slotById(EDIT.slot);
-  if (!slot) return;
-  var word = /** @type {HTMLInputElement} */ ($('crEditWord')).value.trim();
-  preview('crEditPreview', Object.assign({}, slot, { emoji: emojiOf('crEditEmoji'), colour: EDIT.colour, word: word }));
-}
 function editOpen(slot) {
   var box = /** @type {HTMLDialogElement|null} */ ($('crEdit'));
   if (!box) return;
@@ -2169,8 +2142,7 @@ function editOpen(slot) {
   emojiSet('crEditEmoji', slot.emoji);
   var word = /** @type {HTMLInputElement} */ ($('crEditWord'));
   word.value = slot.word || '';
-  drawSwatches($('crEditColours'), slot.colour, function (c) { EDIT.colour = c; editPreview(); });
-  editPreview();
+  drawSwatches($('crEditColours'), slot.colour, function (c) { EDIT.colour = c; });
   $('crEditError').textContent = '';
   box.showModal();
   if (window.innerWidth >= 900) word.focus();
@@ -2539,13 +2511,9 @@ function slotOf(node) {
   var put = $('crPutForm');
   if (put) put.addEventListener('submit', function (e) { e.preventDefault(); putGo(); });
   var putEmoji = $('crPutEmoji');
-  if (putEmoji) putEmoji.addEventListener('click', function () { emojiPick('crPutEmoji', putPreview); });
-  var putWord = $('crPutWord');
-  if (putWord) putWord.addEventListener('input', putPreview);
+  if (putEmoji) putEmoji.addEventListener('click', function () { emojiPick('crPutEmoji'); });
   var editEmoji = $('crEditEmoji');
-  if (editEmoji) editEmoji.addEventListener('click', function () { emojiPick('crEditEmoji', editPreview); });
-  var editWord = $('crEditWord');
-  if (editWord) editWord.addEventListener('input', editPreview);
+  if (editEmoji) editEmoji.addEventListener('click', function () { emojiPick('crEditEmoji'); });
   var putCancel = $('crPutCancel');
   if (putCancel) putCancel.addEventListener('click', putClose);
   var edit = $('crEditForm');
