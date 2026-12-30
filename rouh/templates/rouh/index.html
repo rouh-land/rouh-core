@@ -1144,6 +1144,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
          December 2026: "the top line which is the emoji icon, the title, the options and the X should take
          the entire space from the very left to the very right". Empty and hidden otherwise. {% endcomment %}
     <div class="chat-head-lift" id="chatHeadLift" hidden></div>
+    {% comment %} What stands behind the head on a phone: the solid bar while the bars at the sides show, and
+         the blur that deepens towards the top while they do not ("the head of a chat" in app.css). {% endcomment %}
+    <div class="chat-head-back" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="fork-row" id="forkRow">
     <div class="fork-side fork-left" id="forkLeft" role="group"
          aria-label="The chats this one came from" hidden></div>
@@ -1260,7 +1263,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
              on (`html.chats-list`, app/chathome.js) the head says Chats, with Search and Incognito, and
              what belongs to one chat (its name, its dots, Add to Active, what it reads) is not drawn. {% endcomment %}
         <h1 class="chome-h" id="chomeHead">Chats</h1>
-        <div class="crumb-line" id="crumbLine">
+        <div class="crumb-pill"><div class="crumb-line" id="crumbLine">
           {% comment %} In a fork, the fork glyph - the one on Fork beside Send - in
                front of the fork's own name, which is the head of the screen.
                Petar, 21 October 2026 (fr_2c7e491ab5a6): "this should be the
@@ -1310,7 +1313,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           </a>
           <span class="crumb-title" id="crumbTitle" hidden></span>
           <span class="crumb-end" id="crumbEnd" aria-hidden="true"></span>
-        </div>
+        </div></div>
         {% comment %} What is pressed rather than read, at the right hand end of the
              row and on a phone just inside the corner the canvas glyph is
              fixed in. {% endcomment %}

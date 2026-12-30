@@ -630,51 +630,6 @@ function keepEnd() {
   updateJump();
 }
 
-/* The room the chat's head needs, for the conversation that passes behind it (Petar, 30 December 2026: the
-   title's header is transparent, always). The head's rows are measured, whichever they are and in whatever
-   order, and told to the style sheet ("a chat's head has no ground", app.css): `--head-h` is how far the
-   conversation is pulled up behind the rows that stand before it in its card, `--head-room` the room it keeps
-   at its top so that at rest nothing is covered, `--title-h` where the title's own row ends. So a row somebody
-   adds to the head later floats like the rest, and the conversation is never cut off under it. */
-var HEAD = { flow: -1, room: -1, named: -1, lift: -1 };
-
-function headRoom() {
-  var t = $('transcript'), col = $('chatCol'), card = t && t.parentElement, crumb = document.querySelector('#chatCol .crumb');
-  if (!t || !col || !card || !t.getClientRects().length) return;
-  var lift = $('chatHeadLift'), up = lift && !lift.hidden ? lift.offsetHeight : 0;
-  if (up !== HEAD.lift) { HEAD.lift = up; col.style.setProperty('--lift-h', up + 'px'); }
-  var top = card.getBoundingClientRect().top + card.clientTop, flow = up, room = up, title = up;
-  for (var n = card.firstElementChild; n && n !== t; n = n.nextElementSibling) {
-    var how = getComputedStyle(n), box = n.getBoundingClientRect();
-    if (!box.height || (how.position === 'fixed' && n !== crumb)) continue;
-    var end = box.bottom - top;
-    if (how.position !== 'absolute' && how.position !== 'fixed') flow = Math.max(flow, end + (parseFloat(how.marginBottom) || 0));
-    // Find's list of results is a list over the conversation, not a head to keep clear of.
-    room = Math.max(room, n.id === 'chatFind' ? Math.min(end, box.top - top + 160) : end);
-    if (n === crumb || n.id === 'chatFind') title = Math.max(title, n === crumb ? end : room);
-  }
-  if (flow === HEAD.flow && room === HEAD.room && title === HEAD.named) return;
-  HEAD.flow = flow; HEAD.room = room; HEAD.named = title;
-  col.style.setProperty('--head-h', flow + 'px');
-  col.style.setProperty('--head-room', room + 'px');
-  col.style.setProperty('--title-h', title + 'px');
-  keepEnd();
-}
-
-/** Measured again whenever a row of the head comes, goes, moves or changes its height. */
-function headRoomWatch() {
-  var t = $('transcript'), col = $('chatCol'), card = t && t.parentElement, lift = $('chatHeadLift');
-  if (!t || !col || !card || !window.ResizeObserver) return;
-  var sizes = new ResizeObserver(headRoom);
-  var all = function () { [].forEach.call(card.children, function (c) { if (c !== t) sizes.observe(c); }); };
-  sizes.observe(col);
-  if (lift) sizes.observe(lift);
-  all();
-  new MutationObserver(function () { all(); headRoom(); }).observe(card, { childList: true });
-  new MutationObserver(headRoom).observe(col, { attributes: true, attributeFilter: ['class'] });
-  headRoom();
-}
-
 /** How far down the conversation's own box its first line in view stands, under the head. @param {HTMLElement} t */
 function headClear(t) {
   return Math.max(READ_LINE, (parseFloat(getComputedStyle(t).paddingTop) || 0));
@@ -4386,7 +4341,7 @@ function onToolEnd(m) {
   scrollDown();
 }
 
-export { headClear, headRoomWatch, markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerOn, branchFocus, onLinkRefs, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
+export { headClear, markChosenReply, repliesState, actBtn, emptyWords, movedBySelf, fingerOn, branchFocus, onLinkRefs, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, dropPartial, editTurn, endTurnOnScreen,
   deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,

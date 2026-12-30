@@ -36,7 +36,8 @@ panel covering the page, a page that draws almost nothing, script errors, broken
 requests to other sites, a red dot that leads nowhere (`RouhDots.audit()`, red dots are breadcrumbs), and a
 control that a hold for help would explain with no entry of its own (`RouhHoldHelp.audit()`), and a link a hold explains that a phone would still answer with its own
 menu over the card (`RouhHoldHelp.menus()`). Each fault blocks the landing until it is fixed and the check is run again.
-Whatever the screen, it also opens a chat at four widths and fails when its title header is not transparent (`HEAD_JS`).
+Whatever the screen, it also opens a chat at four widths and fails when its title header is not the solid bar or the
+floating pills that belong there (`HEAD_JS`).
 """
 from __future__ import annotations
 
@@ -118,35 +119,56 @@ CHECK_JS = r"""() => {
 }"""
 
 
-#: The chat's title header, asked of the real page whatever screen was changed (the owner, 30 December 2026:
-#: "Multiple times you have done this and multiple times I have asked you to revert to transparent"). The
-#: conversation is given enough to scroll, scrolled, and then: nothing the head stands on is painted, and the
-#: conversation is behind every part of it. `rouh/chat_head_guard.py` reads the style sheets for the same.
+#: The chat's title header, asked of the real page whatever screen was changed. The owner, 30 December 2026: solid
+#: from end to end on a computer, a tablet and a phone whose side bars show; on a phone without them (writing) pills
+#: over a blur, with the conversation behind them up to the top of the glass. The conversation is given enough to
+#: scroll, scrolled, and each layout is looked at. `rouh/chat_head_guard.py` reads the style sheet for the same.
 HEAD_SIZES = (("phone", 390, 844), ("iPad upright", 834, 1194), ("iPad sideways", 1194, 834), ("desk", 1440, 900))
-HEAD_JS = r"""async () => {
-  const t = document.querySelector('#transcript'), col = document.querySelector('#chatCol');
-  if (!t || !col || !t.getClientRects().length) return null;
+HEAD_JS = r"""async (writing) => {
+  const t = document.querySelector('#transcript'), col = document.querySelector('#chatCol'), root = document.documentElement;
+  if (!t || !col || !t.getClientRects().length || root.classList.contains('chats-list')) return null;
+  const phone = window.innerWidth <= 640;
+  if (writing && !phone) return null;
   const more = document.createElement('div');
   more.style.cssText = 'height:4000px;background:repeating-linear-gradient(#888 0 20px,#444 20px 40px)';
   t.appendChild(more);
   t.scrollTop = 1500;
-  await new Promise(ok => setTimeout(ok, 400));
-  const wrong = [], card = t.parentElement.getBoundingClientRect(), box = t.getBoundingClientRect();
-  if (box.top > card.top + 2) wrong.push('the conversation starts ' + Math.round(box.top - card.top) + ' px under the top of its card, so nothing passes behind the title');
-  const parts = [...col.querySelectorAll('.crumb, .crumb-line, .crumb-title, .chat-name, .chat-head-lift, .reading-strip, .fc-strip, .calm-myq, .warm-find')];
-  for (const e of parts) {
-    if (!e.getClientRects().length || e.closest('#transcript')) continue;
-    for (const part of [null, '::before', '::after']) {
-      const cs = getComputedStyle(e, part);
-      if (part && (cs.content === 'none' || e.dataset.depth)) continue;
-      const clear = /^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor) && cs.backgroundImage === 'none';
-      const blur = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
-      if (!clear || blur !== 'none' || cs.boxShadow !== 'none') wrong.push('.' + e.className.split(' ')[0] + (part || '') + ' has a background');
+  if (writing) root.classList.add('kb-up');
+  await new Promise(ok => setTimeout(ok, 600));
+  const wrong = [], $ = s => col.querySelector(s), box = e => e.getBoundingClientRect();
+  const alpha = c => { const m = /^rgba?\(([^)]*)\)$/.exec(c); if (m) { const p = m[1].split(','); return p.length > 3 ? +p[3] : 1; }
+    const s = /\/\s*([\d.]+)\)$/.exec(c); return c === 'transparent' ? 0 : s ? +s[1] : 1; };
+  const seen = e => !!e && e.getClientRects().length > 0;
+  const crumb = $('.crumb'), all = box(col), strips = [...col.querySelectorAll('.fork-strip, .fork-stack')].filter(seen);
+  const under = bottom => strips.forEach(s => { if (box(s).top < bottom - 1) wrong.push('a bar at the side runs up behind the title bar'); });
+  if (!phone) {
+    const lift = $('.chat-head-lift');
+    if (seen(lift)) {
+      const r = box(lift);
+      if (alpha(getComputedStyle(lift).backgroundColor) < 1) wrong.push('the title bar is not solid');
+      if (r.left > all.left + 2 || r.right < all.right - 2) wrong.push('the title bar does not run from end to end');
+      under(r.bottom);
+    } else if (strips.length) wrong.push('the title bar is not above the bars at the sides');
+    if (box(crumb).bottom > box(t).top + 1) wrong.push('the conversation runs up behind the title bar');
+  } else {
+    const back = $('.chat-head-back'), bar = back && getComputedStyle(back, '::after');
+    const solid = !writing && col.classList.contains('stripped');
+    if (!back) wrong.push('there is nothing behind the title');
+    else if (solid) {
+      if (+bar.opacity < 1 || alpha(bar.backgroundColor) < 1) wrong.push('the title bar is not solid while the bars at the sides show');
+      if (box(back).left > 1 || box(back).right < window.innerWidth - 1) wrong.push('the title bar does not run from end to end');
+      under(box(back).top + parseFloat(bar.height));
+    } else {
+      if (+bar.opacity > 0) wrong.push('a solid bar stands behind the pills');
+      if (![...back.children].some(e => { const c = getComputedStyle(e); return c.visibility === 'visible' && /blur/.test(c.backdropFilter || c.webkitBackdropFilter || ''); })) wrong.push('what scrolls behind the pills is not blurred');
+      if (box(t).top > 1) wrong.push('the conversation does not reach the top of the glass');
+      for (const s of ['.crumb-pill', '.crumb-acts']) { const e = $(s); if (!seen(e)) continue;
+        const a = alpha(getComputedStyle(e).backgroundColor); if (a <= 0 || a >= 1) wrong.push(s + ' is not a see-through pill'); }
     }
-    const r = e.getBoundingClientRect();
-    if (!e.closest('.chat-head-lift') && r.height > 2 && r.bottom - 2 < box.top) wrong.push('.' + e.className.split(' ')[0] + ' stands above the conversation, not over it');
+    if (alpha(getComputedStyle(crumb).backgroundColor) > 0) wrong.push('the row of the title is painted');
   }
   more.remove();
+  if (writing) root.classList.remove('kb-up');
   return [...new Set(wrong)];
 }"""
 
@@ -163,15 +185,18 @@ def _chat_head(browser, a, base: str) -> tuple[list[str], str]:
             _sign_in(page, base, a.user, a.password)
         _open(page, base + next((p for p in a.paths if p.startswith("/chat/")), "/"))
         page.wait_for_timeout(max(a.settle, 1500))
-        got = page.evaluate(HEAD_JS)
+        got = page.evaluate(HEAD_JS, False)
         page.screenshot(path=str(SHOTS / f"chat-title-header-{w}.png"))
         shot = str((SHOTS / f"chat-title-header-{w}.png").relative_to(ROOT))
+        got_writing = page.evaluate(HEAD_JS, True)
         ctx.close()
+        if got is not None:
+            got += [f"while writing, {g}" for g in got_writing or []]
         if got is None:
             continue   # no conversation on this page: the one program's, or a phone on another pane
-        print(f"{'FAIL' if got else 'ok  '} the chat's title header is transparent, {size} ({w} px)"
+        print(f"{'FAIL' if got else 'ok  '} the chat's title header has its layout, {size} ({w} px)"
               + "".join("\n     " + g for g in got))
-        faults += [f"the chat's title header is not transparent ({size}, {w} px): {g}" for g in got]
+        faults += [f"the chat's title header has lost its layout ({size}, {w} px): {g}" for g in got]
     return faults, shot
 
 

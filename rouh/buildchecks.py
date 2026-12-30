@@ -339,10 +339,9 @@ def hover(c: Ctx) -> str:
 
 
 def chat_head(c: Ctx) -> str:
-    """A chat's title header has no ground and the conversation passes behind it (`python -m rouh.chat_head_guard`):
-    the owner, 30 December 2026, "Multiple times you have done this and multiple times I have asked you to revert to
-    transparent". The whole of the page's style is read before and after the change, and what the change breaks is
-    refused."""
+    """A chat's title header is a solid bar where the bars at the sides show and floating pills where they do not
+    (`python -m rouh.chat_head_guard`): the owner, 30 December 2026. The page is read before and after the change,
+    and what the change breaks is refused."""
     if c.tree:
         return "not a history to compare"
     if not c.has("rouh/chat_head_guard.py") or not (c.home / "rouh/chat_head_guard.py").is_file():
@@ -352,8 +351,8 @@ def chat_head(c: Ctx) -> str:
     rc, said = c.module(c.home, "-m", "rouh.chat_head_guard", "changed", "--repo", c.repo, "--before", c.before,
                         "--after", c.after)
     if rc == 0:
-        return "the chat's title header is transparent"
-    raise Failed("Nothing was pushed: the chat's title header would have a background again (python -m "
+        return "the chat's title header has its three layouts"
+    raise Failed("Nothing was pushed: the chat's title header would lose one of its three layouts (python -m "
                  f"rouh.chat_head_guard): {_last(said).rstrip('.')}. The first: {_first_fail(said)}", "head=false")
 
 
@@ -530,7 +529,7 @@ CHECKS = (
     Check("owners", "diff", "every file belongs to a gene", owners),
     Check("bounds", "diff", "every reading is bounded", read_bounds),
     Check("hover", "diff", "nothing opens an explanation on a hover", hover),
-    Check("head", "diff", "the chat's title header is transparent", chat_head),
+    Check("head", "diff", "the chat's title header has its three layouts", chat_head),
     Check("design", "diff", "the design standard", design),
     Check("signals", "code", "how each gene says it was used", signals),
     Check("background", "code", "what the page reads behind the screen", background),

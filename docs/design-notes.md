@@ -2639,6 +2639,23 @@ Three genes the nightly feature run built on 14 October 2026 (task 94, step 94-1
 
 ## The head of a chat
 
+Petar, 30 December 2026, in the evening: "I think I am going back and forth between transparent look and thick opacity top bar. What do you think is better? I kind of liked it when a top bar goes end to end above the vertical parent bar. But I also like it on mobile, when there is not vertical bars for navigating parent and child chats to be transparent and blurry. On desktop we have plenty screen, doesn't need to be transparent. Mobile depends on whether we are in writing mode or reading mode (reading mode has side/bars, writing mode has none-clean)".
+So the head has one look for each place:
+
+- **A computer and a tablet:** one solid bar from end to end, above the bars at the sides. `headLift` (`rouh/static/app/chats.js`) moves the head out of the chat's card into `#chatHeadLift`, over the bars, and the conversation starts under it.
+- **A phone while the bars at the sides show (reading):** the same solid bar, from the top of the glass, over those bars.
+- **A phone without them (writing, `html.kb-up`), and the list of chats there:** no bar. The title and the buttons are pills with a thin edge, and what scrolls behind them is blurred by three sheets (`.chat-head-back`), each stronger and ending higher, so it deepens towards the top with no line where it starts.
+
+On a phone the head is fixed to the window in both, so going from one to the other moves nothing: only the solid bar's strength changes.
+The pill of the title is a box of its own round the line (`.crumb-pill`), because a mask on the scrolling line would switch off the blur of anything inside it.
+
+**What was wrong with Back and Forward.** The pair stands in the head's row and is about 70 px wide. While the head was see-through at a desk's width, the chat's card ran up behind it beside a 48 px bar, so Forward lay across the card's edge. The solid bar over both leaves nothing behind the pair to cross.
+
+**What checks it.** `python -m rouh.chat_head_guard`, the `head` check of `rouh/buildchecks.py`, holds the rules that make the three layouts on every landing; `record.py screens` opens a real chat at four widths, and on the phone in both states, whatever screen was changed.
+The rule is told to every agent in `rouh/design_standard.py`.
+
+**Replaced (30 December 2026, by the words above): see-through at every width.** What follows is that morning's rule and its history, kept for why the head kept changing by accident.
+
 Petar, 30 December 2026: "You made the title header not transparent background and I don't like that. Multiple times you have done this and multiple times I have asked you to revert to transparent".
 He was right: he had asked twice on 19 November and twice on 18 December 2026, and each time one place was mended.
 
@@ -2648,13 +2665,12 @@ He was right: he had asked twice on 19 November and twice on 18 December 2026, a
 - Twice, on 6 and 15 December, the title was given a nearly solid ground on purpose, so that the words passing behind it would not make it hard to read.
 - Nothing said it was a rule, and nothing checked it.
 
-**What holds it now.** Every width above a phone uses one mechanism: `headRoom` (`rouh/static/app/transcript.js`) measures whatever rows stand before the conversation, and one rule in `rouh/static/app.css` pulls the conversation up behind them and gives the same room back inside its own scroller.
+**What held it then.** Every width above a phone used one mechanism: `headRoom` (`rouh/static/app/transcript.js`) measures whatever rows stand before the conversation, and one rule in `rouh/static/app.css` pulls the conversation up behind them and gives the same room back inside its own scroller.
 So a row added to the head floats by itself, and lining things up is done freely without touching the conversation.
 The title is readable because the words behind it are faint (a mask on the conversation), never because the head has a ground.
 On a phone the head is fixed to the window, and the same is true of it.
 
-**What checks it.** `python -m rouh.chat_head_guard`, the `head` check of `rouh/buildchecks.py`, reads the style sheets on every landing; `record.py screens` opens a real chat at four widths, scrolls it, and fails when anything in the head is painted or the conversation is not behind it, whatever screen was changed.
-The rule is told to every agent in `rouh/design_standard.py`.
+**What checked it.** The first `rouh/chat_head_guard.py` read the style sheets on every landing; `record.py screens` opens a real chat at four widths, scrolls it, and fails when anything in the head is painted or the conversation is not behind it, whatever screen was changed.
 
 ## A page's history, and its options
 

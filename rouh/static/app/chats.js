@@ -860,6 +860,7 @@ function crumbLineRest(again) {
   if (!again && key === LINE.key) return;
   LINE.key = key;
   end.style.width = '0px';
+  line.style.maxWidth = '';
   if (title.hidden) { line.scrollLeft = 0; return; }
   var pad = parseFloat(getComputedStyle(line).paddingLeft) || 0;
   // A fork's title begins with the fork glyph in front of it.
@@ -868,6 +869,8 @@ function crumbLineRest(again) {
   var at = head.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft;
   var want = Math.round(at - pad);
   if (want <= 0) { line.scrollLeft = 0; return; }
+  // The pill is as wide as the name at rest, not as the name and what stands before it.
+  line.style.maxWidth = Math.ceil(title.getBoundingClientRect().right - head.getBoundingClientRect().left + end.offsetWidth) + 'px';
   var short = want + line.clientWidth - line.scrollWidth;
   if (short > 0) end.style.width = (end.offsetWidth + short) + 'px';
   line.scrollLeft = want;
@@ -1617,7 +1620,7 @@ function forksTake(f) {
 // What the strip as drawn depends on: which chats, which of them is in the
 // middle, and what each beside it says of itself.
 function forkDrawnAs() {
-  var parts = [CHATS.active || '', ADDR.front ? 'front' : '', narrow() ? 'phone' : 'desk'];
+  var parts = [CHATS.active || '', ADDR.front ? 'front' : '', headFloats() ? 'phone' : narrow() ? 'tablet' : 'desk'];
   for (var i = 0; i < FORKS.strip.length; i++) {
     var c = FORKS.strip[i];
     parts.push(c.id + ':' + c.messages + ':' + c.title + ':' + (c.fork_of || ''));
@@ -1687,14 +1690,17 @@ function forkWholeRow() { return false; }
 /* The chat's head over the whole column while there are strips either side of the chat (Petar, 17
    December 2026, on a sub-chat of a task's chat: the strips "should not go all the way up ... the top
    line which is the emoji icon, the title, the options and the X should take the entire space from the
-   very left to the very right"). At a desk the head is a row in the chat's card, so it is moved out of
-   the card into `#chatHeadLift`, above the row of strips, and back into the card when the strips go. On
-   a phone the head is fixed to the window already, and the style sheet keeps it at full width there
-   and starts the strips under it. @param {boolean} on */
+   very left to the very right"). On a computer and a tablet the head is a row in the chat's card, so it is
+   moved out of the card into `#chatHeadLift`, above the row of strips, and back into the card when the
+   strips go. On a phone the head is fixed to the window already, and the style sheet keeps it at full
+   width there and starts the strips under it. */
+function headFloats() { return window.matchMedia('(max-width: 640px)').matches; }
+
+/** @param {boolean} on */
 function headLift(on) {
   var lift = $('chatHeadLift'), card = document.querySelector('#chatSelf .panel-transcript');
   if (!lift || !card) return;
-  var up = on && !narrow();
+  var up = on && !headFloats();
   var crumb = up ? card.querySelector(':scope > .crumb') : lift.querySelector(':scope > .crumb');
   if (crumb) {
     if (up) lift.appendChild(crumb);
@@ -1702,6 +1708,12 @@ function headLift(on) {
   }
   lift.hidden = !up;
 }
+
+// A phone turned on its side, or a window drawn across that width: the head goes to the other place at once.
+window.matchMedia('(max-width: 640px)').addEventListener('change', function () {
+  if (STRIP.touching || STRIP.moving) FORKS.later = true;
+  else forksPaint();
+});
 
 function forksPaint() {
   var left = $('forkLeft'), right = $('forkRight'), col = $('chatCol'), row = $('forkRow');
