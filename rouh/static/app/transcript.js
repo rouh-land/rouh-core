@@ -11,7 +11,7 @@ import { errorFold, notify, techLines } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
 import { ADDR, addrBesideChat } from 'app/address.js';
 import { PB, readAloud, stopPlayback } from 'app/playback.js';
-import { growMarkdown, mdGrowing } from 'app/cardblocks.js';
+import { blocksUse, growMarkdown, mdGrowing } from 'app/cardblocks.js';
 import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderBlock, resetCanvas, resetStreamCards, svgEl } from 'app/cards.js';
 import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
@@ -956,7 +956,8 @@ function onTaskRefs(m) {
    Petar, 26 December 2026, of a link into one item of a step's page: "if it is
    a deep link of a task, can it also has its icon and name? ... maybe that
    should remain like that as long as just pasting the link gives me the task
-   name". So a link with words of its own keeps them, and an address with none -
+   name". So a link with words of its own keeps them (`linkMarks` below puts the
+   task's number and icon in front of them), and an address with none -
    pasted by the person, or written out by Rouh - is drawn as the task's number,
    icon and name, and after them what the page calls the place it goes on to:
    "197-09 [icon] Every place people meet Rouh > LinkedIn post". It opens what
@@ -1057,6 +1058,105 @@ function linksAsk() {
   }
 }
 
+/* A link with words of its own, into anything of Rouh's: the number and the icon
+   of the task or step it is part of, in front of its words.
+
+   Petar, 30 December 2026, of a report's link to a page of step 197-81:
+   "internal links are missing their tasks, their numbers, their icons ... Even
+   if they are a page, they are associate with a number". Until then only an
+   address with no words was drawn as its task, and every report links with
+   words. "the draft story" is now "197-81 [icon] the draft story", in a chat,
+   a notification, a card, a job's page: every place that draws such a link
+   makes it in one function (`mdAnchor` in app/cardblocks.js), which says so
+   here, and the marks are in before the screen is painted. The first link to a
+   page of a task in a message says the task's name as well, "197-81 [icon]
+   Five case studies > the draft story": two trials could not tell from the
+   number which task it was, and once a message is enough. A job, a decision
+   or a chat has those of the task it belongs to; what belongs to none, such
+   as a page of Anatomy, stays as it is. */
+var OWN_LINKS = document.getElementsByClassName('own-link');
+var MARKS = { soon: false, late: 0 };
+
+/** What Rouh is asked of a link's address: the thing it opens, without the place in it. @param {string} href */
+function markAsked(href) { return linkAsked(href).replace(/[?#].*$/, ''); }
+
+function linkMarksSoon() {
+  // Once what is being drawn has been put on the page, and again for what is put there a moment later.
+  if (!MARKS.soon) { MARKS.soon = true; queueMicrotask(function () { MARKS.soon = false; linkMarks(); }); }
+  if (!MARKS.late) MARKS.late = window.setTimeout(function () { MARKS.late = 0; linkMarks(); }, 500);
+}
+
+function linkMarks() {
+  var at = Date.now();
+  // In the order they are read, so the first of a message has the name; a copy, because one drawn over leaves the list.
+  var all = Array.from(OWN_LINKS);
+  for (var i = 0; i < all.length; i++) {
+    var a = /** @type {HTMLAnchorElement} */ (all[i]);
+    if (a.dataset.marked || a.closest('sup.cites, .turn-acts, code')) continue;
+    var href = a.getAttribute('href') || '', ask = markAsked(href), words = (a.textContent || '').trim();
+    if (!ask || !words) { a.dataset.marked = 'none'; continue; }
+    if (a.parentElement && /\/task\//.test(words) && linkAsked(words) === linkAsked(href) && !a.closest('.sources-list')) { linkRefs(a.parentElement); continue; }
+    if (LINKS.none[ask]) { a.dataset.marked = 'none'; continue; }
+    if (LINKS.known[ask]) { linkMark(a, LINKS.known[ask], words); continue; }
+    if (LINKS.asked[ask] && at - LINKS.asked[ask] < REF_ASK_AGAIN) continue;
+    LINKS.asked[ask] = at;
+    LINKS.ask.push(ask);
+  }
+  if (LINKS.ask.length && !LINKS.timer) LINKS.timer = window.setTimeout(linksAsk, 0);
+}
+
+/** @param {HTMLAnchorElement} a @param {{title: string, number: string, icon: string, img: string}} info @param {string} words */
+function linkMark(a, info, words) {
+  a.dataset.marked = info.number || 'task';
+  a.dataset.about = info.title + ' (' + info.number + ')';
+  // A card's button and a line of the chat's list of links keep their own look.
+  var plain = !a.closest('.b-link') && !a.classList.contains('hd-link');
+  if (plain) a.classList.add('task-ref');
+  var made = refLink(Object.assign({}, info, { url: a.getAttribute('href') || '' }));
+  var num = made.querySelector('.task-ref-num'), icon = made.querySelector('.task-ref-icon');
+  var said = info.number ? words.replace(/^(?:the\s+)?(?:sub-?task|task|step)\s+/i, '') : '';
+  // Its words are only its number, "197-09" or "step 197-21": the name says the rest, as for a number in an answer.
+  if (plain && said && said === info.number) { a.replaceChildren(...made.childNodes); return; }
+  // Its words begin with its number, "197-09, Every place": the icon goes after it, as everywhere.
+  var first = a.firstChild, led = first && first.nodeType === 3 && info.number
+    ? (first.nodeValue || '').replace(new RegExp('^\\s*(?:(?:sub-?task|task|step)\\s+)?' + info.number + '(?![\\w-])[\\s,:.]*', 'i'), '') : '';
+  if (plain && first && led && led !== first.nodeValue) { first.nodeValue = led; words = led; }
+  // Said once: a number or an icon its own words have already is not put in front of them again.
+  var has = !!info.number && new RegExp('(?:^|[^\\w-])' + info.number + '(?![\\w-])').test(words);
+  if (plain && nameFirst(a, info, words)) {
+    var sep = el('span', 'task-ref-sep', ' \u203a ');
+    sep.setAttribute('aria-hidden', 'true');
+    a.prepend(el('span', 'task-ref-in', info.title), sep);
+  }
+  if (icon && !(info.icon && words.indexOf(info.icon) === 0)) a.prepend(icon);
+  if (num && info.number && !has) a.prepend(num);
+}
+
+/** Whether this link is the first of its message to a page of the task, whose name nothing before it said.
+ * @param {HTMLAnchorElement} a @param {{title: string}} info @param {string} words */
+function nameFirst(a, info, words) {
+  var box = a.closest('.turn, .nt-md, .rd-md, .b-text');
+  if (!box || a.closest('.sources-list') || !/^\/task\//.test(markAsked(a.getAttribute('href') || ''))) return false;
+  if (words.toLowerCase().indexOf(info.title.toLowerCase()) >= 0) return false;
+  return !Array.from(box.querySelectorAll('.task-ref-name, .task-ref-in')).some(function (n) { return n.textContent === info.title; });
+}
+
+/** Every link into a task on the screen that is drawn without its task's number or icon although Rouh said what it
+ * is, or that no place told `linkMarks` of: what the screen check asks (`tools/design/record.py`). @returns {string[]} */
+function linksAudit() {
+  /** @type {string[]} */
+  var out = [];
+  document.querySelectorAll('.b-text a[href], .nt-md a[href], .rd-md a[href], .memory-md a[href], a.own-link[href]').forEach(function (n) {
+    var a = /** @type {HTMLAnchorElement} */ (n), path = markAsked(a.getAttribute('href') || '');
+    if (!a.getClientRects().length || a.dataset.marked === 'none' || a.closest('sup.cites, code')) return;
+    if (!/^\/(?:task|tasks|run|decisions|actions)\/./.test(path)) return;
+    if (!a.querySelector('.task-ref-icon, .task-ref-num')) out.push((a.textContent || '').trim().slice(0, 60) + ' -> ' + path.slice(0, 80));
+  });
+  return out;
+}
+blocksUse({ linked: linkMarksSoon });
+/** @type {any} */ (window).RouhLinks = { audit: linksAudit };
+
 /** @param {import('./protocol').FromServer<'link_refs'>} m */
 function onLinkRefs(m) {
   var got = {};
@@ -1075,6 +1175,7 @@ function onLinkRefs(m) {
   var roots = LINKS.waiting;
   LINKS.waiting = [];
   roots.forEach(function (r) { if (r.isConnected) linkRefs(r); });
+  linkMarks();
 }
 
 /* ---------- what a message can do -------------------------------------

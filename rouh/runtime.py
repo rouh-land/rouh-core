@@ -1734,20 +1734,20 @@ class Session:
                          "refs": got})
 
     async def _on_link_refs(self, msg: dict) -> None:
-        # Addresses of tasks written in a message with no words of their own, each to be drawn as
-        # the task's number, icon and name (`searching.links`, `linkRefs`). The names go at once; a
+        # Addresses a message links to, each to be drawn with the number and icon of the task it is
+        # part of (`searching.links`, `linkRefs` and `linkMarks`). The names go at once; a
         # place whose page has to be read for its name follows as a second answer, behind the tab's
         # other messages, so neither the chat nor anything pressed meanwhile waits for a page.
         asked = [str(a)[:searching.LINK_LONGEST + 1] for a in (msg.get("links") or [])[:searching.LINKS_MOST]] \
             if isinstance(msg.get("links"), list) else []
-        got = await asyncio.to_thread(searching.links, asked)
+        got = await asyncio.to_thread(searching.links, asked, False, self.me)
         await self.emit({"type": "link_refs", "asked": asked, "links": got})
         later = [one["asked"] for one in got if one["more"]]
         if not later:
             return
 
         async def places() -> None:
-            named = await asyncio.to_thread(searching.links, later, True)
+            named = await asyncio.to_thread(searching.links, later, True, self.me)
             if not self.closed:
                 await self.emit({"type": "link_refs", "asked": later, "links": named})
 

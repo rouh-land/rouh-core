@@ -10,7 +10,7 @@ import { $, browserTakes, chatsListOn, clamp, el, esc, linkTo, scrollerUnsettled
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { demoFrame } from 'app/demo.js';
-import { blocksUse, drawBlock, footnotes, HTML_FRAME_MAX, htmlFrameHeight, IMAGE_PROXY, mdCells, mdIsRule,
+import { blocksUse, drawBlock, footnotes, HTML_FRAME_MAX, htmlFrameHeight, IMAGE_PROXY, mdCells, mdIsRule, ownLink,
   pictureSrc, renderMarkdown, sourcesLast, svgEl, worthProxying } from 'app/cardblocks.js';
 import { S, send } from 'app/socket.js';
 import { ORBX } from 'app/orb.js';
@@ -3533,6 +3533,7 @@ function renderBlock(b, cardId, older) {
         a.rel = 'noopener noreferrer';
       }
       a.appendChild(el('span', null, b.text || b.label || href));
+      if (!file) ownLink(a, href);
       a.appendChild(el('span', 'href', file ? named : inapp ? location.host + href : href));
       // A press on a link out is told to the model, which answers it; going
       // somewhere in Rouh is only going there, and starts no turn. A file is only saved.
@@ -3989,11 +3990,13 @@ function goToAddress(path, query) {
 
    Written whole, `https://<this Rouh>/...`, a link asks for a new tab. A browser gives it one; Rouh for Mac
    and the phone apps have no tabs and loaded it over Rouh, so there it opens here too. What the page has no
-   place for (a file, a page the server draws by itself) goes on as the link it is. */
+   place for (a file, a page the server draws by itself) goes on as the link it is.
+
+   The same for a link into Rouh written anywhere else, in a notification or a job's page (`own-link`). */
 document.addEventListener('click', function (e) {
   if (e.defaultPrevented || browserTakes(e) || e.altKey) return;
   var t = /** @type {Element|null} */ (e.target);
-  var a = t && t.closest ? /** @type {HTMLAnchorElement|null} */ (t.closest('#transcript .turn a[href]')) : null;
+  var a = t && t.closest ? /** @type {HTMLAnchorElement|null} */ (t.closest('#transcript .turn a[href], a.own-link[href]')) : null;
   if (!a || a.hasAttribute('data-inapp') || a.hasAttribute('download')) return;
   if (a.target && a.target !== '_self' && !macApp() && !/RouhMobile\//.test(navigator.userAgent || '')) return;
   var raw = a.getAttribute('href') || '', u;

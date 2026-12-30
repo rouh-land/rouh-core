@@ -13,6 +13,7 @@
  *
  *   writeFrame(frame, doc)   how a markup block's frame is given its document (the page: `frameWrite`)
  *   frameDoc(doc)            the document, once more, before it goes in (the page: demo mode's marks)
+ *   linked()                 a link into Rouh was drawn (the page: its task's number and icon, app/transcript.js)
  *   picture(img, src, gone)  fetch a picture itself instead of the browser (the wall: on its device key)
  *
  * Blocks that do something (a contact to save, an email to write, an inbox, a question with buttons)
@@ -21,16 +22,45 @@
 import { clamp, el, esc } from 'app/helpers.js';
 
 /** @type {{writeFrame: (frame: HTMLIFrameElement, doc: string) => void, frameDoc: (doc: string) => string,
- *   picture: null | ((img: HTMLImageElement, src: string, gone: () => void) => void)}} */
+ *   linked: () => void, picture: null | ((img: HTMLImageElement, src: string, gone: () => void) => void)}} */
 var HOOKS = {
   writeFrame: function (frame, doc) { frame.srcdoc = doc; },
   frameDoc: function (doc) { return doc; },
+  linked: function () {},
   picture: null
 };
 
-/** @param {{writeFrame?: any, frameDoc?: any, picture?: any}} hooks */
+/** @param {{writeFrame?: any, frameDoc?: any, linked?: any, picture?: any}} hooks */
 function blocksUse(hooks) {
   Object.keys(hooks || {}).forEach(function (k) { if (k in HOOKS) /** @type {any} */ (HOOKS)[k] = /** @type {any} */ (hooks)[k]; });
+}
+
+//: An address with a place in Rouh first in it, whichever of this Rouh's names it is written with.
+var INTO_ROUH = /^https?:\/\/[^\/]+\/(?:task|tasks|run|chat|artifact|decisions|actions|workspace)\//;
+
+/** Whether an address is one of Rouh's own. @param {string} href */
+function intoRouh(href) {
+  if (/^\/(?!\/)/.test(href)) return href.indexOf('/files/') !== 0;
+  if (INTO_ROUH.test(href)) return true;
+  try { return new URL(href).host === location.host; } catch (err) { return false; }
+}
+
+/** A link written in words, `[words](address)`, as markup. The one place such a link is made: one into Rouh is
+ * marked `own-link`, and the page puts the number and icon of its task in front of its words (`linkMarks` in
+ * app/transcript.js), wherever it is drawn. `python -m rouh.link_guard` refuses a link made any other way.
+ * @param {string} words already escaped @param {string} href already escaped */
+function mdAnchor(words, href) {
+  var own = intoRouh(href);
+  if (own) HOOKS.linked();
+  return '<a href="' + href + '"' + (own ? ' class="own-link"' : '')
+    + (href.charAt(0) === '/' ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + words + '</a>';
+}
+
+/** The same for a link that is made as a node. @param {HTMLElement} a @param {string} href */
+function ownLink(a, href) {
+  if (!intoRouh(href)) return;
+  a.classList.add('own-link');
+  HOOKS.linked();
 }
 
 /** Whether one of night 82's ways of reading an answer is on (`rouh/first_smooth.py`); never on the wall, which
@@ -139,11 +169,10 @@ function mdInline(s) {
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\(((?:https?:|mailto:)[^\s)]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\[([^\]]+)\]\(((?:https?:|mailto:)[^\s)]+)\)/g, function (_, words, href) { return mdAnchor(words, href); })
     // One of Rouh's own addresses, such as a finished job's "Coding details"
     // (`run_report`, 4 December 2026): opened here, in this tab, like any page of Rouh.
-    .replace(/\[([^\]]+)\]\((\/(?!\/)[^\s)]*)\)/g, '<a href="$2">$1</a>');
+    .replace(/\[([^\]]+)\]\((\/(?!\/)[^\s)]*)\)/g, function (_, words, href) { return mdAnchor(words, href); });
   return !OWN_WORDS && aptly('entity_drawn') ? mdSigns(safe) : safe;
 }
 
@@ -739,6 +768,7 @@ function sourcesBlock(b) {
       a.href = url;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
+      ownLink(a, url);
       li.appendChild(a);
     } else {
       li.appendChild(document.createTextNode(String(page.title || url || 'A source with no address')));
@@ -1376,5 +1406,5 @@ function drawBlock(b) {
 }
 
 export { withoutReplies, blocksUse, chartBlock, CODE_COPY, drawBlock, footnotes, growMarkdown, HTML_FRAME_CSP, HTML_FRAME_MAX, htmlBlock, htmlFrameDoc,
-  htmlFrameHeight, IMAGE_PROXY, imageBlock, labelled, mdCells, mdGrowing, mdInline, mdIsRule, pictureSrc, renderMarkdown, sourcesBlock,
+  htmlFrameHeight, IMAGE_PROXY, imageBlock, labelled, mdCells, mdAnchor, mdGrowing, mdInline, mdIsRule, ownLink, pictureSrc, renderMarkdown, sourcesBlock,
   sourcesLast, svgEl, worthProxying };

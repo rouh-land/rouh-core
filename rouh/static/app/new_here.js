@@ -34,7 +34,7 @@ import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 import { headClear } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
-import { HTML_FRAME_CSP } from 'app/cardblocks.js';
+import { HTML_FRAME_CSP, ownLink } from 'app/cardblocks.js';
 import { openImage } from 'app/attachments.js';
 
 /** @type {{on: string[]}} */
@@ -8937,6 +8937,7 @@ function handyLinksDraw() {
       words.appendChild(el('span', 'fond-file-name', k.said && k.said !== k.url ? k.said : bare));
       words.appendChild(el('span', 'fond-file-who', (k.said && k.said !== k.url ? bare.split('/')[0] + ', ' : '') + k.who + (k.when ? ', ' + k.when : '')));
       a.appendChild(words);
+      ownLink(a, k.url);
       a.addEventListener('click', function () { handyUsed('chat_links', 'opened', bare.split('/')[0]); });
       li.appendChild(a);
       ul.appendChild(li);

@@ -7097,13 +7097,13 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
    then its icon, then its name, the whole of it one link to the task
    (`taskRefs` in app/transcript.js). It wraps like the words around it and is
    never cut. */
-.b-text a.task-ref {
+a.task-ref[href] {
   color: var(--text);
   text-decoration: none;
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: 2px;
 }
-.b-text a.task-ref:hover, .b-text a.task-ref:focus-visible {
+a.task-ref[href]:hover, a.task-ref[href]:focus-visible {
   background: var(--accent-soft);
   border-bottom-color: var(--accent);
 }
@@ -7111,8 +7111,10 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
    written in the number's own smaller em. */
 .task-ref-num { white-space: nowrap; margin-right: calc(0.3em / 0.82); font-size: 0.82em; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
 .task-ref-icon { margin-right: 0.3em; }
+/* A line never ends between the number, the icon and the first word: they are read as one. */
+.task-ref-num::after, .task-ref-icon::after { content: "\2060"; }
 /* What the page calls the place an address goes on to (`linkRefs`). */
-.task-ref-sep { color: var(--dim); }
+.task-ref-sep, .task-ref-in { color: var(--dim); }
 .task-ref-icon img { width: 1.05em; height: 1.05em; vertical-align: -0.15em; border-radius: 3px; object-fit: cover; }
 /* A chat's link drawn by its name (`chatRefs`): the chat's own mark in the colour of the words. */
 .task-ref-icon svg { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--dim); }

@@ -17,7 +17,7 @@ import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { S, send } from 'app/socket.js';
 import { clockOfMs, orbExpand, orbPlace, orbWanted, ORBX } from 'app/orb.js';
-import { mdGrowing } from 'app/cardblocks.js';
+import { mdAnchor, mdGrowing } from 'app/cardblocks.js';
 import { scrollDown } from 'app/transcript.js';
 import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, FILING,
   footnotes, frameLoad, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, newChatSaying, renderBlock,
@@ -2449,8 +2449,8 @@ function rdInline(s) {
     out += esc(parts[i])
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>')
-      .replace(/\[([^\]\n]+)\]\(((?:https?:|mailto:)[^\s)]+)\)/g,
-        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      .replace(/\[([^\]\n]+)\]\(((?:https?:|mailto:|\/(?!\/))[^\s)]+)\)/g,
+        function (_, words, href) { return mdAnchor(words, href); });
   }
   return out;
 }

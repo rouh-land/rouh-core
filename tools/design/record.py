@@ -109,6 +109,9 @@ CHECK_JS = r"""() => {
     // Red dots are breadcrumbs (Petar, 15 December 2026): a red mark whose place shows no red
     // mark inside it is a dead end (`dotsAudit` in rouh/static/app/navgroups.js).
     dots: (window.RouhDots && window.RouhDots.audit) ? window.RouhDots.audit() : [],
+    // A link into Rouh carries its task's number and icon (Petar, 30 December 2026: "internal links are
+    // missing their tasks, their numbers, their icons"; `linksAudit` in rouh/static/app/transcript.js).
+    links: (window.RouhLinks && window.RouhLinks.audit) ? window.RouhLinks.audit() : [],
     // Hold for help (Petar, 15 December 2026: "make sure none are empty like that"): a control on the
     // screen that a hold would explain with no entry of its own in rouh/hold_help.json.
     holds: (window.RouhHoldHelp && window.RouhHoldHelp.audit) ? window.RouhHoldHelp.audit().map(g => g.at + ' "' + g.name + '"') : [],
@@ -410,6 +413,8 @@ def cmd_screens(a) -> int:
                         faults.append("fixed panel over the page: " + " | ".join(got["covers"]))
                     if got.get("dots"):
                         faults.append("red dot that leads nowhere: " + " | ".join(got["dots"][:4]))
+                    if got.get("links"):
+                        faults.append("link into Rouh without its task's number and icon: " + " | ".join(got["links"][:4]))
                     if got.get("holds"):
                         faults.append(f"held for help with no explanation of its own ({len(got['holds'])}; add each to "
                                       "rouh/hold_help.json): " + " | ".join(got["holds"][:6]))

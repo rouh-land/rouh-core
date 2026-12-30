@@ -477,6 +477,17 @@ def active_rows(c: Ctx) -> str:
                        "(python -m rouh.active_runs): {last}. The first: {first}", flag="active=false")
 
 
+def own_links(c: Ctx) -> str:
+    """A link into Rouh carries its task's number and icon (`python -m rouh.link_guard`): the owner, 30 December
+    2026, "again, internal links are missing their tasks, their numbers, their icons"."""
+    return _python(c, need="rouh/link_guard.py", paths=("rouh/link_guard.py", "rouh/static"),
+                   specs=("rouh/__init__.py", "rouh/link_guard.py", "rouh/static"),
+                   module="rouh.link_guard", doing="checking that links into Rouh carry their task",
+                   ok="links into Rouh",
+                   bad="Nothing was pushed: a link into Rouh would lose its task's number and icon "
+                       "(python -m rouh.link_guard): {last}. The first: {first}", flag="links=false")
+
+
 def signals(c: Ctx) -> str:
     """How a gene says it was used (`python -m rouh.genes.signals`)."""
     return _python(c, need="rouh/genes/signals.py", paths=PYTHON + ("rouh/genes",), specs=NO_PAGE,
@@ -546,6 +557,7 @@ CHECKS = (
     Check("signals", "code", "how each gene says it was used", signals),
     Check("background", "code", "what the page reads behind the screen", background),
     Check("active", "code", "a chat's jobs stand under it in Active", active_rows),
+    Check("links", "code", "a link into Rouh carries its task's number and icon", own_links),
     Check("help", "code", "every control has a hold-for-help entry", help_entries),
     Check("ideas", "code", "the Ideas page's words are our own", ideas_words),
 )

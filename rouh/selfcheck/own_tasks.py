@@ -129,6 +129,62 @@ def old_goal_still_listed() -> None:
             Task.objects.filter(id__in=made).delete()
 
 
+def links_name_their_task() -> None:
+    """30 December 2026: "internal links are missing their tasks, their numbers, their icons ... Even if they
+    are a page, they are associate with a number". A report links to a page of a step, to the job, to a
+    decision; `searching.links` is asked for each and must answer with the step or the task it is part of.
+    """
+    import uuid
+    from types import SimpleNamespace
+
+    from rouh import conversations, searching
+    from rouh.models import Decision
+    from rouh.models.objects import Chat, Link, Run, Task
+
+    st = conversations.store()
+    tag = uuid.uuid4().hex[:8]
+    now = time.time()
+    who = SimpleNamespace(user_id=f"selfcheck-{tag}", org_id=f"selfcheck-{tag}")
+    other = SimpleNamespace(user_id=f"other-{tag}", org_id=f"other-{tag}")
+    top = f"selfcheck-{tag}/990003.a-task"
+    ids: list[str] = []
+    try:
+        task = st.create_task(f"selfcheck task {tag}", created_at=now, folder=top)
+        step = st.create_task(f"selfcheck step {tag}", created_at=now, folder=f"{top}/990003-01.a-step")
+        st.attach("task", task.id, "task", step.id)
+        chat = st.create_chat(title=f"selfcheck chat {tag}", created_at=now)
+        st.attach("task", step.id, "chat", chat.id)
+        run = st.create_run(f"selfcheck run {tag}", started_at=now)
+        st.add_ref("from", "run", run.id, "chat", chat.id)
+        loose = st.create_run(f"selfcheck loose run {tag}", started_at=now)
+        ids += [task.id, step.id, chat.id, run.id, loose.id]
+        for number, link, batch in ((1, f"/run/{run.id}", ""), (2, "/devices", ""), (3, "", f"task:{task.id}"),
+                                    (4, "", f"job:{run.id}")):
+            Decision.objects.create(user_id=who.user_id, org_id=who.org_id, number=number, source="job",
+                                    source_id=f"{tag}-{number}", key=str(number), link=link, batch=batch,
+                                    title="A question", question="A question?", created_at=now, updated_at=now)
+        want = {f"/task/{step.folder}": step, f"/task/{step.folder}/story.html": step, f"/task/{top}/notes.md": task,
+                f"/workspace/{step.folder}/story.html": step, f"/run/{run.id}": step, f"/chat/{chat.id}": step,
+                "/decisions/1": step, "/actions/3": task,
+                "/decisions/4": step}
+        none = [f"/run/{loose.id}", "/decisions/2", "/decisions/99", "/anatomy/robot", "/run/nothing", "//elsewhere.example/task/1"]
+        got = {one["asked"]: one for one in searching.links([*want, *none], who=who)}
+        for address, row in want.items():
+            one = got.get(address)
+            expect(one is not None and one["title"] == row.title and (one["icon"] or one["img"]),
+                   f"a link to {address} was answered {one}, not with {row.title!r} and its icon")
+            expect(one["number"] == ("990003-01" if row is step else str(row.number or "990003")),
+                   f"a link to {address} was given the number {one['number']!r}")
+        expect(not [a for a in none if a in got], f"addresses of no task were given one: {[a for a in none if a in got]}")
+        expect(not searching.links(["/decisions/1"], who=other), "somebody else's decision was answered with its task")
+    finally:
+        Decision.objects.filter(user_id=who.user_id).delete()
+        Link.objects.filter(src_id__in=ids).delete()
+        Link.objects.filter(dst_id__in=ids).delete()
+        for model in (Run, Chat, Task):
+            model.objects.filter(id__in=ids).delete()
+
+
 def one_thing_picker_reads() -> None:
     """8 November 2026: the focus picker on the brief had no categories, again (fr_7bfe96b7672b).
 

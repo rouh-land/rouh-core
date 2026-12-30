@@ -65,6 +65,7 @@ import json
 import logging
 import os
 import re
+import time
 from urllib.parse import unquote, urlsplit
 
 from . import addressing, finding, genes, objects, objectindex, pages, steps, uploads
@@ -905,14 +906,18 @@ LINKS_MOST = 60
 LINK_LONGEST = 2000
 
 
-def links(addresses, read: bool = False) -> list[dict]:
-    """What each of these addresses of a task or a step is, for a message it is written in with no
-    words of its own: the task's number, icon and name, and what the page it goes on to calls the
-    place it names.
+def links(addresses, read: bool = False, who=None) -> list[dict]:
+    """What task or step each of these addresses is of, for a link in a message: its number, icon and
+    name, and what the page it goes on to calls the place it names.
 
     Petar, 26 December 2026, of a link to one item of a step's page: "can it also has its icon and
     name? ... as long as just pasting the link gives me the task name". An address is one of Rouh's
-    own, whole or from `/task/` on. One that names no task is left out and stays as it was written.
+    own, whole or from its path on. One that is part of no task is left out and stays as it was written.
+
+    The owner, 30 December 2026, of a report's link to a page of step 197-81: "internal links are missing
+    their tasks, their numbers, their icons ... Even if they are a page, they are associate with a
+    number". So an address need not be the task's own: a job, a decision, an action, a chat or a card
+    is answered with the task or step it belongs to (`_task_linked`).
 
     A page is never read here unless ``read``: `more` says its place is not known yet, and the page
     has the name of the task drawn by the time the same ask is answered again with it.
@@ -926,14 +931,21 @@ def links(addresses, read: bool = False) -> list[dict]:
     root = config.assistant_repo
     out: list[dict] = []
     for said in list(dict.fromkeys(str(a or "") for a in addresses or ()))[:LINKS_MOST]:
-        if len(said) > LINK_LONGEST or not (said.startswith("/task/") or rouhlinks.own(said, config)):
+        if len(said) > LINK_LONGEST or said.startswith("//") or not (
+                said.startswith("/") or rouhlinks.own(said, config)):
             continue
         try:
             parts = urlsplit(said)
-            name = unquote(parts.path)
-            if not name.startswith("/task/"):
+            path = unquote(parts.path)
+            name = _task_path(path)
+            if not name:
+                row = _task_linked(store, path, who)
+                if row is not None and row.title:
+                    folder = str(row.folder or "").strip("/")
+                    out.append(dict(taskicons.shown(row.icon, row.title), asked=said, title=row.title,
+                                    number=str(row.number) if row.number is not None else number_of_folder(folder),
+                                    url=addressing.url_for("task", row.id, folder), place="", more=False))
                 continue
-            name = name[len("/task/"):].strip("/")
             row, rest = addressing.at("task", name), ""
             if row is None:
                 kind, row, rest = addressing.inside("task", name) or ("", None, "")
@@ -961,6 +973,69 @@ def links(addresses, read: bool = False) -> list[dict]:
         except Exception:
             log.exception("could not look up the address %s", said[:200])
     return out
+
+
+#: A task by its number alone, as the whole of an address: `/186-11`.
+_NUMBER_PATH = re.compile(r"\d{1,4}(?:-\d{1,3})*")
+
+
+def _task_path(path: str) -> str:
+    """What an address names inside the task tree, by each of the ways it is written - `/task/<folder>`,
+    `/tasks/251`, `/186-11`, a page's own file under `/workspace/`, a folder with nothing before it -
+    or "" for an address of anything else."""
+    from . import objectindex, pages
+
+    name = str(path or "").strip("/")
+    first, _, rest = name.partition("/")
+    if first in ("task", "tasks"):
+        return rest
+    if first == "workspace":
+        return rest[len(objectindex.TASK_PREFIX):] if rest.startswith(objectindex.TASK_PREFIX) else rest
+    return name if (rest and first in pages.TOPS) or _NUMBER_PATH.fullmatch(name) else ""
+
+
+def _task_linked(store, path: str, who=None, hop: bool = True):
+    """The task or step that what an address opens belongs to, or None: a job's, a decision's, an
+    action's, a chat's or a card's. A decision is looked for among those of ``who`` alone: its number
+    is counted for each person."""
+    from . import answered_in_chat, runs
+    from .models import Decision, Task
+
+    kind, _, ident = str(path or "").strip("/").partition("/")
+    if not ident or "/" in ident:
+        return None
+    if kind == "run":
+        run = store.get_run(ident)
+        found = runs._task_of_cached(run, time.time()).get("task_id") if run is not None else ""
+        return store.get_task(found) if found else None
+    if kind == "chat":
+        return runs.task_of_chat_line(ident)
+    if kind == "artifact":
+        owner = store.owner_of("artifact", ident)
+        return store.get_task(owner[1]) if owner and owner[0] == "task" else (
+            runs.task_of_chat_line(owner[1]) if owner and owner[0] == "chat" else None)
+    if kind in ("decisions", "actions") and ident.isdigit() and who is not None:
+        asked = Decision.objects.filter(
+            user_id=str(who.user_id), org_id=str(who.org_id), number=int(ident[:9])).first()
+        if asked is None:
+            return None
+        own = answered_in_chat.task_of(asked)
+        row = (store.get_task(own) if own else None) or (
+            Task.objects.filter(folder=asked.source_id).first() if asked.source == "goal" else None)
+        if row is None and str(asked.batch or "").startswith("job:"):
+            row = _task_linked(store, "/run/" + asked.batch[len("job:"):], who, hop=False)
+        if row is None and hop and str(asked.link or "").startswith("/"):
+            # Where its context is: the job that asked it, or a page of a task.
+            there = unquote(urlsplit(asked.link).path)
+            name = _task_path(there)
+            if not name:
+                return _task_linked(store, there, who, hop=False)
+            row = addressing.at("task", name)
+            if row is None:
+                got = addressing.inside("task", name)
+                row = got[1] if got and got[0] == "task" else None
+        return row
+    return None
 
 
 def _file_said(root, rel: str) -> str:

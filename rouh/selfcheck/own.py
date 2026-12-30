@@ -44,7 +44,7 @@ from .own_reach import (
 from .moved_code import left_out_comes_back, split_leaves_nothing_out_in_silence, split_takes_its_own_lines
 from .urgent_track import urgent_carries_only_the_repair, urgent_reaches_a_stuck_rouh, urgent_reaches_every_rouh
 from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
-from .own_tasks import made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
+from .own_tasks import links_name_their_task, made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
 from .own_trials import (
     trials_numbers_never_reused, trials_one_request_one_job, trials_pause_holds_back_only_automatic,
 )
@@ -133,6 +133,10 @@ _own(beats_page_reads_approvals_and_cap,
 _own(one_thing_picker_reads, "the morning brief's focus picker is offered the projects",
      "the one thing's picker is handed every category, task and step at any depth out of the "
      "task browser's own rows, rather than told the projects could not be read", needs_db=True)
+
+_own(links_name_their_task, "a link to anything of a task is answered with that task's number and icon",
+     "a page of a step, a job, a decision, an action and a chat each lead back to the step or task they "
+     "belong to, somebody else's decision and an address of nothing lead to none", needs_db=True)
 
 _own(telegram_key_in_every_copy, "the Telegram bot's key comes back with a restore",
      "a bot whose key is only in the core's file is carried, sealed, into the database every backup holds, "
