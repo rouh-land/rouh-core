@@ -232,6 +232,64 @@ class _Tree:
                       key=where)
 
 
+class _Projects(_Tree):
+    """The projects alone, which is all `project_colors` asks of a tree: some twenty rows, where the
+    whole tree is every task, every icon and every `owns` link."""
+
+    def __init__(self, rows: dict[str, dict], owner: dict[str, str]) -> None:
+        self.rows, self.icons, self.chats, self.owner, self.under = rows, {}, {}, {}, {}
+        for child, over in owner.items():
+            if child in rows and over in rows:
+                self.owner[child] = over
+                self.under.setdefault(over, []).append(child)
+
+
+#: What each of these things is in, and what that is in, up to the top; and where every project is.
+#: UNION drops a row met twice, so a ring among old rows ends.
+_OVER_SQL = """
+WITH RECURSIVE up AS (
+    SELECT dst_type, dst_id, src_type, src_id FROM link
+     WHERE rel = 'owns' AND ((dst_type = %s AND dst_id = ANY(%s)) OR dst_type = 'project')
+    UNION
+    SELECT l.dst_type, l.dst_id, l.src_type, l.src_id FROM link l
+      JOIN up ON l.dst_type = up.src_type AND l.dst_id = up.src_id
+     WHERE l.rel = 'owns')
+SELECT dst_type, dst_id, src_type, src_id FROM up"""
+
+
+def colours_over(kind: str, ids) -> tuple[dict[str, tuple[str, str]], object]:
+    """What owns each of these things (`{id: (type, id)}`), and a function giving the colour of the
+    nearest project at or above an object (`project_colors`), "" for none: the same as reading the
+    whole tree (`_Tree`) and climbing it, for two small queries (30 December 2026)."""
+    from django.db import connection
+
+    from .models.objects import Project
+
+    owner: dict[str, tuple[str, str]] = {}
+    over: dict[str, str] = {}
+    with connection.cursor() as cur:
+        cur.execute(_OVER_SQL, [kind, list(ids)])
+        for dst_type, dst_id, src_type, src_id in cur.fetchall():
+            if dst_type == kind:
+                owner[dst_id] = (src_type, src_id)
+            if dst_type in objects.NESTS:
+                over[dst_id] = src_id
+    # bounded: the projects alone, some twenty short rows
+    rows = {r["id"]: dict(r, type="project") for r in
+            Project.objects.values("id", "title", "slug", "number", "folder", "color")}
+    colours = project_colors(_Projects(rows, over), {i: r["color"] for i, r in rows.items() if r["color"]})
+
+    def colour(ident: str) -> str:
+        depth = 0
+        while ident and depth < 24:
+            if ident in colours:
+                return colours[ident]
+            ident, depth = over.get(ident, ""), depth + 1
+        return ""
+
+    return owner, colour
+
+
 def _icon_of(icons: dict[str, str], row) -> dict:
     """A task's icon as the pages are sent it (`taskicons.shown`): `icon`, its emoji, or `img`,
     its picture as a data address."""

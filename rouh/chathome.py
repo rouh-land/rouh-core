@@ -26,12 +26,18 @@ What waits on the person is no section of its own (Petar, 17 December 2026: "Nee
 shouldn't exist as a section ... a chat that needs me, can have a yellow tag"): it is only each chat's
 `needs` state.
 
+It is read by every screen, beside whatever Rouh is answering, so it asks the database few questions and
+only for what a row draws: each question costs some 20 ms of waiting for Python's lock behind a busy chat
+turn, and it took up to 14 s while it read every task, link and job whole (30 December 2026).
+
 Read only: nothing here writes, and a part that fails leaves its field empty rather than the screen.
 """
 from __future__ import annotations
 
 import logging
 import time
+
+from django.db.models import Exists, F, OuterRef, Subquery
 
 log = logging.getLogger("rouh.chathome")
 
@@ -49,23 +55,35 @@ DONE_FOR = 24 * 3600.0
 _RUNNING = frozenset({"starting", "running", "queued", "saving"})
 
 
-def _jobs(chat_ids: set[str]) -> tuple[dict[str, dict], list[dict]]:
-    """The jobs of each chat (running ones counted, the oldest start kept, whether one waits on the person,
-    and when the last one finished), and every job that waits on the person."""
-    from . import runs
+def _chat_of(run_id: str):
+    """The chat a run was started from (`runs.chats_of`), as part of the query whose column `run_id` names
+    the run: whoever asks keeps only the chats of the list, which are known to be there."""
+    from .models.objects import Link
 
-    out: dict[str, dict] = {}
-    waiting: list[dict] = []
-    rows = runs.all_runs(limit=runs.LIMIT, parent=None)
-    chats = runs.chats_of([r.id for r in rows])
+    return Subquery(Link.objects.filter(rel="from", src_type="run", dst_type="chat", src_id=OuterRef(run_id))
+                    .order_by("-created_at", "-id").values("dst_id")[:1])
+
+
+def _jobs(chat_ids: set[str]) -> dict[str, dict]:
+    """The jobs of each chat, of the newest `runs.LIMIT`: running ones counted, the oldest start kept,
+    whether one waits on the person, and when the last one finished.
+
+    Only the columns a job's state is worked out from: its brief and the rest of it are some thousands of
+    letters a job, and this is read every time the chats change (30 December 2026)."""
+    from . import heartbeat, runs
+    from .models.objects import Run
+
     now = time.time()
-    for row in rows:
+    out: dict[str, dict] = {}
+    for row in (Run.objects.filter(parent_run__isnull=True).order_by("-started_at", "-id")
+                .annotate(chat=_chat_of("id"))
+                .values_list("state", "phase", "policy", "exit_code", "started_at", "ended_at", "chat",
+                             named=True)[:runs.LIMIT]):
+        chat = row.chat
+        if not chat or chat not in chat_ids or chat in heartbeat.CHATS:
+            continue
         word = runs.status_of(row)
-        chat = chats.get(row.id, "")
-        if word == "waiting":
-            waiting.append({"run": row.id, "name": row.title or "A job", "chat": chat,
-                            "at": row.updated_at or row.started_at})
-        if not chat or chat not in chat_ids:
+        if word not in _RUNNING and word != "waiting" and not (word == "done" and row.ended_at):
             continue
         mine = out.setdefault(chat, {"n": 0, "since": None, "waiting": False, "done_at": None})
         if word in _RUNNING:
@@ -74,85 +92,136 @@ def _jobs(chat_ids: set[str]) -> tuple[dict[str, dict], list[dict]]:
             mine["since"] = start if mine["since"] is None else min(mine["since"], start)
         elif word == "waiting":
             mine["waiting"] = True
-        elif word == "done" and row.ended_at:
+        else:
             mine["done_at"] = max(mine["done_at"] or 0.0, float(row.ended_at))
-    return out, waiting
+    return out
 
 
-def _needs(who, rows: list[dict]) -> set[str]:
-    """Waiting tasks/questions and pending decisions take precedence over a finished run.
+def _asking(tasks: list) -> set[str]:
+    """Which of these tasks (`_filed`) wait on the person, by id: waiting, or with a question, and
+    the question as it is asked now not answered. A task's notes are opened only when its meta has no
+    question and something was answered on it, which is when the words matter."""
+    from . import answering, owning, waiting
+
+    asked: dict[str, str] = {}
+    said: set[str] = set()
+    root = ""
+    for task in tasks:
+        line = str(task.question.get("ask") or "").strip() if isinstance(task.question, dict) else ""
+        if task.state != "waiting" and not line:
+            continue
+        if task.said:
+            said.add(task.id)
+            root = root or owning._workspace()
+            if not line and task.folder and root:
+                notes = waiting.ask_of(root, task.folder)
+                line = notes.line if notes else ""
+        asked[task.id] = line
+    return set(asked) - (set(answering.answers_to({i: asked[i] for i in said})) if said else set())
+
+
+def _needs(who, rows: list[dict], tasks: list) -> set[str]:
+    """The chats of the list something waits on the person in: waiting tasks/questions and pending decisions
+    take precedence over a finished run. `tasks` are the ones those chats are filed in (`_filed`).
 
     Resolve the displayed chats through ownership and decision sources, never their titles.
     A decision may outlive its run; actions and chat/task links count too.
     """
     from urllib.parse import parse_qs, unquote, urlsplit
 
-    from . import answering, decisions, owning, runs
-    from .models.objects import Task
+    from . import decisions, heartbeat
     from .models import Decision
 
+    shown = {r["id"] for r in rows}
     by_task: dict[str, set[str]] = {}
     for r in rows:
         if r.get("task"):
             by_task.setdefault(r["task"], set()).add(r["id"])
-    tasks = list(Task.objects.filter(folder__in=by_task).values("id", "folder", "state", "meta"))
-    asked = {}
+    asking = _asking(tasks)
+    needs: set[str] = set()
     for task in tasks:
-        question = (task["meta"] or {}).get("question") or {}
-        line = str(question.get("ask") or "").strip() if isinstance(question, dict) else ""
-        if task["state"] == "waiting" or line:
-            if not line and task["folder"]:
-                root = owning._workspace()
-                if root:
-                    _question, _notes, line = answering.asked_of(root, task["folder"])
-            asked[task["id"]] = line
-    answered = answering.answers_to(asked) if asked else {}
-    needs = set()
-    for task in tasks:
-        if task["id"] in asked and task["id"] not in answered:
-            needs.update(by_task[task["folder"]])
-        by_task[task["id"]] = by_task[task["folder"]]
+        if task.id in asking:
+            needs.update(by_task.get(task.folder, ()))
+        by_task[task.id] = by_task.get(task.folder, set())
     if who is None:
         return needs
-    pending = list(Decision.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id),
-                                           status__in=decisions.ANSWERABLE)
-                   .values("id", "source", "source_id", "link", "status", "snoozed_until"))
-    chat_of_run = runs.chats_of([str(d["source_id"]) for d in pending if d["source"] == "run"])
-    delegated = decisions.delegated(who)
     now = time.time()
+    # bounded: only what waits on the person's answer, and only what says where it belongs
+    pending = [d for d in Decision.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id),
+                                                  status__in=decisions.ANSWERABLE)
+               .annotate(chat=_chat_of("source_id"))
+               .values_list("source", "source_id", "link", "status", "snoozed_until", "risk", "batch", "chat",
+                            named=True)
+               if not (d.status == decisions.SNOOZED and (d.snoozed_until or 0) > now)]
+    longest = sorted((t for t in tasks if t.folder), key=lambda t: len(t.folder), reverse=True)
+    theirs: list[tuple] = []
     for d in pending:
-        if d["id"] in delegated or (d["status"] == decisions.SNOOZED and (d["snoozed_until"] or 0) > now):
-            continue
-        source_id = str(d["source_id"] or "")
-        if d["source"] == "run" and chat_of_run.get(source_id):
-            needs.add(chat_of_run[source_id])
-        if d["source"] in ("task", "goal"):
-            needs.update(by_task.get(source_id, ()))
-        if d["source"] == "chat":
-            needs.add(source_id)
-        link = urlsplit(d["link"] or "")
+        source_id = str(d.source_id or "")
+        at: set[str] = set()
+        if d.source == "run":
+            if d.chat not in heartbeat.CHATS:
+                at.add(d.chat)
+        elif d.source in ("task", "goal"):
+            at.update(by_task.get(source_id, ()))
+        elif d.source == "chat":
+            at.add(source_id)
+        link = urlsplit(d.link or "")
         path = unquote(link.path)
         if path.startswith("/chat/"):
-            needs.add(path.removeprefix("/chat/").split("/")[0])
-        needs.update(parse_qs(link.query).get("chat", ()))
+            at.add(path.removeprefix("/chat/").split("/")[0])
+        at.update(parse_qs(link.query).get("chat", ()))
         if path.startswith("/task/"):
             folder = path.removeprefix("/task/").strip("/")
-            for task in sorted(tasks, key=lambda t: len(t["folder"]), reverse=True):
-                if folder == task["folder"] or folder.startswith(task["folder"] + "/"):
-                    needs.update(by_task[task["folder"]])
+            for task in longest:
+                if folder == task.folder or folder.startswith(task.folder + "/"):
+                    at.update(by_task[task.folder])
                     break
-    return needs
+        at &= shown
+        if at:
+            theirs.append((d, at))
+    return needs | _not_delegated(who, theirs, needs, {t.folder: t.id for t in longest})
+
+
+def _not_delegated(who, found: list[tuple], needs: set[str], known: dict[str, str]) -> set[str]:
+    """The chats of these decisions, but for a decision a trusted contact makes by the owner's grant
+    (`decisions.delegated`), which waits on them and not on the owner.
+
+    Who decides what is worked out from every task's access, so it is asked only about a decision a
+    contact could make at all and whose chat is not marked by something else already. `known` is the id
+    of each task of the list by its folder, which a goal step's decision names."""
+    from . import delegation
+
+    out: set[str] = set()
+    maybe: list[tuple] = []
+    for d, chats in found:
+        if d.source in delegation.DECISION_SOURCES and not delegation.never_for_decision(d):
+            maybe.append((d, chats))
+        else:
+            out |= chats
+    maybe = [(d, chats) for d, chats in maybe if chats - out - needs]
+
+    def theirs(d, scopes) -> bool:
+        ident = known.get(d.source_id) if d.source == "goal" else None
+        if ident:
+            return any(s.covers_task(ident) for s in scopes)
+        return delegation.decider_of(d, scopes) is not None
+
+    if not maybe:
+        return out
+    try:
+        scopes = delegation.deciders_lately(who.user_id, who.org_id)
+        return out.union(*(chats for d, chats in maybe if not theirs(d, scopes)))
+    except Exception:  # noqa: BLE001 - as `decisions.delegated`: the owner's until it can be read
+        log.exception("who decides the decisions could not be read for the home")
+        return out.union(*(chats for _d, chats in maybe))
 
 
 def _hidden() -> set[str]:
-    """The chats no list shows: an incognito chat, a free chat (Free Chat's own list has those) and an
-    archived one."""
+    """The chats no list shows: an incognito chat and a free chat (Free Chat's own list has those). An
+    archived one is not shown either; the queries that read the chats leave it out."""
     from . import freechat, incognito
-    from .models.objects import Chat as ChatTable
 
-    out = incognito.ids() | freechat.ids()
-    out |= set(ChatTable.objects.filter(state="archived").values_list("id", flat=True))
-    return out
+    return incognito.ids() | freechat.ids()
 
 
 #: The columns of `chat` a row is made of, and nothing else: no message, no setting of the chat.
@@ -177,7 +246,7 @@ def _roots(limit: int, after: tuple[float, str] | None, hidden: set[str], laid: 
 
     from .models.objects import Chat as ChatTable
 
-    rows = ChatTable.objects.exclude(id__in=hidden | laid).exclude(incognito=True)
+    rows = ChatTable.objects.exclude(id__in=hidden | laid).exclude(incognito=True).exclude(state="archived")
     if after is not None:
         at, ident = after
         rows = rows.filter(Q(last_activity__lt=at) | Q(last_activity=at, id__gt=ident))
@@ -211,23 +280,24 @@ def _subs(top: list[str], parents: dict[str, str], hidden: set[str]) -> list[dic
     return out
 
 
-def _filed(rows: list[dict]) -> None:
+def _filed(rows: list[dict]) -> list:
     """Each chat's task (its folder, number and name) and colour, as its task's or project's mark has it
     everywhere else: the colour of the nearest project above the task it is filed in, or above the project
     it sits in (`project_colors`), a name of the palette or a hex; a sub-chat with none of its own takes
     its parent's (Petar, 17 December 2026: "consider using the color of the chat, which I believe usually
-    comes from the project color"). "" for a chat in nothing coloured. One read of the tree for them all."""
-    from . import conversations, objects
-    from .models.objects import Link
-    from .objectindex import _Tree, project_colors
+    comes from the project color"). "" for a chat in nothing coloured. Only the projects and what these chats
+    are under are read, never the whole tree. Gives back those tasks, with what `_needs` asks of them: the
+    state, the question of the meta and whether anything was ever answered (`said`)."""
+    from . import conversations
+    from .models import TaskAnswer
+    from .models.objects import Task
+    from .objectindex_shared import colours_over
 
-    ids = [r["id"] for r in rows]
-    owner = dict((d, (t, s)) for d, t, s in Link.objects.filter(rel=objects.OWNS, dst_type="chat", dst_id__in=ids)
-                 .values_list("dst_id", "src_type", "src_id"))
-    st = conversations.store()
-    tasks = st.get_tasks(sorted({s for t, s in owner.values() if t == "task"}))
-    tree = _Tree(st)
-    colours = project_colors(tree, st.colors())
+    owner, colour_of = colours_over("chat", [r["id"] for r in rows])
+    # bounded: the tasks these chats are filed in, and of a task's meta its question alone
+    tasks = {t.id: t for t in Task.objects.filter(id__in={s for t, s in owner.values() if t == "task"})
+             .annotate(question=F("meta__question"), said=Exists(TaskAnswer.objects.filter(task_id=OuterRef("id"))))
+             .values_list("id", "folder", "number", "title", "state", "question", "said", named=True)}
     for r in rows:
         kind, src = owner.get(r["id"], ("", ""))
         task = tasks.get(src) if kind == "task" else None
@@ -236,17 +306,12 @@ def _filed(rows: list[dict]) -> None:
         r["task_title"] = task.title if task else ""
         if task is not None:
             r["title"] = conversations._unnumbered(r["title"], task.number)
-        colour, up, depth = "", src, 0
-        while up and depth < 24:
-            if up in colours:
-                colour = colours[up]
-                break
-            up, depth = tree.owner.get(up), depth + 1
-        r["color"] = colour
+        r["color"] = colour_of(src)
     by_id = {r["id"]: r for r in rows}
     for r in rows:
         if not r["color"] and r.get("parent") in by_id:
             r["color"] = by_id[r["parent"]].get("color", "")
+    return list(tasks.values())
 
 
 def _after(text: str | None) -> tuple[float, str] | None:
@@ -273,7 +338,13 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
     except Exception:  # noqa: BLE001
         pass
     hidden = _hidden()
-    parents = dict(ChatFork.objects.filter(cut_at__isnull=True).values_list("chat_id", "parent_id"))
+    parents: dict[str, str] = {}
+    # bounded: three short columns a sub-chat, which say where each sits: 2 ms for the 700 there are
+    for chat, parent, state in (ChatFork.objects.filter(cut_at__isnull=True)
+                                .values_list("chat_id", "parent_id", "chat__state")):
+        parents[chat] = parent
+        if state == "archived":
+            hidden.add(chat)
     try:
         top, more = _roots(limit, _after(after), hidden, set(parents))
     except Exception:  # noqa: BLE001
@@ -285,8 +356,9 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
         log.exception("the sub-chats could not be read for the home")
         subs = []
     rows = top + subs
+    tasks: list = []
     try:
-        _filed(rows)
+        tasks = _filed(rows)
     except Exception:  # noqa: BLE001
         log.exception("the tasks and colours could not be read for the home")
         for r in rows:
@@ -300,25 +372,25 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
         first_true.tell_apart(who, rows)
     except Exception:  # noqa: BLE001
         log.exception("the chats with one name could not be told apart")
-    now = _stated(who, rows)
+    now = _stated(who, rows, tasks)
     last = top[-1] if top else None
     # There is no General since 17 December 2026 (`conversations.GENERAL`): "" says so to the page.
     return {"chats": rows, "general": "", "now": now, "more": more,
             "after": f"{last['updated_at']!r} {last['id']}" if (more and last) else ""}
 
 
-def _stated(who, rows: list[dict]) -> float:
+def _stated(who, rows: list[dict], tasks: list) -> float:
     """Each row's jobs and state, "needs" (a task, question, job or decision waits on the person), "working", "done" (a
     job finished in the last `DONE_FOR`) or "". `who` None reads no decisions, only the tasks and jobs. The time now."""
     ids = [r["id"] for r in rows]
     try:
-        jobs, waiting_runs = _jobs(set(ids))
+        jobs = _jobs(set(ids))
     except Exception:  # noqa: BLE001
         log.exception("the jobs could not be read for the home")
-        jobs, waiting_runs = {}, []
-    waits = {w["chat"] for w in waiting_runs if w["chat"]}
+        jobs = {}
+    waits: set[str] = set()
     try:
-        waits |= _needs(who, rows)
+        waits = _needs(who, rows, tasks)
     except Exception:  # noqa: BLE001
         log.exception("the tasks and decisions waiting on the person could not be read")
     now = time.time()
@@ -343,12 +415,13 @@ def faces(rows: list[dict]) -> None:
     same list takes its colour when it has none."""
     if not rows:
         return
+    tasks: list = []
     try:
-        _filed(rows)
+        tasks = _filed(rows)
     except Exception:  # noqa: BLE001
         log.exception("the tasks and colours of the sub-chats could not be read")
     try:
-        _stated(None, rows)
+        _stated(None, rows, tasks)
     except Exception:  # noqa: BLE001
         log.exception("the state of the sub-chats could not be read")
 

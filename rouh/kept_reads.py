@@ -14,6 +14,7 @@ than `MOST_AGE` whatever the count says, for a write the count could miss (a TRU
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from typing import Callable
@@ -23,8 +24,12 @@ MOST_AGE = 60.0
 #: The most readings kept at once; the oldest goes first.
 KEEP = 200
 
+log = logging.getLogger("rouh.kept_reads")
+
 _LOCK = threading.Lock()
 _KEPT: dict = {}
+#: The readings being worked out again behind somebody (`kept_behind`).
+_BEHIND: set = set()
 
 
 def writes(tables: tuple[str, ...]) -> tuple:
@@ -57,12 +62,54 @@ def kept(key, tables: tuple[str, ...], make: Callable, most_age: float = MOST_AG
     if got is not None and got[0] == mark and now - got[1] < most_age:
         return got[2]
     value = make()
+    _keep(key, mark, value)
+    return value
+
+
+def kept_behind(key, tables: tuple[str, ...], make: Callable, fresh: float = MOST_AGE,
+                most_age: float = 10 * MOST_AGE):
+    """What `make()` gave for `key` before, when none of `tables` was written to since: at once, even
+    when it is over `fresh` seconds old, and then worked out again behind the reading for the next one.
+    `make()` itself the first time, after a write, and past `most_age`."""
+    try:
+        mark = writes(tables)
+    except Exception:  # noqa: BLE001 - without the count nothing is kept: read it as it is
+        return make()
+    with _LOCK:
+        got = _KEPT.get(key)
+    age = time.monotonic() - got[1] if got is not None else 0.0
+    if got is None or got[0] != mark or age >= most_age:
+        value = make()
+        _keep(key, mark, value)
+        return value
+    if age >= fresh:
+        with _LOCK:
+            mine = key not in _BEHIND
+            _BEHIND.add(key)
+        if mine:
+            threading.Thread(target=_again, args=(key, mark, make), name="kept-again", daemon=True).start()
+    return got[2]
+
+
+def _again(key, mark, make: Callable) -> None:
+    from django.db import connections
+
+    try:
+        _keep(key, mark, make())
+    except Exception:  # noqa: BLE001 - what was kept still answers, and the next reading tries again
+        log.exception("a kept reading could not be worked out again")
+    finally:
+        with _LOCK:
+            _BEHIND.discard(key)
+        connections.close_all()
+
+
+def _keep(key, mark, value) -> None:
     with _LOCK:
         _KEPT.pop(key, None)
-        _KEPT[key] = (mark, now, value)
+        _KEPT[key] = (mark, time.monotonic(), value)
         while len(_KEPT) > KEEP:
             _KEPT.pop(next(iter(_KEPT)))
-    return value
 
 
 def forget(key=None) -> None:

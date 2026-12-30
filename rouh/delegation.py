@@ -803,6 +803,36 @@ def deciders(user_id, org_id) -> list[Scope]:
                            lambda: _deciders(user_id, org_id))
 
 
+def deciders_lately(user_id, org_id) -> list[Scope]:
+    """`deciders` for a list that only marks what waits on whom (Chats, `rouh/chathome.py`), and never
+    waits for it to be worked out again because some task was written to: a change to who was given
+    what is seen within a couple of seconds, and a task moved, made or filed under what they decide
+    within a minute or so."""
+    from . import kept_reads, objects, taskmeta
+    from .models import PageGuest
+    from .models.trust import Grant, TrustedAddress, TrustedContact
+
+    def make() -> list[Scope]:
+        # Every task and meta from one read each, as `decisions.delegated` does.
+        with objects.read_once(), taskmeta.read_once():
+            return _deciders(user_id, org_id)
+
+    return kept_reads.kept_behind(
+        ("deciders lately", str(user_id), str(org_id)),
+        kept_reads.tables_of(PageGuest, TrustedContact, TrustedAddress, Grant), make)
+
+
+def deciders_ready() -> None:
+    """`deciders_lately` worked out as Rouh starts, for each owner with a delegate, so the first list of
+    chats after an update does not wait for it."""
+    from .models import PageGuest
+
+    # bounded: one row an owner with a delegate
+    for user_id, org_id in (PageGuest.objects.filter(role="decide", rel__startswith="_task/")
+                            .values_list("user_id", "org_id").distinct()):
+        deciders_lately(user_id, org_id)
+
+
 def _decider_tables() -> tuple[str, ...]:
     """Every table a delegate's scope is worked out from: who was given what, the contacts and
     their addresses, the grants, the tasks with their metas, projects, links, and the quests."""

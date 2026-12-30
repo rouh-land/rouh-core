@@ -3717,6 +3717,15 @@ _ANSWERS_WATCH: list = []
 _CHIEF_WATCH: list = []
 
 
+async def _deciders_at_start() -> None:
+    from . import delegation
+
+    try:
+        await asyncio.to_thread(delegation.deciders_ready)
+    except Exception:  # noqa: BLE001 - worked out by the first list of chats that asks
+        log.exception("who decides what could not be worked out ahead of the list of chats")
+
+
 async def _answer_held() -> None:
     """What the person asked while the last deploy held new turns back, answered now, in the chat
     they asked it in and as them. Nothing they typed is lost to an update."""
@@ -3849,6 +3858,8 @@ async def startup() -> None:
     # before this at the first pass, each new one as it is taken in (`rouh/requester_share.py`),
     # and every task under what is ticked on a contact's page, to read (`rouh/task_access.py`).
     _REQUESTER_SHARES.append(asyncio.create_task(_shares_at_start()))
+    # Who decides what for the owner, ahead of the first list of chats (`rouh/chathome.py`).
+    _REQUESTER_SHARES.append(asyncio.create_task(_deciders_at_start()))
     # What each run was for, in a sentence, from here on and for the runs of
     # the last few days that have none (`rouh/runsummary.py`).
     with contextlib.suppress(Exception):
