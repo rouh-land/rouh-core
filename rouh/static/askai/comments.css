@@ -209,6 +209,12 @@
 /* The pin being written, before it is sent. */
 .pin.draft .bubble{ border-color:var(--a) }
 
+/* Just sent: its box has closed, and the pin blinks three times into place,
+   each time fading up from nothing, and stays (comments.js, "born"). */
+.pin.born{ animation:born 1.7s ease-in-out }
+@keyframes born{ 0%, 38%, 76%{ opacity:0 } 24%, 62%, 100%{ opacity:1 } }
+@media (prefers-reduced-motion:reduce){ .pin.born{ animation:none } }
+
 /* ---------- hovering the page in comment mode ---------- */
 .hover{
   position:absolute; pointer-events:none; display:none; border-radius:4px;

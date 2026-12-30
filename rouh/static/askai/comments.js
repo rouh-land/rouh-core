@@ -11,8 +11,9 @@
  *
  * - C, or the comment button, is comment mode: the pointer becomes a comment
  *   pointer, the element under it is outlined, and a click drops a pin there
- *   and opens a box for the first message. Escape leaves. Shift+C shows or
- *   hides every comment.
+ *   and opens a box for the first message. Sent, the box closes and the pin
+ *   blinks into place ("born"). Escape leaves. Shift+C shows or hides every
+ *   comment.
  * - A pin is its author's avatar. Hovering it opens it out into the first
  *   message, who wrote it and how many replies; clicking it opens the whole
  *   thread beside it, with a box to reply at the bottom.
@@ -833,6 +834,9 @@ function pinFor(t) {
 
 function peek(pin, on) {
   if (on && S.open === Number(pin.dataset.id)) on = false;   /* its thread is already open */
+  /* The box that just closed can leave the pointer resting on the new pin:
+     nobody asked to read back what they have only now written. */
+  if (pin.classList.contains("born")) on = false;
   pin.classList.toggle("peeking", !!on);
   var bubble = pin.querySelector(".bubble");
   if (bubble) bubble.style.transform = "";
@@ -1467,9 +1471,11 @@ function sendDraft(text, keys) {
       S.byId[t.id] = t;
       S.loc[t.id] = { el: d.el.isConnected ? d.el : null, orphan: !d.el.isConnected };
       watchSizes();
-      dropDraft();
+      if (S.draft === d) dropDraft();
+      showHover(null);   /* the outline comes back with the next move of the mouse */
       drawNow();
-      openThread(t.id);
+      if (S.list) drawList();
+      if (S.draft || onScreen(S.pins[t.id])) born(t.id); else bringIntoView(t, function () { born(t.id); });
       sayLetters(j.letters);
     }, function (err) {
       S.busy = false;
@@ -1477,6 +1483,18 @@ function sendDraft(text, keys) {
       d.box.busy(false);
       d.box.error(err.message);
     });
+}
+
+/* The owner, 30 December 2026: "after submitting a comment I don't need to see it
+   opened. I know what I wrote ... I want to see the bubble exists, that's all.
+   blink it 3 times into existence". The blinking is comments.css's. */
+var BORN_MS = 1800;
+function born(id) {
+  var pin = S.pins[id];
+  if (!pin) return;
+  pin.classList.remove("peeking");
+  pin.classList.add("born");
+  setTimeout(function () { pin.classList.remove("born"); }, BORN_MS);
 }
 
 /* ---- an open thread ---- */
@@ -1497,7 +1515,7 @@ function openThread(id, scrolled) {
   drawNow();
   var pin = S.pins[id];
   if (!scrolled && pin && (pin.hidden || !onScreen(pin))) { bringIntoView(t, function () { openThread(id, true); }); return; }
-  Object.keys(S.pins).forEach(function (k) { S.pins[k].classList.remove("peeking"); });
+  Object.keys(S.pins).forEach(function (k) { S.pins[k].classList.remove("peeking", "born"); });
   drawThread(t, false);
   if (S.list) drawList();
 }
@@ -1511,7 +1529,16 @@ function bringIntoView(t, then) {
   var l = S.loc[t.id];
   if (l && l.el) l.el.scrollIntoView({ block: "center", inline: "nearest" });
   else window.scrollTo(0, Math.max(0, (t.anchor.y || 0) - window.innerHeight / 2));
-  setTimeout(function () { drawNow(); then(); }, 60);
+  setTimeout(function () {
+    drawNow();
+    /* The middle of a part taller than the screen can be a long way from the pin. */
+    var pin = S.pins[t.id];
+    if (pin && !pin.hidden && !onScreen(pin)) {
+      window.scrollBy({ top: pin.getBoundingClientRect().top - window.innerHeight / 2, behavior: "instant" });
+      drawNow();
+    }
+    then();
+  }, 60);
 }
 
 function closeThread() {
