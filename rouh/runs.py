@@ -1392,7 +1392,8 @@ def task_row(row: objects.Run, *, live: Mapping[str, Any] | None = None,
         # seen whether or not they have opened it (`objects.news_since`).
         "seen": _looked_at(row, objects.news_since() if since is None else since),
         # And whether its result has been in front of them since it stopped: its page or its chat, never
-        # a glance at the list (`owning.mark_runs_read`). What keeps it on its chat's lines in Active.
+        # a glance at the list (`owning.mark_runs_read`). A failure seen no longer asks in Active,
+        # and a run seen gives way to the chat's next one (`active_runs`).
         "read": _looked_at(row, objects.news_since() if since is None else since, row.read_at),
         "owner": owner_of(row),
         # The conversation it was started from and reports into, or "" for a

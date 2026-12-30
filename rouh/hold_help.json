@@ -15504,7 +15504,7 @@
     ".crr-runs .crr-run"
    ],
    "name": "A run of this chat",
-   "say": "One run this chat started that is still current: working, asking you, or finished or stopped with a result you have not seen. Press it to open the run. It leaves by itself once you have seen its result.",
+   "say": "One run this chat started: working, asking you, finished or stopped. Press it to open that run. A finished one stays for three days, also after you have seen it, and leaves sooner only when a newer run of the chat has followed it.",
    "guide": [
     "active#Slots"
    ],
@@ -15512,7 +15512,7 @@
    "where": "under a chat in Active",
    "own_name": true,
    "first": {
-    "say": "One run this chat started that is still current: working, asking you, or finished or stopped with a result you have not seen. Press it to open the run. It leaves by itself once you have seen its result."
+    "say": "One run this chat started: working, asking you, finished or stopped. Press it to open that run. A finished one stays for three days, also after you have seen it, and leaves sooner only when a newer run of the chat has followed it."
    }
   },
   "b2-crr-sub-dots": {

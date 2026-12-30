@@ -25,7 +25,7 @@ import re
 import time
 from urllib.parse import unquote, urlsplit
 
-from . import controlslots
+from . import active_runs, controlslots
 
 log = logging.getLogger("rouh.activelist")
 
@@ -100,32 +100,18 @@ def _newest(recs) -> dict | None:
     return max(recs, key=lambda r: str(r.get("created_at") or ""), default=None)
 
 
-#: `NEWS_DAYS` in app/controlslots.js: a run that finished well and was never looked at is old after this.
-NEWS_DAYS = 3
-
-
 def _current(recs: list[dict], now: float | None = None) -> list[dict]:
-    """A chat's current runs, oldest first: `chatCurrent` in app/controlslots.js, whose words say the rule.
-
-    What it cannot know is that a result read just now stays on the screen it was read on until the person
-    leaves that chat."""
-    from datetime import datetime
-
+    """A chat's current runs, oldest first, by the rule of `active_runs`."""
     now = time.time() if now is None else now
-    out = []
+    jobs = []
     for rec in recs:
         how = run_how(rec)
-        if how in ("finished", "stopped"):
-            if rec.get("restarted_as") or rec.get("read"):
-                continue
-            try:
-                over = datetime.fromisoformat(str(rec.get("finished_at") or rec.get("updated_at") or "")).timestamp()
-            except ValueError:
-                over = now
-            if how == "finished" and now - over > NEWS_DAYS * 86400:
-                continue
-        out.append(rec)
-    return sorted(out, key=lambda r: (str(r.get("created_at") or ""), str(r.get("id"))))
+        over = how in ("finished", "stopped")
+        jobs.append({"rec": rec, "how": how, "read": bool(rec.get("read")), "again": bool(rec.get("restarted_as")),
+                     "start": active_runs.seconds(rec.get("created_at")),
+                     "stop": (active_runs.seconds(rec.get("finished_at") or rec.get("updated_at")) or now) if over else 0})
+    kept = [job["rec"] for job in active_runs.current(jobs, now)]
+    return sorted(kept, key=lambda r: (str(r.get("created_at") or ""), str(r.get("id"))))
 
 
 def _bare(title: str) -> str:
@@ -173,7 +159,8 @@ def _chat_now(item: dict, runs: list[dict], answering) -> dict:
         title = (row.get("task_title") if own_task else row.get("title")) or title
     working = item["ref"] in answering or going is not None
     return {"title": title, "address": f"/chat/{item['ref']}", "gone": row is None,
-            "turn": bool(row and row.get("unread")) or "asking" in hows or "stopped" in hows, "working": working,
+            "turn": bool(row and row.get("unread")) or "asking" in hows
+            or any(h == "stopped" and not r.get("read") for h, r in zip(hows, current)), "working": working,
             "done": not working and (set(hows) == {"finished"} if current else how == "finished"),
             "stopped": "stopped" in hows or (not working and how == "stopped"),
             "unread": bool(row and row.get("unread")), "run": going or newest,

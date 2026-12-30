@@ -227,7 +227,7 @@ export interface ServerMessages {
   gene_therapy: {};
   /** These jobs are gone from the list. */
   tasks_forgotten: { ids: any[]; };
-  /** These runs' results have been in front of the person; every tab's Active lets go of them. */
+  /** These runs' results have been in front of the person; in every tab's Active a failure among them stops asking. */
   runs_read: { ids: string[]; };
   /** What became of actions done offline, on this device or the other (`rouh/offline.py`). */
   offline_results: { results: OfflineResult[]; };

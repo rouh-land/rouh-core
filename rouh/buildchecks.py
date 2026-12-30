@@ -465,6 +465,18 @@ def background(c: Ctx) -> str:
                        "(python -m rouh.background_guard): {last}. The first: {first}", flag="background=false")
 
 
+def active_rows(c: Ctx) -> str:
+    """A chat's jobs stand under it in Active, seen or not (`python -m rouh.active_runs`): the owner, 30 December
+    2026, "Why did this sub-item layout disappeared?"."""
+    return _python(c, need="rouh/active_runs.py",
+                   paths=("rouh/active_runs.py", "rouh/activelist.py", "rouh/static/app/controlslots.js"),
+                   specs=("rouh/__init__.py", "rouh/active_runs.py", "rouh/static/app/controlslots.js"),
+                   module="rouh.active_runs", doing="checking how a chat's jobs stand in Active",
+                   ok="a chat's jobs in Active",
+                   bad="Nothing was pushed: a chat's jobs would no longer stand under it in Active "
+                       "(python -m rouh.active_runs): {last}. The first: {first}", flag="active=false")
+
+
 def signals(c: Ctx) -> str:
     """How a gene says it was used (`python -m rouh.genes.signals`)."""
     return _python(c, need="rouh/genes/signals.py", paths=PYTHON + ("rouh/genes",), specs=NO_PAGE,
@@ -533,6 +545,7 @@ CHECKS = (
     Check("design", "diff", "the design standard", design),
     Check("signals", "code", "how each gene says it was used", signals),
     Check("background", "code", "what the page reads behind the screen", background),
+    Check("active", "code", "a chat's jobs stand under it in Active", active_rows),
     Check("help", "code", "every control has a hold-for-help entry", help_entries),
     Check("ideas", "code", "the Ideas page's words are our own", ideas_words),
 )

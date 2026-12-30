@@ -2479,7 +2479,7 @@ class Session:
             job_id = str(msg.get("id") or "")
             on = bool(msg.get("on", True))
             if on and job_id:
-                # Put away by hand: they are done with its result, so Active lets go of it too.
+                # Put away by hand: they are done with its result, so a failure stops asking in Active.
                 await asyncio.to_thread(owning.mark_runs_read, [job_id])
             if job_id == self_update.ID:
                 # The deploy card. There is no terminal behind it and no

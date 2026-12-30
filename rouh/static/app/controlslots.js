@@ -176,81 +176,81 @@ function chatNewest(chatId) {
    current runs (`chatCurrent`), and one line, its newest run's, when none is:
 
    - a run that is working, waiting its turn, or asking him something is always current;
-   - one that finished or failed is current until its result has been in front of him (`read` on its row): its
-     page or its chat was on his screen and he touched the page since, or he wrote in the chat after it. It
-     stays while that chat is still the one he is in, so nothing goes from under his eyes;
-   - one that finished well and was not looked at for `NEWS_DAYS` is old, and leaves. A failure or a question
-     never leaves for its age;
+   - one that finished or failed is current for `KEPT_DAYS` days, seen or not; a failure not seen, however old;
+   - one that ran by itself, was seen (`read` on its row) and was followed by a newer run of the chat is what the
+     conversation has moved past, and leaves. Runs that ran side by side are separate things and stay;
    - one started again (`restarted_as`) is the new run's.
 
-   Leaving the bar changes only the bar: the run stays in its chat. The same rule in words is
-   `_current` in rouh/activelist.py. */
+   Until 30 December 2026 a finished run left as soon as he had seen it, so one look at a chat with six runs took
+   away all six. Petar that day: "Each of those was a separate item in the sos chat in active items .I could see
+   them expanded and click each separately. What happened?"
 
-var NEWS_DAYS = 3;
-//: Written this long after a run stopped, his words come after its result (`owning.PASSED_AFTER_S`).
-var PASSED_AFTER_MS = 60000;
-/** `at`: when this page saw each run stop, 0 for one that had stopped before it opened. `kept`: the runs read
-    in this visit to their chat, by the chat, which stay on its lines until he leaves it.
-    @type {{input: number, at: Record<string, number>, going: Record<string, boolean>, kept: Record<string, string>}} */
-var READ = { input: 0, at: Object.create(null), going: Object.create(null), kept: Object.create(null) };
+   Leaving the bar changes only the bar: the run stays in its chat. rouh/active_runs.py has the same rule for
+   Rouh's own reading, and `python -m rouh.active_runs` holds the two to the same cases before a change goes live. */
+
+var KEPT_DAYS = 3;
+/** `at`: when this page saw each run stop, 0 for one that had stopped before it opened.
+    @type {{input: number, at: Record<string, number>, going: Record<string, boolean>}} */
+var READ = { input: 0, at: Object.create(null), going: Object.create(null) };
+
+/** The current ones of a chat's runs; times in ms, `stop` 0 for one that has not stopped.
+    @template {{how: string, read: boolean, again: boolean, start: number, stop: number}} T
+    @param {T[]} runs @param {number} now @returns {T[]} */
+function runsCurrent(runs, now) {
+  return runs.filter(function (r) {
+    if (r.how === 'going' || r.how === 'asking') return true;
+    if (r.again) return false;
+    if (now - r.stop > KEPT_DAYS * 86400000 && (r.read || r.how === 'finished')) return false;
+    if (!r.read) return true;
+    var beside = runs.some(function (o) { return o !== r && o.start < r.stop && (!o.stop || o.stop > r.start); });
+    return beside || !runs.some(function (o) { return o !== r && o.start >= r.stop; });
+  });
+}
 
 /** The runs of a chat that are current, in the order they were started. @param {string} chatId */
 function chatCurrent(chatId) {
-  /** @type {{id: string, how: string, at: string}[]} */
-  var out = [];
-  if (!chatId) return out;
+  /** @type {{id: string, how: string, read: boolean, again: boolean, start: number, stop: number}[]} */
+  var all = [];
+  if (!chatId) return all;
   for (var k in taskRecs) {
     var rec = taskRecs[k];
     if (!rec || rec.chat !== chatId) continue;
     var card = runCard(k), how = card ? card.how : '';
-    if (how === 'finished' || how === 'stopped') {
-      if (rec.restarted_as || (rec.read && READ.kept[k] !== chatId)) continue;
-      var over = Date.parse(rec.finished_at || rec.updated_at || '');
-      if (how === 'finished' && over && Date.now() - over > NEWS_DAYS * 86400000) continue;
-    }
-    out.push({ id: k, how: how, at: String(rec.created_at || '') });
+    var over = how === 'finished' || how === 'stopped';
+    all.push({ id: k, how: how, read: !!rec.read, again: !!rec.restarted_as, start: Date.parse(rec.created_at || '') || 0,
+               stop: over ? Date.parse(rec.finished_at || rec.updated_at || '') || Date.now() : 0 });
   }
-  return out.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1; });
+  return runsCurrent(all, Date.now()).sort(function (a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); });
 }
 
-/** The chat whose messages are on this screen, "" for none. @param {boolean} covered also while the phone's menu lies over it */
-function chatInFront(covered) {
+/** The chat whose messages are on this screen, "" for none, and none while the phone's menu lies over it. */
+function chatInFront() {
   var app = $('app');
   if (!CHATS || !CHATS.active || !addrChatIsShowing() || document.documentElement.classList.contains('chats-list')) return '';
-  if (!covered && window.innerWidth < 900 && app && app.getAttribute('data-sb') === 'over') return '';
+  if (window.innerWidth < 900 && app && app.getAttribute('data-sb') === 'over') return '';
   return String(CHATS.active);
 }
 
-/** Marks the results that are in front of him as read, and lets go of the ones kept for a chat he has left. */
+/** Marks the results that are in front of him as read: a failure he has seen no longer asks for him. */
 function readLook() {
-  var chat = document.visibilityState === 'visible' ? chatInFront(false) : '', here = openHere(), fresh = [];
+  var chat = document.visibilityState === 'visible' ? chatInFront() : '', here = openHere(), fresh = [];
   var page = document.visibilityState === 'visible' && here && here.kind === 'run' ? here.ref : '';
   for (var k in taskRecs) {
     var rec = taskRecs[k];
-    if (!runStopped(rec)) { READ.going[k] = true; delete READ.at[k]; delete READ.kept[k]; continue; }
+    if (!runStopped(rec)) { READ.going[k] = true; delete READ.at[k]; continue; }
     if (READ.at[k] === undefined) READ.at[k] = READ.going[k] ? Date.now() : 0;
     // Touched since it stopped: a page left open on an empty chair has shown nobody anything.
     if (rec.read || READ.input <= READ.at[k]) continue;
     if ((chat && rec.chat === chat) || k === page) fresh.push(k);
   }
   if (fresh.length && send({ type: 'runs_read', ids: fresh })) {
-    fresh.forEach(function (id) {
-      taskRecs[id].read = true;
-      if (chat && taskRecs[id].chat === chat) READ.kept[id] = chat;
-    });
+    fresh.forEach(function (id) { taskRecs[id].read = true; });
   }
-  var still = chatInFront(true);
-  for (var id in READ.kept) if (READ.kept[id] !== still) delete READ.kept[id];
 }
 
 /** The person did something on this page: what stopped before it has had somebody in front of it. */
 function readTouched() {
   READ.input = Date.now();
-}
-
-/** He wrote in the chat he is in: it has moved past what had stopped by then. */
-function readPassed() {
-  for (var id in READ.kept) if (Date.now() - (READ.at[id] || 0) > PASSED_AFTER_MS) delete READ.kept[id];
 }
 
 /** Read on another tab or device. @param {string[]} ids */
@@ -259,11 +259,11 @@ function runsRead(ids) {
   draw();
 }
 
-/** One run of a chat, as a line says it. @param {{id: string, how: string}} run */
+/** One run of a chat, as a line says it. @param {{id: string, how: string, read: boolean}} run */
 function runLineNow(run) {
   return { title: String((taskRecs[run.id] || {}).title || 'A run'), turn: run.how === 'asking', working: run.how === 'going',
            ended: false, done: run.how === 'finished', fresh: run.how === 'finished', stopped: run.how === 'stopped' ? run.id : '',
-           run: run.id };
+           needs: run.how === 'asking' || (run.how === 'stopped' && !run.read), run: run.id };
 }
 
 /** The newest run under a task or one of its steps, or started from one of their chats, whatever
@@ -347,7 +347,7 @@ function itemSay(item, out) {
     out.working = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(item.ref) >= 0) || !!out.run;
     var current = chatCurrent(item.ref), unread = !!(chat && chat.unread && chat.id !== CHATS.active);
     var stops = current.filter(function (r) { return r.how === 'stopped'; });
-    var asks = current.filter(function (r) { return r.how === 'asking'; }).length;
+    var asks = current.filter(function (r) { return r.how === 'asking' || (r.how === 'stopped' && !r.read); }).length;
     // With none current, the chat's newest run says how its work stands, as its card in the chat does.
     var newest = current.length ? current[0].id : chatNewest(item.ref), card = newest ? runCard(newest) : null;
     var how = card ? card.how : '';
@@ -362,7 +362,7 @@ function itemSay(item, out) {
       if (!out.working && how === 'stopped') out.stopped = newest;
     }
     // A failure he has seen keeps its red line, as its card has, and no longer asks for him.
-    out.needs = Math.max(asks + stops.length, unread ? 1 : 0);
+    out.needs = Math.max(asks, unread ? 1 : 0);
     out.address = '/chat/' + encodeURIComponent(item.ref);
   } else {
     var rec = taskRecs[item.ref];
@@ -687,7 +687,7 @@ function signature() {
     var n = slotNow(s);
     return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name, n.under, n.face,
             n.items.map(function (x) { var l = lineOf(x.now); return [x.it.id, x.now.title, x.now.needs, x.now.working, l.how, l.n]; }),
-            n.lines.map(function (line) { var l = lineOf(line); return [line.run, line.title, l.how, l.n, l.said]; }),
+            n.lines.map(function (line) { var l = lineOf(line); return [line.run, line.title, l.how, l.n, l.said, line.needs]; }),
             n.stage ? n.stage.n : 0,
             unfolded(s.id)];
   }), ROOM.history.length, here ? [here.slot.id, here.kind, here.ref] : 0, JSON.stringify(openHere()), document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
@@ -951,7 +951,7 @@ function drawColumn() {
     }
     // A chat with several current runs names each of them under it, for as long as they are current: a
     // finger has nothing to rest on the lines with, as the pointer has at a desk (`cardShow`).
-    if (now.items.length === 1 && now.items[0].now.lines.length) li.appendChild(runRows(now.items[0].now));
+    if (now.items.length === 1 && now.items[0].now.lines.length) li.appendChild(runRows(now.items[0].now, now.items[0].it.ref));
     list.appendChild(li);
   });
   // No "1 your turn · 1 working" line over the list any more (Petar, 14 December 2026): the
@@ -970,13 +970,13 @@ function stageLines(n) {
 }
 
 /** A chat's current runs by name, each opening its own page. @param {ReturnType<typeof itemNow>} now
-    @param {string} [chat] the chat to have beside that page, which is the runs' own */
+    @param {string} chat the runs' own chat, to have beside that page */
 function runRows(now, chat) {
   var ul = el('ul', 'crr-runs');
   ul.setAttribute('aria-label', 'Runs of ' + bareTitle(now.title));
   now.lines.forEach(function (n) {
     var li = el('li'), a = /** @type {HTMLAnchorElement} */ (el('a', 'crr-run'));
-    a.href = '/run/' + encodeURIComponent(n.run) + (chat ? '?chat=' + encodeURIComponent(chat) : '');
+    a.href = '/run/' + encodeURIComponent(n.run) + '?chat=' + encodeURIComponent(chat);
     a.setAttribute('data-act', 'openrun');
     a.draggable = false;
     // In words too: a phone has no hover, and dashes alone left a tester guessing (trial 3218).
@@ -984,7 +984,7 @@ function runRows(now, chat) {
     text.appendChild(el('span', 'crr-run-name', n.title));
     text.appendChild(el('span', 'crr-run-said', said.charAt(0).toUpperCase() + said.slice(1)));
     a.appendChild(text);
-    if (n.stopped || n.turn) a.appendChild(turnDot(n.stopped ? 'stopped' : 'your turn'));
+    if (n.needs) a.appendChild(turnDot(n.stopped ? 'stopped' : 'your turn'));
     a.appendChild(stageLine(n));
     li.appendChild(a);
     ul.appendChild(li);
@@ -1009,8 +1009,8 @@ function thingRows(now, beside, at) {
     go.setAttribute('data-own-tip', '');
     var face = el('span', 'crr-sub-face', itemFace(x.it, x.now));
     // Beside the bar the red marks add up to the icon's red number: a run that needs him carries its own.
-    var red = beside && runs.some(function (n) { return n.stopped || n.turn; }) ? 0 : x.now.needs;
-    if (red) face.appendChild(turnDot(x.now.stopped ? 'stopped' : 'your turn'));
+    var red = beside && runs.some(function (n) { return n.needs; }) ? 0 : x.now.needs;
+    if (red) face.appendChild(turnDot(x.now.stopped && !runs.length ? 'stopped' : 'your turn'));
     go.appendChild(face);
     var name = el('span', 'crr-sub-name', bareTitle(x.now.title));
     // Beside the bar, nothing going on is said by saying nothing: no word and no grey dashes.
@@ -1036,7 +1036,7 @@ function thingRows(now, beside, at) {
       sub.appendChild(more);
     }
     subs.appendChild(sub);
-    if (runs.length) subs.appendChild(runRows(x.now, beside ? x.it.ref : ''));
+    if (runs.length) subs.appendChild(runRows(x.now, x.it.ref));
   });
   return subs;
 }
@@ -2623,8 +2623,6 @@ function slotOf(node) {
     window.addEventListener(name, readTouched, { capture: true, passive: true });
   });
   window.addEventListener('pointermove', function (e) { if (e.movementX || e.movementY) readTouched(); }, { capture: true, passive: true });
-  var said = $('composer');
-  if (said) said.addEventListener('submit', readPassed);
   window.setTimeout(function () { STARTED = true; draw(); }, 0);
 })();
 

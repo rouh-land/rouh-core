@@ -109,11 +109,11 @@ Petar: "Some chats have triggered more than one run ... It would be nice if I se
 |---|---|---|
 | What is each job of this chat doing? | 0 clicks at a desk: one line of dashes under the tile for each current run; each by name on hover, at once; on a phone each by name under the chat, with its state in words | yes |
 | One of them finished: how did it go? | seen at a glance beside the one still working (four green dashes), 1 click to its chat | yes |
-| I have seen it, get it out of my way | 0 clicks: it leaves when I leave the chat | yes |
+| I have seen it, get it out of my way | 0 clicks: it leaves when I leave the chat (**replaced**, 30 December 2026) | yes |
 | Something failed days ago and I never saw it | still there, red, with its number | yes |
 | My old chats with ten old runs | one line, as before | yes |
 
-The rule, which run is current: one that is working, waiting its turn or asking always is. One that finished or failed is until its result was in front of him (its chat or its page on his screen, with him touching the page since), or he wrote in the chat after it. A good result he never looked at is old after three days; a failure or a question never is. With none current, the chat keeps the one line of its newest run.
+**Replaced (30 December 2026, by the last section below):** the rule, which run is current: one that is working, waiting its turn or asking always is. One that finished or failed is until its result was in front of him (its chat or its page on his screen, with him touching the page since), or he wrote in the chat after it. A good result he never looked at is old after three days; a failure or a question never is. With none current, the chat keeps the one line of its newest run.
 
 Must keep: at most three lines under a tile and "+N"; one red number; names on hover without delay; nothing to dismiss; nothing deleted, every run stays in its chat; the open one's square, the scroll place, the arrows.
 
@@ -132,3 +132,18 @@ The icon he meant held one chat with six runs, so "several" is counted by the li
 | Read the bar's own sign on an iPad | not under the clock | yes: it starts where the clock's strip ends |
 
 Must keep: the dashes and one red number under and on each icon, the scroll place, the open one's square, the ⋯ menus, Option 1 to 9, dragging; the phone's menu as it is.
+
+## Small change, 30 December 2026: seen is not gone
+
+Petar, with his Help Chat's six jobs down to one row on his phone: "Each of those was a separate item in the sos chat in active items .I could see them expanded and click each separately. What happened? Why did this sub-item layout disappeared?" All six had been marked as seen in the same second, when he opened the chat, and the rule of 25 December took every seen one away as he left it.
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Go to exactly one of this chat's jobs | phone: menu, then its row, 2 presses, 3 s; also after I have seen them all | yes |
+| What is each job doing? | 0 clicks: each by name, with its state in words and its four dashes, finished ones too | yes |
+| A chat where each job replaced the one before | one line, as before: the newest | yes |
+| A failure I have seen | still red in its row, no longer counted in the red number | yes |
+
+The rule: working, waiting its turn and asking always stand; finished or failed for three days, seen or not, and a failure not seen for as long as it takes. One that ran by itself, was seen, and was followed by a newer job of the chat leaves at once; jobs that ran side by side are separate things and stay. `python -m rouh.active_runs` holds the page and Rouh's own reading to it.
+
+Must keep: rows open without a press on a phone; nothing to dismiss; at most three lines and "+N" under a tile; the red number.

@@ -1264,6 +1264,7 @@
     "rouh/static/controlroom.*",
     "rouh/controlslots.py",
     "rouh/activelist.py",
+    "rouh/active_runs.py",
     "rouh/models/controlroom.py",
     "rouh/migrations/0313_control_room.py",
     "rouh/migrations/0315_old_map_gone.py",

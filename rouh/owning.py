@@ -786,9 +786,9 @@ def mark_runs_seen(run_ids: Iterable[str]) -> int:
 def mark_runs_read(run_ids: Iterable[str]) -> list[str]:
     """These runs' results were on the person's screen: the run's own page, or its chat. Which were news.
 
-    Apart from `mark_runs_seen`, which a glance at the whole list of runs also says. This is what takes a
-    finished run off its chat's lines in Active (`chatCurrent` in `app/controlslots.js`), so it says only
-    what has really been in front of them."""
+    Apart from `mark_runs_seen`, which a glance at the whole list of runs also says. A failure seen no longer
+    asks for them in Active, and a run seen gives way to the chat's next one there (`active_runs.py`), so it says
+    only what has really been in front of them."""
     st = store()
     return st.mark_runs_read(run_ids) if st is not None else []
 
