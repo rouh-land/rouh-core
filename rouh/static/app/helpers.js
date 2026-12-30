@@ -309,6 +309,32 @@ function scrollerUnsettled(box) {
   return box.clientHeight > window.innerHeight + 2 && box.scrollHeight <= box.clientHeight + 2;
 }
 
+/** For a part of the page that takes a drag for its own: while an Apple Pencil is down on `t`, nothing around it
+    scrolls. A finger's first move is cancelled there and that is enough. A pencil's first moves are kept from the
+    page (press.js), and once one has gone by uncancelled iOS scrolls what is around `t` whatever is cancelled
+    after it: seen on a run's terminal, whose screen slid along with its history (30 December 2026).
+    @param {TouchEvent} e @param {Element} t */
+function penStill(e, t) {
+  if (e.touches.length !== 1 || /** @type {any} */ (e.touches[0]).touchType !== 'stylus') return;
+  penFree();
+  for (var n = /** @type {HTMLElement | null} */ (t); n; n = n.parentElement) {
+    // The window itself too: with the keyboard up iOS slides it over a page that scrolls nowhere.
+    if (n !== document.documentElement && !/auto|scroll/.test(getComputedStyle(n).overflow)) continue;
+    n.classList.add('pen-held');
+    PEN_HELD.push(n);
+  }
+  // On the thing touched as well: one drawn again under the pencil is off the page, and its end never gets to the window.
+  [window, e.target].forEach(function (on) {
+    if (!on) return;
+    ['touchend', 'touchcancel'].forEach(function (kind) { on.addEventListener(kind, penFree, { capture: true, passive: true, once: true }); });
+  });
+}
+/** @type {HTMLElement[]} */
+var PEN_HELD = [];
+function penFree() {
+  PEN_HELD.splice(0).forEach(function (n) { n.classList.remove('pen-held'); });
+}
+
 /** How to ask what a thing is, for the hand at this screen. Since nothing opens on a hover (26 December 2026)
     this line is what teaches it, so it is said in the words' own ink. */
 function holdTip() {
@@ -356,7 +382,7 @@ function laterOf(input, init) {
     asks this before it is shown on the box, which is a new chat's while the list is up. */
 function chatsListOn() { return document.documentElement.classList.contains('chats-list'); }
 
-export { chatsListOn, laterOf, afterPaint, $, browserTakes, holdHelpLive, holdTip, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
+export { chatsListOn, laterOf, afterPaint, $, browserTakes, holdHelpLive, holdTip, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, penStill, safeParse, scrollerUnsettled, siloChip, siloChips };
 
 /** Whether a connection that just went, went because Rouh is starting again on purpose, from what the page
  *  knows without asking: it knew already, the close says so, or Rouh said so just before. Petar,

@@ -11,7 +11,7 @@ import { ago, byStart, JOBVIEW, jobViewing, markSeen, railPaint, renderTasks, ru
 import { shared } from 'app/shared.js';
 import { withoutReplies } from 'app/cardblocks.js';
 import { newHereOn, newHereUsed, plainKeyBox, plainKeyRefused } from 'app/new_here.js';
-import { $, browserTakes, el, esc, linkTo, safeParse, siloChip, expectedWords } from 'app/helpers.js';
+import { $, browserTakes, el, esc, linkTo, penStill, safeParse, siloChip, expectedWords } from 'app/helpers.js';
 import { anatomyGroups, anatomyMoved, navNowCount } from 'app/navgroups.js';
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
@@ -1624,6 +1624,7 @@ function oneTouchStart(ev) {
   oneGlideStop();
   f.id = ev.touches.length === 1 && oneTouchTurns() ? ev.touches[0].identifier : null;
   if (f.id === null) return;
+  penStill(ev, $('oneTerm'));
   f.y = ev.touches[0].clientY;
   f.at = ev.timeStamp;
   f.speed = 0;
