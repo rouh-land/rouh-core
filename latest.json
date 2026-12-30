@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 128,
-  "reply_seconds": 195,
-  "reply": "610",
+  "install_seconds": 139,
+  "reply_seconds": 211,
+  "reply": "725",
   "enter_pressed": 1,
-  "cost_usd": 0.069907,
-  "month_usd": 1.912676,
+  "cost_usd": 0.068351,
+  "month_usd": 1.981027,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -26,15 +26,15 @@
       "status": "ok",
       "http_status": 200,
       "read": 197,
-      "wrote": 10,
-      "usd": 0.000247
+      "wrote": 11,
+      "usd": 0.000252
     },
     {
       "purpose": "synapse_message_seeds",
       "model": "voyage-4-nano",
-      "status": "error",
-      "http_status": 503,
-      "read": 0,
+      "status": "ok",
+      "http_status": 200,
+      "read": 26,
       "wrote": 0,
       "usd": 0
     },
@@ -46,15 +46,6 @@
       "read": 1068,
       "wrote": 30,
       "usd": 0.001218
-    },
-    {
-      "purpose": "brief_world",
-      "model": "claude-haiku-4-5",
-      "status": "ok",
-      "http_status": 200,
-      "read": 1466,
-      "wrote": 20,
-      "usd": 0.001566
     },
     {
       "purpose": "synapse_embed_passages",
@@ -80,15 +71,24 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 456,
-      "usd": 0.006323
+      "wrote": 480,
+      "usd": 0.006443
     },
     {
       "purpose": "synapse_embed_xray",
       "model": "voyage-4-nano",
       "status": "ok",
       "http_status": 200,
-      "read": 61,
+      "read": 60,
+      "wrote": 0,
+      "usd": 0
+    },
+    {
+      "purpose": "synapse_embed_passages",
+      "model": "voyage-4-nano",
+      "status": "ok",
+      "http_status": 200,
+      "read": 11,
       "wrote": 0,
       "usd": 0
     },
@@ -97,32 +97,32 @@
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 326,
-      "wrote": 28,
-      "usd": 0.000466
+      "read": 331,
+      "wrote": 34,
+      "usd": 0.000501
     },
     {
       "purpose": "chat, by Claude Code",
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47813,
-      "wrote": 58,
-      "usd": 0.06005375
+      "read": 47677,
+      "wrote": 62,
+      "usd": 0.05990375
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 228,
+  "seconds": 238,
   "steps": [
     {
       "name": "Start the installer",
       "ok": true,
-      "seconds": 2
+      "seconds": 1
     },
     {
       "name": "Check the server",
       "ok": true,
-      "seconds": 2
+      "seconds": 1
     },
     {
       "name": "Install what is missing",
@@ -137,12 +137,12 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 23
+      "seconds": 26
     },
     {
       "name": "Get the updater",
       "ok": true,
-      "seconds": 3
+      "seconds": 5
     },
     {
       "name": "The question about this machine",
@@ -152,12 +152,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 92
+      "seconds": 99
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 5
+      "seconds": 6
     },
     {
       "name": "Setup, first question",
@@ -172,7 +172,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 11
+      "seconds": 16
     },
     {
       "name": "Your details are taken",
@@ -192,7 +192,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 6
+      "seconds": 7
     },
     {
       "name": "The question about a plan",
@@ -202,12 +202,12 @@
     {
       "name": "Setup finishes",
       "ok": true,
-      "seconds": 7
+      "seconds": 17
     },
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 36
+      "seconds": 30
     },
     {
       "name": "Rouh's own check (rouh doctor)",
@@ -219,11 +219,11 @@
   "installer": "rouh.land's own install.sh",
   "base": "1.0.32",
   "release": "20261229224848",
-  "commit": "ed05ae32d5",
+  "commit": "b251aec6b9",
   "v": 1,
   "result": "success",
-  "why": "nightly",
-  "at": "2026-12-30T08:35:14Z",
+  "why": "Rouh 1.36.16 came out",
+  "at": "2026-12-30T15:08:56Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52712044909"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52775963212"
 }
