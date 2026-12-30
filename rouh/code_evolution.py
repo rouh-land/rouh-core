@@ -47,7 +47,9 @@ then read as clashes, each a question to a model, asked again at every retry and
 """
 from __future__ import annotations
 
+import ast
 import asyncio
+import builtins
 import contextlib
 import hashlib
 import json
@@ -55,9 +57,11 @@ import os
 import re
 import shutil
 import subprocess
+import symtable
 import tempfile
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 from . import code_update as u
 from . import github_org
@@ -649,7 +653,7 @@ def _fit_file(work: Path, f: str, through: str, base: str, ours: str, theirs: st
     merged = _merge(work, h.split()[1], b.split()[1], t.split()[1], f)
     if merged is not None:
         return f"{mode} {blob(merged)}"
-    now, own = t.split()[1], own_commits(work, through, f)
+    now, own = t.split()[1], own_commits(work, through, f) if through else []
     for commit in own:
         before, after = _blob_id(work, commit + "^", f), _blob_id(work, commit, f)
         merged = _merge(work, now, before, after, f) if before and after else None
@@ -666,16 +670,61 @@ def whole_merge(work: Path, through: str, release: str) -> tuple[str, list[str]]
     base, theirs = _tree_without(work, through), _tree_without(work, release)
     tree, later = _settled(work, through, release, base)
     ours = _git("commit-tree", tree, "-p", "HEAD", "-m", "this Rouh's code, what is not its own as released", cwd=work)
-    r = u._git("merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={base}",
-               theirs, ours, cwd=work)
-    lines = r.stdout.splitlines()
-    if r.returncode not in (0, 1) or not lines:
-        raise u.Refused("git could not merge the release: " + (r.stderr or r.stdout).strip()[-300:])
-    clashes = sorted({f for f in lines[1:] if f.strip()}) if r.returncode else []
-    fitted = {f: _fit_file(work, f, through, base, ours, theirs) for f in clashes}
-    if not all(fitted.values()):
-        return "", [f for f in clashes if not fitted[f]]
-    return (_tree_with(work, lines[0].strip(), {**fitted, **later}) if fitted or later else lines[0].strip()), []
+    merged, stopped = _merged(work, base, ours, theirs, through)
+    return (_tree_with(work, merged, later) if merged and later else merged), stopped
+
+
+def _merged(work: Path, base: str, ours: str, theirs: str, through: str = "") -> tuple[str, list[str]]:
+    """What `ours` changed since `base`, laid over `theirs`: (the tree, []), or ("", the files that truly clash)."""
+    stopped: list[str] = []
+    # A file the release took out is first merged as taken out, and its own lines follow its code (`carry`); then
+    # with git's own guess at which one file it became, whose clash names that file.
+    for more in (["-X", "no-renames"], []):
+        r = u._git("merge-tree", "--write-tree", "--name-only", "--no-messages", *more, f"--merge-base={base}",
+                   theirs, ours, cwd=work)
+        lines = r.stdout.splitlines()
+        if r.returncode not in (0, 1) or not lines:
+            raise u.Refused("git could not merge the release: " + (r.stderr or r.stdout).strip()[-300:])
+        clashes = sorted({f for f in lines[1:] if f.strip()}) if r.returncode else []
+        fitted = _fit_all(work, clashes, lines[0].strip(), base, ours, theirs, through)
+        if all(x is not None for x in fitted.values()):
+            return _tree_with(work, lines[0].strip(), fitted) if fitted else lines[0].strip(), []
+        stopped = stopped or [f for f in clashes if fitted[f] is None]
+    return "", stopped
+
+
+def _write(work: Path, mode: str, data: bytes | None) -> str:
+    """"mode blob" of these bytes, kept in `work`; "" for a file taken out."""
+    if data is None:
+        return ""
+    r = subprocess.run(["git", "-c", "safe.directory=*", "hash-object", "-w", "--stdin"], cwd=str(work), input=data,
+                       capture_output=True, timeout=120, check=True)
+    return f"{mode} {r.stdout.decode().strip()}"
+
+
+def _fit_all(work: Path, clashes: list[str], tree: str, base: str, ours: str, theirs: str, through: str) -> dict:
+    """{path: "mode blob", or "" for none} of every file to put over git's merge `tree`: each clash fitted with no
+    model (`_fit_file`, `carry`) and each file that a carried line now stands in. None for a clash that is one."""
+    fitted: dict = {f: _fit_file(work, f, through, base, ours, theirs) or None for f in clashes}
+    now: dict = {}
+
+    def read(f: str) -> bytes | None:
+        if f in now:
+            return now[f]
+        have = fitted[f] if f in fitted else _have(work, tree, f)
+        return _bytes(work, "cat-file", "blob", have.split()[1]) if have else None
+
+    for f in [f for f, x in fitted.items() if x is None]:
+        shut = tuple(x for x in clashes if x != f and fitted[x] is None and x not in now)
+        got = carry(work, f, base, ours, theirs, {x: read(x) for x in moved_to(work, base, theirs, f)}, shut)
+        if got is None or not got.whole:
+            return fitted
+        now.update(got.files)
+        fitted[f] = ""
+    now.update(still_reached(work, base, ours, theirs, read))
+    for f, data in now.items():
+        fitted[f] = _write(work, (_have(work, theirs, f) or _have(work, tree, f) or "100644").split()[0], data)
+    return fitted
 
 
 def whole_release(doc: dict, rel: dict, by: str, work: Path) -> bool:
@@ -1343,6 +1392,474 @@ def _merge_fine(work: Path, here: str, base: str, theirs: str, name: str = "") -
 _END: list[str] = []
 
 
+# --- Code a release moved to other files ------------------------------------------------------------
+#
+# 30 December 2026: a release cut rouh/objecttree.py, 2,500 lines, into nine files, and a Rouh with a change
+# of its own in it could not take the release. git compares a file with the same file, so to it every moved
+# line was taken out, and a line of this Rouh's own among them a clash. The model asked to fit it saw the old
+# file in excerpts, and could not touch the files the code had moved to, which were locked as exact copies;
+# all it could do was write the old file anew, which is refused for a file it read in parts, and stays refused.
+#
+# So the release's own files are the ground, and this Rouh's changes to the old file are what is moved: each is
+# looked for by the lines around it in every file the release put that code in, and laid there (`carry`). A
+# Python name a carried line needs is imported where it now stands. All of a file's changes find their place, or
+# those that did are put there and a model is given only the rest (`own_changes_left` in `brief`), with the
+# places the code moved to open to small exact edits. Nothing of this Rouh's own is ever left out in silence.
+
+#: Lines of the code around a change that are compared, each way.
+AROUND = 10
+#: The fewest telling lines (`_telling`) that say a place is the same place.
+ENOUGH = 3
+
+
+class Own(NamedTuple):
+    """One change of this Rouh's own in a file: lines `at` to `to` of what the file was, and what stands there now."""
+    at: int
+    to: int
+    now: tuple
+
+
+class Carried(NamedTuple):
+    files: dict        # {path: bytes, or None for a file the release took out}: the release's, with what found its place
+    left: list         # [(Own, [(path, line)])]: what did not, with the nearest places the code around it went to
+    notes: list        # what a model must still see to, in words
+
+    @property
+    def whole(self) -> bool:
+        return not self.left and not self.notes
+
+
+def _telling(line: str) -> bool:
+    return len(re.sub(r"\W", "", line)) >= 5
+
+
+def _lines(data: bytes) -> list[str] | None:
+    try:
+        return None if b"\0" in data else data.decode("utf-8").split("\n")
+    except UnicodeDecodeError:
+        return None
+
+
+def own_changes(work: Path, was: str, here: str, lines: list[str]) -> list[Own]:
+    """What this Rouh changed in a file, from its two blobs; `lines` is the file as it is here."""
+    said = u._git("diff", "--no-ext-diff", "--no-color", "--diff-algorithm=histogram", "-U0", was, here, cwd=work, check=True).stdout
+    out = []
+    for m in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", said, re.M):
+        a, n, c, k = (int(x) if x is not None else 1 for x in m.groups())
+        a, c = a - (n > 0), c - (k > 0)          # git counts from 1, and names the line before for none
+        out.append(Own(a, a + n, tuple(lines[c:c + k])))
+    return out
+
+
+def _same(x: list[str], y: list[str], i: int, j: int, step: int) -> int:
+    n = 0
+    while n < AROUND and 0 <= i < len(x) and 0 <= j < len(y) and x[i] == y[j]:
+        n, i, j = n + 1, i + step, j + step
+    return n
+
+
+def _places(own: Own, was: list[str], there: list[str], where: dict, middle: list[str]) -> list[tuple[int, int]]:
+    """[(how many telling lines agree, line)] of each place in `there` where `middle`, what stood in the place of
+    a change, stands between the same lines as in `was`."""
+    n, out = len(middle), []
+    if n:
+        mark = next((i for i, x in enumerate(middle) if _telling(x)), 0)
+        at = [p - mark for p in where.get(middle[mark], [])]
+        at = [p for p in at if p >= 0 and there[p:p + n] == middle]
+    else:
+        at = [p + 1 for p in where.get(was[own.at - 1], [])] if own.at else [0]
+    for p in at:
+        before, after = _same(was, there, own.at - 1, p - 1, -1), _same(was, there, own.to, p + n, 1)
+        if not n and not (before or not own.at) or not n and not after:
+            continue
+        told = was[own.at - before:own.at] + middle + was[own.to:own.to + after]
+        score = sum(map(_telling, told))
+        if score >= ENOUGH and (before or after):
+            out.append((score, p))
+    return out
+
+
+def _after_block(own: Own, was: list[str], there: list[str], where: dict) -> list[tuple[int, int]]:
+    """As `_places`, for whole functions added between two that the release put in different files: right after the
+    one before them."""
+    code = [x for x in own.now if x.strip()]
+    last = next((i for i in range(own.at - 1, -1, -1) if was[i].strip()), None)
+    if own.to != own.at or last is None or not code:
+        return []
+    deep = min(len(x) - len(x.lstrip()) for x in code)
+
+    def outside(lines: list[str], i: int) -> bool:
+        x = next((x for x in lines[i:] if x.strip()), "")
+        return len(x) - len(x.lstrip()) <= deep
+
+    if not re.match(r"\s*(?:@|(?:async )?def |class )", code[0]) or len(code[0]) - len(code[0].lstrip()) != deep or \
+            not outside(was, own.to):
+        return []
+    out = []
+    for p in where.get(was[last], []):
+        score = sum(map(_telling, was[last + 1 - _same(was, there, last, p, -1):last + 1]))
+        if score >= ENOUGH and outside(there, p + 1):
+            out.append((score, p + 1))
+    return out
+
+
+def _block(own: Own, there: list[str], p: int) -> tuple:
+    """Whole functions, with the blank lines Python code has between them, for right after line p."""
+    code = list(own.now)
+    while code and not code[0].strip():
+        code.pop(0)
+    while code and not code[-1].strip():
+        code.pop()
+    return ("",) * (1 if code[0][:1].isspace() else 2) + tuple(code)
+
+
+def moved_to(work: Path, base: str, theirs: str, f: str) -> list[str]:
+    """The files a release put code of `f` in, or [] when it did not move any: lines gone from `f` that stand,
+    new, in others."""
+    was = _bytes(work, "cat-file", "blob", _blob_id(work, base, f)).split(b"\n")
+    now = set(_bytes(work, "cat-file", "blob", _blob_id(work, theirs, f)).split(b"\n")) if _blob_id(work, theirs, f) else set()
+    gone = {x for x in was if x not in now and _telling(x.decode("utf-8", "replace"))}
+    if len(gone) < ENOUGH:
+        return []
+    out, found = [], set()
+    told = u._git("diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--diff-filter=AM", base, theirs, cwd=work, check=True).stdout.split("\0")
+    for meta, other in zip(told[::2], told[1::2]):
+        _, _, old, new, _ = meta.lstrip(":").split()
+        if other == f or Path(other).suffix != Path(f).suffix or migration_file(other):
+            continue
+        here = gone.intersection(_bytes(work, "cat-file", "blob", new).split(b"\n"))
+        if len(here) >= ENOUGH and set(old) != {"0"}:
+            here -= set(_bytes(work, "cat-file", "blob", old).split(b"\n"))
+        if len(here) >= ENOUGH:
+            out.append(other)
+            found |= here
+    return out if len(found) * 3 >= len(gone) else []
+
+
+def carry(work: Path, f: str, base: str, here: str, theirs: str, now: dict | None = None, shut: tuple = ()) -> Carried | None:
+    """This Rouh's own changes to `f` laid over the release, where the release moved that code; None when it moved
+    none of it. `base`, `here` and `theirs` are the commits the release started from, this Rouh's and the
+    release's; `now` what a file already is in the merge ({path: bytes}), else the release's own; `shut` the files
+    whose own lines clash too, where nothing is laid."""
+    b, h = _blob_id(work, base, f), _blob_id(work, here, f)
+    if not b or not h or migration_file(f):
+        return None
+    was, mine = (_lines(_bytes(work, "cat-file", "blob", x)) for x in (b, h))
+    places = [x for x in moved_to(work, base, theirs, f) if x not in shut] if was and mine else []
+    if not places:
+        return None
+    now = now or {}
+    there: dict = {}
+    for name in ([f] if _blob_id(work, theirs, f) else []) + places:
+        data = now[name] if now.get(name) is not None else _bytes(work, "cat-file", "blob", _blob_id(work, theirs, name))
+        there[name] = _lines(data) or []
+    index: dict = {}
+    for name, lines in there.items():
+        for i, x in enumerate(lines):
+            index.setdefault(name, {}).setdefault(x, []).append(i)
+    python = f.endswith(".py")
+    given = _imports("\n".join(mine)) if python else None
+    if python and given is None:
+        return None
+    imports = [_imports("\n".join(was)) or {}, given or {}]
+    whole = [x.encode() for x in ("\n".join(mine), "\n".join(was), "\n".join("\n".join(v) for v in there.values()))]
+    laid: dict = {name: [] for name in there}
+    left, notes = [], []
+    for own in own_changes(work, b, h, mine):
+        old = was[own.at:own.to]
+        if python and _only_imports(old, imports[0]) and _only_imports(list(own.now), imports[1]):
+            continue                    # An import is wanted where the code that needs it now is (`_names`).
+        found = [(s, name, p, len(old), own.now) for name, lines in there.items()
+                 for s, p in _places(own, was, lines, index.get(name, {}), old)]
+        found = found or [(s, name, p, 0, _block(own, lines, p)) for name, lines in there.items() if python
+                          for s, p in _after_block(own, was, lines, index.get(name, {}))]
+        found.sort(key=lambda x: -x[0])
+        if found and (len(found) == 1 or found[0][0] > found[1][0]):
+            _, name, p, n, text = found[0]
+            laid[name].append((p, n, text))
+            continue
+        if any(map(_telling, own.now)) and any(
+                _places(own, was, lines, index.get(name, {}), list(own.now)) for name, lines in there.items()):
+            continue                    # The release has this very change too.
+        if old and _names_only(_as_clash(own.now, old), *whole) is not None:
+            continue                    # Another person's name in the same words: the release's (`_names_only`).
+        left.append((own, _near(own, was, there, index)))
+    files: dict = {}
+    for name, puts in laid.items():
+        lines, puts = list(there[name]), sorted(puts, key=lambda x: (x[0], x[1]))
+        if any(p + n > q for (p, n, _), (q, _, _) in zip(puts, puts[1:])):
+            return None                 # Two changes at one place, which each stood apart before.
+        for p, n, text in reversed(puts):
+            lines[p:p + n] = text
+        if puts:
+            files[name] = "\n".join(lines).encode()
+    if f not in files:
+        files[f] = "\n".join(there[f]).encode() if f in there else None
+    if python:
+        notes += _names(work, f, theirs, here, files, {k: "\n".join(v).encode() for k, v in there.items()}, "\n".join(mine), imports)
+    elif Path(f).suffix in (".js", ".mjs"):
+        notes += _script_names(files, there, laid, mine)
+    for name, data in files.items():
+        if data is not None and data != "\n".join(there.get(name, [])).encode() and not _still_reads(data, name, there[name], laid[name], was, mine):
+            notes.append(f"{name} no longer reads as a file of its kind with this Rouh's own lines in it")
+    return Carried(files, left, notes)
+
+
+def _as_clash(here, was) -> bytes:
+    """One change of this Rouh's own as `_names_only` reads a clash."""
+    def text(x) -> str:
+        return "".join(line + "\n" for line in x)
+
+    return f"<<<<<<< here\n{text(here)}||||||| base\n{text(was)}=======\n{text(was)}>>>>>>> theirs\n".encode()
+
+
+def _near(own: Own, was: list[str], there: dict, index: dict) -> list[tuple[str, int]]:
+    """Where the code around a change that found no place of its own went: up to three (file, line), the nearest first."""
+    votes: dict = {}
+    for far in range(3 * AROUND):
+        for i in {own.at - 1 - far, own.at + far}:
+            if 0 <= i < len(was) and _telling(was[i]):
+                for name in there:
+                    at = index.get(name, {}).get(was[i], [])
+                    if len(at) == 1:
+                        votes.setdefault(name, []).append(at[0])
+    return [(name, at[0] + 1) for name, at in sorted(votes.items(), key=lambda x: -len(x[1]))[:3]]
+
+
+def _still_reads(data: bytes, name: str, before: list[str], laid: list, was: list[str], mine: list[str]) -> bool:
+    if Path(name).suffix in (".py", ".json", ".js", ".mjs"):
+        return _reads(data, name, b"", b"", b"")
+    ground = "\n".join(before).encode()          # Of any other kind, it opens and closes as many brackets more as the own lines do.
+    taken = "\n".join("\n".join(before[p:p + n]) for p, n, _ in laid).encode()
+    put = "\n".join("\n".join(text) for _, _, text in laid).encode()
+    return all(data.count(x) == ground.count(x) - taken.count(x) + put.count(x) for x in (b"{", b"}", b"(", b")")) and \
+        put.count(b"{") - put.count(b"}") == taken.count(b"{") - taken.count(b"}")
+
+
+# The names a carried line needs.
+
+
+def _statements(tree: ast.Module) -> list:
+    """The statements that run when a module is imported, those inside an if, a try or a with among them."""
+    out, todo = [], list(tree.body)
+    while todo:
+        node = todo.pop(0)
+        out.append(node)
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            for part in ("body", "orelse", "finalbody"):
+                todo += [x for x in getattr(node, part, []) if isinstance(x, ast.stmt)]
+            todo += [x for h in getattr(node, "handlers", []) for x in h.body]
+    return out
+
+
+def _parsed(text: str) -> ast.Module | None:
+    try:
+        return ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+
+
+def _imports(text: str) -> dict | None:
+    """{name: (the line that imports it, the lines its statement takes)} of a module; None when it is not Python."""
+    tree = _parsed(text)
+    if tree is None:
+        return None
+    out = {}
+    for node in _statements(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for a in node.names:
+                given = a.name + (f" as {a.asname}" if a.asname else "")
+                line = f"import {given}" if isinstance(node, ast.Import) else \
+                    f"from {'.' * node.level}{node.module or ''} import {given}"
+                out[a.asname or a.name.split(".")[0]] = (line, "\n".join(text.split("\n")[node.lineno - 1:node.end_lineno]))
+    return out
+
+
+def _only_imports(lines: list[str], imports: dict) -> bool:
+    """Whether every line of a change is part of an import statement."""
+    held = {x for _, whole in imports.values() for x in whole.split("\n")}
+    return all(not x.strip() or x in held for x in lines)
+
+
+def _given(tree: ast.Module) -> set:
+    """The names a module makes itself: its functions, classes and values, never what it imports."""
+    out = set()
+    for node in _statements(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(node.name)
+        elif not isinstance(node, (ast.Import, ast.ImportFrom)):
+            own = [node] if not hasattr(node, "body") else [getattr(node, x) for x in ("target", "items") if hasattr(node, x)]
+            for part in own:
+                for one in part if isinstance(part, list) else [part]:
+                    out |= {x.id for x in ast.walk(one) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+                    out |= {x.optional_vars.id for x in [one] if isinstance(getattr(x, "optional_vars", None), ast.Name)}
+    return out
+
+
+def _wanted(text: str, name: str) -> set:
+    """The names a module uses and neither makes, imports nor finds in Python itself."""
+    tree = _parsed(text)
+    if tree is None:
+        return set()
+    used, todo = set(), [symtable.symtable(text, name, "exec")]
+    while todo:
+        table = todo.pop()
+        todo += table.get_children()
+        used |= {s.get_name() for s in table.get_symbols() if s.is_referenced() and (s.is_global() or table.get_type() == "module")}
+    return used - _given(tree) - set(_imports(text) or {}) - set(dir(builtins)) - {"__file__", "__path__", "__class__"}
+
+
+def _rebound(tree: ast.Module) -> set:
+    """The module's own values that a function of it sets again (`global`): a copy imported elsewhere would go stale."""
+    return {n for x in ast.walk(tree) if isinstance(x, ast.Global) for n in x.names}
+
+
+def _reaches(texts: dict, start: str, end: str) -> bool:
+    """Whether importing `start` imports `end`, among these files of one folder."""
+    stems = {Path(k).stem: k for k in texts}
+    seen, todo = set(), [start]
+    while todo:
+        name = todo.pop()
+        if name == end:
+            return True
+        if name in seen or not texts.get(name):
+            continue
+        seen.add(name)
+        for node in _statements(_parsed(texts[name].decode()) or ast.Module([], [])):
+            if isinstance(node, ast.ImportFrom) and node.level == 1:
+                named = [node.module] if node.module else [a.name for a in node.names]
+                todo += [stems[x] for x in named if x in stems]
+    return False
+
+
+def _with_import(text: str, line: str) -> str:
+    """The module with one more import, after the last of those it begins with."""
+    lines, last = text.split("\n"), 0
+    for i, node in enumerate(_parsed(text).body):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            last = node.end_lineno
+        elif not i and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            last = node.end_lineno
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            break
+    return "\n".join([*lines[:last], line, *lines[last:]])
+
+
+def _used_in(work: Path, rev: str, name: str, but: set) -> list[str]:
+    r = u._git("grep", "-lwF", "-e", name, rev, "--", "*.py", cwd=work)
+    return [x for x in (y.partition(":")[2] for y in r.stdout.splitlines()) if x not in but]
+
+
+def _names(work: Path, f: str, theirs: str, here: str, files: dict, ground: dict, mine: str, imports: list) -> list[str]:
+    """Each name a carried line needs, imported in the file it now stands in (`files` is changed); what could not be, in words."""
+    notes: list[str] = []
+    for _ in range(4):
+        texts, more = {**ground, **files}, False
+        trees = {k: _parsed(v.decode()) for k, v in texts.items() if v is not None}
+        if not all(trees.values()):
+            return notes + ["the carried lines do not read as Python where they now stand"]
+        for name in [k for k, v in files.items() if v is not None]:
+            text = files[name].decode()
+            for want in sorted(_wanted(text, name) - _wanted(ground[name].decode(), name)):
+                makers = [k for k, t in trees.items() if want in _given(t)]
+                line = ""
+                if want in imports[1] and Path(name).parent == Path(f).parent:
+                    line = imports[1][want][0]
+                elif len(makers) == 1 and Path(makers[0]).parent == Path(name).parent and want not in _rebound(trees[makers[0]]) \
+                        and not _reaches(texts, makers[0], name):
+                    line = f"from .{Path(makers[0]).stem} import {want}"
+                if line:
+                    text, more = _with_import(text, line), True
+                else:
+                    said = f"{name} now uses {want}" + (f", which is in {', '.join(makers)}" if makers else "")
+                    notes += [said] if said not in notes else []
+            files[name] = text.encode()
+        if not more:
+            break
+    for name in [k for k, v in files.items() if v is not None and k in ground]:
+        old, new = _given(_parsed(ground[name].decode())), _given(_parsed(files[name].decode()))
+        for gone in sorted(old - new):
+            if _used_in(work, theirs, gone, {name}):
+                notes.append(f"this Rouh took {gone} out, and the release uses it outside {name}")
+        for added in sorted(new - old) if name != f else ():
+            # Others reach it by the old file's name, as they did here.
+            if not _used_in(work, here, added, {f}):
+                continue
+            if files.get(f) is None:
+                notes.append(f"{added} is in {name} now, and other files here look for it in {f}, which the release took out")
+            elif added not in _imports(files[f].decode()):
+                files[f] = _with_import(files[f].decode(), f"from .{Path(name).stem} import {added}  # noqa: F401").encode()
+    # An import this Rouh added that no carried line needs is for others who reach it by the old file's name.
+    for added in sorted(set(imports[1]) - set(imports[0])):
+        if files.get(f) is not None and Path(f).name != "__init__.py" and \
+                not any(v and added in (_imports(v.decode()) or {}) for v in files.values()) and _used_in(work, here, added, {f}):
+            files[f] = _with_import(files[f].decode(), imports[1][added][0] + "  # noqa: F401").encode()
+    return notes
+
+
+SCRIPT_NAME = re.compile(r"^(?:export\s+)?(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)", re.M)
+SCRIPT_IMPORT = re.compile(r"^import\s+([^;'\"]*?)\s+from\b", re.M | re.S)
+
+
+def _script_top(text: str) -> set:
+    """The names at the top of a script: what it makes and what it imports."""
+    return set(SCRIPT_NAME.findall(text)) | {x for m in SCRIPT_IMPORT.finditer(text) for x in re.findall(r"[A-Za-z_$][\w$]*", m[1])} - {"as"}
+
+
+def _script_names(files: dict, there: dict, laid: dict, mine: list[str]) -> list[str]:
+    """What a script's carried lines use of its old file that the new one does not have: a script says so only when it runs."""
+    known, notes = _script_top("\n".join(mine)), []
+    for name, puts in laid.items():
+        used = {x for _, _, text in puts for x in re.findall(r"(?<![.\w$])[A-Za-z_$][\w$]*", "\n".join(text))}
+        missing = (used & known) - _script_top((files.get(name) or b"").decode())
+        notes += [f"{name} now uses {', '.join(sorted(missing))}, which it does not import"] if missing else []
+        made = set(SCRIPT_NAME.findall("\n".join("\n".join(t) for _, _, t in puts))) - _script_top("\n".join(there[name]))
+        lost = {x for x in made for other, v in files.items() if other != name and v and re.search(rf"(?<![.\w$]){re.escape(x)}\b", v.decode())}
+        notes += [f"{', '.join(sorted(lost))} is in {name} now, and is used in another file"] if lost else []
+    return notes
+
+
+def still_reached(work: Path, base: str, ours: str, theirs: str, read) -> dict:
+    """A file of this Rouh's own that takes a name from a file whose code the release moved still finds it:
+    {path: bytes} of the files changed for that. `read(path)` is a file as merged, None for none.
+
+    That own file is no clash, so nothing else looks at it, and it stops this Rouh's start: `from .objecttree
+    import _skip`, where the release kept in objecttree.py only the names its own files take from it."""
+    mine = u._git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=AM", base, ours, "--", "*.py", cwd=work, check=True).stdout.split("\0")
+    cut = u._git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=MD", base, theirs, "--", "*.py", cwd=work, check=True).stdout.split("\0")
+    cut = {str(Path(f).with_suffix("")).replace("/", "."): f for f in cut if f and not migration_file(f) and not test_file(f)}
+    asked: dict = {}                    # {the cut file: {name: [(own file, its statement)]}}
+    for f in filter(None, mine):
+        tree = _parsed((read(f) or b"").decode("utf-8", "replace"))
+        package = list(Path(f).parent.parts)
+        known = {}
+        for node in ast.walk(tree) if tree else ():
+            if isinstance(node, ast.ImportFrom):
+                at = ".".join([*(package[:len(package) - node.level + 1] if node.level else []), *([node.module] if node.module else [])])
+                for a in node.names:
+                    if at in cut:
+                        asked.setdefault(cut[at], {}).setdefault(a.name, []).append((f, node))
+                    elif f"{at}.{a.name}" in cut:
+                        known[a.asname or a.name] = cut[f"{at}.{a.name}"]
+        for node in ast.walk(tree) if known else ():
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in known:
+                asked.setdefault(known[node.value.id], {}).setdefault(node.attr, []).append((f, None))
+    out: dict = {}
+    for f, names in asked.items():
+        was, now = _parsed(_bytes(work, "cat-file", "blob", _blob_id(work, base, f)).decode("utf-8", "replace")), out.get(f) or read(f)
+        if was is None or now is None:
+            continue
+        had, has = _given(was), _parsed(now.decode())
+        lost = {n for n in names if n in had} - (_given(has) | set(_imports(now.decode()) or {}) if has else set())
+        texts = {k: read(k) for k in moved_to(work, base, theirs, f)} if lost else {}
+        for name in sorted(lost):
+            makers = [k for k, v in texts.items() if v and (t := _parsed(v.decode())) and name in _given(t)]
+            if len(makers) == 1 and Path(makers[0]).parent == Path(f).parent:
+                now = _with_import(now.decode(), f"from .{Path(makers[0]).stem} import {name}  # noqa: F401").encode()
+                out[f] = now
+    return out
+
+
 def failure_said(exc: BaseException, most: int = 600) -> str:
     """What a failed model call said, from the provider's own error body when there is one: its
     status, type and message, such as "400 invalid_request_error: prompt is too long ..."."""
@@ -1660,9 +2177,12 @@ def sort_files(row: dict, work: Path) -> dict:
     exact (this Rouh's file is the one the change started from, or already the one it ends with),
     merged (the change's own lines fit beside this Rouh's, {file: bytes}), clash (adapting job, and
     every migration, model or schema file a database change brings: it must fit this Rouh's schema),
-    whole (a file only copied whole that this Rouh changed itself: it waits)."""
+    whole (a file only copied whole that this Rouh changed itself: it waits). And `carried`, {file: bytes, or
+    None for one taken out}: where the change moved the code of a file whose lines clash to other files, those files
+    with this Rouh's own lines laid in them (`carry`); in `parts`, the file is still a clash, for what is left of it."""
     master = master_repo()
-    out: dict = {"exact": [], "merged": {}, "clash": [], "whole": [], "already": [], "older": []}
+    out: dict = {"exact": [], "merged": {}, "clash": [], "whole": [], "already": [], "older": [], "carried": {},
+                 "parts": {}, "opened": []}
     # A database change whose migration, copied exactly, did not pass the protected rehearsal on this
     # very code (`exact_db_refused`) must be fitted by the adapting job too: locked as a copy, the job
     # that is asked to make it pass may not touch it (a second Rouh, 11 December 2026: "The adapting
@@ -1725,7 +2245,29 @@ def sort_files(row: dict, work: Path) -> dict:
                 out["merged"][f] = merged
         else:
             out["clash"].append(f)
+    for f in [] if own else list(out["clash"]):
+        if not (_blob(master, row["parent"], f) and _blob(work, "HEAD", f)):
+            continue
+        shut = tuple(x for x in out["clash"] + out["whole"] + out["already"] if x != f and x not in out["parts"])
+        got = carry(work, f, row["parent"], "HEAD", row["master"], {**out["merged"], **out["carried"]}, shut)
+        if got is None:
+            continue
+        out["carried"].update(got.files)
+        places = [x for x in moved_to(work, row["parent"], row["master"], f) if x not in shut]
+        if got.whole and not _carry_refused(row, work):
+            out["clash"].remove(f)
+        else:
+            out["parts"][f] = got
+            out["opened"] += [x for x in places if x not in out["opened"]]
+    out["exact"] = [f for f in out["exact"] if f not in out["carried"]]
+    out["merged"] = {f: data for f, data in out["merged"].items() if f not in out["carried"]}
     return out
+
+
+def _carry_refused(row: dict, work: Path) -> bool:
+    """Whether this change, with every line of this Rouh's own laid where its code went, did not pass the checks on
+    this very code: a model then sees to it, with those lines in place."""
+    return _refused_here({"exact_db_refused": row.get("carry_refused")}, _START[0] if _START else _git("rev-parse", "HEAD", cwd=work))
 
 
 def copy_exact(row: dict, work: Path, files: list[str]) -> dict:
@@ -1842,7 +2384,7 @@ def brief(row: dict, work: Path) -> dict:
     readable = [f for f in row.get("all_files", row["files"]) if f not in whole]
     full_diff = _git("diff", "--no-ext-diff", row["parent"], row["master"], "--", *readable) if readable else ""
     catalogue = u._git("show", row["master"] + ":CONTAINERS.md", cwd=master).stdout
-    return {"change": row, "commit_message": _git("show", "-s", "--format=%B", row["master"]),
+    return {"change": {k: v for k, v in row.items() if k != "parts"}, "commit_message": _git("show", "-s", "--format=%B", row["master"]),
             "master_diff": full_diff[:100000], "master_diff_complete": len(full_diff) <= 100000,
             "master_tests": master_tests, "master_test_info": master_info,
             "master_readme": readme(u._git("show", row["master"] + ":README.md", cwd=master).stdout),
@@ -1876,7 +2418,42 @@ def brief(row: dict, work: Path) -> dict:
                                      "change: the proof must show it open before (vulnerable true, exit 1) and "
                                      "closed after. Set not_applicable only when the code before this change is "
                                      "already safe, and then the same checks must pass before and after.")},
-            "files_to_adapt": row.get("to_adapt", row["files"])}
+            "files_to_adapt": row.get("to_adapt", row["files"]), **_left_to_carry(row, work)}
+
+
+def _left_to_carry(row: dict, work: Path) -> dict:
+    """For a change that moved code out of a file this Rouh changed: what a model is asked, which is only to lay the
+    lines that found no place of their own where that code now is."""
+    if not row.get("parts"):
+        return {}
+    left = []
+    for f, got in row["parts"].items():
+        was = _lines(_bytes(work, "cat-file", "blob", _blob_id(work, row["parent"], f))) or []
+        for own, near in got.left:
+            left.append({"file_before": f, "line_before": own.at + 1, "before": "\n".join(was[max(0, own.at - 6):own.to + 6])[:6000],
+                         "replaced": "\n".join(was[own.at:own.to])[:6000], "this_rouh_has": "\n".join(own.now)[:12000],
+                         "the_code_around_it_is_now": [
+                             {"file": name, "line": line, "text": "\n".join((work / name).read_text(errors="replace").split("\n")[
+                                 max(0, line - 25):line + 25])[:5000]} for name, line in near if (work / name).is_file()]})
+        left += [{"file_before": f, "to_see_to": note} for note in got.notes]
+    return {"own_changes_left": left, "what_own_changes_left_means": (
+        "The change moved code out of a file this Rouh had changed. Every file is already in place as the release has it, "
+        "with each of this Rouh's own changes that found its place laid there. Only own_changes_left is still to do: put "
+        "each where that code now is, in files_to_adapt, as small exact edits, and import there what it needs. Keep every "
+        "one, in its own words: this_rouh_has is the owner's. If the release already does what one does, or its lines had to "
+        "be written anew to fit, name it in left_out, a list of {line_before, why}. Never write a moved file's old contents back, and never return a whole file you read in parts.")}
+
+
+def check_carried(view: dict, plan: dict, work: Path) -> None:
+    """After an adapting job: this Rouh's own lines it was given are in the code, or it said why one is not."""
+    said = {int(x["line_before"]) for x in plan.get("left_out") or [] if isinstance(x, dict) and x.get("why")
+            and str(x.get("line_before")).isdigit()}
+    text = {line.strip() for f in view["to_adapt"] if (work / f).is_file() for line in (work / f).read_text(errors="replace").split("\n")}
+    for f, got in (view.get("parts") or {}).items():
+        for own, _ in got.left:
+            told = [x.strip() for x in own.now if _telling(x)]
+            if own.at + 1 not in said and told and sum(x in text for x in told) * 2 < len(told):
+                raise Unusable(f"The adapting job left out a change of this Rouh's own to {f}, without saying why: " + told[0][:200])
 
 
 def _path(work: Path, name: str) -> Path:
@@ -1949,10 +2526,15 @@ class Unusable(u.Refused):
     """A model answered, and its answer could not be used."""
 
 
+class Waits(Unusable):
+    """A model answered that this change must wait, and why: asking it again at once says nothing new."""
+
+
 def _question(row: dict, work: Path, files: list[str]) -> str:
     """What a question to the adapting job is about: the change, and this Rouh's own version of each file it must
     fit. The rest of this Rouh's code may move on (a night's feature, the update step) without making it new."""
-    return hashlib.sha256(json.dumps([row["master"], [(f, _blob_id(work, "HEAD", f)) for f in sorted(files)]]).encode()).hexdigest()
+    about: list = [row["master"], [(f, _blob_id(work, "HEAD", f)) for f in sorted(files)]]
+    return hashlib.sha256(json.dumps(about + (["carried"] if row.get("parts") else [])).encode()).hexdigest()
 
 
 def _asked(row: dict, key: str, said: str) -> None:
@@ -2003,7 +2585,7 @@ def _forget_answer(row: dict) -> None:
 def fit(row: dict, view: dict, work: Path, feedback: str = "") -> dict:
     """The adapting job's answer for one change, never asked the same thing twice (28 December 2026: a Rouh
     whose change could not be fitted asked the same question at every retry and every release, several a day)."""
-    key = _question(row, work, view["to_adapt"])
+    key = _question(view, work, view["to_adapt"])
     u._git("add", "-A", cwd=work, check=True)
     before = _git("write-tree", cwd=work)
     asked = row.get("asked") or {}
@@ -2016,11 +2598,19 @@ def fit(row: dict, view: dict, work: Path, feedback: str = "") -> dict:
     if (row.get("asked") or {}).get("key") == key and row["asked"]["times"] >= MOST_ASKED:
         raise u.Refused(f"A model was asked {MOST_ASKED} times to fit this change to this Rouh's own lines, and it is not asked "
                         "the same again. The last answer did not do: " + row["asked"]["said"][:500])
-    try:
-        plan = adapt(view, work, feedback)
-    except Unusable as exc:
-        _asked(row, key, str(exc))
-        raise
+    while True:
+        try:
+            plan = adapt(view, work, feedback)
+            check_carried(view, plan, work)
+            break
+        except Unusable as exc:
+            # Told at once what was wrong with its answer, not at the next try, a day later (30 December 2026).
+            _asked(row, key, str(exc))
+            if isinstance(exc, Waits) or row["asked"]["times"] >= MOST_ASKED:
+                raise
+            feedback = str(exc)
+            u._git("read-tree", "-u", "--reset", before, cwd=work, check=True)
+            u._git("clean", "-fdq", cwd=work, check=True)
     _keep_answer(row, key, plan, before, work)
     return plan
 
@@ -2053,7 +2643,7 @@ def adapt(row: dict, work: Path, feedback: str = "") -> dict:
     if plan.get("waiting"):
         if isinstance(plan.get("depends_on"), list):
             row["depends_on"] = list(set(row["depends_on"] + [str(x) for x in plan["depends_on"]]))
-        raise Unusable(str(plan["waiting"])[:600])
+        raise Waits(str(plan["waiting"])[:600])
     if not plan.get("reason") or not plan.get("proof") or not isinstance(plan.get("files", {}), dict):
         raise Unusable("The adapting job left out its implementation, reasoning or master's change checks.")
     for name, content in plan.get("files", {}).items():
@@ -2094,6 +2684,9 @@ def _taken_said(row: dict, copied: dict, sort: dict) -> str:
     if sort["merged"]:
         parts.append("its own lines merged by git into this Rouh's " + ", ".join(sorted(sort["merged"])[:4])
                      + (f" and {len(sort['merged']) - 4} more" if len(sort["merged"]) > 4 else ""))
+    if sort.get("carried"):
+        parts.append("this Rouh's own lines carried to where the release put the code they are in: "
+                     + ", ".join(sorted(sort["carried"])[:6]) + (f" and {len(sort['carried']) - 6} more" if len(sort["carried"]) > 6 else ""))
     if sort.get("older"):
         parts.append(", ".join(sorted(sort["older"])[:4]) + " brought up from an earlier version shared main had, "
                      "not an edit of this Rouh's own")
@@ -2366,30 +2959,43 @@ def prepare(row: dict, work: Path, start: str, feedback: str = "") -> dict:
                         + (": " + why[:400] if why else "."))
     u._step(("adapting" if sort["clash"] else "checking" if needs_model else "copying") + ": " + row["purpose"])
     copied = copy_exact(row, work, sort["exact"])
-    for f, data in sort["merged"].items():
+    for f, data in {**sort["merged"], **sort["carried"]}.items():
+        if data is None:
+            u._git("rm", "-q", "-f", "--ignore-unmatch", "--", f, cwd=work, check=True)
+            continue
+        if not (work / f).exists():
+            u._git("restore", "--source=" + row["master"], "--staged", "--worktree", "--", f, cwd=work, check=True)
         (work / f).write_bytes(data)
         u._git("add", "--", f, cwd=work, check=True)
+    reached = still_reached(work, row["parent"], here, row["master"], lambda f: (work / f).read_bytes()
+                            if (work / f).is_file() and not (work / f).is_symlink() else None)
+    for f, data in reached.items():
+        (work / f).write_bytes(data)
+    # The files the code went to are the release's own but for what is carried there, so they are no exact copies.
+    copied = {f: blob for f, blob in copied.items() if f not in reached and f not in sort["opened"]}
+    touched = sorted({*sort["merged"], *sort["carried"], *reached, *sort["opened"]})
     said = _taken_said(row, copied, sort)
     if needs_model:
         model_pick()
-        view = {**row, "files": sort["clash"], "all_files": row["files"], "to_adapt": sort["clash"],
-                "in_place_exact": sorted(copied), "in_place_merged": sorted(sort["merged"])}
+        open_to = sort["clash"] + [f for f in sort["opened"] if f not in sort["clash"]]
+        view = {**row, "files": open_to, "all_files": row["files"], "to_adapt": open_to, "parts": sort["parts"],
+                "in_place_exact": sorted(copied), "in_place_merged": [f for f in touched if f not in open_to]}
         plan = fit(row, view, work, feedback)
         row["depends_on"] = view.get("depends_on", row.get("depends_on", []))
         check_exact(work, copied)
         entry.update(security=bool(row["security"]), proof=str(plan.get("proof") or ""),
                      not_applicable=bool(plan.get("not_applicable")), model=plan.get("model", ""),
                      database_plan=plan.get("database_plan"))
-        said = (said + " " if copied or sort["merged"] else "") + str(plan.get("reason") or "")
+        said = (said + " " if copied or touched else "") + str(plan.get("reason") or "")
     elif exact_db:
         plan = exact_database(said)
         entry.update(proof=plan["proof"], database_plan=plan["database_plan"])
         said = plan["reason"]
     u._git("add", "-A", cwd=work, check=True)
     u._git("commit", "-q", "--allow-empty", "-m", "Rouh-master-change: " + row["master"], cwd=work, check=True)
-    exact_only = not needs_model and not sort["merged"] and not sort["clash"]
+    exact_only = not needs_model and not touched and not sort["clash"]
     return {**entry, "commit": _git("rev-parse", "HEAD", cwd=work), "status": "copied" if exact_only else "adapted",
-            "reason": said, "database": bool(row["database"]), "exact": copied, "merged": sorted(sort["merged"]),
+            "reason": said, "database": bool(row["database"]), "exact": copied, "merged": touched, "carried": bool(sort["carried"]),
             "older": sorted(sort.get("older") or [])}
 
 
@@ -2476,6 +3082,11 @@ def take_all(doc: dict, rel: dict, by: str, work: Path, since: float) -> dict | 
             exact_db[0]["exact_db_refused"] = start
             refused = "Copied exactly, its migration did not pass the protected rehearsal: " + refused
             at = rows.index(exact_db[0])
+        laid = [i for i, e in enumerate(entries) if e.get("carried") and not e.get("model")]
+        if at is None and laid:
+            # Its own lines were laid where their code went, and that did not pass: a model sees to what is wrong.
+            at = laid[0]
+            rows[at]["carry_refused"] = start
         blamed = rows[at] if at is not None else rows[-1]
         if at is None or attempt == 2:
             # What was prepared did not pass as it is: the next try starts afresh.
@@ -2487,6 +3098,108 @@ def take_all(doc: dict, rel: dict, by: str, work: Path, since: float) -> dict | 
         u._git("reset", "--hard", entries[-1]["commit"] if entries else start, cwd=work, check=True)
         u._git("clean", "-fdq", cwd=work, check=True)
     return None
+
+
+# --- What Unstuck left out, put back (30 December 2026) ---------------------------------------------
+#
+# Unstuck (guard/rouh_guard/unstuck.py) brings a stuck Rouh to the newest release and leaves out, whole, each
+# of its own changes that does not fit there: kept in its history, named, and gone from the code that runs. A Rouh
+# stopped by one file cut into nine so lost everything one night had built for its owner. They are laid over the
+# release again here, each whole or not at all, with what `carry` can do that the catch-up cannot: at the next
+# quiet moment, as one undo point through the protected core's checks, and again at each new release for what
+# still did not fit.
+
+
+#: How bin/rouh-catch-up begins the list of the changes it left out, in the message of its commit.
+LEFT_WHOLE = "Its own changes left out whole"
+
+
+def _left_out(core: dict) -> dict | None:
+    """What the last Unstuck left out: {"key", "commits": [(commit, subject)]}, oldest first; None for nothing."""
+    from . import guardface
+
+    last = core.get("unstuck") or {}
+    if not last.get("ok") or last.get("going") or not last.get("before") or not last.get("commit"):
+        return None
+    before = next((p["commit"] for p in guardface.ask("points").get("points", []) if p.get("n") == last["before"]), "")
+    code = u.code_dir()
+    if not before or u._git("cat-file", "-e", before, cwd=code).returncode:
+        return None
+    r = u._git("log", "--reverse", "--no-merges", "--min-parents=1", "--format=%H %s", "--invert-grep",
+               *("--grep=" + x for x in RELEASED_COMMIT), before, cwd=code)
+    own = [tuple(x.split(" ", 1)) for x in r.stdout.splitlines() if " " in x]
+    if not u._git("merge-base", "--is-ancestor", before, last["commit"], cwd=code).returncode:
+        # Its history goes on, and the commit names what did not come along (bin/rouh-catch-up); the protected
+        # core's own record of that Unstuck does not.
+        said = _git("show", "-s", "--format=%B", last["commit"], cwd=code)
+        _, _, named = said.partition(LEFT_WHOLE)
+        names = {x[2:].strip() for x in named.split("\n\n")[0].splitlines() if x.startswith("- ")}
+        own = [x for x in own if x[1].strip() in names]
+    return {"key": before + ":" + last["commit"], "commits": own} if own else None
+
+
+def put_back_own() -> str:
+    """This Rouh's own changes that Unstuck left out, back in its code. Says what it did, "" when nothing is to do."""
+    from . import guardface
+
+    doc = ledger()
+    if not doc.get("through"):
+        return ""
+    core = guardface.ask("status")
+    left = _left_out(core)
+    was = doc.get("put_back_own") or {}
+    if left is None or (was.get("key") == left["key"] and (was.get("done") or was.get("through") == doc["through"])):
+        return ""
+    through, code = doc["through"], u.code_dir()
+    record: dict = {"key": left["key"], "through": through, "at": time.time(), "done": False, "came": [], "left": []}
+
+    def keep(**more) -> None:
+        now = ledger()
+        now["put_back_own"] = {**record, **more}
+        save(now)
+
+    keep(said="It was cut off.")        # Whatever stops it, it is not tried again on this release.
+    if u._git("status", "--porcelain", cwd=code).stdout.strip():
+        return ""
+    with tempfile.TemporaryDirectory(prefix="rouh-own-", dir=u.folder()) as tmp:
+        work = Path(tmp) / "work"
+        u._git("clone", "-q", "--no-hardlinks", str(code), str(work), cwd=tmp, check=True)
+        start = onto = _git("rev-parse", "HEAD", cwd=work)
+        genes: list[str] = []
+        for commit, subject in left["commits"]:
+            u._git("fetch", "-q", str(code), commit, cwd=work, check=True)
+            tree, clashes = _merged(work, commit + "^", commit, onto)
+            if clashes:
+                record["left"].append({"subject": subject[:200], "files": clashes[:6]})
+                continue
+            if tree != _git("rev-parse", onto + "^{tree}", cwd=work):
+                onto = _git("commit-tree", tree, "-p", onto, "-m", subject, cwd=work)
+                record["came"].append(subject[:200])
+                genes += [x for x in _git("show", "-s", "--format=%B", commit, cwd=work).splitlines() if x.startswith("Gene: ")]
+        if not record["came"]:
+            keep(done=not record["left"])
+            return ""
+        u._git("read-tree", "-u", "--reset", onto, cwd=work, check=True)
+        join_migrations(work, through)
+        u._git("add", "-A", cwd=work, check=True)
+        u._git("commit", "-q", "-m", "This Rouh's own changes that an update had left out, back in its code",
+               "-m", "\n".join("- " + x for x in record["came"]), *(["-m", "\n".join(dict.fromkeys(genes))] if genes else []), cwd=work, check=True)
+        commit = _git("rev-parse", "HEAD", cwd=work)
+        u._git("fetch", "-q", str(work), "+HEAD:refs/rouh/update/own", cwd=code, check=True)
+    checks_refuse = _newer("codechanges", "checks_refuse")
+    refused = checks_refuse(start, commit, skip=("design",), why_skipped="its screens were this Rouh's own before") if checks_refuse else ""
+    if not refused:
+        try:
+            answer = guardface.ask("propose", commit=commit, why="This Rouh's own changes that an update had left out: "
+                                   + "; ".join(record["came"])[:300], by="Rouh's update", timeout=3600)
+        except guardface.Unavailable:
+            return "Rouh starts again"  # It is in, or not: the next look at the same record says nothing more.
+        except guardface.Refused as exc:
+            answer = {"refused": str(exc)}
+        refused = "" if answer.get("ok") else str(answer.get("refused") or "the protected core refused it")
+    keep(done=not refused and not record["left"], said=refused[:1500])
+    u.log.info("update: this Rouh's own changes put back: %s; left: %s; %s", len(record["came"]), len(record["left"]), refused[:300] or "live")
+    return "" if refused else "put back this Rouh's own changes that an update had left out"
 
 
 def _newest_known(rel: dict, doc: dict) -> dict:

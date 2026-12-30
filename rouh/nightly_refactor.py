@@ -544,6 +544,11 @@ def brief_for(row, folder: str, rule: str = "", survey_only: str = "", worker: s
         "the set with `python3 source-code/build_ledgers.py plan <the plan file>`: no file may be "
         "in two refactors, so they cannot collide when they land. Write the plan and why into "
         f"{NOTES} before you start any worker.",
+        "   Other Rouhs have changes of their own in these files, and an update carries them to where the code "
+        "went only when it can find it there. So a refactor that splits a file or moves code to another "
+        "moves it word for word, in one commit that does nothing else: the same lines, the same order inside "
+        "each piece, the old file kept with its old names where others import them. Anything rewritten, renamed or removed "
+        "goes in another refactor, on another night. The commit's message says which file was split and into which.",
         "3. **Start the workers, all at once.** Each refactor gets its own git worktree of "
         "origin/main, with `.venv-e2e` linked into it, and its own agent: " + worker + ". So "
         "each has a browser of its own. Its brief names its candidate, its files and nothing "

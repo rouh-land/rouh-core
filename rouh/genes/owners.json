@@ -2231,6 +2231,7 @@
     "bin/rouh-catch-up",
     "bin/rouh-catch-up-mac",
     "rouh/code_evolution.py",
+    "rouh/selfcheck/moved_code.py",
     "rouh/code_evolution_*.py",
     "rouh/code_release.py",
     "rouh/github_org.py",

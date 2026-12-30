@@ -41,6 +41,7 @@ from .own_reach import (
     others_are_told_nothing_of_the_owner, others_have_only_held_tools, others_never_reach_the_owners_session,
     others_read_only_what_is_theirs, others_remember_only_their_own, shared_page_changes_add_no_script,
 )
+from .moved_code import left_out_comes_back, split_leaves_nothing_out_in_silence, split_takes_its_own_lines
 from .own_telegram import telegram_key_in_every_copy, telegram_only_to_linked
 from .own_tasks import made_task_keeps_other_tasks_chats, old_goal_still_listed, one_thing_picker_reads
 from .own_trials import (
@@ -226,3 +227,14 @@ _own(others_read_only_what_is_theirs, "somebody else's turn reads only what is t
 
 _own(shared_page_changes_add_no_script, "a change to a shared page adds nothing that runs",
      "somebody a page is shared with cannot put in a script, a frame, a form or a file from beside the page")
+
+_own(split_takes_its_own_lines, "a release that splits a file keeps this Rouh's own lines in it",
+     "a Rouh with changes of its own all through a large file takes a release that cuts that file into several, by "
+     "itself and with no model: each own line stands once, where its code now is, with what it needs imported")
+
+_own(split_leaves_nothing_out_in_silence, "an own change with no place in a split file is never dropped in silence",
+     "it is handed over with the place its code went to, open to small edits, and an answer that leaves it out "
+     "without saying why is refused")
+
+_own(left_out_comes_back, "what an update left out of this Rouh's own code is put back",
+     "a change that Unstuck left out whole is laid where its code now is, once, through the protected core")

@@ -1766,6 +1766,15 @@ async def _ride_once() -> str:
     unstuck_said = await asyncio.to_thread(auto_unstuck)
     if unstuck_said:
         return unstuck_said
+    if not s.get("continue_update") and not s.get("pending") and mode() != "own" and not on_its_own() and _guard() \
+            and not (_core().get("unstuck") or {}).get("going") and not quiet():
+        # What Unstuck left out of its own goes back where its code now is, on the release it brought.
+        from . import code_evolution, guardface
+
+        with contextlib.suppress(guardface.Refused, guardface.Unavailable, Refused):
+            back = await asyncio.to_thread(code_evolution.put_back_own)
+            if back:
+                return back
     continuation = s.get("continue_update")
     retry = s.get("retry_release") if time.time() >= float(s.get("retry_at") or 0) else None
     if continuation or retry:
