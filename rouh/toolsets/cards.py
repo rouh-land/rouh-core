@@ -110,7 +110,19 @@ SCREEN_SCHEMA = {
                             "the rest of the screen, which is dark. Do not set a "
                             "background on the body: the card is the background. It "
                             "cannot fetch anything, so everything it needs must be in "
-                            "it, apart from pictures, which may be https addresses."
+                            "it, apart from pictures, which may be https addresses. "
+                            "Make it good to look at: one thing drawn large that "
+                            "tells the answer at a glance (a number of 48 px or "
+                            "more, bars, a drawing, the picture itself), the rest "
+                            "small and quiet; what needs doing, if anything does, "
+                            "right after it and never last; "
+                            "two or three sizes, far apart; room "
+                            "round things and edges that line up; --accent in one "
+                            "place only; soft fills with rounded corners rather "
+                            "than outlines, no box in a box. No labels in capitals "
+                            "or monospace, no emoji or letters as icons (draw a "
+                            "small line icon in SVG), no coloured line down a "
+                            "side, no gradients. It must fit a phone's width."
                         ),
                     },
                     "title": {

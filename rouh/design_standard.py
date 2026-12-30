@@ -32,6 +32,13 @@ going open source (task 130) and the Gene Pool shares genes, so neither file nor
 this repository; agents read them where they are (`find_skill`), and without them fall back to
 the Apache-licensed frontend-design skill and the rules written here, and say so.
 
+**And it has to be good to look at** (30 December 2026). ‹Owner›: "The default designs coming are not
+pretty." Step 169-14 had found why on 8 November: every rule here asked for journeys, completeness and
+restraint, none for a page anybody would enjoy, and nothing about looks could stop a design. So agents
+are now told "The look", the skill's critic gives looks a mark and calls one under 7 a blocker, and the
+explainers' own house look is a file of the skill (`bb-visual-explainer/look/house.css`) that the page
+builder puts into every new page.
+
 This module is the standard library only, so `land.sh` can run its check from a bare copy.
 """
 from __future__ import annotations
@@ -112,6 +119,8 @@ Everything that you build or change that a person sees follows one design proces
 
 **Every state, then one round that subtracts (both tiers).** Each of our rules adds something (a shape, a label, words for a screen reader), and our checks used to look at a screen only fresh, so together they let clutter through: the chat's suggested replies, 20 December 2026, kept "Not chosen" on every option nobody picked and "Sent" beside the tick, and it showed only once they were answered and repeated up the chat. So shoot each changed element in every state it can reach (untouched, after the person acts on it, closed or expired, and repeated further up a history: old chat turns, past items) and judge each like the fresh one. Then give one new helper (not a fork) the subtraction prompt at the end of the skill's `critic-prompt.md`, with those shots and nothing about how it was made: it lists every label, badge, word and element that could go with the meaning still clear. Remove each, or write why it stays; noise you added is a failure, like a missed journey. It is one round, never a loop.
 
+**The look.** ‹Owner›, 30 December 2026: "The default designs coming are not pretty." A page that works and looks plain is not done. Before you build anything new, decide three things and write them beside the journeys: the **one picture** that tells the answer at a glance and takes about a third of the first screen (a number set very large, a chart, a photo, a drawing of what leads to what, the real thing shown big); the **one colour**, from the subject, used solid in one place on a quiet ground; and a **headline** that is the answer in about nine words. Then: real contrast of size (the headline at least three times the text, few sizes, far apart); space on purpose (what belongs together close, what does not far apart, edges that line up, the content placed in the whole width and never a narrow strip beside an empty half); one loud thing and the rest quiet; fills rather than outlines, and no box in a box. Never: labels in small capitals or monospace (monospace is for code); a letter, a number or an emoji as an icon; a file name, a task number or a "made from" line at the top of a page; a row of equal grey cards because it is easy; a screenshot shrunk until nobody can read it; a first screen with only words on it. A workspace page gets its type, colours and spacing from the house look of `bb-visual-explainer`, so do not write your own: your work is the picture, the headline and what to leave out. A new screen inside Rouh keeps Rouh's own colours and typeface (the tokens at the top of `rouh/static/app.css`) and owes the rest of this list; a small change keeps its screen's look and leaves the place it touches lined up and no plainer than it was. When it is built, look at the shots as pictures before you read a word: does the eye land on the answer, and would ‹owner› show this to a friend? If not, change the picture or take away what surrounds it. On the full tier the critic marks looks out of 10, and under 7 is a blocker.
+
 **The guide, which you read at run time.** The design skill `bb-local-design` is in ‹owner›'s workspace, at `{SKILL}/`: its `SKILL.md`, `critic-prompt.md`, `brief-template.md`, scorecard, `shoot.mjs`, `fonts.conf` and `reference/`. In a checkout of Rouh's code, `python3 tools/design/record.py skill` finds it and says where it is. Read these each time, before you design: the skill's `SKILL.md`; Anthropic's design guide, `{PRIVATE_GUIDE[0]}` and `{PRIVATE_GUIDE[1]}`; `{OPEN_GUIDE}`; and `reference/extra-checks.md`.
 - Anthropic's two guide files have no published licence. They are a private copy for our own jobs. Read them where they are. Never copy them or their text into Rouh's code, a commit, a gene, a page, a step's files, anything that the Gene Pool sends, or anything that is published or shared.
 - If they are not there, use frontend-design and the rules in this section, and write in your report: "Design guide: not found, used frontend-design and Rouh's own rules."
@@ -135,7 +144,7 @@ Keep the tier, the journeys, the check's result at both widths, the states, what
 BUILD_STAGE = f"""\
 ## Design
 
-If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions. Pick the tier yourself and do not ask: the full tier for a new or reworked screen (journeys first, one direction, critic rounds until no blocker is left, at most {MOST_ROUNDS}, then the handoff), and the small tier for a change on an existing screen (the same instructions, no critic loop). On both, look at every state of what changed and do the one subtraction round. Keep the record with `tools/design/record.py` (`python3 tools/design/record.py skill` first): Landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
+If this work changes anything a person sees, follow "Design: one standard for everything a person sees" in your instructions. Pick the tier yourself and do not ask: the full tier for a new or reworked screen (journeys and the look first, one direction, critic rounds until no blocker is left, at most {MOST_ROUNDS}, then the handoff), and the small tier for a change on an existing screen (the same instructions, no critic loop). On both, look at every state of what changed and do the one subtraction round. Keep the record with `tools/design/record.py` (`python3 tools/design/record.py skill` first): Landing reads it before it pushes a change to the screen. Then build it into the real code, prove it in the browser, and land it. Nobody approves it on the way. If nothing a person sees changes, this section does not apply."""
 
 #: What Ask AI and the comment pass are told when they may change a page: the small tier.
 FOR_PAGE_EDITS = (
@@ -146,6 +155,10 @@ FOR_PAGE_EDITS = (
     "- Keep what the page must keep: its recommendation, its numbers, its sources, any decision it asks for.\n"
     "- Follow the page's own look and tokens: its colours (its CSS custom properties), type, "
     "spacing, components and words. Do not restyle the rest. Make one version, not several.\n"
+    "- Make what you add good to look at: lined up with what is round it, on the page's own sizes and "
+    "spaces, one thing that stands out and the rest quiet. Prefer a large number, a bar or a drawing to "
+    "another paragraph, and a fill to an outline. No labels in small capitals or monospace, no letter "
+    "as an icon, no box inside a box.\n"
     "- Picture every state of what you change: before and after it is used, closed, and repeated "
     "further down the page. A state the page already makes plain (a tick, something gone) gets no "
     "label of its own; prefer taking a word away to adding one.\n"
