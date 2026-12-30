@@ -18,7 +18,7 @@
  *
  * Outside the chain, like app/first_help.js, and imported by app.js after it.
  */
-import { $, holdHelpLive, holdTip } from 'app/helpers.js';
+import { $, holdHelpLive, holdTip, topEdge } from 'app/helpers.js';
 
 /** @typedef {{name: string, say: string, lesson: string, title: string, route: string, section: string,
  *             rank: number, heading: string}} HelpSpot */
@@ -199,7 +199,7 @@ function place(icon) {
   var at = icon.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
   var left = Math.min(Math.max(8, at.left - 12), window.innerWidth - w - 8);
   var top = at.bottom + 8;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, at.top - h - 8);
+  if (top + h > window.innerHeight - 8) top = Math.max(8 + topEdge(), at.top - h - 8);
   card.style.left = left + 'px';
   card.style.top = top + 'px';
 }

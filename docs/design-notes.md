@@ -2679,6 +2679,15 @@ On a phone the head is fixed to the window, and the same is true of it.
 
 **What checked it.** The first `rouh/chat_head_guard.py` read the style sheets on every landing; `record.py screens` opens a real chat at four widths, scrolls it, and fails when anything in the head is painted or the conversation is not behind it, whatever screen was changed.
 
+## One top edge, under the status bar
+
+In the phone app and as a Home Screen app, an iPad and an iPhone draw their clock and battery over the page.
+The grounds of the page go up to the top of the glass behind them, and everything read or pressed starts below.
+At less than 900 pixels wide the page's own padding does it (`body`); at a desk's layout, which an iPad held sideways gets, every column stands on one line, `--edge-t`, and the top box of the chat runs up past it by `--card-up` ("one top edge", `rouh/static/app.css`).
+Where nothing covers the page both are what they were: the gutter, and nothing, so a browser's tab and a desk have no gap.
+A new column takes `--edge-t` as its margin at the top, something fixed to the window adds `--sa-t` to its own `top`, and a menu placed by a script stays under `topEdge()` (`app/helpers.js`).
+To see it without an iPad, set the insets in Chromium with the CDP call `Emulation.setSafeAreaInsetsOverride`, at 1194 x 834 with a top of 32.
+
 ## A page's history, and its options
 
 > "Whenever someone makes a change on the website, I want a history of every change, including who made it and when. I want to be able to click on each entry and see how the page looked at that moment... Additionally, for every change, I have to decide whether I want to keep it in the options." - Petar, 24 September 2026 (fr_b91369ea7ba2).

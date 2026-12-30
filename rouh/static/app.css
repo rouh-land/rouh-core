@@ -13031,7 +13031,7 @@ body.cot-open { overflow: hidden; }
 html.pointing, html.pointing * { cursor: crosshair !important; }
 .point-lit { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 .point-bar {
-  position: fixed; z-index: 9002; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px);
+  position: fixed; z-index: 9002; top: calc(12px + var(--sa-t)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px);
   display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 12px;
   border: 1px solid var(--accent); background: var(--panel); color: var(--text); box-shadow: var(--shadow); font-size: 14px;
 }
@@ -13077,7 +13077,7 @@ html.pointing, html.pointing * { cursor: crosshair !important; }
 @media (max-width: 600px) {
   .help-card { left: 8px; right: 8px; width: auto; padding: 16px 16px 8px; }
 }
-.help-toast { position: fixed; z-index: 421; top: 12px; left: 50%; transform: translateX(-50%);
+.help-toast { position: fixed; z-index: 421; top: calc(12px + var(--sa-t)); left: 50%; transform: translateX(-50%);
   width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 10px;
   padding: 6px 6px 6px 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel-2);
   box-shadow: var(--shadow); color: var(--text); font-size: 14px; }
@@ -13314,7 +13314,7 @@ html.pointing-at, html.pointing-at * { cursor: crosshair !important; }
 .point-at-ring { position: fixed; z-index: 450; pointer-events: none; border: 2px solid var(--accent); border-radius: 6px;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, .18); }
 .point-at-ring[hidden] { display: none; }
-.point-at-bar { position: fixed; z-index: 460; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center;
+.point-at-bar { position: fixed; z-index: 460; top: calc(12px + var(--sa-t)); left: 50%; transform: translateX(-50%); display: flex; align-items: center;
   gap: 12px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; border-radius: 12px; border: 1px solid var(--accent);
   background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
 .point-at-bar p { margin: 0; font-size: 14px; }
@@ -13772,8 +13772,8 @@ html.kb-up { --sa-b: 0px; }
   }
 }
 @media (min-width: 900px) {
-  /* Feedback is a column down the right of the screen here. */
-  .gt-panel { padding-right: var(--sa-r); }
+  /* Feedback is a column down the right of the screen here, from edge to edge. */
+  .gt-panel { padding-top: var(--sa-t); }
 }
 /* A phone lying down is under 400 px tall, so the menu circle, 116 px off the foot to leave the open
    drawer room for Chat, Robot and Feedback and the person's own row under it, is near the middle of
@@ -14634,7 +14634,7 @@ body.hl-touch.hl-on a.hl-nocall { -webkit-user-drag: none; -webkit-user-select: 
   .hl-card:not([hidden]), .hl-help:not([hidden]), .hl-line:not([hidden]) { animation: hl-in 160ms ease-out; }
 }
 @keyframes hl-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.hl-bar { position: fixed; z-index: 1445; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); color: var(--text);
+.hl-bar { position: fixed; z-index: 1445; top: calc(12px + var(--sa-t)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); color: var(--text);
   display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 12px;
   border: 1px solid var(--accent); background: var(--panel-2); box-shadow: var(--shadow); white-space: nowrap; }
 .hl-bar .ctl { min-height: 40px; }
@@ -14930,6 +14930,7 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   position: absolute; top: 0; right: 0; bottom: 0;
   width: min(1040px, max(640px, 62vw)); max-width: 100vw;
   background: var(--panel); border-left: 1px solid var(--line);
+  padding-top: var(--sa-t); padding-right: var(--sa-r); padding-bottom: var(--sa-b);
   display: flex; flex-direction: column; min-height: 0;
   transform: translateX(100%);
   /* Hidden rather than merely off to one side, as the Feedback drawer is:
@@ -15226,7 +15227,7 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
    the top right over everything, in the open dialog when there is one. Every match grey, the current
    one yellow: grey see-through, so it reads on a light page in a frame too. */
 .page-find {
-  position: fixed; inset: auto; top: calc(var(--top-air, 0px) + 8px); right: 16px; left: auto; bottom: auto;
+  position: fixed; inset: auto; top: calc(var(--top-air, 0px) + 8px + var(--sa-t, 0px)); right: 16px; left: auto; bottom: auto;
   margin: 0; z-index: 2147483000; box-sizing: border-box;
   display: flex; align-items: center; gap: 2px; width: min(400px, calc(100vw - 32px));
   padding: 4px 4px 4px 6px; color: var(--text); background: var(--panel-2);
@@ -15990,3 +15991,68 @@ body.chat-incognito #chatCol { --chat-ground: var(--incog-bg); }
   /* A free chat's line is a row of the solid bar while there is one. */
   html:not(.kb-up) #chatCol.stripped:has(#chatTabs[hidden]) .fc-strip { background: var(--chat-ground); border-bottom: 1px solid var(--line); }
 }
+
+/* ---------- one top edge: the status bar of an iPad and an iPhone ----------
+
+   Petar, 30 December 2026, with an iPad's clock drawn over "Active" and the chat's text under the date: "the OS
+   status bar overlaps our software. Look at how elegant the Claude app is. App continues to the edge but it has
+   an offset for the status, let's do it that way".
+
+   So a ground runs up to the top of the glass, and what is read or pressed starts under the status bar. Narrower
+   than 900 pixels the page's own padding does it (`body`, above); here, at a desk's layout and so on an iPad held
+   sideways, everything stands on one line, `--edge-t`: the status bar's height, or the gutter where there is no
+   status bar, so a browser's tab and a desk are drawn exactly as they were. A new column takes `--edge-t` as its
+   margin at the top; something fixed to the window adds `--sa-t` to its own `top`; a menu placed by a script stays
+   under `topEdge()` (app/helpers.js). Nothing else says how tall the status bar is. */
+@media (min-width: 900px) {
+  :root {
+    --edge-t: max(var(--gutter), var(--sa-t));
+    /* How far the chat's card runs up past that line, to the top of the glass: all the way under a status bar,
+       nothing without one. The gap over the card, and its frame along the top, are what is left. */
+    --card-up: min(var(--sa-t) * 100, var(--edge-t));
+    --card-gap: calc(var(--edge-t) - var(--card-up));
+    --card-line: min(1px, var(--card-gap));
+    --card-round: min(var(--radius), var(--card-gap) * 100);
+  }
+  /* A phone lying down has no status bar, but its camera is at one side. */
+  body { padding-left: var(--sa-l); padding-right: var(--sa-r); }
+
+  .canvas, .projects, .app.no-chat .rail-chat, .app.no-canvas .rail-canvas { margin-top: var(--edge-t); }
+  .gt-board { padding-top: var(--sa-t); }
+  /* The canvas's own black goes up to the edge with it. */
+  .canvas::before {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--card-up);
+    background: var(--void); pointer-events: none;
+  }
+
+  /* The chat: whichever of its boxes is the top one runs up to the glass, and holds its words under the clock. That
+     is its card, or the solid bar over the bars at the sides ("the head of a chat", above). */
+  .col-chat { margin-top: var(--card-gap); padding-top: var(--card-up); }
+  body.chat-incognito .col-chat { border-top-left-radius: var(--card-round); border-top-right-radius: var(--card-round); }
+  /* Its frame begins under the clock and the battery, as the card's own lines do: the ground goes up without it. */
+  body.chat-incognito .col-chat::before {
+    content: ""; position: absolute; z-index: 9; left: -2px; right: -2px; top: -2px; height: var(--card-up);
+    background: linear-gradient(to bottom, var(--incog-bg) 75%, transparent); pointer-events: none;
+  }
+  #chatCol:not(.stripped) .panel-transcript, #chatCol > .chat-head-lift {
+    margin-top: calc(0px - var(--card-up));
+    padding-top: calc(var(--card-up) + 1px - var(--card-line));
+    border-top-width: var(--card-line);
+    border-top-left-radius: var(--top-round); border-top-right-radius: var(--top-round);
+    /* Its side lines begin under the clock and the battery rather than running through them. */
+    border-color: transparent;
+    background: linear-gradient(var(--chat-ground), var(--chat-ground)) padding-box,
+      linear-gradient(to bottom, var(--chat-ground) calc(var(--sa-t) * 0.75), var(--line) calc(var(--sa-t) * 1.4)) border-box var(--chat-ground);
+  }
+  #chatCol:not(.stripped) .panel-transcript { --top-round: var(--card-round); }
+  #chatCol > .chat-head-lift { --top-round: min(var(--bar-round), var(--card-gap) * 100); min-height: calc(var(--bar-w) + var(--card-up)); }
+}
+/* What scrolls on the canvas is not cut off square under the status bar: it fades, once something has gone up
+   past it (`edgeWatch`, app/helpers.js). */
+.canvas::after {
+  content: ""; position: absolute; z-index: 6; left: 0; right: 0; top: 0; height: min(16px, var(--sa-t) * 100);
+  background: linear-gradient(to bottom, var(--void), transparent);
+  opacity: 0; transition: opacity 140ms ease; pointer-events: none;
+}
+.canvas.is-scrolled::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .canvas::after { transition: none; } }

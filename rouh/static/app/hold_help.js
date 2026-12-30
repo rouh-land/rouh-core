@@ -31,7 +31,7 @@
  *
  * Outside the chain, like app/help_spots.js, and imported by app.js after it.
  */
-import { $, el, holdTip } from 'app/helpers.js';
+import { $, el, holdTip, topEdge } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { sidebarDone } from 'app/controls.js';
 import { keysShow, newcomerOn } from 'app/newcomer.js';
@@ -565,7 +565,7 @@ function place(box, by) {
     // Never lying over the message box.
     if (top + h > c.top && top < c.bottom && left + w > c.left && left < c.right) top = c.top - h - 8;
   }
-  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  top = Math.max(8 + topEdge(), Math.min(top, window.innerHeight - h - 8));
   // Pushed back over the thing by a lack of room above and below: it stands to one side of it instead.
   if (top < r.bottom && top + h > r.top && left < r.right && left + w > r.left) {
     if (r.left - w - 8 >= 8) left = r.left - w - 8;

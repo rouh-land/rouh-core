@@ -29,7 +29,7 @@
    Rouh (`rouh/reply_timeline.py`, Petar, 12 December 2026: "optional, turn on/off from the anatomy
    somewhere, default off and on for me"). Until then it was a switch of each device under Models.
    The label in place of the dots stays. */
-import { el } from 'app/helpers.js';
+import { el, topEdge } from 'app/helpers.js';
 import { kindOf } from 'app/orb.js';
 import { shared } from 'app/shared.js';
 
@@ -1013,7 +1013,7 @@ function popOpen(node, box, pinned) {
   var h = p.offsetHeight;
   var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   var top = rect.bottom + 4;
-  if (top + h > vh - 8) top = Math.max(8, rect.top - h - 4);
+  if (top + h > vh - 8) top = Math.max(8 + topEdge(), rect.top - h - 4);
   p.style.top = top + 'px';
 }
 

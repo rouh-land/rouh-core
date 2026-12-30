@@ -311,7 +311,7 @@
       top = below >= above ? r.bottom + 6 : r.top - h - 6;
     } else { top = vh - h - 8; }
     pop.style.left = left + 'px';
-    pop.style.top = Math.max(8, top) + 'px';
+    pop.style.top = Math.max(8 + insets().top, top) + 'px';
   }
 
   /* The phone's safe area (the status bar and the clock above, the home bar below), read

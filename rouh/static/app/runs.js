@@ -11,7 +11,7 @@ import { ago, byStart, JOBVIEW, jobViewing, markSeen, railPaint, renderTasks, ru
 import { shared } from 'app/shared.js';
 import { withoutReplies } from 'app/cardblocks.js';
 import { newHereOn, newHereUsed, plainKeyBox, plainKeyRefused } from 'app/new_here.js';
-import { $, browserTakes, el, esc, linkTo, penStill, safeParse, siloChip, expectedWords } from 'app/helpers.js';
+import { $, browserTakes, el, esc, linkTo, penStill, safeParse, siloChip, expectedWords, topEdge } from 'app/helpers.js';
 import { anatomyGroups, anatomyMoved, navNowCount } from 'app/navgroups.js';
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
@@ -4342,7 +4342,7 @@ function rowPickPlace() {
   if (left + w > window.innerWidth - 8) left = m.left - w - 2;
   var top = Math.min(it.top - 6, window.innerHeight - h - 8);
   fly.style.left = Math.max(8, left) + 'px';
-  fly.style.top = Math.max(8, top) + 'px';
+  fly.style.top = Math.max(8 + topEdge(), top) + 'px';
 }
 
 function rowPickFill(filter) {

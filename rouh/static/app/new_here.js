@@ -24,7 +24,7 @@
  */
 import { goToAddress, newChatSaying } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, ownName, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
-import { $, el, holdHelpLive, laterOf } from 'app/helpers.js';
+import { $, el, holdHelpLive, laterOf, topEdge } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
 import { addrBesideChat, addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE, findShow } from 'app/search.js';
@@ -483,7 +483,7 @@ function wordPopOpen(btn, w) {
   pop.style.width = width + 'px';
   pop.style.left = Math.max(16, Math.min(r.left, window.innerWidth - width - 16)) + 'px';
   var below = r.bottom + 8;
-  pop.style.top = (below + pop.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - pop.offsetHeight - 8) : below) + 'px';
+  pop.style.top = (below + pop.offsetHeight > window.innerHeight - 8 ? Math.max(8 + topEdge(), r.top - pop.offsetHeight - 8) : below) + 'px';
   btn.setAttribute('aria-expanded', 'true');
   close.focus();
   wayUsed('rouh_words', 'opened', w.word);
@@ -1648,7 +1648,7 @@ function quoteLook() {
   left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
   var top = rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8;
   b.style.left = Math.round(left) + 'px';
-  b.style.top = Math.round(Math.max(8, top)) + 'px';
+  b.style.top = Math.round(Math.max(8 + topEdge(), top)) + 'px';
 }
 
 function quoteIt() {
@@ -13275,7 +13275,7 @@ if (houOn('numbers_sum')) (function () {
     // Room is left at its right for Quote, which stands beside it.
     var w = b.offsetWidth, h = b.offsetHeight, left = Math.max(8, Math.min(rect.left + rect.width / 2 - w / 2, window.innerWidth - w - 112));
     b.style.left = Math.round(left) + 'px';
-    b.style.top = Math.round(Math.max(8, rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8)) + 'px';
+    b.style.top = Math.round(Math.max(8 + topEdge(), rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8)) + 'px';
     if (told !== words) { told = words; houUsed('numbers_sum', 'shown', got.many + ' numbers'); }
   };
   // Before Quote looks, which finds its own place beside this.

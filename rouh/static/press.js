@@ -612,9 +612,11 @@
     u.card.hidden = false;
     var r = hit.el.getBoundingClientRect(), w = u.card.offsetWidth, h = u.card.offsetHeight;
     var vw = document.documentElement.clientWidth, vh = window.innerHeight;
-    var y = r.bottom + 8 + h <= vh - 8 ? r.bottom + 8 : r.top - h - 8 >= 8 ? r.top - h - 8 : vh - h - 8;
+    // Never under an iPad's or an iPhone's status bar ("one top edge", app.css).
+    var edge = 8 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa-t')) || 0);
+    var y = r.bottom + 8 + h <= vh - 8 ? r.bottom + 8 : r.top - h - 8 >= edge ? r.top - h - 8 : vh - h - 8;
     u.card.style.left = Math.round(Math.max(8, Math.min(r.left, vw - w - 8))) + 'px';
-    u.card.style.top = Math.round(Math.max(8, y)) + 'px';
+    u.card.style.top = Math.round(Math.max(edge, y)) + 'px';
     back = byKey ? hit.el : null;
     if (byKey) u.x.focus({ preventScroll: true });
   }

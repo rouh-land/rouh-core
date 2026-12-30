@@ -5,7 +5,7 @@
  */
 import 'app/welcome.js';
 import { shared } from 'app/shared.js';
-import { $, chatsListOn, drawerLayout, el, safeParse } from 'app/helpers.js';
+import { $, chatsListOn, drawerLayout, edgeWatch, el, safeParse } from 'app/helpers.js';
 import { cfg, DEFAULTS, load, saveCfg, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { movingTo, S, send, tabChatWanted } from 'app/socket.js';
@@ -3366,6 +3366,8 @@ if (window.ResizeObserver) {
     });
   }).observe(transcriptEl(), { childList: true });
 }
+// What scrolls on the canvas fades under an iPad's or an iPhone's status bar.
+edgeWatch($('canvasPanel'));
 // And the moment anything in it is drawn, changed or loaded, before the browser has laid it out:
 // a scroll that comes of it is the conversation moving by itself, and the end is put back rather
 // than the following stopped (app/transcript.js `judgeLater`, Petar, 10 December 2026).

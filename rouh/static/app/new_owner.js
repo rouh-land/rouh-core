@@ -12,7 +12,7 @@
  *   what it is for as its title, the way a task's number is (`taskRefs` in app/transcript.js).
  * - key_clean is the server's alone (`rouh/new_owner.py`).
  */
-import { $, el, linkTo } from 'app/helpers.js';
+import { $, el, linkTo, topEdge } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { narrow, setPane } from 'app/controls.js';
 
@@ -129,7 +129,7 @@ function tourPlace() {
   // Below the part when it fits, above it when that fits, else over its middle.
   var y = top + h + 10;
   if (y + ch > window.innerHeight - 8) y = top - ch - 10;
-  if (y < 8) y = Math.max(8, Math.min(window.innerHeight - ch - 8, top + h / 2 - ch / 2));
+  if (y < 8 + topEdge()) y = Math.max(8 + topEdge(), Math.min(window.innerHeight - ch - 8, top + h / 2 - ch / 2));
   var x = Math.max(16, Math.min(window.innerWidth - cw - 16, left + w / 2 - cw / 2));
   card.style.top = y + 'px'; card.style.left = x + 'px';
 }

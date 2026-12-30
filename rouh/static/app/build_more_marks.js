@@ -10,7 +10,7 @@ import {
   FRAMED, KEEN, keenOn, keenStart, keenUsed, NIMBLE, nimbleOn, nimbleStart, nimbleUsed, partSaid, screenName,
   spaceNow, SURE, sureOn, sureUsed, TIDY, tidyOn, tidyUsed
 } from 'app/build_more_shared.js';
-import { $, el } from 'app/helpers.js';
+import { $, el, topEdge } from 'app/helpers.js';
 
 /* point_at */
 
@@ -191,7 +191,7 @@ function fixLook() {
   left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
   var top = rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8;
   b.style.left = Math.round(left) + 'px';
-  b.style.top = Math.round(Math.max(8, top)) + 'px';
+  b.style.top = Math.round(Math.max(8 + topEdge(), top)) + 'px';
 }
 
 function fixIt() {

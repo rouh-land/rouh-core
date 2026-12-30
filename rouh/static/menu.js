@@ -284,7 +284,9 @@
     var left = align === 'end' ? box.right - w : box.left;
     left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
     var top = box.bottom + 4;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, box.top - h - 4);
+    // Never under an iPad's or an iPhone's status bar ("one top edge", app.css).
+    var edge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa-t')) || 0;
+    if (top + h > window.innerHeight - 8) top = Math.max(8 + edge, box.top - h - 4);
     menu.style.left = Math.round(left) + 'px';
     menu.style.top = Math.round(top) + 'px';
     return true;

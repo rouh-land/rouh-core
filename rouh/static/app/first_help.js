@@ -12,7 +12,7 @@
  *   which has Ask AI, and never the conversation) offer Ask Rouh, which asks what they mean there.
  * - guide_search is the Guide's own search (`handholdingpage.js`), which reads `#rouhFirstHelp` itself.
  */
-import { $, el, holdHelpLive, holdTip } from 'app/helpers.js';
+import { $, el, holdHelpLive, holdTip, topEdge } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, growInput, narrow, sendTyped, setPane } from 'app/controls.js';
 
@@ -220,7 +220,7 @@ function askLook() {
   var left = Math.max(8, Math.min(rect.left + rect.width / 2 - w / 2, window.innerWidth - w - 8));
   var top = rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8;
   b.style.left = Math.round(left) + 'px';
-  b.style.top = Math.round(Math.max(8, top)) + 'px';
+  b.style.top = Math.round(Math.max(8 + topEdge(), top)) + 'px';
 }
 
 var ASK_TIMER = 0;

@@ -56,7 +56,7 @@
  */
 import { CHATS, openChat } from 'app/chats.js';
 import { composerPopsClose } from 'app/composer_extras.js';
-import { $, el } from 'app/helpers.js';
+import { $, el, topEdge } from 'app/helpers.js';
 import { ASK } from 'app/runs.js';
 import { notify } from 'app/notices.js';
 import { shared } from 'app/shared.js';
@@ -870,7 +870,7 @@ function tipShow(q, pin) {
     t.style.maxHeight = h0 + 'px';
     var hh = Math.min(h0, t.scrollHeight);
     t.style.left = (c.left - w - 12) + 'px';
-    t.style.top = Math.max(16, Math.min(window.innerHeight - hh - 16, r.top + r.height / 2 - hh / 2)) + 'px';
+    t.style.top = Math.max(16 + topEdge(), Math.min(window.innerHeight - hh - 16, r.top + r.height / 2 - hh / 2)) + 'px';
     t.style.bottom = '';
     return;
   }

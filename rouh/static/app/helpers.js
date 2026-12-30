@@ -382,7 +382,35 @@ function laterOf(input, init) {
     asks this before it is shown on the box, which is a new chat's while the list is up. */
 function chatsListOn() { return document.documentElement.classList.contains('chats-list'); }
 
-export { chatsListOn, laterOf, afterPaint, $, browserTakes, holdHelpLive, holdTip, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, penStill, safeParse, scrollerUnsettled, siloChip, siloChips };
+/** How far down the window the status bar of an iPad or an iPhone reaches (`--sa-t`, app.css): what a script places
+    stays under it. 0 where there is none. */
+function topEdge() {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa-t')) || 0;
+}
+
+/** Whether something on the canvas has been scrolled up past its top edge, for the fade there ("one top edge",
+    app.css). One listener for every page on it, now and later. @param {HTMLElement | null} canvas */
+function edgeWatch(canvas) {
+  if (!canvas) return;
+  /** @type {HTMLElement | null} the one that was scrolled last */
+  var last = null;
+  var paint = function () {
+    if (!last) return;
+    var at = canvas.getBoundingClientRect(), hit = document.elementFromPoint(at.left + at.width / 2, at.top + 8);
+    canvas.classList.toggle('is-scrolled', last.scrollTop > 2 && (!hit || !canvas.contains(hit) || last.contains(hit)));
+  };
+  canvas.addEventListener('scroll', function (e) {
+    var box = /** @type {HTMLElement} */ (e.target);
+    if (!topEdge() || !box.getBoundingClientRect || box.scrollHeight - box.clientHeight < 2) return;
+    if (box.getBoundingClientRect().top - canvas.getBoundingClientRect().top > 2) return;
+    last = box;
+    canvas.classList.toggle('is-scrolled', box.scrollTop > 2);
+  }, { capture: true, passive: true });
+  // A screen opened over it, or closed again: the fade is the one's in front.
+  new MutationObserver(paint).observe(canvas, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+}
+
+export { edgeWatch, topEdge, chatsListOn, laterOf, afterPaint, $, browserTakes, holdHelpLive, holdTip, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, penStill, safeParse, scrollerUnsettled, siloChip, siloChips };
 
 /** Whether a connection that just went, went because Rouh is starting again on purpose, from what the page
  *  knows without asking: it knew already, the close says so, or Rouh said so just before. Petar,

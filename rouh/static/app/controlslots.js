@@ -19,7 +19,7 @@
  *   dot, and "(2) word".
  * - Every change goes to the server and comes back to every open tab (`control_slots`).
  */
-import { $, afterPaint, el } from 'app/helpers.js';
+import { $, afterPaint, el, topEdge } from 'app/helpers.js';
 import { ADDR, addrChatIsShowing, addrWhenShown } from 'app/address.js';
 import { goToAddress, pageAhead, taskPageFolder } from 'app/cards.js';
 import { chatById, CHATS, quickGlance, quickKnown, quickRow } from 'app/chats.js';
@@ -1477,7 +1477,7 @@ function cardShow(target) {
   var left = bar ? bar.getBoundingClientRect().right + 6 : r.right + 8;
   var h = card.offsetHeight;
   card.style.left = left + 'px';
-  card.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, r.top + r.height / 2 - h / 2)) + 'px';
+  card.style.top = Math.max(8 + topEdge(), Math.min(window.innerHeight - h - 8, r.top + r.height / 2 - h / 2)) + 'px';
 }
 
 function cardHide() {
@@ -2056,12 +2056,12 @@ function menuOpen(slot, anchor, thing) {
   var r = anchor.getBoundingClientRect();
   var w = menu.offsetWidth, h = menu.offsetHeight;
   var left = Math.min(r.left, window.innerWidth - w - 8);
-  var top = r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+  var top = r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8 + topEdge(), r.top - h - 4) : r.bottom + 4;
   var bar = $('crRoomStrip');
   if (bar && bar.contains(anchor) && !anchor.closest('.crr-spop')) {
     // From the bar: beside it, level with the ⋯, and upwards near the foot of the window.
     left = bar.getBoundingClientRect().right + 6;
-    top = r.top + h > window.innerHeight - 8 ? Math.max(8, r.bottom - h) : r.top;
+    top = r.top + h > window.innerHeight - 8 ? Math.max(8 + topEdge(), r.bottom - h) : r.top;
     cardHide();
   }
   menu.style.left = Math.max(8, left) + 'px';
