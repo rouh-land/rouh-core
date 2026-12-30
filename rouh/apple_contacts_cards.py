@@ -73,6 +73,8 @@ def _profile_rows(person) -> list[dict]:
     """
     rows = [{"kind": "email", "label": "known to Rouh", "value": one}
             for one in person.own_emails]
+    if person.linkedin_url:
+        rows.append({"kind": "linkedin", "label": "LinkedIn", "value": person.linkedin_url})
     if person.relationship:
         rows.append({"kind": "relationship", "label": RELATIONSHIP_LABEL,
                      "value": person.relationship})

@@ -39,6 +39,7 @@ picked in Settings, My contact card, and nothing else (`rouh/my_card.py`).
 """
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 
@@ -180,6 +181,20 @@ class Person:
         """Where they stand with LinkedIn (`meeting_people`): matched, or unresolved with the
         candidates numbered, and when."""
         return dict(self._p("linkedin", {}) or {})
+
+    @property
+    def linkedin_url(self) -> str:
+        """Their LinkedIn address, or "": the profile that was read for them, else the one address
+        in research said to be theirs. Never a candidate nobody picked. Rouh's own, never iCloud's."""
+        from . import linkedin
+
+        li = self.linkedin
+        if li.get("status") == "matched":
+            return linkedin.profile_url(str(li.get("url") or "")) or ""
+        found = {linkedin.profile_url(one) for one in re.findall(r"[\w.]*linkedin\.com/in/[^\s)>\]\"'<,;]+", self.research)}
+        found.discard("")
+        found.discard(None)
+        return found.pop() if self.research_confirmed and len(found) == 1 else ""
 
     def gist(self) -> str:
         """The start of the research, on one line, for a list."""

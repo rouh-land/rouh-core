@@ -400,6 +400,11 @@ function contactBlock(b) {
         value.appendChild(contactCall(b, r));
       } else if (b.directions && r.kind === 'postal' && change !== 'removed' && r.value) {
         value.appendChild(contactDirections(b, r));
+      } else if (r.kind === 'linkedin' && r.value) {
+        // Their profile, kept by Rouh and never on the iCloud card (`people.linkedin_url`).
+        var profile = pfLink(String(r.value).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), r.value, 'ct-val ct-tel ct-linkedin');
+        profile.setAttribute('aria-label', 'LinkedIn profile of ' + (b.name || 'this contact') + ', opens in a new tab');
+        value.appendChild(profile);
       } else if (r.kind === 'photo' && pictureSrc(r.src)) {
         // A picture going on the card (rouh/contact_picture.py): the square that is saved, shown before it is.
         var pic = document.createElement('img');
@@ -572,7 +577,12 @@ function foldProfile(md) {
   var into = null;
   for (var node = top && top.nextElementSibling; node; ) {
     var next = node.nextElementSibling;
-    if (/^H[1-5]$/.test(node.tagName) || /^Source: their public LinkedIn profile/.test(node.textContent || '')) break;
+    if (/^H[1-5]$/.test(node.tagName)) break;
+    if (/^Source: their public LinkedIn profile/.test(node.textContent || '')) {
+      node.innerHTML = node.innerHTML.replace(/https:\/\/www\.linkedin\.com\/in\/[^\s<>"'&,]+/,
+        '<a href="$&" target="_blank" rel="noopener noreferrer">$&</a>');
+      break;
+    }
     if (node.tagName === 'H6') {
       into = null;
       if (PROFILE_FOLDED.test(node.textContent || '')) {

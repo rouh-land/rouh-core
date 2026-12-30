@@ -139,6 +139,8 @@ def _known_said(person, *, whole: bool = False) -> str:
         lines.append("  also known to Rouh: " + "; ".join(person.own_emails))
     if person.is_me:
         lines.append("  this is the person themselves: every address here is theirs")
+    if person.linkedin_url:
+        lines.append(f"  LinkedIn: {person.linkedin_url}")
     lines.append("  my relationship, in the person's own words: "
                  + (person.relationship if person.relationship else "not said yet"))
     if not person.is_me:

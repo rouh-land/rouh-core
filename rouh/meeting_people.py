@@ -54,7 +54,7 @@ So a pass runs over his calendar, by itself, and again whenever the calendar cha
    Rouh's alone: never written to iCloud, and never put over a photo the card has. The
    contact card and the meeting card draw it from `/api/people/<id>/photo`.
 8. **What it costs.** HarvestAPI charges for every run of a scraper: a search is three runs
-   at $0.004 each, a profile one more. At most `DAILY_CALLS` runs a day are spent (the
+   at $0.004 each, a whole profile with its posts four more, about $0.04. At most `DAILY_CALLS` runs a day are spent (the
    setting `ROUH_MEETING_PEOPLE_DAILY_CALLS`), each one written down with what it was for in
    the `meeting_people_calls` setting and the log (`Budget`), and a person is never looked up
    twice for the same meeting.
@@ -102,7 +102,10 @@ FAILED_AGAIN = 6 * 3600
 #: The most HarvestAPI runs spent in a day (a UTC day).
 DAILY_CALLS = int(os.environ.get("ROUH_MEETING_PEOPLE_DAILY_CALLS") or 200)
 #: What one run of each scraper costs, in dollars (HarvestAPI on Apify, 5 October 2026).
-PRICE = {linkedin.SEARCH_ACTOR: 0.004, linkedin.PROFILE_ACTOR: 0.004}
+PRICE = {linkedin.SEARCH_ACTOR: 0.004, linkedin.PROFILE_ACTOR: 0.004, linkedin.POSTS_ACTOR: 0.022,
+         linkedin.COMMENTS_ACTOR: 0.006, linkedin.REACTIONS_ACTOR: 0.006}
+#: The runs of one whole harvest: the profile, their posts, their comments, their reactions.
+WHOLE = (linkedin.PROFILE_ACTOR, linkedin.POSTS_ACTOR, linkedin.COMMENTS_ACTOR, linkedin.REACTIONS_ACTOR)
 #: How often the pass runs by itself, in seconds, and how soon after the calendar changed.
 BEAT = 60 * 60
 SOON = 120
@@ -1193,8 +1196,10 @@ async def research(who, apify, budget: Budget, *, ds: dict, pid: str, guest: dic
         return {**out, "status": UNRESOLVED, "why": why, "candidates": len(ranked[:MOST_CANDIDATES])}
     if not budget.can(1):
         return {**out, "status": "capped"}
+    # Whole, as it is kept (30 December 2026); only the profile when the day's runs do not reach.
+    whole = budget.can(len(WHOLE))
     try:
-        data = await linkedin.harvest(apify, chosen["url"], posts=False)
+        data = await linkedin.harvest(apify, chosen["url"], posts=whole)
     except linkedin.NotFound as exc:
         await asyncio.to_thread(mark, who, pid, UNRESOLVED, asked=asked, why=str(exc),
                                 candidates=named[:MOST_CANDIDATES], meeting=meeting)
@@ -1203,8 +1208,8 @@ async def research(who, apify, budget: Budget, *, ds: dict, pid: str, guest: dic
         await asyncio.to_thread(mark, who, pid, FAILED, why=str(exc))
         return {**out, "status": FAILED, "why": str(exc)}
     finally:
-        budget.spend(linkedin.PROFILE_ACTOR, 1, person=pid, name=out["name"],
-                     why=f"profile {chosen['url']}")
+        for actor in WHOLE if whole else WHOLE[:1]:
+            budget.spend(actor, 1, person=pid, name=out["name"], why=f"profile {chosen['url']}")
     still = _still_them(data, name, known, event_text, basis)
     if not still:
         why = (f"the profile at {chosen['url']} did not say they work at "
@@ -1534,12 +1539,14 @@ async def harvest_pick(who, apify, pid: str, url: str, *, meeting: str = "") -> 
     budget = await asyncio.to_thread(Budget, who)
     if not budget.can(1):
         return {"ok": False, "why": "The day's limit of LinkedIn lookups is spent; it can be done tomorrow."}
+    whole = budget.can(len(WHOLE))
     try:
-        data = await linkedin.harvest(apify, url, posts=False)
+        data = await linkedin.harvest(apify, url, posts=whole)
     except linkedin.Trouble as exc:
         return {"ok": False, "why": str(exc)}
     finally:
-        budget.spend(linkedin.PROFILE_ACTOR, 1, person=pid, name=url, why="profile the owner picked")
+        for actor in WHOLE if whole else WHOLE[:1]:
+            budget.spend(actor, 1, person=pid, name=url, why="profile the owner picked")
         await asyncio.to_thread(budget.save)
     return {"ok": True, **await keep_picked(who, pid, data, meeting=meeting), "data": data}
 

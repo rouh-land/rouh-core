@@ -602,7 +602,7 @@ async def backfill(who, *, calendar, desk, dry: bool = False, most: int | None =
 RESEARCH = "meeting_contacts_research"
 #: Where its HarvestAPI runs are counted, apart from the meeting guests' pass (`meeting_people.Budget`).
 RESEARCH_CALLS = "meeting_contacts_research_calls"
-#: The most HarvestAPI runs the queue spends in a UTC day: a person is three to seven.
+#: The most HarvestAPI runs the queue spends in a UTC day: a person is seven to ten.
 RESEARCH_DAILY_CALLS = int(os.environ.get("ROUH_MEETING_CONTACTS_RESEARCH_CALLS") or 1500)
 #: Seconds between one person and the next, so HarvestAPI is never asked in a burst.
 RESEARCH_GAP = float(os.environ.get("ROUH_MEETING_CONTACTS_RESEARCH_GAP") or 30)
@@ -613,8 +613,8 @@ RESEARCH_TRIES = 3
 #: After this many failures one after another, the queue rests for `RESEARCH_REST` seconds.
 RESEARCH_FAILS_IN_A_ROW, RESEARCH_REST = 3, 3600
 #: What one person costs, about, in dollars: a search of three runs, a second one of three when
-#: the first found nobody, and a profile (`meeting_people.PRICE`).
-RESEARCH_EACH = 0.028
+#: the first found nobody, and a whole profile with its posts (`meeting_people.PRICE`).
+RESEARCH_EACH = 0.062
 #: The most the backfill spends by itself, in dollars (Petar, 22 October 2026): above it, only the
 #: people of the last `RECENT_DAYS` days are queued, and the rest are held with what they would cost.
 RESEARCH_SPEND_MOST = 50.0

@@ -274,6 +274,19 @@
    "where": "under Relationships on a contact's card",
    "own_name": true
   },
+  "ct-linkedin": {
+   "at": [
+    ".ct-row .ct-linkedin"
+   ],
+   "name": "Their LinkedIn profile",
+   "say": "Opens this contact's LinkedIn profile in a new tab. Rouh keeps the address once it has read the profile as theirs; it is not written to their iCloud card.",
+   "guide": [
+    "contacts"
+   ],
+   "area": "pages",
+   "where": "among the phone and address rows of a contact's card",
+   "own_name": true
+  },
   "ct-part": {
    "at": [
     ".ct-part > summary"
