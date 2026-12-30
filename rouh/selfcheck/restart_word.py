@@ -18,6 +18,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -73,14 +74,15 @@ asyncio.run(main())
 """
 
 
-def _until(what, most: float, why: str):
+def _until(what, most: float, why):
+    """What `what` answers once it answers something, looked at for `most` seconds; else `why`, asked only then."""
     end = time.monotonic() + most
     while time.monotonic() < end:
         got = what()
         if got:
             return got
         time.sleep(0.2)
-    expect(False, why)
+    expect(False, why() if callable(why) else why)
 
 
 def _status(url: str) -> int:
@@ -147,7 +149,7 @@ def planned_restart_is_told() -> None:
                    # is rehearsed (guard/rouh_guard/updatecheck.py, env): with a data folder of its own the Rouh
                    # started here made another, and answered the page 4401, not signed in.
                    ROUH_SECRET_KEY=str(settings.SECRET_KEY),
-                   ROUH_APP_DIR=str(CODE), ROUH_VENV=sys.prefix, PYTHONDONTWRITEBYTECODE="1", ROUH_FRPC=str(client), ROUH_RELAY="1", ROUH_RELAY_DOMAIN="localhost",
+                   ROUH_APP_DIR=str(CODE), ROUH_VENV=sys.prefix, PYTHONDONTWRITEBYTECODE="1", PYTHONFAULTHANDLER="1", ROUH_FRPC=str(client), ROUH_RELAY="1", ROUH_RELAY_DOMAIN="localhost",
                    ROUH_RELAY_URL="http://127.0.0.1:1/relay/", ROUH_ACME_DIRECTORY="http://127.0.0.1:1/")
         log = Path(d) / "server.log"
         try:
@@ -162,8 +164,26 @@ def planned_restart_is_told() -> None:
                 proc = subprocess.Popen(["sh", str(CODE / "deploy" / "run-server.sh")], cwd=str(CODE), env=env,
                                         stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
             said = data / "relay" / "port"
-            _until(lambda: said.exists() and _status(f"http://127.0.0.1:{port}/healthz") == 200, 180,
-                   "Rouh did not come up with its relay client: " + log.read_text(errors="replace")[-400:])
+
+            def not_up() -> str:
+                """What was missing, and the log as it is when the wait is over."""
+                gone, at = proc.poll(), _status(f"http://127.0.0.1:{port}/healthz")
+                text, stood = log.read_text(errors="replace")[-600:], ""
+                if gone is None:
+                    # Where it stands: PYTHONFAULTHANDLER writes every thread's stack at this signal, the main one last.
+                    os.kill(proc.pid, signal.SIGABRT)
+                    with contextlib.suppress(subprocess.TimeoutExpired):
+                        proc.wait(timeout=10)
+                    main = re.split(r"(?m)^(?:Current thread|Thread) 0x", log.read_text(errors="replace"))[-1]
+                    stood = ", standing at " + " < ".join(
+                        f"{Path(f).name}:{n} {w}" for f, n, w in re.findall(r'File "(.+?)", line (\d+) in (\S+)', main)[:4])
+                # The first 300 characters are what an update that was refused says (guard/rouh_guard/changes.py).
+                return ("Rouh did not come up with its relay client: "
+                        + (f"it ended with {gone}, " if gone is not None else "it runs, ")
+                        + f"/healthz answers {at}, the client " + ("is up" if said.exists() else "never said its port")
+                        + f"{stood}; its log: {text}")
+
+            _until(lambda: said.exists() and _status(f"http://127.0.0.1:{port}/healthz") == 200, 180, not_up)
             way_in = int(said.read_text())
             wait = data / "deploy-wait"
 
