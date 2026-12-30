@@ -497,6 +497,64 @@ asyncio.run(main())
 """
 
 
+#: Two other Rouhs whose update failed at the same change, as rouh.land would answer, through Rouh's own watch:
+#: the answer, the job's start and the notices are stood in for. One sends words where a word of the list belongs.
+_FLEET = """
+import asyncio, json, os, tempfile, time, types
+from rouh import fleet_updates as fu, notices, owner, self_repair as sr
+now = 1800000000.0
+iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+said, started, told, ended = {}, [], [], {}
+def rouh(i, name, version, stuck, update, at):
+    said[i] = {"id": i, "name": name, "version": version, "stuck": stuck, "update": update, "said_at": iso(at), "seen_at": iso(at)}
+async def start(**k):
+    started.append(k)
+    return {"id": f"run{len(started)}"}
+async def notify(**k):
+    told.append(k["title"])
+path = tempfile.mkdtemp() + "/repair.json"
+sr._path, sr.on, sr.hooks.start, notices.notify = (lambda: path), (lambda: True), start, notify
+sr.look_github, sr.look_base, sr.look_jobs = (lambda state, now: []), (lambda: []), (lambda: [])
+sr._someone_on, sr._run_now, owner.say = (lambda p: ""), (lambda i: ended.get(i, ("running", 0, "", 0))), (lambda text, who=None: text)
+fu.ask = lambda watching: {"rouhs": list(said.values()), "releases": [{"number": "1.0.0", "at": iso(now - 90000)}, {"number": "1.1.0", "at": iso(now - 900)}]}
+fu._ours = lambda c: "a published change" if c == "a" * 40 else ""
+who = types.SimpleNamespace(user_id="1", org_id="o")
+fit = {"tried": "1.1.0", "change": "a" * 40, "why": "fit"}
+async def main():
+    rouh("anna01", "Anna", "1.0.0", False, None, now)
+    await sr.tick(who, now)
+    calm = len(started) + len(told)
+    rouh("anna01", "Anna", "1.0.0", True, {**fit, "error": "SECRET-WORDS"}, now)
+    rouh("boris1", "Boris", "1.0.0", True, {**fit, "why": "SECRET-WORDS"}, now)
+    for later in (700, 1400, 2100):
+        await sr.tick(who, now + later)
+    during = [len(started), list(told)]
+    ended["run1"] = ("done", now + 2200, "repaired", 0)
+    for i, name in (("anna01", "Anna"), ("boris1", "Boris")):
+        rouh(i, name, "1.1.0", False, None, now + 2300)
+    for later in (2800, 3500):
+        await sr.tick(who, now + later)
+    brief = started[0]["brief"]
+    print("FLEET " + json.dumps({"calm": calm, "during": during, "end": [len(started), told], "clean": not any(
+        w in brief for w in ("Anna", "Boris", "SECRET")) and "a" * 40 in brief}))
+asyncio.run(main())
+"""
+
+
+@check("jobs.others")
+def jobs_others(s: Stack) -> None:
+    """An update that fails on other people's Rouhs starts one repair job, whose brief names nobody and carries no
+    words from outside, and the owner is told when it starts and when they run the new version (rouh/fleet_updates.py)."""
+    out = s.manage(_FLEET)
+    lines = [x for x in out.splitlines() if x.startswith("FLEET ")]
+    expect(lines, f"the failed updates were not played through: {out[-400:]}")
+    got = json.loads(lines[-1][6:])
+    expect(got["calm"] == 0, f"a Rouh that had only not updated yet raised something: {got}")
+    expect(got["during"][0] == 1 and len(got["during"][1]) == 1, f"not one job and one notice for two Rouhs: {got}")
+    expect(got["clean"], "the job's brief carries a Rouh's name or words from outside")
+    expect(got["end"][0] == 1 and len(got["end"][1]) == 2 and got["end"][1][1].startswith("Repaired"), f"it did not end as repaired, told once: {got}")
+
+
 @check("jobs.repaired")
 def jobs_repaired(s: Stack) -> None:
     """A failing test on main starts one repair job by itself, however many notice it, and the owner is told
