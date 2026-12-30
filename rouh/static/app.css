@@ -8663,26 +8663,32 @@ a.att-name:hover { text-decoration: underline; }
 
 /* The live strip: what Rouh set out to do, and the one tool now running, in one steady place while it answers
    (`liveLineFit`, app/transcript.js; `livePaint`, app/steps.js): the top of the box's own row, under the
-   conversation and over the words to send. Always as tall, so nothing moves as its words change; what it takes, the
-   conversation keeps under its end while it is away (`.live-room`). It is the one sign of work on the screen. */
-:root { --live-h: 46px; }
-@media (max-width: 899px) { :root { --live-h: 62px; } }
+   conversation and over the words to send. Always as tall, so nothing round it moves as its words change; what it
+   takes, the conversation keeps under its end while it is away (`.live-room`). It is the one sign of work on the
+   screen. It reaches from the conversation's edge to the box (`--live-gap` is the room the column or the composer
+   leaves there) and its words stand in the middle, one line or two, so the air over them is the air under them
+   (Petar, 30 December 2026: "there's plenty of space above the first line"). */
+:root { --live-h: 56px; --live-gap: 10px; }
+@media (max-width: 899px) { :root { --live-gap: 8px; } }
+@media (max-width: 640px) { :root { --live-h: 75px; } }
 .live-line {
-  box-sizing: border-box; height: var(--live-h); margin: 0; padding: 0 6px 4px; overflow: hidden;
-  display: flex; flex-direction: column; justify-content: flex-end; font-size: 13.5px; line-height: 19px;
+  box-sizing: border-box; height: var(--live-h); margin: calc(-1 * var(--live-gap)) 0 0; padding: 0 6px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: center; font-size: 13.5px; line-height: 19px;
 }
 .live-line[hidden] { display: none; }
 .live-line p { margin: 0; display: flex; gap: 9px; min-width: 0; }
 .live-line-plan { color: var(--text); }
 .live-line-plan > .dot { margin-top: 6px; }
 .live-line-said { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
-@media (max-width: 899px) { .live-line-said { -webkit-line-clamp: 2; } }
-.live-line-tool { height: 19px; padding-left: 16px; font-size: 12.5px; color: var(--dim); visibility: hidden; }
-.live-line.has-tool .live-line-tool { visibility: visible; }
+@media (max-width: 640px) { .live-line-said { -webkit-line-clamp: 2; } }
+.live-line p { flex: none; }
+.live-line-tool { height: 0; padding-left: 16px; font-size: 12.5px; color: var(--dim); visibility: hidden; transition: height 160ms ease; }
+.live-line.has-tool .live-line-tool { height: 19px; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .live-line-tool { transition: none; } }
 .live-line-tool-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-line.waits .dot { animation: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.transcript.live-room::after { content: ""; height: calc(var(--live-h) - 12px); }
+.transcript.live-room::after { content: ""; height: calc((var(--live-h) - var(--live-gap)) / var(--chat-zoom, 1) - 12px); }
 .panel-transcript > .transcript .turn-body.dots { display: none; }
 
 /* Whenever the reader has scrolled up from the end of the conversation. */
@@ -13227,6 +13233,8 @@ html.pointing, html.pointing * { cursor: crosshair !important; }
 .col-chat[data-chat="page"] .ask-again { display: none; }
 
 /* Chat text size (`rouh/first_week.py`, text_size): the chat's messages and its box, bigger. */
+html.fw-ts-bigger { --chat-zoom: 1.15; }
+html.fw-ts-biggest { --chat-zoom: 1.3; }
 html.fw-ts-bigger #transcript, html.fw-ts-bigger #input { zoom: 1.15; }
 html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
 .fw-size-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
@@ -13317,6 +13325,11 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
   .cc-edge { --cc-at: -10px; --cc-side: -11px; --cc-round: 0px; }
   /* Clear of the orb and its day's cost at the left: Shorten drops to a second row, at the right. */
   .cc-pop { max-width: 216px; }
+  /* While Rouh answers, the live strip is between that border and the box: the line goes up with the border, never
+     through the strip's words, and the strip's middle is counted from under it. */
+  .composer:has(#liveLine:not([hidden])) .cc-edge { --cc-at: calc(-2px - var(--live-h)); }
+  .composer:has(#ccLine:not([hidden])):not(:has(#cosBar, #cosLate, #attachRow:not([hidden]), #pageAbout:not([hidden]), #dictationNote:not([hidden]))) .live-line {
+    padding-top: 3px; }
   /* With an attachment or a quoted passage over the box, the line stays on the box's own edge. */
   .composer:has(#cosBar, #cosLate, #attachRow:not([hidden]), #pageAbout:not([hidden]), #dictationNote:not([hidden])) .cc-edge {
     --cc-at: -1px; --cc-side: var(--cc-straight); --cc-round: 3px; }
@@ -14399,6 +14412,8 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 
 /* The Chrome tabs paired with this chat (app/composer_extras.js), a quiet line over the box. */
 .browser-pairs { display: grid; gap: 2px; margin: 0 0 6px; padding: 0 4px; }
+/* `display` outranks the browser's own `[hidden]`: with no tab paired it still kept room over the message box. */
+.browser-pairs[hidden] { display: none; }
 .browser-pairs .bp-row { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--dim); min-width: 0; }
 .browser-pairs .bp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .browser-pairs .bp-words { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; padding: 4px 0; }
@@ -15678,7 +15693,6 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
   }
   html.kb-up .col-chat.stripped #forkLeft > * { left: var(--sb-pad); transform: translateX(calc(-100% - var(--sb-pad))); }
   html.kb-up .col-chat.stripped #forkRight > * { right: var(--sb-pad); transform: translateX(calc(100% + var(--sb-pad))); }
-  html.kb-up .live-line { margin-bottom: 4px; }
 }
 @media (max-width: 899px) and (any-pointer: coarse) {
   /* An iPhone slides the whole window down to lift a pressed field over the keyboard, and the title with it,
