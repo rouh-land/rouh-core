@@ -39,7 +39,7 @@
 
   var API = '/api/genes/pool';
   var P = { data: null, said: '', busy: false, error: '', at: '', q: '', words: '', open: '',
-            out: null, one: null, show: '', oq: '', editing: 0, sure: '', about: {} };
+            out: null, one: null, genes: null, family: null, show: '', oq: '', editing: 0, sure: '', about: {} };
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -73,6 +73,11 @@
     if (sub === 'pool/find') { return Promise.resolve(); }
     var one = /^pool\/outgoing\/(\d+)$/.exec(sub);
     var wants = [get(API).then(function (j) { if (fresh() && j) { P.data = j; } })];
+    if (sub === 'pool/incoming') { wants.push(get(genesAt(0)).then(function (j) { if (fresh() && j) { P.genes = j; } })); }
+    if (/^pool\/[0-9a-f]+$/.test(sub)) {
+      if (P.family && P.family.asked !== sub) { P.family = null; }
+      wants.push(get(API + '/genes/' + sub.slice(5)).then(function (j) { if (fresh() && j) { j.asked = sub; P.family = j; } }));
+    }
     if (sub === 'pool/outgoing') { wants.push(get(API + '/out').then(function (j) { if (fresh() && j) { P.out = j; } })); }
     if (one) {
       wants.push(get(API + '/out/' + one[1]).then(function (j) { if (fresh() && j) { P.one = j; } }, function (err) {
@@ -83,6 +88,8 @@
       if (fresh()) { P.error = String((err && err.message) || err); }
     });
   }
+
+  function genesAt(from) { return API + '/genes?from=' + from + '&q=' + encodeURIComponent(P.q); }
 
   function get(path) {
     return fetch(path, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
@@ -136,8 +143,11 @@
     said(wrap);
     drawStanding(wrap, j);
     drawUsage(wrap, j, ctx);
-    var r = j.review || { review: 0, approved: 0, sent: 0 };
-    var outBits = [];
+    // `again` while Rouh counts them behind the page (`genepool_kept.review_counts`): the last numbers stand
+    // meanwhile, or none the first time, and the page asks again.
+    var r = j.review || {};
+    var outBits = r.again && r.review == null ? ['Counting your genes…'] : [];
+    if (r.again) { countAgain(wrap, j, ctx); }
     if (r.review) { outBits.push(r.review + ' to review'); }
     if (r.approved) { outBits.push(r.approved + ' approved'); }
     if (r.sent) { outBits.push(r.sent + ' in the ' + j.name); }
@@ -154,6 +164,20 @@
     ways.appendChild(wayCard('Incoming genes', 'Genes of other Rouhs, into yours', (j.incoming_names || {})[j.incoming] || 'Manual',
       (j.incomings || {})[j.incoming] || '', inBits.join(' · '), '/evolution/pool/incoming', function () { ctx.go('pool/incoming'); }));
     wrap.appendChild(ways);
+  }
+
+  /* The counts asked for again until they are settled, and the page drawn again only when one moved. */
+  function countAgain(wrap, j, ctx) {
+    setTimeout(function () {
+      if (!wrap.isConnected || P.data !== j) { return; }
+      get(API).then(function (got) {
+        if (!got || !wrap.isConnected || P.data !== j) { return; }
+        var was = j.review, now = got.review;
+        j.review = now;
+        if (['review', 'approved', 'sent'].some(function (k) { return was[k] !== now[k]; })) { ctx.redraw(); }
+        else if (now.again) { countAgain(wrap, j, ctx); }
+      }, function () { /* the numbers on the page stand */ });
+    }, 3000);
   }
 
   /* The one question about what leaves on its own (185-07, item 11): the daily usage bands go to the
@@ -228,7 +252,7 @@
     var lg = el('legend', null, s.legend);
     box.appendChild(lg);
     if (s.about) {
-      var info = button('tc-info', 'i');
+      var info = button('tc-info pool-info', 'i');
       info.setAttribute('aria-expanded', 'false');
       info.setAttribute('aria-label', s.aboutLabel);
       var about = el('div', 'pool-about');
@@ -603,31 +627,28 @@
     var top = el('p', 'glog-meta');
     top.appendChild(document.createTextNode(m.catalogue_words ? 'The ' + j.name + '’s genes, as read ' + m.catalogue_words + ' ' : ''));
     if (j.admin) {
-      var again = button('ctl small', 'Read it again');
+      var again = button('ctl small pool-again', 'Read it again');
       again.addEventListener('click', function () { act(ctx, API + '/refresh', {}); });
       top.appendChild(again);
     }
     wrap.appendChild(top);
     if (m.error) { wrap.appendChild(el('p', 'evo-error', m.error)); }
-    drawMatches(wrap, j, ctx);
-    drawBrowse(wrap, j, ctx);
+    var g = P.genes;
+    if (!g) { wrap.appendChild(el('p', 'evo-loading', 'Reading the genes…')); return; }
+    drawMatches(wrap, j, g.matches || { picks: [] }, ctx);
+    drawBrowse(wrap, j, g, ctx);
     drawInstalled(wrap, j, ctx);
-    drawNewer(wrap, j, ctx);
+    drawNewer(wrap, j, g.newer || [], ctx);
   }
 
-  function familyOf(j, id) {
-    for (var i = 0; i < j.families.length; i++) { if (j.families[i].id === id) { return j.families[i]; } }
-    return null;
-  }
   function nodeOf(f, id) {
     for (var i = 0; f && i < f.nodes.length; i++) { if (f.nodes[i].id === id) { return f.nodes[i]; } }
     return null;
   }
 
-  function drawMatches(wrap, j, ctx) {
+  function drawMatches(wrap, j, m, ctx) {
     var box = el('section', 'glog-sec');
     box.appendChild(el('h4', 'glog-sec-h', 'For you'));
-    var m = j.matches || {};
     var form = el('form', 'pool-ask');
     var words = el('input', 'evo-find');
     words.id = 'poolWords';
@@ -636,7 +657,7 @@
     words.value = P.words || m.words || '';
     words.addEventListener('input', function () { P.words = words.value; });
     form.appendChild(words);
-    var find = button('ctl small primary', P.busy ? 'Picking…' : (m.picks.length ? 'Pick again' : 'Find genes for me'));
+    var find = button('ctl small primary pool-find', P.busy ? 'Picking…' : (m.picks.length ? 'Pick again' : 'Find genes for me'));
     find.type = 'submit';
     find.disabled = P.busy;
     form.appendChild(find);
@@ -649,20 +670,18 @@
     }
     var ul = el('ul', 'pool-picks');
     m.picks.forEach(function (p) {
-      var f = familyOf(j, p.family), n = nodeOf(f, p.node);
-      if (!f) { return; }
       var li = el('li', 'pool-pick');
       var head = el('div', 'evo-row-top');
-      head.appendChild(el('span', 'evo-row-name', n ? n.name : f.name));
-      if (n && n.relation !== 'root') { head.appendChild(chip(n.relation === 'sub' ? 'a sub-gene of ' + f.name : n.relation === 'version' ? 'another Rouh’s version of ' + f.name : 'a fork of ' + f.name, 'evo-quiet')); }
+      head.appendChild(el('span', 'evo-row-name', p.node_name || p.family_name));
+      if (p.relation !== 'root') { head.appendChild(chip(p.relation === 'sub' ? 'a sub-gene of ' + p.family_name : p.relation === 'version' ? 'another Rouh’s version of ' + p.family_name : 'a fork of ' + p.family_name, 'evo-quiet')); }
       head.appendChild(chip('fits ' + p.fit + ' of 5', 'evo-quiet'));
       li.appendChild(head);
-      if (n && n.sentence) { li.appendChild(el('p', 'evo-row-said', n.sentence)); }
+      if (p.sentence) { li.appendChild(el('p', 'evo-row-said', p.sentence)); }
       li.appendChild(el('p', 'pool-why', 'Why: ' + p.why));
       if (p.fork) { li.appendChild(el('p', 'pool-fork-idea', 'Made different for you: ' + p.fork)); }
       var acts = el('div', 'evo-acts');
       var open = button('ctl small', 'Open');
-      open.addEventListener('click', function () { P.open = p.fork ? 'fork:' + p.node + ':' + p.fork : ''; ctx.go('pool/' + f.id); });
+      open.addEventListener('click', function () { P.open = p.fork ? 'fork:' + p.node + ':' + p.fork : ''; ctx.go('pool/' + p.family); });
       acts.appendChild(open);
       li.appendChild(acts);
       ul.appendChild(li);
@@ -672,9 +691,11 @@
     wrap.appendChild(box);
   }
 
-  function drawBrowse(wrap, j, ctx) {
+  /* The Pool's genes, forty at a time (`genes_page`): the search is the server's, so what is typed is
+     looked for in all of them and not only in those on the screen. */
+  function drawBrowse(wrap, j, g, ctx) {
     var box = el('section', 'glog-sec');
-    box.appendChild(el('h4', 'glog-sec-h', 'Every gene · ' + j.families.length));
+    box.appendChild(el('h4', 'glog-sec-h', 'Every gene · ' + g.total));
     var find = el('input', 'evo-find');
     find.type = 'search';
     find.placeholder = 'Find a gene';
@@ -682,36 +703,72 @@
     find.value = P.q;
     box.appendChild(find);
     var ul = el('ul', 'evo-list pool-families');
+    var more = button('ctl small pool-more', 'Show more');
+    var note = el('p', 'evo-hint pool-more-said');
+    note.setAttribute('role', 'status');
+    var end = el('div', 'evo-acts');
+    var timer = 0, asked = 0;
+    function row(f) {
+      var s = f.signals || {};
+      var li = el('li', 'evo-row');
+      var b = button('evo-row-btn');
+      var top = el('span', 'evo-row-top');
+      top.appendChild(el('span', 'evo-row-name', f.name));
+      if (f.mine) { top.appendChild(chip('Yours', 'glog-shared')); }
+      if (f.here) { top.appendChild(chip('Installed here', 'glog-origin-pool')); }
+      if (f.in_code) { top.appendChild(chip(IN_CODE, 'glog-origin-pool pool-in-code')); }
+      if (f.newer) { top.appendChild(chip(f.newer + ' has a newer version', 'glog-shared')); }
+      if (f.nodes > 1) { top.appendChild(chip(f.nodes + ' in its family', 'evo-quiet')); }
+      b.appendChild(top);
+      if (f.sentence) { b.appendChild(el('span', 'evo-row-said', f.sentence)); }
+      b.appendChild(el('span', 'evo-row-sub', 'Given by ' + f.giver + ' · score ' + s.score + ' · ' +
+        (s.installs || 0) + (s.installs === 1 ? ' install' : ' installs') + ' · ' + (s.thanks || 0) + ' thanks'));
+      b.addEventListener('click', function () { ctx.go('pool/' + f.id); });
+      li.appendChild(b);
+      return li;
+    }
     function fill() {
       ul.textContent = '';
-      var q = P.q.toLowerCase();
-      j.families.filter(function (f) {
-        return !q || f.nodes.some(function (n) { return (n.name + ' ' + n.sentence + ' ' + n.giver).toLowerCase().indexOf(q) >= 0; });
-      }).forEach(function (f) {
-        var root = f.nodes[0] || {};
-        var s = root.signals || {};
-        var li = el('li', 'evo-row');
-        var b = button('evo-row-btn');
-        var top = el('span', 'evo-row-top');
-        top.appendChild(el('span', 'evo-row-name', f.name));
-        if (f.nodes.some(function (n) { return n.mine; })) { top.appendChild(chip('Yours', 'glog-shared')); }
-        if (f.nodes.some(function (n) { return n.here; })) { top.appendChild(chip('Installed here', 'glog-origin-pool')); }
-        if (f.in_code) { top.appendChild(chip(IN_CODE, 'glog-origin-pool pool-in-code')); }
-        if (f.newer) { top.appendChild(chip(f.newer.giver + ' has a newer version', 'glog-shared')); }
-        if (f.nodes.length > 1) { top.appendChild(chip(f.nodes.length + ' in its family', 'evo-quiet')); }
-        b.appendChild(top);
-        if (root.sentence) { b.appendChild(el('span', 'evo-row-said', root.sentence)); }
-        b.appendChild(el('span', 'evo-row-sub', 'Given by ' + root.giver + ' · score ' + s.score + ' · ' +
-          (s.installs || 0) + (s.installs === 1 ? ' install' : ' installs') + ' · ' + (s.thanks || 0) + ' thanks'));
-        b.addEventListener('click', function () { ctx.go('pool/' + f.id); });
-        li.appendChild(b);
-        ul.appendChild(li);
-      });
-      if (!ul.childNodes.length) { ul.appendChild(el('li', 'glog-none', j.families.length ? 'No gene has those words.' : 'No gene has been given yet.')); }
+      g.rows.forEach(function (f) { ul.appendChild(row(f)); });
+      if (!g.rows.length) { ul.appendChild(el('li', 'glog-none', g.total ? 'No gene has those words.' : 'No gene has been given yet.')); }
+      foot();
     }
-    find.addEventListener('input', function () { P.q = find.value; fill(); });
+    function foot() {
+      more.hidden = g.next == null;
+      note.textContent = g.next == null ? '' : g.rows.length + ' of ' + g.found;
+      end.hidden = g.next == null;
+    }
+    function failed(err) { end.hidden = false; note.textContent = String((err && err.message) || err); }
+    function look() {
+      var mine = ++asked;
+      get(genesAt(0)).then(function (got) {
+        if (!got || mine !== asked) { return; }
+        P.genes = g = got;
+        fill();
+      }, failed);
+    }
+    find.addEventListener('input', function () {
+      P.q = find.value;
+      clearTimeout(timer);
+      timer = setTimeout(look, 200);
+    });
+    more.addEventListener('click', function () {
+      var mine = ++asked, had = g;
+      more.disabled = true;
+      get(genesAt(g.next)).then(function (got) {
+        more.disabled = false;
+        if (!got || mine !== asked || g !== had) { return; }
+        // Kept on what was read, so a redraw shows as many as the person had opened.
+        got.rows.forEach(function (f) { g.rows.push(f); ul.appendChild(row(f)); });
+        g.next = got.next;
+        foot();
+      }, function (err) { more.disabled = false; failed(err); });
+    });
+    end.appendChild(more);
+    end.appendChild(note);
     fill();
     box.appendChild(ul);
+    box.appendChild(end);
     wrap.appendChild(box);
   }
 
@@ -761,12 +818,18 @@
     wrap.appendChild(box);
   }
 
-  function drawNewer(wrap, j, ctx) {
-    if (!j.newer || !j.newer.length) { return; }
+  function drawNewer(wrap, j, newer, ctx) {
+    if (!newer.length) { return; }
     var box = el('section', 'glog-sec');
-    box.appendChild(el('h4', 'glog-sec-h', 'Newer in the ' + j.name + ' · ' + j.newer.length));
+    box.appendChild(el('h4', 'glog-sec-h', 'Newer in the ' + j.name + ' · ' + newer.length));
     var ul = el('ul', 'evo-list');
-    j.newer.forEach(function (g) {
+    var shown = 0, more = button('ctl small pool-more', 'Show more');
+    function next() {
+      newer.slice(shown, shown + 40).forEach(row);
+      shown += 40;
+      more.hidden = shown >= newer.length;
+    }
+    function row(g) {
       var li = el('li', 'evo-row');
       var b = link('', '/evolution/pool/' + g.family, 'evo-row-btn', function () { ctx.go('pool/' + g.family); });
       var top = el('span', 'evo-row-top');
@@ -777,8 +840,11 @@
       b.appendChild(el('span', 'evo-row-sub', 'In your Rouh’s code · nothing is installed'));
       li.appendChild(b);
       ul.appendChild(li);
-    });
+    }
+    more.addEventListener('click', next);
+    next();
     box.appendChild(ul);
+    if (!more.hidden) { box.appendChild(more); }
     wrap.appendChild(box);
   }
 
@@ -791,7 +857,9 @@
   function drawFamily(wrap, id, ctx) {
     var j = P.data;
     wrap.appendChild(backLink(ctx));
-    var f = j.joined ? familyOf(j, id) : null;
+    var got = P.family;
+    if (!got) { wrap.appendChild(el('p', 'evo-loading', 'Reading the gene…')); return; }
+    var f = got.family;
     if (!f) {
       wrap.appendChild(el('p', 'evo-error', j.incoming === 'off' ? 'Incoming genes are Off: the ' + j.name + '’s genes are not shown.'
         : j.joined ? 'That gene is not in the ' + j.name + ' any more.' : 'This Rouh is not in the ' + j.name + ' yet.'));
@@ -800,7 +868,7 @@
     if (ctx.host.moved) { ctx.host.moved('pool', f.id, f.name); }
     wrap.appendChild(el('h4', 'evo-gene-name', f.name));
     wrap.appendChild(el('p', 'evo-hint', 'One gene’s family: the gene, the sub-genes its giver grew, and the forks other Rouhs made different. ' +
-      'Averages are shown only from ' + (j.at_least || 5) + ' Rouhs, and only ever relative.'));
+      'Averages are shown only from ' + (got.at_least || 5) + ' Rouhs, and only ever relative.'));
     said(wrap);
     var byParent = {};
     f.nodes.forEach(function (n) { var k = n.parent && nodeOf(f, n.parent) ? n.parent : ''; (byParent[k] = byParent[k] || []).push(n); });
@@ -810,7 +878,7 @@
     wrap.appendChild(ul);
   }
 
-  function signalsText(s, atLeast) {
+  function signalsText(s) {
     var bits = ['score ' + s.score + ' of 100' + (s.enough ? '' : ', from ' + s.reports + ' report' + (s.reports === 1 ? '' : 's') + ': too few to say much')];
     bits.push((s.installs || 0) + (s.installs === 1 ? ' install' : ' installs'));
     if (s.still_on_30 != null) { bits.push(Math.round(s.still_on_30 * 100) + '% still on after 30 days'); }
@@ -840,7 +908,7 @@
      ['Tables', (t.tables || []).join(', ')], ['Scheduled work', (t.jobs || []).join(', ')], ['How to remove it', c.remove]
     ].forEach(function (r) { if (r[1]) { dl.appendChild(el('dt', null, r[0])); dl.appendChild(el('dd', null, r[1])); } });
     card.appendChild(dl);
-    card.appendChild(el('p', 'pool-signals', signalsText(n.signals || {}, j.at_least)));
+    card.appendChild(el('p', 'pool-signals', signalsText(n.signals || {})));
     if (f.newer && f.newer.node === n.id) {
       card.appendChild(el('p', 'evo-hint pool-newer', 'Newer than the one in your Rouh’s code. Nothing is installed: your Rouh keeps its own until its code changes.'));
     }

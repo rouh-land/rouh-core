@@ -9,7 +9,7 @@ import json
 import logging
 
 from .genepool_bodies import identity
-from .genepool_wire import NAME, Refused, _admin, _cut, _fail, _m, _now, call, membership
+from .genepool_wire import NAME, Refused, _admin, _cut, _fail, _m, _now, call, lean_membership, membership
 
 log = logging.getLogger("rouh.genepool")
 
@@ -26,8 +26,7 @@ INCOMING_NAMES = {"manual": "Manual", "off": "Off"}
 
 
 def incoming(org: str) -> str:
-    mem = membership(org)
-    value = getattr(mem, "incoming_mode", "") or "manual"
+    value = getattr(lean_membership(org), "incoming_mode", "") or "manual"
     return value if value in INCOMING else "manual"
 
 
@@ -135,19 +134,26 @@ def _updated(nd: dict) -> float:
         return 0.0
 
 
-def newer_in_pool(root, f: dict) -> dict | None:
+def contract_key_of(nd: dict) -> str:
+    """A Pool node's contract as `_contract_key` has it: kept with the node on the shelf (`rouh/genepool_kept.py`)."""
+    return nd.get("_key") or _contract_key(nd.get("contract"))
+
+
+def newer_in_pool(root, f: dict, have: set | None = None) -> dict | None:
     """The version another Rouh gave of a gene this Rouh has from its code, when it is newer than
-    this Rouh's and says something none of its versions says. Only told, never installed."""
+    this Rouh's and says something none of its versions says. Only told, never installed. `have` is
+    this gene's own contracts by `_contract_key`, when the caller has read them for many genes at once."""
     theirs = _theirs(f)
     if not theirs:
         return None
     nd = max(theirs, key=_updated)
     if _updated(nd) <= (root.changed_at or root.made_at or 0):
         return None
-    # bounded: one gene's family, itself and the sub-genes it grew
-    have = {_contract_key(x.contract) for x in _m().GeneLogGene.objects.filter(org_id=root.org_id, root_id=root.id)}
-    have.add(_contract_key(root.contract))
-    if _contract_key(nd.get("contract")) in have and int(nd.get("revisions") or 0) <= (root.revisions or 0):
+    if have is None:
+        # bounded: one gene's family, itself and the sub-genes it grew
+        have = {_contract_key(x.contract) for x in _m().GeneLogGene.objects.filter(org_id=root.org_id, root_id=root.id)}
+        have.add(_contract_key(root.contract))
+    if contract_key_of(nd) in have and int(nd.get("revisions") or 0) <= (root.revisions or 0):
         return None
     return {"node": nd.get("id"), "giver": nd.get("giver") or "another Rouh", "name": nd.get("name"),
             "sentence": nd.get("sentence") or "", "revisions": int(nd.get("revisions") or 0)}
@@ -219,7 +225,13 @@ def refresh(org: str) -> dict:
         _fail(mem, str(exc))
         raise
     new = {} if got is None else {"catalogue": got}
-    _m().PoolMembership.objects.filter(id=mem.id).update(catalogue_at=_now(), error="", updated_at=_now(), **new)
+    at = _now()
+    _m().PoolMembership.objects.filter(id=mem.id).update(catalogue_at=at, error="", updated_at=at, **new)
+    from . import genepool_kept
+
+    # What the pages list of it is made here, where nobody waits for it.
+    mem.catalogue_at = at
+    genepool_kept.put_shelf(mem, got or mem.catalogue or {})
     return got or mem.catalogue
 
 

@@ -565,6 +565,8 @@ urlpatterns = [
     path("api/genes/log/<int:gene_id>/share", genepool_web.share),
     path("api/genes/log/<int:gene_id>/allow", genepool_web.allow),
     path("api/genes/pool", genepool_web.page),
+    path("api/genes/pool/genes", genepool_web.genes),
+    path("api/genes/pool/genes/<str:family>", genepool_web.genes),
     path("api/genes/pool/refresh", genepool_web.refresh),
     path("api/genes/pool/match", genepool_web.match),
     path("api/genes/pool/install", genepool_web.install),

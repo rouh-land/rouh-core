@@ -60,6 +60,12 @@ def membership(org: str):
     return _m().PoolMembership.objects.filter(org_id=org).first()
 
 
+def lean_membership(org: str):
+    """The membership without the Pool's catalogue, which is some 20 MB and takes a third of a second
+    to read: for whoever asks only for a setting or where this Rouh stands."""
+    return _m().PoolMembership.objects.filter(org_id=org).defer("catalogue").first()
+
+
 def _box():
     from .config import config
     from .encryption import SecretBox

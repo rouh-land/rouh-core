@@ -23879,6 +23879,74 @@
     "line": "Let runs use the Mac Rouh runs on"
    }
   },
+  "d-pool-again": {
+   "at": [
+    "#evolutionBody .pool-again"
+   ],
+   "name": "Read the Pool's genes again",
+   "say": "Fetches the Gene Pool's list of genes now. Your Rouh does it by itself about once an hour; press it when you are waiting for a gene somebody just gave. Nothing is installed.",
+   "guide": [
+    "evolution#Shared abilities"
+   ],
+   "line": "Fetches the Pool's list now",
+   "area": "pages",
+   "where": "on the Gene Pool page",
+   "first": {
+    "say": "Fetches the Gene Pool's list of genes now. Your Rouh does it by itself about once an hour; press it when you are waiting for a gene somebody just gave. Nothing is installed.",
+    "line": "Fetches the Pool's list now"
+   }
+  },
+  "d-pool-find": {
+   "at": [
+    "#evolutionBody .pool-find"
+   ],
+   "name": "Find genes for me",
+   "say": "Asks a model to pick up to five of the Pool's genes that fit how you use your Rouh, with why. It reads which abilities you use and how much, never a chat, and the words you typed beside it. It costs one model call; nothing is installed.",
+   "guide": [
+    "evolution#Shared abilities"
+   ],
+   "line": "A model picks genes that fit you",
+   "area": "pages",
+   "where": "on the Gene Pool page",
+   "first": {
+    "say": "Asks a model to pick up to five of the Pool's genes that fit how you use your Rouh, with why. It reads which abilities you use and how much, never a chat, and the words you typed beside it. It costs one model call; nothing is installed.",
+    "line": "A model picks genes that fit you"
+   }
+  },
+  "d-pool-info": {
+   "at": [
+    "#evolutionBody .pool-info"
+   ],
+   "name": "What this setting does and does not do",
+   "say": "Opens or closes a few lines under the setting: what leaves your Rouh, or why nothing comes in by itself. It changes nothing.",
+   "guide": [
+    "evolution#Shared abilities"
+   ],
+   "line": "What leaves, and why nothing enters by itself",
+   "area": "pages",
+   "where": "on the Gene Pool page",
+   "first": {
+    "say": "Opens or closes a few lines under the setting: what leaves your Rouh, or why nothing comes in by itself. It changes nothing.",
+    "line": "What leaves, and why nothing enters by itself"
+   }
+  },
+  "d-pool-more": {
+   "at": [
+    "#evolutionBody .pool-more"
+   ],
+   "name": "Show more of the Pool's genes",
+   "say": "Adds the next forty genes under the ones already listed. The line beside it says how many you see of how many there are. To find one by a word instead, type it in the search above: that looks through all of them, not only those shown.",
+   "guide": [
+    "evolution#Shared abilities"
+   ],
+   "line": "Lists the next forty genes",
+   "area": "pages",
+   "where": "on the Gene Pool page, Incoming genes",
+   "first": {
+    "say": "Adds the next forty genes under the ones already listed. To find one by a word, type it in the search above: that looks through all of them.",
+    "line": "Lists the next forty genes"
+   }
+  },
   "d-pool-usage": {
    "at": [
     "#evolutionBody .pool-usage-line > button",

@@ -87,11 +87,12 @@ administrators join, approve, install, update and thank. The switch `gene_pool` 
 gene sends (`genepool_bodies.py`) and the checks on it (`genepool_checks.py`), the review list and the
 sending (`genepool_review.py`), the Pool's catalogue, what may come in and the matches
 (`genepool_matching.py`), installing and updating (`genepool_installing.py`), the nightly feature run's
-installs (`genepool_nightly.py`), the month's report (`genepool_report.py`) and what the page reads
-(`genepool_page.py`).
+installs (`genepool_nightly.py`), the month's report (`genepool_report.py`), what the pages read
+(`genepool_page.py`) and what is kept so they read it at once (`genepool_kept.py`).
 """
 from __future__ import annotations
 
+from . import genepool_kept
 from .genepool_bodies import _people_re, body_sha, people  # noqa: F401 - named here for the rest
 from .genepool_checks import (  # noqa: F401 - named here for the rest
     EMAIL, IBAN, IP, OPEN_DOMAINS, PATH, PHONE, SECRETS, _mask, checks)
@@ -100,7 +101,7 @@ from .genepool_joining import join, join_at_birth  # noqa: F401 - named here for
 from .genepool_matching import (  # noqa: F401 - named here for the rest
     INCOMING, INCOMING_NAMES, _here, incoming, match, refresh, set_incoming)
 from .genepool_nightly import night_brief, night_pool  # noqa: F401 - named here for the rest
-from .genepool_page import public  # noqa: F401 - named here for the rest
+from .genepool_page import gene_family, genes_page, public  # noqa: F401 - named here for the rest
 from .genepool_report import report, set_usage  # noqa: F401 - named here for the rest
 from .genepool_review import (  # noqa: F401 - named here for the rest
     MODE_NAMES, MODES, allow, approve, decline, edit, mode, propose, review_list, review_one, set_mode, share, sync)
@@ -120,6 +121,14 @@ def tick(owner) -> dict:
     the outgoing setting's proposals, approved genes kept in sync, the catalogue read hourly, the
     month's report sent daily. Nothing at all is sent before this Rouh joins, and joining exchanges
     no gene."""
+    try:
+        return _tick(owner)
+    finally:
+        # Whatever the beat changed or found, the pages have it ready.
+        genepool_kept.warm(str(owner.org_id))
+
+
+def _tick(owner) -> dict:
     org = str(owner.org_id)
     out = {}
     if on(org):

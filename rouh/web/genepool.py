@@ -1,8 +1,11 @@
 """The Gene Pool over the web (`rouh/genepool.py`, `genepoolpage.js`), and choosing a gene of the log
 for it.
 
-    GET  /api/genes/pool                   the membership, the catalogue, this person's matches, what
-                                           this Rouh gave and installed
+    GET  /api/genes/pool                   the membership, the two settings, what waits in three numbers
+                                           (`again` while they are counted) and what this Rouh installed
+    GET  /api/genes/pool/genes             ?q=&from=: the Pool's genes, forty at a time; the first page
+                                           also has this person's matches and what is newer there
+    GET  /api/genes/pool/genes/<id>        one of them whole: its family, every node with its contract
     POST /api/genes/pool/refresh           read the catalogue again
     POST /api/genes/pool/match             {words?}: the model's picks for this person
     POST /api/genes/pool/install           {node, how: as_is|fork, words?, confirm}
@@ -49,6 +52,22 @@ async def page(request: HttpRequest):
     if request.method not in ("GET", "HEAD"):
         return HttpResponseNotAllowed(["GET"])
     return answer(await sync_to_async(genepool.public)(me), headers=NO_STORE)
+
+
+async def genes(request: HttpRequest, family: str = ""):
+    """The Pool's genes, forty at a time (`q` the words looked for, `from` where the page starts), or
+    one of them whole."""
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in to Rouh first.", 401)
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET"])
+    if family:
+        return answer(await sync_to_async(genepool.gene_family)(me, family), headers=NO_STORE)
+    start = request.GET.get("from", "")
+    return answer(await sync_to_async(genepool.genes_page)(me, request.GET.get("q", "")[:200],
+                                                           int(start) if start.isdecimal() and len(start) < 8 else 0),
+                  headers=NO_STORE)
 
 
 async def _post(request: HttpRequest, act):
@@ -173,5 +192,5 @@ async def allow(request: HttpRequest, gene_id: int):
     return await _post(request, act)
 
 
-__all__ = ["allow", "approve", "decline", "edit", "incoming", "install", "match", "mode", "out", "page",
+__all__ = ["allow", "approve", "decline", "edit", "genes", "incoming", "install", "match", "mode", "out", "page",
            "refresh", "share", "thanks", "update"]

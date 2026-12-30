@@ -76,25 +76,35 @@ def scrub(text: str, names_re) -> str:
     return text
 
 
-def _unnamed(text, names_re) -> str:
-    """Words that leave for the Pool with the owner said as "the owner" and anyone else as ‹someone›,
-    and the old name of the owner's tool (notify_petar) as its name now."""
-    text = str(text or "").replace("notify_petar", "notify_owner")
+def owner_names() -> list[str]:
+    """The owner's names as they are taken out of what leaves (`_unnamed`), the whole name first."""
     try:
         from . import owner as owner_mod
 
         found = owner_mod.resolve(None)
-        mine = [x for x in ((found.full_name, found.name) if found is not None else ()) if x and len(x) >= 3]
-    except Exception:  # noqa: BLE001 - the people's names below still go
-        mine = []
-    for x in mine:
+        return [x for x in ((found.full_name, found.name) if found is not None else ()) if x and len(x) >= 3]
+    except Exception:  # noqa: BLE001 - the people's names still go (`scrub`)
+        return []
+
+
+def _unnamed(text, names_re, mine: list[str] | None = None) -> str:
+    """Words that leave for the Pool with the owner said as "the owner" and anyone else as ‹someone›,
+    and the old name of the owner's tool (notify_petar) as its name now. `mine` is `owner_names()`
+    when the caller has read it already, for many bodies at once."""
+    text = str(text or "").replace("notify_petar", "notify_owner")
+    for x in owner_names() if mine is None else mine:
         text = re.sub(r"(?<![\w‹])" + re.escape(x) + r"(?![\w›])", "the owner", text)
     return scrub(text, names_re) if names_re is not None else text
 
 
-def brief_of(n, root, family, names_re=None) -> str:
+#: How many of a gene's newest versions its brief names.
+BRIEF_REVISIONS = 12
+
+
+def brief_of(n, root, family, names_re=None, revs: list | None = None) -> str:
     """What a Rouh that installs it is handed: the gene in its giver's words and contract, and what
-    was built on it, with people taken out of the notes. Never a chat, a message, code or anything private."""
+    was built on it, with people taken out of the notes. Never a chat, a message, code or anything private.
+    `revs` is what was built on it, newest first, when the caller has read it already."""
     c = n.contract or {}
     t = c.get("touches") or {}
     lines = [f"{n.name}: {n.sentence or c.get('what', '')}", f"Where it appears: {c.get('where') or 'not said'}"]
@@ -105,24 +115,29 @@ def brief_of(n, root, family, names_re=None) -> str:
     lines.append(f"How to remove it: {c.get('remove') or 'not said'}")
     if n.uses:
         lines.append("What counts as using it: " + json.dumps(n.uses, ensure_ascii=False))
-    revs = list(_m().GeneLogEvent.objects.filter(org_id=n.org_id, gene_id=n.id, kind="revision")
-                .order_by("-at").values_list("detail", flat=True)[:12])
+    if revs is None:
+        # Its family named too: that is what the events are indexed by, and without it each gene's
+        # question read the whole history, 28 ms a time on 218,000 events (30 December 2026).
+        revs = list(_m().GeneLogEvent.objects.filter(org_id=n.org_id, root_id=n.root_id or n.id, gene_id=n.id,
+                                                     kind="revision")
+                    .order_by("-at", "-id").values_list("detail", flat=True)[:BRIEF_REVISIONS])
     if revs:
         lines.append("What its giver built on it, newest first: "
                      + " | ".join(scrub(_cut(r, 160), names_re) for r in revs))
     return "\n".join(lines)[:4000]
 
 
-def body(n, root, family, names_re=None) -> dict:
-    """Exactly what this node would send to the Pool: the log's own words, or the person's edits."""
+def body(n, root, family, names_re=None, *, revs: list | None = None, mine: list[str] | None = None) -> dict:
+    """Exactly what this node would send to the Pool: the log's own words, or the person's edits.
+    `revs` and `mine` are `brief_of`'s and `_unnamed`'s, read once by a caller with many nodes."""
     edit = n.pool_edit or {}
     by_id = {x.id: x for x in family}
     # The owner's name and the other people's are taken out of every word that leaves, not only out of
     # the revision notes: until 15 December 2026 a gene's own sentence and contract went as they were, and
     # four genes in the Pool named the Creator Rouh's owner (185-09, reading rouh.land).
     out = {"key": n.key, "name": _cut(edit.get("name") or n.name, 160),
-           "sentence": _cut(_unnamed(edit.get("sentence") or n.sentence, names_re), 600), "contract": n.contract or {},
-           "brief": _unnamed(str(edit.get("brief") or brief_of(n, root, family, names_re)), names_re)[:4000],
+           "sentence": _cut(_unnamed(edit.get("sentence") or n.sentence, names_re, mine), 600), "contract": n.contract or {},
+           "brief": _unnamed(str(edit.get("brief") or brief_of(n, root, family, names_re, revs)), names_re, mine)[:4000],
            "revisions": n.revisions}
     parent = by_id.get(n.parent_id)
     if parent is not None:

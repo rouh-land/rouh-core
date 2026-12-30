@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import logging
 
-from .genepool_bodies import _family, _people_re, body, body_sha, identity, people
+from .genepool_bodies import _family, _people_re, body, body_sha, identity, owner_names, people
 from .genepool_checks import _creator_only_gene, checks, eligible
 from .genepool_matching import in_pool
-from .genepool_wire import NAME, Refused, _admin, _cut, _m, _now, _when, call, membership, on
+from .genepool_wire import NAME, Refused, _admin, _cut, _m, _now, _when, call, lean_membership, membership, on
 
 log = logging.getLogger("rouh.genepool")
 
@@ -27,8 +27,7 @@ MODE_NAMES = {"manual": "Manual", "preselect": "Suggested", "auto": "Automatic"}
 
 
 def mode(org: str) -> str:
-    mem = membership(org)
-    value = getattr(mem, "share_mode", "") or "manual"
+    value = getattr(lean_membership(org), "share_mode", "") or "manual"
     return value if value in MODES else "manual"
 
 
@@ -82,25 +81,30 @@ SKIP = ("draft", "growing", "installing", "rejected", "removed", "removing")
 
 
 def node_state(n, b: dict, found: list) -> str:
-    if n.status in SKIP:
+    return state_of(n.status, any(f["level"] == "block" for f in found), body_sha(b), bool(n.pool_node),
+                    n.synced_sha, n.approved_sha)
+
+
+def state_of(status: str, blocked: bool, sha: str, in_pool: bool, synced_sha: str, approved_sha: str) -> str:
+    """Where a node stands, from its body's hash (`sha`) and what the log holds of it."""
+    if status in SKIP:
         return "skipped"
-    if any(f["level"] == "block" for f in found):
+    if blocked:
         return "blocked"
-    sha = body_sha(b)
-    if n.pool_node and n.synced_sha == sha:
+    if in_pool and synced_sha == sha:
         return "sent"
-    if n.approved_sha == sha:
+    if approved_sha == sha:
         return "approved"
-    return "changed" if n.approved_sha else "review"
+    return "changed" if approved_sha else "review"
 
 
 def outgoing(root, names_re=None) -> list[dict]:
     """A family as it would leave: every node with its exact body, its checks and where it stands."""
     family = _family(root)
     by_id = {x.id: x for x in family}
-    out = []
+    out, mine = [], owner_names()
     for x in family:
-        b = body(x, root, family, names_re)
+        b = body(x, root, family, names_re, mine=mine)
         found = checks(b, x, by_id.get(x.parent_id), names_re)
         out.append({"node": x, "body": b, "sha": body_sha(b), "checks": found, "state": node_state(x, b, found)})
     return out
@@ -108,9 +112,10 @@ def outgoing(root, names_re=None) -> list[dict]:
 
 def family_state(root, nodes: list[dict], joined: bool) -> tuple[str, str]:
     """A family's place on the review list: (state, words)."""
-    can, why = eligible(root)
-    if not can and root.share != "selected":
-        return "cannot", why
+    if root.share != "selected":
+        can, why = eligible(root)
+        if not can:
+            return "cannot", why
     if root.share == "declined":
         return "declined", "Declined"
     if root.share == "stopped":

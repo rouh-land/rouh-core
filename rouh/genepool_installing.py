@@ -143,7 +143,7 @@ def version_of(nd: dict) -> dict:
     from . import genelog
 
     return {"updated_at": str(nd.get("updated_at") or ""), "revisions": int(nd.get("revisions") or 0),
-            "contract_sha": genelog.contract_sha(nd.get("contract") or {})}
+            "contract_sha": nd.get("_sha") or genelog.contract_sha(nd.get("contract") or {})}
 
 
 def update_waiting(n, catalogue: dict) -> dict | None:
