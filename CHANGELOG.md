@@ -6,6 +6,47 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.37.4 - 30 December 2026
+
+Commit `dc36bf286f35`.
+
+- Screen: one top edge, so nothing stands under an iPad's or an iPhone's status bar
+
+## Rouh 1.37.3 - 30 December 2026
+
+Commit `61b3e823adbc`.
+
+- Pencil: a drag on a run's terminal no longer moves the screen behind it
+- Active: the blue button edits its group, with Done, Drop and Move to
+
+## Rouh 1.37.2 - 30 December 2026
+
+Commit `da38a4ac1ef5`.
+
+- Notifications: work you asked for tells you once when it is ready
+- Design check: the title header of a writing phone is read while the page still counts as writing
+- Chat: the two arrows stop only at your own messages, on an iPad and a computer too
+- Active: a chat's jobs keep their own rows after they were seen
+
+## Rouh 1.37.1 - 30 December 2026
+
+Commit `e01baee2284c`.
+
+- Active bar: pressing an icon that holds several things opens the list of them by name
+
+## Rouh 1.37.0 - 30 December 2026
+
+Commit `9e7b3b52f91a`. Changes the database: a Rouh saves a copy of it first.
+
+- Orb: the tentacles and the music are as they were before 30 December
+
+## Rouh 1.36.17 - 30 December 2026
+
+Commit `e5046f3a305d`.
+
+- Chat: a solid top bar beside the side bars, floating blurred pills on a phone while writing
+- Changelog: Rouh 1.36.16 [skip ci]
+
 ## Rouh 1.36.16 - 30 December 2026
 
 Commit `b251aec6b98d`.
