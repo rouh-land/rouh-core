@@ -35,6 +35,10 @@ def dream_page_talks_only_to_itself() -> None:
                 "sessionStorage", "indexedDB", "document.title", "history.", "console.", "import("):
         expect(way not in page and way not in lock, f"the dream journal's page uses {way}, by which words could leave it")
     expect("fetch(" not in lock and "localStorage" not in lock, "the journal's lock reaches past itself")
+    expect(lock.count("rouhTouchKey(") == 1 and page.count("rouhTouchKey") == 0
+           and set(re.findall(r"await mac\((\{ ask: '\w+'[^}]*\})\)", lock)) == {
+               "{ ask: 'state' }", "{ ask: 'make' }", "{ ask: 'open', ids: ways.map((w) => w.credential) }"},
+           "the dream journal's page tells the Mac app more than which of its keys to ask Touch ID for")
     expect(len(re.findall(r"localStorage\.setItem", page)) == 1, "the page keeps things in the browser from more than one place")
 
 

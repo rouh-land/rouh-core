@@ -21,4 +21,5 @@ One theme, dark, on purpose: it is read in bed at night. bg #07090d, panel #1014
 Type 14, 15, 17, 20, 44 and 56 px (phone: 38 and 44); radius 14 to 18 (fields), pills round; targets 44 px and up.
 
 ## Open
-- Face ID inside Rouh's own iPhone and Mac apps needs an update of those apps; there the passphrase opens it. An app that can says ` passkeys/1` in its user agent and the page offers it by itself.
+- Touch ID inside Rouh for Mac (31 December 2026, from 0.5.31): the app gives it from a key of its own in the Mac's Secure Enclave (`window.rouhTouchKey`), kept as a passkey way with `transports: ["rouh-mac"]`. Passkeys in a web view need Apple's leave for each web address, and every Rouh has its own.
+- Face ID inside Rouh's iPhone app needs an update of that app, the same way; until then the passphrase opens it there.

@@ -95,14 +95,18 @@
   // Inside an app's own web view (Rouh for iPhone, Rouh for Mac) a page may use passkeys only when the
   // app was built with Apple's leave to. An app that has it says so with `passkeys/1` in its name.
   const inApp = (phoneApp || (/AppleWebKit\//.test(UA) && !/Safari\//.test(UA) && !alone)) && !/ passkeys\/[1-9]/.test(UA);
-  const canPasskey = !inApp && !!window.PublicKeyCredential && !!(navigator.credentials && navigator.credentials.create)
+  let canPasskey = !inApp && !!window.PublicKeyCredential && !!(navigator.credentials && navigator.credentials.create)
     && !/^[\d.]+$|:/.test(location.hostname);
   const device = /iPhone/.test(UA) ? 'iPhone' : /iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) ? 'iPad'
     : /Macintosh/.test(UA) ? 'Mac' : /Android/.test(UA) ? 'Android phone' : /Windows/.test(UA) ? 'Windows PC' : 'computer';
   const checkName = device === 'iPhone' ? (Math.max(screen.width, screen.height) <= 736 ? 'Touch ID' : 'Face ID')
     : device === 'iPad' ? 'Face ID or Touch ID' : device === 'Mac' ? 'Touch ID' : device === 'Windows PC' ? 'Windows Hello'
       : device === 'Android phone' ? 'fingerprint or face' : 'a passkey';
-  const passkeysHere = () => (S.state.ways || []).filter((w) => w.kind === 'passkey' && w.host === location.hostname);
+  // Touch ID in Rouh for Mac, which the app answers for: {can, ids} of the keys this Mac holds (`dead` once macOS has ended one), or null (`L.macState`).
+  let mac = null;
+  const byMac = (w) => (w.transports || []).indexOf(L.MAC) >= 0;
+  const passkeysHere = () => (S.state.ways || []).filter((w) => w.kind === 'passkey' && w.host === location.hostname
+    && (mac ? byMac(w) && mac.ids.indexOf(w.credential) >= 0 : !byMac(w)));
   const envelopeOf = (kind) => (S.state.ways || []).find((w) => w.kind === kind);
 
   /* ---- Rouh's side ---- */
@@ -502,7 +506,8 @@
   }
   async function withPasskey() {
     const ways = passkeysHere();
-    const got = await L.askPasskey(ways);
+    let got;
+    try { got = await (mac ? L.askMac(ways) : L.askPasskey(ways)); } catch (e) { if (mac && e.name === 'KeyGone') mac.dead = true; throw e; }
     const w = ways.find((x) => x.credential === got.credential);
     const raw = w && await L.unwrap('passkey', got.secret, w.envelope, S.state.public_key);
     if (!raw) throw new Error('That passkey does not open this journal.');
@@ -516,11 +521,11 @@
 
   /** `next`: where to go once open. Without one, the dreams. */
   VIEWS.unlock = function (arg) {
-    const a = arg || {}, key = a.way === 'recovery', line = errorLine();
+    const a = arg || {}, key = a.way === 'recovery', line = errorLine(), quicker = !!(a.next && a.next.arg && a.next.arg.read);
     const box = h('input', key ? { type: 'text', id: 'secret', class: 'field key-in', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
       placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX', 'data-first': true }
       : { type: 'password', id: 'secret', class: 'field', autocomplete: 'current-password', 'data-first': true });
-    const go2 = h('button', { class: 'main', type: 'submit' }, 'Open');
+    const go2 = h('button', { class: 'main', type: 'submit' }, quicker ? 'Next' : 'Open');
     const form = h('form', { class: 'stack', on: { submit: (e) => {
       e.preventDefault();
       if ($('why')) $('why').remove();
@@ -538,11 +543,14 @@
       !key && h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'Dream journal', class: 'offscreen', tabindex: '-1', 'aria-hidden': 'true', readonly: true }),
       box, line, go2);
     const other = [];
-    if (canPasskey && passkeysHere().length) other.push(button('link', 'Use ' + checkName, (e) => work(e.currentTarget, 'Asking', line, withPasskey).then(() => { if (S.raw) done(a.next); })));
+    if (canPasskey && passkeysHere().length && !(mac && mac.dead)) other.push(button('link', 'Use ' + checkName, (e) => work(e.currentTarget, 'Asking', line, withPasskey).then(() => { if (S.raw) done(a.next); })));
+    // The first time on a device is typed, so the way to the quicker one is here until it is made.
+    if (canPasskey && !passkeysHere().length && !a.next) other.push(button('link', 'Use ' + checkName + ' from now on', () => go('unlock', { way: a.way, next: { view: 'face', arg: { read: true } } })));
     other.push(key ? button('link', 'Use the passphrase', () => go('unlock', { next: a.next })) : button('link', 'I forgot it: use the recovery key', () => go('unlock', { way: 'recovery', next: a.next })));
     if (key) other.push(button('link', 'I have lost every way in', () => go('lost')));
     return [moon(), h('section', { class: 'narrow' },
-      h('h1', { text: a.next ? 'First, show it is you' : 'Open your dreams' }), a.why && h('p', { class: 'small', id: 'why', role: 'status', text: a.why }), form, h('div', { class: 'links' }, other),
+      h('h1', { text: quicker ? 'Turn on ' + checkName : a.next ? 'First, show it is you' : 'Open your dreams' }),
+      quicker && h('p', { class: 'lede', text: 'Open it the usual way once more. Then ' + checkName + ' does it.' }), a.why && h('p', { class: 'small', id: 'why', role: 'status', text: a.why }), form, h('div', { class: 'links' }, other),
       button('link dimmer', 'Back', () => go(a.next ? 'ways' : 'tonight')))];
   };
   function done(next) { if (next) go(next.view, next.arg); else go('mine'); }
@@ -684,9 +692,14 @@
       h('h1', { text: counted(ways.length, 'way', 'ways') + ' to open it' }),
       h('p', { class: 'lede', text: 'Any one of them is enough.' + (keys.length ? ' Lost a phone? Remove it here, and your dreams stay.' : '') }),
       h('ul', { class: 'ways' }, list), line,
-      canPasskey ? button(passkeysHere().length ? 'second' : 'main', 'Add ' + checkName + ' on this ' + device, again('face')) : inApp && h('p', { class: 'small', text: appWords() }))];
+      canPasskey && mac && passkeysHere().length ? mac.dead && button('second', 'Set up Touch ID again', again('face'))
+        : canPasskey ? button(passkeysHere().length ? 'second' : 'main', 'Add ' + checkName + ' on this ' + device, again('face')) : inApp && h('p', { class: 'small', text: appWords() }))];
   };
+  /** In Rouh for Mac's window, whose app says so to the window's own page. */
+  function macApp() { try { return !!(/** @type {any} */ (window.top).rouhForMac); } catch (e) { return false; } }
   function appWords() {
+    if (device === 'Mac' && mac) return 'Touch ID cannot be used on this Mac right now.';
+    if (device === 'Mac' && macApp()) return 'Touch ID works here in the newest Rouh for Mac. Update it from its menu, the R at the top of the screen.';
     return 'This app cannot use ' + checkName + ' here yet. Open your Rouh in ' + (device === 'Mac' ? 'Safari or Chrome' : 'Safari') + ' to add it.';
   }
 
@@ -694,7 +707,7 @@
     const w = S.state.ways.find((x) => x.id === id), line = errorLine();
     const go2 = button('second danger', 'Remove it', () => work(go2, 'Removing', line, async () => {
       S.state = Object.assign(S.state, await ask('ways/remove', { id: id }));
-      L.forgetPasskey(w.credential);
+      if (!byMac(w)) L.forgetPasskey(w.credential); else if (mac) L.forgetMac(w.credential);
       go('ways');
     }));
     return [moon(), h('section', { class: 'narrow' }, h('h1', { text: 'Remove ' + w.name + '?' }),
@@ -826,20 +839,22 @@
     if (canPasskey || inApp) go('face'); else { NEW.setup = false; go('tonight'); toast('Your journal is ready.'); }
   }
 
-  VIEWS.face = function () {
-    const line = errorLine();
+  /** `read`: come to on the way to the dreams, and going on to them. */
+  VIEWS.face = function (arg) {
+    const line = errorLine(), read = !!(arg && arg.read);
     let made = null;
     const leave = () => {
       const first = NEW.setup;
       NEW.setup = false;
-      go(first ? 'tonight' : 'ways');
+      go(first ? 'tonight' : read ? 'mine' : 'ways');
       if (first && canPasskey) toast('Your journal is ready.');
     };
     if (!canPasskey) {
       return [moon(), h('section', { class: 'narrow' }, stepLine(3), h('h1', { text: 'Your journal is ready' }), h('p', { class: 'lede', text: appWords() }), button('main', 'Write a dream', leave))];
     }
     const act = button('main', 'Use ' + checkName, () => work(act, 'Asking', line, async () => {
-      if (!made) made = await L.makePasskey('Dream journal', passkeysHere());
+      const old = mac ? passkeysHere() : [];
+      if (!made) made = await (mac ? L.makeMac() : L.makePasskey('Dream journal', passkeysHere()));
       if (!made.secret) {
         // Some devices give the secret only when a passkey is used, not as it is made: used once, then.
         try {
@@ -849,15 +864,20 @@
           throw new Error('Nearly there. Press it once more.');
         }
       }
-      const way = { kind: 'passkey', name: device, credential: made.credential, transports: made.transports, synced: made.synced, host: location.hostname,
+      const way = { kind: 'passkey', name: mac ? 'Touch ID in the Mac app' : device, credential: made.credential, transports: made.transports, synced: made.synced, host: location.hostname,
         envelope: await L.wrap('passkey', made.secret, S.raw, S.open.pub) };
       S.state = Object.assign(S.state, await ask('ways/add', { way: way }));
+      if (mac) {
+        mac.ids.push(made.credential); mac.dead = false;
+        // Set up again: the new one works, so the one it replaces goes.
+        for (const w of old) { S.state = Object.assign(S.state, await ask('ways/remove', { id: w.id })); L.forgetMac(w.credential); }
+      }
       leave();
-      if (S.view === 'ways') toast(checkSaid() + ' opens the journal on this ' + device + ' now.');
+      if (S.view !== 'tonight') toast(checkSaid() + ' opens the journal on this ' + device + ' now.');
     }));
     return [moon(), h('section', { class: 'narrow' }, stepLine(3),
       h('h1', { text: 'Open it with ' + checkName }),
-      h('p', { class: 'lede', text: (checkName === 'Face ID' ? 'One look at this ' : checkName === 'Touch ID' ? 'One touch on this ' : 'Your face, finger or PIN on this ') + device + ', in place of the passphrase.' }), line, act,
+      h('p', { class: 'lede', text: read ? 'It opens your dreams now, and every time after.' : (checkName === 'Face ID' ? 'One look at this ' : checkName === 'Touch ID' ? 'One touch on this ' : 'Your face, finger or PIN on this ') + device + ', in place of the passphrase.' }), line, act,
       button('link dimmer', 'Not now', leave))];
   };
 
@@ -894,6 +914,8 @@
 
   const eraseNote = () => 'This journal will be erased on ' + longDay(dayOf(new Date(S.state.erase_at * 1000))) + '. Opening it before then stops that.';
   async function begin() {
+    mac = await L.macState();
+    if (mac && mac.can) canPasskey = true;
     try { S.state = await ask('state'); } catch (e) {
       $('main').replaceChildren(h('section', { class: 'middle' }, h('h1', { text: 'Rouh is not answering' }), h('p', { class: 'lede', text: wordsFor(e) }),
         button('main', 'Try again', begin)));

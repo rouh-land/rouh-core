@@ -12,7 +12,9 @@
      padded to whole blocks of 512 bytes, so neither the date nor the exact length can be read.
    - The private half is wrapped once for each way in, each time under a key made on the device:
        passkey      32 bytes only that passkey can work out, after Face ID, Touch ID, a fingerprint
-                    or Windows Hello (the WebAuthn `prf` extension), through HKDF;
+                    or Windows Hello (the WebAuthn `prf` extension), through HKDF. In Rouh for Mac's own
+                    window, where Apple lets no page use passkeys, the app gives them instead, from a key
+                    in the Mac's Secure Enclave that only Touch ID opens (`askMac`);
        passphrase   PBKDF2-SHA-256, a million rounds, a salt of its own;
        recovery     a key of 128 random bits shown once at setup, through HKDF.
      Any one of them opens the same journal, and taking one away leaves the others as they were.
@@ -240,6 +242,41 @@
     } catch (e) { /* it stays in the keychain, opening nothing */ }
   }
 
+  /* ---- Touch ID in Rouh for Mac: the app's own key (`TouchKey.swift` in rouh-mac), kept as a passkey is ---- */
+
+  //: Says in a way's `transports` that the Mac app holds it, so no browser is ever asked for it.
+  const MAC = 'rouh-mac';
+  const MAC_WORDS = {
+    'no-finger': 'This Mac has no fingerprint yet. Add one in System Settings, Touch ID & Password.',
+    'too-many': 'Too many tries. Unlock this Mac with its password first, then Touch ID works again.',
+    'not-here': 'Touch ID cannot be used right now. Is the Mac’s lid closed?',
+    gone: 'Touch ID no longer opens it, because the fingerprints on this Mac changed. Set it up again in Lock settings.'
+  };
+  async function mac(ask) {
+    const got = await /** @type {any} */ (window).rouhTouchKey(ask);
+    if (got && got.ok) return got;
+    const e = new Error((got && MAC_WORDS[got.why]) || 'Touch ID did not answer. Try again.');
+    if (got && got.why === 'cancelled') e.name = 'NotAllowedError';
+    if (got && got.why === 'gone') e.name = 'KeyGone';
+    throw e;
+  }
+  /** What Touch ID can do here: null in a browser, in the phone's app and in an older Rouh for Mac. */
+  async function macState() {
+    if (!(/** @type {any} */ (window).rouhTouchKey)) return null;
+    try { return await mac({ ask: 'state' }); } catch (e) { return null; }
+  }
+  /** The same two answers as `askPasskey` and `makePasskey`, from the app. */
+  async function askMac(ways) {
+    const got = await mac({ ask: 'open', ids: ways.map((w) => w.credential) });
+    return { credential: got.id, secret: unb64(got.secret) };
+  }
+  async function makeMac() {
+    const got = await mac({ ask: 'make' });
+    return { credential: got.id, transports: [MAC], synced: false, secret: unb64(got.secret) };
+  }
+  const forgetMac = (credential) => { mac({ ask: 'forget', ids: [credential] }).catch(() => {}); };
+
   window.RouhDreamLock = { able: !!subtle, Wrong, NoSecret, b64, random, born, proofOf, proofHash, open, seal, unseal,
-    wrap, unwrap, recoveryKey, readRecoveryKey, askPasskey, makePasskey, forgetPasskey };
+    wrap, unwrap, recoveryKey, readRecoveryKey, askPasskey, makePasskey, forgetPasskey,
+    MAC, macState, askMac, makeMac, forgetMac };
 })();
