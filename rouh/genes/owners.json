@@ -10982,30 +10982,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n84-serves-scale": {
-   "name": "A recipe for as many as you are",
-   "what": "Press the number a recipe serves and every amount in its list changes with it.",
-   "switch": "serves_scale",
-   "signals": {
-    "events": {
-     "scaled": "You changed how many a recipe is for"
-    }
-   },
-   "files": [
-    "rouh/first_true.py",
-    "rouh/web/first_true.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/static/app/transcript.js",
-    "rouh/static/app/transcript_*.js",
-    "rouh/hold_help.json"
-   ]
-  },
   "n84-rows-differ": {
    "name": "Only the rows that differ",
    "what": "A comparison opened at full size can leave out every row that says the same for all, so what is left is the difference.",

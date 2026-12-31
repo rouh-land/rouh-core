@@ -31729,20 +31729,6 @@
    "area": "chat",
    "where": "Under a flowchart written as code"
   },
-  "n84-serves": {
-   "at": [
-    ".tru-less",
-    ".tru-more"
-   ],
-   "name": "How many it is for",
-   "say": "Makes the recipe for one more or one fewer: every amount in the list changes with it, and Copy takes the new ones.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Change how many a recipe is for",
-   "area": "chat",
-   "where": "Over the list of a recipe"
-  },
   "n84-only": {
    "at": [
     ".tru-only"

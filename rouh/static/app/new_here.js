@@ -9710,7 +9710,7 @@ function smoHtml(turn) {
     var copy = /** @type {Element} */ (body.cloneNode(true));
     // A formula goes as it was written, which any document takes; a filled blank as its words.
     copy.querySelectorAll('.exa-math').forEach(function (n) { n.replaceWith(/** @type {HTMLElement} */ (n).dataset.tex || ''); });
-    copy.querySelectorAll('.exa-check, .exa-back, .tru-serves, .tru-where').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('.exa-check, .exa-back, .tru-where').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.act, .ctl, .smo-saved, .kind-copy, .kn-table-open, .hd-code-save, .step-tick, .smo-colour, .task-ref-icon, .tap-choices, svg, script, style, img').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.smo-tick').forEach(function (n) { n.replaceWith(n.classList.contains('done') ? '☑ ' : '☐ '); });
     out.append.apply(out, Array.prototype.slice.call(copy.childNodes));
@@ -10412,7 +10412,7 @@ function exaAsked(turn) {
 /** The words of a part of an answer without what Rouh's page put in them. @param {Element} n */
 function exaWords(n) {
   var c = /** @type {Element} */ (n.cloneNode(true));
-  c.querySelectorAll('.smo-yours, .smo-saved, .exa-check, .exa-try, .tru-serves, .act, .ctl, .kind-copy, .kn-table-open, .step-tick, .exa-notes, .exa-note, svg').forEach(function (x) { x.remove(); });
+  c.querySelectorAll('.smo-yours, .smo-saved, .exa-check, .exa-try, .act, .ctl, .kind-copy, .kn-table-open, .step-tick, .exa-notes, .exa-note, svg').forEach(function (x) { x.remove(); });
   c.querySelectorAll('br').forEach(function (b) { b.replaceWith(' '); });
   c.querySelectorAll('p, li, h3, h4, h5, h6, td, th').forEach(function (b) { b.append(' '); });
   return (c.textContent || '').replace(/\s+/g, ' ').trim();
@@ -11300,8 +11300,8 @@ window.RouhExact = { on: exaOn, used: exaUsed, before: exaBefore, columns: exaCo
 /* ---------- Night 84: answers easier to trust, words quicker to write (`rouh/first_true.py`) ----------
 
    Told which are on in `#rouhFirstTrue`; each use is told to the server (`POST /api/first-true`).
-   app/cardblocks.js asks `window.RouhTrue` as it draws an answer (note_box, fold_drawn), app/transcript.js for
-   a recipe's amounts as they stand now (serves_scale), and app/chathome.js for a chat that shares its name. */
+   app/cardblocks.js asks `window.RouhTrue` as it draws an answer (note_box, fold_drawn), and
+   app/chathome.js for a chat that shares its name. */
 
 /** @type {{on: string[]}} */
 var TRUE_ = (function () {
@@ -11951,118 +11951,6 @@ function truFlows(body) {
   });
 }
 
-/* --- serves_scale --- */
-
-var TRU_SERVES = /(?:\b(?:serves|servings?|makes|yields?)[\s:*]*(?:about\s+)?(\d{1,2})\b(?!\s*[-–]\s*\d)|\b(?:for|serves)\s+(\d{1,2})\s+(?:people|persons|servings|portions)\b|\b(\d{1,2})\s+(?:servings|portions)\b|порции\s*[:*]*\s*(\d{1,2})|за\s+(\d{1,2})\s+(?:души|порции|човека))/i;
-var TRU_PARTS = /** @type {Record<string, number>} */ ({ '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 });
-var TRU_HOW = '(\\d+\\s?[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\\d+\\s\\d\\/\\d|\\d\\/\\d|\\d+(?:[.,]\\d+)?)';
-var TRU_MEASURE = 'kg|g|gr|grams?|mg|ml|cl|dl|l|lit(?:er|re)s?|oz|ounces?|lbs?|pounds?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|г|гр|кг|мл|л|ч\\.\\s?л|с\\.\\s?л|ч\\.\\s?ч';
-/** An amount at the start of a line, or after its name: "200 g flour", "Flour: 200 g". */
-var TRU_FIRST = new RegExp('^((?:\\*\\*)?(?:[^\\d½¼¾⅓⅔⅛:–—(]{2,40}(?::|\\s[–—-])(?:\\*\\*)?\\s*)?(?:\\*\\*)?(?:about |around |~)?)' + TRU_HOW + '(?:(\\s?[-–]\\s?|\\sto\\s)' + TRU_HOW + ')?(?!\\s?(?:min|hours?|hrs?|%|°))(?=\\s?(?:' + TRU_MEASURE + ')(?![\\p{L}])|\\s|\\*|$|[x×])', 'iu');
-
-/** @param {string} s */
-function truHow(s) {
-  var whole = /^(\d+)\s?([½¼¾⅓⅔⅛])$/.exec(s), mixed = /^(?:(\d+)\s)?(\d)\/(\d)$/.exec(s);
-  if (TRU_PARTS[s]) return TRU_PARTS[s];
-  if (whole) return Number(whole[1]) + TRU_PARTS[whole[2]];
-  if (mixed) return Number(mixed[1] || 0) + Number(mixed[2]) / Number(mixed[3]);
-  return Number(s.replace(',', '.'));
-}
-
-/** An amount as a cook would write it. @param {number} n @param {boolean} metric */
-function truCook(n, metric) {
-  if (metric && n >= 10) return String(n >= 100 ? Math.round(n / 5) * 5 : Math.round(n));
-  if (metric) return String(Math.round(n * 100) / 100);
-  var whole = Math.floor(n + 0.06), left = n - whole, best = '', near = 0.07;
-  if (n >= 10 || Math.abs(left) <= 0.06) return String(Math.max(1, Math.round(n)));
-  Object.keys(TRU_PARTS).forEach(function (k) { var off = Math.abs(TRU_PARTS[k] - left); if (off < near) { near = off; best = k; } });
-  return best ? (whole || '') + best : String(Math.round(n * 10) / 10);
-}
-
-/** One line of a recipe for another number of people; null where it has no amount to change. @param {string} line @param {number} by */
-function truScale(line, by) {
-  var m = TRU_FIRST.exec(line);
-  if (!m) return null;
-  var rest = line.slice(m[0].length), unit = new RegExp('^\\s?(' + TRU_MEASURE + ')(?![\\p{L}])', 'iu').exec(rest), metric = !!unit && /^(?:kg|g|gr|grams?|mg|ml|cl|dl|l|lit(?:er|re)s?|г|гр|кг|мл|л)$/i.test(unit[1]);
-  // The same amount said a second way goes with it; the size of one tin does not.
-  if (unit) rest = rest.replace(new RegExp('^(' + unit[0].replace(/[.]/g, '\\.') + '\\s*[(/]\\s*(?:about |~)?)' + TRU_HOW + '(\\s?)(' + TRU_MEASURE + ')(?![\\p{L}])', 'iu'), function (_, a, n, gap, u) {
-    return a + truCook(truHow(n) * by, /^(?:kg|g|gr|grams?|mg|ml|cl|dl|l)$/i.test(u)) + gap + u; });
-  return m[1] + truCook(truHow(m[2]) * by, metric) + (m[4] ? m[3] + truCook(truHow(m[4]) * by, metric) : '') + rest;
-}
-
-/** How many a recipe is for now, by the answer's own words, so a drawing over again keeps it. @type {Record<string, {was: number, now: number}>} */
-var TRU_FOR = {};
-
-/** @param {Element} body @param {Element} at */
-function truRecipe(body, at) {
-  if (at.querySelector('.tru-serves')) return;
-  var raw = String(/** @type {any} */ (body).__raw || ''), m = TRU_SERVES.exec(exaWords(at)), was = m ? Number(m[1] || m[2] || m[3] || m[4] || m[5]) : 0;
-  if (!(was >= 1 && was <= 48)) return;
-  var lists = Array.prototype.filter.call(at.querySelectorAll('ul'), function (/** @type {Element} */ l) {
-    if (l.closest('li') || l.children.length < 3) return false;
-    var with_ = Array.prototype.filter.call(l.children, function (/** @type {Element} */ li) { return !!TRU_FIRST.exec(exaWords(li)); }).length;
-    // A list of amounts: most of its lines begin with one, and some are measured as food is.
-    return with_ >= l.children.length * 0.55 && new RegExp('\\d\\s?(?:' + TRU_MEASURE + ')(?![\\p{L}])|\\b(?:cloves?|eggs?|onions?|pinch|handful|tins?|cans?|slices?)\\b|скилидк|яйц|лук', 'iu').test(exaWords(l));
-  });
-  if (!lists.length) return;
-  var key = exaKey(raw), row = el('div', 'tru-serves'), less = /** @type {HTMLButtonElement} */ (el('button', 'ctl small tru-less', '−')), more = /** @type {HTMLButtonElement} */ (el('button', 'ctl small tru-more', '+')), said = el('b', null, '');
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', 'How many the amounts are for');
-  said.setAttribute('role', 'status');
-  less.type = more.type = 'button';
-  less.setAttribute('aria-label', 'For one fewer');
-  more.setAttribute('aria-label', 'For one more');
-  row.append(el('span', null, 'Amounts for'), less, said, more);
-  /** Each line's own amount, the piece of text it stands in. @type {{text: Text, was: string}[]} */
-  var lines = [];
-  lists.forEach(function (/** @type {Element} */ l) {
-    Array.prototype.forEach.call(l.children, function (/** @type {Element} */ li) {
-      var walk = document.createTreeWalker(li, NodeFilter.SHOW_TEXT), t, before = '';
-      while ((t = /** @type {Text | null} */ (walk.nextNode()))) {
-        if (/[\d½¼¾⅓⅔⅛]/.test(t.data)) { lines.push({ text: t, was: t.data }); if (!TRU_FIRST.test(t.data.replace(/^\s+/, ''))) lines.pop(); return; }
-        before += t.data;
-        if (before.length > 60) return;
-      }
-    });
-  });
-  if (!lines.length) return;
-  // The words that say how many it serves change with it.
-  var serves = smoTexts(at, 'li, table, .exa-check, .tru-serves', TRU_SERVES)[0], servesWas = serves ? serves.data : '';
-  var show = function (/** @type {number} */ now_) {
-    TRU_FOR[key] = { was: was, now: now_ };
-    said.textContent = String(now_);
-    less.disabled = now_ <= 1;
-    less.title = now_ <= 1 ? 'It is for one already' : '';
-    more.disabled = now_ >= 60;
-    if (serves) serves.data = truServes(servesWas, now_);
-    lines.forEach(function (x) {
-      var pad = /^\s*/.exec(x.was), got = now_ === was ? null : truScale(x.was.replace(/^\s+/, ''), now_ / was);
-      x.text.data = got == null ? x.was : (pad ? pad[0] : '') + got;
-      var li = x.text.parentElement && x.text.parentElement.closest('li');
-      if (li) li.classList.toggle('tru-scaled', got != null);
-    });
-  };
-  var step = function (/** @type {number} */ by) { show(Math.max(1, Math.min(60, TRU_FOR[key].now + by))); truUsed('serves_scale', 'scaled', 'for ' + TRU_FOR[key].now); };
-  less.addEventListener('click', function () { step(-1); });
-  more.addEventListener('click', function () { step(1); });
-  lists[0].before(row);
-  show(TRU_FOR[key] ? TRU_FOR[key].now : was);
-}
-
-/** @param {string} words @param {number} n */
-function truServes(words, n) { return words.replace(TRU_SERVES, function (w) { return w.replace(/\d{1,2}/, String(n)); }); }
-
-/** An answer's words with its recipe's amounts as they stand on the screen. @param {any} body @param {string} words */
-function truScaled(body, words) {
-  var is = body && truOn('serves_scale') ? TRU_FOR[exaKey(String(body.__raw || ''))] : null;
-  if (!is || is.now === is.was) return words;
-  var by = is.now / is.was;
-  return words.split('\n').map(function (l) {
-    var m = /^(\s{0,3}[-*•+]\s+)(.*)$/.exec(l), got = m ? truScale(m[2], by) : null;
-    return m && got != null ? m[1] + got : l;
-  }).join('\n').replace(/^[\s\S]*$/, function (all) { return truServes(all, /** @type {any} */ (is).now); });
-}
-
 /* --- rows_differ and col_copy, in a table opened at full size --- */
 
 /** @param {HTMLElement} dlg @param {HTMLElement} body @param {HTMLTableElement} table */
@@ -12191,7 +12079,6 @@ function truDress() {
       if (truOn('iban_check')) truBanks(at);
       truFix(at);
       if (truOn('link_truth')) truLinks(at);
-      if (truOn('serves_scale')) truRecipe(body, at);
       if (truOn('flow_draw')) truFlows(at);
       if (truOn('code_colour')) truColours(at);
       if (truOn('key_caps')) truKeyCaps(at);
@@ -12473,7 +12360,7 @@ if (truOn('up_older')) (function () {
   }, true);
 }());
 
-window.RouhTrue = { on: truOn, used: truUsed, note: truNote, scaled: truScaled, sameName: truSameName };
+window.RouhTrue = { on: truOn, used: truUsed, note: truNote, sameName: truSameName };
 
 /* ---------- Night 85: a newcomer's first hour (`rouh/first_hour.py`) ----------
 

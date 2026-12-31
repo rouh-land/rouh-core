@@ -80,7 +80,7 @@ interface Window {
   /** Answers that heed what was said, and sums as you type (app/new_here.js, `rouh/first_heed.py`). */
   RouhHeed?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void };
   RouhTrue?: { on(name: string): boolean; used(name: string, event: string, detail?: string): void; note(kind: string, body: string): string;
-    scaled(body: any, words: string): string; sameName(row: HTMLElement, b: HTMLElement, c: any): HTMLElement | null };
+    sameName(row: HTMLElement, b: HTMLElement, c: any): HTMLElement | null };
   /** Printing, and saving a file, where the window can do neither (app/new_here.js). */
   RouhPaper: { must(): boolean; chat(id: string, title: string, done?: () => void): void;
     part(node: HTMLElement, title: string): void; page(html: string, title: string): void;

@@ -4,11 +4,11 @@ Built by the nightly feature run, task 94, for the person's guidance: "build fea
 someone's first 1 hour more oriented and also features that make someone's first 10h easier,
 faster, more productive." What a model writes as code (a warning, a key, a fold, a diagram) is drawn
 as what it means; what it is known to get wrong (a percentage, a count of days, a repeat, a link)
-is worked out again; a table and a recipe answer the next question themselves;
+is worked out again; a table answers the next question itself;
 and the message box works out measures and times, and changes a word everywhere.
 
-One of the twenty, what changed in a rewritten text (`draft_diff`), was rejected by the person and taken out
-on 31 December 2026.
+Two of the twenty, what changed in a rewritten text (`draft_diff`) and a recipe for as many as you are
+(`serves_scale`), were rejected by the person and taken out on 31 December 2026.
 
 The page is told which are on in `#rouhFirstTrue` (`for_page`), and reports each use through
 ``POST /api/first-true`` (`rouh/web/first_true.py`). The work is the page's own (app/new_here.js,
@@ -33,7 +33,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "iban_check": ("A mistyped bank account number says so", ("seen", "asked",)),
     # You ask for it.
     "flow_draw": ("See a diagram Rouh wrote as code", ("drawn",)),
-    "serves_scale": ("A recipe for as many as you are", ("scaled",)),
     "rows_differ": ("Only the rows that differ", ("kept",)),
     "col_copy": ("Copy one column of a table", ("copied",)),
     # Changes how you work.
@@ -142,8 +141,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("iban_check", "asked", who=who, detail=detail)
     elif switch == "flow_draw":
         evolution.used("flow_draw", "drawn", who=who, detail=detail)
-    elif switch == "serves_scale":
-        evolution.used("serves_scale", "scaled", who=who, detail=detail)
     elif switch == "rows_differ":
         evolution.used("rows_differ", "kept", who=who, detail=detail)
     elif switch == "col_copy":

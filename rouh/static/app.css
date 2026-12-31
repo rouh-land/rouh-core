@@ -15703,10 +15703,7 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
 .tru-fold-in { padding: 0 0 4px 17px; }
 .tru-only, .tru-col-copy, .tru-col { min-height: 44px; }
 .tru-where { color: var(--warn); }
-.tru-serves { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
-.tru-serves > .ctl { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; text-align: center; font-size: 18px; }
 .tru-flow-dlg .kn-table-close { margin-left: auto; }
-.tru-serves > b { min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
 tr.tru-off { display: none; }
 .tru-only[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
 .tru-cols { flex-basis: 100%; margin: 0; }
@@ -15730,7 +15727,7 @@ tr.tru-off { display: none; }
 .tru-flow-line.dash { stroke-dasharray: 5 4; }
 .tru-flow-head { fill: var(--dim); }
 .tru-flow-under { fill: var(--bg-2); }
-.tru-fold > summary:focus-visible, .tru-serves > .ctl:focus-visible, .tru-only:focus-visible, .tru-col-copy:focus-visible, .tru-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tru-fold > summary:focus-visible, .tru-only:focus-visible, .tru-col-copy:focus-visible, .tru-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- night 85: rouh/first_hour.py (app/new_here.js) ---------- */
 .hou-is { grid-column: 2; grid-row: 3; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text); overflow-wrap: anywhere; }
