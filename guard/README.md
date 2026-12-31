@@ -228,3 +228,8 @@ While Rouh starts again the recovery page's service answers on its address, and 
 A 421 kB photo for a chat, sent during an update, came back 413 on the owner's iPad.
 Only the recovery page's own forms are held to 64 kB now; anything else is read off the line, kept nowhere, and answered 503 with `Retry-After`, like every other request while Rouh is away.
 The page sends the file again by itself once Rouh is back, whichever core answers (`sendUp` in `rouh/static/app/helpers.js`).
+
+## Core 1.4.1: what base 1.0.33 left out (31 December 2026)
+
+Base 1.0.33 (core 1.4.0) was released with the evolving screen and the recovery fix for photos alone, which is what the owner had said yes to.
+The update step's and the catch-up's reading of urgent releases (written as 1.3.2) and the key proxy's higher limit on open files are in main, and reach a Rouh with the next level after it.

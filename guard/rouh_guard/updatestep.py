@@ -192,8 +192,9 @@ class UpdateStep:
         return {"what": "ready", "commit": commit, "on": head, "release": release, "files": [f for f, _ in change]}
 
     def _released(self, code: Path, release: str, f: str, blob: str) -> bool:
-        """Whether blob is a version of f that shared main once had."""
-        raw = _out(code, "log", f"-n{HISTORY}", "--format=", "--raw", "--no-abbrev", "--no-renames", release, "--", f)
+        """Whether blob is a version of f that shared main once had. --full-history: an urgent release is tied to
+        main by a merge that changes nothing, and git leaves that side out by itself."""
+        raw = _out(code, "log", "--full-history", f"-n{HISTORY}", "--format=", "--raw", "--no-abbrev", "--no-renames", release, "--", f)
         seen = set()
         for line in raw.splitlines():
             parts = line.split("\t", 1)[0].split()
