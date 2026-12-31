@@ -73,6 +73,15 @@ def _entry(job: str, title: str, ok: bool | None, why: str = "", *, last_at: flo
             "last_at": _stamp(last_at) if last_at else ""}
 
 
+def same_failure(jobs: list[dict]) -> dict[str, str]:
+    """The failures that are another job's, seen a second time: {the entry's job: the job that failed}. An entry
+    says whose part it is (`part_of`), and counts as that one's only while that one failed too, so a failure
+    nothing else says stays its own."""
+    broken = {j.get("job") for j in jobs if j.get("ok") is False}
+    return {str(j["job"]): str(j["part_of"]) for j in jobs
+            if j.get("ok") is False and j.get("part_of") in broken and j.get("part_of") != j.get("job")}
+
+
 def _stamp(ts: float) -> str:
     return dt.datetime.fromtimestamp(ts, dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -501,8 +510,10 @@ def _without_repaired(result: dict) -> dict:
     its last run said, because the owner is told when that begins and how it ends (`rouh/self_repair.py`)."""
     from . import self_repair
 
-    return {**result, "jobs": [j for j in result.get("jobs") or []
-                               if not self_repair.owned(str(j.get("job") or ""))]}
+    jobs = result.get("jobs") or []
+    same = same_failure(jobs)
+    return {**result, "jobs": [j for j in jobs if not self_repair.owned(str(j.get("job") or ""))
+                               and not (j.get("job") in same and self_repair.owned(same[j["job"]]))]}
 
 
 async def tick(who) -> dict:

@@ -17,7 +17,8 @@ scan at GitHub had failed for 19 days with nothing reading it. This module is th
 - ``base``: a level of the base image that failed its checks, or is merged and not published
   (`base_patches`, whose record says so).
 - ``job:<id>``: each scheduled job, backup and memory check that did not work (`job_watch`), once two
-  looks in a row found it so.
+  looks in a row found it so. One that only sees another job's failure again (`job_watch.same_failure`) is
+  that job's problem, not one of its own.
 - ``fleet:<change or release>``: an update that did not go in on other people's Rouhs, as they said it to
   rouh.land (`fleet_updates`, which holds every word of it to a fixed form).
 - ``doctor:<id>``: the protected core put Rouh's code back (`codechanges`), handed over with `once`.
@@ -460,12 +461,15 @@ def look_jobs() -> list[dict]:
     kept = job_watch.kept()
     at = float(kept.get("ts") or 0)
     out = []
+    # One failed night is one repair, however many checks see it (31 December 2026: memory's nightly test failed,
+    # and it and its measurement each started a job for the same attempt).
+    same = job_watch.same_failure(kept.get("jobs") or [])
     for j in kept.get("jobs") or []:
         name = str(j.get("job") or "")
         if not name or name.startswith(NOT_A_REPAIR) or JOB_KEY.get(name) == "release":
             continue                # the release is read above, sooner than its day-old alarm
         key = JOB_KEY.get(name) or f"job:{name}"
-        broken = {False: True, True: False}.get(j.get("ok"))
+        broken = None if name in same else {False: True, True: False}.get(j.get("ok"))
         last = _ts(str(j.get("last_at") or "").replace(" UTC", "+00:00").replace(" ", "T", 1)) if j.get("last_at") else 0.0
         title = str(j.get("title") or name)
         out.append(_o(key, broken, at=last or at, looked=at, sign=[],

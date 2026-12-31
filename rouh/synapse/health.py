@@ -57,6 +57,8 @@ FAILED_JUMP = 10
 LIVE_WAIT_H = 2
 #: Jobs that gave up in the last day beyond this many are a failure.
 GAVE_UP_DAY = 20
+#: The scheduled job that takes the measurement: a night that failed is its failure, said here too.
+NIGHT = "synapse_nightly"
 #: A drop of recall or answers of more than this, from the median of the week before, is drift.
 DRIFT = 0.03
 #: A measurement older than this means the nightly measurement stopped.
@@ -161,11 +163,13 @@ def bench(who, now: float | None = None) -> list[dict]:
     if newest["outcome"] == "failed":
         out.append(_entry("memory.measure", title, False,
                           f"attempt {newest['number']} failed: {newest['conclusion'] or 'no reason written'}", last_at=at))
+        out[-1]["part_of"] = NIGHT
     elif bad:
         out.append(_entry("memory.measure", title, False, f"attempt {newest['number']} did not measure: {bad}", last_at=at))
     elif now - at > MEASURE_HOURS * 3600:
         out.append(_entry("memory.measure", title, False,
                           f"nothing was measured for {_ago(now - at)}: the last was attempt {newest['number']}", last_at=at))
+        out[-1]["part_of"] = NIGHT
     else:
         b = newest.get("before") or {}
         out.append(_entry("memory.measure", title, True, last_at=at,
