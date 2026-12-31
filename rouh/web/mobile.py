@@ -36,6 +36,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import secrets
 from functools import wraps
 
 from django.contrib.auth import alogin
@@ -427,7 +428,35 @@ async def enter(request: HttpRequest):
     await alogin(request, account, backend=BACKEND)
     request.session[SESSION_KEY] = rec["id"]
     log.info("phone %s signed its web view in for %s", rec["id"], rec["user_id"])
+    if mobile.safe_path(nxt) == "/" and rec.get("platform") in mobile.PHONES:
+        return _where_it_was()
     return HttpResponseRedirect(await asyncio.to_thread(_by_number, rec, mobile.safe_path(nxt)), status=303)
+
+
+#: The app names no place, only Rouh's root, each time it starts its page again: when iOS ended the page or the whole
+#: app, and when the app itself had to make it anew. The person did not leave, so within the hour the page opens where
+#: they were, from the trail this phone keeps (`navStore` in rouh/static/app/address.js), and the box has its unsent
+#: words under that chat (app/first_week.js). After an hour, or with no trail, the root, as before (31 December 2026).
+_WHERE_IT_WAS = r"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Rouh</title>
+<meta name="viewport" content="width=device-width,viewport-fit=cover"><meta name="color-scheme" content="dark light">
+<style>html{background:#0a0c10}@media(prefers-color-scheme:light){html{background:#f5f6f8}}</style>
+<script nonce="NONCE">(function(){var to='/',at=Date.now()-3600000;try{
+var tabs=(JSON.parse(localStorage.getItem('rouh.navTrails')||'{}')||{}).tabs||{};
+Object.keys(tabs).forEach(function(k){var t=tabs[k]||{},r=t.trail||{},e=(r.list||{})[r.cur],p=e&&e.p;
+if(!(t.at>at)||typeof p!=='string'||!/^\/(?![\/\\])/.test(p)||/^\/(login|logout|accounts|api|a|static|workspace|internal|m)(\/|\?|$)/.test(p))return;
+at=t.at;to=p});
+if(to!=='/')sessionStorage.setItem('rouh.navAgain',to)}catch(e){}
+location.replace(to)}())</script></html>"""
+
+
+def _where_it_was() -> HttpResponse:
+    nonce = secrets.token_urlsafe(18)
+    response = HttpResponse(_WHERE_IT_WAS.replace("NONCE", nonce))
+    response["Content-Security-Policy"] = f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'"
+    response["Cache-Control"] = "no-store"
+    # A page opened from one of Rouh's own starts a trail of its own (`navLoad`); this one takes its own back.
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def _by_number(rec: dict, path: str) -> str:

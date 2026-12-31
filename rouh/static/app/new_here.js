@@ -24,7 +24,7 @@ import { goToAddress, newChatSaying } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, ownName, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
 import { $, el, holdHelpLive, laterOf, topEdge } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
-import { addrBesideChat, addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
+import { addrBesideChat, addrWhenShown, NAV, NAV_APP_AGAIN, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE, findShow } from 'app/search.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS, plainError } from 'app/notices.js';
 import { CANVAS, canvasLoad, copyText, threadName, WS } from 'app/runs.js';
@@ -1406,14 +1406,51 @@ function placeKeep() {
   } catch (err) { /* this device keeps nothing */ }
 }
 
+/** The turn that was being read when the place was kept. @param {{i: number, words: string}} was
+    @returns {Element | null} */
+function placeTurn(was) {
+  var t = $('transcript');
+  var turns = t ? t.querySelectorAll(':scope > .turn') : [];
+  return turns[was.i] && placeWords(turns[was.i]) === was.words ? turns[was.i]
+    : Array.prototype.filter.call(turns, function (/** @type {Element} */ x) { return placeWords(x) === was.words; })[0] || null;
+}
+
+/** @param {{off: number}} was @param {Element} turn */
+function placeGo(was, turn) {
+  var t = $('transcript');
+  if (t) t.scrollTop += turn.getBoundingClientRect().top - t.getBoundingClientRect().top + was.off;
+}
+
+/** The phone app began the page again and the person never left: the chat is at the line they were reading as soon
+    as it is drawn, with nothing to press. It goes to its end as it opens, so it is held there a moment, and let go
+    at their first touch. */
+function placeAgain() {
+  var was = PLACE_WAS, t = $('transcript');
+  if (!was || !t) { PLACE.keep = true; return; }
+  var from = Date.now(), found = 0, mine = false;
+  var touched = function () { mine = true; };
+  ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(function (k) {
+    window.addEventListener(k, touched, { once: true, passive: true, capture: true });
+  });
+  (function tick() {
+    var turn = was && !mine ? placeTurn(was) : null;
+    if (was && turn && turn.getClientRects().length) {
+      found = found || Date.now();
+      // Else what is drawn next takes it to its end again (transcript.js, `keepEnd`).
+      shared.stick = false;
+      placeGo(was, turn);
+    }
+    if (mine || Date.now() - from > 8000 || (found && Date.now() - found > 1500)) { PLACE.keep = true; return; }
+    window.setTimeout(tick, 60);
+  }());
+}
+
 function placeOffer() {
   PLACE.keep = true;
   var was = PLACE_WAS;
   var t = $('transcript');
   if (!was || !t) return;
-  var turns = t.querySelectorAll(':scope > .turn');
-  var turn = turns[was.i] && placeWords(turns[was.i]) === was.words ? turns[was.i]
-    : Array.prototype.filter.call(turns, function (/** @type {Element} */ x) { return placeWords(x) === was.words; })[0];
+  var turn = placeTurn(was);
   if (!turn) return;
   var tr = t.getBoundingClientRect(), r = turn.getBoundingClientRect();
   if (r.top >= tr.top - 8 && r.top <= tr.bottom - 40) return;
@@ -1462,8 +1499,8 @@ function placeOffer() {
     window.clearTimeout(gone);
     wrap.remove();
     var tt = $('transcript');
-    if (!tt || !turn.isConnected) return;
-    tt.scrollTop += turn.getBoundingClientRect().top - tt.getBoundingClientRect().top + (was ? was.off : 0);
+    if (!tt || !was || !turn || !turn.isConnected) return;
+    placeGo(was, turn);
     gladUsed('read_place', 'returned', 'turn ' + (was ? was.i : 0));
   });
   x.addEventListener('click', function () { window.clearTimeout(gone); wrap.remove(); });
@@ -1483,7 +1520,11 @@ if (gladOn('read_place')) {
     }, { passive: true });
     window.addEventListener('pagehide', placeKeep);
     // Once the history is drawn and the chat has gone to its end, as it does when it opens.
-    window.setTimeout(placeOffer, 2500);
+    // Asked a moment later: this module may be evaluated before the one that knows (app/address.js).
+    window.setTimeout(function () {
+      if (NAV_APP_AGAIN) placeAgain();
+      else window.setTimeout(placeOffer, 2500);
+    }, 0);
   }());
 }
 

@@ -89,7 +89,7 @@
   "login/passkey/verify": "Signing in to this Rouh.",
   "login/reset/<str:uid>/<str:token>": "A new password by the link emailed for it: a signed token, once, within the hour.",
   "logout": "Ending a sign-in, which cannot need a live one.",
-  "m/enter": "The phone app's way in: a token good once for 60 seconds.",
+  "m/enter": "The phone app's way in: a token good once for 60 seconds. It answers with a page of no words that goes on to where that phone was within the hour, read from the phone itself.",
   "p/<str:token>": "A page the person made public: the 32 random characters in the address are the way in.",
   "p/<str:token>/ask": "A page the person made public: the 32 random characters in the address are the way in.",
   "p/<str:token>/option": "A page the person made public: the 32 random characters in the address are the way in.",

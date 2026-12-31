@@ -1237,6 +1237,8 @@ var NAV_SHOWN = 15;
 var NAV_STORE = 20;
 var NAV_STORE_KEY = 'rouh.navTrails';
 var NAV_TAB_KEY = 'rouh.navTab';
+/** The place the phone app's page was sent back to, said once by the page that signs it in. */
+var NAV_AGAIN_KEY = 'rouh.navAgain';
 /** How long a trail is worth taking back, and how long a tab that says nothing is still taken to be open. */
 var NAV_STORE_DAYS = 7;
 var NAV_ALIVE_MS = 90000;
@@ -1244,6 +1246,8 @@ var NAV_ALIVE_MS = 90000;
 var NAV_TAB = '';
 /** The page was loaded again onto an entry of this tab's (a reload): its side and places are put back. */
 var NAV_BACK_AGAIN = false;
+/** The phone app began this page again, at the screen it had been on: the person did not leave it. */
+var NAV_APP_AGAIN = false;
 /** @type {NavTrail} */
 var NAV = navLoad();
 
@@ -1345,8 +1349,17 @@ function navRebuild(back) {
   }
   // Two screens in a row with the same address are one.
   steps = steps.filter(function (e, i) { return !i || steps[i - 1].p !== e.p; });
-  if (steps.length && steps[steps.length - 1].p === here) steps.pop();
-  if (!steps.length) return { cur: 0, top: 0, list: {} };
+  /** @type {NavEntry | null} */
+  var again = null;
+  if (steps.length && steps[steps.length - 1].p === here) again = steps.pop() || null;
+  // The phone app's page begun again where it was (`_where_it_was` in rouh/web/mobile.py): that screen, with its
+  // side and the places it was read to, as after a reload.
+  var asked = '';
+  try { asked = sessionStorage.getItem(NAV_AGAIN_KEY) || ''; sessionStorage.removeItem(NAV_AGAIN_KEY); } catch (err) {}
+  NAV_APP_AGAIN = asked === here;
+  if (!NAV_APP_AGAIN) again = null;
+  NAV_BACK_AGAIN = !!again;
+  if (!steps.length && !again) return { cur: 0, top: 0, list: {} };
   /** @type {NavTrail} */
   var out = { cur: 0, top: 0, list: {} };
   try {
@@ -1356,8 +1369,9 @@ function navRebuild(back) {
       else history.pushState({ rn: i }, '', e.p);
     });
     var n = steps.length;
-    out.list[n] = { p: here, n: '', at: Date.now(), s: {} };
-    history.pushState({ rn: n }, '', here + hash);
+    out.list[n] = again || { p: here, n: '', at: Date.now(), s: {} };
+    if (n) history.pushState({ rn: n }, '', here + hash);
+    else history.replaceState({ rn: 0 }, '', here + hash);
     out.cur = n;
     out.top = n;
   } catch (err) {
@@ -2765,6 +2779,6 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { navCan, navNextName, navEntry, navGo, navList, navRename, NAV, placeFrom, placeRef, FACE_STATE,
+export { NAV_APP_AGAIN, navCan, navNextName, navEntry, navGo, navList, navRename, NAV, placeFrom, placeRef, FACE_STATE,
   addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrBesideChat, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshAsk, freshChatFirst, freshChatLost, freshChatOpened };
