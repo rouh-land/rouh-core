@@ -59,6 +59,15 @@ def started(pid: int) -> int:
     return got[1] if got else 0
 
 
+def argv(pid: int) -> list[str]:
+    """What a process was started with, or [] when it is gone. It is the process's own word."""
+    try:
+        with open(f"/proc/{int(pid)}/cmdline", "rb") as fh:
+            return [a.decode("utf-8", "replace") for a in fh.read().split(b"\0") if a] if pid > 0 else []
+    except (OSError, ValueError):
+        return []
+
+
 def lineage(pid: int, most: int = 64) -> list[int]:
     """The process and each of its parents in turn, up to init (not included)."""
     return _climb(pid, most)[0]
@@ -200,5 +209,5 @@ def tcp_peer_pid(peer: tuple | None, here: tuple | None) -> int:
     return pid_of_inode(tcp_inode(peer, here))
 
 
-__all__ = ["ADMIN", "NOT_RUNS", "OUTSIDE", "PROGRAM", "SYSTEM", "UNKNOWN", "lineage", "peer_pid", "pid_of_inode", "started",
+__all__ = ["ADMIN", "NOT_RUNS", "argv", "OUTSIDE", "PROGRAM", "SYSTEM", "UNKNOWN", "lineage", "peer_pid", "pid_of_inode", "started",
            "tcp_inode", "tcp_peer_pid", "whose_pid"]

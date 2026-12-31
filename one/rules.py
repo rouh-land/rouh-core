@@ -149,7 +149,7 @@ ALLOWED: dict[str, frozenset[str]] = {
     "voice": frozenset({
         "hello", "ping", "runs", "run", "tree", "tail", "questions", "start", "stop", "say",
         "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "codex_ask", "claude_chat", "claude_account", "claude_live",
-        "boxed_job", "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "disk_cleanup", "run_doors", "run_token_check", "door_attempts", "proof",
+        "boxed_job", "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "disk_cleanup", "run_doors", "run_token_check", "door_attempts", "door_hold", "proof",
     }),
     "phone": frozenset({"hello", "ping", "answer"}),
     # A run's own processes, known by the kernel's process tree (one/peers.py), whatever token

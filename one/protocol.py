@@ -271,6 +271,12 @@ class Client(Reads, Actions):
         return {"doors": self.p.door.hashes(), "door": self.p.door.address(),
                 "started_at": self.p.door.started_at}
 
+    async def _do_door_hold(self, message: dict[str, Any]) -> dict[str, Any]:
+        """Rouh's own jobs, whose plain ssh to the owner's servers the run door refuses before it reaches
+        the key proxy (`rundoor.Door.hold`), and the tries it refused since it was last asked."""
+        return {"held": self.p.door.hold(message.get("runs"), message.get("servers"),
+                                         min(float(message.get("seconds") or 0), 600.0))}
+
     async def _do_door_attempts(self, message: dict[str, Any]) -> dict[str, Any]:
         return {"attempts": self.p.door.attempts(float(message.get("since") or 0))}
 

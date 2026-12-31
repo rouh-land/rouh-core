@@ -367,6 +367,9 @@ A run reaches the outside only through the key proxy, which tunnels ports 80 and
 The owner opens more for some hours from their own Mac, and each grant runs out by itself (`deploy/grants/README.md`): `rouh-github-grant 8` lets runs use GitHub as the owner, with the token kept in the key proxy and never in the worker, `rouh-proxy-grant all 8` lets runs reach any public server on any port (`ssh`, `servers`, `lan`, a name such as `example.com`, or `HOST:PORT` open less), and `rouh-open 8` opens GitHub and `all` together. Private addresses stay closed but under `lan`, and `lan` never reaches Rouh's own containers.
 In a run, `/code/bin/rouh-github setup` once sets git and gh up to use the grant, and `/code/bin/rouh-github status` says whether one is open.
 A refused server or a missing grant is the owner's to open: say which, with the command, and never work round the proxy.
+The owner's own servers (`rouh-host`, rouh.land, the relay) open only to a run the owner started, and only while Permissions is Unrestricted: "What this run reaches", at the end of your instructions, says whether yours is one.
+**A run Rouh started by itself (a repair, a nightly run, a review) never tries them**, whatever a saved note or a memory says: it was the cause of four false alarms between 21 and 31 December 2026, each of which took the owner's switch away.
+Since 31 December 2026 the one program's run door refuses such a job's plain `ssh` with words that say why, before the alarm (`one/rundoor.py`, `held_back`); going on after three refusals, going round `ssh`, or a run a contact started still sets the alarm off (`rouh/run_access.py`, `trip`).
 
 ### Looking at either app by hand
 

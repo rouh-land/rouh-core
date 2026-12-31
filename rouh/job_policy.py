@@ -298,6 +298,9 @@ RISKS = frozenset({
     # classified, so that no listed tool is in none of these tables).
     "incubator_add", "incubator_edit", "incubator_link", "incubator_merge", "incubator_score",
     "incubator_status", "edit_page",
+    # In no table until 31 December 2026, and so risky already: written out, with nothing changed.
+    "make_video", "music", "projector", "your_browser", "teams_list", "teams_open_link", "teams_read",
+    "teams_search",
 })
 
 #: Never a job's, whatever its scope: listed nowhere and refused if named.

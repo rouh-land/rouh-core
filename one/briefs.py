@@ -24,7 +24,10 @@ from .engines import DEFAULT_ENGINE, ENGINE_WORDS
 SSH_HOSTS = ("The person's own servers are reached by ssh, through Rouh's key proxy, and only the ones "
              "its settings let through: `grep -A4 '^Host ' ~/.ssh/config` lists the ones set up, each "
              "with its key and user, so `ssh <that name>` is all it takes. Where a server is set up with "
-             "root, that root is yours to use for the work, with the same care.")
+             "root, that root is yours to use for the work, with the same care. Not every run gets every server: "
+             "the machine Rouh itself runs on (`rouh-host`), rouh.land and the relay open only to a run whose "
+             "instructions list them under \"What this run reaches\". When yours do not, never try them, also when a "
+             "saved note or a memory gives the command: a try can set off the owner's security alarm.")
 
 
 def machine_words(user: str) -> dict:

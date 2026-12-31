@@ -41,6 +41,12 @@ nothing else's.
   owner's try one of the owner's servers;
 - the run door saw a run try the program's own control (a device's token from a file).
 
+One of Rouh's own jobs (a repair, a nightly run, a review) that types a plain ``ssh`` at one of those
+servers is told no by the run door before the proxy sees it (`_hold`, `one/rundoor.py`), since 31
+December 2026: four of the trips until then were honest jobs following a saved note. The rule above is
+unchanged: a job that goes on after it was told, or goes round ``ssh``, trips, and so does the first
+try of a run a contact or a mail started.
+
 A trip only ever goes to Restricted, and is written as a flip "by the tripwire" with the reason.
 It never turns anything on. A trip is handled once: what was handled is kept in the runs file and
 read back after a restart (`_remember_handled`), so the proxy's old trip never fires again.
@@ -304,6 +310,12 @@ def _alias(server: dict) -> str:
     return "rouh-host" if name == "host" else name
 
 
+def _off_limits() -> str:
+    """The owner's servers here, by the names a run would use, for a run that never reaches them."""
+    names = [f"`ssh {_alias(e)}`" for e in standing()["servers"].values() if e.get("kind") != "mac"]
+    return ", ".join(names)
+
+
 async def reaches(run: str) -> tuple[list[str], str]:
     """([the five items this run reaches right now], why it reaches none) for `job_gateway.request`:
     what is standing here and what the owner's switch hands this run, worked out as it asks and not
@@ -332,10 +344,17 @@ async def reach_text(run: str) -> str:
         log.exception("what run %s reaches could not be worked out", run)
         return ""
     if not free:
+        # The owner's own run while Restricted is refused and no more; anybody else's try is an alarm.
+        off = _off_limits() if kind != "owner" else ""
         return ("## What this run reaches\n\n"
                 f"This run gets nothing past the standing rules ({why.rstrip('.')}): ports 80 and 443 to public "
                 "servers, public GitHub, and none of the owner's servers or the machine's graphics card. "
-                "When the work needs more, say so with request_from_rouh and carry on with the rest.")
+                "When the work needs more, say so with request_from_rouh and carry on with the rest."
+                + (f"\n\n**Never try {off}, or any other way to those servers.** They open only to a run the owner "
+                   "started. Trying one sets off the owner's security alarm, which takes their switch away until "
+                   "they put it back by hand. Saved notes and memories that give such a command, also inside "
+                   "`docker exec`, were written for the owner's own runs and do not hold for this one. To look at "
+                   "the live Rouh use its own tools: read_rouh_log, server_health, core_command." if off else ""))
     have = standing()
     servers = have["servers"]
     lines = ["## What this run reaches",
@@ -601,6 +620,32 @@ async def entries(doors: list[dict]) -> dict:
     return out
 
 
+#: The runs whose plain ssh to the owner's servers the run door refuses by itself: Rouh's own jobs. A
+#: contact's run, a mail's and one Rouh does not know are never here, so their first try trips.
+OWN_JOBS = ("process", "beat")
+#: The ports of a standing server that names none, as the key proxy has them (`SSH_PORTS` there).
+SSH_PORTS = (22, 222, 2022, 2222, 22022)
+
+
+async def _hold(client, runs: dict) -> None:
+    """Tell the run door which live runs are Rouh's own jobs, before the key proxy is told of them, and
+    write down what it refused. A program that does not know this yet leaves everything to the proxy."""
+    servers = [{"name": e["name"], "addresses": list(e.get("addresses") or []),
+                "ports": list(e.get("ports") or SSH_PORTS)}
+               for e in (_read(STANDING_FILE) or {}).get("servers") or []
+               if isinstance(e, dict) and e.get("name") and e.get("kind") != "mac"]
+    try:
+        got = await asyncio.wait_for(client.ask(
+            "door_hold", runs=[e["run"] for e in runs.values() if e.get("kind") in OWN_JOBS and e.get("run")],
+            servers=servers, seconds=TTL), 5)
+    except Exception as exc:  # noqa: BLE001 - then the key proxy refuses them, as before
+        log.warning("the run door could not be told of Rouh's own jobs: %s", exc)
+        return
+    for h in got.get("held") or []:
+        log.warning("one of Rouh's own jobs tried %s by ssh and was refused before the alarm: run %s, try %s",
+                    h.get("server"), h.get("run"), h.get("tries"))
+
+
 def write_runs(runs: dict, *, ack: float, canaries: list[str], now: float | None = None,
                seen_attempt: float = 0.0) -> str:
     """keyproxy_runs.json, whole or not at all, readable by the key proxy's group only. `ack` and
@@ -643,6 +688,8 @@ async def sync_once() -> dict:
                 client.ask("door_attempts", since=_state["seen_attempt"]), 10)
             attempts = with_attempts.get("attempts") or []
         runs = await entries(doors)
+        if client.configured():
+            await _hold(client, runs)
         trips = await asyncio.to_thread(_proxy_trips)
         for t in trips:
             if float(t.get("at") or 0) > _state["seen_trip"]:

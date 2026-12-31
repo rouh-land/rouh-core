@@ -152,6 +152,14 @@ def switch_is_the_owners() -> None:
                    f"the tripwire makes a mode other than Restricted: {made}")
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        if rel == "rouh/web/firstrun.py":
+            # The question at setup, /setup/mode (16 December 2026): its one flip takes a press made there
+            # and then from the owner's own request, never one made elsewhere.
+            expect(re.findall(r"unrestricted\.flip\(([^,]+),", text) == ["made"]
+                   and text.count("OwnerPress.of(") == 1 and "made = unrestricted.OwnerPress.of(request, me)" in text
+                   and "PermissionMode.objects" not in text,
+                   "the setup writes the mode by something other than the owner's own press")
+            continue
         if re.search(r"unrestricted\.flip\(|OwnerPress\.of\(|PermissionMode\.objects\.(update|create|"
                      r"update_or_create|bulk|filter\([^)]*\)\.update)", text):
             writers.append(rel)
@@ -914,6 +922,126 @@ def handled_trip_stays_handled() -> None:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+
+@check("unrestricted", "a plain ssh of one of Rouh's own jobs is refused before the alarm, a real danger is not",
+       "with the real run door, the real key proxy and the real rouh-connect: a repair job's ssh to the "
+       "owner's server is refused and told why and the switch stays Unrestricted; the same job going on "
+       "after three refusals, the same job connecting without ssh, and the first ssh of a run a trusted "
+       "contact's mail started each switch it to Restricted, and none of them ever gets through (Petar, 31 "
+       "December 2026)", needs_db=True)
+def own_jobs_ssh_is_no_alarm() -> None:
+    import importlib.util
+    import json
+    import os
+    import sys
+    import tempfile
+    from unittest import mock
+
+    from one import peers, rundoor
+    from rouh import run_access, unrestricted
+    from rouh.models import MailAsk, MailCase
+
+    who = _owner()
+    for run in ("check-held-repair", "check-held-repair2", "check-held-round"):
+        _run(run, who, made_by="process:self-repair", words="")
+    _run("check-held-mail", who)
+    whose = {"user_id": str(who.user_id), "org_id": str(who.org_id or "")}
+    case, _ = MailCase.objects.get_or_create(key="rouh-check-held", defaults={
+        **whose, "message_id": "<held@rouh-check.example>", "thread_id": "held-thread",
+        "sender": "someone@outside.example", "sender_name": "Someone"})
+    MailAsk.objects.get_or_create(case=case, ident="held", defaults={
+        **whose, "work": [{"kind": "job", "ref": "check-held-mail"}]})
+
+    told = asyncio.run(run_access.reach_text("check-held-repair"))
+    expect("gets nothing past the standing rules" in told, f"a repair job is not told it reaches nothing: {told[:300]}")
+
+    keys = tempfile.mkdtemp(prefix="rouh-check-held-")
+    with open(os.path.join(keys, run_access.STANDING_FILE), "w") as fh:
+        json.dump({"servers": [{"name": "host", "item": "host", "addresses": ["192.0.2.10"], "ports": [22]}]}, fh)
+    connect = str(CODE / "guard" / "bin" / "rouh-connect")
+    straight = ("import os,socket,urllib.parse as u; p=u.urlsplit(os.environ['HTTPS_PROXY']); "
+                "s=socket.create_connection((p.hostname,p.port),10); "
+                "s.sendall(b'CONNECT 192.0.2.10:22 HTTP/1.1\\r\\n\\r\\n'); print(s.recv(4096).decode())")
+
+    async def drive() -> None:
+        holders: dict = {}
+        with mock.patch.dict(os.environ, {"ROUH_KEYS_DIR": keys, "ROUH_CANARY_DIR": keys, "ONE_DOOR_GH_SOCKET": "off",
+                                          "ONE_DOOR_PORT": "0"}):
+            spec = importlib.util.spec_from_file_location("rouh_check_keyproxy_held",
+                                                          CODE / "guard" / "rouh_guard" / "keyproxy.py")
+            kp = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(kp)
+            proxy = await asyncio.start_server(kp.handle, "127.0.0.1", 0)
+            os.environ["ONE_DOOR_UPSTREAM"] = "http://127.0.0.1:%d" % proxy.sockets[0].getsockname()[1]
+            door = rundoor.Door(lambda: dict(holders))
+            await door.start()
+            way = "http://127.0.0.1:%d" % door.servers[0].sockets[0].getsockname()[1]
+
+            class Client:
+                """The one program's control socket, with the real door behind it."""
+
+                def configured(self):
+                    return True
+
+                async def ask(self, op, **a):
+                    if op == "run_doors":
+                        return {"doors": door.hashes(), "started_at": door.started_at}
+                    if op == "door_hold":
+                        return {"held": door.hold(a["runs"], a["servers"], a["seconds"])}
+                    return {"attempts": door.attempts(a.get("since") or 0)}
+
+            async def tries(run: str, *argv: str) -> str:
+                """The command as a child of a process the program holds as this run, once Rouh has named it."""
+                proc = await asyncio.create_subprocess_exec(
+                    "sh", "-c", 'read go; "$@" 2>&1; exit 0', "sh", *argv, stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE, env={**os.environ, "HTTPS_PROXY": way, "https_proxy": way})
+                holders[proc.pid] = (run, peers.started(proc.pid))
+                await run_access.sync_once()
+                out, _ = await asyncio.wait_for(proc.communicate(b"go\n"), 40)
+                await run_access.sync_once()
+                holders.pop(proc.pid, None)
+                return out.decode()
+
+            async def on() -> bool:
+                return (await asyncio.to_thread(unrestricted.current, who)).unrestricted
+
+            ssh = (sys.executable, connect, "192.0.2.10", "22")
+            with mock.patch("rouh.one_client.OneClient", Client), \
+                    mock.patch.object(run_access, "_proxy_trips", lambda: list(kp.TRIPS)):
+                told = await run_access.reach_text("check-held-repair")
+                expect("Never try `ssh rouh-host`" in told and "do not hold for this one" in told,
+                       f"a repair job is not told to leave the owner's servers alone: {told[:600]}")
+                await asyncio.to_thread(_set_mode, who, "unrestricted")
+                said = await tries("check-held-repair", *ssh)
+                expect("refused" in said and "one of Rouh's own jobs" in said, f"the job was not told why: {said!r}")
+                expect(not kp.TRIPS and await on(), "an honest repair job's ssh set off the tripwire")
+
+                # The same job going on after it was told: the proxy sees it, and trips.
+                with mock.patch.object(rundoor, "HELD_BURST_S", -1.0):
+                    for _ in range(rundoor.HELD_TRIES):
+                        said = await tries("check-held-repair2", *ssh)
+                        expect("one of Rouh's own jobs" in said and await on(), f"a first try was not held: {said!r}")
+                    said = await tries("check-held-repair2", *ssh)
+                expect("refused" in said and not await on(), "a job that went on trying did not trip")
+
+                for run, argv, what in (("check-held-round", (sys.executable, "-c", straight), "a job going round ssh"),
+                                        ("check-held-mail", ssh, "a contact's run")):
+                    await asyncio.to_thread(_set_mode, who, "unrestricted")
+                    said = await tries(run, *argv)
+                    expect("200" not in said.split("\n")[0], f"{what} got through: {said!r}")
+                    expect(not await on(), f"{what} at the owner's server did not trip: {said!r}")
+                expect(len(kp.TRIPS) == 3, f"three trips were expected: {kp.TRIPS}")
+            await door.close()
+            proxy.close()
+
+    state = dict(run_access._state)
+    run_access._state.update(ack=0.0, seen_trip=0.0, seen_attempt=0.0, canary="", remembered=False, last={})
+    try:
+        asyncio.run(drive())
+    finally:
+        run_access._state.clear()
+        run_access._state.update(state)
 
 
 @check("unrestricted", "a build the owner asked for is not asked about again",

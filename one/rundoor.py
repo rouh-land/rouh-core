@@ -24,6 +24,16 @@ Proxy-Authorization the caller sent, puts that run's own on, and hands the conne
 proxy as it is. A connection from no run (a process that cut itself loose, or anything the
 program did not start) goes on with nothing added, which is Restricted.
 
+**A plain ssh of one of Rouh's own jobs.** Such a job (a repair, a nightly run, a review: nobody of the
+owner's behind it) never reaches the owner's servers, and the key proxy takes its try for an intruder's:
+the owner's switch goes to Restricted. From 21 to 31 December 2026 that happened four times, each time
+because an honest job followed a saved note that says ``ssh rouh-host``. So Rouh's core tells this door
+which live runs are such jobs and which servers those are (`hold`), and a plain ``ssh`` of one, which
+always comes as ``rouh-connect``, is refused here, told why and written down, before it reaches the
+proxy (`held_back`). Nothing is let through that was refused before. Everything else still goes to the
+proxy and trips: any other way to those servers, a run a contact or a mail started, a run nobody knows,
+and a job that goes on trying after it was told (`HELD_TRIES`).
+
 **The token.** ``bin`` tools and ``rouh/worker_mcp.py`` ask the control socket for their run's
 token (``run_token``); the socket answers only with the token of the run the asking process
 descends from. Rouh's core checks a token with ``run_token_check`` before it believes a job is
@@ -56,6 +66,17 @@ HEAD_LIMIT = 64 * 1024
 #: it is closed. A browser or a client that keeps dead connections in its pool never closes its own
 #: side, and each one held two of this process's open files until that client ended.
 FAR_SIDE_DONE_S = 60.0
+#: How many tries one of Rouh's own jobs is told no here; the next goes to the key proxy, and trips.
+#: Tries within `HELD_BURST_S` of the first of them are one: a loop over three servers, or two
+#: commands side by side, is one mistake.
+HELD_TRIES = 3
+HELD_BURST_S = 10.0
+#: What a run's ssh runs to get out (guard/bin/rouh-connect, the ProxyCommand in ~/.ssh/config).
+CONNECT_NAME = "rouh-connect"
+HELD_SAID = ("{server} is one of the owner's own servers, and this run is one of Rouh's own jobs, which never "
+             "reach it, whatever a saved note says. Do not try again: going on sets off the owner's security "
+             "alarm. Use Rouh's own tools (read_rouh_log, server_health, core_command) or request_from_rouh, "
+             "and finish without it if they do not have it")
 
 
 def _port() -> int:
@@ -113,6 +134,11 @@ class Door:
         self.seen: dict[str, float] = {}
         #: Attempts to use another run's identity, for the core's tripwire (`attempts`).
         self._attempts: list[dict] = []
+        #: Rouh's own jobs whose plain ssh to the owner's servers is refused here (`hold`).
+        self._hold: dict = {"runs": frozenset(), "servers": [], "until": 0.0}
+        #: {run: [when each burst of tries began]}, and the tries refused, until the core has read them.
+        self._held_tries: dict[str, list[float]] = {}
+        self._held: list[dict] = []
         #: Every connection through the door now, so its END line and, when the program stops, the
         #: line naming each one the stop cuts can say whose it was (task 197, step 197-04).
         self.open: dict[int, dict] = {}
@@ -160,6 +186,47 @@ class Door:
 
     def attempts(self, since: float = 0.0) -> list[dict]:
         return [a for a in self._attempts if a["at"] > since]
+
+    def hold(self, runs, servers, seconds: float) -> list[dict]:
+        """Rouh's core says which live runs are Rouh's own jobs, and the servers they never reach, for
+        `seconds`; the tries refused since it last asked. With none, or once it has run out, every
+        connection goes to the key proxy as it did before."""
+        kept = []
+        for e in servers or []:
+            if isinstance(e, dict) and e.get("name") and e.get("addresses"):
+                kept.append({"name": str(e["name"]), "addresses": {str(a).lower() for a in e["addresses"]},
+                             "ports": {int(p) for p in e.get("ports") or []}})
+        self._hold = {"runs": frozenset(str(r) for r in runs or [] if r), "servers": kept,
+                      "until": time.time() + float(seconds)}
+        for run in list(self._held_tries):
+            if run not in self._hold["runs"]:
+                self._held_tries.pop(run, None)
+        held, self._held = self._held, []
+        return held
+
+    def held_back(self, run: str, target: str, argv: list[str], now: float | None = None) -> str:
+        """Why a connection is refused here, or "" when it goes to the key proxy: only a plain ssh of
+        one of Rouh's own jobs to one of the owner's servers, and only the first `HELD_TRIES`."""
+        moment = time.time() if now is None else now
+        if run not in self._hold["runs"] or self._hold["until"] <= moment:
+            return ""
+        host, _, port = target.rpartition(":")
+        host = host.strip("[]").lower()
+        server = next((e["name"] for e in self._hold["servers"]
+                       if host in e["addresses"] and port.isdigit() and int(port) in e["ports"]), "")
+        if not server or not any(os.path.basename(a) == CONNECT_NAME for a in argv[:2]):
+            return ""
+        tries = self._held_tries.setdefault(run, [])
+        if not tries or moment - tries[-1] > HELD_BURST_S:
+            if len(tries) >= HELD_TRIES:
+                log.warning("run door: run %s goes on trying %s after it was told no: left to the key proxy",
+                            run, server)
+                return ""
+            tries.append(moment)
+        self._held.append({"at": moment, "run": run, "server": server, "tries": len(tries)})
+        del self._held[:-50]
+        log.warning("run door HELD run %s: ssh to %s, try %d", run, server, len(tries))
+        return HELD_SAID.format(server=server)
 
     def hashes(self) -> list[dict]:
         """What the core hands the key proxy: each live run's password hash, never the password."""
@@ -223,14 +290,14 @@ class Door:
         peer = writer.get_extra_info("peername")
         here = writer.get_extra_info("sockname")
         pid = await asyncio.to_thread(peers.tcp_peer_pid, peer, here)
-        await self._through(reader, writer, self.whose(pid) if pid else peers.UNKNOWN)
+        await self._through(reader, writer, self.whose(pid) if pid else peers.UNKNOWN, pid)
 
     async def _unix(self, reader, writer) -> None:
         sock = writer.get_extra_info("socket")
         pid = peers.peer_pid(sock)
         await self._through(reader, writer, self.whose(pid) if pid > 0 else peers.UNKNOWN)
 
-    async def _through(self, reader, writer, whose: str) -> None:
+    async def _through(self, reader, writer, whose: str, pid: int = 0) -> None:
         up = upstream()
         try:
             try:
@@ -241,6 +308,15 @@ class Door:
             if up is None or len(head) > HEAD_LIMIT:
                 return
             lines = head.decode("latin-1").split("\r\n")
+            if lines[0].startswith("CONNECT ") and whose in self._hold["runs"]:
+                why = self.held_back(whose, lines[0].split(" ")[1], peers.argv(pid))
+                if why:
+                    body = why.encode()
+                    writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nContent-Length: "
+                                 + str(len(body)).encode() + b"\r\nConnection: close\r\n\r\n" + body)
+                    with contextlib.suppress(Exception):
+                        await writer.drain()
+                    return
             kept = [lines[0]] + [ln for ln in lines[1:] if ln and
                                  ln.split(":", 1)[0].strip().lower() != AUTH]
             if whose not in peers.NOT_RUNS or whose == peers.PROGRAM:
