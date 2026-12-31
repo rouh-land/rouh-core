@@ -132,6 +132,12 @@ NUDGE_GAP = 10 * 60
 #: before the night ends as stalled. It counts a run that has stopped answering, never ideas tried:
 #: an idea dropped or a build that failed is not a nudge, and the run picks the next one itself.
 STALLED_AFTER = 3
+#: How many times a night's run that never started is started again before the night ends saying why.
+#: Night 88 (31 December 2026) was lost to one moment when the one program had no file left to open: its
+#: run failed as it was made, three messages to it were refused, and each was counted as work sent back.
+STARTS_AGAIN = 3
+#: How the one program refuses a message to a run that has no conversation to carry on (`one/run_messages.py`).
+NEVER_STARTED = re.compile(r"never got as far as|cannot be carried on", re.I)
 #: Words a blocker may not rest on: running out of ideas is answered by research, not by stopping.
 NOT_A_BLOCKER = re.compile(
     r"\b(no (good |suitable |strong |open |more )?(ideas?|candidates?)|ran out of ideas|out of ideas|"
@@ -579,6 +585,7 @@ def settle(who, now: float | None = None) -> list:
     m = _models()
     now = time.time() if now is None else now
     again = []
+    # bounded: the nights still running, one as a rule
     for night in m.NightlyFeatureNight.objects.filter(**_whose(who), state="running"):
         state = run_state(night.run_id) if night.run_id else ""
         if state not in ENDED:
@@ -593,8 +600,12 @@ def settle(who, now: float | None = None) -> list:
                 why = "its run was stopped by hand"
             elif now - night.started_at >= NIGHT_HOURS * 3600:
                 why = f"the night's {NIGHT_HOURS} hours ran out"
+            elif len(nudges) >= STALLED_AFTER and all(n.get("refused") for n in nudges[-STALLED_AFTER:]):
+                why = (f"its run could not be given a message {STALLED_AFTER} times in a row: "
+                       f"{nudges[-1]['refused']}")
             elif (len(nudges) >= STALLED_AFTER
-                  and all(n.get("done") == p["done"] for n in nudges[-STALLED_AFTER:])):
+                  and all(n.get("done") == p["done"] and not n.get("refused") and not n.get("restarted")
+                          for n in nudges[-STALLED_AFTER:])):
                 why = (f"its run was sent back to work {STALLED_AFTER} times in a row and neither "
                        "finished a gene nor named a blocker")
             else:
@@ -628,24 +639,78 @@ def _end(who, night, p: dict, why: str) -> None:
         log.exception("night %s's line could not be said", night.number)
 
 
+def _refusal(said) -> str:
+    """Why a message did not reach the run, in the words that came back, or "" when it did: what
+    `reply_to_task` answers for one that went is JSON with what was "sent"."""
+    try:
+        if "sent" in json.loads(said):
+            return ""
+    except (TypeError, ValueError):
+        pass
+    return " ".join(str(said or "nothing came back").split())[:300]
+
+
+def _run_detail(run_id: str) -> str:
+    """Why a run ended, as the run list has it."""
+    from . import runs
+
+    row = runs.get(run_id) if run_id else None
+    return " ".join(str(getattr(row, "detail", "") or "no reason was given").split())
+
+
+def _keep_nudges(night, nudges: list) -> None:
+    _models().NightlyFeatureNight.objects.filter(id=night.id).update(nudges=nudges)
+    night.nudges = nudges
+
+
+async def _start_again(who, night, p: dict, before: list, stamp: dict) -> None:
+    """A night whose run never started gets another run, in the same night; after `STARTS_AGAIN` of
+    them the night ends with the reason the last one gave."""
+    from . import evolution
+
+    detail = await asyncio.to_thread(_run_detail, night.run_id)
+    if sum(1 for n in before if n.get("restarted")) >= STARTS_AGAIN:
+        await asyncio.to_thread(_end, who, night, p, "its run could not start, and neither could the "
+                                f"{STARTS_AGAIN} started after it: {detail}")
+        return
+    old = night.run_id
+    try:
+        # What the first brief took is given back, so the new run's brief has it too.
+        await asyncio.to_thread(evolution.night_ended, who, night)
+        run_id = await _begin(who, night, await asyncio.to_thread(answers_to_carry, who, night))
+    except Exception as exc:  # noqa: BLE001 - one more try used; the next beat makes the next
+        log.exception("night %s's run could not be started again", night.number)
+        run_id, detail = old, str(exc)
+    await asyncio.to_thread(_keep_nudges, night, before + [{**stamp, "restarted": run_id, "why": detail[:300]}])
+    log.warning("night %s's run %s never started (%s); its run is now %s", night.number, old, detail, run_id)
+
+
 async def watch(who) -> int:
     """Every night whose run ended its turn short of its target is sent back to work, once per
-    turn; every other finished night is ended. How many were sent back."""
+    turn; one whose run never started gets a new run; every other finished night is ended. How many
+    were sent back: only a message the run took is one."""
     again = await asyncio.to_thread(settle, who)
     sent = 0
     for night, p in again:
         if hooks.say is None:
             return sent
+        before = list(night.nudges or [])
         stamp = {"at": time.time(), "done": p["done"]}
         # Written before the message, so a second look while it is on its way does not send it twice.
-        await asyncio.to_thread(lambda n=night, s=stamp: _models().NightlyFeatureNight.objects
-                                .filter(id=n.id).update(nudges=list(n.nudges or []) + [s]))
+        await asyncio.to_thread(_keep_nudges, night, before + [stamp])
         try:
-            await hooks.say(night.run_id, nudge_words(night, p))
+            refused = _refusal(await hooks.say(night.run_id, nudge_words(night, p)))
+        except Exception as exc:  # noqa: BLE001 - looked at again on the next beat
+            log.exception("night %s's run could not be sent back to work", night.number)
+            refused = f"{type(exc).__name__}: {exc}"[:300]
+        if not refused:
             sent += 1
             log.info("night %s was sent back to work: %s of %s genes", night.number, p["done"], p["total"])
-        except Exception:  # noqa: BLE001 - looked at again on the next beat
-            log.exception("night %s's run could not be sent back to work", night.number)
+        elif NEVER_STARTED.search(refused) and hooks.start is not None:
+            await _start_again(who, night, p, before, stamp)
+        else:
+            await asyncio.to_thread(_keep_nudges, night, before + [{**stamp, "refused": refused}])
+            log.warning("night %s's run did not take its message: %s", night.number, refused)
     return sent
 
 
@@ -687,10 +752,17 @@ def _fail(row, why: str):
     return row
 
 
-def answers_to_carry(who) -> list:
-    """Earlier nights the owner has answered and no night has been told about yet."""
-    return list(_models().NightlyFeatureNight.objects.filter(
-        **_whose(who), handed_on__isnull=True).exclude(verdict="").order_by("number"))
+def answers_to_carry(who, night=None) -> list:
+    """Earlier nights the owner has answered and no night has been told about yet. With `night`, those
+    given to its own run count too: that run never started, so nobody has read them."""
+    from django.db.models import Q
+
+    untold = Q(handed_on__isnull=True)
+    if night is not None:
+        untold |= Q(handed_on__gte=night.started_at)
+    # bounded: the nights answered since the last one started
+    return list(_models().NightlyFeatureNight.objects.filter(untold, **_whose(who))
+                .exclude(verdict="").order_by("number"))
 
 
 # --- the night's target -------------------------------------------------------------------------
@@ -1030,7 +1102,6 @@ async def start(who, *, trying: bool = False) -> str:
     if hooks.start is None:
         return "could not start: Rouh's runs are not ready yet"
     await asyncio.to_thread(settle, who)
-    folder = await asyncio.to_thread(task_folder)
     m = _models()
     busy = await asyncio.to_thread(
         lambda: m.NightlyFeatureNight.objects.filter(**_whose(who), state="running")
@@ -1047,7 +1118,19 @@ async def start(who, *, trying: bool = False) -> str:
         await asyncio.to_thread(_fail, row, f"Night {busy.number}'s run {busy.run_id} was still "
                                             "going, so a second one was not started on top of it.")
         return f"night {row.number} did not start: night {busy.number} was still running"
-    earlier = await asyncio.to_thread(answers_to_carry, who)
+    try:
+        run_id = await _begin(who, row, await asyncio.to_thread(answers_to_carry, who))
+    except Exception as exc:  # noqa: BLE001 - the row says what stopped it
+        log.exception("the nightly feature run could not be started")
+        await asyncio.to_thread(_fail, row, f"The run could not be started: {exc}")
+        return f"night {row.number} could not start: {exc}"
+    return f"started night {row.number} as run {run_id}; what it builds is asked in Decisions"
+
+
+async def _begin(who, row, earlier: list) -> str:
+    """The night's run: its brief, made now, and the run started and written on the night's row."""
+    m = _models()
+    folder = await asyncio.to_thread(task_folder)
     ideas = await asyncio.to_thread(_ideas_for, who, folder)
     pool = await asyncio.to_thread(_pool_for, who)
     from . import silos
@@ -1071,28 +1154,24 @@ async def start(who, *, trying: bool = False) -> str:
         log.exception("the night's Parameters could not be read; it follows run.md alone")
         tonight = ""
         own = await asyncio.to_thread(evolution.night_own, who)
-    try:
-        agent = await asyncio.to_thread(engine, who)
-        got = await hooks.start(
-            brief=owner.say(await asyncio.to_thread(brief_for, row, folder, earlier, rule, tonight, ideas, pool, own), who), title=f"{TITLE}, night {row.number}",
-            # What the night makes is the nightly run's, not his (`rouh/task_origin.py`).
-            made_by="process:nightly-feature-run",
-            preset="improve_myself", agent=agent, use=USE, org_id=str(who.org_id),
-            one_fields={"signups": True, "browser_port": row.browser_port},
-            # It builds for the person and signs up for services in their
-            # name, so it starts under their standing rules (`rules.run_block`).
-            standing_rules=True)
-    except Exception as exc:  # noqa: BLE001 - the row says what stopped it
-        log.exception("the nightly feature run could not be started")
-        await asyncio.to_thread(_fail, row, f"The run could not be started: {exc}")
-        return f"night {row.number} could not start: {exc}"
+    agent = await asyncio.to_thread(engine, who)
+    got = await hooks.start(
+        brief=owner.say(await asyncio.to_thread(brief_for, row, folder, earlier, rule, tonight, ideas, pool, own), who), title=f"{TITLE}, night {row.number}",
+        # What the night makes is the nightly run's, not his (`rouh/task_origin.py`).
+        made_by="process:nightly-feature-run",
+        preset="improve_myself", agent=agent, use=USE, org_id=str(who.org_id),
+        one_fields={"signups": True, "browser_port": row.browser_port},
+        # It builds for the person and signs up for services in their
+        # name, so it starts under their standing rules (`rules.run_block`).
+        standing_rules=True)
     run_id = str(got.get("id") or "")
     now = time.time()
     await asyncio.to_thread(lambda: m.NightlyFeatureNight.objects.filter(id=row.id).update(run_id=run_id))
+    row.run_id = run_id
     await asyncio.to_thread(lambda: m.NightlyFeatureNight.objects.filter(
         id__in=[e.id for e in earlier]).update(handed_on=now))
     log.info("night %s of the nightly feature run started as run %s", row.number, run_id)
-    return f"started night {row.number} as run {run_id}; what it builds is asked in Decisions"
+    return run_id
 
 
 def said(who, row) -> None:

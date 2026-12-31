@@ -28,6 +28,7 @@ import contextlib
 import json
 import logging
 import os
+import resource
 import signal
 import socket
 import time
@@ -379,10 +380,33 @@ def quiet_libraries() -> None:
         logging.getLogger(name).setLevel(logging.WARNING)
 
 
+#: How many files this program may hold open. A container's process starts with 1,024 (Docker's soft
+#: limit), and every connection a run makes to the outside passes through this process and takes two
+#: (`one/rundoor.py`). On 31 December 2026 busy browsers in a few runs used them all up at 02:00: the
+#: nightly feature run could not start and finished work could not be landed ("Too many open files").
+#: Loopback runs out of ports before this many are open.
+OPEN_FILES = 65536
+
+
+def raise_open_files(most: int = OPEN_FILES) -> int:
+    """Raise this process's limit on open files towards `most`, never past the machine's hard limit
+    and never down. The limit there is now."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    want = most if hard == resource.RLIM_INFINITY else min(most, hard)
+    if soft != resource.RLIM_INFINITY and soft < want:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+            soft = want
+        except (OSError, ValueError) as exc:
+            log.warning("the limit on open files stays at %s: %s", soft, exc)
+    return soft
+
+
 def main() -> None:
     logging.basicConfig(level=os.environ.get("ONE_LOG", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     quiet_libraries()
+    log.info("may hold %s files open", raise_open_files())
     asyncio.run(serve(load()))
 
 

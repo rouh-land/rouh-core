@@ -39,6 +39,11 @@ fi
 MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
 export MALLOC_ARENA_MAX
 
+# A container's process starts allowed 1,024 open files. The one program ran out of the same number on
+# 31 December 2026 (one/program.py, raise_open_files), and every open page, database and outside
+# connection is one here. Where the machine allows less, it stays as it is.
+ulimit -Sn 65536 2>/dev/null || true
+
 # Told to stop, it lets the requests it is answering finish, for 15 seconds at most. A deploy kills it at 30
 # (guard/bin/rouh-guard-run) and stopping the rest takes about 10: on 25 December 2026 one request of 19
 # seconds left a second to spare, and one a little longer would have had Rouh killed before it wrote down

@@ -52,6 +52,10 @@ log = logging.getLogger("one.rundoor")
 #: The header the key proxy reads a run's password from, and what the door always takes off.
 AUTH = "proxy-authorization"
 HEAD_LIMIT = 64 * 1024
+#: How long a connection the far side has finished with may sit with nothing sent by the run before
+#: it is closed. A browser or a client that keeps dead connections in its pool never closes its own
+#: side, and each one held two of this process's open files until that client ended.
+FAR_SIDE_DONE_S = 60.0
 
 
 def _port() -> int:
@@ -260,8 +264,8 @@ class Door:
                     "first": "", "how": ""}
             self.open[id(flow)] = flow
             try:
-                await asyncio.gather(_pipe(reader, up_writer, flow, "run"),
-                                     _pipe(up_reader, writer, flow, "keyproxy"))
+                await _both_ways(asyncio.ensure_future(_pipe(reader, up_writer, flow, "run")),
+                                 asyncio.ensure_future(_pipe(up_reader, writer, flow, "keyproxy")), flow)
             finally:
                 self.open.pop(id(flow), None)
                 _ended(flow)
@@ -287,6 +291,25 @@ def _ended(flow: dict) -> None:
     log.log(level, "run door END %s %s after=%.1fs up=%d down=%d first=%s how=%s", flow["run"],
             flow["target"], time.monotonic() - flow["started"], flow["up"], flow["down"],
             flow["first"] or "door", how)
+
+
+async def _both_ways(from_run: asyncio.Future, from_far: asyncio.Future, flow: dict) -> None:
+    """Until both ways are done, or the far side is and the run has sent nothing for
+    `FAR_SIDE_DONE_S`. The other way round is left alone: a run that has said all it will may wait
+    for its answer as long as it likes."""
+    try:
+        await asyncio.wait({from_run, from_far}, return_when=asyncio.FIRST_COMPLETED)
+        while from_far.done() and not from_run.done():
+            sent = flow["up"]
+            await asyncio.wait({from_run}, timeout=FAR_SIDE_DONE_S)
+            if flow["up"] == sent:
+                break
+        if not from_far.done():
+            await from_far
+    finally:
+        for way in (from_run, from_far):
+            way.cancel()
+        await asyncio.gather(from_run, from_far, return_exceptions=True)
 
 
 async def _pipe(reader, writer, flow: dict | None = None, side: str = "") -> None:

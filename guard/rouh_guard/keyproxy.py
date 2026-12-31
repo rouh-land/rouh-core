@@ -111,6 +111,7 @@ import logging
 import os
 import base64
 import re
+import resource
 import socket
 import ssl
 import time
@@ -1058,10 +1059,30 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> 
             writer.close()
 
 
+#: How many files the proxy may hold open: a container's process starts with 1,024 (Docker's soft
+#: limit), every tunnel takes two, and every run, model answer and git push of a Rouh goes through here.
+#: The one program ran out of the same number on 31 December 2026 (`one/program.py`).
+OPEN_FILES = 65536
+
+
+def raise_open_files() -> int:
+    """Towards OPEN_FILES, never past the container's hard limit and never down. The limit now."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    want = OPEN_FILES if hard == resource.RLIM_INFINITY else min(OPEN_FILES, hard)
+    if soft != resource.RLIM_INFINITY and soft < want:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+            soft = want
+        except (OSError, ValueError) as exc:
+            log.warning("the limit on open files stays at %s: %s", soft, exc)
+    return soft
+
+
 async def main() -> None:
     asyncio.get_running_loop().set_exception_handler(_loop_errors)
     server = await asyncio.start_server(handle, "0.0.0.0", PORT, limit=HEAD_LIMIT * 2)
-    log.info("key proxy listening on %d; keys from %s", PORT, KEYS_DIR)
+    log.info("key proxy listening on %d; keys from %s; may hold %s files open", PORT, KEYS_DIR,
+             raise_open_files())
     async with server:
         await server.serve_forever()
 
