@@ -6,6 +6,34 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.37.8 - 31 December 2026
+
+Commit `d72143535778`.
+
+- Memory's cost check says what a jump was spent on, and what each day's reading cost on the chosen key
+
+## Rouh 1.37.7 - 31 December 2026
+
+Commit `b7132f2fff7d`.
+
+- Guide: Rouh for Windows exists, and where every way to install and open Rouh is
+
+## Rouh 1.37.6 - 30 December 2026
+
+Commit `c7c466433903`.
+
+- Links that leave Rouh carry a small arrow, so it is seen before pressing that they open in the browser
+
+## Rouh 1.37.5 - 30 December 2026
+
+Commit `2f110e94daf1`.
+
+- Links into Rouh carry the number and icon of the task they are part of, wherever they are drawn
+- Stack test: the Gene Pool's genes are read where they are now
+- Changelog: Rouh 1.37.4 [skip ci]
+- Screen: the chat's title row is a closed bar under the clock
+- Gene Pool: its page answers in about a tenth of a second instead of 150
+
 ## Rouh 1.37.4 - 30 December 2026
 
 Commit `dc36bf286f35`.
