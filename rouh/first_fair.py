@@ -27,11 +27,11 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "google_links": ("Each step of connecting Google opens its page", ("opened",)),
     "token_found": ("Paste the whole message, and only the key goes in", ("cleaned",)),
     # Shows up by itself.
-    "later_truth": ("Later, said and not started", ("seen", "asked",)),
-    "from_memory": ("An answer from memory says so", ("seen", "asked",)),
+    "later_truth": ("Later, said and not started", ("seen",)),
+    "from_memory": ("An answer from memory says so", ("seen",)),
     "wrong_box": ("A key in the wrong box is noticed", ("seen", "moved",)),
-    "days_check": ("A plan that skips a day says which", ("seen", "asked",)),
-    "weekday_said": ("A date on the wrong day is caught", ("seen", "asked",)),
+    "days_check": ("A plan that skips a day says which", ("seen",)),
+    "weekday_said": ("A date on the wrong day is caught", ("seen",)),
     # You ask for it.
     "conn_sees": ("What Rouh can see there", ("opened",)),
     "setup_ticks": ("Tick off the steps of a set-up", ("ticked",)),
@@ -131,26 +131,18 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("google_links", "opened", who=who, detail=detail)
     elif switch == "token_found" and event == "cleaned":
         evolution.used("token_found", "cleaned", who=who, detail=detail)
-    elif switch == "later_truth" and event == "seen":
+    elif switch == "later_truth":
         evolution.used("later_truth", "seen", who=who, detail=detail)
-    elif switch == "later_truth" and event == "asked":
-        evolution.used("later_truth", "asked", who=who, detail=detail)
-    elif switch == "from_memory" and event == "seen":
+    elif switch == "from_memory":
         evolution.used("from_memory", "seen", who=who, detail=detail)
-    elif switch == "from_memory" and event == "asked":
-        evolution.used("from_memory", "asked", who=who, detail=detail)
     elif switch == "wrong_box" and event == "seen":
         evolution.used("wrong_box", "seen", who=who, detail=detail)
     elif switch == "wrong_box" and event == "moved":
         evolution.used("wrong_box", "moved", who=who, detail=detail)
-    elif switch == "days_check" and event == "seen":
+    elif switch == "days_check":
         evolution.used("days_check", "seen", who=who, detail=detail)
-    elif switch == "days_check" and event == "asked":
-        evolution.used("days_check", "asked", who=who, detail=detail)
-    elif switch == "weekday_said" and event == "seen":
+    elif switch == "weekday_said":
         evolution.used("weekday_said", "seen", who=who, detail=detail)
-    elif switch == "weekday_said" and event == "asked":
-        evolution.used("weekday_said", "asked", who=who, detail=detail)
     elif switch == "conn_sees" and event == "opened":
         evolution.used("conn_sees", "opened", who=who, detail=detail)
     elif switch == "setup_ticks" and event == "ticked":

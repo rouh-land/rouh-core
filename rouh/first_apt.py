@@ -28,10 +28,10 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "dot_list": ("A list written with dots is a list", ("read",)),
     # Shows up by itself.
     "desk_first": ("A set-up that is quicker at a computer says so", ("seen", "copied",)),
-    "left_out": ("Somebody you named is missing", ("seen", "asked",)),
-    "over_budget": ("Over the money you said", ("seen", "asked",)),
-    "slots_clash": ("Two things at once in a plan", ("seen", "asked",)),
-    "sample_said": ("A made-up address says so", ("seen", "asked",)),
+    "left_out": ("Somebody you named is missing", ("seen",)),
+    "over_budget": ("Over the money you said", ("seen",)),
+    "slots_clash": ("Two things at once in a plan", ("seen",)),
+    "sample_said": ("A made-up address says so", ("seen",)),
     # You ask for it.
     "steps_send": ("Send the steps to whoever helps you", ("sent",)),
     "phone_here": ("Set up Telegram on your phone", ("opened",)),
@@ -85,22 +85,14 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("desk_first", "seen", who=who, detail=detail)
     elif switch == "desk_first" and event == "copied":
         evolution.used("desk_first", "copied", who=who, detail=detail)
-    elif switch == "left_out" and event == "seen":
+    elif switch == "left_out":
         evolution.used("left_out", "seen", who=who, detail=detail)
-    elif switch == "left_out" and event == "asked":
-        evolution.used("left_out", "asked", who=who, detail=detail)
-    elif switch == "over_budget" and event == "seen":
+    elif switch == "over_budget":
         evolution.used("over_budget", "seen", who=who, detail=detail)
-    elif switch == "over_budget" and event == "asked":
-        evolution.used("over_budget", "asked", who=who, detail=detail)
-    elif switch == "slots_clash" and event == "seen":
+    elif switch == "slots_clash":
         evolution.used("slots_clash", "seen", who=who, detail=detail)
-    elif switch == "slots_clash" and event == "asked":
-        evolution.used("slots_clash", "asked", who=who, detail=detail)
-    elif switch == "sample_said" and event == "seen":
+    elif switch == "sample_said":
         evolution.used("sample_said", "seen", who=who, detail=detail)
-    elif switch == "sample_said" and event == "asked":
-        evolution.used("sample_said", "asked", who=who, detail=detail)
     elif switch == "steps_send" and event == "sent":
         evolution.used("steps_send", "sent", who=who, detail=detail)
     elif switch == "phone_here" and event == "opened":

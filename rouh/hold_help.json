@@ -31095,19 +31095,6 @@
    "area": "chat",
    "where": "At the end of a note under an answer"
   },
-  "n83-fix": {
-   "at": [
-    ".exa-fix"
-   ],
-   "name": "Ask Rouh to fix it",
-   "say": "Writes what is wrong into your message box, with the number worked out here. Nothing is sent until you send it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Have a wrong number put right",
-   "area": "chat",
-   "where": "Under a sum, a table or a list that does not come out"
-  },
   "n83-blank": {
    "at": [
     ".exa-blank"
@@ -32469,20 +32456,6 @@
    "area": "settings",
    "where": "beside Save in the Google steps, in Settings, Connections"
   },
-  "n86-ask": {
-   "at": [
-    ".fai-ask"
-   ],
-   "name": "Write it to Rouh",
-   "own_name": true,
-   "say": "Writes a short request about this line in your message box, for you to send or change. Nothing is sent until you send it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Have Rouh put an answer right",
-   "area": "chat",
-   "where": "under an answer that promised work, came from memory, skipped a day or named a wrong day"
-  },
   "n86-nights": {
    "at": [
     ".hou-nights_typed-go"
@@ -32601,20 +32574,6 @@
    "area": "settings",
    "where": "over the steps on Telegram's page, on a computer"
   },
-  "n87-ask": {
-   "at": [
-    ".apt-ask"
-   ],
-   "name": "Write it to Rouh",
-   "own_name": true,
-   "say": "Writes a short request about this line in your message box, for you to send or change. Nothing is sent until you send it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Have Rouh put right who, how much or when",
-   "area": "chat",
-   "where": "under an answer that left somebody out, costs more than you said, has two things at once or gives a made-up address"
-  },
   "n87-until": {
    "at": [
     ".hou-until_typed-go"
@@ -32692,59 +32651,6 @@
    "line": "See what Ask first and Unrestricted mean",
    "area": "chat",
    "where": "over the message box, on a phone"
-  },
-  "n88-food": {
-   "at": [
-    ".fai-line[data-fai=\"food_said\"] .hee-ask"
-   ],
-   "name": "Ask for it without",
-   "own_name": true,
-   "say": "Writes in your message box which foods you said you do not eat and which of them the answer has, and asks for it again without them. You send it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Have a recipe or a menu put right when it has something you do not eat",
-   "area": "chat",
-   "where": "under the last answer"
-  },
-  "n88-day": {
-   "at": [
-    ".fai-line[data-fai=\"day_gone\"] .hee-ask"
-   ],
-   "name": "Ask for the next one",
-   "say": "Writes in your message box that the day in the answer is over and what today is, and asks for the next one. You send it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Ask for the next day when the one in an answer has passed",
-   "area": "chat",
-   "where": "under the last answer"
-  },
-  "n88-step": {
-   "at": [
-    ".fai-line[data-fai=\"step_gone\"] .hee-ask"
-   ],
-   "name": "Ask which one is meant",
-   "say": "Writes in your message box which step is missing, and asks for the steps with the right numbers. You send it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Ask about a step that is not in the answer",
-   "area": "chat",
-   "where": "under the last answer"
-  },
-  "n88-conv": {
-   "at": [
-    ".fai-line[data-fai=\"conv_check\"] .hee-ask"
-   ],
-   "name": "Ask to put it right",
-   "say": "Writes in your message box what the measure really comes to, and asks for the answer to be put right. You send it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Have a wrong measure put right",
-   "area": "chat",
-   "where": "under the last answer"
   },
   "n88-card": {
    "at": [

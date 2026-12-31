@@ -21,11 +21,11 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "link_short": ("A long address takes one line", ("opened",)),
     "way_round": ("Arabic and Hebrew read from the right", ("read",)),
     # Shows up by itself.
-    "sum_check": ("A sum in an answer that is wrong says so", ("seen", "asked",)),
-    "total_check": ("A table's total that does not add up says so", ("seen", "asked",)),
-    "share_check": ("Shares that do not make 100% say so", ("seen", "asked",)),
-    "limit_check": ("The length you asked for, counted", ("seen", "asked",)),
-    "count_check": ("Asked for ten, got nine: it says so", ("seen", "asked",)),
+    "sum_check": ("A sum in an answer that is wrong says so", ("seen",)),
+    "total_check": ("A table's total that does not add up says so", ("seen",)),
+    "share_check": ("Shares that do not make 100% say so", ("seen",)),
+    "limit_check": ("The length you asked for, counted", ("seen",)),
+    "count_check": ("Asked for ten, got nine: it says so", ("seen",)),
     # You ask for it.
     "blank_fill": ("Fill in a draft's blanks where they are", ("filled",)),
     "html_try": ("See a page or a picture Rouh wrote as code", ("opened",)),
@@ -75,26 +75,16 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("link_short", "opened", who=who, detail=detail)
     elif switch == "way_round":
         evolution.used("way_round", "read", who=who, detail=detail)
-    elif switch == "sum_check" and event == "seen":
+    elif switch == "sum_check":
         evolution.used("sum_check", "seen", who=who, detail=detail)
-    elif switch == "sum_check" and event == "asked":
-        evolution.used("sum_check", "asked", who=who, detail=detail)
-    elif switch == "total_check" and event == "seen":
+    elif switch == "total_check":
         evolution.used("total_check", "seen", who=who, detail=detail)
-    elif switch == "total_check" and event == "asked":
-        evolution.used("total_check", "asked", who=who, detail=detail)
-    elif switch == "share_check" and event == "seen":
+    elif switch == "share_check":
         evolution.used("share_check", "seen", who=who, detail=detail)
-    elif switch == "share_check" and event == "asked":
-        evolution.used("share_check", "asked", who=who, detail=detail)
-    elif switch == "limit_check" and event == "seen":
+    elif switch == "limit_check":
         evolution.used("limit_check", "seen", who=who, detail=detail)
-    elif switch == "limit_check" and event == "asked":
-        evolution.used("limit_check", "asked", who=who, detail=detail)
-    elif switch == "count_check" and event == "seen":
+    elif switch == "count_check":
         evolution.used("count_check", "seen", who=who, detail=detail)
-    elif switch == "count_check" and event == "asked":
-        evolution.used("count_check", "asked", who=who, detail=detail)
     elif switch == "blank_fill":
         evolution.used("blank_fill", "filled", who=who, detail=detail)
     elif switch == "html_try":

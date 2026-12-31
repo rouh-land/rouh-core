@@ -26,11 +26,11 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "fold_drawn": ("A folded part of an answer folds", ("opened",)),
     "same_name": ("Two chats with one name are told apart", ("opened",)),
     # Shows up by itself.
-    "change_check": ("A wrong percentage of change says so", ("seen", "asked",)),
-    "span_check": ("A wrong count of days or hours says so", ("seen", "asked",)),
-    "twice_check": ("The same thing twice in a list says so", ("seen", "asked",)),
+    "change_check": ("A wrong percentage of change says so", ("seen",)),
+    "span_check": ("A wrong count of days or hours says so", ("seen",)),
+    "twice_check": ("The same thing twice in a list says so", ("seen",)),
     "link_truth": ("A link that leads somewhere else says where", ("seen",)),
-    "iban_check": ("A mistyped bank account number says so", ("seen", "asked",)),
+    "iban_check": ("A mistyped bank account number says so", ("seen",)),
     # You ask for it.
     "flow_draw": ("See a diagram Rouh wrote as code", ("drawn",)),
     "rows_differ": ("Only the rows that differ", ("kept",)),
@@ -121,24 +121,16 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("fold_drawn", "opened", who=who, detail=detail)
     elif switch == "same_name":
         evolution.used("same_name", "opened", who=who, detail=detail)
-    elif switch == "change_check" and event == "seen":
+    elif switch == "change_check":
         evolution.used("change_check", "seen", who=who, detail=detail)
-    elif switch == "change_check" and event == "asked":
-        evolution.used("change_check", "asked", who=who, detail=detail)
-    elif switch == "span_check" and event == "seen":
+    elif switch == "span_check":
         evolution.used("span_check", "seen", who=who, detail=detail)
-    elif switch == "span_check" and event == "asked":
-        evolution.used("span_check", "asked", who=who, detail=detail)
-    elif switch == "twice_check" and event == "seen":
+    elif switch == "twice_check":
         evolution.used("twice_check", "seen", who=who, detail=detail)
-    elif switch == "twice_check" and event == "asked":
-        evolution.used("twice_check", "asked", who=who, detail=detail)
     elif switch == "link_truth":
         evolution.used("link_truth", "seen", who=who, detail=detail)
-    elif switch == "iban_check" and event == "seen":
+    elif switch == "iban_check":
         evolution.used("iban_check", "seen", who=who, detail=detail)
-    elif switch == "iban_check" and event == "asked":
-        evolution.used("iban_check", "asked", who=who, detail=detail)
     elif switch == "flow_draw":
         evolution.used("flow_draw", "drawn", who=who, detail=detail)
     elif switch == "rows_differ":

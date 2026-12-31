@@ -10373,8 +10373,7 @@
    "switch": "sum_check",
    "signals": {
     "events": {
-     "seen": "A wrong sum in an answer was pointed out on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a wrong sum"
+     "seen": "A wrong sum in an answer was pointed out on your screen"
     }
    },
    "files": [
@@ -10396,8 +10395,7 @@
    "switch": "total_check",
    "signals": {
     "events": {
-     "seen": "A table's wrong total was pointed out on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a wrong total"
+     "seen": "A table's wrong total was pointed out on your screen"
     }
    },
    "files": [
@@ -10419,8 +10417,7 @@
    "switch": "share_check",
    "signals": {
     "events": {
-     "seen": "A split that does not make 100% was pointed out on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a split"
+     "seen": "A split that does not make 100% was pointed out on your screen"
     }
    },
    "files": [
@@ -10442,8 +10439,7 @@
    "switch": "limit_check",
    "signals": {
     "events": {
-     "seen": "The count of an answer against your limit was on your screen",
-     "asked": "You pressed Ask Rouh to fix it under an answer over your limit"
+     "seen": "The count of an answer against your limit was on your screen"
     }
    },
    "files": [
@@ -10465,8 +10461,7 @@
    "switch": "count_check",
    "signals": {
     "events": {
-     "seen": "A list with fewer or more things than you asked for was pointed out on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a list"
+     "seen": "A list with fewer or more things than you asked for was pointed out on your screen"
     }
    },
    "files": [
@@ -10818,8 +10813,7 @@
    "switch": "change_check",
    "signals": {
     "events": {
-     "seen": "A line saying a percentage of change is wrong was on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a wrong percentage of change"
+     "seen": "A line saying a percentage of change is wrong was on your screen"
     }
    },
    "files": [
@@ -10841,8 +10835,7 @@
    "switch": "span_check",
    "signals": {
     "events": {
-     "seen": "A line saying a count of days or hours is wrong was on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a wrong count of days or hours"
+     "seen": "A line saying a count of days or hours is wrong was on your screen"
     }
    },
    "files": [
@@ -10863,8 +10856,7 @@
    "switch": "twice_check",
    "signals": {
     "events": {
-     "seen": "A line saying a list names something twice was on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a list with a repeat"
+     "seen": "A line saying a list names something twice was on your screen"
     }
    },
    "files": [
@@ -10906,8 +10898,7 @@
    "switch": "iban_check",
    "signals": {
     "events": {
-     "seen": "A line saying a bank account number is mistyped was on your screen",
-     "asked": "You pressed Ask Rouh to fix it under a mistyped bank account number"
+     "seen": "A line saying a bank account number is mistyped was on your screen"
     }
    },
    "files": [
@@ -11640,12 +11631,11 @@
   },
   "n86-later-truth": {
    "name": "Later, said and not started",
-   "what": "When Rouh answers that it will get back to you and that answer started nothing, a line under it says so, with Do it now.",
+   "what": "When Rouh answers that it will get back to you and that answer started nothing, a line under it says so.",
    "switch": "later_truth",
    "signals": {
     "events": {
-     "seen": "You were told that nothing had been started",
-     "asked": "You asked for it to be done at once"
+     "seen": "You were told that nothing had been started"
     }
    },
    "files": [
@@ -11663,12 +11653,11 @@
   },
   "n86-from-memory": {
    "name": "An answer from memory says so",
-   "what": "When Rouh says it has no current information and did not look, a line offers to look it up now.",
+   "what": "When Rouh says it has no current information and did not look, a line under it says the answer is from memory.",
    "switch": "from_memory",
    "signals": {
     "events": {
-     "seen": "You were told an answer was from memory",
-     "asked": "You had an answer looked up"
+     "seen": "You were told an answer was from memory"
     }
    },
    "files": [
@@ -11713,8 +11702,7 @@
    "switch": "days_check",
    "signals": {
     "events": {
-     "seen": "You were told which day a plan skips",
-     "asked": "You asked for the missing day"
+     "seen": "You were told which day a plan skips"
     }
    },
    "files": [
@@ -11736,8 +11724,7 @@
    "switch": "weekday_said",
    "signals": {
     "events": {
-     "seen": "A date on the wrong weekday was caught",
-     "asked": "You had a wrong date put right"
+     "seen": "A date on the wrong weekday was caught"
     }
    },
    "files": [
@@ -12085,12 +12072,11 @@
   },
   "n87-left-out": {
    "name": "Somebody you named is missing",
-   "what": "When you name three or more people or places and the answer leaves one or two out, a line under it says who, with one press to ask for them.",
+   "what": "When you name three or more people or places and the answer leaves one or two out, a line under it says who.",
    "switch": "left_out",
    "signals": {
     "events": {
-     "seen": "You were told who was left out of an answer",
-     "asked": "You asked for whoever was left out"
+     "seen": "You were told who was left out of an answer"
     }
    },
    "files": [
@@ -12108,12 +12094,11 @@
   },
   "n87-over-budget": {
    "name": "Over the money you said",
-   "what": "When you say how much you want to spend and the answer comes to more, a line under it says by how much, with one press to ask for less.",
+   "what": "When you say how much you want to spend and the answer comes to more, a line under it says by how much.",
    "switch": "over_budget",
    "signals": {
     "events": {
-     "seen": "You were told that an answer went over your budget",
-     "asked": "You asked for it to fit your budget"
+     "seen": "You were told that an answer went over your budget"
     }
    },
    "files": [
@@ -12131,12 +12116,11 @@
   },
   "n87-slots-clash": {
    "name": "Two things at once in a plan",
-   "what": "When a plan for a day has one thing beginning before the one before it is over, a line under it says which two, with one press to ask for it to be put right.",
+   "what": "When a plan for a day has one thing beginning before the one before it is over, a line under it says which two.",
    "switch": "slots_clash",
    "signals": {
     "events": {
-     "seen": "You were told that a plan had two things at once",
-     "asked": "You asked for the times to be put right"
+     "seen": "You were told that a plan had two things at once"
     }
    },
    "files": [
@@ -12154,12 +12138,11 @@
   },
   "n87-sample-said": {
    "name": "A made-up address says so",
-   "what": "When an answer has an address or a phone number that exists only as an example, such as name@example.com, a line under it says so, with one press to ask for the real one.",
+   "what": "When an answer has an address or a phone number that exists only as an example, such as name@example.com, a line under it says so.",
    "switch": "sample_said",
    "signals": {
     "events": {
-     "seen": "You were told that an address was only an example",
-     "asked": "You asked for the real one"
+     "seen": "You were told that an address was only an example"
     }
    },
    "files": [
@@ -12439,12 +12422,11 @@
   },
   "n88-food-said": {
    "name": "Something you do not eat is in the answer",
-   "what": "When you say you are allergic to nuts, or want something without dairy, and the answer's list has one anyway, a line under it names it, with one press to ask for it without.",
+   "what": "When you say you are allergic to nuts, or want something without dairy, and the answer's list has one anyway, a line under it names it.",
    "switch": "food_said",
    "signals": {
     "events": {
-     "seen": "Rouh showed you that the answer has something you do not eat",
-     "asked": "You asked for it without what you do not eat"
+     "seen": "Rouh showed you that the answer has something you do not eat"
     }
    },
    "files": [
@@ -12462,12 +12444,11 @@
   },
   "n88-day-gone": {
    "name": "A day that has already passed says so",
-   "what": "When you ask for what is coming and the answer gives a day that is already over, a line under it says which, with one press to ask for the next one.",
+   "what": "When you ask for what is coming and the answer gives a day that is already over, a line under it says which.",
    "switch": "day_gone",
    "signals": {
     "events": {
-     "seen": "Rouh showed you that a day in the answer has passed",
-     "asked": "You asked for the next day instead of one that has passed"
+     "seen": "Rouh showed you that a day in the answer has passed"
     }
    },
    "files": [
@@ -12485,12 +12466,11 @@
   },
   "n88-step-gone": {
    "name": "A step that is not there says so",
-   "what": "When steps in an answer send you to a step that does not exist, such as go back to step 7 of 5, a line says so, with one press to ask what was meant.",
+   "what": "When steps in an answer send you to a step that does not exist, such as go back to step 7 of 5, a line says so.",
    "switch": "step_gone",
    "signals": {
     "events": {
-     "seen": "Rouh showed you that the steps name one that is not there",
-     "asked": "You asked which step was meant"
+     "seen": "Rouh showed you that the steps name one that is not there"
     }
    },
    "files": [
@@ -12508,12 +12488,11 @@
   },
   "n88-conv-check": {
    "name": "A wrong conversion says so",
-   "what": "When an answer gives one measure in another, such as 10 miles (20 km), it is worked out again; a wrong one says what it is, with one press to have it put right.",
+   "what": "When an answer gives one measure in another, such as 10 miles (20 km), it is worked out again; a wrong one says what it is.",
    "switch": "conv_check",
    "signals": {
     "events": {
-     "seen": "Rouh showed you that a conversion is wrong",
-     "asked": "You asked for a conversion to be put right"
+     "seen": "Rouh showed you that a conversion is wrong"
     }
    },
    "files": [

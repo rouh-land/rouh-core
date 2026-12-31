@@ -27,10 +27,10 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "refs_linked": ("Links listed at the end of an answer work where they are named", ("read",)),
     "rows_even": ("A table with a cell too few is still a table", ("read",)),
     # Shows up by itself.
-    "food_said": ("Something you do not eat is in the answer", ("seen", "asked",)),
-    "day_gone": ("A day that has already passed says so", ("seen", "asked",)),
-    "step_gone": ("A step that is not there says so", ("seen", "asked",)),
-    "conv_check": ("A wrong conversion says so", ("seen", "asked",)),
+    "food_said": ("Something you do not eat is in the answer", ("seen",)),
+    "day_gone": ("A day that has already passed says so", ("seen",)),
+    "step_gone": ("A step that is not there says so", ("seen",)),
+    "conv_check": ("A wrong conversion says so", ("seen",)),
     "bank_card": ("A bank card number in your message is noticed", ("seen", "hidden",)),
     # You ask for it.
     "steps_read": ("Read the steps before you send them", ("opened",)),
@@ -78,22 +78,14 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("refs_linked", "read", who=who, detail=detail)
     elif switch == "rows_even" and event == "read":
         evolution.used("rows_even", "read", who=who, detail=detail)
-    elif switch == "food_said" and event == "seen":
+    elif switch == "food_said":
         evolution.used("food_said", "seen", who=who, detail=detail)
-    elif switch == "food_said" and event == "asked":
-        evolution.used("food_said", "asked", who=who, detail=detail)
-    elif switch == "day_gone" and event == "seen":
+    elif switch == "day_gone":
         evolution.used("day_gone", "seen", who=who, detail=detail)
-    elif switch == "day_gone" and event == "asked":
-        evolution.used("day_gone", "asked", who=who, detail=detail)
-    elif switch == "step_gone" and event == "seen":
+    elif switch == "step_gone":
         evolution.used("step_gone", "seen", who=who, detail=detail)
-    elif switch == "step_gone" and event == "asked":
-        evolution.used("step_gone", "asked", who=who, detail=detail)
-    elif switch == "conv_check" and event == "seen":
+    elif switch == "conv_check":
         evolution.used("conv_check", "seen", who=who, detail=detail)
-    elif switch == "conv_check" and event == "asked":
-        evolution.used("conv_check", "asked", who=who, detail=detail)
     elif switch == "bank_card" and event == "seen":
         evolution.used("bank_card", "seen", who=who, detail=detail)
     elif switch == "bank_card" and event == "hidden":

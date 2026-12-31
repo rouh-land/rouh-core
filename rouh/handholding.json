@@ -1657,7 +1657,7 @@
       "Edit opens your words in place with Cancel, New sub-chat and Send. Send asks again with the new words. New sub-chat asks them on the side; it is not there on a chat's first message.",
       "Once an answer has been asked again, arrows and a count such as 2 of 3 move between its versions.",
       "Under a table in an answer, Open shows it at full size, where you can sort it, keep only some rows, and press Download as a spreadsheet.",
-      "When a sum or a percentage in an answer looks wrong, a line under the answer says so, with Ask Rouh to fix it."
+      "When a sum or a percentage in an answer looks wrong, a line under the answer says so."
      ],
      "says": [
       "Answer that again, more briefly."

@@ -10232,29 +10232,11 @@ function exaWords(n) {
 /** @param {number} n */
 function exaSay(n) { return n.toLocaleString(undefined, { maximumFractionDigits: 6 }); }
 
-/** A line that says what the page worked out, where it is about, with a way to have it put right.
- * @param {Element} after @param {string} name @param {string} says @param {string} [ask] what is written to Rouh; none where all is well */
-function exaLine(after, name, says, ask) {
-  var p = el('p', 'exa-check');
+/** A line that says what the page worked out, where it is about. It only says so: what to do about it is the person's to
+ * type (Petar, 31 December 2026). @param {Element} after @param {string} name @param {string} says @param {boolean} wrong */
+function exaLine(after, name, says, wrong) {
+  var p = el('p', wrong ? 'exa-check exa-wrong' : 'exa-check', says);
   p.dataset.exa = name;
-  p.appendChild(el('span', null, says));
-  if (ask) {
-    var words = ask, b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-fix', 'Ask Rouh to fix it'));
-    b.type = 'button';
-    b.title = 'Writes it in your message box, for you to send';
-    b.addEventListener('click', function () {
-      var box = handyBox();
-      if (!box) return;
-      var had = box.value.replace(/\s+$/, '');
-      if (had.indexOf(words) < 0) warmPut(box, had.length, box.value.length, (had ? '\n' : '') + words);
-      box.focus();
-      growInput();
-      // It is in the box now; what is wrong is still said.
-      b.hidden = true;
-      exaUsed(name, 'asked', '');
-    });
-    p.appendChild(b);
-  }
   after.after(p);
 }
 
@@ -10297,8 +10279,7 @@ function exaSums(body) {
       var good = m[5] ? tries[0] : is, rounded = Math.round(good * 100) / 100;
       var sum = m[2].trim(), mark = m[5] || '';
       exaLine(line.tagName === 'P' && !line.closest('li') ? line : line.lastElementChild && line.lastElementChild.matches('ul, ol') ? line.lastElementChild : line.lastChild instanceof Element ? line.lastChild : line.appendChild(document.createElement('span')),
-        'sum_check', sum + ' is ' + exaSay(rounded) + mark + ', not ' + m[3] + m[4] + mark + '.',
-        'Check this sum: ' + sum + ' is ' + exaSay(rounded) + mark + ', not ' + m[3] + m[4] + mark + '. Put it right, and everything that follows from it.');
+        'sum_check', sum + ' is ' + exaSay(rounded) + mark + ', not ' + m[3] + m[4] + mark + '.', true);
       said += 1;
     }
   });
@@ -10333,7 +10314,7 @@ function exaTables(body, asked) {
       var parts = cells.map(exaPercent);
       if (exaOn('share_check') && !after.nextElementSibling?.matches('.exa-check') && parts.every(function (p) { return p != null; }) && EXA_SPLIT.test(name + ' ' + before + ' ' + asked)) {
         var not = exaNotWhole(/** @type {number[]} */ (parts));
-        if (not) { exaLine(after, 'share_check', 'The ' + name + ' column adds up to ' + not + ', not 100%.', 'The ' + name + ' column of your table adds up to ' + not + ', not 100%. Put it right.'); return; }
+        if (not) { exaLine(after, 'share_check', 'The ' + name + ' column adds up to ' + not + ', not 100%.', true); return; }
       }
       if (!exaOn('total_check') || !isTotal || handyNoSum(name)) return;
       // What is taken off is often written without its minus.
@@ -10346,7 +10327,7 @@ function exaTables(body, asked) {
       sum = Math.round(sum * 1e4) / 1e4;
       if (Math.abs(sum - total.n) <= Math.pow(10, -places) * 1.01) return;
       var was = handyCell(last.cells[col]), shown = /^\D*\d/.test(was) && total.unit && !/^[\d(+−-]/.test(was) ? total.unit + exaSay(sum) : exaSay(sum) + (total.unit ? ' ' + total.unit : '');
-      exaLine(after, 'total_check', 'The ' + name + ' column adds up to ' + shown + ', not ' + was + '.', 'The ' + name + ' column of your table adds up to ' + shown + ', not ' + was + '. Put it right, and everything that follows from it.');
+      exaLine(after, 'total_check', 'The ' + name + ' column adds up to ' + shown + ', not ' + was + '.', true);
     });
   });
 }
@@ -10362,7 +10343,7 @@ function exaSplits(body, asked) {
     var before = list.previousElementSibling ? exaWords(list.previousElementSibling) : '';
     if (parts.some(function (/** @type {number | null} */ p) { return p == null; }) || !EXA_SPLIT.test(before + ' ' + asked)) return;
     var not = exaNotWhole(/** @type {number[]} */ (parts));
-    if (not) exaLine(list, 'share_check', 'These add up to ' + not + ', not 100%.', 'The percentages in your list add up to ' + not + ', not 100%. Put it right.');
+    if (not) exaLine(list, 'share_check', 'These add up to ' + not + ', not 100%.', true);
   });
 }
 
@@ -10394,7 +10375,7 @@ function exaLimit(body, asked) {
     });
     exaLine(lists[0], 'limit_check', over ? over + ' of these ' + (over === 1 ? 'has' : 'have') + ' more than ' + exaSay(most) + ' ' + name + '. The longest has ' + exaSay(longest) + '.'
       : 'The longest has ' + exaSay(longest) + ' ' + name + '.',
-      over ? over + ' of these ' + (over === 1 ? 'has' : 'have') + ' more than ' + exaSay(most) + ' ' + name + '. Shorten ' + (over === 1 ? 'it' : 'them') + '.' : '');
+      over > 0);
     return;
   }
   // The draft itself, where the answer keeps it apart; else the answer without its first and last words to the person.
@@ -10410,8 +10391,7 @@ function exaLimit(body, asked) {
   var n = exaCount(said, words);
   // Far past it, the limit was for something else in what they asked.
   if (!n || n > most * 4) return;
-  exaLine(at.closest('.kind-table') || at, 'limit_check', n > most ? 'That is ' + exaSay(n) + ' ' + name + '. You asked for at most ' + exaSay(most) + '.' : exaSay(n) + ' ' + name + '.',
-    n > most ? 'That is ' + exaSay(n) + ' ' + name + '. Shorten it to at most ' + exaSay(most) + '.' : '');
+  exaLine(at.closest('.kind-table') || at, 'limit_check', n > most ? 'That is ' + exaSay(n) + ' ' + name + '. You asked for at most ' + exaSay(most) + '.' : exaSay(n) + ' ' + name + '.', n > most);
 }
 
 /* count_check */
@@ -10430,8 +10410,7 @@ function exaMany(body, asked) {
   if (!(want >= 3) || (numbered.length ? numbered : lists).length !== 1) return;
   var list = (numbered.length ? numbered : lists)[0], has = list.children.length;
   if (has === want || has < 2) return;
-  exaLine(list, 'count_check', 'You asked for ' + want + '. This list has ' + has + '.', has < want ? 'You gave me ' + has + ', and I asked for ' + want + '. Add the ' + (want - has === 1 ? 'one' : want - has) + ' missing.'
-    : 'You gave me ' + has + ', and I asked for ' + want + '. Keep the best ' + want + '.');
+  exaLine(list, 'count_check', 'You asked for ' + want + '. This list has ' + has + '.', true);
 }
 
 /* link_short */
@@ -11252,41 +11231,15 @@ function truColours(body) {
 
 /* --- what is worked out again --- */
 
-/** A line under what it is about, as last night's checks say theirs. @param {Element} line @param {string} name @param {string} says @param {string} [ask] */
-function truLine(line, name, says, ask) {
+/** A line under what it is about, as last night's checks say theirs. @param {Element} line @param {string} name @param {string} says */
+function truLine(line, name, says) {
   // In a list its item holds the line; under a table's cell there is room only after the table.
   var cell = line.closest('table'), at = cell ? cell.closest('.kind-table') || cell : line;
   if (!cell && line.tagName === 'LI') at = line.lastElementChild && line.lastElementChild.matches('ul, ol, .exa-check') ? line.lastElementChild : line.appendChild(document.createElement('span'));
   while (at.nextElementSibling && at.nextElementSibling.matches('.exa-check')) at = at.nextElementSibling;
-  var p = el('p', 'exa-check tru-check');
+  var p = el('p', 'exa-check exa-wrong tru-check', says);
   p.dataset.tru = name;
-  p.appendChild(el('span', null, says));
-  if (ask) p.dataset.ask = ask;
   at.after(p);
-}
-
-/** One button for all of an answer's wrong numbers, after the last of them. @param {Element} body */
-function truFix(body) {
-  var lines = Array.prototype.slice.call(body.querySelectorAll('.tru-check[data-ask]')), last = lines[lines.length - 1];
-  if (!last || last.querySelector('.exa-fix')) return;
-  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small exa-fix', lines.length > 1 ? 'Ask Rouh to fix these ' + lines.length : 'Ask Rouh to fix it'));
-  b.type = 'button';
-  b.title = 'Writes it in your message box, for you to send';
-  b.addEventListener('click', function () {
-    var box = handyBox();
-    if (!box) return;
-    var facts = lines.map(function (/** @type {HTMLElement} */ l) { return l.dataset.ask || ''; });
-    var words = facts.length > 1 ? 'Put these right, and everything that follows from them:\n- ' + facts.join('\n- ') : 'Put this right, and everything that follows from it: ' + facts[0], had = box.value.replace(/\s+$/, '');
-    if (had.indexOf(words) < 0) warmPut(box, had.length, box.value.length, (had ? '\n' : '') + words);
-    box.focus();
-    growInput();
-    b.hidden = true;
-    lines.forEach(function (/** @type {HTMLElement} */ l, /** @type {number} */ i) {
-      var name = l.dataset.tru || '';
-      if (lines.findIndex(function (/** @type {HTMLElement} */ x) { return x.dataset.tru === name; }) === i) truUsed(name, 'asked', '');
-    });
-  });
-  last.appendChild(b);
 }
 
 /** The lines of an answer that say something, each once. @param {Element} body @param {(line: Element, words: string) => void} each */
@@ -11338,7 +11291,7 @@ function truChanges(body) {
       said += 1;
       var from = m[0].replace(/^\S+\s+/, ''), way = right > 0 ? 'a rise of ' : right < 0 ? 'a fall of ' : '';
       var two = 'From ' + from, got = way ? way + exaSay(good) + '%' : 'no change';
-      truLine(line, 'change_check', two + ' is ' + got + ', not ' + exaSay(is) + '%.', two + ' is ' + got + ', not ' + exaSay(is) + '%.');
+      truLine(line, 'change_check', two + ' is ' + got + ', not ' + exaSay(is) + '%.');
     });
   });
 }
@@ -11375,7 +11328,7 @@ function truSpans(body) {
       if (n === got.days || (!nights && n === got.days + 1)) continue;
       said += 1;
       var is = nights ? got.days + (got.days === 1 ? ' night' : ' nights') : got.days + (got.days === 1 ? ' day' : ' days') + ', or ' + (got.days + 1) + ' counting both';
-      truLine(line, 'span_check', got.said + ' is ' + is + ', not ' + n + '.', got.said + ' is ' + is + ', not ' + n + '.');
+      truLine(line, 'span_check', got.said + ' is ' + is + ', not ' + n + '.');
     }
     if (/\b(?:flight|flies|depart|arriv|layover|break|lunch|local time|time zone|minus|less|with)\w*|полет|почивка|UTC|GMT/i.test(words)) return;
     TRU_HOURS.lastIndex = 0;
@@ -11391,7 +11344,7 @@ function truSpans(body) {
       if (!is_ || other.some(function (x) { return Math.abs(x - says) <= slack; })) continue;
       said += 1;
       var two = m[1].trim(), long = truSpan(!m[4] && m[7] && is_ > 720 ? is_ - 720 : is_);
-      truLine(line, 'span_check', two + ' is ' + long + ', not ' + truSpan(says) + '.', two + ' is ' + long + ', not ' + truSpan(says) + '.');
+      truLine(line, 'span_check', two + ' is ' + long + ', not ' + truSpan(says) + '.');
     }
   });
 }
@@ -11442,8 +11395,8 @@ function truTwice(body, asked) {
       if (key.length < 3 || name.length > 90) return;
       if (seen[key]) {
         found = true;
-        var where = seen[key] + ' and ' + (i + 1), long = kids.length > 6 ? ', at ' + where : '';
-        truLine(list, 'twice_check', '“' + name + '” is in this list twice' + long + '.', '“' + name + '” is in the list twice, at ' + where + '; put something else in place of the second.');
+        var long = kids.length > 6 ? ', at ' + seen[key] + ' and ' + (i + 1) : '';
+        truLine(list, 'twice_check', '“' + name + '” is in this list twice' + long + '.');
       } else seen[key] = i + 1;
     });
   });
@@ -11512,7 +11465,7 @@ function truBanks(body) {
     var got = truIbanIn(line.tagName === 'PRE' ? line.textContent || '' : exaWords(line), false);
     if (!got) return;
     said += 1;
-    truLine(line.closest('.code-box') || line, 'iban_check', 'The bank account number ' + got.number + ' is mistyped: ' + got.why.charAt(0).toLowerCase() + got.why.slice(1) + ' Check it before you pay.', 'The bank account number ' + got.number + ' is mistyped; write it exactly as it was given to you, and say so if nobody gave it to you.');
+    truLine(line.closest('.code-box') || line, 'iban_check', 'The bank account number ' + got.number + ' is mistyped: ' + got.why.charAt(0).toLowerCase() + got.why.slice(1) + ' Check it before you pay.');
   });
 }
 
@@ -11885,7 +11838,6 @@ function truDress() {
       if (truOn('span_check')) truSpans(at);
       if (truOn('twice_check')) truTwice(at, asked);
       if (truOn('iban_check')) truBanks(at);
-      truFix(at);
       if (truOn('link_truth')) truLinks(at);
       if (truOn('flow_draw')) truFlows(at);
       if (truOn('code_colour')) truColours(at);
@@ -13283,25 +13235,17 @@ if (faiOn('google_json') && $('googleClientForm') && $('googleSaveClient')) (fun
 
 /* --- answers: later_truth, from_memory, days_check, weekday_said --- */
 
-/** A line under an answer that says what the page noticed, with a press that writes to Rouh.
- * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
-function faiLine(turn, name, says, press, words) {
+/** A line under an answer that says what the page noticed. It only says so: what to do about it is the person's to type
+ * (Petar, 31 December 2026). @param {Element} turn @param {string} name @param {string} says
+ * @param {(name: string, event: string, detail?: string) => void} used counts it as seen */
+function faiLine(turn, name, says, used) {
   var bodies = answerBodies(turn), at = bodies[bodies.length - 1];
   if (!at || turn.querySelector('.fai-line[data-fai="' + name + '"]')) return;
-  var p = el('div', 'fai-line'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-ask', press));
+  var p = el('div', 'fai-line', says);
   p.dataset.fai = name;
   p.setAttribute('role', 'status');
-  p.appendChild(el('span', null, says));
-  b.type = 'button';
-  b.addEventListener('click', function () {
-    houPut(words);
-    // The words in the box say it now.
-    p.hidden = true;
-    faiUsed(name, 'asked', '');
-  });
-  p.appendChild(b);
   at.after(p);
-  houSeen(p, name, 'seen', faiUsed);
+  houSeen(p, name, 'seen', used);
 }
 
 var FAI_LATER = new RegExp('\\b(?:I(?:[’\']ll| will| am going to|[’\']m going to)|let me)\\b[^.!?\\n]{0,70}?(?:get back to you|come back to you|(?:let you know|update you|message you|notify you|tell you)[^.!?\\n]{0,20} (?:when|once|as soon as)|in the background|have (?:it|this|that|them|everything|the [\\w ]{2,30}) ready (?:for you )?(?:in|by|shortly|soon|within)|(?:send|share|deliver)[^.!?\\n]{0,40} (?:shortly|soon|within (?:the|an|\\d)|in (?:a few|about|\\d)))'
@@ -13438,23 +13382,19 @@ function faiDress() {
     if (turn !== last || next) return;
     var own = faiOwn(bodies), worked = faiWorked(turn);
     if (faiOn('later_truth') && !worked && FAI_LATER.test(own)) {
-      faiLine(turn, 'later_truth', 'Nothing was started with this answer.', 'Do it now',
-        'You said you would do this later, but nothing was started. Do it now, or tell me what you need from me first.');
+      faiLine(turn, 'later_truth', 'Nothing was started with this answer.', faiUsed);
     } else if (faiOn('from_memory') && !worked && FAI_MEMORY.test(own)) {
-      faiLine(turn, 'from_memory', 'Rouh answered this from memory. It did not look anything up.', 'Look it up now',
-        'Look this up on the web now, and tell me what is true today, with where you found it.');
+      faiLine(turn, 'from_memory', 'Rouh answered this from memory. It did not look anything up.', faiUsed);
     }
     if (faiOn('days_check')) {
       var gone = faiMissing(body, asked);
-      if (gone) faiLine(turn, 'days_check', gone + (/ and /.test(gone) ? ' are' : ' is') + ' not in this plan.', 'Ask for ' + (/ and /.test(gone) ? 'them' : 'it'),
-        gone + (/ and /.test(gone) ? ' are' : ' is') + ' missing from the plan. Add ' + (/ and /.test(gone) ? 'them' : 'it') + ', and keep the rest as it is.');
+      if (gone) faiLine(turn, 'days_check', gone + (/ and /.test(gone) ? ' are' : ' is') + ' not in this plan.', faiUsed);
     }
     if (faiOn('weekday_said')) {
       var off = faiWeekday(own, new Date());
       if (off) {
         var date = off.at.getDate() + ' ' + FAI_MONTHS[off.at.getMonth()] + ' ' + off.at.getFullYear(), is = FAI_DAYS[off.at.getDay()];
-        faiLine(turn, 'weekday_said', date + ' is a ' + is + ', not a ' + off.said + '.', 'Ask which is right',
-          date + ' is a ' + is + ', not a ' + off.said + '. Which did you mean, the date or the day? Check it, and put your answer right.');
+        faiLine(turn, 'weekday_said', date + ' is a ' + is + ', not a ' + off.said + '.', faiUsed);
       }
     }
   });
@@ -13792,25 +13732,6 @@ if (['desk_first', 'steps_send', 'phone_here'].some(aptOn) && $('settingsView'))
 
 /* --- answers: left_out, over_budget, slots_clash, sample_said --- */
 
-/** A line under an answer that says what the page noticed, with a press that writes to Rouh.
- * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
-function aptLine(turn, name, says, press, words) {
-  var bodies = answerBodies(turn), at = bodies[bodies.length - 1];
-  if (!at || turn.querySelector('.fai-line[data-fai="' + name + '"]')) return;
-  var p = el('div', 'fai-line'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-ask apt-ask', press));
-  p.dataset.fai = name;
-  p.setAttribute('role', 'status');
-  b.type = 'button';
-  b.addEventListener('click', function () {
-    houPut(words);
-    p.hidden = true;
-    aptUsed(name, 'asked', '');
-  });
-  p.append(el('span', null, says), b);
-  at.after(p);
-  houSeen(p, name, 'seen', aptUsed);
-}
-
 /** The lines of an answer, each part on its own, with no code; quotations stay. @param {Element[]} bodies
  * @returns {string[]} */
 function aptLines(bodies) {
@@ -13905,11 +13826,11 @@ function aptOver(asked, lines) {
     if (/\b(?:total|altogether|in all|comes to|adds up to|sum)\b|(?:^|[^а-я])общо(?![а-я])/i.test(line) && !/\bsub-?total\b/i.test(line)) total = here[here.length - 1].n;
     here.forEach(function (m) { prices.push(m.n); });
   });
-  if (total > limit.n) return { by: total - limit.n, is: total, limit: limit.n, unit: limit.unit, total: true };
+  if (total > limit.n) return { by: total - limit.n, limit: limit.n, unit: limit.unit, total: true };
   if (total || !prices.length) return null;
   var least = Math.min.apply(null, prices);
   // A list of things to buy, and the cheapest of them is over: nothing here fits.
-  return least > limit.n && prices.length <= 12 ? { by: least - limit.n, is: least, limit: limit.n, unit: limit.unit, total: false } : null;
+  return least > limit.n && prices.length <= 12 ? { by: least - limit.n, limit: limit.n, unit: limit.unit, total: false } : null;
 }
 
 var APT_CLOCK = '(\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]\\.?m\\.?)?';
@@ -13998,23 +13919,19 @@ function aptDress() {
     var own = lines.join('\n');
     if (aptOn('left_out') && own.length > 60 && !/\?\s*$/.test(own)) {
       var gone = aptMissing(asked, own), who = gone.join(' and ');
-      if (gone.length) aptLine(turn, 'left_out', who + (gone.length > 1 ? ' are' : ' is') + ' not in this answer.', 'Ask for ' + (gone.length > 1 ? 'both' : who),
-        'Your answer leaves out ' + who + '. Say what is planned for ' + who + ' too.');
+      if (gone.length) faiLine(turn, 'left_out', who + (gone.length > 1 ? ' are' : ' is') + ' not in this answer.', aptUsed);
     }
     if (aptOn('over_budget')) {
       var over = aptOver(asked, lines);
-      if (over) aptLine(turn, 'over_budget', (over.total ? 'This is ' : 'Even the lowest price here is ') + aptSaid(over.by, over.unit) + ' over your ' + aptSaid(over.limit, over.unit) + '.', 'Ask for less',
-        'I said ' + aptSaid(over.limit, over.unit) + ' at most, and ' + (over.total ? 'this comes to ' : 'the lowest price here is ') + aptSaid(over.is, over.unit) + '. Make it fit, and say what you changed. If it cannot be done for that, say so.');
+      if (over) faiLine(turn, 'over_budget', (over.total ? 'This is ' : 'Even the lowest price here is ') + aptSaid(over.by, over.unit) + ' over your ' + aptSaid(over.limit, over.unit) + '.', aptUsed);
     }
     if (aptOn('slots_clash')) {
       var two = aptClash(body, asked);
-      if (two) aptLine(turn, 'slots_clash', 'Two things at once: ' + two.first + ' and ' + two.second + '.', 'Ask to put it right',
-        'In your plan, ' + two.second + ' begins before ' + two.first + ' is over. Put the times right, and leave time to get from one to the next.');
+      if (two) faiLine(turn, 'slots_clash', 'Two things at once: ' + two.first + ' and ' + two.second + '.', aptUsed);
     }
     if (aptOn('sample_said')) {
       var one = aptSample(asked, lines), kind = /@/.test(one) ? 'email address' : /[a-z]/i.test(one) ? 'web address' : 'phone number';
-      if (one) aptLine(turn, 'sample_said', one + ' is a made-up ' + kind + '.', 'Ask for the real one',
-        one + ' is a made-up ' + kind + '. Look up the real one and say where you found it. If you cannot find it, leave a blank there and tell me what you need from me.');
+      if (one) faiLine(turn, 'sample_said', one + ' is a made-up ' + kind + '.', aptUsed);
     }
   });
 }
@@ -14399,26 +14316,6 @@ function heedShare(n, by, unit) {
 
 /* --- under an answer --- */
 
-/** A line under the last answer, with a press that writes to Rouh. @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
-function heedLine(turn, name, says, press, words) {
-  var bodies = answerBodies(turn), at = bodies[bodies.length - 1];
-  if (!at || turn.querySelector('.fai-line[data-fai="' + name + '"]')) return;
-  var p = el('div', 'fai-line'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-ask hee-ask', press));
-  p.dataset.fai = name;
-  p.setAttribute('role', 'status');
-  b.type = 'button';
-  b.addEventListener('click', function () {
-    houPut(words);
-    // What is wrong stays said while the answer is there, and where the request went is said where it was pressed: a
-    // tester took the press for the asking itself.
-    b.replaceWith(el('span', 'hee-put', 'Your request is in the message box, ready to send.'));
-    heedUsed(name, 'asked', '');
-  });
-  p.append(el('span', null, says), b);
-  at.after(p);
-  houSeen(p, name, 'seen', heedUsed);
-}
-
 var HEED_DONE = new WeakSet();
 
 function heedDress() {
@@ -14451,27 +14348,23 @@ function heedDress() {
       var food = heedFood(bodies, mine);
       if (food) {
         var few = heedList(food.has.slice(0, 4)), diet = food.said.filter(function (s) { return /^veg/.test(s); })[0], none = diet && food.said.length === 1 ? diet : 'no ' + heedList(food.said.filter(function (s) { return s !== diet; }));
-        heedLine(turn, 'food_said', 'You said ' + none + ', and this has ' + few + '.', diet && food.said.length === 1 ? 'Ask for a ' + diet + ' one' : 'Ask for it without ' + heedList(food.said.filter(function (s) { return s !== diet; }).slice(0, 2)),
-          (/\b(?:i am|i['’]m) allergic\b|алерги(?:чен|чна) съм/i.test(mine) ? 'I am allergic and said ' : 'I said ') + none + ', and your answer has ' + few + '. Change it so there is none, and check everything else in it too.');
+        faiLine(turn, 'food_said', 'You said ' + none + ', and this has ' + few + '.', heedUsed);
       }
     }
     var next = turn.nextElementSibling;
     while (next && !next.classList.contains('user')) next = next.nextElementSibling;
     if (turn !== last || next) return;
     if (heedOn('day_gone')) {
-      var gone = heedGone(asked, lines, now), day = now.getDate() + ' ' + FAI_MONTHS[now.getMonth()] + ' ' + now.getFullYear();
-      if (gone) heedLine(turn, 'day_gone', gone + ' has already passed.', 'Ask for the next one',
-        gone + ' has already passed: today is ' + day + '. What is the next one from today? Look it up, and say where you found it.');
+      var gone = heedGone(asked, lines, now);
+      if (gone) faiLine(turn, 'day_gone', gone + ' has already passed.', heedUsed);
     }
     if (heedOn('step_gone')) {
       var step = heedStep(bodies, lines, asked);
-      if (step) heedLine(turn, 'step_gone', 'There is no step ' + step.n + ' here: the last one is ' + step.most + '.', 'Ask which one is meant',
-        'Your steps send me to step ' + step.n + ', and the last one is ' + step.most + '. Which one do you mean? Write the steps again with the right numbers.');
+      if (step) faiLine(turn, 'step_gone', 'There is no step ' + step.n + ' here: the last one is ' + step.most + '.', heedUsed);
     }
     if (heedOn('conv_check')) {
       var conv = heedConv(lines);
-      if (conv) heedLine(turn, 'conv_check', conv.a + ' is ' + conv.is + ', not ' + conv.b + '.', 'Ask to put it right',
-        conv.a + ' is ' + conv.is + ', not ' + conv.b + '. Put it right, and check every other measure in your answer.');
+      if (conv) faiLine(turn, 'conv_check', conv.a + ' is ' + conv.is + ', not ' + conv.b + '.', heedUsed);
     }
   });
 }
