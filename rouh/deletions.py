@@ -5,9 +5,18 @@ that only clean up their own temporary files, and says it deletes my data for go
 true. In unrestricted mode that should never stop me. And when it really has to ask, tell me in
 plain words what will be deleted, as the title, instead of the start of a command."
 
-Until that day a command was judged by words found anywhere in it (`WORDS`): any ``rm -r`` was his
+Petar, 31 December 2026, "Fix both": until then the words of a short list (`WORDS`) decided whether a
+command was read at all, so 12 of 20 commands that destroy something ran unasked in Unrestricted:
+``truncate -s 0 prod.db``, ``git checkout .``, ``terraform destroy``, a Python program, a command hidden
+in base64. Now every command is read, and judged by what it does; the words are left for what cannot
+be read. The commands past ``rm`` are in `rouh/deletions_commands.py`, programs in
+`rouh/deletions_code.py`. **What it does not see, on purpose or because it cannot:** a file written over
+with something else (``cp a b``, ``echo x > b``), and what is inside a file or a program already there
+(``./clean.sh``, ``make clean``, ``psql < x.sql``, ``curl ... | sh``).
+
+Until 25 December a command was judged by words found anywhere in it (`WORDS`): any ``rm -r`` was his
 data deleted for good, in a temporary folder, in a line that only searched for the words, and in the
-``--rm`` of ``docker run --rm -v``. Now the words are only what makes a command worth reading. It is
+``--rm`` of ``docker run --rm -v``. A command is
 read as the shell would read it (`rouh/shellread.py`), its variables and its folder followed, and
 each part that deletes is judged by what it deletes:
 
@@ -22,23 +31,31 @@ each part that deletes is judged by what it deletes:
 
 It errs on the side of asking. A name it cannot work out, a folder it cannot follow, files moved
 into the temporary folder from outside, a link or a mount that could lead out of it, and a command it
-cannot read at all are all asked. Nothing is asked that the words alone would not have asked.
+cannot read at all, when it holds one of the words, are all asked.
 
 This is the door: `held` reads a command and `title` says it. The shell it is read with (`_Shell`) is in
-two halves, going through the command (`rouh/deletions_reading.py`) and judging each command in it
-(`rouh/deletions_verdicts.py`); paths are in `rouh/deletions_paths.py`.
+three parts: going through the command (`rouh/deletions_reading.py`), judging each command in it
+(`rouh/deletions_verdicts.py`), and the commands past ``rm`` (`rouh/deletions_commands.py`); paths are in `rouh/deletions_paths.py`.
 
 Standard library only, and nothing is ever run.
 """
 from __future__ import annotations
 
+import logging
 import re
 
-from . import shellread
+from . import deletions_code, shellread
+from .deletions_commands import _Others
 from .deletions_paths import ANY, TEMP, TEMP_MAYBE, _MARKS, _folder, _found, _list, _said, place, temporary
 from .deletions_reading import _Reads, _State
-from .deletions_verdicts import DELETES, LETS_IN, WORDS, Held, _Judges, _RUNS, words_of
+from .deletions_verdicts import DELETES, LETS_IN, WORDS, Held, _FIRST, _Judges, _RUNS, words_of
 from .shellread import Unreadable
+
+
+log = logging.getLogger("rouh.deletions")
+
+#: Files that something may run: kept as they are written, and read if this same command runs them.
+_SCRIPT = re.compile(r"(?:^[^.]+|\.(?:sh|bash|zsh|py|[cm]?[jt]s|pl|rb|php))$")
 
 
 class _Reading:
@@ -52,6 +69,10 @@ class _Reading:
         self.ran: set[str] = set()                  # the names given to what may run a file
         self.written: list[tuple[str, tuple]] = []  # words written to files, and the files' names
         self.made: set[str] = set()                 # folders, containers and volumes it made
+        self.wrote: set[str] = set()                # files it wrote itself, whose contents were its own
+        self.added: set[str] = set()                # files it added to, after emptying them to start them
+        self.packed = False                         # it packed a file of its own with base64, to send it
+        self.hidden = False                         # something was decoded that cannot be read here
         self.steps = 0
 
     def hold(self, kind: str, what: str = "", where: str = "", key: str = DELETES) -> None:
@@ -63,7 +84,7 @@ class _Reading:
         self.ran.update(word.rstrip("/").rsplit("/", 1)[-1] for said in argv for word in said.split())
 
     def write(self, text: str, names) -> None:
-        if words_of(text):
+        if words_of(text) or (names and any(_SCRIPT.search(n.rsplit("/", 1)[-1]) for n in names)):
             self.written.append((text, tuple(n.rsplit("/", 1)[-1] for n in names)))
 
     def run_later(self) -> None:
@@ -76,21 +97,33 @@ class _Reading:
             if not ran:
                 continue
             if names and all(n.endswith(".py") for n in names):
-                if _RUNS.search(text):
+                found = deletions_code.python(text)
+                if found is not None:
+                    _Shell(self, depth=1).program_found(found)
+                if _RUNS.search(text) and words_of(text, found is None):
                     self.words(text, "", names[0])
+            elif names and all(re.search(r"\.(?:[cm]?[jt]s|pl|rb|php)$", n) for n in names):
+                language = {"l": "perl", "b": "ruby", "p": "php"}.get(names[0][-1], "js")
+                _Shell(self, depth=1).program_found(deletions_code.other(language, text))
+                if words_of(text, False):
+                    self.words(text, "")
             elif not names or text.startswith("sed "):   # words put into a file, not the whole of one
                 self.words(text, "")
             else:
-                _Shell(self, depth=1).script(text)
+                try:
+                    _Shell(self, depth=1).script(text)
+                except Unreadable:
+                    if words_of(text):              # not a shell's file, or one this cannot read
+                        raise
 
-    def words(self, text: str, where: str, what: str = "") -> None:
+    def words(self, text: str, where: str, what: str = "", more: bool = True) -> None:
         """Words handed to something this does not know: held when they are of the list."""
-        key = words_of(text)
+        key = words_of(text, more)
         if key:
             self.hold("lets in" if key == LETS_IN else "unknown", what, where, key)
 
 
-class _Shell(_Reads, _Judges):
+class _Shell(_Reads, _Judges, _Others):
     """One shell running one command: this one, or one it starts, here or somewhere else."""
 
     def __init__(self, reading: _Reading, where: str = "", depth: int = 0, state: _State | None = None) -> None:
@@ -124,16 +157,20 @@ def held(command: str) -> list[Held]:
     """What in this command waits for a yes, in the order it happens; [] when it may run."""
     text = str(command or "").replace("\\\n", " ")
     key = words_of(text)
-    if not key:
-        return []
     if _MARKS.search(text):
-        return [_unread(key)]
+        if key:
+            return [_unread(key)]
+        text = _MARKS.sub("?", text)
     reading = _Reading()
     try:
         _Shell(reading).script(text)
         reading.run_later()
-    except Unreadable:
-        return [*reading.held, _unread(key)]
+    except Exception as exc:  # noqa: BLE001 - a command it cannot read, or a mistake here: by its words
+        if not isinstance(exc, Unreadable):
+            log.warning("a command was read by its words alone: %s: %s", type(exc).__name__, exc)
+        key = key or (DELETES if _FIRST.search(text) else "")
+        return [*reading.held, *([_unread(key)] if key else [])]
+    reading.held = [h for h in reading.held if not (h.kind == "emptied" and h.what in reading.added)]
     for kind, path, where in reading.used:
         path = path.removesuffix("/.") if reading.moved or reading.mounted else path
         if reading.moved:
@@ -190,6 +227,23 @@ def _phrase(kind: str, whats: list[str]) -> str:
         "branch": lambda: f"Delete the branch {plain} of the code, with any work only it holds, for good".replace("  ", " "),
         "stash": lambda: f"Delete changes set aside in {code} for good",
         "history": lambda: f"Delete the old versions that can still be brought back in {code} for good",
+        "emptied": lambda: f"Empty {_list([place(w) for w in names])}, losing what is in it, for good",
+        "cut": lambda: f"Cut off the end of {_list([place(w) for w in names])} for good",
+        "unsaved files": lambda: f"Throw away the unsaved changes to {_list([place(w) for w in names])} for good",
+        "synced": lambda: f"Delete every file in {_list([place(w) for w in names])} that the copy it is matched to lacks, for good",
+        "store": lambda: f"Delete stored data with {plain or 'a database'} for good",
+        "column": lambda: f"Delete a column of the database table {plain}, with what is in it, for good",
+        "emptied database": lambda: "Empty a whole database and build it again, losing what is in it, for good",
+        "address": lambda: f"Ask {plain or 'a web address'} to delete something for good",
+        "infrastructure": lambda: f"Take down everything {plain} set up, with the data in it, for good",
+        "service": lambda: f"Delete {plain} for good",
+        "backups": lambda: f"Delete saved backups with {plain} for good",
+        "schedule": lambda: "Delete the scheduled commands of this machine's user for good",
+        "account": lambda: f"Delete the user account {plain} and its files for good".replace("  ", " "),
+        "bin": lambda: "Empty the bin for good",
+        "logs": lambda: "Delete the machine's old logs for good",
+        "package": lambda: f"Remove programs with {plain}, with their settings and data, for good",
+        "hidden": lambda: "Run something hidden in code: Rouh cannot tell what it does, and it could delete something for good",
         "lets in": lambda: "Change who can sign in, by changing the list of keys let in",
         "unknown": lambda: (f"Delete something for good with {plain}: Rouh cannot tell what" if plain else
                             "Delete something for good: Rouh cannot tell what from the command"),

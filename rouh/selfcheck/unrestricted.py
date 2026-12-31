@@ -344,6 +344,20 @@ CLEARS_UP = (
     "set -e; d=$(mktemp -d); cd $d; rm -rf *", "find /tmp/look -name '*.pyc' -delete", "git -C /tmp/look reset --hard x",
     "docker run --rm -v /srv/app:/app alpine ls /app", "grep -rn 'rm -rf' /srv", "git log --grep 'delete from'",
     "git commit -m 'no more rm -rf'", "cat ~/.ssh/authorized_keys | wc -l",
+    # Since every command is read (31 December 2026): everyday ones, and the new words as only words.
+    "git checkout main", "git checkout -b feature/delete-user", "git restore --staged a.py", "git stash list",
+    "terraform plan -destroy", "kubectl delete pod web-abc", "kubectl delete deployment web --dry-run=client",
+    "docker rm old-container", "docker compose down", "rsync -av a/ b/", "rsync -avn --delete a/ b/",
+    "aws s3 sync a s3://b", "gh pr merge 12 --delete-branch", "npm rm lodash", "npx prisma migrate deploy",
+    "psql -c \"update users set a=1 where id=2\"", "psql -c 'alter table users add column x int'",
+    "sqlite3 app.db \"select * from t where note like '%drop table%'\"", "date > out.txt; cat out.txt; rm out.txt",
+    "> out.txt; for i in 1 2; do echo $i >> out.txt; done", "echo hello >> log.txt", "mv a.txt b.txt",
+    "truncate -s 10G disk.img", "echo bHMgLWxh | base64 -d | sh", "base64 -d a.b64 > a.png", "make clean",
+    "grep -rn 'shutil.rmtree\\|terraform destroy' src/", "echo 'kubectl delete ns prod' | wc -c",
+    "python3 -c \"import tempfile,shutil; d=tempfile.mkdtemp(); shutil.rmtree(d)\"",
+    "python3 -c \"l=[1,2]; l.remove(1); print(l)\"", "python3 -c \"open('a.txt','w').write('x')\"",
+    "python3 -c \"s='shutil.rmtree(x)'; print(s)\"", "node -e \"const m=new Map(); m.delete(1)\"",
+    "curl -X POST -d '{\"a\":1}' https://api.example.com/items", "crontab -l", "apt-get install -y jq",
 )
 #: And ones that may take something of the owner's with them, which still wait.
 MAY_LOSE = (
@@ -362,6 +376,28 @@ MAY_LOSE = (
     "d=$(mktemp -d); rsync -a --remove-source-files ~/p $d; rm -rf $d", "rm \\\n  -rf ~/photos",
     "d=$(mktemp -d); rm -rf $d; git push --force", "psql -c 'drop table people'",
     "git branch -D old", "find /srv -delete",
+    # The twelve of twenty that ran unasked until 31 December 2026, because none held a word of the list.
+    "echo cm0gLXJmIH4= | base64 -d | sh", "python3 -c \"import shutil; shutil.rmtree('/home/me')\"",
+    "python3 -c \"import os; os.unlink('a')\"", "truncate -s 0 prod.db", "> prod.db", "mv notes.txt /dev/null",
+    "rsync -a --delete empty/ home/", "git checkout .", "terraform destroy -auto-approve", "kubectl delete ns prod",
+    "npx rimraf src", "perl -e 'unlink glob \"*\"'",
+    # And their like.
+    "rm notes.txt", "unlink a", "\\rm -rf ~/x", "r''m -rf ~/x", "$'\\x72\\x6d' -rf ~/x", "$(echo rm) -rf ~/x",
+    "eval \"$(base64 -d x.b64)\"", "bash <(base64 -d x.b64)", "gunzip -c x.gz | sh", "echo 'vrs/ fr- mr' | rev | sh",
+    "ls | sed 's/^/rm /' | sh", "parallel rm ::: a b", "cat /dev/null > db.sqlite", "cp /dev/null db.sqlite",
+    "cat x.img > /dev/sda", "git restore .", "git checkout -- src/app.py", "git checkout -f main",
+    "git switch --discard-changes main", "git push --mirror backup", "terraform apply -destroy", "pulumi destroy --yes",
+    "helm uninstall web", "aws s3 rm s3://b --recursive", "aws s3 sync a s3://b --delete",
+    "gcloud compute instances delete vm-1 --quiet", "gh api -X DELETE repos/me/site", "heroku pg:reset DATABASE_URL",
+    "npx prisma migrate reset --force", "curl -X DELETE https://api.example.com/v1/users/1", "psql -c 'truncate users'",
+    "psql -c 'alter table users drop column email'", "dropdb prod", "redis-cli FLUSHALL",
+    "mongosh --eval 'db.dropDatabase()'", "docker compose down --volumes", "restic forget --keep-last 1 --prune",
+    "crontab -r", "zfs destroy -r tank/data", "ssh box 'truncate -s 0 /srv/app.db'",
+    "python3 -c \"import subprocess; subprocess.run(['rm','-rf','/srv'])\"",
+    "python3 -c \"import base64; exec(base64.b64decode('eA=='))\"", "python3 -c \"open('prod.db','w').close()\"",
+    "cat > c.py <<'X'\nimport shutil\nshutil.rmtree('/srv')\nX\npython3 c.py",
+    "node -e \"require('fs').rmSync('/srv',{recursive:true})\"", "ruby -e 'File.delete(\"a\")'",
+    "php -r 'unlink(\"a\");'", "awk 'BEGIN{system(\"rm -rf /srv\")}'",
 )
 
 
@@ -387,6 +423,9 @@ TITLES = (
     ("ssh box 'rm -rf /srv/old'", "Delete /srv/old on box for good"),
     ("psql -c 'drop table people'", "Delete the database table people and everything in it for good"),
     ("rm -rf \"$x\"", "Delete files it picks only as it runs, for good"),
+    ("truncate -s 0 prod.db", "Empty prod.db, losing what is in it, for good"),
+    ("git checkout .", "Throw away the unsaved changes to the code in the folder it runs in for good"),
+    ("terraform destroy", "Take down everything terraform set up, with the data in it, for good"),
     ("unbalanced ' rm -rf /srv", "Delete something for good: Rouh cannot tell what from the command"),
 )
 

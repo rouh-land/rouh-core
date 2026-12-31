@@ -14,6 +14,7 @@ import re
 from . import shellread
 from .deletions_paths import (ANY, HERE, MOST, SPLIT, TEMP, TEMP_MAYBE, _CLOSE, _COMMA, _GAP, _OPEN, _absolute,
                               _braces, _some)
+from .deletions_commands import _DEVICE, _decodes
 from .deletions_verdicts import LETS_IN, words_of
 from .shellread import Unreadable
 
@@ -215,6 +216,19 @@ class _Reads:
         """What a ``$(...)`` is replaced by: the folder mktemp made, a plain word, or ANY."""
         shell = self.apart(self.s.copy())
         shell.list(node)
+        if len(node[1]) == 1 and node[1][0][0][0] == "pipe":
+            stages = node[1][0][0][1]
+            text = self.sent(stages)
+            if text is not None and len(text) < 20_000:
+                return text.rstrip("\n")
+            for one in stages:
+                if one[0] == "cmd" and one[2]:
+                    argv = [v for word in one[2] for v in self.value(word)[:1]]
+                    name = argv[0].rsplit("/", 1)[-1]
+                    if _decodes(name, argv[1:]):
+                        self.r.hidden = not self.r.packed
+                    elif name in ("base64", "gbase64"):
+                        self.r.packed = True
         if len(node[1]) == 1 and node[1][0][0][0] == "pipe" and len(node[1][0][0][1]) == 1:
             cmd = node[1][0][0][1][0]
             if cmd[0] == "cmd" and not cmd[1] and cmd[2]:
@@ -320,12 +334,35 @@ class _Reads:
         for target in self.value(word):
             if ">" in op and "authorized_keys" in target:
                 self.r.hold("lets in", "", self.where, LETS_IN)
+            if ">" in op and _DEVICE.match(target):
+                self.r.hold("erase", target, self.where)
         return ""
+
+    def emptied(self, node: tuple) -> None:
+        """``> file``, ``: > file``, ``cat /dev/null > file``: the file is there, and nothing is in it."""
+        _cmd, _assigns, words, redirs = node
+        nothing = not words
+        if words and len(words) < 4:
+            said = [self.value(w)[0] for w in words]
+            nothing = said in ([":"], ["true"], ["cat", "/dev/null"], ["echo", "-n"], ["echo", "-n", ""], ["printf", ""])
+        for op, word, _doc in redirs:
+            for target in self.value(word) if op in (">", ">|", ">>", "&>", "&>>") else ():
+                for cwd in self.s.cwd:
+                    whole = _absolute(target, cwd)
+                    if op in (">>", "&>>"):
+                        self.r.added.add(whole)
+                    elif not nothing:
+                        self.r.wrote.add(whole)
+                if nothing and op in (">", ">|"):
+                    self.files("emptied", [target])
 
     def simple(self, node: tuple, piped: tuple | None) -> None:
         _cmd, assigns, words, redirs = node
         piped = piped or self.piped
         documents = [self.redirect(r) for r in redirs]
+        if redirs:
+            self.emptied(node)
+        self.nothing_in = any(r[0] == "<" and "/dev/null" in self.value(r[1]) for r in redirs)
         document = "\n".join(d for d in documents if d)
         writes = [t for r in redirs if ">" in r[0] and r[0] != ">&" for t in self.value(r[1])
                   if t not in ("/dev/null", "/dev/stdout", "/dev/stderr") and not _READ_ONLY.search(t)]
@@ -418,6 +455,8 @@ class _Reads:
         if ANY in text or SPLIT in text:
             self.lost()
             self.r.words(text, self.where)
+            if self.r.hidden:
+                self.r.hold("hidden", "", self.where)
             return
         self.list(shellread.read(text, self.depth + 1))
 

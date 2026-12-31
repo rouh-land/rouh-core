@@ -216,7 +216,13 @@ class _Reader:
                 return ("var", "#", "", None, quoted)
             name, op = got[2], ("?" + op if got[1] or got[3] else op)
             return ("var", name, op, inside, quoted)
-        if not quoted and (self.at("$'") or self.at('$"')):
+        if not quoted and self.at("$'"):
+            got = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S).match(self.t, self.i)
+            if got is None:
+                raise Unreadable("a quote left open")
+            self.i = got.end()
+            return ("lit", _codes(got[1]), True)
+        if not quoted and self.at('$"'):
             raise Unreadable("a quote with codes in it")
         got = re.compile(r"\$([A-Za-z_]\w*|[0-9@*#?$!-])").match(self.t, self.i)
         if got is None:
@@ -528,6 +534,23 @@ class _Reader:
             words.append(self.word())
             if self.i == start:
                 raise Unreadable("a list")
+
+
+_CODE = re.compile(r"\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|[0-7]{1,3}|c.|.)", re.S)
+_LETTERS = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v", "e": "\x1b", "E": "\x1b"}
+
+
+def _codes(text: str) -> str:
+    """The inside of ``$'...'``: its codes as the characters they are."""
+    def one(got) -> str:
+        said = got[1]
+        if said[0] in "xuU" and len(said) > 1:
+            at = int(said[1:], 16)
+            return chr(at) if at < 0x110000 else ""
+        if said[0] in "01234567":
+            return chr(int(said, 8) & 255)
+        return _LETTERS.get(said, said if len(said) == 1 else "")
+    return _CODE.sub(one, text)
 
 
 def read(text: str, depth: int = 0) -> tuple:

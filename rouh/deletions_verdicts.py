@@ -31,11 +31,22 @@ WORDS = (
     (r"\b(?:ssh-copy-id)\b|authorized_keys", LETS_IN),
 )
 _WORDS = tuple((re.compile(pattern), key) for pattern, key in WORDS)
+#: And since 31 December 2026 the plainest of the others, for a place this cannot read as what it is: a
+#: script inside another program's words, a command left open. What is read is judged by what it does.
+_MORE = re.compile(
+    r"\b(?:rmtree|unlinkSync|rmSync|remove_tree)\s*\(|\bos\.(?:remove|unlink)\(|\brimraf\s+[\w./~]|"
+    r"\btruncate\b[^|;&\n]{0,200}?\s(?:-s\s*0|--size[= ]0)\b|\brsync\b[^|;&\n]{0,200}?\s--delete|"
+    r"\b(?:terraform|tofu|pulumi|cdk)\s+(?:-\S+\s+){0,6}destroy\b|"
+    r"\bdropdb\s+[\w-]|\bgit\b[^|;&\n]{0,200}?\b(?:checkout\s+(?:--\s+)?\.(?:\s|$)|restore\s+\.)")
+#: A command left open or written oddly, judged by its first word alone.
+_FIRST = re.compile(r"(?:^|[;&|(`\n]\s*)(?:sudo\s+(?:-\w+\s+)*)?(?:rm|unlink|shred|truncate)\s")
 
 
-def words_of(text: str) -> str:
-    """The key the words alone would make this, or ""."""
-    return next((key for pattern, key in _WORDS if pattern.search(text)), "")
+def words_of(text: str, more: bool = True) -> str:
+    """The key the words alone would make this, or "". `more` is False where the program they are in
+    was read as what it is, so only the old list still holds it."""
+    return next((key for pattern, key in _WORDS if pattern.search(text)),
+                DELETES if more and _MORE.search(text) else "")
 
 
 # --- the commands known here ---------------------------------------------------------------------
@@ -70,10 +81,16 @@ _TAKES = {
     "git": "-c --git-dir --work-tree --namespace",
 }
 #: Commands with a method of their own here, by their name.
-_HANDLED_FILES = frozenset({"rm", "find", "shred", "dd", "wipefs", "xargs"})
-_HANDLED = _HANDLED_FILES | frozenset(
+_HANDLED_FILES = frozenset({"rm", "find", "shred", "dd", "wipefs", "xargs", "truncate", "unlink"})
+_HANDLED = (_HANDLED_FILES - {"truncate", "unlink"}) | frozenset(
     "blkdiscard mv rsync ln mount ssh-copy-id cd pushd popd set read mapfile readarray getopts let printf unset "
     "export declare typeset local readonly eval source trap ssh docker podman git gh".split())
+#: Programs read as what they are (`deletions_commands._Others`), whose words alone no longer hold them.
+_READ_AS = frozenset("node nodejs bun deno tsx perl ruby php".split())
+#: What, once judged, may still run a file written in the same command.
+_RUNNERS_READ = frozenset("python python3 uv poetry npx".split())
+#: Commands made out of text on their way to a shell: ``sed 's/^/rm /' | sh``.
+_MADE_UP = re.compile(r"(?:[\"'/{(]|\s)(?:rm|unlink|shred|truncate)\s")
 _WRAPPERS = frozenset("sudo doas env nohup time nice ionice timeout exec command builtin stdbuf setsid watch su "
                       "runuser chroot".split())
 
@@ -90,6 +107,8 @@ class Held:
 
 class _Judges:
     """What a command does with what it is given: the judging half of `deletions._Shell`."""
+
+    parsed = False                                  # whether the last Python program was read as one
 
     # --- one command ---------------------------------------------------------------------------
 
@@ -118,6 +137,14 @@ class _Judges:
             return self.sql(name, args, read)
         if name in _WRAPPERS:
             return self.wrapped(name, args, document, piped)
+        if self.r.hidden and ANY in name:
+            self.r.hold("hidden", "", self.where)
+        elif ANY in name and any(re.fullmatch(r"-(?:[rR]f|f[rR])", a) for a in args):
+            self.r.hold("unknown", "", self.where)
+        if self.other(name, args, document, piped):
+            if name in _RUNNERS_READ:
+                self.r.may_run(argv)
+            return
         if handler is not None and (name in _HANDLED or name.startswith("mkfs")) and (
                 name != "printf" or args[:1] and args[0].startswith("-v")):
             if "authorized_keys" in said and name not in ("ssh", "docker", "podman", "xargs", "eval", "trap", "git"):
@@ -150,11 +177,15 @@ class _Judges:
             return
         # Anything else may run what it is given.
         self.r.may_run(argv)
-        if re.fullmatch(r"python[\d.]*", name) and not _RUNS.search(f"{said}\n{document}"):
+        if name in _READ_AS and words_of(f"{said}\n{read}") and not words_of(f"{said}\n{read}", False):
+            return                                  # its program was read, and judged by what it deletes
+        python = re.fullmatch(r"python[\d.]*", name) is not None
+        if python and not _RUNS.search(f"{said}\n{document}"):
             self.r.write(f"{said}\n{document}", ())
             self.r.words(piped[1] if piped else "", self.where, name)
             return
-        self.r.words(f"{said}\n{read}", self.where, name if re.fullmatch(r"[\w.-]+", name) else "")
+        self.r.words(f"{said}\n{read}", self.where, name if re.fullmatch(r"[\w.-]+", name) else "",
+                     more=not (python and self.parsed))
 
     def deletes(self, kind: str, paths: list[str]) -> None:
         for path in paths:
@@ -172,6 +203,8 @@ class _Judges:
         flags, paths = _split(args)
         if any(f.startswith("--r") or re.match(r"-[a-zA-Z]*[rR]", f) for f in flags):
             self.deletes("delete", [p for p in paths if p])
+        elif "--help" not in flags:
+            self.files("delete", [p for p in paths if p])
 
     def _find(self, args, document, piped) -> None:
         links = False
@@ -246,6 +279,9 @@ class _Judges:
         flags, paths = _split(args)
         for cwd in self.s.cwd:
             whole = [_absolute(p, cwd) for p in paths]
+            if len(whole) > 1 and whole[-1] == "/dev/null":
+                self.files("delete", paths[:-1])
+                return
             if len(whole) > 1 and (_into(whole[-1]) or any(f.startswith(("-t", "--t")) for f in flags)):
                 self.r.moved += [p for p in whole[:-1] if not temporary(p)]
 
@@ -306,13 +342,24 @@ class _Judges:
         if script is not None:
             if ANY in script or SPLIT in script:
                 self.r.words(script, inner.where)
+                if self.r.hidden:
+                    self.r.hold("hidden", "", inner.where)
             inner.script(script)
         elif i < len(args) and not args[i].startswith("-"):
             self.r.may_run(args[i:])                # a file, whose words are judged where it is written
+            if self.r.hidden and ANY in args[i]:
+                self.r.hold("hidden", "", inner.where)
         elif document:
             inner.script(document)
         elif piped:
+            text = self.sent(piped[0])
+            if text is not None:
+                inner.script(text)
+                return
+            self.hidden(piped)
             self.r.words(piped[1], inner.where)
+            if _MADE_UP.search(piped[1]):           # commands put together by sed, awk or printf
+                self.r.hold("unknown", "", inner.where)
 
     def _ssh(self, args, document, piped) -> None:
         opts, rest = _command(args, _TAKES["ssh"])
@@ -385,11 +432,18 @@ class _Judges:
                 self.r.used.append(("delete", TEMP if base == ":memory:" else _absolute(base, self.s.cwd[0]), self.where))
                 return
         text = " ".join(args) + "\n" + read
-        for got in re.finditer(r"(?i)\b(drop\s+(?:table|database|schema)|truncate\s+table|delete\s+from)\s+"
+        if not re.search(r"(?i)\bexecute\b", text):    # what is only looked for: like '%drop table%'
+            text = re.sub(r"(?i)(\blike\s+|=\s*|\bas\s+|\bselect\s+)'[^'\n]*'", r"\1''", text)
+        for got in re.finditer(r"(?i)\b(drop\s+(?:table|database|schema)|truncate\s+(?:table\b)?|delete\s+from)\s*"
                                r"(?:if\s+exists\s+)?(?:only\s+)?[\"'`]*([\w.]*)", text):
             verb = got[1].lower().split()
             kind = {"drop": f"drop {verb[-1]}", "truncate": "empty", "delete": "rows"}[verb[0]]
             self.r.hold(kind, got[2], self.where)
+        for got in re.finditer(r"(?i)\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?[\"'`]*([\w.]+)[^;]{0,400}?\bdrop\s+"
+                               r"(?!constraint|default|not|index|identity|expression|foreign|primary|key)", text):
+            self.r.hold("column", got[1], self.where)
+        if re.search(r"(?i)\bdrop\s+owned\b", text):
+            self.r.hold("store", name, self.where)
         if words_of(text) == LETS_IN:
             self.r.words(text, self.where)
 
@@ -419,6 +473,16 @@ class _Judges:
                 self.r.hold("online branch", branch, self.where)
             elif any(f.startswith("--force") for f in flags) or "f" in short or any(n.startswith("+") for n in names[1:]):
                 self.r.hold("online history", branch, self.where)
+            elif "--mirror" in flags or "--prune" in flags:
+                self.r.hold("online branch", ANY if "--mirror" in flags else branch, self.where)
+        elif verb == "filter-repo" and "--dry-run" not in flags and "--analyze" not in flags:
+            self.r.hold("history", cwds[0], self.where)
+        elif verb == "worktree" and names[:1] == ["remove"] and ("f" in short or "--force" in flags):
+            self.deletes("delete", names[1:])
+        elif verb == "update-ref" and "d" in short:
+            self.r.hold("branch", names[0] if names else ANY, self.where)
+        elif verb in ("checkout", "restore", "switch"):
+            self.thrown(verb, rest, flags, names, short, cwds)
         elif verb in ("filter-branch", "submodule", "bisect", "rebase", "worktree", "config"):
             self.r.words(" ".join(rest), self.where, "git")
         else:
@@ -441,6 +505,37 @@ class _Judges:
                         self.r.used.append((kind, cwd, self.where))
                     else:
                         self.r.hold(kind, " ".join(names) if kind == "branch" else cwd, self.where)
+
+    def thrown(self, verb: str, rest, flags, names, short: str, cwds) -> None:
+        """Files put back as they were saved, their changes since then gone: ``git checkout .``."""
+        if any(f in flags for f in ("-p", "--patch", "--help")):
+            return
+        paths: list[str] = []
+        if "-f" in flags or "--force" in flags or "--discard-changes" in flags:
+            paths = ["."]
+        elif verb == "restore":
+            staged = "--staged" in flags or "S" in short
+            if not staged or "--worktree" in flags or "W" in short:
+                paths = names
+        elif verb == "checkout" and not re.search("[bB]", short) and "--orphan" not in flags:
+            if "--" in rest:
+                paths = rest[rest.index("--") + 1:]
+            elif len(names) > 1 and "-t" not in flags and "--track" not in flags:
+                paths = names[1:]
+            elif names and (names[0] in (".", "..") or "*" in names[0] or names[0].startswith(("./", "../", ":/"))
+                            or re.search(r"[\w-]\.[a-z]{1,5}$", names[0]) and "/" in names[0] + "/"
+                            and not re.match(r"(?:v?\d|release|origin/)", names[0])):
+                paths = names
+        for cwd in cwds if paths else ():
+            for path in paths:
+                whole = _absolute(path, cwd)
+                if temporary(whole.replace(TEMP_MAYBE, TEMP)) or any(
+                        whole == m or whole.startswith(m + "/") for m in self.r.made):
+                    continue
+                if whole == cwd:
+                    self.r.hold("unsaved", cwd, self.where)
+                else:
+                    self.r.hold("unsaved files", whole, self.where)
 
     def _gh(self, args, _document, _piped) -> None:
         if args[:2] == ["repo", "clone"]:
