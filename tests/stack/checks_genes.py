@@ -248,6 +248,20 @@ def box_page(s: Stack) -> None:
     expect("4471" in json.dumps(opened), f"the box did not open with what was put in: {json.dumps(opened)[:300]}")
 
 
+@check("page.dream-journal")
+def dream_journal_page(s: Stack) -> None:
+    """The dream journal's own page opens with nothing but itself allowed on it; words that do not arrive sealed
+    are refused, and nobody is given a dream without opening the journal, the signed-in owner included."""
+    code, body, _ = s.get("/dream-journal")
+    expect(code == 200 and "dreamcrypt" in body, f"/dream-journal answered {code}: {body[:200]}")
+    state = api(s, "/api/dream-journal/state")
+    expect(state.get("exists") is False, f"a new Rouh already has a journal: {json.dumps(state)[:200]}")
+    code, said = _send(s, "/api/dream-journal/add", {"uid": "a" * 22, "sealed": "a plain dream, not sealed"})
+    expect(code == 400, f"words that were not sealed answered {code}: {json.dumps(said)[:200]}")
+    code, body, _ = s.get("/api/dream-journal/dreams")
+    expect(code in (403, 404), f"dreams were asked for without opening it and answered {code}: {body[:200]}")
+
+
 @check("page.rules")
 def rules_page(s: Stack) -> None:
     """The Rules page: the defaults every Rouh starts with are on it and none is locked, every rule says when

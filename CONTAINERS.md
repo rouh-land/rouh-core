@@ -272,6 +272,7 @@ Every gene in `rouh/genes/owners.json` and every page Rouh serves that no row ab
 | `page.rouh-link` | Rouh Link: Connections, the Rouh card at `/.well-known/agent-card.json`, the inbox other Rouhs post to (`LINK.md`) | untested | works | `/link` and `/api/link` signed in; the card answers JSON to anyone, an A2A card once born; `/link/in` refuses plain words; a live cursor (`/api/link/spaces/<id>/cursor`) is refused for a space that is not there and for somebody not signed in | not checked |
 | `page.thoughts` | The Thoughts page | untested | works | a thought typed there is listed | not checked |
 | `page.box` | The Boxes page | untested | works | a sealed box made there opens again with what was put in | not checked |
+| `page.dream-journal` | The dream journal | untested | works | its page opens; words that are not sealed are refused, and no dream is given without opening the journal | not checked |
 | `page.rules` | The Rules page | untested | works | the defaults are on it and none is locked, every rule says when it is told; a rule added there is listed, with its Agent switch on is in what an agent starts with, and deleted is gone from both | not checked |
 | `page.agent-instructions` | The Agent instructions page | untested | works | an instruction added there is in what a run is handed | not checked |
 | `page.anatomy` | Anatomy, with its six groups | untested | works | `/anatomy`, each group's page and `/api/anatomy`; every old address of a moved section, You, Profile among them, is not found | not checked |
