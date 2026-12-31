@@ -15,3 +15,5 @@ Each critic was new, and had only the owner's words and the screenshots of every
 **Round 3.** No blocker. Then: a quieter question on a short dream's page, a real second button, a lead title in three lines, a brighter writing page, Delete set apart.
 
 **The subtraction round.** 18 found, 7 taken away: the month beside each day under its month's heading, the second half of two lines of help, "Kept with your dream", the word searched for beside its count, two of four style samples, the settings about locked dreams while there are none. Kept: the moons, "a star for each", "Under a shrinking half moon" and the door, which are the personal touch and the structure he asked for; the first lines under the newest dream, which begin the story; the icons, which a half-awake eye finds first.
+
+**The tester, on a phone.** Three tries. A dream with no title yet printed its first words twice: it now opens with its own first words, set large, and the story goes on from there. The conclusion says "me" and who wrote it; "PIN lock", "Not drawn yet" and "Answer another question" say what they are.

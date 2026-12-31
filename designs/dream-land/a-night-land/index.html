@@ -176,7 +176,7 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 .story h1.longer { font-size: 28px; letter-spacing: .04em; }
 .story h1.spoken { font-size: 32px; }
 .dream { margin-top: 24px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 21px; line-height: 1.58; hanging-punctuation: first; }
-.dream.first::first-letter { float: left; font-family: var(--title); color: var(--amber-2); font-size: 72px; line-height: .8; padding: 7px 5px 0 0; }
+.dream.first::first-letter { float: left; font-family: var(--title); color: var(--amber-2); font-size: 72px; line-height: .8; padding: 7px 0 0 0; margin-right: 1px; }
 .dream.brief { font-size: 27px; line-height: 1.36; }
 .asides { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 12px; }
 .asides:empty { display: none; }
@@ -197,6 +197,7 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
 .concl { padding: 30px 26px 74px; background: var(--paper); color: var(--paper-ink); border-radius: 30px 24px 0 0;
   -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -130px 100% / 420px 58px repeat-x;
   mask: linear-gradient(#000 0 0) top / 100% calc(100% - 57px) no-repeat, var(--drip) -130px 100% / 420px 58px repeat-x; }
+.concl .by { display: block; margin-top: 16px; font-size: 17px; color: var(--paper-dim); }
 .concl p { margin: 16px 0 0; font-size: 22px; line-height: 1.46; white-space: pre-wrap; overflow-wrap: anywhere; }
 .concl details { margin-top: 12px; }
 .concl summary { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; list-style: none; font-weight: 600; }
@@ -371,7 +372,7 @@ h1.spoken, .t.spoken { font-family: var(--story); font-weight: 600; letter-spaci
   .story h1.spoken { font-size: 44px; } .story h1.long { font-size: clamp(40px, 4.4vw, 56px); } .story h1.longer { font-size: 38px; }
   .dream { font-size: 23px; line-height: 1.6; margin-top: 32px; }
   .dream.brief { font-size: 34px; }
-  .dream.first::first-letter { font-size: 84px; padding: 6px 14px 0 0; }
+  .dream.first::first-letter { font-size: 84px; padding: 6px 4px 0 0; }
   .chapter { margin-top: 72px; }
   .chapter .wrap { max-width: 760px; }
   .chapter h2 { font-size: 34px; text-wrap: pretty; }
@@ -1497,7 +1498,7 @@ window.fetch = async (to, init) => {
     const line = errorLine(), foot = h('div', { class: 'foot' });
     let hearing = 'off';
     const lockIt = button('lock-it', '', () => { d = Object.assign({}, d, { locked: !d.locked }); showLock(); if (d.words.trim()) typing(d); });
-    const showLock = () => { lockIt.setAttribute('aria-pressed', String(d.locked)); lockIt.replaceChildren(icon('lock'), d.locked ? 'Locked' : 'Lock it'); };
+    const showLock = () => { lockIt.setAttribute('aria-pressed', String(d.locked)); lockIt.replaceChildren(icon('lock'), d.locked ? 'Locked' : 'PIN lock'); };
     showLock();
     const save = button('main', 'Save', () => work(save, 'Saving', line, () => keepNew(d)));
     const turn = (state) => { hearing = state; dress1(); if (state === 'off' && d.words.trim()) save.focus({ preventScroll: true }); };
@@ -1625,9 +1626,9 @@ const ABOUT = [
   const titleOf = (d) => d.title || (d.broken ? 'A dream that does not open' : d.words.split(/\s+/).slice(0, 6).join(' ').replace(/[.,;:!?]+$/, '') + (d.words.split(/\s+/).length > 6 ? '…' : ''));
 
   /** How large a title may stand, by its length and its longest word: the letters are wide. */
-  const sizeOf = (t) => { const most = Math.max(...t.split(/\s+/).map((w) => w.length)); return t.length > 56 || most > 14 ? 'longer' : t.length > 30 || most > 10 ? 'long' : null; };
-  /** A title he gave melts; a whole sentence that stands for one is his own voice, in the reading face. */
-  const faceOf = (d) => (whole(d) && d.words.trim().length > 34 ? 'spoken' : null);
+  const sizeOf = (t) => { const most = Math.max(...t.split(/\s+/).map((w) => w.length)); return t.length > 56 || most > 12 ? 'longer' : t.length > 30 || most > 10 ? 'long' : null; };
+  /** A title he gave melts; a whole sentence that stands for one is his own voice, in the reading face, and so is one with a word too long for the wide letters. */
+  const faceOf = (d) => ((!d.title && !d.broken && begins(d).head.length > 34) || Math.max(...begins(d).head.split(/\s+/).map((w) => w.length)) > 12 ? 'spoken' : null);
   /** Bulgarian words get the Bulgarian shapes of their letters. */
   const langOf = (t) => (/[а-я]/i.test(t) ? 'bg' : null);
 
@@ -1691,8 +1692,8 @@ const ABOUT = [
       const lead = S.finding ? null : got.find((d) => !d.shut);
       if (!S.finding && S.open && S.state.locked) out.push(behind());
       const card = (d, under) => h('button', { type: 'button', class: 'card' + (d === lead ? ' lead' : ''), on: into(d) },
-        picture(d, d === lead), h('span', null, when(d, under), h('span', { class: 't ' + (faceOf(d) || ''), lang: langOf(titleOf(d)), text: whole(d) ? d.words.trim() : titleOf(d) }), d === lead && !same(d) && !whole(d) && h('span', { class: 'w', lang: langOf(d.words), text: d.words }),
-          d.picture === 'drawing' && h('span', { class: 'small', text: 'Its picture is being drawn' }), d.waiting && h('span', { class: 'small', text: 'On this device until Rouh is back' })));
+        picture(d, d === lead), h('span', null, when(d, under), h('span', { class: 't ' + (faceOf(d) || ''), lang: langOf(titleOf(d)), text: begins(d).head }), d === lead && !same(d) && !whole(d) && h('span', { class: 'w', lang: langOf(d.words), text: begins(d).rest }),
+          (d.picture === 'drawing' ? h('span', { class: 'small', text: 'Its picture is being drawn' }) : d.picture !== 'ready' && !d.waiting && !d.broken && h('span', { class: 'small', text: 'Not drawn yet' })), d.waiting && h('span', { class: 'small', text: 'On this device until Rouh is back' })));
       // One shelf for each month, once there is more than one; the last of a month with nobody beside it takes the whole row.
       const months = new Map();
       for (const d of got) { const m = d.date.slice(0, 7); months.set(m, (months.get(m) || []).concat(d)); }
@@ -1748,20 +1749,20 @@ const ABOUT = [
       ask('dream?uid=' + arg.uid).then(opened1).then((got) => { put(got); if (S.view === 'dream' && S.arg.uid === arg.uid) draw(); }).catch((e) => fail(line1, wordsFor(e)));
       return [line1];
     }
-    const line = errorLine(), pic = picture(d, true), t = S.talks.get(d.uid), title = whole(d) ? d.words.trim() : titleOf(d);
+    const line = errorLine(), pic = picture(d, true), t = S.talks.get(d.uid), title = begins(d).head;
     pic.classList.add('hero');
     if (S.from) { const was = S.from; S.from = null; rise(pic, was); }
     watch();
     if (d.talked && !t && (!d.locked || S.open)) readTalk(d).then(() => { if (S.view === 'dream' && S.arg.uid === d.uid) draw(); }, () => {});
     const last = t && t.conclusions[t.conclusions.length - 1], can = !d.broken && !d.waiting;
     const make = S.state.draws.draws && can && (!d.picture || d.picture === 'failed') && button('second small-b draw', [icon('brush'), d.picture === 'failed' ? 'Draw it again' : 'Draw this dream'], (e) => drawIt(e.currentTarget, d, line));
-    const words = d.broken ? 'This one does not open. It may have been damaged where it is kept.' : d.words, few = words.length <= 150;
+    const words = d.broken ? 'This one does not open. It may have been damaged where it is kept.' : begins(d).rest, few = words.length <= 150;
     const now = d.waiting ? 'Kept on this device until Rouh is back.' : d.picture === 'drawing' ? (arg.kept ? 'Kept. ' : '') + 'Its picture is being drawn, about a minute. You can leave.'
       : d.picture === 'failed' ? (d.why || 'The picture did not come out.').replace(/ Try again\.$/, '') : arg.kept && !d.picture ? 'Kept.' : '';
     return [h('article', { class: 'story' }, h('div', { class: 'hero-in' }, pic, make), h('div', { class: 'wrap opening' },
       h('div', { class: 'night' }, moon(d.date, true), h('div', null, h('b', null, longDay(d.date)), h('span', null, d.locked && icon('lock'), (d.locked ? 'Locked, under ' : 'Under ') + phaseSaid(phase(dateOf(d.date)))))),
       h('h1', { class: faceOf(d) || sizeOf(title), lang: langOf(title), text: title }), line,
-      !same(d) && !whole(d) && h('div', { class: 'dream' + (few ? ' brief' : /^\p{L}{2}/u.test(words) && words.length > 220 ? ' first' : ''), lang: langOf(words), text: words }),
+      !same(d) && !whole(d) && h('div', { class: 'dream' + (few ? ' brief' : /^\p{L}{2}/u.test(words) && words.length > 220 && d.title ? ' first' : ''), lang: langOf(words), text: words }),
       h('div', { class: 'asides' }, now && h('p', { class: 'small told', role: 'status', text: now }),
         (same(d) || whole(d)) && can && !bare(d, last) && button('second small-b', [icon('pen'), 'Write more of it'], () => go('edit', { uid: d.uid, more: true })))),
       can && chapter(d, t, last))];
@@ -1771,7 +1772,14 @@ const ABOUT = [
   /** Whether a dream is no more than its own title: it is not said twice. */
   const same = (d) => { const plain = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return !d.broken && plain(d.words) === plain(titleOf(d)); };
   /** A sentence that has no title yet is its own title, all of it. */
-  const whole = (d) => !d.title && !d.broken && d.words.trim().length > 0 && d.words.trim().length <= 90 && !/\n/.test(d.words.trim());
+  const whole = (d) => !d.title && !d.broken && !!begins(d).head && !begins(d).rest;
+  /** A dream nobody has given a title opens with its own first words, set large, and the story goes on from there: nothing is said twice. */
+  function begins(d) {
+    if (d.title || d.broken) return { head: titleOf(d), rest: d.words };
+    const all = d.words.trim(), found = all.match(/^[^\n]{1,90}?[.!?…]+(?=\s|$)/) || all.match(/^[^\n]{1,90}(?=\n|$)/) || all.match(/^[^\n]{20,90}[,;:](?=\s)/) || all.match(/^(?:\S+\s+){0,8}\S+/);
+    const head = found ? found[0].slice(0, 160) : '';
+    return { head: head, rest: all.slice(head.length).trim() };
+  }
   /** The picture comes from where it stood in the list. */
   function rise(pic, was) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1783,19 +1791,19 @@ const ABOUT = [
   /** The next chapter: what the dream stands for, asked or already found. */
   function chapter(d, t, last) {
     const door = h('div', { class: 'foot-land', 'aria-hidden': 'true' }, h('img', { src: ART.door, alt: '', loading: 'lazy' }));
-    if (last) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, conclusion(t), h('div', { class: 'more-talk' }, button('main', 'Go on exploring', () => explore(d)))), door);
+    if (last) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, conclusion(t), h('div', { class: 'more-talk' }, button('main', 'Answer another question', () => explore(d)))), door);
     if (bare(d, last)) return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, h('h2', { class: 'asks', text: 'What else was there?' }),
       h('p', { class: 'lede', text: 'A place, a face, a colour, how it felt.' }),
       button('main', 'Write more of it', () => go('edit', { uid: d.uid, more: true })), button('second', 'Explore this dream', () => explore(d))), door);
     return h('section', { class: 'chapter' }, h('div', { class: 'wrap' }, h('h2', { text: d.talked ? 'You began to explore it' : 'What does it stand for?' }),
       h('p', { class: 'lede', text: d.talked ? 'Your answers are kept. Go on where you stopped.' : 'Rouh asks, one question at a time, what these things are in your own life.' }),
-      button('main', d.talked ? 'Go on exploring' : 'Explore this dream', () => explore(d))), door);
+      button('main', d.talked ? 'Answer another question' : 'Explore this dream', () => explore(d))), door);
   }
 
   /** What he sees in it. `here`: said in the chat itself. */
   function conclusion(t, here) {
     const last = t.conclusions[t.conclusions.length - 1], before = t.conclusions.slice(0, -1).reverse();
-    return h('section', { class: 'concl' }, h('h2', { text: 'What it means to you' }), h('p', { lang: langOf(last.said), text: last.said }),
+    return h('section', { class: 'concl' }, h('h2', { text: 'What it means to me' }), h('p', { lang: langOf(last.said), text: last.said }), h('span', { class: 'by', text: 'Rouh wrote this from your answers.' }),
       !here && before.length > 0 && h('details', null, h('summary', null, counted(before.length, 'earlier conclusion', 'earlier conclusions'), icon('down')),
         before.map((c) => h('div', { class: 'old' }, h('span', { class: 'small', text: longDay(dayOf(new Date(c.at * 1000))) }), h('p', { text: c.said })))));
   }
@@ -1831,7 +1839,7 @@ const ABOUT = [
     S.state.locked++; S.talks.delete(d.uid);
     if (S.open) { Object.assign(d, { locked: true, sealed: got.sealed, rev: got.rev }); go('dream', { uid: d.uid }); }
     else { put(shutRow(d.uid, d.date, d.savedAt)); go('stories'); }
-    toast('Locked. ' + (got.copies ? 'Older backups keep a readable copy for about ' + got.copies + '.' : 'Older backups may keep a readable copy.'), null, 12000);
+    toast('Locked. ' + (got.copies ? 'Older backups keep a readable copy for about ' + got.copies + '.' : 'Older backups may keep a readable copy.'), null, 7000);
   }
   async function unlockIt(b, d) {
     work(b, 'Opening', null, async () => {
