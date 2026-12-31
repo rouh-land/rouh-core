@@ -177,6 +177,12 @@ def print_mode(args):
             about = "**What this is about:** You asked for it, and I had [asked you something first](L1)."
             head, how, rest = said.partition("**How:**")
             said = "\n\n".join(x for x in (head.strip(), about, how + rest) if x)
+    elif system.startswith("You decide what is left to say about a finished job"):
+        # A report written again (`rouh/report_again.py`): a sentence that puts something right is a note, one
+        # that says MORE is told, and other words for the same are nothing.
+        new = words.split("<new_report>\n", 1)[-1].split("\n</new_report>", 1)[0]
+        news = [x.strip("-✅⚠️ ") for x in new.splitlines() if "That was wrong" in x or "MORE" in x]
+        said = ("TELL\n" if any("MORE" in x for x in news) else "NOTE\nThe result is the same. ") + "\n\n".join(news) if news else "NOTHING"
     elif system.startswith("You compare two messages"):
         # How much of what the owner said was in the draft (`rouh/chief_score.py`).
         a, b = (words.split(f"<{t}>\n", 1)[-1].split(f"\n</{t}>", 1)[0] for t in "AB")

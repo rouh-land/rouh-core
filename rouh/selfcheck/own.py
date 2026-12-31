@@ -36,7 +36,7 @@ from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
 from .own_notices import (
     beats_page_reads_approvals_and_cap, decisions_count_is_level, notices_bell_counts_all,
-    finished_work_is_quiet, undo_points_are_quiet,
+    a_report_is_given_once, early_message_goes_with_the_brief, finished_work_is_quiet, undo_points_are_quiet,
 )
 from .own_pages import page_has_what_it_starts_with, page_pictures_linked, page_video_linked
 from .own_reach import (
@@ -125,6 +125,13 @@ _own(notices_bell_counts_all, "the count on the notifications bell is every one 
 _own(finished_work_is_quiet, "a finished job that needs nothing calls the person to nothing",
      "it is kept as read and off the phone, while one that needs them, failed or left out its line is told as before",
      needs_db=True)
+
+_own(a_report_is_given_once, "a job's report is given once",
+     "a report written again with nothing asked in between is not said again: only what is new in it is, or nothing",
+     needs_db=True)
+
+_own(early_message_goes_with_the_brief, "a message sent to a job before it begins reaches it as it begins",
+     "it is handed over with the brief, not after the work is done")
 
 _own(beats_page_reads_approvals_and_cap,
      "the Beats page reads beats that asked for a yes, and says when the cap stops them",

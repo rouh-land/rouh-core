@@ -110,6 +110,7 @@ class RunHooks:
         if found is None:
             return {}
         entry_kind, body = found
+        first = kind == "prompt" and not run.get("last_prompt")
         self.list.append(entry_kind, run=run_id, by="run", body=body)
         if kind == "prompt":
             self._unheard.pop(run_id, None)
@@ -121,7 +122,26 @@ class RunHooks:
             self.p.tell(run_id, f"{run['title']} is waiting for you in its terminal: "
                                 f"{body.get('message') or 'it has a question'}",
                         reason="terminal-question")
-        return {}
+        return self._with_its_brief(run) if first else {}
+
+    def _with_its_brief(self, run: dict[str, Any]) -> dict:
+        """What was said to a run before it began, handed to it with its first prompt.
+
+        Such a message waited for the end of the run's turn, like one sent in the middle of its work.
+        On 31 December 2026 run b5a1ead4 was told its goal two seconds before it began, was handed it
+        an hour later, with its work finished and saved, and reported a second time because of it; two
+        days before, a change to run 2b296be3's brief sat out the whole of the work it was meant to
+        change. Claude Code reads the answer to this hook beside the prompt. Codex is not known to, so
+        its messages wait as they did.
+        """
+        run_id = run["id"]
+        if agents.engine_of(run.get("engine")) != "claude" or run_id in self.takeovers \
+                or not self.pending.get(run_id):
+            return {}
+        text = "\n\n".join(self.pending.pop(run_id))
+        self.list.append("message.sent", run=run_id, body={
+            "text": agents.plain(text, 4000), "via": "with its brief"})
+        return agents.prompt_context(text)
 
     async def _pre_tool(self, run: dict[str, Any], payload: dict[str, Any]) -> dict:
         run_id = run["id"]

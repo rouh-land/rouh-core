@@ -302,6 +302,13 @@ def session_context(brief: str) -> dict[str, Any]:
                                    "additionalContext": brief}}
 
 
+def prompt_context(message: str) -> dict[str, Any]:
+    """A message sent to a run before it began, as the answer to its first UserPromptSubmit."""
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
+        "This was sent to you after your brief was written and before you began. It is part of what "
+        "you are asked, and where the two differ, this is newer:\n\n" + message)}}
+
+
 # ---------------------------------------------------------------------------
 # The agent instructions
 # ---------------------------------------------------------------------------

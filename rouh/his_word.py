@@ -126,8 +126,9 @@ def words_now(chat: str = "", *, carry: bool = True) -> list[tuple[str, str, str
         return []
 
 
-def keep(run_id: str, words: list[tuple[str, str, str]], who=None) -> int:
-    """Keep these words with the run: how many were kept. Never raises."""
+def keep(run_id: str, words: list[tuple[str, str, str]], who=None, *, now: bool = True) -> int:
+    """Keep these words with the run: how many were kept. Never raises. `now` is whether they are being
+    said this moment: read again out of what was said before, they keep the time they had."""
     run_id = str(run_id or "").strip()
     if not run_id or not words:
         return 0
@@ -145,7 +146,7 @@ def keep(run_id: str, words: list[tuple[str, str, str]], who=None) -> int:
                 continue
             if (same := RunWords.objects.filter(run_id=run_id, words=said)).exists():
                 # Said again is said now: the newest direction a run was given is the owner's (`chief_guess.unsaid`).
-                if how == SAID and not from_run:
+                if now and how == SAID and not from_run:
                     same.update(at=time.time())
                 continue
             RunWords.objects.create(user_id=user_id, org_id=org_id, run_id=run_id,
@@ -515,7 +516,7 @@ async def keep_typed(run_id: str, who=None) -> int:
         typed = typed_of(got.get("entries") or [], client.device_id)
         if not typed:
             return 0
-        return await asyncio.to_thread(keep, str(run_id), [(t, SAID, "") for t in typed], who)
+        return await asyncio.to_thread(keep, str(run_id), [(t, SAID, "") for t in typed], who, now=False)
     except Exception:  # noqa: BLE001 - judged on what was kept before
         log.exception("what the owner typed to run %s could not be read", run_id)
         return 0

@@ -293,3 +293,108 @@ def beats_page_reads_approvals_and_cap() -> None:
         HeartbeatApproval.objects.filter(user_id=who.user_id).delete()
         HeartbeatBeat.objects.filter(user_id=who.user_id).delete()
         HeartbeatState.objects.filter(user_id=who.user_id).delete()
+
+
+def a_report_is_given_once() -> None:
+    """31 December 2026: a job was handed a message that had waited for the end of its turn, put one line of its
+    notes right, and its whole report was in the chat twice, a minute apart. Given once now: what is new after it
+    is said alone, what is not new is not said, and one asked for in between is told whole."""
+    import asyncio
+    import uuid
+    from types import SimpleNamespace
+
+    from rouh import assistant_job, notice_weight as w, notices, report_again, run_report, runs
+    from rouh.models import Notice, RunWords
+    from rouh.models.memory import AppState
+
+    tag = uuid.uuid4().hex[:8]
+    who = SimpleNamespace(user_id=f"selfcheck-{tag}", org_id="")
+
+    def words(result, how):
+        return f"**Needs you:** nothing.\n\n**Result:** {result}\n\n**How:**\n\n- {how}"
+
+    first = words("Nothing passed, so launch as planned.", "The goal could not be set.")
+    fixed = words("Nothing passed. Launch as planned.", "The goal was set after all.")
+    chat, asked, answer = [], [], [("NOTE", "I said the goal could not be set. It was.")]
+
+    async def quiet(*_a, **_k):
+        return None
+
+    async def compared(had, new, title, **_k):
+        asked.append((had.text, new))
+        if isinstance(answer[0], Exception):
+            raise answer[0]
+        return answer[0]
+
+    memory = SimpleNamespace(add_notice=lambda _c, text, _o: chat.append(text) or len(chat))
+    job = assistant_job.Lander(None, memory, quiet, quiet, "")
+    was = (notices._owner, runs.report_chat, run_report.destinations, report_again._ask, notices.tell)
+
+    async def owner():
+        return who
+
+    def report(run, sha, text):
+        asyncio.run(job._said_once(run, "One thing", text, {"kind": "files", "sha": sha}))
+
+    def rows(run):
+        return list(Notice.objects.filter(user_id=who.user_id, key__startswith=f"job:{run}:").order_by("id"))
+
+    from rouh import chief_drafter
+
+    drafted = chief_drafter.Desk.reported
+    try:
+        notices._owner, runs.report_chat, report_again._ask, notices.tell = owner, lambda _r: "chat-x", compared, quiet
+        run_report.destinations = lambda *_a, **_k: []
+        chief_drafter.Desk.reported = quiet
+        run = tag
+        RunWords.objects.create(user_id=who.user_id, org_id="", run_id=run, words="Find one thing", at=time.time() - 60,
+                                from_run="")
+        report(run, "a" * 40, first)
+        expect(len(chat) == 1 and "The goal could not be set." in chat[0], "the first report was not told whole")
+        report(run, "b" * 40, first)
+        expect(len(chat) == 1 and not asked, "the same report was said again because its commit was new")
+        report(run, "c" * 40, fixed)
+        expect(len(chat) == 2 and "It was." in chat[1] and "Result" not in chat[1] and w.UPDATE_HEAD in chat[1],
+               f"a report with one line put right was said as {chat[-1]!r}")
+        got = rows(run)
+        expect([r.state for r in got] == [notices.NEW, notices.READ],
+               f"one report and a small correction called the person {[r.state for r in got]}")
+        answer[0] = ("NOTHING", "")
+        report(run, "d" * 40, words("Launch as planned, nothing passed.", "The goal was set."))
+        expect(len(chat) == 2, "a report with nothing new in it was said again")
+        answer[0] = RuntimeError("no model")
+        report(run, "e" * 40, words("Launch as planned: nothing passed.", "The goal was set, yes."))
+        expect(len(chat) == 3 and report_again.NOT_COMPARED in chat[2], "with no model a later report was lost or whole")
+        answer[0] = ("TELL", "The picture you sent is on the page.")
+        report(run, "f" * 40, words("Nothing passed.", "The picture is on the page."))
+        expect(rows(run)[-1].state == notices.NEW and rows(run)[0].state == notices.NEW,
+               "something new that was asked for was not told, or took the first report away unread")
+        n = len(asked)
+        report(run, "1" * 40, "**Needs you:** log in to the shop.\n\n**Result:** Nothing passed.")
+        expect(len(asked) == n + 1 and rows(run)[-1].title.startswith(w.ASKS_HEAD), "what now needs them is not headed so")
+        RunWords.objects.create(user_id=who.user_id, org_id="", run_id=run, words="Which is cheaper?", at=time.time(),
+                                from_run="")
+        report(run, "2" * 40, words("The blue one is cheaper.", "I compared both."))
+        expect("**How:**" in chat[-1] and rows(run)[-1].state == notices.NEW, "an answer to a question was cut short")
+    finally:
+        (notices._owner, runs.report_chat, run_report.destinations, report_again._ask, notices.tell) = was
+        chief_drafter.Desk.reported = drafted
+        Notice.objects.filter(user_id=who.user_id).delete()
+        RunWords.objects.filter(user_id=who.user_id).delete()
+        AppState.objects.filter(key__startswith=f"phone_told:{tag}:").delete()
+
+
+def early_message_goes_with_the_brief() -> None:
+    """A message sent to a run before it began waited until its work was over (31 December 2026)."""
+    from types import SimpleNamespace
+
+    from one.run_hooks import RunHooks
+
+    said = []
+    runs = SimpleNamespace(takeovers={}, pending={"a": ["Blue, not red."], "b": ["Blue."]},
+                           list=SimpleNamespace(append=lambda kind, **k: said.append((kind, k["body"]["via"]))))
+    got = RunHooks._with_its_brief(runs, {"id": "a", "engine": "claude"})
+    expect("Blue, not red." in got["hookSpecificOutput"]["additionalContext"] and "a" not in runs.pending
+           and said == [("message.sent", "with its brief")], f"a message sent before a run began is not in its brief: {got}")
+    expect(RunHooks._with_its_brief(runs, {"id": "b", "engine": "codex"}) == {} and "b" in runs.pending,
+           "a message for Codex was handed over in a way it may not read, and lost")

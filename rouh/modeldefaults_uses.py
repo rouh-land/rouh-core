@@ -329,7 +329,8 @@ USES: tuple[Use, ...] = (
     # (`rouh/plain_report.py`).
     Use("plain_report", "Runs and helpers", "Job reports in plain words",
         "Reads each finished job's report as somebody who followed none of it, and writes it so you "
-        "understand it: what each number and name is, with a link to it. Off, the job's own words are shown.",
+        "understand it: what each number and name is, with a link to it. When a job reports again unasked, finds "
+        "what is new in it. Off, the job's own words are shown.",
         purposes=("plain_report",), claude_code_on_plan=True),
     # Task 232, problem S6 (16 December 2026): a build says as it starts how long it should take
     # (`rouh/build_time.py`).

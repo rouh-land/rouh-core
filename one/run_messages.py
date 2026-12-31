@@ -459,7 +459,7 @@ class RunMessages:
             if kind == "message.sent":
                 if body.get("via") in ("typed", "handed back") and not body.get("taken"):
                     untaken = entry
-                if body.get("via") in ("end of turn", "handed back"):
+                if body.get("via") in ("end of turn", "handed back", "with its brief"):
                     queued = []
             elif kind == "message.queued":
                 queued.append(str(body.get("text") or ""))

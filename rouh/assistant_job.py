@@ -48,7 +48,8 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from . import (artifacts, browser_handoff, citing, conflicts, conversations, follow_through, job_phone, mail_flow,
-               notice_weight, notices, outbox, pages, plain_report, run_report, runs, task_origin, thought_enrich)
+               notice_weight, notices, outbox, pages, plain_report, report_again, run_report, runs, task_origin,
+               thought_enrich)
 from . import steps as steps_module
 from .crew import WorkerProfile, _run, _running_as_root, mode_now as crew_mode_now
 from .memory import ANSWERING, answering_in
@@ -1257,13 +1258,28 @@ class Lander:
         # The overview and the details of its one result: the overview is what the notice says
         # before it is opened, the details what it says under that once opened (`notices.post`).
         overview, details = self._result_words(job_id, final, result, needs_him)
+        # Done, done with an optional step, or needs him: the title says which.
+        head = notice_weight.title_of(notices.from_text(text)["title"], result, overview)
+        # A job says its report once. One written again with nothing asked of it since is held against what
+        # he has, and only what is new is said, or nothing (`rouh/report_again.py`, 31 December 2026).
+        again = await report_again.after(job_id, final, head, result, overview, f"job:{job_id}:{what}")
+        if again is not None and not again.text:
+            log.info("job %s wrote its report again with nothing new in it, so it is not said again", job_id)
+            result["phoned"] = "already"
+            self._replies.pop(job_id, None)
+            await asyncio.to_thread(job_phone.keep, job_id, what, words)
+            return bool(chat)
+        if again is not None:
+            # Why a change is not live is said by code, over what is new.
+            stuck = result.get("kind") == "change" and not live and again.text != overview
+            head, overview, details = again.title, f"{overview}\n\n{again.text}" if stuck else again.text, ""
         # Work he asked for is told once when it is ready; work Rouh started by itself that does not need him is
         # kept without calling him to it. What the job said before is settled by it, so one job is one
         # notification (`rouh/notice_weight.py`, 30 December 2026). An installation that asked for finished
         # jobs on the phone keeps getting them all.
-        weight = await asyncio.to_thread(self._weight, job_id, result, overview)
-        # Done, done with an optional step, or needs him: the title says which.
-        head = notice_weight.title_of(notices.from_text(text)["title"], result, overview)
+        weight = await asyncio.to_thread(self._weight, job_id, result, overview, again)
+        if again is not None:
+            text, phoned = self._update_words(job_id, title, again.text, result, chat, final, text, phoned)
         said = await notices.phone(text, kind="job", key=f"job:{job_id}:{what}", weight=weight, title=head,
                                    link=run_report.chat_address(chat),
                                    phone_too=phoned is not None,
@@ -1272,7 +1288,9 @@ class Lander:
                                    links=places, summary=notice_weight.words_of(result, overview), details=details)
         result["phoned"] = "on the screen" if said is not None else "failed"
         if said is not None:
-            await self._settle_earlier(job_id, said["id"], result, weight)
+            # An update says only what is new, so the report it adds to still waits to be read.
+            await self._settle_earlier(job_id, said["id"], result,
+                                       weight if again is None else notice_weight.ACTIVITY)
             # The chat keeps the report as it was written; only the notification leaves out what its title says.
             said = {**said, "body": overview or said.get("body")}
         if not chat:
@@ -1283,6 +1301,8 @@ class Lander:
         row = await self._keep(chat, said, job_id)
         if row:
             await asyncio.to_thread(job_phone.keep, job_id, what, words)
+            if again is not None and not again.tell:
+                return True
             # His likely next message is drafted from here on, after the report is on the screen
             # (`rouh/chief_drafter.py`). It holds nothing up and never raises.
             from . import chief_drafter
@@ -1291,10 +1311,21 @@ class Lander:
                                               report=kept_text(said, job_id, job_id in self._coded))
         return bool(row)
 
-    def _weight(self, job_id, result, overview: str) -> str:
+    def _update_words(self, job_id, title, news, result, chat, final, text, phoned) -> tuple:
+        """The phone's words for an update: what is new, and never the report again."""
+        got = job_phone.message_for(job_id, title, summary_from(news), result, self.public_url, done=True,
+                                    chat=chat, words=final)
+        return (got[1], got if phoned is not None else None) if got else (text, phoned)
+
+    def _weight(self, job_id, result, overview: str, again=None) -> str:
         if self.phone_done:
             return notice_weight.LOUD
         try:
+            if again is not None:
+                # Told only when it changes something for him, about work he asked for or that needs him.
+                told = again.tell and (notice_weight.asked_for(job_id) or notice_weight.asks(overview)
+                                       or again.title.startswith(notice_weight.ASKS_HEAD))
+                return notice_weight.LOUD if told else notice_weight.ACTIVITY
             return notice_weight.of_job(job_id, result, overview)
         except Exception:  # noqa: BLE001 - a doubt is told
             log.exception("job %s: how much its notice matters could not be read", job_id)

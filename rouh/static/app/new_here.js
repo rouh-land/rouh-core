@@ -12039,6 +12039,9 @@ function truJoin(words) {
 
 /** @param {Element} turn */
 function truDrafts(turn) {
+  // A job's report is no draft: an update to one says only what is new, and next to the whole report everything
+  // it does not repeat was crossed out.
+  if (turn.classList.contains('notice')) return;
   truTexts(turn).forEach(function (mine) {
     var b = truSplit(mine.words), n = turn.previousElementSibling, looked = 0, best = /** @type {any} */ (null);
     if (b.length < 20 || b.length > 1600 || mine.at.nextElementSibling && mine.at.nextElementSibling.matches('.tru-diff')) return;

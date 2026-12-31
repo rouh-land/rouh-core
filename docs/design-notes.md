@@ -182,7 +182,16 @@ sign-in: a username and a password, on an account of your own.
   is. The model only places marks; the code puts the addresses in, so a link
   leads to something that is there. When the model cannot be asked, or its
   answer lost a ⚠️ item, a source or what needs the person, the job's own words
-  go out with the links put in. A run no conversation started -
+  go out with the links put in.
+  A report is given once (`rouh/report_again.py`, 31 December 2026: "I got
+  twice the same message"). One written again with nothing asked of the job
+  since is held against what the person has: only what is new in it is said, as
+  a short "Update" that calls them only when it changes something for them, and
+  nothing when nothing is new. One written after they asked something is told
+  whole. And a message sent to a run of Claude Code before it began goes with
+  its brief (`one/run_hooks.py`, `_with_its_brief`) instead of waiting until the
+  work is over, which is what made that job report twice.
+  A run no conversation started -
   the Start box, the Gene therapy board's builds, a mail case's work - keeps its
   report on its own card on the Metabolism page, which carries a dot until it is
   opened, and a page it made is on its task's page (`runs.report_stays`). Only
@@ -1191,7 +1200,7 @@ The first cut kept every finished job that needed nothing as read, and left the 
 The owner, the same day: "Okay, so how would I know something is ready if I am waiting for it?", and of the bell: "I never really go there".
 So there is no third way between told (`LOUD`: the screen, then the phone) and kept as read (`ACTIVITY`: the Notifications page and the chat), and no setting:
 
-- **Work they asked for is told once when it is ready**, whether or not it needs anything. Theirs is a run that keeps words of their own (`his_word`, `RunWords` with no `from_run`), or one they started with a press (`by_hand`). A second report with nothing asked since is kept as read, and leaves the first where it is.
+- **Work they asked for is told once when it is ready**, whether or not it needs anything. Theirs is a run that keeps words of their own (`his_word`, `RunWords` with no `from_run`), or one they started with a press (`by_hand`). A second report with nothing asked since is never told whole (`rouh/report_again.py`): what is new in it is a short "✏️ Update", kept as read unless it changes something for them, and the first stays where it is.
 - **Work Rouh started by itself** (a night, the heartbeat, a repair, a follow-up, a job's own helper) is told only when its report says that it needs them. A heartbeat check that got as far as deciding what to tell has told it already.
 - **Three titles** (`title_of`): "✅ Done", "✅ Done, optional step" and "👉 Needs you". A report's first line is one of three to match (`run_report.REPORT_SHAPE`), and `plain_report` puts it right on the way out, measured against the request: needed only when what was asked for cannot be used or go on without them. The notification leaves out what its title says ("Needs you: nothing") and gives the result first, then the optional step (`words_of`); the chat keeps the report whole.
 - **Nothing drops in about a result they are reading**: with its chat on the screen, in front, and touched in the last two minutes, a job's notice is read there (`settledSpare`, `attending` in `app/notices.js`), so the phone stays quiet. A chat left open on an empty desk does not count.

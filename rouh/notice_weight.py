@@ -104,7 +104,7 @@ def _told_since(job_id: str, asked: float) -> bool:
     title = (notices._model().objects.filter(
         Q(key__startswith=f"job:{job_id}:") | Q(key__startswith=f"handoff:{job_id}:"), created_at__gte=asked)
         .order_by("-id").values_list("title", flat=True).first())
-    return str(title or "").startswith(DONE)
+    return str(title or "").startswith((DONE, UPDATE_HEAD))
 
 
 def of_job(job_id: str, result: dict, overview: str) -> str:
@@ -125,6 +125,9 @@ def of_job(job_id: str, result: dict, overview: str) -> str:
 #: How a finished job's title starts: done, done with a step the person may take, and one that needs them.
 DONE = "\u2705 Done"
 DONE_HEAD, OPTIONAL_HEAD, ASKS_HEAD = f"{DONE}:", f"{DONE}, optional step:", "\U0001f449 Needs you:"
+#: What a job says after its report was given, with nothing asked of it since: the new thing alone
+#: (`rouh/report_again.py`).
+UPDATE_HEAD = "\u270f\ufe0f Update:"
 
 
 def title_of(title: str, result: dict, overview: str) -> str:
