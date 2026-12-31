@@ -19,6 +19,8 @@ left behind and never from whether it is scheduled:
   that gave up in the last day.
 - **Deletions**: one that cannot finish is said as that, by how many items, not by how many times it was
   tried, with what it was and when it was deleted; one still unfinished a day on is said too (`deletions`).
+- **The model cost**: a day over twice the usual one, or reading past the limit its owner set on their paid key,
+  with what it was spent on (`cost`).
 
 Each is an entry of the same shape as `job_watch`'s, keyed `memory.*`, so the half-hourly check keeps it,
 server_health says it, Clockwork's card shows it, the morning alarm on the phone says it once (and the
@@ -383,55 +385,103 @@ def went_on(now: float) -> str:
     return f"most on {uses}; fed by {fed}{one}"
 
 
-def reading_days(org_id, now: float) -> list[tuple[str, float]]:
-    """What memory's everyday reading cost on the paid key its owner chose for it, on each of the owner's own days
-    since that choice, oldest first, the last of them today so far; none when it reads on a plan
-    (`reads_road`). Old items read again are left out: their owner started those."""
+def _on_chosen_key(org_id, now: float) -> dict | None:
+    """Memory's everyday reading on the paid key its owner chose for it (`reads_road`), or None when it reads on a
+    plan: the limit in dollars a day, the last 24 hours, what each of the owner's own days cost since the choice or
+    the limit last changed (oldest first, today so far last), and those of them that are whole.
+    Old items read again are left out: their owner started those, and they are judged with the rest."""
     from rouh import clock
 
     from . import db, reads_road, reread
 
     if not reads_road.on_key(org_id):
-        return []
-    since = max(float(reads_road.state(org_id).get("since") or 0), now - 8 * 86400)
-    zone = str(clock.zone())
-    return [(str(r["day"]), float(r["usd"] or 0)) for r in db.rows(
-        "SELECT (to_timestamp(started_at) AT TIME ZONE %s)::date AS day, sum(cost_usd) AS usd FROM llm_requests "
-        "WHERE org_id = %s AND started_at > %s AND started_at <= %s AND purpose = ANY(%s) AND source IS DISTINCT FROM %s "
-        "GROUP BY 1 ORDER BY 1", (zone, reads_road._org(org_id), since, now, reads_road._purposes(), reread.SOURCE))]
+        return None
+    kept = reads_road.state(org_id)
+    since = max(float(kept.get("since") or 0), float(kept.get("at") or 0), now - 8 * 86400)
+    zone = clock.zone()
+    mine = ("FROM llm_requests WHERE org_id = %s AND purpose = ANY(%s) AND source IS DISTINCT FROM %s "
+            "AND started_at > %s AND started_at <= %s")
+    whose = (reads_road._org(org_id), reads_road._purposes(), reread.SOURCE)
+    days = [(str(r["day"]), float(r["usd"] or 0)) for r in db.rows(
+        "SELECT (to_timestamp(started_at) AT TIME ZONE %s)::date AS day, sum(cost_usd) AS usd " + mine
+        + " GROUP BY 1 ORDER BY 1", (str(zone), *whose, since, now))]
+    first, today = (str(dt.datetime.fromtimestamp(t, zone).date()) for t in (since, now))
+    return {"limit": reads_road.limit(org_id), "days": days, "whole": [d for d in days if first < d[0] < today],
+            "usd": float(db.value("SELECT coalesce(sum(cost_usd), 0) " + mine, (*whose, now - 86400, now)) or 0),
+            "recent": str(dt.datetime.fromtimestamp(now - 86400, zone).date())}
+
+
+#: How far a day's reading may pass its owner's limit before the limit did not hold: the questions already on their
+#: way when it is reached, and what it cost is read again only every half minute (`reads_road.today`).
+OVER_LIMIT, OVER_LIMIT_USD = 0.10, 0.50
+
+
+def _usual(key: dict, day: str) -> float | None:
+    """The usual whole day of reading on the key, leaving out the one judged; None until there are three to say it."""
+    others = [usd for d, usd in key["whole"] if d != day]
+    return statistics.median(others) if len(others) >= 3 else None
+
+
+def _over(usd: float, usual: float | None) -> bool:
+    return usual is not None and usd > max(1.0, 2 * usual)
 
 
 def cost(now: float | None = None, org_id=None) -> dict:
     """Memory's model calls in the last 24 hours: metered dollars, calls on the owner's Claude plan, and local. A
     failure only when the day cost more than twice the median day of the week before and over $1 (a jump: paid
-    calls came back, or something looped); the level itself is said, against the gate."""
+    calls came back, or something looped); the level itself is said, against the gate.
+
+    Where the owner chose their paid key for memory's reading, with a limit a day, that reading is judged by what they
+    chose, by their own days: a failure when one passed the limit, which `reads_road.waits` should have held, or cost
+    over twice the usual day since the choice. The days before the choice, when it ran on a plan or on another model, say nothing
+    of it: on 31 December 2026, $6.81 of ordinary reading inside the limit was called a jump over them. Everything else
+    memory pays for is still held to its own week before."""
     from . import db
 
     now = now or time.time()
+    key = _on_chosen_key(org_id, now)
     r = db.row("SELECT coalesce(sum(cost_usd), 0) AS usd, count(*) FILTER (WHERE endpoint IN ('claude_code', 'codex')) AS plan, "
                "count(*) FILTER (WHERE provider = 'local') AS local, count(*) AS calls FROM llm_requests "
                "WHERE purpose LIKE 'synapse%%' AND started_at > %s", (now - 86400,)) or {}
+    # The week before, by day: all of it, or all but the reading its owner put on their key.
+    but, but_args = "", ()
+    if key:
+        from . import reads_road, reread
+
+        but = " AND NOT (org_id = %s AND purpose = ANY(%s) AND source IS DISTINCT FROM %s)"
+        but_args = (reads_road._org(org_id), reads_road._purposes(), reread.SOURCE)
     days = [float(d["usd"] or 0) for d in db.rows(
         "SELECT floor((%s - started_at) / 86400) AS d, sum(cost_usd) AS usd FROM llm_requests WHERE purpose LIKE "
-        "'synapse%%' AND started_at > %s AND started_at <= %s GROUP BY 1", (now, now - 8 * 86400, now - 86400))]
+        "'synapse%%' AND started_at > %s AND started_at <= %s" + but + " GROUP BY 1",
+        (now, now - 8 * 86400, now - 86400, *but_args))]
     usd = float(r.get("usd") or 0)
+    judged = max(0.0, usd - key["usd"]) if key else usd
     week = statistics.median(days) if days else None
-    jump = week is not None and usd > max(1.0, 2 * week)
-    said = (f"${usd:.2f} metered in a day (gate ${COST_GATE_USD:.2f}"
-            + (f"; the week before, ${week:.2f} a day" if week is not None else "") + f"); {r.get('plan') or 0} calls on "
-            f"the Claude or ChatGPT plan, {r.get('local') or 0} on this machine, {r.get('calls') or 0} in all")
-    days = reading_days(org_id, now)
-    if days:
-        from . import reads_road
-
-        said += (f"; its reading is on the paid key its owner chose, at most ${reads_road.limit(org_id):.2f} a day: "
-                 + ", ".join(f"{_day(d)} ${v:.2f}" for d, v in days[-4:]))
-    why = ""
-    if jump:
+    before = f"; the week before, ${week:.2f} a day" if week is not None else ""
+    calls = (f"{r.get('plan') or 0} calls on the Claude or ChatGPT plan, {r.get('local') or 0} on this machine, "
+             f"{r.get('calls') or 0} in all")
+    why = []
+    if key:
+        by_day = ", ".join(f"{_day(d)} ${v:.2f}" for d, v in key["days"][-3:])
+        said = (f"${usd:.2f} metered in a day: ${key['usd']:.2f} for its reading, on the paid key its owner chose, at most "
+                f"${key['limit']:.2f} a day" + (f" ({by_day})" if by_day else "") + f", and ${judged:.2f} for the rest{before}; {calls}")
+        most = max(key["limit"] * (1 + OVER_LIMIT), key["limit"] + OVER_LIMIT_USD)
+        why += [f"its reading cost ${v:.2f} on {_day(d)}, past its owner's limit of ${key['limit']:.2f} a day"
+                for d, v in key["days"] if d >= key["recent"] and v > most]
+        why += [f"its reading cost ${v:.2f} on {_day(d)}, over twice the usual ${_usual(key, d):.2f} a day since its owner "
+                "chose the paid key" for d, v in key["days"] if d >= key["recent"] and _over(v, _usual(key, d))]
+        if _over(judged, week):
+            why.append(f"${judged:.2f} metered in the last day beside its reading, over twice the week's ${week:.2f} a day")
+    else:
+        said = f"${usd:.2f} metered in a day (gate ${COST_GATE_USD:.2f}{before}); {calls}"
+        if _over(usd, week):
+            why.append(f"${usd:.2f} metered in the last day, over twice the week's ${week:.2f} a day")
+    if why:
         went = went_on(now)
-        why = f"${usd:.2f} metered in the last day, over twice the week's ${week:.2f} a day" + (f", {went}" if went else "")
-    return _entry("memory.cost", "Memory's model cost", False if jump else (True if usd <= COST_GATE_USD else None),
-                  why, said=said)
+        why += [went] if went else []
+    # A day inside what the owner chose is a pass, so a repair of this can close; the gate is for a memory on a plan.
+    return _entry("memory.cost", "Memory's model cost", False if why else (True if key or usd <= COST_GATE_USD else None),
+                  "; ".join(why), said=said)
 
 
 # --- every check together ----------------------------------------------------------------------------------
