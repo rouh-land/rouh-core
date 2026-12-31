@@ -712,6 +712,8 @@
 :root[data-active-look="clear"] .crr-line[data-how="stopped"] i:not(.on, .now) { justify-self: center; width: 3px; height: 3px; border-radius: 50%; }
 :root[data-active-look="clear"] :is(.crr-spop, .crr-scard) .crr-line { width: 42px; }
 :root[data-active-look="clear"] :is(.crr-run, .crr-sub-open) > .crr-line { width: 30px; }
+/* In the menu, no wider than the four dashes it replaces: the names beside it lose nothing. */
+:root[data-active-look="clear"] .crr-slots :is(.crr-run, .crr-sub-open) > .crr-line { width: 24px; }
 
 /* Every job's bar under the picture (`statusBars`): as wide as the picture together, always in the room of two rows. */
 :root[data-active-look="clear"] :is(.crr-slines, .crr-bars) {
