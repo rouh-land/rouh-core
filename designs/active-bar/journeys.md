@@ -158,3 +158,15 @@ Petar: "I have already defined the perfect pill for how many active are hidden .
 | Go there | 1 press moves that way, to the very end when less than a slot is left | yes |
 
 Must keep: the list never moves as an arrow comes or goes; a list that fits has no arrows and no empty room; History under the list; the bar as it is.
+
+## Small change, 31 December 2026: outdated jobs leave by themselves
+
+Petar: "Some of those runs are old and outdated. We were supposed to have a mechanism to decide which run is outdated but I guess it don't work". Two jobs he had stopped after a minute, and two whose ideas he had turned down, stood in his groups because each pair had overlapped, one of them by 17 seconds, and jobs side by side never left before three days.
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| See only the jobs that still matter in this chat | 0 clicks: one that was replaced or turned down leaves within a few minutes of the chat going on | yes |
+| Several jobs about different things, all seen | all stay, also when one of them gets a follow-up | yes |
+| Something works, waits for me, or ended unseen | never leaves for this | yes |
+
+The rule adds one line to the one above: a seen, finished job that a later job or his own words overtook leaves. Which ones is read from the chat by a model (`rouh/outdated_runs.py`), only when the chat has gone on, and when in doubt the job stays. Nothing drawn changes.

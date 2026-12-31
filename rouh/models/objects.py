@@ -524,6 +524,10 @@ class Run(models.Model):
     #: chat, was on their screen, or they wrote in its chat after it was told. 0 until then. `seen_at` is
     #: also set by a glance at the whole list of runs, so it cannot say this (`owning.mark_runs_read`).
     read_at = models.FloatField(default=0, db_default=0)
+    #: Why this finished run is outdated in its chat, so it no longer stands in Active, "" while it is not; and when
+    #: that was last decided, 0 until then. Both cleared when it stops again (`rouh/outdated_runs.py`).
+    outdated = models.TextField(blank=True, default="", db_default="")
+    outdated_at = models.FloatField(default=0, db_default=0)
 
     class Meta:
         db_table = "run"

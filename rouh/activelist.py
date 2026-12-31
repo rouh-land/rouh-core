@@ -36,6 +36,8 @@ READS = ("list", "history")
 CHANGES = ("add", "edit", "move", "done", "dropped", "put_back", "take_out", "undo")
 #: How many taken-out groups one reading lists.
 HISTORY_SHOWN = 40
+#: How many of a chat's outdated runs one reading names, the newest.
+LEFT_SHOWN = 6
 
 DESCRIPTION = (
     "The person's Active list: the groups at the top left of their screen (once the Control room), each an "
@@ -49,7 +51,8 @@ DESCRIPTION = (
     "(`what`; left out, this chat), in a group of its own, or in the one named in `group`; a thing is in one "
     "group at a time, so adding it to another moves it. edit changes a group's name, emoji or colour. move puts "
     "a group at `position` (1 is the top). done and dropped take a whole group out, into History. take_out "
-    "takes one thing (`thing`) out of a group that holds more. put_back brings a group back from History. undo "
+    "takes one thing (`thing`) out of a group that holds more. put_back brings a group back from History, or, "
+    "with a run in `what`, a finished run that left its chat's rows by itself as outdated; it then stays. undo "
     "takes back a change made with this tool: the number in `change`, or the latest.\n\n"
     "Groups and things are named by the numbers list gives in brackets, or a group by its name. Their screen "
     "changes at once, and every change is in What Rouh did with Undo. This changes only the list: it never "
@@ -63,7 +66,7 @@ SCHEMA = {
         "group": {"type": "string", "description": "The group: its number from list or history (\"139\"), or its name."},
         "thing": {"type": "integer", "description": "take_out: the thing's number from list."},
         "what": {"type": "string",
-                 "description": "add: a task or step by number (\"58\", \"62-18\") or name, a chat or run by its id or "
+                 "description": "put_back: the run that left as outdated, by its id. add: a task or step by number (\"58\", \"62-18\") or name, a chat or run by its id or "
                                 "title, or any of their addresses. Left out, this chat."},
         "name": {"type": "string", "description": "add, edit: the group's name, at most 50 letters."},
         "emoji": {"type": "string", "description": "add, edit: one emoji."},
@@ -108,6 +111,7 @@ def _current(recs: list[dict], now: float | None = None) -> list[dict]:
         how = run_how(rec)
         over = how in ("finished", "stopped")
         jobs.append({"rec": rec, "how": how, "read": bool(rec.get("read")), "again": bool(rec.get("restarted_as")),
+                     "outdated": bool(rec.get("outdated")),
                      "start": active_runs.seconds(rec.get("created_at")),
                      "stop": (active_runs.seconds(rec.get("finished_at") or rec.get("updated_at")) or now) if over else 0})
     kept = [job["rec"] for job in active_runs.current(jobs, now)]
@@ -164,6 +168,8 @@ def _chat_now(item: dict, runs: list[dict], answering) -> dict:
             "done": not working and (set(hows) == {"finished"} if current else how == "finished"),
             "stopped": "stopped" in hows or (not working and how == "stopped"),
             "unread": bool(row and row.get("unread")), "run": going or newest,
+            "left": sorted((r for r in mine if r.get("outdated") and r.get("read") and run_how(r) in ("finished", "stopped")),
+                           key=lambda r: str(r.get("finished_at") or ""))[-LEFT_SHOWN:],
             "runs": current if len(current) > 1 else []}
 
 
@@ -294,6 +300,15 @@ def _cut(text, most: int) -> str:
 
 
 def _thing_line(i: dict) -> str:
+    line = _thing_now(i)
+    if i["now"].get("left"):
+        line += "\n     Left its rows by themselves as outdated (put_back with the run's id in `what` brings one back):"
+        for rec in i["now"]["left"]:
+            line += f"\n     - {rec['id']} “{_cut(rec.get('title'), 80)}”: {_cut(rec['outdated'], 200)}"
+    return line
+
+
+def _thing_now(i: dict) -> str:
     now = i["now"]
     if now["gone"]:
         words = ["not there any more"]
@@ -544,6 +559,16 @@ def change(who, action: str, args: dict, here: str = "") -> tuple[str, dict | No
         return (f"{_shown(slot)} is out of Active as {action}, and in History [group {slot['id']}]. The work in it "
                 "is untouched."), _step("back", slot=slot["id"], at=room.index(slot))
 
+    if action == "put_back" and str(args.get("what") or "").strip():
+        from . import outdated_runs
+
+        thing = thing_meant(who, args["what"], here)
+        why = outdated_runs.put_back(thing["ref"]) if thing["kind"] == "run" else ""
+        if not why:
+            raise Refused(f"“{thing['title']}” is not a run that left its chat's rows as outdated.")
+        return (f"“{thing['title']}” stands under its chat in Active again, and Rouh will not take it off by itself.",
+                _step("outdated", run=thing["ref"], title=thing["title"], why=why))
+
     if action == "put_back":
         slot = _group(now["history"], args.get("group"), "in History")
         _ok(controlslots.put_back(who, slot["id"]))
@@ -577,6 +602,16 @@ def _again(who, slot, item: dict) -> None:
                                opened_at=item["opened_at"])
 
 
+async def _tell(who, step: dict) -> None:
+    """Every open tab shows what `step` changed."""
+    await controlslots.broadcast(who)
+    if step.get("do") == "outdated":
+        # Which runs stand is on the runs themselves.
+        from .runtime import Hub, task_list
+
+        await Hub.broadcast({"type": "tasks", "tasks": await task_list()})
+
+
 def put_back(who, step: dict, loop=None) -> list[str]:
     """What Rouh did's Undo of one change here. Raises, changing nothing, when the list has moved on since."""
     from django.db import transaction
@@ -585,13 +620,18 @@ def put_back(who, step: dict, loop=None) -> list[str]:
         said = _put_back(who, step)
     if loop is not None and loop.is_running():
         # The tabs' sockets live on the server's loop.
-        asyncio.run_coroutine_threadsafe(controlslots.broadcast(who), loop)
+        asyncio.run_coroutine_threadsafe(_tell(who, step), loop)
     return [said]
 
 
 def _put_back(who, step: dict) -> str:
     _, ControlItem = controlslots._models()
     do = step.get("do")
+    if do == "outdated":
+        from . import outdated_runs
+
+        outdated_runs.leave_again(step["run"], step["why"])
+        return f"“{step['title']}” is off its chat's rows again"
     slot = controlslots._slot(who, step.get("slot"), in_room=None) if do != "order" else None
     if do != "order" and slot is None:
         raise RuntimeError("that group is not there any more")
@@ -686,7 +726,7 @@ async def run(who, args: dict, *, chat: str = "") -> str:
         return f"{exc} Nothing was changed."
     if step is None:
         return said
-    await controlslots.broadcast(who)
+    await _tell(who, step)
     if unrestricted.collecting_now():
         # A caller that writes its own row of What Rouh did (a job's call, a gate not asked).
         unrestricted.note_undo(step)

@@ -182,6 +182,8 @@ var TASK_FIELDS = ['model', 'actual_model','title', 'status', 'mode', 'created_a
   // And whether its result has been in front of them since: its page, or its
   // chat (`owning.mark_runs_read`), for the chat's lines in Active.
   'read',
+  // And why it is outdated in its chat, "" while it is not (`rouh/outdated_runs.py`), for the same lines.
+  'outdated',
   // Rouh deploying itself carries one more. There is no terminal behind
   // that row and no checkout to leave alone, so its button throws the card
   // away rather than filing it: see self_update.py.

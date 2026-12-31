@@ -216,6 +216,8 @@ class Run:
     actual_model: str = ""
     #: When the person had its result in front of them, since it last stopped (`Run.read_at`).
     read_at: float = 0.0
+    #: Why it is outdated in its chat, "" while it is not (`Run.outdated`).
+    outdated: str = ""
 
 
 @dataclass(frozen=True)

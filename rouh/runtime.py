@@ -4364,6 +4364,10 @@ async def startup() -> None:
     # Whether each scheduled job really ran and worked, said once a morning when not (`rouh/job_watch.py`).
     asyncio.ensure_future(_job_watch_loop())
     asyncio.ensure_future(_self_repair_loop())
+    # The finished jobs a chat has moved past leave its rows in Active (`rouh/outdated_runs.py`).
+    from . import outdated_runs
+
+    asyncio.ensure_future(outdated_runs.loop())
     asyncio.ensure_future(_disk_watch_loop())
     # The rouh.is relay opened from outside every minute, where this Rouh operates it (`rouh/relay_watch.py`).
     asyncio.ensure_future(_relay_watch_loop())

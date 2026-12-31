@@ -363,6 +363,19 @@ SUMMING = "You say what a piece of work is for"
 SUMMARY_FILE = "summary-"
 
 
+# Which finished jobs of a chat are outdated (`rouh/outdated_runs.py`): the ones whose title says "old".
+def is_outdating(body: dict) -> bool:
+    return "You decide which finished jobs of a chat are outdated" in _flat(body.get("system"))
+
+
+def an_outdating(body: dict) -> str:
+    said = last_user_text(body)
+    titles = dict(re.findall(r'^- id (\S+): "([^"]*)"', said, re.M))
+    asked = said.rpartition("Decide on these jobs: ")[2].split(", ")
+    return json.dumps({"jobs": [{"job": i.strip(), "outdated": "old" in titles.get(i.strip(), "").lower(),
+                                 "why": "A later job took its place."} for i in asked]})
+
+
 def is_summing(body: dict) -> bool:
     return SUMMING in _flat(body.get("system"))
 
@@ -814,6 +827,7 @@ ERRANDS = (
     Errand(is_splitting, SPLIT_FILE, a_split),                               # `goals.split`
     Errand(is_briefing, BRIEF_FILE, a_brief_part),                           # the morning brief's picks
     Errand(is_summing, SUMMARY_FILE, a_summary),                             # `rouh/runsummary.py`
+    Errand(is_outdating, "outdated-", an_outdating),                         # `rouh/outdated_runs.py`
     Errand(is_titling, TITLING_FILE, a_reminder_title),                      # `rouh/reminder_titles.py`
     Errand(is_phone, PHONE_FILE, a_phone_answer, _phone_wait),               # `rouh/calls/brain.py`
     Errand(is_heartbeat_checking, HEARTBEAT_CHECK_FILE, a_heartbeat_check),  # `heartbeat.wake_check`

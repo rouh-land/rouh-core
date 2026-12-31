@@ -686,6 +686,24 @@
         ]
       }
     },
+    "outdated_runs": {
+      "tier": "smart",
+      "why": "It takes a job off the list somebody works from, so it must tell a job that was replaced from one that is only older.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
     "build_estimate": {
       "tier": "cheaper",
       "why": "Reads one request and answers with a size and a number of minutes; nobody waits more than a few seconds on it.",

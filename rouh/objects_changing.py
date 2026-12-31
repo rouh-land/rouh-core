@@ -307,12 +307,15 @@ class Changing:
         # overrule: `_unseen_again` answering 0.0 is this module deciding, and
         # is not the same thing.
         told = not isinstance(seen_at, _Unset)
-        read_at = UNSET
+        read_at = outdated = outdated_at = UNSET
         if not isinstance(state, _Unset):
             _one_of(state, RUN_STATES, "a run's state")
             stops = self._stops_now("run", run_id, state)
             seen_at = self._unseen_again(seen_at, stops)
             read_at = self._unseen_again(read_at, stops)
+            # And whether it is outdated is decided afresh, of what it came to this time.
+            if stops:
+                outdated, outdated_at = "", 0.0
         if not isinstance(policy, _Unset):
             _one_of(policy, POLICIES, "a policy")
         if not isinstance(agent, _Unset):
@@ -334,7 +337,8 @@ class Changing:
             "workspace": workspace, "policy": policy,
             "question": question, "branch": branch, "worktree": worktree,
             "exit_code": exit_code, "cost_usd": cost_usd, "updated_at": updated_at,
-            "ended_at": ended_at, "seen_at": seen_at, "read_at": read_at, "kind": kind})
+            "ended_at": ended_at, "seen_at": seen_at, "read_at": read_at, "kind": kind,
+            "outdated": outdated, "outdated_at": outdated_at})
         return self.get_run(run_id)
 
     def mark_runs_read(self, run_ids: Iterable[str], *, before: float | None = None) -> list[str]:

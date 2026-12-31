@@ -10,6 +10,8 @@ expanded and click each separately. What happened?" So having seen a result neve
 
 - a job that is working, waiting its turn or asking stands there always;
 - one that finished or failed stands there for `KEPT_DAYS` days, seen or not; a failure not seen, however old;
+- one found outdated leaves, once seen: a later job or the person's own words took its place, which is decided by
+  reading the chat (`outdated_runs.py`, 31 December 2026), because the times below cannot tell;
 - one that ran by itself, was seen, and was followed by a newer job of the same chat is what the conversation has
   moved past, and leaves. Jobs that ran side by side are separate things and do not replace each other;
 - one started again is the new job's.
@@ -33,12 +35,12 @@ PAGE = "rouh/static/app/controlslots.js"
 
 
 def current(runs: list[dict], now: float) -> list[dict]:
-    """The current ones of a chat's jobs, in the order given. Each is {how, read, again, start, stop}, the times in
-    seconds and `stop` 0 for one that has not stopped."""
+    """The current ones of a chat's jobs, in the order given. Each is {how, read, again, outdated, start, stop}, the
+    times in seconds and `stop` 0 for one that has not stopped."""
     def stays(r: dict) -> bool:
         if r["how"] in ("going", "asking"):
             return True
-        if r["again"]:
+        if r["again"] or (r["outdated"] and r["read"]):
             return False
         if now - r["stop"] > KEPT_DAYS * 86400 and (r["read"] or r["how"] == "finished"):
             return False
@@ -59,9 +61,10 @@ def seconds(iso) -> float:
         return 0.0
 
 
-def _job(name: str, how: str, start: float, stop: float = 0, *, read: bool = True, again: bool = False) -> dict:
+def _job(name: str, how: str, start: float, stop: float = 0, *, read: bool = True, again: bool = False,
+         outdated: bool = False) -> dict:
     """A job of a case, its times in hours before now."""
-    return {"id": name, "how": how, "read": read, "again": again, "start": -start * 3600,
+    return {"id": name, "how": how, "read": read, "again": again, "outdated": outdated, "start": -start * 3600,
             "stop": -stop * 3600 if how in ("finished", "stopped") else 0}
 
 
@@ -85,6 +88,12 @@ CASES = (
      [_job("a", "stopped", 900, 899, read=False), _job("b", "going", 1)], "ab"),
     ("one started again is the new job's",
      [_job("a", "stopped", 3, 2, read=False, again=True), _job("b", "going", 1)], "b"),
+    ("side by side, the ones found outdated leave and the others stay",
+     [_job("a", "finished", 9, 7, outdated=True), _job("b", "stopped", 9, 8, outdated=True), _job("c", "finished", 9, 6)],
+     "c"),
+    ("found outdated never takes away what works, asks or was not seen",
+     [_job("a", "going", 9, outdated=True), _job("b", "asking", 9, outdated=True),
+      _job("c", "finished", 9, 6, read=False, outdated=True), _job("d", "stopped", 9, 6, read=False, outdated=True)], "abcd"),
 )
 
 #: What draws the rows: without one of these the rule holds and nobody sees it.

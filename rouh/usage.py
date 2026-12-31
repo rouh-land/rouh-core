@@ -52,6 +52,7 @@ PURPOSES = {
     "triage": "Mail triage",
     "run_summary": "Run summaries",
     "plain_report": "Job reports in plain words",
+    "outdated_runs": "Outdated jobs in Active",
     "chat_title": "Chat titles",
     "reminder_title": "Reminder titles",
     "picture": "Pictures",

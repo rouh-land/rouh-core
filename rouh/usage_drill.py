@@ -186,6 +186,7 @@ USES = {
     "triage": "Reading Gene therapy reports",
     "run_summary": "Summing up runs",
     "plain_report": "Writing job reports in plain words",
+    "outdated_runs": "Finding outdated jobs in Active",
     "job_request": "Jobs asking Rouh for things",
     "his_word": "Checking whether you already asked",
     "case_ask": "Questions about a mail case",

@@ -177,6 +177,8 @@ function chatNewest(chatId) {
 
    - a run that is working, waiting its turn, or asking him something is always current;
    - one that finished or failed is current for `KEPT_DAYS` days, seen or not; a failure not seen, however old;
+   - one found outdated (`outdated` on its row) leaves once seen: a later run or his own words took its place, which
+     the server decides by reading the chat (rouh/outdated_runs.py), since times alone cannot tell;
    - one that ran by itself, was seen (`read` on its row) and was followed by a newer run of the chat is what the
      conversation has moved past, and leaves. Runs that ran side by side are separate things and stay;
    - one started again (`restarted_as`) is the new run's.
@@ -194,12 +196,12 @@ var KEPT_DAYS = 3;
 var READ = { input: 0, at: Object.create(null), going: Object.create(null) };
 
 /** The current ones of a chat's runs; times in ms, `stop` 0 for one that has not stopped.
-    @template {{how: string, read: boolean, again: boolean, start: number, stop: number}} T
+    @template {{how: string, read: boolean, again: boolean, outdated: boolean, start: number, stop: number}} T
     @param {T[]} runs @param {number} now @returns {T[]} */
 function runsCurrent(runs, now) {
   return runs.filter(function (r) {
     if (r.how === 'going' || r.how === 'asking') return true;
-    if (r.again) return false;
+    if (r.again || (r.outdated && r.read)) return false;
     if (now - r.stop > KEPT_DAYS * 86400000 && (r.read || r.how === 'finished')) return false;
     if (!r.read) return true;
     var beside = runs.some(function (o) { return o !== r && o.start < r.stop && (!o.stop || o.stop > r.start); });
@@ -209,7 +211,7 @@ function runsCurrent(runs, now) {
 
 /** The runs of a chat that are current, in the order they were started. @param {string} chatId */
 function chatCurrent(chatId) {
-  /** @type {{id: string, how: string, read: boolean, again: boolean, start: number, stop: number}[]} */
+  /** @type {{id: string, how: string, read: boolean, again: boolean, outdated: boolean, start: number, stop: number}[]} */
   var all = [];
   if (!chatId) return all;
   for (var k in taskRecs) {
@@ -217,7 +219,8 @@ function chatCurrent(chatId) {
     if (!rec || rec.chat !== chatId) continue;
     var card = runCard(k), how = card ? card.how : '';
     var over = how === 'finished' || how === 'stopped';
-    all.push({ id: k, how: how, read: !!rec.read, again: !!rec.restarted_as, start: Date.parse(rec.created_at || '') || 0,
+    all.push({ id: k, how: how, read: !!rec.read, again: !!rec.restarted_as, outdated: !!rec.outdated,
+               start: Date.parse(rec.created_at || '') || 0,
                stop: over ? Date.parse(rec.finished_at || rec.updated_at || '') || Date.now() : 0 });
   }
   return runsCurrent(all, Date.now()).sort(function (a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); });
