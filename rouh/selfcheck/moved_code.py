@@ -10,6 +10,8 @@ with changes of its own all through a large file, meets a release that splits th
   what it needs imported there, and the code runs; the same change by change (`sort_files`);
 - `split_leaves_nothing_out_in_silence`: an own change whose code the release rewrote is handed to a model with the
   place it belongs, open to small edits, and an answer that drops it without a word is refused;
+- `long_line_keeps_both_additions`: an own line beside the release's, in a file that has one very long line, needs
+  no model, while a minified library is still never merged so;
 - `left_out_comes_back`: a change that Unstuck left out whole is laid back where its code now is.
 """
 from __future__ import annotations
@@ -196,6 +198,54 @@ def split_leaves_nothing_out_in_silence() -> None:
             expect(len(asked) == 2 and "left out" in asked[1]["feedback"],
                    "an answer that drops an own change without saying so is taken, or is not told at once what was wrong")
             expect("90210" in _git(work, "show", done["commit"] + ":app/tree_beta.py"), "the own change is not in the code that came out")
+
+
+def long_line_keeps_both_additions() -> None:
+    """31 December 2026: rouh/project/urls.py has one line of 2,800 characters, so the update read it as a library.
+    A Rouh whose own page address stood where a release added one of its own was stuck there."""
+    def page(*names: str) -> str:
+        return ("from app import pages\n\nSECTIONS = '" + "section|" * 350 + "'\n\nurls = [\n"
+                + "".join(f'    ("api/{n}", pages.{n}),\n' for n in names) + "]\n")
+
+    def packed(name: str) -> str:
+        return "".join(f"/*{n}*/" + "x();" * 700 + "\n" for n in ("a", name, "b") if n)
+
+    old, tail = [f"page_{i}" for i in range(12)], [f"last_{i}" for i in range(12)]
+    with tempfile.TemporaryDirectory(prefix="rouh-check-long-") as tmp:
+        root = Path(tmp)
+        main, code, folder = root / "main", root / "code", root / "update"
+        (main / "app").mkdir(parents=True)
+        folder.mkdir()
+        _git(main, "init", "-q", "-b", "main")
+
+        def write(at: Path, own: list[str], lib: str, said: str) -> str:
+            (at / "app/urls.py").write_text(page(*old, *own, *tail))
+            (at / "app/lib.min.js").write_text(packed(lib))
+            _git(at, "add", "-A")
+            _git(at, "commit", "-q", "-m", said)
+            return _git(at, "rev-parse", "HEAD")
+
+        base = write(main, [], "", "the release before")
+        _git(root, "clone", "-q", str(main), str(code))
+        added = write(main, ["pool_genes", "pool_family"], "", "two addresses more")
+        library = write(main, ["pool_genes", "pool_family"], "theirs", "a new version of the library")
+        _git(root, "clone", "-q", "--bare", str(main), str(folder / "master.git"))
+        world = {"code": code, "folder": folder, "split": library}
+        write(code, ["garden"], "", "my own page")
+        with _update(world) as ev:
+            work = _work(world, root, "whole")
+            tree, clashes = ev.whole_merge(work, base, added)
+            expect(tree and not clashes, f"an own page address beside the release's stops the update at {clashes}")
+            expect(_git(work, "show", f"{tree}:app/urls.py") == page(*old, "pool_genes", "pool_family", "garden", *tail).strip(),
+                   "the release's addresses and this Rouh's own are not all there once")
+            row = {"master": added, "parent": base, "purpose": "two addresses more", "files": ["app/urls.py"], "opaque": ["app/urls.py"]}
+            sort = ev.sort_files(row, work)
+            expect("app/urls.py" in sort["merged"] and not sort["clash"] and not sort["whole"],
+                   f"taken change by change, an own page address beside the release's is no plain merge: {sort['clash'] or sort['whole']}")
+            write(code, ["garden"], "mine", "my own line in the library")
+            work = _work(world, root, "library")
+            tree, clashes = ev.whole_merge(work, base, library)
+            expect(clashes == ["app/lib.min.js"], f"two versions of a minified library were merged into one: {clashes or 'no clash'}")
 
 
 def left_out_comes_back() -> None:

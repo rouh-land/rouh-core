@@ -668,7 +668,7 @@ def _fit_file(work: Path, f: str, through: str, base: str, ours: str, theirs: st
         return r.stdout.decode().strip()
 
     if opaque(work, ours, f) or opaque(work, theirs, f):
-        merged = _merge_fine(work, h.split()[1], b.split()[1], t.split()[1], f)
+        merged = _merge_long(work, h.split()[1], b.split()[1], t.split()[1], f)
         return f"{mode} {blob(merged)}" if merged is not None else ""
     merged = _merge(work, h.split()[1], b.split()[1], t.split()[1], f)
     if merged is not None:
@@ -1179,6 +1179,19 @@ def _merge_beside(work: Path, here: str, base: str, theirs: str, name: str = "")
         at = m.end()
     merged = b"".join([*out, r.stdout[at:]])
     return merged if not MARKER.search(merged) and _reads(merged, name, *blobs) else None
+
+
+def _merge_long(work: Path, here: str, base: str, theirs: str, name: str = "") -> bytes | None:
+    """The merge of a file with a line past OPAQUE_LINE: by clauses, and, where it is text with a few long lines
+    among many, two additions at one place kept as in any other file. None for a clash, and for a library's.
+
+    rouh/project/urls.py, the file `_merge_beside` was written for, has a line of 2,800 characters since it lists
+    every section, so it was read as a library: a Rouh with one page address of its own beside a release's new one
+    stopped there, and with no model to ask it was stuck (31 December 2026)."""
+    fine = _merge_fine(work, here, base, theirs, name)
+    if fine is not None or not all(_text(work, x) for x in (here, base, theirs)):
+        return fine
+    return _merge_beside(work, here, base, theirs, name)
 
 
 def _fine_clash(*sides: bytes) -> bytes | None:
@@ -2258,7 +2271,7 @@ def sort_files(row: dict, work: Path) -> dict:
             out["exact"].append(f)
         elif f in (row.get("opaque") or []) or opaque(work, "HEAD", f):
             # Copied whole, unless it is text whose clauses merge (a JSON file of long lines).
-            merged = _merge_fine(work, here.split()[2], base.split()[2], theirs.split()[2], f) \
+            merged = _merge_long(work, here.split()[2], base.split()[2], theirs.split()[2], f) \
                 if base and here and theirs and base.split()[0] == here.split()[0] == theirs.split()[0] else None
             if merged is not None:
                 out["merged"][f] = merged
