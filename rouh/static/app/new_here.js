@@ -14901,78 +14901,6 @@ function heedConv(lines) {
   return bad;
 }
 
-/* --- quiz_hide --- */
-
-var HEED_ANSWER = /^[\s*_(\[✅✔☑→-]*(?:the )?(?:correct )?(?:answers?|solution|отговори?|верен отговор)\s*(?:to \d+|\d+)?\s*[:–—-]/i;
-var HEED_KEY = /^\W*(?:(?:the )?(?:answers?|answer key|solutions?|correct answers)|отговори|верни отговори)\W*$/i;
-
-/** The parts of an answer that give a quiz's answers, each put in one part of its own. @param {Element} body @returns {HTMLElement[]} */
-function heedAnswers(body) {
-  /** @type {HTMLElement[]} */
-  var out = [];
-  var home = body.querySelector(':scope > .b-text') || body;
-  var key = Array.prototype.filter.call(home.children, function (/** @type {Element} */ n) { return /^(?:H\d|P)$/.test(n.tagName) && HEED_KEY.test(n.textContent || ''); })[0];
-  if (key) {
-    var rest = [], n = key.nextElementSibling;
-    // As far as the next heading of its size.
-    while (n && !(/^H\d$/.test(n.tagName) && /^H\d$/.test(key.tagName) && n.tagName <= key.tagName)) { rest.push(n); n = n.nextElementSibling; }
-    if (!rest.length) return [];
-    var box = el('div', 'hee-answer');
-    key.after(box);
-    rest.forEach(function (x) { box.appendChild(x); });
-    return [box];
-  }
-  home.querySelectorAll('p, li, td, details').forEach(function (block) {
-    if (block.closest('.sources-list, .hee-answer') || block.tagName === 'LI' && block.querySelector(':scope > p')) return;
-    var kids = Array.prototype.slice.call(block.childNodes), start = -1, begins = true;
-    for (var i = 0; i < kids.length; i++) {
-      var k = kids[i], words = k.textContent || '';
-      if (k.nodeName === 'BR') { begins = true; continue; }
-      if (!words.trim()) continue;
-      // Bold "Answer" and its colon may be two parts.
-      if (begins && HEED_ANSWER.test(words + (kids[i + 1] ? kids[i + 1].textContent || '' : ''))) { start = i; break; }
-      begins = false;
-    }
-    if (start < 0) return;
-    var span = el('span', 'hee-answer');
-    kids[start].before(span);
-    kids.slice(start).forEach(function (/** @type {Node} */ x) { if (!(x instanceof Element && x.matches('ul, ol, button'))) span.appendChild(x); });
-    out.push(span);
-  });
-  return out.length >= 2 ? out : [];
-}
-
-/** @param {Element} body @param {HTMLElement[]} parts */
-function heedQuiz(body, parts) {
-  // Over the quiz, where it is read before the answers are.
-  var row = el('div', 'apt-out hee-over'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small fai-text hee-quiz', 'Hide the answers')), many = parts.length > 1;
-  b.type = 'button';
-  parts.forEach(function (p) {
-    var one = /** @type {HTMLButtonElement} */ (el('button', 'ctl small hee-show', many || p.tagName === 'SPAN' ? 'Show the answer' : 'Show the answers'));
-    one.type = 'button';
-    one.hidden = true;
-    one.addEventListener('click', function () {
-      p.hidden = !p.hidden;
-      one.textContent = p.hidden ? one.textContent.replace('Hide', 'Show') : one.textContent.replace('Show', 'Hide');
-      b.textContent = parts.some(function (x) { return x.hidden; }) ? 'Show all the answers' : 'Hide the answers';
-    });
-    p.before(one);
-  });
-  b.addEventListener('click', function () {
-    var hide = !parts.some(function (x) { return x.hidden; });
-    parts.forEach(function (p) {
-      var one = /** @type {HTMLElement} */ (p.previousElementSibling);
-      p.hidden = hide;
-      one.hidden = !hide;
-      one.textContent = String(one.textContent).replace('Hide', 'Show');
-    });
-    b.textContent = hide ? 'Show all the answers' : 'Hide the answers';
-    if (hide) heedUsed('quiz_hide', 'hidden', String(parts.length));
-  });
-  row.appendChild(b);
-  body.before(row);
-}
-
 /* --- an amount shared, for split_typed --- */
 
 /** An amount in cents shared, and what is left over. @param {number} n @param {number} by @param {string} unit */
@@ -15059,29 +14987,6 @@ function heedDress() {
     }
   });
 }
-
-/** The quizzes, before the screen is painted: their button stands over the answer, and later it would push it down. */
-function heedQuizzes() {
-  answersDone().forEach(function (turn) {
-    var bodies = answerBodies(turn), body = bodies[bodies.length - 1], at = body && (body.querySelector(':scope > .b-text') || body);
-    if (!at || HEED_QUIZ.has(at) || !at.textContent) return;
-    HEED_QUIZ.add(at);
-    // The answer was drawn again: the button over it held parts that are gone.
-    turn.querySelectorAll('.hee-over').forEach(function (x) { x.remove(); });
-    if (!/\b(?:quiz|trivia|test me|practi[cs]e|exercises?|flash ?cards?|riddles?|questions? (?:to|for|about|on)|exam|mock)\b|тест|викторина|упражнения|гатанки|въпроси/i.test(exaAsked(turn))) return;
-    var parts = heedAnswers(body);
-    if (parts.length) heedQuiz(body, parts);
-  });
-}
-
-var HEED_QUIZ = new WeakSet();
-
-if (heedOn('quiz_hide') && $('transcript')) (function () {
-  var due = 0;
-  function soon() { if (!due) due = window.requestAnimationFrame(function () { due = 0; heedQuizzes(); }); }
-  new MutationObserver(soon).observe(/** @type {HTMLElement} */ ($('transcript')), { childList: true, subtree: true });
-  soon();
-}());
 
 if (HEED.length && $('transcript')) (function () {
   var timer = 0;

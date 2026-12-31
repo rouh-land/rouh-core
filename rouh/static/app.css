@@ -15815,9 +15815,7 @@ tr.tru-off { display: none; }
 .mode-ask-means > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .mode-ask-means > .mode-ask-once { margin-top: 8px; }
 .mode-ask:has(> .mode-ask-means) { gap: 4px; padding: 12px 14px; }
-.hee-answer[hidden], .hee-show[hidden], .hee-clear[hidden] { display: none; }
-li:has(> .hee-show, > * > .hee-show) { margin-bottom: 8px; }
-.hee-over { margin: 0 0 8px; }
+.hee-clear[hidden] { display: none; }
 /* An allergy stays said further up a chat; only its press goes. */
 .turn:has(~ .turn.user) .fai-line[data-fai="food_said"] { display: flex; }
 .turn:has(~ .turn.user) .fai-line[data-fai="food_said"] > :is(.hee-ask, .hee-put) { display: none; }
@@ -15826,8 +15824,8 @@ li:has(> .hee-show, > * > .hee-show) { margin-bottom: 8px; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
 .hee-put { flex-basis: 100%; }
-.hee-show, .hee-clear, .hee-card-go { min-height: 44px; }
-.ctl:is(.hee-show, .hee-clear) { color: var(--text); }
+.hee-clear, .hee-card-go { min-height: 44px; }
+.ctl.hee-clear { color: var(--text); }
 .hee-clear { flex: none; white-space: nowrap; }
 .page-about.hee-card > p { color: var(--text); }
 .hee-steps-text { margin: 0 0 12px; max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; }

@@ -12768,28 +12768,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n88-quiz-hide": {
-   "name": "Hide the answers of a quiz",
-   "what": "When you ask for a quiz or practice questions and the answers are written with them, one press hides the answers, and each opens when you want it.",
-   "switch": "quiz_hide",
-   "signals": {
-    "events": {
-     "hidden": "You hid a quiz's answers to try it yourself"
-    }
-   },
-   "files": [
-    "rouh/first_heed.py",
-    "rouh/web/first_heed.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/hold_help.json"
-   ]
-  },
   "n88-percent-typed": {
    "name": "Type 15% of 240, and get the number",
    "what": "Write 15% of 240, 30 out of 120 in percent, or from 80 to 100 in percent, and what it comes to shows over the box; Tab writes it in.",

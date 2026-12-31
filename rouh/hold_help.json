@@ -32912,34 +32912,6 @@
    "area": "chat",
    "where": "in the bigger message box"
   },
-  "n88-quiz": {
-   "at": [
-    ".hee-quiz"
-   ],
-   "name": "Hide the answers",
-   "own_name": true,
-   "say": "Hides every answer of this quiz so you can try it yourself. Pressed again, it shows them all.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Hide a quiz's answers and try it yourself",
-   "area": "chat",
-   "where": "over an answer that has a quiz with its answers"
-  },
-  "n88-quiz-show": {
-   "at": [
-    ".hee-show"
-   ],
-   "name": "Show the answer",
-   "own_name": true,
-   "say": "Shows the answer to this one question and leaves all the others hidden, so you can go on trying the rest yourself. Pressed again, it hides it.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Show one answer of a quiz",
-   "area": "chat",
-   "where": "in a quiz whose answers you hid"
-  },
   "n88-percent": {
    "at": [
     ".hou-percent_typed-go"

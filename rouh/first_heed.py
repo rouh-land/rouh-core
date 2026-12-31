@@ -8,8 +8,8 @@ signs. One that has something the person does not eat, a day that is over, a ste
 conversion says so, and a bank card number is noticed before it is sent. A set-up's message can be read first,
 and the message box works out percentages, deadlines, yearly prices, shares and totals.
 
-Two of the twenty, a plan's dates saved together (`dates_all`) and what each of you pays (`each_pays`), were
-rejected by the person and taken out on 31 December 2026.
+Three of the twenty, a plan's dates saved together (`dates_all`), what each of you pays (`each_pays`) and a
+quiz with its answers hidden (`quiz_hide`), were rejected by the person and taken out on 31 December 2026.
 
 The page is told which are on in `#rouhFirstHeed` (`for_page`) and reports each use through
 ``POST /api/first-heed`` (`rouh/web/first_heed.py`). The work is the page's own (app/new_here.js,
@@ -35,7 +35,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     # You ask for it.
     "steps_read": ("Read the steps before you send them", ("opened",)),
     "box_clear": ("Clear the message in one press", ("cleared",)),
-    "quiz_hide": ("Hide the answers of a quiz", ("hidden",)),
     # Changes how you work.
     "percent_typed": ("Type 15% of 240, and get the number", ("written",)),
     "from_typed": ("Type 10 working days from 3 March, and get the day", ("written",)),
@@ -103,8 +102,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("steps_read", "opened", who=who, detail=detail)
     elif switch == "box_clear" and event == "cleared":
         evolution.used("box_clear", "cleared", who=who, detail=detail)
-    elif switch == "quiz_hide" and event == "hidden":
-        evolution.used("quiz_hide", "hidden", who=who, detail=detail)
     elif switch == "percent_typed" and event == "written":
         evolution.used("percent_typed", "written", who=who, detail=detail)
     elif switch == "from_typed" and event == "written":
