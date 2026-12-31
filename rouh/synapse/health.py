@@ -354,7 +354,54 @@ def failed_count(ds: dict) -> int:
 COST_GATE_USD = 0.50
 
 
-def cost(now: float | None = None) -> dict:
+def _dollars_by(field: str, since: float) -> list[tuple[str, float, int]]:
+    """What memory's metered calls cost since then by one column of the cost log, the dearest first: its value, the
+    dollars and the calls."""
+    from . import db
+
+    return [(str(r["k"] or ""), float(r["usd"] or 0), int(r["n"])) for r in db.rows(
+        f"SELECT {field} AS k, sum(cost_usd) AS usd, count(*) AS n FROM llm_requests WHERE purpose LIKE 'synapse%%' "
+        "AND started_at > %s AND cost_usd > 0 GROUP BY 1 ORDER BY 2 DESC LIMIT 4", (since,))]
+
+
+def went_on(now: float) -> str:
+    """Where the last day's metered dollars went: the dearest jobs, what fed them, and the one item asked about most,
+    by its kind and never its name. A jump that says only its total cannot be told from a loop by whoever repairs it."""
+    from . import db, feeds
+
+    since = now - 86400
+    uses = ", ".join(f"{k.removeprefix('synapse_').replace('_', ' ')} ${usd:.2f} in {n}"
+                     for k, usd, n in _dollars_by("purpose", since))
+    if not uses:
+        return ""
+    fed = ", ".join(f"{feeds.named(k).lower()} ${usd:.2f}" for k, usd, _ in _dollars_by("source", since))
+    top = db.row("SELECT source, count(*) AS n, sum(cost_usd) AS usd FROM llm_requests WHERE purpose LIKE 'synapse%%' "
+                 "AND started_at > %s AND cost_usd > 0 AND source_key <> '' GROUP BY source, source_key "
+                 "ORDER BY 3 DESC LIMIT 1", (since,))
+    one = (f"; the dearest single item, one of {feeds.named(top['source']).lower()}, took ${float(top['usd']):.2f} in "
+           f"{top['n']} calls") if top else ""
+    return f"most on {uses}; fed by {fed}{one}"
+
+
+def reading_days(org_id, now: float) -> list[tuple[str, float]]:
+    """What memory's everyday reading cost on the paid key its owner chose for it, on each of the owner's own days
+    since that choice, oldest first, the last of them today so far; none when it reads on a plan
+    (`reads_road`). Old items read again are left out: their owner started those."""
+    from rouh import clock
+
+    from . import db, reads_road, reread
+
+    if not reads_road.on_key(org_id):
+        return []
+    since = max(float(reads_road.state(org_id).get("since") or 0), now - 8 * 86400)
+    zone = str(clock.zone())
+    return [(str(r["day"]), float(r["usd"] or 0)) for r in db.rows(
+        "SELECT (to_timestamp(started_at) AT TIME ZONE %s)::date AS day, sum(cost_usd) AS usd FROM llm_requests "
+        "WHERE org_id = %s AND started_at > %s AND started_at <= %s AND purpose = ANY(%s) AND source IS DISTINCT FROM %s "
+        "GROUP BY 1 ORDER BY 1", (zone, reads_road._org(org_id), since, now, reads_road._purposes(), reread.SOURCE))]
+
+
+def cost(now: float | None = None, org_id=None) -> dict:
     """Memory's model calls in the last 24 hours: metered dollars, calls on the owner's Claude plan, and local. A
     failure only when the day cost more than twice the median day of the week before and over $1 (a jump: paid
     calls came back, or something looped); the level itself is said, against the gate."""
@@ -373,8 +420,18 @@ def cost(now: float | None = None) -> dict:
     said = (f"${usd:.2f} metered in a day (gate ${COST_GATE_USD:.2f}"
             + (f"; the week before, ${week:.2f} a day" if week is not None else "") + f"); {r.get('plan') or 0} calls on "
             f"the Claude or ChatGPT plan, {r.get('local') or 0} on this machine, {r.get('calls') or 0} in all")
+    days = reading_days(org_id, now)
+    if days:
+        from . import reads_road
+
+        said += (f"; its reading is on the paid key its owner chose, at most ${reads_road.limit(org_id):.2f} a day: "
+                 + ", ".join(f"{_day(d)} ${v:.2f}" for d, v in days[-4:]))
+    why = ""
+    if jump:
+        went = went_on(now)
+        why = f"${usd:.2f} metered in the last day, over twice the week's ${week:.2f} a day" + (f", {went}" if went else "")
     return _entry("memory.cost", "Memory's model cost", False if jump else (True if usd <= COST_GATE_USD else None),
-                  f"${usd:.2f} metered in the last day, over twice the week's ${week:.2f} a day" if jump else "", said=said)
+                  why, said=said)
 
 
 # --- every check together ----------------------------------------------------------------------------------
@@ -391,7 +448,7 @@ def checks(who, now: float | None = None) -> list[dict]:
     for name, part in (("ingestion", lambda: ingestion(ds, now)),
                        ("queue", lambda: items_and_queue(ds, failed_a_day_ago(now))),
                        ("measurement", lambda: bench(who, now) if memory_lab.nights(str(who.org_id)) else []),
-                       ("cost", lambda: [cost(now)])):
+                       ("cost", lambda: [cost(now, ds["org_id"])])):
         try:
             out += part()
         except Exception as exc:  # noqa: BLE001 - a check that cannot be read is said, not hidden
