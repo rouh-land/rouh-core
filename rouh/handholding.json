@@ -348,8 +348,8 @@
       "It keeps its own data there: the database, your workspace (a private git repository of its own), its own code, and nightly copies of the database.",
       "It changes its own code there. Every change goes through its protected core, which Rouh itself cannot change, and can be undone.",
       "It is not an administrator of that machine. Its parts run in locked-down containers, and its work reaches the rest of the machine only when you allow it on Permissions.",
-      "It installs on Linux (Ubuntu and Debian are tested): a server you reach over SSH, a desktop, or a virtual machine, on Intel or Arm. Rouh for Mac runs it on a Mac with macOS 14 or later. With no machine of your own, rouh.land can host one for you. There is no version for Windows yet: use Rouh from a browser there.",
-      "On Linux the installer asks for at least 2 cores, 4 GB of memory and 15 GB of free disk, and 4 cores, 8 GB and 64 GB to run well. A Mac needs 8 GB of memory and 40 GB of free disk.",
+      "It installs on Linux (Ubuntu and Debian are tested): a server you reach over SSH, a desktop, or a virtual machine, on Intel or Arm. Rouh for Mac runs it on a Mac with macOS 14 or later. Rouh for Windows runs it on Windows 11, or 10 from version 2004. With no machine of your own, rouh.land can host one for you. All of it is at rouh.land/start.",
+      "On Linux the installer asks for at least 2 cores, 4 GB of memory and 15 GB of free disk, and 4 cores, 8 GB and 64 GB to run well. A Mac needs 8 GB of memory and 40 GB of free disk, a Windows computer 8 GB and 20 GB.",
       "The rings round the orb show that machine: its storage, its CPU and its memory."
      ],
      "glyph": "server"
@@ -364,7 +364,7 @@
      "how": [
       "The machine dials out to the relay and keeps that line open, so no port, domain or router setting is needed.",
       "Find the address in the menu: Anatomy (Settings), Your Rouh, under Your Rouh's URL. The first start shows it too. Change there gives it a name you choose.",
-      "Open it on any computer or phone and sign in: type your email and press Continue with email. Rouh then offers your passkey, or emails you a link and a six-digit code, or asks for your password.",
+      "Open it on any computer or phone (rouh.land/apps shows each way, and the apps) and sign in: type your email and press Continue with email. Rouh then offers your passkey, or emails you a link and a six-digit code, or asks for your password.",
       "On a phone the quickest way is the code: on your computer press Show sign-in code under Your Rouh's URL, and scan it with the phone's camera. It works once, for ten minutes.",
       "The connection stays locked from your browser to your machine: the relay passes it on by its name and cannot read it. Only the web app is reachable that way, and every page needs a sign-in.",
       "Every link you share uses this address. If you change a name you chose before, the links you sent on it stop working at once, and you send them again with the new name. Backup address, on the same card, is the address your Rouh was born with, for when the other one is not working. Do not share it.",
