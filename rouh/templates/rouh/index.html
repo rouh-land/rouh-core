@@ -5098,6 +5098,20 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </div>
     </article>
 
+    {% comment %} The dream journal (`rouh/dream_journal.py`), at `/dream-journal`: a frame with a document of its own,
+         put in and taken out by `dreamLook` in app/runs.js. Nothing on this page reads what is in it. {% endcomment %}
+    <article id="dreamView" class="canvas-layer settings-view clock-view dream-view" hidden
+             tabindex="-1" aria-label="Dream journal">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3>Dream journal</h3>
+        </div>
+        <button id="dreamClose" class="layer-x" type="button"
+                aria-label="Close and go back to the canvas">&times;</button>
+      </div>
+      <div id="dreamBody" class="dream-body" aria-busy="false"></div>
+    </article>
+
     {% comment %} Birthdays and name days (`greetingspage.js`, `rouh/greetings.py`): a ready message for each person
          who matters, at `/birthdays`, one person's day at `/birthdays/<n>` and who Rouh writes for at
          `/birthdays/people`. {% endcomment %}

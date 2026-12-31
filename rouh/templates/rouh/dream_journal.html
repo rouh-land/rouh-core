@@ -1,6 +1,6 @@
 {% load rouh_assets %}<!doctype html>
-{% comment %}The dream journal (`rouh/dream_journal.py`): a page of its own, outside Rouh's one page, so that nothing
-   which reads, counts or sends what is on the screen runs beside the dreams. Its two scripts and its style sheet are
+{% comment %}The dream journal (`rouh/dream_journal.py`): a document of its own, in a frame on Rouh's page, so that
+   nothing which reads, counts or sends what is on the screen runs beside the dreams. Its two scripts and its style sheet are
    all it may load, by nonce (`rouh/web/dream_journal.py`, `policy`): never add another here.{% endcomment %}
 <html lang="en">
 <head>
@@ -13,13 +13,8 @@
 <link rel="stylesheet" nonce="{{ nonce }}" href="{% asset "dreamjournal.css" %}">
 </head>
 <body>
-<header class="top">
-  <a class="quiet" href="/" id="toRouh"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg>Rouh</a>
-  <div class="top-right" id="topRight"></div>
-</header>
-<main id="main"><noscript><p>The dream journal is opened and locked by this page's own script, on your device. Turn JavaScript on to use it.</p></noscript></main>
-<div class="toast" id="toast" role="status" hidden></div>
-<div class="paper" id="paper" aria-hidden="true"></div>
+<div id="journal"></div>
+<noscript><p>The dream journal is opened and locked by this page's own script, on your device. Turn JavaScript on to use it.</p></noscript>
 <script nonce="{{ nonce }}" src="{% asset "dreamcrypt.js" %}"></script>
 <script nonce="{{ nonce }}" src="{% asset "dreamjournal.js" %}"></script>
 </body>

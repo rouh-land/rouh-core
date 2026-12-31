@@ -250,10 +250,11 @@ def box_page(s: Stack) -> None:
 
 @check("page.dream-journal")
 def dream_journal_page(s: Stack) -> None:
-    """The dream journal's own page opens with nothing but itself allowed on it; words that do not arrive sealed
+    """The dream journal opens on Rouh's page, and the document in its frame allows nothing but itself; words that do not arrive sealed
     are refused, and nobody is given a dream without opening the journal, the signed-in owner included."""
-    code, body, _ = s.get("/dream-journal")
-    expect(code == 200 and "dreamcrypt" in body, f"/dream-journal answered {code}: {body[:200]}")
+    page(s, "/dream-journal")
+    code, body, _ = s.get("/api/dream-journal/page")
+    expect(code == 200 and "dreamcrypt" in body, f"the journal's own document answered {code}: {body[:200]}")
     state = api(s, "/api/dream-journal/state")
     expect(state.get("exists") is False, f"a new Rouh already has a journal: {json.dumps(state)[:200]}")
     code, said = _send(s, "/api/dream-journal/add", {"uid": "a" * 22, "sealed": "a plain dream, not sealed"})

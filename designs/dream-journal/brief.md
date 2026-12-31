@@ -40,4 +40,4 @@ Rouh is dark and only dark, so both themes look the same. The writing screen has
 
 ## Settled words
 
-Dream journal (never "Dreams"). Dream. Way in. Passphrase. Recovery key. Lock, open. Never vault, PRF, WebAuthn or credential on the screen. "Passkey" only where the device's own sheet says it.
+Dream journal (never "Dreams"). Dream. Way in. PIN (since 31 December 2026; "passphrase" only for one made of letters). Recovery key. Lock, open. Never vault, PRF, WebAuthn or credential on the screen. "Passkey" only where the device's own sheet says it.

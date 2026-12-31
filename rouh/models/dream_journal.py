@@ -30,8 +30,11 @@ class DreamWay(models.Model):
     kind = models.TextField()
     #: What the page calls it: "iPhone". Empty but for a passkey.
     name = models.TextField(blank=True, default="")
-    #: The sealed private half, as `dreamcrypt.js` made it (the passphrase's is sealed once more, `dream_journal`).
+    #: The sealed private half, as `dreamcrypt.js` made it (the PIN's is held back, `dream_journal.HELD`).
     envelope = models.TextField()
+    #: Wrong tries at the PIN since it last opened the journal, and when the next one is looked at (`try_pin`).
+    tries = models.IntegerField(default=0, db_default=0)
+    wait_until = models.FloatField(default=0, db_default=0)
     #: The passkey's public name, how it is reached, whether it is synced, and the host it works at.
     credential = models.TextField(blank=True, default="")
     transports = models.JSONField(default=list, blank=True)

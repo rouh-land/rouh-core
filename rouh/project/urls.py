@@ -965,10 +965,12 @@ urlpatterns = [
     path("api/box/new", boxes.add),
     path("api/box/<int:ident>", boxes.one),
     path("api/box/<int:ident>/delete", boxes.delete),
-    # The dream journal: a page of its own, and sealed text nothing here can open (`rouh/web/dream_journal.py`).
-    path("dream-journal", dream_journal_web.page),
+    # The dream journal: a document of its own, framed at /dream-journal, and sealed text nothing here can open
+    # (`rouh/web/dream_journal.py`).
+    path("api/dream-journal/page", dream_journal_web.page),
     path("api/dream-journal/state", dream_journal_web.state),
     path("api/dream-journal/start", dream_journal_web.start),
+    path("api/dream-journal/pin", dream_journal_web.pin),
     path("api/dream-journal/add", dream_journal_web.add),
     path("api/dream-journal/dreams", dream_journal_web.dreams),
     path("api/dream-journal/change", dream_journal_web.change),
@@ -1355,6 +1357,7 @@ urlpatterns = [
     re_path(r"^" + addressing.APPS.lstrip("/") + r"/(?P<rest>[a-z0-9-]{1,40})$", views.index),
     path(addressing.HOME.lstrip("/"), views.index),
     path(addressing.MUSIC.lstrip("/"), views.index),
+    path(addressing.DREAM_JOURNAL.lstrip("/"), views.index),
     # Rmail, and every list, conversation and sender in it, which its page reads out of the address.
     re_path(r"^" + addressing.RMAIL.lstrip("/") + r"(?:/(?P<rest>[a-z-]{1,20}(?:/.{0,400})?))?$", views.index),
     # Birthdays and name days, one person's day, and who Rouh writes for (`rouh/greetings.py`).

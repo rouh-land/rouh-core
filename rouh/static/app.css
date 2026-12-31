@@ -5270,6 +5270,15 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    be visible and easy and friendly". So a reminder is one line to read -
    when, what, how it repeats - and a goal is its plan, drawn as a path. */
 
+/* The dream journal: the frame its own document is drawn in, on the journal's own near-black from edge to edge. */
+.dream-view { padding: 0; gap: 0; background: #07090d; }
+.dream-view > .run-head { padding: 12px 12px 0; }
+.dream-body { flex: 1 1 0; min-height: 0; display: flex; }
+.dream-body > iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #07090d; color-scheme: dark; }
+.dream-body[aria-busy="true"] > iframe { opacity: 0; }   /* nothing half drawn, and never an error's own words */
+.dream-body > .dream-leaving { position: absolute; visibility: hidden; pointer-events: none; }
+.dream-slow { margin: 15vh auto 0; padding: 0 24px; max-width: 30em; text-align: center; color: var(--dim); }
+
 /* The two rows' own few words at their end: the next reminder's time, how many
    goals. Quiet, because the row's name is what is read first. */
 .sb-clock { padding-top: 0; }

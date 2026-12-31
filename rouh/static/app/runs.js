@@ -17564,6 +17564,119 @@ function musicMark() {
 // What `musicpage.js` is handed: closing the layer.
 window.RouhMusicHost = { close: musicClose };
 
+/* ------------------------------------------------------------------ the dream journal
+
+   The dream journal (`rouh/dream_journal.py`), at `/dream-journal`: dreams only the person can open. ‹owner›,
+   31 December 2026: "We should keep the interface, and it should be part of the entire program."
+
+   It is drawn by its own document in a frame (`dreamjournal.js`), with a policy and scripts of its own, because
+   the scripts of this page read what is on the screen. This side only puts the frame there and takes it away.
+   **Never read anything out of that frame**: what comes from it is one of a few fixed words, and nothing here
+   may ask for more (`rouh/selfcheck/own_dreams.py`).
+
+   The frame lives only while the journal is what the person sees. Another screen in its place, Settings or a
+   card over it, the chat on a phone, the orb over everything: the journal is told to lock, says when what was
+   half written is sealed, and is gone from the page. Coming back begins it again, locked. */
+
+var DREAM = { open: false, look: 0, slow: 0 };
+//: How long a journal has to seal what was half written before its frame goes anyway.
+var DREAM_LAST = 1500;
+
+function dreamViewing() { return DREAM.open; }
+
+/** Whether the journal is what the person sees. */
+function dreamSeen() {
+  var view = $('dreamView');
+  return DREAM.open && !view.hidden && !view.classList.contains('under') && view.getClientRects().length > 0
+    && !ORBX.open && !projectsViewing() && $('gtBoard').hidden;
+}
+
+function dreamLook() {
+  if (!dreamSeen()) { dreamAway(); return; }
+  if ($('dreamFrame')) return;
+  var f = document.createElement('iframe');
+  f.id = 'dreamFrame';
+  f.setAttribute('aria-label', 'Dream journal');
+  f.setAttribute('allow', 'publickey-credentials-get; publickey-credentials-create; clipboard-write');
+  f.src = '/api/dream-journal/page';
+  $('dreamBody').append(f);   // beside one that is still sealing its last words, if there is one
+  $('dreamBody').setAttribute('aria-busy', 'true');
+  clearTimeout(DREAM.slow);
+  DREAM.slow = setTimeout(dreamSlow, 8000);
+}
+
+/** Nothing has come: Rouh is away, or this device has no connection. */
+function dreamSlow() {
+  if (!$('dreamFrame') || $('dreamBody').getAttribute('aria-busy') !== 'true') return;
+  var again = el('button', 'ctl', 'Try again');
+  again.type = 'button';
+  var say = el('div', 'dream-slow');
+  say.append(el('p', '', 'The dream journal needs a connection to Rouh to open, and there is none now.'), again);
+  $('dreamBody').replaceChildren(say);
+  $('dreamBody').setAttribute('aria-busy', 'false');
+  clearInterval(DREAM.look);
+  again.addEventListener('click', function () { location.reload(); });   // which asks for a sign-in, too, if that is what is missing
+}
+
+function dreamWatch() {
+  clearInterval(DREAM.look);
+  dreamLook();
+  // Many things can come over a screen, and each has its own way of opening: what counts is what is seen.
+  DREAM.look = window.setInterval(dreamLook, 300);
+}
+
+/** Lock it, and take it off the page. */
+function dreamAway() {
+  clearTimeout(DREAM.slow);
+  var f = /** @type {HTMLIFrameElement | null} */ ($('dreamFrame'));
+  if (!f) return;
+  f.id = '';   // the next one is a new one, whatever this one still has to seal
+  f.className = 'dream-leaving';
+  f.setAttribute('inert', '');
+  try { f.contentWindow.postMessage({ type: 'rouh-dream-lock' }, location.origin); } catch (err) { /* it had not begun */ }
+  setTimeout(function () { f.remove(); }, DREAM_LAST);
+}
+
+function dreamOpen() {
+  if (ORBX.open) orbExpand(false);
+  sidebarDone();
+  var was = DREAM.open;
+  DREAM.open = true;
+  showLayer('dreamView');
+  if (was) return;
+  dreamMark();
+  dreamWatch();
+}
+
+function dreamClose() {
+  if (!DREAM.open) return;
+  DREAM.open = false;
+  clearInterval(DREAM.look);
+  document.querySelectorAll('.dream-slow').forEach(function (n) { n.remove(); });
+  dreamAway();
+  showLayer(null);
+  dreamMark();
+}
+
+function dreamMark() {
+  var b = $('nav-dream-journal');
+  if (!b) return;
+  b.classList.toggle('on', DREAM.open);
+  if (DREAM.open) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+}
+
+window.addEventListener('message', function (e) {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'rouh-dream') return;
+  var f = /** @type {HTMLIFrameElement | null} */ ($('dreamFrame'));
+  if (!f || e.source !== f.contentWindow) return;
+  if (e.data.word === 'ready') {
+    $('dreamBody').setAttribute('aria-busy', 'false');
+    if (!narrow()) f.focus();
+  } else if (e.data.word === 'close') dreamClose();
+  else if (e.data.word === 'signin') location.href = '/login?next=/dream-journal';
+});
+$('dreamClose').addEventListener('click', dreamClose);
+
 /* ------------------------------------------------------------------ birthdays
 
    Birthdays and name days (`rouh/greetings.py`), at `/birthdays`, one person's day at `/birthdays/<n>` and
@@ -18611,7 +18724,7 @@ export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, app
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,
-  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, greetingsAddress, greetingsClose, greetingsOpen, greetingsViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
+  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, dreamClose, dreamOpen, dreamViewing, greetingsAddress, greetingsClose, greetingsOpen, greetingsViewing, IDEAS, ideasAddress, ideasClose, ideasOpen, ideasViewing, rmlAddress, rmlClose, rmlOpen, rmlViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
   APPROVALS, approvalsClose, approvalsOpen, approvalsViewing,
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,

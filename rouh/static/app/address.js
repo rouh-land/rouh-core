@@ -15,7 +15,7 @@ import { CARDVIEW, cardViewing, clearTheCards, standingDown, WORKSPACE_ROUTE } f
 import { JOBVIEW, jobViewing, taskRecs, webOpen, webViewing } from 'app/tasks.js';
 import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, controlViewing, CRUMB_HOME,
   WORK, workOpen, workViewing, DECIDE, decisionsOpen, decisionsViewing, ACTS, actionsOpen, actionsViewing, HOLD, handholdingAddress, handholdingOpen, handholdingViewing, receiptsOpen, appsAddress, appsOpen, appsViewing,
-  receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, ideasAddress, ideasOpen, ideasViewing, greetingsAddress, greetingsOpen, greetingsViewing, rmlAddress, rmlOpen, rmlViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
+  receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, dreamOpen, dreamViewing, ideasAddress, ideasOpen, ideasViewing, greetingsAddress, greetingsOpen, greetingsViewing, rmlAddress, rmlOpen, rmlViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
   NOTIFS, notificationsOpen, notificationsViewing,
   EVO, evolutionOpen, evolutionViewing,
   BOX, boxOpen, boxViewing,
@@ -234,6 +234,8 @@ var ADDR_APPS = '/apps';
 var ADDR_HOME = '/home';
 //: Music, the owner's Spotify (`addressing.MUSIC`).
 var ADDR_MUSIC = '/music';
+//: The dream journal (`addressing.DREAM_JOURNAL`). Which of its views is open is never in the address.
+var ADDR_DREAM = '/dream-journal';
 //: Ideas, things Rouh can do for the person, and one idea's sheet (`addressing.IDEAS`).
 var ADDR_IDEAS = '/ideas';
 //: Birthdays and name days, one day, and who Rouh writes for (`addressing.BIRTHDAYS`).
@@ -419,6 +421,9 @@ function addrReadPlace(path, query) {
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_HOME) {
     return { kind: '', id: '', chat: chat, home: true };
+  }
+  if (parts.length === 1 && '/' + parts[0] === ADDR_DREAM) {
+    return { kind: '', id: '', chat: chat, dream: true };
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_MUSIC) {
     return { kind: '', id: '', chat: chat, music: true };
@@ -678,6 +683,7 @@ function addrOnCanvas() {
   if (appsViewing()) return appsAddress();
   if (homeViewing()) return ADDR_HOME;
   if (musicViewing()) return ADDR_MUSIC;
+  if (dreamViewing()) return ADDR_DREAM;
   if (ideasViewing()) return ideasAddress();
   if (greetingsViewing()) return greetingsAddress();
   if (rmlViewing()) return rmlAddress();
@@ -926,6 +932,7 @@ function addrName() {
   if (appsViewing()) return 'Apps';
   if (homeViewing()) return 'Home automations';
   if (musicViewing()) return 'Music';
+  if (dreamViewing()) return 'Dream journal';
   if (ideasViewing()) return 'Ideas';
   if (greetingsViewing()) return 'Birthdays and name days';
   if (rmlViewing()) return 'Rmail';
@@ -1000,7 +1007,7 @@ var FACE_STATE = /** @type {Record<string, string>} */ ({ working: 'Working', ne
 var FACE_ICON = /** @type {Record<string, string>} */ ({ chat: '💬', task: '📋', step: '📄', project: '📁',
   tasks: '🗂️', run: '⚙️', artifact: '🗒️', browser: '🌐', clockwork: '⏰', goals: '🎯', control: '🕘',
   synapse: '🧠', metabolism: '🏃', brief: '☀️', quests: '🗺️', decisions: '⚖️', actions: '🙋', guide: '🧭',
-  receipts: '🧾', apps: '🧩', home: '🏠', music: '🎵', ideas: '💡', birthdays: '🎂', rmail: '📬', rules: '📜', 'agent-instructions': '📜', mail: '✉️',
+  receipts: '🧾', apps: '🧩', home: '🏠', music: '🎵', 'dream-journal': '🌙', ideas: '💡', birthdays: '🎂', rmail: '📬', rules: '📜', 'agent-instructions': '📜', mail: '✉️',
   sources: '📚', evolution: '🧬', live: '📡', link: '📡', thoughts: '💭', notifications: '🔔', box: '🔐',
   watch: '👀', offline: '📴', settings: '⚙️', anatomy: '⚙️' });
 
@@ -1716,6 +1723,7 @@ document.addEventListener('scroll', function (e) { navScrolled(e, null); }, { ca
 document.addEventListener('load', function (e) {
   if (!(e.target instanceof HTMLIFrameElement)) return;
   var f = e.target;
+  if (f.id === 'dreamFrame') return;   // the dream journal's keys and presses are its own (`rouh/dream_journal.py`)
   try {
     var w = f.contentWindow, d = f.contentDocument;
     if (!w || !d) return;
@@ -1962,6 +1970,14 @@ function addrAsk() {
     ADDR.wanted = null;
     ADDR.asked = false;
     homeOpen();
+    if (want.chat) chatIsWanted();
+    return;
+  }
+  // And the dream journal.
+  if (want.dream) {
+    ADDR.wanted = null;
+    ADDR.asked = false;
+    dreamOpen();
     if (want.chat) chatIsWanted();
     return;
   }

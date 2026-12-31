@@ -1340,6 +1340,7 @@
     "rouh/web/dream_journal.py",
     "rouh/models/dream_journal.py",
     "rouh/migrations/0345_dream_journal.py",
+    "rouh/migrations/0347_dream_pin.py",
     "rouh/templates/rouh/dream_journal.html",
     "rouh/static/dreamcrypt.js",
     "rouh/static/dreamjournal.*",

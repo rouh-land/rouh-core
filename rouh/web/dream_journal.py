@@ -1,8 +1,10 @@
 """The dream journal's page and its API (`rouh/dream_journal.py`).
 
-    GET  /dream-journal                      the page, which is all of its own: none of Rouh's other scripts
+    GET  /api/dream-journal/page             the journal's own document, drawn in a frame on Rouh's page at
+                                             /dream-journal: none of Rouh's other scripts run in it
     GET  /api/dream-journal/state            is there one, its public key and its sealed ways in
     POST /api/dream-journal/start            {"public_key", "proof_hash", "ways"}: make it
+    POST /api/dream-journal/pin              {"check"}: what the PIN opens, for the right check; tries are counted
     POST /api/dream-journal/add              {"uid", "sealed"}: keep a dream; needs nothing opened
     GET  /api/dream-journal/dreams?before=   a page of sealed dreams *
     POST /api/dream-journal/change           {"uid", "sealed", "rev"} *
@@ -15,7 +17,8 @@
 
 Only ever the signed-in person's own (`who`). Nothing that arrives here is readable, and nothing of it is
 logged. The page's policy (`policy`) is part of the lock: only its own scripts run, and they can send to
-`/api/dream-journal/` and to no other address, so not even a mistake in them could hand a dream on.
+`/api/dream-journal/` and to no other address, so not even a mistake in them could hand a dream on. Its document is
+under /api/ because the copy a device keeps of Rouh's page for no connection (`sw.js`) never answers there.
 """
 from __future__ import annotations
 
@@ -35,7 +38,7 @@ def policy(nonce: str, api: str) -> str:
     """What the page may do. `api` ends in a slash, so it covers the addresses under it and no others."""
     return "; ".join((
         "default-src 'none'", f"script-src 'nonce-{nonce}'", f"style-src 'nonce-{nonce}'",
-        f"connect-src {api}", "img-src 'self' data:", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'none'"))
+        f"connect-src {api}", "img-src 'self' data:", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'self'"))
 
 
 @only("GET")
@@ -63,6 +66,8 @@ async def _do(request: HttpRequest, run):
         return answer(await asyncio.to_thread(run, dj, me, proof), headers=NO_STORE)
     except dj.Locked as exc:
         return refuse(str(exc), 403)
+    except dj.Wrong as exc:
+        return refuse(str(exc), 429 if isinstance(exc, dj.Wait) else 403, wait_until=exc.wait_until)
     except dj.Clash as exc:
         return refuse(str(exc), 409)
     except dj.Gone as exc:
@@ -80,6 +85,12 @@ async def state(request: HttpRequest):
 async def start(request: HttpRequest):
     b = body_of(request)
     return await _do(request, lambda dj, me, proof: dj.start(me, b))
+
+
+@only("POST")
+async def pin(request: HttpRequest):
+    b = body_of(request)
+    return await _do(request, lambda dj, me, proof: dj.try_pin(me, b.get("check")))
 
 
 @only("POST")

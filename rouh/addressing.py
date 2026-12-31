@@ -284,6 +284,8 @@ HOME = "/home"
 #: Music (`rouh/spotify.py`, `musicpage.js`): the owner's Spotify - what plays and where, its controls, search,
 #: the queue, playlists and speakers. Since 30 November 2026.
 MUSIC = "/music"
+#: The dream journal (`rouh/dream_journal.py`): one address, and which of its views is open is never in it.
+DREAM_JOURNAL = "/dream-journal"
 #: Ideas (`rouh/ideas.py`, `ideaspage.js`): things Rouh can do for the person, each one press from a chat
 #: that does it. Since 19 December 2026 (task 239).
 IDEAS = "/ideas"

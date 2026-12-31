@@ -15,7 +15,11 @@
                     or Windows Hello (the WebAuthn `prf` extension), through HKDF. In Rouh for Mac's own
                     window, where Apple lets no page use passkeys, the app gives them instead, from a key
                     in the Mac's Secure Enclave that only Touch ID opens (`askMac`);
-       passphrase   PBKDF2-SHA-256, a million rounds, a salt of its own;
+       passphrase   the PIN, or a passphrase: PBKDF2-SHA-256, a million rounds, a salt of its own. Four
+                    digits are few, so what they open is never handed out to be guessed at: Rouh holds it
+                    back until it is given the check worked out here from the PIN (`held`), and counts the
+                    wrong ones. The PIN itself never leaves the device. (One made before PINs opens as it
+                    did, `unwrap`, until it is changed.);
        recovery     a key of 128 random bits shown once at setup, through HKDF.
      Any one of them opens the same journal, and taking one away leaves the others as they were.
    - The proof is 32 bytes worked out from the private half. Rouh keeps only its hash, and asks for it
@@ -133,7 +137,6 @@
   /** `raw` wrapped for one way in: the envelope Rouh keeps, and cannot open. */
   async function wrap(kind, secret, raw, pub) {
     const how = { v: 1, salt: b64(random(16)) };
-    if (kind === 'passphrase') how.rounds = ROUNDS;
     const iv = random(12);
     how.iv = b64(iv);
     how.ct = b64(await subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: text.encode(kind + ' ' + pub) },
@@ -151,6 +154,28 @@
         { name: 'AES-GCM', iv: unb64(how.iv), additionalData: text.encode(kind + ' ' + pub) }, key, unb64(how.ct)));
     } catch (e) { return null; }
   }
+
+  /* ---- the PIN, or a passphrase, whose envelope Rouh holds back ---- */
+
+  /** What the words give with this way's salt: the check Rouh asks for, and the key that never leaves here. */
+  async function held(words, how) {
+    if (!(how.rounds >= 100000 && how.rounds <= 20000000)) throw new Wrong('This lock is not one this page made.');
+    const base = await wrapKey('passphrase', words, how), salt = unb64(how.salt);
+    return { check: b64(await stretch(base, salt, 'pin check')), key: await stretch(base, salt, 'pin key') };
+  }
+  /** `raw` wrapped for a PIN: the envelope, and the check it is given back for. */
+  async function wrapHeld(words, raw, pub) {
+    const how = { v: 2, salt: b64(random(16)), rounds: ROUNDS }, iv = random(12), h = await held(words, how);
+    how.iv = b64(iv);
+    how.ct = b64(await subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: text.encode('pin ' + pub) }, await aes(h.key, 'encrypt'), raw));
+    return { kind: 'passphrase', envelope: JSON.stringify(how), check: h.check, pin: allDigits(words) };
+  }
+  async function unwrapHeld(key, envelope, pub) {
+    const how = JSON.parse(envelope);
+    return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: unb64(how.iv), additionalData: text.encode('pin ' + pub) },
+      await aes(key, 'decrypt'), unb64(how.ct)));
+  }
+  const allDigits = (words) => /^[0-9]+$/.test(String(words).normalize('NFKC').trim());
 
   /* ---- the recovery key: 128 random bits and 12 to check it by, as 7 groups of 4 letters ---- */
 
@@ -277,6 +302,6 @@
   const forgetMac = (credential) => { mac({ ask: 'forget', ids: [credential] }).catch(() => {}); };
 
   window.RouhDreamLock = { able: !!subtle, Wrong, NoSecret, b64, random, born, proofOf, proofHash, open, seal, unseal,
-    wrap, unwrap, recoveryKey, readRecoveryKey, askPasskey, makePasskey, forgetPasskey,
+    wrap, unwrap, held, wrapHeld, unwrapHeld, allDigits, recoveryKey, readRecoveryKey, askPasskey, makePasskey, forgetPasskey,
     MAC, macState, askMac, makeMac, forgetMac };
 })();

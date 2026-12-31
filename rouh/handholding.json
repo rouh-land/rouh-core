@@ -4607,14 +4607,14 @@
       "h": 562
      },
      "summary": [
-      "The dream journal keeps the dreams you had at night. They are locked on your own device before they are saved, so neither Rouh nor the AI can read them."
+      "The dream journal keeps the dreams you had at night. They are locked on your own device before they are saved, so Rouh's memory, jobs and AI never see them."
      ],
      "how": [
-      "Open Dream journal, in the menu under Memory. The first time, choose a passphrase and save the recovery key it shows you.",
+      "Open Dream journal, in the menu under Memory. The first time, choose a PIN of 4 digits or more and save the recovery key it shows you.",
       "Write the dream and press Save. Nothing needs unlocking for that.",
-      "To read them, press Open my dreams and type the passphrase. To use your face or fingerprint instead, press Use Face ID or Use Touch ID from now on there, once on each device. It locks itself again after three quiet minutes, or when you leave.",
+      "To read them, press Open my dreams and type the PIN. To use your face or fingerprint instead, press Use Face ID or Use Touch ID from now on there, once on each device. It locks itself again after three quiet minutes, or when you go to another screen.",
       "Lost a phone? Open the journal on another device, press Lock settings and remove it. Your dreams stay.",
-      "Forgot the passphrase? Use the recovery key. If you lose every way in, nobody can open the journal, not even Rouh."
+      "Forgot the PIN? Use the recovery key, then set a new one. If you lose every way in, the dreams stay locked: Rouh has no spare key."
      ],
      "open": {
       "label": "Dream journal",

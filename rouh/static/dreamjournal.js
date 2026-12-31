@@ -1,14 +1,16 @@
 /* The dream journal, at /dream-journal (`rouh/dream_journal.py`, `rouh/web/dream_journal.py`).
 
-   A page of its own, outside Rouh's one big page, and that is part of the lock: the big page has
-   features that read what is on the screen, count presses or hand words to a model. None of that
-   is here. This file, dreamcrypt.js and a style sheet are all that runs, and the page's own policy
-   (its Content-Security-Policy) lets it talk to `/api/dream-journal/` and nowhere else.
+   It is drawn on Rouh's own page, in a frame with a document of its own, and that is part of the
+   lock: Rouh's page has features that read what is on the screen, count presses or hand words to a
+   model. None of that is here. This file, dreamcrypt.js and a style sheet are all that runs, and the
+   document's own policy (its Content-Security-Policy) lets it talk to `/api/dream-journal/` and
+   nowhere else. All of it is drawn in a closed shadow root (`ROOT`), so a script of the page around
+   it finds an empty document here. The two say only fixed words to each other (`SAYS`).
 
    What leaves this device is sealed text only. What is kept in this browser is sealed text only
    (`KEEP`): a dream begun and not yet saved, and dreams waiting for a connection. The opened key
-   lives in this page's memory and goes when it locks: when the page is left, after a minute out of
-   sight, or after three minutes with nobody touching it.
+   lives in this page's memory and goes when it locks: when another screen of Rouh takes its place
+   (the page around it says so, and takes the frame away), when the page is left, after a minute out of sight, or after three minutes with nobody touching it.
 
    A dream is written with nothing unlocked, because sealing one needs only the public key. */
 (function () {
@@ -17,7 +19,7 @@
   const L = window.RouhDreamLock;
   const API = '/api/dream-journal/';
   const AWAY = 60 * 1000, IDLE = 3 * 60 * 1000, HALF = 5 * 60 * 1000;
-  const PASS_LEAST = 12;
+  const PIN_LEAST = 4;
 
   const S = {
     /** What Rouh says of the journal: {exists, count, public_key, ways, erase_at}. */
@@ -32,12 +34,28 @@
     /** Whether every dream has been read, and where the next page starts. */
     all: false, next: 0, total: 0, reading: null,
     month: '', night: '', find: '',
-    draft: null, busy: false, touched: Date.now(), hiddenAt: 0, note: ''
+    draft: null, busy: false, gone: false, touched: Date.now(), hiddenAt: 0, note: ''
   };
 
   /* ---- small things ---- */
 
-  const $ = (id) => document.getElementById(id);
+  // Opened by itself, not on Rouh's page: go to the journal's own address there.
+  if (window.parent === window) { location.replace('/dream-journal'); return; }
+
+  const sheet = /** @type {HTMLLinkElement} */ (document.querySelector('link[rel="stylesheet"]'));
+  const ROOT = document.getElementById('journal').attachShadow({ mode: 'closed' });
+  const $ = (id) => ROOT.getElementById(id);
+
+  //: Everything this page ever says to the page around it, whole: which key was pressed that is Rouh's, whether a
+  //: phone's keyboard is up, and that it has begun, wants to close or needs a sign-in. Never a word of anybody's.
+  const SAYS = Object.freeze({
+    ready: { type: 'rouh-dream', word: 'ready' }, close: { type: 'rouh-dream', word: 'close' }, signin: { type: 'rouh-dream', word: 'signin' },
+    typing: { type: 'rouh-page-typing', on: true }, still: { type: 'rouh-page-typing', on: false },
+    find: { type: 'rouh-page-key', key: 'k', meta: true },
+    before: { type: 'rouh-page-key', key: 'ArrowLeft', alt: true }, after: { type: 'rouh-page-key', key: 'ArrowRight', alt: true }
+  });
+  /** @param {keyof typeof SAYS} which */
+  const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);
   function h(tag, attrs) {
     const n = document.createElement(tag);
     Object.entries(attrs || {}).forEach(([k, v]) => {
@@ -52,6 +70,10 @@
     }
     return n;
   }
+  /** The whole page, in `ROOT`: its views are told apart by its data-view and its classes. */
+  const P = h('div', { class: 'page', hidden: true }, h('header', { class: 'top', id: 'topRight' }), h('main', { id: 'main' }),
+    h('div', { class: 'toast', id: 'toast', role: 'status', hidden: true }), h('div', { class: 'paper', id: 'paper', 'aria-hidden': 'true' }));
+  ROOT.append(P);
   const button = (cls, words, run, more) => h('button', Object.assign({ type: 'button', class: cls, on: { click: run } }, more), words);
   const ICONS = {
     down: 'M6 9.500 12 15.500l6-6',
@@ -129,7 +151,7 @@
     let r;
     try { r = await fetch(API + path, init); } catch (e) { throw new Offline('No connection to Rouh.'); }
     if (r.status >= 502 && r.status <= 504) throw new Offline('Rouh is not answering.');
-    if (r.status === 401) { await holdDraft(); location.href = '/login?next=/dream-journal'; }
+    if (r.status === 401) { await holdDraft(); tell('signin'); }
     const j = await r.json().catch(() => null);
     if (!r.ok || !j) {
       const err = new Error((j && j.error) || 'Rouh could not do that. Try again in a moment.');
@@ -224,6 +246,7 @@
   /* ---- opening and locking ---- */
 
   async function opened(raw) {
+    if (S.gone) throw new Error('The journal is locked.');
     S.open = await L.open(raw, S.state.public_key);
     keep(KEEP.pin, S.state.public_key);
     S.touched = Date.now();
@@ -250,8 +273,23 @@
     }
   }
 
+  /** Another screen of Rouh is in front: everything opened goes at once, and this document in a moment. */
+  function gone() {
+    S.gone = true;
+    P.classList.add('covered');
+    $('main').textContent = '';
+    if (S.raw) S.raw.fill(0);
+    S.open = null; S.raw = null; S.dreams.clear();
+    NEW.pass = ''; NEW.key = null;
+    holdDraft();
+    tell('still');
+  }
+  window.addEventListener('message', (e) => {
+    if (e.source === window.parent && e.origin === location.origin && e.data && e.data.type === 'rouh-dream-lock') gone();
+  });
+
   document.addEventListener('visibilitychange', () => {
-    const root = document.documentElement;
+    const root = P;
     if (document.hidden) {
       // Covered at once, so the picture a phone keeps of the page shows nothing.
       root.classList.add('covered');
@@ -361,6 +399,7 @@
   //: The views a way in is made on: the only ones the private half itself is kept for.
   const MAKING = ['unlock', 'passphrase', 'recovery', 'face'];
   function go(view, arg) {
+    if (S.gone) return;
     if (S.raw && MAKING.indexOf(view) < 0) { S.raw.fill(0); S.raw = null; }   // reading needs only the key that cannot be taken out
     if (!$('toast').querySelector('button')) $('toast').hidden = true;
     S.view = view; S.arg = arg === undefined ? null : arg;
@@ -370,9 +409,9 @@
     if (first) { if (first.tagName === 'H1') first.tabIndex = -1; first.focus({ preventScroll: true }); }
   }
   function draw() {
-    document.body.dataset.view = S.view;
-    document.body.classList.toggle('with-moon', ['passphrase', 'recovery', 'remove', 'lost', 'ways', 'dream', 'edit'].indexOf(S.view) >= 0);
-    document.body.classList.remove('typing', 'finding');
+    P.dataset.view = S.view;
+    P.classList.toggle('with-moon', ['passphrase', 'recovery', 'remove', 'lost', 'ways', 'dream', 'edit'].indexOf(S.view) >= 0);
+    P.classList.remove('typing', 'finding');
     drawTop();
     $('main').replaceChildren(...[].concat(VIEWS[S.view](S.arg)));
   }
@@ -439,8 +478,8 @@
       autocapitalize: 'sentences', writingsuggestions: 'false', 'data-gramm': 'false', 'data-enable-grammarly': 'false', 'data-lpignore': 'true', 'data-1p-ignore': true, value: value });
     const fit = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 'px'; };
     box.addEventListener('input', () => { fit(); changed(box.value); });
-    box.addEventListener('focus', () => document.body.classList.add('typing'));
-    box.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box) document.body.classList.remove('typing'); }, 300));
+    box.addEventListener('focus', () => P.classList.add('typing'));
+    box.addEventListener('blur', () => setTimeout(() => { if (ROOT.activeElement !== box) P.classList.remove('typing'); }, 300));
     requestAnimationFrame(fit);
     return box;
   }
@@ -480,7 +519,7 @@
       note && h('p', { class: 'note', role: 'status', text: note }),
       dayPicker(d.date, (day) => { d = { uid: d.uid, date: day, words: d.words }; if (d.words.trim()) typing(d); }),
       box, line,
-      h('div', { class: 'foot' }, save, h('p', { class: 'small', text: 'Nothing to unlock now. Only you can read it later, with ' + (canPasskey && passkeysHere().length ? checkName + ' or ' : '') + 'your passphrase.' })))];
+      h('div', { class: 'foot' }, save, !S.state.count && h('p', { class: 'small', text: 'Nothing to unlock now. Reading it later takes ' + (canPasskey && passkeysHere().length ? checkName + ' or ' : '') + 'your ' + passName() + '.' })))];
   };
 
   VIEWS.saved = function (was) {
@@ -489,7 +528,7 @@
       h('h1', { text: later ? 'Kept on this device' : new Date().getHours() < 6 ? 'Kept. Sleep well.' : 'Kept.', role: 'status' }),
       later && h('p', { class: 'lede', text: 'There is no connection. It is sealed here, and goes to your journal by itself when Rouh is back.' }),
       !later && h('p', { class: 'lede', text: longDay(was.date) }),
-      h('div', { class: 'foot' }, button('main', S.open ? 'Read my dreams' : 'Back to Rouh', () => { if (S.open) go('mine'); else location.href = '/'; }), button('link', 'Write another', () => go('tonight'))))];
+      h('div', { class: 'foot' }, S.open && button('main', 'Read my dreams', () => go('mine')), button(S.open ? 'link' : 'second', 'Write another', () => go('tonight'))))];
   };
 
   /* ---- Unlock ---- */
@@ -519,26 +558,46 @@
     S.raw = raw;
   }
 
+  //: What the person made up is called: PIN, or passphrase when it has letters in it.
+  const passName = () => { const w = envelopeOf('passphrase'); return w && !w.pin && !w.elsewhere ? 'passphrase' : 'PIN'; };
+  /** The private half, for the right PIN or passphrase; null for a wrong one from before PINs. */
+  async function byWords(words) {
+    // Read again first: a PIN changed on another device would make the right one a wrong try.
+    S.state = Object.assign(S.state, await ask('state'));
+    const w = envelopeOf('passphrase');
+    if (!w || !w.held) return w && L.unwrap('passphrase', words, w.envelope, S.state.public_key);
+    const h1 = await L.held(words, w);
+    return L.unwrapHeld(h1.key, (await ask('pin', { check: h1.check })).envelope, S.state.public_key);
+  }
+
   /** `next`: where to go once open. Without one, the dreams. */
   VIEWS.unlock = function (arg) {
-    const a = arg || {}, key = a.way === 'recovery', line = errorLine(), quicker = !!(a.next && a.next.arg && a.next.arg.read);
+    const a = Object.assign({}, arg), line = errorLine(), pass = envelopeOf('passphrase'), here = !!pass && !pass.elsewhere;
+    if (!here && a.way !== 'recovery') {
+      a.way = 'recovery';
+      a.why = 'This journal was brought here from another machine, and its PIN stayed there. The recovery key opens it, and then you set a PIN again.';
+    }
+    const key = a.way === 'recovery', name = passName();
+    const quicker = !!(a.next && a.next.arg && a.next.arg.read);
     const box = h('input', key ? { type: 'text', id: 'secret', class: 'field key-in', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
       placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX', 'data-first': true }
-      : { type: 'password', id: 'secret', class: 'field', autocomplete: 'current-password', 'data-first': true });
+      : { type: 'password', id: 'secret', class: 'field', autocomplete: 'current-password', inputmode: name === 'PIN' ? 'numeric' : 'text', 'data-first': true });
     const go2 = h('button', { class: 'main', type: 'submit' }, quicker ? 'Next' : 'Open');
     const form = h('form', { class: 'stack', on: { submit: (e) => {
       e.preventDefault();
       if ($('why')) $('why').remove();
-      if (!box.value.trim()) { fail(line, key ? 'Type the recovery key first.' : 'Type the passphrase first.'); return; }
+      if (!box.value.trim()) { fail(line, key ? 'Type the recovery key first.' : 'Type the ' + name + ' first.'); return; }
       work(go2, 'Opening', line, async () => {
-        const kind = key ? 'recovery' : 'passphrase', secret = key ? await L.readRecoveryKey(box.value) : box.value;
-        const w = envelopeOf(kind);
-        const raw = w && await L.unwrap(kind, secret, w.envelope, S.state.public_key);
+        let raw = null;
+        if (key) {
+          const secret = await L.readRecoveryKey(box.value), w = envelopeOf('recovery');
+          raw = w && await L.unwrap('recovery', secret, w.envelope, S.state.public_key);
+        } else try { raw = await byWords(box.value); } catch (e) { box.select(); throw e; }
         if (!raw) { box.select(); throw new Error(key ? 'That is not this journal’s recovery key. It may be an older one.' : 'That is not the passphrase.'); }
         await came(raw);
       }).then(() => { if (S.raw) { if (key && !a.next) go('passphrase', { forgot: true }); else done(a.next); } });
     } } },
-      h('label', { for: 'secret', text: key ? 'Recovery key' : 'Passphrase' }),
+      h('label', { for: 'secret', text: key ? 'Recovery key' : name === 'PIN' ? 'PIN' : 'Passphrase' }),
       // Tells a password manager that this is not the password that signs the person in to Rouh.
       !key && h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'Dream journal', class: 'offscreen', tabindex: '-1', 'aria-hidden': 'true', readonly: true }),
       box, line, go2);
@@ -546,7 +605,7 @@
     if (canPasskey && passkeysHere().length && !(mac && mac.dead)) other.push(button('link', 'Use ' + checkName, (e) => work(e.currentTarget, 'Asking', line, withPasskey).then(() => { if (S.raw) done(a.next); })));
     // The first time on a device is typed, so the way to the quicker one is here until it is made.
     if (canPasskey && !passkeysHere().length && !a.next) other.push(button('link', 'Use ' + checkName + ' from now on', () => go('unlock', { way: a.way, next: { view: 'face', arg: { read: true } } })));
-    other.push(key ? button('link', 'Use the passphrase', () => go('unlock', { next: a.next })) : button('link', 'I forgot it: use the recovery key', () => go('unlock', { way: 'recovery', next: a.next })));
+    if (!key || here) other.push(key ? button('link', 'Use the ' + name, () => go('unlock', { next: a.next })) : button('link', 'I forgot it: use the recovery key', () => go('unlock', { way: 'recovery', next: a.next })));
     if (key) other.push(button('link', 'I have lost every way in', () => go('lost')));
     return [moon(), h('section', { class: 'narrow' },
       h('h1', { text: quicker ? 'Turn on ' + checkName : a.next ? 'First, show it is you' : 'Open your dreams' }),
@@ -563,7 +622,7 @@
     let turn = 0, sought = '';
     async function show() {
       const mine = ++turn, find1 = S.find.trim().toLowerCase();
-      document.body.classList.toggle('finding', !!find1);
+      P.classList.toggle('finding', !!find1);
       const paint = (busy) => { cal.replaceChildren(...calendar(busy, find1, show)); list.replaceChildren(...rows(busy, find1, show)); };
       paint(true);
       try { if (find1) await everything(); else await monthWhole(S.month); } catch (e) { toast(wordsFor(e)); }
@@ -685,12 +744,13 @@
     const row = (ico, name, words, act) => h('li', { class: 'way' }, icon(ico), h('div', null, h('b', { text: name }), words && h('p', { text: words })), act);
     const keys = ways.filter((w) => w.kind === 'passkey'), pass = envelopeOf('passphrase'), rec = envelopeOf('recovery');
     const list = keys.map((w) => row('face', w.name, when(w.made_at) + (w.host !== location.hostname ? ', at ' + w.host + ' only' : ''), button('second small-b', 'Remove', () => go('remove', w.id), { 'aria-label': 'Remove ' + w.name })));
-    if (pass) list.push(row('words', 'Passphrase', '', button('second small-b', 'Change', again('passphrase'), { 'aria-label': 'Change the passphrase' })));
+    if (pass) list.push(row('words', pass.pin || pass.elsewhere ? 'PIN' : 'Passphrase', pass.elsewhere ? 'Works only on the machine it was set on' : '',
+      button('second small-b', pass.elsewhere ? 'Set again' : pass.pin ? 'Change' : 'Change to a PIN', again('passphrase'), { 'aria-label': pass.pin ? 'Change the PIN' : 'Set a new PIN' })));
     if (rec) list.push(row('paper', 'Recovery key', '', button('second small-b', 'Replace', again('recovery', { replace: true }), { 'aria-label': 'Replace the recovery key' })));
     return [moon(), h('section', { class: 'middle' },
       button('link back', [icon('back'), 'My dreams'], () => go('mine')),
       h('h1', { text: counted(ways.length, 'way', 'ways') + ' to open it' }),
-      h('p', { class: 'lede', text: 'Any one of them is enough.' + (keys.length ? ' Lost a phone? Remove it here, and your dreams stay.' : '') }),
+      ways.length > 1 && h('p', { class: 'lede', text: 'Any one of them is enough.' + (keys.length ? ' Lost a phone? Remove it here, and your dreams stay.' : '') }),
       h('ul', { class: 'ways' }, list), line,
       canPasskey && mac && passkeysHere().length ? mac.dead && button('second', 'Set up Touch ID again', again('face'))
         : canPasskey ? button(passkeysHere().length ? 'second' : 'main', 'Add ' + checkName + ' on this ' + device, again('face')) : inApp && h('p', { class: 'small', text: appWords() }))];
@@ -722,8 +782,8 @@
 
   VIEWS.welcome = function () {
     return [moon(), h('section', { class: 'write' },
-      h('h1', { text: 'A dream journal only you can open' }),
-      h('p', { class: 'lede', text: 'Write a dream half awake, with nothing to unlock. Only you can unlock them to read, with your face, your fingerprint or a passphrase. Not even Rouh can.' }),
+      h('h1', { text: 'A dream journal with a lock of its own' }),
+      h('p', { class: 'lede', text: 'Write a dream half awake, with nothing to unlock. Reading them takes your face, your fingerprint or a PIN. Rouh’s memory, jobs and AI never see a word.' }),
       L.able ? h('div', { class: 'foot' }, button('main', 'Set it up', () => { NEW.setup = true; go('passphrase', {}); }), h('p', { class: 'small', text: (STEPS === 3 ? 'Three' : 'Two') + ' short steps, about two minutes.' }))
         : h('p', { class: 'wrong', text: 'This page needs a secure address (https) to lock anything. Open Rouh at its own name.' }))];
   };
@@ -731,46 +791,50 @@
   const STEPS = canPasskey || inApp ? 3 : 2;
   const stepLine = (n) => NEW.setup && h('p', { class: 'step', text: 'Step ' + n + ' of ' + STEPS });
 
-  function passProblem(p) {
-    const s = p.normalize('NFKC').trim();
-    if (s.length < PASS_LEAST) return 'At least ' + PASS_LEAST + ' characters. This has ' + s.length + '.';
-    if (new Set(s.toLowerCase()).size < 6) return 'That repeats itself too much. Try four ordinary words.';
-    if (/^(0123456789|1234567890|abcdefghij|qwertyuiop|password)/i.test(s)) return 'That is one of the first anybody would try. Try four ordinary words.';
-    return '';
+  function pinProblem(p) {
+    const n = p.normalize('NFKC').trim().length;
+    return n < PIN_LEAST ? 'At least ' + PIN_LEAST + ' digits. This has ' + n + '.' : '';
   }
 
   /** `forgot`: opened with the recovery key a moment ago. */
   VIEWS.passphrase = function (arg) {
     const a = arg || {}, line = errorLine();
-    const one = h('input', { type: 'password', id: 'pass1', class: 'field', autocomplete: 'new-password', 'data-first': true });
-    const two = h('input', { type: 'password', id: 'pass2', class: 'field', autocomplete: 'new-password' });
+    const one = h('input', { type: 'password', id: 'pass1', class: 'field', autocomplete: 'new-password', inputmode: 'numeric', 'data-first': true });
+    const two = h('input', { type: 'password', id: 'pass2', class: 'field', autocomplete: 'new-password', inputmode: 'numeric' });
+    // A phone shows its number keys, and its letters for whoever wants words. A computer's keyboard has both already.
+    const letters = button('link', 'Use letters', () => {
+      const now = one.inputMode === 'numeric' ? 'text' : 'numeric';
+      one.inputMode = two.inputMode = now;
+      letters.textContent = now === 'text' ? 'Use numbers' : 'Use letters';
+      one.focus();
+    }, { hidden: !matchMedia('(pointer: coarse)').matches });
     const show = h('input', { type: 'checkbox', id: 'showPass', on: { change: () => { one.type = two.type = show.checked ? 'text' : 'password'; } } });
-    const next = h('button', { class: 'main', type: 'submit' }, NEW.setup ? 'Next' : 'Save the passphrase');
+    const next = h('button', { class: 'main', type: 'submit' }, NEW.setup ? 'Next' : 'Save the PIN');
     const form = h('form', { class: 'stack', on: { submit: (e) => {
       e.preventDefault();
-      const bad = passProblem(one.value) || (one.value !== two.value ? 'The two are not the same.' : '');
+      const bad = pinProblem(one.value) || (one.value !== two.value ? 'The two are not the same.' : '');
       if (bad) { fail(line, bad); return; }
       if (NEW.setup) { NEW.pass = one.value; go('recovery', {}); return; }
       work(next, 'Saving', line, async () => {
-        S.state = Object.assign(S.state, await ask('ways/add', { way: { kind: 'passphrase', envelope: await L.wrap('passphrase', one.value, S.raw, S.open.pub) } }));
+        S.state = Object.assign(S.state, await ask('ways/add', { way: await L.wrapHeld(one.value, S.raw, S.open.pub) }));
         go(a.forgot ? 'mine' : 'ways');
-        toast('The new passphrase is saved. The old one no longer works.');
+        toast('The new ' + passName() + ' is saved.');
       });
     } } },
       h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'Dream journal', class: 'offscreen', tabindex: '-1', 'aria-hidden': 'true', readonly: true }),
-      h('label', { for: 'pass1', text: 'Passphrase' }), one, h('label', { for: 'pass2', text: 'The same again' }), two,
+      h('label', { for: 'pass1', text: 'PIN' }), one, letters, h('label', { for: 'pass2', text: 'The same again' }), two,
       h('label', { class: 'tick', for: 'showPass' }, show, 'Show what I type'), line, next);
     return [moon(), h('section', { class: 'narrow' }, stepLine(1),
-      h('h1', { text: NEW.setup ? 'Choose a passphrase' : 'A new passphrase' }),
-      h('p', { class: 'lede', text: NEW.setup ? 'It opens the journal on any computer or phone. Four or five ordinary words are strong and easy to remember. If you ever forget them, the recovery key in the next step opens it.' : 'Four or five ordinary words are strong and easy to remember.' }),
-      form, button('link dimmer', a.forgot ? 'Not now' : NEW.setup ? 'Back' : 'Cancel', () => { if (NEW.setup) { NEW.setup = false; go('tonight'); } else go(a.forgot ? 'mine' : 'ways'); }))];
+      h('h1', { text: NEW.setup ? 'Choose a PIN' : 'A new PIN' }),
+      h('p', { class: 'lede', text: '4 digits or more.' }),
+      form, h('p', { class: 'small', text: 'A short PIN keeps out anybody who picks up your phone. Somebody who took over the computer Rouh itself runs on could work it out. A longer one, or a few words, is much harder.' }), button('link dimmer', a.forgot ? 'Not now' : NEW.setup ? 'Back' : 'Cancel', () => { if (NEW.setup) { NEW.setup = false; go('tonight'); } else go(a.forgot ? 'mine' : 'ways'); }))];
   };
 
   /** Copy, the new way and then the old one, for a browser that refuses the first. */
   async function copied(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* the old way, then */ }
     const box = h('textarea', { class: 'off', readonly: true, 'aria-hidden': 'true' });
-    box.value = text; document.body.append(box); box.select();
+    box.value = text; P.append(box); box.select();
     let ok = false;
     try { ok = document.execCommand('copy'); } catch (e) { /* neither */ }
     box.remove();
@@ -780,7 +844,7 @@
   VIEWS.recovery = function (arg) {
     const a = arg || {}, line = errorLine(), slot = h('div', { class: 'stack' });
     let about, title, back;
-    const plainly = h('p', { class: 'plainly', text: 'Lose the passphrase, every device and this key, and nobody can open your dreams. Not even Rouh.' });
+    const plainly = h('p', { class: 'plainly', text: 'Lose the PIN, every device and this key, and your dreams stay locked for good. Rouh has no spare key.' });
     (async () => {
       await null;   // the rest of the view is made first
       if (!NEW.key) NEW.key = await L.recoveryKey();
@@ -797,7 +861,7 @@
       slot.replaceChildren(h('p', { class: 'key', 'aria-label': 'Recovery key', translate: 'no' }, said1.split('-').map((g) => h('span', { text: g }))),
         h('div', { class: 'acts' }, copy, button('second', 'Print', () => {
           $('paper').replaceChildren(h('h1', { text: 'Dream journal: recovery key' }), h('p', { class: 'key' }, said1),
-            h('p', { text: 'Made on ' + longDay(today()) + ' at ' + location.hostname + '. It opens the journal when the passphrase and every device are lost. Anybody who has it, and can sign in to this Rouh, can read the dreams.' }));
+            h('p', { text: 'Made on ' + longDay(today()) + ' at ' + location.hostname + '. It opens the journal when the PIN and every device are lost. Anybody who has it, and can sign in to this Rouh, can read the dreams.' }));
           window.print();
         })), line, plainly,
         button('main', 'I have saved it', check));
@@ -812,7 +876,7 @@
         const typed = box.value.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
         if (typed !== NEW.key.said.slice(-4)) { fail(line, 'Those are not its last four.'); box.select(); return; }
         work(next, 'Locking', line, a.replace ? replace : create);
-      } } }, h('label', { for: 'last4', text: 'Type its last four characters, from the copy you saved' }), box, line, next),
+      } } }, h('label', { for: 'last4', text: 'Type the last four characters of the recovery key, from the copy you saved' }), box, line, next),
         button('link', 'Show it again', paper));
       box.focus();
     }
@@ -824,14 +888,14 @@
     }
     return [moon(), h('section', { class: 'narrow' }, stepLine(2),
       title = h('h1', { text: 'Save your recovery key' }),
-      about = h('p', { class: 'lede' }, 'It opens the journal if you forget the passphrase and lose your devices. Print it, or put it in your password manager.'),
+      about = h('p', { class: 'lede' }, 'It opens the journal if you forget the PIN. Print it, or put it in your password manager.'),
       slot, back = button('link dimmer', NEW.setup ? 'Back' : 'Cancel', () => { if (NEW.setup) go('passphrase', {}); else { NEW.key = null; go('ways'); } }))];
   };
 
   /** The journal is made: only now, with the recovery key proved. */
   async function create() {
     const b = await L.born(), proof = await L.proofOf(b.raw);
-    const ways = [{ kind: 'passphrase', envelope: await L.wrap('passphrase', NEW.pass, b.raw, b.pub) },
+    const ways = [await L.wrapHeld(NEW.pass, b.raw, b.pub),
       { kind: 'recovery', envelope: await L.wrap('recovery', NEW.key.raw, b.raw, b.pub) }];
     S.state = await ask('start', { public_key: b.pub, proof_hash: await L.proofHash(proof), ways: ways });
     NEW.pass = ''; NEW.key = null;
@@ -860,7 +924,7 @@
         try {
           made.secret = (await L.askPasskey([{ credential: made.credential, transports: made.transports }])).secret;
         } catch (e) {
-          if (e instanceof L.NoSecret) { L.forgetPasskey(made.credential); made = null; throw new Error(checkSaid() + ' on this device cannot lock a journal. Use the passphrase here.'); }
+          if (e instanceof L.NoSecret) { L.forgetPasskey(made.credential); made = null; throw new Error(checkSaid() + ' on this device cannot lock a journal. Use the ' + passName() + ' here.'); }
           throw new Error('Nearly there. Press it once more.');
         }
       }
@@ -877,7 +941,7 @@
     }));
     return [moon(), h('section', { class: 'narrow' }, stepLine(3),
       h('h1', { text: 'Open it with ' + checkName }),
-      h('p', { class: 'lede', text: read ? 'It opens your dreams now, and every time after.' : (checkName === 'Face ID' ? 'One look at this ' : checkName === 'Touch ID' ? 'One touch on this ' : 'Your face, finger or PIN on this ') + device + ', in place of the passphrase.' }), line, act,
+      h('p', { class: 'lede', text: read ? 'It opens your dreams now, and every time after.' : (checkName === 'Face ID' ? 'One look at this ' : checkName === 'Touch ID' ? 'One touch on this ' : 'Your face, finger or PIN on this ') + device + ' opens it. The ' + passName() + ' still does too.' }), line, act,
       button('link dimmer', 'Not now', leave))];
   };
 
@@ -890,8 +954,8 @@
       S.note = eraseNote();
       go('tonight');
     }));
-    return [moon(), h('section', { class: 'narrow' }, h('h1', { text: 'Nobody can open it for you' }),
-      h('p', { class: 'lede', text: 'The dreams are locked with keys that only you had, and Rouh has no copy. Look for the recovery key once more: a printed page, or your password manager.' }),
+    return [moon(), h('section', { class: 'narrow' }, h('h1', { text: 'Rouh cannot open it for you' }),
+      h('p', { class: 'lede', text: 'The dreams are locked with keys that were yours, and Rouh has no spare one. Look for the recovery key once more: a printed page, or your password manager.' }),
       h('p', { class: 'lede', text: 'If it is truly gone, you can erase the journal and begin a new one. It waits seven days first, and opening it in that time stops it.' }), line,
       h('div', { class: 'acts' }, button('main', 'Try a key again', () => go('unlock', { way: 'recovery' })), go2))];
   };
@@ -909,7 +973,7 @@
   }
   // Pressing Save must not first close the keyboard, which would move Save away from under the finger.
   $('main').addEventListener('mousedown', (e) => {
-    if (document.body.classList.contains('typing') && /** @type {Element} */ (e.target).closest('button')) e.preventDefault();
+    if (P.classList.contains('typing') && /** @type {Element} */ (e.target).closest('button')) e.preventDefault();
   });
 
   const eraseNote = () => 'This journal will be erased on ' + longDay(dayOf(new Date(S.state.erase_at * 1000))) + '. Opening it before then stops that.';
@@ -919,6 +983,7 @@
     try { S.state = await ask('state'); } catch (e) {
       $('main').replaceChildren(h('section', { class: 'middle' }, h('h1', { text: 'Rouh is not answering' }), h('p', { class: 'lede', text: wordsFor(e) }),
         button('main', 'Try again', begin)));
+      tell('ready');
       return;
     }
     if (S.state.exists) {
@@ -927,6 +992,27 @@
       sendWaiting();
     }
     go('tonight');
+    tell('ready');
   }
-  begin();
+
+  // Rouh's own keys, handed on; and Escape, which first leaves a field and then the journal.
+  const typingIn = () => { const n = ROOT.activeElement; return n && n.matches('textarea, input:not([type="checkbox"])') ? /** @type {HTMLElement} */ (n) : null; };
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase(), at = typingIn();
+    if (e.isComposing) return;
+    if (key === 'escape') { if (at) at.blur(); else tell('close'); }
+    else if (key === 'k' && (e.metaKey || e.ctrlKey)) tell('find');
+    else if (e.altKey && !e.metaKey && !e.ctrlKey && (key === 'arrowleft' || key === 'arrowright') && !(at && /** @type {any} */ (at).value)) tell(key === 'arrowleft' ? 'before' : 'after');
+    else return;
+    e.preventDefault();
+  });
+  // What was wrong with the last try is not said of the next one.
+  ROOT.addEventListener('input', () => ROOT.querySelectorAll('.wrong').forEach((n) => { /** @type {HTMLElement} */ (n).hidden = true; }));
+  ROOT.addEventListener('focusin', () => { if (typingIn()) tell('typing'); });
+  ROOT.addEventListener('focusout', () => setTimeout(() => { if (!typingIn()) tell('still'); }, 60));
+
+  // The sheet once more inside the root, where the one in the head does not reach. Nothing is drawn without it.
+  const dress = h('link', { rel: 'stylesheet', nonce: sheet.nonce, href: sheet.href });
+  ['load', 'error'].forEach((ev) => dress.addEventListener(ev, () => { P.hidden = false; begin(); }, { once: true }));
+  ROOT.prepend(dress);
 })();

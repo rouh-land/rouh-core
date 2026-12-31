@@ -1,4 +1,5 @@
-/* The dream journal (`dreamjournal.js`): a page read in the dark. Rouh's own near-black and its one
+/* The dream journal (`dreamjournal.js`): a page read in the dark, in a frame on Rouh's own. The sheet is used
+   twice: in the head, for the colours and the ground, and in the closed root everything is drawn in (`.page`). Rouh's own near-black and its one
    blue, and one colour more, the moon's, for the moon and the nights with a dream in them. */
 
 :root {
@@ -12,13 +13,13 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+body { margin: 0; }
+.page {
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
   color: var(--text); font: 17px/1.5 var(--sans); overflow-x: hidden;
 }
 /* Out of sight: nothing for a phone's picture of its open apps to show. */
-.covered main, .covered .toast, .covered .top-right { visibility: hidden; }
+.covered main, .covered .toast, .covered .top { visibility: hidden; }
 
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; appearance: none; border: 0; background: none; }
@@ -28,8 +29,7 @@ button:disabled { cursor: default; opacity: .45; }
 h1:focus { outline: none; }
 .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
-.top-right { display: flex; gap: 4px; }
+.top { display: flex; justify-content: flex-end; align-items: center; gap: 4px; min-height: 60px; padding: 8px 12px; }
 .quiet {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 22px;
   color: var(--dim); font-size: 15px; text-decoration: none; white-space: nowrap; transition: color .15s, background .15s;
@@ -68,18 +68,18 @@ h1 { margin: 0; font-size: 40px; line-height: 1.12; font-weight: 700; letter-spa
 .moon-shade { fill: var(--moon-shade); }
 
 /* ---- writing, and the first visit: the moon beside the words ---- */
-body[data-view="tonight"] main, body[data-view="saved"] main, body[data-view="unlock"] main, body[data-view="face"] main, .with-moon main {
+.page[data-view="tonight"] main, .page[data-view="saved"] main, .page[data-view="unlock"] main, .page[data-view="face"] main, .with-moon main {
   flex-direction: row; align-items: center; gap: 88px; padding-bottom: 88px;
 }
-body[data-view="tonight"] .moon, body[data-view="saved"] .moon, body[data-view="unlock"] .moon, body[data-view="face"] .moon, .with-moon .moon { width: 400px; height: 400px; }
+.page[data-view="tonight"] .moon, .page[data-view="saved"] .moon, .page[data-view="unlock"] .moon, .page[data-view="face"] .moon, .with-moon .moon { width: 400px; height: 400px; }
 /* One dream, under the moon of its night: the words may run on, so both begin at the top. */
-body[data-view="dream"] main, body[data-view="edit"] main { align-items: flex-start; padding-top: 72px; }
-body[data-view="dream"] .moon, body[data-view="edit"] .moon { position: sticky; top: 72px; }
+.page[data-view="dream"] main, .page[data-view="edit"] main { align-items: flex-start; padding-top: 72px; }
+.page[data-view="dream"] .moon, .page[data-view="edit"] .moon { position: sticky; top: 72px; }
 .with-moon .one, .with-moon .middle { flex: 1; min-width: 0; margin: 0; padding-top: 0; }
 /* Written half awake: bright enough to see, not enough to wake anybody. */
-body[data-view="tonight"] { --text: #c4cbd5; }
-body[data-view="tonight"] .main, body[data-view="saved"] .main { background: #4a94c2; }
-body[data-view="tonight"] .moon, body[data-view="saved"] .moon { opacity: .72; }
+.page[data-view="tonight"] { --text: #c4cbd5; }
+.page[data-view="tonight"] .main, .page[data-view="saved"] .main { background: #4a94c2; }
+.page[data-view="tonight"] .moon, .page[data-view="saved"] .moon { opacity: .72; }
 .write { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .write h1 { font-size: 56px; }
 .day { position: relative; align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 -8px; color: var(--dim); cursor: pointer; }
@@ -119,7 +119,7 @@ main > .narrow:only-child { flex: none; margin: 32px auto 0; }
 .plainly { margin: 0; font-size: 17px; font-weight: 600; text-wrap: pretty; }
 
 /* ---- opened: the month beside its dreams ---- */
-body[data-view="mine"] main { padding-top: 24px; }
+.page[data-view="mine"] main { padding-top: 24px; }
 .opened { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 72px; align-items: start; }
 .cal { display: flex; flex-direction: column; gap: 24px; position: sticky; top: 24px; }
 .cal h1 { font-size: 56px; }
@@ -183,29 +183,21 @@ body[data-view="mine"] main { padding-top: 24px; }
   main { padding: 0 20px 24px; }
   h1, .one h1, .middle h1 { font-size: 34px; }
   .write h1 { font-size: 38px; }
-  body[data-view="tonight"] main, body[data-view="saved"] main, body[data-view="unlock"] main, body[data-view="face"] main, .with-moon main { flex-direction: column; align-items: stretch; gap: 20px; padding-bottom: 24px; }
-  body[data-view="tonight"] .moon, body[data-view="saved"] .moon, body[data-view="unlock"] .moon, body[data-view="face"] .moon, .with-moon .moon { width: 208px; height: 208px; margin: 4px auto 8px; }
+  .page[data-view="tonight"] main, .page[data-view="saved"] main, .page[data-view="unlock"] main, .page[data-view="face"] main, .with-moon main { flex-direction: column; align-items: stretch; gap: 20px; padding-bottom: 24px; }
+  .page[data-view="tonight"] .moon, .page[data-view="saved"] .moon, .page[data-view="unlock"] .moon, .page[data-view="face"] .moon, .with-moon .moon { width: 208px; height: 208px; margin: 4px auto 8px; }
   .with-moon .moon { display: none; }
   .with-moon main { padding-top: 4px !important; }
   .with-moon .one, .with-moon .middle { flex: none; }
   .narrow { max-width: none; }
-  body.finding .turn { display: none; }
+  .page.finding .turn { display: none; }
   main > .narrow:only-child { margin-top: 12px; }
   .write { gap: 16px; }
   .foot .main { width: 100%; }
   .foot .second { flex: 1; }
   .foot .link { margin: 0 auto; }
-  /* The keyboard is up: the page is what is left to see, the box fills it and scrolls inside, Save under it. */
-  body.typing { position: fixed; top: var(--off); left: 0; right: 0; height: var(--seen); min-height: 0; padding-bottom: 0; }
-  body.typing .moon, body.typing .foot .small { display: none; }
-  body.typing main { min-height: 0; padding-bottom: 10px !important; }
-  body.typing .write { flex: 1; min-height: 0; gap: 10px; padding-top: 0; }
-  body.typing .write h1 { font-size: 26px; }
-  body.typing .words { flex: 1; min-height: 0; height: auto !important; overflow-y: auto; overscroll-behavior: contain; }
-  body.typing .foot { flex-wrap: nowrap; }
   /* Finding on a phone: the month steps aside so that what is found is seen above the keyboard. */
-  body.finding .nights { display: none; }
-  body[data-view="mine"] main { padding-top: 8px; }
+  .page.finding .nights { display: none; }
+  .page[data-view="mine"] main { padding-top: 8px; }
   .opened { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .cal { position: static; gap: 14px; }
   .cal h1 { font-size: 44px; }
@@ -213,6 +205,23 @@ body[data-view="mine"] main { padding-top: 24px; }
   .one, .middle { padding-top: 4px; }
   .key { font-size: 21px; padding: 18px; gap: 4px 10px; }
   .bar .main { padding: 0 18px; }
+}
+/* A phone, with Rouh's own bars above and below: the moon goes up beside the lock, so that the box and Save are both
+   on the first screen, and there is room under the last link to scroll it clear of the orb. */
+@media (max-width: 480px) {
+  .page[data-view="tonight"] .moon, .page[data-view="saved"] .moon, .page[data-view="unlock"] .moon, .page[data-view="face"] .moon { width: 108px; height: 108px; margin: -48px 0 0 -4px; }
+  main, .page[data-view] main { padding-bottom: 112px; }
+  .toast { left: 84px; right: 12px; transform: none; width: auto; max-width: none; }
+}
+@media (max-width: 860px) and (pointer: coarse) {
+  /* The keyboard is up: the page is what is left to see, the box fills it and scrolls inside, Save under it. */
+  .page.typing { position: fixed; top: var(--off); left: 0; right: 0; height: var(--seen); min-height: 0; padding-bottom: 0; }
+  .page.typing .moon, .page.typing .foot .small { display: none; }
+  .page.typing main { min-height: 0; padding-bottom: 10px !important; }
+  .page.typing .write { flex: 1; min-height: 0; gap: 10px; padding-top: 0; }
+  .page.typing .write h1 { font-size: 26px; }
+  .page.typing .words { flex: 1; min-height: 0; height: auto !important; overflow-y: auto; overscroll-behavior: contain; }
+  .page.typing .foot { flex-wrap: nowrap; }
 }
 @media (max-width: 350px) { .bar { flex-wrap: wrap; } .bar .main { width: 100%; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -222,7 +231,7 @@ body[data-view="mine"] main { padding-top: 24px; }
 
 .paper { display: none; }
 @media print {
-  body > :not(.paper) { display: none !important; }
+  .page > :not(.paper) { display: none !important; }
   html { background: #fff; }
   .paper { display: block; color: #000; padding: 24mm; }
   .paper .key { display: block; background: none; color: #000; padding: 0; margin: 12mm 0; font-size: 20pt; }

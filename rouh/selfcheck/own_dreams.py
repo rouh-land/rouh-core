@@ -19,7 +19,7 @@ def dream_page_talks_only_to_itself() -> None:
     said = web.policy("N", "https://rouh.example/api/dream-journal/")
     expect(said == "default-src 'none'; script-src 'nonce-N'; style-src 'nonce-N'; "
                    "connect-src https://rouh.example/api/dream-journal/; img-src 'self' data:; form-action 'none'; "
-                   "base-uri 'none'; frame-ancestors 'none'",
+                   "base-uri 'none'; frame-ancestors 'self'",
            f"the dream journal's page may do more than its lock allows: {said}")
     template = (STATIC.parent / "templates/rouh/dream_journal.html").read_text()
     scripts = re.findall(r"<script[^>]*>", template)
@@ -31,9 +31,22 @@ def dream_page_talks_only_to_itself() -> None:
     page, lock = (STATIC / "dreamjournal.js").read_text(), (STATIC / "dreamcrypt.js").read_text()
     expect(page.count("fetch(") == 1 and "fetch(API + path" in page and "const API = '/api/dream-journal/';" in page,
            "the dream journal's page sends from more than its one place")
-    for way in ("sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "postMessage", "BroadcastChannel",
+    for way in ("sendBeacon", "XMLHttpRequest", "WebSocket", "EventSource", "BroadcastChannel",
                 "sessionStorage", "indexedDB", "document.title", "history.", "console.", "import("):
         expect(way not in page and way not in lock, f"the dream journal's page uses {way}, by which words could leave it")
+    says = re.search(r"const SAYS = Object\.freeze\(\{\n(.*?)\n  \}\);", page, re.S)
+    expect("postMessage" not in lock and page.count("postMessage") == 1
+           and "const tell = (which) => window.parent.postMessage(SAYS[which], location.origin);" in page
+           and says and re.fullmatch(r"(?:\s*\w+: \{(?: \w+: (?:'[\w-]+'|true|false),?)+ \},?)+", says.group(1)),
+           "the dream journal's frame says more to the page around it than its few fixed words")
+    expect("attachShadow({ mode: 'closed' })" in page and "document.body" not in page,
+           "the dream journal is drawn where a script of the page around it could read it")
+    host = (STATIC / "app/runs.js").read_text()
+    host = host[host.index("var DREAM = {"):host.index("- birthdays\n")]
+    expect("contentDocument" not in host and host.count("contentWindow") == 2,
+           "Rouh's page reaches into the dream journal's frame")
+    expect("if (f.id === 'dreamFrame') return;" in (STATIC / "app/address.js").read_text(),
+           "Rouh's page listens inside the dream journal's frame")
     expect("fetch(" not in lock and "localStorage" not in lock, "the journal's lock reaches past itself")
     expect(lock.count("rouhTouchKey(") == 1 and page.count("rouhTouchKey") == 0
            and set(re.findall(r"await mac\((\{ ask: '\w+'[^}]*\})\)", lock)) == {
@@ -45,6 +58,7 @@ def dream_page_talks_only_to_itself() -> None:
 def dreams_are_only_ever_kept_sealed() -> None:
     from types import SimpleNamespace
 
+    from rouh import bundle
     from rouh import dream_journal as dj
     from rouh.models import Dream, DreamWay
 
@@ -55,8 +69,10 @@ def dreams_are_only_ever_kept_sealed() -> None:
     import json
     hashed = dj._b64(hashlib.sha256(proof.encode()).digest())
     env = json.dumps({"v": 1, "salt": "c2FsdA", "iv": "aXY", "ct": "Y3Q", "rounds": 1_000_000})
+    right, wrong_one = "R" * 43, "W" * 43
+    pin = {"kind": "passphrase", "envelope": env.replace('"v": 1', '"v": 2').replace("Y3Q", "cGlu"), "check": right, "pin": True}
     whole = {"public_key": b, "proof_hash": hashed,
-             "ways": [{"kind": "passphrase", "envelope": env}, {"kind": "recovery", "envelope": env}]}
+             "ways": [pin, {"kind": "recovery", "envelope": env}]}
 
     def refused(run, kind=ValueError) -> bool:
         try:
@@ -65,11 +81,25 @@ def dreams_are_only_ever_kept_sealed() -> None:
             return True
         return False
 
+    expect(dj.PIN_KEY in bundle.SKIP, "the key that holds a PIN's envelope is copied into the backups, beside it")
     try:
         expect(refused(lambda: dj.start(me, {**whole, "ways": whole["ways"][:1]})), "a journal starts with no recovery key")
         dj.start(me, whole)
         kept = DreamWay.objects.get(journal__user_id="901", kind="passphrase").envelope
-        expect("Y3Q" not in kept, "the passphrase's envelope is kept as it came, for a copy of the database to be guessed at")
+        expect("cGlu" not in kept, "the passphrase's envelope is kept as it came, for a copy of the database to be guessed at")
+        said = json.dumps(dj.state(me))
+        expect("cGlu" not in said and '"held": true' in said, "what a PIN opens is handed out before the PIN is right")
+        expect(refused(lambda: dj.start(other, {**whole, "ways": [{**pin, "check": "4827"}, whole["ways"][1]]})),
+               "a PIN itself was taken where only the check worked out from it may come")
+        way = DreamWay.objects.filter(journal__user_id="901", kind="passphrase")
+        for n in range(1, dj.FREE + 1):
+            expect(refused(lambda: dj.try_pin(me, wrong_one), dj.Wrong), "a wrong PIN opened the journal")
+            expect(way.get().tries == n, "a wrong PIN is not counted")
+        expect(way.get().wait_until > 0 and refused(lambda: dj.try_pin(me, right), dj.Wait),
+               "a PIN can be guessed at with no end")
+        expect(dj.dreams(me, proof)["dreams"] == [], "wrong tries at the PIN shut the other ways in")
+        way.update(wait_until=1)
+        expect("cGlu" in dj.try_pin(me, right)["envelope"] and way.get().tries == 0, "the right PIN does not open the journal")
         sealed = "1." + b + "." + "B" * 16 + "." + "C" * 60
         uid = "D" * 22
         for words in ("I dreamt of a train under the sea.", "", "1.a.b.c", sealed + " and a train"):

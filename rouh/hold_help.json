@@ -45,7 +45,7 @@
   },
   "nav:dream-journal": {
    "name": "Dream journal",
-   "say": "Opens a page of its own to write down the dreams you had at night. Writing one needs nothing unlocked. Reading them takes your face, your fingerprint or a passphrase, and not even Rouh can read them.",
+   "say": "Opens your dream journal, to write down the dreams you had at night. Writing one needs nothing unlocked. Reading them takes your face, your fingerprint or a PIN, and Rouh's memory, jobs and AI never see them.",
    "guide": [
     "dream-journal"
    ],
@@ -5245,6 +5245,22 @@
    },
    "area": "live",
    "where": "in the new shared space form"
+  },
+  "dream-journal-close": {
+   "at": [
+    "#dreamClose"
+   ],
+   "name": "Close Dream journal",
+   "say": "Locks the journal and takes you back to the canvas, the wide panel where pages appear. A dream you had begun is kept with the others.",
+   "guide": [
+    "dream-journal"
+   ],
+   "line": "Lock the journal and go back",
+   "first": {
+    "say": "Locks the journal and takes you back to the canvas (the wide panel where pages appear). A dream you had begun is kept with the others.",
+    "line": "Lock the journal and go back"
+   },
+   "area": "canvas"
   },
   "s4-music-close": {
    "at": [

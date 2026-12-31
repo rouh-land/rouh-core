@@ -9,7 +9,7 @@ One address, `/dream-journal`, and one view at a time. Nothing of a view is in t
 | **My dreams** (open) | "Which nights did I dream, and what?": the month of moons, then the dreams, newest first, with a search | Write a dream |
 | **One dream** (open) | The words | Edit |
 | **Lock settings** (open) | "Who can open this, and what if I lose one?" | Add Face ID here, when this device has none |
-| **Set up** | three steps: passphrase, recovery key, Face ID | the step's own |
+| **Set up** | three steps: PIN, recovery key, Face ID | the step's own |
 | **Every way lost** | what can still be done: erase it and begin again, after seven days | Erase in seven days |
 
 Journeys, press by press: 1: box, Save. 2: Open my dreams (Face ID comes by itself). 3: a lit moon, or type. 5: Lock settings, Remove, Remove. 6: Open my dreams, Recovery key, Open.
