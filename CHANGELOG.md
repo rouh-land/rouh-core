@@ -6,6 +6,51 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.38.0 - 31 December 2026
+
+Commit `efbef762e0d1`. Changes the database: a Rouh saves a copy of it first.
+
+- Memory's nightly test leaves a full plan to its owner and says so, instead of failing
+- Tripwire: an honest ssh by one of Rouh's own jobs is refused before the alarm, and told why
+- Self-repair: one failed memory night is one repair, not two
+
+## Rouh 1.37.13 - 31 December 2026
+
+Commit `ec3dc67bfa94`.
+
+- Refactor: a trusted contact's authority to decide, one module for each part of it
+- Refactor: the chats answered by Claude Code are one file for each subject
+
+## Rouh 1.37.12 - 31 December 2026
+
+Commit `c2376675b3d7`.
+
+- Refactor: reading.py keeps the entry, and what a chat reads has a module for each subject
+- Refactor: who owns what is nine files, one subject each, where it was one
+
+## Rouh 1.37.11 - 31 December 2026
+
+Commit `83a02b1a3084`.
+
+- Refactor: watchlist.py: title lookups, pictures, where to watch, changes, lists, people and words apart
+- Refactor: rouh/modeldefaults.py keeps the entry, and the uses, what is chosen now, the changes, the roads and the page have modules of their own
+- Refactor: what Rouh keeps and runs has a module for each subject: the items, presets, choices, queries, counts, changes, sweep and page
+
+## Rouh 1.37.10 - 31 December 2026
+
+Commit `f91d8e6a775f`.
+
+- Refactor: a task page's panels are five files, one subject each, where they were one
+- Changelog: Rouh 1.37.8 [skip ci]
+
+## Rouh 1.37.9 - 31 December 2026
+
+Commit `56a81d0e5cb2`.
+
+- Memory's cost check judges reading on the owner's chosen paid key by that choice, not by the days before it
+- Runs, the core and the key proxy no longer run out of open files, and a night whose run never started starts again
+- Refactor: the ownership map names, once, the files five more big files are split into
+
 ## Rouh 1.37.8 - 31 December 2026
 
 Commit `d72143535778`.
