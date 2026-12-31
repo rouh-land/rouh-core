@@ -35,8 +35,10 @@ OUTCOMES = {
     "needs_decision": "Needs ‹owner›'s decision",
     "failed": "Failed",
     "baseline": "Baseline",
+    # No room on the owner's Claude plan past the share memory leaves to them (`night._hold`): no fault of the night's.
+    "held": "Held off",
 }
-DONE = ("kept", "kept_experience", "discarded", "needs_decision", "failed", "baseline")
+DONE = ("kept", "kept_experience", "discarded", "needs_decision", "failed", "baseline", "held")
 
 #: The fields a worker may write, and which of them are JSON.
 TEXT_FIELDS = ("chosen", "why_chosen", "earlier", "hypothesis", "benchmark", "benchmark_version",
@@ -179,6 +181,22 @@ def fail(org_id: str, user_id: str, number, why: str) -> dict:
     return update(org_id, user_id, number, {
         "outcome": "failed", "conclusion": why,
         "report": f"Last night's Synapse attempt did not finish: {why[0].lower() + why[1:] if why else why}"})
+
+
+#: What a held-off night is headed by where an idea's name would be, unless it already had its idea.
+HELD = "Did not run, to leave your Claude plan to you"
+
+
+def hold(org_id: str, user_id: str, number, why: str, when: str = "") -> dict:
+    """An attempt that left the owner's plan to its owner: nothing went wrong, and it is tried every night. `when` is
+    when the plan starts fresh, where that is known."""
+    again = (f"Your plan starts fresh on {when}, and the test runs the first night after that." if when
+             else "Rouh looks again every night, and the test runs once there is room.")
+    had = (one(org_id, user_id, number) or {}).get("chosen")
+    return update(org_id, user_id, number, {
+        "outcome": "held", **({} if had else {"chosen": HELD}), "conclusion": f"Not run: {why}. {again}",
+        "report": (f"Memory's nightly test did not run, on purpose: {why}. {again} Nothing was changed, and there is "
+                   "nothing for you to do.")})
 
 
 def _last_said(run_id: str) -> str:

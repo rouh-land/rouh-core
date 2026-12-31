@@ -25,6 +25,12 @@ waiting for a paid batch, and every landing in that hour threw all of it away: f
 **No paid call.** The questions' vectors are kept from the pass that measures what runs now and used again for the
 comparison; answers and verdicts go to the plan; an idea that makes a question cost anything is refused.
 
+**The owner's plan comes first.** Past the share of the Claude plan memory leaves to its owner (`plan_state.HOLD`) no
+question is asked, so a night cannot measure. That is a limit doing its work, not a fault: the night waits when the
+plan is new again within `ROOM_HOURS`, and else ends at once as held off, with the reason, and the next night tries
+again (`_no_room`). On 31 December 2026 a night tried 18 times in two hours against a plan 65% used, and was then
+called failed. That nothing is measured for too long is still a failure (`health.HELD_DAYS`).
+
 The benchmark itself (`evalbench.py`, `evaluate.py`) is used as it is and not changed, so its fingerprint holds.
 """
 from __future__ import annotations
@@ -40,7 +46,9 @@ import random
 import statistics
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 from .. import datasets, db, evalbench, evaluate, numbers
 from . import improvements
@@ -67,6 +75,8 @@ IDEA_HOURS, WORKERS_MOST = 4, 2
 QUIET_MINUTES = 90
 #: Between two beats, in seconds.
 BEAT = 180
+#: How long after it began a night still waits for room on the owner's Claude plan, in hours.
+ROOM_HOURS = 8
 
 # --- what may be tried ---------------------------------------------------------------------------
 
@@ -621,6 +631,33 @@ def _report(idea: dict, before_: dict, after: dict, c: dict, v: dict) -> str:
 _threads: dict[str, threading.Thread] = {}
 
 
+def _no_room() -> str:
+    """Why the owner's Claude plan has no room for the night now, or ""."""
+    from ... import plan_state
+    from .. import ai
+
+    ai.run(plan_state.look(plan_state.CLAUDE), 60)
+    return plan_state.room(plan_state.CLAUDE)
+
+
+def _hold(org: str, user: str, number, why: str) -> None:
+    """The night with no room on the plan: left as it is for the next beat while there can still be room in time,
+    else ended as held off. Neither is a try of the night's (`WAITS_MOST`)."""
+    from ... import clock, plan_state
+
+    until = float(state(org, user, number).get("began") or 0) + ROOM_HOURS * 3600
+    again = plan_state.room_again(plan_state.CLAUDE)
+    if time.time() < until and again < until:
+        log.info("the nightly Synapse attempt %s waits: %s", number, why)
+        put(org, user, number)
+        return
+    zone = clock.zone_of(SimpleNamespace(user_id=user))
+    when = datetime.fromtimestamp(again, zone).strftime("%-d %B at %H:%M") if again else ""
+    log.info("the nightly Synapse attempt %s is held off: %s", number, why)
+    improvements.hold(org, user, number, why, when)
+    put(org, user, number, phase=DONE)
+
+
 def _work(org: str, user: str, number) -> None:
     """The night's next part, in this thread, with one process at a time on it whoever starts it."""
     from django.db import connection
@@ -633,12 +670,19 @@ def _work(org: str, user: str, number) -> None:
         if row is None or row["outcome"] != "running":
             return
         phase = state(org, user, number).get("phase")
-        if phase == BEFORE:
+        if phase in (BEFORE, TRYING) and (full := _no_room()):
+            _hold(org, user, number, full)
+        elif phase == BEFORE:
             before(org, user, number)
         elif phase == TRYING:
             trying(org, user, number)
     except Exception as exc:  # noqa: BLE001 - carried on by the next beat, and given up after a few
         waits = isinstance(exc, Unmeasured)
+        if waits and (full := _no_room()):
+            # The plan filled up on the way: what was answered is kept.
+            with contextlib.suppress(Exception):
+                _hold(org, user, number, full)
+            return
         log.log(logging.WARNING if waits else logging.ERROR, "the nightly Synapse attempt %s stopped part way: %s",
                 number, exc, exc_info=not waits)
         kind = "waits" if waits else "stops"
@@ -767,7 +811,7 @@ def read(row: dict) -> str:
         lines.append(f"- {key}: {now[key]}; {n.value}{rng}. {n.label}." + (f" {n.moves}." if n.moves else ""))
     lines += ["", "Earlier attempts, newest first:"]
     for r in improvements.listing(org, user):
-        if r.get("chosen") and r["chosen"] != "measure only" and r["number"] != number:
+        if r.get("chosen") and r["chosen"] not in ("measure only", improvements.HELD) and r["number"] != number:
             lines.append("- " + improvements.summary_line(r) + (f" {r['conclusion'][:300]}" if r.get("conclusion") else ""))
     return "\n".join(lines)
 

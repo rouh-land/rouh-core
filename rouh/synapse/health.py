@@ -10,7 +10,8 @@ left behind and never from whether it is scheduled:
   (`dream_record`, read after Clockwork's own row in `job_watch`).
 - **The nightly measurement** (02:00): it measured, and measured enough: a pass in which more than a tenth
   of the questions failed is a failed night (`lab/nightly._measure` writes it so), and a measurement older
-  than a day and a half means the nights stopped (`bench`).
+  than a day and a half means the nights stopped (`bench`). A night held off to leave the owner's plan to them
+  is said as that, and is a failure only once nothing was measured for `HELD_DAYS`.
 - **Benchmark drift**: recall or answers fell more than `DRIFT` from the median of the week before.
 - **Ingestion lag**: each enabled Gmail inbox, calendar, the meeting library and the workspace's tasks
   read in the last few hours, with no growing run of errors.
@@ -63,6 +64,9 @@ NIGHT = "synapse_nightly"
 DRIFT = 0.03
 #: A measurement older than this means the nightly measurement stopped.
 MEASURE_HOURS = 36
+#: Nights may be held off to leave the owner's plan to them (`lab/night._hold`) for this long with nothing measured:
+#: a plan's longest window is a week, so longer means something is wrong.
+HELD_DAYS = 8
 #: The share of a pass's questions that may fail before the pass is not a measurement.
 ERRORS_SHARE = 0.10
 #: A scheduled dream still running after this long has hung.
@@ -166,6 +170,15 @@ def bench(who, now: float | None = None) -> list[dict]:
         out[-1]["part_of"] = NIGHT
     elif bad:
         out.append(_entry("memory.measure", title, False, f"attempt {newest['number']} did not measure: {bad}", last_at=at))
+    elif newest["outcome"] == "held" and not newest.get("before") and now - at <= MEASURE_HOURS * 3600:
+        done = [_ts(r["started_at"]) or 0 for r in rows if r["outcome"] not in ("failed", "running")
+                and (r.get("before") or {}).get("recall") is not None and not measured_badly(r["before"])]
+        ago = _ago(now - max(done)) if done else ""
+        long = not done or now - max(done) > HELD_DAYS * 86400
+        why = f"attempt {newest['number']}: {newest['conclusion']}"
+        out.append(_entry("memory.measure", title, not long,
+                          (f"nothing was measured for {ago}; {why}" if ago else f"nothing was ever measured; {why}")
+                          if long else f"{why} Last measured {ago} ago.", last_at=at))
     elif now - at > MEASURE_HOURS * 3600:
         out.append(_entry("memory.measure", title, False,
                           f"nothing was measured for {_ago(now - at)}: the last was attempt {newest['number']}", last_at=at))

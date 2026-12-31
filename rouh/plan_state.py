@@ -136,8 +136,17 @@ def room(provider: str, spare: float = 0.0) -> str:
     for used, resets in windows:
         if used >= most and (not resets or resets > now):
             name = "Claude" if provider == CLAUDE else "ChatGPT"
-            return (f"your {name} plan is {used:.0f}% used, and memory leaves the last {100 - most:.0f}% to you")
+            return f"{used:.0f}% of your {name} plan is used, and memory stops at {most:.0f}% to leave the rest to you"
     return ""
 
 
-__all__ = ["CLAUDE", "CODEX", "FRESH", "HOLD", "heard", "keep", "last", "look", "room", "silent"]
+def room_again(provider: str) -> float:
+    """When the windows that hold memory off are all new again, or 0 when nothing holds it off or one does not say."""
+    with _LOCK:
+        windows = list(_ROOM.get(provider, {}).get("windows") or [])
+    now = time.time()
+    held = [resets for used, resets in windows if used >= HOLD[provider] and (not resets or resets > now)]
+    return max(held) if held and all(held) else 0.0
+
+
+__all__ = ["CLAUDE", "CODEX", "FRESH", "HOLD", "heard", "keep", "last", "look", "room", "room_again", "silent"]

@@ -134,6 +134,10 @@ def _synapse(who, entry: dict) -> dict:
         return {**entry, "ok": False, "why": f"attempt {got.get('number')} failed: {why}"[:500]}
     if got.get("outcome") in ("", None, "running"):
         return entry
+    if got.get("outcome") == "held":
+        # Held off to leave the owner's plan to them: the night did as it should. Nights with nothing measured for
+        # too long are the measurement's own failure (`synapse/health.bench`).
+        return {**entry, "why": f"attempt {got.get('number')}: {got.get('conclusion')}"[:500]}
     return {**entry, "why": f"attempt {got.get('number')}: {got.get('outcome')}"}
 
 

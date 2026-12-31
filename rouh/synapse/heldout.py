@@ -597,6 +597,14 @@ def start_scheduled(who) -> str:
 
     if not memory_lab.nights(str(who.org_id)):
         return "skipped: the memory lab's nights do not run on this Rouh"
+    from rouh import plan_state
+
+    from . import ai
+
+    ai.run(plan_state.look(plan_state.CLAUDE), 60)
+    if full := plan_state.room(plan_state.CLAUDE):
+        # Every question would go unanswered, and a set or a pass of nothing would be kept as a result.
+        return f"held off until next week: {full}"
     try:
         if not load().get("questions"):
             made = write(who, say=lambda line: None)
