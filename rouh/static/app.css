@@ -15782,11 +15782,10 @@ tr.tru-off { display: none; }
 .fai-sees dd a { color: var(--accent); text-underline-offset: 2px; }
 .fai-pick { justify-self: start; align-self: start; min-height: 44px; margin: 0; }
 .fai-wrong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--warn); }
-.fai-move, .fai-file, .fai-ask, .fai-text { min-height: 44px; }
+.fai-move, .fai-file, .fai-ask { min-height: 44px; }
 .fai-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 2px 0 10px; font-size: 13px; }
-.ctl:is(.fai-ask, .fai-move, .fai-file, .fai-pick, .fai-text) { color: var(--text); }
+.ctl:is(.fai-ask, .fai-move, .fai-file, .fai-pick) { color: var(--text); }
 .fai-line[hidden], .turn:has(~ .turn.user) .fai-line { display: none; }
-.fai-text { display: inline-flex; align-items: center; margin: 0 0 10px; text-decoration: none; }
 :is(.hou-nights_typed-go, .hou-age_typed-go, .hou-week_typed-go, .hou-wrong_keys-go, .hou-caps_typed-go) { min-height: 44px; }
 /* ---------- night 87: rouh/first_apt.py (app/new_here.js, slackpage.js) ---------- */
 .apt-desk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 14px; line-height: 20px; }

@@ -8,6 +8,9 @@ lands in its own box. An answer that promised work, spoke from memory, skipped a
 weekday says so. The message box puts right what was typed with the wrong keyboard or Caps Lock on, and works
 out nights, ages and weeks.
 
+One of the twenty, a drafted text opened in Messages (`text_open`), was rejected by the person and taken out on
+31 December 2026.
+
 The page is told which are on in `#rouhFirstFair` (`for_page`), with what each connection sees
 (`SEES`), and reports each use through ``POST /api/first-fair`` (`rouh/web/first_fair.py`). The work is
 the page's own (app/new_here.js, app/cardblocks.js). No model is asked, no key leaves the page but by its
@@ -34,7 +37,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "setup_ticks": ("Tick off the steps of a set-up", ("ticked",)),
     "conn_pick": ("Which connection first?", ("opened",)),
     "google_json": ("Use the file Google gives you", ("filled",)),
-    "text_open": ("Open a drafted text in Messages", ("opened",)),
     # Changes how you work.
     "wrong_keys": ("Typed with the wrong keyboard on", ("written",)),
     "caps_typed": ("Typed with Caps Lock on", ("written",)),
@@ -157,8 +159,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("conn_pick", "opened", who=who, detail=detail)
     elif switch == "google_json" and event == "filled":
         evolution.used("google_json", "filled", who=who, detail=detail)
-    elif switch == "text_open" and event == "opened":
-        evolution.used("text_open", "opened", who=who, detail=detail)
     elif switch == "wrong_keys" and event == "written":
         evolution.used("wrong_keys", "written", who=who, detail=detail)
     elif switch == "caps_typed" and event == "written":

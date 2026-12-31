@@ -11926,28 +11926,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n86-text-open": {
-   "name": "Open a drafted text in Messages",
-   "what": "When Rouh drafts a text message for you, press Open in Messages under it, on a phone or a Mac, and its words are there to send.",
-   "switch": "text_open",
-   "signals": {
-    "events": {
-     "opened": "You opened a drafted text in Messages"
-    }
-   },
-   "files": [
-    "rouh/first_fair.py",
-    "rouh/web/first_fair.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/hold_help.json"
-   ]
-  },
   "n86-wrong-keys": {
    "name": "Typed with the wrong keyboard on",
    "what": "Type a sentence with the wrong keyboard on, and the words you meant are shown over the box; Tab puts them in.",

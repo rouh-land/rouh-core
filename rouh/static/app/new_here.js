@@ -13617,7 +13617,7 @@ if (faiOn('google_json') && $('googleClientForm') && $('googleSaveClient')) (fun
   acts.append(b, file);
 }());
 
-/* --- answers: later_truth, from_memory, days_check, weekday_said, text_open --- */
+/* --- answers: later_truth, from_memory, days_check, weekday_said --- */
 
 /** A line under an answer that says what the page noticed, with a press that writes to Rouh.
  * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
@@ -13752,24 +13752,7 @@ function faiWeekday(words, today) {
   return null;
 }
 
-/** The one drafted text message of an answer, or ''. @param {Element} body @param {string} asked */
-function faiText(body, asked) {
-  if (!/\b(?:(?:write|draft|word|compose|prepare|reply|answer|send|make)\b[^.!?\n]{0,60}\b(?:text(?: message)?|sms|imessage)|text (?:to|for) \S|sms)\b/i.test(asked) || /\be-?mail\b/i.test(asked)) return null;
-  if (body.querySelector('.smo-mail')) return null;
-  var parts = Array.prototype.filter.call(body.querySelectorAll('blockquote, .code-box > pre'), function (/** @type {Element} */ n) { return !n.parentElement?.closest('blockquote'); });
-  if (parts.length !== 1) return null;
-  var n = parts[0].cloneNode(true);
-  n.querySelectorAll('button, .act, .ctl').forEach(function (/** @type {Element} */ x) { x.remove(); });
-  var code = n.querySelector('code'), kids = code ? [code] : n.querySelectorAll('p').length ? Array.prototype.slice.call(n.querySelectorAll('p')) : [n];
-  var words = kids.map(function (/** @type {Element} */ k) {
-    k.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
-    return String(k.textContent || '').trim();
-  }).join('\n').replace(/^[“"]|[”"]$/g, '').trim();
-  return words && words.length <= 900 ? { words: words, after: parts[0].closest('.code-box, .smo-quote') || parts[0] } : null;
-}
-
 var FAI_DONE = new WeakSet();
-var FAI_MESSAGES = /iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent);
 
 function faiDress() {
   var all = answersDone(), last = all[all.length - 1];
@@ -13786,16 +13769,6 @@ function faiDress() {
     });
     if (!fresh || !bodies.length) return;
     var asked = exaAsked(turn), body = bodies[bodies.length - 1];
-    if (faiOn('text_open') && FAI_MESSAGES) {
-      var text = faiText(body, asked);
-      if (text && !turn.querySelector('.fai-text')) {
-        var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text', 'Open in Messages'));
-        // Both signs: an iPhone reads the words after the second, Android after the first.
-        a.href = 'sms:?&body=' + encodeURIComponent(text.words);
-        a.addEventListener('click', function () { faiUsed('text_open', 'opened', ''); });
-        text.after.after(a);
-      }
-    }
     var next = turn.nextElementSibling;
     while (next && !next.classList.contains('user')) next = next.nextElementSibling;
     if (turn !== last || next) return;

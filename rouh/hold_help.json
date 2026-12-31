@@ -32542,19 +32542,6 @@
    "area": "chat",
    "where": "under an answer that promised work, came from memory, skipped a day or named a wrong day"
   },
-  "n86-text": {
-   "at": [
-    ".fai-text"
-   ],
-   "name": "Open in Messages",
-   "say": "Opens the Messages app on this phone or Mac with the drafted words in a new message. You choose who it goes to, and send it there.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Send a drafted text message",
-   "area": "chat",
-   "where": "under a text message Rouh drafted for you"
-  },
   "n86-nights": {
    "at": [
     ".hou-nights_typed-go"
