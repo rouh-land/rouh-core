@@ -1,20 +1,27 @@
 {% load rouh_assets %}<!doctype html>
 {% comment %}The dream journal (`rouh/dream_journal.py`): a document of its own, in a frame on Rouh's page, so that
    nothing which reads, counts or sends what is on the screen runs beside the dreams. Its three scripts, the file that hands on
-   the microphone's sound (`data-worklet`) and its style sheet are
-   all it may load, by nonce (`rouh/web/dream_journal.py`, `policy`): never add another here.{% endcomment %}
+   the microphone's sound (`data-worklet`), its artwork (`data-art`), its two typefaces and its style sheet are
+   all it may load (`rouh/web/dream_journal.py`, `policy`): never add another script here. The typefaces are named here,
+   and not in the sheet, because a face counts only when the document has it, and only a template knows a file's address.{% endcomment %}
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<meta name="theme-color" content="#07090d">
+<meta name="theme-color" content="#15122f">
 <title>Dream journal</title>
 <link rel="icon" type="image/svg+xml" href="{% asset "favicon.svg" %}">
+<style nonce="{{ nonce }}">
+@font-face { font-family: "Rouh Dream Title"; font-display: swap; src: url("{% asset "dreamart/title.woff2" %}") format("woff2"); }
+@font-face { font-family: "Rouh Dream Story"; font-weight: 400 700; font-display: swap; src: url("{% asset "dreamart/story.woff2" %}") format("woff2"); }
+</style>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{% asset "dreamart/title.woff2" %}">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="{% asset "dreamart/story.woff2" %}">
 <link rel="stylesheet" nonce="{{ nonce }}" href="{% asset "dreamjournal.css" %}">
 </head>
 <body>
-<div id="journal" data-worklet="{{ worklet }}"></div>
+<div id="journal" data-worklet="{{ worklet }}" data-art="{{ art }}"></div>
 <noscript><p>The dream journal is opened and locked by this page's own script, on your device. Turn JavaScript on to use it.</p></noscript>
 <script nonce="{{ nonce }}" src="{% asset "dreamcrypt.js" %}"></script>
 <script nonce="{{ nonce }}" src="{% asset "dreamvoice.js" %}"></script>

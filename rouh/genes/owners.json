@@ -1352,11 +1352,13 @@
     "rouh/templates/rouh/dream_journal.html",
     "rouh/static/dreamcrypt.js",
     "rouh/static/dreamjournal.*",
+    "rouh/static/dreamart/**",
     "rouh/static/dreamvoice.js",
     "rouh/selfcheck/own_dreams.py",
     "rouh/genes/manifests/dream-journal.json",
     "designs/dream-journal/**",
-    "designs/dream-stories/**"
+    "designs/dream-stories/**",
+    "designs/dream-land/**"
    ]
   },
   "watch-list": {

@@ -18,7 +18,7 @@ def dream_page_talks_only_to_itself() -> None:
 
     said = web.policy("N", "https://rouh.example/api/dream-journal/", "https://rouh.example/static/mic-worklet.js")
     expect(said == "default-src 'none'; script-src 'nonce-N' https://rouh.example/static/mic-worklet.js; style-src 'nonce-N'; "
-                   "connect-src https://rouh.example/api/dream-journal/; img-src 'self' data:; form-action 'none'; "
+                   "connect-src https://rouh.example/api/dream-journal/; img-src 'self' data:; font-src 'self'; form-action 'none'; "
                    "base-uri 'none'; frame-ancestors 'self'",
            f"the dream journal's page may do more than its lock allows: {said}")
     template = (STATIC.parent / "templates/rouh/dream_journal.html").read_text()

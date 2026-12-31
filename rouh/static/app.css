@@ -5270,11 +5270,22 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    be visible and easy and friendly". So a reminder is one line to read -
    when, what, how it repeats - and a goal is its plan, drawn as a path. */
 
-/* The dream journal: the frame its own document is drawn in, on the journal's own near-black from edge to edge. */
-.dream-view { padding: 0; gap: 0; background: #07090d; }
-.dream-view > .run-head { padding: 12px 12px 0; }
+/* The dream journal: the frame its own document is drawn in, from edge to edge on the journal's own night. It has one
+   header, which is the journal's: this one lies over it with nothing but the way back and the cross, and the way back
+   is there only while the journal shows its list (`inside`: a page of it has a way back of its own). */
+.dream-view { padding: 0; gap: 0; background: #15122f; }
+#dreamView > .run-head { position: absolute; z-index: 3; top: 0; left: 0; right: 0; margin: 0; padding: 10px 16px 0; border: 0; background: none; align-items: center; justify-content: flex-start; flex-wrap: nowrap; pointer-events: none; }
+#dreamView .run-heading { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); }
+#dreamView .clear-where, #dreamView.inside .clear-back { display: none; }
+#dreamView > .run-head > .clear-back, #dreamView > .run-head > .layer-x {
+  pointer-events: auto; margin: 0; height: 44px; min-height: 44px; border: 0; border-radius: 22px; color: #f3e9d2; background: rgba(13, 11, 32, .62);
+}
+#dreamView > .run-head > .clear-back { padding: 0 16px 0 12px; font: 600 16px/1.2 Georgia, "Times New Roman", serif; }
+#dreamView > .run-head > .layer-x { width: 44px; margin-left: auto; font-size: 22px; }
+#dreamView > .run-head > :hover { background: #332b66; }
+@media (min-width: 761px) { .app:not(.no-chat) #dreamView > .run-head { padding-left: 60px; } }
 .dream-body { flex: 1 1 0; min-height: 0; display: flex; }
-.dream-body > iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #07090d; color-scheme: dark; }
+.dream-body > iframe { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: #15122f; color-scheme: dark; }
 .dream-body[aria-busy="true"] > iframe { opacity: 0; }   /* nothing half drawn, and never an error's own words */
 .dream-body > .dream-leaving { position: absolute; visibility: hidden; pointer-events: none; }
 /* While a dream is typed on a phone the round menu button would stand on its words. */

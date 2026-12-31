@@ -40,7 +40,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import secrets
+from pathlib import Path
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
@@ -58,12 +60,16 @@ NO_STORE = {"Cache-Control": "no-store"}
 MOST_SOUND = 30 * 16000 * 2
 
 
+#: The artwork of the night land and its two typefaces, `rouh/static/dreamart/`.
+ART = tuple(sorted(p.stem for p in (Path(__file__).parents[1] / "static" / "dreamart").glob("*.webp")))
+
+
 def policy(nonce: str, api: str, worklet: str) -> str:
     """What the page may do. `api` ends in a slash, so it covers the addresses under it and no others. `worklet` is
     the one file that hands the microphone's sound to the page, which cannot carry the nonce."""
     return "; ".join((
         "default-src 'none'", f"script-src 'nonce-{nonce}' {worklet}", f"style-src 'nonce-{nonce}'",
-        f"connect-src {api}", "img-src 'self' data:", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'self'"))
+        f"connect-src {api}", "img-src 'self' data:", "font-src 'self'", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'self'"))
 
 
 @only("GET")
@@ -72,7 +78,8 @@ async def page(request: HttpRequest):
     from rouh.templatetags.rouh_assets import asset
 
     nonce, here, worklet = secrets.token_urlsafe(18), f"{request.scheme}://{request.get_host()}", asset("mic-worklet.js")
-    response = await asyncio.to_thread(render, request, "rouh/dream_journal.html", {"nonce": nonce, "worklet": worklet})
+    response = await asyncio.to_thread(render, request, "rouh/dream_journal.html", {
+        "nonce": nonce, "worklet": worklet, "art": json.dumps({name: asset(f"dreamart/{name}.webp") for name in ART})})
     response["Content-Security-Policy"] = policy(nonce, f"{here}/api/dream-journal/", here + worklet.partition("?")[0])
     response["Cache-Control"] = "no-store"
     response["Referrer-Policy"] = "no-referrer"

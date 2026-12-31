@@ -17598,6 +17598,7 @@ function dreamLook() {
   f.id = 'dreamFrame';
   f.setAttribute('aria-label', 'Dream journal');
   f.setAttribute('allow', 'publickey-credentials-get; publickey-credentials-create; microphone');
+  f.name = narrow() ? '' : 'beside';   // on a wide screen the canvas's own two buttons stand over its corners
   f.src = '/api/dream-journal/page';
   $('dreamBody').append(f);   // beside one that is still sealing its last words, if there is one
   $('dreamBody').setAttribute('aria-busy', 'true');
@@ -17654,6 +17655,7 @@ function dreamClose() {
   clearInterval(DREAM.look);
   document.querySelectorAll('.dream-slow').forEach(function (n) { n.remove(); });
   dreamAway();
+  $('dreamView').classList.remove('inside');
   showLayer(null);
   dreamMark();
 }
@@ -17673,6 +17675,7 @@ window.addEventListener('message', function (e) {
     $('dreamBody').setAttribute('aria-busy', 'false');
     if (!narrow()) f.focus();
   } else if (e.data.word === 'close') dreamClose();
+  else if (e.data.word === 'front' || e.data.word === 'inside') $('dreamView').classList.toggle('inside', e.data.word === 'inside');
   else if (e.data.word === 'signin') location.href = '/login?next=/dream-journal';
 });
 $('dreamClose').addEventListener('click', dreamClose);
