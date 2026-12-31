@@ -209,3 +209,10 @@ No proof is skipped: a change that really touches security or the database still
 
 An urgent release (`rouh/urgent_release.py`) is tied to shared main by a merge that changes no file, and git's log leaves that side out by itself.
 A Rouh with the update step of one would then read as having changed its own, and be left behind; `updatestep.py` now reads every side (`--full-history`).
+
+## Core 1.3.3: what is sent to Rouh while it is away is never "too much" (31 December 2026)
+
+While Rouh starts again the recovery page's service answers on its address, and it refused every request over 64 kB with 413, "Too much was sent."
+A 421 kB photo for a chat, sent during an update, came back 413 on the owner's iPad.
+Only the recovery page's own forms are held to 64 kB now; anything else is read off the line, kept nowhere, and answered 503 with `Retry-After`, like every other request while Rouh is away.
+The page sends the file again by itself once Rouh is back, whichever core answers (`sendUp` in `rouh/static/app/helpers.js`).

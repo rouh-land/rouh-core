@@ -294,6 +294,9 @@ def rescue_stopped(s: Stack) -> None:
             words = _in(s, pg, 60)
         expect("Rouh is not running" in words, f"the recovery page of a Rouh that cannot start said: {words[:500]}")
         pg.screenshot(path=str(s.out / "rescue-not-running.png"))
+        # A photo sent to Rouh meanwhile is told that Rouh is away, never that it is too big.
+        photo = pg.request.post(s.url + "/attachments/chat-none", data=b"\xff\xd8\xff" + b"0" * 4_000_000)
+        expect(photo.status == 503 and photo.headers.get("retry-after"), f"a photo sent while Rouh is away was answered {photo.status}: {photo.text()[:200]}")
         pg.click("text=Go back to the last version that worked")
         expect("Your chats, tasks, files and settings stay" in pg.inner_text("main"), "going back does not say what happens to the data")
         pg.click("button:has-text('Go back')")

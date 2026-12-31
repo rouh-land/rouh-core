@@ -43,6 +43,8 @@ GUARD = os.environ.get("ROUH_GUARD_SOCKET", "/run/guard/guard.sock")
 #: The start script's own process, which becomes rouh-guard-run: its end is the container's.
 MAIN = int(os.environ.get("ROUH_RESCUE_MAIN", "0") or 0)
 BODY = 64 * 1024
+#: How long something big sent to Rouh while it is away is read before it is told so.
+AWAY_READ = 25.0
 FORM = "rouh_rescue"
 #: A Rouh that was up and answers nothing this many looks in a row, `LOOK` seconds apart, is ended.
 LOOK = float(os.environ.get("ROUH_RESCUE_LOOK") or "10")
@@ -447,9 +449,26 @@ class Rescue:
                 headers[k.strip().lower()] = v.strip()
         size = headers.get("content-length", "0")
         if "transfer-encoding" in headers or not size.isdigit() or int(size) > BODY:
-            return Answer("Too much was sent.", 413, "text/plain; charset=utf-8")
+            path = urlsplit(parts[1] if parts[1].startswith("/") else "/").path
+            if path == page.ROOT or path.startswith(page.ROOT + "/"):
+                return Answer("Too much was sent.", 413, "text/plain; charset=utf-8")
+            # Something for Rouh, such as a photo for a chat: Rouh is away, and it is not too big. What is sent
+            # is taken off the line first (the caller waits 30 s at most), since a browser whose sending is cut
+            # off hears no answer at all.
+            with contextlib.suppress(OSError, asyncio.TimeoutError):
+                await asyncio.wait_for(self.swallow(reader, int(size) if size.isdigit() else 0), AWAY_READ)
+            return self.away()
         body = await reader.readexactly(int(size)) if int(size) else b""
         return Ask(parts[0].upper(), parts[1], headers, body, peer)
+
+    @staticmethod
+    async def swallow(reader, size: int) -> None:
+        """Read what was sent and keep none of it."""
+        while size > 0 and (got := await reader.read(min(size, BODY))):
+            size -= len(got)
+
+    def away(self) -> Answer:
+        return Answer("Rouh is not running just now.", 503, "text/plain; charset=utf-8", [("Retry-After", "5")])
 
     def simple(self, ask: Ask, title: str, said: str, status: int = 200, button: str = "Back") -> Answer:
         n = secrets.token_urlsafe(12)
@@ -520,7 +539,7 @@ class Rescue:
         if ask.path == "/healthz":
             return Answer(json.dumps({"ok": False, "starting": self.starting()}), 503, "application/json", again)
         if "text/html" not in ask.headers.get("accept", "") or ask.method not in ("GET", "HEAD"):
-            return Answer("Rouh is not running just now.", 503, "text/plain; charset=utf-8", again)
+            return self.away()
         s = {"name": "", "starting": self.starting(), "step": "" if self.starting() else "It stopped, and has not started again."}
         return Answer(page.not_running(s, nonce=n), 503, headers=again, nonce=n)
 
