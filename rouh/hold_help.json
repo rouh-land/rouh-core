@@ -32867,20 +32867,6 @@
    "area": "chat",
    "where": "on a connection that is not set up"
   },
-  "n88-dates": {
-   "at": [
-    ".hee-dates"
-   ],
-   "name": "Save all the dates as a calendar file",
-   "own_name": true,
-   "say": "Saves one calendar file with every coming date of this answer. Open it, and your calendar offers to add them all: those with a time at their time, the others for the whole day.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Put all the dates of a plan in your calendar at once",
-   "area": "chat",
-   "where": "under an answer with two or more coming dates"
-  },
   "n88-clear": {
    "at": [
     ".hee-clear"

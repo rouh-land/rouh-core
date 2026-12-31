@@ -15817,8 +15817,6 @@ li:has(> .hee-show, > * > .hee-show) { margin-bottom: 8px; }
 .fai-line[data-fai="food_said"]::before { content: ""; position: absolute; left: 0; top: 2px; width: 17px; height: 17px; background: var(--warn);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4 2.5 20h19zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
-.hee-saved { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 20px; }
-.hee-saved:empty { display: none; }
 .hee-put { flex-basis: 100%; }
 .hee-show, .hee-clear, .hee-card-go { min-height: 44px; }
 .ctl:is(.hee-show, .hee-clear) { color: var(--text); }

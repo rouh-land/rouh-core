@@ -15109,53 +15109,6 @@ function heedQuiz(body, parts) {
   body.before(row);
 }
 
-/* --- dates_all --- */
-
-/** The coming days of an answer, each with what it is for, in the order they come.
- * @param {Element[]} bodies @param {Date} now @returns {{title: string, line: string, from: number, to: number, whole: boolean}[]} */
-function heedDates(bodies, now) {
-  /** @type {{title: string, line: string, from: number, to: number, whole: boolean}[]} */
-  var out = [];
-  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), old = false;
-  bodies.forEach(function (body) {
-    body.querySelectorAll('li, tr, p, h3, h4, h5, h6').forEach(function (line) {
-      if (line.closest('.sources-list, blockquote, pre, thead') || line.tagName === 'LI' && line.querySelector(':scope > p') || line.tagName === 'P' && line.closest('td')) return;
-      var a = /** @type {HTMLElement | undefined} */ (Array.prototype.filter.call(line.querySelectorAll('a.smo-date'), function (/** @type {Element} */ x) { return x.closest('li, tr, p, h3, h4, h5, h6') === line; })[0]);
-      if (a) {
-        var is = smoWhat(a, a.textContent || '');
-        out.push({ title: is.title, line: is.line, from: Number(a.dataset.from), to: Number(a.dataset.to), whole: false });
-        return;
-      }
-      var c = /** @type {Element} */ (line.cloneNode(true));
-      c.querySelectorAll('ul, ol').forEach(function (x) { x.remove(); });
-      var d = heedDays(exaWords(c))[0];
-      if (!d) return;
-      if (d.year && d.year < now.getFullYear()) { old = true; return; }
-      var at = faiDay(d.year || now.getFullYear(), d.month, d.day);
-      if (at && !d.year && at.getTime() < today) at = faiDay(now.getFullYear() + 1, d.month, d.day);
-      if (!at || at.getTime() < today) return;
-      var end = d.to > d.day ? faiDay(at.getFullYear(), d.month, d.to) || at : at, what = smoWhat(line, d.said);
-      out.push({ title: what.title, line: what.line || exaWords(c), from: at.getTime(), to: new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1).getTime(), whole: true });
-    });
-  });
-  // An answer that tells of the past gives days with no year that are nobody's plans.
-  if (old) return [];
-  return out.filter(function (d, i) { return !out.slice(0, i).some(function (o) { return o.from === d.from && o.title === d.title; }); });
-}
-
-/** @param {{title: string, line: string, from: number, to: number, whole: boolean}[]} dates */
-function heedIcs(dates) {
-  /** @param {number} at */
-  var day = function (at) { var d = new Date(at); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
-  var file = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rouh//Chat//EN'];
-  dates.forEach(function (d, i) {
-    file.push('BEGIN:VEVENT', 'UID:' + d.from + '-' + i + '-' + Math.random().toString(36).slice(2) + '@rouh', 'DTSTAMP:' + smoIcsTime(Date.now()),
-      d.whole ? 'DTSTART;VALUE=DATE:' + day(d.from) : 'DTSTART:' + smoIcsTime(d.from), d.whole ? 'DTEND;VALUE=DATE:' + day(d.to) : 'DTEND:' + smoIcsTime(d.to),
-      smoIcsLine('SUMMARY', d.title), smoIcsLine('DESCRIPTION', d.line), 'END:VEVENT');
-  });
-  return file.concat('END:VCALENDAR', '').join('\r\n');
-}
-
 /* --- each_pays --- */
 
 /** An amount in cents shared, and what is left over. @param {number} n @param {number} by @param {string} unit */
@@ -15264,24 +15217,6 @@ function heedDress() {
     if (!fresh || !bodies.length) return;
     var asked = exaAsked(turn), body = bodies[bodies.length - 1], lines = aptLines(bodies), stamp = Number(/** @type {any} */ (turn).__at || turn.getAttribute('data-at') || 0);
     var now = stamp ? new Date(stamp * 1000) : new Date();
-    if (heedOn('dates_all') && !turn.querySelector('.hee-dates')) {
-      // What is still to come today, whenever the answer was written.
-      var dates = heedDates(bodies, new Date());
-      if (dates.length >= 2 && dates.length <= 60) {
-        var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small fai-text hee-dates', 'Save all ' + dates.length + ' dates as a calendar file'));
-        a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(heedIcs(dates));
-        a.download = dates.length + ' dates from Rouh.ics';
-        var out = aptOut(body), told = el('p', 'hee-saved');
-        told.setAttribute('role', 'status');
-        // Said, and it stays said: a tester pressed twice and did not know that there was a file (trial 4603).
-        a.addEventListener('click', function () {
-          told.textContent = 'Saved in your downloads as “' + a.download + '”. Open it, and your calendar offers to add them all.';
-          window.setTimeout(function () { a.remove(); });
-          heedUsed('dates_all', 'saved', String(dates.length));
-        });
-        out.append(a, told);
-      }
-    }
     if (heedOn('each_pays') && !turn.querySelector('.hee-each')) {
       var many = heedMany(asked), total = many !== -1 && many !== 1 ? heedTotal(lines) : null;
       if (total && total.n > 0 && !/\b(?:per person|each (?:of you )?pays?|a head|per head|(?:€|\$|£)[\d.,]+ each)\b|на човек/i.test(lines.join('\n'))) heedEach(body, total, many);

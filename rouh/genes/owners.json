@@ -12755,28 +12755,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n88-dates-all": {
-   "name": "All the dates of a plan in your calendar at once",
-   "what": "When an answer has two or more coming dates, one press saves them all as one calendar file, those with a time and those for a whole day.",
-   "switch": "dates_all",
-   "signals": {
-    "events": {
-     "saved": "You saved all the dates of an answer for your calendar"
-    }
-   },
-   "files": [
-    "rouh/first_heed.py",
-    "rouh/web/first_heed.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/hold_help.json"
-   ]
-  },
   "n88-box-clear": {
    "name": "Clear the message in one press",
    "what": "In the bigger message box, Clear empties a long message in one press, and Put it back brings it back.",
