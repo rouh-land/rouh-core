@@ -188,6 +188,7 @@ USES = {
     "plain_report": "Writing job reports in plain words",
     "outdated_runs": "Finding outdated jobs in Active",
     "dream_read": "Choosing the scene of a dream's picture",
+    "dream_look": "Checking a dream's picture",
     "dream_talk": "Exploring a dream",
     "job_request": "Jobs asking Rouh for things",
     "his_word": "Checking whether you already asked",

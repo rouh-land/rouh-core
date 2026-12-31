@@ -716,6 +716,18 @@
         ]
       }
     },
+    "dream_look": {
+      "tier": "smart",
+      "why": "It counts heads and limbs and reads faces in a painting: a look that misses a second head lets it through.",
+      "order": {
+        "cheaper": [
+          "anthropic"
+        ],
+        "smart": [
+          "anthropic"
+        ]
+      }
+    },
     "dream_talk": {
       "tier": "smart",
       "why": "It listens to somebody speak about their own life and must follow them, hold back and notice danger: the best model there is.",

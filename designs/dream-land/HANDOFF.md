@@ -20,3 +20,7 @@ The direction is `a-night-land/index.html`: the journal's own script and sheet, 
 **Shape.** The hanging edge (`--drip`) is on every picture and on the paper, and nowhere else. Buttons are pebbles with four different corners.
 
 **Motion.** The picture grows from the list into its page, titles settle, stars sway, the lantern breathes, a wide picture goes by slowly on a narrow phone. All of it is off when the device asks for less motion.
+
+**The foot.** One row that stays (`.foot`, 84 px on a phone, its left 88 px left free for Rouh's round button). What there is to do on a page is there and nowhere else. A page with nothing to do keeps the row empty.
+
+**One road back.** `upFrom(view, arg)` is the whole map: the header, Escape and Rouh's history all go through it. A new page gets a line there, and its level follows.

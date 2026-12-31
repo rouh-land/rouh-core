@@ -12,3 +12,12 @@ MUST
 
 SHOULD
 - Coming back to a half written dream; erasing the locked dreams in seven days; find with nothing found.
+
+## The second round (31 December, evening)
+
+- MUST: no title, a typed title, a cleared one; today, a past day, last year.
+- MUST: a picture being drawn for a dream with none (the painter), and for one that has one (the old one stays, one line says so).
+- MUST: one version, two, six; the one on the dream marked once; a version large, picked and not.
+- MUST: a drawing that failed: which painter could not, and that nothing else was asked.
+- MUST: locked and shut, locked and open, locked with six versions; the one line about who reads it, and never again after that.
+- MUST: at every scroll position and with the keyboard up, nothing over words, fields or buttons.

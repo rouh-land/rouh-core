@@ -54,6 +54,7 @@ PURPOSES = {
     "plain_report": "Job reports in plain words",
     "outdated_runs": "Outdated jobs in Active",
     "dream_read": "Dream pictures",
+    "dream_look": "Dream pictures",
     "dream_talk": "Exploring a dream",
     "chat_title": "Chat titles",
     "reminder_title": "Reminder titles",

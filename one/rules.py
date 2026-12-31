@@ -132,6 +132,7 @@ ALLOWED: dict[str, frozenset[str]] = {
     # "codex_ask" is the same question asked of Codex on the worker's own ChatGPT plan sign-in, on the
     # owner's own Rouh when its Claude plan cannot answer (one/codex_ask.py, task 182, 20 December 2026):
     # only Rouh's own connection may, because it spends the person's plan; never on an API key.
+    # "codex_draw" is one picture drawn the same way, for the dream journal (one/codex_draw.py, 31 December 2026).
     # "claude_chat" is one turn of a free chat on a Claude Code session of its own
     # (one/claude_chat.py, Free Chat, 3 December 2026): only Rouh's own connection may, for the same
     # reason, and because the session may work in the workspace.
@@ -148,7 +149,7 @@ ALLOWED: dict[str, frozenset[str]] = {
     # in that guest's own Claude Code folder, which only they signed in.
     "voice": frozenset({
         "hello", "ping", "runs", "run", "tree", "tail", "questions", "start", "stop", "say",
-        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "codex_ask", "claude_chat", "claude_account", "claude_live",
+        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "codex_ask", "codex_draw", "claude_chat", "claude_account", "claude_live",
         "boxed_job", "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "disk_cleanup", "run_doors", "run_token_check", "door_attempts", "door_hold", "proof",
     }),
     "phone": frozenset({"hello", "ping", "answer"}),

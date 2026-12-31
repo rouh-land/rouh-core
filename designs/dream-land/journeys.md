@@ -9,6 +9,11 @@
 7. **Find one dream.** "The one with the lift." Target: 1 press and a word, 5 s.
 8. **Lock one, and open it again.** "This one is only mine." Target: 1 press to lock, 1 press and a PIN or a face to open.
 9. **Open it for the first time.** "What is this?" An empty sky says what it is for, and one button begins. Target: 1 press to write.
+10. **Give it my own title and day.** Starts: writing, or Edit. "This was Monday's." A title and a day are there and ask for nothing; Today is one press back. Target: 0 presses when not wanted, 2 when wanted.
+11. **The picture is wrong.** Starts: the dream. "She was not smiling." Edit, Its picture, say what should change; everything else stays. Target: 3 presses and a sentence, and writing goes on meanwhile.
+12. **I liked the old one better.** Starts: Edit. Every version side by side. Target: 1 press to put one back, and nothing is ever lost.
+13. **Go back.** From anywhere, by the header, the phone's gesture or Rouh's arrow: one level up, always the same place. Target: 1 press, never a word lost.
+14. **A locked dream has its picture too.** Starts: PIN lock, Save. "Who sees it?" Said once, there. Target: 0 presses more.
 
 ## The look
 

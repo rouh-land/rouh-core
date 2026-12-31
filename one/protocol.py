@@ -62,7 +62,7 @@ QUEUE_LIMIT = 20_000
 #: the connection's next message is not held up behind them. A browser's
 #: messages arrive one after another, and the first read of a long transcript
 #: would otherwise hold up the keys typed into a run's terminal on the same page.
-IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "disk_cleanup", "proof", "claude_ask", "codex_ask", "claude_chat", "claude_account", "claude_live", "boxed_job"})
+IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "disk_cleanup", "proof", "claude_ask", "codex_ask", "codex_draw", "claude_chat", "claude_account", "claude_live", "boxed_job"})
 
 CONSOLE = {"id": "console", "name": "the server's own terminal", "surface": "terminal"}
 

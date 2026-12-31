@@ -2779,6 +2779,6 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { NAV_APP_AGAIN, navCan, navNextName, navEntry, navGo, navList, navRename, NAV, placeFrom, placeRef, FACE_STATE,
+export { NAV_APP_AGAIN, navStep, navCan, navNextName, navEntry, navGo, navList, navRename, NAV, placeFrom, placeRef, FACE_STATE,
   addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrBesideChat, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrLetGo, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshAsk, freshChatFirst, freshChatLost, freshChatOpened };

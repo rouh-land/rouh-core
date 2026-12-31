@@ -5245,22 +5245,6 @@
    "area": "live",
    "where": "in the new shared space form"
   },
-  "dream-journal-close": {
-   "at": [
-    "#dreamClose"
-   ],
-   "name": "Close Dream journal",
-   "say": "Closes your locked dreams and takes you back to the canvas, the wide panel where pages appear. A dream you had begun waits for you here.",
-   "guide": [
-    "dream-journal"
-   ],
-   "line": "Close the journal and go back",
-   "first": {
-    "say": "Closes your locked dreams and takes you back to the canvas (the wide panel where pages appear). A dream you had begun waits for you here.",
-    "line": "Close the journal and go back"
-   },
-   "area": "canvas"
-  },
   "s4-music-close": {
    "at": [
     "#musicClose"

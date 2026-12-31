@@ -176,7 +176,7 @@ def dreams_are_only_ever_kept_sealed() -> None:
     from rouh import bundle, codex_plan, modeldefaults
     from rouh import dream_journal as dj
     from rouh import dream_stories as ds
-    from rouh.models import Dream, DreamJournal, DreamPart, DreamWay
+    from rouh.models import Dream, DreamJournal, DreamPart, DreamPicture, DreamWay
 
     me, other = SimpleNamespace(org_id="check-org", user_id="901"), SimpleNamespace(org_id="check-org", user_id="902")
     key = ec.generate_private_key(ec.SECP256R1())
@@ -194,8 +194,8 @@ def dreams_are_only_ever_kept_sealed() -> None:
     logging.getLogger().addHandler(ear)
 
     expect(dj.PIN_KEY in bundle.SKIP, "the key that holds a PIN's envelope is copied into the backups, beside it")
-    private = [u for u in modeldefaults.USES if u.id in ("dream_read", "dream_talk")]
-    expect(len(private) == 2 and all(u.private and u.plan_only and not codex_plan.allowed(u.id, "check-org") for u in private),
+    private = [u for u in modeldefaults.USES if u.id in ("dream_read", "dream_look", "dream_talk")]
+    expect(len(private) == 3 and all(u.private and u.plan_only and not codex_plan.allowed(u.id, "check-org") for u in private),
            "a dream may be read by a model that writes it down, or that is paid for by use")
     try:
         # An open dream needs no lock, is this person's alone, and stands in the database as nothing anybody can read.
@@ -204,6 +204,18 @@ def dreams_are_only_ever_kept_sealed() -> None:
         ds._put(Dream.objects.get(uid=uid), "talk", json.dumps({"turns": [{"by": "me", "said": "tangerine"}], "conclusions": []}))
         kept = Dream.objects.get(uid=uid)
         expect("tangerine" not in kept.open + kept.parts.get().body, "an open dream stands in the database as plain words")
+        # Three pictures one after another, then the first one picked: every one stays.
+        drawn = []
+        for n in (1, 2, 3):
+            drawn.append(DreamPicture.objects.create(dream=kept, how="first" if n == 1 else "change", by="check", made_at=n))
+            for kind, body in (("big", f"tangerine picture {n}"), ("small", f"small tangerine {n}"), ("ask", f"more tangerine {n}")):
+                ds._put(kept, kind, base64.b64encode(body.encode()).decode() if kind != "ask" else body, drawn[-1])
+        ds.choose(me, "", uid, drawn[2].id)
+        got = ds.choose(me, "", uid, drawn[0].id)
+        expect(got["chosen"] == drawn[0].id and [v["id"] for v in got["versions"]] == [v.id for v in drawn] and got["versions"][1]["ask"] == "more tangerine 2",
+               "picking an older picture of a dream loses another")
+        expect(_refused(lambda: ds.choose(other, "", uid, drawn[1].id), dj.Gone) and _refused(lambda: ds.versions(other, "", uid), dj.Gone),
+               "one person's pictures answer another")
         expect(ds.page(me)["dreams"][0]["words"] == words and ds.page(other)["dreams"] == []
                and _refused(lambda: ds.one(other, "", uid), dj.Gone), "an open dream is not its owner's alone")
         expect(_refused(lambda: ds.lock(me, uid), dj.Clash) and not dj.state(me)["exists"], "a dream was locked with no lock")
@@ -233,8 +245,11 @@ def dreams_are_only_ever_kept_sealed() -> None:
         d = Dream.objects.get(uid=uid)
         expect(d.open == "" and dj.SEALED.fullmatch(d.sealed) and all(dj.SEALED.fullmatch(p.body) for p in d.parts.all()),
                "a dream that was locked left something readable behind")
-        ds._put(d, "big", base64.b64encode(b"a tangerine picture").decode())
-        expect(all(dj.SEALED.fullmatch(p.body) for p in DreamPart.objects.filter(dream=d)), "a locked dream's picture was kept readable")
+        late = DreamPicture.objects.create(dream=d, how="scratch", by="check", made_at=4)
+        ds._put(d, "big", base64.b64encode(b"a tangerine picture").decode(), late)
+        expect(DreamPart.objects.filter(dream=d).count() == 11 and all(dj.SEALED.fullmatch(p.body) for p in DreamPart.objects.filter(dream=d)),
+               "a version of a locked dream's picture was lost or kept readable")
+        expect("tangerine" not in json.dumps(ds.versions(me, proof, uid)), "what was asked for a locked dream's picture is handed out readable")
         row = ds.page(me)["dreams"][0]
         expect(set(row) == {"uid", "locked", "shut", "day", "saved_at"} and row["day"] == "2026-12-30" and ds.page(me, proof)["dreams"][0]["sealed"] == d.sealed,
                "a locked dream shows more than its day while the journal is locked, or not itself while it is open")
@@ -253,10 +268,27 @@ def dreams_are_only_ever_kept_sealed() -> None:
             expect(all(_refused(run, dj.Locked) for run in (
                 lambda: ds.page(me, wrong or "x"), lambda: ds.one(me, wrong, new), lambda: ds.delete(me, wrong, new),
                 lambda: ds.part(me, wrong, uid, "big"), lambda: ds.talk_of(me, wrong, uid),
-                lambda: ds.keep_talk(me, wrong, uid, sealed, 2), lambda: ds.unlock(me, wrong, uid, {"date": "2026-12-30", "words": "w"}, {}, d.rev),
+                lambda: ds.keep_talk(me, wrong, uid, sealed, 2), lambda: ds.unlock(me, wrong, uid, {"date": "2026-12-30", "words": "w"}, d.rev),
+                lambda: ds.bring(me, wrong, uid, "0.talk", "x"), lambda: ds.versions(me, wrong, uid), lambda: ds.choose(me, wrong, uid, drawn[1].id),
+                lambda: ds.drop(me, wrong, uid, drawn[1].id),
                 lambda: dj.change(me, wrong, new, sealed, 1), lambda: dj.add_way(me, wrong, way_back),
                 lambda: dj.remove_way(me, wrong, 1))), "a journal that is not opened was read or changed")
         expect(_refused(lambda: ds.keep_talk(me, proof, uid, "what the tangerine means", 2)), "a locked dream's chat was kept unsealed")
+        # Keeping it open again: only whole, with every version, and nothing readable is kept on the way.
+        again = lambda: ds.unlock(me, proof, uid, {"date": "2026-12-30", "words": words}, Dream.objects.get(uid=uid).rev)   # noqa: E731
+        for v in drawn:
+            for kind in ("big", "small", "ask"):
+                ds.bring(me, proof, uid, f"{v.id}.{kind}", f"{kind} {v.id}")
+        expect(all(dj.SEALED.fullmatch(p.body) for p in DreamPart.objects.filter(dream=d)), "a dream on its way to being open is readable already")
+        expect(_refused(again) and not Dream.objects.get(uid=uid).open, "a dream was opened without all of its pictures")
+        for name in [f"{v.id}.{kind}" for v in drawn for kind in ("big", "small", "ask")] + [f"{late.id}.big", "0.talk"]:
+            ds.bring(me, proof, uid, name, json.dumps({"turns": [], "conclusions": []}) if name == "0.talk" else name)
+        again()
+        got = ds.versions(me, "", uid)
+        expect(len(got["versions"]) == 4 and got["chosen"] == drawn[0].id and ds.part(me, "", uid, "small", drawn[1].id) == (f"{drawn[1].id}.small", False),
+               "a version of the picture was lost between locking a dream and opening it")
+        got = ds.drop(me, "", uid, drawn[0].id)
+        expect(len(got["versions"]) == 3 and got["chosen"] == late.id, "deleting one version took another, or left the dream without a head")
         expect(_refused(lambda: ds.page(other, proof), dj.Locked) and ds.page(other)["dreams"] == [], "one person's journal answers another")
         dj.erase(me)
         expect(dj.state(me)["erase_at"] > 0, "an erase that was asked for is not said")

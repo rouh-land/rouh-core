@@ -1349,6 +1349,8 @@
     "rouh/migrations/0347_dream_pin.py",
     "rouh/migrations/0349_dream_stories.py",
     "rouh/migrations/0350_dream_way_back.py",
+    "rouh/migrations/0351_dream_pictures.py",
+    "rouh/migrations/0352_dream_first_pictures.py",
     "rouh/templates/rouh/dream_journal.html",
     "rouh/static/dreamcrypt.js",
     "rouh/static/dreamjournal.*",

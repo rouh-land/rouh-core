@@ -5,21 +5,28 @@
     GET  /api/dream-journal/state            its lock's public key and ways in, how pictures are drawn, what works here
     GET  /api/dream-journal/dreams?before=   a page of dreams: the open ones, and with the proof the locked ones too *
     GET  /api/dream-journal/dream?uid=       one dream (*)
-    GET  /api/dream-journal/part?uid=&kind=  a dream's picture, wide or small; a locked one's is still sealed (*)
-    GET  /api/dream-journal/drawn/<uid>/<kind>   an open dream's picture, as a picture
+    GET  /api/dream-journal/part?uid=&kind=&pic=  a dream's picture, wide or small; a locked one's is still sealed (*)
+    GET  /api/dream-journal/drawn/<uid>/<kind>?pic=   an open dream's picture, as a picture
+    GET  /api/dream-journal/pictures?uid=    every version of its picture: when, how and what was asked for (*)
+    POST /api/dream-journal/pictures/choose  {"uid", "pic"}: put a version at its head (*)
+    POST /api/dream-journal/pictures/delete  {"uid", "pic"}: delete a version for good (*)
     POST /api/dream-journal/write            {"uid", "dream", "rev"}: keep an open dream, new or changed
     POST /api/dream-journal/lock             {"uid"}: lock an open dream and all it has
-    POST /api/dream-journal/unlock           {"uid", "dream", "parts", "rev"}: keep a locked one open *
-    POST /api/dream-journal/add              {"uid", "sealed"}: keep a locked dream; needs nothing opened
+    POST /api/dream-journal/bring            {"uid", "name", "body"}: a part of a locked one, on the way to being open *
+    POST /api/dream-journal/unlock           {"uid", "dream", "rev"}: keep a locked one open, with all that was brought *
+    POST /api/dream-journal/add              {"uid", "sealed", "day", "words"}: keep a locked dream; needs nothing opened.
+                                             Its words are read once for its picture and kept nowhere
     POST /api/dream-journal/change           {"uid", "sealed", "rev"} *
     POST /api/dream-journal/delete           {"uid"} (*)
-    POST /api/dream-journal/draw             {"uid", "words"}: make its picture; a locked one's words come along (*)
+    POST /api/dream-journal/draw             {"uid", "how", "ask", "from", "words", "source"}: draw its picture, anew or a
+                                             version changed; a locked one's words and version come along (*)
+    POST /api/dream-journal/name             {"uid", "words"}: a title for one left without (*)
     GET  /api/dream-journal/talk?uid=        the chat that explores it, and its conclusions (*)
     POST /api/dream-journal/say              {"uid", "said"}: the next step of an open dream's chat
     POST /api/dream-journal/ask              {"uid", "dream", "talk"}: the next step of a locked one's, kept nowhere *
     POST /api/dream-journal/keep             {"uid", "sealed", "rev"}: a locked one's chat, sealed *
     POST /api/dream-journal/hear             sound (16-bit, 16,000 a second) as words; neither is kept
-    POST /api/dream-journal/settings         {"style", "auto"}
+    POST /api/dream-journal/settings         {"style", "model", "told"}
     POST /api/dream-journal/start            {"public_key", "proof_hash", "ways"}: give it a lock
     POST /api/dream-journal/pin              {"check"}: what the PIN opens, for the right check; tries are counted
     POST /api/dream-journal/back/challenge   what a sign-in passkey is asked to sign for the way back in
@@ -128,14 +135,26 @@ def _post(run):
     return view
 
 
-state = _get(lambda me, proof, q: dj.state(me))
+@only("GET")
+async def state(request: HttpRequest):
+    async def run(me, proof):
+        from rouh import codex_plan
+
+        await codex_plan.know()   # whether the owner's ChatGPT plan can draw, which the page says
+        return await asyncio.to_thread(dj.state, me)
+    return await _do(request, run, wait=True)
+
+
 one = _get(lambda me, proof, q: ds.one(me, proof, q.get("uid")))
 talk = _get(lambda me, proof, q: ds.talk_of(me, proof, q.get("uid")))
-add = _post(lambda me, proof, b: dj.add(me, b.get("uid"), b.get("sealed"), b.get("day")))
+pictures = _get(lambda me, proof, q: ds.versions(me, proof, q.get("uid")))
+choose = _post(lambda me, proof, b: ds.choose(me, proof, b.get("uid"), b.get("pic")))
+drop = _post(lambda me, proof, b: ds.drop(me, proof, b.get("uid"), b.get("pic")))
+bring = _post(lambda me, proof, b: ds.bring(me, proof, b.get("uid"), b.get("name"), b.get("body")))
 change = _post(lambda me, proof, b: dj.change(me, proof, b.get("uid"), b.get("sealed"), b.get("rev"), b.get("day")))
 delete = _post(lambda me, proof, b: ds.delete(me, proof, b.get("uid")))
 lock = _post(lambda me, proof, b: ds.lock(me, b.get("uid")))
-unlock = _post(lambda me, proof, b: ds.unlock(me, proof, b.get("uid"), b.get("dream"), b.get("parts"), b.get("rev")))
+unlock = _post(lambda me, proof, b: ds.unlock(me, proof, b.get("uid"), b.get("dream"), b.get("rev")))
 keep = _post(lambda me, proof, b: ds.keep_talk(me, proof, b.get("uid"), b.get("sealed"), b.get("rev")))
 settings = _post(lambda me, proof, b: ds.settings(me, b))
 start = _post(lambda me, proof, b: dj.start(me, b))
@@ -147,8 +166,7 @@ erase = _post(lambda me, proof, b: dj.erase(me))
 
 @only("GET")
 async def dreams(request: HttpRequest):
-    before = request.GET.get("before", "")
-    before = int(before) if before.isascii() and before.isdigit() and len(before) < 18 else 0
+    before = request.GET.get("before", "")[:40]
 
     async def run(me, proof):
         page_ = await asyncio.to_thread(ds.page, me, proof, before)
@@ -157,10 +175,15 @@ async def dreams(request: HttpRequest):
     return await _do(request, run, wait=True)
 
 
+def _pic(request: HttpRequest) -> int:
+    n = request.GET.get("pic", "")
+    return int(n) if n.isascii() and n.isdigit() and len(n) < 18 else 0
+
+
 @only("GET")
 async def part(request: HttpRequest):
     def run(me, proof):
-        body, sealed = ds.part(me, proof, request.GET.get("uid"), request.GET.get("kind", ""))
+        body, sealed = ds.part(me, proof, request.GET.get("uid"), request.GET.get("kind", ""), _pic(request))
         return {"body": body, "sealed": sealed}
     return await _do(request, run)
 
@@ -169,7 +192,7 @@ async def part(request: HttpRequest):
 async def drawn(request: HttpRequest, uid: str, kind: str):
     """An open dream's picture as one. Kept by no browser, so that locking the dream leaves none behind."""
     def run(me, proof):
-        body, sealed = ds.part(me, "", uid, kind if kind in ("big", "small") else "")
+        body, sealed = ds.part(me, "", uid, kind if kind in ("big", "small") else "", _pic(request))
         return HttpResponse(base64.b64decode(body), content_type="image/webp", headers=NO_STORE)
     return await _do(request, run)
 
@@ -188,9 +211,26 @@ async def write(request: HttpRequest):
 
 
 @only("POST")
+async def add(request: HttpRequest):
+    b = body_of(request)
+
+    async def run(me, proof):
+        kept = await asyncio.to_thread(dj.add, me, b.get("uid"), b.get("sealed"), b.get("day"))
+        await ds.first(me, b.get("uid"), str(b.get("words") or ""))
+        return kept
+    return await _do(request, run, wait=True)
+
+
+@only("POST")
 async def draw(request: HttpRequest):
     b = body_of(request)
-    return await _do(request, lambda me, proof: ds.picture(me, proof, b.get("uid"), str(b.get("words") or "")), wait=True)
+    return await _do(request, lambda me, proof: ds.picture(me, proof, b.get("uid"), b, by_itself=b.get("by_itself") is True), wait=True)
+
+
+@only("POST")
+async def name(request: HttpRequest):
+    b = body_of(request)
+    return await _do(request, lambda me, proof: ds.name(me, proof, b.get("uid"), str(b.get("words") or "")), wait=True)
 
 
 @only("POST")

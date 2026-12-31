@@ -16,3 +16,9 @@
 **Settled words.** Dream journal, dream, story, picture, picture style, Explore this dream, conclusion, lock, open. Never: AI-generated, prompt, model.
 
 **Real counts.** 0, 1, 2, 8, 400 dreams; titles from one word to 160 letters, in English and Bulgarian; dreams from two words to several pages.
+
+## The second round (31 December, evening)
+
+Must do: a title and a day on writing and editing that never stand in the way; correcting a picture by saying what should change, or from scratch, on the edit screen, while he goes on writing; every version kept, side by side, one press to put one back; one header row with at most one way back, one level up, on every screen, and nothing floating over words, fields or buttons; every dream gets a picture, locked or not; who draws is his choice in the settings, and a failure is said.
+Must keep: the illustrated look of the first round, whole: the land, stars, moon, drips, melting titles, the door, amber.
+His words: "This navigation is crazy." "I need to be able to correct images." "I want to keep the old versions in case I like them better."

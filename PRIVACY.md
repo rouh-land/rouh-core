@@ -29,7 +29,7 @@ Only to a service the owner set up, on the owner's own account or key (`rouh/ser
 
 | Service | What it is sent | Code |
 |---|---|---|
-| The model provider: Anthropic, OpenAI, Google (Gemini), xAI | each request: the conversation, the system prompt, tool results, and the memory, mail and files picked for it; web search runs as the provider's own server-side tool; an open dream of the dream journal, for its title and picture, unless that is turned off, and a dream the owner chooses to explore (a locked one only after saying who reads it) | `rouh/llm.py`, `rouh/brain.py`, `rouh/dream_pictures.py`, `rouh/dream_talk.py` |
+| The model provider: Anthropic, OpenAI, Google (Gemini), xAI | each request: the conversation, the system prompt, tool results, and the memory, mail and files picked for it; web search runs as the provider's own server-side tool; each dream of the dream journal once, to Anthropic, for its title and a plan of its picture, and the picture, to be looked at (a locked one too, which its owner is told where they first lock one); to whichever service draws the pictures, OpenAI on the owner's ChatGPT plan unless another is picked, that plan, and the picture with the owner's words when they ask for a change; and a dream the owner chooses to explore | `rouh/llm.py`, `rouh/brain.py`, `rouh/dream_pictures.py`, `one/codex_draw.py`, `rouh/dream_talk.py` |
 | Claude Code and Codex runs | the run's prompt, the files it reads, its tool calls, to Anthropic or OpenAI | `one/` |
 | Google (Gmail, Calendar, Drive, Docs, Sheets, Slides, Contacts) | reads and writes through the organisation's own OAuth client; there is no shared Rouh client | `GOOGLE.md`, `rouh/google_api/` |
 | Telegram | messages to and from the owner's bot | `rouh/telegram*` |

@@ -10,9 +10,11 @@ me to come up with a password before I have even started using this."
   key (`encryption.box`), so a copy of the database alone says nothing, and Rouh can read them: that is how its
   picture and title come by themselves. They go to no other part of Rouh: not to memory, search, the chats or a log.
 - **A locked dream** is sealed with the journal's public key, by the device that wrote it, and so is everything it
-  has. Nothing is made of it by itself. When its owner asks for a picture or a question, with the journal open and
-  after being told who reads it, their device sends the words along with the ask; they are in this process's memory
-  while it is answered, and what comes of it is sealed (`seal`) before it is kept.
+  has. Every dream gets a picture, locked or not (‹owner›, the same day), so its words come along once, when it is
+  saved or when its owner opens the lock and it has none yet; they are in this process's memory while it is drawn, and
+  what comes of it is sealed (`seal`) before it is kept. Its owner is told who reads it where they first lock one. A
+  question about it is asked only when they ask, the same way.
+- **Its picture** is the version its owner picked of all it ever had (`models.DreamPicture`). None goes but by their hand.
 - **Locking an open dream** seals all it has in one step and writes over what could be read (`lock`). Copies of this
   Rouh made before that still hold it, sealed with this Rouh's key, until they are thrown away in their turn.
 """
@@ -25,6 +27,7 @@ import json
 import logging
 import os
 import time
+from dataclasses import dataclass
 
 from . import dream_pictures, dream_talk
 from .dream_journal import PAGE, SEALED, UID, Clash, Gone, Locked, _b64, _have, _journal, _opened
@@ -33,13 +36,15 @@ log = logging.getLogger("rouh.dreams")
 
 #: The most words one dream may be, in characters.
 MOST_WORDS = 100_000
-#: What a dream has beside itself (`models.DreamPart`): its picture wide and small, what a locked one's picture said
-#: its title and emoji are, and its chat with the conclusions.
-PARTS = ("big", "small", "said", "talk")
+#: What a version of its picture has (`models.DreamPart`): the picture wide and small, and what its owner asked for.
+#: Beside those a dream has `said`, the title and emoji found for a locked one, and `talk`, its chat.
+VERSION = ("big", "small", "ask")
 #: The most a sealed part may be: a picture as wide as a page.
 MOST_PART = 4_000_000
 #: A picture not come after this long is not coming.
-DRAWING = 20 * 60
+DRAWING = 30 * 60
+#: A picture that failed is not begun again by itself before this.
+AGAIN = 6 * 3600
 #: The most pictures waiting at once for one journal, and how many questions a dream may be asked in an hour.
 MOST_DRAWING = 12
 
@@ -134,7 +139,7 @@ def _dream(who, uid, proof: str = "", *, change: bool = False):
 def shown(d, parts: dict | None = None) -> dict:
     """A dream as the page is given it: its words when it is open, its seal when it is locked."""
     said = {"uid": d.uid, "rev": d.rev, "saved_at": d.saved_at, "locked": not d.open, "picture": _state_of(d),
-            "drawn_at": d.drawn_at, "why": d.picture_why, "talked": d.talked}
+            "pic": d.chosen_id or 0, "why": d.picture_why, "talked": d.talked}
     if d.open:
         return {**said, **json.loads(_read(d.open))}
     return {**said, "day": d.day, "sealed": d.sealed, "said": (parts or {}).get(d.id, "")}
@@ -147,26 +152,48 @@ def _shut(d) -> dict:
 
 def _state_of(d) -> str:
     if d.picture == "drawing" and _key(d) not in _tasks:
-        # Begun by a process that is no more. An open one is begun again (`again`); a locked one's words are gone.
-        return "drawing" if d.open and time.time() - d.picture_at < DRAWING else "failed"
+        # Begun by a process that is no more. An open dream's first one is begun again (`again`), a locked one's when
+        # its owner next opens the lock; what somebody asked to have changed is theirs to ask again.
+        return "drawing" if d.open and not d.chosen_id and time.time() - d.picture_at < DRAWING else "failed"
     return d.picture
 
 
-def page(who, proof: str = "", before: int = 0) -> dict:
-    """A page of dreams, the newest kept first. Of a locked one there is only its day until the journal is open."""
+def _days(j) -> None:
+    """The day of each dream kept before the list was in the order of the days: once, and then there are none."""
+    for d in j.dreams.filter(day=""):  # bounded: once for each journal, the dreams of its first day
+        day = json.loads(_read(d.open))["date"] if d.open else dt.date.fromtimestamp(d.saved_at).isoformat()
+        type(d).objects.filter(pk=d.pk).update(day=day)
+
+
+def _before(before) -> tuple[str, int]:
+    """Where a page starts, as the one before it said: the day and the number of its last dream."""
+    day, _, n = str(before or "").partition(".")
+    try:
+        return dt.date.fromisoformat(day).isoformat(), int(n)
+    except ValueError:
+        return "", 0
+
+
+def page(who, proof: str = "", before="") -> dict:
+    """A page of dreams, the last dreamt first. Of a locked one there is only its day until the journal is open."""
+    from django.db.models import Q
+
     from .models import DreamPart
 
     j = _journal(who)
     if j is None:
-        return {"dreams": [], "next": 0, "total": 0}
-    rows = j.dreams.order_by("-id")
+        return {"dreams": [], "next": "", "total": 0}
+    _days(j)
+    rows = j.dreams.order_by("-day", "-id")
     if proof:
         _opened(who, proof)
-    got = list((rows.filter(id__lt=before) if before else rows)[:PAGE + 1])
+    day, n = _before(before)
+    got = list((rows.filter(Q(day__lt=day) | Q(day=day, id__lt=n)) if day else rows)[:PAGE + 1])
     now = got[:PAGE]
     sealed = [d.id for d in now if not d.open] if proof else []
     said = dict(DreamPart.objects.filter(dream_id__in=sealed, kind="said").values_list("dream_id", "body")) if sealed else {}  # bounded: one page of dreams
-    return {"dreams": [shown(d, said) if d.open or proof else _shut(d) for d in now], "next": now[-1].id if len(got) > PAGE else 0, "total": rows.count()}
+    return {"dreams": [shown(d, said) if d.open or proof else _shut(d) for d in now],
+            "next": f"{now[-1].day}.{now[-1].id}" if len(got) > PAGE else "", "total": rows.count()}
 
 
 def one(who, proof: str, uid) -> dict:
@@ -183,11 +210,11 @@ def write(who, uid, given, rev=0) -> dict:
     kept = _keep(json.dumps(d, ensure_ascii=False))
     j = begin(who)
     if not rev:
-        row, made = Dream.objects.get_or_create(journal=j, uid=uid, defaults={"sealed": "", "open": kept, "saved_at": now, "changed_at": now})
+        row, made = Dream.objects.get_or_create(journal=j, uid=uid, defaults={"sealed": "", "open": kept, "day": d["date"], "saved_at": now, "changed_at": now})
         if not made and (not row.open or json.loads(_read(row.open))["words"] != d["words"]):
             raise Clash("Another dream has that number.")
         return {**shown(row), "new": made}
-    if not j.dreams.filter(uid=uid, rev=rev).exclude(open="").update(open=kept, rev=rev + 1, changed_at=now):
+    if not j.dreams.filter(uid=uid, rev=rev).exclude(open="").update(open=kept, day=d["date"], rev=rev + 1, changed_at=now):
         if j.dreams.filter(uid=uid).exists():
             raise Clash("This dream was changed on another device.")
         raise Gone("That dream is not here any more.")
@@ -218,7 +245,8 @@ def lock(who, uid) -> dict:
             now = time.time()
             plain = json.loads(_read(d.open))
             d.sealed = seal(j.public_key, d.uid, json.dumps({"v": 1, **plain}, ensure_ascii=False))
-            for part in d.parts.select_for_update():
+            for part in d.parts.select_for_update():  # bounded: one dream
+                # Every version of its picture too, and what was asked for each.
                 part.body, part.rev, part.changed_at = seal(j.public_key, f"{d.uid} {part.kind}", _read(part.body)), part.rev + 1, now
                 part.save(update_fields=["body", "rev", "changed_at"])
             d.open, d.day, d.rev, d.changed_at = "", plain["date"], d.rev + 1, now
@@ -244,96 +272,214 @@ def copies() -> str:
     return "a day" if days <= 1 else f"{days} days" if days <= 62 else f"{round(days / 30.4)} months"
 
 
-def unlock(who, proof: str, uid, given, parts, rev) -> dict:
-    """Keep a locked dream open from now on, from what its owner's device read of it."""
+#: What a device has read of a locked dream it is opening for good, until all of it is here: {dream: {part: (body, when)}}.
+#: Only in memory, so that nothing of a dream that is still locked is ever readable in the database.
+_coming: dict[str, dict[str, tuple[str, float]]] = {}
+
+
+def bring(who, proof: str, uid, name, body) -> dict:
+    """One part of a locked dream as its owner's device read it, on the way to `unlock`: a picture is too large for all
+    of them to come at once."""
+    d, now = _dream(who, uid, proof), time.time()
+    if d.open:
+        raise Clash("This dream was opened on another device.")
+    if not isinstance(body, str) or not body or len(body) > MOST_PART:
+        raise ValueError("The dream did not arrive whole. Try again.")
+    for key in [k for k, parts in _coming.items() if all(now - at > 900 for _, at in parts.values())]:
+        _coming.pop(key, None)
+    _coming.setdefault(_key(d), {})[str(name)[:40]] = (body, now)
+    return {"ok": True}
+
+
+def unlock(who, proof: str, uid, given, rev) -> dict:
+    """Keep a locked dream open from now on, from what its owner's device read of it (`bring`): its chat, and every
+    version of its picture."""
     from django.db import transaction
 
-    from .models import DreamPart
-
     plain, now = clean(given), time.time()
-    parts = parts if isinstance(parts, dict) else {}
     with transaction.atomic():
         _opened(who, proof)
         d = _dream(who, uid, proof, change=True)
         if d.open or d.rev != rev:
             raise Clash("This dream was changed on another device.")
-        have = set(d.parts.values_list("kind", flat=True))
-        d.parts.all().delete()
-        for kind in PARTS:
-            body = parts.get(kind)
-            if kind == "said" or kind not in have:
+        came = {k: body for k, (body, _) in _coming.pop(_key(d), {}).items()}
+        for part in d.parts.select_for_update():  # bounded: one dream
+            if part.kind == "said":
+                part.delete()   # its title is with its words from here on
                 continue
-            if not isinstance(body, str) or not body or len(body) > MOST_PART:
+            body = came.get(f"{part.picture_id or 0}.{part.kind}")
+            if body is None:
                 raise ValueError("The dream did not arrive whole. Try again.")
-            DreamPart.objects.create(dream=d, kind=kind, body=_keep(body), changed_at=now)
-        d.open, d.sealed, d.day, d.rev, d.changed_at = _keep(json.dumps(plain, ensure_ascii=False)), "", "", d.rev + 1, now
+            part.body, part.rev, part.changed_at = _keep(body), part.rev + 1, now
+            part.save(update_fields=["body", "rev", "changed_at"])
+        d.open, d.sealed, d.day, d.rev, d.changed_at = _keep(json.dumps(plain, ensure_ascii=False)), "", plain["date"], d.rev + 1, now
         d.save(update_fields=["open", "sealed", "day", "rev", "changed_at"])
     return shown(d)
 
 
-def _put(d, kind: str, plain: str) -> None:
-    """Keep a part of a dream the way the dream is kept now, whatever it was when the work began."""
+def _put(d, kind: str, plain: str, version=None) -> None:
+    """Keep a part of a dream, or of a version of its picture, the way the dream is kept now, whatever it was when the
+    work began."""
     from .models import DreamPart
 
     j = d.journal
     body = _keep(plain) if d.open else seal(j.public_key, f"{d.uid} {kind}", plain)
-    row, made = DreamPart.objects.get_or_create(dream=d, kind=kind, defaults={"body": body, "changed_at": time.time()})
+    row, made = DreamPart.objects.get_or_create(dream=d, picture=version, kind=kind, defaults={"body": body, "changed_at": time.time()})
     if not made:
         DreamPart.objects.filter(pk=row.pk).update(body=body, rev=row.rev + 1, changed_at=time.time())
 
 
-def part(who, proof: str, uid, kind: str) -> tuple[str, bool]:
-    """A part of a dream, and whether it is sealed."""
+# ---- the picture, and every version of it ----
+
+def _version(d, ident):
+    got = d.pictures.filter(pk=ident).first() if isinstance(ident, int) else None
+    if got is None:
+        raise Gone("That picture is not here any more.")
+    return got
+
+
+def part(who, proof: str, uid, kind: str, ident=0) -> tuple[str, bool]:
+    """A version of a dream's picture (the one at its head when none is named), wide or small, and whether it is sealed."""
     d = _dream(who, uid, proof)
-    body = d.parts.filter(kind=kind if kind in PARTS else "").values_list("body", flat=True).first()
+    version = _version(d, ident or d.chosen_id)
+    body = version.parts.filter(kind=kind if kind in VERSION else "").values_list("body", flat=True).first()
     if body is None:
         raise Gone("There is nothing there yet.")
     return (_read(body), False) if d.open else (body, True)
 
 
-# ---- the picture ----
+def versions(who, proof: str, uid) -> dict:
+    """Every version of a dream's picture, the first one first: when and how each was drawn and what was asked for,
+    but no picture."""
+    from .models import DreamPart
+
+    d = _dream(who, uid, proof)
+    asks = dict(DreamPart.objects.filter(picture__dream=d, kind="ask").values_list("picture_id", "body"))  # bounded: one dream
+    return {"chosen": d.chosen_id or 0, "picture": _state_of(d), "why": d.picture_why,
+            "versions": [{"id": v.id, "how": v.how, "by": v.by, "made_at": v.made_at,
+                          "ask": (_read(asks[v.id]) if d.open else asks[v.id]) if v.id in asks else ""}
+                         for v in d.pictures.order_by("id")]}  # bounded: one dream
+
+
+def choose(who, proof: str, uid, ident) -> dict:
+    """Put a version at the dream's head. Nothing else changes, and no other version goes."""
+    d = _dream(who, uid, proof)
+    type(d).objects.filter(pk=d.pk).update(chosen=_version(d, ident))
+    return versions(who, proof, uid)
+
+
+def drop(who, proof: str, uid, ident) -> dict:
+    """Delete one version for good, which only its owner ever does. The newest one left takes the head's place."""
+    from django.db import transaction
+
+    with transaction.atomic():
+        d = _dream(who, uid, proof, change=True)
+        version = _version(d, ident)
+        was = d.chosen_id == version.id
+        version.delete()
+        if was:
+            left = d.pictures.order_by("-id").first()
+            type(d).objects.filter(pk=d.pk).update(chosen=left, **({} if left else {"picture": "none", "picture_why": ""}))
+    return versions(who, proof, uid)
+
+
+# ---- drawing ----
+
+@dataclass
+class Job:
+    """What a picture is drawn from. Of a locked dream it is only ever here, in memory, until the picture is sealed."""
+
+    words: str
+    #: first, scratch, redraw, or change, which has `source`, the version it starts from.
+    how: str = "first"
+    #: What the person asked for in their own words.
+    ask: str = ""
+    source: bytes = b""
+
 
 def _key(d) -> str:
     return f"{d.journal_id}:{d.uid}"
 
 
-def _start(who, d, words: str, *, titled: bool) -> None:
-    task = asyncio.get_running_loop().create_task(_draw(who, d.pk, words, titled))
+def _start(who, d, job: Job) -> None:
+    task = asyncio.get_running_loop().create_task(_draw(who, d.pk, job))
     _tasks[_key(d)] = task
     task.add_done_callback(lambda t, k=_key(d): _tasks.pop(k, None) if _tasks.get(k) is t else None)
 
 
-async def picture(who, proof: str, uid, words: str = "", *, by_itself: bool = False) -> dict:
-    """Begin a dream's picture. A locked dream's words come with the ask; an open one's are read here."""
+def _begun(d) -> None:
+    d.picture, d.picture_at, d.picture_why = "drawing", time.time(), ""
+    d.save(update_fields=["picture", "picture_at", "picture_why"])
+
+
+def _wanted(d) -> bool:
+    """Whether a dream with no picture gets one by itself now: not when its owner deleted the last one, and not again at
+    once after it failed."""
+    if d.chosen_id or _key(d) in _tasks or d.picture == "none":
+        return False
+    return d.picture != "failed" or time.time() - d.picture_at > AGAIN
+
+
+async def picture(who, proof: str, uid, given: dict | None = None, *, by_itself: bool = False) -> dict:
+    """Begin a dream's picture. `given`: {"how": first, scratch or change, "ask", "from": the version to change,
+    "words" and "source"}. A locked dream's words, and the version to change, come with the ask, since only its owner's
+    device can read them; an open one's are read here."""
+    g = given if isinstance(given, dict) else {}
+    how = g.get("how") if g.get("how") in ("scratch", "change", "redraw") else "first"
+    asked = str(g.get("ask") or "").strip()[:dream_pictures.MOST_ASK]
 
     def ready():
         j = _have(who)
         d = _dream(who, uid, proof)
-        if by_itself and (not j.auto or not d.open or d.picture):
-            return d, None, True
-        if not dream_pictures.who_reads(str(who.org_id))["draws"]:
-            if by_itself:
-                return d, None, True
-            raise ValueError("There is no picture server here. One is added on the Models page, under Providers.")
+        if by_itself and not _wanted(d):
+            return d, None
         if _key(d) in _tasks:
-            return d, None, True
+            if by_itself or how == "first":
+                return d, None
+            raise ValueError("A picture of this dream is being drawn already. Ask again when it is there.")
         if sum(k.startswith(f"{j.pk}:") for k in _tasks) >= MOST_DRAWING:
+            if by_itself:
+                return d, None
             raise ValueError("Many pictures are being drawn already. Ask for this one when they are done.")
-        if d.open:
-            plain = json.loads(_read(d.open))
-            said, titled = plain["words"], bool(plain["title"])
-        else:
-            said, titled = str(words or "").strip()[:MOST_WORDS], False
-            if not said:
-                raise ValueError("The dream did not arrive whole. Try again.")
-        d.picture, d.picture_at, d.picture_why = "drawing", time.time(), ""
-        d.save(update_fields=["picture", "picture_at", "picture_why"])
-        return d, said, titled
+        words = str(g.get("words") or "").strip()[:MOST_WORDS] or (json.loads(_read(d.open))["words"] if d.open else "")
+        if not words:
+            raise ValueError("The dream did not arrive whole. Try again.")
+        job = Job(words=words, how=how, ask=asked)
+        if how == "change":
+            if not asked:
+                raise ValueError("Say what should change.")
+            version = _version(d, g.get("from") or d.chosen_id)
+            body = _read(version.parts.get(kind="big").body) if d.open else str(g.get("source") or "")
+            try:
+                job.source = base64.b64decode(body, validate=True)
+            except ValueError:
+                job.source = b""
+            if not job.source or len(body) > MOST_PART:
+                raise ValueError("The picture did not arrive whole. Try again.")
+        _begun(d)
+        return d, job
 
-    d, said, titled = await asyncio.to_thread(ready)
-    if said:
-        _start(who, d, said, titled=titled)
+    d, job = await asyncio.to_thread(ready)
+    if job:
+        _start(who, d, job)
     return await asyncio.to_thread(one, who, proof, uid)
+
+
+async def first(who, uid, words: str) -> None:
+    """The picture of a dream locked a moment ago, from the words that were in its owner's hands: the one time they are
+    here, and only in memory. Told to nobody but the page that sent them, so it needs nothing opened."""
+    words = str(words or "").strip()[:MOST_WORDS]
+
+    def ready():
+        d = _have(who).dreams.filter(uid=_uid(uid), open="").first()
+        if d is None or not words or not _wanted(d) or d.picture or time.time() - d.saved_at > 120:
+            return None
+        _begun(d)
+        return d
+
+    d = await asyncio.to_thread(ready)
+    if d is not None:
+        _start(who, d, Job(words=words))
 
 
 async def again(who, page_: dict) -> None:
@@ -341,52 +487,78 @@ async def again(who, page_: dict) -> None:
 
     def cut():
         uids = [d["uid"] for d in page_["dreams"] if d.get("picture") == "drawing"]
-        rows = _have(who).dreams.filter(uid__in=uids).exclude(open="") if uids else []
+        rows = _have(who).dreams.filter(uid__in=uids, chosen=None).exclude(open="") if uids else []
         return [(d, json.loads(_read(d.open))) for d in rows if _key(d) not in _tasks]  # bounded: a page's few being drawn
 
     if any(d.get("picture") == "drawing" for d in page_["dreams"]):
         for d, plain in await asyncio.to_thread(cut):
-            _start(who, d, plain["words"], titled=bool(plain["title"]))
+            _start(who, d, Job(words=plain["words"]))
 
 
-async def _draw(who, pk: int, words: str, titled: bool) -> None:
+def _named(pk: int, said: dict) -> str:
+    """The title and emoji a reading found, given to a dream whose owner wrote no title. Gives back the journal's own
+    style. Its number (`rev`) stays: nobody's change is lost by it, and whoever is editing meanwhile can still save."""
+    from django.db import transaction
+
     from .models import Dream
 
-    def named(said: dict) -> str:
-        """Its title and emoji, before the picture is there. Gives back the journal's own style."""
+    with transaction.atomic():
+        d = Dream.objects.select_related("journal").select_for_update(of=("self",)).get(pk=pk)
+        if d.open:
+            plain = json.loads(_read(d.open))
+            plain["emoji"] = said["emoji"] or plain["emoji"]
+            plain["title"] = plain["title"] or said["title"]
+            d.open = _keep(json.dumps(plain, ensure_ascii=False))
+            d.save(update_fields=["open"])
+        else:
+            _put(d, "said", json.dumps({"emoji": said["emoji"], "title": said["title"]}, ensure_ascii=False))
+        return d.journal.style
+
+
+async def name(who, proof: str, uid, words: str = "") -> dict:
+    """A title for a dream whose owner left it empty while changing it."""
+
+    def ready():
+        d = _dream(who, uid, proof)
+        return d, str(words or "").strip()[:MOST_WORDS] if not d.open else json.loads(_read(d.open))["words"]
+
+    d, said = await asyncio.to_thread(ready)
+    if said:
+        try:
+            await asyncio.to_thread(_named, d.pk, await dream_pictures.read(said, who=who))
+        except dream_pictures.NoPicture:
+            pass   # it opens with its own first words, as any dream with no title
+    return await asyncio.to_thread(one, who, proof, uid)
+
+
+async def _draw(who, pk: int, job: Job) -> None:
+    from .models import Dream, DreamPicture
+
+    def drawn(big: bytes, small: bytes, by: str) -> None:
         from django.db import transaction
 
         with transaction.atomic():
             d = Dream.objects.select_related("journal").select_for_update(of=("self",)).get(pk=pk)
-            if d.open:
-                plain = json.loads(_read(d.open))
-                plain["emoji"] = said["emoji"] or plain["emoji"]
-                plain["title"] = plain["title"] or said["title"]
-                d.open = _keep(json.dumps(plain, ensure_ascii=False))
-                d.rev += 1
-                d.save(update_fields=["open", "rev"])
-            else:
-                _put(d, "said", json.dumps({"emoji": said["emoji"], "title": said["title"]}, ensure_ascii=False))
-            return d.journal.style
-
-    def drawn(big: bytes, small: bytes) -> None:
-        from django.db import transaction
-
-        with transaction.atomic():
-            d = Dream.objects.select_related("journal").select_for_update(of=("self",)).get(pk=pk)
-            _put(d, "big", base64.b64encode(big).decode())
-            _put(d, "small", base64.b64encode(small).decode())
             now = time.time()
-            Dream.objects.filter(pk=pk).update(picture="ready", drawn_at=now, picture_why="")
+            version = DreamPicture.objects.create(dream=d, how=job.how, by=by, made_at=now)
+            _put(d, "big", base64.b64encode(big).decode(), version)
+            _put(d, "small", base64.b64encode(small).decode(), version)
+            if job.ask:
+                _put(d, "ask", job.ask, version)
+            Dream.objects.filter(pk=pk).update(chosen=version, picture="ready", drawn_at=now, picture_why="")
 
     def failed(why: str) -> None:
-        Dream.objects.filter(pk=pk).update(picture="failed", picture_why=why)
+        Dream.objects.filter(pk=pk).update(picture="failed", picture_at=time.time(), picture_why=why)
 
     try:
-        said = await dream_pictures.read(words, who=who)
-        style = await asyncio.to_thread(named, said)
-        big, small = await dream_pictures.draw(said["scene"], own_style=style, who=who)
-        await asyncio.to_thread(drawn, big, small)
+        if job.how == "change":
+            made = await dream_pictures.change(job.source, job.ask, who=who)
+        else:
+            words = job.words + (f"\n\nFor the picture the person says themselves: {job.ask}" if job.ask else "")
+            said = await dream_pictures.read(words, who=who)
+            style = await asyncio.to_thread(_named, pk, said)
+            made = await dream_pictures.draw(said["plan"], own_style=style, who=who)
+        await asyncio.to_thread(drawn, *made)
     except dream_pictures.NoPicture as exc:
         await asyncio.to_thread(failed, str(exc))
     except Dream.DoesNotExist:
@@ -496,15 +668,24 @@ def settings(who, body: dict) -> dict:
     if "style" in body:
         own = str(body.get("style") or "").strip()[:dream_pictures.MOST_STYLE]
         j.style = "" if own == dream_pictures.STYLE else own
-    if "auto" in body:
-        j.auto = body.get("auto") is True
-    j.save(update_fields=["style", "auto"])
+    if body.get("told") is True and not j.told_at:
+        j.told_at = time.time()
+    if "model" in body:
+        from . import media, modeldefaults
+
+        if not modeldefaults.may_change(who):
+            raise ValueError("Only an administrator of this Rouh picks what draws.")
+        try:
+            media.put(str(who.org_id), dream_pictures.ROLE, str(body.get("model") or ""), by="the dream journal")
+        except media.Refused as exc:
+            raise ValueError(str(exc)) from None
+    j.save(update_fields=["style", "told_at"])
     return about(who, j)
 
 
 def about(who, j) -> dict:
-    """What works here: hearing and drawing, and how dreams are drawn."""
+    """What works here: hearing and drawing, how dreams are drawn, and whether their owner knows who reads a locked one."""
     from .config import config
 
     return {"hears": bool(config.elevenlabs_api_key), "style": (j.style if j else "") or dream_pictures.STYLE, "original_style": dream_pictures.STYLE,
-            "auto": j.auto if j else True, "draws": dream_pictures.who_reads(str(who.org_id))}
+            "told": bool(j and j.told_at), "draws": dream_pictures.who_reads(who)}

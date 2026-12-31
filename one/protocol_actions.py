@@ -216,6 +216,19 @@ class Actions:
                                    model=str(m.get("model") or ""), effort=str(m.get("effort") or ""),
                                    timeout=float(m.get("timeout") or 300), codex=self.p.settings.codex)
 
+    async def _do_codex_draw(self, m):
+        """One picture drawn by ChatGPT's own picture tool on the worker's own ChatGPT plan, for the dream journal
+        (one/codex_draw.py, the owner, 31 December 2026). Never on an API key, and nothing of it is kept here.
+
+        ``prompt``, and to change a picture ``image`` (base64) and ``image_type``; answers ``image``,
+        ``image_type``, ``usage`` and ``ms``.
+        """
+        from . import codex_draw
+
+        return await codex_draw.draw(prompt=str(m.get("prompt") or ""), image=str(m.get("image") or ""),
+                                     image_type=str(m.get("image_type") or ""),
+                                     timeout=float(m.get("timeout") or codex_draw.MOST_SECONDS), codex=self.p.settings.codex)
+
     async def _do_boxed_job(self, m):
         """A guest's big change to a page, by Claude Code in a box the kernel holds shut, on a scratch copy
         of the page's folder (one/boxed_job.py).

@@ -25,7 +25,7 @@ import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, 
 import { chatById, chatMenuShow, CHATS, FORKS, quickThread, isSendKey, keysPlaceholder, openChat, sendKeys, showCrumb, withSendKeys } from 'app/chats.js';
 import { detachAsk } from 'app/search.js';
 import { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrIsTasksOwn, addrOf, addrOfFolder, addrPlaceLink, addrRead,
-  addrTouch, navRename } from 'app/address.js';
+  addrTouch, NAV, navRename, navStep } from 'app/address.js';
 import { tryThis } from 'app/welcome.js';
 import { traceLoad, traceOn, traceSet, traceShowAll } from 'app/turnline.js';
 import { accountMenu, canvasAwayIfBare, canvasIsWanted, chatIsWanted, chatOnScreen, chatPutAway, growInput, input,
@@ -17575,7 +17575,8 @@ window.RouhMusicHost = { close: musicClose };
    card over it, the chat on a phone, the orb over everything: the journal is told to lock, says when what was
    half written is sealed, and is gone from the page. Coming back begins it again, locked. */
 
-var DREAM = { open: false, look: 0, slow: 0 };
+/* `at`: how many levels under its list the journal's page is, as it last said; the one road back is below. */
+var DREAM = { open: false, look: 0, slow: 0, at: 0, quiet: 0, beside: false };
 //: How long a journal has to seal what was half written before its frame goes anyway.
 var DREAM_LAST = 1500;
 
@@ -17588,15 +17589,29 @@ function dreamSeen() {
     && !ORBX.open && !projectsViewing() && $('gtBoard').hidden;
 }
 
+/** Whether the chat stands beside the journal: then Rouh's own buttons are over the frame's corners, else its round
+    menu button is over the foot. */
+function dreamBeside() { return !narrow() && !$('app').classList.contains('no-chat'); }
+
+/** Say one of this page's three fixed things to the journal. @param {HTMLIFrameElement} f @param {any} what */
+function dreamSay(f, what) { try { f.contentWindow.postMessage(what, location.origin); } catch (err) { /* it had not begun */ } }
+
 function dreamLook() {
   if (!dreamSeen()) { dreamAway(); return; }
-  if ($('dreamFrame')) return;
+  var now = dreamBeside();
+  if ($('dreamFrame')) {
+    if (now !== DREAM.beside) dreamSay(/** @type {HTMLIFrameElement} */ ($('dreamFrame')), { type: 'rouh-dream-side', on: now });
+    DREAM.beside = now;
+    return;
+  }
   var f = document.createElement('iframe');
   f.id = 'dreamFrame';
   f.setAttribute('aria-label', 'Dream journal');
   f.setAttribute('allow', 'publickey-credentials-get; publickey-credentials-create; microphone');
-  f.name = narrow() ? '' : 'beside';   // on a wide screen the canvas's own two buttons stand over its corners
+  DREAM.beside = now;
+  f.name = now ? 'beside' : '';
   f.src = '/api/dream-journal/page';
+  ORBX.dirty = true;   // the round menu button stands in the journal's foot
   $('dreamBody').append(f);   // beside one that is still sealing its last words, if there is one
   $('dreamBody').setAttribute('aria-busy', 'true');
   clearTimeout(DREAM.slow);
@@ -17631,9 +17646,41 @@ function dreamAway() {
   f.id = '';   // the next one is a new one, whatever this one still has to seal
   f.className = 'dream-leaving';
   f.setAttribute('inert', '');
-  try { f.contentWindow.postMessage({ type: 'rouh-dream-lock' }, location.origin); } catch (err) { /* it had not begun */ }
+  dreamSay(f, { type: 'rouh-dream-lock' });
   setTimeout(function () { f.remove(); }, DREAM_LAST);
+  ORBX.dirty = true;
 }
+
+/* One road back. ‹owner›, 31 December 2026: "This navigation is crazy." The journal has one way back on each page, one
+   level up, and the phone's back gesture and Rouh's own arrow go the same way: each level under the list is an entry of
+   the history with the journal's address on it and its level in its state (`dreamAt`). The journal says at which level it
+   is, and the history is brought there; the history moves by the person's hand, and the journal is told to go there. */
+
+function dreamEntry() { return Number((history.state || {}).dreamAt) || 0; }
+
+function dreamLevel(n) {
+  DREAM.at = n;
+  if (DREAM.quiet) return;   // the history is still on its way: brought there when it arrives
+  var here = dreamEntry(), path = location.pathname + location.search;
+  if (location.pathname !== '/dream-journal' || n === here) return;
+  if (n < here) {
+    DREAM.quiet = Date.now();
+    setTimeout(function () { if (DREAM.quiet) { DREAM.quiet = 0; } }, 1200);
+    history.go(n - here);
+    return;
+  }
+  for (var i = here + 1; i <= n; i++) {
+    history.pushState(Object.assign(navStep(path), { dreamAt: i }), '', path);
+    NAV.list[NAV.cur].j = Date.now();   // a step of its own, though the screen is the same: Rouh's arrow stops at it
+  }
+  addrTouch();
+}
+
+window.addEventListener('popstate', function () {
+  if (DREAM.quiet) { DREAM.quiet = 0; if (dreamSeen()) dreamLevel(DREAM.at); return; }
+  var f = /** @type {HTMLIFrameElement | null} */ ($('dreamFrame'));
+  if (f && dreamSeen() && location.pathname === '/dream-journal' && dreamEntry() !== DREAM.at) dreamSay(f, { type: 'rouh-dream-back', at: dreamEntry() });
+});
 
 function dreamOpen() {
   if (ORBX.open) orbExpand(false);
@@ -17652,7 +17699,7 @@ function dreamClose() {
   clearInterval(DREAM.look);
   document.querySelectorAll('.dream-slow').forEach(function (n) { n.remove(); });
   dreamAway();
-  $('dreamView').classList.remove('inside');
+  DREAM.at = 0;
   showLayer(null);
   dreamMark();
 }
@@ -17672,10 +17719,9 @@ window.addEventListener('message', function (e) {
     $('dreamBody').setAttribute('aria-busy', 'false');
     if (!narrow()) f.focus();
   } else if (e.data.word === 'close') dreamClose();
-  else if (e.data.word === 'front' || e.data.word === 'inside') $('dreamView').classList.toggle('inside', e.data.word === 'inside');
+  else if (/^at[0-3]$/.test(e.data.word)) dreamLevel(Number(e.data.word.slice(2)));
   else if (e.data.word === 'signin') location.href = '/login?next=/dream-journal';
 });
-$('dreamClose').addEventListener('click', dreamClose);
 
 /* ------------------------------------------------------------------ birthdays
 

@@ -399,7 +399,7 @@ def _day(given) -> str:
 
 
 def add(who, uid, sealed, day="") -> dict:
-    """Keep one sealed dream. Needs nothing opened; sending the same one twice keeps it once."""
+    """Keep one sealed dream (its picture is `dream_stories.first`). Needs nothing opened; sending the same one twice keeps it once."""
     from rouh.models import Dream
 
     uid, sealed = _sealed(uid, sealed)

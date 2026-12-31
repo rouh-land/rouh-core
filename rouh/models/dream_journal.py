@@ -18,8 +18,10 @@ class DreamJournal(models.Model):
     erase_at = models.FloatField(null=True, blank=True)
     #: The picture style in the owner's own words, or "" for the journal's (`dream_pictures.STYLE`).
     style = models.TextField(blank=True, default="", db_default="")
-    #: Whether an open dream gets its title and picture by itself.
+    #: Not read any more: every dream gets a picture (‹owner›, 31 December 2026).
     auto = models.BooleanField(default=True, db_default=True)
+    #: When its owner was told that a locked dream, too, is read once to draw its picture, or 0.
+    told_at = models.FloatField(default=0, db_default=0)
 
     class Meta:
         db_table = "dream_journal"
@@ -68,10 +70,13 @@ class Dream(models.Model):
     sealed = models.TextField(blank=True, default="", db_default="")
     #: An open one's {date, words, title, emoji}, sealed with this Rouh's own key. Empty for a locked one.
     open = models.TextField(blank=True, default="", db_default="")
-    #: The day of a locked one, which its owner sees in the list with nothing opened. Empty for an open one, whose
-    #: day is with its words, and for one locked before 31 December 2026: the day it was saved stands in for it.
+    #: The day it was dreamt: what the list is ordered by, and what a locked one shows with nothing opened. Empty only
+    #: for one kept before 31 December 2026, until the list is next read (`dream_stories._days`).
     day = models.TextField(blank=True, default="", db_default="")
-    #: Its picture: "" (none), drawing, ready or failed, since when, and why not in words for the page.
+    #: The picture at its head, one of its versions (`DreamPicture`).
+    chosen = models.ForeignKey("DreamPicture", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    #: How the drawing of one stands: "" (never asked), drawing, ready, failed, or none (its owner deleted the last
+    #: one); since when, and why not in words for the page. The picture there already stays until a new one is ready.
     picture = models.TextField(blank=True, default="", db_default="")
     picture_at = models.FloatField(default=0, db_default=0)
     picture_why = models.TextField(blank=True, default="", db_default="")
@@ -85,17 +90,37 @@ class Dream(models.Model):
 
     class Meta:
         db_table = "dream"
-        indexes = [models.Index(fields=["journal", "-id"], name="dream_newest")]
+        indexes = [models.Index(fields=["journal", "-id"], name="dream_newest"),
+                   models.Index(fields=["journal", "-day", "-id"], name="dream_by_day")]
         constraints = [models.UniqueConstraint(fields=["journal", "uid"], name="dream_uid_once")]
 
 
+class DreamPicture(models.Model):
+    """One version of a dream's picture. Every one is kept until its owner deletes it: ‹owner›, 31 December 2026, "When
+    replacing the picture I want to keep the old versions in case I like them better." What it shows and what was asked
+    for are its parts (big, small, ask), sealed the way the dream is; here is only when, how and by what it was drawn."""
+
+    id = models.BigAutoField(primary_key=True)
+    dream = models.ForeignKey(Dream, on_delete=models.CASCADE, related_name="pictures")
+    #: first, change (of another version), scratch (drawn anew) or redraw (a better model came).
+    how = models.TextField(default="first", db_default="first")
+    #: The picture model's name, for the page.
+    by = models.TextField(blank=True, default="", db_default="")
+    made_at = models.FloatField()
+
+    class Meta:
+        db_table = "dream_picture"
+
+
 class DreamPart(models.Model):
-    """Something a dream has: its picture wide or small, a locked one's title and emoji, its chat. Sealed the way
-    the dream is: with this Rouh's key beside an open one, with the journal's beside a locked one."""
+    """Something a dream has: its chat, a locked one's title and emoji; or something a version of its picture has.
+    Sealed the way the dream is: with this Rouh's key beside an open one, with the journal's beside a locked one."""
 
     id = models.BigAutoField(primary_key=True)
     dream = models.ForeignKey(Dream, on_delete=models.CASCADE, related_name="parts")
-    #: big, small, said or talk (`dream_stories.PARTS`).
+    #: The version of the picture it belongs to, or none.
+    picture = models.ForeignKey(DreamPicture, on_delete=models.CASCADE, null=True, blank=True, related_name="parts")
+    #: said or talk; of a picture big, small or ask (`dream_stories.PARTS`, `VERSION`).
     kind = models.TextField()
     body = models.TextField()
     rev = models.IntegerField(default=1)
@@ -103,4 +128,5 @@ class DreamPart(models.Model):
 
     class Meta:
         db_table = "dream_part"
-        constraints = [models.UniqueConstraint(fields=["dream", "kind"], name="dream_part_once")]
+        constraints = [models.UniqueConstraint(fields=["dream", "kind"], condition=models.Q(picture=None), name="dream_part_once"),
+                       models.UniqueConstraint(fields=["picture", "kind"], name="dream_picture_part_once")]

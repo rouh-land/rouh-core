@@ -50,12 +50,16 @@ FAL = "fal"
 #: string as `providerkeys.PICTURES`, never "local", which is the server that answers in words.
 LOCAL_PICTURES = "local_pictures"
 
-PROVIDER_NAMES = {LOCAL_PICTURES: "Your own picture server", OPENAI: "OpenAI", FAL: "fal"}
+#: Pictures on the owner's own ChatGPT plan, drawn by Codex in the worker (`one/codex_draw.py`), for their dreams.
+CHATGPT_PLAN = "chatgpt_plan"
+PLAN_PICTURES = "chatgpt-plan/pictures"
+PROVIDER_NAMES = {LOCAL_PICTURES: "Your own picture server", CHATGPT_PLAN: "Your ChatGPT plan", OPENAI: "OpenAI", FAL: "fal"}
 
 #: What each provider is, for the page.
 PROVIDER_SAID = {
     LOCAL_PICTURES: "Pictures drawn on your own hardware, such as FLUX 3 Image Klein, at no cost each. "
                     "Its address goes under Providers, above.",
+    CHATGPT_PLAN: "ChatGPT's own pictures, on the plan Codex is signed in with, at no cost more.",
     OPENAI: "OpenAI's own picture models, with this server's OpenAI key.",
     FAL: "One key for many companies' picture and video models: GPT Image, Nano Banana, FLUX, "
          "Kling and Veo. You pay fal per picture or per second of video.",
@@ -83,6 +87,8 @@ class MediaModel:
     masks: bool = False
     #: Whether it speaks: a video with dialogue and sound.
     sound: bool = False
+    #: The only roles it is offered for, when it is not for every one of its kind.
+    only: tuple = ()
 
     @property
     def provider_name(self) -> str:
@@ -129,6 +135,11 @@ FAL_MODELS = [
 ]
 
 
+PLAN_MODELS = (
+    MediaModel(PLAN_PICTURES, IMAGE, CHATGPT_PLAN, "ChatGPT", "On your ChatGPT plan: nothing more to pay", only=("dream_picture",)),
+)
+
+
 def _local_pictures(org_id: str | None = None) -> list[MediaModel]:
     """The models a picture server of the organisation's own offers, once its address is saved."""
     try:
@@ -145,7 +156,7 @@ def _local_pictures(org_id: str | None = None) -> list[MediaModel]:
 
 def catalogue(org_id: str | None = None) -> list[MediaModel]:
     """Every media model there is to pick: your own picture server's, then OpenAI's own, then fal's."""
-    return _local_pictures(org_id) + _openai_pictures() + _fal_pictures() + list(FAL_MODELS)
+    return _local_pictures(org_id) + list(PLAN_MODELS) + _openai_pictures() + _fal_pictures() + list(FAL_MODELS)
 
 
 def model(model_id: str, org_id: str | None = None) -> MediaModel | None:
@@ -164,8 +175,8 @@ class Role:
     defaults: tuple = field(default_factory=tuple)
     #: Whether it starts from pictures handed in, so only a model that edits fits.
     edits: bool = False
-    #: Whether only a server of the person's own draws it unless they pick another model by hand: nothing is
-    #: ever paid for it by itself.
+    #: Whether nothing is ever paid for it by itself: a plan the owner has already or a server of their own draws it,
+    #: and another model only when it was picked by hand. And whether the one picked is the only one ever asked.
     free: bool = False
 
 
@@ -180,8 +191,9 @@ ROLES = (
          edits=True),
     # The dream journal (`rouh/dream_pictures.py`): a picture for every dream, so never a paid one by itself.
     Role("dream_picture", IMAGE, "Dream pictures",
-         "The heading picture of each dream in the dream journal. Drawn on your own picture server, at no cost; "
-         "another model draws them only if you pick it here.", free=True),
+         "The heading picture of each dream in the dream journal. Drawn on your ChatGPT plan or your own picture "
+         "server, at no cost more; a paid model draws them only if you pick it. The one picked is the only one asked.",
+         (PLAN_PICTURES,), edits=True, free=True),
     Role("video_quick", VIDEO, "Quick video clips",
          "A short clip from words or a picture, when it does not need to talk.",
          ("fal/kling-4-flash", "fal/kling-4")),
@@ -201,6 +213,10 @@ def ready(provider: str, org_id: str | None = None, cfg=None) -> bool:
     from . import providerkeys
 
     try:
+        if provider == CHATGPT_PLAN:
+            from . import codex_plan
+
+            return codex_plan.on() is True and codex_plan.here(org_id)
         return providerkeys.has(provider, org_id, cfg)
     except Exception:                      # noqa: BLE001 - no key read is no key
         log.debug("whether %s can be asked could not be read", provider, exc_info=True)
@@ -225,6 +241,8 @@ def why_not(provider: str) -> str:
         return "This server has no OpenAI key."
     if provider == FAL:
         return "There is no fal key: add one under Pictures and video on the Models page."
+    if provider == CHATGPT_PLAN:
+        return "Codex is not signed in with a ChatGPT plan here: that is done under Connections."
     if provider == LOCAL_PICTURES:
         return "No picture server of your own is set up: add its address under Providers on the Models page."
     return f"{PROVIDER_NAMES.get(provider, provider)} is not set up here."
@@ -242,7 +260,7 @@ def askable(m: MediaModel, org_id=None, cfg=None, readies: dict | None = None) -
 
 
 def fits(role: Role, m: MediaModel) -> bool:
-    return m.kind == role.kind and (m.edits or not role.edits)
+    return m.kind == role.kind and (m.edits or not role.edits) and (not m.only or role.id in m.only)
 
 
 def options(role_id: str, org_id: str | None = None) -> list[MediaModel]:
@@ -272,13 +290,16 @@ def _pick(role: Role, picked: str, org_id, cfg) -> tuple[MediaModel | None, bool
     first = model(picked, org_id) if picked else None
     if first is not None and fits(role, first) and can(first):
         return first, True
+    if role.free:
+        # A dream goes where its owner said and nowhere else: a pick that cannot be asked is said, never stood in for.
+        first = None if picked else next((m for m in [model(i, org_id) for i in role.defaults] + _local_pictures(org_id)
+                                          if m is not None and fits(role, m) and can(m)), None)
+        return first, False
     # A picture server of the person's own comes before every default once it is saved: setting
     # it up is saying where pictures are to be drawn (Petar, 5 December 2026).
     for m in _local_pictures(org_id):
         if fits(role, m) and can(m):
             return m, False
-    if role.free:
-        return None, False
     for one in role.defaults:
         m = model(one)
         if m is not None and fits(role, m) and can(m):
@@ -299,8 +320,8 @@ def why_none(role_id: str, org_id: str | None = None, cfg=None) -> str:
     """Why a role has nothing to ask, in words, with what to do about it."""
     role = BY_ID[role_id]
     if role.free:
-        return (f"{role.name} are drawn on a picture server of your own, and there is none. Add its address under "
-                "Providers on the Models page, or pick another model here.")
+        return (f"{role.name} are drawn on your ChatGPT plan, once Codex is signed in with it, or on a picture server of your own. "
+                "There is neither, or the one picked cannot be asked now. Pick another model here.")
     if role.kind == VIDEO and not fal_there() and ready(FAL, org_id, cfg):
         return "This Rouh cannot make video yet: that comes with Rouh's video update."
     providers = []

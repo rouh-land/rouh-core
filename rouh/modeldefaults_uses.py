@@ -203,11 +203,17 @@ USES: tuple[Use, ...] = (
     # ‹owner›, 31 December 2026: the dream journal's picture and its exploring chat (`rouh/dream_pictures.py`,
     # `rouh/dream_talk.py`). Private: only Claude on this Rouh's own plan, and no word of it is written down.
     Use("dream_read", "Pages", "Dream journal: the picture's scene",
-        "Reads one dream and picks its emoji, a title if you wrote none, and the one moment its picture shows. "
+        "Reads one dream and picks its emoji, a title if you wrote none, and plans its picture: the one moment, who is in it and what they feel. "
         "Nothing it reads or answers is written down.",
         needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
         only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
         purposes=("dream_read",)),
+    Use("dream_look", "Pages", "Dream journal: a look at the picture",
+        "Looks at a dream's picture before you do, and has it mended when it has too many heads, too few people or the "
+        "wrong faces. Nothing it sees or answers is written down.",
+        needs="You are told who reads a dream, so only Claude may, on your own Claude plan.",
+        only=ANTHROPIC, needs_key=False, subscription=True, claude_code_on_plan=True, plan_only=True, private=True,
+        purposes=("dream_look",)),
     Use("dream_talk", "Pages", "Dream journal: exploring a dream",
         "Asks one short question at a time about a dream you chose to explore, and writes the conclusion from what "
         "you said. Nothing it reads or answers is written down.",
