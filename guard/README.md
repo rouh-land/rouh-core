@@ -231,7 +231,7 @@ The page sends the file again by itself once Rouh is back, whichever core answer
 
 ## Core 1.4.1: what base 1.0.33 left out (31 December 2026)
 
-Base 1.0.33 (core 1.4.0) was released with the evolving screen and the recovery fix for photos alone, which is what the owner had said yes to.
+Base 1.0.33 (core 1.4.0) was published on 31 December 2026, 19:52 Sofia time, with the evolving screen and the recovery fix for photos alone, which is what the owner had said yes to.
 The update step's and the catch-up's reading of urgent releases (written as 1.3.2) and the key proxy's higher limit on open files are in main, and reach a Rouh with the next level after it.
 
 ## Core 1.4.2: the evolving screen says what is coming, and from which chat (31 December 2026)
