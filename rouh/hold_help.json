@@ -32715,32 +32715,6 @@
    "area": "chat",
    "where": "under a plan with two or more street addresses"
   },
-  "n87-when": {
-   "at": [
-    ".apt-when"
-   ],
-   "name": "When do I start?",
-   "say": "Asks when you want to be ready, then takes away the time the steps say they need and tells you when to start.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Know when to start so it is ready in time",
-   "area": "chat",
-   "where": "under numbered steps that say how long each takes"
-  },
-  "n87-time": {
-   "at": [
-    ".apt-time"
-   ],
-   "name": "Ready at",
-   "say": "Change it to when you want to sit down, leave or be done. The time to start, written beside it, moves by as much.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Change the time you want to be ready",
-   "area": "chat",
-   "where": "under numbered steps, after When do I start?"
-  },
   "n87-until": {
    "at": [
     ".hou-until_typed-go"

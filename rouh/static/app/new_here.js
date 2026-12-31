@@ -14153,7 +14153,7 @@ if (['desk_first', 'steps_send', 'phone_here'].some(aptOn) && $('settingsView'))
   [400, 1500, 4000].forEach(function (ms) { window.setTimeout(look, ms); });
 }());
 
-/* --- answers: left_out, over_budget, slots_clash, sample_said, card_save, route_map, ready_by --- */
+/* --- answers: left_out, over_budget, slots_clash, sample_said, card_save, route_map --- */
 
 /** A line under an answer that says what the page noticed, with a press that writes to Rouh.
  * @param {Element} turn @param {string} name @param {string} says @param {string} press @param {string} words */
@@ -14181,7 +14181,7 @@ function aptLines(bodies) {
   var out = [];
   bodies.forEach(function (body) {
     var c = /** @type {Element} */ (body.cloneNode(true));
-    c.querySelectorAll('pre, code, .code-box, button, .act, .ctl, .smo-yours, .smo-saved, .exa-check, .fai-line, .tap-choices, .cites, sup, svg, .sources-list, .card-head, .tool, .apt-ready').forEach(function (x) { x.remove(); });
+    c.querySelectorAll('pre, code, .code-box, button, .act, .ctl, .smo-yours, .smo-saved, .exa-check, .fai-line, .tap-choices, .cites, sup, svg, .sources-list, .card-head, .tool').forEach(function (x) { x.remove(); });
     c.querySelectorAll('br').forEach(function (b) { b.replaceWith('\n'); });
     c.querySelectorAll('td, th').forEach(function (b) { b.append(' \u2002 '); });
     c.querySelectorAll('p, li, tr, h1, h2, h3, h4, h5, h6, ul, ol, table, blockquote, div').forEach(function (b) { b.before('\n'); b.append('\n'); });
@@ -14383,70 +14383,10 @@ function aptPlaces(lines) {
   return out;
 }
 
-/** How long numbered steps take together, in minutes, and whether each of them says; or null. @param {Element} body @param {string[]} lines */
-function aptTakes(body, lines) {
-  var said = 0, sum = 0, timed = 0, steps = 0;
-  /** @param {string} words */
-  var read = function (words) {
-    var all = 0, m;
-    HOU_LONG.lastIndex = 0;
-    while ((m = HOU_LONG.exec(words))) {
-      var before = words.slice(0, m.index), after = words.slice(m.index + m[0].length);
-      if (/(?:\b(?:every|ago|per|last|within|in|after|serves|up to)|на всеки)\s*:?\s*$/i.test(before) || /^\s*(?:ago|away|later|per|each way|before|early|late)\b/i.test(after)) continue;
-      all += /^(?:h|час)/i.test(m[2]) ? Number(m[1]) * 60 + Number(m[3] || 0) : /^(?:m|мин)/i.test(m[2]) ? Number(m[1]) : Number(m[1]) / 60;
-    }
-    return all;
-  };
-  body.querySelectorAll('ol').forEach(function (ol) {
-    if (ol.closest('.sources-list, blockquote') || ol.parentElement && ol.parentElement.closest('ol') || ol.children.length < 3) return;
-    Array.prototype.forEach.call(ol.children, function (/** @type {Element} */ li) {
-      var is = read(exaWords(li));
-      steps++;
-      if (is) { sum += is; timed++; }
-    });
-  });
-  if (timed < 2) return null;
-  lines.forEach(function (l) { if (/\b(?:total(?: time)?|takes (?:about |around )?)\b|общо/i.test(l) && !said) said = read(l.replace(/^.*?\b(?:total(?: time)?|takes)\b/i, '')); });
-  var whole = Math.round(Math.max(said, sum));
-  return whole >= 10 && whole <= 24 * 60 ? { mins: whole, all: said > 0 || timed === steps } : null;
-}
-
 /** @param {number} mins */
 function aptLong(mins) {
   var h = Math.floor(mins / 60), m = Math.round(mins % 60);
   return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m || !h ? m + ' min' : '');
-}
-
-/** When to start, asked and said in place. @param {Element} at @param {{mins: number, all: boolean}} is */
-function aptReady(at, is) {
-  var takes = is.mins;
-  var box = el('div', 'apt-ready'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small apt-when', 'When do I start?'));
-  b.type = 'button';
-  b.addEventListener('click', function () {
-    var label = el('label', null, 'Ready at'), time = /** @type {HTMLInputElement} */ (el('input', 'apt-time')), out = el('p');
-    time.type = 'time';
-    var next = new Date(Date.now() + takes * 60000 + 3600000);
-    time.value = String(next.getHours()).padStart(2, '0') + ':00';
-    out.setAttribute('role', 'status');
-    var say = function () {
-      var m = /^(\d\d):(\d\d)/.exec(time.value);
-      if (!m) { out.textContent = ''; return; }
-      var at = Number(m[1]) * 60 + Number(m[2]) - takes, day = at < 0;
-      at = (at + 2880) % 1440;
-      var shown = new Date(2000, 0, 1, 0, at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-      out.textContent = '';
-      out.append('Start at ', el('strong', null, shown), (day ? ' the day before' : '') + '. The steps take ' + aptLong(takes) + (is.all ? '.' : '; allow more for those with no time.'));
-    };
-    time.addEventListener('input', say);
-    label.appendChild(time);
-    box.textContent = '';
-    box.append(label, out);
-    say();
-    time.focus();
-    aptUsed('ready_by', 'asked', '');
-  });
-  box.appendChild(b);
-  at.after(box);
 }
 
 /** The row under an answer that holds what can be taken out of it. @param {Element} body */
@@ -14499,10 +14439,6 @@ function aptDress() {
         way.addEventListener('click', function () { aptUsed('route_map', 'opened', String(some.length)); });
         aptOut(body).appendChild(way);
       }
-    }
-    if (aptOn('ready_by') && !turn.querySelector('.apt-ready') && !/\b(?:each day|daily|every day|per week|a week|weekly|days?)\b/i.test(asked)) {
-      var takes = aptTakes(body, lines);
-      if (takes) aptReady(body, takes);
     }
     var next = turn.nextElementSibling;
     while (next && !next.classList.contains('user')) next = next.nextElementSibling;
