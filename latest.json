@@ -4,12 +4,12 @@
   "stopped": "",
   "said": "",
   "reached": "Rouh's own check (rouh doctor)",
-  "install_seconds": 115,
-  "reply_seconds": 173,
-  "reply": "578",
-  "enter_pressed": 1,
-  "cost_usd": 0.068238,
-  "month_usd": 2.117562,
+  "install_seconds": 145,
+  "reply_seconds": 210,
+  "reply": "545",
+  "enter_pressed": 2,
+  "cost_usd": 0.070537,
+  "month_usd": 2.188099,
   "model_calls": [
     {
       "purpose": "key_check_anthropic",
@@ -26,8 +26,8 @@
       "status": "ok",
       "http_status": 200,
       "read": 197,
-      "wrote": 10,
-      "usd": 0.000247
+      "wrote": 11,
+      "usd": 0.000252
     },
     {
       "purpose": "synapse_message_seeds",
@@ -71,24 +71,24 @@
       "status": "ok",
       "http_status": 200,
       "read": 4043,
-      "wrote": 566,
-      "usd": 0.006873
+      "wrote": 446,
+      "usd": 0.006273
+    },
+    {
+      "purpose": "brief_world",
+      "model": "claude-haiku-4-5",
+      "status": "ok",
+      "http_status": 200,
+      "read": 1411,
+      "wrote": 293,
+      "usd": 0.002876
     },
     {
       "purpose": "synapse_embed_xray",
       "model": "voyage-4-nano",
       "status": "ok",
       "http_status": 200,
-      "read": 62,
-      "wrote": 0,
-      "usd": 0
-    },
-    {
-      "purpose": "synapse_embed_passages",
-      "model": "voyage-4-nano",
-      "status": "ok",
-      "http_status": 200,
-      "read": 11,
+      "read": 59,
       "wrote": 0,
       "usd": 0
     },
@@ -97,8 +97,8 @@
       "model": "claude-haiku-4-5",
       "status": "ok",
       "http_status": 200,
-      "read": 331,
-      "wrote": 26,
+      "read": 326,
+      "wrote": 27,
       "usd": 0.000461
     },
     {
@@ -106,18 +106,18 @@
       "model": "claude-haiku-4-5-20251001",
       "status": "ok",
       "http_status": 200,
-      "read": 47287,
-      "wrote": 60,
-      "usd": 0.05940625
+      "read": 47293,
+      "wrote": 62,
+      "usd": 0.05942375
     }
   ],
   "broken_on_purpose": "",
-  "seconds": 203,
+  "seconds": 237,
   "steps": [
     {
       "name": "Start the installer",
       "ok": true,
-      "seconds": 1
+      "seconds": 2
     },
     {
       "name": "Check the server",
@@ -137,7 +137,7 @@
     {
       "name": "Install Docker",
       "ok": true,
-      "seconds": 23
+      "seconds": 32
     },
     {
       "name": "Get the updater",
@@ -152,12 +152,12 @@
     {
       "name": "Download and start Rouh",
       "ok": true,
-      "seconds": 80
+      "seconds": 101
     },
     {
       "name": "Setup opens",
       "ok": true,
-      "seconds": 4
+      "seconds": 5
     },
     {
       "name": "Setup, first question",
@@ -172,7 +172,7 @@
     {
       "name": "The first page, in a browser",
       "ok": true,
-      "seconds": 11
+      "seconds": 14
     },
     {
       "name": "Your details are taken",
@@ -182,7 +182,7 @@
     {
       "name": "The emailed code",
       "ok": true,
-      "seconds": 8
+      "seconds": 11
     },
     {
       "name": "The account and the birth",
@@ -192,7 +192,7 @@
     {
       "name": "The AI key",
       "ok": true,
-      "seconds": 5
+      "seconds": 6
     },
     {
       "name": "The question about a plan",
@@ -207,7 +207,7 @@
     {
       "name": "The first AI reply",
       "ok": true,
-      "seconds": 24
+      "seconds": 28
     },
     {
       "name": "Rouh's own check (rouh doctor)",
@@ -219,11 +219,11 @@
   "installer": "rouh.land's own install.sh",
   "base": "1.0.32",
   "release": "20261229224848",
-  "commit": "56a81d0e5c",
+  "commit": "efbef762e0",
   "v": 1,
   "result": "success",
-  "why": "Rouh 1.37.8 came out",
-  "at": "2026-12-31T02:00:31Z",
+  "why": "nightly",
+  "at": "2026-12-31T08:40:20Z",
   "os": "Ubuntu 24.04",
-  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52882148319"
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/52931930869"
 }
