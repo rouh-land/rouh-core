@@ -116,7 +116,7 @@ function chatRun(chatId) {
   if (!chatId) return best;
   for (var k in taskRecs) {
     var rec = taskRecs[k];
-    if (rec && rec.chat === chatId && !runStopped(rec) && String(rec.created_at || '') >= at) {
+    if (rec && rec.chat === chatId && !runStopped(rec) && !handGone(k) && String(rec.created_at || '') >= at) {
       best = k; at = String(rec.created_at || '');
     }
   }
@@ -164,7 +164,7 @@ function chatNewest(chatId) {
   if (!chatId) return best;
   for (var k in taskRecs) {
     var rec = taskRecs[k];
-    if (rec && rec.chat === chatId && String(rec.created_at || '') >= at) { best = k; at = String(rec.created_at || ''); }
+    if (rec && rec.chat === chatId && !handGone(k) && String(rec.created_at || '') >= at) { best = k; at = String(rec.created_at || ''); }
   }
   return best;
 }
@@ -191,6 +191,8 @@ function chatNewest(chatId) {
    Rouh's own reading, and `python -m rouh.active_runs` holds the two to the same cases before a change goes live. */
 
 var KEPT_DAYS = 3;
+/** How many of a chat's runs that left its rows its menu lists, the newest. */
+var OFF_MOST = 20;
 /** `at`: when this page saw each run stop, 0 for one that had stopped before it opened.
     @type {{input: number, at: Record<string, number>, going: Record<string, boolean>}} */
 var READ = { input: 0, at: Object.create(null), going: Object.create(null) };
@@ -209,11 +211,31 @@ function runsCurrent(runs, now) {
   });
 }
 
+/** Whether a run stands, once his own word on it is heard (`by_hand` on its row, rouh/active_hand.py): what he took
+    out with its × stays out, what he put back stays, and one that stopped after he took it out is back only when it
+    did not simply finish. `by_hand` in rouh/active_runs.py is the same, and its check holds the two together.
+    @param {string} word @param {string} how @param {boolean} again @param {boolean} stands */
+function handStands(word, how, again, stands) {
+  if (word === 'out') return false;
+  if (word === 'asked') return stands && how !== 'finished';
+  return stands || (word === 'back' && !again);
+}
+
+/** Whether he took this run out by hand, so it says nothing of its chat here any more. @param {string} id */
+function handGone(id) {
+  var word = (taskRecs[id] || {}).by_hand, card = word === 'asked' ? runCard(id) : null;
+  return word === 'out' || (!!card && card.how === 'finished');
+}
+
 /** The runs of a chat that are current, in the order they were started. @param {string} chatId */
-function chatCurrent(chatId) {
-  /** @type {{id: string, how: string, read: boolean, again: boolean, outdated: boolean, start: number, stop: number}[]} */
-  var all = [];
-  if (!chatId) return all;
+function chatCurrent(chatId) { return chatRuns(chatId).stand; }
+
+/** Every run of a chat: those that stand here, and those that do not though they could be put back.
+    @param {string} chatId */
+function chatRuns(chatId) {
+  /** @typedef {{id: string, how: string, read: boolean, again: boolean, outdated: boolean, start: number, stop: number}} ChatRun */
+  var all = /** @type {ChatRun[]} */ ([]), out = { stand: all, off: all };
+  if (!chatId) return out;
   for (var k in taskRecs) {
     var rec = taskRecs[k];
     if (!rec || rec.chat !== chatId) continue;
@@ -223,7 +245,11 @@ function chatCurrent(chatId) {
                start: Date.parse(rec.created_at || '') || 0,
                stop: over ? Date.parse(rec.finished_at || rec.updated_at || '') || Date.now() : 0 });
   }
-  return runsCurrent(all, Date.now()).sort(function (a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); });
+  all.sort(function (a, b) { return a.start - b.start || (a.id < b.id ? -1 : 1); });
+  var ruled = runsCurrent(all, Date.now());
+  out.stand = all.filter(function (r) { return handStands(taskRecs[r.id].by_hand || '', r.how, r.again, ruled.indexOf(r) >= 0); });
+  out.off = all.filter(function (r) { return !r.again && out.stand.indexOf(r) < 0; });
+  return out;
 }
 
 /** The chat whose messages are on this screen, "" for none, and none while the phone's menu lies over it. */
@@ -1027,14 +1053,34 @@ function runRows(now, chat) {
     // In words too: a phone has no hover, and dashes alone left a tester guessing (trial 3218).
     var text = el('span', 'crr-run-text'), said = lineOf(n).said;
     text.appendChild(el('span', 'crr-run-name', n.title));
-    text.appendChild(el('span', 'crr-run-said', said.charAt(0).toUpperCase() + said.slice(1)));
+    var words = el('span', 'crr-run-said', said.charAt(0).toUpperCase() + said.slice(1));
+    // In the clearer look the bar stands before its words, and its old place is the ×'s.
+    if (CLEAR) words.prepend(stageLine(n));
+    text.appendChild(words);
     a.appendChild(text);
     if (n.needs) a.appendChild(turnDot(n.stopped ? 'stopped' : 'your turn'));
-    a.appendChild(stageLine(n));
+    if (!CLEAR) a.appendChild(stageLine(n));
     li.appendChild(a);
+    if (CLEAR) {
+      li.className = 'crr-run-row';
+      li.setAttribute('data-run', n.run);
+      li.appendChild(offButton('offrun', n.title));
+    }
     ul.appendChild(li);
   });
   return ul;
+}
+
+/** The × of a row in an opened group: out of the group in one press, with Undo in the note. Petar, 31 December 2026:
+    "I should be able to have an x on each run to basically get rid of it from the group".
+    @param {string} act @param {string} title */
+function offButton(act, title) {
+  var b = el('button', 'crr-x');
+  b.type = 'button';
+  b.setAttribute('data-act', act);
+  b.setAttribute('aria-label', 'Take ' + bareTitle(title) + ' out of the group');
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  return b;
 }
 
 /** Each thing in a slot on a line of its own, with a chat's current runs by name under it: in the menu's list
@@ -1069,7 +1115,15 @@ function thingRows(now, beside, at) {
       text.appendChild(el('span', 'crr-run-said', said.charAt(0).toUpperCase() + said.slice(1)));
       go.appendChild(text);
     } else go.appendChild(name);
-    if (!runs.length && !still) go.appendChild(stageLine(x.now));
+    if (!runs.length && !still) {
+      if (CLEAR) {
+        // Under its picture, as the group's own bars are under the group's.
+        var stand = el('span', 'crr-sub-stand');
+        face.before(stand);
+        stand.appendChild(face);
+        stand.appendChild(stageLine(x.now));
+      } else go.appendChild(stageLine(x.now));
+    }
     if (at && at.kind === x.it.kind && at.ref === x.it.ref) { sub.classList.add('here'); go.setAttribute('aria-current', 'page'); }
     sub.appendChild(go);
     // The only thing in its slot has the slot's own dots, right beside it on the bar.
@@ -1082,6 +1136,8 @@ function thingRows(now, beside, at) {
       more.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
       sub.appendChild(more);
     }
+    // The only thing in a group is the group: it leaves with the group's own Done or Drop.
+    if (CLEAR && now.items.length > 1) sub.appendChild(offButton('offsub', x.now.title));
     subs.appendChild(sub);
     if (runs.length) subs.appendChild(runRows(x.now, x.it.ref));
   });
@@ -2072,12 +2128,15 @@ function going(box, pressed, words) {
 /* ------------------------------------------------------------ a slot's menu */
 
 /** @param {any} slot @param {HTMLElement} anchor @param {any} [thing] one thing in the slot */
-function menuOpen(slot, anchor, thing) {
+/** @param {any} slot @param {HTMLElement} anchor @param {any} [thing] one thing in it @param {boolean} [list] the runs
+    of that chat that are not among its rows, each to be put back, in place of what can be done */
+function menuOpen(slot, anchor, thing, list) {
   var menu = $('crMenu');
   if (!menu || !slot) return;
   ROOM.menuFor = slot.id;
   ROOM.menuItem = thing ? thing.id : 0;
   menu.textContent = '';
+  menu.classList.toggle('crr-off', !!list);
   // Each with its icon, as on every other menu of three dots (`menu.js`): Petar, 13 December
   // 2026, "I would love it if there were icons in the context menu".
   function item(label, act, icon, danger) {
@@ -2085,20 +2144,36 @@ function menuOpen(slot, anchor, thing) {
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.setAttribute('data-act', act);
-    b.setAttribute('data-icon', icon);
+    if (icon) b.setAttribute('data-icon', icon);
     menu.appendChild(b);
     return b;
   }
-  if (thing) {
+  /** The way back for the runs of a chat that are not among its rows. @param {{kind: string, ref: string}} it */
+  function offItem(it) {
+    var n = CLEAR && it.kind === 'chat' ? chatRuns(it.ref).off.length : 0;
+    if (n) item('Jobs taken out (' + n + ')', 'offlist', 'history');
+  }
+  if (list) {
+    var chat = thing || slot.items[0];
+    menu.appendChild(el('p', 'crr-off-head', 'Press a job to put it back'));
+    chatRuns(chat.ref).off.reverse().slice(0, OFF_MOST).forEach(function (r) {
+      var rec = taskRecs[r.id], b = item('', 'offback', ''), text = el('span', 'crr-run-text', bareTitle(rec.title || 'A run'));
+      b.setAttribute('data-run', r.id);
+      b.appendChild(text);
+      text.appendChild(el('span', 'crr-run-said', rec.outdated || lineOf(runLineNow(r)).said + (r.stop ? ' ' + when(r.stop / 1000) : '')));
+    });
+  } else if (thing) {
     // One thing in the slot, from its own dots under the slot's chevron.
     item('Take out of this group', 'remove', 'takeout');
     item('Move to another group', 'moveitem', 'move');
+    offItem(thing);
   } else {
     // Petar, 13 December 2026: "Edit", and no "Take out ..." for each thing here: they are under
     // the slot's chevron, each with its own dots.
     // No Move up or Move down: Petar, 13 December 2026, "Remove "move up and down" those are
     // draggable" - a slot is moved by dragging it, or by keyboard on its row.
     item('Rename or edit', 'edit', 'edit');
+    if ((slot.items || []).length === 1) offItem(slot.items[0]);
     menu.appendChild(el('hr', 'menu-rule'));
     item('Done', 'done', 'done');
     item('Drop', 'dropped', 'dropped', true);
@@ -2144,12 +2219,17 @@ function menuClose(refocus) {
   ROOM.menuAnchor = null;
 }
 
-function menuAct(act, itemId) {
+function menuAct(act, itemId, run) {
   var slot = slotById(ROOM.menuFor);
   var thingId = ROOM.menuItem;
+  if (act === 'offlist' && slot && ROOM.menuAnchor) {
+    menuOpen(slot, ROOM.menuAnchor, (slot.items || []).filter(function (it) { return it.id === thingId; })[0], true);
+    return;
+  }
   menuClose(false);
   if (!slot) return;
   if (act === 'edit') { editOpen(slot); return; }
+  if (act === 'offback' && run) { runHand(run, 'back'); return; }
   var thing = (slot.items || []).filter(function (it) { return it.id === thingId; })[0];
   if (act === 'remove' && thing) { takeOutOne(slot, thing); return; }
   if (act === 'moveitem' && thing) {
@@ -2159,6 +2239,28 @@ function menuAct(act, itemId) {
     return;
   }
   if (act === 'done' || act === 'dropped') takeOut(slot, act);
+}
+
+/** One run of a chat out of its rows with its ×, or back among them, on the screen at once. It goes on working, and
+    stays in its chat and in the list of runs. @param {string} id @param {string} to out or back */
+function runHand(id, to) {
+  var rec = taskRecs[id];
+  if (!rec) return;
+  var was = rec.by_hand || '', title = bareTitle(rec.title || 'A run');
+  function set(/** @type {string} */ word) {
+    rec.by_hand = word;
+    ROOM.sig = '';
+    draw();
+    return post({ do: 'run', run: id, to: word }).catch(function (err) { rec.by_hand = was; ROOM.sig = ''; draw(); toast(err.message); throw err; });
+  }
+  set(to).then(function () {
+    // Back in its rows it has its × again, so only taking out needs an Undo; and the note says the way back for
+    // whoever is slower than the note (trial 4714: "nothing here says where it went or how to get it back").
+    if (to === 'back') { toast(title + ' is back.'); return; }
+    toast(title + ' is out. To bring it back later: the three dots, then Jobs taken out.', function () {
+      set(was).then(function () { toast(title + ' is back.'); }, function () {});
+    });
+  }, function () {});
 }
 
 /* One thing out of a slot: it leaves the Control room, and the toast says so, with Undo, which
@@ -2524,6 +2626,20 @@ function slotOf(node) {
       goToAddress(/** @type {HTMLAnchorElement} */ (act).getAttribute('href') || '');
       sidebarDone();
     }
+    else if (what === 'offrun' || what === 'offsub') {
+      var row = /** @type {HTMLElement} */ (act.closest('[data-run], [data-item]')), keys = !e.detail;
+      var all = /** @type {HTMLElement} */ (e.currentTarget), nth = Array.prototype.indexOf.call(all.querySelectorAll('.crr-x'), act);
+      if (what === 'offrun') runHand(row.getAttribute('data-run') || '', 'out');
+      else {
+        var gone = (slot.items || []).filter(function (it) { return String(it.id) === row.getAttribute('data-item'); })[0];
+        if (gone) takeOutOne(slot, gone);
+      }
+      // With the keys, the next row's × is under the finger, so several go one after another.
+      if (keys) window.setTimeout(function () {
+        var left = /** @type {NodeListOf<HTMLElement>} */ (all.querySelectorAll('.crr-x'));
+        if (left.length && !all.contains(document.activeElement)) left[Math.min(nth, left.length - 1)].focus();
+      }, what === 'offrun' ? 0 : 400);
+    }
     else if (what === 'open') openSlot(slot);
     else if (what === 'fold') foldToggle(slot.id);
     // A key's press is a click with no count (`detail`).
@@ -2640,7 +2756,7 @@ function slotOf(node) {
     document.addEventListener('pointerdown', function (e) {
       if (!ROOM.listed) return;
       var on = /** @type {Node} */ (e.target), menu = $('crMenu');
-      if ([listBox(), listTile(), menu].some(function (n) { return !!n && n.contains(on); })) return;
+      if ([listBox(), listTile(), menu, $('crToast')].some(function (n) { return !!n && n.contains(on); })) return;
       listClose();
     }, true);
     // A press inside the page beside the chat is that frame's, and all this page hears of it is losing the focus.
@@ -2708,7 +2824,7 @@ function slotOf(node) {
   if (menu) {
     menu.addEventListener('click', function (e) {
       var b = /** @type {HTMLElement} */ (e.target).closest('[data-act]');
-      if (b) menuAct(b.getAttribute('data-act') || '', b.getAttribute('data-item'));
+      if (b) menuAct(b.getAttribute('data-act') || '', b.getAttribute('data-item'), b.getAttribute('data-run') || '');
     });
     menu.addEventListener('keydown', function (e) {
       var items = Array.prototype.slice.call(menu.querySelectorAll('.menu-item'));

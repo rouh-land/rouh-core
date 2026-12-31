@@ -15538,7 +15538,7 @@
     ".crr-runs .crr-run"
    ],
    "name": "A run of this chat",
-   "say": "One run this chat started: working, asking you, finished or stopped. Press it to open that run. A finished one stays for three days, also after you have seen it. It leaves sooner when a newer run, or what you said since, took its place. It is never deleted: it stays in its chat and in the list of runs.",
+   "say": "One run this chat started: working, asking you, finished or stopped. Press it to open that run. A finished one stays for three days, also after you have seen it. It leaves sooner when a newer run, or what you said since, took its place, or when you press its ×. It is never deleted: it stays in its chat and in the list of runs.",
    "guide": [
     "active#Slots"
    ],
@@ -15546,7 +15546,39 @@
    "where": "under a chat in Active",
    "own_name": true,
    "first": {
-    "say": "One run this chat started: working, asking you, finished or stopped. Press it to open that run. A finished one stays for three days, also after you have seen it. It leaves sooner when a newer run, or what you said since, took its place. It is never deleted: it stays in its chat and in the list of runs."
+    "say": "One run this chat started: working, asking you, finished or stopped. Press it to open that run. A finished one stays for three days, also after you have seen it. It leaves sooner when a newer run, or what you said since, took its place, or when you press its ×. It is never deleted: it stays in its chat and in the list of runs."
+   }
+  },
+  "b2-crr-offrun": {
+   "at": [
+    ".crr-run-row > .crr-x"
+   ],
+   "name": "Take this run out",
+   "say": "Takes this one run out of the group, at once. Nothing is stopped or deleted: it stays in its chat and in the list of runs. If it is still working and then fails or asks you something, it comes back. Undo is in the note, and later the chat's three dots have it under Jobs taken out.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "beside a run in an opened Active group",
+   "own_name": true,
+   "first": {
+    "say": "Takes this one run out of the group, at once. Nothing is stopped or deleted: it stays in its chat and in the list of runs. If it is still working and then fails or asks you something, it comes back. Undo is in the note, and later the chat's three dots have it under Jobs taken out."
+   }
+  },
+  "b2-crr-offsub": {
+   "at": [
+    ".crr-sub > .crr-x"
+   ],
+   "name": "Take this out of the group",
+   "say": "Takes this one chat, task or run out of the group, at once. Nothing is stopped or deleted. If it is still working and then fails or asks you something, it comes back. Undo is in the note.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "beside a thing in an opened Active group that holds several",
+   "own_name": true,
+   "first": {
+    "say": "Takes this one chat, task or run out of the group, at once. Nothing is stopped or deleted. If it is still working and then fails or asks you something, it comes back. Undo is in the note."
    }
   },
   "b2-crr-sub-dots": {

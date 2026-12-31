@@ -70,7 +70,8 @@ def _run(row) -> Run:
                seen_at=row["seen_at"] or 0.0, summary=row.get("summary") or "",
                kind=row.get("kind") or "", model=row.get("model") or "",
                actual_model=row.get("actual_model") or "",
-               read_at=row.get("read_at") or 0.0, outdated=row.get("outdated") or "")
+               read_at=row.get("read_at") or 0.0, outdated=row.get("outdated") or "",
+               by_hand=row.get("by_hand") or "")
 
 
 def _artifact(row) -> Artifact:

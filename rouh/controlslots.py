@@ -362,6 +362,9 @@ def remove_item(who, item_id) -> dict:
         return {"ok": False, "why": "It is not in a slot."}
     if ControlItem.objects.filter(slot_id=item.slot_id).count() <= 1:
         return {"ok": False, "why": "It is the only one in its slot: take the slot out with Done or Dropped."}
+    from . import active_hand
+
+    active_hand.leaves(item)
     item.delete()
     return {"ok": True, "did": "Taken out of the slot."}
 
@@ -384,7 +387,7 @@ def opened(who, slot_id, item_id=None) -> dict:
 
 
 def act(who, body: dict) -> dict:
-    """One change, from the page's POST: {"do": put|edit|order|out|back|remove|opened, ...}."""
+    """One change, from the page's POST: {"do": put|edit|order|out|back|remove|run|opened, ...}."""
     do = str(body.get("do") or "")
     if do == "put":
         return put(who, kind=body.get("kind"), ref=body.get("ref"), title=body.get("title") or "",
@@ -402,9 +405,13 @@ def act(who, body: dict) -> dict:
         return put_back(who, body.get("slot"), at if isinstance(at, int) and not isinstance(at, bool) else None)
     if do == "remove":
         return remove_item(who, body.get("item"))
+    if do == "run":
+        from . import active_hand
+
+        return active_hand.set_run(who, body.get("run"), body.get("to"))
     if do == "opened":
         return opened(who, body.get("slot"), body.get("item"))
-    return {"ok": False, "why": "Say what to do: put, edit, order, out, back, remove or opened."}
+    return {"ok": False, "why": "Say what to do: put, edit, order, out, back, remove, run or opened."}
 
 
 async def broadcast(who) -> None:

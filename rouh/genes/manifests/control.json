@@ -33,6 +33,7 @@
     "tables": [
       "control_slot",
       "control_item",
+      "control_away",
       "task",
       "app_state"
     ],

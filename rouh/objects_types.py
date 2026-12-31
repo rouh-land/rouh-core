@@ -218,6 +218,8 @@ class Run:
     read_at: float = 0.0
     #: Why it is outdated in its chat, "" while it is not (`Run.outdated`).
     outdated: str = ""
+    #: The person's own word on whether it stands in Active (`Run.by_hand`).
+    by_hand: str = ""
 
 
 @dataclass(frozen=True)

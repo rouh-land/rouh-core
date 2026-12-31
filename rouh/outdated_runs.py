@@ -40,6 +40,8 @@ EVERY = 120
 TIMEOUT = 120.0
 #: `Run.outdated_at` of a job put back by hand: later than anything a chat can do, so it is never asked about.
 BY_HAND = 1e12
+#: Why a job is off its chat's rows when the person took it out (`active_hand.py`).
+HAND = "Taken out by hand."
 #: After an answer that could not be had, how long before that chat is asked about again.
 RETRY_S = 30 * 60
 #: Two jobs started this close together were asked for together: neither follows the other.
@@ -249,9 +251,10 @@ def put_back(run_id: str) -> str:
     """The person wants this job among its chat's rows again: the reason it had left, "" when it had not. Sync."""
     from .models.objects import Run
 
-    why = Run.objects.filter(id=run_id).values_list("outdated", flat=True).first() or ""
+    outdated, word = Run.objects.filter(id=run_id).values_list("outdated", "by_hand").first() or ("", "")
+    why = outdated or (HAND if word in ("out", "asked") else "")
     if why:
-        Run.objects.filter(id=run_id).update(outdated="", outdated_at=BY_HAND)
+        Run.objects.filter(id=run_id).update(outdated="", outdated_at=BY_HAND, by_hand="back")
     return why
 
 
@@ -259,7 +262,8 @@ def leave_again(run_id: str, why: str) -> None:
     """`put_back` undone. Sync."""
     from .models.objects import Run
 
-    Run.objects.filter(id=run_id).update(outdated=why, outdated_at=time.time())
+    Run.objects.filter(id=run_id).update(**({"by_hand": "out"} if why == HAND else {
+        "by_hand": "", "outdated": why, "outdated_at": time.time()}))
 
 
 async def read(one: dict) -> dict[str, str]:

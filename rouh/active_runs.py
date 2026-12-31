@@ -53,6 +53,17 @@ def current(runs: list[dict], now: float) -> list[dict]:
     return [r for r in runs if stays(r)]
 
 
+def by_hand(word: str, how: str, again: bool, stands: bool) -> bool:
+    """Whether a job stands, once the person's own word on it is heard (`Run.by_hand`, `active_hand.py`): what they
+    took out stays out, what they put back stays, and one that stopped after they took it out is back only when it
+    did not simply finish. `handStands` in the page is the same."""
+    if word == "out":
+        return False
+    if word == "asked":
+        return stands and how != "finished"
+    return stands or (word == "back" and not again)
+
+
 def seconds(iso) -> float:
     """A time as a job's row says it, 0 for none."""
     try:
@@ -108,11 +119,17 @@ DRAWN = (
 )
 
 
+#: Every word, state and rule the person's own word can meet, to ask both halves.
+HANDS = [[word, how, again, stands] for word in ("", "out", "back", "asked")
+         for how in ("going", "asking", "finished", "stopped") for again in (False, True) for stands in (False, True)]
+
+
 def page_rule(text: str) -> str:
     """`runsCurrent` and its days as the page has them, "" when they are gone."""
     days = re.search(r"^var KEPT_DAYS = [^;]+;", text, re.M)
     rule = re.search(r"^function runsCurrent\(.*?^\}", text, re.M | re.S)
-    return f"{days.group(0)}\n{rule.group(0)}" if days and rule else ""
+    hand = re.search(r"^function handStands\(.*?^\}", text, re.M | re.S)
+    return f"{days.group(0)}\n{rule.group(0)}\n{hand.group(0)}" if days and rule and hand else ""
 
 
 def faults(root: Path) -> list[str]:
@@ -126,18 +143,23 @@ def faults(root: Path) -> list[str]:
     out += [f"{PAGE}: {said}" for pattern, said in DRAWN if not re.search(pattern, text, re.S)]
     rule = page_rule(text)
     if not rule:
-        return out + [f"{PAGE}: the rule runsCurrent is gone"]
+        return out + [f"{PAGE}: the rule runsCurrent or handStands is gone"]
     node = shutil.which("node")
     if not node:
         print("node is not here, so the page's half of the rule was read and not run")
         return out
     ms = [[{**r, "start": r["start"] * 1000, "stop": r["stop"] * 1000} for r in jobs] for _, jobs, _ in CASES]
     ran = subprocess.run([node, "-e", f"{rule}\nconsole.log(JSON.stringify({json.dumps(ms)}.map(function (c) {{ "
-                          "return runsCurrent(c, 0).map(function (r) { return r.id; }).join(''); })))"],
+                          "return runsCurrent(c, 0).map(function (r) { return r.id; }).join(''); })));\n"
+                          f"console.log(JSON.stringify({json.dumps(HANDS)}.map(function (h) {{ "
+                          "return handStands(h[0], h[1], h[2], h[3]); })))"],
                          capture_output=True, text=True, timeout=60)
     if ran.returncode:
         return out + [f"{PAGE}: runsCurrent does not run: {(ran.stderr.strip().splitlines() or ['no word why'])[-1]}"]
-    for (name, _, want), got in zip(CASES, json.loads(ran.stdout)):
+    stand, hands = map(json.loads, ran.stdout.splitlines())
+    out += [f"{PAGE}: handStands says {got} for {case}, not as here" for case, got in zip(HANDS, hands)
+            if got != by_hand(*case)]
+    for (name, _, want), got in zip(CASES, stand):
         if got != want:
             out.append(f"{PAGE}: {name}: {got or 'none'} stand, not {want}")
     return out

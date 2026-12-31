@@ -102,3 +102,5 @@ Rouh's own (app.css); the bar adds none. Light values for when Rouh has a light 
 On only where the page has `data-active-look="clear"`: the switch `active_clear` (`CREATOR_OWN` in rouh/switches.py), so it reaches no other Rouh. Its drawing is what `CLEAR` guards in `controlslots.js` and the last part of `controlslots.css`.
 To give it to everybody, take `active_clear` out of `CREATOR_OWN`, and take out the old look with it. To take it back, press its switch, or revert its one commit.
 Up to 4 bars stand in one row, 5 to 24 in two, and more in a third. The room of two rows is always kept, so nothing moves as jobs come and go.
+
+The × of a row (`offButton`), the runs' and chats' bars moved out of its way, and Jobs taken out in the three dots are part of the clearer look: they are drawn only where `CLEAR` is on. What was taken out by hand (`Run.by_hand`, `control_away`) holds in either look.

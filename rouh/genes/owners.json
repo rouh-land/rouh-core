@@ -1270,6 +1270,7 @@
     "rouh/controlslots.py",
     "rouh/activelist.py",
     "rouh/active_runs.py",
+    "rouh/active_hand.py",
     "rouh/outdated_runs.py",
     "rouh/models/controlroom.py",
     "rouh/migrations/0313_control_room.py",

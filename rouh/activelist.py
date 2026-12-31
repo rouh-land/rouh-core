@@ -52,7 +52,7 @@ DESCRIPTION = (
     "group at a time, so adding it to another moves it. edit changes a group's name, emoji or colour. move puts "
     "a group at `position` (1 is the top). done and dropped take a whole group out, into History. take_out "
     "takes one thing (`thing`) out of a group that holds more. put_back brings a group back from History, or, "
-    "with a run in `what`, a finished run that left its chat's rows by itself as outdated; it then stays. undo "
+    "with a run in `what`, a run that left its chat's rows, by itself as outdated or taken out by the person; it then stays. undo "
     "takes back a change made with this tool: the number in `change`, or the latest.\n\n"
     "Groups and things are named by the numbers list gives in brackets, or a group by its name. Their screen "
     "changes at once, and every change is in What Rouh did with Undo. This changes only the list: it never "
@@ -66,7 +66,7 @@ SCHEMA = {
         "group": {"type": "string", "description": "The group: its number from list or history (\"139\"), or its name."},
         "thing": {"type": "integer", "description": "take_out: the thing's number from list."},
         "what": {"type": "string",
-                 "description": "put_back: the run that left as outdated, by its id. add: a task or step by number (\"58\", \"62-18\") or name, a chat or run by its id or "
+                 "description": "put_back: the run that left its chat's rows, by its id. add: a task or step by number (\"58\", \"62-18\") or name, a chat or run by its id or "
                                 "title, or any of their addresses. Left out, this chat."},
         "name": {"type": "string", "description": "add, edit: the group's name, at most 50 letters."},
         "emoji": {"type": "string", "description": "add, edit: one emoji."},
@@ -114,7 +114,9 @@ def _current(recs: list[dict], now: float | None = None) -> list[dict]:
                      "outdated": bool(rec.get("outdated")),
                      "start": active_runs.seconds(rec.get("created_at")),
                      "stop": (active_runs.seconds(rec.get("finished_at") or rec.get("updated_at")) or now) if over else 0})
-    kept = [job["rec"] for job in active_runs.current(jobs, now)]
+    stand = [job["rec"] for job in active_runs.current(jobs, now)]
+    kept = [job["rec"] for job in jobs if active_runs.by_hand(
+        job["rec"].get("by_hand") or "", job["how"], job["again"], any(job["rec"] is rec for rec in stand))]
     return sorted(kept, key=lambda r: (str(r.get("created_at") or ""), str(r.get("id"))))
 
 
@@ -150,7 +152,10 @@ def _chat_now(item: dict, runs: list[dict], answering) -> dict:
     from . import conversations
 
     row = conversations.chat(item["ref"])
-    mine = [r for r in runs if r.get("chat") == item["ref"]]
+    every = [r for r in runs if r.get("chat") == item["ref"]]
+    # What they took out by hand says nothing of the chat any more.
+    mine = [r for r in every if r.get("by_hand") != "out"
+            and not (r.get("by_hand") == "asked" and run_how(r) == "finished")]
     going = _newest(r for r in mine if run_how(r) == "going")
     current = _current(mine)
     hows = [run_how(r) for r in current]
@@ -168,7 +173,8 @@ def _chat_now(item: dict, runs: list[dict], answering) -> dict:
             "done": not working and (set(hows) == {"finished"} if current else how == "finished"),
             "stopped": "stopped" in hows or (not working and how == "stopped"),
             "unread": bool(row and row.get("unread")), "run": going or newest,
-            "left": sorted((r for r in mine if r.get("outdated") and r.get("read") and run_how(r) in ("finished", "stopped")),
+            "left": sorted((r for r in every if r not in mine or (
+                r.get("outdated") and r.get("read") and run_how(r) in ("finished", "stopped"))),
                            key=lambda r: str(r.get("finished_at") or ""))[-LEFT_SHOWN:],
             "runs": current if len(current) > 1 else []}
 
@@ -300,11 +306,13 @@ def _cut(text, most: int) -> str:
 
 
 def _thing_line(i: dict) -> str:
+    from . import outdated_runs
+
     line = _thing_now(i)
     if i["now"].get("left"):
-        line += "\n     Left its rows by themselves as outdated (put_back with the run's id in `what` brings one back):"
+        line += "\n     Not among its rows (put_back with the run's id in `what` brings one back):"
         for rec in i["now"]["left"]:
-            line += f"\n     - {rec['id']} “{_cut(rec.get('title'), 80)}”: {_cut(rec['outdated'], 200)}"
+            line += f"\n     - {rec['id']} “{_cut(rec.get('title'), 80)}”: {_cut(rec.get('outdated') or outdated_runs.HAND, 200)}"
     return line
 
 
@@ -565,7 +573,7 @@ def change(who, action: str, args: dict, here: str = "") -> tuple[str, dict | No
         thing = thing_meant(who, args["what"], here)
         why = outdated_runs.put_back(thing["ref"]) if thing["kind"] == "run" else ""
         if not why:
-            raise Refused(f"“{thing['title']}” is not a run that left its chat's rows as outdated.")
+            raise Refused(f"“{thing['title']}” is not a run that left its chat's rows.")
         return (f"“{thing['title']}” stands under its chat in Active again, and Rouh will not take it off by itself.",
                 _step("outdated", run=thing["ref"], title=thing["title"], why=why))
 

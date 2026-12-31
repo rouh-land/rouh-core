@@ -41,7 +41,13 @@ async def control_slots(request: HttpRequest):
             return answer({"ok": False, "why": "Rouh could not change the Control room just now."},
                           status=500, headers=NO_STORE)
         if did.get("ok"):
-            await controlslots.broadcast(me)
+            if did.pop("runs", False):
+                # Which jobs stand is on the jobs themselves, so every device hears those.
+                from rouh.runtime import Hub, task_list
+
+                await Hub.broadcast({"type": "tasks", "tasks": await task_list()})
+            else:
+                await controlslots.broadcast(me)
         said = await asyncio.to_thread(controlslots.state, me)
         return answer({**did, **said}, status=200 if did.get("ok") else 400, headers=NO_STORE)
     if request.method not in ("GET", "HEAD"):

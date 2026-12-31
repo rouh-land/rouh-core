@@ -4367,6 +4367,10 @@ async def startup() -> None:
     from . import outdated_runs
 
     asyncio.ensure_future(outdated_runs.loop())
+    # What was taken out of Active while it worked, back when it needs the person (`rouh/active_hand.py`).
+    from . import active_hand
+
+    asyncio.ensure_future(active_hand.loop())
     asyncio.ensure_future(_disk_watch_loop())
     # The rouh.is relay opened from outside every minute, where this Rouh operates it (`rouh/relay_watch.py`).
     asyncio.ensure_future(_relay_watch_loop())

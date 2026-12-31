@@ -179,3 +179,16 @@ Petar picked "Clearer status" from four versions of this bar, with three changes
 - "What are they called?" Resting on the icon: every job by name and state, however many. 0 presses.
 - "Open that one." One press, marked at once, as before.
 - On a phone, "which group is this?" The status is under the picture, so the name has a third more room on its one line. 0 presses.
+
+### The × on every row of an opened group (the same day)
+
+Petar: "When I open the group with multiple chats, I should be able to have an x on each run to basically get rid of it from the group. Some of those runs are old and outdated."
+
+| Journey it touches | Target | Met |
+|---|---|---|
+| Get rid of an old run in this group | open the group, 1 press, nothing to confirm; the row and its bar go at once | yes |
+| That was the wrong one | Undo in the note, 1 press; later the chat's three dots, Jobs taken out, 3 presses | yes |
+| It was still working and now it needs me | 0 presses: it is back by itself, a chat within 15 s | yes |
+| Where did the old ones go that left by themselves? | the same list, with why each left | yes |
+
+What he took out or put back is kept on the run (`Run.by_hand`) and wins over every rule (`rouh/active_hand.py`, `handStands`). Must keep: no name shorter (a run's name has 149 px on a phone, 145 before); the press on a row, its three dots and its red dot as they were; an × of 34 x 44 px on a phone. To make the room, a run's bar stands before its words and a chat's under its picture. The only thing in a group has no ×: it leaves with the group's Done or Drop.

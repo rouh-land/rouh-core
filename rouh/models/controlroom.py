@@ -56,3 +56,25 @@ class ControlItem(models.Model):
     class Meta:
         db_table = "control_item"
         indexes = [models.Index(fields=["org_id", "user_id", "kind", "ref"], name="control_item_whose")]
+
+
+class ControlAway(models.Model):
+    """One thing taken out of its group while something in it worked: it comes back to that group if one of `runs`
+    then needs the person, and is forgotten when they finish (`rouh/active_hand.py`)."""
+
+    id = models.BigAutoField(primary_key=True)
+    slot = models.ForeignKey(ControlSlot, on_delete=models.CASCADE, related_name="away")
+    org_id = models.TextField()
+    user_id = models.TextField()
+    kind = models.TextField()
+    ref = models.TextField()
+    title = models.TextField(blank=True, default="")
+    position = models.IntegerField(default=0)
+    opened_at = models.FloatField(default=0)
+    away_at = models.FloatField(default=0)
+    #: The ids of the jobs that were going when it was taken out.
+    runs = models.JSONField(default=list)
+
+    class Meta:
+        db_table = "control_away"
+        indexes = [models.Index(fields=["org_id", "user_id", "kind", "ref"], name="control_away_whose")]

@@ -528,6 +528,9 @@ class Run(models.Model):
     #: that was last decided, 0 until then. Both cleared when it stops again (`rouh/outdated_runs.py`).
     outdated = models.TextField(blank=True, default="", db_default="")
     outdated_at = models.FloatField(default=0, db_default=0)
+    #: The person's own word on whether it stands among its chat's rows in Active, over every rule: `out`, `back`,
+    #: `asked` (taken out, and stopped since), or "" for none (`rouh/active_hand.py`).
+    by_hand = models.TextField(blank=True, default="", db_default="")
 
     class Meta:
         db_table = "run"

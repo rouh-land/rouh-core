@@ -1397,6 +1397,8 @@ def task_row(row: objects.Run, *, live: Mapping[str, Any] | None = None,
         "read": _looked_at(row, objects.news_since() if since is None else since, row.read_at),
         # Why it no longer stands among its chat's rows in Active, "" while it does (`outdated_runs`).
         "outdated": row.outdated,
+        # And the person's own word on it, over that and every other rule (`active_hand`).
+        "by_hand": row.by_hand,
         "owner": owner_of(row),
         # The conversation it was started from and reports into, or "" for a
         # run no conversation started (`report_chat`). Its card links to it,
