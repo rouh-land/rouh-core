@@ -9482,12 +9482,6 @@ function smoQuotes(body) {
   });
 }
 
-/* mail_open */
-
-var SMO_SUBJECT = /^\s*(?:Subject|Subject line|Тема|Относно)\s*:\s*(\S.*)$/im;
-var SMO_ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-var SMO_BYE = /^(?:(?:best|kind|warm|many)(?: regards| wishes| thanks)?|regards|thanks(?: again)?|thank you|cheers|sincerely|yours(?: truly| sincerely)?|поздрави|с уважение|благодаря)[,.!]?\s*$/im;
-
 /** The words of a part of an answer, as they read. @param {Element} n */
 function smoSaid(n) {
   if (n.tagName === 'UL' || n.tagName === 'OL') {
@@ -9496,73 +9490,6 @@ function smoSaid(n) {
     }).join('\n');
   }
   return String(/** @type {HTMLElement} */ (n).innerText || n.textContent || '').trim();
-}
-
-/** The email an answer drafts: to whom, its subject, its words, and what it ends with; or null.
- * @param {Element} body @returns {{to: string, subject: string, words: string, last: Element} | null} */
-function smoMail(body) {
-  var block = body.querySelector('.b-text') || body;
-  /** @type {Element | null} */
-  var home = null;
-  block.querySelectorAll('pre code, blockquote').forEach(function (x) { if (!home && SMO_SUBJECT.test(smoSaid(x))) home = x; });
-  /** @type {Element[]} */
-  var parts;
-  var whole = false;
-  if (home) {
-    var at = /** @type {Element} */ (home);
-    whole = true;
-    parts = at.tagName === 'CODE' ? [at] : Array.prototype.slice.call(at.children);
-    if (!parts.length) parts = [at];
-  } else {
-    parts = Array.prototype.slice.call(block.children);
-    var first = parts.findIndex(function (p) { return p.tagName === 'P' && SMO_SUBJECT.test(smoSaid(p)); });
-    if (first < 0) return null;
-    // Who it is to may be a line of its own over the subject.
-    if (first > 0 && /^\s*(?:To|До)\s*:/i.test(smoSaid(parts[first - 1]))) first -= 1;
-    parts = parts.slice(first);
-  }
-  /** @type {string[]} */
-  var said = [];
-  var last = parts[0], bye = false;
-  for (var i = 0; i < parts.length; i++) {
-    var p = parts[i], words = smoSaid(p);
-    if (!whole && i > 0 && /^(?:HR|H[1-6])$/.test(p.tagName)) break;
-    // After the goodbye only the name is still the email's.
-    if (bye && !whole) { if (words.length <= 60 && !/[?:]/.test(words)) { said.push(words); last = p; } break; }
-    if (words) said.push(words);
-    last = p;
-    var close = SMO_BYE.exec(words);
-    if (close) { if (words.slice(close.index + close[0].length).trim()) { if (!whole) break; } else bye = true; }
-  }
-  var all = said.join('\n\n'), subject = SMO_SUBJECT.exec(all);
-  if (!subject) return null;
-  var head = all.slice(0, subject.index), rest = all.slice(subject.index + subject[0].length).trim();
-  if (rest.length < 20) return null;
-  var to = /(?:To|До)\s*:[^\n]*/i.exec(head), address = to ? SMO_ADDRESS.exec(to[0]) : null;
-  var end = home ? /** @type {Element} */ (home).closest('.code-box, .smo-quote') || last : last;
-  return { to: address ? address[0] : '', subject: subject[1].replace(/[*_]+/g, '').trim(), words: rest, last: end };
-}
-
-/** @param {Element} body */
-function smoMailDraw(body) {
-  if (body.querySelector('.smo-mail')) return;
-  var mail = smoMail(body);
-  if (!mail) return;
-  var m = mail, words = m.words.replace(/\r?\n/g, '\r\n');
-  var a = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small smo-mail', 'Open in my mail'));
-  var start = 'mailto:' + encodeURIComponent(m.to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(m.subject);
-  var full = start + '&body=' + encodeURIComponent(words);
-  // Mail apps cut a longer address: then the words go by the clipboard.
-  var long = full.length > 7000;
-  a.href = long ? start : full;
-  a.title = 'Opens your own mail app with this email filled in. Nothing is sent until you send it there.';
-  a.addEventListener('click', function () {
-    if (long) setlCopy(Promise.resolve(m.words)).then(function (ok) {
-      notify(ok ? 'This email is long, so its words are copied. Paste them into the message.' : 'This email is too long to hand over. Copy its words from the answer.', { tone: ok ? 'info' : 'warning' });
-    });
-    smoUsed('mail_open', 'opened', long ? 'by the clipboard' : '');
-  });
-  m.last.after(a);
 }
 
 /* stop_there */
@@ -9603,7 +9530,6 @@ function smoDress() {
       if (SMO_DONE.has(at) || !at.textContent) return;
       SMO_DONE.add(at);
       if (smoOn('quote_copy')) smoQuotes(at);
-      if (smoOn('mail_open')) smoMailDraw(body);
       // Before the dates, whose words are in a button of their own afterwards.
       if (smoOn('your_time')) smoTimes(at);
       if (smoOn('date_ics')) smoDates(at);
@@ -10571,7 +10497,7 @@ function exaLimit(body, asked) {
   var most = Number((m[1] || m[3]).replace(/[, ]/g, '')), unit = m[2] || m[4], words = /^(?:words?|думи)$/i.test(unit);
   if (!(most >= 5)) return;
   var name = words ? 'words' : 'characters', block = body.querySelector('.b-text') || body;
-  var kids = Array.prototype.filter.call(block.children, function (/** @type {Element} */ k) { return !k.matches('.exa-check, .smo-mail, .exa-notes, hr'); });
+  var kids = Array.prototype.filter.call(block.children, function (/** @type {Element} */ k) { return !k.matches('.exa-check, .exa-notes, hr'); });
   var lists = kids.filter(function (/** @type {Element} */ k) { return k.matches('ul, ol') && k.children.length > 1; });
   // Several to choose from, each to its own length.
   if (lists.length === 1 && /\beach\b|\b(?:headlines?|titles?|subject lines?|taglines?|slogans?|names?|options?|versions?|tweets?|posts?|captions?|descriptions?)\b/i.test(asked)) {
@@ -10779,9 +10705,6 @@ function exaBlankEdit(b) {
       if (said) all[name] = said; else delete all[name];
       exaKeepFilled();
       exaBlanksShow(body);
-      // The mail button carries the words as they are now.
-      var mail = body.querySelector('.smo-mail');
-      if (mail && smoOn('mail_open')) { mail.remove(); smoMailDraw(body); }
       if (said) exaUsed('blank_fill', 'filled', '');
     }
     if (!step) return;

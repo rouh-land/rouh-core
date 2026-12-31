@@ -6,6 +6,9 @@ faster, more productive." An answer reads as it was meant, what is copied out of
 and what is pasted, typed or dropped in arrives whole. None adds a button to a screen's head, drops
 a notice by itself or takes over a gesture the device already uses.
 
+One of the twenty, a drafted email opened in your own mail (`mail_open`), was rejected by the person and taken
+out on 31 December 2026.
+
 The page is told which are on in `#rouhFirstSmooth` (`for_page`), and reports each use through
 ``POST /api/first-smooth`` (`rouh/web/first_smooth.py`). All of the work is the page's own
 (app/new_here.js, app/cardblocks.js): nothing is read, kept or sent by the server for them.
@@ -29,7 +32,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     # You ask for it.
     "copy_rich": ("A copied answer keeps its look where you paste it", ("copied",)),
     "quote_copy": ("Copy a quote by itself", ("copied",)),
-    "mail_open": ("Open a drafted email in your own mail", ("opened",)),
     "date_ics": ("Put a date from an answer in your calendar", ("saved",)),
     "csv_table": ("A spreadsheet file opens as a table", ("opened",)),
     # Changes how you work.
@@ -89,8 +91,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("copy_rich", "copied", who=who, detail=detail)
     elif switch == "quote_copy":
         evolution.used("quote_copy", "copied", who=who, detail=detail)
-    elif switch == "mail_open":
-        evolution.used("mail_open", "opened", who=who, detail=detail)
     elif switch == "date_ics":
         evolution.used("date_ics", "saved", who=who, detail=detail)
     elif switch == "csv_table":

@@ -10124,28 +10124,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n82-mail-open": {
-   "name": "Open a drafted email in your own mail",
-   "what": "An email Rouh drafted in a chat opens in your own mail app with its subject and words filled in.",
-   "switch": "mail_open",
-   "signals": {
-    "events": {
-     "opened": "You opened a drafted email in your mail"
-    }
-   },
-   "files": [
-    "rouh/first_smooth.py",
-    "rouh/web/first_smooth.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/hold_help.json"
-   ]
-  },
   "n82-date-ics": {
    "name": "Put a date from an answer in your calendar",
    "what": "A coming date with a time can be pressed in an answer, and is saved as a calendar file any calendar opens.",
@@ -10522,7 +10500,7 @@
   },
   "n83-blank-fill": {
    "name": "Fill in a draft's blanks where they are",
-   "what": "A blank in a draft, such as [Your name], can be pressed and typed over; the same blank fills everywhere, and Copy and Open in my mail carry it.",
+   "what": "A blank in a draft, such as [Your name], can be pressed and typed over; the same blank fills everywhere, and Copy carries it.",
    "switch": "blank_fill",
    "signals": {
     "events": {

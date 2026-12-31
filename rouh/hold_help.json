@@ -31048,19 +31048,6 @@
    "area": "chat",
    "where": "At the corner of a quote in an answer"
   },
-  "n82-mail": {
-   "at": [
-    ".smo-mail"
-   ],
-   "name": "Open in my mail",
-   "say": "Opens your own mail app with the subject and the words of this draft filled in. You add who it goes to and send it from there; Rouh sends nothing.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Open this draft in your own mail",
-   "area": "chat",
-   "where": "Under an email drafted in an answer"
-  },
   "n82-date": {
    "at": [
     ".smo-date"

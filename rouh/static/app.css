@@ -15607,7 +15607,6 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
 .b-text code:has(> .smo-colour) { white-space: nowrap; }
 .b-text a.smo-date { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 .b-text a.smo-date:hover { color: var(--accent); }
-.smo-mail { display: inline-flex; align-items: center; min-height: 44px; margin: 2px 0 10px; text-decoration: none; }
 .turn-note.stopped:has(> .smo-again) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
 .smo-again { min-height: 44px; }
 /* Nothing was said, so nobody's name stands over it. */
@@ -15620,7 +15619,7 @@ html.chats-list #plusLine, html.chats-list #chatCol #pictureBtn, body.chat-free 
 .smo-sum { align-items: center; padding-left: 14px; min-height: 56px; }
 .smo-sum-go { min-height: 44px; }
 .smo-csv-down { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-.smo-date:focus-visible, .smo-mail:focus-visible, .smo-again:focus-visible, .smo-quote-copy:focus-visible, .smo-csv-down:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.smo-date:focus-visible, .smo-again:focus-visible, .smo-quote-copy:focus-visible, .smo-csv-down:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- night 83: rouh/first_exact.py (app/new_here.js, app/cardblocks.js) ---------- */
 .exa-math.block { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
