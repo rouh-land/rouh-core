@@ -32940,32 +32940,6 @@
    "area": "chat",
    "where": "in a quiz whose answers you hid"
   },
-  "n88-each": {
-   "at": [
-    ".hee-pay"
-   ],
-   "name": "What does each of us pay?",
-   "say": "Asks how many of you there are and says what each one pays of the total in this answer, to the cent.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Work out what each of you pays",
-   "area": "chat",
-   "where": "under an answer that comes to a total"
-  },
-  "n88-many": {
-   "at": [
-    ".hee-many"
-   ],
-   "name": "How many of you",
-   "say": "Type how many people share the total. What each pays changes as you type.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Say how many people share a total",
-   "area": "chat",
-   "where": "under an answer that comes to a total"
-  },
   "n88-percent": {
    "at": [
     ".hou-percent_typed-go"

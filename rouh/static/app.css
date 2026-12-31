@@ -15830,7 +15830,6 @@ li:has(> .hee-show, > * > .hee-show) { margin-bottom: 8px; }
 .ctl:is(.hee-show, .hee-clear) { color: var(--text); }
 .hee-clear { flex: none; white-space: nowrap; }
 .page-about.hee-card > p { color: var(--text); }
-.hee-many { width: 5em; }
 .hee-steps-text { margin: 0 0 12px; max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px; }
 :is(.hou-percent_typed-go, .hou-from_typed-go, .hou-yearly_typed-go, .hou-split_typed-go, .hou-rate_typed-go) { min-height: 44px; }
 

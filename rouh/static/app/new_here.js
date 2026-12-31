@@ -14973,67 +14973,12 @@ function heedQuiz(body, parts) {
   body.before(row);
 }
 
-/* --- each_pays --- */
+/* --- an amount shared, for split_typed --- */
 
 /** An amount in cents shared, and what is left over. @param {number} n @param {number} by @param {string} unit */
 function heedShare(n, by, unit) {
   var cents = Math.round(n * 100), one = Math.floor(cents / by), left = cents - one * by;
   return { each: aptSaid(one / 100, unit), left: left ? aptSaid(left / 100, unit) : '' };
-}
-
-/** The one total an answer comes to, or null. @param {string[]} lines */
-function heedTotal(lines) {
-  var is = /** @type {{n: number, unit: string} | null} */ (null);
-  lines.forEach(function (line) {
-    if (!/\b(?:total|altogether|in all|comes to|adds up to)\b|(?:^|[^а-я])общо(?![а-я])/i.test(line) || /\bsub-?total\b|\b(?:per|each|a) (?:person|head|day|night|month|week|year)\b|\beach\b|на човек/i.test(line)) return;
-    var here = aptMoney(line);
-    if (here.length) is = { n: here[here.length - 1].n, unit: here[here.length - 1].unit };
-  });
-  return is;
-}
-
-/** How many the person said they are; 0 where it is not said, -1 where nobody else is spoken of. @param {string} asked */
-function heedMany(asked) {
-  var m = /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(people|persons|adults|friends|colleagues|guests|of us|couples|flatmates|roommates)\b|(\d{1,2})\s+(души|човека|приятели)/i.exec(asked);
-  if (m) {
-    var n = Number(m[1] || m[3]) || ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].indexOf(String(m[1]).toLowerCase());
-    // "With three friends" is four of you.
-    if (/\b(?:with|and) (?:my |our )?(?:\d+|\p{L}+) (?:friends|colleagues|flatmates|roommates)/iu.test(asked)) n++;
-    return /couples/i.test(m[2] || '') ? n * 2 : n;
-  }
-  return /\b(?:friends?|group|we|us|our|everyone|flatmates|roommates|colleagues|together|team|party|split|share)\b|приятели|заедно|(?:^|\s)ние(?:\s|$)|делим/i.test(asked) ? 0 : -1;
-}
-
-/** @param {Element} body @param {{n: number, unit: string}} total @param {number} many */
-function heedEach(body, total, many) {
-  var box = el('div', 'apt-ready hee-each'), b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small apt-when hee-pay', 'What does each of us pay?'));
-  b.type = 'button';
-  b.addEventListener('click', function () {
-    var label = el('label', null, 'How many of you'), num = /** @type {HTMLInputElement} */ (el('input', 'apt-time hee-many')), out = el('p');
-    num.type = 'number';
-    num.min = '1';
-    num.max = '99';
-    num.inputMode = 'numeric';
-    num.value = String(many >= 2 ? many : 2);
-    out.setAttribute('role', 'status');
-    var say = function () {
-      var n = Math.floor(Number(num.value));
-      out.textContent = '';
-      if (!(n >= 1 && n <= 99)) return;
-      var got = heedShare(total.n, n, total.unit);
-      out.append('Each pays ', el('strong', null, got.each), (got.left ? ', and ' + got.left + ' is left over.' : '.'));
-    };
-    num.addEventListener('input', say);
-    label.appendChild(num);
-    box.textContent = '';
-    box.append(label, out);
-    say();
-    num.focus();
-    num.select();
-    heedUsed('each_pays', 'asked', '');
-  });
-  box.appendChild(b);
-  body.after(box);
 }
 
 /* --- under an answer --- */
@@ -15081,10 +15026,6 @@ function heedDress() {
     if (!fresh || !bodies.length) return;
     var asked = exaAsked(turn), body = bodies[bodies.length - 1], lines = aptLines(bodies), stamp = Number(/** @type {any} */ (turn).__at || turn.getAttribute('data-at') || 0);
     var now = stamp ? new Date(stamp * 1000) : new Date();
-    if (heedOn('each_pays') && !turn.querySelector('.hee-each')) {
-      var many = heedMany(asked), total = many !== -1 && many !== 1 ? heedTotal(lines) : null;
-      if (total && total.n > 0 && !/\b(?:per person|each (?:of you )?pays?|a head|per head|(?:€|\$|£)[\d.,]+ each)\b|на човек/i.test(lines.join('\n'))) heedEach(body, total, many);
-    }
     if (heedOn('food_said')) {
       // What was said once in a chat holds for every answer after it, and stays said further up: an answer somebody could
       // be ill from never looks safe because the chat went on.
