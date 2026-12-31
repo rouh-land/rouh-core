@@ -122,7 +122,7 @@ An update stopped partway had left a Rouh that answered every health check while
 `/recover` on a Rouh's own address is drawn by `rescue/page.py` and served by `rescue/service.py`, from this image, so no change of the Rouh's own code reaches it.
 It is plain HTML with its own style and script inside, works with scripts off, and asks for no file of Rouh's.
 
-- **How it is there when Rouh is not.** The service runs in the core's container from the first line of the start script (`bin/rouh-core-entrypoint`). While Rouh's server is not on port 8021 the service is: every other address then says "Rouh is starting" or "Rouh is not running", with the way to `/recover`. When the server starts, `front/sitecustomize.py` (loaded by Python itself, before any of the Rouh's code) takes the port over from it and hands every request for `/recover` to the service, before the Rouh's code sees it.
+- **How it is there when Rouh is not.** The service runs in the core's container from the first line of the start script (`bin/rouh-core-entrypoint`). While Rouh's server is not on port 8021 the service is: every other address then shows the evolving screen, below. When the server starts, `front/sitecustomize.py` (loaded by Python itself, before any of the Rouh's code) takes the port over from it and hands every request for `/recover` to the service, before the Rouh's code sees it.
 - **Through the relay too.** While Rouh's own tunnel is not there the service opens it with the settings Rouh last had; `bin/rouh-frpc` ends that one before Rouh's begins.
 - **A server that hangs** holds the port and answers nothing. The service asks it every ten seconds, and after three minutes without an answer starts Rouh again.
 - **Who gets in: the owner, nobody else.** By the code Rouh emails, the password, or a sign-in this browser already has. There is no other key: not the makers', not the machine's, not a link. Every press is a form with a token of that sign-in, from this address only. While the database does not answer, a browser that was signed in before still gets in (`people.py` keeps hashes, never the sign-in itself).
@@ -131,6 +131,18 @@ It is plain HTML with its own style and script inside, works with scripts off, a
 - **Two versions of one release are told apart by what the newer has more**, in the changes' own titles, with the time the older one stopped running (core 1.3.1, 27 December 2026). A change without a title is counted, never quoted. When no newer release is out the page says that it is on the newest, or that this is not known because rouh.land did not answer.
 - **In Rouh's phone app** the page is shown with no browser round it, when a link to it is pressed inside a chat. It keeps clear of the clock and the home bar itself, and every step has "Back to Rouh". A phone's own sign-in is not enough here: only Rouh knows whether that phone was taken off.
 - **Update there works on a phone, and does not wait for the Rouh's once-a-day update.** The page says since when it goes and that it can be closed. The newest release is asked for again every two minutes while somebody has the page open.
+
+## The evolving screen (core 1.4, 31 December 2026)
+
+‹owner›, 31 December 2026, who had opened the app in the middle of an update: "I refreshed the app and got a screen telling me I can't connect. This is very wrong. If it is evolving, it should tell me so clearly, calmly to wait, it should automatically redirect me when done, with manual retry just in case and recovery link and settings just as a backup."
+
+Every address but `/recover` shows it while Rouh is away (`page.evolving`), and goes on to what was asked for once Rouh answers.
+
+- **Evolving, starting, or not running** are told apart by the mark Rouh leaves as it stops on purpose (`stopped-on-purpose.json`), kept here because Rouh's next start takes it away. After five minutes the screen stops being calm and leads to the recovery page; after thirty seconds with no answer from anything it says so.
+- **What is changing** is said only by the browser's own memory of it (`rouh/evolving.py` told the page as it went). This service knows nothing of it and says nothing of the person's.
+- **The picture** is Rouh's 3D orb with one new yellow tentacle: `rescue/orb/orb.js`, drawn with the release's own `three.module.min.js` and `orb-branching.json`, of which the image keeps a copy. They are the only files this service serves, from `/recover/orb/`. Without scripts or 3D it is `still.svg`, which `designs/evolving/still.mjs` makes.
+- **In Rouh's phone app**, its first question (`POST /api/mobile/session`) is answered with this screen's own address, so the app opens it instead of saying that Rouh cannot be reached. It signs nobody in.
+- **Nobody waits for the gap.** A Rouh that lets go of its port while it finishes is answered for from that moment, and after a stop on purpose the address is kept open a second after Rouh's own tunnel ends.
 
 **When the updater itself is broken**, three ways round it are not the Rouh's own code: Update on the recovery page runs this image's own `rouh-catch-up`; the update step (core 1.1.1) keeps `rouh/code_evolution.py` at the release's; and this image comes from a signed base level, which the machine's updater installs apart from the Rouh's code.
 

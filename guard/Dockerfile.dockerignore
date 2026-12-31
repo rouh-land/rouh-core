@@ -1,9 +1,11 @@
 # What rouh-guard (guard/Dockerfile) is built from: the protected core's own
-# files and the catch-up its Unstuck runs, an allow-list. No Rouh code.
+# files, the catch-up its Unstuck runs, and the two files its evolving screen draws with, an allow-list. No Rouh code.
 *
 !guard/
 !bin/rouh-catch-up
 !rouh/release_signature.py
 !rouh/code_release_keys.json
+!rouh/static/three/three.module.min.js
+!rouh/static/orb-branching.json
 guard/**/__pycache__
 guard/README.md

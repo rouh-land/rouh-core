@@ -2241,6 +2241,7 @@
     "rouh/checkface.py",
     "rouh/guardface.py",
     "rouh/rescuepage.py",
+    "designs/evolving/**",
     "designs/rescue/**"
    ]
   },

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import gzip
 import json
 import os
 import platform
@@ -32,7 +33,7 @@ import subprocess
 import time
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from . import land, page, people
 
@@ -52,6 +53,30 @@ DEAF = int(os.environ.get("ROUH_RESCUE_DEAF") or "18")
 #: How long Rouh's own tunnel may be away before this one opens: Rouh gone, and Rouh there without one.
 TUNNEL_GONE = float(os.environ.get("ROUH_RESCUE_TUNNEL_AFTER") or "8")
 TUNNEL_MISSING = 90.0
+#: The same after a stop on purpose: nobody waits for a Rouh that said it goes.
+TUNNEL_PLANNED = 1.0
+#: The mark a Rouh leaves as it stops on purpose (rouh/restarts.py), and how long it is about this start.
+MARK, MARK_FOR = "stopped-on-purpose.json", 1200
+#: Rouh Mobile's own page, which asks across origins (rouh/web/mobile.py, the same list and headers). Nothing said
+#: to it here is anybody's, and no call rides on a cookie.
+APP_ORIGINS = frozenset({"capacitor://localhost", "ionic://localhost", "https://localhost", "http://localhost"})
+APP_HEADERS = "Content-Type, Rouh-Device, Rouh-Time, Rouh-Nonce, Rouh-Signature, Rouh-App"
+#: What the evolving screen draws Rouh with: its own script beside this file, and two files of the release's that
+#: the image keeps a copy of (guard/Dockerfile); in a checkout they are read where Rouh has them.
+_THEIRS = Path(__file__).resolve().parents[2] / "rouh" / "static"
+ORB = {"orb.js": (page.ORB / "orb.js",), "three.js": (page.ORB / "three.module.min.js", _THEIRS / "three" / "three.module.min.js"),
+       "rules.json": (page.ORB / "orb-branching.json", _THEIRS / "orb-branching.json")}
+_packed: dict[str, bytes] = {}
+
+
+def inside(path) -> str:
+    """An address of this Rouh's own to go back to, or its front page: never another site's."""
+    path = str(path or "")
+    if not (path.startswith("/") and path.isascii() and path.isprintable() and len(path) < 1000) or path[1:2] == "/" or "\\" in path or " " in path:
+        return "/"
+    if path.split("?")[0].rstrip("/") in ("/m/enter", "/login", "/healthz"):
+        return "/"
+    return path
 
 
 def alive(pid: int) -> bool:
@@ -87,6 +112,7 @@ class Ask:
         self.method, self.headers, self.body, self.peer = method, headers, body, peer
         parts = urlsplit(target if target.startswith("/") else "/")
         self.path = parts.path.rstrip("/") or "/"
+        self.search = parts.query
         self.query = {k: v[0] for k, v in parse_qs(parts.query).items()}
         self.form = {}
         if method == "POST":
@@ -113,19 +139,20 @@ class Ask:
 
 
 class Answer:
-    def __init__(self, body: str | bytes = "", status: int = 200, kind: str = "text/html; charset=utf-8", headers=(), nonce: str = ""):
+    def __init__(self, body: str | bytes = "", status: int = 200, kind: str = "text/html; charset=utf-8", headers=(), nonce: str = "",
+                 scripts: str = "", keep: str = "no-store"):
         self.body = body.encode() if isinstance(body, str) else body
         self.status, self.headers = status, [("Content-Type", kind), *headers]
-        self.nonce = nonce
+        self.nonce, self.scripts, self.keep = nonce, scripts, keep
 
     def raw(self, head: bool = False) -> bytes:
-        words = {200: "OK", 303: "See Other", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
+        words = {200: "OK", 204: "No Content", 303: "See Other", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
                  413: "Content Too Large", 503: "Service Unavailable"}
-        csp = (f"default-src 'none'; style-src 'nonce-{self.nonce}'; script-src 'nonce-{self.nonce}'; connect-src 'self'; "
+        csp = (f"default-src 'none'; style-src 'nonce-{self.nonce}'; script-src 'nonce-{self.nonce}'{self.scripts}; connect-src 'self'; "
                "img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         lines = [f"HTTP/1.1 {self.status} {words.get(self.status, 'OK')}",
                  *(f"{k}: {v}" for k, v in self.headers), f"Content-Length: {len(self.body)}", "Connection: close",
-                 "Cache-Control: no-store", "X-Content-Type-Options: nosniff", "Referrer-Policy: same-origin",
+                 f"Cache-Control: {self.keep}", "X-Content-Type-Options: nosniff", "Referrer-Policy: same-origin",
                  "X-Robots-Tag: noindex", f"Content-Security-Policy: {csp}"]
         return "\r\n".join(lines).encode() + b"\r\n\r\n" + (b"" if head else self.body)
 
@@ -152,7 +179,9 @@ class Rescue:
         self.name = ""
         self.said: dict = {}        # one line for the next look of the page, after something was pressed
         self.port_lock = asyncio.Lock()
+        self.went_at = 0.0          # when Rouh stopped on purpose, while it is not back; 0 for never
         self.recall()
+        self.planned()
 
     def recall(self) -> None:
         """Where Rouh is, from the rescue service before this one in the same container, if it ended."""
@@ -163,12 +192,23 @@ class Rescue:
         if was.get("main") == MAIN:
             self.phase, self.step, self.app, self.their_tunnel = was["phase"], was["step"], was["app"], was["tunnel"]
             self.app_has_port = self.was_up = bool(was["has_port"])
+            self.went_at = float(was.get("went") or 0)
+
+    def planned(self) -> bool:
+        """Whether Rouh is away because it said so as it went, which is what an update does. Its next start takes
+        the mark away, so it is kept here until Rouh answers again."""
+        if not self.went_at and not self.app_has_port:
+            with contextlib.suppress(OSError):
+                at = (people.DATA / MARK).stat().st_mtime
+                if 0 <= time.time() - at < MARK_FOR:
+                    self.went_at = at
+        return bool(self.went_at)
 
     def keep(self) -> None:
         with contextlib.suppress(OSError):
             tmp = RUN / "state.tmp"
             tmp.write_text(json.dumps({"main": MAIN, "phase": self.phase, "step": self.step, "app": self.app,
-                                       "has_port": self.app_has_port, "tunnel": self.their_tunnel}))
+                                       "has_port": self.app_has_port, "tunnel": self.their_tunnel, "went": self.went_at}))
             tmp.replace(RUN / "state.json")
 
     # --- where Rouh is ---------------------------------------------------------------------------
@@ -301,6 +341,12 @@ class Rescue:
         last_look = 0.0
         while True:
             try:
+                if self.app_has_port and self.was_up and alive(self.app) and not await self.port_answers():
+                    # It let go of its port and is still here: it is finishing on purpose, which takes up to half a
+                    # minute, and whoever asks meanwhile is answered here.
+                    self.phase, self.step, self.phase_at = "starting", "", time.time()
+                    self.went_at, self.app, self.app_has_port = time.time(), 0, False
+                    await self.take_port()
                 if self.app and not alive(self.app):
                     if self.app_has_port:
                         self.phase, self.step, self.phase_at = "starting", "", time.time()
@@ -315,6 +361,17 @@ class Rescue:
             except Exception as exc:  # noqa: BLE001 - one bad look never stops the next
                 print(f"rescue: a look stumbled: {type(exc).__name__}: {exc}", flush=True)
             await asyncio.sleep(0.5)
+
+    async def port_answers(self) -> bool:
+        """Whether anything takes a connection on Rouh's port. A slow Rouh does; only a closed port does not."""
+        try:
+            _, w = await asyncio.wait_for(asyncio.open_connection("127.0.0.1", PORT), 5)
+            w.close()
+        except ConnectionRefusedError:
+            return False
+        except (OSError, asyncio.TimeoutError):
+            return True
+        return True
 
     async def probe(self) -> None:
         """Whether Rouh's server answers at all: its own loop hands /recover/ping over, or it does not."""
@@ -332,7 +389,7 @@ class Rescue:
             ok = False
         if ok:
             if not self.was_up:
-                self.phase, self.step, self.phase_at = "up", "", time.time()
+                self.phase, self.step, self.phase_at, self.went_at = "up", "", time.time(), 0.0
             self.was_up, self.quiet = True, 0
             if self._fails() and time.time() - self.phase_at > 120:
                 self._write_fails([])
@@ -371,7 +428,7 @@ class Rescue:
             if not self._relay().get("on"):
                 self.end_tunnel()
             return
-        if time.monotonic() - self.tunnel_gone < (TUNNEL_MISSING if self.app_has_port else TUNNEL_GONE):
+        if time.monotonic() - self.tunnel_gone < (TUNNEL_MISSING if self.app_has_port else TUNNEL_PLANNED if self.planned() else TUNNEL_GONE):
             return
         self.tunnel_gone = time.monotonic()     # one try, then as long again
         held, cfg = self._relay(), people.DATA / "relay" / "frpc.toml"
@@ -479,6 +536,8 @@ class Rescue:
         path = ask.path
         if path == "/recover/ping":
             return Answer("rouh-recover-pong", kind="text/plain")
+        if path.startswith(page.ROOT + "/orb/"):
+            return await self.orb(ask, path.rsplit("/", 1)[1])
         if path != page.ROOT and not path.startswith(page.ROOT + "/"):
             return self.not_rouh(ask, n)
         if ask.method not in ("GET", "HEAD", "POST"):
@@ -487,10 +546,10 @@ class Rescue:
         who = await asyncio.to_thread(people.signed_in, key)
         if path == "/recover/state":
             if who is None:
-                return Answer(json.dumps({"running": self.running, "mark": ""}), kind="application/json")
+                return Answer(json.dumps({"running": self.running, "starting": self.starting(), "mark": ""}), kind="application/json")
             await self.look()
             s = self.about()
-            return Answer(json.dumps({"running": s["running"], "mark": s["mark"]}), kind="application/json")
+            return Answer(json.dumps({"running": s["running"], "starting": s["starting"], "mark": s["mark"]}), kind="application/json")
         if path == "/recover/sign-in":
             return await self.sign_in(ask, n) if who is None or ask.method == "POST" else to(page.ROOT)
         if who is None:
@@ -537,11 +596,45 @@ class Rescue:
         """Any other address of this Rouh, while Rouh is not there to answer it."""
         again = [("Retry-After", "5")]
         if ask.path == "/healthz":
-            return Answer(json.dumps({"ok": False, "starting": self.starting()}), 503, "application/json", again)
+            return Answer(json.dumps({"ok": False, "starting": self.starting(), "evolving": self.starting() and self.planned()}), 503, "application/json", again)
+        if ask.path.startswith("/api/mobile/"):
+            return self.app_asks(ask, again)
         if "text/html" not in ask.headers.get("accept", "") or ask.method not in ("GET", "HEAD"):
             return self.away()
-        s = {"name": "", "starting": self.starting(), "step": "" if self.starting() else "It stopped, and has not started again."}
-        return Answer(page.not_running(s, nonce=n), 503, headers=again, nonce=n)
+        nxt = ask.query.get("next", "/") if ask.path == "/m/enter" else ask.path + (f"?{ask.search}" if ask.search else "")
+        s = {"starting": self.starting(), "planned": self.planned(), "since": time.time() - (self.went_at or self.phase_at)}
+        return Answer(page.evolving(s, nonce=n, next=inside(nxt), app="RouhMobile/" in ask.headers.get("user-agent", "")), 503,
+                      headers=again, nonce=n, scripts=" 'self'")
+
+    def app_asks(self, ask: Ask, again: list) -> Answer:
+        """Rouh Mobile, asking Rouh itself. Its first question is for an address that signs its web view in, and with
+        no answer it can read it says that Rouh cannot be reached (‹owner›, 31 December 2026: "This is very wrong. If
+        it is evolving, it should tell me so"). So it is given this very address, where the screen says what is going
+        on and goes on to Rouh; it signs nobody in."""
+        origin = ask.headers.get("origin", "")
+        ours = [("Access-Control-Allow-Origin", origin), ("Vary", "Origin")] if origin in APP_ORIGINS else []
+        if ask.method == "OPTIONS":
+            if not ours:
+                return Answer("", 403, "text/plain")
+            return Answer("", 204, "text/plain", [*ours, ("Access-Control-Allow-Methods", "GET, POST"), ("Access-Control-Allow-Headers", APP_HEADERS), ("Access-Control-Max-Age", "600")])
+        if ask.path == "/api/mobile/session" and ask.method == "POST":
+            try:
+                nxt = json.loads(ask.body or b"{}").get("next")
+            except (ValueError, AttributeError):
+                nxt = "/"
+            return Answer(json.dumps({"url": "/m/enter?next=" + quote(inside(nxt), safe="")}), 200, "application/json", ours)
+        said = "Rouh is evolving. Try again in a minute or two." if self.starting() and self.planned() else "Rouh is starting. Try again in a minute or two." if self.starting() else "Rouh is not running just now."
+        return Answer(json.dumps({"error": said}), 503, "application/json", [*ours, *again])
+
+    async def orb(self, ask: Ask, name: str) -> Answer:
+        """The three files the evolving screen draws Rouh with. They are in every Rouh and are nobody's."""
+        where = next((p for p in ORB.get(name, ()) if p.is_file()), None)
+        if where is None or ask.method not in ("GET", "HEAD"):
+            return Answer("", 404, "text/plain")
+        if name not in _packed:
+            _packed[name] = await asyncio.to_thread(lambda: gzip.compress(where.read_bytes(), 6, mtime=0))
+        return Answer(_packed[name], 200, "application/json" if name.endswith("json") else "text/javascript; charset=utf-8",
+                      [("Content-Encoding", "gzip")], keep="public, max-age=3600")
 
     async def sign_in(self, ask: Ask, n: str) -> Answer:
         browser = ask.cookies.get(FORM, "")

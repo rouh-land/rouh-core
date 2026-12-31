@@ -66,8 +66,8 @@ STATES = {
     "code": p.sign_in(name="Juniper", step="code", email="alex@example.com"),
     "wrong-code": p.sign_in(name="Juniper", step="code", email="alex@example.com", said="That code is not right, or is too old. The newest email has the right one.", wrong=True),
     "password": p.sign_in(name="Juniper", step="password"),
-    "starting": p.not_running({"name": "Juniper", "starting": True}),
-    "stopped": p.not_running({"name": "Juniper", "starting": False, "step": "It stopped and could not start again."}),
+    "starting": p.evolving({"starting": True}),
+    "stopped": p.evolving({"starting": False}),
 }
 # The message Rouh's own dead page puts in its place (rouh/templates/rouh/index.html), kept beside it here.
 dead = HERE / "dead-screen.html"

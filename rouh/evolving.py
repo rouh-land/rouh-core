@@ -11,8 +11,8 @@ once the connection goes (`app/offline.js`).
 **What is changing** is every commit between the code this process runs and the code now in its place: whoever
 puts a change live moves the code first and restarts Rouh after (`guard/rouh_guard/changes.py`, `update-all.sh`).
 Those of one run are one line, in the sentence written when the run started (`rouh/runsummary.py`). It is worked
-out the second the code moves (`look`, from `answers_now.watch`), because the restart comes within a second of
-Rouh saying it is ready.
+out the second the code moves (`look`, from `answers_now.watch`), and Rouh says it is ready only once it is, or
+after five seconds, because the restart comes within a second of that.
 
 **Where it comes from** is the chat the run was asked in (`runs.chat_of`), else what started it: a nightly run, a
 repair, a Rouh update.
@@ -84,6 +84,13 @@ def look() -> list[dict]:
                 changes = []
             _known.update(head=head, changes=changes)
         return _known["changes"]
+
+
+def known() -> bool:
+    """Whether what the code in place would change has been worked out."""
+    from . import version
+
+    return _known["head"] == version.full_revision()
 
 
 def _changes(head: str) -> list[dict]:

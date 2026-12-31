@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 ROOT = "/recover"
@@ -107,12 +108,11 @@ SCRIPT = """
         .catch(function () {}).then(function () { location.href = '/'; });
     });
   }
-  var to = document.body.getAttribute('data-follow');
-  if (!to) return;
+  if (!document.body.hasAttribute('data-follow')) return;
   var was = document.body.getAttribute('data-mark');
   setInterval(function () {
     fetch('/recover/state', { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (s) {
-      if (to === 'rouh' ? s.running : s.mark !== was) { if (to === 'rouh') location.reload(); else location.replace('/recover'); };
+      if (s.mark !== was) location.replace('/recover');
     }).catch(function () {});
   }, 3000);
 }());
@@ -288,12 +288,166 @@ def simple(title: str, said: str, *, nonce: str = "", name: str = "", button: st
     return whole(title, f'<h1>{e(title)}</h1><p>{e(said)}</p><div class="acts">{_link(where, button, main=True)}</div>', nonce=nonce, name=name)
 
 
-def not_running(s: dict, *, nonce: str = "") -> str:
-    """What every other address of this Rouh shows while Rouh itself is not there to answer."""
-    starting = s.get("starting", True)
-    title = "Rouh is starting" if starting else "Rouh is not running"
-    itself = "It opens here by itself when it is ready." if starting else "This page opens Rouh by itself once it runs again."
-    body = (f'<h1>{e(title)}</h1><p class="lead">{e((s.get("step") or "") + " " + itself)}</p>'
-            + ('<div class="bar" aria-hidden="true"><i></i></div>' if starting else "")
-            + f'<div class="acts">{_link(ROOT, "Open the recovery page", main=not starting)}</div>')
-    return whole(title, body, nonce=nonce, name=s.get("name", ""), follow="rouh", refresh=5, way=False)
+# --- the evolving screen ------------------------------------------------------------------------------
+# What this Rouh's address shows while Rouh is on its way: Rouh itself, moving, and what is being changed.
+# The words, the still picture and the way back need no script; the script counts, asks and brings the 3D.
+
+ORB = Path(__file__).resolve().parent / "orb"
+STILL = (ORB / "still.svg").read_text(encoding="utf-8").strip() if (ORB / "still.svg").is_file() else ""
+
+#: After this long it is not calm any more, in seconds; and no answer for this long is no connection.
+LATE, LOST = 300, 30
+
+EVOLVING_CSS = """
+:root { color-scheme: dark; --void: #000; --text: #e7ecf3; --dim: #a3afbf; --new: #ffc933; --accent: #5ec2ff; --accent-ink: #04121c;
+  --edge: #6b7888; --focus: #ffd76a; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--void); }
+body { margin: 0; background: var(--void); color: var(--text); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+#orb { position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+.drawn #orb { opacity: 1; }
+.is-late #orb, .is-stopped #orb, .is-lost #orb, .is-late .stage, .is-stopped .stage, .is-lost .stage { filter: saturate(.25) brightness(.6); }
+main { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: minmax(240px, 1fr) auto;
+  padding: env(safe-area-inset-top, 0px) calc(24px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px)); }
+.stage { display: grid; place-items: center; min-width: 0; min-height: 0; position: relative; }
+.stage svg { position: absolute; width: min(100%, 110vh); height: 100%; overflow: visible; transition: opacity .8s ease; }
+.drawn .stage svg { opacity: 0; }
+.new { stroke-dasharray: 1; animation: grow 90s cubic-bezier(.1, .6, .3, 1) both; }
+.bud { opacity: 0; animation: bud 1s 50s ease both; }
+@keyframes grow { from { stroke-dashoffset: .85; } to { stroke-dashoffset: 0; } }
+@keyframes bud { to { opacity: 1; } }
+.say { max-width: 560px; width: 100%; }
+h1 { margin: 0 0 12px; font-size: clamp(40px, 11vw, 64px); line-height: 1.04; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+.lead { color: var(--dim); }
+[data-when] { display: none; }
+.is-calm [data-when~="calm"], .is-start [data-when~="start"], .is-late [data-when~="late"], .is-stopped [data-when~="stopped"],
+.is-lost [data-when~="lost"], .is-ready [data-when~="ready"] { display: block; }
+.what { margin: 24px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.what[hidden] { display: none; }
+.what li { position: relative; padding-left: 20px; }
+.what li:has(b)::before { content: ""; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--new); }
+.what b { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.what span { color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
+.is-late .what, .is-lost .what, .is-stopped .what, .is-start .what { display: none; }
+.ways { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 20px 0 0; }
+.ways a { display: inline-flex; align-items: center; min-height: 44px; color: #c3ccd8; font-size: 15px; text-decoration: underline; text-decoration-color: #56616f; text-underline-offset: 4px; }
+.ways a:hover { color: var(--text); }
+.ways a:active { opacity: .7; }
+/* Yellow is what is new, and nothing is while Rouh only starts. */
+.is-start .new, .is-lost .new, .is-stopped .new { display: none; }
+.is-ready .ways { visibility: hidden; }
+.is-late .ways, .is-stopped .ways, .is-lost .ways { gap: 12px 24px; margin-top: 24px; }
+.is-late .rec, .is-stopped .rec, .is-lost .try { order: -1; min-height: 48px; padding: 12px 20px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 17px; font-weight: 600; text-decoration: none; }
+.is-late .rec:hover, .is-stopped .rec:hover, .is-lost .try:hover { color: var(--accent-ink); filter: brightness(1.08); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+#told { min-height: 24px; font-size: 15px; color: var(--text); }
+@media (min-width: 700px) { main { padding-left: 56px; padding-right: 56px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } }
+@media (min-width: 900px) and (orientation: landscape), (max-height: 560px) and (orientation: landscape) {
+  main { grid-template: 1fr / minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 6vw, 96px); align-items: center; padding-top: 16px; padding-bottom: 16px; padding-left: max(24px, 6vw); }
+  .stage { order: 2; height: 100%; } h1 { font-size: clamp(36px, 5.4vw, 88px); } }
+@media (max-height: 700px) { main { grid-template-rows: minmax(160px, 1fr) auto; } .what { gap: 8px; margin-top: 16px; } .ways { margin-top: 8px; } }
+@media (max-height: 560px) and (orientation: landscape) { h1 { font-size: 34px; margin-bottom: 4px; } main { grid-template-rows: 1fr; } .what { margin-top: 12px; } .what b { -webkit-line-clamp: 2; } .what b + span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .new, .bud { animation: none; stroke-dashoffset: .3; } .bud { opacity: 0; } #orb, .stage svg { transition: none; } }
+"""
+
+EVOLVING_SCRIPT = """
+(function () {
+  var b = document.body, root = document.documentElement, next = b.getAttribute('data-next') || '/';
+  var began = Date.now() - 1000 * Number(b.getAttribute('data-since') || 0), heard = Date.now(), ready = 0, asking = false;
+  var LATE = 1000 * Number(b.getAttribute('data-late')), LOST = 1000 * Number(b.getAttribute('data-lost'));
+  var first = b.getAttribute('data-state'), told = document.getElementById('told'), held = b.hasAttribute('data-held');
+  function show(state) { if (!b.classList.contains('is-' + state)) b.className = 'is-' + state; }
+
+  // What is being changed: Rouh said it to this browser as it went, and nothing here is asked of anybody.
+  try {
+    var what = JSON.parse(localStorage.getItem('rouh.evolving.what') || 'null'), list = document.getElementById('what');
+    if (what && what.changes && Date.now() - what.at < 900000) {
+      list.textContent = '';
+      what.changes.slice(0, 3).forEach(function (c, i, all) {
+        var li = document.createElement('li'), it = document.createElement('b'), from = document.createElement('span');
+        it.textContent = c.what; li.appendChild(it);
+        var after = all[i + 1];
+        if (!after || after.from !== c.from) { from.textContent = (c.chat ? 'From the chat ' : '') + c.from; li.appendChild(from); }
+        list.appendChild(li);
+      });
+      if (what.more) { var more = document.createElement('li'), s = document.createElement('span'); s.textContent = 'And ' + what.more + ' more'; more.appendChild(s); list.appendChild(more); }
+      list.hidden = !what.changes.length;
+    }
+  } catch (e) { /* the screen is whole without it */ }
+
+  // Rouh runs: this moment is seen, then the page that was asked for. A phone's app that is not signed in here signs in again itself.
+  function go(s) {
+    if (ready) return;
+    ready = Date.now(); show('ready');
+    setTimeout(function () {
+      var app = b.hasAttribute('data-app') && !s.started;
+      location.replace(app ? 'rouh://open?path=' + encodeURIComponent(next) : next);
+      setTimeout(function () { ready = 0; }, 15000);
+    }, 900);
+  }
+  function judge(s) {
+    if (s.ok) return go(s);
+    if (s.starting === false) return show('stopped');
+    show(Date.now() - began > LATE ? 'late' : first === 'start' ? 'start' : 'calm');
+  }
+  function ask(pressed) {
+    if (held || ready || asking) return;
+    asking = true;
+    var stop = typeof AbortController === 'function' ? new AbortController() : null, late = setTimeout(function () { if (stop) stop.abort(); }, 8000);
+    // Rouh's own health answer once it is there, and until then the rescue service's in its place.
+    fetch('/healthz', { cache: 'no-store', credentials: 'same-origin', signal: stop ? stop.signal : undefined }).then(function (r) { return r.json(); }).then(function (s) {
+      heard = Date.now(); judge(s);
+      if (pressed) told.textContent = ready ? '' : s.starting === false ? 'Asked. It is still stopped.' : 'Asked. Not ready yet.';
+    }).catch(function () {
+      if (Date.now() - heard > LOST) show('lost');
+      if (pressed) told.textContent = 'Asked. No answer.';
+    }).then(function () { clearTimeout(late); asking = false; if (pressed) setTimeout(function () { told.textContent = ''; }, 4000); });
+  }
+  setInterval(ask, 2500);
+  // A device that slept heard nothing because it asked nothing.
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { heard = Date.now(); ask(); } });
+  document.querySelector('.try').addEventListener('click', function (e) { e.preventDefault(); ask(true); });
+
+  // Rouh itself, in 3D, once it is here; asked for again, because Rouh's address goes for some seconds on the way.
+  var tries = 0;
+  function bring() {
+    var q = tries ? '?again=' + tries : '';
+    Promise.all([import(ORB_JS + q), import(THREE_JS + q), RULES_AT ? fetch(RULES_AT, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }) : ORB_RULES]).then(function (got) {
+      got[0].start(got[1], got[2], { canvas: document.getElementById('orb'), stage: document.querySelector('.stage'),
+        still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        // Most of the way in a usual update's time, and never the end before Rouh is there.
+        grown: function () { return ready ? 1 : first === 'start' || b.classList.contains('is-lost') || b.classList.contains('is-stopped') ? 0 : 0.16 + 0.76 * (1 - Math.exp(-(Date.now() - began) / 70000)); },
+        drawn: function () { root.classList.add('drawn'); }, lost: function () { root.classList.remove('drawn'); } });
+    }).catch(function (e) { if (tries++ < 8 && !(e && /WebGL/.test(String(e.message)))) setTimeout(bring, 3000); });
+  }
+  bring();
+}());
+"""
+
+
+def evolving(s: dict, *, nonce: str = "", next: str = "/", app: bool = False) -> str:
+    """What this Rouh's address shows while Rouh is on its way. `s`: "planned", whether it stopped on purpose to
+    change; "since", how many seconds ago; "starting", whether it is still on its way. Everything the screen can come to say is in it from the start, for a
+    device that hears nothing more."""
+    n = f' nonce="{e(nonce)}"' if nonce else ""
+    since = max(0, int(s.get("since") or 0))
+    state = "stopped" if not s.get("starting", True) else "late" if since > LATE else "calm" if s.get("planned") else "start"
+    script = EVOLVING_SCRIPT.replace("ORB_JS", f"'{ROOT}/orb/orb.js'").replace("THREE_JS", f"'{ROOT}/orb/three.js'").replace("RULES_AT", f"'{ROOT}/orb/rules.json'").replace("ORB_RULES", "null")
+    settings = '<a href="rouh://settings">Settings</a>' if app else ""
+    return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">'
+            f'<meta name="theme-color" content="#000000"><noscript><meta http-equiv="refresh" content="5"></noscript><title>Rouh is evolving</title><style{n}>{EVOLVING_CSS}</style></head>'
+            f'<body class="is-{state}" data-state="{state}" data-since="{since}" data-late="{LATE}" data-lost="{LOST}" data-next="{e(next)}"{" data-app" if app else ""}>'
+            f'<canvas id="orb" aria-hidden="true"></canvas><main><div class="stage">{STILL}</div><div class="say">'
+            '<div role="status">'
+            '<h1><span data-when="calm">Rouh is evolving</span><span data-when="start">Rouh is starting</span><span data-when="late">This is taking too long</span>'
+            '<span data-when="stopped">Rouh is not running</span><span data-when="lost">No answer from Rouh</span><span data-when="ready">Rouh is ready</span></h1>'
+            '<p class="lead" data-when="calm">Wait here a minute or two. Rouh opens by itself when it is ready.</p>'
+            '<p class="lead" data-when="start">Wait here a minute or two. Rouh opens by itself when it is ready.</p>'
+            '<p class="lead" data-when="late">Rouh has been away for more than five minutes. The recovery page can start it again or take it back to the version before. Nothing of yours is lost.</p>'
+            '<p class="lead" data-when="stopped">The recovery page can start it again, or take it back to the version before. Nothing of yours is lost.</p>'
+            '<p class="lead" data-when="lost">Check this device’s internet, and that the computer Rouh runs on is on. Rouh opens here by itself once it answers.</p></div>'
+            '<ul class="what" id="what" hidden></ul>'
+            f'<div class="ways"><a class="try" href="{e(next)}">Try again</a><a class="rec" href="{ROOT}">Recovery page</a>{settings}</div><p id="told" role="status"></p>'
+            f'</div></main><script{n}>{script}</script></body></html>')

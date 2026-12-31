@@ -426,14 +426,15 @@ export function wentOnPurpose(d) {
   if (d.known || d.code === 1012) return true;
   // Rouh goes within seconds of saying so; a drop much later is something else.
   if (d.told > 0 && d.now - d.told < 60 * 1000) return true;
-  return !d.opened && d.kept > 0 && d.now - d.kept < 3 * 60 * 1000;
+  return !d.opened && d.kept > 0 && d.now - d.kept < 5 * 60 * 1000;
 }
 
 /** The same from what `/healthz` answered: Rouh down behind a way in that works (5xx), or a Rouh that
  *  evolved since this page last shook hands. No answer at all (`status` 0) is the connection.
  *  @param {{status: number, said: any, was: null | {started: number, assets: string}}} d @returns {boolean} */
 export function probeOnPurpose(d) {
-  if (d.status >= 500) return true;
+  // The recovery page's service answers for a Rouh that is away, and says when it did not go on purpose.
+  if (d.status >= 500) return !(d.said && (d.said.starting === false || d.said.evolving === false));
   const was = d.was, said = d.said;
   if (!was || !said || !said.started || said.started === was.started) return false;
   return !!said.planned || !!(said.assets && was.assets && said.assets !== was.assets);

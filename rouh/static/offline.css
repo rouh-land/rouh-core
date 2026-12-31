@@ -36,33 +36,39 @@
 .off-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Under Evolving: what is being changed, and the chat it came from (`rouh/evolving.py`), in the tag's own
-   yellow, and green with it for the moment it says Evolved. On a phone it opens from the tag, whose arrow
-   says so, and while something waits to be sent it holds the way to the Offline page. */
+   yellow, and green with it for the moment it says Evolved. The tag's arrow says that a press opens the rest of it
+   under the lines, or on a phone the lines too: how long it takes, and the ways on. */
 .off-pill .off-pill-more { display: none; margin-right: -4px; transition: transform .2s ease; }
+.off-pill.pill-tells .off-pill-more { display: block; }
+.off-pill[aria-expanded="true"] .off-pill-more { transform: rotate(180deg); }
 .off-what {
-  box-sizing: border-box; width: max-content; max-width: min(420px, 100%); padding: 9px 14px 10px;
+  box-sizing: border-box; width: max-content; max-width: min(420px, 100%); padding: 10px 14px 12px;
   border: 1px solid rgba(242, 180, 94, 0.55); border-radius: 12px;
   background: var(--panel-2); color: var(--warn); box-shadow: var(--shadow);
   font-size: 13px; line-height: 1.4; transition: opacity .45s ease;
 }
-.off-what[hidden], .off-what .off-what-page[hidden] { display: none; }
+.off-what[hidden], .off-what .off-what-page[hidden], .off-what ul[hidden] { display: none; }
 .off-pill.pill-going + .off-what { opacity: 0; pointer-events: none; }
 .off-pill.pill-live + .off-what { border-color: rgba(87, 217, 163, 0.6); color: var(--good); }
+.off-pill:not([aria-expanded="true"]) + .off-what .off-what-more, .off-pill.pill-over + .off-what .off-what-more,
+.off-pill:not([aria-expanded="true"]) + .off-what-bare { display: none; }
 .off-what ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .off-what-it { font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
 .off-what-from { font-size: 12.5px; overflow-wrap: anywhere; }
 .off-what-from a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .off-what-from a:focus-visible, .off-what-page:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.off-what-page { all: unset; box-sizing: border-box; display: none; cursor: pointer; }
-@media (max-width: 600px) {
-  .off-pill.pill-tells .off-pill-more { display: block; }
+.off-what-more { display: flex; flex-wrap: wrap; gap: 0 18px; color: var(--text); }
+.off-what-more p { flex: 1 0 100%; margin: 0; text-wrap: pretty; }
+/* What the person has to do, which is nothing, before what is changing. */
+.off-pill[aria-expanded="true"]:not(.pill-over) + .off-what:not(.off-what-bare) .off-what-more { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.off-what-page { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; min-height: 44px;
+  margin-bottom: -12px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px), (pointer: coarse) {
   .off-pill.pill-tells { min-height: 44px; }
-  .off-pill[aria-expanded="true"] .off-pill-more { transform: rotate(180deg); }
-  .off-pill:not([aria-expanded="true"]) + .off-what { display: none; }
   .off-what-from a { display: inline-block; padding: 14px 0; margin: -10px 0; }
-  .off-what-page { display: flex; align-items: center; min-height: 44px; margin-bottom: -10px; font-size: 12.5px;
-    text-decoration: underline; text-underline-offset: 2px; }
 }
+@media (min-width: 601px) { .off-pill.pill-over .off-pill-more { display: none; } }
+@media (max-width: 600px) { .off-pill:not([aria-expanded="true"]) + .off-what { display: none; } }
 @media (prefers-reduced-motion: reduce) { .off-pill .off-pill-more, .off-what { transition: none; } }
 
 /* The page. */

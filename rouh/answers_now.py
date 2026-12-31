@@ -70,6 +70,9 @@ HOLD_MAX = float(os.environ.get("ROUH_DEPLOY_HOLD_MAX", "300"))
 HOLD_WAIT = float(os.environ.get("ROUH_DEPLOY_HOLD_WAIT", "45"))
 #: The longest the deploy's waiter waits (guard/rouh_guard/deploywait.py, the same setting).
 CAP = float(os.environ.get("ROUH_DEPLOY_WAIT_CAP", "600"))
+#: The longest a restart waits for what it is for to be worked out, for the Evolving tag (`rouh/evolving.py`). On 31
+#: December 2026 Rouh said it was ready in the very second it was asked, and was gone before it could be said.
+TELL_WAIT = 5.0
 #: How often the state is written.
 EVERY = 1.0
 #: The longest a restart waits for one model call, counted from when it was sent: the longest a
@@ -411,6 +414,8 @@ def step(now: float | None = None) -> dict:
                                 int(now - _state["ready_at"]))
                     spent = True
                     _release(now, "the restart never came")
+            elif not answers and not calls and now - _state["asked_at"] < TELL_WAIT and _untold():
+                pass        # the pages are told what for as Rouh goes, and that is being worked out
             elif not answers and not calls:
                 _hold(now, "ready to be restarted")
                 _state.update(ready_for=ident, ready_at=now)
@@ -459,6 +464,12 @@ def step(now: float | None = None) -> dict:
     return state
 
 
+def _untold() -> bool:
+    from . import evolving
+
+    return not evolving.known()
+
+
 async def _tell_going() -> None:
     try:
         await GOING()
@@ -468,7 +479,7 @@ async def _tell_going() -> None:
 
 async def watch() -> None:
     """Every second, for as long as Rouh runs."""
-    told, telling = "", set()
+    told, telling, looking = "", set(), None
     while True:
         try:
             await asyncio.to_thread(step)
@@ -479,10 +490,12 @@ async def watch() -> None:
                     task = asyncio.create_task(_tell_going())
                     telling.add(task)
                     task.add_done_callback(telling.discard)
-            # What the code put in place would change, worked out before the restart needs it said.
+            # What the code put in place would change, worked out before the restart needs it said, and beside the
+            # count, which a long history must not stop.
             from . import evolving
 
-            await asyncio.to_thread(evolving.look)
+            if looking is None or looking.done():
+                looking = asyncio.create_task(asyncio.to_thread(evolving.look))
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - never in the way of Rouh

@@ -52,7 +52,7 @@
 import 'app/settings.js';
 import { $, browserTakes, el, linkTo } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
-import { CONN_WORDS, evolvingForget, evolvingWhat, handleMessage, S, setConn } from 'app/socket.js';
+import { CONN_WORDS, evolvingForget, evolvingStands, evolvingWhat, handleMessage, S, setConn } from 'app/socket.js';
 import { ADDR, addrOffline } from 'app/address.js';
 import { browserOfflineSay, goToAddress } from 'app/cards.js';
 import { offlineOpen, offlinePaint, offlineViewing } from 'app/offlineview.js';
@@ -68,6 +68,9 @@ var KEEP = { ready: true, chats: true, objects: true, workspace: true, tasks: tr
 var BACK_MS = 4000;
 //: How long the green pill takes to fade, as offline.css has it.
 var FADE_MS = 450;
+//: Longer after an update, for whoever looked away while it was made: a tester never saw that it was over.
+var EVOLVED_MS = 20000;
+function backFor() { return S.evolved ? EVOLVED_MS : BACK_MS; }
 
 var OFF = {
   owner: '',
@@ -462,7 +465,7 @@ function offlineReplay() {
 function cameBack() {
   var wasOff = OFF.offlineSince || OFF.replayed;
   OFF.offlineSince = 0;
-  if (wasOff && !(OFF.backAt && Date.now() - OFF.backAt < BACK_MS)) OFF.backAt = Date.now();
+  if (wasOff && !(OFF.backAt && Date.now() - OFF.backAt < backFor())) OFF.backAt = Date.now();
   (OFF.ready || Promise.resolve()).then(function () {
     outboxFlush();
     // When another tab of this device last made the copy, for the Offline page to say.
@@ -471,7 +474,7 @@ function cameBack() {
     });
   });
   paint();
-  if (wasOff) setTimeout(paint, BACK_MS + 100);
+  if (wasOff) setTimeout(paint, backFor() + 100);
 }
 
 function whenSaid(at) {
@@ -1184,8 +1187,12 @@ var pillFade = 0;
    of the page, above the top bar. */
 function pillSay(kind, text) {
   if (!pill) return;
-  // The Offline page says all of it already, at the top of itself.
-  if (offlineViewing()) kind = '';
+  // The Offline page says all of it already, at the top of itself. Not that Rouh is evolving: the page may lie
+  // behind another screen, where the tag was missed (‹owner›, 31 December 2026: "nothing was telling me it is still
+  // evolving"), so that is said on every screen until Rouh is back.
+  var told = evolvingWhat() || OFF.what;
+  var telling = navigator.onLine && (S.renewing || (S.evolved && !!told && !!told.changes.length));
+  if (offlineViewing() && !telling) kind = '';
   if (!kind) {
     if (pill.hidden || pill.classList.contains('pill-going')) return;
     if (!pill.classList.contains('pill-live')) { pill.hidden = true; whatPaint(null); return; }
@@ -1200,19 +1207,17 @@ function pillSay(kind, text) {
   }
   clearTimeout(pillFade);
   pill.hidden = false;
-  pill.className = 'off-pill pill-' + kind + (OFF.what ? ' pill-tells' : '');
+  pill.className = 'off-pill pill-' + kind + (telling ? ' pill-tells' : '') + (S.renewing ? '' : ' pill-over');
   pillPlace();
   var words = $('offPillText');
   if (words) words.textContent = text;
-  pill.title = text;
   // Under Evolving, and the Evolved it ends in; the network going meanwhile is no word of either.
-  whatPaint(navigator.onLine && (S.renewing || S.evolved) ? OFF.what || evolvingWhat() : null);
-  whatOpen(pill.getAttribute('aria-expanded') === 'true');
-  // The tag's press is the lines' on a phone, so what waits to be sent is reached from under them.
-  var page = $('offWhatPage');
-  if (page) page.hidden = !waiting().length;
-  pill.setAttribute('aria-label', text.replace('…', '') + (whatFolded() ? '. What is changing' : '. Open the Offline page'));
+  whatPaint(telling ? told || NOT_TOLD : null);
+  pill.setAttribute('aria-label', text.replace('…', '') + (telling ? '. What is changing' : '. Open the Offline page'));
 }
+
+/* Evolving with no word of what for: a page opened on this device only now, or a Rouh that went without a word. */
+var NOT_TOLD = { at: 0, changes: [], more: 0 };
 
 /* What Rouh is changing, a line for each change with the chat it came from under it, or nothing.
 
@@ -1220,15 +1225,21 @@ function pillSay(kind, text) {
    can be behind a tap of the evolving yellow tag. In tablet and computer, it can be directly a few lines
    underneath In yellow again. Chat from where this comes and what is being changed". Rouh said it as it went
    (`rouh/evolving.py`), so it is here while there is nobody to ask. Where changes in a row come from one place,
-   the place is said once, under the last of them. */
+   the place is said once, under the last of them.
+
+   A press of the tag opens the rest of it at every width: how long it takes, and the ways on (‹owner›, 31 December
+   2026: "I was expecting to get that extra info on what is evolving when I press it, instead it took me to the
+   run"). A press never leaves the screen the person is on. */
 function whatPaint(what) {
   var box = $('offWhat'), list = $('offWhatList');
-  if (!pill || !box || !list || (what === OFF.what && box.hidden === !what)) return;
+  if (!pill || !box || !list) return;
+  // The same lines again are left as they are, so a press on one is never lost to a drawing of it.
+  if (box.hidden === !what && (what === OFF.what || (what && OFF.what && what.at && what.at === OFF.what.at))) { whatSay(); return; }
+  var opened = !!what && pill.getAttribute('aria-expanded') === 'true';
   OFF.what = what;
   box.hidden = !what;
-  pill.classList.toggle('pill-tells', !!what);
   list.textContent = '';
-  whatOpen(false);
+  whatOpen(opened);
   if (!what) return;
   what.changes.forEach(function (c, i) {
     var row = el('li');
@@ -1238,6 +1249,39 @@ function whatPaint(what) {
     list.appendChild(row);
   });
   if (what.more) list.appendChild(el('li', 'off-what-from', 'And ' + what.more + ' more'));
+  whatSay();
+}
+
+/** How long ago it began, so that whoever waits sees it move. @param {number} at */
+function beganSaid(at) {
+  var s = Math.round((Date.now() - (at || Date.now())) / 10000) * 10;
+  if (s < 10) return 'just now';
+  if (s < 90) return s + ' seconds ago';
+  var m = Math.round(s / 60);
+  return m < 2 ? 'a minute ago' : m + ' minutes ago';
+}
+
+/* How long, and what to do about it: nothing, until it takes too long or Rouh stopped. Then the way on is all there
+   is, and once Rouh is back there is nothing to add to the lines. */
+function whatSay() {
+  var say = $('offWhatSay'), recover = $('offWhatRecover'), page = $('offWhatPage');
+  var box = $('offWhat'), list = $('offWhatList');
+  var stands = evolvingStands(), bad = stands === 'late' || stands === 'stopped';
+  if (say) {
+    say.textContent = bad
+      ? (stands === 'late' ? 'Rouh has been away for more than five minutes. ' : '')
+        + 'The recovery page can start it again, or take it back to the version before.'
+      : 'Nothing for you to do. Rouh is putting a new version of itself in place. It began ' + beganSaid(S.renewingAt)
+        + (S.renewingAt && Date.now() - S.renewingAt > 150 * 1000 ? ', longer than most, and still' : ', takes a minute or two and')
+        + ' comes back here by itself. You can read meanwhile, and send once it is back.';
+  }
+  var lines = !!OFF.what && !!OFF.what.changes.length && !bad;
+  if (list) list.hidden = !lines;
+  if (box) box.classList.toggle('off-what-bare', !lines);
+  if (page) page.hidden = bad || !waiting().length;
+  // The way on is worth more than the calm once there is none, so it opens by itself, once.
+  if (recover && bad && recover.hidden) whatOpen(true);
+  if (recover) recover.hidden = !bad;
 }
 
 /** @param {import('./protocol').EvolvingChange} c */
@@ -1259,17 +1303,11 @@ function whatFrom(c) {
   return from;
 }
 
-/* On a phone the lines wait behind a press of the tag; everywhere else they are there. */
-var PHONE = window.matchMedia ? window.matchMedia('(max-width: 600px)') : null;
-function whatFolded() { return !!(OFF.what && PHONE && PHONE.matches); }
-
-// Turned from a phone's width to a wider one, or back, the tag says again what a press of it does.
-if (PHONE && PHONE.addEventListener) PHONE.addEventListener('change', function () { paint(); });
-
-/* Whether they are open is the tag's to say, and only where a press of it opens them. */
+/* On a phone the lines wait behind a press of the tag; everywhere else they are there, and the press opens the
+   rest under them. Whether it is open is the tag's to say. */
 function whatOpen(open) {
   if (!pill) return;
-  if (whatFolded()) pill.setAttribute('aria-expanded', String(open)); else pill.removeAttribute('aria-expanded');
+  if (OFF.what) pill.setAttribute('aria-expanded', String(open)); else pill.removeAttribute('aria-expanded');
 }
 
 /* Below a notice on screen rather than under it. Both sit at the top in the
@@ -1290,7 +1328,7 @@ function pillPlace() {
 
 function paint() {
   var n = waiting().length;
-  var back = OFF.backAt && Date.now() - OFF.backAt < BACK_MS;
+  var back = OFF.backAt && Date.now() - OFF.backAt < backFor();
   // The page went on from the copy, and Rouh has not said hello again yet.
   var away = !OFF.socketUp && (OFF.replayed || OFF.offlineSince);
   var done = doneSinceBack();
@@ -1309,8 +1347,9 @@ function paint() {
     pillSay('', '');
   } else if (away) {
     // Why it went, when Rouh said so as it went (`S.renewing`); a plain word when it did not.
-    var word = S.renewing ? CONN_WORDS.renewing : CONN_WORDS.reconnecting;
-    pillSay('away', n ? word + ' · ' + n + ' waiting to send' : word + '…');
+    var stands = evolvingStands();
+    var word = stands ? CONN_WORDS[stands] : CONN_WORDS.reconnecting;
+    pillSay('away', n ? word + ' · ' + n + ' waiting to send' : stands === 'stopped' || stands === 'late' ? word : word + '…');
   } else if (n) {
     pillSay('away', n + ' waiting to send');
   } else {
@@ -1330,14 +1369,20 @@ function doneSinceBack() {
 }
 
 if (pill) pill.addEventListener('click', function () {
-  if (whatFolded()) whatOpen(pill.getAttribute('aria-expanded') !== 'true');
-  else offlineOpen('');
+  if (OFF.what) whatOpen(pill.getAttribute('aria-expanded') !== 'true');
+  // Pressed as it says Evolved, it stays long enough to be read.
+  if (OFF.what && !S.renewing && OFF.backAt) { OFF.backAt = Date.now(); setTimeout(paint, backFor() + 100); }
+  if (!OFF.what) offlineOpen('');
 });
 (function () {
   var page = $('offWhatPage');
-  if (page) page.addEventListener('click', function () { offlineOpen(''); });
+  if (page) page.addEventListener('click', function () { whatOpen(false); offlineOpen(''); });
+  // The seconds move while the lines are open.
+  setInterval(function () {
+    if (S.renewing && pill && pill.getAttribute('aria-expanded') === 'true') paint();
+  }, 5000);
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && whatFolded()) whatOpen(false);
+    if (e.key === 'Escape' && OFF.what) whatOpen(false);
   });
 })();
 // A notice that comes, goes or grows while the pill is up moves it with it.
@@ -1353,7 +1398,7 @@ window.addEventListener('online', function () {
   // Back from no connection: the pill says so from now, not from when Rouh answers.
   if (OFF.offlineSince || OFF.replayed) {
     OFF.backAt = Date.now();
-    setTimeout(paint, BACK_MS + 100);
+    setTimeout(paint, backFor() + 100);
   }
   paint();
   // The socket reconnects by itself; the outbox does not wait for it.

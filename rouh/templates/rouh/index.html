@@ -476,7 +476,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
      done offline wait to be sent (app/offline.js, `rouh/offline.py`). Only
      there while one of those is true; pressed, it opens the Offline page. Under Evolving, what is
      being changed and the chat it came from (`rouh/evolving.py`): there by itself at a desk and on a
-     tablet, and behind a press of the tag on a phone. {% endcomment %}
+     tablet, and behind a press of the tag on a phone. A press opens the rest of it there, at every width. {% endcomment %}
 <div class="off-tag" id="offTag">
 <button type="button" id="offPill" class="off-pill" hidden aria-live="polite">
   <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
@@ -490,8 +490,12 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
   </svg>
 </button>
 <div class="off-what" id="offWhat" hidden>
+  <div class="off-what-more">
+    <p id="offWhatSay"></p>
+    <a class="off-what-page" id="offWhatRecover" href="/recover" hidden>Recovery page</a>
+    <button type="button" class="off-what-page" id="offWhatPage" hidden>What waits to be sent</button>
+  </div>
   <ul id="offWhatList"></ul>
-  <button type="button" class="off-what-page" id="offWhatPage">Open the Offline page</button>
 </div>
 </div>
 

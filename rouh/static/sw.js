@@ -35,7 +35,7 @@ var DB = 'rouh-offline';
 var MOST = 5 * 1024 * 1024;
 
 /* The page's own addresses, which are all one page (`rouh/project/urls.py`). */
-var NEVER = /^\/(login|logout|admin|api|auth|hooks|internal|p|shared|join|a|static|healthz|sw\.js|attachments|mail|settings\/mail-alerts\/log|gaps|workspace|rescue)(\/|$)/;
+var NEVER = /^\/(login|logout|admin|api|auth|hooks|internal|p|shared|join|a|static|recover|m|healthz|sw\.js|attachments|mail|settings\/mail-alerts\/log|gaps|workspace|rescue)(\/|$)/;
 /* What the canvas reads, kept for reading with no connection: the task browser, a task's page
    and its steps' pages, the cards, the decisions, Clockwork, the goals, the Control Room, and
    the quests with each quest's own page. */
@@ -324,6 +324,11 @@ self.addEventListener('fetch', function (event) {
       if (res.ok && who && !res.redirected) {
         var copy = res.clone();
         event.waitUntil(takeOwner(who).then(function () { return keep(PAGE, SHELL_KEY, copy, who); }));
+      }
+      // Rouh is away and something answers for it: the person's own page, with the yellow tag on it, before a page
+      // that only says so. Without a copy that page is the evolving screen (guard/rescue/page.py).
+      if (res.status >= 502 && res.status <= 504) {
+        return kept(PAGE, SHELL_KEY).then(withDemoHead).then(function (hit) { return hit || res; });
       }
       return res;
     }).catch(function () {

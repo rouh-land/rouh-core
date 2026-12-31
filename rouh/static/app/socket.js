@@ -88,6 +88,10 @@ var S = {
   probing: false,
   //: When Rouh said it is about to start again on purpose (the `evolving` message), 0 for never.
   evolvingAt: 0,
+  //: Since when `renewing` holds, and whether whatever answers for Rouh meanwhile says that it stopped and
+  //: is not coming back by itself: Evolving is calm, so it is said for so long and no longer (`evolvingStands`).
+  renewingAt: 0,
+  renewingOver: false,
   //: What Rouh said it is changing, on that message, for the lines under the tag (app/offline.js).
   evolvingWhat: /** @type {null | import('./protocol').EvolvingWhat} */ (null),
   //: The connection that came back is to a Rouh that evolved while this page
@@ -139,6 +143,10 @@ var CONN_WORDS = {
   //: Rouh is starting again by choice: a deploy, or Rouh updating itself.
   //: Petar, 22 October 2026 (fr_2a692d9e4fbf): Evolving, which was Renewing.
   renewing: 'Evolving',
+  //: The same once it is no longer the usual minute or two, and once Rouh is known to have stopped: neither is
+  //: calm, and under both is the way to the recovery page.
+  late: 'Taking too long',
+  stopped: 'Rouh is not running',
   //: The connection went and nobody meant it to: the network, a crash, a phone asleep.
   reconnecting: 'Reconnecting',
   //: Back after Evolving, said in green for a moment in place of Alive, so a
@@ -177,7 +185,18 @@ function evolvingSoon(m) {
 function evolvingWhat() {
   var what = S.evolvingWhat;
   if (!what && !S.boot) what = safeParse(localGet(EVOLVING_WHAT));
-  return what && what.changes && Date.now() - what.at < 3 * 60 * 1000 ? what : null;
+  return what && what.changes && Date.now() - what.at < 15 * 60 * 1000 ? what : null;
+}
+
+/* An update takes one to three minutes, a start of the whole computer up to five. */
+var EVOLVING_LATE = 5 * 60 * 1000;
+
+/** Where the evolving stands: '' when it is not, 'renewing' while it may be waited for, 'late' once it should have
+    been over, 'stopped' when Rouh is known not to be on its way. */
+function evolvingStands() {
+  if (!S.renewing) return '';
+  if (S.renewingOver) return 'stopped';
+  return S.renewingAt && Date.now() - S.renewingAt > EVOLVING_LATE ? 'late' : 'renewing';
 }
 
 function localGet(key) {
@@ -201,7 +220,8 @@ function evolvingForget() {
    (`probeOnPurpose`) is the same. Anything else - no answer at all, the same
    Rouh as before - is the connection, and is Reconnecting. */
 function probeDrop() {
-  if (S.probing || S.renewing) return;
+  // Known to be evolving, it is asked only whether it still is, once that takes longer than most do.
+  if (S.probing || (S.renewing && Date.now() - S.renewingAt < 60 * 1000)) return;
   S.probing = true;
   var ctl = typeof AbortController === 'function' ? new AbortController() : null;
   var late = setTimeout(function () { if (ctl) ctl.abort(); }, 3000);
@@ -213,8 +233,13 @@ function probeDrop() {
   };
   fetch('/healthz', { cache: 'no-store', credentials: 'same-origin', signal: ctl ? ctl.signal : undefined })
     .then(function (res) {
-      return (res.ok ? res.json() : Promise.resolve(null)).then(function (said) {
-        if (probeOnPurpose({ status: res.status, said: said, was: S.boot })) S.renewing = true;
+      return res.json().catch(function () { return null; }).then(function (said) {
+        S.renewingOver = res.status >= 500 && !!said && said.starting === false;
+        if (probeOnPurpose({ status: res.status, said: said, was: S.boot }) && !S.renewing) {
+          S.renewing = true;
+          // From when it began, for a page opened again meanwhile; an hour old, the mark was another restart's.
+          S.renewingAt = Date.now() - evolvingKept() < 60 * 60 * 1000 ? evolvingKept() : Date.now();
+        }
       });
     })
     .catch(function () { /* no answer at all: the connection */ })
@@ -462,6 +487,7 @@ function connect() {
     // while it is down say nothing about why, so they leave this as it is.
     S.renewing = wentOnPurpose({ known: S.renewing, code: ev ? ev.code : 0, told: S.evolvingAt,
       kept: evolvingKept(), opened: !!S.boot, now: Date.now() });
+    if (S.renewing && !S.renewingAt) S.renewingAt = S.evolvingAt || evolvingKept() || Date.now();
     // A drop with no word why is asked about (`probeDrop`); the pill holds its
     // word until it is answered, only for the drop itself and not for every
     // try that fails after it, which ask again without taking the pill away.
@@ -469,7 +495,7 @@ function connect() {
     if (!S.renewing && (!ev || ev.code !== 4401)) {
       if (wasUp) S.dropUnsure = true;
       probeDrop();
-    }
+    } else if (S.renewing) probeDrop();
     // A drop of a socket that was up, said to whoever keeps it (`rouh/build_quick.py`, socket_drops).
     if (wasUp) {
       window.dispatchEvent(new CustomEvent('rouh:socket-drop', { detail: {
@@ -520,6 +546,8 @@ function takeFrame(data) {
       // page was away, comes back saying Evolved (app/offline.js).
       S.evolved = S.renewing || probeOnPurpose({ status: 200, said: msg, was: S.boot });
       S.renewing = false;
+      S.renewingAt = 0;
+      S.renewingOver = false;
       S.dropUnsure = false;
       evolvingForget();
       S.boot = { started: msg.started || 0, assets: msg.assets || '' };
@@ -1513,5 +1541,5 @@ function chatSetupShow(said) {
   window.dispatchEvent(new CustomEvent('rouh:chat-setup', { detail: said }));
 }
 
-export { connect, CONN_WORDS, evolvingForget, evolvingWhat, handleMessage, heldMoved, holdMessages, moveAsked, movingTo, releaseMessages, S, send, sendBinary,
+export { connect, CONN_WORDS, evolvingForget, evolvingStands, evolvingWhat, handleMessage, heldMoved, holdMessages, moveAsked, movingTo, releaseMessages, S, send, sendBinary,
   setConn, tabChatWanted };

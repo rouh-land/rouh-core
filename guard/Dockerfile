@@ -25,6 +25,8 @@ COPY --chown=root:root guard /opt/rouh-guard
 COPY --chown=root:root bin/rouh-catch-up /opt/rouh-guard/bin/rouh-catch-up
 # What makes a release one of the makers' (rouh_guard/releases.py): the check and its keys, likewise.
 COPY --chown=root:root rouh/release_signature.py rouh/code_release_keys.json /opt/rouh-guard/rouh_guard/
+# What the evolving screen draws Rouh with while Rouh is away (rescue/service.py): the drawing library and the orb's rules.
+COPY --chown=root:root rouh/static/three/three.module.min.js rouh/static/orb-branching.json /opt/rouh-guard/rescue/orb/
 RUN find /opt/rouh-guard -name __pycache__ -prune -exec rm -rf {} + \
  && rm -rf /opt/rouh-guard/policy/fixtures \
  && chmod -R a+rX,go-w /opt/rouh-guard \
