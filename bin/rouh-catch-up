@@ -244,7 +244,7 @@ def released_versions(work: Path, local: str, head: str) -> tuple[set, dict]:
                       "from its own edits: " + (r.stderr or r.stdout).strip()[-300:] + ". Nothing was changed.")
     seen: dict = {}
     for start in range(0, len(touched), 200):
-        log_ = out("log", "--full-history", "--raw", "--no-abbrev", "--no-renames", "--format=", "refs/rouh/catch-up-main", "--",
+        log_ = out("log", "--raw", "--no-abbrev", "--no-renames", "--format=", "refs/rouh/catch-up-main", "--",
                    *touched[start:start + 200], cwd=work)
         for line in log_.splitlines():
             meta, _, path = line.partition("\t")
