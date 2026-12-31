@@ -31685,19 +31685,6 @@
    "area": "chat",
    "where": "Under a flowchart written as code"
   },
-  "n84-diff": {
-   "at": [
-    ".tru-diff"
-   ],
-   "name": "What changed",
-   "say": "Shows this text with the words it put in and the ones it took out, next to the version before it. Press again to close.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "See what a rewrite changed",
-   "area": "chat",
-   "where": "Under a text Rouh has rewritten"
-  },
   "n84-serves": {
    "at": [
     ".tru-less",

@@ -10969,28 +10969,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n84-draft-diff": {
-   "name": "What changed in a rewritten text",
-   "what": "When Rouh rewrites a text that is already in the chat, What changed marks the words it put in and took out.",
-   "switch": "draft_diff",
-   "signals": {
-    "events": {
-     "opened": "You pressed What changed under a rewritten text"
-    }
-   },
-   "files": [
-    "rouh/first_true.py",
-    "rouh/web/first_true.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/hold_help.json"
-   ]
-  },
   "n84-serves-scale": {
    "name": "A recipe for as many as you are",
    "what": "Press the number a recipe serves and every amount in its list changes with it.",

@@ -9710,7 +9710,7 @@ function smoHtml(turn) {
     var copy = /** @type {Element} */ (body.cloneNode(true));
     // A formula goes as it was written, which any document takes; a filled blank as its words.
     copy.querySelectorAll('.exa-math').forEach(function (n) { n.replaceWith(/** @type {HTMLElement} */ (n).dataset.tex || ''); });
-    copy.querySelectorAll('.exa-check, .exa-back, .tru-serves, .tru-diff-is, .tru-where').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('.exa-check, .exa-back, .tru-serves, .tru-where').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.act, .ctl, .smo-saved, .kind-copy, .kn-table-open, .hd-code-save, .step-tick, .smo-colour, .task-ref-icon, .tap-choices, svg, script, style, img').forEach(function (n) { n.remove(); });
     copy.querySelectorAll('.smo-tick').forEach(function (n) { n.replaceWith(n.classList.contains('done') ? '☑ ' : '☐ '); });
     out.append.apply(out, Array.prototype.slice.call(copy.childNodes));
@@ -10412,7 +10412,7 @@ function exaAsked(turn) {
 /** The words of a part of an answer without what Rouh's page put in them. @param {Element} n */
 function exaWords(n) {
   var c = /** @type {Element} */ (n.cloneNode(true));
-  c.querySelectorAll('.smo-yours, .smo-saved, .exa-check, .exa-try, .tru-serves, .tru-diff-is, .act, .ctl, .kind-copy, .kn-table-open, .step-tick, .exa-notes, .exa-note, svg').forEach(function (x) { x.remove(); });
+  c.querySelectorAll('.smo-yours, .smo-saved, .exa-check, .exa-try, .tru-serves, .act, .ctl, .kind-copy, .kn-table-open, .step-tick, .exa-notes, .exa-note, svg').forEach(function (x) { x.remove(); });
   c.querySelectorAll('br').forEach(function (b) { b.replaceWith(' '); });
   c.querySelectorAll('p, li, h3, h4, h5, h6, td, th').forEach(function (b) { b.append(' '); });
   return (c.textContent || '').replace(/\s+/g, ' ').trim();
@@ -11484,7 +11484,7 @@ function truFix(body) {
 /** The lines of an answer that say something, each once. @param {Element} body @param {(line: Element, words: string) => void} each */
 function truSentences(body, each) {
   body.querySelectorAll('p, li, td').forEach(function (line) {
-    if (line.querySelector('p, li') || line.closest('.exa-check, .tru-diff-is, .smo-quote, blockquote')) return;
+    if (line.querySelector('p, li') || line.closest('.exa-check, .smo-quote, blockquote')) return;
     var words = exaWords(line);
     if (/\d/.test(words)) each(line, words);
   });
@@ -11951,139 +11951,6 @@ function truFlows(body) {
   });
 }
 
-/* --- draft_diff: the words a rewritten text took out and put in --- */
-
-/** @param {string} s @returns {string[]} */
-function truSplit(s) { return s.match(/\n+|[\p{L}\p{N}][\p{L}\p{N}'’@.,:/-]*[\p{L}\p{N}]|[\p{L}\p{N}]|[^\s\p{L}\p{N}]/gu) || []; }
-
-/** The texts of a message: a quote, a box of words, or all of it. @param {Element} turn @returns {{words: string, at: Element, box: boolean}[]} */
-function truTexts(turn) {
-  /** @type {{words: string, at: Element, box: boolean}[]} */
-  var out = [];
-  answerBodies(turn).forEach(function (body) {
-    if (turn.classList.contains('user')) {
-      var raw = String(/** @type {any} */ (body).__raw || body.textContent || '');
-      // What was asked about the text, said over it, is not part of it.
-      out.push({ words: raw.replace(/^[^\n]{0,160}:\s*\n+/, ''), at: body, box: false });
-      return;
-    }
-    var at = body.querySelector(':scope > .b-text') || body, boxes = at.querySelectorAll('.smo-quote, .code-box.smo-words');
-    boxes.forEach(function (b) { out.push({ words: truBlockWords(b), at: b, box: true }); });
-    if (boxes.length) return;
-    var kids = Array.prototype.filter.call(at.children, function (/** @type {Element} */ k) { return !k.matches('.exa-check, .ctl, hr, .code-box, .tru-diff-is, .tru-serves'); });
-    if (kids.length > 1 && /:$/.test(exaWords(kids[0]))) kids.shift();
-    if (kids.length > 1 && /^(?:want|would you|let me know|i can|if you|do you want|shall i|i(?:’|')ve|changes?:)/i.test(exaWords(kids[kids.length - 1]))) kids.pop();
-    if (kids.length) out.push({ words: kids.map(truKidWords).join('\n'), at: kids[kids.length - 1], box: false });
-  });
-  return out;
-}
-
-/** A part of an answer as words, a list with a line for each of its points. @param {Element} k @returns {string} */
-function truKidWords(k) {
-  if (!k.matches('ul, ol')) return exaWords(k);
-  var dot = k.matches('ul') ? '\u2022 ' : '';
-  return Array.prototype.map.call(k.children, function (/** @type {Element} */ li) { return dot + exaWords(li); }).join('\n');
-}
-
-/** @param {Element} b */
-function truBlockWords(b) {
-  if (b.matches('.code-box')) return ((b.querySelector('code') || b).textContent || '').trim();
-  var kids = b.querySelectorAll('p, li, h3, h4, h5, h6');
-  return kids.length ? Array.prototype.filter.call(kids, function (/** @type {Element} */ k) { return !k.querySelector('p, li'); }).map(exaWords).join('\n') : exaWords(b);
-}
-
-/** How much of the shorter of two texts is in the other, from 0 to 1. @param {string[]} a @param {string[]} b */
-function truLike(a, b) {
-  var have = /** @type {Record<string, number>} */ ({}), both = 0, word = /[\p{L}\p{N}]/u;
-  a.forEach(function (w) { if (word.test(w)) have['$' + w.toLowerCase()] = (have['$' + w.toLowerCase()] || 0) + 1; });
-  b.forEach(function (w) { var k = '$' + w.toLowerCase(); if (have[k] > 0) { have[k] -= 1; both += 1; } });
-  var na = a.filter(function (w) { return word.test(w); }).length, nb = b.filter(function (w) { return word.test(w); }).length;
-  return na && nb ? both / Math.max(Math.min(na, nb), Math.max(na, nb) * 0.45) : 0;
-}
-
-/** What stays, goes and comes, in the order it is read. @param {string[]} a @param {string[]} b @returns {[number, string[]][]} */
-function truChangesOf(a, b) {
-  var n = a.length, m = b.length, grid = new Uint16Array((n + 1) * (m + 1)), i, j;
-  for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) grid[i * (m + 1) + j] = a[i] === b[j] ? grid[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(grid[(i + 1) * (m + 1) + j], grid[i * (m + 1) + j + 1]);
-  /** @type {[number, string[]][]} */
-  var out = [];
-  /** @param {number} k @param {string} w */
-  var put = function (k, w) { var l = out[out.length - 1]; if (l && l[0] === k) l[1].push(w); else out.push([k, [w]]); };
-  for (i = 0, j = 0; i < n || j < m;) {
-    if (i < n && j < m && a[i] === b[j]) { put(0, a[i]); i++; j++; }
-    else if (i < n && (j >= m || grid[(i + 1) * (m + 1) + j] >= grid[i * (m + 1) + j + 1])) put(-1, a[i++]);
-    else put(1, b[j++]);
-  }
-  // One small word left between two changes reads as part of them.
-  for (i = 1; i < out.length - 1; i++) {
-    var o = out[i];
-    if (o[0] === 0 && o[1].length <= 1 && o[1][0] !== '\n' && !/^\n/.test(o[1][0]) && out[i - 1][0] && out[i + 1][0]) { out.splice(i, 1, [-1, o[1].slice()], [1, o[1].slice()]); i++; }
-  }
-  /** @type {[number, string[]][]} */
-  var made = [];
-  for (i = 0; i < out.length;) {
-    if (!out[i][0]) { made.push(out[i++]); continue; }
-    /** @type {string[]} */
-    var gone = [], come = [];
-    for (; i < out.length && out[i][0]; i++) { if (out[i][0] < 0) gone = gone.concat(out[i][1]); else come = come.concat(out[i][1]); }
-    if (gone.length) made.push([-1, gone]);
-    if (come.length) made.push([1, come]);
-  }
-  return made;
-}
-
-/** Words put together again as they are written. @param {string[]} words */
-function truJoin(words) {
-  return words.reduce(function (s, w) { return s + (!s || /^\n/.test(w) || /\n$/.test(s) || /^[.,;:!?)\]”’%…]/.test(w) || /[(\[“‘$€£/@#-]$/.test(s) ? '' : ' ') + w; }, '');
-}
-
-/** @param {Element} turn */
-function truDrafts(turn) {
-  // A job's report is no draft: an update to one says only what is new, and next to the whole report everything
-  // it does not repeat was crossed out.
-  if (turn.classList.contains('notice')) return;
-  truTexts(turn).forEach(function (mine) {
-    var b = truSplit(mine.words), n = turn.previousElementSibling, looked = 0, best = /** @type {any} */ (null);
-    if (b.length < 20 || b.length > 1600 || mine.at.nextElementSibling && mine.at.nextElementSibling.matches('.tru-diff')) return;
-    for (; n && looked < 12; n = n.previousElementSibling) {
-      if (!n.classList.contains('turn') || n.classList.contains('typing')) continue;
-      looked += 1;
-      var is = n.classList.contains('user');
-      truTexts(n).forEach(function (old) {
-        var a = truSplit(old.words);
-        if (a.length < 20 || a.length > 1600 || a.join(' ') === b.join(' ')) return;
-        var like = truLike(a, b);
-        // The version Rouh wrote before comes first, the nearest; the person's own text is where there was none.
-        if (like >= 0.55 && (!best || (best.his && !is))) best = { a: a, his: is };
-      });
-      if (best && !best.his) break;
-    }
-    if (!best) return;
-    var from = best, go = /** @type {HTMLButtonElement} */ (el('button', 'ctl small tru-diff', 'What changed'));
-    go.type = 'button';
-    go.setAttribute('aria-expanded', 'false');
-    go.addEventListener('click', function () {
-      var open = go.nextElementSibling && go.nextElementSibling.matches('.tru-diff-is') ? go.nextElementSibling : null;
-      if (open) { open.remove(); go.setAttribute('aria-expanded', 'false'); return; }
-      var box = el('div', 'tru-diff-is'), words = el('div', 'tru-diff-words'), all = truChangesOf(from.a, b);
-      box.appendChild(el('p', 'tru-diff-from', from.his ? 'Next to the text you sent' : 'Next to the version before'));
-      all.forEach(function (p, i) {
-        var text = truJoin(p[1]), next = all[i + 1];
-        // A line that only ends elsewhere is not a change to see.
-        if (p[0] && !text.trim()) { if (p[0] > 0) words.appendChild(document.createTextNode(text)); return; }
-        var tag = p[0] < 0 ? 'del' : p[0] > 0 ? 'ins' : 'span';
-        words.appendChild(el(tag, p[0] < 0 ? 'tru-out' : p[0] > 0 ? 'tru-in' : null, text));
-        if (next && !/\n$/.test(text) && !/^[\n.,;:!?)\]”’%…]/.test(next[1][0]) && !/[(\[“‘$€£/@#-]$/.test(text)) words.appendChild(document.createTextNode(' '));
-      });
-      box.appendChild(words);
-      go.after(box);
-      go.setAttribute('aria-expanded', 'true');
-      truUsed('draft_diff', 'opened', b.length + ' words');
-    });
-    mine.at.after(go);
-  });
-}
-
 /* --- serves_scale --- */
 
 var TRU_SERVES = /(?:\b(?:serves|servings?|makes|yields?)[\s:*]*(?:about\s+)?(\d{1,2})\b(?!\s*[-–]\s*\d)|\b(?:for|serves)\s+(\d{1,2})\s+(?:people|persons|servings|portions)\b|\b(\d{1,2})\s+(?:servings|portions)\b|порции\s*[:*]*\s*(\d{1,2})|за\s+(\d{1,2})\s+(?:души|порции|човека))/i;
@@ -12313,12 +12180,10 @@ function truDress() {
   answersDone().forEach(function (turn) {
     /** @type {string | null} */
     var asked = null;
-    var fresh = false;
     answerBodies(turn).forEach(function (body) {
       var at = body.querySelector(':scope > .b-text') || body;
       if (TRU_DONE.has(at) || !at.textContent) return;
       TRU_DONE.add(at);
-      fresh = true;
       if (asked == null) asked = exaAsked(turn);
       if (truOn('change_check')) truChanges(at);
       if (truOn('span_check')) truSpans(at);
@@ -12331,7 +12196,6 @@ function truDress() {
       if (truOn('code_colour')) truColours(at);
       if (truOn('key_caps')) truKeyCaps(at);
     });
-    if (fresh && truOn('draft_diff')) truDrafts(turn);
   });
   truWatch();
 }
