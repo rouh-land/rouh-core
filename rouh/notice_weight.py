@@ -7,19 +7,22 @@ pushed to the phone. The first cut kept every finished job that needed nothing a
 same day: "how would I know something is ready if I am waiting for it?", and of what only waited under the
 bell: "I never really go there". So a notification is told or it is not, and who asked for the work decides:
 
-- **`LOUD`**: on the screen, then the phone. Work ‹he› asked for ‹him›self (`asked_for`), once when it is
+- **`LOUD`**: on the screen ‹he› is at, or else on the phone, and never both (`rouh/notices.py`). Work ‹he› asked for ‹him›self (`asked_for`), once when it is
   ready, whether or not it needs anything; whatever clearly needs ‹him›; what stopped or failed; and everything
   not named here, so a kind nobody thought of is never lost.
 - **`ACTIVITY`**: written as read. It is on the Notifications page and in its chat, and asks for no attention
   at all: work Rouh started by itself that does not clearly need ‹him›, a job saying again that it is done
-  with nothing asked since, a tried change that went live, an app that is answering again.
+  with nothing asked since, a tried change that went live, an app that is answering again, and Rouh repairing
+  something of its own until it cannot (`rouh/self_repair.py`).
 
 A result that arrives while ‹he› is looking at its chat is read there and told nowhere else (`settledSpare`
 in `app/notices.js`). Several jobs of one request are not held back to be told together: in that week four
 results of one chat came within ten minutes of another, so a wait for the rest would delay every one for nothing.
 
-**Three titles** (`title_of`): Done; Done with an optional step, said as optional in the words; and Needs you,
-only when the work is blocked or incomplete without ‹him› (`run_report.REPORT_SHAPE`).
+**Two titles** (`title_of`): Done, for all finished work, and Needs you, only when the work cannot be used or go on
+without ‹him›. From 30 to 31 December 2026 there was a third, "Done, optional step". ‹owner›: "I don't like having
+the optionally in the title. It is confusingly written and gets me a strange feeling that we are totally not ready".
+What is optional is the second paragraph of the words instead (`words_of`, `run_report.in_order`).
 
 Nothing is deleted and nothing is a setting. What already waited was gone through once (`tidy_once`), and
 what it marked read is written down so it can be put back.
@@ -40,7 +43,9 @@ _NEEDS = re.compile(r"^\W{0,4}needs you\W{0,6}([^\n]*)", re.I)
 #: The whole of that line when nothing at all is needed: "nothing.", "nothing right now.", "nothing to do."
 _PLAIN = re.compile(r"^nothing(?: (?:right now|now|to do|needed|at all))?[\s.!*]*$", re.I)
 _NOTHING = re.compile(r"^nothing\b", re.I)
-#: "Needs you: nothing to finish this. Optional: ...", the step the person may take and need not.
+#: The step the person may take and need not: a paragraph of its own, or, in a report written the older way,
+#: "Needs you: nothing to finish this. Optional: ...".
+_ITS_OWN = re.compile(r"(?m)^\W{0,4}optional\W{0,4}:", re.I)
 _OPTIONAL = re.compile(r"^nothing\b[^\n]*?\boptional\b", re.I)
 
 
@@ -58,7 +63,7 @@ def asks(overview: str) -> bool:
 
 def optional(overview: str) -> bool:
     """Whether a report names a step that is the person's to take or leave."""
-    return bool(_OPTIONAL.match(_said(overview) or ""))
+    return bool(_OPTIONAL.match(_said(overview) or "") or _ITS_OWN.search(str(overview or "")))
 
 
 #: What a result is when the job did what it was asked (`job_phone.message_for`).
@@ -122,9 +127,10 @@ def of_job(job_id: str, result: dict, overview: str) -> str:
     return LOUD if asked and not _told_since(job_id, asked) else ACTIVITY
 
 
-#: How a finished job's title starts: done, done with a step the person may take, and one that needs them.
+#: How a finished job's title starts: done, or it needs them. `DONE` is without its colon because titles from
+#: 30 and 31 December 2026 may say "Done, optional step:".
 DONE = "\u2705 Done"
-DONE_HEAD, OPTIONAL_HEAD, ASKS_HEAD = f"{DONE}:", f"{DONE}, optional step:", "\U0001f449 Needs you:"
+DONE_HEAD, ASKS_HEAD = f"{DONE}:", "\U0001f449 Needs you:"
 #: What a job says after its report was given, with nothing asked of it since: the new thing alone
 #: (`rouh/report_again.py`).
 UPDATE_HEAD = "\u270f\ufe0f Update:"
@@ -133,32 +139,30 @@ UPDATE_HEAD = "\u270f\ufe0f Update:"
 def title_of(title: str, result: dict, overview: str) -> str:
     """A finished job's title, by what its report says is left. Tried by a made-up person on 30 December
     2026: "It's got a green tick, says 'Done', and then the first line says 'Needs you' ... I'd walk right
-    past a 400 euro decision". ‹owner›, the same day: "if it is done, usually it is done ... it is done,
-    but optionally you could do x. is an often case"."""
+    past a 400 euro decision". What is only optional leaves it Done, plainly (‹owner›, 31 December 2026)."""
     if str(result.get("kind") or "") not in FINISHED or not title.startswith(DONE_HEAD):
         return title
-    head = ASKS_HEAD if asks(overview) else OPTIONAL_HEAD if optional(overview) else DONE_HEAD
+    head = ASKS_HEAD if asks(overview) else DONE_HEAD
     return head + title[len(DONE_HEAD):]
 
 
-#: A report's overview: what it says under Needs you, then its Result.
-_TWO = re.compile(r"^\W{0,4}needs you\W{0,6}(?P<needs>.+?)\n\s*\n\W{0,4}result\W{0,6}(?P<result>.+)$", re.I | re.S)
+#: The label its first paragraph carries, which its title makes needless.
+_RESULT = re.compile(r"^\W{0,4}result\W{0,4}:\W{0,4}", re.I)
 
 
 def words_of(result: dict, overview: str) -> str:
     """What a finished job's notification says under its title, which already says whether it is done or needs
-    the person: the result, and the optional step after it, with no "Needs you: nothing" to push both off a
-    phone's screen. Its message in the chat keeps the report as it is."""
-    got = _TWO.match(str(overview or "").strip())
-    if not got or str(result.get("kind") or "") not in FINISHED:
+    the person: what is ready, with no label, and then what is optional in a paragraph of its own. One that
+    needs them says what they must do first."""
+    from .run_report import in_order
+
+    if str(result.get("kind") or "") not in FINISHED:
         return overview
-    needs, said = got["needs"].strip(), got["result"].strip()
-    if asks(overview):
-        return f"{needs}\n\n**Result:** {said}"
-    if optional(overview):
-        step = re.split(r"\boptional\b", needs, maxsplit=1, flags=re.I)[1]
-        return f"{said}\n\n**Optional**{step}"
-    return said if _PLAIN.match(needs) else overview
+    said = in_order(overview)
+    if asks(said):
+        said = re.sub(r"^\W{0,4}needs you\W{0,6}", "", said, count=1, flags=re.I)
+        return re.sub(r"(?im)^[ \t]*\*{0,2}result:?\*{0,2}:?[ \t]*\n*", "", said, count=1)
+    return _RESULT.sub("", said, count=1)
 
 
 def _is_beat(job_id: str) -> bool:
@@ -211,6 +215,76 @@ def settle_job(who, job_id: str, except_id: int, finished: bool, silent: bool = 
                 and not r.title.startswith(ASKS_HEAD) and not asks(r.body):
             over.append(r.id)
     return notices.act(who, over, "read")
+
+
+def settle_keys(who, starts: str) -> int:
+    """The waiting notices whose key starts so are read: what they said is over."""
+    from . import notices
+
+    user_id, org_id = notices._ids(who)
+    ids = list(notices._model().objects.filter(
+        user_id=user_id, org_id=org_id, key__startswith=starts,
+        state__in=(notices.NEW, notices.LATER)).order_by("-id").values_list("id", flat=True)[:100])
+    return notices.act(who, ids, "read") if ids else 0
+
+
+#: How long a request is left before its work is looked at: the job's own row is written beside it.
+OVER_AFTER = 120.0
+#: How long after its job ended for good a job that was stuck still asks: its chat and the job's own page keep it.
+STUCK_FOR = 2 * 86400.0
+
+
+def _is_over(row, run, asked: float, waits: bool | None, now: float) -> bool:
+    """Whether a request no longer has anything waiting behind it. Pure but for the run's state in words."""
+    from . import notices, runs
+
+    if row.kind == "browser":
+        return waits is False       # the browser is not waiting for a step any more
+    status = runs.status_of(run) if run is not None else ""
+    if row.key.startswith("handoff:"):
+        return run is not None and status != "waiting"
+    if notices.job_of(row.key)[1] not in ("stuck", "stopped") or run is None:
+        return False
+    if asked > row.created_at or status in ("running", "starting"):
+        return True                 # answered, or carried on
+    ended = float(run.ended_at or 0)
+    return bool(ended and status != "waiting" and now - max(ended, row.created_at) > STUCK_FOR)
+
+
+def settle_over(now: float | None = None) -> list:
+    """The requests whose work is over, read by themselves: a step in the live browser that was done, handed
+    back or given up, and a job that was stuck and has been answered or has long ended. ‹owner›, 31 December
+    2026: "Requests that are over ... clear themselves". Whose they were, so their tabs are told."""
+    from django.db.models import Q
+
+    from . import notices
+    from .models import Run
+
+    now = now or time.time()
+    rows = list(notices._model().objects.filter(
+        Q(kind__in=("handoff", "browser")) | Q(key__contains=":stuck") | Q(key__contains=":stopped"),
+        kind__in=("handoff", "browser", "job"), decision_id=None, state__in=(notices.NEW, notices.LATER),
+        created_at__lte=now - OVER_AFTER).order_by("-id")[:200])
+    if not rows:
+        return []
+    jobs = {r.id: r.key.split(":")[1] for r in rows if r.key.count(":") > 1}
+    known = {r.id: r for r in Run.objects.filter(id__in=set(jobs.values()))[:200]}
+    held: dict[tuple, bool | None] = {}
+    over: dict[tuple, list[int]] = {}
+    for r in rows:
+        whose = (r.user_id, r.org_id)
+        if r.kind == "browser" and whose not in held:
+            asks_now = notices.hooks.browser_waits
+            held[whose] = asks_now(_who(*whose)) if asks_now is not None else None
+        job = jobs.get(r.id, "")
+        if _is_over(r, known.get(job), asked_for(job) if r.kind == "job" and job else 0.0, held.get(whose), now):
+            over.setdefault(whose, []).append(r.id)
+    for (user_id, org_id), ids in over.items():
+        for i in range(0, len(ids), 100):
+            notices.act(_who(user_id, org_id), ids[i:i + 100], "read")
+    if over:
+        log.info("requests whose work is over: %d marked read", sum(len(i) for i in over.values()))
+    return [_who(*whose) for whose in over]
 
 
 #: What opening a chat reads: what that chat itself says. A decision, a reminder and a step only the person
@@ -364,4 +438,4 @@ def tidy_once(now: float | None = None) -> int:
 
 
 __all__ = ["ACTIVITY", "LOUD", "asked_for", "asks", "by_hand", "chat_opened", "chat_seen", "of_job", "optional",
-           "settle_apps", "settle_job", "tidy_once", "title_of", "words_of"]
+           "settle_apps", "settle_job", "settle_keys", "settle_over", "tidy_once", "title_of", "words_of"]

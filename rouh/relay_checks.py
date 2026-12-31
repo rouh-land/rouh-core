@@ -22,6 +22,9 @@ HEAL_GAP = 600.0
 #: How many checks from outside in a row the address people are sent may miss before its owner is
 #: told, once (`watch_address`): five, about five minutes, so a landing's restart of a minute never is.
 ADDRESS_MISSES = 5
+#: How long the address must have been away, with this Rouh trying to mend its line all the while, before its
+#: owner is told: Rouh repairing something of its own calls nobody until it cannot (31 December 2026).
+TOLD_AFTER = 3600.0
 
 
 def check_from_outside() -> bool:
@@ -114,7 +117,7 @@ def watch_address(born_ok: bool, held: dict | None = None, now: float | None = N
             relay._tell_owner(f"Your Rouh's address answers again: https://{host}",
                               "Links you sent on it open again."
                               + (" Rouh restarted its line to the relay to get there." if healed > float(held.get("address_down_since") or now) else ""),
-                              key=f"relay-address-back:{host}:{int(now)}", phone=True)
+                              key=f"relay-address-back:{host}:{int(now)}", over=f"relay-address-down:{host}:")
             return "back"
         return "ok"
     misses = int(held.get("address_misses") or 0) + 1
@@ -129,7 +132,7 @@ def watch_address(born_ok: bool, held: dict | None = None, now: float | None = N
     # Healed even when the relay's own address fails too: from inside, that can as well be this
     # computer's way out (Maria's Mac, 10 December 2026: the Linux machine lost its network).
     heal = misses >= relay.HEAL_AFTER and now - float(held.get("healed_at") or 0) >= relay.HEAL_GAP
-    if misses < relay.ADDRESS_MISSES or told == host:
+    if misses < relay.ADDRESS_MISSES or told == host or now - since < TOLD_AFTER:
         return "heal" if heal else "missed"
     relay._change(address_told=host)
     why = (f"From here the relay's own address does not answer either ({fault}): either the relay is "
@@ -138,7 +141,7 @@ def watch_address(born_ok: bool, held: dict | None = None, now: float | None = N
            "Rouh is running; it is the way in from outside that fails, and that is not something you did.")
     body = (f"https://{host} has not answered from outside since {relay._when(since).removeprefix('on ')}, so connect links, shares "
             f"and live spaces on it do not open. {why} You need not do anything: Rouh keeps trying, restarts "
-            f"its line to the relay by itself, and tells you when it answers again.")
+            f"its line to the relay by itself, and this notification clears when it answers again.")
     relay._tell_owner("Your Rouh's address can't be reached right now", body,
                       key=f"relay-address-down:{host}:{int(since)}", details=said, phone=True)
     log.warning("relay: %s has not answered from outside %s times (%s)", host, misses, said)
@@ -166,18 +169,23 @@ def unreachable_words(held: dict | None = None) -> str:
             "fails, and it's not something you did. Rouh keeps trying by itself.")
 
 
-def _tell_owner(title: str, body: str, *, key: str, details: str = "", phone: bool = False) -> None:
+def _tell_owner(title: str, body: str, *, key: str, details: str = "", phone: bool = False,
+                over: str = "") -> None:
     """One notice to this Rouh's owner, with Your Rouh to open, and on the phone too when ``phone``;
-    never a reason for the watch to stop."""
+    never a reason for the watch to stop. ``over`` starts the key of the ones this one ends: they are read,
+    and this one is kept as read."""
     try:
-        from . import notices, runtime
+        from . import notice_weight, notices, runtime
 
         user = relay.owner()
         who = runtime.tenancy.current(user) if user is not None else None
         if who is not None:
+            if over:
+                notice_weight.settle_keys(who, over)
             notices.post(who, title=title, body=body, details=details, link="/anatomy/your-rouh/this-rouh",
                          link_label="Open Your Rouh", kind="rouh", key=key,
-                         phone_text=f"{title}. {body}" if phone else "")
+                         phone_text=f"{title}. {body}" if phone else "",
+                         weight=notice_weight.ACTIVITY if over else "")
     except Exception:  # noqa: BLE001 - the watch goes on; the log keeps what happened
         log.exception("relay: could not tell the owner about the address")
 

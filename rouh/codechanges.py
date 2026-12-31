@@ -365,13 +365,16 @@ class Watch:
         that did not go live, or waits for a Rouh update, still is, and so is the doctor's
         putting the code back (`_notice`)."""
         from . import notices
+        from .notice_weight import ACTIVITY
 
         said = told(got)
         if said is None:
             return
         title, body, raw = said
+        # Rouh's own business: nothing changed, the work is kept, and the job whose change it is says so itself when
+        # it stays not live. Kept as read, on Changes and Notifications (‹owner›, 31 December 2026).
         await notices.notify(title=title, body=body, link=ROUTE, link_label="Changes", kind="rouh",
-                             key=f"codechange-{str(got.get('commit') or '')[:12]}",
+                             key=f"codechange-{str(got.get('commit') or '')[:12]}", weight=ACTIVITY,
                              details=f"**Details**, for whoever helps:\n\n```\n{raw}\n```" if raw else "")
 
     async def _notice(self) -> None:
@@ -389,11 +392,14 @@ class Watch:
         with contextlib.suppress(OSError):
             if seen.read_text().strip() == str(notice["id"]):
                 return
+        from . import self_repair
+        from .notice_weight import ACTIVITY
+
+        # Where Rouh repairs itself, a job starts on it below and says only when it cannot.
         await notices.notify(title=str(notice.get("title") or "The doctor put Rouh's code back"), body=str(notice.get("said") or "")[:900],
+                             weight=ACTIVITY if await asyncio.to_thread(self_repair.on) else "",
                              link=ROUTE, link_label="Changes", kind="rouh", key=f"doctor-{notice['id']}",
                              phone_text=str(notice.get("said") or "")[:500])
-        from . import self_repair
-
         # What is on main and what runs are no longer the same: a repair job starts by itself.
         await asyncio.to_thread(self_repair.once, f"doctor:{notice['id']}", name="a change that was put back",
                                 what="a change to Rouh did not hold, so Rouh went back to the version before it",

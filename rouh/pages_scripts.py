@@ -424,7 +424,15 @@ def keys_script() -> bytes:
         b"var a=document.activeElement,t=a&&a!==document.body?a:(document.body||document);"
         b"try{t.dispatchEvent(new KeyboardEvent('keydown',{key:m.key,bubbles:true,cancelable:true,"
         b"altKey:!!m.alt,ctrlKey:!!m.ctrl,metaKey:!!m.meta,shiftKey:!!m.shift}))}catch(err){}"
-        b"},false)})();</script>\n"
+        b"},false);"
+        # That somebody is at this page, said at most every 20 seconds: a hand moving in a frame is
+        # never seen by the page around it, which sent a notice to the phone of a person reading here.
+        b"var h=0,at='';['pointermove','pointerdown','wheel','touchmove','keydown'].forEach(function(n){"
+        # A browser says the pointer moved when only the page under it did.
+        b"window.addEventListener(n,function(e){if(n==='pointermove'){var w=e.screenX+','+e.screenY,s=!at||at===w;"
+        b"at=w;if(s)return}var t=Date.now();if(t-h<20000)return;h=t;"
+        b"try{p.postMessage({type:'rouh-page-here'},'*')}catch(err){}},{passive:true,capture:true})})"
+        b"})();</script>\n"
     )
 
 

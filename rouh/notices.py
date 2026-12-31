@@ -17,13 +17,16 @@ front of him. So each of those is now a notice first:
   if it leads anywhere, and is dismissed on the way (fr_a7c05457e6a3); pushed up
   it is put away for later and waits under the bell in the sidebar. Opened, it says all of itself, with the decision it asks
   drawn inside it where it asks one.
-* **Left alone, it goes to the phone.** If nothing is done with it for `GRACE`
-  seconds after it was said, its Telegram copy is sent, with the same link. If
-  no screen of his drew it at all within `GLANCE` seconds - no tab open, or none
-  in front of him - it goes at once, because there is nobody at the screen to
-  wait for. Anything done with it on the screen - dismissed, opened, put away -
-  means he saw it, and the phone stays quiet.
-* **What cannot wait goes to the phone at once, as well as on the screen** (`at_once`).
+* **It is told in one place.** A page tells the server that it drew one (`seen`) only
+  while he is at that screen, and then the phone stays quiet. When no such page drew it
+  within `GLANCE` seconds, there is nobody at a screen: it goes to the phone, and is put
+  away under the bell so it does not drop in a second time when he comes back. When he
+  was there, but did nothing at all for `AWAY` seconds after it dropped in, he left
+  without seeing it, and only then it goes to the phone too. Until 31 December 2026
+  every one left on the screen went to the phone after 45 seconds, so about eleven a day
+  were told twice. ‹owner›: "I don't see much less notifications".
+* **What cannot wait goes to the phone at once** when he is at no screen (`at_once`).
+  Until that same day it went to both.
   Petar, 17 October 2026, after a payment was told as paid while his bank's 3-D Secure
   still waited: "I should be notified on telegram for timely stuff like that." A step in
   the live browser only he can do (his bank's approval, a code, a login, a captcha), a
@@ -59,9 +62,14 @@ from . import notice_from
 
 log = logging.getLogger("rouh.notices")
 
-#: How long a notice is on the screen, untouched, before its phone copy goes. Petar: "If
-#: I don't dismiss it in a minute or 30 seconds, or whatever you decide makes sense".
+#: How long after it dropped in on a screen he was at, with nothing at all touched there since,
+#: he is taken to have left without seeing it, and it goes to the phone.
+AWAY = 120.0
+#: The same for a step in a browser or a payment, which cannot wait as long (`URGENT`).
 GRACE = 45.0
+URGENT = ("handoff", "browser", "payment")
+#: How long what cannot wait (`at_once`) gives a page he is at to say it drew it.
+AT_ONCE = 1.5
 #: How long a notice waits for any screen to draw it before the phone is told at once.
 GLANCE = 8.0
 #: How far back the list under the bell goes, and how much of it.
@@ -69,13 +77,19 @@ KEEP_DAYS = 7
 LISTED = 60
 #: How often the phone copies that are due are looked for.
 EVERY = 2.0
+#: How often the requests whose work is over are looked for (`notice_weight.settle_over`).
+OVER_EVERY = 60.0
 
 NEW, LATER, READ, DISMISSED = "new", "later", "read", "dismissed"
 DUE, SENDING, SENT, SKIPPED, FAILED = "due", "sending", "sent", "skipped", "failed"
 
-#: What a press or a swipe on the page may do to one: drawn while he was looking (`seen`),
-#: put away (`later`), opened in place (`read`), swiped away or gone to (`dismiss`).
-ACTS = ("seen", "later", "read", "dismiss")
+#: What a press or a swipe on the page may do to one: drawn while he was at the screen (`seen`),
+#: something touched there after that, so he was there for it (`stayed`), put away (`later`),
+#: opened in place (`read`), swiped away or gone to (`dismiss`).
+ACTS = ("seen", "stayed", "later", "read", "dismiss")
+
+#: The kinds Rouh writes about its own running, never about something the person asked for.
+OWN = ("rouh", "alarm", "trials", "base_patch")
 
 TITLE = 140
 #: Room for every word a job closes with (`assistant_job.answer_from`), which an opened notice
@@ -124,6 +138,8 @@ class Hooks:
     #: async (who, chat, text): a reply written in a push on their phone, said in that chat as
     #: them and answered there (`rouh/notice_push.py`, `reply`).
     reply: Callable[[Any, str, str], Awaitable] | None = None
+    #: (who) -> bool: whether the live browser waits for a step of theirs now (`browsing.Desk.waits_on`).
+    browser_waits: Callable[[Any], bool] | None = None
     public_url: str = ""
 
 
@@ -256,7 +272,7 @@ def as_dict(row) -> dict:
         "link": row.link, "link_label": row.link_label, "links": list(row.links or []),
         "decision": row.decision_id,
         "state": row.state, "phone": row.phone, "at": row.created_at,
-        "phoned_at": row.phoned_at, "deployed": row.deployed,
+        "phoned_at": row.phoned_at, "deployed": row.deployed, "seen": row.seen_at is not None,
     }
 
 
@@ -386,7 +402,8 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
     `body` is what it says in short, and `details` everything under that, when there is more:
     a finished job's result is one notice, its overview first and its details below it.
     `quiet` writes it already put away: unread and counted under the bell, but it never drops
-    in over the page, for a notice that only tells and asks nothing. `weight` says how much
+    in over the page, for a notice that only tells and asks nothing; one about Rouh's own
+    running is kept as read then (`OWN`). `weight` says how much
     attention it takes (`rouh/notice_weight.py`): told whatever its words say, or kept as
     read, and never on the phone; "" is as every notice was."""
     from .notice_weight import ACTIVITY, LOUD
@@ -406,6 +423,9 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
     item = clockwork_item()
     if item:
         kind, link, link_label, links = _clockwork_places(item, kind, link, link_label, links)
+    # One of Rouh's own with nothing for the person to do is kept as read. Put away and unread it was still
+    # pushed to the phone, so the rule of 30 December 2026 never reached these.
+    silent = silent or (quiet and not decision_id and weight != LOUD and (kind or "rouh") in OWN)
     try:
         with transaction.atomic():
             row = _model().objects.create(
@@ -541,7 +561,7 @@ def listing(who) -> dict:
     unread = unread_count(who)
     rows = list(week.exclude(state=DISMISSED).order_by("-created_at", "-id")[:LISTED])
     items = without_gone_items(who, notice_from.put(who, rows, [as_dict(r) for r in rows]))
-    return {"type": "notices", "items": items, "unread": unread, "grace": GRACE}
+    return {"type": "notices", "items": items, "unread": unread}
 
 
 def unread_count(who) -> int:
@@ -570,6 +590,8 @@ def act(who, ids, what: str) -> int:
     stamp = time.time()
     if what == "seen":
         return rows.filter(seen_at__isnull=True).update(seen_at=stamp)
+    if what == "stayed":
+        return rows.filter(phone=DUE, seen_at__isnull=False).update(phone=SKIPPED)
     # Anything done with it means he saw it: the phone stays quiet.
     rows.filter(phone=DUE).update(phone=SKIPPED)
     rows.filter(seen_at__isnull=True).update(seen_at=stamp)
@@ -587,14 +609,16 @@ def act(who, ids, what: str) -> int:
 
 
 def due(now: float | None = None) -> list:
-    """The notices whose phone copy is to go now: still on the screen untouched past `GRACE`,
-    or never drawn by any screen past `GLANCE`. One written put away (`quiet`) never drops in
-    over the page, so it goes past `GLANCE`, quietly (`notice_push.loud`)."""
+    """The notices whose phone copy is to go now: drawn by no screen he was at past `GLANCE`, or
+    drawn by one he then left, with nothing touched there for `AWAY` (`GRACE` for `URGENT`). One
+    written put away (`quiet`) never drops in over the page, so it goes past `GLANCE`, quietly
+    (`notice_push.loud`)."""
     from django.db.models import Q
 
     now = now or time.time()
     return list(_model().objects.filter(phone=DUE).filter(
-        Q(state=NEW, created_at__lte=now - GRACE)
+        Q(state=NEW, seen_at__lte=now - AWAY)
+        | Q(state=NEW, kind__in=URGENT, seen_at__lte=now - GRACE)
         | Q(state=NEW, seen_at__isnull=True, created_at__lte=now - GLANCE)
         | Q(state=LATER, seen_at__isnull=True, created_at__lte=now - GLANCE))
         .order_by("created_at")[:20])
@@ -609,6 +633,9 @@ def claim(row_id: int) -> bool:
 def phoned(row_id: int, outcome: str) -> None:
     _model().objects.filter(id=row_id).update(
         phone=outcome, phoned_at=time.time() if outcome == SENT else None)
+    if outcome == SENT:
+        # The phone told it, so it waits under the bell, still unread, and drops in on no screen later.
+        _model().objects.filter(id=row_id, state=NEW).update(state=LATER)
 
 
 # --- the Notifications page ----------------------------------------------------------------
@@ -1132,7 +1159,7 @@ def browse(who, raw: dict | None = None, now: float | None = None) -> dict:
         "counts": counts,
         "totals": {"unread": unread, "kept": everyone.exclude(state=DISMISSED).count(),
                    "cleared": everyone.filter(state=DISMISSED).count()},
-        "grace": GRACE, "now": now,
+        "now": now,
     }
 
 
@@ -1265,7 +1292,8 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     to reach the phone is lost to a fault here. `deployed` is the commit a finished run put
     live, so a page from before that deploy offers its Reload on this notice. `links` is every
     place it leads, each a button of its own (`_links`); `link` stays the one a swipe goes to.
-    `at_once` sends the phone copy now rather than after `GRACE`, for what cannot wait.
+    `at_once` sends the phone copy now rather than after `GLANCE`, for what cannot wait, unless
+    a page he is at says within `AT_ONCE` that it drew it.
     `quiet` puts it under the bell without dropping it in over the page, and `weight` can keep it
     as read, off the phone too (`post`).
     """
@@ -1286,10 +1314,18 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     if said is None:
         return None
     log.info("notice %s (%s): %s", said["id"], kind or "rouh", _cut(title, 80))
-    if at_once and said.get("phone") == DUE:
-        await _phone_now(who, said["id"], phone_text, title=title, link=link, kind=kind)
     await tell(who)
+    if at_once and said.get("phone") == DUE:
+        await asyncio.sleep(AT_ONCE if hooks.push is not None else 0)
+        if not await asyncio.to_thread(_drawn, said["id"]):
+            if await _phone_now(who, said["id"], phone_text, title=title, link=link, kind=kind) == SENT:
+                await tell(who)
     return said
+
+
+def _drawn(row_id: int) -> bool:
+    """Whether a screen the person is at has it, or they have done something with it."""
+    return _model().objects.filter(id=row_id).exclude(seen_at=None).exists()
 
 
 #: The last job's hand-off each person was sent at once, by site, so Rouh's own hand_over
@@ -1435,12 +1471,21 @@ class Sweeper:
             await asyncio.to_thread(notice_weight.tidy_once)
         except Exception:
             log.exception("notices: what already waited could not be gone through")
+        looked = 0.0
         while True:
             await asyncio.sleep(EVERY)
             try:
                 await self.once()
             except Exception:
                 log.exception("notices: the phone copies could not be looked at this pass")
+            if time.monotonic() - looked < OVER_EVERY:
+                continue
+            looked = time.monotonic()
+            try:
+                for who in await asyncio.to_thread(notice_weight.settle_over):
+                    await tell(who)
+            except Exception:
+                log.exception("notices: the requests that are over could not be looked at this pass")
 
     async def once(self, now: float | None = None) -> int:
         rows = await asyncio.to_thread(due, now)
@@ -1479,13 +1524,13 @@ class Sweeper:
             await asyncio.to_thread(phoned, row.id, outcome)
             if outcome == SENT:
                 sent += 1
-                log.info("notice %s was left on the screen, so it went to the phone", row.id)
+                log.info("notice %s was seen on no screen, so it went to the phone", row.id)
             told[_ids(who)] = owner if _same(who, owner) else who
         for who in told.values():
             await tell(who)
         return sent
 
 
-__all__ = ["GRACE", "GLANCE", "Sweeper", "act", "browse", "bulk", "from_text", "hooks", "listing",
+__all__ = ["AWAY", "GLANCE", "GRACE", "Sweeper", "act", "browse", "bulk", "from_text", "hooks", "listing",
            "matching", "notify", "phone", "post", "step_told", "step_told_lately", "undo",
            "unread_count"]

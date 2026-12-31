@@ -680,6 +680,7 @@ desk = decision_desk.Desk(owner=lambda: telegram.phone_owner(tenancy), push=_dec
 notices.hooks.owner = lambda: telegram.phone_owner(tenancy)
 notices.hooks.push = _decisions_push
 notices.hooks.telegram = tools.telegram
+notices.hooks.browser_waits = browser_desk.waits_on
 notices.hooks.public_url = config.public_url
 notices.hooks.phone_decision = desk.phone_decision
 
@@ -952,9 +953,7 @@ brief_google = ((lambda who, clients=GoogleClients(google_auth, config): clients
 
 #: The morning brief, made at each person's time every morning, with the link
 #: sent to the phone the bot reaches (`rouh/morning_brief.py`).
-mornings = morning_brief.Mornings(tenancy=tenancy, telegram=tools.telegram,
-                                  public_url=config.public_url, google=brief_google,
-                                  mailboxes=mailbox_auth)
+mornings = morning_brief.Mornings(tenancy=tenancy, google=brief_google, mailboxes=mailbox_auth)
 
 #: Birthdays and name days: the ready messages, the present ideas and telling the person of them
 #: (`rouh/greetings.py`).

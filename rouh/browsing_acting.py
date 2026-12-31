@@ -445,6 +445,11 @@ class Acting:
         except Exception:  # noqa: BLE001 - the screen already shows the hand-over
             log.exception("a hand-over could not be sent to the phone")
 
+    def waits_on(self, who) -> bool:
+        """Whether this person has the browser now because Rouh asked them to do a step in it."""
+        errand = self._errands.get((who.org_id, who.user_id)) if who is not None else None
+        return errand is not None and errand.page is not None and errand.control == "person" and errand.asked
+
     def page_site(self, who) -> str:
         """The registrable domain of the page the browser is on, or ""."""
         url = self.where(who)[0]

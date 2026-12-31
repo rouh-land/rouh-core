@@ -51,6 +51,8 @@ So it is, in this order:
    (`_report`, read again every time the page opens, `report_again`). Since
    18 October 2026 what is about Rouh and repeats - the nightly runs - is in
    neither Clockwork nor the Report: Petar sees it in his notifications.
+   The background checks' summary of the day before is (`_checks`), since 31
+   December 2026: until then it was a notification of its own every evening.
 8. **Birthdays** - right before the doodle, as Petar asked on 30 September
    2026 (fr_d3ea4a374d50): yesterday's, today's and tomorrow's, from his
    contacts and the birthdays on his calendars, each person once
@@ -85,9 +87,8 @@ never makes one by being opened (fr_e7c51081dc50, 9 October 2026: "anytime I
 visit that page I see the last generated routine"); before seven that is
 yesterday's, and the page says so. Update makes today's, doing again only the
 work whose inputs are new since the brief before it (`make`). **When.** Every morning at the person's time (07:00 until changed, on
-their own clock), `Mornings` makes it afresh and, for the person whose phone
-the Telegram bot reaches (`telegram.phone_owner`), sends a few lines and the
-link. Both are settings of the person's own, on the Settings page under
+their own clock), `Mornings` makes it afresh, and nothing calls the person to
+it (31 December 2026). Both are settings of the person's own, on the Settings page under
 Morning brief: on or off, the time, and the YouTube channels. The place the
 weather is for is not one of them: it is wherever the Location card at the
 top of Settings says the person is (`rouh/location.py`), so there is one
@@ -338,88 +339,26 @@ def zone_for_page(who, name):
     return zone
 
 
-def phone_text(brief: dict, link: str) -> str:
-    """A few lines for Telegram: the day, the weather, the first thing on it, the link."""
-    short, more = notice_lines(brief)
-    lines = [f"☀️ Your morning brief, {brief['day_words']}", *short, *more]
-    if link:
-        lines.append(link)
-    return "\n".join(lines)
-
-
-def notice_lines(brief: dict) -> tuple[list[str], list[str]]:
-    """The brief's lines under its title, as a notice's short version and its details.
-
-    The short version is the day at a glance - the weather and the calendar - and the details
-    are the rest: the first world story, Synapse's night and the decisions it ran into (Petar,
-    28 November 2026: a short version shown whole, and the details by expanding)."""
-    short: list[str] = []
-    more: list[str] = []
-    weather = brief.get("weather") or {}
-    if weather.get("ok"):
-        place = weather["place"].split(",")[0] + (f" (as of {weather['as_of']})" if weather.get("as_of") else "")
-        rain = f", rain likely from {weather['rain_from']}" if weather.get("rain_from") else ""
-        short.append(f"{weather['picture']} {place} {weather['low']}-{weather['high']}°, "
-                     f"{weather['words'].lower()}{rain}")
-    elif weather.get("no_place"):
-        short.append("🌡️ No weather: Rouh does not know where you are today." if weather.get("old")
-                     else "🌡️ No weather: no location is set in Settings.")
-    cal = brief.get("calendar") or {}
-    if cal.get("ok"):
-        timed = [one for one in cal.get("today") or [] if not one["all_day"]]
-        count = len(cal.get("today") or [])
-        if not count:
-            short.append("📅 Nothing on your calendar today.")
-        elif timed:
-            short.append(f"📅 {count} today, first at {timed[0]['start']}: {timed[0]['title']}")
-        else:
-            short.append(f"📅 Today: {cal['today'][0]['title']}")
-    world = brief.get("world") or {}
-    if world.get("ok") and world.get("stories"):
-        more.append(f"📰 {world['stories'][0]['title']}")
-    mem = (brief.get("report") or {}).get("memory") or {}
-    if mem.get("failing") or mem.get("recovered"):
-        parts = [f"{one['title']}: {one['why']}" for one in mem.get("failing") or []]
-        if mem.get("recovered"):
-            parts.append("failed in the night and came right: " + ", ".join(mem["recovered"]))
-        more.insert(0, "⚠️ Memory: " + "; ".join(parts)[:300])
-    synapse = (brief.get("report") or {}).get("synapse") or {}
-    if synapse.get("outcome_words"):
-        idea = synapse.get("idea") or ""
-        more.append(f"🧪 Synapse last night: {synapse['outcome_words']}"
-                    + (f", {idea[:1].lower() + idea[1:80]}" if idea else ""))
-    for one in (brief.get("report") or {}).get("ran") or []:
-        d = one.get("decision") or {}
-        if d.get("number"):
-            more.append(f"🌙 Decision {d['number']}: {d['title'][:90]}. "
-                        + " or ".join(o["label"] for o in d.get("options") or []) + "?")
-    if not short and more:
-        short.append(more.pop(0))
-    return short, more
-
-
 class Mornings:
-    """The loop that makes each person's brief at their time, and sends the link.
+    """The loop that makes each person's brief at their time.
 
     It wakes once a minute. A person whose brief is on, whose time has come on
     their own clock and whose brief today has not yet been made at its time
-    (`sent_at`) gets one made afresh; the person whose phone the bot reaches
-    also gets it on Telegram. `sent_at` is written either way, so a restart,
+    (`sent_at`) gets one made afresh. Nothing announces it: it is there every morning at the
+    same time, and of its last 32 notices 29 were never opened (‹owner›, 31 December 2026,
+    task 257). `sent_at` is written when it is made, so a restart,
     or a deploy at five past seven, never makes it twice; a brief missed by
     more than `LATE` waits for Update instead of arriving at lunch. It is made
     like Update makes it (`make`): a meeting, a video or a world story already
     worked out for the brief before is kept as it was.
     """
 
-    def __init__(self, *, tenancy, telegram, public_url: str, google=None,
-                 mailboxes=None) -> None:
+    def __init__(self, *, tenancy, google=None, mailboxes=None) -> None:
         self.tenancy = tenancy
         #: The read-only mailboxes' round trip (`rouh/mailboxes.py`): each
         #: person's are looked at as their brief is made, so Waiting on others
         #: is there the moment the page opens (`rouh/ghosts.py`).
         self.mailboxes = mailboxes
-        self.telegram = telegram
-        self.public_url = (public_url or "").rstrip("/")
         self.google = google
         self._task: asyncio.Task | None = None
 
@@ -446,11 +385,6 @@ class Mornings:
             except Exception:
                 log.exception("the morning brief's beat failed")
             await asyncio.sleep(60)
-
-    def link(self) -> str:
-        from . import addressing
-
-        return self.public_url + addressing.BRIEF if self.public_url else ""
 
     def _due(self) -> list:
         """Everybody whose brief is due now and has not gone yet today."""
@@ -506,24 +440,10 @@ class Mornings:
                 await brief_live.after_making(who, brief, google=self.google, root=settings.assistant_repo)
             except Exception:
                 log.exception("the brief's live parts could not be read for %s", who.user_id)
-            sent = await self._phone(who, brief)
             await sync_to_async(self._mark)(who, brief["day"])
-            log.info("made the morning brief for %s%s", who.user_id,
-                     " and sent the link to the phone" if sent else "")
+            log.info("made the morning brief for %s", who.user_id)
             made.append(who.user_id)
         return made
-
-    async def _phone(self, who, brief: dict) -> bool:
-        """The brief's few lines and its link: a notice on the person's screen, which goes to
-        their phone if it is left there (`rouh/notices.py`)."""
-        from . import notices
-
-        short, more = notice_lines(brief)
-        said = await notices.phone(phone_text(brief, self.link()), kind="brief", who=who,
-                                   key=f"brief:{brief.get('day') or ''}",
-                                   summary="\n".join(short) or "Today's brief is ready.",
-                                   details="\n".join(more))
-        return said is not None
 
     @staticmethod
     def _mark(who, day: str) -> None:

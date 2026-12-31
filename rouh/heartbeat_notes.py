@@ -95,8 +95,9 @@ def _telling(cfg: dict, phone: bool, trigger: str) -> str:
              f"{', '.join(worth) or 'is something ‹he› asked to hear about'}; at most "
              f"{m['per_hour']} an hour unless a yes is blocking work, and {m['per_day']} a day")
     if trigger == "summary":
-        words += ("; this beat is the daily summary's: end with a Telegram, reason \"summary\", "
-                  "a few lines on what the heartbeat and each quest did today")
+        words += ("; this beat is the daily summary's: end with how \"telegram\", reason \"summary\", and "
+                  "a few plain lines on what the heartbeat and each quest did today. ‹owner›'s next morning "
+                  "brief shows it, where it is on, and no message is sent")
     return words
 
 

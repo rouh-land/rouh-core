@@ -250,7 +250,7 @@ def summary_from(final_text: str, limit: int = 600) -> str:
     list of addresses is for the screen (`citing.split_sources`).
     """
     text = PAGE_LINE.sub("", final_text or "")
-    text = citing.split_sources(text)[0]
+    text = run_report.in_order(citing.split_sources(text)[0])
     # Links are for the screen: here a link is its words, and is never cut half way.
     text = re.sub(r"(?<!!)\[([^\]\n]+)\]\([^)\s]+\)", r"\1", text)
     text = re.sub(r"\s+", " ", text).strip()
@@ -275,6 +275,8 @@ def answer_from(final_text: str, limit: int | None = None) -> str:
     text = PAGE_LINE.sub("", final_text or "")
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     body, sources = citing.split_sources(text)
+    # What is ready first, and what is optional a second paragraph of its own, however the job wrote it.
+    body = run_report.in_order(body)
     if not limit:
         return (body + "\n\n" + sources).strip() if sources else body
     room = max(limit // 2, limit - len(sources) - 2) if sources else limit
@@ -287,6 +289,8 @@ def answer_from(final_text: str, limit: int | None = None) -> str:
 OVERVIEW = 520
 #: A report's first part, "**Needs you:** ..." (`run_report.REPORT_SHAPE`), however it is marked.
 NEEDS_LINE = re.compile(r"^\W{0,4}needs you\W{0,4}:?\W{0,4}\s", re.I)
+#: Its second paragraph when the work is finished and something may still be done, "**Optional:** ...".
+OPTIONAL_LINE = re.compile(r"^\W{0,4}optional\W{0,4}:", re.I)
 #: How long a Needs you line may be and still go on top of the Result in an overview.
 NEEDS_MOST = 600
 #: A line that is nothing but a link to a run's own page, which Rouh adds once (`kept_text`).
@@ -302,9 +306,16 @@ def overview_from(final_text: str, limit: int = OVERVIEW) -> str:
     below it and that should also be the notification." This is the overview: what the notice
     says before it is opened, and the first thing its message in the chat says."""
     text = _lists_apart(citing.split_sources(answer_from(final_text))[0])
-    first, needs = "", []
+    first, needs, optional = "", [], []
     for para in re.split(r"\n\s*\n", text):
         line = para.strip()
+        if first:
+            # The step the person may take is the paragraph right under what is ready, with its own list.
+            if line and (OPTIONAL_LINE.match(line) if not optional else _LIST_ITEM.match(line)) \
+                    and len("\n\n".join([*optional, line])) <= NEEDS_MOST:
+                optional.append(line)
+                continue
+            break
         # A heading, a rule or a code fence is not an overview.
         if not line or line.startswith(("#", "```", "---", "|")):
             continue
@@ -318,17 +329,16 @@ def overview_from(final_text: str, limit: int = OVERVIEW) -> str:
             line = " ".join(line.split())
         else:
             line = " ".join(line.split())
-        # A report's Needs you line is always first, and says "nothing" when nothing waits on
-        # the person (Petar, 4 December 2026). Said on its own it would be the whole overview,
-        # so the Result under it is the overview, and the Needs you line goes on top of it.
+        # What the person must do is said first, and the Result under it is part of the overview too:
+        # on its own the Needs you line would be the whole of it.
         if not needs and NEEDS_LINE.match(line + " ") and len(line) <= NEEDS_MOST:
             needs = [line]
             continue
         first = line
-        break
     if len(first) > limit:
-        first = _cut_sentences(first, limit)
-    return "\n\n".join([*needs, first]).strip()
+        # Cut short it is no longer where the details go on from, so what follows it is theirs.
+        first, optional = _cut_sentences(first, limit), []
+    return "\n\n".join([*needs, first, *optional]).strip()
 
 
 #: A line that starts a list's item.
@@ -336,7 +346,7 @@ _LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)]|✅|⚠️)\s+")
 
 
 #: A line that starts a part of a report (`run_report.REPORT_SHAPE`).
-_PART = re.compile(r"^\*\*(?:Needs you|Result|What this is about|How|Didn't go to plan):?\*\*", re.I)
+_PART = re.compile(r"^\*\*(?:Needs you|Result|Optional|What this is about|How|Didn't go to plan):?\*\*", re.I)
 
 
 def _lists_apart(text: str) -> str:
@@ -1258,7 +1268,7 @@ class Lander:
         # The overview and the details of its one result: the overview is what the notice says
         # before it is opened, the details what it says under that once opened (`notices.post`).
         overview, details = self._result_words(job_id, final, result, needs_him)
-        # Done, done with an optional step, or needs him: the title says which.
+        # Done, or needs him: the title says which, and nothing in between.
         head = notice_weight.title_of(notices.from_text(text)["title"], result, overview)
         # A job says its report once. One written again with nothing asked of it since is held against what
         # he has, and only what is new is said, or nothing (`rouh/report_again.py`, 31 December 2026).
@@ -1350,13 +1360,13 @@ class Lander:
         why = ""
         if result.get("kind") == "change" and not result.get("live"):
             # Saved and not live is never "Needs you" (Petar, 9 December 2026): which part did not
-            # happen, and that nothing waits on him.
-            why = ("Needs you: nothing. It is saved; it did not go live: "
+            # happen, and when it does.
+            why = ("It is saved; it did not go live: "
                    f"{run_report.no_commits(result.get('deployed') or '') or 'it was not deployed'}. "
                    "It goes live with the next deploy.")
         elif result.get("kind") == "saving_again":
             # Not saved yet for a technical reason, landed again by itself (`one_jobs._show_saving_again`).
-            why = "Needs you: nothing. " + " ".join(str(result.get("reason") or "").split())
+            why = " ".join(str(result.get("reason") or "").split())
         elif result.get("kind") == "conflict":
             why = ("Its work is finished and not saved yet: it collides with newer work, and what to "
                    "keep is asked of you on its own.")

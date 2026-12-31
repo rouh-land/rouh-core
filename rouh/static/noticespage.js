@@ -1263,7 +1263,11 @@
 
     // The short version, every word of it; opened, the details under it.
     if (opened) main.appendChild(whole(n));
-    else if (n.body) main.appendChild(marked(el('p', 'nf-peek'), kit().plain ? kit().plain(n.body) : n.body));
+    else if (n.body) {
+      (kit().parts ? kit().parts(n.body) : [n.body]).forEach(function (words) {
+        main.appendChild(marked(el('p', 'nf-peek'), kit().plain ? kit().plain(words) : words));
+      });
+    }
 
     // One row of actions: where it leads, then what can be done to it, each said in words.
     var row = el('div', 'nf-acts');

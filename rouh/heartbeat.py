@@ -159,6 +159,13 @@ ENDINGS = ("nothing", "note", "telegram")
 # --- the loop ---------------------------------------------------------------------------------
 
 
+def _in_brief(who) -> bool:
+    """Whether the daily summary goes into this person's morning brief: it is on, so nothing sends it."""
+    from . import morning_brief
+
+    return bool(morning_brief.settings_of(_Who(str(who.user_id), who.org_id or ""))["on"])
+
+
 class Heartbeat:
     """What wakes Rouh with nobody asking: the timer, the events, and each beat.
 
@@ -329,7 +336,8 @@ class Heartbeat:
         if row.due_at:
             nxt.append(row.due_at)
         m = cfg["messages"]
-        if m["worth"].get("summary") and self.phone is not None and self.phone.configured():
+        if m["worth"].get("summary") and (self.phone is not None and self.phone.configured()
+                                          or await asyncio.to_thread(_in_brief, who)):
             today = local.strftime("%Y-%m-%d")
             if row.summary_day != today and local.hour * 60 + local.minute >= _mins(m["summary_at"]):
                 await self.beat(who, row, "summary")
@@ -952,6 +960,11 @@ class Heartbeat:
             return await as_note(f"‹owner› does not want a message for “{TELL_WHY[reason]}”")
         if reason == "summary" and beat.trigger != "summary":
             return await as_note("the daily summary is sent by the beat at its time, once a day")
+        if reason == "summary" and await asyncio.to_thread(_in_brief, beat):
+            # The next morning brief says it (`brief_sources/report._checks`), and nothing else does.
+            beat.outcome, beat.said = "note", text[:1500]
+            return ("Kept for ‹owner›'s next morning brief, which shows it. Nothing was sent. Say in one short "
+                    "line what this beat did.")
         # Named by their decisions' numbers, the only name a beat is given for them.
         ids_asked = list((await asyncio.to_thread(
             approval_ids_of, _Who(beat.user_id, beat.org_id), approvals)).values()) \

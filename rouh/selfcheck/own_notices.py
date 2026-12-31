@@ -184,14 +184,14 @@ def finished_work_is_quiet() -> None:
                 (w.LOUD, rouhs, {"kind": "change", "live": False}, done), (w.LOUD, rouhs, {"kind": "cut_short"}, done)):
             got = w.of_job(run, result, body)
             expect(got == want, f"{result} of {run} saying {body!r} is {got}, not {want}")
-        for want, body in ((w.DONE_HEAD, done), (w.OPTIONAL_HEAD, maybe), (w.ASKS_HEAD, needs)):
+        for want, body in ((w.DONE_HEAD, done), (w.DONE_HEAD, maybe), (w.ASKS_HEAD, needs)):
             expect(w.title_of("\u2705 Done: X", page, body) == f"{want} X", f"{body!r} is not headed {want}")
-        for want, body in (("The page is ready.", done), ("Ready.\n\n**Optional**: look at it on your phone.", maybe),
-                           (needs, needs)):
+        for want, body in (("The page is ready.", done), ("Ready.\n\n**Optional:** Look at it on your phone.", maybe),
+                           ("say yes or no.", needs)):
             expect(w.words_of(page, body) == want, f"{body!r} is told as {w.words_of(page, body)!r}")
         wrong = plain_report.faults(done, needs, "", [])
         expect(any("Optional" in f for f in wrong), "a rewritten report may drop what the person could do")
-        expect(any("must start with nothing" in f for f in plain_report.faults(needs, done, "", [])),
+        expect(any("leave Needs you out" in f for f in plain_report.faults(needs, done, "", [])),
                "a rewritten report may ask for something the job did not")
 
         # Told once: the second report with nothing asked since is kept, and never takes the first away.
@@ -234,6 +234,65 @@ def finished_work_is_quiet() -> None:
         RunWords.objects.filter(user_id=who.user_id).delete()
         HostedApp.objects.filter(user_id=who.user_id).delete()
         Decision.objects.filter(user_id=who.user_id).delete()
+
+
+def a_notice_is_told_in_one_place() -> None:
+    """31 December 2026: "I don't see much less notifications". What dropped in on the screen went to the phone 45
+    seconds later as well, what Rouh did for itself was still pushed, and a request nobody could answer any more
+    stayed up. On the screen of somebody who is there, or else on the phone, and gone when it is over."""
+    import uuid
+    from types import SimpleNamespace
+
+    from rouh import notice_weight as w, notices
+    from rouh.models import Notice, Run
+
+    tag = uuid.uuid4().hex[:8]
+    who = SimpleNamespace(user_id=f"selfcheck-{tag}", org_id="")
+    now = time.time()
+
+    def say(key, kind="reminder", **more):
+        return notices.post(who, title="One", body="Words.", kind=kind, key=key, phone_text="One", **more)["id"]
+
+    def state(n):
+        got = Notice.objects.get(id=n)
+        return got.state, got.phone
+
+    def mine(at):
+        return [r.id for r in notices.due(at) if r.user_id == who.user_id]
+
+    waits = notices.hooks.browser_waits
+    try:
+        gone, there, left = say("gone"), say("there"), say("left")
+        expect(notices.act(who, [there, left], "seen") == 2 and notices.act(who, [there], "stayed") == 1, "not kept")
+        expect(state(there) == (notices.NEW, notices.SKIPPED), "somebody was there for it and the phone still says it")
+        expect(notices.act(who, [gone], "stayed") == 0, "one nobody saw was kept off the phone")
+        expect(mine(now + notices.GLANCE + 1) == [gone], "what no screen showed is not the only one the phone is told")
+        expect(left in mine(time.time() + notices.AWAY + 1), "seen by a person who then left, and never on the phone")
+        notices.claim(gone)
+        notices.phoned(gone, notices.SENT)
+        expect(state(gone) == (notices.LATER, notices.SENT), "what the phone said still drops in on the screen")
+        expect(state(say("own", "rouh", quiet=True)) == (notices.READ, ""), "Rouh's own, with nothing to do, was pushed")
+
+        for ident, status, ended in (("over", "done", now - 60), ("held", "waiting", None), ("old", "failed", now - 3 * 86400),
+                                     ("fresh", "failed", now - 3600)):
+            Run.objects.create(id=f"{tag}-{ident}", title="One", state=status, started_at=now - 4 * 86400, ended_at=ended)
+        step, still = say(f"handoff:{tag}-over:1", "handoff"), say(f"handoff:{tag}-held:1", "handoff")
+        old, fresh = say(f"job:{tag}-old:stuck:1", "job"), say(f"job:{tag}-fresh:stuck:1", "job")
+        page = say("browser-1", "browser")
+        Notice.objects.filter(user_id=who.user_id).update(created_at=now - 1000)
+        Notice.objects.filter(id=old).update(created_at=now - 3 * 86400)
+        notices.hooks.browser_waits = lambda _who: True
+        w.settle_over()
+        expect(state(page)[0] == notices.NEW, "a step the browser waits for was cleared")
+        expect([state(n)[0] for n in (step, still, old, fresh)] == [notices.READ, notices.NEW, notices.READ, notices.NEW],
+               f"what is over and what is not: {[state(n)[0] for n in (step, still, old, fresh)]}")
+        notices.hooks.browser_waits = lambda _who: False
+        w.settle_over()
+        expect(state(page)[0] == notices.READ, "the browser waits for nothing and its request is still up")
+    finally:
+        notices.hooks.browser_waits = waits
+        Notice.objects.filter(user_id=who.user_id).delete()
+        Run.objects.filter(id__startswith=f"{tag}-").delete()
 
 
 def beats_page_reads_approvals_and_cap() -> None:

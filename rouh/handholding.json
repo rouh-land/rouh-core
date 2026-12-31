@@ -2818,7 +2818,7 @@
       "Each morning the brief puts the day on one page: the weather, your calendar, a few world stories, unread mail and reminders."
      ],
      "how": [
-      "Open it from the menu: Work, then Morning brief.",
+      "Open it from the menu: Work, then Morning brief. It is there every morning, and nothing calls you to it.",
       "Update, at the top, reads everything again and changes only what is new. Print makes a paper copy or a PDF.",
       "Choose the time it is made, and the YouTube channels its AI news comes from, in Morning brief settings (menu, Settings, Behaviour). The weather needs your location, which is set under Location."
      ],
@@ -3621,7 +3621,7 @@
       "Describe the work as you would to a colleague: what, where it should end up, and by when.",
       "Rouh starts a run and tells you. Carry on with anything else.",
       "If the work needs your answer, it waits in Decisions.",
-      "When it finishes, Rouh reports in the chat you asked in: Needs you first, then the result and how it was done. A tick beside a problem means it was solved; a warning sign means it is still open. Coding details, or See how it was done, opens the whole story."
+      "When it finishes, Rouh reports in the chat you asked in: what is ready first, then anything optional, and how it was done. When it cannot go on without you, Needs you comes first. A tick beside a problem means it was solved; a warning sign means it is still open. Coding details, or See how it was done, opens the whole story."
      ],
      "says": [
       "Write a one-page plan for the offsite and put it in its task.",

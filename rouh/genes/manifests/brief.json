@@ -30,7 +30,6 @@
     "permissions": [],
     "accounts": [
       "Google Calendar (the person's own connection)",
-      "Telegram (to send the link)",
       "Slack (the organisation's app, read for the person who connected it: what waits on him)",
       "weather and news services",
       "r/dadjokes on Reddit (its public feed of top posts, for the dad joke)"

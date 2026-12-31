@@ -12603,8 +12603,7 @@ $('mboxConnect').addEventListener('click', function () {
  * Each new channel is looked up when it is saved, and what comes back is
  * each channel's handle, so the box says exactly what was found. Where the
  * weather is for is only said here: it is the person's location, from the
- * Location card, and is changed there (fr_5d364b8f6ed5). The phone is named only for the person whose
- * Telegram the bot reaches, because nobody else's brief goes there.
+ * Location card, and is changed there (fr_5d364b8f6ed5).
  */
 
 var BRIEFSET = { saving: false, edited: false };
@@ -12614,9 +12613,6 @@ function briefSettingsDraw(data) {
   $('briefTime').value = data.time || '07:00';
   briefWeatherFor(data.place);
   $('briefChannels').value = data.channels || '';
-  $('briefOnWords').textContent = data.telegram && data.phone_is_mine
-    ? 'Make it every morning and send the link to your Telegram'
-    : 'Make it every morning';
 }
 
 // Said again whenever Location changes (`locDraw`), so it is never the

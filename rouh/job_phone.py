@@ -160,7 +160,7 @@ def waiting_text(title: str, why: str, link: str, *, whole: bool = False,
     do: saved and not live yet, or not saved yet and being saved again by itself. Never "Needs you"
     (Petar, 9 December 2026, after run 2ff454c3 was reported as needing him while it was live).
     As in `page_text`."""
-    lines = [f"{mark} {head}: {_short(title, 120) or 'a job'}", "Needs you: nothing."]
+    lines = [f"{mark} {head}: {_short(title, 120) or 'a job'}"]
     said = _short(why, None if whole else SUMMARY)
     if said:
         lines.append(said)

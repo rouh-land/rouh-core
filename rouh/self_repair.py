@@ -827,14 +827,40 @@ def words(act: str, p: dict) -> dict:
 
 async def _tell(who, act: str, p: dict, now: float) -> None:
     from . import notices
+    from .notice_weight import ACTIVITY, LOUD
 
     said = words(act, p)
     run = (p.get("tries") or [{}])[-1].get("run") or ""
     link = f"/run/{run}" if run else (p.get("link") or "/clockwork")
-    # Only what Rouh could not settle itself is an alarm.
+    # Rouh repairing something of its own is told only when it cannot (‹owner›, 31 December 2026: of 45 in the 15
+    # hours before, nine said that a repair began or was done). The rest is kept as read, and Status has it.
+    settled = act in ("started", "fixed", "lost")
+    if act == "fixed":
+        await _settle_alarms(who, p)
     await notices.notify(title=said["title"], body=said["body"], phone_text=f"{said['title']}. {said['body']}", who=who, link=link,
-                         kind="rouh" if act in ("started", "fixed", "lost") else "alarm", link_label="See the repair" if run else "Open it",
+                         kind="rouh" if settled else "alarm", weight=ACTIVITY if settled else LOUD, link_label="See the repair" if run else "Open it",
                          key=f"self-repair:{act}:{p['key']}:{int(p.get('first_at') or now)}"[:200])
+
+
+async def _settle_alarms(who, p: dict) -> None:
+    """What is repaired after all: the alarm that it could not be is over, and is read."""
+    from . import notices
+
+    def ids() -> list[int]:
+        user_id, org_id = notices._ids(who)
+        return list(notices._model().objects.filter(
+            user_id=user_id, org_id=org_id, kind="alarm", state__in=(notices.NEW, notices.LATER),
+            key__in=[f"self-repair:{act}:{p['key']}:{int(p.get('first_at') or 0)}"[:200]
+                     for act in ("gave_up", "money", "no_start")]).values_list("id", flat=True)[:10])
+
+    if who is None:
+        return
+    try:
+        if found := await asyncio.to_thread(ids):
+            await asyncio.to_thread(notices.act, who, found, "read")
+            await notices.tell(who)
+    except Exception:  # noqa: BLE001 - it waits until it is read
+        log.exception("the alarm of %s could not be settled", p.get("key"))
 
 
 # --- one look -------------------------------------------------------------------------------------
@@ -912,12 +938,10 @@ def is_repair(run_id: str) -> bool:
 
 
 def owned(job: str) -> bool:
-    """Whether this scheduled job's failure (`job_watch`) has its repair, so the morning's notice does not
-    say it again: the owner is told when a repair begins and when it ends."""
-    if job.startswith(NOT_A_REPAIR) or not on():
-        return False
-    p = (load().get("problems") or {}).get(JOB_KEY.get(job) or f"job:{job}")
-    return bool(p) and p.get("state") in ("waiting", "repairing", "checking", "gave_up", "money")
+    """Whether this scheduled job's failure (`job_watch`) is Rouh's own to repair, so the morning's notice
+    leaves it out: the owner is told by the repair, and only when it cannot be done. From the moment it fails
+    and not only once a repair is on it: on 31 December 2026 one was told at 07:21 and again at 07:53."""
+    return not job.startswith(NOT_A_REPAIR) and on()
 
 
 def describe() -> dict:

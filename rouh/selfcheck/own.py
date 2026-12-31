@@ -36,7 +36,8 @@ from .own_mail import (  # noqa: F401 - kept under their old names here
     _LOCAL_SAMPLES, contacts_read_only_shared_comments, no_local_addresses_in_mail)
 from .own_notices import (
     beats_page_reads_approvals_and_cap, decisions_count_is_level, notices_bell_counts_all,
-    a_report_is_given_once, early_message_goes_with_the_brief, finished_work_is_quiet, undo_points_are_quiet,
+    a_notice_is_told_in_one_place, a_report_is_given_once, early_message_goes_with_the_brief,
+    finished_work_is_quiet, undo_points_are_quiet,
 )
 from .own_pages import page_has_what_it_starts_with, page_pictures_linked, page_video_linked
 from .own_reach import (
@@ -127,6 +128,11 @@ _own(notices_bell_counts_all, "the count on the notifications bell is every one 
 
 _own(finished_work_is_quiet, "a finished job that needs nothing calls the person to nothing",
      "it is kept as read and off the phone, while one that needs them, failed or left out its line is told as before",
+     needs_db=True)
+
+_own(a_notice_is_told_in_one_place, "a notice is told in one place, and clears when it is over",
+     "dropped in on a screen somebody is at or sent to the phone, never both; Rouh's own with nothing to do is kept as read; "
+     "a step or a stuck job that is over is read by itself",
      needs_db=True)
 
 _own(a_report_is_given_once, "a job's report is given once",

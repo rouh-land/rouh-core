@@ -87,20 +87,6 @@ log = logging.getLogger("rouh.web.brief")
 NO_STORE = {"Cache-Control": "no-store"}
 
 
-def _telegram() -> bool:
-    from rouh import runtime
-
-    telegram = getattr(runtime.tools, "telegram", None)
-    return bool(telegram and telegram.configured())
-
-
-def _phone_is_mine(me) -> bool:
-    from rouh import runtime, telegram
-
-    owner = telegram.phone_owner(runtime.tenancy)
-    return bool(owner and owner.user_id == me.user_id and owner.org_id == me.org_id)
-
-
 async def _make(me, zone) -> dict:
     from rouh import runtime
 
@@ -915,7 +901,5 @@ async def settings_brief(request: HttpRequest):
         kept = await sync_to_async(morning_brief.settings_of)(me)
     return answer({"ok": True, "on": kept["on"], "time": kept["time"], "place": kept["place"],
                    "channels": morning_brief.channel_lines(kept["channels"]),
-                   "channel_names": [one["name"] for one in kept["channels"]],
-                   "telegram": await sync_to_async(_telegram)(),
-                   "phone_is_mine": await sync_to_async(_phone_is_mine)(me)},
+                   "channel_names": [one["name"] for one in kept["channels"]]},
                   headers=NO_STORE)

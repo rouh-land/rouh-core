@@ -116,7 +116,7 @@ def _plain(text: str) -> str:
 
 
 #: The labels a notice leaves out or words differently (`notice_weight.words_of`), and what is under them stays.
-_LABEL = re.compile(r"^(?:needs you:? nothing[^.]*\.?\s*(?:optional:?\s*)?|(?:needs you|result):\s*)")
+_LABEL = re.compile(r"^(?:needs you:? nothing[^.]*\.?\s*(?:optional:?\s*)?|(?:needs you|result|optional):\s*)")
 
 
 def _same(new: str, had: str) -> bool:

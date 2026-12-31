@@ -38,6 +38,9 @@ log = logging.getLogger("rouh.relay_watch")
 EVERY = 60.0
 #: Misses in a row before the operator is told: two, about two minutes, so one lost packet never is.
 TELL_AFTER = 2
+#: And for how long: its watchdog heals it by itself every minute, so its operator is told only when that has
+#: not worked (‹owner›, 31 December 2026).
+TELL_FOR = 900.0
 #: The relay's own service, beside frps on the relay, whose address never depends on a person's computer.
 CANARY_LABEL = "mailbox"
 #: The mailbox's health, which carries the relay watchdog's last look and its heals (rouh-relay heal.py).
@@ -192,7 +195,7 @@ def decide(st: dict, got: dict, now: float) -> tuple[dict, list[dict]]:
     if got["ok"]:
         if st.get("told"):
             tell.append({
-                "key": f"relay-back-{int(st['told'])}",
+                "key": f"relay-back-{int(st['told'])}", "over": True,
                 "title": f"{relay.domain()} works again",
                 "body": f"The relay passes visitors through again, after about {_mins(now - float(st.get('since') or now))}. "
                         f"Every check from outside passes.",
@@ -202,7 +205,7 @@ def decide(st: dict, got: dict, now: float) -> tuple[dict, list[dict]]:
         st["fails"] = int(st.get("fails") or 0) + 1
         st["since"] = st.get("since") or now
         st["said"] = got["said"]
-        if st["fails"] >= TELL_AFTER and not st.get("told"):
+        if st["fails"] >= TELL_AFTER and now - float(st["since"]) >= TELL_FOR and not st.get("told"):
             st["told"] = st["since"]
             if got.get("kind") == "answer":
                 title = "The relay's own mailbox is failing"
@@ -217,7 +220,7 @@ def decide(st: dict, got: dict, now: float) -> tuple[dict, list[dict]]:
                 "title": title,
                 "body": f"Opening https://{host} from outside failed {st['fails']} times in a row: {got['said']}. "
                         f"{what} The relay's watchdog tries to heal it by itself every minute; "
-                        f"you are told when it works again.",
+                        f"this notification clears when it works again.",
             })
     seen = float(st.get("heal_seen") or 0)
     if not st.get("heal_seen"):
@@ -230,7 +233,7 @@ def decide(st: dict, got: dict, now: float) -> tuple[dict, list[dict]]:
             did, why = str(h.get("did") or "something"), str(h.get("why") or "")
             ok = h.get("ok")
             tell.append({
-                "key": f"relay-heal-{int(float(h['at']))}-{did[:40]}",
+                "key": f"relay-heal-{int(float(h['at']))}-{did[:40]}", "over": ok is not False,
                 "title": "The relay healed itself" if ok is not False else "The relay tried to heal itself",
                 "body": f"{did}" + (f", because {why}" if why else "") + "."
                         + ("" if ok is not False else " It still fails after that, so it needs a look."),
@@ -245,7 +248,7 @@ async def tick(who, now: float | None = None) -> dict:
     """One look: the canary opened, the operator told of what changed."""
     import asyncio
 
-    from . import notices
+    from . import notice_weight, notices
 
     now = time.time() if now is None else now
     got = await asyncio.to_thread(canary, now, fresh=True)
@@ -253,8 +256,11 @@ async def tick(who, now: float | None = None) -> dict:
     await asyncio.to_thread(_save, st)
     for t in tell:
         log.warning("relay watch: %s: %s", t["title"], t["body"][:300])
+        if t["key"].startswith("relay-back-"):
+            await asyncio.to_thread(notice_weight.settle_keys, who, "relay-down-")
         await notices.notify(who=who, title=t["title"], body=t["body"], link=LINK, link_label="Open Phone",
-                             kind="rouh", key=t["key"], phone_text=f"{t['title']}. {t['body']}", at_once=True)
+                             kind="rouh", key=t["key"], phone_text=f"{t['title']}. {t['body']}", at_once=True,
+                             weight=notice_weight.ACTIVITY if t.get("over") else notice_weight.LOUD)
     return {"ok": got["ok"], "said": got["said"], "told": [t["title"] for t in tell]}
 
 

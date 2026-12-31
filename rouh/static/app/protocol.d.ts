@@ -124,7 +124,7 @@ export interface ServerMessages {
   /** How many decisions wait on the person, how many of them are urgent, and how many are snoozed (`rouh/decision_desk.py`); and how many actions only they can do wait on Your part, and how many of those hold work up (`rouh/actions.py`). */
   decisions: { open: number; now: number; snoozed: number; actions?: number; actions_blocking?: number; };
   /** Every notice under the bell, newest first, and how many are still to read (`rouh/notices.py`). */
-  notices: { items: Notice[]; unread: number; grace: number; };
+  notices: { items: Notice[]; unread: number; };
   clock_shown: { view: any; id?: any; said?: any; chat: any; /** What changed, in a sentence for the bar. */ what?: string; /** A goal's own page. */ address?: string; };
   /** How many thoughts the person keeps, by status, sent on connect and whenever one changes (`rouh/thoughts.py`). */
   thoughts: { open: number; developed: number; archived: number; kept: number; };
@@ -279,8 +279,8 @@ export interface ClientMessages {
   set_orb3d: { cfg: any; };
   /** Read one chat's model choice, or set it with `choice` ("cheap", "smart", "auto", or "" for the Models page's). */
   chat_model: { chat: string; choice?: string; };
-  /** A press or a swipe on notices: drawn while the person looked, put away, read, or dismissed. */
-  notice: { act: 'seen' | 'later' | 'read' | 'dismiss'; ids: number[]; };
+  /** A press or a swipe on notices: drawn while the person was at the page, still there after it, put away, read, or dismissed. */
+  notice: { act: 'seen' | 'stayed' | 'later' | 'read' | 'dismiss'; ids: number[]; };
   list_tasks: {};
   list_workspace: {};
   archive_task: { id: any; on: any; };
@@ -370,6 +370,8 @@ export interface Notice {
   id: number; kind: string; title: string; body: string; link: string; link_label: string;
   decision: number | null; state: 'new' | 'later' | 'read'; phone: string; at: number;
   phoned_at: number | null;
+  /** Whether a page the person was at has drawn it: one they were there for drops in on no other. */
+  seen?: boolean;
   /** The commit a finished run put live, or "": a page from before it reloads from this notice. */
   deployed?: string;
   /** Every place it leads, each a button of its own, or [] for one with `link` alone. */

@@ -242,6 +242,8 @@
 }
 .nt-card.open .nt-title,
 .nt-card.open .nt-body { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+/* What is optional, in a paragraph of its own under what is ready. */
+.nt-body + .nt-body { margin-top: 7px; }
 /* Opened, every word, as the markdown it was written in: the paragraphs, lists and code a
    job closes with, in the card's own size rather than a page's. */
 .nt-card.open .nt-body.nt-md { white-space: normal; }
@@ -303,14 +305,6 @@
   .nt-card:hover .nt-x { opacity: 1; }
 }
 .nt-card.dragging .nt-x, .nt-card.flung .nt-x { opacity: 0; }
-
-/* The time left before the phone is told, running out along the foot of the card. */
-.nt-fuse {
-  position: absolute; left: 16px; right: 16px; bottom: 0; z-index: 2;
-  height: 2px; border-radius: 2px;
-  background: var(--accent); opacity: 0.55;
-  transform-origin: left center;
-}
 
 /* Opened in the column: all of it, with the decision it asks and its buttons. */
 .nt-open { margin-top: 10px; cursor: auto; }

@@ -442,7 +442,7 @@
     f.appendChild(r2);
     f.appendChild(el('h5', 'hb-h5', 'Worth a message'));
     var names = { needs_yes: 'It needs your yes', needs_human: 'It needs a human step', earned: 'Money came in',
-                  broken: 'Something broke', summary: 'A daily summary' };
+                  broken: 'Something broke', summary: 'A daily summary, in the morning brief when it is on' };
     var boxes = Object.keys(names).map(function (key) {
       var c = check(names[key], m.worth[key], 'hbWorth_' + key);
       f.appendChild(c.label);

@@ -482,6 +482,8 @@ a.bf-btn { display: inline-block; text-decoration: none; }
 .bf-rp-opts { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--dim); }
 .bf-rp-opts strong { color: var(--text); font-weight: 600; }
 .bf-rp-see { margin-top: 10px; font-size: 13px; }
+/* Its lines and lists as the checks wrote them. */
+.bf-rp-checks { white-space: pre-line; }
 .bf-rp-sub { margin: 14px 0 6px; font-size: 12.5px; color: var(--dimmer); }
 .bf-rp-ran .bf-rm-what { color: var(--text); }
 /* The buttons and their line under a night's refactors (`refactorPart`). */

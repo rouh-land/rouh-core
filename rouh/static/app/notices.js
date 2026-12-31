@@ -26,11 +26,11 @@
  *          inside it and a button for where it leads. The same swipes work on
  *          every row.
  *
- * A notice that is new and left alone goes to the phone after `grace` seconds
- * (the server decides that, not this page): the thin line along the foot of
- * the top card is that time running out, and once it has gone the card says
- * so. Anything done with it - dismissed, opened, put away - means it was seen,
- * and the phone stays quiet.
+ * A notice is told in one place (31 December 2026). This page tells the server
+ * that it drew one only while somebody is at it (`attending`), and that they are
+ * still there after it dropped in (`stayedHere`): then the phone stays quiet.
+ * Drawn by nobody's screen, or by one they then left, it goes to the phone (the
+ * server decides that), and drops in on no screen after it.
  *
  * With a mouse the same drags work, and every one of them is a button too:
  * the cross on a card, the grip under the stack, and the buttons inside an
@@ -106,7 +106,6 @@ var NT = {
   local: [],
   unread: 0,
   serverUnread: 0,
-  grace: 45,
   /** @type {'off' | 'stack' | 'list'} */
   mode: 'off',
   /** The one opened in the column, by id, or 0. */
@@ -114,7 +113,10 @@ var NT = {
   /** Acted on here and not yet confirmed by the server, so a listing already on its way
    *  cannot bring it back for a moment. @type {Record<number, string>} */
   acted: {},
-  /** Told the server it was drawn while the page was in front of the person. */
+  /** Told the server it was drawn while the person was at this page, and when, for the ones
+   *  whose phone copy waits to know whether they stayed (`stayedHere`). @type {number[]} */
+  seenIds: [],
+  seenAt: 0,
   /** @type {Record<number, boolean>} */
   seen: {},
   /** Drawn on this page already, so only a new one drops in. */
@@ -174,9 +176,12 @@ function ago(at) {
 
 /* ---------- what is new, and what is on the screen ---------- */
 
-/** The notices still to drop in at the top, newest first. */
+/** The notices still to drop in at the top, newest first. Not one the person was there for on
+ *  another screen: it waits under the bell, and is told once. */
 function fresh() {
-  return NT.items.filter(function (n) { return n.state === 'new' && !NT.acted[n.id]; });
+  return NT.items.filter(function (n) {
+    return n.state === 'new' && !NT.acted[n.id] && !(n.seen && n.phone === 'skipped' && !NT.seen[n.id]);
+  });
 }
 
 /** @param {Notice} n */
@@ -201,22 +206,22 @@ function listed() {
   };
 }
 
-/** @param {number[]} ids @param {'seen' | 'later' | 'read' | 'dismiss'} what */
+/** @param {number[]} ids @param {'seen' | 'stayed' | 'later' | 'read' | 'dismiss'} what */
 function act(ids, what) {
   // The page's own are this page's to change, and the server has never heard of them.
   var mine = ids.filter(function (id) { return id < 0; });
   ids = ids.filter(function (id) { return id >= 0; });
-  if (mine.length && what !== 'seen') {
+  if (mine.length && what !== 'seen' && what !== 'stayed') {
     NT.local = NT.local.filter(function (n) { return !(what === 'dismiss' && mine.indexOf(n.id) >= 0); });
     NT.local.forEach(function (n) { if (mine.indexOf(n.id) >= 0) n.state = what === 'read' || n.state === 'read' ? 'read' : 'later'; });
     merge();
   }
   if (ids.length) {
-    if (what !== 'seen') ids.forEach(function (id) { NT.acted[id] = what; });
+    if (what !== 'seen' && what !== 'stayed') ids.forEach(function (id) { NT.acted[id] = what; });
     send({ type: 'notice', act: what, ids: ids });
   }
   // The bell is right at once rather than when the server answers.
-  if (what !== 'seen') count();
+  if (what !== 'seen' && what !== 'stayed') count();
 }
 
 /** Whether the server's list has come once already: what is in the first one is not new. */
@@ -237,7 +242,6 @@ function noticesHeard(m) {
   heardOnce = true;
   NT.server = (m.items || []).slice();
   NT.serverUnread = m.unread || 0;
-  NT.grace = m.grace || 45;
   merge();
   // What the server has caught up with no longer needs holding here.
   var by = {};
@@ -372,6 +376,15 @@ function reloadButton(n) {
   return again;
 }
 
+/** What a notice says in short, as its paragraphs: what is ready, and what is optional under it in one
+ *  of its own, never in the same ("should be a separate paragraph", 31 December 2026).
+ *  @param {string} text @returns {string[]} */
+function shortParts(text) {
+  var said = String(text || '');
+  var at = said.search(/\n\s*\n+(?=\W{0,4}Optional\W{0,3}:)/i);
+  return at > 0 ? [said.slice(0, at), said.slice(at).trim()] : [said];
+}
+
 /** The words a notice says, as one paragraph's plain text: the card that shows only its first
  *  lines is no place for markdown's stars and backticks. @param {string} text */
 function plain(text) {
@@ -413,7 +426,7 @@ function draw() {
   $('ntHead').hidden = NT.mode !== 'list';
   $('ntGrip').hidden = NT.mode !== 'stack';
   list.textContent = '';
-  if (NT.mode === 'off') return;
+  if (NT.mode === 'off') { tellSeen(); return; }
   if (NT.mode === 'stack') drawStack(list);
   else drawList(list);
   var back = hadId ? /** @type {HTMLElement | null} */ (list.querySelector('.nt-card[data-id="' + hadId + '"] .nt-side')) : null;
@@ -526,7 +539,7 @@ function cardFor(n, where) {
     whole.innerHTML = renderMarkdown(n.details ? (n.body ? n.body + '\n\n---\n\n' : '') + n.details : n.body);
     main.appendChild(whole);
   } else if (n.body && !opened) {
-    main.appendChild(el('p', 'nt-body', plain(n.body)));
+    shortParts(n.body).forEach(function (words) { main.appendChild(el('p', 'nt-body', plain(words))); });
   }
   var meta = el('div', 'nt-meta');
   if (n.reload && !opened) {
@@ -559,9 +572,6 @@ function cardFor(n, where) {
     meta.appendChild(go);
   }
   if (n.phone === 'sent') meta.appendChild(el('span', 'nt-phone', 'Sent to your phone'));
-  else if (n.phone === 'due' && n.state === 'new') {
-    meta.appendChild(el('span', 'nt-phone due', 'Goes to your phone if left'));
-  }
   if (meta.childNodes.length) main.appendChild(meta);
   // What went wrong, for whoever helps: folded under Details, with Copy for help (item 15 of 197-09).
   if (n.tone === 'error') main.appendChild(errorFold(n.title, n.body, n.tech || '', 'nt:' + n.id));
@@ -579,23 +589,6 @@ function cardFor(n, where) {
     fling(card, -1, function () { dismiss(n); });
   });
   card.appendChild(x);
-
-  if (where === 'stack' && n.phone === 'due') {
-    // The time left before the phone is told, running out along the foot of the card.
-    var left = NT.grace - (Date.now() / 1000 - n.at);
-    if (left > 0) {
-      var fuse = el('div', 'nt-fuse');
-      fuse.setAttribute('aria-hidden', 'true');
-      fuse.style.transform = 'scaleX(' + Math.min(1, left / NT.grace) + ')';
-      card.appendChild(fuse);
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          fuse.style.transition = 'transform ' + left + 's linear';
-          fuse.style.transform = 'scaleX(0)';
-        });
-      });
-    }
-  }
 
   swipeable(card, n, where);
   return card;
@@ -785,12 +778,56 @@ function resultOf(n) {
  *  open on a desk nobody sits at must not keep a result off the phone. */
 var ATTENDS_FOR = 120000;
 var touchedAt = Date.now();
+/** How long after a notice dropped in a touch means that the person was there for it, and is not the
+ *  end of the movement they were in the middle of. */
+var STAYED_AFTER = 1500;
+
+/** Where the pointer was last. A browser says it moved when only the page under it did, so a pointer
+ *  resting on an empty desk would be somebody at it: a move is one that got somewhere else. */
+var pointerAt = '';
+
+/** @param {PointerEvent} e */
+function stillThere(e) {
+  var at = e.screenX + ',' + e.screenY;
+  var still = !pointerAt || pointerAt === at;
+  pointerAt = at;
+  return still;
+}
+
+function touched() {
+  var was = attending();
+  touchedAt = Date.now();
+  // Back at the screen: what dropped in while nobody was at it is in front of them now.
+  if (!was) tellSeen();
+  stayedHere();
+}
 ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove'].forEach(function (what) {
-  window.addEventListener(what, function () { touchedAt = Date.now(); }, { passive: true, capture: true });
+  window.addEventListener(what, function (e) {
+    if (what === 'pointermove' && stillThere(/** @type {PointerEvent} */ (e))) return;
+    touched();
+  }, { passive: true, capture: true });
+});
+// A hand in a page of the canvas never reaches this window: that page says so (`keys_script`).
+window.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'rouh-page-here' && e.source !== window) touched();
 });
 
+/** The person did something here after a notice dropped in, so they were at the screen for it and the
+ *  phone need not say it as well. */
+function stayedHere() {
+  if (!NT.seenIds.length || Date.now() - NT.seenAt < STAYED_AFTER) return;
+  var ids = NT.seenIds;
+  NT.seenIds = [];
+  act(ids, 'stayed');
+}
+
 /** Whether the person is at this screen now. */
-function attending() { return document.hasFocus() && Date.now() - touchedAt < ATTENDS_FOR; }
+function attending() {
+  // A phone's page is the whole screen, and the app's own window does not always say that it has the focus.
+  var here = document.visibilityState === 'visible' &&
+    (document.hasFocus() || window.matchMedia('(pointer: coarse)').matches);
+  return here && Date.now() - touchedAt < ATTENDS_FOR;
+}
 
 /** A new notice that only leads to the chat on the screen does not drop in over it: the chat shows what it
  *  says as it happens, so it is read where it is (problems 27737 and 27733, "'Open the chat' points to the
@@ -993,17 +1030,20 @@ function closeList() {
   draw();
 }
 
-/** Tell the server which new ones a page in front of the person has drawn. */
+/** Tell the server which new ones the person is at the screen for: every one of the stack, whose
+ *  cards under the top one show as its edges, and with the page of every notification open the ones
+ *  at the top of its list. A page open on a desk nobody sits at has shown them to nobody. */
 function tellSeen() {
-  if (document.visibilityState !== 'visible' || NT.mode === 'off') return;
+  if (document.visibilityState !== 'visible' || !attending()) return;
+  if (NT.mode === 'off' && !(window.RouhNoticesPage && window.RouhNoticesPage.isOpen())) return;
   var ids = [];
-  var got = listed();
-  var drawn = NT.mode === 'stack' ? fresh().slice(0, 1) : got.recent.concat(got.earlier);
-  drawn = drawn.filter(function (n) { return !isRead(n); });
-  drawn.forEach(function (n) {
-    if (!NT.seen[n.id] && n.state === 'new') { NT.seen[n.id] = true; ids.push(n.id); }
+  fresh().forEach(function (n) {
+    if (!NT.seen[n.id]) { NT.seen[n.id] = true; if (n.id >= 0) ids.push(n.id); }
   });
-  if (ids.length) act(ids, 'seen');
+  if (!ids.length) return;
+  act(ids, 'seen');
+  NT.seenIds = NT.seenIds.concat(ids);
+  NT.seenAt = Date.now();
 }
 
 /* ---------- swiping ---------- */
@@ -1592,6 +1632,7 @@ function phoneAsk() {
 window.RouhNoticesKit = {
   icon: function (kind) { return icon(kind); },
   plain: plain,
+  parts: shortParts,
   markdown: function (text) { return renderMarkdown(text); },
   decision: function (id) { return decisionIn(id); },
   reloadable: function (n) { return ranHere(n); },

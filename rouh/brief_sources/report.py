@@ -3,6 +3,7 @@ attempt, everything else scheduled, what was decided for them, and memory's fail
 from __future__ import annotations
 
 import logging
+import re
 import time
 from datetime import date, datetime
 
@@ -86,6 +87,26 @@ def _memory(who, zone=None) -> dict | None:
             "address": "/clockwork"}
 
 
+def _checks(who, since: float, zone) -> dict | None:
+    """What the background checks (the heartbeat) said they did the day before, once a day: the newest daily
+    summary since the last brief. It was a notification every evening until 31 December 2026, and 19 of 21
+    were never read (task 257)."""
+    from .. import notice_push
+    from ..models import HeartbeatBeat
+
+    row = (HeartbeatBeat.objects.filter(user_id=str(who.user_id), org_id=who.org_id or "", trigger="summary",
+                                        status="done", outcome__in=("note", "telegram"), started_at__gte=since)
+           .exclude(said="").order_by("-id").first())
+    if row is None:
+        return None
+    # One sent as a message before that day carries its heading and its beat's address.
+    said = re.sub(r"\A\S+ Heartbeat \(Background checks\)[^\n]*\n+|\n+https?://\S+/anatomy/behaviour/beats\S*\s*\Z", "", row.said).strip()
+    said = notice_push.plain_words(said)
+    at = datetime.fromtimestamp(row.finished_at or row.started_at, zone)
+    return {"said": said, "time": at.strftime("%H:%M"),
+            "day": "Yesterday" if at.date() < datetime.now(zone).date() else "Today"} if said else None
+
+
 def _report(who, since: float, zone=None) -> dict:
     """The Report: last night's Synapse attempt, then everything else scheduled that ran since the last brief.
 
@@ -155,5 +176,10 @@ def _report(who, since: float, zone=None) -> dict:
     except Exception:
         log.exception("the Report's memory part could not be read")
         memory = None
-    return {"ok": True, "since": since, "synapse": synapse, "ran": ran[:20],
+    try:
+        checks = _checks(who, since, zone)
+    except Exception:
+        log.exception("the Report's background checks could not be read")
+        checks = None
+    return {"ok": True, "since": since, "checks": checks, "synapse": synapse, "ran": ran[:20],
             "delegated": delegated, "memory": memory}

@@ -854,7 +854,7 @@ def plain(line: str) -> str:
 def said_of(report: str) -> str:
     """What a finished run's card says under its headline: its report's first line that says
     something, in plain words. Not the Rouh's own headline ("✅ Done: ..."), which the card draws
-    from the run's title, nor "Needs you: nothing", which that headline already says, nor a PAGE
+    from the run's title, nor an older report's "Needs you: nothing", which that headline already says, nor a PAGE
     line. Petar, 13 December 2026: the card said `**Needs you:** nothing.`, stars and all."""
     for raw in str(report or "").splitlines():
         if not raw.strip() or raw.strip().startswith("PAGE:"):

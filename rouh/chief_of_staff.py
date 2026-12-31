@@ -391,7 +391,7 @@ _NEEDS = re.compile(r"^\W{0,6}needs you\W{0,6}(?P<what>.*)$", re.I)
 
 def waits_on_him(row) -> str:
     """What plainly waits on ‹him› in the report of this case, in a few words, or "": work that stopped short, or a
-    "Needs you" that names anything but nothing (`run_report.REPORT_SHAPE`). While there is any, a case is never one with
+    "Needs you" that names anything but nothing (`run_report.REPORT_SHAPE`; a finished report has none). While there is any, a case is never one with
     nothing to do, whatever the drafter thought."""
     if row.reported in STOPPED:
         return "the work stopped before it finished"

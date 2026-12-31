@@ -511,7 +511,7 @@ def alarm_text(result: dict, recovered: list[str] | None = None) -> str:
 
 def _without_repaired(result: dict) -> dict:
     """The check for the morning's notice: a job whose repair is under way by itself is left out, whatever
-    its last run said, because the owner is told when that begins and how it ends (`rouh/self_repair.py`)."""
+    its last run said, because the owner is told if it cannot be repaired (`rouh/self_repair.py`)."""
     from . import self_repair
 
     jobs = result.get("jobs") or []
@@ -539,11 +539,11 @@ async def tick(who) -> dict:
     # A job this Rouh no longer checks did not come right: it is gone.
     recovered = [j for j in recovered if j in titles]
     said: list[str] = []
-    if alarm_due(result, local, last) or (recovered and last.get("alarmed_on") != local.date().isoformat()):
+    if alarm_due(result, local, last):
         await notices.phone(alarm_text(result, [titles.get(j, j) for j in recovered]), kind="alarm",
                             key=f"job-watch:{local.date().isoformat()}",
-                            who=who, title=alarm_title(result) if failing(result) else "Memory failed in the night",
-                            link="/clockwork", at_once=False, quiet=nothing_asked(who, result, recovered))
+                            who=who, title=alarm_title(result),
+                            link="/clockwork", quiet=nothing_asked(who, result, recovered))
         said = failing(result) + recovered
         await asyncio.to_thread(keep, whole, alarmed_on=local.date().isoformat(), alarmed_jobs=failing(result))
     else:
@@ -554,6 +554,8 @@ async def tick(who) -> dict:
             recent = False
         # Still failing and said on the phone this week: said, and said again only a week on.
         said = [j for j in failing(result) if recent and j in (last.get("alarmed_jobs") or [])]
+        # Came right by itself: the morning brief says it (Memory last night), and it calls nobody.
+        said += recovered
     # One under repair is said by its repair (`rouh/self_repair.py`).
     said += [j for j in failing(whole) if j not in failing(result)]
     try:

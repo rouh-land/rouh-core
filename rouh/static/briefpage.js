@@ -4560,6 +4560,12 @@
       });
       sec.appendChild(list);
     }
+    // What the background checks did the day before, in their own words: a notification every evening
+    // until 31 December 2026.
+    if (r.checks) {
+      sec.appendChild(el('p', 'bf-rp-sub', 'Background checks, ' + (r.checks.day === 'Yesterday' ? 'yesterday' : 'today') + ' at ' + r.checks.time));
+      sec.appendChild(el('p', 'bf-rp-text bf-rp-checks', r.checks.said));
+    }
     // What somebody he gave authority decided for him, with their own words, and what was
     // held for him (`rouh/delegation.py`). Undo is on their page under Trusted contacts.
     var given = r.delegated || [];
@@ -4579,7 +4585,7 @@
       });
       sec.appendChild(dl);
     }
-    if (s || ran.length || given.length) body.appendChild(sec);
+    if (s || ran.length || r.checks || given.length) body.appendChild(sec);
   }
 
   // Memory's night (task 85, item 1): only when one of memory's checks failed, or failed in the night
