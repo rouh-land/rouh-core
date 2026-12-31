@@ -32300,20 +32300,6 @@
    "area": "settings",
    "where": "beside Save on About You, in Settings"
   },
-  "n85-questions": {
-   "at": [
-    ".hou-asks_you"
-   ],
-   "name": "Answer Rouh's questions",
-   "own_name": true,
-   "say": "Puts each question of this answer in your message box with a place for your answer. Tab goes to the next one.",
-   "guide": [
-    "topic:everyday"
-   ],
-   "line": "Answer several questions in their places",
-   "area": "chat",
-   "where": "under an answer that ends with several questions"
-  },
   "n85-tongue": {
    "at": [
     ".hou-other_tongue"

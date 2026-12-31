@@ -11401,28 +11401,6 @@
     "rouh/hold_help.json"
    ]
   },
-  "n85-asks-you": {
-   "name": "Answer Rouh's questions one by one",
-   "what": "When Rouh ends with several questions, one press puts them in your message box, each with its place for the answer.",
-   "switch": "asks_you",
-   "signals": {
-    "events": {
-     "opened": "You answered Rouh's questions in their places"
-    }
-   },
-   "files": [
-    "rouh/first_hour.py",
-    "rouh/web/first_hour.py",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/new_here_*.js",
-    "rouh/static/app/globals.d.ts",
-    "rouh/static/app.css",
-    "rouh/hold_help.json"
-   ]
-  },
   "n85-my-intro": {
    "name": "Introduce yourself to Rouh",
    "what": "On About You, one press puts a short introduction in your message box with blanks for what Rouh should know about you.",

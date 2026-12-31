@@ -6,6 +6,9 @@ Connections says what each one is for, whether it works and what it needs, takes
 steps, and offers the first things to ask once it works. Rouh learns who the person is from their own
 words, answers are easier to act on, and the message box writes what the person would type again.
 
+One of the twenty, Rouh's questions answered one by one (`asks_you`), was rejected by the person and taken out on
+31 December 2026.
+
 The page is told which are on in `#rouhFirstHour` (`for_page`), reads how each connection stands from
 ``GET /api/first-hour/connections`` (`states`), and reports each use through ``POST /api/first-hour``
 (`rouh/web/first_hour.py`). The work is the page's own (app/new_here.js). No model is asked, and nothing
@@ -32,7 +35,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "copy_blanks": ("Copy says which blanks are still empty", ("seen",)),
     "other_tongue": ("An answer in another language says so", ("seen", "asked",)),
     # You ask for it.
-    "asks_you": ("Answer Rouh's questions one by one", ("opened",)),
     "my_intro": ("Introduce yourself to Rouh", ("opened",)),
     "timer_press": ("Press a time in the steps to start a timer", ("started",)),
     "numbers_sum": ("Select numbers for their total and average", ("shown", "copied",)),
@@ -211,8 +213,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("other_tongue", "seen", who=who, detail=detail)
     elif switch == "other_tongue" and event == "asked":
         evolution.used("other_tongue", "asked", who=who, detail=detail)
-    elif switch == "asks_you":
-        evolution.used("asks_you", "opened", who=who, detail=detail)
     elif switch == "my_intro":
         evolution.used("my_intro", "opened", who=who, detail=detail)
     elif switch == "timer_press":

@@ -12808,7 +12808,7 @@ if (houOn('call_me') && handyBox() && $('composer')) (function () {
   });
 }());
 
-/* --- answers: prompt_copy, code_wrap, copy_blanks, other_tongue, asks_you, timer_press, numbers_sum --- */
+/* --- answers: prompt_copy, code_wrap, copy_blanks, other_tongue, timer_press, numbers_sum --- */
 
 /** A command as it is run: without the sign before it, and without what the example shows it answering.
  * @param {Element} b the Copy pressed @param {string} text */
@@ -12896,27 +12896,6 @@ function houLine(turn, name, press, run) {
   p.appendChild(b);
   at.after(p);
   return p;
-}
-
-/** The questions an answer ends with, asked of the person. @param {Element} body @returns {string[]} */
-function houQuestions(body) {
-  var block = body.querySelector(':scope > .b-text') || body;
-  if (body.querySelector('.tap-choices')) return [];
-  var kids = Array.prototype.filter.call(block.children, function (/** @type {Element} */ k) { return !k.matches('.exa-check, .hou-line, hr'); });
-  // They come last: what is asked in the middle is the answer's own.
-  var end = kids.slice(-3).filter(function (/** @type {Element} */ k) { return k.matches('p, ul, ol') && !k.closest('blockquote'); });
-  /** @type {string[]} */
-  var out = [];
-  end.forEach(function (/** @type {Element} */ k) {
-    var parts = k.matches('p') ? [k] : Array.prototype.slice.call(k.children);
-    parts.forEach(function (/** @type {Element} */ n) {
-      (exaWords(n).match(/[^.!?]+(?:\.\d[^.!?]*)*[.!?]+|[^.!?]+$/g) || []).forEach(function (s) {
-        var q = s.trim();
-        if (/\?$/.test(q) && q.split(' ').length > 2 && q.length < 180 && out.indexOf(q) < 0) out.push(q);
-      });
-    });
-  });
-  return out;
 }
 
 var HOU_LONG = /(?<![\d.,:\p{L}])(\d{1,3})(?:\s?(?:-|–|to|до)\s?\d{1,3})?[\s-]?(seconds?|secs?|minutes?|mins?|hours?|hrs?|секунди|минути|мин|часа?)(?![\p{L}\d])(?:\s(?:and\s)?(\d{1,2})[\s-]?(?:minutes?|mins?|минути|мин)(?!\p{L}))?/giu;
@@ -13180,16 +13159,6 @@ function houDress() {
     if (next) return;
     var asked = exaAsked(turn);
     if (houOn('other_tongue')) houOther(turn, asked);
-    if (houOn('asks_you') && bodies.length) {
-      var qs = houQuestions(bodies[bodies.length - 1]).filter(function (q) { return asked.indexOf(q) < 0; });
-      // Questions somebody asked Rouh to write are not Rouh's own.
-      if (qs.length > 1 && qs.length < 9 && !/question|въпрос|quiz|interview|survey/i.test(asked)) houLine(turn, 'asks_you', 'Answer these questions', function () {
-        houPut(qs.map(function (q, i) { return (i + 1) + '. ' + q + '\n[answer]'; }).join('\n'));
-        var box = handyBox(), first = box && exaBoxBlanks(box.value)[0];
-        if (box && first) { box.setSelectionRange(first.from, first.to); box.scrollTop = 0; }
-        houUsed('asks_you', 'opened', qs.length + ' questions');
-      });
-    }
   });
 }
 
